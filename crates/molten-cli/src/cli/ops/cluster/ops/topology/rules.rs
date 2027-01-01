@@ -207,7 +207,9 @@ fn parse_single_node(item: &super::syntax::NclValue) -> molten::failures::Result
             };
             Ok(super::TopologyNodeSpec { id, role, endpoint })
         }
-        _ => Err(molten::failures::Failure::invalid_harness("topology node must be a string or record")),
+        super::syntax::NclValue::Int(_) | super::syntax::NclValue::Bool | super::syntax::NclValue::List(_) => {
+            Err(molten::failures::Failure::invalid_harness("topology node must be a string or record"))
+        }
     }
 }
 

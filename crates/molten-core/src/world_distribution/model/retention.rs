@@ -1,9 +1,3 @@
-use artifact_binding_core::RetirementClassification;
-use artifact_binding_core::RetirementDecision;
-
-use super::super::MAX_WORLD_RETENTION_CLASSES;
-use super::super::WorldObjectRef;
-use super::closure::WorldDagProjection;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -51,7 +45,7 @@ impl WorldRetentionClass {
         }
     }
 
-    pub const fn all() -> [Self; MAX_WORLD_RETENTION_CLASSES] {
+    pub const fn all() -> [Self; super::super::MAX_WORLD_RETENTION_CLASSES] {
         [
             Self::CurrentHead,
             Self::CompetingHead,
@@ -77,7 +71,7 @@ impl WorldRetentionClass {
 pub struct WorldRetentionClassObservation {
     pub class: WorldRetentionClass,
     pub owner_ref: String,
-    pub roots: Vec<WorldObjectRef>,
+    pub roots: Vec<super::super::WorldObjectRef>,
     pub observed: bool,
     pub evidence_refs: Vec<String>,
 }
@@ -118,7 +112,7 @@ pub struct WorldRemoteLeaseObservation {
     pub peer_ref: String,
     pub generation: u64,
     pub validity_basis_ref: String,
-    pub roots: Vec<WorldObjectRef>,
+    pub roots: Vec<super::super::WorldObjectRef>,
     pub state: RemoteLeaseState,
     pub evidence_ref: String,
 }
@@ -127,7 +121,7 @@ pub struct WorldRemoteLeaseObservation {
 pub struct WorldRetentionProjectionRequest {
     pub snapshot_ref: String,
     pub generation_ref: String,
-    pub projection: WorldDagProjection,
+    pub projection: super::closure::WorldDagProjection,
     pub classes: Vec<WorldRetentionClassObservation>,
     pub remote_leases: Vec<WorldRemoteLeaseObservation>,
     pub edge_inventory_complete: bool,
@@ -136,7 +130,7 @@ pub struct WorldRetentionProjectionRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBindingReachabilityReport {
-    pub decision: RetirementDecision,
+    pub decision: artifact_binding_core::RetirementDecision,
     pub observation_only: bool,
     pub retention_authorized: bool,
     pub deletion_authorized: bool,
@@ -152,7 +146,7 @@ pub struct WorldRetentionReport {
     pub missing_classes: Vec<WorldRetentionClass>,
     pub unresolved_remote: Vec<String>,
     pub reference_index_complete: bool,
-    pub shared_classification: RetirementClassification,
+    pub shared_classification: artifact_binding_core::RetirementClassification,
     pub binding_report: WorldBindingReachabilityReport,
     pub observation_only: bool,
     pub retention_authorized: bool,

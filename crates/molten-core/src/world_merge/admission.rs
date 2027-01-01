@@ -1,35 +1,20 @@
-use alloc::collections::BTreeSet;
-
-use super::WorldMergeConflict;
 use super::WorldMergeHandler;
-use super::WorldMergeIssue;
-use super::WorldMergeMode;
-use super::WorldMergeOutput;
-use super::WorldMergePlan;
-use super::WorldMergeRequest;
-use super::WorldMergeRootInput;
-use super::WorldMergedRoot;
-use super::planning::PlanIdentityInput;
-use super::planning::add_application_handler;
-use super::planning::admitted_handler_profile;
-use super::planning::identify_plan;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
 
 const MINIMUM_SOURCE_HEADS: usize = 2;
 
 pub fn plan_world_merge(
-    mut request: WorldMergeRequest,
+    mut request: super::WorldMergeRequest,
     materializations: Vec<super::MaterializedWorldMigration>,
     handler: Option<&dyn WorldMergeHandler>,
-) -> Result<WorldMergePlan, Vec<WorldMergeIssue>> {
-    let (original_ref, migrations) = super::migration::prepare_values(&mut request, materializations)?;
-    let maximum_roots =
-        usize::try_from(request.bounds.max_roots).map_err(|_| vec![WorldMergeIssue::InvalidBounds("max_roots")])?;
+) -> Result<super::WorldMergePlan, Vec<super::WorldMergeIssue>> {
+    let (original_ref, migrations) = super::migration::preparation::prepare_values(&mut request, materializations)?;
+    let maximum_roots = usize::try_from(request.bounds.max_roots)
+        .map_err(|_| vec![super::WorldMergeIssue::InvalidBounds("max_roots")])?;
     let maximum_conflicts = usize::try_from(request.bounds.max_conflicts)
-        .map_err(|_| vec![WorldMergeIssue::InvalidBounds("max_conflicts")])?;
+        .map_err(|_| vec![super::WorldMergeIssue::InvalidBounds("max_conflicts")])?;
     let (mut outputs, mut conflicts, mut reduction_issues) =
         reduce_roots(&request, handler, maximum_roots, maximum_conflicts);
     if !reduction_issues.is_empty() {
@@ -42,9 +27,9 @@ pub fn plan_world_merge(
     });
     let mut source_heads = core::mem::take(&mut request.source_heads);
     source_heads.sort();
-    super::migration::restore_generated_outputs(&mut request, &migrations, &mut outputs)
+    super::migration::preparation::restore_generated_outputs(&mut request, &migrations, &mut outputs)
         .map_err(|issue| vec![issue])?;
-    let plan_ref = identify_plan(PlanIdentityInput {
+    let plan_ref = super::planning::identity::identify_plan(super::planning::identity::PlanIdentityInput {
         original_request: &original_ref,
         base_head: &request.base_head,
         source_heads: &source_heads,
@@ -53,7 +38,7 @@ pub fn plan_world_merge(
         migrations: &migrations,
     })
     .map_err(|issue| vec![issue])?;
-    Ok(WorldMergePlan {
+    Ok(super::WorldMergePlan {
         plan_ref,
         base_head: request.base_head,
         source_heads,
@@ -65,11 +50,11 @@ pub fn plan_world_merge(
 }
 
 fn reduce_roots(
-    request: &WorldMergeRequest,
+    request: &super::WorldMergeRequest,
     handler: Option<&dyn WorldMergeHandler>,
     maximum_roots: usize,
     maximum_conflicts: usize,
-) -> (Vec<WorldMergedRoot>, Vec<WorldMergeConflict>, Vec<WorldMergeIssue>) {
+) -> (Vec<super::WorldMergedRoot>, Vec<super::WorldMergeConflict>, Vec<super::WorldMergeIssue>) {
     let mut roots = request.roots.iter().collect::<Vec<_>>();
     roots.sort_by_key(|root| root.kind);
     let mut outputs = Vec::with_capacity(maximum_roots.min(roots.len()));
@@ -83,11 +68,11 @@ fn reduce_roots(
         };
         reduce_root(request, root, handler, &mut reduction);
         if outputs.len() > maximum_roots {
-            issues.push(WorldMergeIssue::RootLimitExceeded);
+            issues.push(super::WorldMergeIssue::RootLimitExceeded);
             break;
         }
         if conflicts.len() > maximum_conflicts {
-            issues.push(WorldMergeIssue::ConflictLimitExceeded);
+            issues.push(super::WorldMergeIssue::ConflictLimitExceeded);
             break;
         }
     }
@@ -95,14 +80,14 @@ fn reduce_roots(
 }
 
 struct MergeReduction<'a> {
-    outputs: &'a mut Vec<WorldMergedRoot>,
-    conflicts: &'a mut Vec<WorldMergeConflict>,
-    issues: &'a mut Vec<WorldMergeIssue>,
+    outputs: &'a mut Vec<super::WorldMergedRoot>,
+    conflicts: &'a mut Vec<super::WorldMergeConflict>,
+    issues: &'a mut Vec<super::WorldMergeIssue>,
 }
 
 fn reduce_root(
-    request: &WorldMergeRequest,
-    root: &WorldMergeRootInput,
+    request: &super::WorldMergeRequest,
+    root: &super::WorldMergeRootInput,
     handler: Option<&dyn WorldMergeHandler>,
     reduction: &mut MergeReduction<'_>,
 ) {
@@ -111,11 +96,11 @@ fn reduce_root(
     // runtime-sensitive state mergeable nor admit a root kind the profile excludes.
     // r[impl molten.world_commit.merge_conservative_precedence_and_full_graph_closure]
     if root.left.root.is_none() && root.right.root.is_none() {
-        super::planning::reduce_absent(request, root, reduction.outputs, reduction.issues);
+        super::planning::absence::reduce_absent(request, root, reduction.outputs, reduction.issues);
         return;
     }
     if is_runtime_sensitive(root.kind) {
-        reduction.issues.push(WorldMergeIssue::RuntimeSensitiveRoot(root.kind));
+        reduction.issues.push(super::WorldMergeIssue::RuntimeSensitiveRoot(root.kind));
         return;
     }
     if let Err(issue) = validate_schema_admission(request, root) {
@@ -123,12 +108,12 @@ fn reduce_root(
         return;
     }
     let Some(mode) = request.profile.root_modes.get(&root.kind).copied() else {
-        reduction.issues.push(WorldMergeIssue::ModeNotDeclared(root.kind));
+        reduction.issues.push(super::WorldMergeIssue::ModeNotDeclared(root.kind));
         return;
     };
     if root.left.root == root.right.root {
-        if mode == WorldMergeMode::ApplicationHandler
-            && let Err(issue) = admitted_handler_profile(request, root)
+        if mode == super::WorldMergeMode::ApplicationHandler
+            && let Err(issue) = super::planning::application::admitted_handler_profile(request, root)
         {
             reduction.issues.push(issue);
             return;
@@ -139,74 +124,83 @@ fn reduce_root(
         return;
     }
     match mode {
-        WorldMergeMode::IdenticalOnly => {
+        super::WorldMergeMode::IdenticalOnly => {
             add_identical(root, reduction.outputs, reduction.conflicts);
         }
-        WorldMergeMode::AncestorReplacement => {
+        super::WorldMergeMode::AncestorReplacement => {
             add_ancestor_replacement(root, reduction.outputs, reduction.conflicts);
         }
-        WorldMergeMode::KeyedDurableValues => {
-            super::planning::add_keyed(request, root, reduction.outputs, reduction.conflicts, reduction.issues);
+        super::WorldMergeMode::KeyedDurableValues => {
+            super::planning::keyed::add_keyed(request, root, reduction.outputs, reduction.conflicts, reduction.issues);
         }
-        WorldMergeMode::ApplicationHandler => {
-            add_application_handler(request, root, handler, reduction.outputs, reduction.issues);
+        super::WorldMergeMode::ApplicationHandler => {
+            super::planning::application::add_application_handler(
+                request,
+                root,
+                handler,
+                reduction.outputs,
+                reduction.issues,
+            );
         }
     }
 }
 
-pub(super) fn validate_request(request: &WorldMergeRequest) -> Vec<WorldMergeIssue> {
+pub(super) fn validate_request(request: &super::WorldMergeRequest) -> Vec<super::WorldMergeIssue> {
     let mut issues = Vec::with_capacity(8);
     if request.bounds.max_roots == 0 {
-        issues.push(WorldMergeIssue::InvalidBounds("max_roots"));
+        issues.push(super::WorldMergeIssue::InvalidBounds("max_roots"));
     }
     if request.bounds.max_keys == 0 {
-        issues.push(WorldMergeIssue::InvalidBounds("max_keys"));
+        issues.push(super::WorldMergeIssue::InvalidBounds("max_keys"));
     }
     if request.bounds.max_value_bytes == 0 {
-        issues.push(WorldMergeIssue::InvalidBounds("max_value_bytes"));
+        issues.push(super::WorldMergeIssue::InvalidBounds("max_value_bytes"));
     }
     if request.bounds.max_conflicts == 0 {
-        issues.push(WorldMergeIssue::InvalidBounds("max_conflicts"));
+        issues.push(super::WorldMergeIssue::InvalidBounds("max_conflicts"));
     }
     if !request.common_ancestor_verified {
-        issues.push(WorldMergeIssue::MissingBase);
+        issues.push(super::WorldMergeIssue::MissingBase);
     }
     if request.common_ancestor_ambiguous {
-        issues.push(WorldMergeIssue::AmbiguousBase);
+        issues.push(super::WorldMergeIssue::AmbiguousBase);
     }
     if request.source_heads.len() < MINIMUM_SOURCE_HEADS {
-        issues.push(WorldMergeIssue::SourceCountInvalid);
+        issues.push(super::WorldMergeIssue::SourceCountInvalid);
     }
-    let unique_sources = request.source_heads.iter().collect::<BTreeSet<_>>();
+    let unique_sources = request.source_heads.iter().collect::<alloc::collections::BTreeSet<_>>();
     if unique_sources.len() != request.source_heads.len() {
-        issues.push(WorldMergeIssue::DuplicateSource);
+        issues.push(super::WorldMergeIssue::DuplicateSource);
     }
-    let unique_roots = request.roots.iter().map(|root| root.kind).collect::<BTreeSet<_>>();
+    let unique_roots = request.roots.iter().map(|root| root.kind).collect::<alloc::collections::BTreeSet<_>>();
     if unique_roots.len() != request.roots.len() {
-        issues.push(WorldMergeIssue::DuplicateRoot);
+        issues.push(super::WorldMergeIssue::DuplicateRoot);
     }
     match usize::try_from(request.bounds.max_roots) {
         Ok(maximum_roots) if request.roots.len() > maximum_roots => {
-            issues.push(WorldMergeIssue::RootLimitExceeded);
+            issues.push(super::WorldMergeIssue::RootLimitExceeded);
         }
         Ok(_) => {}
-        Err(_) => issues.push(WorldMergeIssue::InvalidBounds("max_roots")),
+        Err(_) => issues.push(super::WorldMergeIssue::InvalidBounds("max_roots")),
     }
     issues
 }
 
-fn validate_schema_admission(_request: &WorldMergeRequest, root: &WorldMergeRootInput) -> Result<(), WorldMergeIssue> {
+fn validate_schema_admission(
+    _request: &super::WorldMergeRequest,
+    root: &super::WorldMergeRootInput,
+) -> Result<(), super::WorldMergeIssue> {
     let mut schema = None;
     for value in [&root.base, &root.left, &root.right] {
         if value.root.is_none() {
             continue;
         }
         if !value.available {
-            return Err(WorldMergeIssue::UnavailableRoot(root.kind));
+            return Err(super::WorldMergeIssue::UnavailableRoot(root.kind));
         }
         if let Some(expected) = schema {
             if value.schema_ref.as_ref() != expected {
-                return Err(WorldMergeIssue::MigrationRequired(root.kind));
+                return Err(super::WorldMergeIssue::MigrationRequired(root.kind));
             }
         } else {
             schema = Some(value.schema_ref.as_ref());
@@ -216,9 +210,9 @@ fn validate_schema_admission(_request: &WorldMergeRequest, root: &WorldMergeRoot
 }
 
 fn add_identical(
-    root: &WorldMergeRootInput,
-    outputs: &mut Vec<WorldMergedRoot>,
-    conflicts: &mut Vec<WorldMergeConflict>,
+    root: &super::WorldMergeRootInput,
+    outputs: &mut Vec<super::WorldMergedRoot>,
+    conflicts: &mut Vec<super::WorldMergeConflict>,
 ) {
     if root.left.root == root.right.root {
         if let Some(selected) = root.left.root.clone() {
@@ -230,9 +224,9 @@ fn add_identical(
 }
 
 fn add_ancestor_replacement(
-    root: &WorldMergeRootInput,
-    outputs: &mut Vec<WorldMergedRoot>,
-    conflicts: &mut Vec<WorldMergeConflict>,
+    root: &super::WorldMergeRootInput,
+    outputs: &mut Vec<super::WorldMergedRoot>,
+    conflicts: &mut Vec<super::WorldMergeConflict>,
 ) {
     let selected = if root.left.root == root.base.root {
         Some(root.right.root.clone())
@@ -243,34 +237,37 @@ fn add_ancestor_replacement(
     };
     match selected {
         Some(Some(selected)) => outputs.push(selected_output(root.kind, selected)),
-        Some(None) => outputs.push(WorldMergedRoot {
+        Some(None) => outputs.push(super::WorldMergedRoot {
             kind: root.kind,
-            output: WorldMergeOutput::Absent,
+            output: super::WorldMergeOutput::Absent,
         }),
         None => conflicts.push(root_conflict(root.kind, "concurrent-root-change")),
     }
 }
 
-fn selected_output(kind: RootKind, selected: crate::world_commit::WorldRootRef) -> WorldMergedRoot {
-    WorldMergedRoot {
+fn selected_output(
+    kind: crate::world_commit::RootKind,
+    selected: crate::world_commit::WorldRootRef,
+) -> super::WorldMergedRoot {
+    super::WorldMergedRoot {
         kind,
-        output: WorldMergeOutput::Selected(selected),
+        output: super::WorldMergeOutput::Selected(selected),
     }
 }
 
-fn root_conflict(kind: RootKind, code: &'static str) -> WorldMergeConflict {
-    WorldMergeConflict { kind, key: None, code }
+fn root_conflict(kind: crate::world_commit::RootKind, code: &'static str) -> super::WorldMergeConflict {
+    super::WorldMergeConflict { kind, key: None, code }
 }
 
-pub(super) fn is_runtime_sensitive(kind: RootKind) -> bool {
+pub(super) fn is_runtime_sensitive(kind: crate::world_commit::RootKind) -> bool {
     matches!(
         kind,
-        RootKind::Tasks
-            | RootKind::Scheduler
-            | RootKind::Effects
-            | RootKind::Time
-            | RootKind::Entropy
-            | RootKind::AuthorityObservation
-            | RootKind::OpaqueMachineSnapshot
+        crate::world_commit::RootKind::Tasks
+            | crate::world_commit::RootKind::Scheduler
+            | crate::world_commit::RootKind::Effects
+            | crate::world_commit::RootKind::Time
+            | crate::world_commit::RootKind::Entropy
+            | crate::world_commit::RootKind::AuthorityObservation
+            | crate::world_commit::RootKind::OpaqueMachineSnapshot
     )
 }

@@ -1,13 +1,7 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_head::WorldHeadDecision;
-use crate::world_head::WorldHeadPlanRequest;
-use crate::world_head::classify_world_head_conflict;
-use crate::world_head::plan_world_head_transition;
 
 // r[impl molten.world_distribution.head_claims]
 pub fn admit_remote_head_claims(
@@ -21,7 +15,7 @@ pub fn admit_remote_head_claims(
     }
     let mut claims = request.claims.clone();
     claims.sort_by(|left, right| left.claim_ref.cmp(&right.claim_ref));
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     for claim in &claims {
         validate_claim_envelope(claim)?;
         if !seen.insert(claim.claim_ref.clone()) {
@@ -36,7 +30,7 @@ pub fn admit_remote_head_claims(
     let mut admitted = Vec::with_capacity(claim_capacity);
     let mut denied = Vec::with_capacity(claim_capacity);
     for remote in claims {
-        let decision = plan_world_head_transition(&WorldHeadPlanRequest {
+        let decision = crate::world_head::plan_world_head_transition(&crate::world_head::WorldHeadPlanRequest {
             claim_ref: remote.claim_ref.clone(),
             claim: remote.claim,
             current: request.current.clone(),
@@ -48,8 +42,8 @@ pub fn admit_remote_head_claims(
             bounds: request.bounds.clone(),
         });
         match decision {
-            WorldHeadDecision::Admitted(plan) => admitted.push(plan),
-            WorldHeadDecision::Denied(mut issues) => {
+            crate::world_head::WorldHeadDecision::Admitted(plan) => admitted.push(plan),
+            crate::world_head::WorldHeadDecision::Denied(mut issues) => {
                 issues.sort();
                 issues.dedup();
                 denied.push(WorldClaimDenial {
@@ -57,14 +51,14 @@ pub fn admit_remote_head_claims(
                     issues,
                 });
             }
-            WorldHeadDecision::Conflict(conflict) => {
+            crate::world_head::WorldHeadDecision::Conflict(conflict) => {
                 return Err(vec![WorldDistributionIssue::ClaimConflictInvalid(conflict.conflict_ref)]);
             }
         }
     }
     admitted.sort_by(|left, right| left.claim_ref.cmp(&right.claim_ref));
     denied.sort_by(|left, right| left.claim_ref.cmp(&right.claim_ref));
-    let conflict = classify_world_head_conflict(&admitted, request.bounds.max_conflicts)
+    let conflict = crate::world_head::classify_world_head_conflict(&admitted, request.bounds.max_conflicts)
         .map_err(|issues| vec![WorldDistributionIssue::ClaimConflictInvalid(format!("{issues:?}"))])?;
     Ok(WorldClaimAdmission {
         admitted,

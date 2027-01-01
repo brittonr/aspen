@@ -2,9 +2,6 @@ use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::SnapshotCohortRef;
-use crate::world_commit::SnapshotProfileRef;
-use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
@@ -25,8 +22,8 @@ impl WorldReplayProfileKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayProfile {
     pub kind: WorldReplayProfileKind,
-    pub profile_ref: SnapshotProfileRef,
-    pub cohort_ref: Option<SnapshotCohortRef>,
+    pub profile_ref: crate::world_commit::SnapshotProfileRef,
+    pub cohort_ref: Option<crate::world_commit::SnapshotCohortRef>,
     pub snapshot_descriptor_ref: Option<String>,
 }
 
@@ -59,17 +56,17 @@ pub struct WorldTransitionInput {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldTransitionStep {
     pub position: u64,
-    pub expected_parent: WorldCommitRef,
+    pub expected_parent: crate::world_commit::WorldCommitRef,
     pub input: WorldTransitionInput,
-    pub profile_ref: SnapshotProfileRef,
-    pub expected_successor: WorldCommitRef,
+    pub profile_ref: crate::world_commit::SnapshotProfileRef,
+    pub expected_successor: crate::world_commit::WorldCommitRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldTransitionTrace {
     pub schema: String,
     pub trace_ref: String,
-    pub initial_commit: WorldCommitRef,
+    pub initial_commit: crate::world_commit::WorldCommitRef,
     pub profile: WorldReplayProfile,
     pub steps: Vec<WorldTransitionStep>,
 }

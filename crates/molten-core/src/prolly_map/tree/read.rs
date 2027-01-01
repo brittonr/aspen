@@ -6,9 +6,6 @@
     )
 )]
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -109,8 +106,8 @@ pub fn range_read(
 #[derive(Default)]
 struct WalkState {
     entries: Vec<SemanticEntry>,
-    closure: BTreeSet<String>,
-    active: BTreeSet<String>,
+    closure: alloc::collections::BTreeSet<String>,
+    active: alloc::collections::BTreeSet<String>,
     graph_facts: Vec<GraphFact>,
     leaf_spans: Vec<LeafSpan>,
     work: ProllyWorkCounters,
@@ -118,7 +115,7 @@ struct WalkState {
 
 struct Walk<'a, 'c> {
     profile: &'a ProllyProfile,
-    blocks: &'a BTreeMap<String, &'a EncodedBlock>,
+    blocks: &'a alloc::collections::BTreeMap<String, &'a EncodedBlock>,
     cache: &'c mut DecodedNodeCache,
 }
 
@@ -238,8 +235,11 @@ fn validate_root(profile: &ProllyProfile, root: &ProllyRoot, issues: &mut Vec<Pr
     }
 }
 
-fn block_index<'a>(blocks: &'a [EncodedBlock], issues: &mut Vec<ProllyIssue>) -> BTreeMap<String, &'a EncodedBlock> {
-    let mut index = BTreeMap::new();
+fn block_index<'a>(
+    blocks: &'a [EncodedBlock],
+    issues: &mut Vec<ProllyIssue>,
+) -> alloc::collections::BTreeMap<String, &'a EncodedBlock> {
+    let mut index = alloc::collections::BTreeMap::new();
     for block in blocks {
         if !is_content_ref(block.node_ref.as_str()) {
             issues.push(ProllyIssue::MalformedReference(block.node_ref.as_str().to_string()));

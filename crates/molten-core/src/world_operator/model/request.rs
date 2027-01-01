@@ -1,13 +1,6 @@
-use super::super::MAX_WORLD_OPERATOR_CANONICAL_BYTES;
-use super::super::MAX_WORLD_OPERATOR_DEPENDENCIES;
-use super::super::MAX_WORLD_OPERATOR_OPERATIONS;
-use super::super::MAX_WORLD_OPERATOR_RECEIPT_LINKS;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
-use crate::world_head::WorldBranchId;
-use crate::world_head::WorldHeadPolicyRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
@@ -194,10 +187,10 @@ impl WorldWorkflowLimits {
     pub fn standard(limits_ref: String) -> Self {
         Self {
             limits_ref,
-            max_operations: MAX_WORLD_OPERATOR_OPERATIONS,
-            max_dependencies_per_operation: MAX_WORLD_OPERATOR_DEPENDENCIES,
-            max_receipt_links: MAX_WORLD_OPERATOR_RECEIPT_LINKS,
-            max_canonical_bytes: MAX_WORLD_OPERATOR_CANONICAL_BYTES,
+            max_operations: super::super::MAX_WORLD_OPERATOR_OPERATIONS,
+            max_dependencies_per_operation: super::super::MAX_WORLD_OPERATOR_DEPENDENCIES,
+            max_receipt_links: super::super::MAX_WORLD_OPERATOR_RECEIPT_LINKS,
+            max_canonical_bytes: super::super::MAX_WORLD_OPERATOR_CANONICAL_BYTES,
         }
     }
 }
@@ -215,11 +208,11 @@ pub struct WorldOperationRequest {
 pub struct WorldWorkflowRequest {
     pub schema: String,
     pub request_ref: String,
-    pub world_ref: WorldCommitRef,
-    pub branch_id: WorldBranchId,
-    pub expected_head: WorldCommitRef,
+    pub world_ref: crate::world_commit::WorldCommitRef,
+    pub branch_id: crate::world_head::WorldBranchId,
+    pub expected_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub authority_observation_ref: String,
     pub limits: WorldWorkflowLimits,
     pub profiles: Vec<WorldProfileCapability>,

@@ -1,4 +1,3 @@
-use super::WORLD_BENCHMARK_PROFILE_SCHEMA;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -117,7 +116,7 @@ pub struct WorldBenchmarkDataset {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkThreshold {
     pub name: String,
-    pub metric: WorldBenchmarkMetricKind,
+    pub metric: super::WorldBenchmarkMetricKind,
     pub maximum: u64,
     pub operation: Option<WorldBenchmarkOperation>,
 }
@@ -141,7 +140,7 @@ pub struct WorldBenchmarkProfile {
 impl WorldBenchmarkProfile {
     pub fn new(profile_ref: String) -> Self {
         Self {
-            schema: WORLD_BENCHMARK_PROFILE_SCHEMA.to_string(),
+            schema: super::WORLD_BENCHMARK_PROFILE_SCHEMA.to_string(),
             profile_ref,
             source_revision: String::new(),
             dataset_ref: String::new(),
@@ -168,5 +167,3 @@ impl WorldBenchmarkProfile {
         }
     }
 }
-
-use super::WorldBenchmarkMetricKind;

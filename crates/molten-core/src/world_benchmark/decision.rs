@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -22,7 +19,7 @@ pub fn classify_world_benchmark_extraction(
         .map_err(|_| vec![WorldBenchmarkIssue::ExtractionPolicyInvalid])?;
     let required_consumers = usize::try_from(policy.minimum_credible_consumers)
         .map_err(|_| vec![WorldBenchmarkIssue::ExtractionPolicyInvalid])?;
-    let mut by_consumer = BTreeMap::<String, Vec<&WorldBenchmarkExtractionEvidence>>::new();
+    let mut by_consumer = alloc::collections::BTreeMap::<String, Vec<&WorldBenchmarkExtractionEvidence>>::new();
     for item in &accepted {
         by_consumer.entry(item.receipt.consumer_id.clone()).or_default().push(item);
     }
@@ -30,7 +27,7 @@ pub fn classify_world_benchmark_extraction(
         .iter()
         .filter(|(_, receipts)| receipts.len() >= required_receipts)
         .map(|(consumer, _)| consumer.clone())
-        .collect::<BTreeSet<_>>();
+        .collect::<alloc::collections::BTreeSet<_>>();
     let repeated_product_neutral_failures = credible
         .iter()
         .filter(|consumer| {

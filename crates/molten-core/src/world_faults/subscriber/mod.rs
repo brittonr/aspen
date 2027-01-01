@@ -6,7 +6,6 @@ mod exercise;
 pub use exercise::exercise_committed_subscriber_case;
 
 use super::*;
-use crate::committed_stream::committed_change_identity;
 
 pub(super) const SUBSCRIBER_PUBLISHED_REVISION: u64 = 2;
 pub(super) const SUBSCRIBER_PUBLISHED_TICK: u64 = 2;
@@ -131,7 +130,7 @@ fn validate_published(
             || event.ordinal != ordinal
             || event.payload_ref != payload_ref
             || event.committed_at_tick != SUBSCRIBER_PUBLISHED_TICK
-            || event.event_ref != committed_change_identity(event)
+            || event.event_ref != crate::committed_stream::committed_change_identity(event)
         {
             issues.push(WorldFaultIssue::SubscriberObservationMismatch("published-event"));
             break;

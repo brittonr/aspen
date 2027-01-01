@@ -8,13 +8,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
-        reason = "the world operator core composes closed typed protocol records"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
         tigerstyle::path_segment_repetition,
         reason = "world operator protocol names remain explicit at the product boundary"
     )

@@ -73,8 +73,9 @@ pub fn reconcile(input: &ReconciliationInput) -> ReconciliationDecision {
 
 fn binding_is_invalid(input: &ReconciliationInput) -> bool {
     let staged = &input.finalization.staged;
-    operation_identity(&staged.operation_id) != Some(input.operation.input())
-        || operation_identity(staged.transition.claim_ref.as_str()) != Some(input.operation.subject())
+    operation_identity_bytes(&staged.operation_id).as_ref() != Some(input.operation.input().as_bytes())
+        || operation_identity_bytes(staged.transition.claim_ref.as_str()).as_ref()
+            != Some(input.operation.subject().as_bytes())
         || input.operation.idempotency_identity() != input.reservation.operation_identity()
         || input.operation.generation()
             != transactional_reconciliation_core::Generation::observed(staged.transition.after.generation)
@@ -85,15 +86,15 @@ fn binding_is_invalid(input: &ReconciliationInput) -> bool {
             )
         || input.publication_intent.successor_revision()
             != transactional_reconciliation_core::Revision::observed(staged.transition.after.generation)
-        || operation_identity(staged.transition.after.head.as_str())
-            != Some(input.publication_intent.successor_content_identity())
+        || operation_identity_bytes(staged.transition.after.head.as_str()).as_ref()
+            != Some(input.publication_intent.successor_content_identity().as_bytes())
         || input.finalization.currentness.subject != super::planning::subject(staged)
         || input.finalization.currentness.operation_id != staged.operation_id
         || input.finalization.currentness.selected_profile != staged.selected_profile
         || input.finalization.currentness.retained != staged.retained
 }
 
-fn operation_identity(value: &str) -> Option<transactional_reconciliation_core::Identity> {
+fn operation_identity_bytes(value: &str) -> Option<[u8; 32]> {
     let hex = value.strip_prefix("blake3:")?;
     if hex.len() != 64 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
         return None;
@@ -104,5 +105,8 @@ fn operation_identity(value: &str) -> Option<transactional_reconciliation_core::
         let lower = char::from(pair[1]).to_digit(16)?;
         bytes[index] = u8::try_from(upper.saturating_mul(16).saturating_add(lower)).ok()?;
     }
-    transactional_reconciliation_core::Identity::new(bytes).ok()
+    if bytes.iter().all(|byte| *byte == 0) {
+        return None;
+    }
+    Some(bytes)
 }

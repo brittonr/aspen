@@ -1,12 +1,7 @@
 use super::super::*;
-use super::promotion_request;
-use super::reference;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
-use crate::world_head::WorldBranchId;
-use crate::world_head::WorldHeadPolicyRef;
 
 const OBSERVED_UNIX_SECONDS: u64 = 1_000;
 pub(super) const EXPIRES_AT: u64 = 2_000;
@@ -39,7 +34,7 @@ pub(super) fn deny_target(plan: &WorldPromotionPlan) -> WorldPromotionGrantTarge
 }
 
 pub(super) fn attempt_ref(label: &str) -> WorldReleaseAttemptRef {
-    WorldReleaseAttemptRef::new(reference(label)).expect("attempt")
+    WorldReleaseAttemptRef::new(super::reference(label)).expect("attempt")
 }
 
 fn promote_target(plan: &WorldPromotionPlan) -> WorldPromotionGrantTarget {
@@ -101,7 +96,7 @@ pub(super) fn promote_facts(plan: &WorldPromotionPlan) -> WorldPromotionTransact
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
 fn current_operator_grant_admits_exactly_its_own_action_and_target() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
     let live = promoted_live(&plan);
     let reservation_ref = plan.reservations[0].reservation_ref.clone();
     let targets = [
@@ -133,9 +128,10 @@ fn current_operator_grant_admits_exactly_its_own_action_and_target() {
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
 fn operator_grant_for_another_reservation_or_attempt_is_a_target_mismatch() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
     let live = promoted_live(&plan);
-    let foreign_reservation = WorldReleaseReservationRef::new(reference("other-reservation")).expect("reservation");
+    let foreign_reservation =
+        WorldReleaseReservationRef::new(super::reference("other-reservation")).expect("reservation");
     let deny_other = grant(&plan, plan.after.generation, WorldPromotionGrantTarget::DenyReservation {
         reservation_ref: foreign_reservation,
     });
@@ -161,7 +157,7 @@ fn operator_grant_for_another_reservation_or_attempt_is_a_target_mismatch() {
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
 fn expired_or_consumed_operator_grant_is_denied() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
     let target = deny_target(&plan);
     let operator = grant(&plan, plan.after.generation, target.clone());
     let live = promoted_live(&plan);
@@ -183,14 +179,14 @@ fn expired_or_consumed_operator_grant_is_denied() {
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
 fn operator_grant_must_match_the_live_branch_head() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
     let target = deny_target(&plan);
     let operator = grant(&plan, plan.after.generation, target.clone());
 
     // A later promotion advanced the branch: the grant at the reservation's generation is stale.
     let mut advanced = plan.after.clone();
     advanced.generation = plan.after.generation + 1;
-    advanced.head = WorldCommitRef::new(reference("later-candidate")).expect("head");
+    advanced.head = crate::world_commit::WorldCommitRef::new(super::reference("later-candidate")).expect("head");
     let advanced_live = WorldPromotionLiveFacts {
         head: Some(advanced.clone()),
         grant_nonce_consumed: false,
@@ -213,7 +209,7 @@ fn operator_grant_must_match_the_live_branch_head() {
     );
 
     let mut repoliced = plan.after.clone();
-    repoliced.policy_ref = WorldHeadPolicyRef::new(reference("live-policy")).expect("policy");
+    repoliced.policy_ref = crate::world_head::WorldHeadPolicyRef::new(super::reference("live-policy")).expect("policy");
     let repoliced_live = WorldPromotionLiveFacts {
         head: Some(repoliced),
         grant_nonce_consumed: false,
@@ -227,7 +223,7 @@ fn operator_grant_must_match_the_live_branch_head() {
 // r[verify molten.world_promotion.reconciliation]
 #[test]
 fn stale_revoked_or_foreign_operator_authority_is_denied() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
     let target = deny_target(&plan);
     let live = promoted_live(&plan);
     let operator = || grant(&plan, plan.after.generation, target.clone());
@@ -247,29 +243,30 @@ fn stale_revoked_or_foreign_operator_authority_is_denied() {
     );
 
     let mut foreign = operator();
-    foreign.authority_ref = WorldPromotionAuthorityRef::new(reference("other-authority")).expect("authority");
+    foreign.authority_ref = WorldPromotionAuthorityRef::new(super::reference("other-authority")).expect("authority");
     assert_eq!(
         check(&plan, &foreign, &target, &live, OBSERVED_UNIX_SECONDS),
         Err(vec![WorldPromotionIssue::AuthorityDenied])
     );
 
     let mut other_branch = operator();
-    other_branch.branch_id = WorldBranchId::new("other").expect("branch");
+    other_branch.branch_id = crate::world_head::WorldBranchId::new("other").expect("branch");
     assert_eq!(
         check(&plan, &other_branch, &target, &live, OBSERVED_UNIX_SECONDS),
         Err(vec![WorldPromotionIssue::AuthorityDenied])
     );
 
     let mut other_policy = operator();
-    other_policy.policy_ref = WorldHeadPolicyRef::new(reference("other-policy")).expect("policy");
+    other_policy.policy_ref =
+        crate::world_head::WorldHeadPolicyRef::new(super::reference("other-policy")).expect("policy");
     assert_eq!(
         check(&plan, &other_policy, &target, &live, OBSERVED_UNIX_SECONDS),
         Err(vec![WorldPromotionIssue::AuthorityPolicyMismatch])
     );
 
-    let mut other_plan_request = promotion_request();
+    let mut other_plan_request = super::promotion_request();
     other_plan_request.operation_ref =
-        WorldPromotionOperationRef::new(reference("other-operation")).expect("operation");
+        WorldPromotionOperationRef::new(super::reference("other-operation")).expect("operation");
     let other_plan = plan_world_promotion(&other_plan_request).expect("other plan");
     assert_eq!(
         validate_operator_authority(WorldOperatorAuthorityInput {

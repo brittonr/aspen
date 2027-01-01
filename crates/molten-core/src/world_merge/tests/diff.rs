@@ -3,63 +3,71 @@ use super::support::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
 
 #[test]
 fn diff_reports_equal_changed_unavailable_incompatible_and_excluded_roots() {
     // r[verify molten.world_merge.diff]
     let mut input = request();
     input.roots.push(WorldMergeRootInput {
-        kind: RootKind::Schema,
-        base: value(RootKind::Schema, "schema"),
-        left: value(RootKind::Schema, "schema"),
-        right: value(RootKind::Schema, "changed-schema"),
+        kind: crate::world_commit::RootKind::Schema,
+        base: value(crate::world_commit::RootKind::Schema, "schema"),
+        left: value(crate::world_commit::RootKind::Schema, "schema"),
+        right: value(crate::world_commit::RootKind::Schema, "changed-schema"),
     });
     input.roots.push(WorldMergeRootInput {
-        kind: RootKind::RuntimeProfile,
-        base: value(RootKind::RuntimeProfile, "runtime"),
-        left: value(RootKind::RuntimeProfile, "runtime"),
+        kind: crate::world_commit::RootKind::RuntimeProfile,
+        base: value(crate::world_commit::RootKind::RuntimeProfile, "runtime"),
+        left: value(crate::world_commit::RootKind::RuntimeProfile, "runtime"),
         right: WorldMergeValue {
             available: false,
-            ..value(RootKind::RuntimeProfile, "runtime")
+            ..value(crate::world_commit::RootKind::RuntimeProfile, "runtime")
         },
     });
     input.roots.push(WorldMergeRootInput {
-        kind: RootKind::Policy,
-        base: value(RootKind::Policy, "policy"),
-        left: value(RootKind::Policy, "left-policy"),
+        kind: crate::world_commit::RootKind::Policy,
+        base: value(crate::world_commit::RootKind::Policy, "policy"),
+        left: value(crate::world_commit::RootKind::Policy, "left-policy"),
         right: WorldMergeValue {
             schema_ref: Some(schema("other-policy-schema")),
-            ..value(RootKind::Policy, "right-policy")
+            ..value(crate::world_commit::RootKind::Policy, "right-policy")
         },
     });
-    input.profile.root_modes.insert(RootKind::Schema, WorldMergeMode::IdenticalOnly);
-    input.profile.root_modes.insert(RootKind::RuntimeProfile, WorldMergeMode::IdenticalOnly);
-    input.profile.root_modes.insert(RootKind::Policy, WorldMergeMode::IdenticalOnly);
+    input
+        .profile
+        .root_modes
+        .insert(crate::world_commit::RootKind::Schema, WorldMergeMode::IdenticalOnly);
+    input
+        .profile
+        .root_modes
+        .insert(crate::world_commit::RootKind::RuntimeProfile, WorldMergeMode::IdenticalOnly);
+    input
+        .profile
+        .root_modes
+        .insert(crate::world_commit::RootKind::Policy, WorldMergeMode::IdenticalOnly);
 
     let report = diff_world_roots(&input).expect("diff report");
 
     assert!(report.roots.contains(&WorldRootDiff {
-        kind: RootKind::Artifact,
+        kind: crate::world_commit::RootKind::Artifact,
         class: WorldRootDiffClass::Equal,
     }));
     assert!(report.roots.contains(&WorldRootDiff {
-        kind: RootKind::DurableState,
+        kind: crate::world_commit::RootKind::DurableState,
         class: WorldRootDiffClass::Changed,
     }));
     assert!(report.roots.contains(&WorldRootDiff {
-        kind: RootKind::RuntimeProfile,
+        kind: crate::world_commit::RootKind::RuntimeProfile,
         class: WorldRootDiffClass::Unavailable,
     }));
     assert!(report.roots.contains(&WorldRootDiff {
-        kind: RootKind::Policy,
+        kind: crate::world_commit::RootKind::Policy,
         class: WorldRootDiffClass::Incompatible,
     }));
 
-    input.profile.root_modes.remove(&RootKind::Schema);
+    input.profile.root_modes.remove(&crate::world_commit::RootKind::Schema);
     let excluded = diff_world_roots(&input).expect("excluded diff");
     assert!(excluded.roots.contains(&WorldRootDiff {
-        kind: RootKind::Schema,
+        kind: crate::world_commit::RootKind::Schema,
         class: WorldRootDiffClass::ProfileExcluded,
     }));
 }
@@ -89,14 +97,14 @@ fn branch_creation_and_deletion_are_classified_as_changes_not_absence() {
     let classify = |base: WorldMergeValue, left: WorldMergeValue, right: WorldMergeValue| {
         let mut input = request();
         input.roots[0] = WorldMergeRootInput {
-            kind: RootKind::Artifact,
+            kind: crate::world_commit::RootKind::Artifact,
             base,
             left,
             right,
         };
         diff_world_roots(&input).expect("diff report").roots[0].class
     };
-    let present = |label: &str| value(RootKind::Artifact, label);
+    let present = |label: &str| value(crate::world_commit::RootKind::Artifact, label);
 
     // One-sided deletion and one-sided creation.
     assert_eq!(

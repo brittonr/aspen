@@ -1,8 +1,3 @@
-use super::super::Generation;
-use super::super::HealthState;
-use super::super::Incarnation;
-use super::super::LifecyclePhase;
-use super::super::ResourceUsage;
 // r[impl molten.system_extension.native_host.validation]
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -83,14 +78,14 @@ fn instance() -> NativeInstanceRecord {
         profile_ref: HASH_A.to_string(),
         state_schema_ref: HASH_A.to_string(),
         lifecycle: super::super::LifecycleState {
-            generation: Generation::new(GENERATION),
-            incarnation: Incarnation::new(0),
-            phase: LifecyclePhase::Running,
+            generation: super::super::Generation::new(GENERATION),
+            incarnation: super::super::Incarnation::new(0),
+            phase: super::super::LifecyclePhase::Running,
             restart_attempts: 0,
-            health: HealthState::Healthy,
+            health: super::super::HealthState::Healthy,
             checkpoint_ref: Some(HASH_B.to_string()),
         },
-        usage: ResourceUsage::default(),
+        usage: super::super::ResourceUsage::default(),
         callback_sequence: 0,
         event_sequence: 0,
         state_ref: Some(HASH_C.to_string()),
@@ -109,7 +104,7 @@ fn operation(kind: NativeOperationKind) -> NativeOperationRecord {
         operation_ref: HASH_D.to_string(),
         parent_ref: HASH_E.to_string(),
         kind,
-        generation: Generation::new(GENERATION),
+        generation: super::super::Generation::new(GENERATION),
         state: NativeOperationState::IntentCommitted,
         terminal_ref: None,
         is_retry_permitted: false,
@@ -127,7 +122,7 @@ fn ingress() -> NativeIngressEnvelope {
         peer_ref: HASH_C.to_string(),
         service_id: "fixture-service".to_string(),
         manifest_ref: HASH_F.to_string(),
-        generation: Generation::new(GENERATION),
+        generation: super::super::Generation::new(GENERATION),
         authority_ref: HASH_D.to_string(),
         policy_ref: HASH_E.to_string(),
         resource_ref: HASH_F.to_string(),
@@ -200,13 +195,13 @@ fn linked_effect_completion_passes_and_stale_or_duplicate_completion_denies() {
         effect_ref: HASH_E.to_string(),
         operation_ref: HASH_D.to_string(),
         port_binding_ref: HASH_B.to_string(),
-        generation: Generation::new(GENERATION),
+        generation: super::super::Generation::new(GENERATION),
     };
     let plan = admit_native_effect_completion(&pending, &input).expect("linked completion");
     assert_eq!(plan.payload_ref, HASH_C);
 
     let mut stale = input.clone();
-    stale.generation = Generation::new(STALE_GENERATION);
+    stale.generation = super::super::Generation::new(STALE_GENERATION);
     assert!(admit_native_effect_completion(&pending, &stale).is_err());
     let terminal = observe_native_operation(&pending, HASH_D, NativeOperationState::Terminal, Some(HASH_C.to_string()))
         .expect("terminal effect");
@@ -232,7 +227,7 @@ fn startup_inventory_classifies_every_unresolved_operation_state_without_retry()
         operation_ref: native_identity_ref(&[label]),
         parent_ref: HASH_E.to_string(),
         kind: NativeOperationKind::Callback,
-        generation: Generation::new(generation),
+        generation: super::super::Generation::new(generation),
         state,
         terminal_ref: (state == NativeOperationState::Terminal).then(|| HASH_C.to_string()),
         is_retry_permitted: false,
@@ -271,7 +266,7 @@ fn removal_requires_terminal_idle_instance_without_unresolved_work() {
     assert!(admit_native_removal(&pending).is_err());
 
     let mut removable = instance();
-    removable.lifecycle.phase = LifecyclePhase::Stopped;
+    removable.lifecycle.phase = super::super::LifecyclePhase::Stopped;
     removable.is_accepting_ingress = false;
     let plan = admit_native_removal(&removable).expect("removal admission");
     assert_eq!(plan.instance_id, "fixture-instance");

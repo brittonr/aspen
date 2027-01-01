@@ -1,13 +1,6 @@
-use super::model::CohortFactKind;
-use super::model::CompatibilityVerdict;
-use super::model::ComponentOwner;
-use super::model::SnapshotClass;
-use super::model::SnapshotComponentKind;
-use super::model::SnapshotIssue;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
@@ -30,8 +23,8 @@ pub enum SnapshotRestoreStep {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotRestorePlan {
-    pub commit_ref: WorldCommitRef,
-    pub class: SnapshotClass,
+    pub commit_ref: crate::world_commit::WorldCommitRef,
+    pub class: super::model::SnapshotClass,
     pub steps: Vec<SnapshotRestoreStep>,
     pub activation_permitted: bool,
 }
@@ -41,7 +34,7 @@ pub struct OverlayIdentity(pub String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CloneChild {
-    pub parent_ref: WorldCommitRef,
+    pub parent_ref: crate::world_commit::WorldCommitRef,
     pub memory_overlay: OverlayIdentity,
     pub device_overlay: OverlayIdentity,
     pub disk_overlay: OverlayIdentity,
@@ -50,7 +43,7 @@ pub struct CloneChild {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClonePlanRequest {
-    pub parent_ref: WorldCommitRef,
+    pub parent_ref: crate::world_commit::WorldCommitRef,
     pub children: Vec<CloneChild>,
 }
 
@@ -86,7 +79,7 @@ pub const SNAPSHOT_NON_CLAIMS: &[&str] = &[
 ];
 
 // r[impl molten.world_snapshot.profiles]
-impl SnapshotClass {
+impl super::model::SnapshotClass {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Logical => "logical",
@@ -94,16 +87,16 @@ impl SnapshotClass {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
         match value {
             "logical" => Ok(Self::Logical),
             "opaque" => Ok(Self::Opaque),
-            _ => Err(SnapshotIssue::UnsupportedProfile),
+            _ => Err(super::model::SnapshotIssue::UnsupportedProfile),
         }
     }
 }
 
-impl SnapshotComponentKind {
+impl super::model::SnapshotComponentKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Artifact => "artifact",
@@ -126,7 +119,7 @@ impl SnapshotComponentKind {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
         match value {
             "artifact" => Ok(Self::Artifact),
             "schema" => Ok(Self::Schema),
@@ -145,12 +138,12 @@ impl SnapshotComponentKind {
             "device-state" => Ok(Self::DeviceState),
             "disk-state" => Ok(Self::DiskState),
             "backend-state" => Ok(Self::BackendState),
-            _ => Err(SnapshotIssue::UnsupportedComponentKind),
+            _ => Err(super::model::SnapshotIssue::UnsupportedComponentKind),
         }
     }
 }
 
-impl CohortFactKind {
+impl super::model::CohortFactKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Architecture => "architecture",
@@ -173,7 +166,7 @@ impl CohortFactKind {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
         match value {
             "architecture" => Ok(Self::Architecture),
             "runtime-build" => Ok(Self::RuntimeBuild),
@@ -192,12 +185,12 @@ impl CohortFactKind {
             "memory-format" => Ok(Self::MemoryFormat),
             "disk-format" => Ok(Self::DiskFormat),
             "backend-profile" => Ok(Self::BackendProfile),
-            _ => Err(SnapshotIssue::UnsupportedCohortFact),
+            _ => Err(super::model::SnapshotIssue::UnsupportedCohortFact),
         }
     }
 }
 
-impl ComponentOwner {
+impl super::model::ComponentOwner {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Molten => "molten",
@@ -205,16 +198,16 @@ impl ComponentOwner {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, SnapshotIssue> {
+    pub fn parse(value: &str) -> Result<Self, super::model::SnapshotIssue> {
         match value {
             "molten" => Ok(Self::Molten),
             "chaoscontrol" => Ok(Self::ChaosControl),
-            _ => Err(SnapshotIssue::UnsupportedOwner),
+            _ => Err(super::model::SnapshotIssue::UnsupportedOwner),
         }
     }
 }
 
-impl CompatibilityVerdict {
+impl super::model::CompatibilityVerdict {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Compatible => "compatible",

@@ -1,11 +1,6 @@
-use super::WorldOperationKind;
-use super::WorldProfileStatus;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
-use crate::world_head::WorldBranchId;
-use crate::world_head::WorldHeadPolicyRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
@@ -85,7 +80,7 @@ impl WorldOperationPlanState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldOperationPlanNode {
     pub operation_id: String,
-    pub kind: WorldOperationKind,
+    pub kind: super::WorldOperationKind,
     pub subject_ref: String,
     pub profile_ref: String,
     pub dependencies: Vec<String>,
@@ -98,11 +93,11 @@ pub struct WorldWorkflowPlan {
     pub schema: &'static str,
     pub plan_ref: String,
     pub request_ref: String,
-    pub world_ref: WorldCommitRef,
-    pub branch_id: WorldBranchId,
-    pub expected_head: WorldCommitRef,
+    pub world_ref: crate::world_commit::WorldCommitRef,
+    pub branch_id: crate::world_head::WorldBranchId,
+    pub expected_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub authority_observation_ref: String,
     pub limits_ref: String,
     pub operations: Vec<WorldOperationPlanNode>,
@@ -150,12 +145,12 @@ pub enum WorldWorkflowIssue {
 pub struct WorldOperationCurrentFacts {
     pub plan_ref: String,
     pub operation_id: String,
-    pub observed_head: WorldCommitRef,
+    pub observed_head: crate::world_commit::WorldCommitRef,
     pub observed_generation: u64,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub authority_observation_ref: String,
     pub profile_ref: String,
-    pub profile_status: WorldProfileStatus,
+    pub profile_status: super::WorldProfileStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

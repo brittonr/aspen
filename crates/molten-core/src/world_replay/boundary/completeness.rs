@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::super::*;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -92,8 +89,8 @@ fn source_reach_blockers(
             Some(_) => {}
         }
     }
-    let reached = ledger.reached_sources.iter().map(String::as_str).collect::<BTreeSet<_>>();
-    let steps = trace.steps.iter().map(|step| step.position).collect::<BTreeSet<_>>();
+    let reached = ledger.reached_sources.iter().map(String::as_str).collect::<alloc::collections::BTreeSet<_>>();
+    let steps = trace.steps.iter().map(|step| step.position).collect::<alloc::collections::BTreeSet<_>>();
     for slot in &ledger.slots {
         match inventory.source(&slot.source_id) {
             None => blockers.push(ReplayBoundaryBlocker::UnknownSource(slot.source_id.clone())),
@@ -125,7 +122,7 @@ fn observation_blockers(
             logical_position,
         });
     }
-    let mut recorded = BTreeMap::new();
+    let mut recorded = alloc::collections::BTreeMap::new();
     for observation in &ledger.observations {
         let key = observation.slot.order_key();
         if recorded.insert(key, observation).is_some() {
@@ -145,7 +142,11 @@ fn observation_blockers(
             logical_position,
         });
     }
-    let slots = ledger.slots.iter().map(ReplayObservationSlot::order_key).collect::<BTreeSet<_>>();
+    let slots = ledger
+        .slots
+        .iter()
+        .map(ReplayObservationSlot::order_key)
+        .collect::<alloc::collections::BTreeSet<_>>();
     for (step_position, logical_position) in slots.iter().filter(|key| !recorded.contains_key(*key)) {
         blockers.push(ReplayBoundaryBlocker::MissingObservation {
             step_position: *step_position,

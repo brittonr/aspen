@@ -3,7 +3,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
         tigerstyle::path_segment_repetition,
         reason = "oracle-qualified public names keep third-party evidence distinct from Molten product state"
     )

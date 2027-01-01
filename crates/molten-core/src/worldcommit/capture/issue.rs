@@ -1,4 +1,3 @@
-use super::super::RootKind;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -20,20 +19,20 @@ pub enum CaptureIssue {
     LogicalProfileHasCohort,
     OpaqueProfileMissingCohort,
     DuplicateParent(String),
-    DuplicateRootKind(RootKind),
+    DuplicateRootKind(super::super::RootKind),
     DuplicateRootRef(String),
-    MissingRequiredRoot(RootKind),
-    UnexpectedRoot(RootKind),
+    MissingRequiredRoot(super::super::RootKind),
+    UnexpectedRoot(super::super::RootKind),
     CompletenessMismatch,
     RootDomainMismatch {
-        expected: RootKind,
-        actual: RootKind,
+        expected: super::super::RootKind,
+        actual: super::super::RootKind,
     },
-    RootSchemaNotValidated(RootKind),
-    IncompleteInventory(RootKind),
+    RootSchemaNotValidated(super::super::RootKind),
+    IncompleteInventory(super::super::RootKind),
     FenceRootMismatch {
-        root: RootKind,
-        fence: RootKind,
+        root: super::super::RootKind,
+        fence: super::super::RootKind,
     },
     DuplicateFenceSource(String),
     MissingRecheck(String),

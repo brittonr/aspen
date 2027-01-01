@@ -2,7 +2,9 @@
 
 fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     let ehdr_size: usize = 64;
+    let ehdr_size_u16: u16 = 64;
     let phent_size: usize = 56;
+    let phent_size_u16: u16 = 56;
     let p_offset_usize: usize = 4096;
     let p_offset: u64 = 4096;
     let p_vaddr: u64 = 0x40_1000;
@@ -16,8 +18,8 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     elf[20..24].copy_from_slice(&1u32.to_le_bytes());
     elf[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
     elf[32..40].copy_from_slice(&(ehdr_size as u64).to_le_bytes());
-    elf[52..54].copy_from_slice(&(ehdr_size as u16).to_le_bytes());
-    elf[54..56].copy_from_slice(&(phent_size as u16).to_le_bytes());
+    elf[52..54].copy_from_slice(&ehdr_size_u16.to_le_bytes());
+    elf[54..56].copy_from_slice(&phent_size_u16.to_le_bytes());
     elf[56..58].copy_from_slice(&1u16.to_le_bytes());
 
     let ph = &mut elf[ehdr_size..ehdr_size + phent_size];
@@ -45,13 +47,15 @@ fn build_npkg_symtab_and_payload(x86_code: &[u8; 8], arm_code: &[u8; 8]) -> (Vec
     let e0 = &mut symtab[0..128];
     e0[0..6].copy_from_slice(b"k_main");
     e0[64..68].copy_from_slice(&0u32.to_le_bytes());
-    e0[68..72].copy_from_slice(&(x86_code.len() as u32).to_le_bytes());
+    let x86_code_len = u32::try_from(x86_code.len()).expect("x86 code length fits in u32");
+    e0[68..72].copy_from_slice(&x86_code_len.to_le_bytes());
     e0[72..76].copy_from_slice(&64u32.to_le_bytes());
     e0[80..95].copy_from_slice(b"x86_64-baseline");
     let e1 = &mut symtab[128..256];
     e1[0..6].copy_from_slice(b"k_main");
     e1[64..68].copy_from_slice(&4096u32.to_le_bytes());
-    e1[68..72].copy_from_slice(&(arm_code.len() as u32).to_le_bytes());
+    let arm_code_len = u32::try_from(arm_code.len()).expect("arm code length fits in u32");
+    e1[68..72].copy_from_slice(&arm_code_len.to_le_bytes());
     e1[72..76].copy_from_slice(&64u32.to_le_bytes());
     e1[80..92].copy_from_slice(b"aarch64-neon");
 
@@ -127,6 +131,27 @@ fn pad_to(bytes: &mut Vec<u8>, alignment: usize) {
     }
 }
 
+fn write_npkg_v3_proof_table_header(
+    bytes: &mut [u8],
+    proof_table_offset: u64,
+    proof_table_len: u64,
+    entry_count: u32,
+    proof_table_blake3: &blake3::Hash,
+) -> blake3::Hash {
+    let nptb_entry_size = u32::try_from(molten::daemon_core::NPTB_ENTRY_SIZE).expect("NPTB_ENTRY_SIZE fits in u32");
+    bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
+    bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
+    bytes[528..532].copy_from_slice(&entry_count.to_le_bytes());
+    bytes[532..536].copy_from_slice(&nptb_entry_size.to_le_bytes());
+    bytes[536..540].copy_from_slice(&molten::daemon_core::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
+    bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
+    bytes[544..576].copy_from_slice(proof_table_blake3.as_bytes());
+    let mut ext_hasher = blake3::Hasher::new();
+    ext_hasher.update(molten::daemon_core::NPKG_V3_EXT_HDR_DOMAIN);
+    ext_hasher.update(&bytes[512..576]);
+    ext_hasher.finalize()
+}
+
 fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
     let entry_count: u32 = 2;
     let tag_hash = *blake3::hash(tag).as_bytes();
@@ -154,18 +179,13 @@ fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
     let proof_table_blake3 = blake3::hash(&proof_table);
     bytes.extend_from_slice(&proof_table);
 
-    bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
-    bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
-    bytes[528..532].copy_from_slice(&entry_count.to_le_bytes());
-    bytes[532..536].copy_from_slice(&(molten::daemon_core::NPTB_ENTRY_SIZE as u32).to_le_bytes());
-    bytes[536..540].copy_from_slice(&molten::daemon_core::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
-    bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
-    bytes[544..576].copy_from_slice(proof_table_blake3.as_bytes());
-
-    let mut ext_hasher = blake3::Hasher::new();
-    ext_hasher.update(molten::daemon_core::NPKG_V3_EXT_HDR_DOMAIN);
-    ext_hasher.update(&bytes[512..576]);
-    let ext_hdr_blake3 = ext_hasher.finalize();
+    let ext_hdr_blake3 = write_npkg_v3_proof_table_header(
+        &mut bytes,
+        proof_table_offset,
+        proof_table_len,
+        entry_count,
+        &proof_table_blake3,
+    );
 
     let flags = molten::daemon_core::NPKG_FLAG_HAS_EXEC_TEXT
         | molten::daemon_core::NPKG_FLAG_ELF_EXEC

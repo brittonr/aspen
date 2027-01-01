@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -72,7 +70,7 @@ pub fn standard_proof_obligations() -> Vec<ProllyProofObligation> {
 }
 
 pub fn validate_proof_obligations(obligations: &[ProllyProofObligation]) -> bool {
-    let mut ids = BTreeSet::new();
+    let mut ids = alloc::collections::BTreeSet::new();
     !obligations.is_empty()
         && obligations.iter().all(|obligation| {
             ids.insert(obligation.id)

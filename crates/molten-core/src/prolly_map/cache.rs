@@ -19,8 +19,6 @@
 //! working set in the protected segment survives the scan. Eviction order
 //! comes from a logical tick, never from a clock.
 
-use alloc::collections::BTreeMap;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -81,9 +79,9 @@ pub struct DecodedNodeCache {
     probation_capacity: usize,
     protected_capacity: usize,
     retained: u32,
-    entries: BTreeMap<DecodedNodeKey, CachedNode>,
-    probation: BTreeMap<u64, DecodedNodeKey>,
-    protected: BTreeMap<u64, DecodedNodeKey>,
+    entries: alloc::collections::BTreeMap<DecodedNodeKey, CachedNode>,
+    probation: alloc::collections::BTreeMap<u64, DecodedNodeKey>,
+    protected: alloc::collections::BTreeMap<u64, DecodedNodeKey>,
     tick: u64,
     stats: DecodedNodeCacheStats,
 }
@@ -103,9 +101,9 @@ impl DecodedNodeCache {
             probation_capacity: segment_capacity(probation_capacity),
             protected_capacity: segment_capacity(protected_capacity),
             retained: 0,
-            entries: BTreeMap::new(),
-            probation: BTreeMap::new(),
-            protected: BTreeMap::new(),
+            entries: alloc::collections::BTreeMap::new(),
+            probation: alloc::collections::BTreeMap::new(),
+            protected: alloc::collections::BTreeMap::new(),
             tick: 0,
             stats: DecodedNodeCacheStats::default(),
         }

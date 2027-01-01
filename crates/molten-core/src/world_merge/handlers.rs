@@ -1,17 +1,9 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use super::WorldApplicationHandlerProfile;
-use super::WorldMergeBounds;
-use super::WorldMergeConflict;
-use super::WorldMergeIssue;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
 
 pub struct WorldApplicationMergeInput<'a> {
-    pub kind: RootKind,
+    pub kind: crate::world_commit::RootKind,
     pub base: &'a [u8],
     pub left: &'a [u8],
     pub right: &'a [u8],
@@ -24,31 +16,37 @@ pub struct WorldApplicationMergeOutput {
 }
 
 pub trait WorldMergeHandler {
-    fn profile(&self) -> &WorldApplicationHandlerProfile;
+    fn profile(&self) -> &super::WorldApplicationHandlerProfile;
 
     fn merge(&self, input: &WorldApplicationMergeInput<'_>) -> Result<WorldApplicationMergeOutput, &'static str>;
 }
 
 pub(crate) struct KeyedMergeResult {
-    pub values: BTreeMap<String, Vec<u8>>,
-    pub conflicts: Vec<WorldMergeConflict>,
+    pub values: alloc::collections::BTreeMap<String, Vec<u8>>,
+    pub conflicts: Vec<super::WorldMergeConflict>,
 }
 
 pub(crate) fn merge_keyed_values(
-    kind: RootKind,
-    base: &BTreeMap<String, Vec<u8>>,
-    left: &BTreeMap<String, Vec<u8>>,
-    right: &BTreeMap<String, Vec<u8>>,
-    bounds: &WorldMergeBounds,
-) -> Result<KeyedMergeResult, WorldMergeIssue> {
-    let maximum_keys = usize::try_from(bounds.max_keys).map_err(|_| WorldMergeIssue::InvalidBounds("max_keys"))?;
+    kind: crate::world_commit::RootKind,
+    base: &alloc::collections::BTreeMap<String, Vec<u8>>,
+    left: &alloc::collections::BTreeMap<String, Vec<u8>>,
+    right: &alloc::collections::BTreeMap<String, Vec<u8>>,
+    bounds: &super::WorldMergeBounds,
+) -> Result<KeyedMergeResult, super::WorldMergeIssue> {
+    let maximum_keys =
+        usize::try_from(bounds.max_keys).map_err(|_| super::WorldMergeIssue::InvalidBounds("max_keys"))?;
     let maximum_conflicts =
-        usize::try_from(bounds.max_conflicts).map_err(|_| WorldMergeIssue::InvalidBounds("max_conflicts"))?;
-    let keys = base.keys().chain(left.keys()).chain(right.keys()).cloned().collect::<BTreeSet<_>>();
+        usize::try_from(bounds.max_conflicts).map_err(|_| super::WorldMergeIssue::InvalidBounds("max_conflicts"))?;
+    let keys = base
+        .keys()
+        .chain(left.keys())
+        .chain(right.keys())
+        .cloned()
+        .collect::<alloc::collections::BTreeSet<_>>();
     if keys.len() > maximum_keys {
-        return Err(WorldMergeIssue::KeyLimitExceeded);
+        return Err(super::WorldMergeIssue::KeyLimitExceeded);
     }
-    let mut merged = BTreeMap::new();
+    let mut merged = alloc::collections::BTreeMap::new();
     let mut conflicts = Vec::with_capacity(maximum_conflicts.min(keys.len()));
     for key in keys {
         let base_value = base.get(&key);
@@ -58,9 +56,9 @@ pub(crate) fn merge_keyed_values(
             KeySelection::Selected(value) => value,
             KeySelection::Conflict => {
                 if conflicts.len() >= maximum_conflicts {
-                    return Err(WorldMergeIssue::ConflictLimitExceeded);
+                    return Err(super::WorldMergeIssue::ConflictLimitExceeded);
                 }
-                conflicts.push(WorldMergeConflict {
+                conflicts.push(super::WorldMergeConflict {
                     kind,
                     key: Some(key),
                     code: "concurrent-key-change",
@@ -69,12 +67,12 @@ pub(crate) fn merge_keyed_values(
             }
         };
         if let Some(value) = selected {
-            let value_bytes = u64::try_from(value.len()).map_err(|_| WorldMergeIssue::ValueLimitExceeded)?;
+            let value_bytes = u64::try_from(value.len()).map_err(|_| super::WorldMergeIssue::ValueLimitExceeded)?;
             if value_bytes > bounds.max_value_bytes {
-                return Err(WorldMergeIssue::ValueLimitExceeded);
+                return Err(super::WorldMergeIssue::ValueLimitExceeded);
             }
             if merged.len() >= maximum_keys {
-                return Err(WorldMergeIssue::KeyLimitExceeded);
+                return Err(super::WorldMergeIssue::KeyLimitExceeded);
             }
             merged.insert(key, value.clone());
         }

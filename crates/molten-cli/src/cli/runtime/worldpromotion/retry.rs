@@ -1,16 +1,7 @@
-use std::path::Path;
-
-use molten::failures::Result;
-use molten::world_promotion::RetryPlanInput;
-use molten::world_promotion::plan_retry_for_reservation;
-use molten::world_promotion::read_promotion_grant;
-use molten_core::world_promotion::WorldReleaseAttemptRef;
-use molten_core::world_promotion::WorldReleaseReservationRef;
-
 pub(super) struct RetryPlanArguments<'a> {
-    pub state_root: &'a Path,
-    pub request_path: &'a Path,
-    pub authority: &'a Path,
+    pub state_root: &'a std::path::Path,
+    pub request_path: &'a std::path::Path,
+    pub authority: &'a std::path::Path,
     pub trusted_signer: &'a str,
     pub reservation_ref: &'a str,
     pub attempt_ref: &'a str,
@@ -18,16 +9,19 @@ pub(super) struct RetryPlanArguments<'a> {
     pub is_acknowledged: bool,
 }
 
-pub(super) fn retry_plan(arguments: RetryPlanArguments<'_>) -> Result<()> {
-    let operator = read_promotion_grant(arguments.authority, arguments.trusted_signer)?;
+pub(super) fn retry_plan(arguments: RetryPlanArguments<'_>) -> molten::failures::Result<()> {
+    let operator = molten::world_promotion::read_promotion_grant(arguments.authority, arguments.trusted_signer)?;
     let mut store = super::open_store(arguments.state_root)?;
     let request = super::read_request(arguments.request_path)?;
     let reservation_ref =
-        WorldReleaseReservationRef::new(arguments.reservation_ref.to_string()).map_err(super::reference_error)?;
-    let attempt_ref = WorldReleaseAttemptRef::new(arguments.attempt_ref.to_string()).map_err(super::reference_error)?;
+        molten_core::world_promotion::WorldReleaseReservationRef::new(arguments.reservation_ref.to_string())
+            .map_err(super::reference_error)?;
+    let attempt_ref = molten_core::world_promotion::WorldReleaseAttemptRef::new(arguments.attempt_ref.to_string())
+        .map_err(super::reference_error)?;
     let next_attempt_ref =
-        WorldReleaseAttemptRef::new(arguments.next_attempt_ref.to_string()).map_err(super::reference_error)?;
-    let plan = plan_retry_for_reservation(RetryPlanInput {
+        molten_core::world_promotion::WorldReleaseAttemptRef::new(arguments.next_attempt_ref.to_string())
+            .map_err(super::reference_error)?;
+    let plan = molten::world_promotion::plan_retry_for_reservation(molten::world_promotion::RetryPlanInput {
         store: &mut store,
         request: &request,
         operator: &operator,

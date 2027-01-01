@@ -1,7 +1,4 @@
-use alloc::collections::BTreeSet;
-
 use super::model::*;
-use super::promotion::validate_world_branch_promotion_admission;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -133,7 +130,7 @@ fn promotion_mode_diagnostic(
     if reservation_ref != admission.reservation_ref {
         return WorldBranchAuthorityDiagnostic::ObservationMismatch;
     }
-    if let Err(diagnostic) = validate_world_branch_promotion_admission(plan, admission) {
+    if let Err(diagnostic) = super::promotion::validate_world_branch_promotion_admission(plan, admission) {
         return diagnostic;
     }
     if observation.destination_grant_current {
@@ -149,7 +146,7 @@ fn complete_evidence(plan: &WorldBranchAuthorityPlan, observation: &WorldBranchR
     {
         return false;
     }
-    let unique = observation.evidence_refs.iter().collect::<BTreeSet<_>>();
+    let unique = observation.evidence_refs.iter().collect::<alloc::collections::BTreeSet<_>>();
     if unique.len() != observation.evidence_refs.len() {
         return false;
     }

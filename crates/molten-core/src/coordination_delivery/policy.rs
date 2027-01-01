@@ -1,13 +1,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
-        reason = "the admission unit uses one explicit ordered-set type throughout validation"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
         tigerstyle::borrowed_argument_types,
         reason = "private validation helpers append to one caller-owned bounded issue buffer"
     )
@@ -18,8 +11,6 @@
 use crate::no_std_prelude::*;
 mod request;
 mod state;
-
-use alloc::collections::BTreeSet;
 
 use super::*;
 
@@ -97,8 +88,8 @@ pub fn validate_delivery_manifest(
     if manifest.policy_ref != identify_delivery_policy(policy) {
         issues.push(DeliveryIssue::PolicyMismatch);
     }
-    let actual_ports = manifest.port_bindings.keys().map(String::as_str).collect::<BTreeSet<_>>();
-    let required_ports = REQUIRED_DELIVERY_PORTS.into_iter().collect::<BTreeSet<_>>();
+    let actual_ports = manifest.port_bindings.keys().map(String::as_str).collect::<alloc::collections::BTreeSet<_>>();
+    let required_ports = REQUIRED_DELIVERY_PORTS.into_iter().collect::<alloc::collections::BTreeSet<_>>();
     if actual_ports != required_ports || manifest.port_bindings.values().any(|reference| !valid_delivery_ref(reference))
     {
         issues.push(DeliveryIssue::InvalidManifest);

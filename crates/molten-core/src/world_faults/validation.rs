@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -25,12 +22,16 @@ pub fn validate_world_fault_profile(profile: &WorldFaultProfile) -> Vec<WorldFau
     check_bound("schedules", profile.schedules.len(), profile.limits.max_schedules, &mut issues);
 
     let inventory = standard_world_mutation_inventory();
-    let owner_by_mutation = inventory.rows.iter().map(|row| (row.mutation, row.owner)).collect::<BTreeMap<_, _>>();
+    let owner_by_mutation = inventory
+        .rows
+        .iter()
+        .map(|row| (row.mutation, row.owner))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     let required_phases = inventory
         .rows
         .iter()
-        .map(|row| (row.mutation, row.required_phases.iter().copied().collect::<BTreeSet<_>>()))
-        .collect::<BTreeMap<_, _>>();
+        .map(|row| (row.mutation, row.required_phases.iter().copied().collect::<alloc::collections::BTreeSet<_>>()))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
 
     let adapters = validate_adapters(&profile.adapters, &mut issues);
     validate_cases(profile, &owner_by_mutation, &required_phases, &adapters, &mut issues);
@@ -61,9 +62,9 @@ fn validate_limits(limits: WorldFaultLimits, issues: &mut Vec<WorldFaultIssue>) 
 fn validate_adapters(
     adapter_list: &[WorldFaultAdapterBinding],
     issues: &mut Vec<WorldFaultIssue>,
-) -> BTreeMap<String, WorldMutationOwner> {
-    let mut adapters = BTreeMap::new();
-    let mut owners = BTreeSet::new();
+) -> alloc::collections::BTreeMap<String, WorldMutationOwner> {
+    let mut adapters = alloc::collections::BTreeMap::new();
+    let mut owners = alloc::collections::BTreeSet::new();
     for adapter in adapter_list {
         validate_non_empty("adapter-id", &adapter.adapter_id, issues);
         validate_non_empty("adapter-profile", &adapter.profile, issues);
@@ -74,7 +75,7 @@ fn validate_adapters(
         }
         owners.insert(adapter.owner);
     }
-    for owner in WorldMutationKind::ALL.into_iter().map(expected_owner).collect::<BTreeSet<_>>() {
+    for owner in WorldMutationKind::ALL.into_iter().map(expected_owner).collect::<alloc::collections::BTreeSet<_>>() {
         if !owners.contains(&owner) {
             issues.push(WorldFaultIssue::AdapterOwnerMissing(owner));
         }
@@ -84,13 +85,14 @@ fn validate_adapters(
 
 fn validate_cases(
     profile: &WorldFaultProfile,
-    owner_by_mutation: &BTreeMap<WorldMutationKind, WorldMutationOwner>,
-    required_phases: &BTreeMap<WorldMutationKind, BTreeSet<FaultPhase>>,
-    adapters: &BTreeMap<String, WorldMutationOwner>,
+    owner_by_mutation: &alloc::collections::BTreeMap<WorldMutationKind, WorldMutationOwner>,
+    required_phases: &alloc::collections::BTreeMap<WorldMutationKind, alloc::collections::BTreeSet<FaultPhase>>,
+    adapters: &alloc::collections::BTreeMap<String, WorldMutationOwner>,
     issues: &mut Vec<WorldFaultIssue>,
 ) {
-    let mut case_ids = BTreeSet::new();
-    let mut covered = BTreeMap::<WorldMutationKind, BTreeSet<FaultPhase>>::new();
+    let mut case_ids = alloc::collections::BTreeSet::new();
+    let mut covered =
+        alloc::collections::BTreeMap::<WorldMutationKind, alloc::collections::BTreeSet<FaultPhase>>::new();
     for case in &profile.cases {
         validate_non_empty("case-id", &case.case_id, issues);
         validate_ref("operation-id", &case.operation_id, issues);
@@ -139,8 +141,8 @@ fn validate_cases(
 }
 
 fn validate_schedules(profile: &WorldFaultProfile, issues: &mut Vec<WorldFaultIssue>) {
-    let mut schedule_ids = BTreeSet::new();
-    let mut mutations = BTreeSet::new();
+    let mut schedule_ids = alloc::collections::BTreeSet::new();
+    let mut mutations = alloc::collections::BTreeSet::new();
     let mut total_steps = 0_usize;
     for schedule in &profile.schedules {
         validate_non_empty("schedule-id", &schedule.schedule_id, issues);
@@ -167,8 +169,8 @@ fn validate_schedules(profile: &WorldFaultProfile, issues: &mut Vec<WorldFaultIs
 }
 
 fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<WorldFaultIssue>) {
-    let mut positions = BTreeSet::new();
-    let mut operations = BTreeSet::new();
+    let mut positions = alloc::collections::BTreeSet::new();
+    let mut operations = alloc::collections::BTreeSet::new();
     let mut expected_generation = None;
     let mut expected_pre_state = None;
     for step in &schedule.steps {

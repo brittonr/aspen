@@ -1,7 +1,4 @@
 use super::*;
-use crate::committed_stream::CommittedChangeEvent;
-use crate::committed_stream::StreamCursor;
-use crate::fabric_simulation::EligibleChoice;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -156,7 +153,7 @@ pub const REQUIRED_WORLD_FAULT_NON_CLAIMS: [WorldFaultNonClaim; REQUIRED_FAULT_N
 pub struct ConcurrentScheduleResult {
     pub schedule_id: String,
     pub observations: Vec<ConcurrentOperationObservation>,
-    pub scheduler_choices: Vec<EligibleChoice>,
+    pub scheduler_choices: Vec<crate::fabric_simulation::EligibleChoice>,
     pub disposition: ConformanceDisposition,
     pub diagnostics: Vec<WorldFaultIssue>,
 }
@@ -184,12 +181,12 @@ pub struct WorldFaultConformanceReceipt {
 pub struct CommittedSubscriberObservation {
     pub case_id: String,
     pub phase: FaultPhase,
-    pub checkpoint_before: StreamCursor,
-    pub checkpoint_after_restart: StreamCursor,
-    pub published: Vec<CommittedChangeEvent>,
-    pub delivered_before_restart: Vec<CommittedChangeEvent>,
-    pub delivered_after_restart: Vec<CommittedChangeEvent>,
-    pub deduplicated: Vec<CommittedChangeEvent>,
+    pub checkpoint_before: crate::committed_stream::StreamCursor,
+    pub checkpoint_after_restart: crate::committed_stream::StreamCursor,
+    pub published: Vec<crate::committed_stream::CommittedChangeEvent>,
+    pub delivered_before_restart: Vec<crate::committed_stream::CommittedChangeEvent>,
+    pub delivered_after_restart: Vec<crate::committed_stream::CommittedChangeEvent>,
+    pub deduplicated: Vec<crate::committed_stream::CommittedChangeEvent>,
     pub restart_count: u32,
 }
 

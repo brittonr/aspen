@@ -1,17 +1,7 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the identity projection uses one private framing owner throughout"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 mod framing;
-
-use framing::FramedHasher;
 
 use super::*;
 
@@ -25,7 +15,7 @@ const TIMER_IDENTITY_DOMAIN: &str = "onixresearch.molten.coordination-delivery-t
 
 #[must_use]
 pub fn identify_delivery_policy(policy: &DeliveryPolicy) -> String {
-    let mut framed = FramedHasher::new(POLICY_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(POLICY_IDENTITY_DOMAIN);
     framed.text("schema", &policy.schema);
     framed.text("policy-id", &policy.policy_id);
     framed.number("visibility-timeout", policy.visibility_timeout_ticks);
@@ -61,7 +51,7 @@ pub fn identify_delivery_policy(policy: &DeliveryPolicy) -> String {
 
 #[must_use]
 pub fn identify_delivery_manifest(manifest: &DeliveryManifest) -> String {
-    let mut framed = FramedHasher::new(MANIFEST_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(MANIFEST_IDENTITY_DOMAIN);
     framed.text("schema", &manifest.schema);
     framed.text("extension-id", &manifest.extension_id);
     framed.text("service-id", &manifest.service_id);
@@ -81,7 +71,7 @@ pub fn identify_delivery_manifest(manifest: &DeliveryManifest) -> String {
 
 #[must_use]
 pub fn identify_delivery_request(request: &DeliveryRequest) -> String {
-    let mut framed = FramedHasher::new(REQUEST_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(REQUEST_IDENTITY_DOMAIN);
     framed.text("schema", &request.schema);
     framed.text("queue-id", &request.queue_id);
     framed.text("operation-id", &request.operation_id);
@@ -109,13 +99,13 @@ pub fn identify_delivery_request(request: &DeliveryRequest) -> String {
 
 #[must_use]
 pub fn identify_delivery_token(token: &DeliveryToken) -> String {
-    let framed = FramedHasher::new(TOKEN_IDENTITY_DOMAIN);
+    let framed = crate::shared::FramedHasher::new(TOKEN_IDENTITY_DOMAIN);
     hash_token_fields(framed, token, false).finish()
 }
 
 #[must_use]
 pub fn identify_delivery_state(state: &DeliveryState) -> String {
-    let mut framed = FramedHasher::new(STATE_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(STATE_IDENTITY_DOMAIN);
     framed.text("schema", &state.schema);
     framed.text("queue-id", &state.queue_id);
     framed.text("policy-ref", &state.policy_ref);
@@ -173,7 +163,7 @@ pub fn identify_applied_operation(
     item_ref: Option<&str>,
     token_ref: Option<&str>,
 ) -> String {
-    let mut framed = FramedHasher::new(OPERATION_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(OPERATION_IDENTITY_DOMAIN);
     framed.text("request-ref", request_ref);
     framed.text("operation-kind", operation_kind);
     framed.optional_text("item-ref", item_ref);
@@ -193,7 +183,7 @@ pub struct TimerIdentityInput<'a> {
 
 #[must_use]
 pub fn identify_delivery_timer(input: TimerIdentityInput<'_>) -> String {
-    let mut framed = FramedHasher::new(TIMER_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(TIMER_IDENTITY_DOMAIN);
     framed.text("kind", input.kind.as_str());
     framed.text("item-ref", input.item_ref);
     framed.optional_text("delivery-id", input.delivery_id);
@@ -203,7 +193,10 @@ pub fn identify_delivery_timer(input: TimerIdentityInput<'_>) -> String {
     framed.finish()
 }
 
-fn hash_operation(mut framed: FramedHasher, operation: &DeliveryOperation) -> FramedHasher {
+fn hash_operation(
+    mut framed: crate::shared::FramedHasher,
+    operation: &DeliveryOperation,
+) -> crate::shared::FramedHasher {
     framed.text("operation-kind", operation.kind());
     match operation {
         DeliveryOperation::Enqueue {
@@ -233,7 +226,7 @@ fn hash_operation(mut framed: FramedHasher, operation: &DeliveryOperation) -> Fr
     framed
 }
 
-fn hash_ready(mut framed: FramedHasher, ready: &ReadyDelivery) -> FramedHasher {
+fn hash_ready(mut framed: crate::shared::FramedHasher, ready: &ReadyDelivery) -> crate::shared::FramedHasher {
     framed = hash_item(framed, &ready.item);
     framed.number("ready-eligible-at", ready.eligible_at_tick);
     framed.number("ready-cycle", u64::from(ready.cycle));
@@ -241,7 +234,7 @@ fn hash_ready(mut framed: FramedHasher, ready: &ReadyDelivery) -> FramedHasher {
     framed
 }
 
-fn hash_item(mut framed: FramedHasher, item: &DeliveryItem) -> FramedHasher {
+fn hash_item(mut framed: crate::shared::FramedHasher, item: &DeliveryItem) -> crate::shared::FramedHasher {
     framed.text("item-ref", &item.item_ref);
     framed.text("content-ref", &item.content_ref);
     framed.text("metadata-ref", &item.metadata_ref);
@@ -251,7 +244,11 @@ fn hash_item(mut framed: FramedHasher, item: &DeliveryItem) -> FramedHasher {
     framed
 }
 
-fn hash_token_fields(mut framed: FramedHasher, token: &DeliveryToken, include_token_ref: bool) -> FramedHasher {
+fn hash_token_fields(
+    mut framed: crate::shared::FramedHasher,
+    token: &DeliveryToken,
+    include_token_ref: bool,
+) -> crate::shared::FramedHasher {
     if include_token_ref {
         framed.text("token-ref", &token.token_ref);
     }
@@ -270,7 +267,7 @@ fn hash_token_fields(mut framed: FramedHasher, token: &DeliveryToken, include_to
     framed
 }
 
-fn hash_attempt(mut framed: FramedHasher, attempt: &DeliveryAttempt) -> FramedHasher {
+fn hash_attempt(mut framed: crate::shared::FramedHasher, attempt: &DeliveryAttempt) -> crate::shared::FramedHasher {
     framed.text("attempt-delivery-id", &attempt.delivery_id);
     framed.text("attempt-item-ref", &attempt.item_ref);
     framed.text("attempt-consumer-id", &attempt.consumer_id);

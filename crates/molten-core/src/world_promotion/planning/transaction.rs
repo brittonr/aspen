@@ -1,21 +1,6 @@
 use transactional_reconciliation_core::Blake3IdentityDeriver;
-use transactional_reconciliation_core::Bound;
-use transactional_reconciliation_core::CurrentFacts;
-use transactional_reconciliation_core::Generation;
-use transactional_reconciliation_core::Identity;
-use transactional_reconciliation_core::Limits;
-use transactional_reconciliation_core::OperationDraft;
-use transactional_reconciliation_core::PersistenceBinding;
-use transactional_reconciliation_core::PlanningInput;
-use transactional_reconciliation_core::Prerequisite;
-use transactional_reconciliation_core::Revision;
-use transactional_reconciliation_core::build_plan;
-use transactional_reconciliation_core::plan_publication;
-use transactional_reconciliation_core::reserve_attempt;
 
 use super::super::*;
-use super::TRANSACTION_ATTEMPT_CONTEXT;
-use super::derived_reference;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -27,8 +12,11 @@ const IDENTITY_BYTES: usize = 32;
 struct Deriver;
 
 impl Blake3IdentityDeriver for Deriver {
-    fn derive_identity(&self, framed_bytes: &[u8]) -> Result<Identity, transactional_reconciliation_core::CoreError> {
-        Identity::new(*blake3::hash(framed_bytes).as_bytes())
+    fn derive_identity(
+        &self,
+        framed_bytes: &[u8],
+    ) -> Result<transactional_reconciliation_core::Identity, transactional_reconciliation_core::CoreError> {
+        transactional_reconciliation_core::Identity::new(*blake3::hash(framed_bytes).as_bytes())
     }
 }
 
@@ -44,17 +32,19 @@ pub(super) fn transactional_plan(
     let predecessor = identity(request.expected_head.as_str())?;
     let authority = identity(request.authority.authority_ref.as_str())?;
     let prerequisites = vec![
-        Prerequisite::new(predecessor, predecessor),
-        Prerequisite::new(policy, authority),
+        transactional_reconciliation_core::Prerequisite::new(predecessor, predecessor),
+        transactional_reconciliation_core::Prerequisite::new(policy, authority),
     ];
     let drafts = transaction_drafts(request, reservations, generation)?;
-    let operation_limit = Bound::new(MAX_WORLD_PROMOTION_TRANSACTION_OPERATIONS).map_err(transaction_error)?;
-    let prerequisite_limit = Bound::new(MAX_WORLD_PROMOTION_PREREQUISITES).map_err(transaction_error)?;
-    let shared_plan = build_plan(
+    let operation_limit = transactional_reconciliation_core::Bound::new(MAX_WORLD_PROMOTION_TRANSACTION_OPERATIONS)
+        .map_err(transaction_error)?;
+    let prerequisite_limit =
+        transactional_reconciliation_core::Bound::new(MAX_WORLD_PROMOTION_PREREQUISITES).map_err(transaction_error)?;
+    let shared_plan = transactional_reconciliation_core::build_plan(
         &deriver,
-        Limits::new(operation_limit, prerequisite_limit),
-        PlanningInput::new(
-            Revision::observed(request.expected_generation),
+        transactional_reconciliation_core::Limits::new(operation_limit, prerequisite_limit),
+        transactional_reconciliation_core::PlanningInput::new(
+            transactional_reconciliation_core::Revision::observed(request.expected_generation),
             desired,
             policy,
             prerequisites.clone(),
@@ -62,23 +52,33 @@ pub(super) fn transactional_plan(
         ),
     )
     .map_err(transaction_error)?;
-    let current = CurrentFacts::new(Revision::observed(request.expected_generation), desired, policy, prerequisites);
-    let publication = plan_publication(&shared_plan, &current, desired).map_err(transaction_error)?;
+    let current = transactional_reconciliation_core::CurrentFacts::new(
+        transactional_reconciliation_core::Revision::observed(request.expected_generation),
+        desired,
+        policy,
+        prerequisites,
+    );
+    let publication = transactional_reconciliation_core::plan_publication(&shared_plan, &current, desired)
+        .map_err(transaction_error)?;
     let release_operations = transactional_release_operations(&shared_plan, reservations)?;
     let publication_operation = shared_plan.operations().first().ok_or_else(|| {
         vec![WorldPromotionIssue::TransactionalMapping(
             "shared-plan-empty".to_string(),
         )]
     })?;
-    let publication_attempt_identity = identity(&derived_reference(TRANSACTION_ATTEMPT_CONTEXT, &[
+    let publication_attempt_identity = identity(&super::derived_reference(super::TRANSACTION_ATTEMPT_CONTEXT, &[
         plan_ref.as_str(),
         request.operation_ref.as_str(),
     ])?)?;
-    let publication_reservation =
-        reserve_attempt(&shared_plan, publication_operation.idempotency_identity(), publication_attempt_identity)
-            .map_err(transaction_error)?;
+    let publication_reservation = transactional_reconciliation_core::reserve_attempt(
+        &shared_plan,
+        publication_operation.idempotency_identity(),
+        publication_attempt_identity,
+    )
+    .map_err(transaction_error)?;
     let persistence_binding =
-        PersistenceBinding::new(publication, publication_reservation, predecessor).map_err(transaction_error)?;
+        transactional_reconciliation_core::PersistenceBinding::new(publication, publication_reservation, predecessor)
+            .map_err(transaction_error)?;
     Ok(TransactionalPromotionPlan {
         shared_plan,
         publication,
@@ -90,18 +90,25 @@ pub(super) fn transactional_plan(
 
 pub(in crate::world_promotion) fn transaction_current_facts(
     plan: &WorldPromotionPlan,
-) -> Result<CurrentFacts, Vec<WorldPromotionIssue>> {
+) -> Result<transactional_reconciliation_core::CurrentFacts, Vec<WorldPromotionIssue>> {
     let desired = identity(plan.plan_ref.as_str())?;
     let policy = identity(plan.after.policy_ref.as_str())?;
     let predecessor = identity(plan.before.head.as_str())?;
     let authority = identity(plan.authority_ref.as_str())?;
-    Ok(CurrentFacts::new(Revision::observed(plan.before.generation), desired, policy, vec![
-        Prerequisite::new(predecessor, predecessor),
-        Prerequisite::new(policy, authority),
-    ]))
+    Ok(transactional_reconciliation_core::CurrentFacts::new(
+        transactional_reconciliation_core::Revision::observed(plan.before.generation),
+        desired,
+        policy,
+        vec![
+            transactional_reconciliation_core::Prerequisite::new(predecessor, predecessor),
+            transactional_reconciliation_core::Prerequisite::new(policy, authority),
+        ],
+    ))
 }
 
-pub(in crate::world_promotion) fn identity(reference: &str) -> Result<Identity, Vec<WorldPromotionIssue>> {
+pub(in crate::world_promotion) fn identity(
+    reference: &str,
+) -> Result<transactional_reconciliation_core::Identity, Vec<WorldPromotionIssue>> {
     let hex = reference
         .strip_prefix("blake3:")
         .ok_or_else(|| vec![WorldPromotionIssue::TransactionalMapping("identity-prefix".to_string())])?;
@@ -114,29 +121,29 @@ pub(in crate::world_promotion) fn identity(reference: &str) -> Result<Identity, 
         let low = hex_nibble(pair[1])?;
         bytes[index] = (high << 4) | low;
     }
-    Identity::new(bytes).map_err(transaction_error)
+    transactional_reconciliation_core::Identity::new(bytes).map_err(transaction_error)
 }
 
 fn transaction_drafts(
     request: &WorldPromotionRequest,
     reservations: &[WorldReleaseReservation],
     generation: u64,
-) -> Result<Vec<OperationDraft>, Vec<WorldPromotionIssue>> {
+) -> Result<Vec<transactional_reconciliation_core::OperationDraft>, Vec<WorldPromotionIssue>> {
     if reservations.is_empty() {
-        return Ok(vec![OperationDraft::new(
+        return Ok(vec![transactional_reconciliation_core::OperationDraft::new(
             identity(request.candidate_head.as_str())?,
             identity(request.operation_ref.as_str())?,
-            Generation::observed(generation),
-            identity(&derived_reference(TRANSACTION_SYNTHETIC_CONTEXT, &[request.policy_ref.as_str()])?)?,
+            transactional_reconciliation_core::Generation::observed(generation),
+            identity(&super::derived_reference(TRANSACTION_SYNTHETIC_CONTEXT, &[request.policy_ref.as_str()])?)?,
         )]);
     }
     reservations
         .iter()
         .map(|reservation| {
-            Ok(OperationDraft::new(
+            Ok(transactional_reconciliation_core::OperationDraft::new(
                 identity(reservation.semantic_ref.as_str())?,
                 identity(reservation.intent_ref.as_str())?,
-                Generation::observed(generation),
+                transactional_reconciliation_core::Generation::observed(generation),
                 identity(reservation.handler_ref.as_str())?,
             ))
         })
@@ -160,12 +167,13 @@ fn transactional_release_operations(
                     "release-operation-missing".to_string(),
                 )]
             })?;
-        let attempt_identity = identity(&derived_reference(TRANSACTION_ATTEMPT_CONTEXT, &[
+        let attempt_identity = identity(&super::derived_reference(super::TRANSACTION_ATTEMPT_CONTEXT, &[
             reservation.reservation_ref.as_str(),
             reservation.operation_ref.as_str(),
         ])?)?;
         let initial_attempt =
-            reserve_attempt(plan, shared.idempotency_identity(), attempt_identity).map_err(transaction_error)?;
+            transactional_reconciliation_core::reserve_attempt(plan, shared.idempotency_identity(), attempt_identity)
+                .map_err(transaction_error)?;
         operations.push(TransactionalReleaseOperation {
             reservation_ref: reservation.reservation_ref.clone(),
             shared_operation_identity: shared.idempotency_identity(),

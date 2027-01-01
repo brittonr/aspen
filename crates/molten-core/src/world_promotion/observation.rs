@@ -2,18 +2,6 @@ use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::SnapshotProfileRef;
-use crate::world_commit::WorldCommitRef;
-use crate::world_replay::WORLD_TRANSITION_TRACE_SCHEMA;
-use crate::world_replay::WorldReplayBounds;
-use crate::world_replay::WorldReplayProfile;
-use crate::world_replay::WorldReplayProfileKind;
-use crate::world_replay::WorldTransitionInput;
-use crate::world_replay::WorldTransitionInputKind;
-use crate::world_replay::WorldTransitionStep;
-use crate::world_replay::WorldTransitionTrace;
-use crate::world_replay::identify_world_transition_trace;
-use crate::world_replay::validate_world_transition_trace;
 
 const OBSERVATION_TRANSITION_POSITION: u64 = 0;
 const PLACEHOLDER_DIGEST: &str = "blake3:0000000000000000000000000000000000000000000000000000000000000000";
@@ -22,18 +10,18 @@ const PLACEHOLDER_DIGEST: &str = "blake3:000000000000000000000000000000000000000
 pub struct WorldPromotionObservationCommitRequest {
     pub reservation: WorldReleaseReservation,
     pub attempt: WorldAttemptRecord,
-    pub successor_commit: WorldCommitRef,
-    pub logical_profile_ref: SnapshotProfileRef,
+    pub successor_commit: crate::world_commit::WorldCommitRef,
+    pub logical_profile_ref: crate::world_commit::SnapshotProfileRef,
     pub observation_schema_ref: String,
     pub observation_byte_length: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPromotionObservationCommitPlan {
-    pub parent_commit: WorldCommitRef,
-    pub successor_commit: WorldCommitRef,
+    pub parent_commit: crate::world_commit::WorldCommitRef,
+    pub successor_commit: crate::world_commit::WorldCommitRef,
     pub observation_ref: WorldReleaseObservationRef,
-    pub trace: WorldTransitionTrace,
+    pub trace: crate::world_replay::WorldTransitionTrace,
     pub mutates_promoted_commit: bool,
     pub grants_dispatch_authority: bool,
     pub external_completion_proven: bool,
@@ -104,23 +92,25 @@ const fn reservation_can_record_observation(state: WorldReleaseState) -> bool {
 fn build_observation_trace(
     request: &WorldPromotionObservationCommitRequest,
     observation_ref: &WorldReleaseObservationRef,
-) -> Result<WorldTransitionTrace, Vec<WorldPromotionIssue>> {
-    let profile = WorldReplayProfile {
-        kind: WorldReplayProfileKind::Logical,
+) -> Result<crate::world_replay::WorldTransitionTrace, Vec<WorldPromotionIssue>> {
+    let profile = crate::world_replay::WorldReplayProfile {
+        kind: crate::world_replay::WorldReplayProfileKind::Logical,
         profile_ref: request.logical_profile_ref.clone(),
         cohort_ref: None,
         snapshot_descriptor_ref: None,
     };
-    let mut trace = WorldTransitionTrace {
-        schema: WORLD_TRANSITION_TRACE_SCHEMA.to_string(),
+    let mut trace = crate::world_replay::WorldTransitionTrace {
+        schema: crate::world_replay::WORLD_TRANSITION_TRACE_SCHEMA.to_string(),
         trace_ref: PLACEHOLDER_DIGEST.to_string(),
         initial_commit: request.reservation.candidate_head.clone(),
         profile: profile.clone(),
         steps: vec![observation_step(request, observation_ref, profile.profile_ref)],
     };
-    trace.trace_ref =
-        identify_world_transition_trace(&trace).map_err(|_| vec![WorldPromotionIssue::ObservationTraceInvalid])?;
-    if !validate_world_transition_trace(&trace, &WorldReplayBounds::default()).is_empty() {
+    trace.trace_ref = crate::world_replay::identify_world_transition_trace(&trace)
+        .map_err(|_| vec![WorldPromotionIssue::ObservationTraceInvalid])?;
+    if !crate::world_replay::validate_world_transition_trace(&trace, &crate::world_replay::WorldReplayBounds::default())
+        .is_empty()
+    {
         return Err(vec![WorldPromotionIssue::ObservationTraceInvalid]);
     }
     Ok(trace)
@@ -129,13 +119,13 @@ fn build_observation_trace(
 fn observation_step(
     request: &WorldPromotionObservationCommitRequest,
     observation_ref: &WorldReleaseObservationRef,
-    profile_ref: SnapshotProfileRef,
-) -> WorldTransitionStep {
-    WorldTransitionStep {
+    profile_ref: crate::world_commit::SnapshotProfileRef,
+) -> crate::world_replay::WorldTransitionStep {
+    crate::world_replay::WorldTransitionStep {
         position: OBSERVATION_TRANSITION_POSITION,
         expected_parent: request.reservation.candidate_head.clone(),
-        input: WorldTransitionInput {
-            kind: WorldTransitionInputKind::RecordedEffect,
+        input: crate::world_replay::WorldTransitionInput {
+            kind: crate::world_replay::WorldTransitionInputKind::RecordedEffect,
             input_ref: observation_ref.as_str().to_string(),
             schema_ref: request.observation_schema_ref.clone(),
             byte_length: request.observation_byte_length,

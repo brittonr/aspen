@@ -1,9 +1,4 @@
-use alloc::collections::BTreeSet;
-
 use super::super::*;
-use super::sorted_issues;
-use super::valid_reference;
-use super::valid_revision;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -25,13 +20,13 @@ pub fn validate_world_benchmark_profile(
     if profile.schema != WORLD_BENCHMARK_PROFILE_SCHEMA {
         issues.push(WorldBenchmarkIssue::SchemaMismatch);
     }
-    if !valid_reference(&profile.profile_ref) {
+    if !super::valid_reference(&profile.profile_ref) {
         issues.push(WorldBenchmarkIssue::InvalidReference("profile_ref"));
     }
-    if !valid_reference(&profile.dataset_ref) {
+    if !super::valid_reference(&profile.dataset_ref) {
         issues.push(WorldBenchmarkIssue::InvalidReference("dataset_ref"));
     }
-    if !valid_revision(&profile.source_revision) {
+    if !super::valid_revision(&profile.source_revision) {
         issues.push(WorldBenchmarkIssue::InvalidRevision);
     } else if profile.source_revision != current_source_revision {
         issues.push(WorldBenchmarkIssue::StaleRevision);
@@ -46,7 +41,7 @@ pub fn validate_world_benchmark_profile(
     if profile.hardware_cohort.is_empty() || profile.hardware_cohort.len() > MAX_WORLD_BENCHMARK_TEXT_BYTES {
         issues.push(WorldBenchmarkIssue::InvalidHardwareCohort);
     }
-    sorted_issues(issues)
+    super::sorted_issues(issues)
 }
 
 pub fn validate_world_benchmark_dataset(
@@ -83,7 +78,7 @@ pub fn validate_world_benchmark_dataset(
     if dataset.page_count.checked_mul(dataset.page_size_bytes).is_none() {
         issues.push(WorldBenchmarkIssue::DatasetBoundsExceeded("page_bytes_overflow"));
     }
-    sorted_issues(issues)
+    super::sorted_issues(issues)
 }
 
 fn validate_operations(profile: &WorldBenchmarkProfile) -> Vec<WorldBenchmarkIssue> {
@@ -99,7 +94,7 @@ fn validate_operations(profile: &WorldBenchmarkProfile) -> Vec<WorldBenchmarkIss
     }
     let bounded_operations =
         profile.operations.iter().take(MAX_WORLD_BENCHMARK_OPERATIONS).copied().collect::<Vec<_>>();
-    let unique = bounded_operations.iter().copied().collect::<BTreeSet<_>>();
+    let unique = bounded_operations.iter().copied().collect::<alloc::collections::BTreeSet<_>>();
     if unique.len() != bounded_operations.len() {
         issues.push(WorldBenchmarkIssue::OperationLimitExceeded);
     }
@@ -123,7 +118,7 @@ fn validate_adapters(profile: &WorldBenchmarkProfile) -> Vec<WorldBenchmarkIssue
     if profile.adapters.len() > MAX_WORLD_BENCHMARK_ADAPTERS {
         issues.push(WorldBenchmarkIssue::AdapterLimitExceeded);
     }
-    let mut unique = BTreeSet::new();
+    let mut unique = alloc::collections::BTreeSet::new();
     for adapter in profile.adapters.iter().take(MAX_WORLD_BENCHMARK_ADAPTERS) {
         if adapter.is_empty() || adapter.len() > MAX_WORLD_BENCHMARK_TEXT_BYTES {
             issues.push(WorldBenchmarkIssue::InvalidAdapter(adapter.clone()));
@@ -165,7 +160,7 @@ fn validate_thresholds(profile: &WorldBenchmarkProfile) -> Vec<WorldBenchmarkIss
     if profile.thresholds.len() > MAX_WORLD_BENCHMARK_THRESHOLDS {
         issues.push(WorldBenchmarkIssue::ThresholdLimitExceeded);
     }
-    let mut names = BTreeSet::new();
+    let mut names = alloc::collections::BTreeSet::new();
     for threshold in profile.thresholds.iter().take(MAX_WORLD_BENCHMARK_THRESHOLDS) {
         if threshold.name.is_empty() || threshold.name.len() > MAX_WORLD_BENCHMARK_TEXT_BYTES {
             issues.push(WorldBenchmarkIssue::InvalidThreshold(threshold.name.clone()));

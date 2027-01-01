@@ -1,5 +1,3 @@
-use artifact_binding_core::RetirementClassification;
-
 use super::super::*;
 use super::support::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -30,7 +28,7 @@ fn complete_retention_inventory_reports_binding_reachability_without_delete_auth
     })
     .expect("world retention report");
     assert!(report.reference_index_complete);
-    assert_eq!(report.shared_classification, RetirementClassification::Live);
+    assert_eq!(report.shared_classification, artifact_binding_core::RetirementClassification::Live);
     assert!(report.retained_refs.contains(&projection.requested.as_str().to_string()));
     assert!(report.observation_only);
     assert!(!report.retention_authorized);
@@ -69,6 +67,6 @@ fn stale_remote_state_and_missing_classes_keep_retention_incomplete() {
     assert!(!report.reference_index_complete);
     assert!(report.missing_classes.contains(&WorldRetentionClass::ActiveExecution));
     assert_eq!(report.unresolved_remote, vec![lease_ref]);
-    assert_ne!(report.shared_classification, RetirementClassification::Retired);
+    assert_ne!(report.shared_classification, artifact_binding_core::RetirementClassification::Retired);
     assert!(!report.deletion_authorized);
 }

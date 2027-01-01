@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -9,10 +7,6 @@ mod blocker;
 mod digest;
 mod order;
 
-use blocker::plan_operations;
-use digest::validate_ref;
-use order::order_operations;
-
 // r[impl molten.world_operator.plan]
 pub fn plan_world_workflow(request: &WorldWorkflowRequest) -> Result<WorldWorkflowPlan, Vec<WorldWorkflowIssue>> {
     let mut issues = validate_world_workflow_request(request);
@@ -21,8 +15,8 @@ pub fn plan_world_workflow(request: &WorldWorkflowRequest) -> Result<WorldWorkfl
         issues.dedup();
         return Err(issues);
     }
-    let ordered = order_operations(request)?;
-    let operations = plan_operations(request, ordered);
+    let ordered = order::order_operations(request)?;
+    let operations = blocker::plan_operations(request, ordered);
     let first_blocker = operations.iter().find_map(|operation| operation.blocker.clone());
     let plan_ref =
         identify_world_workflow_plan(request, &operations, first_blocker.as_ref()).map_err(|issue| vec![issue])?;
@@ -132,9 +126,9 @@ fn validate_request_shape(request: &WorldWorkflowRequest, issues: &mut Vec<World
     if request.schema != WORLD_WORKFLOW_REQUEST_SCHEMA {
         issues.push(WorldWorkflowIssue::InvalidSchema);
     }
-    validate_ref(&request.request_ref, "request", issues);
-    validate_ref(&request.authority_observation_ref, "authority-observation", issues);
-    validate_ref(&request.limits.limits_ref, "limits", issues);
+    digest::validate_ref(&request.request_ref, "request", issues);
+    digest::validate_ref(&request.authority_observation_ref, "authority-observation", issues);
+    digest::validate_ref(&request.limits.limits_ref, "limits", issues);
 }
 
 #[cfg_attr(
@@ -176,10 +170,10 @@ fn validate_limits(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflo
     )
 )]
 fn validate_profiles(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
-    let mut profile_refs = BTreeSet::new();
+    let mut profile_refs = alloc::collections::BTreeSet::new();
     for profile in &request.profiles {
-        validate_ref(&profile.profile_ref, "profile", issues);
-        validate_ref(&profile.status_ref, "profile-status", issues);
+        digest::validate_ref(&profile.profile_ref, "profile", issues);
+        digest::validate_ref(&profile.status_ref, "profile-status", issues);
         if !profile_refs.insert(profile.profile_ref.clone()) {
             issues.push(WorldWorkflowIssue::DuplicateProfile(profile.profile_ref.clone()));
         }
@@ -194,10 +188,10 @@ fn validate_profiles(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkf
     )
 )]
 fn validate_observations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWorkflowIssue>) {
-    let mut observation_keys = BTreeSet::new();
+    let mut observation_keys = alloc::collections::BTreeSet::new();
     for observation in &request.observations {
-        validate_ref(&observation.observation_ref, "observation", issues);
-        validate_ref(&observation.subject_ref, "observation-subject", issues);
+        digest::validate_ref(&observation.observation_ref, "observation", issues);
+        digest::validate_ref(&observation.subject_ref, "observation-subject", issues);
         let key = (observation.kind, observation.subject_ref.clone());
         if !observation_keys.insert(key) {
             issues.push(WorldWorkflowIssue::DuplicateObservation(observation.observation_ref.clone()));
@@ -217,8 +211,11 @@ fn validate_operations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWor
         issues.push(WorldWorkflowIssue::EmptyOperations);
         return;
     }
-    let operation_ids =
-        request.operations.iter().map(|operation| operation.operation_id.clone()).collect::<BTreeSet<_>>();
+    let operation_ids = request
+        .operations
+        .iter()
+        .map(|operation| operation.operation_id.clone())
+        .collect::<alloc::collections::BTreeSet<_>>();
     validate_duplicate_operations(request, &operation_ids, issues);
     for operation in &request.operations {
         validate_operation(request, operation, &operation_ids, issues);
@@ -234,13 +231,13 @@ fn validate_operations(request: &WorldWorkflowRequest, issues: &mut Vec<WorldWor
 )]
 fn validate_duplicate_operations(
     request: &WorldWorkflowRequest,
-    operation_ids: &BTreeSet<String>,
+    operation_ids: &alloc::collections::BTreeSet<String>,
     issues: &mut Vec<WorldWorkflowIssue>,
 ) {
     if operation_ids.len() == request.operations.len() {
         return;
     }
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     for operation in &request.operations {
         if !seen.insert(operation.operation_id.clone()) {
             issues.push(WorldWorkflowIssue::DuplicateOperation(operation.operation_id.clone()));
@@ -258,18 +255,18 @@ fn validate_duplicate_operations(
 fn validate_operation(
     request: &WorldWorkflowRequest,
     operation: &WorldOperationRequest,
-    operation_ids: &BTreeSet<String>,
+    operation_ids: &alloc::collections::BTreeSet<String>,
     issues: &mut Vec<WorldWorkflowIssue>,
 ) {
-    validate_ref(&operation.operation_id, "operation", issues);
-    validate_ref(&operation.subject_ref, "operation-subject", issues);
-    validate_ref(&operation.profile_ref, "operation-profile", issues);
+    digest::validate_ref(&operation.operation_id, "operation", issues);
+    digest::validate_ref(&operation.subject_ref, "operation-subject", issues);
+    digest::validate_ref(&operation.profile_ref, "operation-profile", issues);
     if operation.dependencies.len() > request.limits.max_dependencies_per_operation {
         issues.push(WorldWorkflowIssue::OperationLimitExceeded);
     }
-    let mut dependencies = BTreeSet::new();
+    let mut dependencies = alloc::collections::BTreeSet::new();
     for dependency in &operation.dependencies {
-        validate_ref(dependency, "operation-dependency", issues);
+        digest::validate_ref(dependency, "operation-dependency", issues);
         if !dependencies.insert(dependency.clone()) {
             issues.push(WorldWorkflowIssue::DuplicateDependency(dependency.clone()));
         }

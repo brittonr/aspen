@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -19,7 +17,7 @@ pub(super) fn validate_state_collections(
     if exceeds_bound(state.dead_letter.len(), policy.dead_letter_capacity) {
         issues.push(DeliveryIssue::DeadLetterCapacityExceeded);
     }
-    let mut item_refs = BTreeSet::new();
+    let mut item_refs = alloc::collections::BTreeSet::new();
     for (key, ready) in &state.ready {
         validate_item_key(key, &ready.item, policy, &mut item_refs, issues);
     }
@@ -67,7 +65,7 @@ fn validate_item_key(
     key: &str,
     item: &DeliveryItem,
     policy: &DeliveryPolicy,
-    item_refs: &mut BTreeSet<String>,
+    item_refs: &mut alloc::collections::BTreeSet<String>,
     issues: &mut Vec<DeliveryIssue>,
 ) {
     if key != item.item_ref

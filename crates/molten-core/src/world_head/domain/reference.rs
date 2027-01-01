@@ -1,4 +1,3 @@
-use super::MAX_WORLD_BRANCH_ID_BYTES;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -93,7 +92,7 @@ fn validate_branch_id(value: &str) -> Result<(), WorldHeadReferenceError> {
     if value.is_empty() {
         return Err(WorldHeadReferenceError::Empty);
     }
-    if value.len() > MAX_WORLD_BRANCH_ID_BYTES {
+    if value.len() > super::MAX_WORLD_BRANCH_ID_BYTES {
         return Err(WorldHeadReferenceError::TooLong);
     }
     if value.starts_with('/')

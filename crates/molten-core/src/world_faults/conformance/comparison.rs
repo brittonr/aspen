@@ -1,5 +1,3 @@
-use alloc::collections::BTreeMap;
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -7,8 +5,8 @@ use crate::no_std_prelude::*;
 
 pub(super) fn observations_by_case(
     observations: &[WorldOperationObservation],
-) -> BTreeMap<String, &WorldOperationObservation> {
-    let mut by_case = BTreeMap::new();
+) -> alloc::collections::BTreeMap<String, &WorldOperationObservation> {
+    let mut by_case = alloc::collections::BTreeMap::new();
     for observation in observations {
         by_case.entry(observation.case_id.clone()).or_insert(observation);
     }

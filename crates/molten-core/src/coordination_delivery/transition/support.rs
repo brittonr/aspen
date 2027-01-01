@@ -106,21 +106,21 @@ pub(super) fn visibility_deadline(input: &DeliveryTransitionInput<'_>) -> Result
 pub(super) fn retry_deadline(input: &DeliveryTransitionInput<'_>, token: &DeliveryToken) -> Result<u64, DeliveryIssue> {
     let now = logical_time(input);
     let retry_index = token.attempt.saturating_sub(1);
-    let plan = plan_retry(input.time_profile, crate::fabric_time::RetryInput {
+    let plan = crate::fabric_time::plan_retry(input.time_profile, crate::fabric_time::RetryInput {
         active_generation: input.request.service_generation,
         subject_id: &token.item_ref,
         generation: input.request.service_generation,
         now: &now,
         attempt: retry_index,
-        policy: RetryPolicy {
+        policy: crate::fabric_time::RetryPolicy {
             maximum_attempts: input.policy.maximum_attempts,
             base_delay_ticks: input.policy.retry_base_delay_ticks,
             maximum_delay_ticks: input.policy.retry_maximum_delay_ticks,
             backoff: match input.policy.retry_backoff {
-                DeliveryBackoff::Fixed => RetryBackoff::Fixed,
-                DeliveryBackoff::Exponential => RetryBackoff::Exponential,
+                DeliveryBackoff::Fixed => crate::fabric_time::RetryBackoff::Fixed,
+                DeliveryBackoff::Exponential => crate::fabric_time::RetryBackoff::Exponential,
             },
-            jitter: RetryJitter::None,
+            jitter: crate::fabric_time::RetryJitter::None,
         },
         entropy_jitter_ticks: None,
     })
@@ -129,22 +129,22 @@ pub(super) fn retry_deadline(input: &DeliveryTransitionInput<'_>, token: &Delive
 }
 
 fn add_logical_duration(input: &DeliveryTransitionInput<'_>, start: u64, ticks: u64) -> Result<u64, DeliveryIssue> {
-    let start = TimeValue::Logical(LogicalEventTime {
+    let start = crate::fabric_time::TimeValue::Logical(crate::fabric_time::LogicalEventTime {
         profile_ref: input.request.time_profile_ref.clone(),
         position: start,
     });
-    let duration = CheckedDuration {
+    let duration = crate::fabric_time::CheckedDuration {
         profile_ref: input.request.time_profile_ref.clone(),
-        domain: TimeDomain::Logical,
+        domain: crate::fabric_time::TimeDomain::Logical,
         ticks,
     };
-    checked_add_duration(input.time_profile, &start, &duration)
+    crate::fabric_time::checked_add_duration(input.time_profile, &start, &duration)
         .map(|value| value.ticks())
         .map_err(|_| DeliveryIssue::ArithmeticOverflow)
 }
 
-fn logical_time(input: &DeliveryTransitionInput<'_>) -> TimeValue {
-    TimeValue::Logical(LogicalEventTime {
+fn logical_time(input: &DeliveryTransitionInput<'_>) -> crate::fabric_time::TimeValue {
+    crate::fabric_time::TimeValue::Logical(crate::fabric_time::LogicalEventTime {
         profile_ref: input.request.time_profile_ref.clone(),
         position: input.request.logical_tick,
     })

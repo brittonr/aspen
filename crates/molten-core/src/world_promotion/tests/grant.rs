@@ -1,48 +1,42 @@
 use super::super::*;
-use super::operator::EXPIRES_AT;
-use super::operator::attempt_ref;
-use super::operator::deny_target;
-use super::operator::grant;
-use super::operator::predecessor_live;
-use super::operator::promote_facts;
-use super::operator::promoted_live;
-use super::operator::transaction_facts;
-use super::promotion_request;
-use super::reference;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
 
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]
 #[test]
 fn deny_or_abandon_grant_cannot_authorize_promotion() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
-    let live = predecessor_live(&plan);
-    assert_eq!(validate_promotion_transaction(&plan, &promote_facts(&plan), &live), Ok(()));
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
+    let live = super::operator::predecessor_live(&plan);
+    assert_eq!(validate_promotion_transaction(&plan, &super::operator::promote_facts(&plan), &live), Ok(()));
     let reservation_ref = plan.reservations[0].reservation_ref.clone();
     for target in [
-        deny_target(&plan),
+        super::operator::deny_target(&plan),
         WorldPromotionGrantTarget::PlanRetry {
             reservation_ref: reservation_ref.clone(),
-            attempt_ref: attempt_ref("attempt"),
+            attempt_ref: super::operator::attempt_ref("attempt"),
         },
         WorldPromotionGrantTarget::AbandonUncertain {
             reservation_ref: reservation_ref.clone(),
-            attempt_ref: attempt_ref("attempt"),
+            attempt_ref: super::operator::attempt_ref("attempt"),
         },
     ] {
         // Issued at the promotion's predecessor generation, so only the action differs.
-        let facts = transaction_facts(&plan, grant(&plan, plan.before.generation, target));
+        let facts =
+            super::operator::transaction_facts(&plan, super::operator::grant(&plan, plan.before.generation, target));
         assert_eq!(
             validate_promotion_transaction(&plan, &facts, &live),
             Err(vec![WorldPromotionIssue::AuthorityActionMismatch])
         );
     }
     let other_candidate = WorldPromotionGrantTarget::Promote {
-        candidate_head: WorldCommitRef::new(reference("other-candidate")).expect("candidate"),
+        candidate_head: crate::world_commit::WorldCommitRef::new(super::reference("other-candidate"))
+            .expect("candidate"),
     };
-    let facts = transaction_facts(&plan, grant(&plan, plan.before.generation, other_candidate));
+    let facts = super::operator::transaction_facts(
+        &plan,
+        super::operator::grant(&plan, plan.before.generation, other_candidate),
+    );
     assert_eq!(
         validate_promotion_transaction(&plan, &facts, &live),
         Err(vec![WorldPromotionIssue::AuthorityTargetMismatch])
@@ -53,24 +47,28 @@ fn deny_or_abandon_grant_cannot_authorize_promotion() {
 // r[verify molten.world_commit.promotion_atomic_dispatch_and_readback]
 #[test]
 fn promotion_grant_is_denied_when_expired_consumed_or_the_live_head_moved() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
-    let mut expired = promote_facts(&plan);
-    expired.observed_unix_seconds = EXPIRES_AT;
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
+    let mut expired = super::operator::promote_facts(&plan);
+    expired.observed_unix_seconds = super::operator::EXPIRES_AT;
     assert_eq!(
-        validate_promotion_transaction(&plan, &expired, &predecessor_live(&plan)),
+        validate_promotion_transaction(&plan, &expired, &super::operator::predecessor_live(&plan)),
         Err(vec![WorldPromotionIssue::AuthorityExpired])
     );
     let consumed = WorldPromotionLiveFacts {
         grant_nonce_consumed: true,
-        ..predecessor_live(&plan)
+        ..super::operator::predecessor_live(&plan)
     };
     assert_eq!(
-        validate_promotion_transaction(&plan, &promote_facts(&plan), &consumed),
+        validate_promotion_transaction(&plan, &super::operator::promote_facts(&plan), &consumed),
         Err(vec![WorldPromotionIssue::AuthorityNonceConsumed])
     );
     // The live head read inside the write transaction, not an earlier observation, decides.
     assert_eq!(
-        validate_promotion_transaction(&plan, &promote_facts(&plan), &promoted_live(&plan)),
+        validate_promotion_transaction(
+            &plan,
+            &super::operator::promote_facts(&plan),
+            &super::operator::promoted_live(&plan)
+        ),
         Err(vec![WorldPromotionIssue::AuthorityGenerationMismatch])
     );
 }
@@ -78,7 +76,7 @@ fn promotion_grant_is_denied_when_expired_consumed_or_the_live_head_moved() {
 // r[verify molten.world_promotion.transaction]
 #[test]
 fn intent_material_must_match_every_plan_intent_exactly() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
     let mut reversed = plan.intents.clone();
     reversed.reverse();
     assert!(intent_material_matches(&plan, &reversed));
@@ -87,17 +85,17 @@ fn intent_material_must_match_every_plan_intent_exactly() {
     let duplicated = vec![plan.intents[0].clone(), plan.intents[0].clone()];
     assert!(!intent_material_matches(&plan, &duplicated));
     let mut other_adapter = plan.intents.clone();
-    other_adapter[0].adapter_ref = WorldPromotionAdapterRef::new(reference("other-adapter")).expect("adapter");
+    other_adapter[0].adapter_ref = WorldPromotionAdapterRef::new(super::reference("other-adapter")).expect("adapter");
     assert!(!intent_material_matches(&plan, &other_adapter));
 }
 
 // r[verify molten.world_promotion.transaction]
 #[test]
 fn unavailable_intent_material_denies_the_transaction() {
-    let plan = plan_world_promotion(&promotion_request()).expect("plan");
-    let live = predecessor_live(&plan);
-    assert_eq!(validate_promotion_transaction(&plan, &promote_facts(&plan), &live), Ok(()));
-    let mut facts = promote_facts(&plan);
+    let plan = plan_world_promotion(&super::promotion_request()).expect("plan");
+    let live = super::operator::predecessor_live(&plan);
+    assert_eq!(validate_promotion_transaction(&plan, &super::operator::promote_facts(&plan), &live), Ok(()));
+    let mut facts = super::operator::promote_facts(&plan);
     facts.intent_material_available = false;
     assert_eq!(
         validate_promotion_transaction(&plan, &facts, &live),

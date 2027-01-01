@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -101,7 +98,10 @@ pub fn plan_edits_reference(
 }
 
 fn edited_entries(prior: &[SemanticEntry], edits: &[MapEdit]) -> Result<Vec<SemanticEntry>, Vec<ProllyIssue>> {
-    let mut entries = prior.iter().map(|entry| (entry.key.clone(), entry.value.clone())).collect::<BTreeMap<_, _>>();
+    let mut entries = prior
+        .iter()
+        .map(|entry| (entry.key.clone(), entry.value.clone()))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     for edit in edits {
         apply_edit(&mut entries, edit)?;
     }
@@ -133,8 +133,13 @@ fn edit_plan(input: EditPlanInput<'_>) -> Result<EditPlan, Vec<ProllyIssue>> {
         strategy,
         leaves_encoded,
     } = input;
-    let prior_refs = prior.closure.iter().map(NodeRef::as_str).collect::<BTreeSet<_>>();
-    let next_refs = next.snapshot.blocks.iter().map(|block| block.node_ref.as_str()).collect::<BTreeSet<_>>();
+    let prior_refs = prior.closure.iter().map(NodeRef::as_str).collect::<alloc::collections::BTreeSet<_>>();
+    let next_refs = next
+        .snapshot
+        .blocks
+        .iter()
+        .map(|block| block.node_ref.as_str())
+        .collect::<alloc::collections::BTreeSet<_>>();
     let reused_block_count = u32::try_from(prior_refs.intersection(&next_refs).count())
         .map_err(|_| vec![ProllyIssue::GraphLimitExceeded])?;
     let staged_blocks = next
@@ -185,7 +190,10 @@ pub fn benchmark_map(
     })
 }
 
-fn apply_edit(entries: &mut BTreeMap<Vec<u8>, Vec<u8>>, edit: &MapEdit) -> Result<(), Vec<ProllyIssue>> {
+fn apply_edit(
+    entries: &mut alloc::collections::BTreeMap<Vec<u8>, Vec<u8>>,
+    edit: &MapEdit,
+) -> Result<(), Vec<ProllyIssue>> {
     match edit {
         MapEdit::Insert(entry) => {
             if entries.contains_key(&entry.key) {

@@ -68,7 +68,8 @@ fn only_complete_current_local_windows_can_satisfy_local_readiness() {
     window.binding = adapter.binding.clone();
     for (index, mapping) in adapter.mappings.iter_mut().enumerate() {
         mapping.descriptor.profile_ref = reference(1);
-        mapping.descriptor.descriptor_ref = reference(index as u8 + 10);
+        mapping.descriptor.descriptor_ref =
+            reference(u8::try_from(index).expect("mapping index fits in u8").saturating_add(10));
     }
     let profile = profile();
     let context = context();

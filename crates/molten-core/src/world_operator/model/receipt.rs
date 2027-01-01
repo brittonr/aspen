@@ -1,6 +1,3 @@
-use super::WorldComponentOwner;
-use super::WorldOperationKind;
-use super::WorldWorkflowBlocker;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -50,8 +47,8 @@ impl WorldComponentCompletionState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReceiptLink {
     pub operation_id: String,
-    pub kind: WorldOperationKind,
-    pub owner: WorldComponentOwner,
+    pub kind: super::WorldOperationKind,
+    pub owner: super::WorldComponentOwner,
     pub role: WorldReceiptRole,
     pub component_ref: String,
     pub state: WorldComponentCompletionState,
@@ -89,7 +86,7 @@ pub struct WorldWorkflowReceipt {
     pub plan_ref: String,
     pub links: Vec<WorldReceiptLink>,
     pub completion: WorldWorkflowCompletionState,
-    pub first_blocker: Option<WorldWorkflowBlocker>,
+    pub first_blocker: Option<super::WorldWorkflowBlocker>,
     pub non_claims: Vec<String>,
 }
 
@@ -101,6 +98,6 @@ pub struct WorldWorkflowSummary {
     pub completion: WorldWorkflowCompletionState,
     pub operation_count: usize,
     pub linked_receipt_count: usize,
-    pub first_blocker: Option<WorldWorkflowBlocker>,
+    pub first_blocker: Option<super::WorldWorkflowBlocker>,
     pub non_claims: Vec<String>,
 }

@@ -1,1 +1,1 @@
-pub(super) use crate::shared::FramedHasher;
+//! Canonical framing helpers live in `crate::shared::FramedHasher`.

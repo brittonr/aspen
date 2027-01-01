@@ -1,24 +1,17 @@
-use super::capsule::WorldReplayCapsule;
-use super::capsule::WorldReplayClosureRequirement;
-use super::capsule::WorldReplayCommitClosure;
-use super::trace::WorldReplayBounds;
-use super::trace::WorldReplayProfile;
-use super::trace::WorldTransitionTrace;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_replay::WorldReplayObservationBoundary;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayPlanRequest {
-    pub trace: WorldTransitionTrace,
-    pub capsule: WorldReplayCapsule,
-    pub commits: Vec<WorldReplayCommitClosure>,
-    pub additional_requirements: Vec<WorldReplayClosureRequirement>,
+    pub trace: super::trace::WorldTransitionTrace,
+    pub capsule: super::capsule::WorldReplayCapsule,
+    pub commits: Vec<super::capsule::WorldReplayCommitClosure>,
+    pub additional_requirements: Vec<super::capsule::WorldReplayClosureRequirement>,
     pub supported_profile_refs: Vec<String>,
-    pub bounds: WorldReplayBounds,
+    pub bounds: super::trace::WorldReplayBounds,
     /// The source inventory, observation ledger, and detached diagnostics.
-    pub boundary: WorldReplayObservationBoundary,
+    pub boundary: crate::world_replay::WorldReplayObservationBoundary,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -64,7 +57,7 @@ pub struct WorldReplayPlan {
     pub plan_ref: String,
     pub trace_ref: String,
     pub capsule_ref: String,
-    pub profile: WorldReplayProfile,
+    pub profile: super::trace::WorldReplayProfile,
     /// The admitted source inventory and observation ledger.
     pub inventory_ref: String,
     pub ledger_ref: String,

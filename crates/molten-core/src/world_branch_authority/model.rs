@@ -1,6 +1,3 @@
-use alloc::collections::BTreeSet;
-
-use super::promotion::WorldBranchPromotionReservationAdmission;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -137,7 +134,7 @@ pub enum WorldBranchAuthorityDiagnostic {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NormalizedCapabilityScope {
     resource: String,
-    abilities: BTreeSet<String>,
+    abilities: alloc::collections::BTreeSet<String>,
     limit: Option<u64>,
 }
 
@@ -148,7 +145,7 @@ impl NormalizedCapabilityScope {
         limit: Option<u64>,
     ) -> Result<Self, WorldBranchAuthorityDiagnostic> {
         let resource = resource.into();
-        let abilities = abilities.into_iter().collect::<BTreeSet<_>>();
+        let abilities = abilities.into_iter().collect::<alloc::collections::BTreeSet<_>>();
         if !valid_normalized_text(&resource)
             || abilities.is_empty()
             || abilities.len() > MAXIMUM_SCOPE_ABILITIES
@@ -167,7 +164,7 @@ impl NormalizedCapabilityScope {
         &self.resource
     }
 
-    pub const fn abilities(&self) -> &BTreeSet<String> {
+    pub const fn abilities(&self) -> &alloc::collections::BTreeSet<String> {
         &self.abilities
     }
 
@@ -254,7 +251,7 @@ pub struct WorldBranchRealizationObservation {
     pub simulation_adapter_ref: Option<String>,
     pub simulation_adapter_deterministic: bool,
     pub release_reservation_ref: Option<String>,
-    pub promotion_admission: Option<WorldBranchPromotionReservationAdmission>,
+    pub promotion_admission: Option<super::promotion::WorldBranchPromotionReservationAdmission>,
     pub bearer_material_present: bool,
     pub receipt_claims_authority: bool,
 }

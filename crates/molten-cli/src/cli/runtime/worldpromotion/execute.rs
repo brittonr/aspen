@@ -1,15 +1,10 @@
-use std::path::Path;
-
-use molten::failures::Failure;
-use molten::failures::Result;
-
 pub(super) fn promote(
-    state_root: &Path,
-    request_path: &Path,
-    authority_path: &Path,
-    closure_path: &Path,
+    state_root: &std::path::Path,
+    request_path: &std::path::Path,
+    authority_path: &std::path::Path,
+    closure_path: &std::path::Path,
     trusted_signer: &str,
-) -> Result<()> {
+) -> molten::failures::Result<()> {
     let request = super::read_request(request_path)?;
     let branch_id = request.branch_id.as_str().to_string();
     let mut current = molten::world_promotion::read_observed_current(molten::world_promotion::ObservedCurrentInput {
@@ -23,7 +18,9 @@ pub(super) fn promote(
     let mut request = request;
     let grant = &current.grant;
     if request.authority.authority_ref != grant.authority_ref || request.authority.policy_ref != grant.policy_ref {
-        return Err(Failure::invalid_harness("promotion request authority does not match the signed authority grant"));
+        return Err(molten::failures::Failure::invalid_harness(
+            "promotion request authority does not match the signed authority grant",
+        ));
     }
     request.authority.authority_ref = grant.authority_ref.clone();
     request.authority.policy_ref = grant.policy_ref.clone();

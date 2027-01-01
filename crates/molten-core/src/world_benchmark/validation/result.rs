@@ -1,9 +1,4 @@
-use alloc::collections::BTreeSet;
-
 use super::super::*;
-use super::metric_name;
-use super::sorted_issues;
-use super::valid_reference;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -38,10 +33,10 @@ pub fn validate_world_benchmark_preparation(
     if plan.preparation == WorldBenchmarkPreparation::Cold && observation.prior_objects_available {
         issues.push(WorldBenchmarkIssue::HiddenPrepopulation);
     }
-    if !valid_reference(&observation.preparation_ref) {
+    if !super::valid_reference(&observation.preparation_ref) {
         issues.push(WorldBenchmarkIssue::InvalidReference("preparation_ref"));
     }
-    sorted_issues(issues)
+    super::sorted_issues(issues)
 }
 
 pub fn validate_world_benchmark_result(
@@ -64,7 +59,7 @@ pub fn validate_world_benchmark_result(
     }
     issues.extend(validate_resources(&plan.bounds, result));
     issues.extend(validate_snapshot(plan, result));
-    sorted_issues(issues)
+    super::sorted_issues(issues)
 }
 
 fn validate_metrics(bounds: &WorldBenchmarkBounds, result: &WorldBenchmarkResult) -> Vec<WorldBenchmarkIssue> {
@@ -72,19 +67,19 @@ fn validate_metrics(bounds: &WorldBenchmarkBounds, result: &WorldBenchmarkResult
         return vec![WorldBenchmarkIssue::ResultLimitExceeded];
     }
     let mut issues = Vec::with_capacity(MAX_METRIC_ISSUES);
-    let mut present = BTreeSet::new();
+    let mut present = alloc::collections::BTreeSet::new();
     for metric in &result.metrics {
         if !present.insert(metric.kind) {
-            issues.push(WorldBenchmarkIssue::DuplicateMetric(metric_name(metric.kind)));
+            issues.push(WorldBenchmarkIssue::DuplicateMetric(super::metric_name(metric.kind)));
         }
         let maximum = metric_bound(bounds, metric.kind);
         if metric.value > maximum {
-            issues.push(WorldBenchmarkIssue::MetricBoundExceeded(metric_name(metric.kind)));
+            issues.push(WorldBenchmarkIssue::MetricBoundExceeded(super::metric_name(metric.kind)));
         }
     }
     for kind in WorldBenchmarkMetricKind::ALL {
         if !present.contains(&kind) {
-            issues.push(WorldBenchmarkIssue::MissingMetric(metric_name(kind)));
+            issues.push(WorldBenchmarkIssue::MissingMetric(super::metric_name(kind)));
         }
     }
     issues
@@ -135,7 +130,7 @@ fn validate_snapshot(plan: &WorldBenchmarkPlan, result: &WorldBenchmarkResult) -
                 if snapshot.completeness_profile != CHAOSCONTROL_SNAPSHOT_PROFILE {
                     issues.push(WorldBenchmarkIssue::SnapshotProfileMismatch);
                 }
-                if !valid_reference(&snapshot.descriptor_ref) {
+                if !super::valid_reference(&snapshot.descriptor_ref) {
                     issues.push(WorldBenchmarkIssue::SnapshotDescriptorInvalid);
                 }
             }

@@ -111,7 +111,18 @@ pub(super) fn decode_host_gc_fence_envelope(
             .to_i128()
             .and_then(|num| u64::try_from(num).ok())
             .ok_or_else(|| crate::app::shared::safefs::invalid(format!("expected u64 for {label}"))),
-        _ => Err(crate::app::shared::safefs::invalid(format!("expected u64 for {label}"))),
+        molten_preserves_core::model::PackedValue::Boolean(_)
+        | molten_preserves_core::model::PackedValue::Double(_)
+        | molten_preserves_core::model::PackedValue::String(_)
+        | molten_preserves_core::model::PackedValue::ByteString(_)
+        | molten_preserves_core::model::PackedValue::Symbol(_)
+        | molten_preserves_core::model::PackedValue::Record(_)
+        | molten_preserves_core::model::PackedValue::Sequence(_)
+        | molten_preserves_core::model::PackedValue::Set(_)
+        | molten_preserves_core::model::PackedValue::Dictionary(_)
+        | molten_preserves_core::model::PackedValue::Embedded(_) => {
+            Err(crate::app::shared::safefs::invalid(format!("expected u64 for {label}")))
+        }
     };
     let state = super::input::HostGcFenceState {
         schema: req_str(&fields[0], "schema")?,

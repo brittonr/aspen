@@ -1,4 +1,3 @@
-use super::ExecutionIdentity;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -126,8 +125,8 @@ pub enum ExecutionCompletionIssue {
 
 // r[impl molten.fabric_execution.generation]
 pub fn admit_execution_completion(
-    expected: &ExecutionIdentity,
-    observed: &ExecutionIdentity,
+    expected: &super::ExecutionIdentity,
+    observed: &super::ExecutionIdentity,
     observed_state: ExecutionLifecycleState,
     active_generation: u64,
 ) -> Result<(), Vec<ExecutionCompletionIssue>> {
@@ -161,7 +160,7 @@ pub fn admit_execution_completion(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionRecoveryFacts {
-    pub identity: ExecutionIdentity,
+    pub identity: super::ExecutionIdentity,
     pub active_generation: u64,
     pub intent_committed: bool,
     pub start_observed: bool,

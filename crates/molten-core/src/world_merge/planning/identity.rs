@@ -1,18 +1,8 @@
 use serde::Serialize;
 
-use super::super::WorldMergeConflict;
-use super::super::WorldMergeIssue;
-use super::super::WorldMergeOutput;
-use super::super::WorldMergePlan;
-use super::super::WorldMergePlanRef;
-use super::super::WorldMergedRoot;
-use super::super::WorldMigrationEvidence;
-use super::super::migration::canonical_ref;
-use super::super::migration::payload_ref;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
 
 #[derive(Serialize)]
 #[serde(rename = "world-merge-plan-identity-v3")]
@@ -47,27 +37,30 @@ enum OutputCase<'a> {
 
 pub(in crate::world_merge) struct PlanIdentityInput<'a> {
     pub original_request: &'a str,
-    pub base_head: &'a WorldCommitRef,
-    pub source_heads: &'a [WorldCommitRef],
-    pub outputs: &'a [WorldMergedRoot],
-    pub conflicts: &'a [WorldMergeConflict],
-    pub migrations: &'a [WorldMigrationEvidence],
+    pub base_head: &'a crate::world_commit::WorldCommitRef,
+    pub source_heads: &'a [crate::world_commit::WorldCommitRef],
+    pub outputs: &'a [super::super::WorldMergedRoot],
+    pub conflicts: &'a [super::super::WorldMergeConflict],
+    pub migrations: &'a [super::super::WorldMigrationEvidence],
 }
 
 pub(in crate::world_merge) fn identify_plan(
     input: PlanIdentityInput<'_>,
-) -> Result<WorldMergePlanRef, WorldMergeIssue> {
+) -> Result<super::super::WorldMergePlanRef, super::super::WorldMergeIssue> {
     let outputs = input
         .outputs
         .iter()
         .map(|output| {
             let case = match &output.output {
-                WorldMergeOutput::Absent => OutputCase::Absent,
-                WorldMergeOutput::Selected(root) => OutputCase::Selected { root: root.as_str() },
-                WorldMergeOutput::Generated(generated) => OutputCase::Generated {
+                super::super::WorldMergeOutput::Absent => OutputCase::Absent,
+                super::super::WorldMergeOutput::Selected(root) => OutputCase::Selected { root: root.as_str() },
+                super::super::WorldMergeOutput::Generated(generated) => OutputCase::Generated {
                     schema: generated.schema.as_str(),
                     bytes_present: generated.bytes.is_some(),
-                    payload: payload_ref(generated.bytes.as_deref().unwrap_or_default(), &generated.values)?,
+                    payload: super::super::migration::identity::payload_ref(
+                        generated.bytes.as_deref().unwrap_or_default(),
+                        &generated.values,
+                    )?,
                 },
             };
             Ok(OutputIdentity {
@@ -75,11 +68,11 @@ pub(in crate::world_merge) fn identify_plan(
                 case,
             })
         })
-        .collect::<Result<Vec<_>, WorldMergeIssue>>()?;
+        .collect::<Result<Vec<_>, super::super::WorldMergeIssue>>()?;
     let value = PlanIdentity {
         original_request: input.original_request,
         base_head: input.base_head.as_str(),
-        source_heads: input.source_heads.iter().map(WorldCommitRef::as_str).collect(),
+        source_heads: input.source_heads.iter().map(crate::world_commit::WorldCommitRef::as_str).collect(),
         outputs,
         conflicts: input
             .conflicts
@@ -92,13 +85,16 @@ pub(in crate::world_merge) fn identify_plan(
             .map(|evidence| (evidence.conversion().conversion_ref(), evidence.result_ref()))
             .collect(),
     };
-    WorldMergePlanRef::new(canonical_ref(&value, "world-merge-plan-identity-v3")?)
-        .map_err(|_| WorldMergeIssue::InvalidBounds("plan_identity"))
+    super::super::WorldMergePlanRef::new(super::super::migration::identity::canonical_ref(
+        &value,
+        "world-merge-plan-identity-v3",
+    )?)
+    .map_err(|_| super::super::WorldMergeIssue::InvalidBounds("plan_identity"))
 }
 
 // r[impl molten.audit_f06.publication]
 // r[impl molten.audit_f13.compatibility]
-pub fn validate_world_merge_plan(plan: &WorldMergePlan) -> Result<(), WorldMergeIssue> {
+pub fn validate_world_merge_plan(plan: &super::super::WorldMergePlan) -> Result<(), super::super::WorldMergeIssue> {
     let expected = identify_plan(PlanIdentityInput {
         original_request: &plan.original_request_ref,
         base_head: &plan.base_head,
@@ -108,7 +104,7 @@ pub fn validate_world_merge_plan(plan: &WorldMergePlan) -> Result<(), WorldMerge
         migrations: &plan.migrations,
     })?;
     if expected != plan.plan_ref {
-        return Err(WorldMergeIssue::PlanIdentityMismatch);
+        return Err(super::super::WorldMergeIssue::PlanIdentityMismatch);
     }
     Ok(())
 }

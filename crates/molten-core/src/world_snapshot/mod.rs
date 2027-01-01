@@ -2,7 +2,6 @@
     feature = "nightly-lints",
     allow(
         tigerstyle::borrowed_argument_types,
-        tigerstyle::non_trait_imports,
         tigerstyle::path_segment_repetition,
         reason = "the bounded pure snapshot protocol keeps closed DTO names and validators together for review"
     )

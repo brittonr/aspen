@@ -43,28 +43,64 @@ fn draw_integer(tc: &hegel::TestCase) -> i128 {
     }
 }
 
-fn draw_value(tc: &hegel::TestCase, depth: u8) -> molten_core::protocol_oracle::CanonicalValue {
-    let kinds = if depth >= MAX_DEPTH { LEAF_KINDS } else { ALL_KINDS };
-    match tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(kinds.saturating_sub(1))) {
-        0 => molten_core::protocol_oracle::CanonicalValue::Integer(draw_integer(tc)),
-        1 => molten_core::protocol_oracle::CanonicalValue::String(draw_text(tc)),
-        2 => molten_core::protocol_oracle::CanonicalValue::Bytes(
-            tc.draw(hegel::generators::binary().max_size(MAX_ATOM_BYTES)),
-        ),
-        3 => molten_core::protocol_oracle::CanonicalValue::Symbol(draw_text(tc)),
-        4 => {
-            let count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_ITEMS));
-            let fields = (0..count).map(|_| draw_value(tc, depth.saturating_add(1))).collect();
-            molten_core::protocol_oracle::CanonicalValue::Record {
-                label: draw_text(tc),
-                fields,
+struct DrawFrame {
+    is_record: bool,
+    remaining: usize,
+    items: Vec<molten_core::protocol_oracle::CanonicalValue>,
+}
+
+fn draw_value(tc: &hegel::TestCase) -> molten_core::protocol_oracle::CanonicalValue {
+    let mut stack: Vec<DrawFrame> = Vec::with_capacity(usize::from(MAX_DEPTH));
+    loop {
+        let depth = u8::try_from(stack.len()).unwrap_or(MAX_DEPTH);
+        let kinds = if depth >= MAX_DEPTH { LEAF_KINDS } else { ALL_KINDS };
+        let mut value =
+            match tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(kinds.saturating_sub(1))) {
+                0 => molten_core::protocol_oracle::CanonicalValue::Integer(draw_integer(tc)),
+                1 => molten_core::protocol_oracle::CanonicalValue::String(draw_text(tc)),
+                2 => molten_core::protocol_oracle::CanonicalValue::Bytes(
+                    tc.draw(hegel::generators::binary().max_size(MAX_ATOM_BYTES)),
+                ),
+                3 => molten_core::protocol_oracle::CanonicalValue::Symbol(draw_text(tc)),
+                kind => {
+                    let is_record = kind == 4;
+                    let count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_ITEMS));
+                    if count > 0 {
+                        stack.push(DrawFrame {
+                            is_record,
+                            remaining: count,
+                            items: Vec::with_capacity(count),
+                        });
+                        continue;
+                    }
+                    if is_record {
+                        molten_core::protocol_oracle::CanonicalValue::Record {
+                            label: draw_text(tc),
+                            fields: Vec::new(),
+                        }
+                    } else {
+                        molten_core::protocol_oracle::CanonicalValue::Sequence(Vec::new())
+                    }
+                }
+            };
+        loop {
+            let Some(mut frame) = stack.pop() else {
+                return value;
+            };
+            frame.items.push(value);
+            frame.remaining = frame.remaining.saturating_sub(1);
+            if frame.remaining > 0 {
+                stack.push(frame);
+                break;
             }
-        }
-        _ => {
-            let count = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_ITEMS));
-            molten_core::protocol_oracle::CanonicalValue::Sequence(
-                (0..count).map(|_| draw_value(tc, depth.saturating_add(1))).collect(),
-            )
+            value = if frame.is_record {
+                molten_core::protocol_oracle::CanonicalValue::Record {
+                    label: draw_text(tc),
+                    fields: frame.items,
+                }
+            } else {
+                molten_core::protocol_oracle::CanonicalValue::Sequence(frame.items)
+            };
         }
     }
 }
@@ -170,12 +206,12 @@ fn decode_integer(payload: &[u8]) -> Option<i128> {
 // decoder recovers exactly the drawn value, so two distinct values can never share bytes or refs.
 #[hegel::test(test_cases = 200, derandomize = true, database = None)]
 fn hegel_canonical_encoding_round_trips_through_a_strict_decoder(tc: hegel::TestCase) {
-    let value = draw_value(&tc, 0);
+    let value = draw_value(&tc);
     let bytes = molten_core::protocol_oracle::encode_canonical(&value);
     assert_eq!(molten_core::protocol_oracle::encode_canonical(&value), bytes, "encoding must be deterministic");
     assert_eq!(decode(&bytes), Some(value.clone()), "strict decode must recover the value");
 
-    let other = draw_value(&tc, 0);
+    let other = draw_value(&tc);
     let other_bytes = molten_core::protocol_oracle::encode_canonical(&other);
     assert_eq!(value == other, bytes == other_bytes, "byte identity must coincide with value identity");
     assert_eq!(
@@ -205,7 +241,7 @@ fn hegel_integer_payloads_are_minimal_and_exact(tc: hegel::TestCase) {
 // collide.
 #[hegel::test(test_cases = 100, derandomize = true, database = None)]
 fn hegel_domain_refs_are_stable_wellformed_and_domain_separated(tc: hegel::TestCase) {
-    let bytes = molten_core::protocol_oracle::encode_canonical(&draw_value(&tc, 0));
+    let bytes = molten_core::protocol_oracle::encode_canonical(&draw_value(&tc));
     let first = molten_core::protocol_oracle::domain_ref(FIRST_DOMAIN, &bytes);
     assert!(
         molten_core::protocol_oracle::is_content_ref(&first),

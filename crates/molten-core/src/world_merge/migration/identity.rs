@@ -1,14 +1,5 @@
-use alloc::collections::BTreeMap;
-
-use kamacite_core::PreservesLimits;
-use kamacite_core::PreservesSchema;
-use kamacite_core::encode_typed_preserves;
 use serde::Serialize;
 
-use super::super::WorldMergeIssue;
-use super::super::WorldMergeRequest;
-use super::super::WorldMergeValue;
-use super::AdmittedWorldMigration;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -20,14 +11,14 @@ pub(in crate::world_merge) fn bytes_ref(bytes: &[u8]) -> String {
 pub(in crate::world_merge) fn canonical_ref<T: Serialize>(
     value: &T,
     label: &'static str,
-) -> Result<String, WorldMergeIssue> {
-    let artifact = encode_typed_preserves(
+) -> Result<String, super::super::WorldMergeIssue> {
+    let artifact = kamacite_core::encode_typed_preserves(
         value,
-        PreservesSchema {
+        kamacite_core::PreservesSchema {
             schema_version: label,
             root_label: label,
         },
-        PreservesLimits {
+        kamacite_core::PreservesLimits {
             max_input_bytes: 8_388_608,
             max_output_bytes: 8_388_608,
             max_atom_bytes: 1_048_576,
@@ -36,7 +27,7 @@ pub(in crate::world_merge) fn canonical_ref<T: Serialize>(
             max_depth: 64,
         },
     )
-    .map_err(|_| WorldMergeIssue::InvalidBounds("migration_identity"))?;
+    .map_err(|_| super::super::WorldMergeIssue::InvalidBounds("migration_identity"))?;
     Ok(bytes_ref(&artifact.packed_bytes))
 }
 
@@ -49,8 +40,8 @@ struct PayloadIdentity<'a> {
 
 pub(in crate::world_merge) fn payload_ref(
     bytes: &[u8],
-    keyed: &BTreeMap<String, Vec<u8>>,
-) -> Result<String, WorldMergeIssue> {
+    keyed: &alloc::collections::BTreeMap<String, Vec<u8>>,
+) -> Result<String, super::super::WorldMergeIssue> {
     canonical_ref(
         &PayloadIdentity {
             bytes: bytes_ref(bytes),
@@ -70,7 +61,7 @@ struct ValueIdentity<'a> {
     keys: Vec<(&'a str, String)>,
 }
 
-fn value_ref(value: &WorldMergeValue) -> Result<String, WorldMergeIssue> {
+fn value_ref(value: &super::super::WorldMergeValue) -> Result<String, super::super::WorldMergeIssue> {
     canonical_ref(
         &ValueIdentity {
             root: value.root.as_ref().map(|root| root.as_str()),
@@ -101,14 +92,16 @@ struct RequestIdentity<'a> {
     handlers: Vec<HandlerIdentity<'a>>,
 }
 
-pub(in crate::world_merge) fn request_ref(request: &WorldMergeRequest) -> Result<String, WorldMergeIssue> {
+pub(in crate::world_merge) fn request_ref(
+    request: &super::super::WorldMergeRequest,
+) -> Result<String, super::super::WorldMergeIssue> {
     let mut sources = request.source_heads.iter().map(|source| source.as_str()).collect::<Vec<_>>();
     sources.sort();
     let mut roots = request
         .roots
         .iter()
         .map(|root| Ok((root.kind.as_str(), value_ref(&root.base)?, value_ref(&root.left)?, value_ref(&root.right)?)))
-        .collect::<Result<Vec<_>, WorldMergeIssue>>()?;
+        .collect::<Result<Vec<_>, super::super::WorldMergeIssue>>()?;
     roots.sort_by_key(|root| root.0);
     canonical_ref(
         &RequestIdentity {
@@ -179,7 +172,10 @@ struct ConversionIdentity<'a> {
     max_keys: u32,
 }
 
-pub(super) fn conversion_ref(context: &str, conversion: &AdmittedWorldMigration) -> Result<String, WorldMergeIssue> {
+pub(super) fn conversion_ref(
+    context: &str,
+    conversion: &super::AdmittedWorldMigration,
+) -> Result<String, super::super::WorldMergeIssue> {
     canonical_ref(
         &ConversionIdentity {
             request: context,

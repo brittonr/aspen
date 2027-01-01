@@ -1,14 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "bounded graph validation uses ordered maps and sets repeatedly to keep decisions canonical"
-    )
-)]
-
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -16,14 +5,18 @@ use crate::no_std_prelude::*;
 
 // r[impl molten.dag_sync.traversal_core]
 pub(super) fn validate_shape(graph: &DagGraph, request: &DagSyncRequest) -> Vec<DagSyncIssue> {
-    let mut issues = BTreeSet::new();
+    let mut issues = alloc::collections::BTreeSet::new();
     validate_request_shape(graph, request, &mut issues);
     validate_root_shape(graph, request, &mut issues);
     validate_node_shape(graph, request, &mut issues);
     issues.into_iter().collect()
 }
 
-fn validate_request_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &mut BTreeSet<DagSyncIssue>) {
+fn validate_request_shape(
+    graph: &DagGraph,
+    request: &DagSyncRequest,
+    issues: &mut alloc::collections::BTreeSet<DagSyncIssue>,
+) {
     let bounds = request.bounds;
     if bounds.max_nodes == 0
         || bounds.max_edges == 0
@@ -55,8 +48,12 @@ fn validate_request_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &m
     }
 }
 
-fn validate_root_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &mut BTreeSet<DagSyncIssue>) {
-    let mut root_refs = BTreeSet::new();
+fn validate_root_shape(
+    graph: &DagGraph,
+    request: &DagSyncRequest,
+    issues: &mut alloc::collections::BTreeSet<DagSyncIssue>,
+) {
+    let mut root_refs = alloc::collections::BTreeSet::new();
     for root in &graph.roots {
         if !root_refs.insert(root.root_ref.clone()) {
             issues.insert(DagSyncIssue::DuplicateRoot);
@@ -65,7 +62,7 @@ fn validate_root_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &mut 
             issues.insert(DagSyncIssue::InvalidDomain);
         }
     }
-    let mut requested_roots = BTreeSet::new();
+    let mut requested_roots = alloc::collections::BTreeSet::new();
     for root in &request.root_refs {
         if !requested_roots.insert(root.clone()) {
             issues.insert(DagSyncIssue::DuplicateRoot);
@@ -76,8 +73,12 @@ fn validate_root_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &mut 
     }
 }
 
-fn validate_node_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &mut BTreeSet<DagSyncIssue>) {
-    let mut node_refs = BTreeSet::new();
+fn validate_node_shape(
+    graph: &DagGraph,
+    request: &DagSyncRequest,
+    issues: &mut alloc::collections::BTreeSet<DagSyncIssue>,
+) {
+    let mut node_refs = alloc::collections::BTreeSet::new();
     let mut edge_count = 0_usize;
     for node in &graph.nodes {
         if !node_refs.insert(node.node_ref.clone()) {
@@ -87,7 +88,7 @@ fn validate_node_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &mut 
             issues.insert(DagSyncIssue::InvalidNodeLength);
         }
         edge_count = edge_count.saturating_add(node.edges.len());
-        let mut edges = BTreeSet::new();
+        let mut edges = alloc::collections::BTreeSet::new();
         if node.edges.iter().any(|edge| !edges.insert(edge.clone())) {
             issues.insert(DagSyncIssue::DuplicateEdge);
         }
@@ -103,16 +104,16 @@ fn validate_node_shape(graph: &DagGraph, request: &DagSyncRequest, issues: &mut 
 // r[impl molten.dag_sync.traversal_core]
 pub(super) fn reachable_nodes(
     request: &DagSyncRequest,
-    roots: &BTreeMap<DagRootRef, &DagRoot>,
-    nodes: &BTreeMap<DagNodeRef, &DagNode>,
-) -> Result<BTreeSet<DagNodeRef>, DagSyncIssue> {
+    roots: &alloc::collections::BTreeMap<DagRootRef, &DagRoot>,
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
+) -> Result<alloc::collections::BTreeSet<DagNodeRef>, DagSyncIssue> {
     let mut stack = request
         .root_refs
         .iter()
         .filter_map(|root_ref| roots.get(root_ref).map(|root| root.node_ref.clone()))
         .collect::<Vec<_>>();
     stack.sort_by(|left, right| right.cmp(left));
-    let mut visited = BTreeSet::new();
+    let mut visited = alloc::collections::BTreeSet::new();
     let mut steps = 0_usize;
     while let Some(node_ref) = stack.pop() {
         steps = steps.checked_add(1).ok_or(DagSyncIssue::StepBoundExceeded)?;
@@ -135,11 +136,14 @@ pub(super) fn reachable_nodes(
 
 // r[impl molten.dag_sync.traversal_core]
 pub(super) fn topological_order(
-    reachable: &BTreeSet<DagNodeRef>,
-    nodes: &BTreeMap<DagNodeRef, &DagNode>,
+    reachable: &alloc::collections::BTreeSet<DagNodeRef>,
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
     bounds: &DagBounds,
 ) -> Result<Vec<DagNodeRef>, DagSyncIssue> {
-    let mut indegree = reachable.iter().map(|node_ref| (node_ref.clone(), 0_usize)).collect::<BTreeMap<_, _>>();
+    let mut indegree = reachable
+        .iter()
+        .map(|node_ref| (node_ref.clone(), 0_usize))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     let mut bytes = 0_u64;
     for node_ref in reachable {
         let node = nodes.get(node_ref).ok_or(DagSyncIssue::UnknownEdgeTarget)?;
@@ -157,9 +161,12 @@ pub(super) fn topological_order(
     let mut ready = indegree
         .iter()
         .filter_map(|(node_ref, degree)| (*degree == 0).then_some(node_ref.clone()))
-        .collect::<BTreeSet<_>>();
+        .collect::<alloc::collections::BTreeSet<_>>();
     let mut order = Vec::with_capacity(reachable.len());
-    let mut depth = reachable.iter().map(|node_ref| (node_ref.clone(), 0_usize)).collect::<BTreeMap<_, _>>();
+    let mut depth = reachable
+        .iter()
+        .map(|node_ref| (node_ref.clone(), 0_usize))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     while let Some(node_ref) = ready.pop_first() {
         order.push(node_ref.clone());
         let node_depth = *depth.get(&node_ref).ok_or(DagSyncIssue::DepthBoundExceeded)?;
@@ -189,8 +196,8 @@ pub(super) fn topological_order(
 }
 
 pub(super) struct ProgressValidationContext<'a> {
-    pub reachable: &'a BTreeSet<DagNodeRef>,
-    pub nodes: &'a BTreeMap<DagNodeRef, &'a DagNode>,
+    pub reachable: &'a alloc::collections::BTreeSet<DagNodeRef>,
+    pub nodes: &'a alloc::collections::BTreeMap<DagNodeRef, &'a DagNode>,
     pub root_refs: &'a [DagRootRef],
     pub schema_refs: &'a [DagSchemaRef],
     pub peers: &'a [DagPeerId],
@@ -200,9 +207,9 @@ pub(super) struct ProgressValidationContext<'a> {
 pub(super) fn validate_progress(
     request: &DagSyncRequest,
     context: &ProgressValidationContext<'_>,
-) -> Result<BTreeSet<DagObjectRef>, DagSyncIssue> {
+) -> Result<alloc::collections::BTreeSet<DagObjectRef>, DagSyncIssue> {
     let Some(progress) = &request.progress else {
-        return Ok(BTreeSet::new());
+        return Ok(alloc::collections::BTreeSet::new());
     };
     if progress.epoch_ref != request.epoch_ref {
         return Err(DagSyncIssue::ProgressEpochMismatch);
@@ -232,7 +239,7 @@ pub(super) fn validate_progress(
     let valid_objects =
         strategy_objects(request.strategy, &context.reachable.iter().cloned().collect::<Vec<_>>(), context.nodes)
             .into_iter()
-            .collect::<BTreeSet<_>>();
+            .collect::<alloc::collections::BTreeSet<_>>();
     if verified.iter().any(|object| !valid_objects.contains(object)) {
         return Err(DagSyncIssue::ProgressContainsUnknownObject);
     }
@@ -243,7 +250,7 @@ pub(super) fn validate_progress(
 pub(super) fn strategy_objects(
     strategy: DagSyncStrategy,
     order: &[DagNodeRef],
-    nodes: &BTreeMap<DagNodeRef, &DagNode>,
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
 ) -> Vec<DagObjectRef> {
     let mut objects = Vec::new();
     match strategy {
@@ -268,13 +275,15 @@ pub(super) fn strategy_objects(
             }
         }
     }
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     objects.retain(|object| seen.insert(object.clone()));
     objects
 }
 
-pub(super) fn unique_objects(objects: &[DagObjectRef]) -> Result<BTreeSet<DagObjectRef>, DagSyncIssue> {
-    let mut unique = BTreeSet::new();
+pub(super) fn unique_objects(
+    objects: &[DagObjectRef],
+) -> Result<alloc::collections::BTreeSet<DagObjectRef>, DagSyncIssue> {
+    let mut unique = alloc::collections::BTreeSet::new();
     for object in objects {
         if !unique.insert(object.clone()) {
             return Err(DagSyncIssue::DuplicateInventoryObject);

@@ -1,8 +1,4 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::super::*;
-use super::bounded_sorted_issues;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -12,7 +8,7 @@ pub fn required_world_replay_closure(
     commits: &[WorldReplayCommitClosure],
     additional: &[WorldReplayClosureRequirement],
 ) -> Vec<WorldReplayClosureRequirement> {
-    let mut requirements = BTreeSet::new();
+    let mut requirements = alloc::collections::BTreeSet::new();
     requirements.insert(WorldReplayClosureRequirement {
         object_ref: trace.trace_ref.clone(),
         role: WorldReplayCapsuleMemberRole::Trace,
@@ -89,7 +85,7 @@ pub(crate) fn validate_commit_closure(
     commits: &[WorldReplayCommitClosure],
 ) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
-    let mut by_ref = BTreeMap::new();
+    let mut by_ref = alloc::collections::BTreeMap::new();
     for commit in commits {
         let key = commit.commit_ref.as_str();
         if by_ref.insert(key, commit).is_some() {
@@ -101,7 +97,7 @@ pub(crate) fn validate_commit_closure(
         issues.extend(validate_commit_roots(commit));
     }
     issues.extend(validate_required_commits(trace, &by_ref));
-    bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
+    super::bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
 }
 
 pub(crate) fn validate_capsule_closure(
@@ -109,7 +105,7 @@ pub(crate) fn validate_capsule_closure(
     requirements: &[WorldReplayClosureRequirement],
     maximum: usize,
 ) -> Vec<WorldReplayIssue> {
-    let required = requirements.iter().cloned().collect::<BTreeSet<_>>();
+    let required = requirements.iter().cloned().collect::<alloc::collections::BTreeSet<_>>();
     let provided = capsule
         .members
         .iter()
@@ -119,7 +115,7 @@ pub(crate) fn validate_capsule_closure(
                 role: *role,
             })
         })
-        .collect::<BTreeSet<_>>();
+        .collect::<alloc::collections::BTreeSet<_>>();
     let mut issues = Vec::with_capacity(maximum);
     for missing in required.difference(&provided) {
         issues.push(WorldReplayIssue::MissingClosureRole {
@@ -133,7 +129,7 @@ pub(crate) fn validate_capsule_closure(
             role: extra.role.label(),
         });
     }
-    bounded_sorted_issues(issues, maximum)
+    super::bounded_sorted_issues(issues, maximum)
 }
 
 fn semantic_root_role(kind: crate::world_commit::RootKind) -> Option<WorldReplayCapsuleMemberRole> {
@@ -156,7 +152,7 @@ fn semantic_root_role(kind: crate::world_commit::RootKind) -> Option<WorldReplay
 
 fn validate_commit_roots(commit: &WorldReplayCommitClosure) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
-    let mut root_kinds = BTreeSet::new();
+    let mut root_kinds = alloc::collections::BTreeSet::new();
     for root in &commit.roots {
         if !root_kinds.insert(root.kind()) {
             issues.push(WorldReplayIssue::DuplicateCommitRoot {
@@ -170,10 +166,10 @@ fn validate_commit_roots(commit: &WorldReplayCommitClosure) -> Vec<WorldReplayIs
 
 fn validate_required_commits<'a>(
     trace: &WorldTransitionTrace,
-    by_ref: &BTreeMap<&'a str, &'a WorldReplayCommitClosure>,
+    by_ref: &alloc::collections::BTreeMap<&'a str, &'a WorldReplayCommitClosure>,
 ) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
-    let mut required = BTreeSet::new();
+    let mut required = alloc::collections::BTreeSet::new();
     required.insert(trace.initial_commit.as_str());
     for step in &trace.steps {
         required.insert(step.expected_successor.as_str());

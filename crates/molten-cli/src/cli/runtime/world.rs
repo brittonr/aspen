@@ -1,27 +1,14 @@
 #![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world CLI converts explicit request documents into the pure workflow core"
-)]
-#![allow(
     tigerstyle::path_segment_repetition,
     reason = "world operator protocol names remain explicit at the product boundary"
 )]
 
-use std::path::PathBuf;
-
-use molten::failures::Failure;
-use molten::failures::Result;
-use molten::world_operator::plan_world_operator_request;
 use molten_core::world_operator::*;
 
 #[path = "world/document.rs"]
 mod document;
 #[path = "world/output.rs"]
 mod output;
-
-use document::read_world_workflow_request;
-use output::write_apply_denial;
-use output::write_plan;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
@@ -46,43 +33,43 @@ pub(crate) enum WorldCommand {
 #[derive(Debug, clap::Args)]
 pub(crate) struct WorldPlanArgs {
     #[arg(long)]
-    request: PathBuf,
+    request: std::path::PathBuf,
     #[arg(long)]
-    out: PathBuf,
+    out: std::path::PathBuf,
     #[arg(long)]
-    receipt_out: Option<PathBuf>,
+    receipt_out: Option<std::path::PathBuf>,
     #[arg(long)]
-    summary_out: Option<PathBuf>,
+    summary_out: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, clap::Args)]
 pub(crate) struct WorldReadArgs {
     #[arg(long)]
-    request: PathBuf,
+    request: std::path::PathBuf,
     #[arg(long)]
-    plan_out: PathBuf,
+    plan_out: std::path::PathBuf,
     #[arg(long)]
-    receipt_out: Option<PathBuf>,
+    receipt_out: Option<std::path::PathBuf>,
     #[arg(long)]
-    summary_out: Option<PathBuf>,
+    summary_out: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, clap::Args)]
 pub(crate) struct WorldMutationArgs {
     #[arg(long)]
-    request: PathBuf,
+    request: std::path::PathBuf,
     #[arg(long)]
-    plan_out: PathBuf,
+    plan_out: std::path::PathBuf,
     #[arg(long)]
-    summary_out: Option<PathBuf>,
+    summary_out: Option<std::path::PathBuf>,
     #[arg(long)]
     apply_plan_ref: Option<String>,
     #[arg(long)]
-    receipt_out: Option<PathBuf>,
+    receipt_out: Option<std::path::PathBuf>,
 }
 
 // r[impl molten.world_operator.commands]
-pub(crate) fn run_world_command(command: WorldCommand) -> Result<()> {
+pub(crate) fn run_world_command(command: WorldCommand) -> molten::failures::Result<()> {
     match command {
         WorldCommand::Plan(args) => plan_complete(args),
         WorldCommand::Inspect(args) => plan_one(WorldOperationKind::Inspect, args),
@@ -101,39 +88,41 @@ pub(crate) fn run_world_command(command: WorldCommand) -> Result<()> {
     }
 }
 
-fn plan_complete(args: WorldPlanArgs) -> Result<()> {
-    let request = read_world_workflow_request(&args.request)?;
-    let run = plan_world_operator_request(&request)?;
-    write_plan(&run, &args.out, args.receipt_out.as_deref(), args.summary_out.as_deref())
+fn plan_complete(args: WorldPlanArgs) -> molten::failures::Result<()> {
+    let request = document::read_world_workflow_request(&args.request)?;
+    let run = molten::world_operator::plan_world_operator_request(&request)?;
+    output::write_plan(&run, &args.out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
-fn plan_one(kind: WorldOperationKind, args: WorldReadArgs) -> Result<()> {
-    let request = read_world_workflow_request(&args.request)?;
+fn plan_one(kind: WorldOperationKind, args: WorldReadArgs) -> molten::failures::Result<()> {
+    let request = document::read_world_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
-    let run = plan_world_operator_request(&request)?;
-    write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())
+    let run = molten::world_operator::plan_world_operator_request(&request)?;
+    output::write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())
 }
 
-fn plan_mutation(kind: WorldOperationKind, args: WorldMutationArgs) -> Result<()> {
-    let request = read_world_workflow_request(&args.request)?;
+fn plan_mutation(kind: WorldOperationKind, args: WorldMutationArgs) -> molten::failures::Result<()> {
+    let request = document::read_world_workflow_request(&args.request)?;
     require_one_operation(&request, kind)?;
-    let run = plan_world_operator_request(&request)?;
-    write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())?;
+    let run = molten::world_operator::plan_world_operator_request(&request)?;
+    output::write_plan(&run, &args.plan_out, args.receipt_out.as_deref(), args.summary_out.as_deref())?;
     let Some(submitted_plan_ref) = args.apply_plan_ref else {
         return Ok(());
     };
-    let receipt_out = args
-        .receipt_out
-        .ok_or_else(|| Failure::invalid_harness("world mutation apply requires an explicit receipt output"))?;
-    write_apply_denial(&run, &submitted_plan_ref, &receipt_out)
+    let receipt_out = args.receipt_out.ok_or_else(|| {
+        molten::failures::Failure::invalid_harness("world mutation apply requires an explicit receipt output")
+    })?;
+    output::write_apply_denial(&run, &submitted_plan_ref, &receipt_out)
 }
 
-fn require_one_operation(request: &WorldWorkflowRequest, expected: WorldOperationKind) -> Result<()> {
+fn require_one_operation(request: &WorldWorkflowRequest, expected: WorldOperationKind) -> molten::failures::Result<()> {
     let Some(operation) = request.operations.first() else {
-        return Err(Failure::invalid_harness("typed world command requires exactly one operation"));
+        return Err(molten::failures::Failure::invalid_harness("typed world command requires exactly one operation"));
     };
     if request.operations.len() != 1 || operation.kind != expected {
-        return Err(Failure::invalid_harness("typed world command does not match its request operation"));
+        return Err(molten::failures::Failure::invalid_harness(
+            "typed world command does not match its request operation",
+        ));
     }
     Ok(())
 }

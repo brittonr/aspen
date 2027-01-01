@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -69,7 +67,7 @@ fn merged_facts(profile: &ProllyProfile, snapshots: &[&MapSnapshot]) -> Vec<Grap
         .iter()
         .flat_map(|snapshot| facts_from_snapshot(profile, snapshot).expect("snapshot facts"))
         .map(|fact| (fact.node_ref.as_str().to_string(), fact))
-        .collect::<BTreeMap<_, _>>()
+        .collect::<std::collections::BTreeMap<_, _>>()
         .into_values()
         .collect()
 }

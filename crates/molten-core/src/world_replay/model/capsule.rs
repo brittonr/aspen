@@ -1,17 +1,13 @@
-use super::trace::WorldReplayProfile;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
 pub enum WorldReplayCapsuleMemberRole {
     Trace,
     WorldCommit,
-    TypedRoot(RootKind),
+    TypedRoot(crate::world_commit::RootKind),
     Artifact,
     Schema,
     Policy,
@@ -98,7 +94,7 @@ pub struct WorldReplayCapsule {
     pub schema: String,
     pub capsule_ref: String,
     pub trace_ref: String,
-    pub profile: WorldReplayProfile,
+    pub profile: super::trace::WorldReplayProfile,
     pub members: Vec<WorldReplayCapsuleMember>,
     pub non_claims: Vec<String>,
 }
@@ -111,8 +107,8 @@ pub struct WorldReplayClosureRequirement {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayCommitClosure {
-    pub commit_ref: WorldCommitRef,
-    pub parents: Vec<WorldCommitRef>,
-    pub roots: Vec<WorldRootRef>,
+    pub commit_ref: crate::world_commit::WorldCommitRef,
+    pub parents: Vec<crate::world_commit::WorldCommitRef>,
+    pub roots: Vec<crate::world_commit::WorldRootRef>,
     pub canonical_identity_verified: bool,
 }

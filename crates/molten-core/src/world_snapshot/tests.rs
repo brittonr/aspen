@@ -2,10 +2,6 @@ use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::SnapshotCohortRef;
-use crate::world_commit::SnapshotProfileRef;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 const DIGEST_HEX_LENGTH: usize = 64;
 
@@ -13,8 +9,9 @@ fn digest(byte: char) -> String {
     format!("blake3:{}", byte.to_string().repeat(DIGEST_HEX_LENGTH))
 }
 
-fn root(kind: SnapshotComponentKind, byte: char) -> Option<WorldRootRef> {
-    kind.root_kind().map(|root_kind| WorldRootRef::parse(root_kind, digest(byte)).expect("valid root"))
+fn root(kind: SnapshotComponentKind, byte: char) -> Option<crate::world_commit::WorldRootRef> {
+    kind.root_kind()
+        .map(|root_kind| crate::world_commit::WorldRootRef::parse(root_kind, digest(byte)).expect("valid root"))
 }
 
 fn component(kind: SnapshotComponentKind, owner: ComponentOwner, byte: char) -> SnapshotComponent {
@@ -32,7 +29,7 @@ fn cohort(class: SnapshotClass, byte: char) -> SnapshotCohort {
         SnapshotClass::Opaque => OPAQUE_COHORT_FACTS,
     };
     SnapshotCohort {
-        cohort_ref: SnapshotCohortRef::new(digest(byte)).expect("valid cohort"),
+        cohort_ref: crate::world_commit::SnapshotCohortRef::new(digest(byte)).expect("valid cohort"),
         facts: required
             .iter()
             .map(|kind| CohortFact {
@@ -50,8 +47,8 @@ fn descriptor(class: SnapshotClass) -> SnapshotDescriptor {
     };
     SnapshotDescriptor {
         class,
-        commit_ref: WorldCommitRef::new(digest('a')).expect("valid commit"),
-        profile_ref: SnapshotProfileRef::new(digest('b')).expect("valid profile"),
+        commit_ref: crate::world_commit::WorldCommitRef::new(digest('a')).expect("valid commit"),
+        profile_ref: crate::world_commit::SnapshotProfileRef::new(digest('b')).expect("valid profile"),
         cohort: cohort(class, 'c'),
         components: required
             .iter()
@@ -166,7 +163,7 @@ fn identities_are_domain_separated_and_receipts_require_non_claims() {
 
 #[test]
 fn clone_plans_bind_parent_and_isolate_every_overlay() {
-    let parent = WorldCommitRef::new(digest('f')).expect("valid parent");
+    let parent = crate::world_commit::WorldCommitRef::new(digest('f')).expect("valid parent");
     let child = CloneChild {
         parent_ref: parent.clone(),
         memory_overlay: OverlayIdentity("memory-a".into()),

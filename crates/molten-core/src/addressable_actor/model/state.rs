@@ -1,5 +1,3 @@
-use alloc::collections::BTreeMap;
-
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -62,7 +60,7 @@ pub struct ActorState {
     pub mailbox_revision: u64,
     pub last_activity_tick: u64,
     pub completed_event_refs: Vec<String>,
-    pub applied_operations: BTreeMap<String, AppliedActorOperation>,
+    pub applied_operations: alloc::collections::BTreeMap<String, AppliedActorOperation>,
 }
 
 impl ActorState {
@@ -91,7 +89,7 @@ impl ActorState {
             mailbox_revision: ADDRESSABLE_ACTOR_INITIAL_REVISION,
             last_activity_tick: ADDRESSABLE_ACTOR_INITIAL_SEQUENCE,
             completed_event_refs: Vec::new(),
-            applied_operations: BTreeMap::new(),
+            applied_operations: alloc::collections::BTreeMap::new(),
         }
     }
 }

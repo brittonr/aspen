@@ -1,20 +1,7 @@
-use transactional_reconciliation_core::AttemptReservation;
-use transactional_reconciliation_core::ImmutablePlan;
-use transactional_reconciliation_core::PersistenceBinding;
-use transactional_reconciliation_core::PublicationIntent;
-
-use super::super::MAX_WORLD_PROMOTION_INTENTS;
-use super::dispatch::WorldReleaseState;
-use super::identity::WorldPromotionIdentity;
 use super::reference::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
-use crate::world_head::WorldBranchClass;
-use crate::world_head::WorldBranchId;
-use crate::world_head::WorldHeadPolicyRef;
-use crate::world_head::WorldHeadState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
@@ -58,7 +45,7 @@ pub struct WorldEffectIntent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPromotionAuthorityObservation {
     pub authority_ref: WorldPromotionAuthorityRef,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub observed_generation: u64,
     pub admitted: bool,
 }
@@ -72,8 +59,8 @@ pub struct WorldPromotionBounds {
 impl WorldPromotionBounds {
     pub const fn standard() -> Self {
         Self {
-            max_intents: MAX_WORLD_PROMOTION_INTENTS,
-            max_reservations: MAX_WORLD_PROMOTION_INTENTS,
+            max_intents: super::super::MAX_WORLD_PROMOTION_INTENTS,
+            max_reservations: super::super::MAX_WORLD_PROMOTION_INTENTS,
         }
     }
 }
@@ -81,12 +68,12 @@ impl WorldPromotionBounds {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPromotionRequest {
     pub operation_ref: WorldPromotionOperationRef,
-    pub branch_id: WorldBranchId,
-    pub branch_class: WorldBranchClass,
-    pub expected_head: WorldCommitRef,
-    pub candidate_head: WorldCommitRef,
+    pub branch_id: crate::world_head::WorldBranchId,
+    pub branch_class: crate::world_head::WorldBranchClass,
+    pub expected_head: crate::world_commit::WorldCommitRef,
+    pub candidate_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub authority: WorldPromotionAuthorityObservation,
     pub intent_closure_complete: bool,
     pub simulation_only: bool,
@@ -99,28 +86,28 @@ pub struct WorldReleaseReservation {
     pub reservation_ref: WorldReleaseReservationRef,
     pub promotion_ref: WorldPromotionPlanRef,
     pub operation_ref: WorldPromotionOperationRef,
-    pub candidate_head: WorldCommitRef,
+    pub candidate_head: crate::world_commit::WorldCommitRef,
     pub intent_ref: WorldEffectIntentRef,
     pub semantic_ref: WorldSemanticIntentRef,
     pub handler_ref: WorldPromotionHandlerRef,
     pub adapter_ref: WorldPromotionAdapterRef,
     pub generation: u64,
-    pub state: WorldReleaseState,
+    pub state: super::dispatch::WorldReleaseState,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TransactionalReleaseOperation {
     pub reservation_ref: WorldReleaseReservationRef,
     pub shared_operation_identity: transactional_reconciliation_core::Identity,
-    pub initial_attempt: AttemptReservation,
+    pub initial_attempt: transactional_reconciliation_core::AttemptReservation,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TransactionalPromotionPlan {
-    pub shared_plan: ImmutablePlan,
-    pub publication: PublicationIntent,
-    pub publication_reservation: AttemptReservation,
-    pub persistence_binding: PersistenceBinding,
+    pub shared_plan: transactional_reconciliation_core::ImmutablePlan,
+    pub publication: transactional_reconciliation_core::PublicationIntent,
+    pub publication_reservation: transactional_reconciliation_core::AttemptReservation,
+    pub persistence_binding: transactional_reconciliation_core::PersistenceBinding,
     pub release_operations: Vec<TransactionalReleaseOperation>,
 }
 
@@ -128,10 +115,10 @@ pub struct TransactionalPromotionPlan {
 pub struct WorldPromotionPlan {
     pub plan_ref: WorldPromotionPlanRef,
     pub operation_ref: WorldPromotionOperationRef,
-    pub identity: WorldPromotionIdentity,
+    pub identity: super::identity::WorldPromotionIdentity,
     pub authority_ref: WorldPromotionAuthorityRef,
-    pub before: WorldHeadState,
-    pub after: WorldHeadState,
+    pub before: crate::world_head::WorldHeadState,
+    pub after: crate::world_head::WorldHeadState,
     pub intents: Vec<WorldEffectIntent>,
     pub reservations: Vec<WorldReleaseReservation>,
     pub transaction: TransactionalPromotionPlan,

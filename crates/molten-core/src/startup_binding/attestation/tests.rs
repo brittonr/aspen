@@ -1,16 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the attestation decision tests build binding, closure and manifest fixtures from the sibling cores"
-    )
-)]
-
-use super::super::Artifact;
-use super::super::Binding;
-use super::super::closure;
-use super::super::closure::Closure;
-use super::super::closure::MeasuredPath;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -24,10 +11,13 @@ fn store(name: &str) -> String {
     format!("/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-{name}")
 }
 
-fn closure_for(profile: &closure::Profile, roles: &[(&str, Vec<String>)]) -> Closure {
+fn closure_for(
+    profile: &super::super::closure::Profile,
+    roles: &[(&str, Vec<String>)],
+) -> super::super::closure::Closure {
     let graphs = roles
         .iter()
-        .map(|(role, paths)| closure::Graph {
+        .map(|(role, paths)| super::super::closure::Graph {
             role: (*role).into(),
             graph_ref: reference('7'),
             paths: paths.clone(),
@@ -37,12 +27,12 @@ fn closure_for(profile: &closure::Profile, roles: &[(&str, Vec<String>)]) -> Clo
         .iter()
         .flat_map(|graph| graph.paths.iter().cloned())
         .collect::<alloc::collections::BTreeSet<_>>();
-    Closure {
+    super::super::closure::Closure {
         schema: profile.schema.into(),
         graphs,
         paths: union
             .into_iter()
-            .map(|path| MeasuredPath {
+            .map(|path| super::super::closure::MeasuredPath {
                 path,
                 nar_ref: reference('8'),
             })
@@ -51,22 +41,22 @@ fn closure_for(profile: &closure::Profile, roles: &[(&str, Vec<String>)]) -> Clo
 }
 
 struct Pair {
-    binding: Binding,
+    binding: super::super::Binding,
     manifest: Manifest,
-    runtime: Closure,
-    build: Closure,
+    runtime: super::super::closure::Closure,
+    build: super::super::closure::Closure,
 }
 
 fn pair() -> Pair {
     let runtime_paths = vec![store("glibc"), store("rust_molten")];
-    let runtime = closure_for(&closure::RUNTIME, &[("candidate-runtime", runtime_paths.clone())]);
-    let roles = closure::ROLES.map(|role| match role {
+    let runtime = closure_for(&super::super::closure::RUNTIME, &[("candidate-runtime", runtime_paths.clone())]);
+    let roles = super::super::closure::ROLES.map(|role| match role {
         "candidate-runtime" => (role, runtime_paths.clone()),
         "candidate-build" => (role, vec![store("glibc"), store("rust_molten.drv")]),
         _ => (role, vec![store(role)]),
     });
-    let build = closure_for(&closure::BUILD, &roles);
-    let binding = Binding {
+    let build = closure_for(&super::super::closure::BUILD, &roles);
+    let binding = super::super::Binding {
         schema: super::super::SCHEMA.into(),
         producer_profile: super::super::PRODUCER_PROFILE.into(),
         executable_ref: reference('a'),
@@ -76,7 +66,7 @@ fn pair() -> Pair {
         policy_ref: reference('e'),
         profile_ref: reference('f'),
         provenance_ref: reference('1'),
-        artifacts: vec![Artifact {
+        artifacts: vec![super::super::Artifact {
             role: "gate-receipt".into(),
             content_ref: reference('2'),
         }],

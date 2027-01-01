@@ -1,10 +1,5 @@
 use super::super::*;
 use super::support::*;
-use crate::content_replication::Inventory;
-use crate::content_replication::Peer;
-use crate::content_replication::Replica;
-use crate::dag_sync::DagSyncProgress;
-use crate::dag_sync::DagSyncStrategy;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -16,15 +11,16 @@ const SOURCE_CAPACITY: u64 = MAX_WORLD_DISTRIBUTION_BYTES;
 #[test]
 fn world_projection_and_resume_are_deterministic_and_non_authoritative() {
     let projection = fixture_projection();
-    let partial = plan_world_closure(&projection, &sync_context(Vec::new(), DagSyncStrategy::Resumable))
-        .expect("partial world closure plan");
+    let partial =
+        plan_world_closure(&projection, &sync_context(Vec::new(), crate::dag_sync::DagSyncStrategy::Resumable))
+            .expect("partial world closure plan");
     assert!(!partial.complete);
     assert_eq!(partial.missing.len(), projection.objects.len());
     assert!(!partial.activation_authorized);
 
     let first_verified = partial.shared_plan.missing.first().expect("missing object").clone();
-    let mut resume_context = sync_context(Vec::new(), DagSyncStrategy::Resumable);
-    resume_context.progress = Some(DagSyncProgress {
+    let mut resume_context = sync_context(Vec::new(), crate::dag_sync::DagSyncStrategy::Resumable);
+    resume_context.progress = Some(crate::dag_sync::DagSyncProgress {
         epoch_ref: partial.shared_plan.epoch_ref.clone(),
         generation: partial.shared_plan.generation,
         strategy: partial.shared_plan.strategy,
@@ -40,13 +36,15 @@ fn world_projection_and_resume_are_deterministic_and_non_authoritative() {
     assert_eq!(resumed.shared_plan.missing.len() + 1, partial.shared_plan.missing.len());
 
     let inventory = projection.objects.iter().map(|object| object.object_ref.clone()).collect();
-    let complete = plan_world_closure(&projection, &sync_context(inventory, DagSyncStrategy::Resumable))
-        .expect("complete world closure plan");
+    let complete =
+        plan_world_closure(&projection, &sync_context(inventory, crate::dag_sync::DagSyncStrategy::Resumable))
+            .expect("complete world closure plan");
     assert!(complete.complete);
     assert!(complete.missing.is_empty());
     let repeated_inventory = projection.objects.iter().map(|object| object.object_ref.clone()).collect();
-    let repeated = plan_world_closure(&projection, &sync_context(repeated_inventory, DagSyncStrategy::Resumable))
-        .expect("repeated world closure plan");
+    let repeated =
+        plan_world_closure(&projection, &sync_context(repeated_inventory, crate::dag_sync::DagSyncStrategy::Resumable))
+            .expect("repeated world closure plan");
     assert_eq!(complete.shared_plan.plan_ref, repeated.shared_plan.plan_ref);
 }
 
@@ -75,7 +73,7 @@ fn projection_rejects_identity_substitution_missing_roots_and_cycles() {
     cyclic.commits[0].core.parents = vec![child];
     let projection = project_world_dag(&cyclic).expect("cycle remains a graph planning concern");
     assert!(matches!(
-        plan_world_closure(&projection, &sync_context(Vec::new(), DagSyncStrategy::Full)),
+        plan_world_closure(&projection, &sync_context(Vec::new(), crate::dag_sync::DagSyncStrategy::Full)),
         Err(issues) if issues.iter().any(|issue| matches!(issue, WorldDistributionIssue::DagPlanningDenied(message) if message.contains("Cycle")))
     ));
 }
@@ -87,11 +85,11 @@ fn replication_plan_reuses_generic_policy_and_rejects_unsolicited_objects() {
     let profile = replication_profile();
     let manifest = world_replication_manifest(&projection, &profile).expect("world replication manifest");
     let source_peer = reference("source-peer");
-    let inventory = Inventory {
+    let inventory = crate::content_replication::Inventory {
         replicas: manifest
             .contents
             .iter()
-            .map(|content| Replica {
+            .map(|content| crate::content_replication::Replica {
                 content_ref: content.content_ref.clone(),
                 peer_id: source_peer.clone(),
                 fault_domain: "source-domain".to_string(),
@@ -110,7 +108,7 @@ fn replication_plan_reuses_generic_policy_and_rejects_unsolicited_objects() {
     let request = WorldReplicationPlanRequest {
         profile: profile.clone(),
         inventory: inventory.clone(),
-        peers: vec![Peer {
+        peers: vec![crate::content_replication::Peer {
             peer_id: reference("target-peer"),
             fault_domain: "target-domain".to_string(),
             membership_epoch: profile.membership_epoch,
@@ -127,7 +125,7 @@ fn replication_plan_reuses_generic_policy_and_rejects_unsolicited_objects() {
     assert!(plan.shared_plan.actions.iter().all(|action| action.cleanup_authority_ref.is_none()));
 
     let mut unsolicited = request;
-    unsolicited.inventory.replicas.push(Replica {
+    unsolicited.inventory.replicas.push(crate::content_replication::Replica {
         content_ref: reference("unsolicited"),
         peer_id: source_peer,
         fault_domain: "source-domain".to_string(),

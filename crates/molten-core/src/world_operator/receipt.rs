@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -87,7 +84,7 @@ fn validate_links(plan: &WorldWorkflowPlan, links: &[WorldReceiptLink]) -> Vec<W
         .iter()
         .enumerate()
         .map(|(position, operation)| (operation.operation_id.as_str(), (position, operation.kind)))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     let mut last_position = None;
     for link in links {
         validate_link(link, &operation_positions, &mut last_position, &mut issues);
@@ -104,7 +101,7 @@ fn validate_links(plan: &WorldWorkflowPlan, links: &[WorldReceiptLink]) -> Vec<W
 )]
 fn validate_link(
     link: &WorldReceiptLink,
-    operation_positions: &BTreeMap<&str, (usize, WorldOperationKind)>,
+    operation_positions: &alloc::collections::BTreeMap<&str, (usize, WorldOperationKind)>,
     last_position: &mut Option<usize>,
     issues: &mut Vec<WorldWorkflowIssue>,
 ) {
@@ -213,12 +210,12 @@ fn classify_completion(
         .iter()
         .filter(|link| link.state == WorldComponentCompletionState::Complete)
         .map(|link| link.operation_id.as_str())
-        .collect::<BTreeSet<_>>();
+        .collect::<alloc::collections::BTreeSet<_>>();
     let planned = links
         .iter()
         .filter(|link| link.state == WorldComponentCompletionState::Planned)
         .map(|link| link.operation_id.as_str())
-        .collect::<BTreeSet<_>>();
+        .collect::<alloc::collections::BTreeSet<_>>();
     if completed.len() == plan.operations.len() {
         WorldWorkflowCompletionState::Complete
     } else if planned.len() == plan.operations.len() || links.is_empty() {

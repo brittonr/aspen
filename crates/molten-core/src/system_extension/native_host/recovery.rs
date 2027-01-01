@@ -1,5 +1,3 @@
-use super::super::Generation;
-use super::super::LifecyclePhase;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -25,7 +23,7 @@ pub struct NativeRecoveryInventory {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeRemovalPlan {
     pub instance_id: String,
-    pub generation: Generation,
+    pub generation: super::super::Generation,
 }
 
 // r[impl molten.system_extension.native_host.recovery]
@@ -52,17 +50,19 @@ pub fn admit_native_instance_recovery(
             issues.push(NativeHostIssue::IdentityMismatch(field));
         }
     }
-    if instance.lifecycle.generation == Generation::new(0) {
+    if instance.lifecycle.generation == super::super::Generation::new(0) {
         issues.push(NativeHostIssue::StaleGeneration { actual: 0, active: 1 });
     }
     if matches!(
         instance.lifecycle.phase,
-        LifecyclePhase::Running | LifecyclePhase::Failed | LifecyclePhase::Restarting
+        super::super::LifecyclePhase::Running
+            | super::super::LifecyclePhase::Failed
+            | super::super::LifecyclePhase::Restarting
     ) && instance.checkpoint_ref.is_none()
     {
         issues.push(NativeHostIssue::IdentityMismatch("checkpoint-ref"));
     }
-    if instance.lifecycle.phase == LifecyclePhase::Running && instance.state_ref.is_none() {
+    if instance.lifecycle.phase == super::super::LifecyclePhase::Running && instance.state_ref.is_none() {
         issues.push(NativeHostIssue::IdentityMismatch("state-ref"));
     }
     if instance.unresolved.len() > profile.profile.max_unresolved_operations {
@@ -253,7 +253,10 @@ pub fn admit_native_removal(instance: &NativeInstanceRecord) -> Result<NativeRem
     if !instance.usage.is_idle() {
         blockers.push("active-resource-usage".to_string());
     }
-    if !matches!(instance.lifecycle.phase, LifecyclePhase::Stopped | LifecyclePhase::Removed) {
+    if !matches!(
+        instance.lifecycle.phase,
+        super::super::LifecyclePhase::Stopped | super::super::LifecyclePhase::Removed
+    ) {
         blockers.push("missing-terminal-lifecycle".to_string());
     }
     blockers.sort();

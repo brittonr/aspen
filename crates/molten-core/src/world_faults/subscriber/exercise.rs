@@ -1,13 +1,4 @@
 use super::*;
-use crate::committed_stream::CommitInput;
-use crate::committed_stream::CommittedChangeEvent;
-use crate::committed_stream::CommittedChangeStream;
-use crate::committed_stream::StreamCursor;
-use crate::committed_stream::SubscriptionOutcome;
-use crate::committed_stream::commit_transition;
-use crate::committed_stream::deduplicate_events;
-use crate::committed_stream::new_stream;
-use crate::committed_stream::subscribe;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -21,16 +12,20 @@ pub fn exercise_committed_subscriber_case(
     if !issues.is_empty() {
         return Err(issues);
     }
-    let mut stream = new_stream(&case.service_id, case.stream_epoch).map_err(|_| failure("new-stream"))?;
-    let baseline = commit_transition(&mut stream, &CommitInput {
+    let mut stream =
+        crate::committed_stream::new_stream(&case.service_id, case.stream_epoch).map_err(|_| failure("new-stream"))?;
+    let baseline = crate::committed_stream::commit_transition(&mut stream, &crate::committed_stream::CommitInput {
         payload_ref: reference("committed-subscriber:baseline-payload"),
         state_ref: reference("committed-subscriber:baseline-state"),
         committed_at_tick: 1,
         event_count: 1,
     })
     .map_err(|_| failure("baseline-commit"))?;
-    let checkpoint_before = baseline.first().map(StreamCursor::after).ok_or_else(|| failure("baseline-event"))?;
-    let published = commit_transition(&mut stream, &CommitInput {
+    let checkpoint_before = baseline
+        .first()
+        .map(crate::committed_stream::StreamCursor::after)
+        .ok_or_else(|| failure("baseline-event"))?;
+    let published = crate::committed_stream::commit_transition(&mut stream, &crate::committed_stream::CommitInput {
         payload_ref: reference("committed-subscriber:published-payload"),
         state_ref: reference("committed-subscriber:published-state"),
         committed_at_tick: SUBSCRIBER_PUBLISHED_TICK,
@@ -44,7 +39,7 @@ pub fn exercise_committed_subscriber_case(
     let mut combined = Vec::with_capacity(delivered_before_restart.len().saturating_add(delivered_after_restart.len()));
     combined.extend_from_slice(&delivered_before_restart);
     combined.extend_from_slice(&delivered_after_restart);
-    let deduplicated = deduplicate_events(&combined).events;
+    let deduplicated = crate::committed_stream::deduplicate_events(&combined).events;
     Ok(CommittedSubscriberObservation {
         case_id: case.case_id.clone(),
         phase: case.phase,
@@ -59,23 +54,27 @@ pub fn exercise_committed_subscriber_case(
 }
 
 fn unacknowledged_page(
-    stream: &CommittedChangeStream,
-    checkpoint: &StreamCursor,
+    stream: &crate::committed_stream::CommittedChangeStream,
+    checkpoint: &crate::committed_stream::StreamCursor,
     buffer_bound: u32,
-) -> Result<Vec<CommittedChangeEvent>, Vec<WorldFaultIssue>> {
-    match subscribe(stream, checkpoint, buffer_bound).map_err(|_| failure("pre-restart-subscription"))? {
-        SubscriptionOutcome::Events { events, .. } => Ok(events),
-        SubscriptionOutcome::RetentionGap { .. }
-        | SubscriptionOutcome::StaleEpoch { .. }
-        | SubscriptionOutcome::ForeignService { .. } => Err(failure("pre-restart-subscription-outcome")),
+) -> Result<Vec<crate::committed_stream::CommittedChangeEvent>, Vec<WorldFaultIssue>> {
+    match crate::committed_stream::subscribe(stream, checkpoint, buffer_bound)
+        .map_err(|_| failure("pre-restart-subscription"))?
+    {
+        crate::committed_stream::SubscriptionOutcome::Events { events, .. } => Ok(events),
+        crate::committed_stream::SubscriptionOutcome::RetentionGap { .. }
+        | crate::committed_stream::SubscriptionOutcome::StaleEpoch { .. }
+        | crate::committed_stream::SubscriptionOutcome::ForeignService { .. } => {
+            Err(failure("pre-restart-subscription-outcome"))
+        }
     }
 }
 
 fn resumed_pages(
-    stream: &CommittedChangeStream,
-    checkpoint: &StreamCursor,
+    stream: &crate::committed_stream::CommittedChangeStream,
+    checkpoint: &crate::committed_stream::StreamCursor,
     case: &CommittedSubscriberCase,
-) -> Result<Vec<CommittedChangeEvent>, Vec<WorldFaultIssue>> {
+) -> Result<Vec<crate::committed_stream::CommittedChangeEvent>, Vec<WorldFaultIssue>> {
     let Ok(event_count) = usize::try_from(case.event_count) else {
         return Err(vec![WorldFaultIssue::SubscriberInvalidCase("event-count")]);
     };
@@ -85,9 +84,9 @@ fn resumed_pages(
     let mut acknowledged = checkpoint.clone();
     let mut delivered = Vec::with_capacity(event_count);
     for _ in 0..case.event_count {
-        let outcome =
-            subscribe(stream, &acknowledged, case.buffer_bound).map_err(|_| failure("post-restart-subscription"))?;
-        let SubscriptionOutcome::Events { events, next_cursor } = outcome else {
+        let outcome = crate::committed_stream::subscribe(stream, &acknowledged, case.buffer_bound)
+            .map_err(|_| failure("post-restart-subscription"))?;
+        let crate::committed_stream::SubscriptionOutcome::Events { events, next_cursor } = outcome else {
             return Err(failure("post-restart-subscription-outcome"));
         };
         if events.is_empty() {

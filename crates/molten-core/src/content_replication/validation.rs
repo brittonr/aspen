@@ -1,14 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "validation uses ordered sets to bound and stabilize diagnostics"
-    )
-)]
-
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -19,7 +8,7 @@ pub fn valid_ref(value: &str) -> bool {
 }
 
 pub fn validate_input(input: &ReconcileInput) -> Vec<Issue> {
-    let mut issues = BTreeSet::new();
+    let mut issues = alloc::collections::BTreeSet::new();
     validate_manifest_fields(&input.manifest, &mut issues);
     validate_peers(input, &mut issues);
     validate_inventory(input, &mut issues);
@@ -29,12 +18,12 @@ pub fn validate_input(input: &ReconcileInput) -> Vec<Issue> {
 
 // r[impl molten.content_replication.manifest]
 pub fn validate_manifest(manifest: &Manifest) -> Vec<Issue> {
-    let mut issues = BTreeSet::new();
+    let mut issues = alloc::collections::BTreeSet::new();
     validate_manifest_fields(manifest, &mut issues);
     issues.into_iter().collect()
 }
 
-fn validate_manifest_fields(manifest: &Manifest, issues: &mut BTreeSet<Issue>) {
+fn validate_manifest_fields(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet<Issue>) {
     if !valid_id(&manifest.service_id)
         || manifest.generation == 0
         || manifest.membership_epoch == 0
@@ -68,15 +57,15 @@ fn manifest_refs(manifest: &Manifest) -> [&str; 6] {
     ]
 }
 
-fn validate_ports(manifest: &Manifest, issues: &mut BTreeSet<Issue>) {
-    let ports = manifest.ports.iter().map(String::as_str).collect::<BTreeSet<_>>();
+fn validate_ports(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet<Issue>) {
+    let ports = manifest.ports.iter().map(String::as_str).collect::<alloc::collections::BTreeSet<_>>();
     if ports.len() != manifest.ports.len() || REQUIRED_PORTS.iter().any(|port| !ports.contains(port)) {
         issues.insert(Issue::MissingPort);
     }
 }
 
 // r[impl molten.content_replication.resources_failures]
-fn validate_policy(manifest: &Manifest, issues: &mut BTreeSet<Issue>) {
+fn validate_policy(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet<Issue>) {
     let policy = &manifest.policy;
     if policy.desired_replicas == 0
         || policy.minimum_verified_replicas == 0
@@ -104,11 +93,11 @@ fn validate_policy(manifest: &Manifest, issues: &mut BTreeSet<Issue>) {
     }
 }
 
-fn validate_contents(manifest: &Manifest, issues: &mut BTreeSet<Issue>) {
+fn validate_contents(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet<Issue>) {
     if manifest.contents.len() > MAX_CONTENTS {
         issues.insert(Issue::TooManyContents);
     }
-    let mut refs = BTreeSet::new();
+    let mut refs = alloc::collections::BTreeSet::new();
     for content in &manifest.contents {
         if !refs.insert(&content.content_ref) {
             issues.insert(Issue::DuplicateContent);
@@ -125,11 +114,11 @@ fn validate_contents(manifest: &Manifest, issues: &mut BTreeSet<Issue>) {
     }
 }
 
-fn validate_peers(input: &ReconcileInput, issues: &mut BTreeSet<Issue>) {
+fn validate_peers(input: &ReconcileInput, issues: &mut alloc::collections::BTreeSet<Issue>) {
     if input.peers.len() > MAX_PEERS {
         issues.insert(Issue::TooManyPeers);
     }
-    let mut peers = BTreeSet::new();
+    let mut peers = alloc::collections::BTreeSet::new();
     for peer in &input.peers {
         if !peers.insert(&peer.peer_id) {
             issues.insert(Issue::DuplicatePeer);
@@ -144,8 +133,8 @@ fn validate_peers(input: &ReconcileInput, issues: &mut BTreeSet<Issue>) {
     }
 }
 
-fn validate_inventory(input: &ReconcileInput, issues: &mut BTreeSet<Issue>) {
-    let mut replicas = BTreeSet::new();
+fn validate_inventory(input: &ReconcileInput, issues: &mut alloc::collections::BTreeSet<Issue>) {
+    let mut replicas = alloc::collections::BTreeSet::new();
     for replica in &input.inventory.replicas {
         if !replicas.insert((&replica.content_ref, &replica.peer_id)) {
             issues.insert(Issue::DuplicateReplica);
@@ -162,8 +151,8 @@ fn validate_inventory(input: &ReconcileInput, issues: &mut BTreeSet<Issue>) {
 }
 
 // r[impl molten.content_replication.receiver_driven]
-fn validate_history(input: &ReconcileInput, issues: &mut BTreeSet<Issue>) {
-    let mut operations = BTreeMap::new();
+fn validate_history(input: &ReconcileInput, issues: &mut alloc::collections::BTreeSet<Issue>) {
+    let mut operations = alloc::collections::BTreeMap::new();
     for operation in &input.history {
         if !valid_ref(&operation.operation_id)
             || !valid_ref(&operation.content_ref)

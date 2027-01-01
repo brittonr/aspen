@@ -1,30 +1,16 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the pure planner uses ordered maps and sets to keep placement and evidence deterministic"
-    )
-)]
-
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
 mod action;
 
-use self::action::TransferBuild;
-use self::action::build_transfer;
-use self::action::denied_plan;
 use super::*;
 
 // r[impl molten.content_replication.planner]
 pub fn plan(input: &ReconcileInput) -> Result<Plan, Issue> {
     let issues = validate_input(input);
     if !issues.is_empty() {
-        return denied_plan(input, issues);
+        return self::action::denied_plan(input, issues);
     }
     let mut planner = PlanningState::new(input);
     let mut contents = input.manifest.contents.iter().collect::<Vec<_>>();
@@ -37,13 +23,13 @@ pub fn plan(input: &ReconcileInput) -> Result<Plan, Issue> {
 
 pub(super) struct PlanningState<'a> {
     pub(super) input: &'a ReconcileInput,
-    pub(super) history: BTreeMap<&'a str, &'a PriorOperation>,
+    pub(super) history: alloc::collections::BTreeMap<&'a str, &'a PriorOperation>,
     pub(super) actions: Vec<Action>,
     pub(super) replica_deficits: Vec<ReplicaDeficit>,
-    pub(super) deferred: BTreeSet<String>,
-    pub(super) required_pins: BTreeSet<String>,
-    pub(super) cleanup_candidates: BTreeSet<String>,
-    pub(super) issues: BTreeSet<Issue>,
+    pub(super) deferred: alloc::collections::BTreeSet<String>,
+    pub(super) required_pins: alloc::collections::BTreeSet<String>,
+    pub(super) cleanup_candidates: alloc::collections::BTreeSet<String>,
+    pub(super) issues: alloc::collections::BTreeSet<Issue>,
     pub(super) verified_replicas: usize,
     pub(super) planned_transfers: usize,
     pub(super) planned_bytes: u64,
@@ -56,10 +42,10 @@ impl<'a> PlanningState<'a> {
             history: input.history.iter().map(|operation| (operation.operation_id.as_str(), operation)).collect(),
             actions: Vec::with_capacity(input.manifest.resources.max_queue_depth),
             replica_deficits: Vec::with_capacity(input.manifest.contents.len()),
-            deferred: BTreeSet::new(),
-            required_pins: BTreeSet::new(),
-            cleanup_candidates: BTreeSet::new(),
-            issues: BTreeSet::new(),
+            deferred: alloc::collections::BTreeSet::new(),
+            required_pins: alloc::collections::BTreeSet::new(),
+            cleanup_candidates: alloc::collections::BTreeSet::new(),
+            issues: alloc::collections::BTreeSet::new(),
             verified_replicas: 0,
             planned_transfers: 0,
             planned_bytes: 0,
@@ -116,9 +102,13 @@ impl<'a> PlanningState<'a> {
             };
             return self.defer(content, issue);
         };
-        let mut current_peers = current.iter().map(|replica| replica.peer_id.as_str()).collect::<BTreeSet<_>>();
+        let mut current_peers =
+            current.iter().map(|replica| replica.peer_id.as_str()).collect::<alloc::collections::BTreeSet<_>>();
         current_peers.insert(source.peer_id.as_str());
-        let current_domains = current.iter().map(|replica| replica.fault_domain.as_str()).collect::<BTreeSet<_>>();
+        let current_domains = current
+            .iter()
+            .map(|replica| replica.fault_domain.as_str())
+            .collect::<alloc::collections::BTreeSet<_>>();
         let mut candidates = self.current_peers(content, &current_peers);
         candidates.sort_by_key(|peer| {
             (
@@ -132,7 +122,8 @@ impl<'a> PlanningState<'a> {
             self.deferred.insert(content.content_ref.clone());
         }
         let selected = candidates.into_iter().take(needed).collect::<Vec<_>>();
-        let selected_domains = selected.iter().map(|peer| peer.fault_domain.as_str()).collect::<BTreeSet<_>>();
+        let selected_domains =
+            selected.iter().map(|peer| peer.fault_domain.as_str()).collect::<alloc::collections::BTreeSet<_>>();
         let domain_total = current_domains.union(&selected_domains).count();
         if domain_total < self.input.manifest.policy.minimum_fault_domains {
             self.issues.insert(Issue::InsufficientFaultDomains);
@@ -144,7 +135,7 @@ impl<'a> PlanningState<'a> {
         Ok(())
     }
 
-    fn current_peers(&self, content: &ReplicaRule, current: &BTreeSet<&str>) -> Vec<&'a Peer> {
+    fn current_peers(&self, content: &ReplicaRule, current: &alloc::collections::BTreeSet<&str>) -> Vec<&'a Peer> {
         self.input
             .peers
             .iter()
@@ -207,7 +198,7 @@ impl<'a> PlanningState<'a> {
         if self.history.contains_key(operation_id.as_str()) {
             return Err(Issue::ConflictingOperation);
         }
-        let action = build_transfer(TransferBuild {
+        let action = self::action::build_transfer(self::action::TransferBuild {
             content,
             source,
             target,

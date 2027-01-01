@@ -1,11 +1,6 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::SnapshotCohortRef;
-use crate::world_commit::SnapshotProfileRef;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 pub const MAX_SNAPSHOT_COMPONENTS: usize = 64;
 pub const MAX_COHORT_FACTS: usize = 64;
@@ -53,20 +48,20 @@ pub enum SnapshotComponentKind {
 }
 
 impl SnapshotComponentKind {
-    pub const fn root_kind(self) -> Option<RootKind> {
+    pub const fn root_kind(self) -> Option<crate::world_commit::RootKind> {
         match self {
-            Self::Artifact => Some(RootKind::Artifact),
-            Self::Schema => Some(RootKind::Schema),
-            Self::DurableState => Some(RootKind::DurableState),
-            Self::Tasks => Some(RootKind::Tasks),
-            Self::History => Some(RootKind::History),
-            Self::Effects => Some(RootKind::Effects),
-            Self::Scheduler => Some(RootKind::Scheduler),
-            Self::Time => Some(RootKind::Time),
-            Self::Entropy => Some(RootKind::Entropy),
-            Self::RuntimeProfile => Some(RootKind::RuntimeProfile),
-            Self::Policy => Some(RootKind::Policy),
-            Self::MachineDescriptor => Some(RootKind::OpaqueMachineSnapshot),
+            Self::Artifact => Some(crate::world_commit::RootKind::Artifact),
+            Self::Schema => Some(crate::world_commit::RootKind::Schema),
+            Self::DurableState => Some(crate::world_commit::RootKind::DurableState),
+            Self::Tasks => Some(crate::world_commit::RootKind::Tasks),
+            Self::History => Some(crate::world_commit::RootKind::History),
+            Self::Effects => Some(crate::world_commit::RootKind::Effects),
+            Self::Scheduler => Some(crate::world_commit::RootKind::Scheduler),
+            Self::Time => Some(crate::world_commit::RootKind::Time),
+            Self::Entropy => Some(crate::world_commit::RootKind::Entropy),
+            Self::RuntimeProfile => Some(crate::world_commit::RootKind::RuntimeProfile),
+            Self::Policy => Some(crate::world_commit::RootKind::Policy),
+            Self::MachineDescriptor => Some(crate::world_commit::RootKind::OpaqueMachineSnapshot),
             Self::CpuState | Self::Memory | Self::DeviceState | Self::DiskState | Self::BackendState => None,
         }
     }
@@ -155,7 +150,7 @@ pub struct CohortFact {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotCohort {
-    pub cohort_ref: SnapshotCohortRef,
+    pub cohort_ref: crate::world_commit::SnapshotCohortRef,
     pub facts: Vec<CohortFact>,
 }
 
@@ -170,15 +165,15 @@ pub enum ComponentOwner {
 pub struct SnapshotComponent {
     pub kind: SnapshotComponentKind,
     pub identity: String,
-    pub root: Option<WorldRootRef>,
+    pub root: Option<crate::world_commit::WorldRootRef>,
     pub owner: ComponentOwner,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotDescriptor {
     pub class: SnapshotClass,
-    pub commit_ref: WorldCommitRef,
-    pub profile_ref: SnapshotProfileRef,
+    pub commit_ref: crate::world_commit::WorldCommitRef,
+    pub profile_ref: crate::world_commit::SnapshotProfileRef,
     pub cohort: SnapshotCohort,
     pub components: Vec<SnapshotComponent>,
     pub contains_live_handle: bool,
@@ -187,8 +182,8 @@ pub struct SnapshotDescriptor {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotSynchronization {
-    pub logical_commit_ref: WorldCommitRef,
-    pub opaque_snapshot_ref: WorldRootRef,
+    pub logical_commit_ref: crate::world_commit::WorldCommitRef,
+    pub opaque_snapshot_ref: crate::world_commit::WorldRootRef,
     pub observation_ref: String,
 }
 

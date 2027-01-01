@@ -1,9 +1,4 @@
-use alloc::collections::BTreeSet;
-
 use super::super::*;
-use super::bounded_sorted_issues;
-use super::valid_reference;
-use super::validate_world_replay_profile;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -16,13 +11,13 @@ pub fn validate_world_replay_capsule(
     if capsule.schema != WORLD_REPLAY_CAPSULE_SCHEMA {
         issues.push(WorldReplayIssue::InvalidSchema("capsule"));
     }
-    if !valid_reference(&capsule.capsule_ref) {
+    if !super::valid_reference(&capsule.capsule_ref) {
         issues.push(WorldReplayIssue::InvalidReference("capsule-ref"));
     }
-    if !valid_reference(&capsule.trace_ref) {
+    if !super::valid_reference(&capsule.trace_ref) {
         issues.push(WorldReplayIssue::InvalidReference("capsule-trace-ref"));
     }
-    issues.extend(validate_world_replay_profile(&capsule.profile));
+    issues.extend(super::validate_world_replay_profile(&capsule.profile));
     if capsule.non_claims != world_replay_non_claims() {
         issues.push(WorldReplayIssue::InvalidText("capsule-non-claims"));
     }
@@ -37,7 +32,7 @@ pub fn validate_world_replay_capsule(
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
-    bounded_sorted_issues(issues, bounds.max_diagnostics)
+    super::bounded_sorted_issues(issues, bounds.max_diagnostics)
 }
 
 pub fn validate_world_replay_plan(plan: &WorldReplayPlan) -> Vec<WorldReplayIssue> {
@@ -45,13 +40,13 @@ pub fn validate_world_replay_plan(plan: &WorldReplayPlan) -> Vec<WorldReplayIssu
     if plan.schema != WORLD_REPLAY_PLAN_SCHEMA {
         issues.push(WorldReplayIssue::InvalidSchema("plan"));
     }
-    if !valid_reference(&plan.plan_ref) {
+    if !super::valid_reference(&plan.plan_ref) {
         issues.push(WorldReplayIssue::InvalidReference("plan-ref"));
     }
-    if !valid_reference(&plan.trace_ref) || !valid_reference(&plan.capsule_ref) {
+    if !super::valid_reference(&plan.trace_ref) || !super::valid_reference(&plan.capsule_ref) {
         issues.push(WorldReplayIssue::InvalidReference("plan-input-ref"));
     }
-    if !valid_reference(&plan.inventory_ref) || !valid_reference(&plan.ledger_ref) {
+    if !super::valid_reference(&plan.inventory_ref) || !super::valid_reference(&plan.ledger_ref) {
         issues.push(WorldReplayIssue::InvalidReference("plan-boundary-ref"));
     }
     if !plan.current_admission_required {
@@ -65,13 +60,13 @@ pub fn validate_world_replay_plan(plan: &WorldReplayPlan) -> Vec<WorldReplayIssu
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
-    bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
+    super::bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
 }
 
 fn validate_members(capsule: &WorldReplayCapsule, bounds: &WorldReplayBounds) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(bounds.max_diagnostics);
     let mut prior_ref: Option<&str> = None;
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     let mut total_bytes = 0_u64;
     for member in &capsule.members {
         if let Some(prior_ref) = prior_ref
@@ -100,7 +95,7 @@ fn validate_members(capsule: &WorldReplayCapsule, bounds: &WorldReplayBounds) ->
 
 fn validate_member(member: &WorldReplayCapsuleMember, bounds: &WorldReplayBounds) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
-    if !valid_reference(&member.object_ref) {
+    if !super::valid_reference(&member.object_ref) {
         issues.push(WorldReplayIssue::InvalidReference("capsule-member-ref"));
     }
     if member.roles.is_empty() {
@@ -119,7 +114,7 @@ fn validate_member(member: &WorldReplayCapsuleMember, bounds: &WorldReplayBounds
         issues.push(WorldReplayIssue::MemberByteLimitExceeded(member.object_ref.clone()));
     }
     if let WorldReplayMemberProtection::Ciphertext { descriptor_ref } = &member.protection
-        && !valid_reference(descriptor_ref)
+        && !super::valid_reference(descriptor_ref)
     {
         issues.push(WorldReplayIssue::InvalidMemberProtection(member.object_ref.clone()));
     }

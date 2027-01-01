@@ -1,7 +1,4 @@
-use alloc::collections::BTreeSet;
-
 use super::super::*;
-use super::PHYSICAL_FAILURE_PROFILE_CASE;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -35,14 +32,18 @@ pub fn validate_world_fault_receipt(
             issues.push(WorldFaultIssue::ReceiptNonClaimMissing(non_claim));
         }
     }
-    let unsupported_cases = receipt.unsupported_rows.iter().map(|row| row.case_id.as_str()).collect::<BTreeSet<_>>();
+    let unsupported_cases = receipt
+        .unsupported_rows
+        .iter()
+        .map(|row| row.case_id.as_str())
+        .collect::<alloc::collections::BTreeSet<_>>();
     for case in profile.cases.iter().filter(|case| case.mutation == WorldMutationKind::Witness) {
         if !unsupported_cases.contains(case.case_id.as_str()) {
             issues.push(WorldFaultIssue::UnsupportedRowDropped(case.case_id.clone()));
         }
     }
-    if !unsupported_cases.contains(PHYSICAL_FAILURE_PROFILE_CASE) {
-        issues.push(WorldFaultIssue::UnsupportedRowDropped(PHYSICAL_FAILURE_PROFILE_CASE.to_string()));
+    if !unsupported_cases.contains(super::PHYSICAL_FAILURE_PROFILE_CASE) {
+        issues.push(WorldFaultIssue::UnsupportedRowDropped(super::PHYSICAL_FAILURE_PROFILE_CASE.to_string()));
     }
     issues.sort();
     issues.dedup();

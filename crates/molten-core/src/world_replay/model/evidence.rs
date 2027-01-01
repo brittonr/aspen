@@ -1,26 +1,23 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayFieldDifference {
-    pub root_kind: RootKind,
+    pub root_kind: crate::world_commit::RootKind,
     pub field_path: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayObservedCommit {
-    pub commit_ref: WorldCommitRef,
-    pub roots: Vec<WorldRootRef>,
+    pub commit_ref: crate::world_commit::WorldCommitRef,
+    pub roots: Vec<crate::world_commit::WorldRootRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayTransitionObservation {
     pub position: u64,
-    pub observed_parent: WorldCommitRef,
+    pub observed_parent: crate::world_commit::WorldCommitRef,
     pub actual: WorldReplayObservedCommit,
     pub field_differences: Vec<WorldReplayFieldDifference>,
 }
@@ -53,11 +50,11 @@ pub struct WorldReplayDivergence {
     pub divergence_ref: String,
     pub kind: WorldReplayDivergenceKind,
     pub position: u64,
-    pub expected_parent: WorldCommitRef,
-    pub observed_parent: Option<WorldCommitRef>,
-    pub expected_commit: WorldCommitRef,
-    pub actual_commit: Option<WorldCommitRef>,
-    pub root_kind: Option<RootKind>,
+    pub expected_parent: crate::world_commit::WorldCommitRef,
+    pub observed_parent: Option<crate::world_commit::WorldCommitRef>,
+    pub expected_commit: crate::world_commit::WorldCommitRef,
+    pub actual_commit: Option<crate::world_commit::WorldCommitRef>,
+    pub root_kind: Option<crate::world_commit::RootKind>,
     pub field_path: Vec<String>,
 }
 
@@ -173,7 +170,7 @@ pub enum WorldReplayIssue {
     CommitParentMismatch(String),
     DuplicateCommitRoot {
         commit_ref: String,
-        root_kind: RootKind,
+        root_kind: crate::world_commit::RootKind,
     },
     DuplicateMember(String),
     NonCanonicalMemberOrder,

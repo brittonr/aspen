@@ -1,9 +1,6 @@
 use serde::Deserialize;
 use serde::Serialize;
 
-use super::issue::DeliveryIssue;
-use super::state::DeliveryState;
-use super::state::DeliveryToken;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -105,10 +102,10 @@ pub struct DeliveryTransition {
     pub operation_ref: String,
     pub before_state_ref: String,
     pub after_state_ref: String,
-    pub next_state: DeliveryState,
-    pub token: Option<DeliveryToken>,
+    pub next_state: super::state::DeliveryState,
+    pub token: Option<super::state::DeliveryToken>,
     pub timer_intents: Vec<DeliveryTimerIntent>,
-    pub issue: Option<DeliveryIssue>,
+    pub issue: Option<super::issue::DeliveryIssue>,
     pub prior_operation_ref: Option<String>,
     pub worker_dispatch_authorized: bool,
     pub external_effect_exactly_once: bool,
@@ -134,7 +131,7 @@ pub struct DeliveryWorkerPlan {
     pub delivery_id: String,
     pub item_ref: String,
     pub content_ref: String,
-    pub issue: Option<DeliveryIssue>,
+    pub issue: Option<super::issue::DeliveryIssue>,
     pub external_effect_authorized: bool,
     pub exact_once_claimed: bool,
 }

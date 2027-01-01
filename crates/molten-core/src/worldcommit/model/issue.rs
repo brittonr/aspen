@@ -1,5 +1,3 @@
-use super::super::CaptureIssue;
-use super::super::RootKind;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -7,17 +5,17 @@ use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
 pub enum ClosureIssue {
-    InvalidCore(CaptureIssue),
+    InvalidCore(super::super::CaptureIssue),
     BoundExceeded {
         field: &'static str,
         actual: usize,
         maximum: usize,
     },
-    DuplicateRootObservation(RootKind),
-    MissingRootObject(RootKind),
-    RootIdentityMismatch(RootKind),
-    RootSchemaMismatch(RootKind),
-    UnexpectedRootObservation(RootKind),
+    DuplicateRootObservation(super::super::RootKind),
+    MissingRootObject(super::super::RootKind),
+    RootIdentityMismatch(super::super::RootKind),
+    RootSchemaMismatch(super::super::RootKind),
+    UnexpectedRootObservation(super::super::RootKind),
     DuplicateParentObservation(String),
     ParentEdgeBoundExceeded {
         commit_ref: String,

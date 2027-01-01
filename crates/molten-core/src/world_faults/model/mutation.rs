@@ -1,5 +1,3 @@
-use super::MAX_WORLD_FAULT_SCHEDULES;
-use super::REQUIRED_WORLD_MUTATION_COUNT;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -19,7 +17,7 @@ pub enum WorldMutationKind {
 }
 
 impl WorldMutationKind {
-    pub const ALL: [Self; REQUIRED_WORLD_MUTATION_COUNT] = [
+    pub const ALL: [Self; super::REQUIRED_WORLD_MUTATION_COUNT] = [
         Self::Capture,
         Self::Head,
         Self::Promotion,
@@ -31,7 +29,7 @@ impl WorldMutationKind {
         Self::GarbageCollection,
     ];
 
-    pub const CONCURRENT: [Self; MAX_WORLD_FAULT_SCHEDULES] = [
+    pub const CONCURRENT: [Self; super::MAX_WORLD_FAULT_SCHEDULES] = [
         Self::Head,
         Self::Promotion,
         Self::Witness,

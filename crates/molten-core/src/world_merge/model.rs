@@ -1,11 +1,6 @@
-use alloc::collections::BTreeMap;
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 pub const WORLD_DIFF_SCHEMA: &str = "molten.world-diff.v1";
 pub const WORLD_MERGE_PLAN_SCHEMA: &str = "molten.world-merge-plan.v3";
@@ -114,16 +109,16 @@ impl WorldMergeBounds {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMergeValue {
-    pub root: Option<WorldRootRef>,
+    pub root: Option<crate::world_commit::WorldRootRef>,
     pub schema_ref: Option<WorldMergeSchemaRef>,
     pub available: bool,
     pub canonical_bytes: Option<Vec<u8>>,
-    pub keyed_values: BTreeMap<String, Vec<u8>>,
+    pub keyed_values: alloc::collections::BTreeMap<String, Vec<u8>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMergeRootInput {
-    pub kind: RootKind,
+    pub kind: crate::world_commit::RootKind,
     pub base: WorldMergeValue,
     pub left: WorldMergeValue,
     pub right: WorldMergeValue,
@@ -153,15 +148,15 @@ pub struct WorldApplicationHandlerProfile {
 pub struct WorldMergeProfile {
     pub profile_ref: WorldMergeProfileRef,
     pub policy_ref: WorldMergePolicyRef,
-    pub root_modes: BTreeMap<RootKind, WorldMergeMode>,
-    pub migrations: BTreeMap<RootKind, WorldMigrationBinding>,
-    pub handlers: BTreeMap<RootKind, WorldApplicationHandlerProfile>,
+    pub root_modes: alloc::collections::BTreeMap<crate::world_commit::RootKind, WorldMergeMode>,
+    pub migrations: alloc::collections::BTreeMap<crate::world_commit::RootKind, WorldMigrationBinding>,
+    pub handlers: alloc::collections::BTreeMap<crate::world_commit::RootKind, WorldApplicationHandlerProfile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMergeRequest {
-    pub base_head: WorldCommitRef,
-    pub source_heads: Vec<WorldCommitRef>,
+    pub base_head: crate::world_commit::WorldCommitRef,
+    pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
     pub common_ancestor_verified: bool,
     pub common_ancestor_ambiguous: bool,
     pub roots: Vec<WorldMergeRootInput>,
@@ -171,20 +166,20 @@ pub struct WorldMergeRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldRootDiff {
-    pub kind: RootKind,
+    pub kind: crate::world_commit::RootKind,
     pub class: WorldRootDiffClass,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldDiffReport {
-    pub base_head: WorldCommitRef,
-    pub source_heads: Vec<WorldCommitRef>,
+    pub base_head: crate::world_commit::WorldCommitRef,
+    pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
     pub roots: Vec<WorldRootDiff>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMergeConflict {
-    pub kind: RootKind,
+    pub kind: crate::world_commit::RootKind,
     pub key: Option<String>,
     pub code: &'static str,
 }
@@ -192,7 +187,7 @@ pub struct WorldMergeConflict {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMergeGenerated {
     pub schema: WorldMergeSchemaRef,
-    pub values: BTreeMap<String, Vec<u8>>,
+    pub values: alloc::collections::BTreeMap<String, Vec<u8>>,
     pub bytes: Option<Vec<u8>>,
 }
 
@@ -200,21 +195,21 @@ pub struct WorldMergeGenerated {
 #[octet::sealed_enum]
 pub enum WorldMergeOutput {
     Absent,
-    Selected(WorldRootRef),
+    Selected(crate::world_commit::WorldRootRef),
     Generated(WorldMergeGenerated),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMergedRoot {
-    pub kind: RootKind,
+    pub kind: crate::world_commit::RootKind,
     pub output: WorldMergeOutput,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMergePlan {
     pub plan_ref: WorldMergePlanRef,
-    pub base_head: WorldCommitRef,
-    pub source_heads: Vec<WorldCommitRef>,
+    pub base_head: crate::world_commit::WorldCommitRef,
+    pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
     pub outputs: Vec<WorldMergedRoot>,
     pub conflicts: Vec<WorldMergeConflict>,
     pub migrations: Vec<super::WorldMigrationEvidence>,
@@ -233,27 +228,31 @@ pub enum WorldMergeIssue {
     KeyLimitExceeded,
     ValueLimitExceeded,
     ConflictLimitExceeded,
-    UnavailableRoot(RootKind),
-    IncompatibleSchema(RootKind),
-    MigrationRequired(RootKind),
-    MigrationMismatch(RootKind),
-    MigrationProfileInvalid(RootKind),
-    MigrationResultMismatch(RootKind),
-    MigrationResultMalformed(RootKind),
-    MigrationResultOversized { kind: RootKind, actual: u64, maximum: u64 },
-    MigrationResultMissing(RootKind),
+    UnavailableRoot(crate::world_commit::RootKind),
+    IncompatibleSchema(crate::world_commit::RootKind),
+    MigrationRequired(crate::world_commit::RootKind),
+    MigrationMismatch(crate::world_commit::RootKind),
+    MigrationProfileInvalid(crate::world_commit::RootKind),
+    MigrationResultMismatch(crate::world_commit::RootKind),
+    MigrationResultMalformed(crate::world_commit::RootKind),
+    MigrationResultOversized {
+        kind: crate::world_commit::RootKind,
+        actual: u64,
+        maximum: u64,
+    },
+    MigrationResultMissing(crate::world_commit::RootKind),
     MigrationResultUnexpected,
-    UnsupportedAbsence(RootKind),
-    MissingOutputSchema(RootKind),
+    UnsupportedAbsence(crate::world_commit::RootKind),
+    MissingOutputSchema(crate::world_commit::RootKind),
     PlanIdentityMismatch,
-    MigrationSourceMalformed(RootKind),
-    RuntimeSensitiveRoot(RootKind),
-    ModeNotDeclared(RootKind),
-    HandlerMissing(RootKind),
-    HandlerMismatch(RootKind),
-    HandlerInputSchemaMismatch(RootKind),
-    HandlerEffectRequested(RootKind),
-    HandlerFailed(RootKind),
+    MigrationSourceMalformed(crate::world_commit::RootKind),
+    RuntimeSensitiveRoot(crate::world_commit::RootKind),
+    ModeNotDeclared(crate::world_commit::RootKind),
+    HandlerMissing(crate::world_commit::RootKind),
+    HandlerMismatch(crate::world_commit::RootKind),
+    HandlerInputSchemaMismatch(crate::world_commit::RootKind),
+    HandlerEffectRequested(crate::world_commit::RootKind),
+    HandlerFailed(crate::world_commit::RootKind),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

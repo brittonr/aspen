@@ -1,20 +1,18 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
-use crate::fabric_simulation::EligibleChoice;
-use crate::fabric_simulation::SchedulerChoiceKind;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
 // r[impl molten.world_faults.concurrency]
-pub fn eligible_world_fault_choices(schedule: &ConcurrentSchedule, position: u32) -> Vec<EligibleChoice> {
+pub fn eligible_world_fault_choices(
+    schedule: &ConcurrentSchedule,
+    position: u32,
+) -> Vec<crate::fabric_simulation::EligibleChoice> {
     let mut choices = schedule
         .steps
         .iter()
         .filter(|step| step.position == position)
-        .map(|step| EligibleChoice {
+        .map(|step| crate::fabric_simulation::EligibleChoice {
             kind: scheduler_choice_kind(step.interleaving),
             choice_id: format!(
                 "{}:{}:{}:{}",
@@ -36,7 +34,7 @@ pub fn eligible_world_fault_choices(schedule: &ConcurrentSchedule, position: u32
 pub fn evaluate_concurrent_schedule(
     schedule: &ConcurrentSchedule,
     observations: Vec<ConcurrentOperationObservation>,
-    scheduler_choices: Vec<EligibleChoice>,
+    scheduler_choices: Vec<crate::fabric_simulation::EligibleChoice>,
 ) -> ConcurrentScheduleResult {
     if schedule.mutation == WorldMutationKind::Witness {
         return ConcurrentScheduleResult {
@@ -70,8 +68,12 @@ fn validate_schedule_observations(
     observations: &[ConcurrentOperationObservation],
 ) -> Vec<WorldFaultIssue> {
     let mut diagnostics = Vec::with_capacity(WORLD_FAULT_STEPS_PER_SCHEDULE);
-    let expected = schedule.steps.iter().map(|step| step.operation_id.clone()).collect::<BTreeSet<_>>();
-    let mut observed = BTreeMap::new();
+    let expected = schedule
+        .steps
+        .iter()
+        .map(|step| step.operation_id.clone())
+        .collect::<alloc::collections::BTreeSet<_>>();
+    let mut observed = alloc::collections::BTreeMap::new();
     for observation in observations {
         if observed.insert(observation.operation_id.clone(), observation).is_some()
             || !expected.contains(&observation.operation_id)
@@ -136,13 +138,15 @@ fn check_schedule_invariants(
     diagnostics
 }
 
-fn scheduler_choice_kind(interleaving: InterleavingPoint) -> SchedulerChoiceKind {
+fn scheduler_choice_kind(interleaving: InterleavingPoint) -> crate::fabric_simulation::SchedulerChoiceKind {
     match interleaving {
-        InterleavingPoint::Prepare | InterleavingPoint::CurrentFactRecheck => SchedulerChoiceKind::Runnable,
-        InterleavingPoint::BeforeLinearization | InterleavingPoint::AfterLinearization => {
-            SchedulerChoiceKind::StorageCompletion
+        InterleavingPoint::Prepare | InterleavingPoint::CurrentFactRecheck => {
+            crate::fabric_simulation::SchedulerChoiceKind::Runnable
         }
-        InterleavingPoint::DurableReadBack => SchedulerChoiceKind::ProcessLifecycle,
-        InterleavingPoint::Finish => SchedulerChoiceKind::Runnable,
+        InterleavingPoint::BeforeLinearization | InterleavingPoint::AfterLinearization => {
+            crate::fabric_simulation::SchedulerChoiceKind::StorageCompletion
+        }
+        InterleavingPoint::DurableReadBack => crate::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle,
+        InterleavingPoint::Finish => crate::fabric_simulation::SchedulerChoiceKind::Runnable,
     }
 }

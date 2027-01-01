@@ -1,8 +1,6 @@
 use serde::Deserialize;
 use serde::Serialize;
 
-use super::policy::DeliveryCurrentness;
-use super::state::DeliveryToken;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -19,17 +17,17 @@ pub enum DeliveryOperation {
     },
     Claim,
     Acknowledge {
-        token: DeliveryToken,
+        token: super::state::DeliveryToken,
     },
     NegativeAcknowledge {
-        token: DeliveryToken,
+        token: super::state::DeliveryToken,
         failure_class: String,
     },
     ExtendLease {
-        token: DeliveryToken,
+        token: super::state::DeliveryToken,
     },
     ExpireLease {
-        token: DeliveryToken,
+        token: super::state::DeliveryToken,
     },
     Redrive {
         item_ref: String,
@@ -77,7 +75,7 @@ pub struct DeliveryRequest {
     pub engine_epoch: u64,
     pub time_profile_ref: String,
     pub logical_tick: u64,
-    pub currentness: DeliveryCurrentness,
+    pub currentness: super::policy::DeliveryCurrentness,
     pub authority_refs: Vec<String>,
     pub policy_refs: Vec<String>,
     pub resource_refs: Vec<String>,

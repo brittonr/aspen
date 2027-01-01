@@ -1,17 +1,7 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the actor identity projection uses one private framing owner throughout"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 mod framing;
-
-use framing::FramedHasher;
 
 use super::*;
 
@@ -25,7 +15,7 @@ const WAKE_IDENTITY_DOMAIN: &str = "onixresearch.molten.addressable-actor-wake.v
 
 #[must_use]
 pub fn identify_actor_key(key: &ActorKey) -> String {
-    let mut framed = FramedHasher::new(KEY_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(KEY_IDENTITY_DOMAIN);
     framed.text("schema", &key.schema);
     framed.text("namespace-ref", &key.namespace_ref);
     framed.text("actor-type", &key.actor_type);
@@ -35,7 +25,7 @@ pub fn identify_actor_key(key: &ActorKey) -> String {
 
 #[must_use]
 pub fn identify_addressable_actor_profile(profile: &AddressableActorProfile) -> String {
-    let mut framed = FramedHasher::new(PROFILE_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(PROFILE_IDENTITY_DOMAIN);
     framed.text("schema", &profile.schema);
     framed.text("profile-id", &profile.profile_id);
     framed.number("profile-version", u64::from(profile.profile_version));
@@ -65,7 +55,7 @@ pub fn identify_addressable_actor_profile(profile: &AddressableActorProfile) -> 
 
 #[must_use]
 pub fn identify_actor_state(state: &ActorState) -> String {
-    let mut framed = FramedHasher::new(STATE_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(STATE_IDENTITY_DOMAIN);
     framed.text("schema", &state.schema);
     framed.text("actor-key-ref", &state.actor_key_ref);
     framed.text("profile-ref", &state.profile_ref);
@@ -95,7 +85,7 @@ pub fn identify_actor_state(state: &ActorState) -> String {
 
 #[must_use]
 pub fn identify_actor_request(request: &ActorRequest) -> String {
-    let mut framed = FramedHasher::new(REQUEST_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(REQUEST_IDENTITY_DOMAIN);
     framed.text("schema", &request.schema);
     framed.text("operation-id", &request.operation_id);
     framed.text("actor-key-ref", &request.actor_key_ref);
@@ -110,13 +100,13 @@ pub fn identify_actor_request(request: &ActorRequest) -> String {
 
 #[must_use]
 pub fn identify_actor_wake(reason: &WakeReason) -> String {
-    let framed = FramedHasher::new(WAKE_IDENTITY_DOMAIN);
+    let framed = crate::shared::FramedHasher::new(WAKE_IDENTITY_DOMAIN);
     hash_wake(framed, reason).finish()
 }
 
 #[must_use]
 pub fn identify_actor_operation(request_ref: &str, operation: &ActorOperation) -> String {
-    let mut framed = FramedHasher::new(OPERATION_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(OPERATION_IDENTITY_DOMAIN);
     framed.text("request-ref", request_ref);
     hash_operation(framed, operation).finish()
 }
@@ -138,7 +128,7 @@ pub struct ActorEffectIdentityInput<'a> {
 
 #[must_use]
 pub fn identify_actor_effect(input: ActorEffectIdentityInput<'_>) -> String {
-    let mut framed = FramedHasher::new(EFFECT_IDENTITY_DOMAIN);
+    let mut framed = crate::shared::FramedHasher::new(EFFECT_IDENTITY_DOMAIN);
     framed.text("request-ref", input.request_ref);
     framed.number("ordinal", input.ordinal);
     framed.text("kind", input.kind.as_str());
@@ -153,7 +143,10 @@ pub fn identify_actor_effect(input: ActorEffectIdentityInput<'_>) -> String {
     framed.finish()
 }
 
-fn hash_survival_matrix(mut framed: FramedHasher, matrix: &ActorSurvivalMatrix) -> FramedHasher {
+fn hash_survival_matrix(
+    mut framed: crate::shared::FramedHasher,
+    matrix: &ActorSurvivalMatrix,
+) -> crate::shared::FramedHasher {
     framed.text("survival-schema", &matrix.schema);
     framed.number("survival-version", u64::from(matrix.profile_version));
     for rule in &matrix.rules {
@@ -163,7 +156,10 @@ fn hash_survival_matrix(mut framed: FramedHasher, matrix: &ActorSurvivalMatrix) 
     framed
 }
 
-fn hash_admission(mut framed: FramedHasher, admission: &ActorAdmissionFacts) -> FramedHasher {
+fn hash_admission(
+    mut framed: crate::shared::FramedHasher,
+    admission: &ActorAdmissionFacts,
+) -> crate::shared::FramedHasher {
     framed.text("admission-profile-ref", &admission.profile_ref);
     framed.text("admission-system-extension-manifest-ref", &admission.system_extension_manifest_ref);
     framed.text("authority-ref", &admission.authority_ref);
@@ -178,7 +174,7 @@ fn hash_admission(mut framed: FramedHasher, admission: &ActorAdmissionFacts) -> 
     framed
 }
 
-fn hash_operation(mut framed: FramedHasher, operation: &ActorOperation) -> FramedHasher {
+fn hash_operation(mut framed: crate::shared::FramedHasher, operation: &ActorOperation) -> crate::shared::FramedHasher {
     framed.text("operation-kind", operation.kind());
     match operation {
         ActorOperation::Wake { reason } => return hash_wake(framed, reason),
@@ -240,7 +236,7 @@ fn hash_operation(mut framed: FramedHasher, operation: &ActorOperation) -> Frame
     framed
 }
 
-fn hash_wake(mut framed: FramedHasher, reason: &WakeReason) -> FramedHasher {
+fn hash_wake(mut framed: crate::shared::FramedHasher, reason: &WakeReason) -> crate::shared::FramedHasher {
     framed.text("wake-kind", reason.kind());
     match reason {
         WakeReason::Message {

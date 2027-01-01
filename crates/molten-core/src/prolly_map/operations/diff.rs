@@ -1,22 +1,12 @@
 //! Snapshot diff traversal over validated snapshots.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::VecDeque;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-/// Diff two snapshots.
-///
-/// Both snapshots are validated under the existing contracts first: a matching
-/// root string never admits an untrusted snapshot. The comparison then walks
-/// both trees from their roots and skips every pair of equal subtrees it meets
-/// at the same position, so it reads and decodes nodes only in the differing
-/// regions. Validation shares one operation-scoped decoded-node cache, so the
-/// comparison reuses the verified decodes instead of decoding again. The
-/// records are exactly the records of the reference diff.
+/// Diff two validated snapshots, skipping equal subtrees and reusing one
+/// operation-scoped decoded-node cache to produce the exact reference diff.
 // r[impl molten.prolly_map.diff]
 // r[impl molten.prolly.diff]
 // r[impl molten.prolly.metrics]
@@ -144,12 +134,12 @@ fn merge_sorted_entries(
 }
 
 fn shared_nodes(left: &MapReadResult, right: &MapReadResult) -> Result<u32, Vec<ProllyIssue>> {
-    let left_closure = left.closure.iter().map(NodeRef::as_str).collect::<BTreeSet<_>>();
-    let right_closure = right.closure.iter().map(NodeRef::as_str).collect::<BTreeSet<_>>();
+    let left_closure = left.closure.iter().map(NodeRef::as_str).collect::<alloc::collections::BTreeSet<_>>();
+    let right_closure = right.closure.iter().map(NodeRef::as_str).collect::<alloc::collections::BTreeSet<_>>();
     u32::try_from(left_closure.intersection(&right_closure).count()).map_err(|_| vec![ProllyIssue::GraphLimitExceeded])
 }
 
-fn block_map(snapshot: &MapSnapshot) -> BTreeMap<&str, &EncodedBlock> {
+fn block_map(snapshot: &MapSnapshot) -> alloc::collections::BTreeMap<&str, &EncodedBlock> {
     snapshot.blocks.iter().map(|block| (block.node_ref.as_str(), block)).collect()
 }
 
@@ -161,8 +151,8 @@ enum DiffItem {
 
 struct DiffComparison<'a, 'c> {
     profile: &'a ProllyProfile,
-    left: BTreeMap<&'a str, &'a EncodedBlock>,
-    right: BTreeMap<&'a str, &'a EncodedBlock>,
+    left: alloc::collections::BTreeMap<&'a str, &'a EncodedBlock>,
+    right: alloc::collections::BTreeMap<&'a str, &'a EncodedBlock>,
     cache: &'c mut DecodedNodeCache,
     work: ProllyWorkCounters,
     records: Vec<DiffRecord>,
@@ -170,11 +160,11 @@ struct DiffComparison<'a, 'c> {
 
 impl DiffComparison<'_, '_> {
     fn run(&mut self, left: &MapSnapshot, right: &MapSnapshot) -> Result<(), Vec<ProllyIssue>> {
-        let mut left_items = VecDeque::from([DiffItem::Node {
+        let mut left_items = alloc::collections::VecDeque::from([DiffItem::Node {
             node_ref: left.root.top_node_ref.clone(),
             height: left.root.height,
         }]);
-        let mut right_items = VecDeque::from([DiffItem::Node {
+        let mut right_items = alloc::collections::VecDeque::from([DiffItem::Node {
             node_ref: right.root.top_node_ref.clone(),
             height: right.root.height,
         }]);
@@ -219,7 +209,11 @@ impl DiffComparison<'_, '_> {
         Ok(())
     }
 
-    fn consume_front_entries(&mut self, left_items: &mut VecDeque<DiffItem>, right_items: &mut VecDeque<DiffItem>) {
+    fn consume_front_entries(
+        &mut self,
+        left_items: &mut alloc::collections::VecDeque<DiffItem>,
+        right_items: &mut alloc::collections::VecDeque<DiffItem>,
+    ) {
         match (left_items.front(), right_items.front()) {
             (Some(DiffItem::Entry(left_entry)), Some(DiffItem::Entry(right_entry))) => {
                 match left_entry.key.cmp(&right_entry.key) {
@@ -252,7 +246,11 @@ impl DiffComparison<'_, '_> {
         }
     }
 
-    fn expand(&mut self, side: Side, items: &mut VecDeque<DiffItem>) -> Result<(), Vec<ProllyIssue>> {
+    fn expand(
+        &mut self,
+        side: Side,
+        items: &mut alloc::collections::VecDeque<DiffItem>,
+    ) -> Result<(), Vec<ProllyIssue>> {
         let Some(DiffItem::Node { node_ref, height }) = items.pop_front() else {
             return Ok(());
         };

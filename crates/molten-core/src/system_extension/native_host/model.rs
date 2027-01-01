@@ -1,6 +1,3 @@
-use super::super::Generation;
-use super::super::LifecycleState;
-use super::super::ResourceUsage;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -168,7 +165,7 @@ pub struct NativeOperationRecord {
     pub operation_ref: String,
     pub parent_ref: String,
     pub kind: NativeOperationKind,
-    pub generation: Generation,
+    pub generation: super::super::Generation,
     pub state: NativeOperationState,
     pub terminal_ref: Option<String>,
     pub is_retry_permitted: bool,
@@ -186,8 +183,8 @@ pub struct NativeInstanceRecord {
     pub executable_ref: String,
     pub profile_ref: String,
     pub state_schema_ref: String,
-    pub lifecycle: LifecycleState,
-    pub usage: ResourceUsage,
+    pub lifecycle: super::super::LifecycleState,
+    pub usage: super::super::ResourceUsage,
     pub callback_sequence: u64,
     pub event_sequence: u64,
     pub state_ref: Option<String>,
@@ -215,7 +212,7 @@ pub struct NativeIngressEnvelope {
     pub peer_ref: String,
     pub service_id: String,
     pub manifest_ref: String,
-    pub generation: Generation,
+    pub generation: super::super::Generation,
     pub authority_ref: String,
     pub policy_ref: String,
     pub resource_ref: String,
@@ -229,7 +226,7 @@ pub struct NativeIngressEnvelope {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeIngressAdmission {
     pub request_ref: String,
-    pub generation: Generation,
+    pub generation: super::super::Generation,
     pub acknowledgement_ref: String,
 }
 
@@ -240,12 +237,12 @@ pub struct NativeEffectCompletionInput {
     pub effect_ref: String,
     pub operation_ref: String,
     pub port_binding_ref: String,
-    pub generation: Generation,
+    pub generation: super::super::Generation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeCompletionCallbackPlan {
     pub completion_ref: String,
     pub payload_ref: String,
-    pub generation: Generation,
+    pub generation: super::super::Generation,
 }

@@ -1,9 +1,5 @@
 //! Reachability and cycle walks over an observed world-commit parent graph.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use super::super::WorldCommitRef;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -11,10 +7,10 @@ use crate::no_std_prelude::*;
 const WALK_EVENT_FACTOR: usize = 2;
 
 pub(super) fn unreachable_observations<'a>(
-    root: &WorldCommitRef,
-    graph: &'a BTreeMap<WorldCommitRef, Vec<WorldCommitRef>>,
-) -> Vec<&'a WorldCommitRef> {
-    let mut reachable = BTreeSet::new();
+    root: &super::super::WorldCommitRef,
+    graph: &'a alloc::collections::BTreeMap<super::super::WorldCommitRef, Vec<super::super::WorldCommitRef>>,
+) -> Vec<&'a super::super::WorldCommitRef> {
+    let mut reachable = alloc::collections::BTreeSet::new();
     let mut stack = Vec::with_capacity(graph.len());
     stack.push(root);
     while let Some(node) = stack.pop() {
@@ -29,13 +25,13 @@ pub(super) fn unreachable_observations<'a>(
 }
 
 pub(super) fn first_cycle(
-    root: &WorldCommitRef,
-    graph: &BTreeMap<WorldCommitRef, Vec<WorldCommitRef>>,
-) -> Option<WorldCommitRef> {
+    root: &super::super::WorldCommitRef,
+    graph: &alloc::collections::BTreeMap<super::super::WorldCommitRef, Vec<super::super::WorldCommitRef>>,
+) -> Option<super::super::WorldCommitRef> {
     let capacity = graph.len().saturating_mul(WALK_EVENT_FACTOR);
     let mut stack = Vec::with_capacity(capacity);
-    let mut visiting = BTreeSet::new();
-    let mut visited = BTreeSet::new();
+    let mut visiting = alloc::collections::BTreeSet::new();
+    let mut visited = alloc::collections::BTreeSet::new();
     for start in core::iter::once(root).chain(graph.keys()) {
         if visited.contains(start) {
             continue;

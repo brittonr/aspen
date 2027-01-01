@@ -1,12 +1,7 @@
-use transactional_reconciliation_core::AttemptReservation;
-use transactional_reconciliation_core::PersistenceDecision;
-
-use super::grant::WorldPromotionGrant;
 use super::reference::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[octet::sealed_enum]
@@ -67,7 +62,7 @@ impl WorldReleaseState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPromotionTransactionFacts {
     /// The verified signed grant presented for this promotion.
-    pub grant: WorldPromotionGrant,
+    pub grant: super::grant::WorldPromotionGrant,
     /// Wall-clock Unix seconds observed by the shell for grant expiry.
     pub observed_unix_seconds: u64,
     pub intent_closure_complete: bool,
@@ -150,7 +145,7 @@ pub struct WorldRetryPlan {
     pub reservation_ref: WorldReleaseReservationRef,
     pub previous_attempt_ref: WorldReleaseAttemptRef,
     pub next_attempt_ref: WorldReleaseAttemptRef,
-    pub shared_attempt: AttemptReservation,
+    pub shared_attempt: transactional_reconciliation_core::AttemptReservation,
     pub duplicate_risk_acknowledged: bool,
     pub same_logical_release: bool,
     pub external_completion_proven: bool,
@@ -162,7 +157,7 @@ pub struct WorldRetryPlan {
 pub enum WorldPromotionCommitObservation {
     Applied,
     NotApplied {
-        current_head: WorldCommitRef,
+        current_head: crate::world_commit::WorldCommitRef,
         current_generation: u64,
     },
     OutcomeUnknown,
@@ -174,7 +169,10 @@ pub enum WorldPromotionCommitObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum WorldPromotionReadBackObservation {
-    Prior { head: WorldCommitRef, generation: u64 },
+    Prior {
+        head: crate::world_commit::WorldCommitRef,
+        generation: u64,
+    },
     Reservation,
     Missing,
     Corrupt,
@@ -182,7 +180,7 @@ pub enum WorldPromotionReadBackObservation {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorldPromotionPersistence {
-    pub shared: PersistenceDecision,
+    pub shared: transactional_reconciliation_core::PersistenceDecision,
     pub dispatch_eligible: bool,
     pub mutation_authorized_by_evidence: bool,
     pub non_claims: Vec<String>,

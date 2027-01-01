@@ -1,7 +1,4 @@
 use super::super::*;
-use super::bounded_sorted_issues;
-use super::valid_reference;
-use super::validate_world_replay_profile;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -14,7 +11,7 @@ pub fn validate_world_transition_trace(
     if trace.schema != WORLD_TRANSITION_TRACE_SCHEMA {
         issues.push(WorldReplayIssue::InvalidSchema("transition-trace"));
     }
-    if !valid_reference(&trace.trace_ref) {
+    if !super::valid_reference(&trace.trace_ref) {
         issues.push(WorldReplayIssue::InvalidReference("trace-ref"));
     }
     match identify_world_transition_trace(trace) {
@@ -22,7 +19,7 @@ pub fn validate_world_transition_trace(
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
-    issues.extend(validate_world_replay_profile(&trace.profile));
+    issues.extend(super::validate_world_replay_profile(&trace.profile));
     if trace.steps.is_empty() {
         issues.push(WorldReplayIssue::EmptyTrace);
     }
@@ -30,7 +27,7 @@ pub fn validate_world_transition_trace(
         issues.push(WorldReplayIssue::StepLimitExceeded);
     }
     issues.extend(validate_steps(trace, bounds));
-    bounded_sorted_issues(issues, bounds.max_diagnostics)
+    super::bounded_sorted_issues(issues, bounds.max_diagnostics)
 }
 
 fn validate_steps(trace: &WorldTransitionTrace, bounds: &WorldReplayBounds) -> Vec<WorldReplayIssue> {
@@ -57,10 +54,10 @@ fn validate_steps(trace: &WorldTransitionTrace, bounds: &WorldReplayBounds) -> V
                 position: step.position,
             });
         }
-        if !valid_reference(&step.input.input_ref) {
+        if !super::valid_reference(&step.input.input_ref) {
             issues.push(WorldReplayIssue::InvalidReference("transition-input-ref"));
         }
-        if !valid_reference(&step.input.schema_ref) {
+        if !super::valid_reference(&step.input.schema_ref) {
             issues.push(WorldReplayIssue::InvalidReference("transition-input-schema-ref"));
         }
         if step.input.byte_length == 0 || step.input.byte_length > bounds.max_member_bytes {

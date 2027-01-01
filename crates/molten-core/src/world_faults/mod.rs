@@ -8,13 +8,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
-        reason = "world fault conformance composes closed protocol and reconciliation DTOs"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
         tigerstyle::path_segment_repetition,
         reason = "public world-fault names preserve the protocol domain when consumers import them"
     )

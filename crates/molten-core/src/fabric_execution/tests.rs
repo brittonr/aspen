@@ -1,6 +1,5 @@
 // r[impl molten.fabric_execution.validation]
 use super::*;
-use crate::fabric::REQUIRED_FABRIC_NON_CLAIMS;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -64,7 +63,7 @@ fn descriptor(kind: ExecutionProfileKind) -> ExecutionProfileDescriptor {
         component_license: BOUNDED_EXEC_LICENSE.to_string(),
         component_package: BOUNDED_EXEC_PACKAGE.to_string(),
         conformance_refs: vec![HASH_B.to_string()],
-        fabric_non_claims: REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        fabric_non_claims: crate::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
         non_claims: REQUIRED_EXECUTION_NON_CLAIMS.to_vec(),
     }
 }

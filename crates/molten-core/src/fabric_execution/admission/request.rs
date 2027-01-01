@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::support::*;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -86,7 +84,7 @@ fn validate_exit_policy(request: &ExecutionRequest, issues: &mut Vec<ExecutionAd
     if request.accepted_exit_codes.is_empty() {
         issues.push(ExecutionAdmissionIssue::AcceptedExitCodesEmpty);
     }
-    let mut codes = BTreeSet::new();
+    let mut codes = alloc::collections::BTreeSet::new();
     for code in &request.accepted_exit_codes {
         if !codes.insert(*code) {
             issues.push(ExecutionAdmissionIssue::DuplicateAcceptedExitCode(*code));
@@ -109,7 +107,7 @@ pub(super) fn validate_environment(
             maximum: profile.descriptor.max_environment_entries,
         });
     }
-    let mut names = BTreeSet::new();
+    let mut names = alloc::collections::BTreeSet::new();
     for entry in &request.environment {
         validate_environment_entry(profile, entry, issues);
         if !names.insert(entry.name.clone()) {

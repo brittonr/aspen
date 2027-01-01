@@ -62,11 +62,11 @@ fn fixture_records() -> Vec<EbpfRecord> {
         .iter()
         .enumerate()
         .map(|(index, signal)| EbpfRecord {
-            stream: index as u32,
+            stream: u32::try_from(index).expect("signal index fits in u32"),
             sequence: 0,
             tick: 5,
             signal: *signal,
-            value: (index as u64) + 1,
+            value: u64::try_from(index).expect("signal index fits in u64").saturating_add(1),
         })
         .collect()
 }

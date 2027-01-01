@@ -205,7 +205,12 @@ fn schedules_reuse_the_existing_fabric_simulation_choice_function() {
     let schedule = profile.schedules.first().expect("first schedule");
     let choices = eligible_world_fault_choices(schedule, WORLD_FAULT_SCHEDULE_FIRST_POSITION);
     let world = scheduler_world();
-    let transition = select_simulation_choice(&world, &SimulationSchedulerState::default(), &choices, None)
-        .expect("existing deterministic scheduler selects a world-fault choice");
+    let transition = crate::fabric_simulation::select_simulation_choice(
+        &world,
+        &crate::fabric_simulation::SimulationSchedulerState::default(),
+        &choices,
+        None,
+    )
+    .expect("existing deterministic scheduler selects a world-fault choice");
     assert_eq!(transition.record.eligible, choices);
 }

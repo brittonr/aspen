@@ -1,4 +1,3 @@
-use super::WorldBenchmarkReceipt;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -30,7 +29,7 @@ pub struct WorldBenchmarkExtractionPolicy {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkExtractionEvidence {
-    pub receipt: WorldBenchmarkReceipt,
+    pub receipt: super::WorldBenchmarkReceipt,
     pub owned_adapter: bool,
     pub product_neutral_limit_failed: bool,
 }

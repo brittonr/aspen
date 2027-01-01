@@ -1,29 +1,19 @@
-use super::super::WorldMergeConflict;
-use super::super::WorldMergeGenerated;
-use super::super::WorldMergeIssue;
-use super::super::WorldMergeOutput;
-use super::super::WorldMergeRequest;
-use super::super::WorldMergeRootInput;
-use super::super::WorldMergeSchemaRef;
-use super::super::WorldMergedRoot;
-use super::super::merge_keyed_values;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
 
 pub(in crate::world_merge) fn add_keyed(
-    request: &WorldMergeRequest,
-    root: &WorldMergeRootInput,
-    outputs: &mut Vec<WorldMergedRoot>,
-    conflicts: &mut Vec<WorldMergeConflict>,
-    issues: &mut Vec<WorldMergeIssue>,
+    request: &super::super::WorldMergeRequest,
+    root: &super::super::WorldMergeRootInput,
+    outputs: &mut Vec<super::super::WorldMergedRoot>,
+    conflicts: &mut Vec<super::super::WorldMergeConflict>,
+    issues: &mut Vec<super::super::WorldMergeIssue>,
 ) {
-    if root.kind != RootKind::DurableState {
-        issues.push(WorldMergeIssue::RuntimeSensitiveRoot(root.kind));
+    if root.kind != crate::world_commit::RootKind::DurableState {
+        issues.push(super::super::WorldMergeIssue::RuntimeSensitiveRoot(root.kind));
         return;
     }
-    match merge_keyed_values(
+    match super::super::merge_keyed_values(
         root.kind,
         &root.base.keyed_values,
         &root.left.keyed_values,
@@ -33,12 +23,12 @@ pub(in crate::world_merge) fn add_keyed(
         Ok(mut result) => {
             if result.conflicts.is_empty() {
                 let Some(schema) = present_schema(root) else {
-                    issues.push(WorldMergeIssue::MissingOutputSchema(root.kind));
+                    issues.push(super::super::WorldMergeIssue::MissingOutputSchema(root.kind));
                     return;
                 };
-                outputs.push(WorldMergedRoot {
+                outputs.push(super::super::WorldMergedRoot {
                     kind: root.kind,
-                    output: WorldMergeOutput::Generated(WorldMergeGenerated {
+                    output: super::super::WorldMergeOutput::Generated(super::super::WorldMergeGenerated {
                         schema,
                         values: result.values,
                         bytes: None,
@@ -51,7 +41,7 @@ pub(in crate::world_merge) fn add_keyed(
     }
 }
 
-fn present_schema(root: &WorldMergeRootInput) -> Option<WorldMergeSchemaRef> {
+fn present_schema(root: &super::super::WorldMergeRootInput) -> Option<super::super::WorldMergeSchemaRef> {
     [&root.base, &root.left, &root.right]
         .into_iter()
         .find(|value| value.root.is_some())

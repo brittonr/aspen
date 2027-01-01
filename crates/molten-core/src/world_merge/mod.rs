@@ -1,13 +1,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
-        reason = "the world-merge core composes explicit diff, schema, handler, conflict, and result DTOs"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
         tigerstyle::path_segment_repetition,
         reason = "world-merge protocol names remain explicit inside the larger runtime core"
     )

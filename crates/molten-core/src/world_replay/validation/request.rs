@@ -1,16 +1,11 @@
 use super::super::*;
-use super::bounded_sorted_issues;
-use super::valid_reference;
-use super::validate_capsule_closure;
-use super::validate_commit_closure;
-use super::validate_world_replay_bounds;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
 pub fn validate_world_replay_plan_request(request: &WorldReplayPlanRequest) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(request.bounds.max_diagnostics);
-    issues.extend(validate_world_replay_bounds(&request.bounds));
+    issues.extend(super::validate_world_replay_bounds(&request.bounds));
     issues.extend(validate_world_transition_trace(&request.trace, &request.bounds));
     issues.extend(validate_world_replay_capsule(&request.capsule, &request.bounds));
     if request.capsule.trace_ref != request.trace.trace_ref {
@@ -30,11 +25,11 @@ pub fn validate_world_replay_plan_request(request: &WorldReplayPlanRequest) -> V
         issues.push(WorldReplayIssue::UnsupportedProfile);
     }
     for reference in &request.supported_profile_refs {
-        if !valid_reference(reference) {
+        if !super::valid_reference(reference) {
             issues.push(WorldReplayIssue::InvalidReference("supported-profile-ref"));
         }
     }
-    issues.extend(validate_commit_closure(&request.trace, &request.commits));
+    issues.extend(super::validate_commit_closure(&request.trace, &request.commits));
     if let Err(blockers) = admit_replay_observations(&request.boundary, &request.trace) {
         issues.extend(blockers.into_iter().map(WorldReplayIssue::ObservationBoundary));
     }
@@ -44,7 +39,7 @@ pub fn validate_world_replay_plan_request(request: &WorldReplayPlanRequest) -> V
         requirements.extend(required_world_replay_boundary_closure(&request.boundary));
         requirements.sort();
         requirements.dedup();
-        issues.extend(validate_capsule_closure(&request.capsule, &requirements, request.bounds.max_diagnostics));
+        issues.extend(super::validate_capsule_closure(&request.capsule, &requirements, request.bounds.max_diagnostics));
     }
-    bounded_sorted_issues(issues, request.bounds.max_diagnostics)
+    super::bounded_sorted_issues(issues, request.bounds.max_diagnostics)
 }

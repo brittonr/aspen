@@ -2,8 +2,6 @@ use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::SnapshotCohortRef;
-use crate::world_commit::WorldCommitRef;
 
 pub fn identify_world_transition_trace(trace: &WorldTransitionTrace) -> Result<String, WorldReplayIssue> {
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_TRANSITION_TRACE_IDENTITY_DOMAIN);
@@ -80,9 +78,15 @@ pub fn identify_world_replay_divergence(divergence: &WorldReplayDivergence) -> R
     update_text(&mut hasher, divergence.kind.as_str())?;
     update_number(&mut hasher, divergence.position);
     update_text(&mut hasher, divergence.expected_parent.as_str())?;
-    update_optional_text(&mut hasher, divergence.observed_parent.as_ref().map(WorldCommitRef::as_str))?;
+    update_optional_text(
+        &mut hasher,
+        divergence.observed_parent.as_ref().map(crate::world_commit::WorldCommitRef::as_str),
+    )?;
     update_text(&mut hasher, divergence.expected_commit.as_str())?;
-    update_optional_text(&mut hasher, divergence.actual_commit.as_ref().map(WorldCommitRef::as_str))?;
+    update_optional_text(
+        &mut hasher,
+        divergence.actual_commit.as_ref().map(crate::world_commit::WorldCommitRef::as_str),
+    )?;
     match divergence.root_kind {
         Some(kind) => {
             update_bool(&mut hasher, true);
@@ -100,7 +104,7 @@ pub fn identify_world_replay_divergence(divergence: &WorldReplayDivergence) -> R
 fn update_profile(hasher: &mut blake3::Hasher, profile: &WorldReplayProfile) -> Result<(), WorldReplayIssue> {
     update_text(hasher, profile.kind.as_str())?;
     update_text(hasher, profile.profile_ref.as_str())?;
-    update_optional_text(hasher, profile.cohort_ref.as_ref().map(SnapshotCohortRef::as_str))?;
+    update_optional_text(hasher, profile.cohort_ref.as_ref().map(crate::world_commit::SnapshotCohortRef::as_str))?;
     update_optional_text(hasher, profile.snapshot_descriptor_ref.as_deref())
 }
 

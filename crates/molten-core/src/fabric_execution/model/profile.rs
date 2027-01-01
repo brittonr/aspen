@@ -1,4 +1,3 @@
-use crate::fabric::FabricNonClaim;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -199,7 +198,7 @@ pub struct ExecutionProfileDescriptor {
     pub component_license: String,
     pub component_package: String,
     pub conformance_refs: Vec<String>,
-    pub fabric_non_claims: Vec<FabricNonClaim>,
+    pub fabric_non_claims: Vec<crate::fabric::FabricNonClaim>,
     pub non_claims: Vec<ExecutionNonClaim>,
 }
 

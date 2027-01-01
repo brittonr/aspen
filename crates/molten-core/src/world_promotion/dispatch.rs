@@ -1,13 +1,3 @@
-use transactional_reconciliation_core::AttemptState;
-use transactional_reconciliation_core::DuplicateRiskAcknowledgement;
-use transactional_reconciliation_core::ReservationObservation;
-use transactional_reconciliation_core::UnknownOutcomeAcknowledgement;
-use transactional_reconciliation_core::abandon_attempt;
-use transactional_reconciliation_core::admit_dispatch;
-
-use super::planning::expected_attempt_ref;
-use super::planning::identity;
-use super::planning::transaction_current_facts;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -21,17 +11,17 @@ pub fn plan_world_dispatch(
     attempt_ref: &WorldReleaseAttemptRef,
 ) -> Result<WorldDispatchPlan, Vec<WorldPromotionIssue>> {
     validate_dispatch(plan, reservation, facts)?;
-    let expected_attempt = expected_attempt_ref(reservation)?;
+    let expected_attempt = super::planning::expected_attempt_ref(reservation)?;
     if &expected_attempt != attempt_ref {
         return Err(vec![WorldPromotionIssue::AttemptIdentityReused]);
     }
     let shared = shared_release_operation(plan, &reservation.reservation_ref)?;
-    let current = transaction_current_facts(plan)?;
-    admit_dispatch(
+    let current = super::planning::transaction::transaction_current_facts(plan)?;
+    transactional_reconciliation_core::admit_dispatch(
         &plan.transaction.shared_plan,
         &current,
         shared.initial_attempt,
-        ReservationObservation::Durable(shared.initial_attempt),
+        transactional_reconciliation_core::ReservationObservation::Durable(shared.initial_attempt),
     )
     .map_err(transaction_error)?;
     Ok(WorldDispatchPlan {
@@ -63,13 +53,13 @@ pub fn plan_world_retry(
         return Err(vec![WorldPromotionIssue::RetryAcknowledgementRequired]);
     }
     let shared = shared_release_operation(plan, &reservation.reservation_ref)?;
-    let current = transaction_current_facts(plan)?;
+    let current = super::planning::transaction::transaction_current_facts(plan)?;
     let next_shared = transactional_reconciliation_core::plan_retry(
         &plan.transaction.shared_plan,
         &current,
-        AttemptState::PendingUnobserved(shared.initial_attempt),
-        identity(next_attempt_ref.as_str())?,
-        DuplicateRiskAcknowledgement::Accepted,
+        transactional_reconciliation_core::AttemptState::PendingUnobserved(shared.initial_attempt),
+        super::planning::transaction::identity(next_attempt_ref.as_str())?,
+        transactional_reconciliation_core::DuplicateRiskAcknowledgement::Accepted,
     )
     .map_err(transaction_error)?;
     Ok(WorldRetryPlan {
@@ -142,12 +132,12 @@ pub fn abandon_uncertain_attempt(
         return Err(vec![WorldPromotionIssue::ReservationNotCommitted]);
     }
     let shared = shared_release_operation(plan, &reservation.reservation_ref)?;
-    abandon_attempt(
-        AttemptState::PendingUnobserved(shared.initial_attempt),
+    transactional_reconciliation_core::abandon_attempt(
+        transactional_reconciliation_core::AttemptState::PendingUnobserved(shared.initial_attempt),
         if is_unknown_outcome_acknowledged {
-            UnknownOutcomeAcknowledgement::Accepted
+            transactional_reconciliation_core::UnknownOutcomeAcknowledgement::Accepted
         } else {
-            UnknownOutcomeAcknowledgement::Missing
+            transactional_reconciliation_core::UnknownOutcomeAcknowledgement::Missing
         },
     )
     .map_err(transaction_error)?;
@@ -166,7 +156,7 @@ pub fn abandon_uncertain_attempt(
 pub fn initial_attempt_ref(
     reservation: &WorldReleaseReservation,
 ) -> Result<WorldReleaseAttemptRef, Vec<WorldPromotionIssue>> {
-    expected_attempt_ref(reservation)
+    super::planning::expected_attempt_ref(reservation)
 }
 
 pub fn blocked_reservation(reservation: &WorldReleaseReservation) -> WorldReleaseReservation {

@@ -1,4 +1,3 @@
-use super::WorldHeadReferenceError;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -20,12 +19,12 @@ impl WorldBranchClass {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, WorldHeadReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, super::WorldHeadReferenceError> {
         match value {
             "local" => Ok(Self::Local),
             "candidate" => Ok(Self::Candidate),
             "release" => Ok(Self::Release),
-            _ => Err(WorldHeadReferenceError::InvalidCharacter),
+            _ => Err(super::WorldHeadReferenceError::InvalidCharacter),
         }
     }
 }
@@ -49,13 +48,13 @@ impl WorldHeadPurpose {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, WorldHeadReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, super::WorldHeadReferenceError> {
         match value {
             "create" => Ok(Self::Create),
             "advance" => Ok(Self::Advance),
             "merge" => Ok(Self::Merge),
             "recovery" => Ok(Self::Recovery),
-            _ => Err(WorldHeadReferenceError::InvalidCharacter),
+            _ => Err(super::WorldHeadReferenceError::InvalidCharacter),
         }
     }
 }
@@ -77,12 +76,12 @@ impl WorldHeadSignerRole {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, WorldHeadReferenceError> {
+    pub fn parse(value: &str) -> Result<Self, super::WorldHeadReferenceError> {
         match value {
             "maintainer" => Ok(Self::Maintainer),
             "release" => Ok(Self::Release),
             "recovery" => Ok(Self::Recovery),
-            _ => Err(WorldHeadReferenceError::InvalidCharacter),
+            _ => Err(super::WorldHeadReferenceError::InvalidCharacter),
         }
     }
 }

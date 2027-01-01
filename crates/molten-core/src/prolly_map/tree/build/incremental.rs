@@ -1,7 +1,5 @@
 //! Incremental leaf planning over a prior validated build.
 
-use alloc::collections::BTreeMap;
-
 use super::super::encoding::*;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -93,8 +91,8 @@ struct RechunkPlan<'a> {
     start: usize,
     aligned_from: usize,
     first_leaf: usize,
-    prior_starts: BTreeMap<usize, usize>,
-    block_index: BTreeMap<&'a str, &'a EncodedBlock>,
+    prior_starts: alloc::collections::BTreeMap<usize, usize>,
+    block_index: alloc::collections::BTreeMap<&'a str, &'a EncodedBlock>,
 }
 
 impl<'a> RechunkPlan<'a> {
@@ -132,7 +130,7 @@ impl<'a> RechunkPlan<'a> {
 
 struct Rechunk {
     level: Vec<LevelNode>,
-    blocks: BTreeMap<String, EncodedBlock>,
+    blocks: alloc::collections::BTreeMap<String, EncodedBlock>,
     leaves_encoded: u32,
     rechunked_entries: u32,
 }
@@ -147,7 +145,7 @@ fn rechunk_leaves(
     let prior_len = prior.entries.len();
     let next_len = next_entries.len();
     let mut level = Vec::with_capacity(prior.leaf_spans.len().saturating_add(1));
-    let mut blocks = BTreeMap::<String, EncodedBlock>::new();
+    let mut blocks = alloc::collections::BTreeMap::<String, EncodedBlock>::new();
     for span in &prior.leaf_spans[..plan.first_leaf] {
         level.push(reused_leaf_node(prior, &plan.block_index, span, &mut blocks)?);
     }
@@ -206,7 +204,7 @@ fn rechunk_leaves(
 fn new_leaf_node(
     profile: &ProllyProfile,
     chunk: Vec<SemanticEntry>,
-    blocks: &mut BTreeMap<String, EncodedBlock>,
+    blocks: &mut alloc::collections::BTreeMap<String, EncodedBlock>,
 ) -> Result<LevelNode, Vec<ProllyIssue>> {
     let block = encode_leaf(profile, &chunk)?;
     let range = range_for_entries(&chunk, &block)?;
@@ -216,9 +214,9 @@ fn new_leaf_node(
 
 fn reused_leaf_node(
     prior: IncrementalPrior<'_>,
-    block_index: &BTreeMap<&str, &EncodedBlock>,
+    block_index: &alloc::collections::BTreeMap<&str, &EncodedBlock>,
     span: &LeafSpan,
-    blocks: &mut BTreeMap<String, EncodedBlock>,
+    blocks: &mut alloc::collections::BTreeMap<String, EncodedBlock>,
 ) -> Result<LevelNode, Vec<ProllyIssue>> {
     let block = *block_index
         .get(span.node_ref.as_str())

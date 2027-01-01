@@ -1,12 +1,7 @@
-use super::planning::expected_attempt_ref;
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
-use crate::world_head::WorldBranchClass;
-use crate::world_head::WorldBranchId;
-use crate::world_head::WorldHeadPolicyRef;
 
 const CURRENT_GENERATION: u64 = 1;
 const EXPECTED_RESERVATIONS: usize = 1;
@@ -24,7 +19,7 @@ fn complete_promotion_is_stable_and_binds_one_atomic_reservation_set() {
     let repeated = plan_world_promotion(&request).expect("repeated promotion plan");
     assert_eq!(first, repeated);
     assert_eq!(first.reservations.len(), EXPECTED_RESERVATIONS);
-    assert_eq!(first.after.branch_class, WorldBranchClass::Release);
+    assert_eq!(first.after.branch_class, crate::world_head::WorldBranchClass::Release);
     assert_eq!(first.after.generation, CURRENT_GENERATION + 1);
     assert!(!first.external_effects_completed);
     let refs = first.reservations.iter().map(|reservation| reservation.reservation_ref.clone()).collect::<Vec<_>>();
@@ -80,7 +75,7 @@ fn dispatch_rechecks_current_facts_and_keeps_retry_identity_stable() {
     let plan = plan_world_promotion(&promotion_request()).expect("promotion plan");
     let mut reservation = plan.reservations[0].clone();
     reservation.state = WorldReleaseState::Committed;
-    let attempt_ref = expected_attempt_ref(&reservation).expect("attempt ref");
+    let attempt_ref = super::planning::expected_attempt_ref(&reservation).expect("attempt ref");
     let dispatch = plan_world_dispatch(&plan, &reservation, &dispatch_facts(), &attempt_ref).expect("dispatch plan");
     assert!(dispatch.dispatch_authorized);
     assert_eq!(dispatch.idempotency_ref, reservation.reservation_ref);
@@ -120,7 +115,7 @@ fn denied_after_promotion_blocks_dispatch_without_rewriting_the_candidate() {
     let plan = plan_world_promotion(&promotion_request()).expect("promotion plan");
     let mut reservation = plan.reservations[0].clone();
     reservation.state = WorldReleaseState::Committed;
-    let attempt_ref = expected_attempt_ref(&reservation).expect("attempt ref");
+    let attempt_ref = super::planning::expected_attempt_ref(&reservation).expect("attempt ref");
     let mut denied = dispatch_facts();
     denied.capability_admitted = false;
     assert!(matches!(
@@ -158,7 +153,7 @@ fn failed_observation_has_failed_outcome_and_is_not_acknowledgeable() {
     let plan = plan_world_promotion(&promotion_request()).expect("promotion plan");
     let mut reservation = plan.reservations[0].clone();
     reservation.state = WorldReleaseState::Committed;
-    let attempt_ref = expected_attempt_ref(&reservation).expect("attempt ref");
+    let attempt_ref = super::planning::expected_attempt_ref(&reservation).expect("attempt ref");
     let dispatch = plan_world_dispatch(&plan, &reservation, &dispatch_facts(), &attempt_ref).expect("dispatch plan");
     let failed_observation = WorldReleaseObservationRef::new(reference("failed-observation")).expect("observation ref");
     let failed = classify_attempt_observation(&dispatch, WorldAttemptObservation::Failed(failed_observation));
@@ -169,11 +164,11 @@ fn failed_observation_has_failed_outcome_and_is_not_acknowledgeable() {
 }
 
 fn promotion_request() -> WorldPromotionRequest {
-    let policy_ref = WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
+    let policy_ref = crate::world_head::WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
     WorldPromotionRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
-        branch_id: WorldBranchId::new("release").expect("branch"),
-        branch_class: WorldBranchClass::Candidate,
+        branch_id: crate::world_head::WorldBranchId::new("release").expect("branch"),
+        branch_class: crate::world_head::WorldBranchClass::Candidate,
         expected_head: commit("active"),
         candidate_head: commit("candidate"),
         expected_generation: CURRENT_GENERATION,
@@ -215,8 +210,8 @@ fn dispatch_facts() -> WorldDispatchFacts {
     }
 }
 
-fn commit(label: &str) -> WorldCommitRef {
-    WorldCommitRef::new(reference(label)).expect("commit ref")
+fn commit(label: &str) -> crate::world_commit::WorldCommitRef {
+    crate::world_commit::WorldCommitRef::new(reference(label)).expect("commit ref")
 }
 
 fn reference(label: &str) -> String {

@@ -1,8 +1,4 @@
 use super::super::*;
-use super::content_ref;
-use super::current;
-use super::observation;
-use super::plan;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -10,9 +6,9 @@ use crate::no_std_prelude::*;
 pub(super) fn admission(plan: &WorldBranchAuthorityPlan) -> WorldBranchPromotionReservationAdmission {
     plan_world_branch_promotion_admission(plan, &WorldBranchPromotionReservationFacts {
         authority_plan_ref: plan.plan_ref.clone(),
-        promotion_plan_ref: content_ref("promotion-plan"),
-        reservation_ref: content_ref("promotion-reservation"),
-        candidate_head_ref: content_ref("promotion-candidate"),
+        promotion_plan_ref: super::content_ref("promotion-plan"),
+        reservation_ref: super::content_ref("promotion-reservation"),
+        candidate_head_ref: super::content_ref("promotion-candidate"),
         capability_ref: plan.capability_ref.clone(),
         reservation_committed: true,
         complete_reservation_set: true,
@@ -27,29 +23,29 @@ pub(super) fn admission(plan: &WorldBranchAuthorityPlan) -> WorldBranchPromotion
 // r[verify molten.world_branch_authority.activation]
 #[test]
 fn promotion_admission_rejects_missing_incomplete_and_dispatching_reservations() {
-    let promotion = plan(CapabilityKind::DeferredEffect, WorldBranchAction::Promote);
-    let mut missing_reservation = observation(&promotion);
+    let promotion = super::plan(CapabilityKind::DeferredEffect, WorldBranchAction::Promote);
+    let mut missing_reservation = super::observation(&promotion);
     missing_reservation.promotion_admission = None;
     assert_eq!(
-        decide_world_branch_activation(&promotion, &missing_reservation, &current()).diagnostic,
+        decide_world_branch_activation(&promotion, &missing_reservation, &super::current()).diagnostic,
         WorldBranchAuthorityDiagnostic::PromotionReservationMissing
     );
 
-    let mut dispatch_overclaim = observation(&promotion);
+    let mut dispatch_overclaim = super::observation(&promotion);
     dispatch_overclaim.promotion_admission.as_mut().expect("promotion admission").dispatch_authorized = true;
     assert_eq!(
-        decide_world_branch_activation(&promotion, &dispatch_overclaim, &current()).diagnostic,
+        decide_world_branch_activation(&promotion, &dispatch_overclaim, &super::current()).diagnostic,
         WorldBranchAuthorityDiagnostic::PromotionDispatchOverclaim
     );
 
-    let mut incomplete_reservations = observation(&promotion);
+    let mut incomplete_reservations = super::observation(&promotion);
     incomplete_reservations
         .promotion_admission
         .as_mut()
         .expect("promotion admission")
         .complete_reservation_set = false;
     assert_eq!(
-        decide_world_branch_activation(&promotion, &incomplete_reservations, &current()).diagnostic,
+        decide_world_branch_activation(&promotion, &incomplete_reservations, &super::current()).diagnostic,
         WorldBranchAuthorityDiagnostic::PromotionReservationMissing
     );
 }

@@ -1,24 +1,7 @@
 #![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world-snapshot CLI visibly composes closed operator DTOs and canonical artifacts"
-)]
-#![allow(
     tigerstyle::path_segment_repetition,
     reason = "the public world-snapshot spelling remains searchable at the command boundary"
 )]
-
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten::failures::Failure;
-use molten::failures::Result;
-use molten::world_snapshot::canonical_snapshot_clone_plan;
-use molten::world_snapshot::canonical_snapshot_compatibility;
-use molten_core::world_snapshot::ClonePlanRequest;
-use molten_core::world_snapshot::CompatibilityVerdict;
-use molten_core::world_snapshot::MAX_CLONE_CHILDREN;
-use molten_core::world_snapshot::plan_restore;
-use molten_core::world_snapshot::validate_snapshot;
 
 #[path = "worldsnapshot/ops.rs"]
 mod ops;
@@ -29,66 +12,66 @@ pub(crate) enum WorldSnapshotCommand {
     /// Capture the closed committed-turn runtime-spine image (no authority grant).
     Capture {
         #[arg(long)]
-        image: PathBuf,
+        image: std::path::PathBuf,
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         trusted_signer: String,
         #[arg(long)]
         commit_ref: String,
         #[arg(long)]
-        descriptor_out: PathBuf,
+        descriptor_out: std::path::PathBuf,
     },
     /// Reconstruct and read back activated state without dispatching effects.
     Readback {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     Inspect {
         #[arg(long)]
-        descriptor: PathBuf,
+        descriptor: std::path::PathBuf,
     },
     Compatibility {
         #[arg(long)]
-        descriptor: PathBuf,
+        descriptor: std::path::PathBuf,
         #[arg(long)]
-        destination: PathBuf,
+        destination: std::path::PathBuf,
     },
     RestorePlan {
         #[arg(long)]
-        descriptor: PathBuf,
+        descriptor: std::path::PathBuf,
         #[arg(long)]
-        destination: PathBuf,
+        destination: std::path::PathBuf,
         #[arg(long)]
         current_admission: bool,
         #[arg(long)]
-        out: Option<PathBuf>,
+        out: Option<std::path::PathBuf>,
     },
     ClonePlan {
         #[arg(long)]
-        descriptor: PathBuf,
+        descriptor: std::path::PathBuf,
         #[arg(long)]
         children: u32,
         #[arg(long)]
-        out: Option<PathBuf>,
+        out: Option<std::path::PathBuf>,
     },
     Restore {
         #[arg(long)]
-        descriptor: PathBuf,
+        descriptor: std::path::PathBuf,
         #[arg(long)]
-        destination: PathBuf,
+        destination: std::path::PathBuf,
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         trusted_signer: String,
         #[arg(long)]
-        receipt_out: PathBuf,
+        receipt_out: std::path::PathBuf,
     },
 }
 
-pub(crate) fn run_world_snapshot_command(command: WorldSnapshotCommand) -> Result<()> {
+pub(crate) fn run_world_snapshot_command(command: WorldSnapshotCommand) -> molten::failures::Result<()> {
     match command {
         WorldSnapshotCommand::Capture {
             image,
@@ -130,7 +113,7 @@ pub(crate) fn run_world_snapshot_command(command: WorldSnapshotCommand) -> Resul
     }
 }
 
-fn inspect(path: &Path) -> Result<()> {
+fn inspect(path: &std::path::Path) -> molten::failures::Result<()> {
     let (descriptor, canonical) = ops::load_descriptor(path)?;
     println!("descriptor_ref={}", canonical.artifact_ref);
     println!("class={}", descriptor.class.as_str());
@@ -142,28 +125,38 @@ fn inspect(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn compatibility(source: &Path, destination: &Path) -> Result<()> {
+fn compatibility(source: &std::path::Path, destination: &std::path::Path) -> molten::failures::Result<()> {
     let (descriptor, _) = ops::load_descriptor(source)?;
     let (target, _) = ops::load_descriptor(destination)?;
-    let report = validate_snapshot(&descriptor, &target.cohort);
-    let canonical = canonical_snapshot_compatibility(&report)?;
+    let report = molten_core::world_snapshot::validate_snapshot(&descriptor, &target.cohort);
+    let canonical = molten::world_snapshot::canonical_snapshot_compatibility(&report)?;
     println!("compatibility_ref={}", canonical.artifact_ref);
     println!("verdict={}", report.verdict.as_str());
     for issue in &report.issues {
         println!("issue={issue:?}");
     }
-    if report.verdict != CompatibilityVerdict::Compatible {
-        return Err(Failure::invalid_harness("world snapshot compatibility denied"));
+    if report.verdict != molten_core::world_snapshot::CompatibilityVerdict::Compatible {
+        return Err(molten::failures::Failure::invalid_harness("world snapshot compatibility denied"));
     }
     Ok(())
 }
 
-fn restore_plan(source: &Path, destination: &Path, current_admission: bool, out: Option<&Path>) -> Result<()> {
+fn restore_plan(
+    source: &std::path::Path,
+    destination: &std::path::Path,
+    current_admission: bool,
+    out: Option<&std::path::Path>,
+) -> molten::failures::Result<()> {
     let (descriptor, _) = ops::load_descriptor(source)?;
     let (target, _) = ops::load_descriptor(destination)?;
-    let plan = plan_restore(&descriptor, &target.cohort, current_admission).map_err(|report| {
-        Failure::invalid_harness(format!("world snapshot restore planning denied: {:?}", report.issues))
-    })?;
+    let plan = molten_core::world_snapshot::plan_restore(&descriptor, &target.cohort, current_admission).map_err(
+        |report| {
+            molten::failures::Failure::invalid_harness(format!(
+                "world snapshot restore planning denied: {:?}",
+                report.issues
+            ))
+        },
+    )?;
     let canonical = molten::world_snapshot::canonical_snapshot_restore_plan(&plan)?;
     ops::write_optional(out, &canonical.bytes)?;
     println!("restore_plan_ref={}", canonical.artifact_ref);
@@ -174,18 +167,22 @@ fn restore_plan(source: &Path, destination: &Path, current_admission: bool, out:
     Ok(())
 }
 
-fn clone_plan(source: &Path, children: u32, out: Option<&Path>) -> Result<()> {
+fn clone_plan(source: &std::path::Path, children: u32, out: Option<&std::path::Path>) -> molten::failures::Result<()> {
     let (descriptor, _) = ops::load_descriptor(source)?;
-    let child_count =
-        usize::try_from(children).map_err(|_| Failure::invalid_harness("world snapshot child count exceeds usize"))?;
-    if child_count == 0 || child_count > MAX_CLONE_CHILDREN {
-        return Err(Failure::invalid_harness("world snapshot child count is outside the reviewed bound"));
+    let child_count = usize::try_from(children)
+        .map_err(|_| molten::failures::Failure::invalid_harness("world snapshot child count exceeds usize"))?;
+    if child_count == 0 || child_count > molten_core::world_snapshot::MAX_CLONE_CHILDREN {
+        return Err(molten::failures::Failure::invalid_harness(
+            "world snapshot child count is outside the reviewed bound",
+        ));
     }
-    let request = ClonePlanRequest {
+    let request = molten_core::world_snapshot::ClonePlanRequest {
         parent_ref: descriptor.commit_ref.clone(),
-        children: (0..children).map(|index| ops::clone_child(&descriptor, index)).collect::<Result<Vec<_>>>()?,
+        children: (0..children)
+            .map(|index| ops::clone_child(&descriptor, index))
+            .collect::<molten::failures::Result<Vec<_>>>()?,
     };
-    let canonical = canonical_snapshot_clone_plan(&request)?;
+    let canonical = molten::world_snapshot::canonical_snapshot_clone_plan(&request)?;
     ops::write_optional(out, &canonical.bytes)?;
     println!("clone_plan_ref={}", canonical.artifact_ref);
     println!("child_count={children}");
@@ -193,17 +190,17 @@ fn clone_plan(source: &Path, children: u32, out: Option<&Path>) -> Result<()> {
 }
 
 fn restore(
-    source: &Path,
-    destination: &Path,
-    state_root: &Path,
+    source: &std::path::Path,
+    destination: &std::path::Path,
+    state_root: &std::path::Path,
     trusted_signer: &str,
-    receipt_out: &Path,
-) -> Result<()> {
+    receipt_out: &std::path::Path,
+) -> molten::failures::Result<()> {
     let (descriptor, canonical_descriptor) = ops::load_descriptor(source)?;
     let (target, _) = ops::load_descriptor(destination)?;
     let adapter = molten::world_snapshot::LocalLogicalSnapshot::open(state_root, ops::parse_signer(trusted_signer)?)?;
     let outcome = molten::world_snapshot::restore_local_logical_snapshot(adapter, &descriptor, &target.cohort)?;
-    std::fs::write(receipt_out, &outcome.restore.receipt.bytes).map_err(|error| Failure::invalid_harness(format!(
+    std::fs::write(receipt_out, &outcome.restore.receipt.bytes).map_err(|error| molten::failures::Failure::invalid_harness(format!(
         "activation=completed canonical-receipt=stored receipt-output=failed cleanup=retained-for-reconciliation: {error}"
     )))?;
     println!("decision=restored");

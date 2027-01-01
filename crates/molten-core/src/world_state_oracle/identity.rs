@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -60,7 +58,7 @@ pub fn validate_observation(
     if observation.rows.len() > bounds.max_rows {
         issues.push(OracleIssue::RowLimitExceeded);
     }
-    let mut keys = BTreeSet::new();
+    let mut keys = alloc::collections::BTreeSet::new();
     let mut prior = None;
     for row in &observation.rows {
         if !keys.insert(row.key.as_str()) {

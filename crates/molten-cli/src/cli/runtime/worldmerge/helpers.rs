@@ -1,20 +1,34 @@
 use super::*;
 
-pub(super) fn conservative_profile(profile_ref: &str, policy_ref: &str) -> Result<WorldMergeProfile> {
-    Ok(WorldMergeProfile {
-        profile_ref: WorldMergeProfileRef::new(profile_ref.to_string())
-            .map_err(|error| Failure::invalid_harness(format!("invalid merge profile ref: {error}")))?,
-        policy_ref: WorldMergePolicyRef::new(policy_ref.to_string())
-            .map_err(|error| Failure::invalid_harness(format!("invalid merge policy ref: {error}")))?,
-        root_modes: BTreeMap::from([
-            (RootKind::Artifact, WorldMergeMode::IdenticalOnly),
-            (RootKind::Schema, WorldMergeMode::IdenticalOnly),
-            (RootKind::DurableState, WorldMergeMode::AncestorReplacement),
-            (RootKind::RuntimeProfile, WorldMergeMode::IdenticalOnly),
-            (RootKind::Policy, WorldMergeMode::IdenticalOnly),
+pub(super) fn conservative_profile(
+    profile_ref: &str,
+    policy_ref: &str,
+) -> molten::failures::Result<molten_core::world_merge::WorldMergeProfile> {
+    Ok(molten_core::world_merge::WorldMergeProfile {
+        profile_ref: molten_core::world_merge::WorldMergeProfileRef::new(profile_ref.to_string()).map_err(|error| {
+            molten::failures::Failure::invalid_harness(format!("invalid merge profile ref: {error}"))
+        })?,
+        policy_ref: molten_core::world_merge::WorldMergePolicyRef::new(policy_ref.to_string()).map_err(|error| {
+            molten::failures::Failure::invalid_harness(format!("invalid merge policy ref: {error}"))
+        })?,
+        root_modes: std::collections::BTreeMap::from([
+            (
+                molten_core::world_commit::RootKind::Artifact,
+                molten_core::world_merge::WorldMergeMode::IdenticalOnly,
+            ),
+            (molten_core::world_commit::RootKind::Schema, molten_core::world_merge::WorldMergeMode::IdenticalOnly),
+            (
+                molten_core::world_commit::RootKind::DurableState,
+                molten_core::world_merge::WorldMergeMode::AncestorReplacement,
+            ),
+            (
+                molten_core::world_commit::RootKind::RuntimeProfile,
+                molten_core::world_merge::WorldMergeMode::IdenticalOnly,
+            ),
+            (molten_core::world_commit::RootKind::Policy, molten_core::world_merge::WorldMergeMode::IdenticalOnly),
         ]),
-        migrations: BTreeMap::new(),
-        handlers: BTreeMap::new(),
+        migrations: std::collections::BTreeMap::new(),
+        handlers: std::collections::BTreeMap::new(),
     })
 }
 
@@ -27,9 +41,9 @@ pub(super) fn operator_world_bounds() -> molten_core::world_commit::WorldCommitB
     }
 }
 
-pub(super) fn parse_commit_ref(value: &str) -> Result<WorldCommitRef> {
-    WorldCommitRef::new(value.to_string())
-        .map_err(|error| Failure::invalid_harness(format!("invalid world commit ref: {error:?}")))
+pub(super) fn parse_commit_ref(value: &str) -> molten::failures::Result<molten_core::world_commit::WorldCommitRef> {
+    molten_core::world_commit::WorldCommitRef::new(value.to_string())
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("invalid world commit ref: {error:?}")))
 }
 
 pub(super) fn reference(label: &str) -> String {

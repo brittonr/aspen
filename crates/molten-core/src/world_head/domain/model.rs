@@ -1,20 +1,6 @@
-use alloc::collections::BTreeSet;
-
-use super::WorldBranchClass;
-use super::WorldBranchId;
-use super::WorldHeadAuthenticationDecisionRef;
-use super::WorldHeadAuthorityRef;
-use super::WorldHeadClaimRef;
-use super::WorldHeadCurrentnessClass;
-use super::WorldHeadCurrentnessRef;
-use super::WorldHeadPolicyRef;
-use super::WorldHeadPurpose;
-use super::WorldHeadSignerRole;
-use super::WorldHeadStatementRef;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
 
 pub const WORLD_HEAD_CLAIM_SCHEMA: &str = "molten.world-head-claim.v1";
 pub const WORLD_HEAD_CONFLICT_SCHEMA: &str = "molten.world-head-conflict.v1";
@@ -32,38 +18,38 @@ pub const MAX_WORLD_HEAD_METADATA_ENTRIES: usize = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadClaim {
-    pub branch_id: WorldBranchId,
-    pub branch_class: WorldBranchClass,
-    pub expected_head: Option<WorldCommitRef>,
-    pub successor_head: WorldCommitRef,
+    pub branch_id: super::WorldBranchId,
+    pub branch_class: super::WorldBranchClass,
+    pub expected_head: Option<crate::world_commit::WorldCommitRef>,
+    pub successor_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
     pub successor_generation: u64,
-    pub purpose: WorldHeadPurpose,
-    pub policy_ref: WorldHeadPolicyRef,
-    pub source_heads: Vec<WorldCommitRef>,
+    pub purpose: super::WorldHeadPurpose,
+    pub policy_ref: super::WorldHeadPolicyRef,
+    pub source_heads: Vec<crate::world_commit::WorldCommitRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadState {
-    pub branch_id: WorldBranchId,
-    pub branch_class: WorldBranchClass,
-    pub head: WorldCommitRef,
+    pub branch_id: super::WorldBranchId,
+    pub branch_class: super::WorldBranchClass,
+    pub head: crate::world_commit::WorldCommitRef,
     pub generation: u64,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub policy_ref: super::WorldHeadPolicyRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldCommitHistoryNode {
-    pub commit: WorldCommitRef,
-    pub parents: Vec<WorldCommitRef>,
+    pub commit: crate::world_commit::WorldCommitRef,
+    pub parents: Vec<crate::world_commit::WorldCommitRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadPolicy {
-    pub policy_ref: WorldHeadPolicyRef,
-    pub allowed_branch_classes: BTreeSet<WorldBranchClass>,
-    pub allowed_purposes: BTreeSet<WorldHeadPurpose>,
-    pub allowed_signer_roles: BTreeSet<WorldHeadSignerRole>,
+    pub policy_ref: super::WorldHeadPolicyRef,
+    pub allowed_branch_classes: alloc::collections::BTreeSet<super::WorldBranchClass>,
+    pub allowed_purposes: alloc::collections::BTreeSet<super::WorldHeadPurpose>,
+    pub allowed_signer_roles: alloc::collections::BTreeSet<super::WorldHeadSignerRole>,
     pub signature_threshold: usize,
     pub max_conflicts: u32,
     pub allow_recovery: bool,
@@ -75,7 +61,7 @@ pub struct WorldHeadSignerObservation {
     pub key_identity_ref: String,
     /// Role named by the trusted policy key that verified the signed statement; `None` when no
     /// trusted key binds the signer to a world-head role.
-    pub role: Option<WorldHeadSignerRole>,
+    pub role: Option<super::WorldHeadSignerRole>,
     pub authenticated: bool,
     pub current: bool,
     pub revoked: bool,
@@ -84,8 +70,8 @@ pub struct WorldHeadSignerObservation {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadAuthenticationObservation {
-    pub statement_ref: WorldHeadStatementRef,
-    pub decision_ref: WorldHeadAuthenticationDecisionRef,
+    pub statement_ref: super::WorldHeadStatementRef,
+    pub decision_ref: super::WorldHeadAuthenticationDecisionRef,
     pub passed: bool,
     pub purpose_matches: bool,
     pub policy_matches: bool,
@@ -94,8 +80,8 @@ pub struct WorldHeadAuthenticationObservation {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadAuthorityObservation {
-    pub authority_ref: WorldHeadAuthorityRef,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub authority_ref: super::WorldHeadAuthorityRef,
+    pub policy_ref: super::WorldHeadPolicyRef,
     pub admitted: bool,
     pub observed_generation: u64,
 }
@@ -103,7 +89,7 @@ pub struct WorldHeadAuthorityObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadCurrentnessObservation {
     pub durable_generation_observed: bool,
-    pub independent_ref: Option<WorldHeadCurrentnessRef>,
+    pub independent_ref: Option<super::WorldHeadCurrentnessRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,7 +113,7 @@ impl WorldHeadBounds {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadPlanRequest {
-    pub claim_ref: WorldHeadClaimRef,
+    pub claim_ref: super::WorldHeadClaimRef,
     pub claim: WorldHeadClaim,
     pub current: Option<WorldHeadState>,
     pub history: Vec<WorldCommitHistoryNode>,
@@ -140,24 +126,24 @@ pub struct WorldHeadPlanRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadTransitionPlan {
-    pub claim_ref: WorldHeadClaimRef,
+    pub claim_ref: super::WorldHeadClaimRef,
     pub before: Option<WorldHeadState>,
     pub after: WorldHeadState,
     pub choregraph_before_identity: Option<String>,
     pub choregraph_after_identity: String,
-    pub currentness: WorldHeadCurrentnessClass,
+    pub currentness: super::WorldHeadCurrentnessClass,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct WorldHeadConflictMember {
-    pub claim_ref: WorldHeadClaimRef,
-    pub successor_head: WorldCommitRef,
+    pub claim_ref: super::WorldHeadClaimRef,
+    pub successor_head: crate::world_commit::WorldCommitRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldHeadConflictSet {
-    pub branch_id: WorldBranchId,
-    pub expected_head: WorldCommitRef,
+    pub branch_id: super::WorldBranchId,
+    pub expected_head: crate::world_commit::WorldCommitRef,
     pub expected_generation: u64,
     pub members: Vec<WorldHeadConflictMember>,
     pub conflict_ref: String,

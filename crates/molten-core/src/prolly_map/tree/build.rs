@@ -1,5 +1,3 @@
-use alloc::collections::BTreeMap;
-
 use super::super::*;
 use super::encoding::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -44,7 +42,7 @@ pub fn build_map(profile: &ProllyProfile, entries: &[SemanticEntry]) -> Result<M
     let blocks = level
         .iter()
         .map(|node| (node.block.node_ref.as_str().to_string(), node.block.clone()))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     finish_build(profile, entries, level, blocks)
 }
 
@@ -56,7 +54,7 @@ fn finish_build(
     profile: &ProllyProfile,
     entries: &[SemanticEntry],
     leaves: Vec<LevelNode>,
-    mut blocks: BTreeMap<String, EncodedBlock>,
+    mut blocks: alloc::collections::BTreeMap<String, EncodedBlock>,
 ) -> Result<MapBuild, Vec<ProllyIssue>> {
     let mut level = leaves;
     let mut height = 0_u16;
@@ -163,7 +161,7 @@ fn chunk_entries(profile: &ProllyProfile, entries: &[SemanticEntry]) -> Result<V
 fn build_internal_level(
     profile: &ProllyProfile,
     prior: Vec<LevelNode>,
-    blocks: &mut BTreeMap<String, EncodedBlock>,
+    blocks: &mut alloc::collections::BTreeMap<String, EncodedBlock>,
 ) -> Result<Vec<LevelNode>, Vec<ProllyIssue>> {
     let ranges = prior.into_iter().map(|node| node.range).collect::<Vec<_>>();
     let groups = chunk_children(profile, ranges).map_err(|issue| vec![issue])?;

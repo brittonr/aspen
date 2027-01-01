@@ -2,10 +2,6 @@ use super::reference::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
-use crate::world_head::WorldBranchId;
-use crate::world_head::WorldHeadPolicyRef;
-use crate::world_head::WorldHeadState;
 
 const GRANT_NONCE_HEX_LENGTH: usize = 64;
 
@@ -46,7 +42,7 @@ impl WorldPromotionGrantAction {
 #[octet::sealed_enum]
 pub enum WorldPromotionGrantTarget {
     Promote {
-        candidate_head: WorldCommitRef,
+        candidate_head: crate::world_commit::WorldCommitRef,
     },
     DenyReservation {
         reservation_ref: WorldReleaseReservationRef,
@@ -96,9 +92,9 @@ impl WorldPromotionGrantNonce {
 /// One verified promotion or operator grant. Every field is covered by the signature.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPromotionGrant {
-    pub branch_id: WorldBranchId,
+    pub branch_id: crate::world_head::WorldBranchId,
     pub authority_ref: WorldPromotionAuthorityRef,
-    pub policy_ref: WorldHeadPolicyRef,
+    pub policy_ref: crate::world_head::WorldHeadPolicyRef,
     pub generation: u64,
     pub admitted: bool,
     pub target: WorldPromotionGrantTarget,
@@ -110,6 +106,6 @@ pub struct WorldPromotionGrant {
 /// Facts the shell reads inside the write transaction that applies a grant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPromotionLiveFacts {
-    pub head: Option<WorldHeadState>,
+    pub head: Option<crate::world_head::WorldHeadState>,
     pub grant_nonce_consumed: bool,
 }

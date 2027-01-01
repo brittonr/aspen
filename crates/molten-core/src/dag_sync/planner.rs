@@ -1,14 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the pure planner uses ordered maps and sets repeatedly to preserve canonical plans"
-    )
-)]
-
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -30,19 +19,27 @@ pub fn plan_dag_sync(graph: &DagGraph, request: &DagSyncRequest) -> DagPlanResul
 }
 
 struct PlanContext<'a> {
-    nodes: BTreeMap<DagNodeRef, &'a DagNode>,
+    nodes: alloc::collections::BTreeMap<DagNodeRef, &'a DagNode>,
     topological_nodes: Vec<DagNodeRef>,
-    inventory: BTreeSet<DagObjectRef>,
-    verified: BTreeSet<DagObjectRef>,
+    inventory: alloc::collections::BTreeSet<DagObjectRef>,
+    verified: alloc::collections::BTreeSet<DagObjectRef>,
     root_refs: Vec<DagRootRef>,
     schema_refs: Vec<DagSchemaRef>,
-    peers: BTreeSet<DagPeerId>,
+    peers: alloc::collections::BTreeSet<DagPeerId>,
     peer_refs: Vec<DagPeerId>,
 }
 
 fn derive_plan_context<'a>(graph: &'a DagGraph, request: &DagSyncRequest) -> Result<PlanContext<'a>, DagSyncIssue> {
-    let nodes = graph.nodes.iter().map(|node| (node.node_ref.clone(), node)).collect::<BTreeMap<_, _>>();
-    let roots = graph.roots.iter().map(|root| (root.root_ref.clone(), root)).collect::<BTreeMap<_, _>>();
+    let nodes = graph
+        .nodes
+        .iter()
+        .map(|node| (node.node_ref.clone(), node))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    let roots = graph
+        .roots
+        .iter()
+        .map(|root| (root.root_ref.clone(), root))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     let reachable = reachable_nodes(request, &roots, &nodes)?;
     let topological_nodes = topological_order(&reachable, &nodes, &request.bounds)?;
     let inventory = unique_objects(&request.inventory.available)?;
@@ -50,7 +47,7 @@ fn derive_plan_context<'a>(graph: &'a DagGraph, request: &DagSyncRequest) -> Res
     root_refs.sort();
     root_refs.dedup();
     let schema_refs = progress_schema_refs(&root_refs, &roots, &reachable, &nodes)?;
-    let peers = request.peers.iter().cloned().collect::<BTreeSet<_>>();
+    let peers = request.peers.iter().cloned().collect::<alloc::collections::BTreeSet<_>>();
     let peer_refs = peers.iter().cloned().collect::<Vec<_>>();
     let progress_context = ProgressValidationContext {
         reachable: &reachable,

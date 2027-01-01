@@ -1,14 +1,8 @@
-use super::super::super::valid_ref;
-use super::super::super::valid_token;
-use super::super::NativeExecutableEvidence;
-use super::super::NativeIngressEnvelope;
-use super::NativeHostIssue;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-pub(super) use crate::shared::has_duplicates;
 
-pub(super) fn executable_refs(evidence: &NativeExecutableEvidence) -> [(&'static str, &str); 14] {
+pub(super) fn executable_refs(evidence: &super::super::NativeExecutableEvidence) -> [(&'static str, &str); 14] {
     [
         ("executable-ref", &evidence.executable_ref),
         ("executable-bytes-ref", &evidence.executable_bytes_ref),
@@ -27,7 +21,7 @@ pub(super) fn executable_refs(evidence: &NativeExecutableEvidence) -> [(&'static
     ]
 }
 
-pub(super) fn ingress_refs(ingress: &NativeIngressEnvelope) -> [(&'static str, &str); 8] {
+pub(super) fn ingress_refs(ingress: &super::super::NativeIngressEnvelope) -> [(&'static str, &str); 8] {
     [
         ("request-ref", &ingress.request_ref),
         ("endpoint-ref", &ingress.endpoint_ref),
@@ -40,22 +34,22 @@ pub(super) fn ingress_refs(ingress: &NativeIngressEnvelope) -> [(&'static str, &
     ]
 }
 
-pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut Vec<NativeHostIssue>) {
+pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut Vec<super::NativeHostIssue>) {
     if value.is_empty() {
-        issues.push(NativeHostIssue::EmptyField(field));
-    } else if !valid_token(value) {
-        issues.push(NativeHostIssue::MalformedToken {
+        issues.push(super::NativeHostIssue::EmptyField(field));
+    } else if !super::super::super::valid_token(value) {
+        issues.push(super::NativeHostIssue::MalformedToken {
             field,
             value: value.to_string(),
         });
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<NativeHostIssue>) {
+pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<super::NativeHostIssue>) {
     if value.is_empty() {
-        issues.push(NativeHostIssue::EmptyField(field));
-    } else if !valid_ref(value) {
-        issues.push(NativeHostIssue::MalformedRef {
+        issues.push(super::NativeHostIssue::EmptyField(field));
+    } else if !super::super::super::valid_ref(value) {
+        issues.push(super::NativeHostIssue::MalformedRef {
             field,
             value: value.to_string(),
         });

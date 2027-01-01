@@ -1,16 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use artifact_binding_core::ArtifactAttribution;
-use artifact_binding_core::GenerationAttribution;
-use artifact_binding_core::GenerationId;
-use artifact_binding_core::ReachabilitySnapshot;
-use artifact_binding_core::RetirementCompleteness;
-use artifact_binding_core::RetirementRequest;
-use artifact_binding_core::RootClassCompleteness;
-use artifact_binding_core::SnapshotId;
-use artifact_binding_core::classify_retirement;
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -71,7 +58,7 @@ struct RetentionCapacities {
 }
 
 struct ValidatedRetentionObservations<'a> {
-    by_class: BTreeMap<WorldRetentionClass, &'a WorldRetentionClassObservation>,
+    by_class: alloc::collections::BTreeMap<WorldRetentionClass, &'a WorldRetentionClassObservation>,
     missing_classes: Vec<WorldRetentionClass>,
     unresolved_remote: Vec<String>,
 }
@@ -116,8 +103,8 @@ fn validate_retention_observations(
         .objects
         .iter()
         .map(|descriptor| descriptor.object_ref.clone())
-        .collect::<BTreeSet<_>>();
-    let mut by_class = BTreeMap::new();
+        .collect::<alloc::collections::BTreeSet<_>>();
+    let mut by_class = alloc::collections::BTreeMap::new();
     let mut issues = Vec::with_capacity(MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS);
     for observation in &request.classes {
         if by_class.insert(observation.class, observation).is_some() {
@@ -152,7 +139,7 @@ fn validate_retention_observations(
 
 fn collect_retention_inputs(
     request: &WorldRetentionProjectionRequest,
-    by_class: &BTreeMap<WorldRetentionClass, &WorldRetentionClassObservation>,
+    by_class: &alloc::collections::BTreeMap<WorldRetentionClass, &WorldRetentionClassObservation>,
     capacities: RetentionCapacities,
 ) -> Result<CollectedRetentionInputs, Vec<WorldDistributionIssue>> {
     let mut graph_roots = Vec::with_capacity(capacities.graph_roots);
@@ -193,27 +180,30 @@ fn classify_world_retirement(
     graph_roots: Vec<artifact_binding_core::GraphRoot>,
     is_reference_index_complete: bool,
 ) -> Result<WorldBindingReachabilityReport, Vec<WorldDistributionIssue>> {
-    let snapshot = SnapshotId::try_new(&request.snapshot_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
-        vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-            "snapshot:{error:?}"
-        ))]
-    })?;
-    let generation =
-        GenerationId::try_new(&request.generation_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
+    let snapshot = artifact_binding_core::SnapshotId::try_new(&request.snapshot_ref, WORLD_BINDING_IDENTIFIER_BYTES)
+        .map_err(|error| {
             vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-                "generation:{error:?}"
+                "snapshot:{error:?}"
             ))]
         })?;
+    let generation =
+        artifact_binding_core::GenerationId::try_new(&request.generation_ref, WORLD_BINDING_IDENTIFIER_BYTES).map_err(
+            |error| {
+                vec![WorldDistributionIssue::RetentionBindingDenied(format!(
+                    "generation:{error:?}"
+                ))]
+            },
+        )?;
     let edges = binding_edges(&request.projection)?;
     let attributions = request
         .projection
         .objects
         .iter()
         .map(|descriptor| {
-            Ok(ArtifactAttribution {
+            Ok(artifact_binding_core::ArtifactAttribution {
                 snapshot: snapshot.clone(),
                 artifact: artifact(descriptor.object_ref.as_str())?,
-                ownership: GenerationAttribution::Exclusive(generation.clone()),
+                ownership: artifact_binding_core::GenerationAttribution::Exclusive(generation.clone()),
             })
         })
         .collect::<Result<Vec<_>, Vec<WorldDistributionIssue>>>()?;
@@ -221,19 +211,19 @@ fn classify_world_retirement(
         return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
     }
     let class = binding_root_class()?;
-    let decision = classify_retirement(
-        &RetirementRequest {
+    let decision = artifact_binding_core::classify_retirement(
+        &artifact_binding_core::RetirementRequest {
             generation,
             declared_root_classes: vec![class.clone()],
-            graph: ReachabilitySnapshot {
+            graph: artifact_binding_core::ReachabilitySnapshot {
                 id: snapshot.clone(),
                 roots: graph_roots,
                 edges,
             },
             attributions,
-            completeness: RetirementCompleteness {
+            completeness: artifact_binding_core::RetirementCompleteness {
                 snapshot,
-                root_classes: vec![RootClassCompleteness {
+                root_classes: vec![artifact_binding_core::RootClassCompleteness {
                     class,
                     complete: is_reference_index_complete,
                 }],

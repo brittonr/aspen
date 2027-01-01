@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -9,14 +6,6 @@ mod support;
 
 use self::support::*;
 use super::*;
-use crate::dag_sync::DagEdge;
-use crate::dag_sync::DagEdgeKind;
-use crate::dag_sync::DagGraph;
-use crate::dag_sync::DagInventory;
-use crate::dag_sync::DagNode;
-use crate::dag_sync::DagRoot;
-use crate::dag_sync::DagSyncRequest;
-use crate::dag_sync::plan_dag_sync;
 
 // r[impl molten.world_distribution.closure]
 pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProjection, Vec<WorldDistributionIssue>> {
@@ -29,8 +18,8 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
     commit_parts.objects.extend(root_parts.objects);
     commit_parts.nodes.sort_by(|left, right| left.node_ref.cmp(&right.node_ref));
     commit_parts.objects.sort_by(|left, right| left.object_ref.cmp(&right.object_ref));
-    let graph = DagGraph {
-        roots: vec![DagRoot {
+    let graph = crate::dag_sync::DagGraph {
+        roots: vec![crate::dag_sync::DagRoot {
             root_ref: root_ref(input.requested.as_str())?,
             domain: WORLD_DAG_DOMAIN.to_string(),
             node_ref: node_ref(input.requested.as_str())?,
@@ -47,14 +36,14 @@ pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProj
 }
 
 struct ProjectedDagParts {
-    nodes: Vec<DagNode>,
+    nodes: Vec<crate::dag_sync::DagNode>,
     objects: Vec<WorldObjectDescriptor>,
     total_bytes: u64,
 }
 
 type ValidatedDagInputs<'a> = (
-    BTreeMap<crate::world_commit::WorldCommitRef, &'a WorldCommitObject>,
-    BTreeMap<crate::world_commit::WorldRootRef, &'a WorldRootObject>,
+    alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, &'a WorldCommitObject>,
+    alloc::collections::BTreeMap<crate::world_commit::WorldRootRef, &'a WorldRootObject>,
 );
 
 fn index_and_validate_dag_inputs(
@@ -63,8 +52,8 @@ fn index_and_validate_dag_inputs(
     let issue_capacity = input.commits.len().saturating_add(input.roots.len()).saturating_add(1);
     let mut issues = Vec::with_capacity(issue_capacity);
     validate_projection_bounds(input, &mut issues);
-    let mut commits = BTreeMap::new();
-    let mut roots = BTreeMap::new();
+    let mut commits = alloc::collections::BTreeMap::new();
+    let mut roots = alloc::collections::BTreeMap::new();
 
     for commit in &input.commits {
         if commits.insert(commit.commit_ref.clone(), commit).is_some() {
@@ -91,7 +80,7 @@ fn index_and_validate_dag_inputs(
 }
 
 fn project_commit_nodes(
-    commits: &BTreeMap<crate::world_commit::WorldCommitRef, &WorldCommitObject>,
+    commits: &alloc::collections::BTreeMap<crate::world_commit::WorldCommitRef, &WorldCommitObject>,
     commit_schema: &crate::dag_sync::DagSchemaRef,
 ) -> Result<ProjectedDagParts, Vec<WorldDistributionIssue>> {
     let mut nodes = Vec::with_capacity(commits.len());
@@ -103,19 +92,19 @@ fn project_commit_nodes(
         total_bytes = add_bytes(total_bytes, encoded_bytes)?;
         let mut edges = Vec::with_capacity(commit.core.parents.len().saturating_add(commit.core.roots.len()));
         for parent in &commit.core.parents {
-            edges.push(DagEdge {
-                kind: DagEdgeKind::Child,
+            edges.push(crate::dag_sync::DagEdge {
+                kind: crate::dag_sync::DagEdgeKind::Child,
                 target: node_ref(parent.as_str())?,
             });
         }
         for root in &commit.core.roots {
-            edges.push(DagEdge {
-                kind: DagEdgeKind::Dependency,
+            edges.push(crate::dag_sync::DagEdge {
+                kind: crate::dag_sync::DagEdgeKind::Dependency,
                 target: node_ref(root.as_str())?,
             });
         }
         edges.sort();
-        nodes.push(DagNode {
+        nodes.push(crate::dag_sync::DagNode {
             node_ref: node_ref(commit.commit_ref.as_str())?,
             schema_ref: commit_schema.clone(),
             payload_ref: None,
@@ -137,14 +126,14 @@ fn project_commit_nodes(
 }
 
 fn project_root_nodes(
-    roots: &BTreeMap<crate::world_commit::WorldRootRef, &WorldRootObject>,
+    roots: &alloc::collections::BTreeMap<crate::world_commit::WorldRootRef, &WorldRootObject>,
 ) -> Result<ProjectedDagParts, Vec<WorldDistributionIssue>> {
     let mut nodes = Vec::with_capacity(roots.len());
     let mut objects = Vec::with_capacity(roots.len());
     let mut total_bytes = 0_u64;
     for root in roots.values() {
         total_bytes = add_bytes(total_bytes, root.encoded_bytes)?;
-        nodes.push(DagNode {
+        nodes.push(crate::dag_sync::DagNode {
             node_ref: node_ref(root.root.as_str())?,
             schema_ref: root.schema_ref.clone(),
             payload_ref: None,
@@ -165,13 +154,15 @@ fn project_root_nodes(
     })
 }
 
-// r[impl molten.world_distribution.closure]
-// r[impl molten.world_distribution.partial]
-pub fn plan_world_closure(
+fn validate_closure_context(
     projection: &WorldDagProjection,
     context: &WorldSyncContext,
-) -> Result<WorldClosurePlan, Vec<WorldDistributionIssue>> {
-    let known = projection.objects.iter().map(|descriptor| descriptor.object_ref.clone()).collect::<BTreeSet<_>>();
+) -> Result<(), Vec<WorldDistributionIssue>> {
+    let known = projection
+        .objects
+        .iter()
+        .map(|descriptor| descriptor.object_ref.clone())
+        .collect::<alloc::collections::BTreeSet<_>>();
     let mut issues = context
         .inventory
         .iter()
@@ -187,16 +178,26 @@ pub fn plan_world_closure(
     if !issues.is_empty() {
         return Err(normalize_issues(issues));
     }
+    Ok(())
+}
+
+// r[impl molten.world_distribution.closure]
+// r[impl molten.world_distribution.partial]
+pub fn plan_world_closure(
+    projection: &WorldDagProjection,
+    context: &WorldSyncContext,
+) -> Result<WorldClosurePlan, Vec<WorldDistributionIssue>> {
+    validate_closure_context(projection, context)?;
     let available = context
         .inventory
         .iter()
         .map(world_object_to_dag)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|issue| vec![issue])?;
-    let request = DagSyncRequest {
+    let request = crate::dag_sync::DagSyncRequest {
         root_refs: vec![root_ref(projection.requested.as_str())?],
         strategy: context.strategy,
-        inventory: DagInventory { available },
+        inventory: crate::dag_sync::DagInventory { available },
         progress: context.progress.clone(),
         peers: context.peers.clone(),
         epoch_ref: context.epoch_ref.clone(),
@@ -204,7 +205,7 @@ pub fn plan_world_closure(
         policy_ref: context.policy_ref.clone(),
         bounds: context.bounds,
     };
-    let result = plan_dag_sync(&projection.graph, &request);
+    let result = crate::dag_sync::plan_dag_sync(&projection.graph, &request);
     let shared_plan = result.plan.ok_or_else(|| {
         normalize_issues(
             result

@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -22,7 +20,7 @@ pub fn validate_compatibility_rows(
     limits: CompatibilityLimits,
 ) -> Result<CompatibilitySummary, Vec<OracleIssue>> {
     let mut issues = Vec::with_capacity(MAX_ORACLE_DIAGNOSTICS);
-    let mut ids = BTreeSet::new();
+    let mut ids = alloc::collections::BTreeSet::new();
     let mut summary = CompatibilitySummary {
         compatible: 0,
         adapted: 0,

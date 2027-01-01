@@ -1,10 +1,3 @@
-use std::path::Path;
-
-use molten::failures::Failure;
-use molten::failures::Result;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_head::WorldBranchId;
-use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_operator::*;
 use serde::Deserialize;
 
@@ -63,35 +56,43 @@ struct OperationDocument {
     dependencies: Vec<String>,
 }
 
-pub(super) fn read_world_workflow_request(path: &Path) -> Result<WorldWorkflowRequest> {
-    let document: WorkflowDocument = serde_json::from_slice(&std::fs::read(path)?)
-        .map_err(|error| Failure::invalid_harness(format!("parse world workflow request: {error}")))?;
+pub(super) fn read_world_workflow_request(path: &std::path::Path) -> molten::failures::Result<WorldWorkflowRequest> {
+    let document: WorkflowDocument = serde_json::from_slice(&std::fs::read(path)?).map_err(|error| {
+        molten::failures::Failure::invalid_harness(format!("parse world workflow request: {error}"))
+    })?;
     document.into_request()
 }
 
 impl WorkflowDocument {
-    pub(super) fn into_request(self) -> Result<WorldWorkflowRequest> {
+    pub(super) fn into_request(self) -> molten::failures::Result<WorldWorkflowRequest> {
         Ok(WorldWorkflowRequest {
             schema: self.schema,
             request_ref: self.request_ref,
-            world_ref: WorldCommitRef::new(self.world_ref).map_err(commit_reference_error)?,
-            branch_id: WorldBranchId::new(self.branch_id).map_err(head_reference_error)?,
-            expected_head: WorldCommitRef::new(self.expected_head).map_err(commit_reference_error)?,
+            world_ref: molten_core::world_commit::WorldCommitRef::new(self.world_ref)
+                .map_err(commit_reference_error)?,
+            branch_id: molten_core::world_head::WorldBranchId::new(self.branch_id).map_err(head_reference_error)?,
+            expected_head: molten_core::world_commit::WorldCommitRef::new(self.expected_head)
+                .map_err(commit_reference_error)?,
             expected_generation: self.expected_generation,
-            policy_ref: WorldHeadPolicyRef::new(self.policy_ref).map_err(head_reference_error)?,
+            policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(self.policy_ref)
+                .map_err(head_reference_error)?,
             authority_observation_ref: self.authority_observation_ref,
             limits: self.limits.into_limits(),
-            profiles: self.profiles.into_iter().map(ProfileDocument::into_profile).collect::<Result<Vec<_>>>()?,
+            profiles: self
+                .profiles
+                .into_iter()
+                .map(ProfileDocument::into_profile)
+                .collect::<molten::failures::Result<Vec<_>>>()?,
             observations: self
                 .observations
                 .into_iter()
                 .map(ObservationDocument::into_observation)
-                .collect::<Result<Vec<_>>>()?,
+                .collect::<molten::failures::Result<Vec<_>>>()?,
             operations: self
                 .operations
                 .into_iter()
                 .map(OperationDocument::into_operation)
-                .collect::<Result<Vec<_>>>()?,
+                .collect::<molten::failures::Result<Vec<_>>>()?,
         })
     }
 }
@@ -109,7 +110,7 @@ impl LimitsDocument {
 }
 
 impl ProfileDocument {
-    fn into_profile(self) -> Result<WorldProfileCapability> {
+    fn into_profile(self) -> molten::failures::Result<WorldProfileCapability> {
         Ok(WorldProfileCapability {
             profile_ref: self.profile_ref,
             kind: parse_profile_kind(&self.kind)?,
@@ -120,7 +121,7 @@ impl ProfileDocument {
 }
 
 impl ObservationDocument {
-    fn into_observation(self) -> Result<WorldExpectedObservation> {
+    fn into_observation(self) -> molten::failures::Result<WorldExpectedObservation> {
         Ok(WorldExpectedObservation {
             kind: parse_observation_kind(&self.kind)?,
             observation_ref: self.observation_ref,
@@ -131,7 +132,7 @@ impl ObservationDocument {
 }
 
 impl OperationDocument {
-    fn into_operation(self) -> Result<WorldOperationRequest> {
+    fn into_operation(self) -> molten::failures::Result<WorldOperationRequest> {
         Ok(WorldOperationRequest {
             operation_id: self.operation_id,
             kind: parse_operation_kind(&self.kind)?,
@@ -142,7 +143,7 @@ impl OperationDocument {
     }
 }
 
-fn parse_operation_kind(value: &str) -> Result<WorldOperationKind> {
+fn parse_operation_kind(value: &str) -> molten::failures::Result<WorldOperationKind> {
     match value {
         "inspect" => Ok(WorldOperationKind::Inspect),
         "checkpoint" => Ok(WorldOperationKind::Checkpoint),
@@ -157,31 +158,31 @@ fn parse_operation_kind(value: &str) -> Result<WorldOperationKind> {
         "export" => Ok(WorldOperationKind::Export),
         "import" => Ok(WorldOperationKind::Import),
         "gc-plan" => Ok(WorldOperationKind::GarbageCollectionPlan),
-        _ => Err(Failure::invalid_harness("unsupported world workflow operation")),
+        _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow operation")),
     }
 }
 
-fn parse_profile_kind(value: &str) -> Result<WorldProfileKind> {
+fn parse_profile_kind(value: &str) -> molten::failures::Result<WorldProfileKind> {
     match value {
         "logical" => Ok(WorldProfileKind::Logical),
         "opaque" => Ok(WorldProfileKind::Opaque),
         "witnessed-head" => Ok(WorldProfileKind::WitnessedHead),
         "executable-extent" => Ok(WorldProfileKind::ExecutableExtent),
-        _ => Err(Failure::invalid_harness("unsupported world workflow profile kind")),
+        _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow profile kind")),
     }
 }
 
-fn parse_profile_status(value: &str) -> Result<WorldProfileStatus> {
+fn parse_profile_status(value: &str) -> molten::failures::Result<WorldProfileStatus> {
     match value {
         "admitted" => Ok(WorldProfileStatus::Admitted),
         "blocked" => Ok(WorldProfileStatus::Blocked),
         "unsupported" => Ok(WorldProfileStatus::Unsupported),
         "unavailable" => Ok(WorldProfileStatus::Unavailable),
-        _ => Err(Failure::invalid_harness("unsupported world workflow profile status")),
+        _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow profile status")),
     }
 }
 
-fn parse_observation_kind(value: &str) -> Result<WorldExpectedObservationKind> {
+fn parse_observation_kind(value: &str) -> molten::failures::Result<WorldExpectedObservationKind> {
     match value {
         "head" => Ok(WorldExpectedObservationKind::Head),
         "policy" => Ok(WorldExpectedObservationKind::Policy),
@@ -193,14 +194,14 @@ fn parse_observation_kind(value: &str) -> Result<WorldExpectedObservationKind> {
         "retention" => Ok(WorldExpectedObservationKind::Retention),
         "witness" => Ok(WorldExpectedObservationKind::Witness),
         "executable-extent" => Ok(WorldExpectedObservationKind::ExecutableExtent),
-        _ => Err(Failure::invalid_harness("unsupported world workflow observation kind")),
+        _ => Err(molten::failures::Failure::invalid_harness("unsupported world workflow observation kind")),
     }
 }
 
-fn head_reference_error(error: molten_core::world_head::WorldHeadReferenceError) -> Failure {
-    Failure::invalid_harness(format!("invalid world head reference: {error}"))
+fn head_reference_error(error: molten_core::world_head::WorldHeadReferenceError) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("invalid world head reference: {error}"))
 }
 
-fn commit_reference_error(error: molten_core::world_commit::WorldCommitReferenceError) -> Failure {
-    Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
+fn commit_reference_error(error: molten_core::world_commit::WorldCommitReferenceError) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

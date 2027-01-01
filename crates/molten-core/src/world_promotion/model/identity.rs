@@ -1,9 +1,3 @@
-use super::WorldEffectIntent;
-use super::WorldPromotionIssue;
-use super::WorldPromotionOperationRef;
-use super::WorldPromotionRequest;
-use super::WorldPromotionRequestRef;
-use super::WorldReleaseAttemptRef;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -14,9 +8,9 @@ const PROMOTION_ATTEMPT_CONTEXT: &str = "onixresearch.molten.world-promotion.att
 /// The four promotion identity roles, evaluated together at the origin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldPromotionIdentity {
-    pub operation_ref: WorldPromotionOperationRef,
-    pub canonical_request_ref: WorldPromotionRequestRef,
-    pub attempt_ref: WorldReleaseAttemptRef,
+    pub operation_ref: super::WorldPromotionOperationRef,
+    pub canonical_request_ref: super::WorldPromotionRequestRef,
+    pub attempt_ref: super::WorldReleaseAttemptRef,
     pub generation: u64,
 }
 
@@ -48,10 +42,10 @@ pub fn evaluate_promotion_retry(
 
 // r[impl molten.promotion_identity.roles]
 pub fn promotion_identity(
-    request: &WorldPromotionRequest,
-    intents: &[WorldEffectIntent],
+    request: &super::WorldPromotionRequest,
+    intents: &[super::WorldEffectIntent],
     generation: u64,
-) -> Result<WorldPromotionIdentity, Vec<WorldPromotionIssue>> {
+) -> Result<WorldPromotionIdentity, Vec<super::WorldPromotionIssue>> {
     let canonical_request_ref = canonical_request_identity(request, intents)?;
     let attempt_ref = derived_reference(PROMOTION_ATTEMPT_CONTEXT, &[
         request.operation_ref.as_str(),
@@ -60,16 +54,16 @@ pub fn promotion_identity(
     Ok(WorldPromotionIdentity {
         operation_ref: request.operation_ref.clone(),
         canonical_request_ref,
-        attempt_ref: WorldReleaseAttemptRef::new(attempt_ref)
-            .map_err(|error| vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])?,
+        attempt_ref: super::WorldReleaseAttemptRef::new(attempt_ref)
+            .map_err(|error| vec![super::WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])?,
         generation,
     })
 }
 
 fn canonical_request_identity(
-    request: &WorldPromotionRequest,
-    intents: &[WorldEffectIntent],
-) -> Result<WorldPromotionRequestRef, Vec<WorldPromotionIssue>> {
+    request: &super::WorldPromotionRequest,
+    intents: &[super::WorldEffectIntent],
+) -> Result<super::WorldPromotionRequestRef, Vec<super::WorldPromotionIssue>> {
     let mut hasher = blake3::Hasher::new_derive_key(PROMOTION_REQUEST_CONTEXT);
     update(&mut hasher, request.branch_id.as_str())?;
     update(&mut hasher, request.branch_class.as_str())?;
@@ -90,17 +84,17 @@ fn canonical_request_identity(
         update(&mut hasher, intent.handler_ref.as_str())?;
         update(&mut hasher, intent.adapter_ref.as_str())?;
         let release_class = intent.release_class.ok_or_else(|| {
-            vec![WorldPromotionIssue::IntentUnclassified(
+            vec![super::WorldPromotionIssue::IntentUnclassified(
                 intent.intent_ref.as_str().to_string(),
             )]
         })?;
         update(&mut hasher, release_class.as_str())?;
     }
-    WorldPromotionRequestRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
-        .map_err(|error| vec![WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])
+    super::WorldPromotionRequestRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
+        .map_err(|error| vec![super::WorldPromotionIssue::TransactionalMapping(format!("{error:?}"))])
 }
 
-fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<WorldPromotionIssue>> {
+fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<super::WorldPromotionIssue>> {
     let mut hasher = blake3::Hasher::new_derive_key(context);
     for field in fields {
         update(&mut hasher, field)?;
@@ -108,9 +102,12 @@ fn derived_reference(context: &str, fields: &[&str]) -> Result<String, Vec<World
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<WorldPromotionIssue>> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| vec![WorldPromotionIssue::TransactionalMapping("frame-length".to_string())])?;
+fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<super::WorldPromotionIssue>> {
+    let length = u64::try_from(value.len()).map_err(|_| {
+        vec![super::WorldPromotionIssue::TransactionalMapping(
+            "frame-length".to_string(),
+        )]
+    })?;
     hasher.update(&length.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())

@@ -1,5 +1,4 @@
 use super::super::*;
-use super::cases::expected_failure_cases;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -161,7 +160,7 @@ fn build_contract(spec: &ContractSpec) -> WorldMutationContract {
         uncertain_window: spec.uncertain_window,
         reconciliation_entry: spec.reconciliation_entry,
         required_phases: FaultPhase::ALL.to_vec(),
-        required_cases: expected_failure_cases(spec.mutation),
+        required_cases: super::cases::expected_failure_cases(spec.mutation),
         support: spec.support,
     }
 }

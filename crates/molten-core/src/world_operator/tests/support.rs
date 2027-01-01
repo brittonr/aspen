@@ -2,9 +2,6 @@ use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
-use crate::world_head::WorldBranchId;
-use crate::world_head::WorldHeadPolicyRef;
 
 const EXPECTED_GENERATION: u64 = 7;
 pub(super) const STALE_GENERATION: u64 = EXPECTED_GENERATION + 1;
@@ -81,11 +78,11 @@ fn request_base(world_ref: &str, profile_ref: &str, profile_kind: WorldProfileKi
     WorldWorkflowRequest {
         schema: WORLD_WORKFLOW_REQUEST_SCHEMA.to_string(),
         request_ref: reference("workflow-request"),
-        world_ref: WorldCommitRef::new(world_ref.to_string()).expect("world ref"),
-        branch_id: WorldBranchId::new("world/operator-candidate".to_string()).expect("branch id"),
-        expected_head: WorldCommitRef::new(world_ref.to_string()).expect("expected head"),
+        world_ref: crate::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("world ref"),
+        branch_id: crate::world_head::WorldBranchId::new("world/operator-candidate".to_string()).expect("branch id"),
+        expected_head: crate::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("expected head"),
         expected_generation: EXPECTED_GENERATION,
-        policy_ref: WorldHeadPolicyRef::new(reference("world-policy")).expect("policy ref"),
+        policy_ref: crate::world_head::WorldHeadPolicyRef::new(reference("world-policy")).expect("policy ref"),
         authority_observation_ref: reference("authority-observation"),
         limits: WorldWorkflowLimits::standard(reference("workflow-limits")),
         profiles: vec![WorldProfileCapability {

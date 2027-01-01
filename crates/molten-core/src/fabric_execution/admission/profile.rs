@@ -21,13 +21,13 @@ pub(super) fn validate_profile_shape(
     if descriptor.conformance_refs.is_empty() {
         issues.push(ExecutionAdmissionIssue::EmptyField("conformance-refs"));
     }
-    if has_duplicates(&descriptor.conformance_refs) {
+    if crate::shared::has_duplicates(&descriptor.conformance_refs) {
         issues.push(ExecutionAdmissionIssue::DuplicateValue("conformance-refs"));
     }
     if descriptor.supported_termination_scopes.is_empty() {
         issues.push(ExecutionAdmissionIssue::EmptyField("supported-termination-scopes"));
     }
-    if has_duplicates(&descriptor.supported_termination_scopes) {
+    if crate::shared::has_duplicates(&descriptor.supported_termination_scopes) {
         issues.push(ExecutionAdmissionIssue::DuplicateValue("supported-termination-scopes"));
     }
     if descriptor.platform == ExecutionPlatform::DirectChildOnly
@@ -88,7 +88,7 @@ pub(super) fn validate_profile_non_claims(
     descriptor: &ExecutionProfileDescriptor,
     issues: &mut Vec<ExecutionAdmissionIssue>,
 ) {
-    if has_duplicates(&descriptor.non_claims) {
+    if crate::shared::has_duplicates(&descriptor.non_claims) {
         issues.push(ExecutionAdmissionIssue::DuplicateValue("execution-non-claims"));
     }
     for required in REQUIRED_EXECUTION_NON_CLAIMS {
@@ -96,7 +96,7 @@ pub(super) fn validate_profile_non_claims(
             issues.push(ExecutionAdmissionIssue::MissingNonClaim(required));
         }
     }
-    if has_duplicates(&descriptor.fabric_non_claims) {
+    if crate::shared::has_duplicates(&descriptor.fabric_non_claims) {
         issues.push(ExecutionAdmissionIssue::DuplicateValue("fabric-non-claims"));
     }
     for required in crate::fabric::REQUIRED_FABRIC_NON_CLAIMS {

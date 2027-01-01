@@ -1,5 +1,4 @@
 use super::*;
-use crate::committed_stream::StreamCursor;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -70,9 +69,13 @@ fn missing_delivery_or_acknowledging_before_restart_cannot_pass() {
             observed.delivered_after_restart.remove(0);
         },
         |observed| observed.delivered_after_restart.swap(0, 1),
-        |observed| observed.checkpoint_after_restart = StreamCursor::after(&observed.delivered_before_restart[0]),
         |observed| {
-            observed.checkpoint_before = StreamCursor::after(&observed.delivered_before_restart[0]);
+            observed.checkpoint_after_restart =
+                crate::committed_stream::StreamCursor::after(&observed.delivered_before_restart[0])
+        },
+        |observed| {
+            observed.checkpoint_before =
+                crate::committed_stream::StreamCursor::after(&observed.delivered_before_restart[0]);
             observed.checkpoint_after_restart = observed.checkpoint_before.clone();
         },
         |observed| observed.checkpoint_after_restart.stream_epoch += 1,

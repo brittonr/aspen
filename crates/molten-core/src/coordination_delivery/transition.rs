@@ -1,11 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "the transition table names the exact accepted fabric-time primitives at its boundary"
-    )
-)]
-
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -15,21 +7,11 @@ mod retention;
 mod support;
 
 use super::*;
-use crate::fabric_time::AdmittedTimeProfile;
-use crate::fabric_time::CheckedDuration;
-use crate::fabric_time::LogicalEventTime;
-use crate::fabric_time::RetryBackoff;
-use crate::fabric_time::RetryJitter;
-use crate::fabric_time::RetryPolicy;
-use crate::fabric_time::TimeDomain;
-use crate::fabric_time::TimeValue;
-use crate::fabric_time::checked_add_duration;
-use crate::fabric_time::plan_retry;
 
 pub struct DeliveryTransitionInput<'a> {
     pub manifest: &'a DeliveryManifest,
     pub policy: &'a DeliveryPolicy,
-    pub time_profile: &'a AdmittedTimeProfile,
+    pub time_profile: &'a crate::fabric_time::AdmittedTimeProfile,
     pub state: &'a DeliveryState,
     pub request: &'a DeliveryRequest,
 }
@@ -141,7 +123,7 @@ fn validate_transition_input(input: &DeliveryTransitionInput<'_>) -> Option<Deli
     if input.time_profile.profile_ref != input.manifest.time_profile_ref {
         return Some(DeliveryIssue::LogicalTimeProfileMismatch);
     }
-    if !input.time_profile.supported_domains.contains(&TimeDomain::Logical) {
+    if !input.time_profile.supported_domains.contains(&crate::fabric_time::TimeDomain::Logical) {
         return Some(DeliveryIssue::LogicalTimeRequired);
     }
     None

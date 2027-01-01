@@ -1,12 +1,7 @@
-use std::collections::BTreeMap;
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 pub(super) const MEMBER_BYTES: u64 = 64;
 pub(super) const EXPECTED_STEP_COUNT: usize = 2;
@@ -72,12 +67,12 @@ pub(super) fn replace_trace_member(capsule: &mut WorldReplayCapsule, new_trace_r
     capsule.members.sort_by(|left, right| left.object_ref.cmp(&right.object_ref));
 }
 
-pub(super) fn root(kind: RootKind, label: &str) -> WorldRootRef {
-    WorldRootRef::parse(kind, digest(label)).expect("root ref")
+pub(super) fn root(kind: crate::world_commit::RootKind, label: &str) -> crate::world_commit::WorldRootRef {
+    crate::world_commit::WorldRootRef::parse(kind, digest(label)).expect("root ref")
 }
 
-pub(super) fn commit_ref(label: &str) -> WorldCommitRef {
-    WorldCommitRef::new(digest(label)).expect("commit ref")
+pub(super) fn commit_ref(label: &str) -> crate::world_commit::WorldCommitRef {
+    crate::world_commit::WorldCommitRef::new(digest(label)).expect("commit ref")
 }
 
 pub(crate) fn digest(label: &str) -> String {
@@ -126,8 +121,8 @@ fn valid_commits(trace: &WorldTransitionTrace) -> Vec<WorldReplayCommitClosure> 
             commit_ref: trace.initial_commit.clone(),
             parents: Vec::new(),
             roots: vec![
-                root(RootKind::Artifact, "artifact-initial"),
-                root(RootKind::Schema, "schema"),
+                root(crate::world_commit::RootKind::Artifact, "artifact-initial"),
+                root(crate::world_commit::RootKind::Schema, "schema"),
             ],
             canonical_identity_verified: true,
         },
@@ -135,8 +130,8 @@ fn valid_commits(trace: &WorldTransitionTrace) -> Vec<WorldReplayCommitClosure> 
             commit_ref: trace.steps[0].expected_successor.clone(),
             parents: vec![trace.steps[0].expected_parent.clone()],
             roots: vec![
-                root(RootKind::Artifact, "artifact-one"),
-                root(RootKind::Schema, "schema"),
+                root(crate::world_commit::RootKind::Artifact, "artifact-one"),
+                root(crate::world_commit::RootKind::Schema, "schema"),
             ],
             canonical_identity_verified: true,
         },
@@ -144,8 +139,8 @@ fn valid_commits(trace: &WorldTransitionTrace) -> Vec<WorldReplayCommitClosure> 
             commit_ref: trace.steps[1].expected_successor.clone(),
             parents: vec![trace.steps[1].expected_parent.clone()],
             roots: vec![
-                root(RootKind::Artifact, "artifact-two"),
-                root(RootKind::Schema, "schema"),
+                root(crate::world_commit::RootKind::Artifact, "artifact-two"),
+                root(crate::world_commit::RootKind::Schema, "schema"),
             ],
             canonical_identity_verified: true,
         },
@@ -158,7 +153,7 @@ fn valid_capsule(
     additional: &[WorldReplayClosureRequirement],
 ) -> WorldReplayCapsule {
     let requirements = required_world_replay_closure(trace, commits, additional);
-    let mut roles_by_ref = BTreeMap::<String, Vec<WorldReplayCapsuleMemberRole>>::new();
+    let mut roles_by_ref = std::collections::BTreeMap::<String, Vec<WorldReplayCapsuleMemberRole>>::new();
     for requirement in requirements {
         roles_by_ref.entry(requirement.object_ref).or_default().push(requirement.role);
     }

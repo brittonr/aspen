@@ -1,23 +1,5 @@
-use std::path::PathBuf;
-
-pub(super) use molten::failures::Failure;
-pub(super) use molten::failures::Result;
-pub(super) use molten::world_head::LocalWorldHeadSigningAdapter;
-pub(super) use molten::world_head::LocalWorldHeadStore;
 pub(super) use molten::world_head::WorldHeadConflictPort;
 pub(super) use molten::world_head::WorldHeadStatePort;
-pub(super) use molten::world_head::canonical_world_head_claim;
-pub(super) use molten::world_head::parse_canonical_world_head_claim;
-pub(super) use molten::world_head::sign_world_head_claim;
-pub(super) use molten_core::world_commit::WorldCommitRef;
-pub(super) use molten_core::world_head::WorldBranchClass;
-pub(super) use molten_core::world_head::WorldBranchId;
-pub(super) use molten_core::world_head::WorldHeadClaim;
-pub(super) use molten_core::world_head::WorldHeadPolicyRef;
-pub(super) use molten_core::world_head::WorldHeadPurpose;
-pub(super) use molten_core::world_head::WorldHeadSignerRole;
-pub(super) use molten_node_host::node_state::DirectoryRoot;
-pub(super) use molten_node_host::node_state::NamespaceKind;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -27,7 +9,7 @@ pub(super) const HEX_CHARACTERS_PER_BYTE: usize = 2;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
-pub(crate) enum WorldHeadCommand {
+pub enum WorldHeadCommand {
     Plan {
         #[arg(long)]
         branch: String,
@@ -48,13 +30,13 @@ pub(crate) enum WorldHeadCommand {
         #[arg(long = "source-head")]
         source_heads: Vec<String>,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     Sign {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        claim: PathBuf,
+        claim: std::path::PathBuf,
         #[arg(long, default_value = "maintainer")]
         role: String,
         #[arg(long)]
@@ -68,33 +50,33 @@ pub(crate) enum WorldHeadCommand {
         #[arg(long)]
         allow_key_generation: bool,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     Inspect {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         branch: String,
     },
     Advance {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        claim: PathBuf,
+        claim: std::path::PathBuf,
         #[arg(long)]
-        signature: PathBuf,
+        signature: std::path::PathBuf,
     },
     Conflicts {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         branch: String,
         #[arg(long)]
-        out_dir: Option<PathBuf>,
+        out_dir: Option<std::path::PathBuf>,
     },
     Reconcile {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         branch: String,
     },
@@ -112,7 +94,7 @@ pub(super) struct SignatureDocument {
     pub(super) authority_admitted: bool,
 }
 
-pub(crate) fn run_world_head_command(command: WorldHeadCommand) -> Result<()> {
+pub fn run_world_head_command(command: WorldHeadCommand) -> molten::failures::Result<()> {
     match command {
         WorldHeadCommand::Plan {
             branch,
@@ -183,27 +165,33 @@ struct PlanInput {
     purpose: String,
     policy_ref: String,
     source_heads: Vec<String>,
-    out: PathBuf,
+    out: std::path::PathBuf,
 }
 
-fn plan(input: PlanInput) -> Result<()> {
-    let claim = WorldHeadClaim {
-        branch_id: WorldBranchId::new(input.branch).map_err(head_reference_error)?,
-        branch_class: WorldBranchClass::parse(&input.branch_class).map_err(head_reference_error)?,
-        expected_head: input.expected_head.map(WorldCommitRef::new).transpose().map_err(commit_reference_error)?,
-        successor_head: WorldCommitRef::new(input.successor_head).map_err(commit_reference_error)?,
+fn plan(input: PlanInput) -> molten::failures::Result<()> {
+    let claim = molten_core::world_head::WorldHeadClaim {
+        branch_id: molten_core::world_head::WorldBranchId::new(input.branch).map_err(head_reference_error)?,
+        branch_class: molten_core::world_head::WorldBranchClass::parse(&input.branch_class)
+            .map_err(head_reference_error)?,
+        expected_head: input
+            .expected_head
+            .map(molten_core::world_commit::WorldCommitRef::new)
+            .transpose()
+            .map_err(commit_reference_error)?,
+        successor_head: molten_core::world_commit::WorldCommitRef::new(input.successor_head)
+            .map_err(commit_reference_error)?,
         expected_generation: input.expected_generation,
         successor_generation: input.successor_generation,
-        purpose: WorldHeadPurpose::parse(&input.purpose).map_err(head_reference_error)?,
-        policy_ref: WorldHeadPolicyRef::new(input.policy_ref).map_err(head_reference_error)?,
+        purpose: molten_core::world_head::WorldHeadPurpose::parse(&input.purpose).map_err(head_reference_error)?,
+        policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(input.policy_ref).map_err(head_reference_error)?,
         source_heads: input
             .source_heads
             .into_iter()
-            .map(WorldCommitRef::new)
+            .map(molten_core::world_commit::WorldCommitRef::new)
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(commit_reference_error)?,
     };
-    let canonical = canonical_world_head_claim(&claim)?;
+    let canonical = molten::world_head::canonical_world_head_claim(&claim)?;
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("claim_ref={}", canonical.claim_ref);
     println!("claim_out={}", input.out.display());
@@ -212,31 +200,32 @@ fn plan(input: PlanInput) -> Result<()> {
 }
 
 struct SignInput {
-    state_root: PathBuf,
-    claim: PathBuf,
+    state_root: std::path::PathBuf,
+    claim: std::path::PathBuf,
     role: String,
     profile_ref: String,
     entropy_profile_ref: String,
     backend_ref: String,
     producer_id: String,
     allow_key_generation: bool,
-    out: PathBuf,
+    out: std::path::PathBuf,
 }
 
-fn sign(input: SignInput) -> Result<()> {
+fn sign(input: SignInput) -> molten::failures::Result<()> {
     let claim_bytes = std::fs::read(&input.claim)?;
-    let claim = parse_canonical_world_head_claim(&claim_bytes)?;
-    let role = WorldHeadSignerRole::parse(&input.role).map_err(head_reference_error)?;
-    let root = DirectoryRoot::open_existing(&input.state_root)?;
-    let secrets = root.namespace(NamespaceKind::Secrets)?;
-    let mut signer = LocalWorldHeadSigningAdapter::new(&secrets, molten::world_head::SignerIdentity {
-        profile_ref: input.profile_ref,
-        entropy_profile_ref: input.entropy_profile_ref,
-        backend_ref: input.backend_ref,
-        producer_id: input.producer_id,
-        allow_generation: input.allow_key_generation,
-    })?;
-    let (_, carrier, statement_ref) = sign_world_head_claim(&mut signer, &claim.claim, role)?;
+    let claim = molten::world_head::parse_canonical_world_head_claim(&claim_bytes)?;
+    let role = molten_core::world_head::WorldHeadSignerRole::parse(&input.role).map_err(head_reference_error)?;
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(&input.state_root)?;
+    let secrets = root.namespace(molten_node_host::node_state::NamespaceKind::Secrets)?;
+    let mut signer =
+        molten::world_head::LocalWorldHeadSigningAdapter::new(&secrets, molten::world_head::SignerIdentity {
+            profile_ref: input.profile_ref,
+            entropy_profile_ref: input.entropy_profile_ref,
+            backend_ref: input.backend_ref,
+            producer_id: input.producer_id,
+            allow_generation: input.allow_key_generation,
+        })?;
+    let (_, carrier, statement_ref) = molten::world_head::sign_world_head_claim(&mut signer, &claim.claim, role)?;
     let document = SignatureDocument {
         producer_id: carrier.producer_id,
         key_id: carrier.key_id,
@@ -246,8 +235,9 @@ fn sign(input: SignInput) -> Result<()> {
         role: role.as_str().to_string(),
         authority_admitted: false,
     };
-    let output = serde_json::to_vec_pretty(&document)
-        .map_err(|error| Failure::invalid_harness(format!("serialize world-head signature: {error}")))?;
+    let output = serde_json::to_vec_pretty(&document).map_err(|error| {
+        molten::failures::Failure::invalid_harness(format!("serialize world-head signature: {error}"))
+    })?;
     std::fs::write(&input.out, output)?;
     println!("claim_ref={}", claim.claim_ref);
     println!("statement_ref={statement_ref}");
@@ -256,14 +246,14 @@ fn sign(input: SignInput) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn inspect(state_root: &Path, branch: &str) -> Result<()> {
-    let branch = WorldBranchId::new(branch).map_err(head_reference_error)?;
-    let root = DirectoryRoot::open_existing(state_root)?;
-    let storage = root.namespace(NamespaceKind::Storage)?;
-    let store = LocalWorldHeadStore::open(&storage)?;
+pub(super) fn inspect(state_root: &std::path::Path, branch: &str) -> molten::failures::Result<()> {
+    let branch = molten_core::world_head::WorldBranchId::new(branch).map_err(head_reference_error)?;
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+    let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;
     let state = store
         .read_head(&branch)
-        .map_err(|error| Failure::invalid_harness(format!("read world head: {error}")))?;
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world head: {error}")))?;
     if let Some(state) = state {
         println!("branch={}", state.branch_id);
         println!("class={}", state.branch_class.as_str());

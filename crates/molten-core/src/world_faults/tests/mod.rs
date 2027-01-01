@@ -6,15 +6,6 @@ mod receipts;
 mod recovery;
 
 use super::*;
-use crate::fabric_simulation::AdmittedSimulatedWorld;
-use crate::fabric_simulation::ExtensionCoreIdentity;
-use crate::fabric_simulation::SameCoreWitness;
-use crate::fabric_simulation::SimulatedNode;
-use crate::fabric_simulation::SimulatedWorldManifest;
-use crate::fabric_simulation::SimulationBounds;
-use crate::fabric_simulation::SimulationClaimProfile;
-use crate::fabric_simulation::SimulationSchedulerState;
-use crate::fabric_simulation::select_simulation_choice;
 
 const TEST_SOURCE_REVISION: &str = "06cd7ca465550d2a35e0511cbbd7989e434d8f51";
 const TEST_MAX_CHOICES: u64 = 128;
@@ -156,8 +147,8 @@ fn all_schedule_choices(schedule: &ConcurrentSchedule) -> Vec<crate::fabric_simu
     .collect()
 }
 
-fn scheduler_world() -> AdmittedSimulatedWorld {
-    let identity = ExtensionCoreIdentity {
+fn scheduler_world() -> crate::fabric_simulation::AdmittedSimulatedWorld {
+    let identity = crate::fabric_simulation::ExtensionCoreIdentity {
         implementation_ref: reference("implementation"),
         manifest_ref: reference("manifest"),
         callback_dispatcher_ref: reference("dispatcher"),
@@ -166,7 +157,7 @@ fn scheduler_world() -> AdmittedSimulatedWorld {
         schema_set_ref: reference("schema-set"),
         port_contract_set_ref: reference("port-contract-set"),
     };
-    let node = |node_id: &str| SimulatedNode {
+    let node = |node_id: &str| crate::fabric_simulation::SimulatedNode {
         node_id: node_id.to_string(),
         extension_id: format!("world-fault-{node_id}"),
         service_id: "world-fault-conformance".to_string(),
@@ -175,14 +166,14 @@ fn scheduler_world() -> AdmittedSimulatedWorld {
         membership_view_ref: reference(&format!("{node_id}:membership")),
         placement_ref: reference(&format!("{node_id}:placement")),
         consistency_profile_ref: reference(&format!("{node_id}:consistency")),
-        same_core: SameCoreWitness {
+        same_core: crate::fabric_simulation::SameCoreWitness {
             simulation: identity.clone(),
             live: identity.clone(),
         },
         required_port_classes: Vec::new(),
     };
-    AdmittedSimulatedWorld {
-        manifest: SimulatedWorldManifest {
+    crate::fabric_simulation::AdmittedSimulatedWorld {
+        manifest: crate::fabric_simulation::SimulatedWorldManifest {
             schema: crate::fabric_simulation::FABRIC_SIMULATION_WORLD_SCHEMA.to_string(),
             runtime_ref: reference("runtime"),
             scheduler_input_ref: reference("scheduler-input"),
@@ -199,7 +190,7 @@ fn scheduler_world() -> AdmittedSimulatedWorld {
             workload: Vec::new(),
             faults: Vec::new(),
             invariants: Vec::new(),
-            bounds: SimulationBounds {
+            bounds: crate::fabric_simulation::SimulationBounds {
                 max_choices: TEST_MAX_CHOICES,
                 max_events: TEST_MAX_EVENTS,
                 max_virtual_ticks: TEST_MAX_TICKS,
@@ -207,7 +198,7 @@ fn scheduler_world() -> AdmittedSimulatedWorld {
                 max_resource_units: TEST_MAX_RESOURCE_UNITS,
                 max_shrink_attempts: TEST_MAX_SHRINK_ATTEMPTS,
             },
-            claim_profile: SimulationClaimProfile::PureModel,
+            claim_profile: crate::fabric_simulation::SimulationClaimProfile::PureModel,
             non_claims: Vec::new(),
             ambient_inputs: Vec::new(),
         },

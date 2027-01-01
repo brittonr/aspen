@@ -1,18 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use super::CompletenessClaim;
-use super::RootKind;
-use super::SnapshotProfile;
-use super::WorldCommitBounds;
-use super::WorldCommitCore;
-use super::WorldCommitRef;
-use super::WorldCommitReferenceError;
-use super::WorldCommitVersion;
-use super::WorldRootRef;
-use super::validate_and_normalize_core;
-use super::validate_bounds;
-use super::validate_source_id;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -23,19 +8,19 @@ pub use issue::CaptureIssue;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RevisionFence {
-    pub root_kind: RootKind,
+    pub root_kind: super::RootKind,
     pub source_id: String,
     pub observed_revision: u64,
 }
 
 impl RevisionFence {
     pub fn new(
-        root_kind: RootKind,
+        root_kind: super::RootKind,
         source_id: impl Into<String>,
         observed_revision: u64,
-    ) -> Result<Self, WorldCommitReferenceError> {
+    ) -> Result<Self, super::WorldCommitReferenceError> {
         let source_id = source_id.into();
-        validate_source_id(&source_id)?;
+        super::validate_source_id(&source_id)?;
         Ok(Self {
             root_kind,
             source_id,
@@ -52,8 +37,8 @@ pub enum ObservationStability {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootObservation {
-    pub root: WorldRootRef,
-    pub source_kind: RootKind,
+    pub root: super::WorldRootRef,
+    pub source_kind: super::RootKind,
     pub schema_validated: bool,
     pub stability: ObservationStability,
     pub durable: bool,
@@ -62,23 +47,23 @@ pub struct RootObservation {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureRequest {
-    pub version: WorldCommitVersion,
-    pub profile: SnapshotProfile,
-    pub parents: Vec<WorldCommitRef>,
+    pub version: super::WorldCommitVersion,
+    pub profile: super::SnapshotProfile,
+    pub parents: Vec<super::WorldCommitRef>,
     pub observations: Vec<RootObservation>,
-    pub bounds: WorldCommitBounds,
+    pub bounds: super::WorldCommitBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapturePlan {
-    pub core: WorldCommitCore,
-    pub roots_to_persist: Vec<WorldRootRef>,
+    pub core: super::WorldCommitCore,
+    pub roots_to_persist: Vec<super::WorldRootRef>,
     pub revision_fences: Vec<RevisionFence>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevisionRecheck {
-    pub root_kind: RootKind,
+    pub root_kind: super::RootKind,
     pub source_id: String,
     pub current_revision: u64,
     pub inventory_complete: bool,
@@ -92,7 +77,7 @@ pub struct RevisionComparison {
 
 // r[impl molten.world_commit.capture]
 pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<CaptureIssue>> {
-    let mut issues = validate_bounds(&request.bounds);
+    let mut issues = super::validate_bounds(&request.bounds);
     issues.extend(validate_observation_bound(request));
     if request.parents.len() > request.bounds.max_parents {
         issues.push(CaptureIssue::BoundExceeded {
@@ -109,7 +94,7 @@ pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<Capture
     let mut roots = Vec::with_capacity(request.observations.len());
     let mut roots_to_persist = Vec::with_capacity(request.observations.len());
     let mut revision_fences = Vec::with_capacity(request.bounds.max_revision_fences);
-    let mut fence_sources = BTreeSet::new();
+    let mut fence_sources = alloc::collections::BTreeSet::new();
     for observation in &request.observations {
         issues.extend(validate_observation(observation));
         roots.push(observation.root.clone());
@@ -130,14 +115,14 @@ pub fn plan_capture(request: &CaptureRequest) -> Result<CapturePlan, Vec<Capture
             maximum: request.bounds.max_revision_fences,
         });
     }
-    let candidate = WorldCommitCore {
+    let candidate = super::WorldCommitCore {
         version: request.version,
         profile: request.profile.clone(),
         parents: request.parents.clone(),
         roots,
-        completeness: CompletenessClaim::for_profile(request.profile.kind),
+        completeness: super::CompletenessClaim::for_profile(request.profile.kind),
     };
-    let normalized = match validate_and_normalize_core(&candidate, &request.bounds) {
+    let normalized = match super::validate_and_normalize_core(&candidate, &request.bounds) {
         Ok(normalized) => Some(normalized),
         Err(core_issues) => {
             issues.extend(core_issues);
@@ -170,8 +155,8 @@ pub fn compare_revision_rechecks(plan: &CapturePlan, rechecks: &[RevisionRecheck
         .revision_fences
         .iter()
         .map(|fence| (fence.source_id.as_str(), fence))
-        .collect::<BTreeMap<_, _>>();
-    let mut actual = BTreeMap::new();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    let mut actual = alloc::collections::BTreeMap::new();
     for recheck in rechecks {
         if actual.insert(recheck.source_id.as_str(), recheck).is_some() {
             issues.push(CaptureIssue::DuplicateRecheck(recheck.source_id.clone()));

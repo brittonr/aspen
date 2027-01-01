@@ -1,84 +1,63 @@
-use super::super::WorldObjectDomain;
-use super::super::WorldObjectRef;
-use crate::content_replication::Inventory;
-use crate::content_replication::Manifest;
-use crate::content_replication::Peer;
-use crate::content_replication::Plan;
-use crate::content_replication::PriorOperation;
-use crate::dag_sync::DagBounds;
-use crate::dag_sync::DagEpochRef;
-use crate::dag_sync::DagGraph;
-use crate::dag_sync::DagPeerId;
-use crate::dag_sync::DagPolicyRef;
-use crate::dag_sync::DagSchemaRef;
-use crate::dag_sync::DagSyncPlan;
-use crate::dag_sync::DagSyncProgress;
-use crate::dag_sync::DagSyncRequest;
-use crate::dag_sync::DagSyncStrategy;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitBounds;
-use crate::world_commit::WorldCommitCore;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldCommitObject {
-    pub commit_ref: WorldCommitRef,
-    pub core: WorldCommitCore,
+    pub commit_ref: crate::world_commit::WorldCommitRef,
+    pub core: crate::world_commit::WorldCommitCore,
     pub canonical_bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldRootObject {
-    pub root: WorldRootRef,
-    pub schema_ref: DagSchemaRef,
+    pub root: crate::world_commit::WorldRootRef,
+    pub schema_ref: crate::dag_sync::DagSchemaRef,
     pub encoded_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldObjectDescriptor {
-    pub object_ref: WorldObjectRef,
-    pub domain: WorldObjectDomain,
-    pub schema_ref: DagSchemaRef,
+    pub object_ref: super::super::WorldObjectRef,
+    pub domain: super::super::WorldObjectDomain,
+    pub schema_ref: crate::dag_sync::DagSchemaRef,
     pub encoded_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldDagProjectionInput {
-    pub requested: WorldCommitRef,
+    pub requested: crate::world_commit::WorldCommitRef,
     pub commits: Vec<WorldCommitObject>,
     pub roots: Vec<WorldRootObject>,
-    pub bounds: WorldCommitBounds,
+    pub bounds: crate::world_commit::WorldCommitBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldDagProjection {
-    pub requested: WorldCommitRef,
-    pub graph: DagGraph,
+    pub requested: crate::world_commit::WorldCommitRef,
+    pub graph: crate::dag_sync::DagGraph,
     pub objects: Vec<WorldObjectDescriptor>,
     pub total_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldSyncContext {
-    pub inventory: Vec<WorldObjectRef>,
-    pub progress: Option<DagSyncProgress>,
-    pub peers: Vec<DagPeerId>,
-    pub epoch_ref: DagEpochRef,
+    pub inventory: Vec<super::super::WorldObjectRef>,
+    pub progress: Option<crate::dag_sync::DagSyncProgress>,
+    pub peers: Vec<crate::dag_sync::DagPeerId>,
+    pub epoch_ref: crate::dag_sync::DagEpochRef,
     pub generation: u64,
-    pub policy_ref: DagPolicyRef,
-    pub strategy: DagSyncStrategy,
-    pub bounds: DagBounds,
+    pub policy_ref: crate::dag_sync::DagPolicyRef,
+    pub strategy: crate::dag_sync::DagSyncStrategy,
+    pub bounds: crate::dag_sync::DagBounds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldClosurePlan {
     pub projection: WorldDagProjection,
-    pub request: DagSyncRequest,
-    pub shared_plan: DagSyncPlan,
-    pub missing: Vec<WorldObjectRef>,
+    pub request: crate::dag_sync::DagSyncRequest,
+    pub shared_plan: crate::dag_sync::DagSyncPlan,
+    pub missing: Vec<super::super::WorldObjectRef>,
     pub complete: bool,
     pub activation_authorized: bool,
     pub non_claims: Vec<String>,
@@ -109,17 +88,17 @@ pub struct WorldReplicationProfile {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplicationPlanRequest {
     pub profile: WorldReplicationProfile,
-    pub inventory: Inventory,
-    pub peers: Vec<Peer>,
-    pub history: Vec<PriorOperation>,
+    pub inventory: crate::content_replication::Inventory,
+    pub peers: Vec<crate::content_replication::Peer>,
+    pub history: Vec<crate::content_replication::PriorOperation>,
     pub observed_tick: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplicationPlan {
-    pub closure_ref: WorldCommitRef,
-    pub manifest: Manifest,
-    pub shared_plan: Plan,
+    pub closure_ref: crate::world_commit::WorldCommitRef,
+    pub manifest: crate::content_replication::Manifest,
+    pub shared_plan: crate::content_replication::Plan,
     pub activation_authorized: bool,
     pub non_claims: Vec<String>,
 }

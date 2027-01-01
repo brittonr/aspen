@@ -1,12 +1,7 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::WorldRootRef;
 
 // r[impl molten.world_replay.divergence]
 pub fn compare_world_replay(
@@ -18,7 +13,7 @@ pub fn compare_world_replay(
     let expected = expected_commits
         .iter()
         .map(|commit| (commit.commit_ref.as_str(), commit))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     let mut issues = validate_observations(observations, bounds);
     for step in &trace.steps {
         if !expected.contains_key(step.expected_successor.as_str()) {
@@ -56,7 +51,7 @@ pub fn compare_world_replay(
 fn compare_step(
     step: &WorldTransitionStep,
     observation: &WorldReplayTransitionObservation,
-    expected: &BTreeMap<&str, &WorldReplayCommitClosure>,
+    expected: &alloc::collections::BTreeMap<&str, &WorldReplayCommitClosure>,
 ) -> Result<Option<WorldReplayDivergence>, Vec<WorldReplayIssue>> {
     if observation.position != step.position {
         return Err(vec![WorldReplayIssue::ObservationPositionMismatch {
@@ -106,7 +101,9 @@ fn compare_step(
     }
 }
 
-fn first_field_difference(differences: &[WorldReplayFieldDifference]) -> Option<(RootKind, Vec<String>)> {
+fn first_field_difference(
+    differences: &[WorldReplayFieldDifference],
+) -> Option<(crate::world_commit::RootKind, Vec<String>)> {
     differences.iter().map(|difference| (difference.root_kind, difference.field_path.clone())).min()
 }
 
@@ -149,7 +146,7 @@ fn validate_observations(
 
 fn validate_observed_roots(observation: &WorldReplayTransitionObservation) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(observation.actual.roots.len());
-    let mut root_kinds = BTreeSet::new();
+    let mut root_kinds = alloc::collections::BTreeSet::new();
     for root in &observation.actual.roots {
         if !root_kinds.insert(root.kind()) {
             issues.push(WorldReplayIssue::DuplicateCommitRoot {
@@ -161,14 +158,26 @@ fn validate_observed_roots(observation: &WorldReplayTransitionObservation) -> Ve
     issues
 }
 
-fn first_root_difference(expected: &[WorldRootRef], actual: &[WorldRootRef]) -> Option<RootKind> {
-    let expected = expected.iter().map(|root| (root.kind(), root.as_str())).collect::<BTreeMap<_, _>>();
-    let actual = actual.iter().map(|root| (root.kind(), root.as_str())).collect::<BTreeMap<_, _>>();
-    let kinds = expected.keys().chain(actual.keys()).copied().collect::<BTreeSet<_>>();
+fn first_root_difference(
+    expected: &[crate::world_commit::WorldRootRef],
+    actual: &[crate::world_commit::WorldRootRef],
+) -> Option<crate::world_commit::RootKind> {
+    let expected = expected
+        .iter()
+        .map(|root| (root.kind(), root.as_str()))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    let actual = actual
+        .iter()
+        .map(|root| (root.kind(), root.as_str()))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    let kinds = expected.keys().chain(actual.keys()).copied().collect::<alloc::collections::BTreeSet<_>>();
     kinds.into_iter().find(|kind| expected.get(kind) != actual.get(kind))
 }
 
-fn first_field_path(root_kind: Option<RootKind>, differences: &[WorldReplayFieldDifference]) -> Vec<String> {
+fn first_field_path(
+    root_kind: Option<crate::world_commit::RootKind>,
+    differences: &[WorldReplayFieldDifference],
+) -> Vec<String> {
     let Some(root_kind) = root_kind else {
         return Vec::new();
     };
@@ -185,7 +194,7 @@ fn make_divergence(
     kind: WorldReplayDivergenceKind,
     step: &WorldTransitionStep,
     observation: Option<&WorldReplayTransitionObservation>,
-    root_kind: Option<RootKind>,
+    root_kind: Option<crate::world_commit::RootKind>,
     field_path: Vec<String>,
 ) -> Result<WorldReplayDivergence, Vec<WorldReplayIssue>> {
     let mut divergence = WorldReplayDivergence {

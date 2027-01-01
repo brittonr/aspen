@@ -9,17 +9,20 @@ use crate::no_std_prelude::*;
 fn runtime_sensitive_ambiguous_duplicate_and_bounded_inputs_fail_closed() {
     // r[verify molten.world_merge.verification]
     let mut runtime = request();
-    runtime.profile.root_modes.insert(RootKind::Tasks, WorldMergeMode::AncestorReplacement);
+    runtime
+        .profile
+        .root_modes
+        .insert(crate::world_commit::RootKind::Tasks, WorldMergeMode::AncestorReplacement);
     runtime.roots.push(WorldMergeRootInput {
-        kind: RootKind::Tasks,
-        base: value(RootKind::Tasks, "tasks-base"),
-        left: value(RootKind::Tasks, "tasks-left"),
-        right: value(RootKind::Tasks, "tasks-right"),
+        kind: crate::world_commit::RootKind::Tasks,
+        base: value(crate::world_commit::RootKind::Tasks, "tasks-base"),
+        left: value(crate::world_commit::RootKind::Tasks, "tasks-left"),
+        right: value(crate::world_commit::RootKind::Tasks, "tasks-right"),
     });
     assert!(
         plan_world_merge(runtime, Vec::new(), None)
             .expect_err("task merge denied")
-            .contains(&WorldMergeIssue::RuntimeSensitiveRoot(RootKind::Tasks))
+            .contains(&WorldMergeIssue::RuntimeSensitiveRoot(crate::world_commit::RootKind::Tasks))
     );
 
     let mut ambiguous = request();
@@ -54,7 +57,10 @@ fn merge_issues(input: WorldMergeRequest, handler: Option<&dyn WorldMergeHandler
 #[test]
 fn equal_roots_do_not_bypass_runtime_sensitivity_availability_or_profile_modes() {
     // r[verify molten.world_commit.merge_conservative_precedence_and_full_graph_closure]
-    for kind in [RootKind::Tasks, RootKind::Entropy] {
+    for kind in [
+        crate::world_commit::RootKind::Tasks,
+        crate::world_commit::RootKind::Entropy,
+    ] {
         let mut runtime = request();
         runtime.profile.root_modes.insert(kind, WorldMergeMode::IdenticalOnly);
         runtime.roots.push(WorldMergeRootInput {
@@ -68,24 +74,33 @@ fn equal_roots_do_not_bypass_runtime_sensitivity_availability_or_profile_modes()
 
     let mut excluded = request();
     excluded.roots.push(WorldMergeRootInput {
-        kind: RootKind::Policy,
-        base: value(RootKind::Policy, "policy"),
-        left: value(RootKind::Policy, "policy"),
-        right: value(RootKind::Policy, "policy"),
+        kind: crate::world_commit::RootKind::Policy,
+        base: value(crate::world_commit::RootKind::Policy, "policy"),
+        left: value(crate::world_commit::RootKind::Policy, "policy"),
+        right: value(crate::world_commit::RootKind::Policy, "policy"),
     });
-    assert!(!excluded.profile.root_modes.contains_key(&RootKind::Policy));
-    assert!(merge_issues(excluded.clone(), None).contains(&WorldMergeIssue::ModeNotDeclared(RootKind::Policy)));
+    assert!(!excluded.profile.root_modes.contains_key(&crate::world_commit::RootKind::Policy));
+    assert!(
+        merge_issues(excluded.clone(), None)
+            .contains(&WorldMergeIssue::ModeNotDeclared(crate::world_commit::RootKind::Policy))
+    );
 
     let mut unavailable = request();
     unavailable.roots[0].right.available = false;
     assert_eq!(unavailable.roots[0].left.root, unavailable.roots[0].right.root);
-    assert!(merge_issues(unavailable, None).contains(&WorldMergeIssue::UnavailableRoot(RootKind::Artifact)));
+    assert!(
+        merge_issues(unavailable, None)
+            .contains(&WorldMergeIssue::UnavailableRoot(crate::world_commit::RootKind::Artifact))
+    );
 
-    excluded.profile.root_modes.insert(RootKind::Policy, WorldMergeMode::IdenticalOnly);
+    excluded
+        .profile
+        .root_modes
+        .insert(crate::world_commit::RootKind::Policy, WorldMergeMode::IdenticalOnly);
     let admitted = plan_world_merge(excluded, Vec::new(), None).expect("declared equal root merges");
     assert!(admitted.outputs.iter().any(|output| {
-        output.kind == RootKind::Policy
-            && matches!(&output.output, WorldMergeOutput::Selected(selected) if selected == &root(RootKind::Policy, "policy"))
+        output.kind == crate::world_commit::RootKind::Policy
+            && matches!(&output.output, WorldMergeOutput::Selected(selected) if selected == &root(crate::world_commit::RootKind::Policy, "policy"))
     }));
 }
 
@@ -102,11 +117,14 @@ fn application_handler_enforces_declared_input_schema() {
         max_output_bytes: input.bounds.max_value_bytes,
         pure: true,
     };
-    input.profile.root_modes.insert(RootKind::Schema, WorldMergeMode::ApplicationHandler);
-    input.profile.handlers.insert(RootKind::Schema, handler_profile.clone());
+    input
+        .profile
+        .root_modes
+        .insert(crate::world_commit::RootKind::Schema, WorldMergeMode::ApplicationHandler);
+    input.profile.handlers.insert(crate::world_commit::RootKind::Schema, handler_profile.clone());
     let declared = |label: &str| WorldMergeValue {
         schema_ref: Some(schema("declared-handler-input")),
-        ..value(RootKind::Schema, label)
+        ..value(crate::world_commit::RootKind::Schema, label)
     };
     let handler = TestHandler {
         profile: handler_profile,
@@ -115,7 +133,7 @@ fn application_handler_enforces_declared_input_schema() {
 
     let mut matching = input.clone();
     matching.roots.push(WorldMergeRootInput {
-        kind: RootKind::Schema,
+        kind: crate::world_commit::RootKind::Schema,
         base: declared("base"),
         left: declared("left"),
         right: declared("right"),
@@ -125,26 +143,26 @@ fn application_handler_enforces_declared_input_schema() {
     // Base, left, and right agree with each other but not with the handler's declared input.
     let mut mismatched = input.clone();
     mismatched.roots.push(WorldMergeRootInput {
-        kind: RootKind::Schema,
-        base: value(RootKind::Schema, "base"),
-        left: value(RootKind::Schema, "left"),
-        right: value(RootKind::Schema, "right"),
+        kind: crate::world_commit::RootKind::Schema,
+        base: value(crate::world_commit::RootKind::Schema, "base"),
+        left: value(crate::world_commit::RootKind::Schema, "left"),
+        right: value(crate::world_commit::RootKind::Schema, "right"),
     });
     assert!(
         merge_issues(mismatched, Some(&handler))
-            .contains(&WorldMergeIssue::HandlerInputSchemaMismatch(RootKind::Schema))
+            .contains(&WorldMergeIssue::HandlerInputSchemaMismatch(crate::world_commit::RootKind::Schema))
     );
 
     // The equal-root path of a handler-mode root is held to the same declared input schema.
     let mut equal_mismatched = input;
     equal_mismatched.roots.push(WorldMergeRootInput {
-        kind: RootKind::Schema,
-        base: value(RootKind::Schema, "base"),
-        left: value(RootKind::Schema, "same"),
-        right: value(RootKind::Schema, "same"),
+        kind: crate::world_commit::RootKind::Schema,
+        base: value(crate::world_commit::RootKind::Schema, "base"),
+        left: value(crate::world_commit::RootKind::Schema, "same"),
+        right: value(crate::world_commit::RootKind::Schema, "same"),
     });
     assert!(
         merge_issues(equal_mismatched, Some(&handler))
-            .contains(&WorldMergeIssue::HandlerInputSchemaMismatch(RootKind::Schema))
+            .contains(&WorldMergeIssue::HandlerInputSchemaMismatch(crate::world_commit::RootKind::Schema))
     );
 }

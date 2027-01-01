@@ -1,8 +1,3 @@
-use super::WorldBenchmarkBounds;
-use super::WorldBenchmarkClass;
-use super::WorldBenchmarkOperation;
-use super::WorldBenchmarkPreparation;
-use super::WorldBenchmarkThreshold;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -75,7 +70,7 @@ pub struct WorldBenchmarkSnapshotBinding {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkResult {
-    pub operation: WorldBenchmarkOperation,
+    pub operation: super::WorldBenchmarkOperation,
     pub repetition: u32,
     pub adapter_ref: String,
     pub metrics: Vec<WorldBenchmarkMetric>,
@@ -95,7 +90,7 @@ impl WorldBenchmarkResult {
 pub struct WorldBenchmarkPreparationObservation {
     pub dataset_ref: String,
     pub source_revision: String,
-    pub preparation: WorldBenchmarkPreparation,
+    pub preparation: super::WorldBenchmarkPreparation,
     pub prior_objects_available: bool,
     pub preparation_ref: String,
 }
@@ -107,14 +102,14 @@ pub struct WorldBenchmarkPlan {
     pub profile_ref: String,
     pub source_revision: String,
     pub dataset_ref: String,
-    pub class: WorldBenchmarkClass,
-    pub preparation: WorldBenchmarkPreparation,
-    pub operations: Vec<WorldBenchmarkOperation>,
+    pub class: super::WorldBenchmarkClass,
+    pub preparation: super::WorldBenchmarkPreparation,
+    pub operations: Vec<super::WorldBenchmarkOperation>,
     pub repetitions: u32,
     pub adapters: Vec<String>,
     pub hardware_cohort: String,
-    pub bounds: WorldBenchmarkBounds,
-    pub thresholds: Vec<WorldBenchmarkThreshold>,
+    pub bounds: super::WorldBenchmarkBounds,
+    pub thresholds: Vec<super::WorldBenchmarkThreshold>,
     pub non_claims: Vec<String>,
 }
 
@@ -129,7 +124,7 @@ pub struct WorldBenchmarkThresholdResult {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkUnsupportedRow {
-    pub operation: WorldBenchmarkOperation,
+    pub operation: super::WorldBenchmarkOperation,
     pub reason: String,
 }
 
@@ -142,11 +137,11 @@ pub struct WorldBenchmarkReceipt {
     pub profile_ref: String,
     pub source_revision: String,
     pub dataset_ref: String,
-    pub preparation: WorldBenchmarkPreparation,
-    pub class: WorldBenchmarkClass,
+    pub preparation: super::WorldBenchmarkPreparation,
+    pub class: super::WorldBenchmarkClass,
     pub adapters: Vec<String>,
     pub hardware_cohort: String,
-    pub bounds: WorldBenchmarkBounds,
+    pub bounds: super::WorldBenchmarkBounds,
     pub results: Vec<WorldBenchmarkResult>,
     pub threshold_results: Vec<WorldBenchmarkThresholdResult>,
     pub unsupported_rows: Vec<WorldBenchmarkUnsupportedRow>,

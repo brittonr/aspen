@@ -1,16 +1,12 @@
-use std::path::Path;
-
-use molten::failures::Failure;
-use molten::failures::Result;
 use molten::world_operator::*;
 use molten_core::world_operator::*;
 
 pub(super) fn write_plan(
     run: &WorldOperatorRun,
-    plan_out: &Path,
-    receipt_out: Option<&Path>,
-    summary_out: Option<&Path>,
-) -> Result<()> {
+    plan_out: &std::path::Path,
+    receipt_out: Option<&std::path::Path>,
+    summary_out: Option<&std::path::Path>,
+) -> molten::failures::Result<()> {
     std::fs::write(plan_out, &run.plan_record.bytes)?;
     if let Some(receipt_out) = receipt_out {
         std::fs::write(receipt_out, &run.receipt_record.bytes)?;
@@ -24,12 +20,16 @@ pub(super) fn write_plan(
     Ok(())
 }
 
-pub(super) fn write_apply_denial(run: &WorldOperatorRun, submitted_plan_ref: &str, receipt_out: &Path) -> Result<()> {
+pub(super) fn write_apply_denial(
+    run: &WorldOperatorRun,
+    submitted_plan_ref: &str,
+    receipt_out: &std::path::Path,
+) -> molten::failures::Result<()> {
     let operation = run
         .plan
         .operations
         .first()
-        .ok_or_else(|| Failure::invalid_harness("world mutation plan has no operation"))?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("world mutation plan has no operation"))?;
     let blocker = WorldWorkflowBlocker {
         operation_id: operation.operation_id.clone(),
         code: if submitted_plan_ref == run.plan.plan_ref {
@@ -39,15 +39,16 @@ pub(super) fn write_apply_denial(run: &WorldOperatorRun, submitted_plan_ref: &st
         },
         evidence_ref: canonical_ref(submitted_plan_ref),
     };
-    let receipt = build_world_workflow_receipt(&run.plan, Vec::new(), Some(blocker))
-        .map_err(|issues| Failure::invalid_harness(format!("world mutation denial receipt failed: {issues:?}")))?;
+    let receipt = build_world_workflow_receipt(&run.plan, Vec::new(), Some(blocker)).map_err(|issues| {
+        molten::failures::Failure::invalid_harness(format!("world mutation denial receipt failed: {issues:?}"))
+    })?;
     let canonical = canonical_world_workflow_receipt(&receipt)?;
     std::fs::write(receipt_out, &canonical.bytes)?;
     println!("receipt_ref={}", receipt.receipt_ref);
     println!("receipt_out={}", receipt_out.display());
     println!("decision=denied");
     println!("mutation_executed=false");
-    Err(Failure::invalid_harness(
+    Err(molten::failures::Failure::invalid_harness(
         "world mutation requires an admitted component handler and fresh current-facts adapter",
     ))
 }

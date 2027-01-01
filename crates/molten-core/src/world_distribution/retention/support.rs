@@ -6,27 +6,16 @@
     )
 )]
 
-use alloc::collections::BTreeSet;
-
-use artifact_binding_core::ArtifactId;
-use artifact_binding_core::GraphEdge;
-use artifact_binding_core::GraphRoot;
-use artifact_binding_core::ReachabilityLimits;
-use artifact_binding_core::RetirementLimits;
-use artifact_binding_core::RootClassId;
-use artifact_binding_core::RootId;
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
 
 const WORLD_RETENTION_ROOT_CONTEXT: &str = "onixresearch.molten.world-distribution.retention-root.v1";
 
 pub(super) fn validate_class_observation(
     observation: &WorldRetentionClassObservation,
-    known: &BTreeSet<WorldObjectRef>,
+    known: &alloc::collections::BTreeSet<WorldObjectRef>,
     issues: &mut Vec<WorldDistributionIssue>,
 ) {
     if validate_content_ref(&observation.owner_ref, "owner").is_err() {
@@ -49,7 +38,7 @@ pub(super) fn validate_class_observation(
 
 pub(super) fn validate_remote_lease(
     lease: &WorldRemoteLeaseObservation,
-    known: &BTreeSet<WorldObjectRef>,
+    known: &alloc::collections::BTreeSet<WorldObjectRef>,
     issues: &mut Vec<WorldDistributionIssue>,
 ) {
     let references = [
@@ -77,11 +66,11 @@ pub(super) fn binding_root(
     class: WorldRetentionClass,
     owner_ref: &str,
     object: &WorldObjectRef,
-) -> Result<GraphRoot, Vec<WorldDistributionIssue>> {
+) -> Result<artifact_binding_core::GraphRoot, Vec<WorldDistributionIssue>> {
     let root_id = retention_root_id(class, owner_ref, object)?;
-    Ok(GraphRoot {
+    Ok(artifact_binding_core::GraphRoot {
         class: binding_root_class()?,
-        id: RootId::try_new(&root_id, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
+        id: artifact_binding_core::RootId::try_new(&root_id, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
             vec![WorldDistributionIssue::RetentionBindingDenied(format!(
                 "root:{error:?}"
             ))]
@@ -91,7 +80,9 @@ pub(super) fn binding_root(
     })
 }
 
-pub(super) fn binding_edges(projection: &WorldDagProjection) -> Result<Vec<GraphEdge>, Vec<WorldDistributionIssue>> {
+pub(super) fn binding_edges(
+    projection: &WorldDagProjection,
+) -> Result<Vec<artifact_binding_core::GraphEdge>, Vec<WorldDistributionIssue>> {
     let edge_capacity = bounded_sum(projection.graph.nodes.iter().map(|node| node.edges.len()))?;
     if edge_capacity > MAX_WORLD_BINDING_EDGES {
         return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
@@ -99,7 +90,7 @@ pub(super) fn binding_edges(projection: &WorldDagProjection) -> Result<Vec<Graph
     let mut edges = Vec::with_capacity(edge_capacity);
     for node in &projection.graph.nodes {
         for edge in &node.edges {
-            edges.push(GraphEdge {
+            edges.push(artifact_binding_core::GraphEdge {
                 from: artifact(node.node_ref.as_str())?,
                 to: artifact(edge.target.as_str())?,
             });
@@ -112,17 +103,18 @@ pub(super) fn binding_edges(projection: &WorldDagProjection) -> Result<Vec<Graph
     Ok(edges)
 }
 
-pub(super) fn binding_root_class() -> Result<RootClassId, Vec<WorldDistributionIssue>> {
-    RootClassId::try_new(WORLD_RETENTION_BINDING_ROOT_CLASS, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
-        vec![WorldDistributionIssue::RetentionBindingDenied(format!(
-            "class:{error:?}"
-        ))]
-    })
+pub(super) fn binding_root_class() -> Result<artifact_binding_core::RootClassId, Vec<WorldDistributionIssue>> {
+    artifact_binding_core::RootClassId::try_new(WORLD_RETENTION_BINDING_ROOT_CLASS, WORLD_BINDING_IDENTIFIER_BYTES)
+        .map_err(|error| {
+            vec![WorldDistributionIssue::RetentionBindingDenied(format!(
+                "class:{error:?}"
+            ))]
+        })
 }
 
-pub(super) const fn binding_limits() -> RetirementLimits {
-    RetirementLimits {
-        reachability: ReachabilityLimits {
+pub(super) const fn binding_limits() -> artifact_binding_core::RetirementLimits {
+    artifact_binding_core::RetirementLimits {
+        reachability: artifact_binding_core::ReachabilityLimits {
             max_roots: MAX_WORLD_DISTRIBUTION_OBJECTS,
             max_edges: MAX_WORLD_BINDING_EDGES,
             max_nodes: MAX_WORLD_DISTRIBUTION_OBJECTS,
@@ -135,8 +127,8 @@ pub(super) const fn binding_limits() -> RetirementLimits {
     }
 }
 
-pub(super) fn artifact(value: &str) -> Result<ArtifactId, Vec<WorldDistributionIssue>> {
-    ArtifactId::try_new(value, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
+pub(super) fn artifact(value: &str) -> Result<artifact_binding_core::ArtifactId, Vec<WorldDistributionIssue>> {
+    artifact_binding_core::ArtifactId::try_new(value, WORLD_BINDING_IDENTIFIER_BYTES).map_err(|error| {
         vec![WorldDistributionIssue::RetentionBindingDenied(format!(
             "artifact:{error:?}"
         ))]
@@ -163,7 +155,7 @@ fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<WorldDistr
 }
 
 pub(super) fn validate_content_ref(value: &str, field: &str) -> Result<(), Vec<WorldDistributionIssue>> {
-    WorldCommitRef::new(value.to_string()).map(|_| ()).map_err(|error| {
+    crate::world_commit::WorldCommitRef::new(value.to_string()).map(|_| ()).map_err(|error| {
         vec![WorldDistributionIssue::RetentionOwnerInvalid(format!(
             "{field}:{error:?}"
         ))]

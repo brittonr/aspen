@@ -1,15 +1,4 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
-use crate::content_replication::Manifest;
-use crate::content_replication::ReconcileInput;
-use crate::content_replication::RepairPolicy;
-use crate::content_replication::ReplicaPolicy;
-use crate::content_replication::ReplicaRule;
-use crate::content_replication::ResourceLimits;
-use crate::content_replication::plan;
-use crate::content_replication::validate_manifest;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -20,7 +9,7 @@ const WORLD_OBJECT_MANIFEST_CONTEXT: &str = "onixresearch.molten.world-distribut
 pub fn world_replication_manifest(
     projection: &WorldDagProjection,
     profile: &WorldReplicationProfile,
-) -> Result<Manifest, Vec<WorldDistributionIssue>> {
+) -> Result<crate::content_replication::Manifest, Vec<WorldDistributionIssue>> {
     if projection.objects.is_empty() || projection.objects.len() > MAX_WORLD_DISTRIBUTION_OBJECTS {
         return Err(vec![WorldDistributionIssue::ObjectLimitExceeded]);
     }
@@ -31,7 +20,7 @@ pub fn world_replication_manifest(
         .objects
         .iter()
         .map(|descriptor| {
-            Ok(ReplicaRule {
+            Ok(crate::content_replication::ReplicaRule {
                 content_ref: descriptor.object_ref.as_str().to_string(),
                 manifest_ref: object_manifest_ref(&projection.requested, descriptor)?,
                 encoded_bytes: descriptor.encoded_bytes,
@@ -43,7 +32,7 @@ pub fn world_replication_manifest(
         .collect::<Result<Vec<_>, WorldDistributionIssue>>()
         .map_err(|issue| vec![issue])?;
     contents.sort();
-    let manifest = Manifest {
+    let manifest = crate::content_replication::Manifest {
         service_id: profile.service_id.clone(),
         generation: profile.generation,
         membership_epoch: profile.membership_epoch,
@@ -55,17 +44,17 @@ pub fn world_replication_manifest(
         retention_policy_ref: profile.retention_policy_ref.clone(),
         evidence_profile_ref: profile.evidence_profile_ref.clone(),
         ports: crate::content_replication::REQUIRED_PORTS.iter().map(ToString::to_string).collect(),
-        policy: ReplicaPolicy {
+        policy: crate::content_replication::ReplicaPolicy {
             desired_replicas: profile.desired_replicas,
             minimum_verified_replicas: profile.minimum_verified_replicas,
             minimum_fault_domains: profile.minimum_fault_domains,
         },
-        repair: RepairPolicy {
+        repair: crate::content_replication::RepairPolicy {
             max_attempts: profile.max_attempts,
             allow_handoff: false,
             cleanup_after_handoff: false,
         },
-        resources: ResourceLimits {
+        resources: crate::content_replication::ResourceLimits {
             max_concurrent_transfers: profile.max_concurrent_transfers,
             max_transfer_bytes: profile.max_transfer_bytes,
             max_queue_depth: profile.max_queue_depth,
@@ -75,7 +64,7 @@ pub fn world_replication_manifest(
         contents,
         non_claims: crate::content_replication::NON_CLAIMS.iter().map(ToString::to_string).collect(),
     };
-    let issues = validate_manifest(&manifest);
+    let issues = crate::content_replication::validate_manifest(&manifest);
     if !issues.is_empty() {
         return Err(vec![WorldDistributionIssue::ReplicationPlanningDenied(format!(
             "manifest:{issues:?}"
@@ -92,7 +81,7 @@ pub fn plan_world_replication(
 ) -> Result<WorldReplicationPlan, Vec<WorldDistributionIssue>> {
     let manifest = world_replication_manifest(projection, &request.profile)?;
     validate_replication_inventory(projection, &manifest, &request.inventory)?;
-    let shared_plan = plan(&ReconcileInput {
+    let shared_plan = crate::content_replication::plan(&crate::content_replication::ReconcileInput {
         manifest: manifest.clone(),
         inventory: request.inventory.clone(),
         peers: request.peers.clone(),
@@ -100,7 +89,11 @@ pub fn plan_world_replication(
         observed_tick: request.observed_tick,
     })
     .map_err(|issue| vec![WorldDistributionIssue::ReplicationPlanningDenied(format!("{issue:?}"))])?;
-    let expected = projection.objects.iter().map(|descriptor| descriptor.object_ref.as_str()).collect::<BTreeSet<_>>();
+    let expected = projection
+        .objects
+        .iter()
+        .map(|descriptor| descriptor.object_ref.as_str())
+        .collect::<alloc::collections::BTreeSet<_>>();
     let unsolicited = shared_plan.actions.iter().find(|action| !expected.contains(action.content_ref.as_str()));
     if let Some(action) = unsolicited {
         return Err(vec![WorldDistributionIssue::ReplicationObjectUnsolicited(
@@ -118,18 +111,22 @@ pub fn plan_world_replication(
 
 fn validate_replication_inventory(
     projection: &WorldDagProjection,
-    manifest: &Manifest,
+    manifest: &crate::content_replication::Manifest,
     inventory: &crate::content_replication::Inventory,
 ) -> Result<(), Vec<WorldDistributionIssue>> {
     let manifest_by_ref = manifest
         .contents
         .iter()
         .map(|content| (content.content_ref.as_str(), content))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     if manifest_by_ref.len() != projection.objects.len() {
         return Err(vec![WorldDistributionIssue::ReplicationManifestDrift]);
     }
-    let expected = projection.objects.iter().map(|descriptor| descriptor.object_ref.as_str()).collect::<BTreeSet<_>>();
+    let expected = projection
+        .objects
+        .iter()
+        .map(|descriptor| descriptor.object_ref.as_str())
+        .collect::<alloc::collections::BTreeSet<_>>();
     let unknown = inventory.replicas.iter().find(|replica| !expected.contains(replica.content_ref.as_str()));
     if let Some(replica) = unknown {
         return Err(vec![WorldDistributionIssue::ReplicationObjectUnsolicited(

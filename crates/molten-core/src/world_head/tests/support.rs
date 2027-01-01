@@ -1,10 +1,7 @@
-use std::collections::BTreeSet;
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::WorldCommitRef;
 
 pub(super) const CURRENT_GENERATION: u64 = 1;
 pub(super) const NEXT_GENERATION: u64 = 2;
@@ -16,8 +13,8 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub(super) fn commit(label: &str) -> WorldCommitRef {
-    WorldCommitRef::new(reference(label)).expect("world commit ref")
+pub(super) fn commit(label: &str) -> crate::world_commit::WorldCommitRef {
+    crate::world_commit::WorldCommitRef::new(reference(label)).expect("world commit ref")
 }
 
 pub(super) fn policy_ref() -> WorldHeadPolicyRef {
@@ -52,14 +49,17 @@ pub(super) fn history() -> Vec<WorldCommitHistoryNode> {
 pub(super) fn policy() -> WorldHeadPolicy {
     WorldHeadPolicy {
         policy_ref: policy_ref(),
-        allowed_branch_classes: BTreeSet::from([WorldBranchClass::Local]),
-        allowed_purposes: BTreeSet::from([
+        allowed_branch_classes: std::collections::BTreeSet::from([WorldBranchClass::Local]),
+        allowed_purposes: std::collections::BTreeSet::from([
             WorldHeadPurpose::Create,
             WorldHeadPurpose::Advance,
             WorldHeadPurpose::Merge,
             WorldHeadPurpose::Recovery,
         ]),
-        allowed_signer_roles: BTreeSet::from([WorldHeadSignerRole::Maintainer, WorldHeadSignerRole::Recovery]),
+        allowed_signer_roles: std::collections::BTreeSet::from([
+            WorldHeadSignerRole::Maintainer,
+            WorldHeadSignerRole::Recovery,
+        ]),
         signature_threshold: SIGNATURE_THRESHOLD,
         max_conflicts: MAX_WORLD_HEAD_CONFLICTS,
         allow_recovery: true,

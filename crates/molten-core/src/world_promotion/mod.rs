@@ -3,13 +3,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
-        reason = "world promotion composes closed protocol and transactional reconciliation DTOs"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
         tigerstyle::path_segment_repetition,
         reason = "world promotion names remain explicit at the authority boundary"
     )

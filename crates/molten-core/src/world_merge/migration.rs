@@ -1,26 +1,13 @@
-use alloc::collections::BTreeMap;
-
-use super::WorldMergeIssue;
-use super::WorldMergeRootInput;
-use super::WorldMergeSchemaRef;
-use super::WorldMergeValue;
-use super::WorldMigrationBinding;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::WorldRootRef;
 
 mod admission;
-mod identity;
-mod preparation;
+pub(super) mod identity;
+pub(super) mod preparation;
 mod result;
 
 pub use admission::admit_world_migrations;
-pub(super) use identity::canonical_ref;
-pub(super) use identity::payload_ref;
-pub(super) use preparation::prepare_values;
-pub(super) use preparation::restore_generated_outputs;
 pub use result::validate_world_migration_result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -40,7 +27,7 @@ impl WorldMergeInputSide {
         }
     }
 
-    pub fn value(self, root: &WorldMergeRootInput) -> &WorldMergeValue {
+    pub fn value(self, root: &super::WorldMergeRootInput) -> &super::WorldMergeValue {
         match self {
             Self::Base => &root.base,
             Self::Left => &root.left,
@@ -48,7 +35,7 @@ impl WorldMergeInputSide {
         }
     }
 
-    fn value_mut(self, root: &mut WorldMergeRootInput) -> &mut WorldMergeValue {
+    fn value_mut(self, root: &mut super::WorldMergeRootInput) -> &mut super::WorldMergeValue {
         match self {
             Self::Base => &mut root.base,
             Self::Left => &mut root.left,
@@ -60,10 +47,10 @@ impl WorldMergeInputSide {
 /// Constructed only by admission over the original, bounded request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdmittedWorldMigration {
-    kind: RootKind,
+    kind: crate::world_commit::RootKind,
     side: WorldMergeInputSide,
-    binding: WorldMigrationBinding,
-    original_root: WorldRootRef,
+    binding: super::WorldMigrationBinding,
+    original_root: crate::world_commit::WorldRootRef,
     source_ref: String,
     conversion_ref: String,
     max_output_bytes: u64,
@@ -71,16 +58,16 @@ pub struct AdmittedWorldMigration {
 }
 
 impl AdmittedWorldMigration {
-    pub const fn kind(&self) -> RootKind {
+    pub const fn kind(&self) -> crate::world_commit::RootKind {
         self.kind
     }
     pub const fn side(&self) -> WorldMergeInputSide {
         self.side
     }
-    pub fn binding(&self) -> &WorldMigrationBinding {
+    pub fn binding(&self) -> &super::WorldMigrationBinding {
         &self.binding
     }
-    pub fn original_root(&self) -> &WorldRootRef {
+    pub fn original_root(&self) -> &crate::world_commit::WorldRootRef {
         &self.original_root
     }
     pub fn source_ref(&self) -> &str {
@@ -98,18 +85,18 @@ impl AdmittedWorldMigration {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldMigrationResult {
     pub conversion_ref: String,
-    pub target_schema: WorldMergeSchemaRef,
+    pub target_schema: super::WorldMergeSchemaRef,
     pub result_ref: String,
     pub canonical_bytes: Vec<u8>,
-    pub keyed_values: BTreeMap<String, Vec<u8>>,
+    pub keyed_values: alloc::collections::BTreeMap<String, Vec<u8>>,
 }
 
 impl WorldMigrationResult {
     pub fn new(
         conversion: &AdmittedWorldMigration,
         canonical_bytes: Vec<u8>,
-        keyed_values: BTreeMap<String, Vec<u8>>,
-    ) -> Result<Self, WorldMergeIssue> {
+        keyed_values: alloc::collections::BTreeMap<String, Vec<u8>>,
+    ) -> Result<Self, super::WorldMergeIssue> {
         result::validate_payload(conversion, &canonical_bytes, &keyed_values)?;
         let result_ref = identity::payload_ref(&canonical_bytes, &keyed_values)?;
         Ok(Self {
@@ -127,7 +114,7 @@ impl WorldMigrationResult {
 pub struct MaterializedWorldMigration {
     evidence: WorldMigrationEvidence,
     canonical_bytes: Vec<u8>,
-    keyed_values: BTreeMap<String, Vec<u8>>,
+    keyed_values: alloc::collections::BTreeMap<String, Vec<u8>>,
 }
 
 impl MaterializedWorldMigration {
@@ -140,7 +127,7 @@ impl MaterializedWorldMigration {
     pub fn canonical_bytes(&self) -> &[u8] {
         &self.canonical_bytes
     }
-    pub fn keyed_values(&self) -> &BTreeMap<String, Vec<u8>> {
+    pub fn keyed_values(&self) -> &alloc::collections::BTreeMap<String, Vec<u8>> {
         &self.keyed_values
     }
 }

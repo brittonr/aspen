@@ -6,13 +6,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
-        reason = "world distribution composes closed generic core DTOs through explicit pure adapters"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
         tigerstyle::path_segment_repetition,
         reason = "world distribution protocol names remain explicit at repository boundaries"
     )

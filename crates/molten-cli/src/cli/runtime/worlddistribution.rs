@@ -1,44 +1,16 @@
 #![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world distribution CLI composes explicit capability stores and bounded read-only views"
-)]
-#![allow(
     tigerstyle::path_segment_repetition,
     reason = "operator commands retain the public world distribution protocol spelling"
 )]
 
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten::custody::CandidateExplainInput;
-use molten::custody::explain_candidate;
-use molten::failures::Failure;
-use molten::failures::Result;
-use molten::world_commit::LocalWorldCommitStore;
-use molten::world_distribution::canonical_world_closure_plan;
-use molten::world_distribution::load_world_dag_projection;
-use molten::world_head::LocalWorldHeadStore;
 use molten::world_head::WorldHeadConflictPort;
-use molten_core::dag_sync::DagBounds;
-use molten_core::dag_sync::DagEpochRef;
-use molten_core::dag_sync::DagPolicyRef;
-use molten_core::dag_sync::DagSyncStrategy;
-use molten_core::world_commit::WorldCommitBounds;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_BYTES;
-use molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_OBJECTS;
-use molten_core::world_distribution::WorldSyncContext;
-use molten_core::world_distribution::plan_world_closure;
-use molten_core::world_head::WorldBranchId;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
 pub(crate) enum WorldDistributionCommand {
     SyncPlan {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         commit: String,
         #[arg(long)]
@@ -50,43 +22,43 @@ pub(crate) enum WorldDistributionCommand {
         #[arg(long)]
         assume_missing: bool,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     Sync {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         commit: String,
     },
     Resume {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         commit: String,
         #[arg(long)]
-        progress: PathBuf,
+        progress: std::path::PathBuf,
     },
     ClosureInspect {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         commit: String,
     },
     ClaimsInspect {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         branch: String,
     },
     PinsInspect {
         #[arg(long)]
-        retention_root: PathBuf,
+        retention_root: std::path::PathBuf,
         #[arg(long)]
         object_ref: String,
     },
     RetentionExplain {
         #[arg(long)]
-        retention_root: PathBuf,
+        retention_root: std::path::PathBuf,
         #[arg(long)]
         object_ref: String,
         #[arg(long)]
@@ -96,7 +68,7 @@ pub(crate) enum WorldDistributionCommand {
     },
 }
 
-pub(crate) fn run_world_distribution_command(command: WorldDistributionCommand) -> Result<()> {
+pub(crate) fn run_world_distribution_command(command: WorldDistributionCommand) -> molten::failures::Result<()> {
     match command {
         WorldDistributionCommand::SyncPlan {
             state_root,
@@ -137,16 +109,16 @@ pub(crate) fn run_world_distribution_command(command: WorldDistributionCommand) 
 }
 
 struct SyncPlanInput {
-    state_root: PathBuf,
+    state_root: std::path::PathBuf,
     commit: String,
     epoch_ref: String,
     policy_ref: String,
     generation: u64,
     assume_missing: bool,
-    out: PathBuf,
+    out: std::path::PathBuf,
 }
 
-fn sync_plan(input: SyncPlanInput) -> Result<()> {
+fn sync_plan(input: SyncPlanInput) -> molten::failures::Result<()> {
     let commit = parse_commit_ref(&input.commit)?;
     let projection = local_projection(&input.state_root, &commit)?;
     let inventory = if input.assume_missing {
@@ -154,20 +126,25 @@ fn sync_plan(input: SyncPlanInput) -> Result<()> {
     } else {
         projection.objects.iter().map(|object| object.object_ref.clone()).collect()
     };
-    let plan = plan_world_closure(&projection, &WorldSyncContext {
-        inventory,
-        progress: None,
-        peers: Vec::new(),
-        epoch_ref: DagEpochRef::new(input.epoch_ref)
-            .map_err(|error| Failure::invalid_harness(format!("invalid sync epoch ref: {error:?}")))?,
-        generation: input.generation,
-        policy_ref: DagPolicyRef::new(input.policy_ref)
-            .map_err(|error| Failure::invalid_harness(format!("invalid sync policy ref: {error:?}")))?,
-        strategy: DagSyncStrategy::Resumable,
-        bounds: dag_bounds(),
-    })
-    .map_err(|issues| Failure::invalid_harness(format!("world sync planning denied: {issues:?}")))?;
-    let canonical = canonical_world_closure_plan(&plan)?;
+    let plan = molten_core::world_distribution::plan_world_closure(
+        &projection,
+        &molten_core::world_distribution::WorldSyncContext {
+            inventory,
+            progress: None,
+            peers: Vec::new(),
+            epoch_ref: molten_core::dag_sync::DagEpochRef::new(input.epoch_ref).map_err(|error| {
+                molten::failures::Failure::invalid_harness(format!("invalid sync epoch ref: {error:?}"))
+            })?,
+            generation: input.generation,
+            policy_ref: molten_core::dag_sync::DagPolicyRef::new(input.policy_ref).map_err(|error| {
+                molten::failures::Failure::invalid_harness(format!("invalid sync policy ref: {error:?}"))
+            })?,
+            strategy: molten_core::dag_sync::DagSyncStrategy::Resumable,
+            bounds: dag_bounds(),
+        },
+    )
+    .map_err(|issues| molten::failures::Failure::invalid_harness(format!("world sync planning denied: {issues:?}")))?;
+    let canonical = molten::world_distribution::canonical_world_closure_plan(&plan)?;
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("commit_ref={}", projection.requested);
     println!("plan_ref={}", plan.shared_plan.plan_ref);
@@ -178,7 +155,7 @@ fn sync_plan(input: SyncPlanInput) -> Result<()> {
     Ok(())
 }
 
-fn closure_inspect(state_root: &Path, commit: &str) -> Result<()> {
+fn closure_inspect(state_root: &std::path::Path, commit: &str) -> molten::failures::Result<()> {
     let commit = parse_commit_ref(commit)?;
     let projection = local_projection(state_root, &commit)?;
     println!("commit_ref={}", projection.requested);
@@ -191,7 +168,11 @@ fn closure_inspect(state_root: &Path, commit: &str) -> Result<()> {
     Ok(())
 }
 
-fn unavailable_sync(state_root: &Path, commit: &str, progress: Option<&Path>) -> Result<()> {
+fn unavailable_sync(
+    state_root: &std::path::Path,
+    commit: &str,
+    progress: Option<&std::path::Path>,
+) -> molten::failures::Result<()> {
     let commit = parse_commit_ref(commit)?;
     let _projection = local_projection(state_root, &commit)?;
     if let Some(progress) = progress {
@@ -201,20 +182,20 @@ fn unavailable_sync(state_root: &Path, commit: &str, progress: Option<&Path>) ->
     println!("commit_ref={commit}");
     println!("decision=denied");
     println!("issue=current-authority-and-peer-transport-adapters-unavailable");
-    Err(Failure::invalid_harness(
+    Err(molten::failures::Failure::invalid_harness(
         "standalone world synchronization is disabled until current authority, resource, peer, and content adapters are composed",
     ))
 }
 
-fn claims_inspect(state_root: &Path, branch: &str) -> Result<()> {
-    let branch = WorldBranchId::new(branch)
-        .map_err(|error| Failure::invalid_harness(format!("invalid world branch: {error}")))?;
-    let root = DirectoryRoot::open_existing(state_root)?;
-    let storage = root.namespace(NamespaceKind::Storage)?;
-    let store = LocalWorldHeadStore::open(&storage)?;
+fn claims_inspect(state_root: &std::path::Path, branch: &str) -> molten::failures::Result<()> {
+    let branch = molten_core::world_head::WorldBranchId::new(branch)
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("invalid world branch: {error}")))?;
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+    let store = molten::world_head::LocalWorldHeadStore::open(&storage)?;
     let conflicts = store
         .read_conflicts(&branch)
-        .map_err(|error| Failure::invalid_harness(format!("read world claim conflicts: {error}")))?;
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world claim conflicts: {error}")))?;
     println!("branch={branch}");
     println!("conflicts={}", conflicts.len());
     for conflict in conflicts {
@@ -225,13 +206,13 @@ fn claims_inspect(state_root: &Path, branch: &str) -> Result<()> {
 }
 
 fn retention_explain(
-    root: &Path,
+    root: &std::path::Path,
     object_ref: &str,
     object_kind: Option<&str>,
     retention_class: Option<&str>,
     pins_only: bool,
-) -> Result<()> {
-    let explain = explain_candidate(CandidateExplainInput {
+) -> molten::failures::Result<()> {
+    let explain = molten::custody::explain_candidate(molten::custody::CandidateExplainInput {
         root,
         object_ref,
         object_kind,
@@ -254,37 +235,37 @@ fn retention_explain(
 }
 
 fn local_projection(
-    state_root: &Path,
-    commit: &WorldCommitRef,
-) -> Result<molten_core::world_distribution::WorldDagProjection> {
-    let root = DirectoryRoot::open_existing(state_root)?;
-    let storage = root.namespace(NamespaceKind::Storage)?;
-    let store = LocalWorldCommitStore::open(&storage)?;
-    load_world_dag_projection(&store, commit, &world_bounds())
+    state_root: &std::path::Path,
+    commit: &molten_core::world_commit::WorldCommitRef,
+) -> molten::failures::Result<molten_core::world_distribution::WorldDagProjection> {
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+    let store = molten::world_commit::LocalWorldCommitStore::open(&storage)?;
+    molten::world_distribution::load_world_dag_projection(&store, commit, &world_bounds())
 }
 
-fn parse_commit_ref(value: &str) -> Result<WorldCommitRef> {
-    WorldCommitRef::new(value.to_string())
-        .map_err(|error| Failure::invalid_harness(format!("invalid world commit ref: {error:?}")))
+fn parse_commit_ref(value: &str) -> molten::failures::Result<molten_core::world_commit::WorldCommitRef> {
+    molten_core::world_commit::WorldCommitRef::new(value.to_string())
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("invalid world commit ref: {error:?}")))
 }
 
-fn world_bounds() -> WorldCommitBounds {
-    WorldCommitBounds {
+fn world_bounds() -> molten_core::world_commit::WorldCommitBounds {
+    molten_core::world_commit::WorldCommitBounds {
         max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
         max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
-        max_closure_objects: MAX_WORLD_DISTRIBUTION_OBJECTS,
+        max_closure_objects: molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_OBJECTS,
     }
 }
 
-fn dag_bounds() -> DagBounds {
-    DagBounds {
-        max_nodes: MAX_WORLD_DISTRIBUTION_OBJECTS,
+fn dag_bounds() -> molten_core::dag_sync::DagBounds {
+    molten_core::dag_sync::DagBounds {
+        max_nodes: molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_OBJECTS,
         max_edges: molten_core::dag_sync::MAX_DAG_EDGES,
         max_roots: molten_core::dag_sync::MAX_DAG_ROOTS,
         max_depth: molten_core::dag_sync::MAX_DAG_DEPTH,
-        max_bytes: MAX_WORLD_DISTRIBUTION_BYTES,
-        max_steps: MAX_WORLD_DISTRIBUTION_OBJECTS,
+        max_bytes: molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_BYTES,
+        max_steps: molten_core::world_distribution::MAX_WORLD_DISTRIBUTION_OBJECTS,
         max_peers: molten_core::dag_sync::MAX_DAG_PEERS,
     }
 }

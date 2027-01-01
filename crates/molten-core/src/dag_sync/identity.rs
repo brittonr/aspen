@@ -1,14 +1,3 @@
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
-        tigerstyle::non_trait_imports,
-        reason = "canonical identity uses ordered graph collections at each explicit framing boundary"
-    )
-)]
-
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -20,7 +9,7 @@ const PLAN_IDENTITY_CONTEXT: &str = "onixresearch.molten.dag-sync.plan.identity.
 pub(super) fn assigned_peer(
     strategy: DagSyncStrategy,
     object_ref: &DagObjectRef,
-    peers: &BTreeSet<DagPeerId>,
+    peers: &alloc::collections::BTreeSet<DagPeerId>,
 ) -> Option<DagPeerId> {
     if strategy != DagSyncStrategy::PeerPartitioned || peers.is_empty() {
         return None;
@@ -36,11 +25,11 @@ pub(super) fn assigned_peer(
 
 pub(super) fn progress_schema_refs(
     root_refs: &[DagRootRef],
-    roots: &BTreeMap<DagRootRef, &DagRoot>,
-    reachable: &BTreeSet<DagNodeRef>,
-    nodes: &BTreeMap<DagNodeRef, &DagNode>,
+    roots: &alloc::collections::BTreeMap<DagRootRef, &DagRoot>,
+    reachable: &alloc::collections::BTreeSet<DagNodeRef>,
+    nodes: &alloc::collections::BTreeMap<DagNodeRef, &DagNode>,
 ) -> Result<Vec<DagSchemaRef>, DagSyncIssue> {
-    let mut schema_refs = BTreeSet::new();
+    let mut schema_refs = alloc::collections::BTreeSet::new();
     for root_ref in root_refs {
         let root = roots.get(root_ref).ok_or(DagSyncIssue::UnknownRoot)?;
         schema_refs.insert(root.schema_ref.clone());

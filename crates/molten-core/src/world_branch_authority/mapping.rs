@@ -1,5 +1,3 @@
-use basalt::world_branch_authority;
-
 use super::model::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -12,8 +10,8 @@ use conversion::*;
 const PLAN_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-branch-authority.plan.v1";
 
 struct BasaltEvaluation {
-    decision: world_branch_authority::BranchAuthorityDecision,
-    receipt: world_branch_authority::BranchAuthorityReceipt,
+    decision: basalt::world_branch_authority::BranchAuthorityDecision,
+    receipt: basalt::world_branch_authority::BranchAuthorityReceipt,
 }
 
 struct PlanIdentityInput<'a> {
@@ -75,20 +73,31 @@ fn evaluate_basalt_policy(
     facts: &WorldBranchAuthorityFacts,
     current: &CurrentAuthorityFacts,
 ) -> Result<BasaltEvaluation, WorldBranchAuthorityDiagnostic> {
-    let policy = world_branch_authority::parse_branch_authority_policy(policy_json)
+    let policy = basalt::world_branch_authority::parse_branch_authority_policy(policy_json)
         .map_err(|_| WorldBranchAuthorityDiagnostic::PolicyMalformed)?;
     let request = basalt_request(facts)?;
     let authority = basalt_currentness(current);
-    let decision = world_branch_authority::evaluate_branch_authority(&policy, &request, &authority);
-    let receipt = world_branch_authority::branch_authority_receipt(&decision)
+    let decision = basalt::world_branch_authority::evaluate_branch_authority(&policy, &request, &authority);
+    let receipt = basalt::world_branch_authority::branch_authority_receipt(&decision)
         .map_err(|_| WorldBranchAuthorityDiagnostic::PolicyMalformed)?;
     Ok(BasaltEvaluation { decision, receipt })
 }
 
+fn basalt_scope(
+    scope: &NormalizedCapabilityScope,
+) -> Result<basalt::world_branch_authority::CapabilityScope, WorldBranchAuthorityDiagnostic> {
+    basalt::world_branch_authority::CapabilityScope::new(
+        scope.resource().to_string(),
+        scope.abilities().iter().cloned(),
+        scope.limit(),
+    )
+    .map_err(|_| WorldBranchAuthorityDiagnostic::InvalidInput)
+}
+
 fn basalt_request(
     facts: &WorldBranchAuthorityFacts,
-) -> Result<world_branch_authority::BranchAuthorityRequest, WorldBranchAuthorityDiagnostic> {
-    world_branch_authority::BranchAuthorityRequest::new(
+) -> Result<basalt::world_branch_authority::BranchAuthorityRequest, WorldBranchAuthorityDiagnostic> {
+    basalt::world_branch_authority::BranchAuthorityRequest::new(
         basalt_capability_kind(facts.capability_kind),
         basalt_action(facts.action),
         facts.source_branch_ref.clone(),
@@ -102,8 +111,8 @@ fn basalt_request(
     .map_err(|_| WorldBranchAuthorityDiagnostic::InvalidInput)
 }
 
-fn basalt_currentness(current: &CurrentAuthorityFacts) -> world_branch_authority::AuthorityCurrentness {
-    world_branch_authority::AuthorityCurrentness {
+fn basalt_currentness(current: &CurrentAuthorityFacts) -> basalt::world_branch_authority::AuthorityCurrentness {
+    basalt::world_branch_authority::AuthorityCurrentness {
         observation_ref: current.observation_ref.clone(),
         policy: current_fact(current.policy_current),
         capability: current_fact(current.capability_current),
@@ -111,9 +120,9 @@ fn basalt_currentness(current: &CurrentAuthorityFacts) -> world_branch_authority
         replay: current_fact(current.replay_current),
         scope: current_fact(current.scope_current),
         ucan: if current.ucan_verified {
-            world_branch_authority::UcanComposition::Verified
+            basalt::world_branch_authority::UcanComposition::Verified
         } else {
-            world_branch_authority::UcanComposition::Missing
+            basalt::world_branch_authority::UcanComposition::Missing
         },
     }
 }

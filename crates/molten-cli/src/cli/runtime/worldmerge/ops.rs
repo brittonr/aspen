@@ -1,31 +1,4 @@
-use std::collections::BTreeSet;
-use std::collections::VecDeque;
-use std::path::Path;
-use std::path::PathBuf;
-
-pub(super) use molten::failures::Failure;
-pub(super) use molten::failures::Result;
-use molten::world_commit::CanonicalWorldCommit;
-use molten::world_commit::LocalWorldCommitStore;
 use molten::world_commit::WorldCommitPublicationPort;
-use molten::world_merge::canonical_world_diff;
-use molten::world_merge::canonical_world_merge_plan;
-pub(super) use molten_core::world_commit::RootKind;
-pub(super) use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_commit::WorldRootRef;
-use molten_core::world_merge::WorldMergeBounds;
-pub(super) use molten_core::world_merge::WorldMergeMode;
-pub(super) use molten_core::world_merge::WorldMergePolicyRef;
-pub(super) use molten_core::world_merge::WorldMergeProfile;
-pub(super) use molten_core::world_merge::WorldMergeProfileRef;
-use molten_core::world_merge::WorldMergeRequest;
-use molten_core::world_merge::WorldMergeRootInput;
-use molten_core::world_merge::WorldMergeSchemaRef;
-use molten_core::world_merge::WorldMergeValue;
-use molten_core::world_merge::diff_world_roots;
-use molten_core::world_merge::plan_world_merge;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 
 use super::*;
 
@@ -33,10 +6,10 @@ const MAX_ANCESTRY_COMMITS: usize = 4_096;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
-pub(crate) enum WorldMergeCommand {
+pub enum WorldMergeCommand {
     Diff {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         base: String,
         #[arg(long)]
@@ -44,11 +17,11 @@ pub(crate) enum WorldMergeCommand {
         #[arg(long)]
         right: String,
         #[arg(long)]
-        out: Option<PathBuf>,
+        out: Option<std::path::PathBuf>,
     },
     MergePlan {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
         base: String,
         #[arg(long)]
@@ -60,21 +33,21 @@ pub(crate) enum WorldMergeCommand {
         #[arg(long)]
         policy_ref: String,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     ConflictInspect {
         #[arg(long)]
-        conflict: PathBuf,
+        conflict: std::path::PathBuf,
     },
     MergePublish {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        plan: PathBuf,
+        plan: std::path::PathBuf,
     },
 }
 
-pub(crate) fn run_world_merge_command(command: WorldMergeCommand) -> Result<()> {
+pub fn run_world_merge_command(command: WorldMergeCommand) -> molten::failures::Result<()> {
     match command {
         WorldMergeCommand::Diff {
             state_root,
@@ -105,11 +78,17 @@ pub(crate) fn run_world_merge_command(command: WorldMergeCommand) -> Result<()> 
     }
 }
 
-fn diff(state_root: &Path, base: &str, left: &str, right: &str, out: Option<&Path>) -> Result<()> {
+fn diff(
+    state_root: &std::path::Path,
+    base: &str,
+    left: &str,
+    right: &str,
+    out: Option<&std::path::Path>,
+) -> molten::failures::Result<()> {
     let (_, request) = load_request(state_root, base, left, right, default_profile()?)?;
-    let report = diff_world_roots(&request)
-        .map_err(|issues| Failure::invalid_harness(format!("world diff denied: {issues:?}")))?;
-    let canonical = canonical_world_diff(&report)?;
+    let report = molten_core::world_merge::diff_world_roots(&request)
+        .map_err(|issues| molten::failures::Failure::invalid_harness(format!("world diff denied: {issues:?}")))?;
+    let canonical = molten::world_merge::canonical_world_diff(&report)?;
     if let Some(out) = out {
         std::fs::write(out, &canonical.bytes)?;
     }
@@ -121,21 +100,22 @@ fn diff(state_root: &Path, base: &str, left: &str, right: &str, out: Option<&Pat
 }
 
 struct PlanInput {
-    state_root: PathBuf,
+    state_root: std::path::PathBuf,
     base: String,
     left: String,
     right: String,
     profile_ref: String,
     policy_ref: String,
-    out: PathBuf,
+    out: std::path::PathBuf,
 }
 
-fn plan(input: PlanInput) -> Result<()> {
+fn plan(input: PlanInput) -> molten::failures::Result<()> {
     let profile = conservative_profile(&input.profile_ref, &input.policy_ref)?;
     let (_, request) = load_request(&input.state_root, &input.base, &input.left, &input.right, profile)?;
-    let plan = plan_world_merge(request, Vec::new(), None)
-        .map_err(|issues| Failure::invalid_harness(format!("world merge planning denied: {issues:?}")))?;
-    let canonical = canonical_world_merge_plan(&plan)?;
+    let plan = molten_core::world_merge::plan_world_merge(request, Vec::new(), None).map_err(|issues| {
+        molten::failures::Failure::invalid_harness(format!("world merge planning denied: {issues:?}"))
+    })?;
+    let canonical = molten::world_merge::canonical_world_merge_plan(&plan)?;
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("plan_ref={}", plan.plan_ref);
     println!("plan_artifact_ref={}", canonical.plan_ref);
@@ -144,7 +124,7 @@ fn plan(input: PlanInput) -> Result<()> {
     Ok(())
 }
 
-fn inspect_conflict(path: &Path) -> Result<()> {
+fn inspect_conflict(path: &std::path::Path) -> molten::failures::Result<()> {
     let bytes = std::fs::read(path)?;
     let decoded = molten::codec::strict_canonical_decode(&bytes)?;
     println!("conflict_ref={}", decoded.value_ref);
@@ -152,65 +132,69 @@ fn inspect_conflict(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn publish(state_root: &Path, plan: &Path) -> Result<()> {
-    let _root = DirectoryRoot::open_existing(state_root)?;
+fn publish(state_root: &std::path::Path, plan: &std::path::Path) -> molten::failures::Result<()> {
+    let _root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let bytes = std::fs::read(plan)?;
     let decoded = molten::codec::strict_canonical_decode(&bytes)?;
     println!("plan_artifact_ref={}", decoded.value_ref);
     println!("decision=denied");
     println!("issue=current-merge-authority-adapter-unavailable");
-    Err(Failure::invalid_harness(
+    Err(molten::failures::Failure::invalid_harness(
         "standalone merge publication is disabled until authority, migration, and handler adapters are composed",
     ))
 }
 
 fn load_request(
-    state_root: &Path,
+    state_root: &std::path::Path,
     base: &str,
     left: &str,
     right: &str,
-    profile: WorldMergeProfile,
-) -> Result<(LocalWorldCommitStore, WorldMergeRequest)> {
+    profile: molten_core::world_merge::WorldMergeProfile,
+) -> molten::failures::Result<(molten::world_commit::LocalWorldCommitStore, molten_core::world_merge::WorldMergeRequest)>
+{
     let base_ref = parse_commit_ref(base)?;
     let left_ref = parse_commit_ref(left)?;
     let right_ref = parse_commit_ref(right)?;
-    let root = DirectoryRoot::open_existing(state_root)?;
-    let storage = root.namespace(NamespaceKind::Storage)?;
-    let store = LocalWorldCommitStore::open(&storage)?;
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+    let store = molten::world_commit::LocalWorldCommitStore::open(&storage)?;
     let base_commit = load_commit(&store, &base_ref)?;
     let left_commit = load_commit(&store, &left_ref)?;
     let right_commit = load_commit(&store, &right_ref)?;
     let is_left_descendant = is_ancestor(&store, &base_ref, &left_commit)?;
     let is_right_descendant = is_ancestor(&store, &base_ref, &right_commit)?;
     let roots = root_inputs(&base_commit, &left_commit, &right_commit)?;
-    Ok((store, WorldMergeRequest {
+    Ok((store, molten_core::world_merge::WorldMergeRequest {
         base_head: base_ref,
         source_heads: vec![left_ref, right_ref],
         common_ancestor_verified: is_left_descendant && is_right_descendant,
         common_ancestor_ambiguous: false,
         roots,
         profile,
-        bounds: WorldMergeBounds::standard(),
+        bounds: molten_core::world_merge::WorldMergeBounds::standard(),
     }))
 }
 
-fn load_commit(store: &LocalWorldCommitStore, reference: &WorldCommitRef) -> Result<CanonicalWorldCommit> {
+fn load_commit(
+    store: &molten::world_commit::LocalWorldCommitStore,
+    reference: &molten_core::world_commit::WorldCommitRef,
+) -> molten::failures::Result<molten::world_commit::CanonicalWorldCommit> {
     let bytes = store
         .read_commit(reference)
-        .map_err(|error| Failure::invalid_harness(format!("world commit read failed: {error}")))?;
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("world commit read failed: {error}")))?;
     molten::world_commit::parse_canonical_world_commit_with_ref(&bytes, reference, &operator_world_bounds())
 }
 
 fn is_ancestor(
-    store: &LocalWorldCommitStore,
-    ancestor: &WorldCommitRef,
-    candidate: &CanonicalWorldCommit,
-) -> Result<bool> {
+    store: &molten::world_commit::LocalWorldCommitStore,
+    ancestor: &molten_core::world_commit::WorldCommitRef,
+    candidate: &molten::world_commit::CanonicalWorldCommit,
+) -> molten::failures::Result<bool> {
     if &candidate.commit_ref == ancestor {
         return Ok(true);
     }
-    let mut queue = VecDeque::from(candidate.core.parents.clone());
-    let mut seen = BTreeSet::new();
+    let mut queue = std::collections::VecDeque::from(candidate.core.parents.clone());
+    let mut seen = std::collections::BTreeSet::new();
     while let Some(reference) = queue.pop_front() {
         if &reference == ancestor {
             return Ok(true);
@@ -219,7 +203,7 @@ fn is_ancestor(
             continue;
         }
         if seen.len() > MAX_ANCESTRY_COMMITS {
-            return Err(Failure::invalid_harness("world merge ancestry exceeds its bound"));
+            return Err(molten::failures::Failure::invalid_harness("world merge ancestry exceeds its bound"));
         }
         let parent = load_commit(store, &reference)?;
         queue.extend(parent.core.parents);
@@ -228,10 +212,10 @@ fn is_ancestor(
 }
 
 fn root_inputs(
-    base: &CanonicalWorldCommit,
-    left: &CanonicalWorldCommit,
-    right: &CanonicalWorldCommit,
-) -> Result<Vec<WorldMergeRootInput>> {
+    base: &molten::world_commit::CanonicalWorldCommit,
+    left: &molten::world_commit::CanonicalWorldCommit,
+    right: &molten::world_commit::CanonicalWorldCommit,
+) -> molten::failures::Result<Vec<molten_core::world_merge::WorldMergeRootInput>> {
     let base_roots = roots_by_kind(base);
     let left_roots = roots_by_kind(left);
     let right_roots = roots_by_kind(right);
@@ -240,13 +224,13 @@ fn root_inputs(
         .chain(left_roots.keys())
         .chain(right_roots.keys())
         .copied()
-        .collect::<BTreeSet<_>>();
+        .collect::<std::collections::BTreeSet<_>>();
     let base_schema = schema_for(base)?;
     let left_schema = schema_for(left)?;
     let right_schema = schema_for(right)?;
     Ok(kinds
         .into_iter()
-        .map(|kind| WorldMergeRootInput {
+        .map(|kind| molten_core::world_merge::WorldMergeRootInput {
             kind,
             base: merge_value(base_roots.get(&kind), base_schema.clone()),
             left: merge_value(left_roots.get(&kind), left_schema.clone()),
@@ -255,33 +239,41 @@ fn root_inputs(
         .collect())
 }
 
-fn roots_by_kind(commit: &CanonicalWorldCommit) -> BTreeMap<RootKind, WorldRootRef> {
+fn roots_by_kind(
+    commit: &molten::world_commit::CanonicalWorldCommit,
+) -> std::collections::BTreeMap<molten_core::world_commit::RootKind, molten_core::world_commit::WorldRootRef> {
     commit.core.roots.iter().map(|root| (root.kind(), root.clone())).collect()
 }
 
-fn schema_for(commit: &CanonicalWorldCommit) -> Result<Option<WorldMergeSchemaRef>> {
+fn schema_for(
+    commit: &molten::world_commit::CanonicalWorldCommit,
+) -> molten::failures::Result<Option<molten_core::world_merge::WorldMergeSchemaRef>> {
     commit
         .core
         .roots
         .iter()
-        .find(|root| root.kind() == RootKind::Schema)
+        .find(|root| root.kind() == molten_core::world_commit::RootKind::Schema)
         .map(|root| {
-            WorldMergeSchemaRef::new(root.as_str().to_string())
-                .map_err(|error| Failure::invalid_harness(format!("invalid merge schema ref: {error}")))
+            molten_core::world_merge::WorldMergeSchemaRef::new(root.as_str().to_string()).map_err(|error| {
+                molten::failures::Failure::invalid_harness(format!("invalid merge schema ref: {error}"))
+            })
         })
         .transpose()
 }
 
-fn merge_value(root: Option<&WorldRootRef>, schema_ref: Option<WorldMergeSchemaRef>) -> WorldMergeValue {
-    WorldMergeValue {
+fn merge_value(
+    root: Option<&molten_core::world_commit::WorldRootRef>,
+    schema_ref: Option<molten_core::world_merge::WorldMergeSchemaRef>,
+) -> molten_core::world_merge::WorldMergeValue {
+    molten_core::world_merge::WorldMergeValue {
         root: root.cloned(),
         schema_ref,
         available: true,
         canonical_bytes: None,
-        keyed_values: BTreeMap::new(),
+        keyed_values: std::collections::BTreeMap::new(),
     }
 }
 
-fn default_profile() -> Result<WorldMergeProfile> {
+fn default_profile() -> molten::failures::Result<molten_core::world_merge::WorldMergeProfile> {
     conservative_profile(&reference("diff-profile"), &reference("diff-policy"))
 }

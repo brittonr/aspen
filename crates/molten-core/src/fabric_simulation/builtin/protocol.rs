@@ -169,28 +169,45 @@ fn record<'a>(
 ) -> Option<&'a [crate::protocol_oracle::CanonicalValue]> {
     match value {
         crate::protocol_oracle::CanonicalValue::Record { label, fields } if label == expected => Some(fields),
-        _ => None,
+        crate::protocol_oracle::CanonicalValue::Integer(_)
+        | crate::protocol_oracle::CanonicalValue::String(_)
+        | crate::protocol_oracle::CanonicalValue::Bytes(_)
+        | crate::protocol_oracle::CanonicalValue::Symbol(_)
+        | crate::protocol_oracle::CanonicalValue::Record { .. }
+        | crate::protocol_oracle::CanonicalValue::Sequence(_) => None,
     }
 }
 
 fn sequence(value: &crate::protocol_oracle::CanonicalValue) -> Option<&[crate::protocol_oracle::CanonicalValue]> {
     match value {
         crate::protocol_oracle::CanonicalValue::Sequence(items) => Some(items),
-        _ => None,
+        crate::protocol_oracle::CanonicalValue::Integer(_)
+        | crate::protocol_oracle::CanonicalValue::String(_)
+        | crate::protocol_oracle::CanonicalValue::Bytes(_)
+        | crate::protocol_oracle::CanonicalValue::Symbol(_)
+        | crate::protocol_oracle::CanonicalValue::Record { .. } => None,
     }
 }
 
 fn unsigned(value: &crate::protocol_oracle::CanonicalValue) -> Option<u64> {
     match value {
         crate::protocol_oracle::CanonicalValue::Integer(integer) => u64::try_from(*integer).ok(),
-        _ => None,
+        crate::protocol_oracle::CanonicalValue::String(_)
+        | crate::protocol_oracle::CanonicalValue::Bytes(_)
+        | crate::protocol_oracle::CanonicalValue::Symbol(_)
+        | crate::protocol_oracle::CanonicalValue::Record { .. }
+        | crate::protocol_oracle::CanonicalValue::Sequence(_) => None,
     }
 }
 
 fn string(value: &crate::protocol_oracle::CanonicalValue) -> Option<String> {
     match value {
         crate::protocol_oracle::CanonicalValue::String(text) => Some(text.clone()),
-        _ => None,
+        crate::protocol_oracle::CanonicalValue::Integer(_)
+        | crate::protocol_oracle::CanonicalValue::Bytes(_)
+        | crate::protocol_oracle::CanonicalValue::Symbol(_)
+        | crate::protocol_oracle::CanonicalValue::Record { .. }
+        | crate::protocol_oracle::CanonicalValue::Sequence(_) => None,
     }
 }
 
@@ -208,7 +225,12 @@ fn optional<T>(
                 _ => None,
             }
         }
-        _ => None,
+        crate::protocol_oracle::CanonicalValue::Integer(_)
+        | crate::protocol_oracle::CanonicalValue::String(_)
+        | crate::protocol_oracle::CanonicalValue::Bytes(_)
+        | crate::protocol_oracle::CanonicalValue::Symbol(_)
+        | crate::protocol_oracle::CanonicalValue::Record { .. }
+        | crate::protocol_oracle::CanonicalValue::Sequence(_) => None,
     }
 }
 
@@ -220,6 +242,10 @@ fn phase_of(value: &crate::protocol_oracle::CanonicalValue) -> Option<ReferenceJ
             "completed" => Some(ReferenceJobPhase::Completed),
             _ => None,
         },
-        _ => None,
+        crate::protocol_oracle::CanonicalValue::Integer(_)
+        | crate::protocol_oracle::CanonicalValue::String(_)
+        | crate::protocol_oracle::CanonicalValue::Bytes(_)
+        | crate::protocol_oracle::CanonicalValue::Record { .. }
+        | crate::protocol_oracle::CanonicalValue::Sequence(_) => None,
     }
 }

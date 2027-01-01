@@ -1,25 +1,9 @@
 #![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world promotion CLI composes explicit request documents and capability-backed readback"
-)]
-#![allow(
     tigerstyle::path_segment_repetition,
     reason = "operator commands retain the public world promotion protocol spelling"
 )]
 
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten::failures::Failure;
-use molten::failures::Result;
-use molten::world_promotion::LocalWorldPromotionStore;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_head::WorldBranchClass;
-use molten_core::world_head::WorldBranchId;
-use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_promotion::*;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 use serde::Deserialize;
 
 #[path = "worldpromotion/execute.rs"]
@@ -38,39 +22,39 @@ mod retry;
 pub(crate) enum WorldPromotionCommand {
     Plan {
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     Promote {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        authority: PathBuf,
+        authority: std::path::PathBuf,
         #[arg(long)]
-        closure: PathBuf,
+        closure: std::path::PathBuf,
         #[arg(long)]
         trusted_signer: String,
     },
     PublishIntent {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        intent: PathBuf,
+        intent: std::path::PathBuf,
     },
     OutboxInspect {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
     },
     RetryPlan {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        authority: PathBuf,
+        authority: std::path::PathBuf,
         #[arg(long)]
         trusted_signer: String,
         #[arg(long)]
@@ -84,27 +68,27 @@ pub(crate) enum WorldPromotionCommand {
     },
     Reconcile {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
     },
     Deny {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
         reservation_ref: String,
         #[arg(long)]
-        authority: PathBuf,
+        authority: std::path::PathBuf,
         #[arg(long)]
         trusted_signer: String,
     },
     Abandon {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        authority: PathBuf,
+        authority: std::path::PathBuf,
         #[arg(long)]
         trusted_signer: String,
         #[arg(long)]
@@ -130,7 +114,7 @@ struct PromotionDocument {
     intents: Vec<material::IntentDocument>,
 }
 
-pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> Result<()> {
+pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> molten::failures::Result<()> {
     match command {
         WorldPromotionCommand::Plan { request, out } => ops::plan(&request, &out),
         WorldPromotionCommand::Promote {
@@ -184,7 +168,9 @@ pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> Res
             acknowledge_unknown_outcome,
         } => {
             if !acknowledge_unknown_outcome {
-                return Err(Failure::invalid_harness("abandon requires explicit unknown-outcome acknowledgement"));
+                return Err(molten::failures::Failure::invalid_harness(
+                    "abandon requires explicit unknown-outcome acknowledgement",
+                ));
             }
             mutations::abandon(mutations::AbandonArguments {
                 state_root: &state_root,
@@ -198,16 +184,19 @@ pub(crate) fn run_world_promotion_command(command: WorldPromotionCommand) -> Res
     }
 }
 
-pub(super) fn read_request(path: &Path) -> Result<WorldPromotionRequest> {
+pub(super) fn read_request(path: &std::path::Path) -> molten::failures::Result<WorldPromotionRequest> {
     let document: PromotionDocument = serde_json::from_slice(&std::fs::read(path)?)
-        .map_err(|error| Failure::invalid_harness(format!("parse promotion request: {error}")))?;
-    let policy_ref = WorldHeadPolicyRef::new(document.policy_ref).map_err(head_reference_error)?;
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("parse promotion request: {error}")))?;
+    let policy_ref =
+        molten_core::world_head::WorldHeadPolicyRef::new(document.policy_ref).map_err(head_reference_error)?;
     Ok(WorldPromotionRequest {
         operation_ref: WorldPromotionOperationRef::new(document.operation_ref).map_err(reference_error)?,
-        branch_id: WorldBranchId::new(document.branch_id).map_err(head_reference_error)?,
-        branch_class: WorldBranchClass::Candidate,
-        expected_head: WorldCommitRef::new(document.expected_head).map_err(commit_reference_error)?,
-        candidate_head: WorldCommitRef::new(document.candidate_head).map_err(commit_reference_error)?,
+        branch_id: molten_core::world_head::WorldBranchId::new(document.branch_id).map_err(head_reference_error)?,
+        branch_class: molten_core::world_head::WorldBranchClass::Candidate,
+        expected_head: molten_core::world_commit::WorldCommitRef::new(document.expected_head)
+            .map_err(commit_reference_error)?,
+        candidate_head: molten_core::world_commit::WorldCommitRef::new(document.candidate_head)
+            .map_err(commit_reference_error)?,
         expected_generation: document.expected_generation,
         policy_ref: policy_ref.clone(),
         authority: WorldPromotionAuthorityObservation {
@@ -218,30 +207,36 @@ pub(super) fn read_request(path: &Path) -> Result<WorldPromotionRequest> {
         },
         intent_closure_complete: document.intent_closure_complete,
         simulation_only: document.simulation_only,
-        intents: document.intents.into_iter().map(material::parse_intent).collect::<Result<Vec<_>>>()?,
+        intents: document
+            .intents
+            .into_iter()
+            .map(material::parse_intent)
+            .collect::<molten::failures::Result<Vec<_>>>()?,
         bounds: WorldPromotionBounds::standard(),
     })
 }
 
 /// The admitted live wall clock's Unix seconds, against which signed grant expiry is decided.
-pub(super) fn observed_unix_seconds() -> Result<u64> {
+pub(super) fn observed_unix_seconds() -> molten::failures::Result<u64> {
     molten::world_witness::WallClock::unix_seconds(&mut molten::world_witness::live_clock()?)
 }
 
-pub(super) fn open_store(state_root: &Path) -> Result<LocalWorldPromotionStore> {
-    let root = DirectoryRoot::open_existing(state_root)?;
-    let storage = root.namespace(NamespaceKind::Storage)?;
-    LocalWorldPromotionStore::open(&storage)
+pub(super) fn open_store(
+    state_root: &std::path::Path,
+) -> molten::failures::Result<molten::world_promotion::LocalWorldPromotionStore> {
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+    molten::world_promotion::LocalWorldPromotionStore::open(&storage)
 }
 
-pub(super) fn reference_error(error: WorldPromotionReferenceError) -> Failure {
-    Failure::invalid_harness(format!("invalid world promotion reference: {error:?}"))
+pub(super) fn reference_error(error: WorldPromotionReferenceError) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("invalid world promotion reference: {error:?}"))
 }
 
-fn head_reference_error(error: molten_core::world_head::WorldHeadReferenceError) -> Failure {
-    Failure::invalid_harness(format!("invalid world head reference: {error}"))
+fn head_reference_error(error: molten_core::world_head::WorldHeadReferenceError) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("invalid world head reference: {error}"))
 }
 
-fn commit_reference_error(error: molten_core::world_commit::WorldCommitReferenceError) -> Failure {
-    Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
+fn commit_reference_error(error: molten_core::world_commit::WorldCommitReferenceError) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("invalid world commit reference: {error:?}"))
 }

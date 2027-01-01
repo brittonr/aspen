@@ -1,17 +1,9 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_head::WorldBranchClass;
-use crate::world_head::WorldHeadState;
 
-mod transaction;
-
-pub(in crate::world_promotion) use transaction::identity;
-pub(in crate::world_promotion) use transaction::transaction_current_facts;
-use transaction::transactional_plan;
+pub(in crate::world_promotion) mod transaction;
 
 const PROMOTION_PLAN_CONTEXT: &str = "onixresearch.molten.world-promotion.plan.v1";
 const RELEASE_RESERVATION_CONTEXT: &str = "onixresearch.molten.world-promotion.reservation.v1";
@@ -43,21 +35,21 @@ pub fn plan_world_promotion(request: &WorldPromotionRequest) -> Result<WorldProm
     if reservations.len() > request.bounds.max_reservations {
         return Err(vec![WorldPromotionIssue::ReservationLimitExceeded]);
     }
-    let before = WorldHeadState {
+    let before = crate::world_head::WorldHeadState {
         branch_id: request.branch_id.clone(),
         branch_class: request.branch_class,
         head: request.expected_head.clone(),
         generation: request.expected_generation,
         policy_ref: request.policy_ref.clone(),
     };
-    let after = WorldHeadState {
+    let after = crate::world_head::WorldHeadState {
         branch_id: request.branch_id.clone(),
-        branch_class: WorldBranchClass::Release,
+        branch_class: crate::world_head::WorldBranchClass::Release,
         head: request.candidate_head.clone(),
         generation: successor_generation,
         policy_ref: request.policy_ref.clone(),
     };
-    let transaction = transactional_plan(request, &plan_ref, &reservations, successor_generation)?;
+    let transaction = transaction::transactional_plan(request, &plan_ref, &reservations, successor_generation)?;
     Ok(WorldPromotionPlan {
         plan_ref,
         operation_ref: request.operation_ref.clone(),
@@ -154,7 +146,7 @@ fn validate_request(request: &WorldPromotionRequest) -> Vec<WorldPromotionIssue>
     if request.simulation_only {
         issues.push(WorldPromotionIssue::SimulationBranchDenied);
     }
-    if request.branch_class != WorldBranchClass::Candidate {
+    if request.branch_class != crate::world_head::WorldBranchClass::Candidate {
         issues.push(WorldPromotionIssue::BranchClassDenied);
     }
     if request.expected_head == request.candidate_head {
@@ -181,8 +173,8 @@ fn validate_request(request: &WorldPromotionRequest) -> Vec<WorldPromotionIssue>
     )
 )]
 fn validate_intents(intents: &[WorldEffectIntent], issues: &mut Vec<WorldPromotionIssue>) {
-    let mut intent_refs = BTreeSet::new();
-    let mut semantic_refs = BTreeSet::new();
+    let mut intent_refs = alloc::collections::BTreeSet::new();
+    let mut semantic_refs = alloc::collections::BTreeSet::new();
     for intent in intents {
         if !intent_refs.insert(intent.intent_ref.clone()) {
             issues.push(WorldPromotionIssue::DuplicateIntent(intent.intent_ref.as_str().to_string()));

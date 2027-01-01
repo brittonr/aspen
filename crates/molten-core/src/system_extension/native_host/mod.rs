@@ -8,13 +8,6 @@
 #![cfg_attr(
     feature = "nightly-lints",
     allow(
-        tigerstyle::non_trait_imports,
-        reason = "the native-host core composes one closed set of system-extension contracts"
-    )
-)]
-#![cfg_attr(
-    feature = "nightly-lints",
-    allow(
         tigerstyle::borrowed_argument_types,
         reason = "bounded validators append typed issues to caller-owned diagnostic vectors"
     )

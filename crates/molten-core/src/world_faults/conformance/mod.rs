@@ -4,46 +4,61 @@ use crate::no_std_prelude::*;
 mod comparison;
 mod receipt;
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
-use comparison::compare_case;
 pub use comparison::compare_world_fault_observation;
-use comparison::observations_by_case;
 pub use receipt::validate_world_fault_receipt;
-use transactional_reconciliation_core::PersistenceDecision;
-use transactional_reconciliation_core::PersistenceState;
-use transactional_reconciliation_core::QuarantineReason;
-use transactional_reconciliation_core::QuarantineStatus;
 
 use super::*;
 
 pub(super) const PHYSICAL_FAILURE_PROFILE_CASE: &str = "physical-power-loss-profile";
 
 // r[impl molten.world_faults.recovery]
-pub fn classify_transactional_recovery(decision: PersistenceDecision) -> RecoveryClass {
+pub fn classify_transactional_recovery(
+    decision: transactional_reconciliation_core::PersistenceDecision,
+) -> RecoveryClass {
     match (decision.state(), decision.quarantine()) {
-        (PersistenceState::Published, QuarantineStatus::Clear) => RecoveryClass::AlreadyComplete,
-        (PersistenceState::NotPublished, QuarantineStatus::Clear) => RecoveryClass::SafeToRetry,
-        (PersistenceState::Conflicting, _) => RecoveryClass::Conflict,
-        (PersistenceState::PublicationUnknown, QuarantineStatus::Quarantined(QuarantineReason::Corrupt)) => {
-            RecoveryClass::Corrupt
-        }
-        (PersistenceState::PublicationUnknown, QuarantineStatus::Quarantined(QuarantineReason::Inconsistent)) => {
-            RecoveryClass::Conflict
-        }
         (
-            PersistenceState::PublicationUnknown,
-            QuarantineStatus::Quarantined(QuarantineReason::CommitOutcomeUnknown),
+            transactional_reconciliation_core::PersistenceState::Published,
+            transactional_reconciliation_core::QuarantineStatus::Clear,
+        ) => RecoveryClass::AlreadyComplete,
+        (
+            transactional_reconciliation_core::PersistenceState::NotPublished,
+            transactional_reconciliation_core::QuarantineStatus::Clear,
+        ) => RecoveryClass::SafeToRetry,
+        (transactional_reconciliation_core::PersistenceState::Conflicting, _) => RecoveryClass::Conflict,
+        (
+            transactional_reconciliation_core::PersistenceState::PublicationUnknown,
+            transactional_reconciliation_core::QuarantineStatus::Quarantined(
+                transactional_reconciliation_core::QuarantineReason::Corrupt,
+            ),
+        ) => RecoveryClass::Corrupt,
+        (
+            transactional_reconciliation_core::PersistenceState::PublicationUnknown,
+            transactional_reconciliation_core::QuarantineStatus::Quarantined(
+                transactional_reconciliation_core::QuarantineReason::Inconsistent,
+            ),
+        ) => RecoveryClass::Conflict,
+        (
+            transactional_reconciliation_core::PersistenceState::PublicationUnknown,
+            transactional_reconciliation_core::QuarantineStatus::Quarantined(
+                transactional_reconciliation_core::QuarantineReason::CommitOutcomeUnknown,
+            ),
         ) => RecoveryClass::Uncertain,
         (
-            PersistenceState::PublicationUnknown,
-            QuarantineStatus::Quarantined(QuarantineReason::RepairReported | QuarantineReason::Missing),
+            transactional_reconciliation_core::PersistenceState::PublicationUnknown,
+            transactional_reconciliation_core::QuarantineStatus::Quarantined(
+                transactional_reconciliation_core::QuarantineReason::RepairReported
+                | transactional_reconciliation_core::QuarantineReason::Missing,
+            ),
         ) => RecoveryClass::ManualReview,
-        (PersistenceState::PublicationUnknown, QuarantineStatus::Clear)
-        | (PersistenceState::NotPublished | PersistenceState::Published, QuarantineStatus::Quarantined(_)) => {
-            RecoveryClass::ManualReview
-        }
+        (
+            transactional_reconciliation_core::PersistenceState::PublicationUnknown,
+            transactional_reconciliation_core::QuarantineStatus::Clear,
+        )
+        | (
+            transactional_reconciliation_core::PersistenceState::NotPublished
+            | transactional_reconciliation_core::PersistenceState::Published,
+            transactional_reconciliation_core::QuarantineStatus::Quarantined(_),
+        ) => RecoveryClass::ManualReview,
     }
 }
 
@@ -109,7 +124,7 @@ fn validate_receipt_inputs(
             maximum: profile.limits.max_observations,
         });
     }
-    let mut observed_case_ids = BTreeSet::new();
+    let mut observed_case_ids = alloc::collections::BTreeSet::new();
     for observation in observations {
         if !observed_case_ids.insert(observation.case_id.as_str()) {
             structural.push(WorldFaultIssue::DuplicateObservation(observation.case_id.clone()));
@@ -135,8 +150,8 @@ fn evaluate_profile_cases(
     profile: &WorldFaultProfile,
     observations: &[WorldOperationObservation],
 ) -> Result<(Vec<WorldFaultConformanceResult>, Vec<UnsupportedConformanceRow>), Vec<WorldFaultIssue>> {
-    let observations = observations_by_case(observations);
-    let rows = inventory.rows.iter().map(|row| (row.mutation, row)).collect::<BTreeMap<_, _>>();
+    let observations = comparison::observations_by_case(observations);
+    let rows = inventory.rows.iter().map(|row| (row.mutation, row)).collect::<alloc::collections::BTreeMap<_, _>>();
     let mut results = Vec::with_capacity(profile.cases.len());
     let mut unsupported_rows = Vec::with_capacity(profile.limits.max_unsupported_rows);
     for case in &profile.cases {
@@ -151,7 +166,7 @@ fn evaluate_profile_cases(
             });
             continue;
         }
-        results.push(compare_case(case, observations.get(&case.case_id).copied()));
+        results.push(comparison::compare_case(case, observations.get(&case.case_id).copied()));
     }
     unsupported_rows.push(UnsupportedConformanceRow {
         mutation: WorldMutationKind::Capture,
@@ -165,9 +180,15 @@ fn normalize_schedule_results(
     profile: &WorldFaultProfile,
     mut schedule_results: Vec<ConcurrentScheduleResult>,
 ) -> Vec<ConcurrentScheduleResult> {
-    let expected_schedules =
-        profile.schedules.iter().map(|schedule| schedule.schedule_id.as_str()).collect::<BTreeSet<_>>();
-    let observed_schedules = schedule_results.iter().map(|result| result.schedule_id.clone()).collect::<BTreeSet<_>>();
+    let expected_schedules = profile
+        .schedules
+        .iter()
+        .map(|schedule| schedule.schedule_id.as_str())
+        .collect::<alloc::collections::BTreeSet<_>>();
+    let observed_schedules = schedule_results
+        .iter()
+        .map(|result| result.schedule_id.clone())
+        .collect::<alloc::collections::BTreeSet<_>>();
     schedule_results.reserve(profile.schedules.len());
     for missing in expected_schedules.iter().filter(|schedule_id| !observed_schedules.contains(**schedule_id)) {
         let Some(schedule) = profile.schedules.iter().find(|schedule| schedule.schedule_id == *missing) else {

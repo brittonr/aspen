@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -82,8 +79,8 @@ pub struct DeliveryPolicy {
     pub expiry_authority_ref: String,
     pub redrive_authority_ref: String,
     pub retention_authority_ref: String,
-    pub retryable_failure_classes: BTreeSet<String>,
-    pub poison_failure_classes: BTreeSet<String>,
+    pub retryable_failure_classes: alloc::collections::BTreeSet<String>,
+    pub poison_failure_classes: alloc::collections::BTreeSet<String>,
     pub poison_item_handling: PoisonItemHandling,
     pub non_claims: Vec<String>,
 }
@@ -98,7 +95,7 @@ pub struct DeliveryManifest {
     pub implementation_ref: String,
     pub time_profile_ref: String,
     pub policy_ref: String,
-    pub port_bindings: BTreeMap<String, String>,
+    pub port_bindings: alloc::collections::BTreeMap<String, String>,
     pub non_claims: Vec<String>,
 }
 

@@ -1,4 +1,3 @@
-use super::ProfileRef;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -42,7 +41,7 @@ pub struct SemanticEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeafNode {
     pub schema: String,
-    pub profile_ref: ProfileRef,
+    pub profile_ref: super::ProfileRef,
     pub entries: Vec<SemanticEntry>,
     pub encoded_len: u32,
     pub node_ref: NodeRef,
@@ -59,7 +58,7 @@ pub struct ChildRange {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InternalNode {
     pub schema: String,
-    pub profile_ref: ProfileRef,
+    pub profile_ref: super::ProfileRef,
     pub children: Vec<ChildRange>,
     pub encoded_len: u32,
     pub node_ref: NodeRef,
@@ -97,7 +96,7 @@ pub struct EncodedBlock {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProllyRoot {
     pub schema: String,
-    pub profile_ref: ProfileRef,
+    pub profile_ref: super::ProfileRef,
     pub top_node_ref: NodeRef,
     pub height: u16,
     pub entry_count: u32,

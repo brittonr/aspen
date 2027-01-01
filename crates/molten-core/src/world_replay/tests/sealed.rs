@@ -6,7 +6,6 @@
 //! and one sealed external send.
 
 use super::super::*;
-use super::fixture::digest;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -50,9 +49,9 @@ pub(crate) fn sealed_inventory(trace: &WorldTransitionTrace) -> ReplaySourceInve
         schema: REPLAY_SOURCE_INVENTORY_SCHEMA.to_string(),
         inventory_ref: String::new(),
         profile_ref: trace.profile.profile_ref.as_str().to_string(),
-        adapter_cohort_ref: digest("adapter-cohort"),
-        protection_profile_ref: digest("protection-profile"),
-        opaque_diagnostic_cohort_ref: Some(digest("chaoscontrol-native-cohort")),
+        adapter_cohort_ref: super::fixture::digest("adapter-cohort"),
+        protection_profile_ref: super::fixture::digest("protection-profile"),
+        opaque_diagnostic_cohort_ref: Some(super::fixture::digest("chaoscontrol-native-cohort")),
         sources,
     })
 }
@@ -73,7 +72,7 @@ pub(crate) fn slot(
         logical_position,
         source_id: source_id.to_string(),
         operation_id: operation.to_string(),
-        request_ref: digest(&format!("{operation}-request")),
+        request_ref: super::fixture::digest(&format!("{operation}-request")),
     }
 }
 
@@ -85,7 +84,7 @@ pub(crate) fn record(
     let is_sensitive = inventory.source(&slot.source_id).is_some_and(|source| source.is_sensitive);
     let protection = if is_sensitive {
         WorldReplayMemberProtection::Ciphertext {
-            descriptor_ref: digest("observation-encryption"),
+            descriptor_ref: super::fixture::digest("observation-encryption"),
         }
     } else {
         WorldReplayMemberProtection::Public
@@ -93,7 +92,7 @@ pub(crate) fn record(
     reidentify_observation(RecordedReplayObservation {
         observation_ref: String::new(),
         outcome: ReplayObservationOutcome::Result {
-            result_ref: digest(&format!("{}-result", slot.operation_id)),
+            result_ref: super::fixture::digest(&format!("{}-result", slot.operation_id)),
             byte_length: 32,
         },
         slot,

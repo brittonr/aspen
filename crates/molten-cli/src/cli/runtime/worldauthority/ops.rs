@@ -1,19 +1,3 @@
-use std::path::PathBuf;
-
-pub(super) use molten::failures::Failure;
-pub(super) use molten::failures::Result;
-pub(super) use molten::world_branch_authority::encode_receipt;
-pub(super) use molten::world_branch_authority::plan_receipt;
-pub(super) use molten_core::world_branch_authority::CapabilityKind;
-pub(super) use molten_core::world_branch_authority::CurrentAuthorityFacts;
-pub(super) use molten_core::world_branch_authority::NormalizedCapabilityScope;
-pub(super) use molten_core::world_branch_authority::WorldBranchAction;
-pub(super) use molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic;
-pub(super) use molten_core::world_branch_authority::WorldBranchAuthorityFacts;
-pub(super) use molten_core::world_branch_authority::WorldBranchAuthorityPlan;
-pub(super) use molten_core::world_branch_authority::WorldBranchMode;
-pub(super) use molten_core::world_branch_authority::deny_world_branch_authority_plan;
-pub(super) use molten_core::world_branch_authority::plan_world_branch_authority;
 use serde::Deserialize;
 
 use super::*;
@@ -24,52 +8,52 @@ const MAXIMUM_POLICY_BYTES: u64 = 4_194_304;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
-pub(crate) enum WorldAuthorityCommand {
+pub enum WorldAuthorityCommand {
     Plan {
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        out: PathBuf,
+        out: std::path::PathBuf,
     },
     AuthorityInspect {
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
     },
     Activate {
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        receipt_out: PathBuf,
+        receipt_out: std::path::PathBuf,
     },
     Transfer {
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        receipt_out: PathBuf,
+        receipt_out: std::path::PathBuf,
     },
     Simulate {
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        receipt_out: PathBuf,
+        receipt_out: std::path::PathBuf,
     },
     Recover {
         #[arg(long)]
-        request: PathBuf,
+        request: std::path::PathBuf,
         #[arg(long)]
-        policy: PathBuf,
+        policy: std::path::PathBuf,
         #[arg(long)]
-        receipt_out: PathBuf,
+        receipt_out: std::path::PathBuf,
     },
 }
 
@@ -110,7 +94,7 @@ struct CurrentDto {
 }
 
 // r[impl molten.world_branch_authority.evidence]
-pub(crate) fn run_world_authority_command(command: WorldAuthorityCommand) -> Result<()> {
+pub fn run_world_authority_command(command: WorldAuthorityCommand) -> molten::failures::Result<()> {
     match command {
         WorldAuthorityCommand::Plan { request, policy, out } => write_plan(&request, &policy, &out),
         WorldAuthorityCommand::AuthorityInspect { request, policy } => inspect_authority(&request, &policy),
@@ -123,7 +107,8 @@ pub(crate) fn run_world_authority_command(command: WorldAuthorityCommand) -> Res
             policy_path: &policy,
             receipt_out: &receipt_out,
             expected_mode: None,
-            missing_runtime_diagnostic: WorldBranchAuthorityDiagnostic::MissingObligationEvidence,
+            missing_runtime_diagnostic:
+                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MissingObligationEvidence,
             operation: "activation",
         }),
         WorldAuthorityCommand::Transfer {
@@ -134,8 +119,9 @@ pub(crate) fn run_world_authority_command(command: WorldAuthorityCommand) -> Res
             request_path: &request,
             policy_path: &policy,
             receipt_out: &receipt_out,
-            expected_mode: Some(WorldBranchMode::Linear),
-            missing_runtime_diagnostic: WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous,
+            expected_mode: Some(molten_core::world_branch_authority::WorldBranchMode::Linear),
+            missing_runtime_diagnostic:
+                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::LinearOwnershipAmbiguous,
             operation: "transfer",
         }),
         WorldAuthorityCommand::Simulate {
@@ -146,8 +132,9 @@ pub(crate) fn run_world_authority_command(command: WorldAuthorityCommand) -> Res
             request_path: &request,
             policy_path: &policy,
             receipt_out: &receipt_out,
-            expected_mode: Some(WorldBranchMode::SimulationOnly),
-            missing_runtime_diagnostic: WorldBranchAuthorityDiagnostic::SimulationAdapterMissing,
+            expected_mode: Some(molten_core::world_branch_authority::WorldBranchMode::SimulationOnly),
+            missing_runtime_diagnostic:
+                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::SimulationAdapterMissing,
             operation: "simulation",
         }),
         WorldAuthorityCommand::Recover {
@@ -159,17 +146,22 @@ pub(crate) fn run_world_authority_command(command: WorldAuthorityCommand) -> Res
             policy_path: &policy,
             receipt_out: &receipt_out,
             expected_mode: None,
-            missing_runtime_diagnostic: WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown,
+            missing_runtime_diagnostic:
+                molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActivationOutcomeUnknown,
             operation: "recovery",
         }),
     }
 }
 
-fn write_plan(request_path: &Path, policy_path: &Path, out: &Path) -> Result<()> {
+fn write_plan(
+    request_path: &std::path::Path,
+    policy_path: &std::path::Path,
+    out: &std::path::Path,
+) -> molten::failures::Result<()> {
     let plan = load_plan(request_path, policy_path)?;
-    let receipt = plan_receipt(&plan);
-    let (receipt_ref, bytes) = encode_receipt(&receipt)?;
-    std::fs::write(out, bytes).map_err(Failure::from)?;
+    let receipt = molten::world_branch_authority::plan_receipt(&plan);
+    let (receipt_ref, bytes) = molten::world_branch_authority::encode_receipt(&receipt)?;
+    std::fs::write(out, bytes).map_err(molten::failures::Failure::from)?;
     println!("plan_ref={}", plan.plan_ref);
     println!("receipt_ref={receipt_ref}");
     println!("allowed={}", plan.allowed);
@@ -177,13 +169,13 @@ fn write_plan(request_path: &Path, policy_path: &Path, out: &Path) -> Result<()>
     Ok(())
 }
 
-fn inspect_authority(request_path: &Path, policy_path: &Path) -> Result<()> {
+fn inspect_authority(request_path: &std::path::Path, policy_path: &std::path::Path) -> molten::failures::Result<()> {
     let plan = load_plan(request_path, policy_path)?;
-    let receipt = plan_receipt(&plan);
+    let receipt = molten::world_branch_authority::plan_receipt(&plan);
     println!("plan_ref={}", plan.plan_ref);
     println!("policy_ref={}", plan.policy_ref);
     println!("capability_ref={}", plan.capability_ref);
-    println!("mode={}", plan.mode.map_or("none", WorldBranchMode::as_str));
+    println!("mode={}", plan.mode.map_or("none", molten_core::world_branch_authority::WorldBranchMode::as_str));
     println!("allowed={}", plan.allowed);
     println!("diagnostic={}", receipt.diagnostic);
     println!("obligation_count={}", plan.obligations.len());
@@ -192,15 +184,15 @@ fn inspect_authority(request_path: &Path, policy_path: &Path) -> Result<()> {
 }
 
 struct DeniedCommandInput<'a> {
-    request_path: &'a Path,
-    policy_path: &'a Path,
-    receipt_out: &'a Path,
-    expected_mode: Option<WorldBranchMode>,
-    missing_runtime_diagnostic: WorldBranchAuthorityDiagnostic,
+    request_path: &'a std::path::Path,
+    policy_path: &'a std::path::Path,
+    receipt_out: &'a std::path::Path,
+    expected_mode: Option<molten_core::world_branch_authority::WorldBranchMode>,
+    missing_runtime_diagnostic: molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic,
     operation: &'a str,
 }
 
-fn denied_runtime_command(input: DeniedCommandInput<'_>) -> Result<()> {
+fn denied_runtime_command(input: DeniedCommandInput<'_>) -> molten::failures::Result<()> {
     let DeniedCommandInput {
         request_path,
         policy_path,
@@ -211,48 +203,59 @@ fn denied_runtime_command(input: DeniedCommandInput<'_>) -> Result<()> {
     } = input;
     let planned = load_plan(request_path, policy_path)?;
     let diagnostic = if planned.allowed && expected_mode.is_some_and(|expected| planned.mode != Some(expected)) {
-        WorldBranchAuthorityDiagnostic::ActionModeMismatch
+        molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::ActionModeMismatch
     } else if planned.allowed {
         missing_runtime_diagnostic
     } else {
         planned.diagnostic
     };
     let denied = if planned.allowed {
-        deny_world_branch_authority_plan(planned, diagnostic)
+        molten_core::world_branch_authority::deny_world_branch_authority_plan(planned, diagnostic)
     } else {
         planned
     };
-    let receipt = plan_receipt(&denied);
-    let (receipt_ref, bytes) = encode_receipt(&receipt)?;
-    std::fs::write(receipt_out, bytes).map_err(Failure::from)?;
+    let receipt = molten::world_branch_authority::plan_receipt(&denied);
+    let (receipt_ref, bytes) = molten::world_branch_authority::encode_receipt(&receipt)?;
+    std::fs::write(receipt_out, bytes).map_err(molten::failures::Failure::from)?;
     println!("decision=denied");
     println!("receipt_ref={receipt_ref}");
     println!("diagnostic={}", receipt.diagnostic);
-    Err(Failure::invalid_harness(format!("world branch {operation} requires an admitted runtime adapter")))
+    Err(molten::failures::Failure::invalid_harness(format!(
+        "world branch {operation} requires an admitted runtime adapter"
+    )))
 }
 
-fn load_plan(request_path: &Path, policy_path: &Path) -> Result<WorldBranchAuthorityPlan> {
+fn load_plan(
+    request_path: &std::path::Path,
+    policy_path: &std::path::Path,
+) -> molten::failures::Result<molten_core::world_branch_authority::WorldBranchAuthorityPlan> {
     let request_bytes = read_bounded(request_path, MAXIMUM_OPERATOR_REQUEST_BYTES, "world branch authority request")?;
     let policy_bytes = read_bounded(policy_path, MAXIMUM_POLICY_BYTES, "world branch policy")?;
     let request = parse_request(&request_bytes)?;
-    let policy =
-        std::str::from_utf8(&policy_bytes).map_err(|_| Failure::invalid_harness("world branch policy is not UTF-8"))?;
+    let policy = std::str::from_utf8(&policy_bytes)
+        .map_err(|_| molten::failures::Failure::invalid_harness("world branch policy is not UTF-8"))?;
     let (facts, current) = request.into_facts()?;
-    Ok(plan_world_branch_authority(policy, &facts, &current))
+    Ok(molten_core::world_branch_authority::plan_world_branch_authority(policy, &facts, &current))
 }
 
-pub(super) fn parse_request(bytes: &[u8]) -> Result<OperatorRequest> {
-    let request: OperatorRequest = serde_json::from_slice(bytes)
-        .map_err(|error| Failure::invalid_harness(format!("invalid world authority request: {error}")))?;
+pub(super) fn parse_request(bytes: &[u8]) -> molten::failures::Result<OperatorRequest> {
+    let request: OperatorRequest = serde_json::from_slice(bytes).map_err(|error| {
+        molten::failures::Failure::invalid_harness(format!("invalid world authority request: {error}"))
+    })?;
     if request.schema != OPERATOR_REQUEST_SCHEMA {
-        return Err(Failure::invalid_harness("unsupported world authority request schema"));
+        return Err(molten::failures::Failure::invalid_harness("unsupported world authority request schema"));
     }
     Ok(request)
 }
 
 impl OperatorRequest {
-    pub(super) fn into_facts(self) -> Result<(WorldBranchAuthorityFacts, CurrentAuthorityFacts)> {
-        let facts = WorldBranchAuthorityFacts {
+    pub(super) fn into_facts(
+        self,
+    ) -> molten::failures::Result<(
+        molten_core::world_branch_authority::WorldBranchAuthorityFacts,
+        molten_core::world_branch_authority::CurrentAuthorityFacts,
+    )> {
+        let facts = molten_core::world_branch_authority::WorldBranchAuthorityFacts {
             capability_kind: parse_capability_kind(&self.capability_kind)?,
             action: parse_action(&self.action)?,
             source_branch_ref: self.source_branch_ref,
@@ -263,7 +266,7 @@ impl OperatorRequest {
             policy_generation: self.policy_generation,
             mapping_lossless: self.mapping_lossless,
         };
-        let current = CurrentAuthorityFacts {
+        let current = molten_core::world_branch_authority::CurrentAuthorityFacts {
             observation_ref: self.current.observation_ref,
             policy_current: self.current.policy,
             capability_current: self.current.capability,
@@ -277,8 +280,8 @@ impl OperatorRequest {
 }
 
 impl ScopeDto {
-    fn into_scope(self) -> Result<NormalizedCapabilityScope> {
-        NormalizedCapabilityScope::new(self.resource, self.abilities, self.limit)
-            .map_err(|_| Failure::invalid_harness("world authority scope is invalid"))
+    fn into_scope(self) -> molten::failures::Result<molten_core::world_branch_authority::NormalizedCapabilityScope> {
+        molten_core::world_branch_authority::NormalizedCapabilityScope::new(self.resource, self.abilities, self.limit)
+            .map_err(|_| molten::failures::Failure::invalid_harness("world authority scope is invalid"))
     }
 }

@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -16,13 +13,13 @@ pub(super) fn order_operations(
         .operations
         .iter()
         .map(|operation| (operation.operation_id.clone(), operation.clone()))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
     let mut incoming = request
         .operations
         .iter()
         .map(|operation| (operation.operation_id.clone(), operation.dependencies.len()))
-        .collect::<BTreeMap<_, _>>();
-    let mut outgoing = BTreeMap::<String, Vec<String>>::new();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    let mut outgoing = alloc::collections::BTreeMap::<String, Vec<String>>::new();
     for operation in &request.operations {
         for dependency in &operation.dependencies {
             outgoing.entry(dependency.clone()).or_default().push(operation.operation_id.clone());
@@ -49,8 +46,8 @@ pub(super) fn order_operations(
 
 fn initial_ready(
     operations: &[WorldOperationRequest],
-    incoming: &BTreeMap<String, usize>,
-) -> BTreeSet<(WorldOperationKind, String)> {
+    incoming: &alloc::collections::BTreeMap<String, usize>,
+) -> alloc::collections::BTreeSet<(WorldOperationKind, String)> {
     operations
         .iter()
         .filter(|operation| incoming.get(&operation.operation_id) == Some(&0))
@@ -60,10 +57,10 @@ fn initial_ready(
 
 fn release_dependents(
     operation_id: &str,
-    operations: &BTreeMap<String, WorldOperationRequest>,
-    outgoing: &BTreeMap<String, Vec<String>>,
-    incoming: &mut BTreeMap<String, usize>,
-    ready: &mut BTreeSet<(WorldOperationKind, String)>,
+    operations: &alloc::collections::BTreeMap<String, WorldOperationRequest>,
+    outgoing: &alloc::collections::BTreeMap<String, Vec<String>>,
+    incoming: &mut alloc::collections::BTreeMap<String, usize>,
+    ready: &mut alloc::collections::BTreeSet<(WorldOperationKind, String)>,
 ) -> Result<(), Vec<WorldWorkflowIssue>> {
     let Some(targets) = outgoing.get(operation_id) else {
         return Ok(());

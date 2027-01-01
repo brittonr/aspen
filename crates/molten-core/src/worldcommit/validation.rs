@@ -1,21 +1,3 @@
-use alloc::collections::BTreeSet;
-
-use super::CaptureIssue;
-use super::ClosureIssue;
-use super::CompletenessClaim;
-use super::MAX_WORLD_COMMIT_CANONICAL_BYTES;
-use super::MAX_WORLD_COMMIT_CLOSURE_OBJECTS;
-use super::MAX_WORLD_COMMIT_PARENTS;
-use super::MAX_WORLD_COMMIT_REVISION_FENCES;
-use super::MAX_WORLD_COMMIT_ROOTS;
-use super::RootKind;
-use super::RootReplayClass;
-use super::SnapshotProfile;
-use super::SnapshotProfileKind;
-use super::WorldCommitBounds;
-use super::WorldCommitCore;
-use super::WorldCommitRef;
-use super::WorldRootRef;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -23,9 +5,9 @@ use crate::no_std_prelude::*;
 // r[impl molten.world_commit.core]
 // r[impl molten.world_commit.typed_roots]
 pub fn validate_and_normalize_core(
-    core: &WorldCommitCore,
-    bounds: &WorldCommitBounds,
-) -> Result<WorldCommitCore, Vec<CaptureIssue>> {
+    core: &super::WorldCommitCore,
+    bounds: &super::WorldCommitBounds,
+) -> Result<super::WorldCommitCore, Vec<super::CaptureIssue>> {
     let mut issues = validate_bounds(bounds);
     validate_collection_bounds(core, bounds, &mut issues);
     if !issues.is_empty() {
@@ -51,20 +33,30 @@ pub fn validate_and_normalize_core(
     Ok(normalized)
 }
 
-pub fn validate_bounds(bounds: &WorldCommitBounds) -> Vec<CaptureIssue> {
+pub fn validate_bounds(bounds: &super::WorldCommitBounds) -> Vec<super::CaptureIssue> {
     let mut issues = Vec::new();
-    validate_bound("max-parents", bounds.max_parents, MAX_WORLD_COMMIT_PARENTS, &mut issues);
-    validate_bound("max-roots", bounds.max_roots, MAX_WORLD_COMMIT_ROOTS, &mut issues);
-    validate_bound("max-revision-fences", bounds.max_revision_fences, MAX_WORLD_COMMIT_REVISION_FENCES, &mut issues);
-    validate_bound("max-closure-objects", bounds.max_closure_objects, MAX_WORLD_COMMIT_CLOSURE_OBJECTS, &mut issues);
+    validate_bound("max-parents", bounds.max_parents, super::MAX_WORLD_COMMIT_PARENTS, &mut issues);
+    validate_bound("max-roots", bounds.max_roots, super::MAX_WORLD_COMMIT_ROOTS, &mut issues);
+    validate_bound(
+        "max-revision-fences",
+        bounds.max_revision_fences,
+        super::MAX_WORLD_COMMIT_REVISION_FENCES,
+        &mut issues,
+    );
+    validate_bound(
+        "max-closure-objects",
+        bounds.max_closure_objects,
+        super::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
+        &mut issues,
+    );
     issues
 }
 
-fn validate_bound(field: &'static str, value: usize, hard_limit: usize, issues: &mut Vec<CaptureIssue>) {
+fn validate_bound(field: &'static str, value: usize, hard_limit: usize, issues: &mut Vec<super::CaptureIssue>) {
     if value == 0 {
-        issues.push(CaptureIssue::ZeroBound(field));
+        issues.push(super::CaptureIssue::ZeroBound(field));
     } else if value > hard_limit {
-        issues.push(CaptureIssue::BoundAboveHardLimit {
+        issues.push(super::CaptureIssue::BoundAboveHardLimit {
             field,
             actual: value,
             maximum: hard_limit,
@@ -72,26 +64,30 @@ fn validate_bound(field: &'static str, value: usize, hard_limit: usize, issues: 
     }
 }
 
-fn validate_profile(profile: &SnapshotProfile, issues: &mut Vec<CaptureIssue>) {
+fn validate_profile(profile: &super::SnapshotProfile, issues: &mut Vec<super::CaptureIssue>) {
     match (profile.kind, profile.cohort_ref.is_some()) {
-        (SnapshotProfileKind::Logical, true) => issues.push(CaptureIssue::LogicalProfileHasCohort),
-        (SnapshotProfileKind::Opaque | SnapshotProfileKind::Mixed, false) => {
-            issues.push(CaptureIssue::OpaqueProfileMissingCohort);
+        (super::SnapshotProfileKind::Logical, true) => issues.push(super::CaptureIssue::LogicalProfileHasCohort),
+        (super::SnapshotProfileKind::Opaque | super::SnapshotProfileKind::Mixed, false) => {
+            issues.push(super::CaptureIssue::OpaqueProfileMissingCohort);
         }
         _ => {}
     }
 }
 
-fn validate_collection_bounds(core: &WorldCommitCore, bounds: &WorldCommitBounds, issues: &mut Vec<CaptureIssue>) {
+fn validate_collection_bounds(
+    core: &super::WorldCommitCore,
+    bounds: &super::WorldCommitBounds,
+    issues: &mut Vec<super::CaptureIssue>,
+) {
     if core.parents.len() > bounds.max_parents {
-        issues.push(CaptureIssue::BoundExceeded {
+        issues.push(super::CaptureIssue::BoundExceeded {
             field: "parents",
             actual: core.parents.len(),
             maximum: bounds.max_parents,
         });
     }
     if core.roots.len() > bounds.max_roots {
-        issues.push(CaptureIssue::BoundExceeded {
+        issues.push(super::CaptureIssue::BoundExceeded {
             field: "roots",
             actual: core.roots.len(),
             maximum: bounds.max_roots,
@@ -99,86 +95,87 @@ fn validate_collection_bounds(core: &WorldCommitCore, bounds: &WorldCommitBounds
     }
 }
 
-fn validate_parents(core: &WorldCommitCore, issues: &mut Vec<CaptureIssue>) {
-    let mut seen = BTreeSet::new();
+fn validate_parents(core: &super::WorldCommitCore, issues: &mut Vec<super::CaptureIssue>) {
+    let mut seen = alloc::collections::BTreeSet::new();
     for parent in &core.parents {
         if !seen.insert(parent.as_str()) {
-            issues.push(CaptureIssue::DuplicateParent(parent.as_str().to_string()));
+            issues.push(super::CaptureIssue::DuplicateParent(parent.as_str().to_string()));
         }
     }
 }
 
-fn validate_roots(core: &WorldCommitCore, issues: &mut Vec<CaptureIssue>) {
+fn validate_roots(core: &super::WorldCommitCore, issues: &mut Vec<super::CaptureIssue>) {
     let required = core.profile.kind.required_roots();
-    let mut seen_kinds = BTreeSet::new();
-    let mut seen_refs = BTreeSet::new();
+    let mut seen_kinds = alloc::collections::BTreeSet::new();
+    let mut seen_refs = alloc::collections::BTreeSet::new();
     for root in &core.roots {
         let kind = root.kind();
         if !seen_kinds.insert(kind) {
-            issues.push(CaptureIssue::DuplicateRootKind(kind));
+            issues.push(super::CaptureIssue::DuplicateRootKind(kind));
         }
         if !seen_refs.insert(root.as_str()) {
-            issues.push(CaptureIssue::DuplicateRootRef(root.as_str().to_string()));
+            issues.push(super::CaptureIssue::DuplicateRootRef(root.as_str().to_string()));
         }
-        if !required.contains(&kind) && kind != RootKind::AuthorityObservation {
-            issues.push(CaptureIssue::UnexpectedRoot(kind));
+        if !required.contains(&kind) && kind != super::RootKind::AuthorityObservation {
+            issues.push(super::CaptureIssue::UnexpectedRoot(kind));
         }
     }
     for kind in required {
         if !seen_kinds.contains(kind) {
-            issues.push(CaptureIssue::MissingRequiredRoot(*kind));
+            issues.push(super::CaptureIssue::MissingRequiredRoot(*kind));
         }
     }
 }
 
-fn validate_completeness(core: &WorldCommitCore, issues: &mut Vec<CaptureIssue>) {
-    let mut expected = CompletenessClaim::for_profile(core.profile.kind).required_roots;
+fn validate_completeness(core: &super::WorldCommitCore, issues: &mut Vec<super::CaptureIssue>) {
+    let mut expected = super::CompletenessClaim::for_profile(core.profile.kind).required_roots;
     expected.sort();
     let mut actual = core.completeness.required_roots.clone();
     actual.sort();
     if actual != expected {
-        issues.push(CaptureIssue::CompletenessMismatch);
+        issues.push(super::CaptureIssue::CompletenessMismatch);
     }
 }
 
-pub fn root_for_kind(roots: &[WorldRootRef], kind: RootKind) -> Option<&WorldRootRef> {
+pub fn root_for_kind(roots: &[super::WorldRootRef], kind: super::RootKind) -> Option<&super::WorldRootRef> {
     roots.iter().find(|root| root.kind() == kind)
 }
 
-pub const fn replay_class(kind: RootKind) -> RootReplayClass {
+pub const fn replay_class(kind: super::RootKind) -> super::RootReplayClass {
     match kind {
-        RootKind::Artifact | RootKind::Schema | RootKind::RuntimeProfile | RootKind::Policy => {
-            RootReplayClass::VerifyOnly
-        }
-        RootKind::AuthorityObservation => RootReplayClass::HistoricalEvidenceOnly,
-        RootKind::OpaqueMachineSnapshot => RootReplayClass::RestoreOpaqueState,
-        RootKind::DurableState
-        | RootKind::Tasks
-        | RootKind::History
-        | RootKind::Effects
-        | RootKind::Scheduler
-        | RootKind::Time
-        | RootKind::Entropy => RootReplayClass::ReplayLogicalState,
+        super::RootKind::Artifact
+        | super::RootKind::Schema
+        | super::RootKind::RuntimeProfile
+        | super::RootKind::Policy => super::RootReplayClass::VerifyOnly,
+        super::RootKind::AuthorityObservation => super::RootReplayClass::HistoricalEvidenceOnly,
+        super::RootKind::OpaqueMachineSnapshot => super::RootReplayClass::RestoreOpaqueState,
+        super::RootKind::DurableState
+        | super::RootKind::Tasks
+        | super::RootKind::History
+        | super::RootKind::Effects
+        | super::RootKind::Scheduler
+        | super::RootKind::Time
+        | super::RootKind::Entropy => super::RootReplayClass::ReplayLogicalState,
     }
 }
 
 pub(crate) fn validate_parent_edges(
-    commit_ref: &WorldCommitRef,
-    parents: &[WorldCommitRef],
-    bounds: &WorldCommitBounds,
-    issues: &mut Vec<ClosureIssue>,
+    commit_ref: &super::WorldCommitRef,
+    parents: &[super::WorldCommitRef],
+    bounds: &super::WorldCommitBounds,
+    issues: &mut Vec<super::ClosureIssue>,
 ) {
     if parents.len() > bounds.max_parents {
-        issues.push(ClosureIssue::ParentEdgeBoundExceeded {
+        issues.push(super::ClosureIssue::ParentEdgeBoundExceeded {
             commit_ref: commit_ref.as_str().to_string(),
             actual: parents.len(),
             maximum: bounds.max_parents,
         });
     }
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     for parent in parents {
         if !seen.insert(parent) {
-            issues.push(ClosureIssue::DuplicateParentEdge {
+            issues.push(super::ClosureIssue::DuplicateParentEdge {
                 commit_ref: commit_ref.as_str().to_string(),
                 parent_ref: parent.as_str().to_string(),
             });
@@ -186,12 +183,12 @@ pub(crate) fn validate_parent_edges(
     }
 }
 
-pub(crate) fn protocol_bounds() -> WorldCommitBounds {
-    WorldCommitBounds {
-        max_parents: MAX_WORLD_COMMIT_PARENTS,
-        max_roots: MAX_WORLD_COMMIT_ROOTS,
-        max_revision_fences: MAX_WORLD_COMMIT_REVISION_FENCES,
-        max_closure_objects: MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
+pub(crate) fn protocol_bounds() -> super::WorldCommitBounds {
+    super::WorldCommitBounds {
+        max_parents: super::MAX_WORLD_COMMIT_PARENTS,
+        max_roots: super::MAX_WORLD_COMMIT_ROOTS,
+        max_revision_fences: super::MAX_WORLD_COMMIT_REVISION_FENCES,
+        max_closure_objects: super::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
     }
 }
 
@@ -208,14 +205,16 @@ pub enum WorldCommitIdentityIssue {
 }
 
 // r[impl molten.world_commit.core]
-pub fn identify_world_commit(canonical_preserves_bytes: &[u8]) -> Result<WorldCommitRef, WorldCommitIdentityIssue> {
+pub fn identify_world_commit(
+    canonical_preserves_bytes: &[u8],
+) -> Result<super::WorldCommitRef, WorldCommitIdentityIssue> {
     if canonical_preserves_bytes.is_empty() {
         return Err(WorldCommitIdentityIssue::EmptyCanonicalBytes);
     }
-    if canonical_preserves_bytes.len() > MAX_WORLD_COMMIT_CANONICAL_BYTES {
+    if canonical_preserves_bytes.len() > super::MAX_WORLD_COMMIT_CANONICAL_BYTES {
         return Err(WorldCommitIdentityIssue::CanonicalBytesExceeded {
             actual: canonical_preserves_bytes.len(),
-            maximum: MAX_WORLD_COMMIT_CANONICAL_BYTES,
+            maximum: super::MAX_WORLD_COMMIT_CANONICAL_BYTES,
         });
     }
     let byte_length =
@@ -225,6 +224,6 @@ pub fn identify_world_commit(canonical_preserves_bytes: &[u8]) -> Result<WorldCo
     hasher.update(FRAME_SEPARATOR);
     hasher.update(&byte_length.to_be_bytes());
     hasher.update(canonical_preserves_bytes);
-    WorldCommitRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
+    super::WorldCommitRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
         .map_err(|_| WorldCommitIdentityIssue::InvalidDerivedReference)
 }

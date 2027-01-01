@@ -1,63 +1,41 @@
 #![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world-commit CLI visibly composes operator DTOs, capability roots, and read-only report builders"
-)]
-#![allow(
     tigerstyle::path_segment_repetition,
     reason = "the CLI command keeps the public world-commit spelling used by the top-level command"
 )]
 
-use std::collections::BTreeSet;
-use std::collections::VecDeque;
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten::failures::Failure;
-use molten::failures::Result;
-use molten::world_commit::LocalWorldCommitStore;
 use molten::world_commit::WorldCommitPublicationPort;
 use molten::world_commit::WorldImmutableObjectPort;
-use molten_core::world_commit::ClosureRequest;
-use molten_core::world_commit::ParentClosureObservation;
-use molten_core::world_commit::RootClosureObservation;
-use molten_core::world_commit::WorldCommitBounds;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_commit::plan_restore;
-use molten_core::world_commit::replay_class;
-use molten_core::world_commit::validate_closure;
-use molten_node_host::node_state::DirectoryRoot;
-use molten_node_host::node_state::NamespaceKind;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
 pub(crate) enum WorldCommitCommand {
     Inspect {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         commit: String,
     },
     Validate {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         commit: String,
         #[arg(long)]
-        out: Option<PathBuf>,
+        out: Option<std::path::PathBuf>,
     },
     Explain {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         commit: String,
     },
     PlanRestore {
         #[arg(long)]
-        state_root: PathBuf,
+        state_root: std::path::PathBuf,
         commit: String,
         #[arg(long)]
-        out: Option<PathBuf>,
+        out: Option<std::path::PathBuf>,
     },
 }
 
-pub(crate) fn run_world_commit_command(command: WorldCommitCommand) -> Result<()> {
+pub(crate) fn run_world_commit_command(command: WorldCommitCommand) -> molten::failures::Result<()> {
     match command {
         WorldCommitCommand::Inspect { state_root, commit } => inspect(&state_root, &commit),
         WorldCommitCommand::Validate {
@@ -74,7 +52,7 @@ pub(crate) fn run_world_commit_command(command: WorldCommitCommand) -> Result<()
     }
 }
 
-fn inspect(state_root: &Path, commit: &str) -> Result<()> {
+fn inspect(state_root: &std::path::Path, commit: &str) -> molten::failures::Result<()> {
     let (canonical, _) = load_commit(state_root, commit)?;
     println!("commit_ref={}", canonical.commit_ref);
     println!("version={}", canonical.core.version.as_str());
@@ -88,7 +66,7 @@ fn inspect(state_root: &Path, commit: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate(state_root: &Path, commit: &str, out: Option<&Path>) -> Result<()> {
+fn validate(state_root: &std::path::Path, commit: &str, out: Option<&std::path::Path>) -> molten::failures::Result<()> {
     let (canonical, store) = load_commit(state_root, commit)?;
     let closure = closure_report(&canonical, &store)?;
     let report = molten::world_commit::canonical_closure_report(&canonical.commit_ref, &closure)?;
@@ -104,18 +82,22 @@ fn validate(state_root: &Path, commit: &str, out: Option<&Path>) -> Result<()> {
         println!("issue={issue:?}");
     }
     if !is_complete {
-        return Err(Failure::invalid_harness("world commit closure validation denied"));
+        return Err(molten::failures::Failure::invalid_harness("world commit closure validation denied"));
     }
     Ok(())
 }
 
-fn explain(state_root: &Path, commit: &str) -> Result<()> {
+fn explain(state_root: &std::path::Path, commit: &str) -> molten::failures::Result<()> {
     let (canonical, _) = load_commit(state_root, commit)?;
     println!("commit_ref={}", canonical.commit_ref);
     println!("profile_kind={}", canonical.core.profile.kind.as_str());
     println!("completeness=profile-relative");
     for root in &canonical.core.roots {
-        println!("root.{}.replay_class={}", root.kind().as_str(), replay_class(root.kind()).as_str());
+        println!(
+            "root.{}.replay_class={}",
+            root.kind().as_str(),
+            molten_core::world_commit::replay_class(root.kind()).as_str()
+        );
     }
     for non_claim in molten::world_commit::WORLD_COMMIT_NON_CLAIMS {
         println!("non_claim={}", non_claim.as_str());
@@ -123,11 +105,13 @@ fn explain(state_root: &Path, commit: &str) -> Result<()> {
     Ok(())
 }
 
-fn plan(state_root: &Path, commit: &str, out: Option<&Path>) -> Result<()> {
+fn plan(state_root: &std::path::Path, commit: &str, out: Option<&std::path::Path>) -> molten::failures::Result<()> {
     let (canonical, store) = load_commit(state_root, commit)?;
     let closure = closure_report(&canonical, &store)?;
-    let restore = plan_restore(&canonical.commit_ref, &canonical.core, &closure)
-        .map_err(|issue| Failure::invalid_harness(format!("world restore planning denied: {issue:?}")))?;
+    let restore =
+        molten_core::world_commit::plan_restore(&canonical.commit_ref, &canonical.core, &closure).map_err(|issue| {
+            molten::failures::Failure::invalid_harness(format!("world restore planning denied: {issue:?}"))
+        })?;
     let canonical_plan = molten::world_commit::canonical_restore_plan(&restore)?;
     write_optional(out, &canonical_plan.bytes)?;
     println!("commit_ref={}", canonical.commit_ref);
@@ -140,17 +124,18 @@ fn plan(state_root: &Path, commit: &str, out: Option<&Path>) -> Result<()> {
 }
 
 fn load_commit(
-    state_root: &Path,
+    state_root: &std::path::Path,
     commit: &str,
-) -> Result<(molten::world_commit::CanonicalWorldCommit, LocalWorldCommitStore)> {
-    let commit_ref = WorldCommitRef::new(commit.to_string())
-        .map_err(|issue| Failure::invalid_harness(format!("invalid world commit ref: {issue:?}")))?;
-    let root = DirectoryRoot::open_existing(state_root)?;
-    let storage = root.namespace(NamespaceKind::Storage)?;
-    let store = LocalWorldCommitStore::open(&storage)?;
+) -> molten::failures::Result<(molten::world_commit::CanonicalWorldCommit, molten::world_commit::LocalWorldCommitStore)>
+{
+    let commit_ref = molten_core::world_commit::WorldCommitRef::new(commit.to_string())
+        .map_err(|issue| molten::failures::Failure::invalid_harness(format!("invalid world commit ref: {issue:?}")))?;
+    let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
+    let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
+    let store = molten::world_commit::LocalWorldCommitStore::open(&storage)?;
     let bytes = store
         .read_commit(&commit_ref)
-        .map_err(|error| Failure::invalid_harness(format!("world commit read failed: {error}")))?;
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("world commit read failed: {error}")))?;
     let canonical =
         molten::world_commit::parse_canonical_world_commit_with_ref(&bytes, &commit_ref, &operator_bounds())?;
     Ok((canonical, store))
@@ -158,16 +143,16 @@ fn load_commit(
 
 fn closure_report(
     canonical: &molten::world_commit::CanonicalWorldCommit,
-    store: &LocalWorldCommitStore,
-) -> Result<molten_core::world_commit::ClosureReport> {
+    store: &molten::world_commit::LocalWorldCommitStore,
+) -> molten::failures::Result<molten_core::world_commit::ClosureReport> {
     let roots = canonical
         .core
         .roots
         .iter()
         .map(|root| observe_root_closure(store, root))
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<molten::failures::Result<Vec<_>>>()?;
     let parent_graph = observe_parent_graph(store, canonical)?;
-    Ok(validate_closure(&ClosureRequest {
+    Ok(molten_core::world_commit::validate_closure(&molten_core::world_commit::ClosureRequest {
         commit_ref: canonical.commit_ref.clone(),
         core: canonical.core.clone(),
         roots,
@@ -177,14 +162,14 @@ fn closure_report(
 }
 
 fn observe_root_closure(
-    store: &LocalWorldCommitStore,
+    store: &molten::world_commit::LocalWorldCommitStore,
     root: &molten_core::world_commit::WorldRootRef,
-) -> Result<RootClosureObservation> {
-    let is_present = store
-        .contains_root(root)
-        .map_err(|error| Failure::invalid_harness(format!("world root observation failed: {error}")))?;
+) -> molten::failures::Result<molten_core::world_commit::RootClosureObservation> {
+    let is_present = store.contains_root(root).map_err(|error| {
+        molten::failures::Failure::invalid_harness(format!("world root observation failed: {error}"))
+    })?;
     let is_verified = is_present && store.read_root(root).is_ok();
-    Ok(RootClosureObservation {
+    Ok(molten_core::world_commit::RootClosureObservation {
         root: root.clone(),
         object_present: is_present,
         identity_matches: is_verified,
@@ -193,31 +178,31 @@ fn observe_root_closure(
 }
 
 fn observe_parent_graph(
-    store: &LocalWorldCommitStore,
+    store: &molten::world_commit::LocalWorldCommitStore,
     canonical: &molten::world_commit::CanonicalWorldCommit,
-) -> Result<Vec<ParentClosureObservation>> {
+) -> molten::failures::Result<Vec<molten_core::world_commit::ParentClosureObservation>> {
     let bounds = operator_bounds();
-    let mut queue = VecDeque::from(canonical.core.parents.clone());
-    let mut seen = BTreeSet::new();
+    let mut queue = std::collections::VecDeque::from(canonical.core.parents.clone());
+    let mut seen = std::collections::BTreeSet::new();
     let mut observations = Vec::with_capacity(bounds.max_closure_objects);
     while let Some(parent) = queue.pop_front() {
         if !seen.insert(parent.clone()) {
             continue;
         }
         if seen.len() > bounds.max_closure_objects {
-            return Err(Failure::invalid_harness("world commit parent closure exceeds its bound"));
+            return Err(molten::failures::Failure::invalid_harness("world commit parent closure exceeds its bound"));
         }
         match store.read_commit(&parent) {
             Ok(bytes) => {
                 let parsed = molten::world_commit::parse_canonical_world_commit_with_ref(&bytes, &parent, &bounds)?;
                 queue.extend(parsed.core.parents.iter().cloned());
-                observations.push(ParentClosureObservation {
+                observations.push(molten_core::world_commit::ParentClosureObservation {
                     commit_ref: parent,
                     parents: parsed.core.parents,
                     object_present: true,
                 });
             }
-            Err(_) => observations.push(ParentClosureObservation {
+            Err(_) => observations.push(molten_core::world_commit::ParentClosureObservation {
                 commit_ref: parent,
                 parents: Vec::new(),
                 object_present: false,
@@ -227,8 +212,8 @@ fn observe_parent_graph(
     Ok(observations)
 }
 
-fn operator_bounds() -> WorldCommitBounds {
-    WorldCommitBounds {
+fn operator_bounds() -> molten_core::world_commit::WorldCommitBounds {
+    molten_core::world_commit::WorldCommitBounds {
         max_parents: molten_core::world_commit::MAX_WORLD_COMMIT_PARENTS,
         max_roots: molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS,
         max_revision_fences: molten_core::world_commit::MAX_WORLD_COMMIT_REVISION_FENCES,
@@ -236,9 +221,9 @@ fn operator_bounds() -> WorldCommitBounds {
     }
 }
 
-fn write_optional(path: Option<&Path>, bytes: &[u8]) -> Result<()> {
+fn write_optional(path: Option<&std::path::Path>, bytes: &[u8]) -> molten::failures::Result<()> {
     if let Some(path) = path {
-        std::fs::write(path, bytes).map_err(Failure::from)?;
+        std::fs::write(path, bytes).map_err(molten::failures::Failure::from)?;
     }
     Ok(())
 }

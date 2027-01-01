@@ -1,10 +1,6 @@
-use crate::dag_sync::DagObjectRef;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::RootKind;
-use crate::world_commit::WorldCommitRef;
-use crate::world_commit::WorldRootRef;
 
 mod claims;
 mod closure;
@@ -44,7 +40,7 @@ pub const MAX_WORLD_BINDING_ISSUES: usize = MAX_WORLD_DISTRIBUTION_DIAGNOSTICS;
 #[octet::sealed_enum]
 pub enum WorldObjectDomain {
     Commit,
-    Root(RootKind),
+    Root(crate::world_commit::RootKind),
 }
 
 impl WorldObjectDomain {
@@ -59,8 +55,8 @@ impl WorldObjectDomain {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[octet::sealed_enum]
 pub enum WorldObjectRef {
-    Commit(WorldCommitRef),
-    Root(WorldRootRef),
+    Commit(crate::world_commit::WorldCommitRef),
+    Root(crate::world_commit::WorldRootRef),
 }
 
 impl WorldObjectRef {
@@ -133,7 +129,10 @@ pub fn distribution_non_claims() -> Vec<String> {
     WORLD_DISTRIBUTION_NON_CLAIMS.iter().map(ToString::to_string).collect()
 }
 
-pub fn dag_object_to_world(object: &DagObjectRef, descriptors: &[WorldObjectDescriptor]) -> Option<WorldObjectRef> {
+pub fn dag_object_to_world(
+    object: &crate::dag_sync::DagObjectRef,
+    descriptors: &[WorldObjectDescriptor],
+) -> Option<WorldObjectRef> {
     descriptors
         .iter()
         .find(|descriptor| descriptor.object_ref.as_str() == object.as_str())

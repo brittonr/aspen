@@ -6,10 +6,6 @@
     )
 )]
 
-use content_identity_core::Domain;
-use content_identity_core::IdentityError;
-use content_identity_core::IdentityHasher;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -99,11 +95,13 @@ pub fn derive_profile_ref(profile: &ProllyProfile) -> Result<ProfileRef, ProllyI
     Ok(ProfileRef::new(format!("blake3:{}", hasher.finish().to_hex())))
 }
 
-pub(crate) fn hasher(domain: &str) -> Result<IdentityHasher, ProllyIssue> {
-    Domain::new(domain.to_string()).map(IdentityHasher::new).map_err(identity_issue)
+pub(crate) fn hasher(domain: &str) -> Result<content_identity_core::IdentityHasher, ProllyIssue> {
+    content_identity_core::Domain::new(domain.to_string())
+        .map(content_identity_core::IdentityHasher::new)
+        .map_err(identity_issue)
 }
 
-pub(crate) fn identity_issue(error: IdentityError) -> ProllyIssue {
+pub(crate) fn identity_issue(error: content_identity_core::IdentityError) -> ProllyIssue {
     ProllyIssue::IdentityFailure(error.to_string())
 }
 
@@ -111,7 +109,7 @@ pub(crate) fn is_content_ref(value: &str) -> bool {
     crate::shared::is_canonical_blake3_ref(value)
 }
 
-fn update_bounds(hasher: &mut IdentityHasher, profile: &ProllyProfile) {
+fn update_bounds(hasher: &mut content_identity_core::IdentityHasher, profile: &ProllyProfile) {
     hasher.update_tagged_u64_le(b"min-node-bytes", u64::from(profile.min_node_bytes));
     hasher.update_tagged_u64_le(b"target-node-bytes", u64::from(profile.target_node_bytes));
     hasher.update_tagged_u64_le(b"max-node-bytes", u64::from(profile.max_node_bytes));

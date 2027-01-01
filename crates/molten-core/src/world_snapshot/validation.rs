@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::model::*;
 use super::operation::*;
 #[cfg(not(any(feature = "std", test)))]
@@ -88,7 +85,7 @@ pub fn validate_clone_plan(request: &ClonePlanRequest) -> Result<(), Vec<Snapsho
     if request.children.len() > MAX_CLONE_CHILDREN {
         issues.push(SnapshotIssue::ChildBoundExceeded);
     }
-    let mut overlays = BTreeSet::new();
+    let mut overlays = alloc::collections::BTreeSet::new();
     let mut record = |issue| {
         if !issues.contains(&issue) {
             issues.push(issue);
@@ -130,7 +127,7 @@ fn validate_components(descriptor: &SnapshotDescriptor, issues: &mut Vec<Snapsho
         SnapshotClass::Logical => LOGICAL_COMPONENTS,
         SnapshotClass::Opaque => OPAQUE_COMPONENTS,
     };
-    let mut observed = BTreeSet::new();
+    let mut observed = alloc::collections::BTreeSet::new();
     for component in &descriptor.components {
         if !observed.insert(component.kind) {
             issues.push(SnapshotIssue::DuplicateComponent(component.kind));
@@ -200,8 +197,8 @@ fn cohort_map<'a>(
     facts: &'a [CohortFact],
     required: &[CohortFactKind],
     issues: &mut Vec<SnapshotIssue>,
-) -> BTreeMap<CohortFactKind, &'a str> {
-    let mut values = BTreeMap::new();
+) -> alloc::collections::BTreeMap<CohortFactKind, &'a str> {
+    let mut values = alloc::collections::BTreeMap::new();
     for fact in facts {
         if fact.identity.is_empty() {
             issues.push(SnapshotIssue::EmptyIdentity);

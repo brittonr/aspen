@@ -1,5 +1,3 @@
-use super::CompatibilityStatus;
-use super::OracleNonClaim;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -23,7 +21,7 @@ pub enum OracleIssue {
     CompatibilityFixtureMissing(String),
     CompatibilityExplanationMissing(String),
     CompatibilityIssueMissing(String),
-    CompatibilityLimitExceeded(CompatibilityStatus),
+    CompatibilityLimitExceeded(super::CompatibilityStatus),
     RowLimitExceeded,
     DuplicateSemanticKey(String),
     NonCanonicalRowOrder,
@@ -32,7 +30,7 @@ pub enum OracleIssue {
     DiagnosticLimitExceeded,
     ObservationIdentityMismatch,
     BackendIdentityOverclaim,
-    MissingNonClaim(OracleNonClaim),
+    MissingNonClaim(super::OracleNonClaim),
     ComparisonCaseMismatch,
     ComparisonIdentityMismatch,
     ComparisonOverclaim,

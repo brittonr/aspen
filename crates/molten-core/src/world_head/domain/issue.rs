@@ -1,5 +1,3 @@
-use super::WorldHeadConflictSet;
-use super::WorldHeadTransitionPlan;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -145,7 +143,7 @@ impl WorldHeadIssue {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum WorldHeadDecision {
-    Admitted(WorldHeadTransitionPlan),
+    Admitted(super::WorldHeadTransitionPlan),
     Denied(Vec<WorldHeadIssue>),
-    Conflict(WorldHeadConflictSet),
+    Conflict(super::WorldHeadConflictSet),
 }

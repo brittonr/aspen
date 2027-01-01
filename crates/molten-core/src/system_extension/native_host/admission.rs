@@ -125,7 +125,7 @@ pub fn admit_native_host_profile(
     if !profile.requires_materialized_values {
         issues.push(NativeHostIssue::MaterializedValuesRequired);
     }
-    if has_duplicates(&profile.non_claims) {
+    if crate::shared::has_duplicates(&profile.non_claims) {
         issues.push(NativeHostIssue::DuplicateValue("non-claims"));
     }
     for required in REQUIRED_NATIVE_HOST_NON_CLAIMS {
@@ -167,7 +167,7 @@ pub fn admit_native_executable(
             maximum: profile.profile.max_port_bindings,
         });
     }
-    if has_duplicates(&evidence.port_binding_refs) {
+    if crate::shared::has_duplicates(&evidence.port_binding_refs) {
         issues.push(NativeHostIssue::DuplicateValue("port-binding-refs"));
     }
     for reference in &evidence.port_binding_refs {

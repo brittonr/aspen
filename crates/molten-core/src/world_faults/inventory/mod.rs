@@ -4,11 +4,6 @@ use crate::no_std_prelude::*;
 mod cases;
 mod contracts;
 
-use alloc::collections::BTreeSet;
-
-use cases::expected_failure_cases;
-use contracts::expected_contract;
-
 use super::*;
 
 // r[impl molten.world_faults.inventory]
@@ -16,7 +11,7 @@ pub fn standard_world_mutation_inventory() -> WorldMutationInventory {
     WorldMutationInventory {
         schema: WORLD_MUTATION_INVENTORY_SCHEMA,
         version: WORLD_MUTATION_INVENTORY_VERSION,
-        rows: WorldMutationKind::ALL.into_iter().map(expected_contract).collect(),
+        rows: WorldMutationKind::ALL.into_iter().map(contracts::expected_contract).collect(),
     }
 }
 
@@ -43,13 +38,13 @@ pub fn validate_world_mutation_inventory(
         });
     }
 
-    let mut observed = BTreeSet::new();
+    let mut observed = alloc::collections::BTreeSet::new();
     for row in &inventory.rows {
         if !observed.insert(row.mutation) {
             issues.push(WorldFaultIssue::DuplicateMutation(row.mutation));
             continue;
         }
-        if row != &expected_contract(row.mutation) {
+        if row != &contracts::expected_contract(row.mutation) {
             issues.push(WorldFaultIssue::InventoryContractMismatch(row.mutation));
         }
         validate_required_contract(row, &mut issues);
@@ -60,8 +55,8 @@ pub fn validate_world_mutation_inventory(
         }
     }
 
-    let expected_names = registered_world_mutation_names().into_iter().collect::<BTreeSet<_>>();
-    let product_names = product_mutations.iter().cloned().collect::<BTreeSet<_>>();
+    let expected_names = registered_world_mutation_names().into_iter().collect::<alloc::collections::BTreeSet<_>>();
+    let product_names = product_mutations.iter().cloned().collect::<alloc::collections::BTreeSet<_>>();
     for mutation in product_names.difference(&expected_names) {
         issues.push(WorldFaultIssue::UnknownProductMutation(mutation.clone()));
     }
@@ -82,7 +77,7 @@ fn validate_required_contract(row: &WorldMutationContract, issues: &mut Vec<Worl
             });
         }
     }
-    for required in expected_failure_cases(row.mutation) {
+    for required in cases::expected_failure_cases(row.mutation) {
         if !row.required_cases.contains(&required) {
             issues.push(WorldFaultIssue::MissingRequiredFailureCase {
                 mutation: row.mutation,

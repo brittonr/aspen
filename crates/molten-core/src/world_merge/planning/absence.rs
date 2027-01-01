@@ -1,10 +1,3 @@
-use super::super::WorldMergeIssue;
-use super::super::WorldMergeMode;
-use super::super::WorldMergeOutput;
-use super::super::WorldMergeRequest;
-use super::super::WorldMergeRootInput;
-use super::super::WorldMergedRoot;
-use super::super::admission::is_runtime_sensitive;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -14,27 +7,27 @@ use crate::no_std_prelude::*;
 // r[impl molten.audit_f13.output_kind]
 // r[impl molten.audit_f13.absence]
 pub(in crate::world_merge) fn reduce_absent(
-    request: &WorldMergeRequest,
-    root: &WorldMergeRootInput,
-    outputs: &mut Vec<WorldMergedRoot>,
-    issues: &mut Vec<WorldMergeIssue>,
+    request: &super::super::WorldMergeRequest,
+    root: &super::super::WorldMergeRootInput,
+    outputs: &mut Vec<super::super::WorldMergedRoot>,
+    issues: &mut Vec<super::super::WorldMergeIssue>,
 ) {
-    if is_runtime_sensitive(root.kind) {
-        issues.push(WorldMergeIssue::RuntimeSensitiveRoot(root.kind));
+    if super::super::admission::is_runtime_sensitive(root.kind) {
+        issues.push(super::super::WorldMergeIssue::RuntimeSensitiveRoot(root.kind));
         return;
     }
     if root.left.schema_ref != root.right.schema_ref {
-        issues.push(WorldMergeIssue::IncompatibleSchema(root.kind));
+        issues.push(super::super::WorldMergeIssue::IncompatibleSchema(root.kind));
         return;
     }
     match request.profile.root_modes.get(&root.kind) {
-        Some(WorldMergeMode::IdenticalOnly | WorldMergeMode::AncestorReplacement) => {
-            outputs.push(WorldMergedRoot {
+        Some(super::super::WorldMergeMode::IdenticalOnly | super::super::WorldMergeMode::AncestorReplacement) => {
+            outputs.push(super::super::WorldMergedRoot {
                 kind: root.kind,
-                output: WorldMergeOutput::Absent,
+                output: super::super::WorldMergeOutput::Absent,
             });
         }
-        Some(_) => issues.push(WorldMergeIssue::UnsupportedAbsence(root.kind)),
-        None => issues.push(WorldMergeIssue::ModeNotDeclared(root.kind)),
+        Some(_) => issues.push(super::super::WorldMergeIssue::UnsupportedAbsence(root.kind)),
+        None => issues.push(super::super::WorldMergeIssue::ModeNotDeclared(root.kind)),
     }
 }

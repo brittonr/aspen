@@ -15,6 +15,7 @@ const FORBIDDEN_UNBOUNDED_CONSTRUCTS: &[&str] = &[
 ];
 
 #[derive(Debug, Clone)]
+#[octet::sealed_enum]
 pub(super) enum NclValue {
     String(String),
     Int(u64),

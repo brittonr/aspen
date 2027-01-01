@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -20,7 +17,7 @@ pub fn plan_gc(
         return Err(vec![ProllyIssue::GraphLimitExceeded]);
     }
     let mut issues = validate_refs(all_nodes, roots, pins);
-    let mut index = BTreeMap::<String, &GraphFact>::new();
+    let mut index = alloc::collections::BTreeMap::<String, &GraphFact>::new();
     for fact in facts {
         if index.insert(fact.node_ref.as_str().to_string(), fact).is_some() {
             issues.push(ProllyIssue::DuplicateGraphFact(fact.node_ref.as_str().to_string()));
@@ -31,7 +28,7 @@ pub fn plan_gc(
         issues.dedup();
         return Err(issues);
     }
-    let mut reachable = BTreeSet::new();
+    let mut reachable = alloc::collections::BTreeSet::new();
     let mut pending = roots.iter().chain(pins).cloned().collect::<Vec<_>>();
     let diagnostic_capacity = all_nodes.len().saturating_add(roots.len()).saturating_add(pins.len());
     let mut diagnostics = Vec::with_capacity(diagnostic_capacity);
@@ -53,9 +50,9 @@ pub fn plan_gc(
     }
     diagnostics.sort();
     diagnostics.dedup();
-    let all = all_nodes.iter().map(NodeRef::as_str).collect::<BTreeSet<_>>();
+    let all = all_nodes.iter().map(NodeRef::as_str).collect::<alloc::collections::BTreeSet<_>>();
     let candidate_unreachable = all
-        .difference(&reachable.iter().map(String::as_str).collect::<BTreeSet<_>>())
+        .difference(&reachable.iter().map(String::as_str).collect::<alloc::collections::BTreeSet<_>>())
         .map(|value| NodeRef::new((*value).to_string()))
         .collect::<Vec<_>>();
     Ok(GcPlan {

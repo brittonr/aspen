@@ -1,5 +1,3 @@
-use alloc::collections::BTreeMap;
-
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -107,12 +105,12 @@ pub struct DeliveryState {
     pub revision: u64,
     pub next_sequence: u64,
     pub next_fencing_token: u64,
-    pub ready: BTreeMap<String, ReadyDelivery>,
-    pub in_flight: BTreeMap<String, ActiveDelivery>,
-    pub dead_letter: BTreeMap<String, DeadLetterDelivery>,
-    pub completed: BTreeMap<String, CompletedDelivery>,
-    pub attempts: BTreeMap<String, Vec<DeliveryAttempt>>,
-    pub operations: BTreeMap<String, AppliedDeliveryOperation>,
+    pub ready: alloc::collections::BTreeMap<String, ReadyDelivery>,
+    pub in_flight: alloc::collections::BTreeMap<String, ActiveDelivery>,
+    pub dead_letter: alloc::collections::BTreeMap<String, DeadLetterDelivery>,
+    pub completed: alloc::collections::BTreeMap<String, CompletedDelivery>,
+    pub attempts: alloc::collections::BTreeMap<String, Vec<DeliveryAttempt>>,
+    pub operations: alloc::collections::BTreeMap<String, AppliedDeliveryOperation>,
 }
 
 impl DeliveryState {
@@ -131,12 +129,12 @@ impl DeliveryState {
             revision: INITIAL_DELIVERY_REVISION,
             next_sequence: INITIAL_DELIVERY_SEQUENCE,
             next_fencing_token: INITIAL_DELIVERY_FENCING_TOKEN,
-            ready: BTreeMap::new(),
-            in_flight: BTreeMap::new(),
-            dead_letter: BTreeMap::new(),
-            completed: BTreeMap::new(),
-            attempts: BTreeMap::new(),
-            operations: BTreeMap::new(),
+            ready: alloc::collections::BTreeMap::new(),
+            in_flight: alloc::collections::BTreeMap::new(),
+            dead_letter: alloc::collections::BTreeMap::new(),
+            completed: alloc::collections::BTreeMap::new(),
+            attempts: alloc::collections::BTreeMap::new(),
+            operations: alloc::collections::BTreeMap::new(),
         }
     }
 }

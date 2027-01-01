@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::super::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
@@ -13,7 +11,7 @@ pub(super) fn plan_operations(
     request: &WorldWorkflowRequest,
     ordered: Vec<WorldOperationRequest>,
 ) -> Vec<WorldOperationPlanNode> {
-    let mut blocked = BTreeSet::new();
+    let mut blocked = alloc::collections::BTreeSet::new();
     ordered
         .into_iter()
         .map(|mut operation| {
@@ -42,7 +40,7 @@ pub(super) fn plan_operations(
 fn blocker_for_operation(
     request: &WorldWorkflowRequest,
     operation: &WorldOperationRequest,
-    blocked: &BTreeSet<String>,
+    blocked: &alloc::collections::BTreeSet<String>,
 ) -> Option<WorldWorkflowBlocker> {
     if let Some(dependency) = operation.dependencies.iter().find(|dependency| blocked.contains(*dependency)) {
         return Some(blocker(operation, WorldWorkflowBlockerCode::DependencyBlocked, Some(dependency.clone())));

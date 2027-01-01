@@ -1,4 +1,3 @@
-use super::MAX_SNAPSHOT_CANONICAL_BYTES;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -55,10 +54,10 @@ pub fn identify_snapshot_artifact(
     if canonical_preserves_bytes.is_empty() {
         return Err(SnapshotIdentityIssue::EmptyCanonicalBytes);
     }
-    if canonical_preserves_bytes.len() > MAX_SNAPSHOT_CANONICAL_BYTES {
+    if canonical_preserves_bytes.len() > super::MAX_SNAPSHOT_CANONICAL_BYTES {
         return Err(SnapshotIdentityIssue::CanonicalBytesExceeded {
             actual: canonical_preserves_bytes.len(),
-            maximum: MAX_SNAPSHOT_CANONICAL_BYTES,
+            maximum: super::MAX_SNAPSHOT_CANONICAL_BYTES,
         });
     }
     let length =

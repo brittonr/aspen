@@ -1,39 +1,49 @@
 use super::*;
 
-pub(super) fn parse_capability_kind(value: &str) -> Result<CapabilityKind> {
+pub(super) fn parse_capability_kind(
+    value: &str,
+) -> molten::failures::Result<molten_core::world_branch_authority::CapabilityKind> {
     match value {
-        "public-artifact" => Ok(CapabilityKind::PublicArtifact),
-        "scoped-service" => Ok(CapabilityKind::ScopedService),
-        "exclusive-lease" => Ok(CapabilityKind::ExclusiveLease),
-        "external-effect" => Ok(CapabilityKind::ExternalEffect),
-        "deferred-effect" => Ok(CapabilityKind::DeferredEffect),
-        "host-secret" => Ok(CapabilityKind::HostSecret),
-        "bearer-credential" => Ok(CapabilityKind::BearerCredential),
-        _ => Err(Failure::invalid_harness("unknown world authority capability kind")),
+        "public-artifact" => Ok(molten_core::world_branch_authority::CapabilityKind::PublicArtifact),
+        "scoped-service" => Ok(molten_core::world_branch_authority::CapabilityKind::ScopedService),
+        "exclusive-lease" => Ok(molten_core::world_branch_authority::CapabilityKind::ExclusiveLease),
+        "external-effect" => Ok(molten_core::world_branch_authority::CapabilityKind::ExternalEffect),
+        "deferred-effect" => Ok(molten_core::world_branch_authority::CapabilityKind::DeferredEffect),
+        "host-secret" => Ok(molten_core::world_branch_authority::CapabilityKind::HostSecret),
+        "bearer-credential" => Ok(molten_core::world_branch_authority::CapabilityKind::BearerCredential),
+        _ => Err(molten::failures::Failure::invalid_harness("unknown world authority capability kind")),
     }
 }
 
-pub(super) fn parse_action(value: &str) -> Result<WorldBranchAction> {
+pub(super) fn parse_action(
+    value: &str,
+) -> molten::failures::Result<molten_core::world_branch_authority::WorldBranchAction> {
     match value {
-        "create" => Ok(WorldBranchAction::Create),
-        "activate" => Ok(WorldBranchAction::Activate),
-        "promote" => Ok(WorldBranchAction::Promote),
-        "simulate" => Ok(WorldBranchAction::Simulate),
-        "transfer" => Ok(WorldBranchAction::Transfer),
-        _ => Err(Failure::invalid_harness("unknown world authority action")),
+        "create" => Ok(molten_core::world_branch_authority::WorldBranchAction::Create),
+        "activate" => Ok(molten_core::world_branch_authority::WorldBranchAction::Activate),
+        "promote" => Ok(molten_core::world_branch_authority::WorldBranchAction::Promote),
+        "simulate" => Ok(molten_core::world_branch_authority::WorldBranchAction::Simulate),
+        "transfer" => Ok(molten_core::world_branch_authority::WorldBranchAction::Transfer),
+        _ => Err(molten::failures::Failure::invalid_harness("unknown world authority action")),
     }
 }
 
-pub(super) fn read_bounded(path: &Path, maximum_bytes: u64, label: &str) -> Result<Vec<u8>> {
-    let metadata = std::fs::metadata(path).map_err(Failure::from)?;
+pub(super) fn read_bounded(
+    path: &std::path::Path,
+    maximum_bytes: u64,
+    label: &str,
+) -> molten::failures::Result<Vec<u8>> {
+    let metadata = std::fs::metadata(path).map_err(molten::failures::Failure::from)?;
     if metadata.len() > maximum_bytes {
-        return Err(Failure::invalid_harness(format!("{label} exceeds the reviewed byte bound")));
+        return Err(molten::failures::Failure::invalid_harness(format!("{label} exceeds the reviewed byte bound")));
     }
-    let bytes = std::fs::read(path).map_err(Failure::from)?;
-    let observed =
-        u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness(format!("{label} length exceeds u64")))?;
+    let bytes = std::fs::read(path).map_err(molten::failures::Failure::from)?;
+    let observed = u64::try_from(bytes.len())
+        .map_err(|_| molten::failures::Failure::invalid_harness(format!("{label} length exceeds u64")))?;
     if observed > maximum_bytes {
-        return Err(Failure::invalid_harness(format!("{label} changed beyond the reviewed byte bound")));
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "{label} changed beyond the reviewed byte bound"
+        )));
     }
     Ok(bytes)
 }
@@ -83,8 +93,8 @@ mod tests {
     fn operator_request_maps_to_closed_public_facts() {
         let request = parse_request(&request_json("")).expect("valid request");
         let (facts, current) = request.into_facts().expect("closed facts");
-        assert_eq!(facts.capability_kind, CapabilityKind::PublicArtifact);
-        assert_eq!(facts.action, WorldBranchAction::Create);
+        assert_eq!(facts.capability_kind, molten_core::world_branch_authority::CapabilityKind::PublicArtifact);
+        assert_eq!(facts.action, molten_core::world_branch_authority::WorldBranchAction::Create);
         assert!(facts.mapping_lossless);
         assert!(current.all_current());
         assert!(current.ucan_verified);
@@ -112,22 +122,25 @@ mod tests {
     fn runtime_denial_receipt_excludes_raw_scope_and_policy_material() {
         let request = parse_request(&request_json("")).expect("valid request");
         let (facts, current) = request.into_facts().expect("closed facts");
-        let plan = plan_world_branch_authority(
+        let plan = molten_core::world_branch_authority::plan_world_branch_authority(
             basalt::world_branch_authority::DEFAULT_WORLD_BRANCH_AUTHORITY_POLICY_JSON,
             &facts,
             &current,
         );
         assert!(plan.allowed);
-        let denied = deny_world_branch_authority_plan(plan, WorldBranchAuthorityDiagnostic::MissingObligationEvidence);
-        let receipt = plan_receipt(&denied);
+        let denied = molten_core::world_branch_authority::deny_world_branch_authority_plan(
+            plan,
+            molten_core::world_branch_authority::WorldBranchAuthorityDiagnostic::MissingObligationEvidence,
+        );
+        let receipt = molten::world_branch_authority::plan_receipt(&denied);
         let mut secret_diagnostic = receipt.clone();
         secret_diagnostic.diagnostic = "secret=private".to_string();
-        assert!(encode_receipt(&secret_diagnostic).is_err());
+        assert!(molten::world_branch_authority::encode_receipt(&secret_diagnostic).is_err());
         let mut weakened = receipt.clone();
         weakened.non_claims.pop();
-        assert!(encode_receipt(&weakened).is_err());
+        assert!(molten::world_branch_authority::encode_receipt(&weakened).is_err());
 
-        let (_, bytes) = encode_receipt(&receipt).expect("canonical denial receipt");
+        let (_, bytes) = molten::world_branch_authority::encode_receipt(&receipt).expect("canonical denial receipt");
         molten::codec::strict_canonical_decode(&bytes).expect("strict canonical Preserves receipt");
         assert!(!contains_bytes(&bytes, b"artifact/root"));
         assert!(!contains_bytes(&bytes, b"secret="));

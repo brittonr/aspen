@@ -1,7 +1,4 @@
 use super::super::*;
-use super::sorted_issues;
-use super::valid_reference;
-use super::valid_revision;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -24,7 +21,7 @@ pub fn finalize_world_benchmark_receipt(
         results.iter().flat_map(|result| validate_world_benchmark_result(plan, result)).collect::<Vec<_>>();
     issues.extend(validate_complete_result_matrix(plan, &results));
     if !issues.is_empty() {
-        return Err(sorted_issues(issues));
+        return Err(super::sorted_issues(issues));
     }
     let threshold_results = evaluate_thresholds(&plan.thresholds, &results);
     let is_accepted = unsupported_rows.is_empty();
@@ -59,14 +56,14 @@ pub fn validate_world_benchmark_receipt(
     if receipt.schema != WORLD_BENCHMARK_RECEIPT_SCHEMA {
         issues.push(WorldBenchmarkIssue::SchemaMismatch);
     }
-    if !valid_reference(&receipt.receipt_ref)
-        || !valid_reference(&receipt.plan_ref)
-        || !valid_reference(&receipt.profile_ref)
-        || !valid_reference(&receipt.dataset_ref)
+    if !super::valid_reference(&receipt.receipt_ref)
+        || !super::valid_reference(&receipt.plan_ref)
+        || !super::valid_reference(&receipt.profile_ref)
+        || !super::valid_reference(&receipt.dataset_ref)
     {
         issues.push(WorldBenchmarkIssue::InvalidReference("receipt_binding"));
     }
-    if !valid_revision(&receipt.source_revision) {
+    if !super::valid_revision(&receipt.source_revision) {
         issues.push(WorldBenchmarkIssue::InvalidRevision);
     } else if receipt.source_revision != current_source_revision {
         issues.push(WorldBenchmarkIssue::StaleRevision);
@@ -85,7 +82,7 @@ pub fn validate_world_benchmark_receipt(
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
-    sorted_issues(issues)
+    super::sorted_issues(issues)
 }
 
 pub fn compare_world_benchmark_receipts(

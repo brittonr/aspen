@@ -1,13 +1,7 @@
-use super::super::planning::expected_attempt_ref;
 use super::super::*;
-use super::commit;
-use super::dispatch_facts;
-use super::promotion_request;
-use super::reference;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-use crate::world_commit::SnapshotProfileRef;
 
 const EXPECTED_OBSERVATION_STEPS: usize = 1;
 const OBSERVATION_BYTES: u64 = 64;
@@ -61,7 +55,7 @@ fn unacknowledged_mismatched_and_malformed_observations_fail_closed() {
 
     let mut mismatched = request.clone();
     mismatched.attempt.reservation_ref =
-        WorldReleaseReservationRef::new(reference("other-reservation")).expect("reservation ref");
+        WorldReleaseReservationRef::new(super::reference("other-reservation")).expect("reservation ref");
     assert!(matches!(
         plan_world_promotion_observation_commit(&mismatched),
         Err(issues) if issues.contains(&WorldPromotionIssue::ObservationReservationMismatch)
@@ -83,24 +77,26 @@ fn unacknowledged_mismatched_and_malformed_observations_fail_closed() {
 }
 
 fn observation_commit_request() -> WorldPromotionObservationCommitRequest {
-    let plan = plan_world_promotion(&promotion_request()).expect("promotion plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("promotion plan");
     let mut reservation = plan.reservations[0].clone();
     reservation.state = WorldReleaseState::Committed;
-    let attempt_ref = expected_attempt_ref(&reservation).expect("attempt ref");
-    let dispatch = plan_world_dispatch(&plan, &reservation, &dispatch_facts(), &attempt_ref).expect("dispatch plan");
+    let attempt_ref = super::super::planning::expected_attempt_ref(&reservation).expect("attempt ref");
+    let dispatch =
+        plan_world_dispatch(&plan, &reservation, &super::dispatch_facts(), &attempt_ref).expect("dispatch plan");
     let observed = classify_attempt_observation(
         &dispatch,
         WorldAttemptObservation::Succeeded(
-            WorldReleaseObservationRef::new(reference("observation-success")).expect("observation ref"),
+            WorldReleaseObservationRef::new(super::reference("observation-success")).expect("observation ref"),
         ),
     );
     let attempt = acknowledge_attempt(&observed).expect("acknowledged attempt");
     WorldPromotionObservationCommitRequest {
         reservation,
         attempt,
-        successor_commit: commit("observation-successor"),
-        logical_profile_ref: SnapshotProfileRef::new(reference("logical-profile")).expect("profile ref"),
-        observation_schema_ref: reference("observation-schema"),
+        successor_commit: super::commit("observation-successor"),
+        logical_profile_ref: crate::world_commit::SnapshotProfileRef::new(super::reference("logical-profile"))
+            .expect("profile ref"),
+        observation_schema_ref: super::reference("observation-schema"),
         observation_byte_length: OBSERVATION_BYTES,
     }
 }
@@ -108,12 +104,14 @@ fn observation_commit_request() -> WorldPromotionObservationCommitRequest {
 // r[verify molten.world_promotion.dispatch]
 #[test]
 fn observation_commit_rejects_failed_outcome() {
-    let plan = plan_world_promotion(&promotion_request()).expect("promotion plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("promotion plan");
     let mut reservation = plan.reservations[0].clone();
     reservation.state = WorldReleaseState::Committed;
-    let attempt_ref = expected_attempt_ref(&reservation).expect("attempt ref");
-    let dispatch = plan_world_dispatch(&plan, &reservation, &dispatch_facts(), &attempt_ref).expect("dispatch plan");
-    let failed_observation = WorldReleaseObservationRef::new(reference("failed-observation")).expect("observation ref");
+    let attempt_ref = super::super::planning::expected_attempt_ref(&reservation).expect("attempt ref");
+    let dispatch =
+        plan_world_dispatch(&plan, &reservation, &super::dispatch_facts(), &attempt_ref).expect("dispatch plan");
+    let failed_observation =
+        WorldReleaseObservationRef::new(super::reference("failed-observation")).expect("observation ref");
     let failed = classify_attempt_observation(&dispatch, WorldAttemptObservation::Failed(failed_observation));
     let mut attempt = failed;
     attempt.state = WorldReleaseState::Acknowledged;
@@ -121,9 +119,10 @@ fn observation_commit_rejects_failed_outcome() {
     let request = WorldPromotionObservationCommitRequest {
         reservation,
         attempt,
-        successor_commit: commit("observation-successor"),
-        logical_profile_ref: SnapshotProfileRef::new(reference("logical-profile")).expect("profile ref"),
-        observation_schema_ref: reference("observation-schema"),
+        successor_commit: super::commit("observation-successor"),
+        logical_profile_ref: crate::world_commit::SnapshotProfileRef::new(super::reference("logical-profile"))
+            .expect("profile ref"),
+        observation_schema_ref: super::reference("observation-schema"),
         observation_byte_length: OBSERVATION_BYTES,
     };
     assert!(matches!(
@@ -135,15 +134,16 @@ fn observation_commit_rejects_failed_outcome() {
 // r[verify molten.world_promotion.non_claims]
 #[test]
 fn terminal_acknowledgment_and_abandonment_do_not_claim_exactly_once() {
-    let plan = plan_world_promotion(&promotion_request()).expect("promotion plan");
+    let plan = plan_world_promotion(&super::promotion_request()).expect("promotion plan");
     let mut reservation = plan.reservations[0].clone();
     reservation.state = WorldReleaseState::Committed;
-    let attempt_ref = expected_attempt_ref(&reservation).expect("attempt ref");
-    let dispatch = plan_world_dispatch(&plan, &reservation, &dispatch_facts(), &attempt_ref).expect("dispatch plan");
+    let attempt_ref = super::super::planning::expected_attempt_ref(&reservation).expect("attempt ref");
+    let dispatch =
+        plan_world_dispatch(&plan, &reservation, &super::dispatch_facts(), &attempt_ref).expect("dispatch plan");
     let observed = classify_attempt_observation(
         &dispatch,
         WorldAttemptObservation::Succeeded(
-            WorldReleaseObservationRef::new(reference("success")).expect("observation ref"),
+            WorldReleaseObservationRef::new(super::reference("success")).expect("observation ref"),
         ),
     );
     let acknowledged = acknowledge_attempt(&observed).expect("acknowledged attempt");
