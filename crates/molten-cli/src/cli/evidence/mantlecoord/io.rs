@@ -1,20 +1,14 @@
 //! Fail-closed filesystem validation, state locking, bounded JSON reading, and atomic writes for
 //! `molten mantle-coord`.
 
-use crate::app::shared::safe_fs::check_optional_regular_dir;
-pub(super) use crate::app::shared::safe_fs::invalid;
-pub(super) use crate::app::shared::safe_fs::read_bounded_bytes;
-pub(super) use crate::app::shared::safe_fs::validate_clean_state_root;
-pub(super) use crate::app::shared::safe_fs::write_atomic;
-
 pub(super) fn validate_state_subdir(
     state_root: &std::path::Path,
     leaf_subdir: &str,
 ) -> molten::failures::Result<std::path::PathBuf> {
     let coord_dir = state_root.join(super::input::MANTLE_COORD_DIR);
-    check_optional_regular_dir(&coord_dir, super::input::MANTLE_COORD_DIR)?;
+    crate::app::shared::safefs::check_optional_regular_dir(&coord_dir, super::input::MANTLE_COORD_DIR)?;
     let leaf = coord_dir.join(leaf_subdir);
-    check_optional_regular_dir(&leaf, leaf_subdir)?;
+    crate::app::shared::safefs::check_optional_regular_dir(&leaf, leaf_subdir)?;
     Ok(leaf)
 }
 
@@ -22,7 +16,7 @@ pub(super) fn check_optional_regular_file(path: &std::path::Path, label: &str) -
     match std::fs::symlink_metadata(path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.is_file() {
-                return Err(invalid(format!(
+                return Err(crate::app::shared::safefs::invalid(format!(
                     "{label} path `{}` must be a regular file, not a symlink or directory",
                     path.display()
                 )));
@@ -36,26 +30,32 @@ pub(super) fn check_optional_regular_file(path: &std::path::Path, label: &str) -
 
 pub(super) fn acquire_state_lock(state_root: &std::path::Path) -> molten::failures::Result<std::fs::File> {
     let coord_dir = state_root.join(super::input::MANTLE_COORD_DIR);
-    check_optional_regular_dir(&coord_dir, super::input::MANTLE_COORD_DIR)?;
+    crate::app::shared::safefs::check_optional_regular_dir(&coord_dir, super::input::MANTLE_COORD_DIR)?;
     let lock_path = coord_dir.join(super::input::COORD_LOCK_FILE);
     let owned_fd = rustix::fs::open(
         &lock_path,
         rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::NOFOLLOW,
         rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
     )
-    .map_err(|error| invalid(format!("open mantle-coord lock {}: {error}", lock_path.display())))?;
+    .map_err(|error| {
+        crate::app::shared::safefs::invalid(format!("open mantle-coord lock {}: {error}", lock_path.display()))
+    })?;
     let file = std::fs::File::from(owned_fd);
     let meta = file.metadata().map_err(molten::failures::Failure::from)?;
     if !meta.is_file() {
-        return Err(invalid(format!("mantle-coord lock `{}` must be a regular file", lock_path.display())));
+        return Err(crate::app::shared::safefs::invalid(format!(
+            "mantle-coord lock `{}` must be a regular file",
+            lock_path.display()
+        )));
     }
-    rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive)
-        .map_err(|error| invalid(format!("acquire mantle-coord lock {}: {error}", lock_path.display())))?;
+    rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive).map_err(|error| {
+        crate::app::shared::safefs::invalid(format!("acquire mantle-coord lock {}: {error}", lock_path.display()))
+    })?;
     Ok(file)
 }
 
 pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
-    crate::app::shared::safe_fs::list_envelope_files(dir, super::input::MAX_DIR_ENTRIES, "legacy JSON file")
+    crate::app::shared::safefs::list_envelope_files(dir, super::input::MAX_DIR_ENTRIES, "legacy JSON file")
 }
 
 pub(super) fn parse_optional_b3_digest(raw: &str, field: &str) -> molten::failures::Result<String> {
@@ -64,7 +64,7 @@ pub(super) fn parse_optional_b3_digest(raw: &str, field: &str) -> molten::failur
         molten_preserves_core::kamacite_v2::DigestPrefixPolicy::OptionalSingleB3,
     )
     .map(|digest| digest.as_hex().to_owned())
-    .map_err(|error| invalid(format!("invalid {field} `{raw}`: {error}")))
+    .map_err(|error| crate::app::shared::safefs::invalid(format!("invalid {field} `{raw}`: {error}")))
 }
 
 pub(super) fn encode_host_gc_fence_envelope(
@@ -83,7 +83,7 @@ pub(super) fn encode_host_gc_fence_envelope(
         molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
         payload,
     )
-    .map_err(|error| invalid(format!("seal host GC fence v2 envelope: {error}")))
+    .map_err(|error| crate::app::shared::safefs::invalid(format!("seal host GC fence v2 envelope: {error}")))
 }
 
 pub(super) fn decode_host_gc_fence_envelope(
@@ -95,20 +95,23 @@ pub(super) fn decode_host_gc_fence_envelope(
         molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )
-    .map_err(|error| invalid(format!("decode host GC fence v2 envelope: {error}")))?;
+    .map_err(|error| crate::app::shared::safefs::invalid(format!("decode host GC fence v2 envelope: {error}")))?;
     let fields = envelope
         .payload()
         .symbol_record_fields("mantle-gc-host-fence-v1", 6)
-        .ok_or_else(|| invalid("expected mantle-gc-host-fence-v1 record"))?;
+        .ok_or_else(|| crate::app::shared::safefs::invalid("expected mantle-gc-host-fence-v1 record"))?;
     let req_str = |value: &molten_preserves_core::model::PackedValue, label: &str| {
-        value.as_str().map(String::from).ok_or_else(|| invalid(format!("expected string for {label}")))
+        value
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| crate::app::shared::safefs::invalid(format!("expected string for {label}")))
     };
     let req_u64 = |value: &molten_preserves_core::model::PackedValue, label: &str| match value {
         molten_preserves_core::model::PackedValue::SignedInteger(integer) => integer
             .to_i128()
             .and_then(|num| u64::try_from(num).ok())
-            .ok_or_else(|| invalid(format!("expected u64 for {label}"))),
-        _ => Err(invalid(format!("expected u64 for {label}"))),
+            .ok_or_else(|| crate::app::shared::safefs::invalid(format!("expected u64 for {label}"))),
+        _ => Err(crate::app::shared::safefs::invalid(format!("expected u64 for {label}"))),
     };
     let state = super::input::HostGcFenceState {
         schema: req_str(&fields[0], "schema")?,

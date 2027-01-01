@@ -85,7 +85,7 @@ fn compute_serve_deducts_active_reservations_and_restores_on_release() {
     let baseline_cpu = baseline_offer["free_cpu_cores"].as_u64().expect("baseline cpu");
 
     // Reserve 64 MiB of host RAM under view:host-cpu-ram in state_dir.
-    super::super::claim::run_reserve(&super::super::input::ComputeReserveArgs {
+    super::super::actions::claim::run_reserve(&super::super::input::ComputeReserveArgs {
         view: String::from("view:host-cpu-ram"),
         pools: vec![format!("pool:host-ram={}", 64 * 1_024 * 1_024)],
         consumer: String::from("serve-test"),
@@ -106,7 +106,7 @@ fn compute_serve_deducts_active_reservations_and_restores_on_release() {
     assert_eq!(reserved_cpu, baseline_cpu.saturating_sub(1));
 
     // Releasing the lease restores free_cpu_cores and active_reservations on the next tick.
-    let release_receipt = super::super::release::execute_release(&super::super::input::ComputeReleaseArgs {
+    let release_receipt = super::super::actions::teardown::execute_release(&super::super::input::ComputeReleaseArgs {
         lease: String::from("alloc-op-serve-deduct-1"),
         state_root: state_dir.path().to_path_buf(),
         cgroup_root: None,

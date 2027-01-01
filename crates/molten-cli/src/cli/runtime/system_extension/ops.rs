@@ -1,7 +1,3 @@
-use crate::app::shared::safe_fs::PlannedArtifact;
-use crate::app::shared::safe_fs::plan_preserves_artifact as planned;
-use crate::app::shared::safe_fs::write_planned_artifacts as write_artifacts;
-
 const ARTIFACT_INDEX_WIDTH: usize = 3;
 const MAX_STATUS_ARTIFACT_BYTES: u64 = 65_536;
 
@@ -11,7 +7,7 @@ pub(super) fn run_fixture(
 ) -> molten::failures::Result<()> {
     let run = molten::system_extension::run_executable(profile)?;
     let plan = plan_fixture_artifacts(&run)?;
-    write_artifacts(&out, &plan)?;
+    crate::app::shared::safefs::write_planned_artifacts(&out, &plan)?;
     println!(
         "system-extension fixture ok profile={} manifest={} evidence={} status={} out={}",
         profile.as_str(),
@@ -52,13 +48,16 @@ pub(super) fn show(status: std::path::PathBuf) -> molten::failures::Result<()> {
 
 fn plan_fixture_artifacts(
     run: &molten::system_extension::ExecutableRun,
-) -> molten::failures::Result<Vec<PlannedArtifact>> {
+) -> molten::failures::Result<Vec<crate::app::shared::safefs::PlannedArtifact>> {
     let mut artifacts = vec![
-        planned("manifest.preserves", &run.manifest_value)?,
-        planned("upgraded-status.preserves", &run.upgraded_status.value)?,
-        planned("rolled-back-status.preserves", &run.rolled_back_status.value)?,
-        planned("recovered-status.preserves", &run.recovered_status.value)?,
-        planned("status.preserves", &run.final_status.value)?,
+        crate::app::shared::safefs::plan_preserves_artifact("manifest.preserves", &run.manifest_value)?,
+        crate::app::shared::safefs::plan_preserves_artifact("upgraded-status.preserves", &run.upgraded_status.value)?,
+        crate::app::shared::safefs::plan_preserves_artifact(
+            "rolled-back-status.preserves",
+            &run.rolled_back_status.value,
+        )?,
+        crate::app::shared::safefs::plan_preserves_artifact("recovered-status.preserves", &run.recovered_status.value)?,
+        crate::app::shared::safefs::plan_preserves_artifact("status.preserves", &run.final_status.value)?,
     ];
     for (index, evidence) in run.evidence.iter().enumerate() {
         let (kind, value) = match evidence {
@@ -69,7 +68,7 @@ fn plan_fixture_artifacts(
             molten::system_extension::Evidence::Readiness(receipt) => ("readiness", &receipt.value),
         };
         let filename = format!("evidence/{index:0width$}-{kind}.preserves", width = ARTIFACT_INDEX_WIDTH);
-        artifacts.push(planned(filename, value)?);
+        artifacts.push(crate::app::shared::safefs::plan_preserves_artifact(filename, value)?);
     }
     Ok(artifacts)
 }

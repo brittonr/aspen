@@ -1,7 +1,3 @@
-use crate::app::shared::safe_fs::PlannedArtifact;
-use crate::app::shared::safe_fs::plan_preserves_artifact as planned;
-use crate::app::shared::safe_fs::write_planned_artifacts as write_artifacts;
-
 const ARTIFACT_INDEX_WIDTH: usize = 4;
 const FIXED_ARTIFACT_COUNT: usize = 3;
 const MAX_ARTIFACTS: usize = 4_096;
@@ -13,7 +9,7 @@ pub(super) fn run_fixture(
 ) -> molten::failures::Result<()> {
     let run = molten::fabric_time::run_executable(selection)?;
     let plan = plan_fixture_artifacts(&run)?;
-    write_artifacts(&out, &plan)?;
+    crate::app::shared::safefs::write_planned_artifacts(&out, &plan)?;
     println!(
         "fabric-time fixture ok profile={} report={} evidence={} live-domain={} simulation-domain={} entropy-source={} out={}",
         selection.as_str(),
@@ -55,7 +51,9 @@ pub(super) fn show(report: std::path::PathBuf) -> molten::failures::Result<()> {
     Ok(())
 }
 
-fn plan_fixture_artifacts(run: &molten::fabric_time::ExecutableRun) -> molten::failures::Result<Vec<PlannedArtifact>> {
+fn plan_fixture_artifacts(
+    run: &molten::fabric_time::ExecutableRun,
+) -> molten::failures::Result<Vec<crate::app::shared::safefs::PlannedArtifact>> {
     let artifact_count = run
         .events
         .len()
@@ -67,20 +65,23 @@ fn plan_fixture_artifacts(run: &molten::fabric_time::ExecutableRun) -> molten::f
         )));
     }
     let mut artifacts = vec![
-        planned("profiles/live.preserves", &run.live_profile.value)?,
-        planned("profiles/deterministic-simulation.preserves", &run.simulation_profile.value)?,
-        planned("report.preserves", &run.report.value)?,
+        crate::app::shared::safefs::plan_preserves_artifact("profiles/live.preserves", &run.live_profile.value)?,
+        crate::app::shared::safefs::plan_preserves_artifact(
+            "profiles/deterministic-simulation.preserves",
+            &run.simulation_profile.value,
+        )?,
+        crate::app::shared::safefs::plan_preserves_artifact("report.preserves", &run.report.value)?,
     ];
     for (index, event) in run.events.iter().enumerate() {
         let kind = event_kind(event.kind);
         let filename = format!("evidence/{index:0width$}-{kind}.preserves", width = ARTIFACT_INDEX_WIDTH);
-        artifacts.push(planned(filename, &event.value)?);
+        artifacts.push(crate::app::shared::safefs::plan_preserves_artifact(filename, &event.value)?);
     }
     validate_artifact_plan(&artifacts)?;
     Ok(artifacts)
 }
 
-fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
+fn validate_artifact_plan(artifacts: &[crate::app::shared::safefs::PlannedArtifact]) -> molten::failures::Result<()> {
     let mut paths = std::collections::BTreeSet::new();
     for artifact in artifacts {
         validate_relative_artifact_path(&artifact.relative_path)?;

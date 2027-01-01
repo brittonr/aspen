@@ -10,9 +10,9 @@ struct GcStateDirs {
 fn prepare_gc_state_dirs(
     args: &super::input::GcPlanCheckArgs,
 ) -> molten::failures::Result<(GcStateDirs, Option<std::fs::File>)> {
-    super::io::validate_clean_state_root(&args.state_root)?;
+    crate::app::shared::safefs::validate_clean_state_root(&args.state_root)?;
     molten::mantle_coord::validate_safe_stem(&args.host, "host")
-        .map_err(|error| super::io::invalid(format!("{error}")))?;
+        .map_err(|error| crate::app::shared::safefs::invalid(format!("{error}")))?;
     let leases = super::io::validate_state_subdir(&args.state_root, super::input::LEASES_SUBDIR)?;
     let fences = super::io::validate_state_subdir(&args.state_root, super::input::GC_FENCES_SUBDIR)?;
     let receipts = super::io::validate_state_subdir(&args.state_root, super::input::GC_RECEIPTS_SUBDIR)?;
@@ -60,7 +60,7 @@ fn evaluate_gc_plan_envelope(
     };
 
     let plan_envelope = molten::mantle_coord::encode_gc_plan_envelope(&plan)
-        .map_err(|error| super::io::invalid(format!("encode GC plan v2 envelope: {error}")))?;
+        .map_err(|error| crate::app::shared::safefs::invalid(format!("encode GC plan v2 envelope: {error}")))?;
     let lease_slices: Vec<&[u8]> = lease_envelopes.iter().map(|(_, bytes)| bytes.as_slice()).collect();
     molten::mantle_coord::evaluate_gc_plan_envelope_safety(&molten::mantle_coord::MantleGcEnvelopeRequest {
         plan_envelope_bytes: plan_envelope.canonical_bytes(),
@@ -70,7 +70,7 @@ fn evaluate_gc_plan_envelope(
         candidate_roots: &args.candidate_roots,
         protected_paths: &protected_paths,
     })
-    .map_err(|error| super::io::invalid(format!("mantle GC plan envelope evaluation failed: {error}")))
+    .map_err(|error| crate::app::shared::safefs::invalid(format!("mantle GC plan envelope evaluation failed: {error}")))
 }
 
 pub(super) fn run_gc_plan_check(args: super::input::GcPlanCheckArgs) -> molten::failures::Result<()> {
@@ -104,7 +104,7 @@ pub(super) fn run_gc_plan_check(args: super::input::GcPlanCheckArgs) -> molten::
     match &output.result {
         molten::mantle_coord::GcSafetyDecision::Allow { .. } => Ok(()),
         molten::mantle_coord::GcSafetyDecision::Deny { host, reason, .. } => {
-            Err(super::io::invalid(format!("mantle GC plan denied for host `{host}`: {reason}")))
+            Err(crate::app::shared::safefs::invalid(format!("mantle GC plan denied for host `{host}`: {reason}")))
         }
     }
 }
@@ -143,7 +143,7 @@ fn persist_gc_claim(
     super::io::check_optional_regular_file(&decision_receipt_path, "GC decision receipt")?;
     super::io::check_optional_regular_file(&host_fence_path, "host GC fence")?;
 
-    super::io::write_atomic(&decision_receipt_path, receipt.decision_envelope.canonical_bytes())?;
+    crate::app::shared::safefs::write_atomic(&decision_receipt_path, receipt.decision_envelope.canonical_bytes())?;
 
     let fence_state = super::input::HostGcFenceState {
         schema: String::from(super::input::HOST_GC_FENCE_SCHEMA),
@@ -154,7 +154,7 @@ fn persist_gc_claim(
         updated_at_ms: ctx.now_ms,
     };
     let fence_envelope = super::io::encode_host_gc_fence_envelope(&fence_state)?;
-    super::io::write_atomic(&host_fence_path, fence_envelope.canonical_bytes())?;
+    crate::app::shared::safefs::write_atomic(&host_fence_path, fence_envelope.canonical_bytes())?;
 
     Ok((true, Some(host_fence_path.display().to_string()), Some(decision_receipt_path.display().to_string())))
 }
@@ -162,7 +162,7 @@ fn persist_gc_claim(
 fn print_gc_decision(output: &super::input::GcPlanCheckOutput, as_json: bool) -> molten::failures::Result<()> {
     if as_json {
         let rendered = serde_json::to_string_pretty(output)
-            .map_err(|error| super::io::invalid(format!("serialize gc-plan-check output: {error}")))?;
+            .map_err(|error| crate::app::shared::safefs::invalid(format!("serialize gc-plan-check output: {error}")))?;
         println!("{rendered}");
         return Ok(());
     }
@@ -192,7 +192,7 @@ fn print_gc_decision(output: &super::input::GcPlanCheckOutput, as_json: bool) ->
 pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molten::failures::Result<u64> {
     let legacy_json_path = fences_dir.join(format!("{host}.json"));
     if std::fs::symlink_metadata(&legacy_json_path).is_ok() {
-        return Err(super::io::invalid(format!(
+        return Err(crate::app::shared::safefs::invalid(format!(
             "legacy JSON host GC fence `{}` is rejected fail-closed; expected canonical \
              kamacite-preserves-packed-canonical-v2 `{host}.preserves` vein_envelope",
             legacy_json_path.display()
@@ -202,42 +202,48 @@ pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molte
     match std::fs::symlink_metadata(&fence_path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.is_file() {
-                return Err(super::io::invalid(format!(
+                return Err(crate::app::shared::safefs::invalid(format!(
                     "host GC fence `{}` must be a regular file, not a symlink",
                     fence_path.display()
                 )));
             }
-            let raw_bytes = super::io::read_bounded_bytes(&fence_path, "host GC fence envelope")?;
+            let raw_bytes = crate::app::shared::safefs::read_bounded_bytes(&fence_path, "host GC fence envelope")?;
             let (state, _envelope) = super::io::decode_host_gc_fence_envelope(&raw_bytes)?;
             if state.schema != super::input::HOST_GC_FENCE_SCHEMA {
-                return Err(super::io::invalid(format!(
+                return Err(crate::app::shared::safefs::invalid(format!(
                     "host GC fence `{}` has invalid schema `{}`",
                     fence_path.display(),
                     state.schema
                 )));
             }
             if state.host != host {
-                return Err(super::io::invalid(format!(
+                return Err(crate::app::shared::safefs::invalid(format!(
                     "host GC fence `{host}.preserves` host `{}` does not match filename stem",
                     state.host
                 )));
             }
             if state.generation_fence == 0 {
-                return Err(super::io::invalid(format!(
+                return Err(crate::app::shared::safefs::invalid(format!(
                     "host GC fence `{}` must have non-zero generation_fence",
                     fence_path.display()
                 )));
             }
             molten::mantle_coord::validate_blake3_hex(&state.last_plan_digest_blake3, "last_plan_digest_blake3")
                 .map_err(|error| {
-                    super::io::invalid(format!("host GC fence `{}` invalid: {error}", fence_path.display()))
+                    crate::app::shared::safefs::invalid(format!(
+                        "host GC fence `{}` invalid: {error}",
+                        fence_path.display()
+                    ))
                 })?;
             molten::mantle_coord::validate_blake3_hex(
                 &state.last_decision_digest_blake3,
                 "last_decision_digest_blake3",
             )
             .map_err(|error| {
-                super::io::invalid(format!("host GC fence `{}` invalid: {error}", fence_path.display()))
+                crate::app::shared::safefs::invalid(format!(
+                    "host GC fence `{}` invalid: {error}",
+                    fence_path.display()
+                ))
             })?;
             Ok(state.generation_fence)
         }

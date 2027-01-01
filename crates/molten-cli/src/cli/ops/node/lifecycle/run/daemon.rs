@@ -10,7 +10,7 @@ pub(super) fn serve_local_continuous(
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(&input.state_root)?;
     let (shutdown_handle, shutdown_signal) = molten_node_host::serve_loop::ShutdownSignal::pair();
     let _signal_watcher =
-        crate::app::shared::signal::ShutdownSignalWatcher::spawn(shutdown_handle, "aspen-serve-signal-watcher")?;
+        crate::app::shared::signal::ShutdownWatcher::spawn(shutdown_handle, "aspen-serve-signal-watcher")?;
     let sink = molten_node_host::observability::StderrJsonSink;
     let controller = molten_node_host::serve_loop::ServeLoopController::new(
         molten_node_host::serve_loop::ServeLoopConfig {

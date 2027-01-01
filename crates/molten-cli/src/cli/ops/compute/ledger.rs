@@ -7,6 +7,14 @@ pub(super) struct PersistedClaim {
     pub(super) quantity: u64,
 }
 
+const fn absent_cgroup_name() -> Option<String> {
+    None
+}
+
+const fn empty_env_vars() -> std::collections::BTreeMap<String, String> {
+    std::collections::BTreeMap::new()
+}
+
 /// Durable reservation record persisted under `<state-root>/compute-reservations.json`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PersistedReservation {
@@ -17,9 +25,9 @@ pub struct PersistedReservation {
     pub operation_id: String,
     pub valid_until: u64,
     pub backend_ref: String,
-    #[serde(default)]
+    #[serde(default = "absent_cgroup_name")]
     pub cgroup_name: Option<String>,
-    #[serde(default)]
+    #[serde(default = "empty_env_vars")]
     pub env_vars: std::collections::BTreeMap<String, String>,
     pub(super) claims: Vec<PersistedClaim>,
 }

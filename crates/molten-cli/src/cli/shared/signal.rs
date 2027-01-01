@@ -1,11 +1,11 @@
 //! Shared OS shutdown-signal watcher for long-running CLI serve loops.
 
-pub(crate) struct ShutdownSignalWatcher {
+pub(crate) struct ShutdownWatcher {
     cancel_tx: Option<tokio::sync::oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl ShutdownSignalWatcher {
+impl ShutdownWatcher {
     pub(crate) fn spawn(
         shutdown_handle: molten_node_host::serve_loop::ShutdownHandle,
         thread_name: &str,
@@ -18,7 +18,7 @@ impl ShutdownSignalWatcher {
         let thread = std::thread::Builder::new()
             .name(String::from(thread_name))
             .spawn(move || {
-                runtime.block_on(wait_for_shutdown_signal(shutdown_handle, cancel_rx));
+                runtime.block_on(wait_for_shutdown(shutdown_handle, cancel_rx));
             })
             .map_err(molten::failures::Failure::from)?;
         Ok(Self {
@@ -28,7 +28,7 @@ impl ShutdownSignalWatcher {
     }
 }
 
-impl Drop for ShutdownSignalWatcher {
+impl Drop for ShutdownWatcher {
     fn drop(&mut self) {
         if let Some(tx) = self.cancel_tx.take() {
             let _ = tx.send(());
@@ -39,7 +39,7 @@ impl Drop for ShutdownSignalWatcher {
     }
 }
 
-async fn wait_for_shutdown_signal(
+async fn wait_for_shutdown(
     shutdown_handle: molten_node_host::serve_loop::ShutdownHandle,
     mut cancel_rx: tokio::sync::oneshot::Receiver<()>,
 ) {

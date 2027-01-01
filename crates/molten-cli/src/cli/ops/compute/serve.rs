@@ -48,10 +48,7 @@ pub(super) fn run_serve(args: &ComputeServeArgs) -> molten::failures::Result<()>
     let _signal_watcher = if args.once {
         None
     } else {
-        Some(crate::app::shared::signal::ShutdownSignalWatcher::spawn(
-            shutdown_handle,
-            "aspen-compute-serve-signal",
-        )?)
+        Some(crate::app::shared::signal::ShutdownWatcher::spawn(shutdown_handle, "aspen-compute-serve-signal")?)
     };
     let summary = execute_serve_loop(args, &shutdown_signal)?;
     let rendered = serde_json::to_string_pretty(&summary)
