@@ -218,16 +218,7 @@ fn found_items(root: &Path, input: &RewriteQueryInput) -> Result<Vec<RewriteMatc
         collect_bindings(&payload, &input.pattern, "$", &mut bindings)?;
         if !bindings.is_empty() || matches!(&input.pattern, RewritePattern::ArtifactKind(_)) {
             if bindings.is_empty() {
-                push_bounded(
-                    &mut bindings,
-                    RewriteBinding {
-                        path: "$".to_string(),
-                        value_ref: canonical_hash(&payload)?,
-                        preview: preview_text(&payload)?,
-                    },
-                    MAX_REWRITE_ITEMS,
-                    "rewrite bindings",
-                )?;
+                push_bounded(&mut bindings, root_rewrite_binding(&payload)?, MAX_REWRITE_ITEMS, "rewrite bindings")?;
             }
             let payload_ref = canonical_hash(&payload)?;
             let value = rewrite_match_value(&artifact.artifact_ref, &artifact.kind, &payload_ref, &bindings)?;
@@ -247,6 +238,14 @@ fn found_items(root: &Path, input: &RewriteQueryInput) -> Result<Vec<RewriteMatc
     }
     matches.sort_by(|left, right| left.artifact_ref.cmp(&right.artifact_ref));
     Ok(matches)
+}
+
+fn root_rewrite_binding(payload: &IoValue) -> Result<RewriteBinding> {
+    Ok(RewriteBinding {
+        path: "$".to_string(),
+        value_ref: canonical_hash(payload)?,
+        preview: preview_text(payload)?,
+    })
 }
 
 fn found_refs(query_ref: &str, input: &RewriteQueryInput, matches: &[RewriteMatch]) -> Vec<String> {

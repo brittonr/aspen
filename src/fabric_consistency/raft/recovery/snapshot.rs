@@ -19,12 +19,11 @@ pub(super) fn install_snapshot(
     let Some(snapshot) = snapshot else {
         return Ok(());
     };
-    if snapshot.group_binding_ref != state.profile.group_binding_ref
-        || snapshot.membership_ref != state.membership.membership_ref
-        || snapshot.config_epoch != state.membership.config_epoch
-        || snapshot.fencing_epoch != state.profile.fencing_epoch
-        || snapshot.last_included_index > durable_commit_index
-    {
+    let is_group_bound = snapshot.group_binding_ref == state.profile.group_binding_ref
+        && snapshot.membership_ref == state.membership.membership_ref;
+    let is_epoch_bound =
+        snapshot.config_epoch == state.membership.config_epoch && snapshot.fencing_epoch == state.profile.fencing_epoch;
+    if !is_group_bound || !is_epoch_bound || snapshot.last_included_index > durable_commit_index {
         return Err(crate::failures::Failure::invalid_harness(
             "live Raft recovered snapshot binding or boundary mismatch",
         ));

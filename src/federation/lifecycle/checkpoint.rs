@@ -94,17 +94,17 @@ pub fn decode(
         committed: decode_refs(&fields[16], bounds.inventory_entries)?,
         evidence_refs: decode_refs(&fields[17], bounds.retained_status)?,
     };
-    if session.plan.bytes > bounds.fetch_bytes
+    let is_plan_bounds_exceeded = session.plan.bytes > bounds.fetch_bytes
         || session.plan.dag_nodes > bounds.dag_nodes
-        || session.plan.chunks > bounds.content_chunks
-        || session.attempts > bounds.retries.saturating_add(1)
+        || session.plan.chunks > bounds.content_chunks;
+    let is_attempts_or_verified_invalid = session.attempts > bounds.retries.saturating_add(1)
         || session
             .verified
             .iter()
-            .any(|head| !session.plan.missing.iter().any(|entry| &entry.head_ref == head))
-        || session.admitted.iter().any(|head| !session.verified.contains(head))
-        || session.committed.iter().any(|head| !session.admitted.contains(head))
-    {
+            .any(|head| !session.plan.missing.iter().any(|entry| &entry.head_ref == head));
+    let is_progression_invalid = session.admitted.iter().any(|head| !session.verified.contains(head))
+        || session.committed.iter().any(|head| !session.admitted.contains(head));
+    if is_plan_bounds_exceeded || is_attempts_or_verified_invalid || is_progression_invalid {
         return Err(invalid());
     }
     Ok(session)

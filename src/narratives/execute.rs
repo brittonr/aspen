@@ -3,14 +3,14 @@ use super::*;
 pub(super) fn parse_markdown_stanzas(source: &str) -> Result<Vec<TranscriptStanza>> {
     let mut stanzas = Vec::new();
     let mut prose = String::new();
-    let mut fence_info = None::<String>;
+    let mut fence_info = None::<&str>;
     let mut fence_content = String::new();
     for line in source.lines() {
-        if let Some(info) = fence_info.as_deref() {
+        if let Some(info) = fence_info {
             if line.trim() == "```" {
                 push_stanza_from_fence(StanzaFenceInput {
                     info,
-                    content: fence_content.trim_end_matches('\n').to_string(),
+                    content: fence_content.trim_end_matches('\n'),
                     stanzas: &mut stanzas,
                 })?;
                 fence_info = None;
@@ -26,7 +26,7 @@ pub(super) fn parse_markdown_stanzas(source: &str) -> Result<Vec<TranscriptStanz
                 prose: &mut prose,
                 stanzas: &mut stanzas,
             })?;
-            fence_info = Some(info.trim().to_string());
+            fence_info = Some(info.trim());
         } else {
             prose.push_str(line);
             prose.push('\n');
@@ -64,7 +64,7 @@ fn flush_prose(input: FlushProseInput<'_>) -> Result<()> {
 
 struct StanzaFenceInput<'a> {
     info: &'a str,
-    content: String,
+    content: &'a str,
     stanzas: &'a mut Vec<TranscriptStanza>,
 }
 
@@ -73,7 +73,7 @@ fn push_stanza_from_fence(input: StanzaFenceInput<'_>) -> Result<()> {
         return push_stanza(PushStanzaInput {
             kind: KIND_COMMENT,
             modifiers: Vec::new(),
-            content: input.content,
+            content: input.content.to_string(),
             declared_refs: Vec::new(),
             stanzas: input.stanzas,
         });
@@ -91,7 +91,7 @@ fn push_stanza_from_fence(input: StanzaFenceInput<'_>) -> Result<()> {
     push_stanza(PushStanzaInput {
         kind,
         modifiers,
-        content: input.content,
+        content: input.content.to_string(),
         declared_refs,
         stanzas: input.stanzas,
     })

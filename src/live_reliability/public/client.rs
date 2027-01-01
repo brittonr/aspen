@@ -103,7 +103,7 @@ fn read_frame(
     let mut reader = std::io::BufReader::new(stream);
     let mut bytes = Vec::new();
     loop {
-        reader.get_mut().set_read_timeout(Some(remaining(deadline)?)).map_err(|error| error.to_string())?;
+        reader.get_mut().set_read_timeout(Some(remaining(deadline)?)).map_err(io_error_string)?;
         let available = std::io::BufRead::fill_buf(&mut reader).map_err(|error| format!("read-uncertain:{error}"))?;
         if available.is_empty() {
             return Err("disconnect-uncertain".into());
@@ -122,4 +122,8 @@ fn read_frame(
             return Ok(bytes);
         }
     }
+}
+
+fn io_error_string(error: std::io::Error) -> String {
+    error.to_string()
 }

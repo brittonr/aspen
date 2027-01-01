@@ -93,14 +93,14 @@ fn observation(
 ) -> Result<Observation, super::Issue> {
     let observation: Observation = super::parse(bytes)?;
     let served = targets.node(node).map(|target| &target.endpoints);
-    if observation.schema != "molten.live-readiness-observation.v2"
+    let is_target_mismatch = observation.schema != "molten.live-readiness-observation.v2"
         || observation.node != node
-        || !served.is_some_and(|served| served.contains(&observation.endpoint))
-        || observation.challenge.endpoint != observation.endpoint
-        || observation.challenge.node_id != observation.node_id
-        || observation.verified.node_id != observation.node_id
-        || observation.verified.endpoint != observation.endpoint
-    {
+        || !served.is_some_and(|served| served.contains(&observation.endpoint));
+    let is_challenge_mismatch =
+        observation.challenge.endpoint != observation.endpoint || observation.challenge.node_id != observation.node_id;
+    let is_verified_mismatch =
+        observation.verified.node_id != observation.node_id || observation.verified.endpoint != observation.endpoint;
+    if is_target_mismatch || is_challenge_mismatch || is_verified_mismatch {
         return Err(super::Issue::Readiness);
     }
     require_bounded_change(&observation.setup_admission, &observation.admission, is_restarted)?;

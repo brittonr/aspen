@@ -245,7 +245,15 @@ pub(in super::super) fn persist_recovery_effects(port: &mut RedbReplicaPort, eff
                 port.persist_snapshot(snapshot, *is_suffix_retained, &UNCOMPACTED)
                     .expect("persist recovery snapshot");
             }
-            _ => {}
+            ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::Send { .. }
+            | ReplicaEffect::ArmElectionTimer { .. }
+            | ReplicaEffect::ArmHeartbeatTimer
+            | ReplicaEffect::RestoreApplicationSnapshot { .. }
+            | ReplicaEffect::ApplyCommitted { .. }
+            | ReplicaEffect::ProposalOutcome { .. }
+            | ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. } => {}
         }
     }
 }

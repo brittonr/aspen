@@ -184,20 +184,9 @@ pub fn validate(
     }
     let scenario = Scenario::parse(&text(&fields[2])?)?;
     let definition = scenario.definition();
-    let capability = definition.capability;
     let subject: Subject =
         serde_json::from_str(&text(&fields[1])?).map_err(|_| invalid("invalid native observed subject"))?;
-    if &subject != expected
-        || &subject != source.subject_for(scenario)?
-        || subject.source_ref != source.binding.source_ref
-        || subject.build_ref != source.binding.executable_ref
-        || subject.dependency_closure_ref != source.binding.dependencies_ref
-        || subject.execution_profile != capability.execution_profile
-        || subject.adapter_refs != [adapter_ref(&capability)?]
-        || subject.environment != capability.environment
-    {
-        return Err(invalid("runtime receipt exact subject/profile/adapter/environment mismatch"));
-    }
+    verify_subject(source, scenario, &subject, expected)?;
     let validation = fields[4].clone().into();
     if crate::codec::canonical_hash(&validation)? != source.validation_ref {
         return Err(invalid("runtime receipt lacks the matching actual startup source validation"));
@@ -239,6 +228,29 @@ pub fn validate(
         decision,
         canonical_decision,
     })
+}
+
+fn verify_subject(
+    source: &ReadbackSource,
+    scenario: Scenario,
+    subject: &Subject,
+    expected: &Subject,
+) -> crate::failures::Result<()> {
+    let capability = scenario.definition().capability;
+    let is_expected_match = subject == expected && subject == source.subject_for(scenario)?;
+    let is_binding_match = subject.source_ref == source.binding.source_ref
+        && subject.build_ref == source.binding.executable_ref
+        && subject.dependency_closure_ref == source.binding.dependencies_ref;
+    if !is_expected_match || !is_binding_match {
+        return Err(invalid("runtime receipt exact subject/profile/adapter/environment mismatch"));
+    }
+    let is_capability_match = subject.execution_profile == capability.execution_profile
+        && subject.adapter_refs == [adapter_ref(&capability)?]
+        && subject.environment == capability.environment;
+    if !is_capability_match {
+        return Err(invalid("runtime receipt exact subject/profile/adapter/environment mismatch"));
+    }
+    Ok(())
 }
 
 /// Diagnostic-only failure extraction. This cannot admit successful execution

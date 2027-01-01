@@ -38,10 +38,7 @@ impl super::super::model::cluster::FastPathWorld {
                 Ok(record) => {
                     self.nodes[node].inbox.remove(0);
                     if self.has_defect(super::super::model::config::FastPathDefect::AcknowledgeBeforePersist) {
-                        let claimed = molten_fastpath_core::acceleration::accept::PersistedAcceptance {
-                            record,
-                            durability_ref: "claimed-before-write".to_owned(),
-                        };
+                        let claimed = claimed_before_write(record);
                         self.accept(node, &claimed);
                         self.nodes[node].unflushed.push(claimed);
                     } else {
@@ -236,6 +233,15 @@ pub(in super::super) fn acceptance_failure(
     issue: molten_fastpath_core::acceleration::accept::AcceptanceIssue,
 ) -> crate::failures::Failure {
     crate::fabric_consistency::fastpath::failure(issue)
+}
+
+fn claimed_before_write(
+    record: molten_fastpath_core::acceleration::accept::AcceptanceRecord,
+) -> molten_fastpath_core::acceleration::accept::PersistedAcceptance {
+    molten_fastpath_core::acceleration::accept::PersistedAcceptance {
+        record,
+        durability_ref: "claimed-before-write".to_owned(),
+    }
 }
 
 /// `record` as the durability port reports it written.

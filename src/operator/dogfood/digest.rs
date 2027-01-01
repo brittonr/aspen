@@ -40,7 +40,7 @@ fn sorted(value: &serde_json::Value) -> serde_json::Value {
     let mut work = Vec::with_capacity(16);
     work.push(SortStep::Visit(value));
     let mut built = Vec::with_capacity(16);
-    let mut entries: Vec<(String, serde_json::Value)> = Vec::with_capacity(16);
+    let mut entries: Vec<(&str, serde_json::Value)> = Vec::with_capacity(16);
     while let Some(step) = work.pop() {
         match step {
             SortStep::Visit(serde_json::Value::Object(object)) => {
@@ -63,16 +63,18 @@ fn sorted(value: &serde_json::Value) -> serde_json::Value {
             }
             SortStep::Entry(key) => {
                 let child = built.pop().unwrap_or(serde_json::Value::Null);
-                entries.push((key.to_owned(), child));
+                entries.push((key, child));
             }
-            SortStep::Object(count) => {
-                let start = entries.len().saturating_sub(count);
-                let map = entries.drain(start..).collect();
-                built.push(serde_json::Value::Object(map));
-            }
+            SortStep::Object(count) => built.push(build_json_object(&mut entries, count)),
         }
     }
     built.pop().unwrap_or_else(|| value.clone())
+}
+
+fn build_json_object(entries: &mut Vec<(&str, serde_json::Value)>, count: usize) -> serde_json::Value {
+    let start = entries.len().saturating_sub(count);
+    let map = entries.drain(start..).map(|(key, child)| (key.to_owned(), child)).collect();
+    serde_json::Value::Object(map)
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ pub fn evaluate_release_workflow_state(input: &ReleaseWorkflowStateInput<'_>) ->
     for stage in release_workflow_stage_results(input)? {
         if stage.is_complete {
             completed_stages.push_limited_value(
-                stage.name.to_string(),
+                stage.name,
                 RELEASE_WORKFLOW_STAGE_COUNT,
                 "release workflow completed stages",
             )?;
@@ -31,7 +31,7 @@ pub fn evaluate_release_workflow_state(input: &ReleaseWorkflowStateInput<'_>) ->
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     Ok(ReleaseWorkflowStateDecision {
         decision,
-        completed_stages,
+        completed_stages: completed_stages.into_iter().map(str::to_string).collect(),
         diagnostics,
     })
 }

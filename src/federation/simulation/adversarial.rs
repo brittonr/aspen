@@ -137,17 +137,20 @@ fn session_case(
         head_ref: original.plan.missing[0].head_ref.clone(),
         evidence_ref: record.verification().outcome_ref.clone(),
     };
-    if super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, stale_generation, now)
-        .err()
-        .as_deref()
-        != Some("Fence")
-        || super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, template.generation, late)
+    let is_fence_denied =
+        super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, stale_generation, now)
             .err()
             .as_deref()
-            != Some("Deadline")
-        || super::transition(&mut state, &unadmitted, template.generation, now).err().as_deref() != Some("Unadmitted")
-        || state.session.as_ref() != Some(&original)
-    {
+            == Some("Fence");
+    let is_deadline_denied =
+        super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, template.generation, late)
+            .err()
+            .as_deref()
+            == Some("Deadline");
+    let is_unadmitted_denied =
+        super::transition(&mut state, &unadmitted, template.generation, now).err().as_deref() == Some("Unadmitted");
+    let is_denials_ok = is_fence_denied && is_deadline_denied && is_unadmitted_denied;
+    if !is_denials_ok || state.session.as_ref() != Some(&original) {
         return Err(invalid());
     }
     let trace = super::replay(&mut (*template).clone(), vec![

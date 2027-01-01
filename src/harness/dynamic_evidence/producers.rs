@@ -174,11 +174,9 @@ fn judge_family_payload(
             stale_admission_denied,
             deterministic_continuation_verified,
         } => {
-            if !crate::live_reliability::profile::is_ref(pre_restart_admission_ref)
-                || pre_restart_admission_ref != restored_admission_ref
-                || !*stale_admission_denied
-                || !*deterministic_continuation_verified
-            {
+            let has_matching_ref = crate::live_reliability::profile::is_ref(pre_restart_admission_ref)
+                && pre_restart_admission_ref == restored_admission_ref;
+            if !has_matching_ref || !*stale_admission_denied || !*deterministic_continuation_verified {
                 return Err(super::issue::DynamicIssue::ContentMalformed);
             }
             Ok(())
@@ -201,12 +199,11 @@ fn judge_durability_or_uncertainty(payload: &FamilyEvidencePayload) -> Result<()
             committed_records_verified,
             independent_readback_host,
         } => {
-            if !crate::live_reliability::profile::is_ref(pre_restart_store_ref)
-                || !crate::live_reliability::profile::is_ref(post_restart_store_ref)
-                || pre_restart_store_ref != post_restart_store_ref
-                || *committed_records_verified == 0
-                || independent_readback_host.trim().is_empty()
-            {
+            let has_matching_refs = crate::live_reliability::profile::is_ref(pre_restart_store_ref)
+                && crate::live_reliability::profile::is_ref(post_restart_store_ref)
+                && pre_restart_store_ref == post_restart_store_ref;
+            let has_readback = *committed_records_verified > 0 && !independent_readback_host.trim().is_empty();
+            if !has_matching_refs || !has_readback {
                 return Err(super::issue::DynamicIssue::ContentMalformed);
             }
             Ok(())
@@ -217,11 +214,9 @@ fn judge_durability_or_uncertainty(payload: &FamilyEvidencePayload) -> Result<()
             classified_uncertain,
             silent_replays,
         } => {
-            if external_observer_host.trim().is_empty()
-                || !crate::live_reliability::profile::is_ref(effect_observed_ref)
-                || !*classified_uncertain
-                || *silent_replays != 0
-            {
+            let has_observer_ref = !external_observer_host.trim().is_empty()
+                && crate::live_reliability::profile::is_ref(effect_observed_ref);
+            if !has_observer_ref || !*classified_uncertain || *silent_replays != 0 {
                 return Err(super::issue::DynamicIssue::ContentMalformed);
             }
             Ok(())
@@ -254,12 +249,9 @@ fn judge_transport_payload(payload: &FamilyEvidencePayload) -> Result<(), super:
     if super::classes::is_rejected_simulated_backend(transport_path) {
         return Err(super::issue::DynamicIssue::SimulatedBackendDenied);
     }
-    if sender_endpoint == receiver_endpoint
-        || *authenticated_frames_verified == 0
-        || !*wrong_peer_denied
-        || !*stale_generation_denied
-        || !*clean_teardown_verified
-    {
+    let has_verified_frames = sender_endpoint != receiver_endpoint && *authenticated_frames_verified > 0;
+    let has_fencing_checks = *wrong_peer_denied && *stale_generation_denied && *clean_teardown_verified;
+    if !has_verified_frames || !has_fencing_checks {
         return Err(super::issue::DynamicIssue::ContentMalformed);
     }
     Ok(())

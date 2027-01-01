@@ -97,11 +97,10 @@ impl WorkloadExecutor for Driver<'_> {
         let Some(command) = self.input.steps.get(position) else {
             return Some(crate::fabric_simulation::OutcomeClass::Unsupported);
         };
-        if step.sequence != position as u64
-            || step.request_ref != command.request_ref
-            || step.class != crate::fabric::FabricPortClass::Consistency
-            || step.ordering_key.as_deref() != Some(crate::fabric_simulation::bounded_client::NATIVE_PROFILE)
-        {
+        let is_expected_request = step.sequence == position as u64 && step.request_ref == command.request_ref;
+        let is_expected_route = step.class == crate::fabric::FabricPortClass::Consistency
+            && step.ordering_key.as_deref() == Some(crate::fabric_simulation::bounded_client::NATIVE_PROFILE);
+        if !is_expected_request || !is_expected_route {
             self.failure = Some("executor request identity/order mismatch".to_string());
             return None;
         }

@@ -42,7 +42,13 @@ fn prepare(
         match classify(request, store, intent, &evidence)? {
             PublicationDecision::ReusePublication => {}
             PublicationDecision::RepairQueueReceipt => needs_queue_observation = true,
-            _ => {
+            PublicationDecision::CheckDedup
+            | PublicationDecision::PublishFresh
+            | PublicationDecision::RecoverPublication
+            | PublicationDecision::CompletedDispatch
+            | PublicationDecision::Conflict
+            | PublicationDecision::OutcomeUnknown
+            | PublicationDecision::Rejected => {
                 return Err(crate::failures::Failure::invalid_harness(
                     "ingress publication is unresolved; dispatch is blocked",
                 ));

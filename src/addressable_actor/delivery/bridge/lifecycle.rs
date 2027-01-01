@@ -109,17 +109,17 @@ impl<C: TimerClockAdapter> Bridge<C> {
             return Ok(false);
         };
         let item = &ready.item;
-        if rows.next().is_some()
-            || key != item_ref
-            || item.item_ref != *item_ref
-            || item.content_ref != *content_ref
-            || item.metadata_ref != *metadata_ref
-            || item.metadata_bytes != *metadata_bytes
-            || item.policy_ref != self.manifest.policy_ref
-            || state.policy_ref != self.manifest.policy_ref
-            || state.service_generation != request.service_generation
-            || state.consistency_epoch != request.consistency_epoch
-        {
+        let is_item_match = rows.next().is_none() && key == item_ref && item.item_ref == *item_ref;
+        let is_content_match = item.content_ref == *content_ref
+            && item.metadata_ref == *metadata_ref
+            && item.metadata_bytes == *metadata_bytes;
+        let is_policy_match =
+            item.policy_ref == self.manifest.policy_ref && state.policy_ref == self.manifest.policy_ref;
+        let is_fence_match = state.service_generation == request.service_generation
+            && state.consistency_epoch == request.consistency_epoch;
+        let is_payload_match = is_item_match && is_content_match;
+        let is_context_match = is_policy_match && is_fence_match;
+        if !is_payload_match || !is_context_match {
             return Err(invalid("retained counter delivery differs from the exact queued request"));
         }
         Ok(true)

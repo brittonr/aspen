@@ -105,16 +105,18 @@ impl Streak {
     /// The streak after an agreed round at `at_ns`: continued under the same term and leader, and
     /// restarted by any change of either.
     pub fn extend(previous: Option<Self>, agreed: Agreed, at_ns: u64) -> Self {
-        match previous {
-            Some(streak) if streak.agreed == agreed => Self {
+        if let Some(streak) = previous
+            && streak.agreed == agreed
+        {
+            return Self {
                 count: streak.count.saturating_add(1),
                 ..streak
-            },
-            _ => Self {
-                agreed,
-                since_ns: at_ns,
-                count: 1,
-            },
+            };
+        }
+        Self {
+            agreed,
+            since_ns: at_ns,
+            count: 1,
         }
     }
 

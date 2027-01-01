@@ -56,7 +56,7 @@ pub fn references_in_text(text: &str) -> Vec<String> {
     const PREFIX: &str = "blake3:";
     const HEX_LENGTH: usize = 64;
     let bytes = text.as_bytes();
-    let mut references: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut references: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     let mut index = 0usize;
     while index.saturating_add(PREFIX.len()).saturating_add(HEX_LENGTH) <= bytes.len() {
         if bytes[index..].starts_with(PREFIX.as_bytes()) {
@@ -65,14 +65,14 @@ pub fn references_in_text(text: &str) -> Vec<String> {
             if candidate.iter().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
                 // The matched prefix and hexadecimal suffix are ASCII, so both
                 // offsets are UTF-8 boundaries even after non-ASCII text.
-                references.insert(text[index..start.saturating_add(HEX_LENGTH)].to_string());
+                references.insert(&text[index..start.saturating_add(HEX_LENGTH)]);
                 index = start.saturating_add(HEX_LENGTH);
                 continue;
             }
         }
         index = index.saturating_add(1);
     }
-    references.into_iter().collect()
+    references.into_iter().map(str::to_string).collect()
 }
 
 /// Inventory content-bearing fields, not the envelope's schema/identity hashes.

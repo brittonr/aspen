@@ -160,11 +160,11 @@ impl Commit {
                 .instance()
                 .lock()
                 .map_err(|_| super::invalid("native actor instance lock poisoned"))?;
-            if instance.instance_id != self.instance_id
-                || instance.manifest_ref != host.manifest().manifest_ref()
-                || instance.lifecycle.generation.get() != generation
-                || host.state().generation.get() != generation
-            {
+            let is_identity_match =
+                instance.instance_id == self.instance_id && instance.manifest_ref == host.manifest().manifest_ref();
+            let is_generation_match =
+                instance.lifecycle.generation.get() == generation && host.state().generation.get() == generation;
+            if !is_identity_match || !is_generation_match {
                 return Err(super::invalid("native actor semantic commit belongs to another admitted instance"));
             }
         }
@@ -187,12 +187,12 @@ impl Commit {
         content_ref: &str,
         generation: u64,
     ) -> crate::failures::Result<()> {
-        if record.instance_id != self.instance_id
-            || record.lifecycle.generation.get() != generation
-            || self.generation != generation
-            || record.state_ref.as_deref() != Some(self.state.value_ref.as_str())
-            || self.content_ref != content_ref
-        {
+        let is_instance_match = record.instance_id == self.instance_id
+            && record.lifecycle.generation.get() == generation
+            && self.generation == generation;
+        let is_state_match =
+            record.state_ref.as_deref() == Some(self.state.value_ref.as_str()) && self.content_ref == content_ref;
+        if !is_instance_match || !is_state_match {
             return Err(super::invalid(
                 "native actor semantic completion does not match exact instance, generation and state",
             ));
@@ -229,7 +229,9 @@ impl Commit {
             publication_completed(record, &state_publication_ref, &callback_operation_ref, generation);
         let is_receipt_published =
             publication_completed(record, &receipt_publication_ref, &self.ingress_request_ref, generation);
-        if !is_ingress_completed || !is_callback_completed || !is_state_published || !is_receipt_published {
+        let is_execution_completed = is_ingress_completed && is_callback_completed;
+        let is_publication_completed = is_state_published && is_receipt_published;
+        if !is_execution_completed || !is_publication_completed {
             return Err(super::invalid(
                 "native actor completion lacks exact original ingress, callback, state or receipt publication",
             ));

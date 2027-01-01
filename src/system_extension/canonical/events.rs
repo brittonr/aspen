@@ -36,19 +36,16 @@ impl super::CallbackReceipt {
         use preserves::ValueImpl as _;
         const FIELDS: usize = 16;
         let fields = self.value.collect_simple_record("system-extension-callback-receipt-v1", Some(FIELDS))?;
-        let mut diagnostic = None;
-        for field in fields.iter() {
-            let Some(record) = field.collect_simple_record("diagnostic", Some(1)) else {
-                continue;
-            };
-            let Some(value) = record.iter().next() else {
-                continue;
-            };
-            if let Some(some) = value.collect_simple_record("some", Some(1)) {
-                diagnostic = some.iter().next().and_then(|item| item.as_string().map(|text| text.to_string()));
-            }
-            break;
-        }
-        diagnostic
+        fields.iter().find_map(|field| diagnostic_field_value(&field))?
     }
+}
+
+fn diagnostic_field_value(field: &preserves::Value<preserves::IOValue>) -> Option<Option<String>> {
+    use preserves::ValueImpl as _;
+    let record = field.collect_simple_record("diagnostic", Some(1))?;
+    let value = record.iter().next()?;
+    let diagnostic = value
+        .collect_simple_record("some", Some(1))
+        .and_then(|some| some.iter().next().and_then(|item| item.as_string().map(|text| text.to_string())));
+    Some(diagnostic)
 }

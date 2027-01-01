@@ -100,12 +100,10 @@ fn finish(
         _ => return Err(super::invalid("unknown boundary fault")),
     };
     let session = super::setup::exchange::wait(exchange, "receiver-session.preserves")?;
-    if observed.class != expected
-        || observed.wire_ref != wire_ref
-        || observed.generation != 1
-        || observed.process_id != receiver_process
-        || session.as_string().as_deref() != Some(observed.session_ref.as_str())
-    {
+    let is_wire_mismatch = observed.class != expected || observed.wire_ref != wire_ref || observed.generation != 1;
+    let is_process_mismatch = observed.process_id != receiver_process
+        || session.as_string().as_deref() != Some(observed.session_ref.as_str());
+    if is_wire_mismatch || is_process_mismatch {
         return Err(super::invalid(
             "actual boundary rejection does not match transmitted wire, receiver session and process",
         ));

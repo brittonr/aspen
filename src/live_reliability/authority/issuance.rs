@@ -112,25 +112,9 @@ pub(super) fn verify(
     let p = &policy.policy;
     let g = &signed.grant;
     super::canonical::verify("operator-grant", g, issuer, &signed.signature)?;
-    if p.schema != "molten.coordination-policy.v1"
-        || g.schema != "molten.coordination-grant.v1"
-        || p.operator_public_key != issuer
-        || p.generation == 0
-        || g.generation == 0
-        || g.policy_generation != p.generation
-        || now < p.not_before_ms
-        || now >= p.expires_at_ms
-        || now < g.not_before_ms
-        || now >= g.expires_at_ms
-        || g.not_before_ms < p.not_before_ms
-        || g.expires_at_ms > p.expires_at_ms
-        || g.expires_at_ms <= g.not_before_ms
-        || g.expires_at_ms.saturating_sub(g.not_before_ms) > p.max_grant_lifetime_ms
-        || !p.allowed_nodes.contains(&g.node_id)
-        || !p.allowed_groups.contains(&g.group_ref)
-        || !p.allowed_source_bindings.contains(&g.source_binding_ref)
-        || g.allowed_operations.is_empty()
-        || !g.allowed_operations.is_subset(&p.allowed_operations)
+    if !policy_grant_header_valid(p, g, issuer)
+        || !policy_grant_window_valid(p, g, now)
+        || !policy_grant_scope_valid(p, g)
     {
         return Err(super::denied("coordination grant outside current operator policy"));
     }
@@ -141,6 +125,31 @@ pub(super) fn verify(
         policy_ref: super::canonical::identity("operator-policy", p)?,
         operator_public_key: issuer.to_owned(),
     })
+}
+
+fn policy_grant_header_valid(p: &Policy, g: &Grant, issuer: &str) -> bool {
+    let is_schemas_ok = p.schema == "molten.coordination-policy.v1"
+        && g.schema == "molten.coordination-grant.v1"
+        && p.operator_public_key == issuer;
+    let is_generations_ok = p.generation != 0 && g.generation != 0 && g.policy_generation == p.generation;
+    is_schemas_ok && is_generations_ok
+}
+
+fn policy_grant_window_valid(p: &Policy, g: &Grant, now: u64) -> bool {
+    let is_policy_live = now >= p.not_before_ms && now < p.expires_at_ms;
+    let is_grant_live = now >= g.not_before_ms && now < g.expires_at_ms;
+    let is_bounded_by_policy = g.not_before_ms >= p.not_before_ms && g.expires_at_ms <= p.expires_at_ms;
+    let is_lifetime_ok =
+        g.expires_at_ms > g.not_before_ms && g.expires_at_ms.saturating_sub(g.not_before_ms) <= p.max_grant_lifetime_ms;
+    is_policy_live && is_grant_live && is_bounded_by_policy && is_lifetime_ok
+}
+
+fn policy_grant_scope_valid(p: &Policy, g: &Grant) -> bool {
+    let is_targets_allowed = p.allowed_nodes.contains(&g.node_id)
+        && p.allowed_groups.contains(&g.group_ref)
+        && p.allowed_source_bindings.contains(&g.source_binding_ref);
+    let is_ops_allowed = !g.allowed_operations.is_empty() && g.allowed_operations.is_subset(&p.allowed_operations);
+    is_targets_allowed && is_ops_allowed
 }
 
 fn validate_identity(g: &Grant, issuer: &str) -> crate::failures::Result<()> {

@@ -171,7 +171,7 @@ impl FastPathTransport for IrohFastPath {
         };
         match super::decode_frame(&received.payload) {
             Ok(frame) if frame.from == received.peer_id => Ok(Some(frame)),
-            _ => {
+            Ok(_) | Err(_) => {
                 self.undecodable = self.undecodable.saturating_add(1);
                 Ok(None)
             }

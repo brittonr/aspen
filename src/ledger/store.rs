@@ -164,18 +164,17 @@ pub fn list_artifacts(root: &std::path::Path) -> crate::failures::Result<Vec<Ent
             continue;
         };
         let value = read_artifact(root, &artifact_ref)?;
-        push_bounded(
-            &mut entries,
-            Entry {
-                artifact_ref,
-                artifact_kind: artifact_kind(&value).to_string(),
-            },
-            MAX_SCAN_ENTRIES,
-            "ledger artifact entries",
-        )?;
+        push_bounded(&mut entries, ledger_entry(artifact_ref, &value), MAX_SCAN_ENTRIES, "ledger artifact entries")?;
     }
     entries.sort_by(|left, right| left.artifact_ref.cmp(&right.artifact_ref));
     Ok(entries)
+}
+
+fn ledger_entry(artifact_ref: String, value: &preserves::IOValue) -> Entry {
+    Entry {
+        artifact_ref,
+        artifact_kind: artifact_kind(value).to_string(),
+    }
 }
 
 pub fn pin_artifact(root: &std::path::Path, artifact_ref: &str) -> crate::failures::Result<()> {

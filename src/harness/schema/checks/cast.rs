@@ -217,12 +217,12 @@ pub(in super::super) fn infer_actor_registry(
     let mut ids = std::collections::BTreeSet::new();
     for step in steps {
         for actor in actor_ids_for_step(step) {
-            ids.insert(actor.to_owned());
+            ids.insert(actor);
         }
     }
     ids.into_iter()
         .map(|id| super::super::model::ActorDecl {
-            id,
+            id: id.to_owned(),
             kind: super::super::model::ActorKind::Native,
             executor: None,
         })

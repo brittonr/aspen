@@ -30,17 +30,18 @@ pub(super) fn read_bytes32(bytes: &[u8], offset: usize, field: &str) -> crate::f
 }
 
 pub(super) fn validate_bundle_filename(filename: &str) -> crate::failures::Result<()> {
-    if filename.is_empty()
-        || filename.len() > super::types::MAX_BUNDLE_FILENAME_BYTES
-        || filename.trim() != filename
-        || filename.contains('\0')
-        || filename.contains('/')
-        || filename.contains('\\')
-        || filename.contains("..")
-        || filename.starts_with('.')
-        || !filename.ends_with(".npkg")
-        || filename.len() <= ".npkg".len()
-    {
+    let is_bounded = !filename.is_empty()
+        && filename.len() <= super::types::MAX_BUNDLE_FILENAME_BYTES
+        && filename.trim() == filename;
+    let has_forbidden_chars = filename.contains('\0') || filename.contains('/') || filename.contains('\\');
+    let has_traversal = filename.contains("..") || filename.starts_with('.');
+    let has_npkg_stem = filename.ends_with(".npkg") && filename.len() > ".npkg".len();
+    if !is_bounded || has_forbidden_chars {
+        return Err(super::super::invalid(format!(
+            "fleet-tcb-pins.json bundle filename '{filename}' must be a traversal-free .npkg leaf name"
+        )));
+    }
+    if has_traversal || !has_npkg_stem {
         return Err(super::super::invalid(format!(
             "fleet-tcb-pins.json bundle filename '{filename}' must be a traversal-free .npkg leaf name"
         )));
@@ -60,7 +61,9 @@ pub(super) fn validate_non_dev_lms_pubkey_blake3(value: &str, field: &str) -> cr
     let decoded = decode_lower_hex::<32>(value, field)?;
     let empty_hash = *blake3::hash(b"").as_bytes();
     let dev_hash = *blake3::hash(b"dev").as_bytes();
-    if decoded == [0u8; 32] || decoded == [0xffu8; 32] || decoded == empty_hash || decoded == dev_hash {
+    let is_trivial = decoded == [0u8; 32] || decoded == [0xffu8; 32];
+    let is_placeholder = decoded == empty_hash || decoded == dev_hash;
+    if is_trivial || is_placeholder {
         return Err(super::super::invalid(format!(
             "mantle source trust {field} must be a non-dev, non-placeholder LMS public key BLAKE3 digest"
         )));
@@ -78,7 +81,9 @@ pub(super) fn decode_ed25519_verifying_key(
 }
 
 pub(super) fn validate_host(host: &str) -> crate::failures::Result<()> {
-    if host.is_empty() || host.len() > super::types::MAX_HOST_BYTES || host.contains('\0') || host.trim() != host {
+    let is_bounded = !host.is_empty() && host.len() <= super::types::MAX_HOST_BYTES;
+    let is_clean = !host.contains('\0') && host.trim() == host;
+    if !is_bounded || !is_clean {
         return Err(super::super::invalid(
             "mantle source trust host must be a non-empty bounded string without NUL bytes",
         ));
@@ -107,7 +112,9 @@ pub(super) fn validate_clean_absolute_file_path(path: &std::path::Path, field: &
 }
 
 pub(super) fn validate_absolute_clean_path(raw: &str, field: &str) -> crate::failures::Result<()> {
-    if raw.is_empty() || !raw.starts_with('/') || raw.contains('\0') || raw.ends_with('/') {
+    let is_rooted = !raw.is_empty() && raw.starts_with('/');
+    let is_clean = !raw.contains('\0') && !raw.ends_with('/');
+    if !is_rooted || !is_clean {
         return Err(super::super::invalid(format!("mantle source trust {field} must be a canonical absolute path")));
     }
     for segment in raw.split('/').skip(1) {

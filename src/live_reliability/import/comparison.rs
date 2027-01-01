@@ -78,12 +78,10 @@ pub fn compare(profiles: &[ProfileEvidence]) -> Result<Report, Issue> {
         if profile.corpus_ref != profiles[0].corpus_ref || profile.invariant_ref != profiles[0].invariant_ref {
             return Err(Issue::Corpus);
         }
-        if profile.fault_mechanism.is_empty()
-            || profile.fault_mechanism.len() > 256
-            || profile.time_source.is_empty()
-            || profile.time_source.len() > 256
-            || !matches!(profile.verdict.as_str(), "valid" | "invalid" | "unknown")
-        {
+        let is_invalid_mechanism = profile.fault_mechanism.is_empty() || profile.fault_mechanism.len() > 256;
+        let is_invalid_time_source = profile.time_source.is_empty() || profile.time_source.len() > 256;
+        let is_invalid_verdict = !matches!(profile.verdict.as_str(), "valid" | "invalid" | "unknown");
+        if is_invalid_mechanism || is_invalid_time_source || is_invalid_verdict {
             return Err(Issue::Scope);
         }
         if profile.non_claims != required {

@@ -176,7 +176,9 @@ impl ErasureBarrierCoordinator {
 }
 
 fn validate_scope_id(scope_id: &str) -> crate::failures::Result<()> {
-    if scope_id.trim().is_empty() || scope_id.len() > 256 || scope_id.contains('\n') || scope_id.contains('\0') {
+    let is_invalid_len = scope_id.trim().is_empty() || scope_id.len() > 256;
+    let has_control = scope_id.contains('\n') || scope_id.contains('\0');
+    if is_invalid_len || has_control {
         return Err(crate::failures::Failure::invalid_harness(
             "erasure barrier scope_id must be 1..=256 single-line chars",
         ));

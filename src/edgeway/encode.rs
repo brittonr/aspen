@@ -8,6 +8,7 @@ pub fn decide_index(input: &IndexInput) -> Result<IndexDecision> {
     validate_count(input.members.len(), MAX_MEMBERS, "gateway index member")?;
     let hidden = input.visibility.hidden_refs.iter().collect::<Set<_>>();
     let entry_capacity = input.members.len().min(MAX_MEMBERS);
+    let redacted_name = "redacted".to_string();
     let mut entries = Vec::with_capacity(entry_capacity);
     for member in &input.members {
         validate_member(member, &mut diagnostics)?;
@@ -18,23 +19,23 @@ pub fn decide_index(input: &IndexInput) -> Result<IndexDecision> {
         let should_redact = member.sensitive
             && (input.visibility.profile == PUBLIC_PROFILE || input.visibility.profile == DIAGNOSTIC_PROFILE)
             && !input.visibility.allow_sensitive_names;
-        if should_redact {
-            entries.push(IndexEntry {
-                name: "redacted".to_string(),
+        entries.push(if should_redact {
+            IndexEntry {
+                name: redacted_name.clone(),
                 object_ref: None,
                 size: None,
                 mime_hint: None,
                 redacted: true,
-            });
+            }
         } else {
-            entries.push(IndexEntry {
+            IndexEntry {
                 name: member.name.clone(),
                 object_ref: Some(member.object_ref.clone()),
                 size: Some(member.size),
                 mime_hint: member.mime_hint.clone(),
                 redacted: false,
-            });
-        }
+            }
+        });
     }
     let decision = if diagnostics.iter().any(|diagnostic| diagnostic.contains("invalid")) {
         "deny"

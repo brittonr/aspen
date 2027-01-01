@@ -69,12 +69,12 @@ fn verified_artifact(
     input: &Input<'_>,
     quarantine: &crate::blocks::CapabilityChunkRoot,
 ) -> crate::failures::Result<preserves::IOValue> {
-    if input.dag.receipt.decision != molten_core::dag_sync::DagSyncDecision::Complete
+    let is_plan_mismatch = input.dag.receipt.decision != molten_core::dag_sync::DagSyncDecision::Complete
         || input.dag.plan.generation != input.generation
-        || input.dag.plan.epoch_ref.as_str() != input.session.session_ref
-        || !input.dag.progress.verified.iter().any(|object| object.as_str() == input.head_ref)
-        || !input.session.plan.missing.iter().any(|entry| entry.head_ref == input.head_ref)
-    {
+        || input.dag.plan.epoch_ref.as_str() != input.session.session_ref;
+    let is_head_unplanned = !input.dag.progress.verified.iter().any(|object| object.as_str() == input.head_ref)
+        || !input.session.plan.missing.iter().any(|entry| entry.head_ref == input.head_ref);
+    if is_plan_mismatch || is_head_unplanned {
         return Err(invalid("federation import requires a complete correlated receiver DAG plan"));
     }
     let selected = input
@@ -164,12 +164,11 @@ fn run_gates(
     let mut refs = Vec::with_capacity(GATES.len());
     for gate in GATES {
         let observation = port.admit(gate, subject)?;
-        if !observation.admitted
-            || observation.gate != gate
-            || observation.session_ref != subject.session_ref
+        let is_gate_denied = !observation.admitted || observation.gate != gate;
+        let is_context_drifted = observation.session_ref != subject.session_ref
             || observation.generation != subject.generation
-            || observation.head_ref != subject.head_ref
-        {
+            || observation.head_ref != subject.head_ref;
+        if is_gate_denied || is_context_drifted {
             return Err(invalid("local federation admission gate denied or context drifted"));
         }
         crate::codec::validate_content_ref(&observation.evidence_ref)?;

@@ -81,12 +81,10 @@ pub(super) fn prepare(args: &super::Arguments) -> molten::failures::Result<Prepa
 }
 
 fn create_root(args: &super::Arguments) -> molten::failures::Result<molten::node_state::DirectoryRoot> {
-    if !args.output_parent.is_absolute()
-        || args.name.is_empty()
-        || args.name.len() > 96
-        || matches!(args.name.as_str(), "." | "..")
-        || !args.name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'))
-    {
+    let has_valid_name_len = !args.name.is_empty() && args.name.len() <= 96;
+    let has_safe_name = !matches!(args.name.as_str(), "." | "..")
+        && args.name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'));
+    if !args.output_parent.is_absolute() || !has_valid_name_len || !has_safe_name {
         return Err(super::invalid("output requires an absolute existing parent and one bounded owned name"));
     }
     molten::node_state::DirectoryRoot::open_existing(&args.output_parent)?;
@@ -207,7 +205,10 @@ fn publish_elf(
 }
 
 fn elf(root: &molten::node_state::DirectoryRoot, bytes: &[u8]) -> molten::failures::Result<(String, String)> {
-    if bytes.len() < 20 || &bytes[..4] != b"\x7fELF" || bytes[4] != 2 || bytes[5] != 1 {
+    if bytes.len() < 20 || &bytes[..4] != b"\x7fELF" {
+        return Err(super::invalid("experimental callback cohort requires an actual ELF64 little-endian artifact"));
+    }
+    if bytes[4] != 2 || bytes[5] != 1 {
         return Err(super::invalid("experimental callback cohort requires an actual ELF64 little-endian artifact"));
     }
     let machine = u16::from_le_bytes([bytes[18], bytes[19]]);

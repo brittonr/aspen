@@ -87,11 +87,10 @@ pub fn verify_decisions(
     credential: &HolderCredential<'_>,
     services: &basalt::ucan_enforcement::UcanEnforcementBoundaries<'_>,
 ) -> crate::failures::Result<Vec<AuthorityDecision>> {
-    if input.policies.is_empty()
-        || input.policies.len() > 6
-        || credential.token.len() > 65536
-        || subject_ref(credential.issuer, credential.holder)? != *input.subject
-    {
+    let is_invalid_policy_count = input.policies.is_empty() || input.policies.len() > 6;
+    let is_invalid_credential =
+        credential.token.len() > 65536 || subject_ref(credential.issuer, credential.holder)? != *input.subject;
+    if is_invalid_policy_count || is_invalid_credential {
         return Err(denied(Denial::Authority));
     }
     let verified = basalt::ucan::verify_compact_token_str_with_resolvers_and_revocations(

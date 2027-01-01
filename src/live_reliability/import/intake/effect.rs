@@ -38,14 +38,13 @@ pub(super) fn observe(
     let selected = select(input.policy, fault)?;
     let bytes = input.effects.get(&fault.fault_id).ok_or(super::Issue::FaultCount)?;
     let record: super::rail::Effect = super::parse(bytes)?;
-    if record.schema != "onixos.live-fault-effect.v1"
+    let is_identity_mismatch = record.schema != "onixos.live-fault-effect.v1"
         || record.run_id != input.rail.authority.run_scope_id
-        || record.fault_id != fault.fault_id
-        || record.class != selected.class
+        || record.fault_id != fault.fault_id;
+    let is_target_mismatch = record.class != selected.class
         || record.mechanism != selected.mechanism
-        || record.target_node != fault.target_node
-        || !record.is_observed_and_healed(input.targets)
-    {
+        || record.target_node != fault.target_node;
+    if is_identity_mismatch || is_target_mismatch || !record.is_observed_and_healed(input.targets) {
         return Err(super::Issue::EffectRecord);
     }
     if record.hold_ms != selected.hold_ms || fault.hold_ms != selected.hold_ms {

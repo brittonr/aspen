@@ -70,11 +70,9 @@ pub fn validate_report_value(report_value: &PreservesValue) -> Result<ReportVali
     if usage.report_bytes != report_bytes {
         return Err(MoltenError::invalid_harness("budget report byte usage does not match canonical report bytes"));
     }
-    if usage.steps > limits.max_steps
-        || usage.effects > limits.max_effects
-        || usage.events > limits.max_events
-        || usage.report_bytes > limits.max_report_bytes
-    {
+    let is_work_over_limit = usage.steps > limits.max_steps || usage.effects > limits.max_effects;
+    let is_output_over_limit = usage.events > limits.max_events || usage.report_bytes > limits.max_report_bytes;
+    if is_work_over_limit || is_output_over_limit {
         return Err(MoltenError::invalid_harness("budget usage exceeds declared limits"));
     }
     Ok(ReportValidation {

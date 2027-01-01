@@ -65,9 +65,10 @@ fn delayed_delivery(
     variant: ScenarioVariant,
 ) -> Result<ScenarioFacts, crate::failures::Failure> {
     let stateful = running_state()?;
-    let after = match variant {
-        ScenarioVariant::FencingRemoved => stateful.clone(),
-        _ => restart(&stateful)?,
+    let after = if variant == ScenarioVariant::FencingRemoved {
+        stateful.clone()
+    } else {
+        restart(&stateful)?
     };
     let delivery = FacadeTimerDelivery {
         timer_ref: "timer-pre-restart".to_string(),
@@ -177,12 +178,12 @@ fn restart_storm(
 ) -> Result<ScenarioFacts, crate::failures::Failure> {
     let mut history: Vec<RecoveryAttempt> = Vec::with_capacity(RESTART_HISTORY_CAPACITY);
     let mut is_terminated = false;
+    let exit = RecoveryExit {
+        member_id: STATEFUL_SERVICE_ID.to_string(),
+        was_successful: false,
+        failure: Some(FailureClass::Retryable),
+    };
     for tick in [10_u64, 20, 30, 40, 50] {
-        let exit = RecoveryExit {
-            member_id: STATEFUL_SERVICE_ID.to_string(),
-            was_successful: false,
-            failure: Some(FailureClass::Retryable),
-        };
         let plan = plan_recovery(&RecoveryPlanInput {
             group: &definitions.group,
             exit: &exit,
@@ -194,10 +195,7 @@ fn restart_storm(
             is_terminated = true;
             break;
         }
-        history.push(RecoveryAttempt {
-            member_id: STATEFUL_SERVICE_ID.to_string(),
-            observed_at_tick: tick,
-        });
+        history.push(stateful_recovery_attempt(tick));
         if variant == ScenarioVariant::GroupBudgetReset {
             history.clear();
         }
@@ -205,4 +203,11 @@ fn restart_storm(
     let mut facts = ScenarioFacts::empty();
     facts.storm_terminated = is_terminated;
     Ok(facts)
+}
+
+fn stateful_recovery_attempt(observed_at_tick: u64) -> RecoveryAttempt {
+    RecoveryAttempt {
+        member_id: STATEFUL_SERVICE_ID.to_string(),
+        observed_at_tick,
+    }
 }

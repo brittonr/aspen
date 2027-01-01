@@ -149,7 +149,7 @@ pub(super) fn strictly_ordered<T: Ord>(
         match previous.as_ref().map(|last| last.cmp(&key)) {
             Some(core::cmp::Ordering::Equal) => return Err(duplicate),
             Some(core::cmp::Ordering::Greater) => return Err(super::DynamicIssue::Order),
-            _ => previous = Some(key),
+            Some(core::cmp::Ordering::Less) | None => previous = Some(key),
         }
     }
     Ok(())

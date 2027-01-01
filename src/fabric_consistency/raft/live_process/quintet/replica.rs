@@ -186,7 +186,8 @@ async fn rejoin(
         let is_all_reconciled =
             VOTERS.iter().all(|voter| run_directory.join(format!("{voter}-reconciled.preserves")).is_file());
         let is_campaign_due = campaign_step.is_none_or(|started| step >= started + CAMPAIGN_RETRY_STEPS);
-        if is_leader && is_all_reconciled && node.service.state().role != ReplicaRole::Leader && is_campaign_due {
+        let should_campaign = is_leader && is_all_reconciled && node.service.state().role != ReplicaRole::Leader;
+        if should_campaign && is_campaign_due {
             campaign(node).await?;
             campaign_step = Some(step);
         }

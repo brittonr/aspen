@@ -53,7 +53,10 @@ pub(super) fn local_recovery(
     if canonical::required_string(&fields[0], "reopen input")? != input_ref
         || canonical::required_string(&fields[1], "reopen participant")? != participant
         || canonical::required_string(&fields[4], "reopen owner")? != reference
-        || observed.node_id != participant
+    {
+        return Err(crate::failures::Failure::invalid_harness("reopen receipt lineage mismatch"));
+    }
+    if observed.node_id != participant
         || canonical::required_string(&fields[9], "recovery lineage")? != observed.recovery_ref
     {
         return Err(crate::failures::Failure::invalid_harness("reopen receipt lineage mismatch"));
@@ -126,9 +129,10 @@ pub(super) fn terminal_health(
     let owner = read_value(&directory.join(format!("{participant}-client-terminal-owner.preserves")))?;
     let mut expected = terminal.clone();
     expected.clean_shutdown = false;
-    if parse(&owner)? != expected
-        || canonical::required_string(&fields[0], "terminal input")? != input_ref
-        || canonical::required_string(&fields[1], "terminal participant")? != participant
+    if parse(&owner)? != expected || canonical::required_string(&fields[0], "terminal input")? != input_ref {
+        return Err(crate::failures::Failure::invalid_harness("terminal health receipt mismatch"));
+    }
+    if canonical::required_string(&fields[1], "terminal participant")? != participant
         || canonical::required_string(&fields[4], "terminal owner")? != crate::codec::canonical_hash(&owner)?
     {
         return Err(crate::failures::Failure::invalid_harness("terminal health receipt mismatch"));
@@ -158,11 +162,11 @@ pub(super) fn validate_owner_cohort(
     if records.len() == HARNESS_VOTERS {
         let leader = &records[0].1;
         for (_participant, owner) in &records[1..] {
-            if owner.membership_ref != leader.membership_ref
-                || owner.config_epoch != leader.config_epoch
-                || owner.commit_index != leader.commit_index
-                || owner.last_applied != leader.last_applied
-            {
+            let is_membership_bound =
+                owner.membership_ref == leader.membership_ref && owner.config_epoch == leader.config_epoch;
+            let is_commit_bound =
+                owner.commit_index == leader.commit_index && owner.last_applied == leader.last_applied;
+            if !is_membership_bound || !is_commit_bound {
                 return Err(crate::failures::Failure::invalid_harness("cohort committed boundary mismatch"));
             }
         }

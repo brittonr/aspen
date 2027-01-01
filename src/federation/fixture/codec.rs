@@ -118,11 +118,13 @@ fn signature_for(payload: &IoValue, signer: &str, purpose: &str, trust_root: &st
 }
 
 pub(super) fn validate_resource(resource: &Resource) -> Result<()> {
-    if resource.resource_type.trim().is_empty()
-        || resource.schema.trim().is_empty()
-        || resource.transport.trim().is_empty()
-        || resource.source_peer.trim().is_empty()
-    {
+    let required = [
+        &resource.resource_type,
+        &resource.schema,
+        &resource.transport,
+        &resource.source_peer,
+    ];
+    if required.iter().any(|field| field.trim().is_empty()) {
         return Err(MoltenError::invalid_harness("federated resource fields must not be empty"));
     }
     require_ref(&resource.resource_ref, "federated resource ref")

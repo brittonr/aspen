@@ -50,18 +50,7 @@ impl Manifest {
 
 // r[impl molten.federated_pull_runtime.manifest]
 pub fn admit_manifest(input: ManifestInput) -> crate::failures::Result<Manifest> {
-    if input.generation == 0
-        || input.peers.len() > molten_core::federation::MAX_FEDERATION_PEERS
-        || input.bounds.inventory_entries == 0
-        || input.bounds.inventory_entries > molten_core::federation::MAX_FEDERATION_ENTRIES
-        || input.bounds.retained_status == 0
-        || input.bounds.retained_status > molten_core::federation::MAX_FEDERATION_ENTRIES
-        || input.bounds.concurrent_sessions == 0
-        || input.bounds.concurrent_sessions > molten_core::federation::MAX_FEDERATION_PEERS
-        || input.bounds.freshness == 0
-        || input.bounds.query_interval == 0
-        || input.bounds.session_ticks == 0
-    {
+    if !manifest_bounds_valid(&input) {
         return Err(invalid("federation manifest has invalid generation or bounds"));
     }
     validate_bindings(&input)?;
@@ -226,4 +215,16 @@ pub fn peer_configuration_ref(peers: &[molten_core::federation::PeerHint]) -> cr
 
 pub fn rate_profile_ref(bounds: &molten_core::federation::PullBounds) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&bounds_value(bounds))
+}
+
+fn manifest_bounds_valid(input: &ManifestInput) -> bool {
+    let is_basic_ok = input.generation != 0 && input.peers.len() <= molten_core::federation::MAX_FEDERATION_PEERS;
+    let is_inventory_ok = (1..=molten_core::federation::MAX_FEDERATION_ENTRIES)
+        .contains(&input.bounds.inventory_entries)
+        && (1..=molten_core::federation::MAX_FEDERATION_ENTRIES).contains(&input.bounds.retained_status);
+    let is_sessions_ok =
+        (1..=molten_core::federation::MAX_FEDERATION_PEERS).contains(&input.bounds.concurrent_sessions);
+    let is_timing_ok =
+        input.bounds.freshness != 0 && input.bounds.query_interval != 0 && input.bounds.session_ticks != 0;
+    is_basic_ok && is_inventory_ok && is_sessions_ok && is_timing_ok
 }

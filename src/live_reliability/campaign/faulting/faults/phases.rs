@@ -13,12 +13,7 @@ pub fn observe(
 ) -> bool {
     for (host, state) in selected.targets.iter().zip(states.iter_mut()) {
         match selected.class {
-            "network_partition" => {
-                let listing = session.run(host, &super::super::super::actions::Action::PartitionCounters);
-                state.dropped = super::super::super::actions::dropped(listing.text());
-                state.ruleset = listing.is_success().then(|| listing.text().to_owned());
-                state.control_probe_ok = super::super::super::workload::probe_view(session, &host.endpoint).is_some();
-            }
+            "network_partition" => observe_partition_target(session, host, state),
             "vm_reboot" | "vm_power_loss" => {
                 let before = state.before_boot_id.clone();
                 let is_down = session.wait_until(bound_ms, |session| {
@@ -133,6 +128,17 @@ pub fn effect_record(
         record["sides"] = sides.clone();
     }
     record
+}
+
+fn observe_partition_target(
+    session: &super::super::super::effects::Session<'_>,
+    host: &super::super::super::config::Host,
+    state: &mut super::NodeState,
+) {
+    let listing = session.run(host, &super::super::super::actions::Action::PartitionCounters);
+    state.dropped = super::super::super::actions::dropped(listing.text());
+    state.ruleset = listing.is_success().then(|| listing.text().to_owned());
+    state.control_probe_ok = super::super::super::workload::probe_view(session, &host.endpoint).is_some();
 }
 
 fn node_effect(

@@ -62,7 +62,10 @@ pub fn deliver_live_gossip_event_with_root(
         iroh_gossip::api::Event::NeighborUp(_)
         | iroh_gossip::api::Event::NeighborDown(_)
         | iroh_gossip::api::Event::Lagged => Ok(None),
-        _ => Ok(None),
+        other => {
+            let _unused = other;
+            Ok(None)
+        }
     }
 }
 

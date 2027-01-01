@@ -86,7 +86,13 @@ pub(super) fn denied(
         phase: match decision {
             PublicationDecision::Conflict => "publication-conflict",
             PublicationDecision::OutcomeUnknown => "outcome-unknown",
-            _ => "duplicate-or-deny",
+            PublicationDecision::CheckDedup
+            | PublicationDecision::PublishFresh
+            | PublicationDecision::RecoverPublication
+            | PublicationDecision::RepairQueueReceipt
+            | PublicationDecision::ReusePublication
+            | PublicationDecision::CompletedDispatch
+            | PublicationDecision::Rejected => "duplicate-or-deny",
         },
         diagnostics: vec![diagnostic.into()],
         ..super::super::checks::delivery::EnqueueOutcome::default()

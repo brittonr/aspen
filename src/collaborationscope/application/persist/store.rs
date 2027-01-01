@@ -36,14 +36,14 @@ impl Database {
         domain: crate::fabric_durability::AtomicityDomain,
     ) -> crate::failures::Result<Self> {
         let descriptor = &adapter.state().descriptor;
-        if adapter.health() != crate::fabric_durability::AdapterHealth::Serving
+        let is_unhealthy_or_wrong_id = adapter.health() != crate::fabric_durability::AdapterHealth::Serving
             || domain.adapter_id != descriptor.adapter_id
-            || domain.namespace_id != descriptor.namespace_id
-            || domain.generation != descriptor.generation
-            || domain != descriptor.atomicity_domain
-            || !domain.object_classes.contains(&crate::fabric_durability::DurableObjectClass::OrderedValue)
-            || !domain.supported_levels.contains(&crate::fabric_durability::DurabilityLevel::MachineLoss)
-        {
+            || domain.namespace_id != descriptor.namespace_id;
+        let is_domain_mismatch = domain.generation != descriptor.generation || domain != descriptor.atomicity_domain;
+        let is_missing_capabilities =
+            !domain.object_classes.contains(&crate::fabric_durability::DurableObjectClass::OrderedValue)
+                || !domain.supported_levels.contains(&crate::fabric_durability::DurabilityLevel::MachineLoss);
+        if is_unhealthy_or_wrong_id || is_domain_mismatch || is_missing_capabilities {
             return Err(denied(Denial::Stale));
         }
         Ok(Self { adapter, domain })

@@ -24,10 +24,14 @@ pub(in super::super) fn explicit_admission_authority(
     for (refs, diagnostic) in required {
         if refs.is_empty() {
             has_explicit_authority = false;
-            diagnostics.push_item(diagnostic.to_string());
+            push_static_diagnostic(diagnostics, diagnostic);
         }
     }
     has_explicit_authority
+}
+
+fn push_static_diagnostic(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: &str) {
+    diagnostics.push_item(diagnostic.to_string());
 }
 
 /// Admit `job:execute` over the request's job with the authority context `capability_ref` names;

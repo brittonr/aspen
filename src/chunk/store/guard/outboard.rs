@@ -163,11 +163,8 @@ fn readback_receipt(
 }
 
 fn validate_remote_location(location: &str) -> crate::failures::Result<()> {
-    if location.starts_with("s3://")
-        || location.starts_with("http://")
-        || location.starts_with("https://")
-        || location.starts_with("iroh://")
-    {
+    const ALLOWED_SCHEMES: [&str; 4] = ["s3://", "http://", "https://", "iroh://"];
+    if ALLOWED_SCHEMES.iter().any(|scheme| location.starts_with(scheme)) {
         Ok(())
     } else {
         Err(crate::failures::Failure::invalid_harness(format!(

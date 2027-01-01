@@ -16,11 +16,9 @@ pub struct Registry {
 
 impl Registry {
     pub fn new(admission: RegistryAdmission) -> crate::failures::Result<Self> {
-        if admission.object_key.is_empty()
-            || admission.object_key.len() > 256
-            || admission.endpoints.is_empty()
-            || admission.endpoints.len() > 256
-        {
+        let is_bad_key = admission.object_key.is_empty() || admission.object_key.len() > 256;
+        let is_bad_endpoints = admission.endpoints.is_empty() || admission.endpoints.len() > 256;
+        if is_bad_key || is_bad_endpoints {
             return Err(crate::failures::Failure::invalid_harness(
                 "registry requires one bounded key and endpoint corpus",
             ));

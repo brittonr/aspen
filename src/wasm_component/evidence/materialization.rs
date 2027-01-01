@@ -259,11 +259,11 @@ fn mantle_refs(bundle: &MantleBundle) -> Vec<String> {
 }
 
 fn validate_bundle_refs(bundle: &MantleBundle, blockers: &mut impl crate::bounded::VecSink<String>) {
-    if !super::super::model::valid_content_ref(&bundle.build_cohort_ref)
-        || !super::super::model::valid_content_ref(&bundle.octet_report_ref)
-        || bundle.stage_receipt_refs.len() > MAX_COMPONENT_EVIDENCE_REFS
-        || !super::super::model::valid_ref_collection(&bundle.stage_receipt_refs)
-    {
+    let has_valid_core_refs = super::super::model::valid_content_ref(&bundle.build_cohort_ref)
+        && super::super::model::valid_content_ref(&bundle.octet_report_ref);
+    let has_valid_stage_receipts = bundle.stage_receipt_refs.len() <= MAX_COMPONENT_EVIDENCE_REFS
+        && super::super::model::valid_ref_collection(&bundle.stage_receipt_refs);
+    if !has_valid_core_refs || !has_valid_stage_receipts {
         blockers.push_item(
             "Mantle component bundle has missing, malformed, duplicate, or unsorted build evidence".to_string(),
         );

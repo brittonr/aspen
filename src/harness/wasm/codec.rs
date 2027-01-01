@@ -207,11 +207,11 @@ pub(super) fn module_exports(bytes: &[u8]) -> Result<Vec<(String, ExternalKind)>
                         "wasm module declares more than {WASM_MAX_EXPORTS} exports"
                     )));
                 }
-                exports.push((export.name.to_string(), export.kind));
+                exports.push((export.name, export.kind));
             }
         }
     }
-    Ok(exports)
+    Ok(exports.into_iter().map(|(name, kind)| (name.to_string(), kind)).collect())
 }
 
 pub(super) fn decode_descriptor(actor_id: &str, descriptor: i64) -> Result<(i32, usize)> {

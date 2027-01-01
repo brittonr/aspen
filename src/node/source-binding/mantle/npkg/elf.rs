@@ -34,7 +34,8 @@ fn parse_header(
     if elf.len() < usize::from(ELF64_EHDR_SIZE) {
         return Err(super::invalid("npkg v3 ELF64 slice truncated below 64-byte header"));
     }
-    if elf[0..4] != ELF_MAGIC || elf[4] != ELFCLASS64 || elf[5] != ELFDATA2LSB || elf[6] != EV_CURRENT {
+    let is_elf64_le = elf[0..4] == ELF_MAGIC && elf[4] == ELFCLASS64 && elf[5] == ELFDATA2LSB;
+    if !is_elf64_le || elf[6] != EV_CURRENT {
         return Err(super::invalid("npkg v3 ELF64 slice invalid e_ident (requires 64-bit little-endian ELF)"));
     }
     let e_type = super::super::verify::read_u16_le(elf, 16, "ELF64 e_type")?;
@@ -61,11 +62,9 @@ fn parse_header(
     let e_ehsize = super::super::verify::read_u16_le(elf, 52, "ELF64 e_ehsize")?;
     let e_phentsize = super::super::verify::read_u16_le(elf, 54, "ELF64 e_phentsize")?;
     let e_phnum = super::super::verify::read_u16_le(elf, 56, "ELF64 e_phnum")?;
-    if e_ehsize != ELF64_EHDR_SIZE
-        || e_phentsize != ELF64_PHENTSIZE
-        || e_phnum == 0
-        || e_phoff < u64::from(ELF64_EHDR_SIZE)
-    {
+    let is_valid_sizes = e_ehsize == ELF64_EHDR_SIZE && e_phentsize == ELF64_PHENTSIZE;
+    let is_valid_table = e_phnum != 0 && e_phoff >= u64::from(ELF64_EHDR_SIZE);
+    if !is_valid_sizes || !is_valid_table {
         return Err(super::invalid("npkg v3 ELF64 invalid program header table geometry"));
     }
     let len_u64 = u64::try_from(elf.len()).map_err(|_| super::invalid("ELF64 size overflow"))?;

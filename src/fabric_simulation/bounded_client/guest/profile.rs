@@ -100,11 +100,9 @@ pub fn verify_guest_closure(
 }
 
 fn validate_manifest(manifest: &GuestClosureManifest) -> crate::failures::Result<()> {
-    if manifest.schema != GUEST_CLOSURE_SCHEMA
-        || manifest.profile != GUEST_PROFILE
-        || manifest.entry_test != GUEST_ENTRY_TEST
-        || manifest.signing_profile != GUEST_SIGNING_PROFILE
-    {
+    let is_identity_valid = manifest.schema == GUEST_CLOSURE_SCHEMA && manifest.profile == GUEST_PROFILE;
+    let is_binding_valid = manifest.entry_test == GUEST_ENTRY_TEST && manifest.signing_profile == GUEST_SIGNING_PROFILE;
+    if !is_identity_valid || !is_binding_valid {
         return Err(crate::failures::Failure::invalid_harness("unsupported guest closure schema, profile or entry"));
     }
     if GUEST_NON_CLAIMS.iter().any(|claim| !manifest.non_claims.iter().any(|value| value == claim)) {

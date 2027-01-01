@@ -126,9 +126,10 @@ pub(super) fn profile(group: &crate::fabric_consistency::Group) -> ReplicaProfil
 
 /// The group's static membership, unsorted: three voters, or five under the five-voter engine.
 pub(super) fn membership(group: &crate::fabric_consistency::Group) -> StaticMembership {
-    let voters = match implementation_voter_count(&group.engine_implementation_profile) {
-        Some(StaticVoterCount::Five) => vec![NODE_C, NODE_A, NODE_E, NODE_B, NODE_D],
-        _ => vec![NODE_C, NODE_A, NODE_B],
+    let voters = if implementation_voter_count(&group.engine_implementation_profile) == Some(StaticVoterCount::Five) {
+        vec![NODE_C, NODE_A, NODE_E, NODE_B, NODE_D]
+    } else {
+        vec![NODE_C, NODE_A, NODE_B]
     };
     StaticMembership {
         membership_ref: group.membership_ref.clone(),

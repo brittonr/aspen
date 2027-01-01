@@ -156,21 +156,28 @@ fn validate_trust(trust: &super::Trust) -> crate::failures::Result<()> {
 fn measure_artifacts(
     root: &cap_std::fs::Dir,
 ) -> crate::failures::Result<(Vec<molten_core::startup_binding::Artifact>, Vec<u8>)> {
-    let mut artifacts = Vec::with_capacity(molten_core::startup_binding::REQUIRED_ROLES.len());
-    for (role, directory) in [("primary-cohort", "primary"), ("library-cohort", "library")] {
-        artifacts.push(molten_core::startup_binding::Artifact {
-            role: role.to_string(),
-            content_ref: super::measure::cohort_ref(root, directory)?,
-        });
-    }
+    let primary = super::measure::cohort_ref(root, "primary")?;
+    let library = super::measure::cohort_ref(root, "library")?;
     let gate = super::measure::read(root, "gate-receipt.preserves", 1_048_576)?;
     let remediation = super::measure::read(root, "remediation-plan.preserves", 1_048_576)?;
-    for (role, bytes) in [("gate-receipt", &gate), ("remediation-receipt", &remediation)] {
-        artifacts.push(molten_core::startup_binding::Artifact {
-            role: role.to_string(),
-            content_ref: crate::codec::content_ref_from_bytes(bytes),
-        });
-    }
+    let artifacts = vec![
+        molten_core::startup_binding::Artifact {
+            role: "primary-cohort".to_string(),
+            content_ref: primary,
+        },
+        molten_core::startup_binding::Artifact {
+            role: "library-cohort".to_string(),
+            content_ref: library,
+        },
+        molten_core::startup_binding::Artifact {
+            role: "gate-receipt".to_string(),
+            content_ref: crate::codec::content_ref_from_bytes(&gate),
+        },
+        molten_core::startup_binding::Artifact {
+            role: "remediation-receipt".to_string(),
+            content_ref: crate::codec::content_ref_from_bytes(&remediation),
+        },
+    ];
     Ok((artifacts, gate))
 }
 

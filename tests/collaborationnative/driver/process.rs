@@ -130,18 +130,18 @@ fn spool(
             Ok(Some(frame)) => frame,
             Ok(None) => break,
             Err(error) => {
-                let _sent = sender.try_send(Err(error.to_string()));
+                send_spool_error(&sender, error);
                 break;
             }
         };
         if let Err(error) = log.write_all(&frame).and_then(|()| log.flush()) {
-            let _sent = sender.try_send(Err(error.to_string()));
+            send_spool_error(&sender, error);
             break;
         }
         let text = match String::from_utf8(frame) {
             Ok(text) => text,
             Err(error) => {
-                let _sent = sender.try_send(Err(error.to_string()));
+                send_spool_error(&sender, error);
                 break;
             }
         };
@@ -149,6 +149,10 @@ fn spool(
             break;
         }
     }
+}
+
+fn send_spool_error(sender: &std::sync::mpsc::SyncSender<Result<String, String>>, error: impl std::fmt::Display) {
+    let _sent = sender.try_send(Err(error.to_string()));
 }
 
 fn read_frame(reader: &mut impl std::io::BufRead) -> std::io::Result<Option<Vec<u8>>> {
@@ -185,7 +189,7 @@ pub(super) fn invoke(
         let mode = match mode {
             Some("--preview") => "preview",
             None => "execute",
-            _ => return Err("retained owner accepts only actual operation preview or execute".into()),
+            Some(_) => return Err("retained owner accepts only actual operation preview or execute".into()),
         };
         use std::io::Read;
         let mut bytes = Vec::new();

@@ -10,11 +10,11 @@ pub struct CampaignInput<'a, 's> {
 /// Source identities identify code, not reviewed production conformance evidence.
 // r[impl molten.federated_pull_runtime.final_validation]
 pub fn run(input: CampaignInput<'_, '_>) -> crate::failures::Result<preserves::IOValue> {
-    if input.replay.manifest_ref != input.manifest.manifest_ref()
-        || input.replay.generation != input.manifest.generation()
-        || input.replay.bounds != input.manifest.bounds()
-        || input.replay.peers != input.manifest.peers()
-    {
+    let is_manifest_mismatch = input.replay.manifest_ref != input.manifest.manifest_ref()
+        || input.replay.generation != input.manifest.generation();
+    let is_config_mismatch =
+        input.replay.bounds != input.manifest.bounds() || input.replay.peers != input.manifest.peers();
+    if is_manifest_mismatch || is_config_mismatch {
         return Err(invalid("installed federation replay differs from the admitted live manifest"));
     }
     let (world_input, profile) = inputs(&input)?;

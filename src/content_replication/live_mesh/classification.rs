@@ -145,7 +145,7 @@ pub fn classify_live_mesh_transfer(input: &MeshTransferTerminalInput) -> LiveMes
         Some(claim) if !claim.is_durable_application_commit() => {
             "transport-ack-without-durable-commit-classified-uncertain"
         }
-        _ => "missing-or-unverified-post-submission-outcome-classified-uncertain",
+        Some(_) | None => "missing-or-unverified-post-submission-outcome-classified-uncertain",
     };
     LiveMeshTransferClassification {
         delivery_outcome: molten_core::fabric_transport::DeliveryOutcome::Uncertain,

@@ -14,29 +14,48 @@ fn identities(
     installation: &super::super::super::super::Installation,
     time: &crate::fabric_time::AdmittedTimeProfile,
 ) -> crate::failures::Result<()> {
-    if !crate::fabric_consistency::raft::is_plan_production_denial(plan)?
+    let err = || super::codec::invalid("runtime identities or bounded resources differ from admitted host");
+    let is_refs_mismatch = !crate::fabric_consistency::raft::is_plan_production_denial(plan)?
         || input.installation_ref != crate::codec::canonical_hash(&installation.status_value())?
-        || !input.group.policy_refs.contains(&input.policy_ref)
-        || input.resource_ref != input.group.resource_profile_ref
-        || input.replica.timer_profile_ref != time.profile_ref
-        || input.membership.voters.len() != 3
+        || !input.group.policy_refs.contains(&input.policy_ref);
+    let is_profile_mismatch =
+        input.resource_ref != input.group.resource_profile_ref || input.replica.timer_profile_ref != time.profile_ref;
+    if is_refs_mismatch || is_profile_mismatch {
+        return Err(err());
+    }
+    let expected_peers: std::collections::BTreeSet<_> =
+        input.membership.voters.iter().filter(|node| **node != input.node_id).cloned().collect();
+    let configured_peers: std::collections::BTreeSet<_> = input.transport.peers.keys().cloned().collect();
+    let is_topology_mismatch = input.membership.voters.len() != 3
         || time.kind != crate::fabric_time::TimeProfileKind::Live
-        || !time.supported_domains.contains(&crate::fabric_time::TimeDomain::Logical)
-        || input.transport.peers.keys().cloned().collect::<std::collections::BTreeSet<_>>()
-            != input.membership.voters.iter().filter(|node| **node != input.node_id).cloned().collect()
-        || !(1..=256).contains(&input.ingress_capacity)
+        || !time.supported_domains.contains(&crate::fabric_time::TimeDomain::Logical);
+    if is_topology_mismatch || configured_peers != expected_peers {
+        return Err(err());
+    }
+    validate_bounds_and_namespaces(input, time).map_err(|_| err())
+}
+
+fn validate_bounds_and_namespaces(
+    input: &super::Input,
+    time: &crate::fabric_time::AdmittedTimeProfile,
+) -> Result<(), ()> {
+    let is_ingress_invalid = !(1..=256).contains(&input.ingress_capacity)
         || !(1..=65536).contains(&input.ingress_delivery_limit)
-        || !(1..=60000).contains(&input.ingress_delivery_window_ms)
-        || crate::fabric_consistency::raft::validate_retention_bounds(&input.replica.decode()).is_err()
+        || !(1..=60000).contains(&input.ingress_delivery_window_ms);
+    let is_timeout_invalid = crate::fabric_consistency::raft::validate_retention_bounds(&input.replica.decode())
+        .is_err()
         || !(1..=30000).contains(&input.timeout_ms)
-        || !(1..=30000).contains(&input.transport.timeout_ms)
-        || !(1..=30000).contains(&input.time.tick_ms)
-        || !(1..=256).contains(&time.max_scheduler_queue_depth)
-        || input.raft_store.storage_namespace == input.scope_store.storage_namespace
+        || !(1..=30000).contains(&input.transport.timeout_ms);
+    let is_timing_invalid =
+        !(1..=30000).contains(&input.time.tick_ms) || !(1..=256).contains(&time.max_scheduler_queue_depth);
+    let is_namespace_collision = input.raft_store.storage_namespace == input.scope_store.storage_namespace
         || input.callback_namespace == input.raft_store.storage_namespace
-        || input.callback_namespace == input.scope_store.storage_namespace
-    {
-        return Err(super::codec::invalid("runtime identities or bounded resources differ from admitted host"));
+        || input.callback_namespace == input.scope_store.storage_namespace;
+    if is_ingress_invalid || is_timeout_invalid {
+        return Err(());
+    }
+    if is_timing_invalid || is_namespace_collision {
+        return Err(());
     }
     Ok(())
 }

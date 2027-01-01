@@ -106,13 +106,12 @@ impl CommitPort {
         effect: &crate::system_extension::TypedEffectRequest,
         command: &crate::fabric_consistency::raft::Command,
     ) -> crate::failures::Result<()> {
-        if binding.binding.key.port_id != COMMIT_PORT_ID
-            || binding.binding.key.version != COMMIT_PORT_VERSION
-            || effect.operation != COMMIT_OPERATION
-            || effect.generation.get() != self.generation
-            || effect.input_schema_ref != COMMIT_INPUT_SCHEMA
-            || effect.output_schema_ref != COMMIT_OUTPUT_SCHEMA
-        {
+        let is_port_mismatch =
+            binding.binding.key.port_id != COMMIT_PORT_ID || binding.binding.key.version != COMMIT_PORT_VERSION;
+        let is_operation_mismatch = effect.operation != COMMIT_OPERATION || effect.generation.get() != self.generation;
+        let is_schema_mismatch =
+            effect.input_schema_ref != COMMIT_INPUT_SCHEMA || effect.output_schema_ref != COMMIT_OUTPUT_SCHEMA;
+        if is_port_mismatch || is_operation_mismatch || is_schema_mismatch {
             return Err(denied(Denial::Domain));
         }
         self.sender

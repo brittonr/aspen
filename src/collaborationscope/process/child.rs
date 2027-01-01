@@ -13,9 +13,9 @@ pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> c
     })?;
     signal(&file(root, phase, node_id, "ready"));
     wait_signal(&root.join(format!("{phase}-start.preserves"))).await?;
-    if phase == "fresh" && node_id == "node-a"
-        || phase == "recover" && matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_))
-    {
+    let is_fresh_leader = phase == "fresh" && node_id == "node-a";
+    let is_recovering_node = phase == "recover" && matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_));
+    if is_fresh_leader || is_recovering_node {
         election(&mut node).await?;
     }
     let mut progress = open_progress(&storage, phase)?;

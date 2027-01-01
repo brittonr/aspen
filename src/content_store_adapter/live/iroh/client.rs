@@ -134,21 +134,7 @@ pub(super) async fn receive_bao_verified_blob(
     loop {
         match progress.next().await {
             Some(iroh_blobs::get::request::GetBlobItem::Item(bao_tree::io::BaoContentItem::Leaf(leaf))) => {
-                let next_length = bytes.len().checked_add(leaf.data.len()).ok_or_else(|| {
-                    BlobTransferError::InvalidRequest("iroh-blobs received payload length overflowed usize".to_owned())
-                })?;
-                if next_length > maximum {
-                    let actual = u64::try_from(next_length).map_err(|_| {
-                        BlobTransferError::InvalidRequest(
-                            "iroh-blobs received payload length does not fit u64".to_owned(),
-                        )
-                    })?;
-                    return Err(BlobTransferError::BoundExceeded {
-                        actual,
-                        maximum: maximum_bytes,
-                    });
-                }
-                bytes.extend_from_slice(&leaf.data);
+                append_verified_leaf(&mut bytes, &leaf.data, maximum, maximum_bytes)?;
             }
             Some(iroh_blobs::get::request::GetBlobItem::Item(bao_tree::io::BaoContentItem::Parent(_))) => {}
             Some(iroh_blobs::get::request::GetBlobItem::Done(_)) => break,
@@ -163,6 +149,28 @@ pub(super) async fn receive_bao_verified_blob(
         }
     }
     Ok(bytes)
+}
+
+fn append_verified_leaf(
+    bytes: &mut Vec<u8>,
+    data: &[u8],
+    maximum: usize,
+    maximum_bytes: u64,
+) -> std::result::Result<(), BlobTransferError> {
+    let next_length = bytes.len().checked_add(data.len()).ok_or_else(|| {
+        BlobTransferError::InvalidRequest("iroh-blobs received payload length overflowed usize".to_owned())
+    })?;
+    if next_length > maximum {
+        let actual = u64::try_from(next_length).map_err(|_| {
+            BlobTransferError::InvalidRequest("iroh-blobs received payload length does not fit u64".to_owned())
+        })?;
+        return Err(BlobTransferError::BoundExceeded {
+            actual,
+            maximum: maximum_bytes,
+        });
+    }
+    bytes.extend_from_slice(data);
+    Ok(())
 }
 
 fn classify_get_error(error: &iroh_blobs::get::GetError) -> BlobTransferError {

@@ -150,16 +150,16 @@ fn require_transform_receipt_binding(
     manifest_ref: &str,
     transform_receipt: &super::super::filters::ledgering::RedactionTransformReceiptEvidence,
 ) -> crate::failures::Result<()> {
-    if transform_receipt.source_report_ref != body.source_report_ref
-        || transform_receipt.source_suite_ref != body.source_suite_ref
-        || transform_receipt.policy_ref != policy_ref
-        || transform_receipt.profile != body.export_profile.profile
-        || transform_receipt.manifest_ref != manifest_ref
-        || transform_receipt.output_bundle_ref != body.output_report_ref
-        || transform_receipt.loss_classification != body.export_profile.loss_classification
-        || body.export_profile.is_gate_preserving
-        || body.export_profile.requires_reveal != body.export_profile.profile.requires_reveal()
-    {
+    let is_source_match = transform_receipt.source_report_ref == body.source_report_ref
+        && transform_receipt.source_suite_ref == body.source_suite_ref
+        && transform_receipt.policy_ref == policy_ref;
+    let is_manifest_match = transform_receipt.profile == body.export_profile.profile
+        && transform_receipt.manifest_ref == manifest_ref
+        && transform_receipt.output_bundle_ref == body.output_report_ref;
+    let is_profile_match = transform_receipt.loss_classification == body.export_profile.loss_classification
+        && !body.export_profile.is_gate_preserving
+        && body.export_profile.requires_reveal == body.export_profile.profile.requires_reveal();
+    if !is_source_match || !is_manifest_match || !is_profile_match {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction transform receipt binding does not match profiled repro bundle",
         ));

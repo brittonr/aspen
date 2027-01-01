@@ -175,7 +175,9 @@ fn admit_hosts(config: &Selection) -> Result<(), super::super::Denial> {
     let controller = super::super::tokens::ipv4(&config.controller_address)
         .ok_or_else(|| super::super::Denial::new("controller-address"))?;
     let ports: std::collections::BTreeSet<u16> = config.peer_ports.iter().copied().collect();
-    if ports.is_empty() || ports.len() != config.peer_ports.len() || ports.len() > 8 || ports.contains(&0) {
+    let is_bad_port_count = ports.is_empty() || ports.len() != config.peer_ports.len();
+    let is_bad_port_values = ports.len() > 8 || ports.contains(&0);
+    if is_bad_port_count || is_bad_port_values {
         return Err(super::super::Denial::new("peer-ports"));
     }
     for host in &config.hosts {

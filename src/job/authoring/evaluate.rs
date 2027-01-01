@@ -101,8 +101,7 @@ pub fn lower_captured_nickel_job(input: CapturedNickelJobInput<'_>) -> Result<Lo
     )?;
     let mut definitions = Vec::with_capacity(modules.len());
     for (key, source) in &modules {
-        let key = serde_json::to_string(key).map_err(|error| MoltenError::invalid_harness(error.to_string()))?;
-        definitions.push(format!("{key} = ({source})"));
+        definitions.push(format_module_definition(key, source)?);
     }
     let source = format!("({}) {{{}}} ({parameters})", input.source, definitions.join(","));
     ensure_count_at_most(
@@ -136,4 +135,9 @@ pub fn lower_captured_nickel_job(input: CapturedNickelJobInput<'_>) -> Result<Lo
         lowered.provenance,
     ]);
     Ok(lowered)
+}
+
+fn format_module_definition(key: &str, source: &str) -> Result<String> {
+    let key = serde_json::to_string(key).map_err(|error| MoltenError::invalid_harness(error.to_string()))?;
+    Ok(format!("{key} = ({source})"))
 }

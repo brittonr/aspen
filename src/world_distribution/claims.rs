@@ -84,29 +84,9 @@ where
     let mut claims = Vec::with_capacity(carriers.len());
     let mut evidence_refs = Vec::with_capacity(carriers.len().saturating_mul(EVIDENCE_REFS_PER_CLAIM));
     for carrier in carriers {
-        let authentication = ports.authentication.authenticate_claim(&carrier)?;
-        let authority = ports.authority.observe_claim_authority(&carrier)?;
-        validate_evidence_ref(&carrier.peer_ref, "claim peer")?;
-        validate_evidence_ref(authentication.statement_ref.as_str(), "claim statement")?;
-        validate_evidence_ref(authentication.decision_ref.as_str(), "claim authentication")?;
-        validate_evidence_ref(authority.authority.authority_ref.as_str(), "claim authority")?;
-        validate_evidence_ref(&authority.evidence_ref, "claim authority evidence")?;
-        evidence_refs.extend([
-            carrier.peer_ref.clone(),
-            authentication.statement_ref.as_str().to_string(),
-            authentication.decision_ref.as_str().to_string(),
-            authority.authority.authority_ref.as_str().to_string(),
-            authority.evidence_ref,
-        ]);
-        claims.push(RemoteWorldHeadClaim {
-            peer_ref: carrier.peer_ref,
-            claim_ref: carrier.claim_ref,
-            claim: carrier.claim,
-            authentication,
-            authority: authority.authority,
-            currentness: authority.currentness,
-            encoded_bytes: carrier.encoded_bytes,
-        });
+        let (claim, refs) = collect_carrier_claim(carrier, ports.authentication, ports.authority)?;
+        evidence_refs.extend(refs);
+        claims.push(claim);
     }
     let admission = admit_remote_head_claims(&WorldClaimAdmissionRequest {
         claims,
@@ -127,6 +107,41 @@ where
         evidence_refs,
         canonical_receipt,
     })
+}
+
+fn collect_carrier_claim<A, U>(
+    carrier: WorldClaimCarrier,
+    authentication_port: &mut A,
+    authority_port: &mut U,
+) -> crate::failures::Result<(RemoteWorldHeadClaim, [String; EVIDENCE_REFS_PER_CLAIM])>
+where
+    A: WorldClaimAuthenticationPort,
+    U: WorldClaimAuthorityPort,
+{
+    let authentication = authentication_port.authenticate_claim(&carrier)?;
+    let authority = authority_port.observe_claim_authority(&carrier)?;
+    validate_evidence_ref(&carrier.peer_ref, "claim peer")?;
+    validate_evidence_ref(authentication.statement_ref.as_str(), "claim statement")?;
+    validate_evidence_ref(authentication.decision_ref.as_str(), "claim authentication")?;
+    validate_evidence_ref(authority.authority.authority_ref.as_str(), "claim authority")?;
+    validate_evidence_ref(&authority.evidence_ref, "claim authority evidence")?;
+    let refs = [
+        carrier.peer_ref.clone(),
+        authentication.statement_ref.as_str().to_string(),
+        authentication.decision_ref.as_str().to_string(),
+        authority.authority.authority_ref.as_str().to_string(),
+        authority.evidence_ref,
+    ];
+    let claim = RemoteWorldHeadClaim {
+        peer_ref: carrier.peer_ref,
+        claim_ref: carrier.claim_ref,
+        claim: carrier.claim,
+        authentication,
+        authority: authority.authority,
+        currentness: authority.currentness,
+        encoded_bytes: carrier.encoded_bytes,
+    };
+    Ok((claim, refs))
 }
 
 fn validate_evidence_ref(reference: &str, field: &str) -> crate::failures::Result<()> {

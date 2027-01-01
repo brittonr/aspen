@@ -1,26 +1,26 @@
 pub(super) fn input(input: &super::Input) -> crate::failures::Result<()> {
-    if input.run_id.is_empty()
+    let is_run_or_timing_bad = input.run_id.is_empty()
         || input.run_id.len() > 256
         || input.group.service_generation != 1
-        || !(1..=30000).contains(&input.tick_ms)
-        || input.operator.policy_generation == 0
+        || !(1..=30000).contains(&input.tick_ms);
+    let is_policy_window_bad = input.operator.policy_generation == 0
         || input.operator.not_before_ms >= input.operator.expires_at_ms
         || input.operator.expires_at_ms.saturating_sub(input.operator.not_before_ms)
-            > input.operator.max_grant_lifetime_ms
-        || input.operator.allowed_operations.is_empty()
-        || input.operator.allowed_operations.len() > 32
-    {
+            > input.operator.max_grant_lifetime_ms;
+    let is_ops_bad = input.operator.allowed_operations.is_empty() || input.operator.allowed_operations.len() > 32;
+    if is_run_or_timing_bad || is_policy_window_bad || is_ops_bad {
         return Err(super::invalid("invalid bounded experimental policy, generation, or timing"));
     }
     super::super::super::profile::admit(&input.workload)
         .map_err(|issue| super::invalid(format!("workload admission: {issue:?}")))?;
     super::super::setup::registry::Registry::new(input.registry.clone())?;
-    if input.workload.group != input.group.group_id
-        || input.workload.service != input.group.service_id
-        || input.workload.keys != [input.registry.object_key.clone()]
-        || input.workload.values.iter().copied().collect::<std::collections::BTreeSet<_>>()
-            != input.registry.endpoints.keys().copied().collect()
-    {
+    let is_group_mismatch =
+        input.workload.group != input.group.group_id || input.workload.service != input.group.service_id;
+    let workload_values: std::collections::BTreeSet<_> = input.workload.values.iter().copied().collect();
+    let registry_values: std::collections::BTreeSet<_> = input.registry.endpoints.keys().copied().collect();
+    let is_corpus_mismatch =
+        input.workload.keys != [input.registry.object_key.clone()] || workload_values != registry_values;
+    if is_group_mismatch || is_corpus_mismatch {
         return Err(super::invalid("recipe workload and registry corpus differ"));
     }
     let voters =
@@ -29,11 +29,11 @@ pub(super) fn input(input: &super::Input) -> crate::failures::Result<()> {
         return Err(super::invalid("recipe node count differs from the engine profile's static voter count"));
     }
     let unique = |values: Vec<String>| values.iter().collect::<std::collections::BTreeSet<_>>().len() == values.len();
-    if !unique(input.nodes.iter().map(|node| node.node_id.clone()).collect())
-        || !unique(input.nodes.iter().map(|node| node.endpoint.to_string()).collect())
-        || !unique(input.nodes.iter().map(|node| node.bind_addr.to_string()).collect())
-        || !unique(input.nodes.iter().map(|node| node.grant_id.clone()).collect())
-    {
+    let is_ids_or_endpoints_dup = !unique(input.nodes.iter().map(|node| node.node_id.clone()).collect())
+        || !unique(input.nodes.iter().map(|node| node.endpoint.to_string()).collect());
+    let is_binds_or_grants_dup = !unique(input.nodes.iter().map(|node| node.bind_addr.to_string()).collect())
+        || !unique(input.nodes.iter().map(|node| node.grant_id.clone()).collect());
+    if is_ids_or_endpoints_dup || is_binds_or_grants_dup {
         return Err(super::invalid("recipe node IDs, endpoints, bindings, and grant IDs must be unique"));
     }
     crate::codec::validate_content_ref(&input.handler_ref)?;
@@ -56,13 +56,12 @@ fn keys(input: &super::Input) -> crate::failures::Result<()> {
         }
         client_keys.insert(key(&node.client_public_key)?);
     }
-    if transport_keys.contains(&operator)
-        || probe_keys.contains(&operator)
-        || client_keys.contains(&operator)
-        || !transport_keys.is_disjoint(&probe_keys)
+    let is_reuses_operator =
+        transport_keys.contains(&operator) || probe_keys.contains(&operator) || client_keys.contains(&operator);
+    let is_roles_overlap = !transport_keys.is_disjoint(&probe_keys)
         || !transport_keys.is_disjoint(&client_keys)
-        || !probe_keys.is_disjoint(&client_keys)
-    {
+        || !probe_keys.is_disjoint(&client_keys);
+    if is_reuses_operator || is_roles_overlap {
         return Err(super::invalid("operator, transport, probe and client signing purposes must be separated"));
     }
     Ok(())
@@ -77,21 +76,17 @@ fn key(value: &str) -> crate::failures::Result<String> {
 }
 
 fn node_input(node: &super::NodeInput) -> crate::failures::Result<()> {
-    if node.node_id.is_empty()
-        || node.node_id.len() > 256
-        || node.grant_id.is_empty()
-        || node.grant_id.len() > 256
-        || node.endpoint.port() == 0
-        || node.bind_addr.port() == 0
-        || node.client_bind_addr.port() == 0
-        || node.endpoint.ip().is_unspecified()
-        || node.bind_addr.ip().is_unspecified()
-        || node.client_bind_addr.ip().is_unspecified()
-        || node.bind_addr == node.client_bind_addr
+    let is_bad_ids =
+        node.node_id.is_empty() || node.node_id.len() > 256 || node.grant_id.is_empty() || node.grant_id.len() > 256;
+    let sockets = [node.endpoint, node.bind_addr, node.client_bind_addr];
+    let is_bad_sockets = sockets.iter().any(|sock| sock.port() == 0 || sock.ip().is_unspecified());
+    let is_duplicate_sockets = node.bind_addr == node.client_bind_addr
         || node.endpoint == node.bind_addr
-        || node.endpoint == node.client_bind_addr
-        || node.bindings.len() != 7
-    {
+        || node.endpoint == node.client_bind_addr;
+    if is_bad_ids || is_bad_sockets {
+        return Err(super::invalid("recipe requires explicit nonzero distinct sockets and bounded node identities"));
+    }
+    if is_duplicate_sockets || node.bindings.len() != 7 {
         return Err(super::invalid("recipe requires explicit nonzero distinct sockets and bounded node identities"));
     }
     for reference in [

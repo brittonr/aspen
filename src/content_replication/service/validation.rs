@@ -14,11 +14,10 @@ pub(super) fn validate_authority(
     observation: &AuthorityObservation,
 ) -> crate::failures::Result<()> {
     validate_ref(&observation.observation_ref, "replication authority observation")?;
-    if !observation.admitted
-        || observation.authority_ref != manifest.authority_ref
-        || observation.service_id != manifest.service_id
-        || observation.generation != manifest.generation
-    {
+    let is_admitted_match = observation.admitted && observation.authority_ref == manifest.authority_ref;
+    let is_service_match =
+        observation.service_id == manifest.service_id && observation.generation == manifest.generation;
+    if !is_admitted_match || !is_service_match {
         return Err(crate::failures::Failure::invalid_harness(
             "content-replication authority observation denied or drifted",
         ));
@@ -28,11 +27,10 @@ pub(super) fn validate_authority(
 
 pub(super) fn validate_identity(manifest: &Manifest, observation: &IdentityObservation) -> crate::failures::Result<()> {
     validate_ref(&observation.observation_ref, "replication identity observation")?;
-    if !observation.current
-        || observation.identity_ref != manifest.identity_ref
-        || observation.service_id != manifest.service_id
-        || observation.generation != manifest.generation
-    {
+    let is_current_match = observation.current && observation.identity_ref == manifest.identity_ref;
+    let is_service_match =
+        observation.service_id == manifest.service_id && observation.generation == manifest.generation;
+    if !is_current_match || !is_service_match {
         return Err(crate::failures::Failure::invalid_harness(
             "content-replication identity observation is stale or mismatched",
         ));
@@ -89,11 +87,10 @@ pub(super) fn validate_pin(
     observation: &PinObservation,
 ) -> crate::failures::Result<()> {
     validate_ref(&observation.pin_ref, "replication retention pin")?;
-    if !observation.admitted
-        || observation.operation_id != action.operation_id
-        || observation.content_ref != action.content_ref
-        || observation.generation != manifest.generation
-    {
+    let is_admitted_op = observation.admitted && observation.operation_id == action.operation_id;
+    let is_content_match =
+        observation.content_ref == action.content_ref && observation.generation == manifest.generation;
+    if !is_admitted_op || !is_content_match {
         return Err(crate::failures::Failure::invalid_harness("content-replication retention pin denied or drifted"));
     }
     Ok(())
@@ -106,11 +103,10 @@ pub(super) fn validate_cleanup(
     observation: &CleanupObservation,
 ) -> crate::failures::Result<()> {
     validate_ref(&observation.cleanup_ref, "replication cleanup admission")?;
-    if !observation.admitted
-        || observation.operation_id != action.operation_id
-        || observation.content_ref != action.content_ref
-        || observation.generation != manifest.generation
-    {
+    let is_admitted_op = observation.admitted && observation.operation_id == action.operation_id;
+    let is_content_match =
+        observation.content_ref == action.content_ref && observation.generation == manifest.generation;
+    if !is_admitted_op || !is_content_match {
         return Err(crate::failures::Failure::invalid_harness(
             "content-replication cleanup admission denied or drifted",
         ));
@@ -132,17 +128,19 @@ pub(super) fn validate_envelope(
         .iter()
         .find(|content| content.content_ref == action.content_ref)
         .map(|content| content.manifest_ref.as_str());
-    if envelope.operation_id != action.operation_id
-        || envelope.content_ref != action.content_ref
-        || Some(envelope.manifest_ref.as_str()) != manifest_ref
-        || envelope.source_peer.as_str() != action.source_peer.as_deref().unwrap_or("")
-        || envelope.target_peer != action.target_peer
-        || envelope.generation != manifest.generation
-        || envelope.membership_epoch != manifest.membership_epoch
-        || envelope.placement_epoch != manifest.placement_epoch
-        || envelope.encoded_bytes != action.encoded_bytes
-        || envelope.protected != action.preserve_protected_form
-    {
+    let is_operation_match = envelope.operation_id == action.operation_id
+        && envelope.content_ref == action.content_ref
+        && Some(envelope.manifest_ref.as_str()) == manifest_ref;
+    let is_peers_match = envelope.source_peer.as_str() == action.source_peer.as_deref().unwrap_or("")
+        && envelope.target_peer == action.target_peer;
+    let is_epochs_match = envelope.generation == manifest.generation
+        && envelope.membership_epoch == manifest.membership_epoch
+        && envelope.placement_epoch == manifest.placement_epoch;
+    let is_payload_match =
+        envelope.encoded_bytes == action.encoded_bytes && envelope.protected == action.preserve_protected_form;
+    let is_route_match = is_operation_match && is_peers_match;
+    let is_state_match = is_epochs_match && is_payload_match;
+    if !is_route_match || !is_state_match {
         return Err(crate::failures::Failure::invalid_harness(
             "content-replication transfer envelope is stale or mismatched",
         ));
@@ -159,18 +157,18 @@ pub(super) fn validate_verification(
 ) -> crate::failures::Result<()> {
     validate_ref(&observation.verification_ref, "replication verification observation")?;
     let replica = &observation.replica;
-    if !observation.identity_verified
-        || !observation.authorization_admitted
-        || observation.operation_id != action.operation_id
-        || replica.content_ref != action.content_ref
-        || replica.peer_id != action.target_peer
-        || replica.generation != manifest.generation
-        || replica.membership_epoch != manifest.membership_epoch
-        || replica.placement_epoch != manifest.placement_epoch
-        || !replica.present
-        || !replica.identity_verified
-        || replica.protected != action.preserve_protected_form
-    {
+    let is_authorized = observation.identity_verified
+        && observation.authorization_admitted
+        && observation.operation_id == action.operation_id;
+    let is_target_match = replica.content_ref == action.content_ref && replica.peer_id == action.target_peer;
+    let is_epochs_match = replica.generation == manifest.generation
+        && replica.membership_epoch == manifest.membership_epoch
+        && replica.placement_epoch == manifest.placement_epoch;
+    let is_replica_match =
+        replica.present && replica.identity_verified && replica.protected == action.preserve_protected_form;
+    let is_subject_match = is_authorized && is_target_match;
+    let is_state_match = is_epochs_match && is_replica_match;
+    if !is_subject_match || !is_state_match {
         return Err(crate::failures::Failure::invalid_harness(
             "content-replication verification is incomplete or stale",
         ));

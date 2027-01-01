@@ -41,6 +41,7 @@ pub(in super::super) fn observe_nodes(
     if nodes.is_empty() {
         push_diagnostic(diagnostics, "vm-shard-missing-node-evidence".to_string())?;
     }
+    let unobserved_identity = UNOBSERVED_NODE_IDENTITY.to_string();
     let mut observations = Vec::with_capacity(nodes.len());
     for node in nodes {
         let node_id = node_identity_diagnostics(node, &receipts, diagnostics)?;
@@ -49,7 +50,7 @@ pub(in super::super) fn observe_nodes(
         observations.push(NodeObservation {
             node: node.node.clone(),
             node_id,
-            identity_ref: node.identity_ref.clone().unwrap_or_else(|| UNOBSERVED_NODE_IDENTITY.to_string()),
+            identity_ref: node.identity_ref.clone().unwrap_or_else(|| unobserved_identity.clone()),
             startup_ref: node.startup_ref.clone(),
             health_ref: node.health_ref.clone(),
             control_loop_ref: node.control_loop_ref.clone(),

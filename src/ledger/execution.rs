@@ -156,13 +156,12 @@ fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
             }
             continue;
         };
-        if apply.decision == "pass"
-            && apply.subsystem == input.subsystem
-            && apply.action == input.action
-            && apply.object_ref == input.object_ref
+        let is_scope_match =
+            apply.decision == "pass" && apply.subsystem == input.subsystem && apply.action == input.action;
+        let is_object_match = apply.object_ref == input.object_ref
             && apply.object_kind == input.object_kind
-            && apply.retention_class == input.retention_class
-        {
+            && apply.retention_class == input.retention_class;
+        if is_scope_match && is_object_match {
             return Some(apply_ref.as_str());
         }
         if fallback_ref.is_none() {

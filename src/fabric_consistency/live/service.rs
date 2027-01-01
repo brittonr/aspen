@@ -55,11 +55,15 @@ fn project_required_port_bindings<E: SystemExtensionExecutor>(
     host: &crate::system_extension::Dispatcher<E>,
 ) -> crate::failures::Result<Vec<super::raft::ReplicaPortBinding>> {
     let mut bindings = Vec::with_capacity(super::raft::REQUIRED_REPLICA_PORTS.len());
+    let mut key = crate::fabric::FabricPortKey {
+        port_id: String::new(),
+        version: String::new(),
+    };
     for (port_id, version) in super::raft::REQUIRED_REPLICA_PORTS {
-        let key = crate::fabric::FabricPortKey {
-            port_id: port_id.to_string(),
-            version: version.to_string(),
-        };
+        key.port_id.clear();
+        key.port_id.push_str(port_id);
+        key.version.clear();
+        key.version.push_str(version);
         let binding = host.manifest().binding_for(&key).ok_or_else(|| {
             crate::failures::Failure::invalid_harness(format!(
                 "live Raft host is missing required admitted fabric port {port_id}@{version}"

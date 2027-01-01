@@ -51,23 +51,28 @@ impl Evidence {
         let effect = crate::codec::simple_record_fields(&effect_value, "effect-observation", 4)?;
         let disposition = crate::codec::required_string_field(&effect[2], "effect disposition")?;
         let outcome = crate::codec::optional_content_ref_string(&effect[3], "acknowledgement outcome")?;
-        if self.receipt_ref != crate::addressable_actor::records::commit_receipt_ref(&self.receipt_bytes)
-            || text(0, "schema")? != ACTOR_COMMIT_RECEIPT_SCHEMA
-            || text(1, "actor-key-ref")? != self.actor_key_ref
-            || text(3, "operation-ref")? != identify_actor_operation(&request_ref, &self.operation)
-            || !matches!(text(8, "status")?.as_str(), "applied" | "already-applied" | "applied-after-reconciliation")
-            || text(9, "currentness")? != "linearizable"
-            || text(10, "durability")? != "durable"
-            || disposition != "succeeded"
-            || outcome.is_none()
-            || token.item_ref != *delivery_item_ref
-            || token.token_ref != *delivery_token_ref
-            || token.queue_id != self.acknowledgement.queue_id
-            || token.token_ref != molten_core::coordination_delivery::identify_delivery_token(token)
-        {
-            return Err(crate::failures::Failure::invalid_harness(
-                "retained actor completion evidence is inconsistent",
-            ));
+        let inconsistent =
+            || crate::failures::Failure::invalid_harness("retained actor completion evidence is inconsistent");
+        let is_receipt_match = self.receipt_ref
+            == crate::addressable_actor::records::commit_receipt_ref(&self.receipt_bytes)
+            && text(0, "schema")? == ACTOR_COMMIT_RECEIPT_SCHEMA
+            && text(1, "actor-key-ref")? == self.actor_key_ref;
+        if !is_receipt_match {
+            return Err(inconsistent());
+        }
+        let is_commit_match = text(3, "operation-ref")? == identify_actor_operation(&request_ref, &self.operation)
+            && matches!(text(8, "status")?.as_str(), "applied" | "already-applied" | "applied-after-reconciliation")
+            && text(9, "currentness")? == "linearizable";
+        if !is_commit_match {
+            return Err(inconsistent());
+        }
+        let is_effect_match = text(10, "durability")? == "durable" && disposition == "succeeded" && outcome.is_some();
+        let is_token_refs_match = token.item_ref == *delivery_item_ref
+            && token.token_ref == *delivery_token_ref
+            && token.queue_id == self.acknowledgement.queue_id;
+        let is_token_id_match = token.token_ref == molten_core::coordination_delivery::identify_delivery_token(token);
+        if !is_effect_match || !is_token_refs_match || !is_token_id_match {
+            return Err(inconsistent());
         }
         Ok(())
     }

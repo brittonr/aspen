@@ -74,11 +74,9 @@ fn admission(
             .ok_or_else(|| invalid("terminal parity encountered malformed actual gate evidence"))?;
         let name = text(&fields[0])?;
         let now = number(&fields[4])?;
-        if text(&fields[1])? != session
-            || number(&fields[2])? != generation
-            || text(&fields[3])? != head
-            || observed_tick.is_some_and(|prior| prior != now)
-        {
+        let is_scope_mismatch = text(&fields[1])? != session || number(&fields[2])? != generation;
+        let is_head_or_tick_mismatch = text(&fields[3])? != head || observed_tick.is_some_and(|prior| prior != now);
+        if is_scope_mismatch || is_head_or_tick_mismatch {
             return Err(invalid("actual local gate evidence differs from imported session, generation, head or tick"));
         }
         observed_tick = Some(now);

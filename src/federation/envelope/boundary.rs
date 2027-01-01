@@ -63,11 +63,12 @@ pub fn observe(
 pub fn read(scope: &crate::node_state::Scope) -> crate::failures::Result<Observation> {
     let value = crate::codec::parse_canonical_bytes(&scope.read(&path()?, 1024)?)?;
     let fields = value.collect_simple_record("federation-boundary-failure-v1", Some(5)).ok_or_else(invalid)?;
-    let class = match fields[0].as_string().as_deref() {
-        Some("record-rejected") => FailureClass::RecordRejected,
-        Some("signature-rejected") => FailureClass::SignatureRejected,
-        Some("correlation-rejected") => FailureClass::CorrelationRejected,
-        Some("content-identity-rejected") => FailureClass::ContentIdentityRejected,
+    let class_name = fields[0].as_string().ok_or_else(invalid)?;
+    let class = match class_name.as_ref() {
+        "record-rejected" => FailureClass::RecordRejected,
+        "signature-rejected" => FailureClass::SignatureRejected,
+        "correlation-rejected" => FailureClass::CorrelationRejected,
+        "content-identity-rejected" => FailureClass::ContentIdentityRejected,
         _ => return Err(invalid()),
     };
     let session_ref = fields[1].as_string().ok_or_else(invalid)?.into_owned();

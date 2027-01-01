@@ -226,7 +226,7 @@ fn project(root: &serde_json::Value, depth: usize, remaining: &mut u64) -> Resul
                 out.push(crate::codec::sequence(items));
             }
             ProjectStep::Entry(key) => {
-                let item = out.pop().ok_or_else(|| "canonical-value-bound".to_owned())?;
+                let item = out.pop().ok_or_else(canonical_bound_error)?;
                 out.push(crate::codec::record("entry", vec![crate::codec::string(key), item]));
             }
             ProjectStep::Map(count) => {
@@ -236,7 +236,11 @@ fn project(root: &serde_json::Value, depth: usize, remaining: &mut u64) -> Resul
             }
         }
     }
-    out.pop().ok_or_else(|| "canonical-value-bound".to_owned())
+    out.pop().ok_or_else(canonical_bound_error)
+}
+
+fn canonical_bound_error() -> String {
+    "canonical-value-bound".to_owned()
 }
 
 fn project_visit<'a>(

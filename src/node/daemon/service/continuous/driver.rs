@@ -52,10 +52,11 @@ where
     let interval = std::time::Duration::from_millis(params.liveness_interval_ms);
     tokio::pin!(shutdown);
 
+    let mut has_stop_marker = false;
     loop {
         if stop_marker_exists(state_root, stop_marker.as_ref())? {
             state.has_stopped = true;
-            state.diagnostics.push(super::super::super::ops::ticking::STOP_MARKER_OBSERVED.to_owned());
+            has_stop_marker = true;
             break;
         }
         if run_continuous_turn(state_root, params.topic, params.max_requests_per_tick, &mut state)? {
@@ -70,6 +71,9 @@ where
             () = work_notify.notified() => {}
             () = tokio::time::sleep(interval) => {}
         }
+    }
+    if has_stop_marker {
+        state.diagnostics.push(super::super::super::ops::ticking::STOP_MARKER_OBSERVED.to_owned());
     }
     Ok(state)
 }

@@ -63,13 +63,11 @@ pub fn verify_record(
     input: &VerificationInput<'_>,
 ) -> crate::failures::Result<crate::fabric_crypto_identity::VerificationOutcome> {
     production(input.profile)?;
-    if record.purpose != input.purpose
-        || record.generation != input.generation
-        || record.issued_at > input.now
-        || record.expires_at < input.now
-        || record.expires_at < record.issued_at
-        || input.now.saturating_sub(record.issued_at) > input.max_age
-    {
+    let is_header_mismatch = record.purpose != input.purpose || record.generation != input.generation;
+    let is_outside_window =
+        record.issued_at > input.now || record.expires_at < input.now || record.expires_at < record.issued_at;
+    let is_too_old = input.now.saturating_sub(record.issued_at) > input.max_age;
+    if is_header_mismatch || is_outside_window || is_too_old {
         return Err(crate::failures::Failure::invalid_harness(
             "federation record purpose, generation or freshness denied",
         ));

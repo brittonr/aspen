@@ -178,22 +178,21 @@ pub fn validate_suite_instance(
         super::super::model::BenchmarkLane::Deep => &profile.deep,
     };
     let mut blockers = Vec::new();
-    if suite.suite_id != template.suite_id
-        || suite.measurement != template.measurement
-        || suite.pin_to_single_core != template.pin_to_single_core
-        || suite.host_class_ref != template.host_class_ref
-        || suite.resource_envelope_ref != template.resource_envelope_ref
-        || suite.engine_cohort_ref != template.engine_cohort_ref
-        || suite.phases != template.phases
-        || suite.sampling != template.sampling
-    {
+    let is_identity_match = suite.suite_id == template.suite_id
+        && suite.measurement == template.measurement
+        && suite.pin_to_single_core == template.pin_to_single_core;
+    let is_host_match = suite.host_class_ref == template.host_class_ref
+        && suite.resource_envelope_ref == template.resource_envelope_ref
+        && suite.engine_cohort_ref == template.engine_cohort_ref;
+    let is_plan_match = suite.phases == template.phases && suite.sampling == template.sampling;
+    if !is_identity_match || !is_host_match || !is_plan_match {
         blockers.push("benchmark suite instance changes its reviewed lane configuration".to_string());
     }
-    if !super::super::model::valid_ref_collection(&suite.materialization_bundle_refs)
-        || !super::super::model::valid_ref_collection(&suite.workload_refs)
-        || !super::super::model::valid_content_ref(&suite.engine_artifact_ref)
-        || !super::super::model::valid_content_ref(&suite.runner_artifact_ref)
-    {
+    let has_valid_lists = super::super::model::valid_ref_collection(&suite.materialization_bundle_refs)
+        && super::super::model::valid_ref_collection(&suite.workload_refs);
+    let has_valid_artifacts = super::super::model::valid_content_ref(&suite.engine_artifact_ref)
+        && super::super::model::valid_content_ref(&suite.runner_artifact_ref);
+    if !has_valid_lists || !has_valid_artifacts {
         blockers.push(
             "benchmark suite instance requires sorted exact bundle, workload, engine, and runner refs".to_string(),
         );
@@ -215,11 +214,11 @@ fn validate_run_inputs(input: &BenchmarkRunInput<'_>) -> super::super::model::Re
     {
         blockers.push("benchmark run materialization is not named by the exact suite".to_string());
     }
-    if input.host.target != input.materialized.target
-        || input.host.cpu_features != input.materialized.cpu_features
-        || input.host.host_class_ref != input.suite.host_class_ref
-        || input.host.measurement != input.suite.measurement
-    {
+    let is_artifact_match =
+        input.host.target == input.materialized.target && input.host.cpu_features == input.materialized.cpu_features;
+    let is_suite_match =
+        input.host.host_class_ref == input.suite.host_class_ref && input.host.measurement == input.suite.measurement;
+    if !is_artifact_match || !is_suite_match {
         blockers.push("benchmark host facts differ from the admitted artifact or suite".to_string());
     }
     if !super::super::model::valid_content_ref(&input.benchmark_ref)

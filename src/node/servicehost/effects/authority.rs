@@ -127,18 +127,18 @@ fn validate_route(input: &RouteInput<'_>) -> crate::failures::Result<()> {
     let crate::system_extension::EffectTarget::FabricPort(key) = &effect.target else {
         return Err(denied());
     };
-    if actual.binding_ref != configured.port_binding_ref
-        || actual.binding.key != *key
-        || key.port_id != configured.port_id
-        || key.version != configured.port_version
-        || effect.operation != configured.operation
-        || effect.generation.get() != configured.generation
-        || key.port_id != crate::collaboration_scope::COMMIT_PORT_ID
-        || key.version != crate::collaboration_scope::COMMIT_PORT_VERSION
-        || effect.operation != crate::collaboration_scope::COMMIT_OPERATION
-        || effect.input_schema_ref != crate::collaboration_scope::COMMIT_INPUT_SCHEMA
-        || effect.output_schema_ref != crate::collaboration_scope::COMMIT_OUTPUT_SCHEMA
-    {
+    let is_binding_match = actual.binding_ref == configured.port_binding_ref && actual.binding.key == *key;
+    let is_configured_port = key.port_id == configured.port_id && key.version == configured.port_version;
+    let is_configured_op = effect.operation == configured.operation && effect.generation.get() == configured.generation;
+    if !is_binding_match || !is_configured_port || !is_configured_op {
+        return Err(denied());
+    }
+    let is_commit_port = key.port_id == crate::collaboration_scope::COMMIT_PORT_ID
+        && key.version == crate::collaboration_scope::COMMIT_PORT_VERSION
+        && effect.operation == crate::collaboration_scope::COMMIT_OPERATION;
+    let is_commit_schemas = effect.input_schema_ref == crate::collaboration_scope::COMMIT_INPUT_SCHEMA
+        && effect.output_schema_ref == crate::collaboration_scope::COMMIT_OUTPUT_SCHEMA;
+    if !is_commit_port || !is_commit_schemas {
         return Err(denied());
     }
     validate_metadata(actual)

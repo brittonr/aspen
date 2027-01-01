@@ -29,11 +29,10 @@ pub(super) fn validate_faults(
     let [fault] = evidence.faults.as_slice() else {
         return Err(super::Issue::Fault);
     };
-    if fault_events != 3
-        || fault.mechanism != mechanism
-        || expected.fault.effect_ref.as_deref() != Some(fault.effect_ref.as_str())
-        || !crate::live_reliability::checker::reference(&fault.effect_ref)
-    {
+    let is_count_or_mech_bad = fault_events != 3 || fault.mechanism != mechanism;
+    let is_effect_ref_bad = expected.fault.effect_ref.as_deref() != Some(fault.effect_ref.as_str())
+        || !crate::live_reliability::checker::reference(&fault.effect_ref);
+    if is_count_or_mech_bad || is_effect_ref_bad {
         return Err(super::Issue::Fault);
     }
     validate_fault_stages(fault, events)?;
@@ -105,11 +104,10 @@ fn validate_fault_stages(fault: &super::FaultObservation, events: &[serde_json::
         ("observed", fault.observed),
     ] {
         let event = event_at(events, index).ok_or(super::Issue::Fault)?;
-        if event["kind"] != "fault"
-            || event["phase"] != phase
-            || event["fault_attempt_id"] != fault.id
-            || (phase != "selected" && event["effect_record_ref"] != fault.effect_ref)
-        {
+        let is_stage_mismatch = event["kind"] != "fault" || event["phase"] != phase;
+        let is_id_or_ref_mismatch = event["fault_attempt_id"] != fault.id
+            || (phase != "selected" && event["effect_record_ref"] != fault.effect_ref);
+        if is_stage_mismatch || is_id_or_ref_mismatch {
             return Err(super::Issue::Fault);
         }
     }
@@ -141,12 +139,9 @@ pub(super) fn validate_recovery(
     let mut attempts = std::collections::BTreeSet::new();
     let last_recovery = evidence.faults.iter().map(|f| f.recovered).max();
     for read in &evidence.recovery {
-        if !endpoints.insert(read.endpoint.clone())
-            || !attempts.insert(&read.attempt_id)
-            || !read.ready
-            || !read.stable_membership
-            || read.elapsed_ms > expected.max_recovery_ms
-        {
+        let is_duplicate = !endpoints.insert(read.endpoint.clone()) || !attempts.insert(&read.attempt_id);
+        let is_unready = !read.ready || !read.stable_membership || read.elapsed_ms > expected.max_recovery_ms;
+        if is_duplicate || is_unready {
             return Err(super::Issue::Recovery);
         }
         validate_final_read(expected, events, last_recovery, read)?;
@@ -184,15 +179,17 @@ fn validate_final_read(
     let ready = event_at(events, read.ready_event).ok_or(super::Issue::Recovery)?;
     let membership = event_at(events, read.stable_membership_event).ok_or(super::Issue::Recovery)?;
     let invocation = invoke["event_index"].as_u64().ok_or(super::Issue::Recovery)?;
-    if ready["kind"] != "lifecycle"
-        || ready["phase"] != "ready"
-        || membership["kind"] != "lifecycle"
-        || membership["phase"] != "stable-membership"
-        || read.ready_event >= invocation
-        || read.stable_membership_event >= invocation
-        || read.stable_membership_observations < expected.admitted.profile().recovery.stable_membership_observations
-        || last_recovery.is_some_and(|i| read.ready_event <= i || read.stable_membership_event <= i)
-    {
+    let check = FinalReadCheck {
+        expected,
+        ready,
+        membership,
+        invoke,
+        complete,
+        operation_endpoint: &operation.endpoint,
+        last_recovery,
+        read,
+    };
+    if !read_lifecycle_events_valid(&check, invocation) {
         return Err(super::Issue::Recovery);
     }
     let fault_policy = &expected.fault.profile;
@@ -204,26 +201,58 @@ fn validate_final_read(
     {
         return Err(super::Issue::Recovery);
     }
-    let elapsed = elapsed_ns(ready, complete).ok_or(super::Issue::Recovery)?;
-    let final_read_start = if read.ready_event > read.stable_membership_event {
-        ready
+    validate_final_read_result(&check)
+}
+
+struct FinalReadCheck<'a> {
+    expected: &'a super::Expected,
+    ready: &'a serde_json::Value,
+    membership: &'a serde_json::Value,
+    invoke: &'a serde_json::Value,
+    complete: &'a serde_json::Value,
+    operation_endpoint: &'a str,
+    last_recovery: Option<u64>,
+    read: &'a super::FinalRead,
+}
+
+fn read_lifecycle_events_valid(check: &FinalReadCheck<'_>, invocation: u64) -> bool {
+    let is_lifecycle_kind = check.ready["kind"] == "lifecycle"
+        && check.ready["phase"] == "ready"
+        && check.membership["kind"] == "lifecycle"
+        && check.membership["phase"] == "stable-membership";
+    let is_before_invoke = check.read.ready_event < invocation && check.read.stable_membership_event < invocation;
+    let has_observations = check.read.stable_membership_observations
+        >= check.expected.admitted.profile().recovery.stable_membership_observations;
+    let is_after_recovery = check
+        .last_recovery
+        .is_none_or(|i| check.read.ready_event > i && check.read.stable_membership_event > i);
+    is_lifecycle_kind && is_before_invoke && has_observations && is_after_recovery
+}
+
+fn validate_final_read_result(check: &FinalReadCheck<'_>) -> Result<(), super::Issue> {
+    let fault_policy = &check.expected.fault.profile;
+    let elapsed = elapsed_ns(check.ready, check.complete).ok_or(super::Issue::Recovery)?;
+    let final_read_start = if check.read.ready_event > check.read.stable_membership_event {
+        check.ready
     } else {
-        membership
+        check.membership
     };
-    if elapsed / NS_PER_MS != read.elapsed_ms
-        || elapsed > expected.max_recovery_ms.saturating_mul(NS_PER_MS)
-        || elapsed > expected.admitted.profile().recovery.timeout_ms.saturating_mul(NS_PER_MS)
-        || elapsed_ns(final_read_start, complete)
-            .is_none_or(|span| span > fault_policy.final_read_deadline_ms.saturating_mul(NS_PER_MS))
-    {
+    let is_elapsed_mismatch = elapsed / NS_PER_MS != check.read.elapsed_ms
+        || elapsed > check.expected.max_recovery_ms.saturating_mul(NS_PER_MS);
+    let is_deadline_exceeded = elapsed
+        > check.expected.admitted.profile().recovery.timeout_ms.saturating_mul(NS_PER_MS)
+        || elapsed_ns(final_read_start, check.complete)
+            .is_none_or(|span| span > fault_policy.final_read_deadline_ms.saturating_mul(NS_PER_MS));
+    if is_elapsed_mismatch || is_deadline_exceeded {
         return Err(super::Issue::Recovery);
     }
-    if invoke["input"]["function"] != "read"
-        || operation.endpoint != read.endpoint
-        || complete["outcome"] != "ok"
-        || complete["output"] != read.value
-        || last_recovery.is_some_and(|index| invoke["event_index"].as_u64().is_none_or(|i| i <= index))
-    {
+    let is_op_mismatch = check.invoke["input"]["function"] != "read" || check.operation_endpoint != check.read.endpoint;
+    let is_outcome_mismatch = check.complete["outcome"] != "ok"
+        || check.complete["output"] != check.read.value
+        || check
+            .last_recovery
+            .is_some_and(|index| check.invoke["event_index"].as_u64().is_none_or(|i| i <= index));
+    if is_op_mismatch || is_outcome_mismatch {
         return Err(super::Issue::Recovery);
     }
     Ok(())

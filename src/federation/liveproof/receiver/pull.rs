@@ -253,15 +253,12 @@ fn supervision(
         .evidence()
         .iter()
         .find_map(|evidence| {
-            if let crate::system_extension::Evidence::EffectCompletion(receipt) = evidence
-                && receipt.callback_receipt_ref == callback.receipt_ref
-                && receipt.binding_ref == service.manifest.dag_binding_ref()
-                && receipt.output_ref == dag_ref
-            {
-                Some(receipt)
-            } else {
-                None
-            }
+            let crate::system_extension::Evidence::EffectCompletion(receipt) = evidence else {
+                return None;
+            };
+            let is_matches_binding = receipt.callback_receipt_ref == callback.receipt_ref
+                && receipt.binding_ref == service.manifest.dag_binding_ref();
+            (is_matches_binding && receipt.output_ref == dag_ref).then_some(receipt)
         })
         .ok_or_else(|| super::super::invalid("missing actual correlated supervised DAG completion"))?;
     let binding = service

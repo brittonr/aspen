@@ -61,14 +61,14 @@ impl Authorization {
     ) -> crate::failures::Result<()> {
         self.require("serve")?;
         let grant = self.grant.grant();
-        if grant.node_id != input.node_id
+        let is_group_mismatch = grant.node_id != input.node_id
             || grant.group_ref != input.group.binding_ref
-            || grant.membership_ref != input.membership.membership_ref
-            || grant.generation != input.group.service_generation
-            || grant.endpoint != input.host.endpoint.to_string()
-            || grant.source_binding_ref != input.source_gate.binding_ref()
-            || grant.transport_session_ref != input.ingress.session_ref
-        {
+            || grant.membership_ref != input.membership.membership_ref;
+        let is_endpoint_mismatch =
+            grant.generation != input.group.service_generation || grant.endpoint != input.host.endpoint.to_string();
+        let is_binding_mismatch = grant.source_binding_ref != input.source_gate.binding_ref()
+            || grant.transport_session_ref != input.ingress.session_ref;
+        if is_group_mismatch || is_endpoint_mismatch || is_binding_mismatch {
             return Err(crate::failures::Failure::invalid_harness(
                 "coordination startup differs from signed domain grant",
             ));

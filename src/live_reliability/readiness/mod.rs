@@ -118,13 +118,13 @@ pub fn verify(input: Input<'_>) -> crate::failures::Result<Verified> {
 
 fn validate_descriptor(grant: &super::authority::VerifiedGrant, input: &Input<'_>) -> crate::failures::Result<()> {
     let descriptor = input.descriptor;
-    if descriptor.schema != "molten.coordination-endpoint.v1"
+    let is_descriptor_mismatch = descriptor.schema != "molten.coordination-endpoint.v1"
         || descriptor.node_id != input.node_id
-        || grant.node_id() != input.node_id
-        || descriptor.endpoint != grant.endpoint()
+        || grant.node_id() != input.node_id;
+    let is_grant_mismatch = descriptor.endpoint != grant.endpoint()
         || grant.source_binding_ref() != input.source_binding_ref
-        || !grant.allows("probe")
-    {
+        || !grant.allows("probe");
+    if is_descriptor_mismatch || is_grant_mismatch {
         return Err(denied("endpoint descriptor differs from independently admitted grant"));
     }
     let admission = &grant.configuration()["admission"];

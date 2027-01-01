@@ -92,14 +92,14 @@ pub fn rebuild_index_with_root(
 
 struct IndexInputs {
     manifest_entries: Vec<(String, Vec<u8>, crate::blocks::ChunkManifest)>,
-    chunk_entries: std::collections::BTreeMap<String, (crate::blocks::ChunkRef, String)>,
+    chunk_entries: std::collections::BTreeMap<String, (crate::blocks::ChunkRef, &'static str)>,
     pinned_manifests: Vec<String>,
     pinned_chunks: Vec<String>,
 }
 
 fn scan_inputs(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Result<IndexInputs> {
     let mut manifest_entries = Vec::new();
-    let mut chunk_entries: std::collections::BTreeMap<String, (crate::blocks::ChunkRef, String)> =
+    let mut chunk_entries: std::collections::BTreeMap<String, (crate::blocks::ChunkRef, &'static str)> =
         std::collections::BTreeMap::new();
     for manifest_ref in crate::blocks::list_manifest_refs_with_root(root)? {
         let bytes = root.root().read(&crate::blocks::tree::layout::manifest_path(&manifest_ref)?)?;
@@ -130,7 +130,7 @@ fn scan_inputs(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Re
 fn scan_manifest_chunks(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest: &crate::blocks::ChunkManifest,
-    chunk_entries: &mut std::collections::BTreeMap<String, (crate::blocks::ChunkRef, String)>,
+    chunk_entries: &mut std::collections::BTreeMap<String, (crate::blocks::ChunkRef, &'static str)>,
 ) -> crate::failures::Result<()> {
     let chunk_size = crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
     for chunk in &manifest.chunks {
@@ -144,10 +144,10 @@ fn scan_manifest_chunks(
             .entry(chunk.chunk_ref.clone())
             .and_modify(|(_existing, status)| {
                 if available == "available" {
-                    *status = "available".to_string();
+                    *status = "available";
                 }
             })
-            .or_insert_with(|| (chunk.clone(), available.to_string()));
+            .or_insert_with(|| (chunk.clone(), available));
     }
     Ok(())
 }
@@ -186,7 +186,7 @@ fn write_manifest_entries(
 
 fn write_entries(
     write_txn: &redb::WriteTransaction,
-    entries: &std::collections::BTreeMap<String, (crate::blocks::ChunkRef, String)>,
+    entries: &std::collections::BTreeMap<String, (crate::blocks::ChunkRef, &'static str)>,
 ) -> crate::failures::Result<()> {
     let mut chunks = write_txn
         .open_table(crate::blocks::tree::registry::INDEX_CHUNKS)
@@ -200,7 +200,7 @@ fn write_entries(
             .insert(chunk_ref.as_str(), value.as_slice())
             .map_err(crate::blocks::tree::registry::index_error)?;
         availability
-            .insert(chunk_ref.as_str(), status.as_str())
+            .insert(chunk_ref.as_str(), *status)
             .map_err(crate::blocks::tree::registry::index_error)?;
     }
     Ok(())

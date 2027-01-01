@@ -88,14 +88,7 @@ pub fn run(command: Subcommand) -> crate::failures::Result<()> {
     let manifest: molten_core::coordination_delivery::DeliveryManifest = read_json(&root, &args.delivery_manifest)?;
     let time: configuration::TimeSelection = read_json(&root, &args.time_profile)?;
     let time = time.admit()?;
-    if time.profile.kind != crate::fabric_time::TimeProfileKind::Live
-        || configuration.profile.time_profile_ref != time.profile.profile_ref
-        || configuration.profile.delivery_profile_ref
-            != molten_core::coordination_delivery::identify_delivery_manifest(&manifest)
-        || configuration.delivery_member != manifest.service_id
-    {
-        return Err(invalid("public actor profile selections do not match exact live delivery/time configuration"));
-    }
+    validate_live_profile(&configuration, &manifest, &time)?;
     let membership: configuration::MembershipSelection = read_json(&root, &args.membership_profile)?;
     let membership = membership.admit()?;
     let storage = root.namespace(crate::node_state::NamespaceKind::Storage)?;
@@ -131,6 +124,22 @@ pub fn run(command: Subcommand) -> crate::failures::Result<()> {
         tick: args.logical_tick,
     };
     execute_session(session, &args, action)
+}
+
+fn validate_live_profile(
+    configuration: &super::native::Configuration,
+    manifest: &molten_core::coordination_delivery::DeliveryManifest,
+    time: &crate::fabric_time::Profile,
+) -> crate::failures::Result<()> {
+    let is_time_valid = time.profile.kind == crate::fabric_time::TimeProfileKind::Live
+        && configuration.profile.time_profile_ref == time.profile.profile_ref;
+    let is_delivery_valid = configuration.profile.delivery_profile_ref
+        == molten_core::coordination_delivery::identify_delivery_manifest(manifest)
+        && configuration.delivery_member == manifest.service_id;
+    if !is_time_valid || !is_delivery_valid {
+        return Err(invalid("public actor profile selections do not match exact live delivery/time configuration"));
+    }
+    Ok(())
 }
 
 fn execute_session(mut session: Session, args: &Arguments, action: &str) -> crate::failures::Result<()> {

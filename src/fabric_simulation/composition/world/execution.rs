@@ -94,9 +94,7 @@ pub(in super::super) fn finish_reference_hosts(
             ));
         }
         service_states.insert(node_id.clone(), host.executor().state().clone());
-        let host_evidence = host.evidence();
-        host_evidence_refs.reserve(host_evidence.len());
-        host_evidence_refs.extend(host_evidence.iter().map(|item| item.evidence_ref().to_string()));
+        collect_host_evidence_refs(&mut host_evidence_refs, host);
     }
     final_state_refs.sort();
     host_evidence_refs.sort();
@@ -105,6 +103,12 @@ pub(in super::super) fn finish_reference_hosts(
         host_evidence_refs,
         service_states,
     })
+}
+
+fn collect_host_evidence_refs(target: &mut Vec<String>, host: &crate::system_extension::Dispatcher<ServiceExecutor>) {
+    let host_evidence = host.evidence();
+    target.reserve(host_evidence.len());
+    target.extend(host_evidence.iter().map(|item| item.evidence_ref().to_string()));
 }
 
 /// The router's resource units plus a fixed increment per recorded choice, within the admitted

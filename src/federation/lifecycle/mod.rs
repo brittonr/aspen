@@ -86,12 +86,11 @@ impl Service {
         durable: &crate::node_state::Scope,
     ) -> crate::failures::Result<()> {
         self.require_running()?;
-        if session.generation != self.manifest.generation()
-            || session.phase != molten_core::federation::SessionPhase::Fetching
-            || session.attempts == 0
-            || now > session.plan.deadline
-        {
-            return Err(invalid("resource fetch reservation is fenced or expired"));
+        let is_fenced = session.generation != self.manifest.generation()
+            || session.phase != molten_core::federation::SessionPhase::Fetching;
+        let is_expired = session.attempts == 0 || now > session.plan.deadline;
+        if is_fenced || is_expired {
+            return Err(invalid("resource fetch reservation is is_fenced or is_expired"));
         }
         let history = resources::load(durable)?;
         if session.attempts == 1 {

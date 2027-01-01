@@ -53,13 +53,14 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } = &ack.operation else {
             return Err(super::super::invalid("counter wake claim has no exact token"));
         };
-        if work.member != key
-            || work.presentation.work_ref != delivery_item_ref
-            || ack.queue_id != self.configuration.queue_id
-            || token.item_ref != delivery_item_ref
-            || token.token_ref != delivery_token_ref
-            || self.delivery.active_token(&ack.queue_id, delivery_item_ref)?.as_ref() != Some(token)
-        {
+        let is_work_match = work.member == key
+            && work.presentation.work_ref == delivery_item_ref
+            && ack.queue_id == self.configuration.queue_id;
+        let is_token_match = token.item_ref == delivery_item_ref && token.token_ref == delivery_token_ref;
+        if !is_work_match || !is_token_match {
+            return Err(super::super::invalid("counter wake differs from actual current delivery/native claim"));
+        }
+        if self.delivery.active_token(&ack.queue_id, delivery_item_ref)?.as_ref() != Some(token) {
             return Err(super::super::invalid("counter wake differs from actual current delivery/native claim"));
         }
         let input = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
@@ -99,23 +100,23 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         let proof = self.owner.delivery_native_commit(&key, &work.ingress.request_ref, ack.logical_tick)?;
         let input = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
         let state = crate::addressable_actor::counter::State::decode(&proof.state().bytes)?;
-        if work.member != key
-            || input.actor_key_ref != key
-            || ack.queue_id != self.configuration.queue_id
-            || token.item_ref != *delivery_item_ref
-            || work.presentation.work_ref != *delivery_item_ref
-            || token.queue_id != ack.queue_id
-            || delivery_item_ref != &work.ingress.payload.value_ref
-            || proof.content_ref() != work.ingress.payload.value_ref
-            || token.token_ref != *delivery_token_ref
-            || proof.event_ref() != semantic_event_ref
-            || proof.commit_ref() != semantic_commit_ref
-            || state.actor_key_ref != key
-            || !state
-                .completed
-                .iter()
-                .any(|done| done.request_id == input.request_id && done.increment == input.increment)
-        {
+        let is_actor_match = work.member == key && input.actor_key_ref == key && state.actor_key_ref == key;
+        let is_queue_match = ack.queue_id == self.configuration.queue_id
+            && token.queue_id == ack.queue_id
+            && token.token_ref == *delivery_token_ref;
+        let is_item_match = token.item_ref == *delivery_item_ref
+            && work.presentation.work_ref == *delivery_item_ref
+            && delivery_item_ref == &work.ingress.payload.value_ref;
+        let is_proof_match = proof.content_ref() == work.ingress.payload.value_ref
+            && proof.event_ref() == semantic_event_ref
+            && proof.commit_ref() == semantic_commit_ref;
+        let is_recorded = state
+            .completed
+            .iter()
+            .any(|done| done.request_id == input.request_id && done.increment == input.increment);
+        let is_delivery_match = is_actor_match && is_queue_match && is_item_match;
+        let is_semantic_match = is_proof_match && is_recorded;
+        if !is_delivery_match || !is_semantic_match {
             return Err(super::super::invalid("counter semantic completion lacks exact durable native proof"));
         }
         Ok(proof)

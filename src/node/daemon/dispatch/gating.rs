@@ -147,11 +147,9 @@ pub(in super::super) fn control_receipt_for_request(
     subreceipt_refs: &[String],
     diagnostics: &[String],
 ) -> crate::failures::Result<preserves::IOValue> {
-    let decision = if diagnostics.is_empty()
-        && !request.authority_refs.is_empty()
-        && !request.policy_refs.is_empty()
-        && !request.resource_refs.is_empty()
-    {
+    let has_required_refs =
+        !request.authority_refs.is_empty() && !request.policy_refs.is_empty() && !request.resource_refs.is_empty();
+    let decision = if diagnostics.is_empty() && has_required_refs {
         "pass"
     } else {
         "deny"

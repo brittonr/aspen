@@ -152,11 +152,9 @@ impl Application {
             credentials,
             services,
         } = input;
-        if credentials.is_empty()
-            || credentials.len() > MAX_MEMBERS
-            || request.audience.len() > MAX_MEMBERS
-            || policies.len() > 5
-        {
+        let is_invalid_credentials = credentials.is_empty() || credentials.len() > MAX_MEMBERS;
+        let is_invalid_scope_limits = request.audience.len() > MAX_MEMBERS || policies.len() > 5;
+        if is_invalid_credentials || is_invalid_scope_limits {
             return Err(denied(Denial::Bound));
         }
         if current.state != self.reference

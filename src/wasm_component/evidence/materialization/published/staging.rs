@@ -21,7 +21,9 @@ pub(super) fn with_private_stage<T>(
     leaf: &str,
     run: impl FnOnce(&cap_std::fs::Dir) -> super::Result<T>,
 ) -> super::Result<T> {
-    if leaf.is_empty() || leaf == "." || leaf == ".." || leaf.contains('/') || leaf.contains('\0') {
+    let is_special_leaf = leaf.is_empty() || leaf == "." || leaf == "..";
+    let has_forbidden_char = leaf.contains('/') || leaf.contains('\0');
+    if is_special_leaf || has_forbidden_char {
         return Err(super::Denial::new("materialization staging requires an explicitly admitted single leaf"));
     }
     // create_dir, not create_dir_all: an existing or reused lease always denies.

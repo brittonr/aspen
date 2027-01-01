@@ -54,7 +54,8 @@ pub(in super::super) fn on_report<
 ) {
     let is_wanted = node.lead.as_ref().is_some_and(|lead| lead.recovery.is_none());
     let is_aligned = commands.len() == report.accepted.len();
-    if !is_wanted || !is_aligned || report.replica_id != from || report.base_view != node.term {
+    let is_matching_sender = report.replica_id == from && report.base_view == node.term;
+    if !is_wanted || !is_aligned || !is_matching_sender {
         node.counters.frames_rejected = node.counters.frames_rejected.saturating_add(1);
         return;
     }

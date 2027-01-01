@@ -16,20 +16,17 @@ pub(in super::super) fn receive_control_live_ingress_event_with_root(
     topic: &str,
     receiver_node: &str,
 ) -> crate::failures::Result<Option<super::super::vocabulary::transits::ControlLiveIngressReceive>> {
-    match event {
-        iroh_gossip::api::Event::Received(message) => receive_control_live_ingress_bytes_with_root(
-            state_root,
-            topic,
-            receiver_node,
-            &format!("iroh:{}", message.delivered_from),
-            message.content.as_ref(),
-        )
-        .map(Some),
-        iroh_gossip::api::Event::NeighborUp(_)
-        | iroh_gossip::api::Event::NeighborDown(_)
-        | iroh_gossip::api::Event::Lagged => Ok(None),
-        _ => Ok(None),
-    }
+    let iroh_gossip::api::Event::Received(message) = event else {
+        return Ok(None);
+    };
+    receive_control_live_ingress_bytes_with_root(
+        state_root,
+        topic,
+        receiver_node,
+        &format!("iroh:{}", message.delivered_from),
+        message.content.as_ref(),
+    )
+    .map(Some)
 }
 
 /// Fail-closed event handler for long-lived listeners (`scan_events`): drops malformed,

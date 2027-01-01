@@ -44,12 +44,12 @@ impl super::super::runner::runtime::Host {
                 "readiness denied: this member is rebuilding its lost Raft state and cannot vote yet",
             ));
         }
-        if challenge.node_id != self.replica.state().node_id
-            || challenge.endpoint != self.admission.endpoint.to_string()
-            || challenge.source_binding_ref != before.source_binding_ref
+        let is_target_mismatch = challenge.node_id != self.replica.state().node_id
+            || challenge.endpoint != self.admission.endpoint.to_string();
+        let is_ref_mismatch = challenge.source_binding_ref != before.source_binding_ref
             || challenge.startup_ref != before.startup_ref
-            || challenge.health_ref != before.health_ref
-        {
+            || challenge.health_ref != before.health_ref;
+        if is_target_mismatch || is_ref_mismatch {
             return Err(crate::failures::Failure::invalid_harness(
                 "readiness challenge differs from rooted actual node state",
             ));
@@ -69,11 +69,10 @@ impl super::super::runner::runtime::Host {
         }
         let after =
             super::super::super::readiness::current::read(&self.context.authorization.root, &self.context.health_path)?;
-        if before.source_binding_ref != after.source_binding_ref
-            || before.startup_ref != after.startup_ref
-            || before.health_ref != after.health_ref
-            || before.run_ref != after.run_ref
-        {
+        let is_binding_changed =
+            before.source_binding_ref != after.source_binding_ref || before.startup_ref != after.startup_ref;
+        let is_run_changed = before.health_ref != after.health_ref || before.run_ref != after.run_ref;
+        if is_binding_changed || is_run_changed {
             return Err(crate::failures::Failure::invalid_harness("node state changed during readiness probe"));
         }
         self.sign_verified_probe(challenge)

@@ -65,11 +65,16 @@ pub(super) fn graph_refs(registry_root: &Path, full_ref: &str, operation: Subjec
         SubjectOperation::Dependencies { transitive: true } => {
             Ok(without_subject(crate::objects::dependency_closure(registry_root, &subject)?.closure_refs))
         }
-        SubjectOperation::Dependencies { .. } => crate::objects::direct_dependencies(registry_root, full_ref),
+        SubjectOperation::Dependencies { transitive: false } => {
+            crate::objects::direct_dependencies(registry_root, full_ref)
+        }
         SubjectOperation::Dependents { transitive: true } => {
             Ok(without_subject(crate::objects::impact_refs(registry_root, &subject)?))
         }
-        _ => direct_dependents(registry_root, full_ref),
+        SubjectOperation::Dependents { transitive: false }
+        | SubjectOperation::View { .. }
+        | SubjectOperation::Impact { .. }
+        | SubjectOperation::Receipts => direct_dependents(registry_root, full_ref),
     }
 }
 

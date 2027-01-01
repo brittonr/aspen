@@ -41,12 +41,12 @@ impl Installation {
         {
             return Err(denied(Denial::Stale));
         }
-        if group.extension_id != manifest.extension_id
+        let is_group_identity_mismatch = group.extension_id != manifest.extension_id
             || group.service_id != manifest.service_id
-            || group.service_generation != host.state().generation.get()
-            || group.application_manifest_ref != host.manifest().manifest_ref()
-            || group.lifecycle != crate::fabric_consistency::GroupLifecycle::Active
-        {
+            || group.service_generation != host.state().generation.get();
+        let is_group_state_mismatch = group.application_manifest_ref != host.manifest().manifest_ref()
+            || group.lifecycle != crate::fabric_consistency::GroupLifecycle::Active;
+        if is_group_identity_mismatch || is_group_state_mismatch {
             return Err(denied(Denial::Stale));
         }
         let bindings = host.manifest().required_port_bindings();
@@ -86,11 +86,11 @@ impl Installation {
         &self,
         replica: &crate::fabric_consistency::raft::ReplicaState,
     ) -> crate::failures::Result<()> {
-        if replica.profile.service_generation != self.generation
-            || replica.profile.group_binding_ref != self.group
-            || replica.lifecycle != crate::fabric_consistency::raft::ReplicaLifecycle::Running
-            || replica.last_applied != replica.commit_index
-        {
+        let is_profile_mismatch =
+            replica.profile.service_generation != self.generation || replica.profile.group_binding_ref != self.group;
+        let is_state_mismatch = replica.lifecycle != crate::fabric_consistency::raft::ReplicaLifecycle::Running
+            || replica.last_applied != replica.commit_index;
+        if is_profile_mismatch || is_state_mismatch {
             return Err(denied(Denial::Stale));
         }
         Ok(())
@@ -112,11 +112,11 @@ impl Installation {
         else {
             return Err(denied(Denial::Partition));
         };
-        if request_ref != source.request.as_str()
-            || *mode != crate::fabric_consistency::ReadMode::Linearizable
-            || *disposition != crate::fabric_consistency::raft::ReadDisposition::Current
-            || *observed_index != source.replica.last_applied
-        {
+        let is_invalid_read_mode =
+            request_ref != source.request.as_str() || *mode != crate::fabric_consistency::ReadMode::Linearizable;
+        let is_stale_read = *disposition != crate::fabric_consistency::raft::ReadDisposition::Current
+            || *observed_index != source.replica.last_applied;
+        if is_invalid_read_mode || is_stale_read {
             return Err(denied(Denial::Partition));
         }
         let proof = source
@@ -129,11 +129,9 @@ impl Installation {
                     && record.source_ref == source.observation.receipt_ref
             })
             .ok_or_else(|| denied(Denial::Partition))?;
-        if proof.term != source.replica.current_term
-            || proof.index != *observed_index
-            || proof.quorum_evidence_ref.is_none()
-            || proof.quorum_members.len() < 2
-        {
+        let is_proof_position_mismatch = proof.term != source.replica.current_term || proof.index != *observed_index;
+        let is_proof_quorum_missing = proof.quorum_evidence_ref.is_none() || proof.quorum_members.len() < 2;
+        if is_proof_position_mismatch || is_proof_quorum_missing {
             return Err(denied(Denial::Partition));
         }
         let logical = crate::fabric_time::TimeValue::Logical(crate::fabric_time::LogicalEventTime {

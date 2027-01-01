@@ -194,7 +194,7 @@ impl Replica {
                 self.canonical.entry(sender).or_default().push_back(event);
                 self.release_canonical().await
             }
-            _ => self.handle(event).await,
+            Some(_) | None => self.handle(event).await,
         }
     }
 

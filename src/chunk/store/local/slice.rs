@@ -65,6 +65,20 @@ fn span_window(
     })
 }
 
+fn record_range_chunk_denial(input: &SpanInput<'_>, error: &crate::failures::Failure) -> crate::failures::Result<()> {
+    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
+        "range-read",
+        Some(&input.manifest.manifest_ref),
+        input.refs,
+        error.to_string(),
+        vec![
+            ("range-chunk-verification", "fail"),
+            ("deny-corrupt-or-missing-chunk", "pass"),
+        ],
+    );
+    crate::blocks::tree::registry::receipt(input.root, &receipt_value)
+}
+
 fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
     let mut bytes = Vec::new();
     let mut refs = Vec::new();
@@ -79,17 +93,7 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
             let chunk_bytes = match crate::blocks::read_verified_chunk(input.root, chunk, window.chunk_size) {
                 Ok(bytes) => bytes,
                 Err(error) => {
-                    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
-                        "range-read",
-                        Some(&input.manifest.manifest_ref),
-                        input.refs,
-                        error.to_string(),
-                        vec![
-                            ("range-chunk-verification", "fail"),
-                            ("deny-corrupt-or-missing-chunk", "pass"),
-                        ],
-                    );
-                    crate::blocks::tree::registry::receipt(input.root, &receipt_value)?;
+                    record_range_chunk_denial(&input, &error)?;
                     return Err(error);
                 }
             };

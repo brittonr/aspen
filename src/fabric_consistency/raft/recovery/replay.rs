@@ -208,12 +208,11 @@ pub(super) fn begin_base(
         .snapshot
         .as_ref()
         .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft compaction base requires its snapshot"))?;
-    if base.entry_count > state.profile.max_log_entries
-        || (!input.is_covered
-            && (base.snapshot_ref != snapshot.snapshot_ref || base.boundary != snapshot.last_included_index))
-        || base.commit_index < base.boundary
-        || (progress.pending.is_some() && !progress.is_required_complete)
-    {
+    let is_bounds_invalid = base.entry_count > state.profile.max_log_entries || base.commit_index < base.boundary;
+    let is_snapshot_mismatch = !input.is_covered
+        && (base.snapshot_ref != snapshot.snapshot_ref || base.boundary != snapshot.last_included_index);
+    let has_incomplete_pending = progress.pending.is_some() && !progress.is_required_complete;
+    if is_bounds_invalid || is_snapshot_mismatch || has_incomplete_pending {
         return Err(crate::failures::Failure::invalid_harness("invalid live Raft compaction base header"));
     }
     // Even an interrupted base preserves its hard state and the uncertainty marker. Older

@@ -217,14 +217,12 @@ pub(super) fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> pr
 
 // r[impl molten.audit_f07.validation_claims]
 fn validate_status(status: &Status) -> crate::failures::Result<()> {
-    if !valid_ref(&status.plan_ref)
-        || status.generation == 0
-        || status.placement_epoch == 0
-        || status.desired_replicas == 0
-        || status.desired_replicas > MAX_CONTENTS.saturating_mul(MAX_PEERS)
-        || status.verified_replicas > status.desired_replicas
-        || !status.non_claims.iter().map(String::as_str).eq(NON_CLAIMS.iter().copied())
-    {
+    let has_valid_epochs = valid_ref(&status.plan_ref) && status.generation > 0 && status.placement_epoch > 0;
+    let has_valid_counts = status.desired_replicas > 0
+        && status.desired_replicas <= MAX_CONTENTS.saturating_mul(MAX_PEERS)
+        && status.verified_replicas <= status.desired_replicas;
+    let has_expected_non_claims = status.non_claims.iter().map(String::as_str).eq(NON_CLAIMS.iter().copied());
+    if !has_valid_epochs || !has_valid_counts || !has_expected_non_claims {
         return Err(crate::failures::Failure::invalid_harness(
             "content-replication status has invalid bindings or counts",
         ));

@@ -17,6 +17,11 @@ impl Buffer {
         self.text.push_str(text);
         Ok(())
     }
+
+    fn append_u64(&mut self, value: u64) -> Result<()> {
+        let text = value.to_string();
+        self.append(&text)
+    }
 }
 
 fn nickel_quoted(value: &str) -> Result<String> {
@@ -51,7 +56,7 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
                         let value = value
                             .as_u64()
                             .ok_or_else(|| MoltenError::invalid_harness("captured numbers must be lossless u64"))?;
-                        output.append(&value.to_string())?;
+                        output.append_u64(value)?;
                     }
                     serde_json::Value::String(value) => output.append(&nickel_quoted(value)?)?,
                     serde_json::Value::Array(values) => {

@@ -55,11 +55,10 @@ pub(super) fn install(input: InstallInput<'_>) -> crate::failures::Result<()> {
             return Err(super::invalid("scope runtime artifact differs from independently admitted configuration"));
         }
         let plan = crate::collaboration_scope::native_runtime::admit(&bytes, service.host())?;
-        if plan.installation_ref() != binding.installation_ref
-            || plan.group_ref() != binding.group_ref
-            || plan.policy_ref() != binding.policy_ref
-            || plan.resource_ref() != binding.resource_ref
-        {
+        let is_scope_bound =
+            plan.installation_ref() == binding.installation_ref && plan.group_ref() == binding.group_ref;
+        let is_policy_bound = plan.policy_ref() == binding.policy_ref && plan.resource_ref() == binding.resource_ref;
+        if !is_scope_bound || !is_policy_bound {
             return Err(super::invalid(
                 "actual scope installation/group/policy/resource differs from effect configuration",
             ));
@@ -78,9 +77,17 @@ pub(super) fn install(input: InstallInput<'_>) -> crate::failures::Result<()> {
         }
         let member = binding.service_id.clone();
         let router = router::Scope::new(binding, effect_authority, scope, recovery_group);
-        runtime.register_effect_router(&member, Box::new(router))?;
+        register_scope_router(runtime, &member, router)?;
     }
     Ok(())
+}
+
+fn register_scope_router(
+    runtime: &mut super::runtime::Native,
+    member: &str,
+    router: router::Scope,
+) -> crate::failures::Result<()> {
+    runtime.register_effect_router(member, Box::new(router))
 }
 
 fn validate_supervisor(
@@ -96,14 +103,14 @@ fn validate_supervisor(
     let actual = manifest
         .binding_for(&key)
         .ok_or_else(|| super::invalid("scope effect port was not admitted by actual native host"))?;
-    if instance.service_id != binding.service_id
-        || instance.manifest_ref != binding.manifest_ref
-        || instance.lifecycle.generation.get() != binding.generation
-        || instance.lifecycle.phase != crate::system_extension::LifecyclePhase::Running
-        || actual.binding_ref != binding.port_binding_ref
-        || !manifest.manifest().policy_refs.contains(&binding.policy_ref)
-        || service.executable().executable.resource_ref != binding.resource_ref
-    {
+    let is_instance_match = instance.service_id == binding.service_id
+        && instance.manifest_ref == binding.manifest_ref
+        && instance.lifecycle.generation.get() == binding.generation;
+    let is_running_port = instance.lifecycle.phase == crate::system_extension::LifecyclePhase::Running
+        && actual.binding_ref == binding.port_binding_ref;
+    let is_admitted_scope = manifest.manifest().policy_refs.contains(&binding.policy_ref)
+        && service.executable().executable.resource_ref == binding.resource_ref;
+    if !is_instance_match || !is_running_port || !is_admitted_scope {
         return Err(super::invalid(
             "effect configuration differs from actual active service/port/generation/policy/resource",
         ));

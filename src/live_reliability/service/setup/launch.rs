@@ -150,14 +150,14 @@ fn admit_production(
 /// Registry profile, public peer cohort and durable state must match the admitted group before
 /// planning.
 fn admit_cohort(input: &Startup) -> crate::failures::Result<()> {
-    if input.host.profile.group != input.group.group_id
+    let is_identity_mismatch = input.host.profile.group != input.group.group_id
         || input.host.profile.service != input.group.service_id
-        || input.host.profile.keys.first().map(String::as_str) != Some(input.registry.object_key())
-        || input.host.profile.values.iter().copied().collect::<std::collections::BTreeSet<_>>()
-            != input.registry.values().into_iter().collect()
-        || input.host.peers.keys().cloned().collect::<std::collections::BTreeSet<_>>()
-            != input.membership.voters.iter().cloned().collect()
-    {
+        || input.host.profile.keys.first().map(String::as_str) != Some(input.registry.object_key());
+    let profile_values: std::collections::BTreeSet<_> = input.host.profile.values.iter().copied().collect();
+    let registry_values: std::collections::BTreeSet<_> = input.registry.values().into_iter().collect();
+    let host_peers: std::collections::BTreeSet<_> = input.host.peers.keys().cloned().collect();
+    let voters: std::collections::BTreeSet<_> = input.membership.voters.iter().cloned().collect();
+    if is_identity_mismatch || profile_values != registry_values || host_peers != voters {
         return Err(crate::failures::Failure::invalid_harness(
             "registry profile or public peer cohort does not match admitted group",
         ));

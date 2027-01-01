@@ -175,7 +175,7 @@ pub(super) fn value(receipt: &Observation) -> preserves::IOValue {
         crate::codec::string(&receipt.endpoint_identity),
         crate::codec::string(match receipt.role {
             ReplicaRole::Leader => "leader",
-            _ => "follower",
+            ReplicaRole::Follower | ReplicaRole::Candidate => "follower",
         }),
         crate::codec::u64_value(receipt.term),
         crate::codec::u64_value(receipt.commit_index),

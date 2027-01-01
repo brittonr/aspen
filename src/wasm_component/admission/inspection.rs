@@ -83,7 +83,7 @@ fn inspect_resources(bytes: &[u8]) -> super::super::model::Result<ObservedResour
             wasmparser::Payload::ComponentInstanceSection(section) => {
                 observed.instances = checked_add("component instance", observed.instances, u64::from(section.count()))?;
             }
-            _ => {}
+            other => drop(other),
         }
     }
     Ok(observed)
@@ -97,7 +97,7 @@ fn inspect_imports(
         match import.map_err(parse_denial)?.ty {
             wasmparser::TypeRef::Memory(memory) => observe_memory(memory, observed)?,
             wasmparser::TypeRef::Table(table) => observe_table(table, observed)?,
-            _ => {}
+            wasmparser::TypeRef::Func(_) | wasmparser::TypeRef::Global(_) | wasmparser::TypeRef::Tag(_) => {}
         }
     }
     Ok(())

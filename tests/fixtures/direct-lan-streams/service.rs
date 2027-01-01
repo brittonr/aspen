@@ -13,11 +13,11 @@ impl SocketService {
         if self.revoked.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(molten::fabric::FabricPortError::capability("consumer operation authority revoked"));
         }
-        if request.request_ref != self.expected.request_ref
-            || request.operation_ref != self.expected.operation_ref
-            || request.resource_ref != self.expected.resource_ref
-            || request.generation != self.expected.generation
-        {
+        let is_refs_match =
+            request.request_ref == self.expected.request_ref && request.operation_ref == self.expected.operation_ref;
+        let is_scope_match =
+            request.resource_ref == self.expected.resource_ref && request.generation == self.expected.generation;
+        if !is_refs_match || !is_scope_match {
             return Err(molten::fabric::FabricPortError::capability("consumer operation scope mismatch"));
         }
         Ok(())
@@ -32,13 +32,13 @@ impl molten::fabric_transport::ProtectedSocketService for SocketService {
     ) -> molten::fabric::FabricPortResult<String> {
         self.current(request)?;
         let observation = gated.observation();
-        if observation.peer_identity != self.peer.endpoint_id
-            || observation.peer_context_ref != self.peer.peer_context_ref
-            || observation.service_id != self.peer.service_id
-            || observation.alpn != self.peer.alpn
-            || observation.generation != self.peer.generation
-            || observation.role != self.peer.remote_role
-        {
+        let is_peer_match = observation.peer_identity == self.peer.endpoint_id
+            && observation.peer_context_ref == self.peer.peer_context_ref
+            && observation.service_id == self.peer.service_id;
+        let is_session_match = observation.alpn == self.peer.alpn
+            && observation.generation == self.peer.generation
+            && observation.role == self.peer.remote_role;
+        if !is_peer_match || !is_session_match {
             return Err(molten::fabric::FabricPortError::capability("consumer peer scope mismatch"));
         }
         reference("consumer-current-authority")

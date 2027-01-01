@@ -5,6 +5,8 @@ pub(super) fn aggregate(
     state: &ReplicaState,
     production_admitted: bool,
 ) -> crate::failures::Result<ReplicaAggregateHealth> {
+    let has_diagnostic = ledger.diagnostic.is_some() || ledger.transport_diagnostic.is_some();
+    let is_degraded = ledger.saturated || has_diagnostic || !state.pending_reads.is_empty();
     let status = if state.lifecycle == ReplicaLifecycle::Stopped {
         "stopped"
     } else if matches!(state.rejoin, ReplicaRejoin::Recovering(_)) {
@@ -14,11 +16,7 @@ pub(super) fn aggregate(
     } else if matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
         // r[impl molten.consensus.disk_loss_rebuild_entry]
         "rebuilding"
-    } else if ledger.saturated
-        || ledger.diagnostic.is_some()
-        || ledger.transport_diagnostic.is_some()
-        || !state.pending_reads.is_empty()
-    {
+    } else if is_degraded {
         "degraded"
     } else {
         "healthy"

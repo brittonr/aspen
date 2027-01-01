@@ -103,12 +103,12 @@ fn observe(
     }
     let receipt = molten::codec::parse_text(super::flow::value(&output, "node-service-host-receipt-v1")?)?;
     let receipt = molten::codec::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
-    if super::operations::wire::text(&receipt[0])? != "scope-observe"
-        || super::operations::wire::text(&receipt[1])? != fixture.bundle_ref
-        || super::operations::wire::number(&receipt[2])? != tick
-        || super::operations::wire::text(&receipt[3])?
-            != molten::node_service_host::authority::request_ref(&fixture.bundle_ref, &request)?
-    {
+    let is_op_and_bundle_match = super::operations::wire::text(&receipt[0])? == "scope-observe"
+        && super::operations::wire::text(&receipt[1])? == fixture.bundle_ref;
+    let is_tick_and_req_match = super::operations::wire::number(&receipt[2])? == tick
+        && super::operations::wire::text(&receipt[3])?
+            == molten::node_service_host::authority::request_ref(&fixture.bundle_ref, &request)?;
+    if !is_op_and_bundle_match || !is_tick_and_req_match {
         return Err("scope observation receipt request mismatch".into());
     }
     let value = molten::codec::value_to_iovalue(&receipt[4]);

@@ -95,13 +95,14 @@ impl Installation {
         if binding_count > MAX_INSTALLED_BINDING_REFS {
             return Err(crate::wasm_component::Denial::new("component extension has too many installed port bindings"));
         }
-        let mut port_binding_refs = Vec::with_capacity(binding_count);
+        let mut borrowed_refs = Vec::with_capacity(binding_count);
         for reference in self.admitted.all_binding_refs() {
-            if port_binding_refs.len() >= MAX_INSTALLED_BINDING_REFS {
+            if borrowed_refs.len() >= MAX_INSTALLED_BINDING_REFS {
                 return Err(crate::wasm_component::Denial::new("component extension binding capacity exhausted"));
             }
-            port_binding_refs.push(reference.to_string());
+            borrowed_refs.push(reference);
         }
+        let port_binding_refs = borrowed_refs.into_iter().map(str::to_string).collect();
         Ok(crate::system_extension::CallbackContext {
             manifest_ref: self.admitted.manifest_ref().to_string(),
             executable_ref: manifest.implementation_ref.clone(),

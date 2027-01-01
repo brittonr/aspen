@@ -20,11 +20,11 @@ pub(super) fn index_replays<'a>(
         let Some(operation) = indexed.get(action.operation_id.as_str()) else {
             continue;
         };
-        if !operation_matches_plan_action(plan, action, operation)
-            || operation.outcome == OperationOutcome::Planned
-            || operation.result_ref.as_deref().is_some_and(|reference| !valid_ref(reference))
-            || (operation.outcome == OperationOutcome::Verified && operation.result_ref.is_none())
-        {
+        let is_committed_match =
+            operation_matches_plan_action(plan, action, operation) && operation.outcome != OperationOutcome::Planned;
+        let has_valid_result = operation.result_ref.as_deref().is_none_or(valid_ref)
+            && (operation.outcome != OperationOutcome::Verified || operation.result_ref.is_some());
+        if !is_committed_match || !has_valid_result {
             return Err(crate::failures::Failure::invalid_harness("replication saved operation binding conflicts"));
         }
     }

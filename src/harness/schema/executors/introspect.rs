@@ -60,7 +60,7 @@ fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crat
     wasmparser::Validator::new()
         .validate_all(&bytes)
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("wasmparser validation failed: {error}")))?;
-    let mut module_kind = None;
+    let mut module_kind: Option<&'static str> = None;
     let mut imports = Vec::new();
     for payload in wasmparser::Parser::new(0).parse_all(&bytes) {
         match payload
@@ -68,22 +68,16 @@ fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crat
         {
             wasmparser::Payload::Version { encoding, .. } => {
                 module_kind = Some(match encoding {
-                    wasmparser::Encoding::Module => "core-module".to_string(),
-                    wasmparser::Encoding::Component => "component".to_string(),
+                    wasmparser::Encoding::Module => "core-module",
+                    wasmparser::Encoding::Component => "component",
                 });
             }
             wasmparser::Payload::ImportSection(section) => {
                 for import in section {
-                    let import = import.map_err(|error| {
-                        crate::failures::Failure::invalid_harness(format!("wasm import parse failed: {error}"))
-                    })?;
+                    let evidence = parse_core_import(import)?;
                     super::super::trace::tape::push_bounded(
                         &mut imports,
-                        super::super::model::observed::WasmImportEvidence {
-                            module: import.module.to_string(),
-                            name: import.name.to_string(),
-                            kind: wasm_type_ref_kind(&import.ty).to_string(),
-                        },
+                        evidence,
                         MAX_WASM_IMPORT_EVIDENCE,
                         "wasm import evidence",
                     )?;
@@ -91,29 +85,48 @@ fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crat
             }
             wasmparser::Payload::ComponentImportSection(section) => {
                 for import in section {
-                    let import = import.map_err(|error| {
-                        crate::failures::Failure::invalid_harness(format!(
-                            "wasm component import parse failed: {error}"
-                        ))
-                    })?;
+                    let evidence = parse_component_import(import)?;
                     super::super::trace::tape::push_bounded(
                         &mut imports,
-                        super::super::model::observed::WasmImportEvidence {
-                            module: "component".to_string(),
-                            name: import.name.0.to_string(),
-                            kind: format!("component:{:?}", import.ty.kind()),
-                        },
+                        evidence,
                         MAX_WASM_IMPORT_EVIDENCE,
                         "wasm import evidence",
                     )?;
                 }
             }
-            _ => {}
+            other => {
+                drop(other);
+            }
         }
     }
     Ok(WasmInspection {
-        module_kind: module_kind.unwrap_or_else(|| "unknown".to_string()),
+        module_kind: module_kind.unwrap_or("unknown").to_string(),
         imports,
+    })
+}
+
+fn parse_core_import(
+    import: wasmparser::Result<wasmparser::Import<'_>>,
+) -> crate::failures::Result<super::super::model::observed::WasmImportEvidence> {
+    let import = import
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("wasm import parse failed: {error}")))?;
+    Ok(super::super::model::observed::WasmImportEvidence {
+        module: import.module.to_string(),
+        name: import.name.to_string(),
+        kind: wasm_type_ref_kind(&import.ty).to_string(),
+    })
+}
+
+fn parse_component_import(
+    import: wasmparser::Result<wasmparser::ComponentImport<'_>>,
+) -> crate::failures::Result<super::super::model::observed::WasmImportEvidence> {
+    let import = import.map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("wasm component import parse failed: {error}"))
+    })?;
+    Ok(super::super::model::observed::WasmImportEvidence {
+        module: "component".to_string(),
+        name: import.name.0.to_string(),
+        kind: format!("component:{:?}", import.ty.kind()),
     })
 }
 

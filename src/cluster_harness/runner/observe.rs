@@ -1,5 +1,8 @@
 use super::*;
 
+type IndexEntry = molten_core::cluster_harness::RunArtifactIndexEntry;
+type ArtifactObservation = molten_core::cluster_harness::RunArtifactObservation;
+
 pub(super) fn collect_ticket_paths(
     root: &std::path::Path,
     current: &std::path::Path,
@@ -21,11 +24,7 @@ pub(super) fn collect_ticket_paths(
                 .map_err(crate::failures::Failure::from)?
                 .collect::<std::result::Result<Vec<_>, _>>()
                 .map_err(crate::failures::Failure::from)?;
-            // Push in reverse so the stack keeps the depth-first order of the
-            // earlier recursion.
-            for entry in entries.into_iter().rev() {
-                pending.push(entry.path());
-            }
+            pending.extend(entries.into_iter().rev().map(|entry| entry.path()));
         } else if next.is_file()
             && next.file_name().is_some_and(|name| name.to_string_lossy().to_ascii_lowercase().contains("ticket"))
         {
@@ -71,22 +70,32 @@ pub(super) fn append_log_entries(
 ) -> crate::failures::Result<Vec<molten_core::cluster_harness::RunArtifactIndexEntry>> {
     for phase in ["init", "start", "workflow", "status", "stop"] {
         for node in &plan.nodes {
-            let relative_path = format!("logs/{phase}-{}.log", node.path_component);
-            let path = output_directory.join(&relative_path);
-            if !path.exists() {
-                continue;
+            if let Some(entry) = read_log_entry(output_directory, phase, &node.path_component)? {
+                entries.push(entry);
             }
-            let text = std::fs::read_to_string(path).map_err(crate::failures::Failure::from)?;
-            entries.push(molten_core::cluster_harness::RunArtifactIndexEntry {
-                relative_path,
-                artifact_kind: DIAGNOSTIC_LOG_KIND.to_string(),
-                expected_ref: content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text),
-                format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
-            });
         }
     }
     entries.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
     Ok(entries)
+}
+
+fn read_log_entry(
+    output_directory: &std::path::Path,
+    phase: &str,
+    path_component: &str,
+) -> crate::failures::Result<Option<molten_core::cluster_harness::RunArtifactIndexEntry>> {
+    let relative_path = format!("logs/{phase}-{path_component}.log");
+    let path = output_directory.join(&relative_path);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let text = std::fs::read_to_string(path).map_err(crate::failures::Failure::from)?;
+    Ok(Some(molten_core::cluster_harness::RunArtifactIndexEntry {
+        relative_path,
+        artifact_kind: DIAGNOSTIC_LOG_KIND.to_string(),
+        expected_ref: content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text),
+        format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
+    }))
 }
 
 pub(super) fn child_log_ref(
@@ -140,29 +149,31 @@ pub(in crate::cluster_harness) fn parse_run_index(
     }
     let mut entries = Vec::new();
     for (line_index, line) in lines.enumerate() {
-        if line.is_empty() {
-            continue;
+        if !line.is_empty() {
+            let entry = parse_run_index_entry(line_index, line)?;
+            crate::bounded::push(&mut entries, entry, MAX_RUN_INDEX_ENTRIES, "cluster run index entry")?;
         }
-        let fields = line.split('\t').collect::<Vec<_>>();
-        if fields.len() != RUN_INDEX_FIELD_COUNT {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "cluster run index line {} must have four tab-separated fields",
-                line_index.saturating_add(RUN_INDEX_ENTRY_LINE_OFFSET)
-            )));
-        }
-        crate::bounded::push(
-            &mut entries,
-            molten_core::cluster_harness::RunArtifactIndexEntry {
-                relative_path: fields[0].to_string(),
-                artifact_kind: fields[1].to_string(),
-                expected_ref: fields[RUN_INDEX_REF_FIELD].to_string(),
-                format: fields[RUN_INDEX_FORMAT_FIELD].to_string(),
-            },
-            MAX_RUN_INDEX_ENTRIES,
-            "cluster run index entry",
-        )?;
     }
     Ok(entries)
+}
+
+fn parse_run_index_entry(
+    line_index: usize,
+    line: &str,
+) -> crate::failures::Result<molten_core::cluster_harness::RunArtifactIndexEntry> {
+    let fields = line.split('\t').collect::<Vec<_>>();
+    if fields.len() != RUN_INDEX_FIELD_COUNT {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "cluster run index line {} must have four tab-separated fields",
+            line_index.saturating_add(RUN_INDEX_ENTRY_LINE_OFFSET)
+        )));
+    }
+    Ok(molten_core::cluster_harness::RunArtifactIndexEntry {
+        relative_path: fields[0].to_string(),
+        artifact_kind: fields[1].to_string(),
+        expected_ref: fields[RUN_INDEX_REF_FIELD].to_string(),
+        format: fields[RUN_INDEX_FORMAT_FIELD].to_string(),
+    })
 }
 
 pub(super) fn assess_indexed_run_directory(
@@ -184,10 +195,7 @@ pub(super) fn assess_indexed_run_directory(
     molten_core::cluster_harness::assess_run_directory(entries, &observations)
 }
 
-pub(super) fn observe_indexed_artifact(
-    run_directory: &std::path::Path,
-    entry: &molten_core::cluster_harness::RunArtifactIndexEntry,
-) -> molten_core::cluster_harness::RunArtifactObservation {
+pub(super) fn observe_indexed_artifact(run_directory: &std::path::Path, entry: &IndexEntry) -> ArtifactObservation {
     let path = run_directory.join(&entry.relative_path);
     match entry.format.as_str() {
         molten_core::cluster_harness::ARTIFACT_FORMAT_PRESERVES => observe_preserves_artifact(&path, entry),
@@ -196,10 +204,7 @@ pub(super) fn observe_indexed_artifact(
     }
 }
 
-pub(super) fn observe_preserves_artifact(
-    path: &std::path::Path,
-    entry: &molten_core::cluster_harness::RunArtifactIndexEntry,
-) -> molten_core::cluster_harness::RunArtifactObservation {
+pub(super) fn observe_preserves_artifact(path: &std::path::Path, entry: &IndexEntry) -> ArtifactObservation {
     if !is_regular_file_without_symlink(path) {
         return missing_observation(entry);
     }
@@ -207,7 +212,7 @@ pub(super) fn observe_preserves_artifact(
         return missing_observation(entry);
     };
     let Ok(value) = crate::codec::parse_text(&text) else {
-        return molten_core::cluster_harness::RunArtifactObservation {
+        return ArtifactObservation {
             relative_path: entry.relative_path.clone(),
             artifact_kind: entry.artifact_kind.clone(),
             observed_ref: None,
@@ -223,7 +228,7 @@ pub(super) fn observe_preserves_artifact(
         .ok()
         .flatten()
         .is_none_or(|decision| decision == molten_core::cluster_harness::RUN_DIRECTORY_PASS);
-    molten_core::cluster_harness::RunArtifactObservation {
+    ArtifactObservation {
         relative_path: entry.relative_path.clone(),
         artifact_kind: actual_kind,
         observed_ref,
@@ -233,15 +238,12 @@ pub(super) fn observe_preserves_artifact(
     }
 }
 
-pub(super) fn observe_text_artifact(
-    path: &std::path::Path,
-    entry: &molten_core::cluster_harness::RunArtifactIndexEntry,
-) -> molten_core::cluster_harness::RunArtifactObservation {
+pub(super) fn observe_text_artifact(path: &std::path::Path, entry: &IndexEntry) -> ArtifactObservation {
     if !is_regular_file_without_symlink(path) {
         return missing_observation(entry);
     }
     match std::fs::read_to_string(path) {
-        Ok(text) => molten_core::cluster_harness::RunArtifactObservation {
+        Ok(text) => ArtifactObservation {
             relative_path: entry.relative_path.clone(),
             artifact_kind: entry.artifact_kind.clone(),
             observed_ref: Some(content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text)),
@@ -253,10 +255,8 @@ pub(super) fn observe_text_artifact(
     }
 }
 
-pub(super) fn missing_observation(
-    entry: &molten_core::cluster_harness::RunArtifactIndexEntry,
-) -> molten_core::cluster_harness::RunArtifactObservation {
-    molten_core::cluster_harness::RunArtifactObservation {
+pub(super) fn missing_observation(entry: &IndexEntry) -> ArtifactObservation {
+    ArtifactObservation {
         relative_path: entry.relative_path.clone(),
         artifact_kind: entry.artifact_kind.clone(),
         observed_ref: None,
@@ -266,10 +266,7 @@ pub(super) fn missing_observation(
     }
 }
 
-pub(super) fn observe_unexpected_artifact(
-    run_directory: &std::path::Path,
-    relative_path: &str,
-) -> molten_core::cluster_harness::RunArtifactObservation {
+pub(super) fn observe_unexpected_artifact(run_directory: &std::path::Path, relative_path: &str) -> ArtifactObservation {
     let path = run_directory.join(relative_path);
     if relative_path.ends_with(".preserves")
         && let Ok(value) = read_preserves_path(&path)

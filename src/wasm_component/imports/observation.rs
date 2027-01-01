@@ -61,7 +61,7 @@ pub fn observe_artifact_surface(
                     push_name(&mut exports, export.name.0)?;
                 }
             }
-            _ => {}
+            other => drop(other),
         }
     }
     Ok(super::surface::DeclaredObservation {

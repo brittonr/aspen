@@ -70,11 +70,9 @@ pub fn parse_declaration(document: &serde_json::Value) -> crate::failures::Resul
         .iter()
         .map(|host| host.node_id.as_str())
         .collect::<std::collections::BTreeSet<_>>();
-    if declaration.schema != DECLARATION_SCHEMA
-        || !is_live_engine
-        || declaration.hosts.len() != declaration.voters
-        || node_ids.len() != declaration.voters
-    {
+    let is_profile_valid = declaration.schema == DECLARATION_SCHEMA && is_live_engine;
+    let is_cohort_sized = declaration.hosts.len() == declaration.voters && node_ids.len() == declaration.voters;
+    if !is_profile_valid || !is_cohort_sized {
         return Err(denied("environment declaration is not a static live Raft cohort"));
     }
     if !has_distinct_keys(&declaration) {

@@ -155,17 +155,16 @@ fn validate_phase_grid(
             iterations.len() == expected_iterations
                 && iterations.iter().copied().eq(0..suite.sampling.iterations_per_process)
         });
-        if phase.samples.len() != expected_samples
-            || !is_complete_coordinate_grid
-            || phase
-                .samples
-                .iter()
-                .any(|sample| sample.count == 0 || sample.count > profile.comparison.max_sample_value)
-            || phase
-                .samples
-                .windows(ADJACENT_PAIR_WIDTH)
-                .any(|pair| (pair[0].process, pair[0].iteration) == (pair[1].process, pair[1].iteration))
-        {
+        let has_valid_counts = phase.samples.len() == expected_samples && is_complete_coordinate_grid;
+        let has_invalid_value = phase
+            .samples
+            .iter()
+            .any(|sample| sample.count == 0 || sample.count > profile.comparison.max_sample_value);
+        let has_duplicate_coord = phase
+            .samples
+            .windows(ADJACENT_PAIR_WIDTH)
+            .any(|pair| (pair[0].process, pair[0].iteration) == (pair[1].process, pair[1].iteration));
+        if !has_valid_counts || has_invalid_value || has_duplicate_coord {
             return Err(super::super::model::Denial::new(format!(
                 "Sightglass {} samples are incomplete, duplicate, zero, or over bound",
                 phase.phase.as_str()
@@ -270,7 +269,7 @@ pub(super) fn read_bounded(mut reader: impl Read, maximum_bytes: usize) -> Resul
     let mut bytes = Vec::new();
     let mut buffer = [0_u8; BOUNDED_READ_BUFFER_BYTES];
     loop {
-        let read = reader.read(&mut buffer).map_err(|error| error.to_string())?;
+        let read = read_chunk(&mut reader, &mut buffer)?;
         if read == 0 {
             return Ok(bytes);
         }
@@ -280,4 +279,8 @@ pub(super) fn read_bounded(mut reader: impl Read, maximum_bytes: usize) -> Resul
         }
         bytes.extend_from_slice(&buffer[..read]);
     }
+}
+
+fn read_chunk(reader: &mut impl Read, buffer: &mut [u8]) -> Result<usize, String> {
+    reader.read(buffer).map_err(|error| error.to_string())
 }

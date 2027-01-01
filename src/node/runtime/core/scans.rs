@@ -26,11 +26,12 @@ pub(in super::super) fn admitted_gate_scan(
     input: &NodeRuntimeStartInput,
     gate: &ValidatedNodeSourceGate,
 ) -> Result<GateScan> {
-    if input.source_gate_receipt_refs.len() != 1
-        || input.source_gate_receipt_refs[0] != gate.gate_ref
-        || input.source_gate_receipt_values.len() != 1
-        || canonical_hash(&input.source_gate_receipt_values[0])? != gate.gate_ref
-    {
+    let has_expected_ref =
+        input.source_gate_receipt_refs.len() == 1 && input.source_gate_receipt_refs[0] == gate.gate_ref;
+    if !has_expected_ref || input.source_gate_receipt_values.len() != 1 {
+        return Err(MoltenError::invalid_harness("admitted source gate does not match runtime input"));
+    }
+    if canonical_hash(&input.source_gate_receipt_values[0])? != gate.gate_ref {
         return Err(MoltenError::invalid_harness("admitted source gate does not match runtime input"));
     }
     Ok(GateScan {

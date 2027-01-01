@@ -41,16 +41,14 @@ pub fn read_with_admitted_source(
     }
     let startup = crate::kernel::parse_node_startup_receipt(&artifact(root, "startup-receipt.preserves")?)?;
     let health = crate::kernel::parse_node_health_receipt(&artifact(root, health_path)?)?;
-    if startup.decision != "pass"
-        || health.decision != "pass"
-        || health.startup_receipt_ref != startup.receipt_ref
-        || health.shutdown_receipt_ref.is_some()
-        || !health.open_job_refs.is_empty()
-        || startup.source_gate_receipt_refs.len() != 1
-        || startup.source_gate_receipt_refs[0] != source.gate_ref()
-        || startup.source_gate_validation_refs.len() != 1
-        || startup.source_gate_validation_refs[0] != source.validation_ref()
-    {
+    let is_health_ok = startup.decision == "pass"
+        && health.decision == "pass"
+        && health.startup_receipt_ref == startup.receipt_ref
+        && health.shutdown_receipt_ref.is_none()
+        && health.open_job_refs.is_empty();
+    let is_gate_ok = startup.source_gate_receipt_refs.as_slice() == [source.gate_ref()]
+        && startup.source_gate_validation_refs.as_slice() == [source.validation_ref()];
+    if !is_health_ok || !is_gate_ok {
         return Err(denied("current canonical startup/health does not bind admitted source"));
     }
     let binding = crate::kernel::parse_node_run_binding(&artifact(root, "control/current-run.preserves")?)?;

@@ -186,13 +186,11 @@ pub(super) fn execution_receipt(input: ReceiptInput<'_>) -> ExecutionReceipt {
         operations,
         evidence_refs,
     } = input;
+    let is_status_settled =
+        status.under_replicated.is_empty() && status.active_operations.is_empty() && status.failures.is_empty();
     let decision = if plan.decision == Decision::Denied {
         ReceiptDecision::Denied
-    } else if plan.decision == Decision::Ready
-        && status.under_replicated.is_empty()
-        && status.active_operations.is_empty()
-        && status.failures.is_empty()
-    {
+    } else if plan.decision == Decision::Ready && is_status_settled {
         ReceiptDecision::Complete
     } else {
         ReceiptDecision::Partial

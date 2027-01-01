@@ -81,13 +81,19 @@ async fn peer_clients(
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
 ) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>> {
-    let mut peers = Vec::with_capacity(super::super::fixture::NODES.len());
-    for peer_id in super::super::fixture::NODES.into_iter().filter(|peer_id| *peer_id != node_id) {
+    let peer_ids: Vec<String> = super::super::fixture::NODES
+        .into_iter()
+        .filter(|peer_id| *peer_id != node_id)
+        .map(str::to_string)
+        .collect();
+    let mut peers = Vec::with_capacity(peer_ids.len());
+    for peer_id in peer_ids {
         let value =
-            super::await_value(&super::super::receipt::node_file(run_directory, peer_id, "endpoint"), deadline).await?;
+            super::await_value(&super::super::receipt::node_file(run_directory, &peer_id, "endpoint"), deadline)
+                .await?;
         let endpoint = crate::fabric_transport::parse_endpoint(&value)?;
-        peers
-            .push((peer_id.to_string(), super::super::fixture::iroh::client_input(group, node_id, peer_id, endpoint)?));
+        let input = super::super::fixture::iroh::client_input(group, node_id, &peer_id, endpoint)?;
+        peers.push((peer_id, input));
     }
     Ok(peers.into_iter().collect())
 }

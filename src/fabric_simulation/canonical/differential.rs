@@ -107,7 +107,9 @@ fn execution_decision_parts(decision: &LiveDifferentialDecision) -> crate::failu
                 field("live", crate::codec::string(outcome.live.as_str())),
             ])])
         }
-        _ => crate::codec::record("none", Vec::new()),
+        LiveDifferentialDecision::Agreement { .. }
+        | LiveDifferentialDecision::PermittedDivergence { .. }
+        | LiveDifferentialDecision::Incomplete { .. } => crate::codec::record("none", Vec::new()),
     };
     Ok(ExecutionDecisionParts {
         divergences,

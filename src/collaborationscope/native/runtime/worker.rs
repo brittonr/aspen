@@ -84,28 +84,26 @@ async fn handle(runtime: &mut super::Driver, message: super::Message) {
 }
 
 fn redacted_failure(error: crate::failures::Failure) -> String {
-    match error {
-        crate::failures::Failure::InvalidHarness(message)
-            if matches!(
-                message.as_str(),
-                "collaboration-scope/bound"
-                    | "collaboration-scope/domain"
-                    | "collaboration-scope/missing"
-                    | "collaboration-scope/stale"
-                    | "collaboration-scope/expired"
-                    | "collaboration-scope/membership"
-                    | "collaboration-scope/authority"
-                    | "collaboration-scope/conflict"
-                    | "collaboration-scope/owner"
-                    | "collaboration-scope/replay"
-                    | "collaboration-scope/uncertain"
-                    | "collaboration-scope/partition"
-            ) =>
-        {
-            message
-        }
-        _ => "collaboration mutation denied or completion uncertain".to_string(),
+    if let crate::failures::Failure::InvalidHarness(message) = error
+        && matches!(
+            message.as_str(),
+            "collaboration-scope/bound"
+                | "collaboration-scope/domain"
+                | "collaboration-scope/missing"
+                | "collaboration-scope/stale"
+                | "collaboration-scope/expired"
+                | "collaboration-scope/membership"
+                | "collaboration-scope/authority"
+                | "collaboration-scope/conflict"
+                | "collaboration-scope/owner"
+                | "collaboration-scope/replay"
+                | "collaboration-scope/uncertain"
+                | "collaboration-scope/partition"
+        )
+    {
+        return message;
     }
+    "collaboration mutation denied or completion uncertain".to_string()
 }
 
 #[cfg(test)]

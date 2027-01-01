@@ -33,12 +33,11 @@ pub(in super::super) fn validate_redaction_transform_manifest(
         super::super::model::fields::required_record_hash(&manifest[4], "output-suite", "manifest output suite")?;
     let manifest_profile =
         super::super::model::fields::required_record_string(&manifest[5], "profile", "manifest profile")?;
-    if manifest_source_report != source_report_ref
-        || manifest_source_suite != source_suite_ref
-        || manifest_output_report != report.report_ref
-        || manifest_output_suite != report.suite_ref
-        || manifest_profile != profile.as_str()
-    {
+    let is_source_match = manifest_source_report == source_report_ref && manifest_source_suite == source_suite_ref;
+    let is_output_match = manifest_output_report == report.report_ref
+        && manifest_output_suite == report.suite_ref
+        && manifest_profile == profile.as_str();
+    if !is_source_match || !is_output_match {
         return Err(crate::failures::Failure::invalid_harness("redaction transform manifest binding mismatch"));
     }
     super::super::bundles::manifest::validate_sequence_record(

@@ -189,15 +189,15 @@ pub(crate) fn current_from_replica(
                 && record.source_ref == observation.receipt_ref
         })
         .ok_or_else(|| denied(Denial::Partition))?;
-    if *mode != crate::fabric_consistency::ReadMode::Linearizable
-        || *disposition != crate::fabric_consistency::raft::ReadDisposition::Current
-        || *observed_index != state.last_applied
-        || state.last_applied != state.commit_index
-        || proof.term != state.current_term
-        || proof.index != *observed_index
-        || proof.quorum_evidence_ref.is_none()
-        || proof.quorum_members.len() < 2
-    {
+    let is_invalid_read = *mode != crate::fabric_consistency::ReadMode::Linearizable
+        || *disposition != crate::fabric_consistency::raft::ReadDisposition::Current;
+    let is_index_stale = *observed_index != state.last_applied || state.last_applied != state.commit_index;
+    let is_proof_position_mismatch = proof.term != state.current_term || proof.index != *observed_index;
+    let is_proof_quorum_missing = proof.quorum_evidence_ref.is_none() || proof.quorum_members.len() < 2;
+    if is_invalid_read || is_index_stale {
+        return Err(denied(Denial::Partition));
+    }
+    if is_proof_position_mismatch || is_proof_quorum_missing {
         return Err(denied(Denial::Partition));
     }
     Ok(CurrentState {

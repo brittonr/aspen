@@ -112,15 +112,15 @@ fn verify_completion_binding(
     else {
         return Err(super::invalid("retained actor completion is not a delivery completion"));
     };
-    if delivery_item_ref != payload_ref
-        || semantic_event_ref != proof.event_ref()
-        || semantic_commit_ref != proof.commit_ref()
-        || !has_proof_references(&completion.acknowledgement.evidence_refs, [
-            proof.event_ref(),
-            proof.commit_ref(),
-            proof.state().value_ref.as_str(),
-        ])
-    {
+    let is_fields_match = delivery_item_ref == payload_ref
+        && semantic_event_ref == proof.event_ref()
+        && semantic_commit_ref == proof.commit_ref();
+    let has_proof = has_proof_references(&completion.acknowledgement.evidence_refs, [
+        proof.event_ref(),
+        proof.commit_ref(),
+        proof.state().value_ref.as_str(),
+    ]);
+    if !is_fields_match || !has_proof {
         return Err(super::invalid("retained actor completion differs from original native proof"));
     }
     Ok(())

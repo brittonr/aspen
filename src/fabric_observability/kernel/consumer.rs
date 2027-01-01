@@ -123,7 +123,12 @@ fn endpoint_fact(failure: EbpfEndpointFailure) -> EbpfLifecycleFact {
             EbpfIssue::Bounds => EbpfLifecycleFact::Bounds,
             EbpfIssue::Sequence => EbpfLifecycleFact::Sequence,
             EbpfIssue::Accounting => EbpfLifecycleFact::Accounting,
-            _ => EbpfLifecycleFact::Binding,
+            EbpfIssue::Binding
+            | EbpfIssue::Mapping
+            | EbpfIssue::Scope
+            | EbpfIssue::Ordering
+            | EbpfIssue::Overflow
+            | EbpfIssue::Canonical => EbpfLifecycleFact::Binding,
         },
     }
 }

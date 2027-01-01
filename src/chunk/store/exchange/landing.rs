@@ -50,6 +50,23 @@ struct IncomingInput<'a> {
     part_size: usize,
 }
 
+fn record_corrupt_chunk_denial(
+    input: &IncomingInput<'_>,
+    error: &crate::failures::Failure,
+) -> crate::failures::Result<()> {
+    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
+        "iroh-fetch",
+        Some(&input.manifest.manifest_ref),
+        input.refs,
+        error.to_string(),
+        vec![
+            ("streaming-chunk-verification", "fail"),
+            ("deny-corrupt-chunk-blob", "pass"),
+        ],
+    );
+    crate::blocks::tree::registry::receipt(input.dest_root, &receipt_value)
+}
+
 fn copy_incoming(input: IncomingInput<'_>) -> crate::failures::Result<Vec<String>> {
     let mut fetched_chunks = Vec::new();
     for part_ref in input.missing_before {
@@ -75,17 +92,7 @@ fn copy_incoming(input: IncomingInput<'_>) -> crate::failures::Result<Vec<String
             part.length,
             input.part_size,
         ) {
-            let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
-                "iroh-fetch",
-                Some(&input.manifest.manifest_ref),
-                input.refs,
-                error.to_string(),
-                vec![
-                    ("streaming-chunk-verification", "fail"),
-                    ("deny-corrupt-chunk-blob", "pass"),
-                ],
-            );
-            crate::blocks::tree::registry::receipt(input.dest_root, &receipt_value)?;
+            record_corrupt_chunk_denial(&input, &error)?;
             return Err(error);
         }
         crate::blocks::tree::exchange::mirror::store_fetched_chunk(input.dest_root, part, &bytes, input.part_size)?;

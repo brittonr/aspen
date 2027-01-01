@@ -87,15 +87,15 @@ pub fn unchanged(
     before: &molten::system_extension::NativeInstanceRecord,
     after: &molten::system_extension::NativeInstanceRecord,
 ) -> crate::producer::Result<()> {
-    if before.unresolved != after.unresolved
-        || before.completed_operations != after.completed_operations
-        || before.completed_operation_refs != after.completed_operation_refs
-        || before.state_ref != after.state_ref
-        || before.callback_sequence != after.callback_sequence
-        || before.lifecycle.generation != after.lifecycle.generation
-        || before.lifecycle.incarnation != after.lifecycle.incarnation
-        || after.unresolved.iter().any(|operation| operation.is_retry_permitted)
-    {
+    let has_same_ops = before.unresolved == after.unresolved
+        && before.completed_operations == after.completed_operations
+        && before.completed_operation_refs == after.completed_operation_refs;
+    let has_same_state = before.state_ref == after.state_ref && before.callback_sequence == after.callback_sequence;
+    let has_same_lifecycle = before.lifecycle.generation == after.lifecycle.generation
+        && before.lifecycle.incarnation == after.lifecycle.incarnation;
+    let is_retryable_absent = !after.unresolved.iter().any(|operation| operation.is_retry_permitted);
+    let has_same_fence = has_same_state && has_same_lifecycle;
+    if !has_same_ops || !has_same_fence || !is_retryable_absent {
         return Err("source-admitted reopen changed predecessor fence or native operation inventory".into());
     }
     Ok(())

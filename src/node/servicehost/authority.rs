@@ -146,11 +146,9 @@ fn request_value(
     crate::codec::ContentRef::parse(bundle_root)?;
     crate::codec::ContentRef::parse(&request.state_ref)?;
     crate::codec::ContentRef::parse(&request.input_ref)?;
-    if request.operation.is_empty()
-        || request.operation.len() > 128
-        || request.subject.is_empty()
-        || request.subject.len() > 1024
-    {
+    let is_valid_operation = !request.operation.is_empty() && request.operation.len() <= 128;
+    let is_valid_subject = !request.subject.is_empty() && request.subject.len() <= 1024;
+    if !is_valid_operation || !is_valid_subject {
         return Err(denied());
     }
     Ok(crate::codec::record("node-service-host-request-v1", vec![

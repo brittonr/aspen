@@ -227,6 +227,7 @@ pub fn reference_manifest_input(
 ) -> crate::failures::Result<crate::system_extension::SystemExtensionManifestInput> {
     let required_classes = required_ports(kind);
     let mut required_ports = Vec::with_capacity(required_classes.len());
+    let operation_classes = vec![REFERENCE_PORT_OPERATION.to_string()];
     for class in required_classes {
         let profile = profiles.iter().find(|profile| profile.class == class).ok_or_else(|| {
             crate::failures::Failure::invalid_harness(format!("missing {} reference port profile", class.as_str()))
@@ -235,7 +236,7 @@ pub fn reference_manifest_input(
             port_id: profile.port_id.clone(),
             version: profile.version.clone(),
             class,
-            operation_classes: vec![REFERENCE_PORT_OPERATION.to_string()],
+            operation_classes: operation_classes.clone(),
             input_schema_refs: vec![profile.command_schema_ref.clone()],
             output_schema_refs: vec![profile.event_schema_ref.clone()],
             allowed_authorities: vec![authority_for_class(class)],

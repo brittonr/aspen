@@ -64,49 +64,56 @@ fn checkpoints(
 ) -> molten::failures::Result<Vec<String>> {
     let mut checkpoint_refs = Vec::with_capacity(2);
     for (index, increment) in [1_u64, 2].into_iter().enumerate() {
-        let request_id = super::super::source::record(root, "counter-pinned-logical-request-v1", vec![
-            molten::codec::string(key),
-            molten::codec::u64_value((index as u64).saturating_add(1)),
-            molten::codec::u64_value(increment),
-        ])?;
-        let add = molten::addressable_actor::counter::Add {
-            actor_key_ref: key.to_string(),
-            request_id,
-            increment,
-        };
-        let payload = add.materialize()?;
-        value(root, &format!("request-{}.preserves", index.saturating_add(1)), &payload)?;
-        if index == 0 {
-            let wrong_key = super::super::source::record(root, "counter-negative-target-not-selected-v1", vec![
-                molten::codec::string(key),
-                molten::codec::string("denied-target-only-not-another-actor-configuration"),
-            ])?;
-            let wrong = molten::addressable_actor::counter::Add {
-                actor_key_ref: wrong_key,
-                request_id: add.request_id.clone(),
-                increment,
-            };
-            value(root, "request-wrong-key.preserves", &wrong.materialize()?)?;
-        }
-        let result = state.apply(&add)?;
-        let expected = molten::codec::record("addressable-counter-result-v1", vec![
-            molten::codec::string(key),
-            molten::codec::string(&add.request_id),
-            molten::codec::u64_value(result),
-        ]);
-        let bytes = molten::codec::canonical_bytes(&expected)?;
-        root.write_new(
-            &molten::node_state::RelativePath::parse(&format!(
-                "expected-result-{}.preserves",
-                index.saturating_add(1)
-            ))?,
-            &bytes,
-        )?;
-        let checkpoint = state.materialize()?;
-        value(root, &format!("expected-checkpoint-{}.preserves", index.saturating_add(1)), &checkpoint)?;
-        checkpoint_refs.push(checkpoint.value_ref);
+        checkpoint_refs.push(record_checkpoint(root, key, state, index, increment)?);
     }
     Ok(checkpoint_refs)
+}
+
+fn record_checkpoint(
+    root: &molten::node_state::DirectoryRoot,
+    key: &str,
+    state: &mut molten::addressable_actor::counter::State,
+    index: usize,
+    increment: u64,
+) -> molten::failures::Result<String> {
+    let request_id = super::super::source::record(root, "counter-pinned-logical-request-v1", vec![
+        molten::codec::string(key),
+        molten::codec::u64_value((index as u64).saturating_add(1)),
+        molten::codec::u64_value(increment),
+    ])?;
+    let add = molten::addressable_actor::counter::Add {
+        actor_key_ref: key.to_string(),
+        request_id,
+        increment,
+    };
+    let payload = add.materialize()?;
+    value(root, &format!("request-{}.preserves", index.saturating_add(1)), &payload)?;
+    if index == 0 {
+        let wrong_key = super::super::source::record(root, "counter-negative-target-not-selected-v1", vec![
+            molten::codec::string(key),
+            molten::codec::string("denied-target-only-not-another-actor-configuration"),
+        ])?;
+        let wrong = molten::addressable_actor::counter::Add {
+            actor_key_ref: wrong_key,
+            request_id: add.request_id.clone(),
+            increment,
+        };
+        value(root, "request-wrong-key.preserves", &wrong.materialize()?)?;
+    }
+    let result = state.apply(&add)?;
+    let expected = molten::codec::record("addressable-counter-result-v1", vec![
+        molten::codec::string(key),
+        molten::codec::string(&add.request_id),
+        molten::codec::u64_value(result),
+    ]);
+    let bytes = molten::codec::canonical_bytes(&expected)?;
+    root.write_new(
+        &molten::node_state::RelativePath::parse(&format!("expected-result-{}.preserves", index.saturating_add(1)))?,
+        &bytes,
+    )?;
+    let checkpoint = state.materialize()?;
+    value(root, &format!("expected-checkpoint-{}.preserves", index.saturating_add(1)), &checkpoint)?;
+    Ok(checkpoint.value_ref)
 }
 
 fn value(

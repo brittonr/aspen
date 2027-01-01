@@ -184,13 +184,13 @@ pub(in crate::driver) fn require(
     let position = molten::codec::value_to_iovalue(&fields[6]);
     let position = molten::codec::simple_record_fields(&position, "collaboration-live-commit-position-v1", 7)?;
     let index = crate::driver::operations::wire::number(&position[2])?;
-    if index == 0
-        || crate::driver::operations::wire::number(&position[3])? < index
-        || crate::driver::operations::wire::number(&position[4])? < index
-        || state.currentness.committed_index < index
-        || crate::driver::operations::wire::text(&position[0])? != fixture.runtime.replica.group_binding_ref
-        || crate::driver::operations::wire::number(&position[1])? != fixture.runtime.group.service_generation
-    {
+    let has_valid_indexes = index > 0
+        && crate::driver::operations::wire::number(&position[3])? >= index
+        && crate::driver::operations::wire::number(&position[4])? >= index;
+    let is_group_position_match = state.currentness.committed_index >= index
+        && crate::driver::operations::wire::text(&position[0])? == fixture.runtime.replica.group_binding_ref
+        && crate::driver::operations::wire::number(&position[1])? == fixture.runtime.group.service_generation;
+    if !has_valid_indexes || !is_group_position_match {
         return Err("the actual Raft position does not establish this applied command".into());
     }
     for field in [5, 6] {
@@ -215,13 +215,12 @@ pub(in crate::driver) fn require_proposal(
         return Err("actual create proposal must carry the one required scope policy decision".into());
     }
     let decision = molten::collaboration_scope::parse_decision(&molten::codec::value_to_iovalue(&decisions[0]))?;
-    if !decision.is_allowed
-        || decision.request != request.reference
-        || decision.subject != request.actor
-        || decision.currentness != request.currentness
-        || decision.policy != molten::collaboration_scope::policy_ref(crate::driver::setup::SCOPE_POLICY)?
-        || decision.ability != molten::collaboration_scope::Ability::Create
-    {
+    let is_request_subject_match =
+        decision.is_allowed && decision.request == request.reference && decision.subject == request.actor;
+    let is_policy_scope_match = decision.currentness == request.currentness
+        && decision.policy == molten::collaboration_scope::policy_ref(crate::driver::setup::SCOPE_POLICY)?
+        && decision.ability == molten::collaboration_scope::Ability::Create;
+    if !is_request_subject_match || !is_policy_scope_match {
         return Err("actual proposal lacks its exact allowed current create-scope decision".into());
     }
     Ok(value)

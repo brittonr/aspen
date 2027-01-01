@@ -41,42 +41,49 @@ pub fn validate_runtime_predicate_evidence(
     }
 
     for (position, (step, observation)) in suite.steps.iter().zip(observations.iter()).enumerate() {
-        let admission = observation
-            .events
-            .first()
-            .ok_or_else(|| {
-                crate::failures::Failure::invalid_harness(format!(
-                    "missing admission decision at observation {position}"
-                ))
-            })
-            .and_then(super::super::audit::vetting::parse_admission_decision_event)?;
-        let mut runtime_predicates = Vec::with_capacity(observation.events.as_slice().len());
-        for event in observation.events.as_slice() {
-            if super::super::trace::tape::event_boundary(event)
-                == super::super::model::observed::EventBoundary::RuntimePredicate
-            {
-                runtime_predicates.push(parse_runtime_predicate_receipt(event)?);
-            }
+        validate_observation_predicates(position, step, observation)?;
+    }
+    Ok(())
+}
+
+fn validate_observation_predicates(
+    position: usize,
+    step: &crate::testbed::nucleus::CoreStep,
+    observation: &super::super::model::observed::Observation,
+) -> crate::failures::Result<()> {
+    let admission = observation
+        .events
+        .first()
+        .ok_or_else(|| {
+            crate::failures::Failure::invalid_harness(format!("missing admission decision at observation {position}"))
+        })
+        .and_then(super::super::audit::vetting::parse_admission_decision_event)?;
+    let mut runtime_predicates = Vec::with_capacity(observation.events.as_slice().len());
+    for event in observation.events.as_slice() {
+        if super::super::trace::tape::event_boundary(event)
+            == super::super::model::observed::EventBoundary::RuntimePredicate
+        {
+            runtime_predicates.push(parse_runtime_predicate_receipt(event)?);
         }
-        let expected = expected_runtime_predicates(step, &admission.decision);
-        for predicate in &runtime_predicates {
-            if !expected.as_slice().iter().any(|expected_predicate| expected_predicate == &predicate.as_str()) {
-                return Err(crate::failures::Failure::invalid_harness(format!(
-                    "unexpected runtime predicate {predicate} at observation {position}"
-                )));
-            }
+    }
+    let expected = expected_runtime_predicates(step, &admission.decision);
+    for predicate in &runtime_predicates {
+        if !expected.as_slice().iter().any(|expected_predicate| expected_predicate == &predicate.as_str()) {
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "unexpected runtime predicate {predicate} at observation {position}"
+            )));
         }
-        for expected_predicate in expected {
-            let count = runtime_predicates
-                .as_slice()
-                .iter()
-                .filter(|predicate| predicate.as_str() == expected_predicate)
-                .count();
-            if count != 1 {
-                return Err(crate::failures::Failure::invalid_harness(format!(
-                    "runtime predicate {expected_predicate} at observation {position} expected exactly one receipt, got {count}"
-                )));
-            }
+    }
+    for expected_predicate in expected {
+        let count = runtime_predicates
+            .as_slice()
+            .iter()
+            .filter(|predicate| predicate.as_str() == expected_predicate)
+            .count();
+        if count != 1 {
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "runtime predicate {expected_predicate} at observation {position} expected exactly one receipt, got {count}"
+            )));
         }
     }
     Ok(())

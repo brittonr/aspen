@@ -54,8 +54,11 @@ pub fn verify_candidate_bundle_with_root(
     )?)
 }
 
-fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: String) -> crate::failures::Result<()> {
-    Ok(molten_retention_core::guard::push_note(diagnostics, diagnostic, DIAGNOSTICS)?)
+fn note(
+    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostic: impl Into<String>,
+) -> crate::failures::Result<()> {
+    Ok(molten_retention_core::guard::push_note(diagnostics, diagnostic.into(), DIAGNOSTICS)?)
 }
 
 /// Every file under `artifacts/`, checked against the expected refs and for duplicates.
@@ -67,16 +70,16 @@ fn scan_artifact_files<S: crate::bounded::VecSink<String>>(
 ) -> crate::failures::Result<()> {
     let artifact_dir = super::layout::bundle_path("artifacts")?;
     if !root.root().try_exists(&artifact_dir)? {
-        return note(diagnostics, "retention-bundle-artifacts-dir-missing".to_string());
+        return note(diagnostics, "retention-bundle-artifacts-dir-missing");
     }
     let mut seen_files = std::collections::BTreeSet::new();
     for entry in root.root().list_entries(&artifact_dir)? {
         if entry.kind != crate::local_store::MemberKind::Directory {
-            note(diagnostics, "retention-bundle-unexpected-artifact-root-entry".to_string())?;
+            note(diagnostics, "retention-bundle-unexpected-artifact-root-entry")?;
             continue;
         }
         if !molten_retention_core::review::manifest::ARTIFACT_DIRS.contains(&entry.name.as_str()) {
-            note(diagnostics, "retention-bundle-unexpected-artifact-dir".to_string())?;
+            note(diagnostics, "retention-bundle-unexpected-artifact-dir")?;
             continue;
         }
         let mut scan = GroupScan {

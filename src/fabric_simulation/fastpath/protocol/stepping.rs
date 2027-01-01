@@ -43,7 +43,18 @@ fn raft_effect(
             disposition: molten_raft_core::model::ProposalDisposition::Committed,
             ..
         } => super::convergence::original_committed(world, node, &request_ref),
-        _ => {}
+        molten_raft_core::model::ReplicaEffect::ProposalOutcome { .. }
+        | molten_raft_core::model::ReplicaEffect::PersistHardState { .. }
+        | molten_raft_core::model::ReplicaEffect::PersistRebuildMarker { .. }
+        | molten_raft_core::model::ReplicaEffect::PersistEntries { .. }
+        | molten_raft_core::model::ReplicaEffect::FlushLog { .. }
+        | molten_raft_core::model::ReplicaEffect::PersistCommit { .. }
+        | molten_raft_core::model::ReplicaEffect::PersistSnapshot { .. }
+        | molten_raft_core::model::ReplicaEffect::ArmElectionTimer { .. }
+        | molten_raft_core::model::ReplicaEffect::ArmHeartbeatTimer
+        | molten_raft_core::model::ReplicaEffect::RestoreApplicationSnapshot { .. }
+        | molten_raft_core::model::ReplicaEffect::ReadOutcome { .. }
+        | molten_raft_core::model::ReplicaEffect::LifecycleChanged { .. } => {}
     }
 }
 

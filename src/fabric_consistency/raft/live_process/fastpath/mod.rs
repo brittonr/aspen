@@ -71,21 +71,5 @@ fn replica_child() {
 }
 
 fn invocation() -> crate::failures::Result<Option<(String, std::path::PathBuf, ChildMode)>> {
-    let Some(node_id) = std::env::var_os(CHILD_NODE_ENV) else {
-        return Ok(None);
-    };
-    let node_id = node_id
-        .into_string()
-        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live child node ID is not UTF-8"))?;
-    if !VOTERS.contains(&node_id.as_str()) {
-        return Err(crate::failures::Failure::invalid_harness("fast-path live child is outside static membership"));
-    }
-    let run_directory = std::env::var_os(CHILD_RUN_DIRECTORY_ENV)
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live child is missing its run directory"))?;
-    let mode = match std::env::var(CHILD_MODE_ENV).as_deref() {
-        Ok("fresh") => ChildMode::Fresh,
-        Ok("recover") => ChildMode::Recover,
-        _ => return Err(crate::failures::Failure::invalid_harness("fast-path live child mode is absent or invalid")),
-    };
-    Ok(Some((node_id, std::path::PathBuf::from(run_directory), mode)))
+    child_invocation(&VOTERS, "fast-path live child")
 }

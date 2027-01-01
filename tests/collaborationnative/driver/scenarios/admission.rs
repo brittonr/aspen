@@ -80,14 +80,14 @@ fn require_unresolved_effect(
                 && entry.parent_ref == intent.prepared.effect_ref
         })
         .collect();
-    if effects.len() != 1
-        || effects[0].is_retry_permitted
-        || effects[0].state != molten::system_extension::NativeOperationState::Unknown
-        || native.completed_operations.iter().any(|entry| {
-            entry.kind == molten::system_extension::NativeOperationKind::Effect
-                && entry.parent_ref == intent.prepared.effect_ref
-        })
-    {
+    let has_completed_effect = native.completed_operations.iter().any(|entry| {
+        entry.kind == molten::system_extension::NativeOperationKind::Effect
+            && entry.parent_ref == intent.prepared.effect_ref
+    });
+    let has_unknown_effect = effects.len() == 1
+        && !effects[0].is_retry_permitted
+        && effects[0].state == molten::system_extension::NativeOperationState::Unknown;
+    if !has_unknown_effect || has_completed_effect {
         return Err("scope denial did not retain the exact unresolved nonretryable effect".into());
     }
     Ok(())

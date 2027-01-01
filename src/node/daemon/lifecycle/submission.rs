@@ -155,6 +155,7 @@ fn drain_control_loop_requests(
     let mut dispatch_receipt_refs = Vec::with_capacity(max_requests);
     let mut diagnostics = Vec::new();
     let mut has_stopped = false;
+    let mut has_unresolved = false;
     for _ in 0..max_requests {
         let Some(pending) = super::super::store::leases::next_pending_control_request(root)? else {
             break;
@@ -170,15 +171,18 @@ fn drain_control_loop_requests(
             }
             crate::kernel::NodeRunLifecycle::Active => {}
             crate::kernel::NodeRunLifecycle::Unresolved => {
-                crate::bounded::push(
-                    &mut diagnostics,
-                    "node control shutdown has unresolved current-run observations".to_string(),
-                    2,
-                    "node control loop diagnostics",
-                )?;
+                has_unresolved = true;
                 break;
             }
         }
+    }
+    if has_unresolved {
+        crate::bounded::push(
+            &mut diagnostics,
+            "node control shutdown has unresolved current-run observations".to_string(),
+            2,
+            "node control loop diagnostics",
+        )?;
     }
     if processed_request_refs.len() == max_requests
         && super::super::store::leases::next_pending_control_request(root)?.is_some()

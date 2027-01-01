@@ -29,13 +29,13 @@ impl<'a> PolicyPort<'a> {
     pub fn admit(input: PolicyInput<'a, '_>) -> crate::failures::Result<Self> {
         let value = policy_value(input.policy)?;
         let policy_ref = crate::codec::canonical_hash(&value)?;
-        if policy_ref != input.manifest.local_policy_ref()
-            || input.policy.allowed_heads.len() > 4096
+        let is_ref_mismatch = policy_ref != input.manifest.local_policy_ref()
+            || input.policy.resource_profile_ref != input.manifest.resource_profile_ref();
+        let is_list_bounds_exceeded = input.policy.allowed_heads.len() > 4096
             || input.policy.allowed_signers.len() > 256
-            || input.origins.borrow().len() > 4096
-            || input.policy.maximum_bytes > input.manifest.bounds().fetch_bytes
-            || input.policy.resource_profile_ref != input.manifest.resource_profile_ref()
-        {
+            || input.origins.borrow().len() > 4096;
+        let is_bytes_exceeded = input.policy.maximum_bytes > input.manifest.bounds().fetch_bytes;
+        if is_ref_mismatch || is_list_bounds_exceeded || is_bytes_exceeded {
             return Err(invalid("local federation policy does not match admitted manifest or bounds"));
         }
         let proofset_ref =

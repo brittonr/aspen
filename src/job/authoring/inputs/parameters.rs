@@ -36,7 +36,7 @@ pub(in super::super) fn bound_job_parameters(value: &serde_json::Value, depth: u
                     serde_json::Value::Object(values) => {
                         pending.push(ParameterFrame::Record(values.iter(), depth.saturating_add(1)))
                     }
-                    _ => {
+                    serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::Number(_) => {
                         *used = checked_count_sum(*used, 24, MAX_JOB_AUTHORING_BYTES, "captured scalar bytes")?;
                     }
                 }

@@ -126,9 +126,9 @@ pub fn parse_trusted_ed25519_public_keys_env(raw: &str) -> crate::failures::Resu
             super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
         )));
     }
-    let mut keys = Vec::with_capacity(super::types::MAX_TRUSTED_PUBKEYS);
+    let mut candidates = Vec::with_capacity(super::types::MAX_TRUSTED_PUBKEYS);
     for segment in trimmed.split(',') {
-        if keys.len() >= super::types::MAX_TRUSTED_PUBKEYS {
+        if candidates.len() >= super::types::MAX_TRUSTED_PUBKEYS {
             return Err(super::super::invalid(format!(
                 "{} exceeds maximum of {} keys",
                 super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV,
@@ -142,8 +142,9 @@ pub fn parse_trusted_ed25519_public_keys_env(raw: &str) -> crate::failures::Resu
                 super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
             )));
         }
-        keys.push(candidate.to_owned());
+        candidates.push(candidate);
     }
+    let keys: Vec<String> = candidates.into_iter().map(str::to_owned).collect();
     let _allowlist = PinnedEd25519Allowlist::from_hex_keys(&keys)?;
     Ok(keys)
 }

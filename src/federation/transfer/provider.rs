@@ -101,11 +101,11 @@ pub async fn prepare_fetch(
 }
 
 fn validate_limits(input: &FetchInput<'_>) -> crate::failures::Result<()> {
-    if input.available.len() > input.maximum_objects
-        || input.maximum_objects > molten_core::federation::MAX_FEDERATION_ENTRIES
-        || input.receive.verification.purpose != molten_core::federation::RecordPurpose::Request
-        || input.signing.purpose != molten_core::federation::RecordPurpose::Response
-    {
+    let is_objects_exceeded = input.available.len() > input.maximum_objects
+        || input.maximum_objects > molten_core::federation::MAX_FEDERATION_ENTRIES;
+    let is_purpose_mismatch = input.receive.verification.purpose != molten_core::federation::RecordPurpose::Request
+        || input.signing.purpose != molten_core::federation::RecordPurpose::Response;
+    if is_objects_exceeded || is_purpose_mismatch {
         return Err(invalid("provider limits or signed request/response domain denied"));
     }
     Ok(())

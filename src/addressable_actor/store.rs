@@ -36,11 +36,11 @@ impl crate::coordination_delivery::store::CommitAdapter for Adapter {
     }
 
     fn validate_published(published: &PublishedState) -> PortResult<()> {
-        if !validate_actor_state(&published.state).is_empty()
-            || published.state_ref != identify_actor_state(&published.state)
-            || published.revision != published.state.revision
-            || published.state.actor_key_ref.is_empty()
-        {
+        let is_valid_state =
+            validate_actor_state(&published.state).is_empty() && !published.state.actor_key_ref.is_empty();
+        let is_identity_match = published.state_ref == identify_actor_state(&published.state)
+            && published.revision == published.state.revision;
+        if !is_valid_state || !is_identity_match {
             return Err(port_error(
                 "actor-state-identity",
                 "addressable actor state identity or revision does not match",

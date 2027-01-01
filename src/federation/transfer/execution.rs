@@ -173,12 +173,12 @@ fn validate_request(
     input: &SessionPullInput<'_>,
     bounds: &molten_core::federation::PullBounds,
 ) -> crate::failures::Result<()> {
-    if input.request.generation != session.generation
-        || input.request.epoch_ref.as_str() != session.session_ref
-        || u64::try_from(input.request.bounds.max_nodes).map_err(|_| invalid("receiver DAG node bound overflow"))?
-            > bounds.dag_nodes
-        || input.request.bounds.max_bytes > bounds.fetch_bytes
-    {
+    let is_scope_mismatch =
+        input.request.generation != session.generation || input.request.epoch_ref.as_str() != session.session_ref;
+    let max_nodes =
+        u64::try_from(input.request.bounds.max_nodes).map_err(|_| invalid("receiver DAG node bound overflow"))?;
+    let is_bounds_exceeded = max_nodes > bounds.dag_nodes || input.request.bounds.max_bytes > bounds.fetch_bytes;
+    if is_scope_mismatch || is_bounds_exceeded {
         return Err(invalid("receiver DAG request generation, epoch or resource bounds drifted"));
     }
     for root in &input.request.root_refs {

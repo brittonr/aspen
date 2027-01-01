@@ -258,13 +258,13 @@ fn finalize_verified_bundle(
 }
 
 fn require_structural(report: &mantle_wasm_consumer_verifier::ConsumerVerificationReport) -> Result<()> {
-    if report.status != mantle_wasm_consumer_verifier::ConsumerVerificationStatus::Verified
-        || report.schema != mantle_wasm_consumer_verifier::CONSUMER_REPORT_SCHEMA
-        || report.bundle_schema != PUBLISHED_BUNDLE_SCHEMA
-        || report.layers_completed != [mantle_wasm_consumer_verifier::ConsumerLayer::Structural]
-        || !report.blockers.is_empty()
-        || report.non_claims != mantle_wasm_consumer_verifier::facade::non_claims_owned()
-    {
+    let is_schema_ok = report.status == mantle_wasm_consumer_verifier::ConsumerVerificationStatus::Verified
+        && report.schema == mantle_wasm_consumer_verifier::CONSUMER_REPORT_SCHEMA
+        && report.bundle_schema == PUBLISHED_BUNDLE_SCHEMA;
+    let is_layers_ok = report.layers_completed == [mantle_wasm_consumer_verifier::ConsumerLayer::Structural]
+        && report.blockers.is_empty()
+        && report.non_claims == mantle_wasm_consumer_verifier::facade::non_claims_owned();
+    if !is_schema_ok || !is_layers_ok {
         return Err(Denial::new("published Mantle structural verifier did not accept the bundle"));
     }
     Ok(())
@@ -275,20 +275,20 @@ fn require_complete(
     complete: &mantle_wasm_consumer_verifier::ConsumerVerificationReport,
     measured: &[mantle_wasm_consumer_verifier::ConsumerMemberObservation],
 ) -> Result<()> {
-    if complete.status != mantle_wasm_consumer_verifier::ConsumerVerificationStatus::Verified
-        || complete.schema != structural.schema
-        || complete.bundle_schema != structural.bundle_schema
-        || complete.bundle_identity_blake3 != structural.bundle_identity_blake3
-        || complete.expected_runtime_profile_blake3 != structural.expected_runtime_profile_blake3
-        || complete.non_claims != structural.non_claims
-        || !complete.blockers.is_empty()
-        || complete.layers_completed
-            != [
+    let is_header_ok = complete.status == mantle_wasm_consumer_verifier::ConsumerVerificationStatus::Verified
+        && complete.schema == structural.schema
+        && complete.bundle_schema == structural.bundle_schema;
+    let is_identity_ok = complete.bundle_identity_blake3 == structural.bundle_identity_blake3
+        && complete.expected_runtime_profile_blake3 == structural.expected_runtime_profile_blake3
+        && complete.non_claims == structural.non_claims;
+    let is_bytes_ok = complete.blockers.is_empty()
+        && complete.members == measured
+        && complete.layers_completed
+            == [
                 mantle_wasm_consumer_verifier::ConsumerLayer::Structural,
                 mantle_wasm_consumer_verifier::ConsumerLayer::Bytes,
-            ]
-        || complete.members != measured
-    {
+            ];
+    if !is_header_ok || !is_identity_ok || !is_bytes_ok {
         return Err(Denial::new(
             "published Mantle byte verification is blocked, rejected, or differs from source measurements",
         ));

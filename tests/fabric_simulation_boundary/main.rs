@@ -76,14 +76,18 @@ fn read_bounded_rust_sources(root: &std::path::Path) -> BoundaryResult<Vec<Sourc
             if files.len() >= MAX_BOUNDARY_FILES {
                 return Err(format!("boundary source count exceeds {MAX_BOUNDARY_FILES}").into());
             }
-            files.push(SourceFile {
-                path: entry_path.display().to_string(),
-                source: std::fs::read_to_string(entry_path)?,
-            });
+            files.push(read_source_file(&entry_path)?);
         }
     }
     files.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(files)
+}
+
+fn read_source_file(path: &std::path::Path) -> BoundaryResult<SourceFile> {
+    Ok(SourceFile {
+        path: path.display().to_string(),
+        source: std::fs::read_to_string(path)?,
+    })
 }
 
 // r[verify molten.fabric_simulation.fabric_sufficiency]

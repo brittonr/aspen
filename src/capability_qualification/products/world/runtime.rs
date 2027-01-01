@@ -149,7 +149,10 @@ impl CommittedState {
                     molten_core::world_commit::RootKind::Policy => {
                         molten_preserves_core::build::string(&self.policy_ref)
                     }
-                    _ => return Err(super::invalid("logical runtime world has no such root")),
+                    molten_core::world_commit::RootKind::AuthorityObservation
+                    | molten_core::world_commit::RootKind::OpaqueMachineSnapshot => {
+                        return Err(super::invalid("logical runtime world has no such root"));
+                    }
                 };
                 let root = molten_preserves_core::build::record(ROOT_RECORD, vec![
                     molten_preserves_core::build::string(kind.as_str()),

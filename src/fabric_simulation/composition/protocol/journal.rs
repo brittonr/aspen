@@ -169,18 +169,20 @@ impl ProtocolTrace {
     /// Record the cumulative work counters after one workload step.
     pub(in super::super) fn record_work(&mut self, work: &WorkObservation) {
         let generation = self.tracks.values().map(|track| track.generation).fold(0, u64::max);
-        for (name, value) in [
-            ("transitions", self.next_run_sequence),
-            ("port-events", work.port_events),
-            ("storage-operations", work.storage_submissions),
-            ("copied-bytes", self.projected_bytes),
-        ] {
-            self.counters.push(molten_core::protocol_oracle::CounterObservation {
-                name: name.to_string(),
-                generation,
-                value,
-            });
-        }
+        self.counters.extend([
+            counter_observation("transitions", generation, self.next_run_sequence),
+            counter_observation("port-events", generation, work.port_events),
+            counter_observation("storage-operations", generation, work.storage_submissions),
+            counter_observation("copied-bytes", generation, self.projected_bytes),
+        ]);
+    }
+}
+
+fn counter_observation(name: &str, generation: u64, value: u64) -> molten_core::protocol_oracle::CounterObservation {
+    molten_core::protocol_oracle::CounterObservation {
+        name: name.to_string(),
+        generation,
+        value,
     }
 }
 

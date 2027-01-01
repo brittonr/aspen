@@ -218,7 +218,7 @@ pub(in super::super) async fn scan_events(
             }
             iroh_gossip::api::Event::Lagged => {
                 observed_events = observed_events.saturating_add(1);
-                diagnostics.push("live Iroh serve listener lagged".to_string());
+                push_diagnostic(&mut diagnostics, "live Iroh serve listener lagged");
             }
             iroh_gossip::api::Event::Received(_) => {
                 // Authenticate QUIC `delivered_from` + envelope in memory with ZERO disk writes.
@@ -236,9 +236,10 @@ pub(in super::super) async fn scan_events(
                     dropped_unauthenticated = dropped_unauthenticated.saturating_add(1);
                 }
             }
-            _ => {
+            other => {
+                let _ = other;
                 observed_events = observed_events.saturating_add(1);
-                diagnostics.push("live Iroh serve listener observed unrecognized gossip event".to_string());
+                push_diagnostic(&mut diagnostics, "live Iroh serve listener observed unrecognized gossip event");
             }
         }
         if !transport_receipt_refs.is_empty() {
@@ -251,4 +252,8 @@ pub(in super::super) async fn scan_events(
         neighbor_events,
         observed_events,
     })
+}
+
+fn push_diagnostic(diagnostics: &mut Vec<String>, message: &str) {
+    diagnostics.push(message.to_string());
 }

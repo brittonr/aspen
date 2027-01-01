@@ -270,7 +270,7 @@ fn strictly_ordered<T: Ord>(keys: impl Iterator<Item = T>, duplicate: Issue) -> 
         match previous.as_ref().map(|last| last.cmp(&key)) {
             Some(core::cmp::Ordering::Equal) => return Err(duplicate),
             Some(core::cmp::Ordering::Greater) => return Err(Issue::Order),
-            _ => previous = Some(key),
+            Some(core::cmp::Ordering::Less) | None => previous = Some(key),
         }
     }
     Ok(())

@@ -212,7 +212,7 @@ fn inspect_component_surface(
                     })?;
                 }
             }
-            _ => {}
+            other => drop(other),
         }
     }
     if memory_bytes > profile.budget_tiers.service_handler.max_memory_bytes {

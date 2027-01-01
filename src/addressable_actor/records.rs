@@ -80,19 +80,7 @@ pub struct CanonicalCommitReceipt {
 }
 
 pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Result<CanonicalCommitReceipt> {
-    if receipt.actor_key_ref.is_empty()
-        || receipt.request_ref.is_empty()
-        || receipt.operation_ref.is_empty()
-        || receipt.before_state_ref.is_empty()
-        || receipt.planned_state_ref.is_empty()
-        || receipt.final_state_ref.is_empty()
-        || receipt.authorizes_future_mutation
-        || receipt.authorizes_effects
-        || receipt.authorizes_retry
-        || receipt.claims_exactly_once
-        || receipt.claims_runtime_survival
-        || receipt.non_claims != required_addressable_actor_non_claims()
-    {
+    if !is_valid_commit_receipt(receipt) {
         return Err(crate::failures::Failure::invalid_harness("addressable actor receipt is invalid"));
     }
     let effect_observations = receipt
@@ -140,6 +128,22 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Res
         value,
         bytes,
     })
+}
+
+fn is_valid_commit_receipt(receipt: &CommitReceipt) -> bool {
+    let has_identity_refs =
+        !receipt.actor_key_ref.is_empty() && !receipt.request_ref.is_empty() && !receipt.operation_ref.is_empty();
+    let has_state_refs = !receipt.before_state_ref.is_empty()
+        && !receipt.planned_state_ref.is_empty()
+        && !receipt.final_state_ref.is_empty();
+    let is_authority_bounded =
+        !receipt.authorizes_future_mutation && !receipt.authorizes_effects && !receipt.authorizes_retry;
+    let is_runtime_bounded = !receipt.claims_exactly_once
+        && !receipt.claims_runtime_survival
+        && receipt.non_claims == required_addressable_actor_non_claims();
+    let has_refs = has_identity_refs && has_state_refs;
+    let has_bounds = is_authority_bounded && is_runtime_bounded;
+    has_refs && has_bounds
 }
 
 pub fn identify_canonical_status(status: &ActorStatus) -> crate::failures::Result<String> {

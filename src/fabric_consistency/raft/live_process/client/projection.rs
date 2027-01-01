@@ -28,6 +28,17 @@ pub(super) fn sample(
     let owner_ref = crate::codec::canonical_hash(&value(&observation))?;
     write_value(&directory.join(format!("{}-client-{phase}-owner.preserves", state.node_id)), &value(&observation))?;
     let health = node.service.ports().durability.adapter().health();
+    let is_restored =
+        observation.request_completed && (observation.application_applied || observation.application_restored);
+    let has_durable_lineage = (observation.durable_record_count > 0 || observation.durable_snapshot_count > 0)
+        && !observation.recovery_ref.is_empty();
+    let recovery_source = if is_restored && has_durable_lineage {
+        "local"
+    } else if observation.durable_record_count == 0 && observation.durable_snapshot_count == 0 {
+        "absent"
+    } else {
+        "unavailable"
+    };
     let sample = crate::codec::record("molten-client-native-sample-v1", vec![
         crate::codec::string(crate::fabric_simulation::bounded_client::input_ref(&input)?),
         crate::codec::string(&state.node_id),
@@ -39,19 +50,7 @@ pub(super) fn sample(
         crate::codec::u64_value(state.current_term),
         // Local restore provenance is observed before peer ingress. Voting
         // admission is a separate recovery protocol, not the source of bytes.
-        crate::codec::string(
-            if observation.request_completed
-                && (observation.application_applied || observation.application_restored)
-                && (observation.durable_record_count > 0 || observation.durable_snapshot_count > 0)
-                && !observation.recovery_ref.is_empty()
-            {
-                "local"
-            } else if observation.durable_record_count == 0 && observation.durable_snapshot_count == 0 {
-                "absent"
-            } else {
-                "unavailable"
-            },
-        ),
+        crate::codec::string(recovery_source),
         crate::codec::string(&observation.recovery_ref),
     ]);
     write_value(&directory.join(format!("{}-client-{phase}.preserves", state.node_id)), &sample)

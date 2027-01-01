@@ -14,14 +14,14 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         let current = self.actor_current(member, logical_tick)?;
-        if current.lifecycle.phase != crate::system_extension::LifecyclePhase::Drained
-            || current.is_accepting_ingress
-            || presentation.class != crate::system_extension::WorkClass::Durable
-            || presentation.generation != current.lifecycle.generation
-            || presentation.incarnation != current.lifecycle.incarnation
-            || self.state.work.contains_key(&presentation.work_ref)
-            || self.state.work.len() >= crate::node_service_hosting::MAX_HOST_WORK
-        {
+        let is_drained = current.lifecycle.phase == crate::system_extension::LifecyclePhase::Drained
+            && !current.is_accepting_ingress;
+        let is_current_durable = presentation.class == crate::system_extension::WorkClass::Durable
+            && presentation.generation == current.lifecycle.generation
+            && presentation.incarnation == current.lifecycle.incarnation;
+        let has_capacity = !self.state.work.contains_key(&presentation.work_ref)
+            && self.state.work.len() < crate::node_service_hosting::MAX_HOST_WORK;
+        if !is_drained || !is_current_durable || !has_capacity {
             return Err(crate::node_service_hosting::invalid(
                 "dormant staging requires current Drained durable work with available unique bounded storage",
             ));

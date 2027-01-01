@@ -17,9 +17,11 @@ pub(super) fn publication_eligibility(
     operations: &[PriorOperation],
 ) -> crate::failures::Result<Vec<PublicationReceipt>> {
     let mut receipts = Vec::with_capacity(plan.replica_deficits.len());
+    let mut receivers: Vec<String> = Vec::with_capacity(MAX_ELIGIBILITY_RECEIVERS);
+    let mut domains: Vec<String> = Vec::with_capacity(MAX_ELIGIBILITY_RECEIVERS);
     for deficit in &plan.replica_deficits {
-        let mut receivers: Vec<String> = Vec::with_capacity(MAX_ELIGIBILITY_RECEIVERS);
-        let mut domains: Vec<String> = Vec::with_capacity(MAX_ELIGIBILITY_RECEIVERS);
+        receivers.clear();
+        domains.clear();
         for replica in &inventory.replicas {
             if replica.content_ref == deficit.content_ref && replica.present && replica.identity_verified {
                 receivers.push(replica.peer_id.clone());
@@ -59,7 +61,7 @@ pub(super) fn publication_eligibility(
         let observations = PublicationObservations {
             content_ref: deficit.content_ref.clone(),
             operation_id,
-            receiver_set: receivers,
+            receiver_set: receivers.clone(),
             retention_generation: manifest.generation,
             placement_epoch: manifest.placement_epoch,
             storage_guarantee: guarantee,

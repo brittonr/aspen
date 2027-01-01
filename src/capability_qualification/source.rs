@@ -32,15 +32,14 @@ pub fn readback(
     let observed = describe(&output, root_path)?;
     let is_capability_set_exact = observed.subjects.len() == super::CAPABILITIES.len()
         && super::CAPABILITIES.iter().all(|capability| observed.subjects.contains_key(capability.id));
-    if observed.binding_ref != validated.binding_ref
-        || observed.validation_ref != validated.expected_startup_validation_ref
-        || !is_capability_set_exact
-        || observed.subjects.values().any(|subject| {
-            subject.source_ref != binding.source_ref
-                || subject.build_ref != binding.executable_ref
-                || subject.dependency_closure_ref != binding.dependencies_ref
-        })
-    {
+    let is_refs_match = observed.binding_ref == validated.binding_ref
+        && observed.validation_ref == validated.expected_startup_validation_ref;
+    let has_matching_subjects = observed.subjects.values().all(|subject| {
+        subject.source_ref == binding.source_ref
+            && subject.build_ref == binding.executable_ref
+            && subject.dependency_closure_ref == binding.dependencies_ref
+    });
+    if !is_refs_match || !is_capability_set_exact || !has_matching_subjects {
         return Err(super::invalid("admitted executable readback differs from selected source/build/closure"));
     }
     Ok(ReadbackSource {

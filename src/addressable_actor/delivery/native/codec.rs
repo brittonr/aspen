@@ -10,12 +10,18 @@ pub(super) fn read_receipt(value: &crate::system_extension::NativeCallbackValue)
         "system-extension-callback-receipt-v1",
         CALLBACK_RECEIPT_FIELDS,
     )?;
-    if crate::codec::required_string_field(&fields[0], "callback schema")?
-        != crate::system_extension::SYSTEM_EXTENSION_CALLBACK_SCHEMA
-        || crate::codec::record_string_field(&fields[4], "callback", "callback kind")? != "request"
-        || crate::codec::record_string_field(&fields[9], "decision", "callback decision")? != "succeeded"
-        || !crate::codec::record_content_ref_strings(&fields[11], "effect-refs", "callback effects", 0)?.is_empty()
-    {
+    let is_request_schema = crate::codec::required_string_field(&fields[0], "callback schema")?
+        == crate::system_extension::SYSTEM_EXTENSION_CALLBACK_SCHEMA
+        && crate::codec::record_string_field(&fields[4], "callback", "callback kind")? == "request";
+    if !is_request_schema {
+        return Err(super::super::invalid(
+            "native actor requires original successful effect-free request callback receipt",
+        ));
+    }
+    let is_effect_free_success = crate::codec::record_string_field(&fields[9], "decision", "callback decision")?
+        == "succeeded"
+        && crate::codec::record_content_ref_strings(&fields[11], "effect-refs", "callback effects", 0)?.is_empty();
+    if !is_effect_free_success {
         return Err(super::super::invalid(
             "native actor requires original successful effect-free request callback receipt",
         ));

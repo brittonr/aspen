@@ -129,7 +129,7 @@ pub(super) fn history(
         match event["kind"].as_str() {
             Some("invoke") => event["source_artifact"] = serde_json::json!(source),
             Some("fault") if event["phase"] != "selected" => event["effect_record_ref"] = serde_json::json!(effect_ref),
-            _ => {}
+            Some(_) | None => {}
         }
     }
     let count = |kind: &str, phase: Option<&str>| {

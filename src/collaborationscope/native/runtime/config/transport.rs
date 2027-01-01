@@ -2,21 +2,19 @@ pub(super) fn validate(input: &super::Input) -> crate::failures::Result<()> {
     let transport = &input.transport;
     let profile = transport.profile.clone().into_profile()?;
     let protocol = transport.protocol.clone().into_descriptor(&profile)?;
-    if profile.profile.adapter_kind != crate::fabric_transport::TransportAdapterKind::IrohLive
+    let is_protocol_mismatch = profile.profile.adapter_kind != crate::fabric_transport::TransportAdapterKind::IrohLive
         || protocol.service_id != input.group.service_id
-        || protocol.extension_id != input.group.extension_id
-        || protocol.generation != input.group.service_generation
-        || transport.peers.len() != 2
-    {
+        || protocol.extension_id != input.group.extension_id;
+    let is_group_mismatch = protocol.generation != input.group.service_generation || transport.peers.len() != 2;
+    if is_protocol_mismatch || is_group_mismatch {
         return Err(super::codec::invalid("transport is not the exact live group protocol"));
     }
     let admission = transport.admission.clone().into_state()?;
-    if !admission.registration_active
+    let is_endpoint_inactive = !admission.registration_active
         || !admission.transport_capability_active
-        || !admission.protocol_capability_active
-        || !admission.profile_active
-        || !admission.listener_ready
-    {
+        || !admission.protocol_capability_active;
+    let is_listener_inactive = !admission.profile_active || !admission.listener_ready;
+    if is_endpoint_inactive || is_listener_inactive {
         return Err(super::codec::invalid("transport endpoint admissions are inactive"));
     }
     transport.disclosure.clone().into_policy()?;

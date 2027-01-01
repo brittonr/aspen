@@ -20,14 +20,15 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
             .work
             .get(&input.work_ref)
             .ok_or_else(|| super::super::invalid("unknown migrated logical work"))?;
-        if work.member != member
-            || work.presentation.class != crate::system_extension::WorkClass::Durable
-            || work.presentation.generation.checked_add(1) != Some(current.lifecycle.generation)
-            || !current.is_accepting_ingress
-            || current.lifecycle.phase != crate::system_extension::LifecyclePhase::Running
-            || matches!(work.state, super::super::WorkState::Unknown | super::super::WorkState::Completed)
-            || work.migrations.len() >= super::super::MAX_HOST_WORK_MIGRATIONS
-        {
+        let is_adjacent_durable = work.member == member
+            && work.presentation.class == crate::system_extension::WorkClass::Durable
+            && work.presentation.generation.checked_add(1) == Some(current.lifecycle.generation);
+        let is_running_member =
+            current.is_accepting_ingress && current.lifecycle.phase == crate::system_extension::LifecyclePhase::Running;
+        let is_migratable =
+            !matches!(work.state, super::super::WorkState::Unknown | super::super::WorkState::Completed)
+                && work.migrations.len() < super::super::MAX_HOST_WORK_MIGRATIONS;
+        if !is_adjacent_durable || !is_running_member || !is_migratable {
             return Err(super::super::invalid(
                 "logical work is not eligible for an adjacent admitted generation migration",
             ));
@@ -69,9 +70,15 @@ fn validate_receipt(
     let fields = crate::codec::simple_record_fields(value, "system-extension-state-migration-v1", 11)?;
     if super::super::codec::text(&fields[0])? != crate::system_extension::SYSTEM_EXTENSION_STATE_MIGRATION_SCHEMA
         || text_field(&fields[1], "operation")? != "upgrade"
-        || text_field(&fields[2], "extension-id")? != current.extension_id
+    {
+        return Err(super::super::invalid("durable migration receipt does not bind the executing replacement"));
+    }
+    if text_field(&fields[2], "extension-id")? != current.extension_id
         || text_field(&fields[3], "service-id")? != current.service_id
-        || text_field(&fields[5], "next-manifest-ref")? != current.manifest_ref
+    {
+        return Err(super::super::invalid("durable migration receipt does not bind the executing replacement"));
+    }
+    if text_field(&fields[5], "next-manifest-ref")? != current.manifest_ref
         || number_field(&fields[9], "generation")? != current.lifecycle.generation.get()
     {
         return Err(super::super::invalid("durable migration receipt does not bind the executing replacement"));

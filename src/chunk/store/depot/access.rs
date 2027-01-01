@@ -8,7 +8,9 @@ use cap_fs_ext::OpenOptionsFollowExt;
 /// 32-byte digest. Rejects path traversal (`..`, `/`, `\`), NUL bytes, uppercase hex, and
 /// malformed lengths fail-closed.
 pub fn validate_blob_ref(blob_ref: &str) -> crate::failures::Result<[u8; blake3::OUT_LEN]> {
-    if blob_ref.contains('/') || blob_ref.contains('\\') || blob_ref.contains("..") || blob_ref.contains('\0') {
+    let has_separator = blob_ref.contains('/') || blob_ref.contains('\\');
+    let has_forbidden = blob_ref.contains("..") || blob_ref.contains('\0');
+    if has_separator || has_forbidden {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "blob ref contains forbidden path traversal or separator characters: {blob_ref}"
         )));

@@ -173,15 +173,15 @@ impl Replay {
             response_bytes: &effect.response_bytes,
         })?;
         let request = super::super::decode_host_request(bytes)?;
-        if effect.entry.sequence != request.sequence()
-            || effect.entry.request_ref != request.request_ref()
-            || effect.entry.response_ref != crate::codec::content_ref_from_bytes(&effect.response_bytes)
-            || effect.entry.effect_kind != "blob-get"
-            || effect.entry.run_identity_ref != self.scope.run_ref
-            || effect.entry.handler_profile_ref != self.scope.handler_profile_ref
-            || effect.entry.turn_ref != self.scope.turn_ref
-            || effect.entry.boundary_ref != self.scope.boundary_ref
-        {
+        let is_request_match = effect.entry.sequence == request.sequence()
+            && effect.entry.request_ref == request.request_ref()
+            && effect.entry.response_ref == crate::codec::content_ref_from_bytes(&effect.response_bytes);
+        let is_scope_match = effect.entry.effect_kind == "blob-get"
+            && effect.entry.run_identity_ref == self.scope.run_ref
+            && effect.entry.handler_profile_ref == self.scope.handler_profile_ref;
+        let is_boundary_match =
+            effect.entry.turn_ref == self.scope.turn_ref && effect.entry.boundary_ref == self.scope.boundary_ref;
+        if !is_request_match || !is_scope_match || !is_boundary_match {
             return Err(super::super::Denial::new(
                 "component replay effect-log entry differs from its recorded boundary",
             ));

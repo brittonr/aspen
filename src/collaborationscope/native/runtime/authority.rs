@@ -8,14 +8,7 @@ pub(super) async fn restage(
     binding: &crate::fabric::CanonicalPortBinding,
     effect: &crate::system_extension::TypedEffectRequest,
 ) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
-    if binding.binding.key.port_id != crate::collaboration_scope::COMMIT_PORT_ID
-        || binding.binding.key.version != crate::collaboration_scope::COMMIT_PORT_VERSION
-        || effect.operation != crate::collaboration_scope::COMMIT_OPERATION
-        || effect.input_schema_ref != crate::collaboration_scope::COMMIT_INPUT_SCHEMA
-        || effect.output_schema_ref != crate::collaboration_scope::COMMIT_OUTPUT_SCHEMA
-        || !matches!(&effect.target, crate::system_extension::EffectTarget::FabricPort(key) if key == &binding.binding.key)
-        || effect.generation.get() != runtime.installation.generation()
-    {
+    if !restage_target_matches(binding, effect, runtime.installation.generation()) {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain));
     }
     let bytes = runtime
@@ -47,15 +40,7 @@ pub(super) async fn restage(
     // retry to count delayed acknowledgements from an earlier read round.
     let fresh_ref = runtime.authority.reserve_probe(&effect.request_ref, &credential)?;
     let fresh = runtime.current_read(&fresh_ref, &trust.reference, &profile).await?;
-    let confirmed = fresh.currentness();
-    let signed = current.currentness();
-    if confirmed.service_generation != signed.service_generation
-        || confirmed.consistency_epoch != signed.consistency_epoch
-        || confirmed.committed_index != signed.committed_index
-        || confirmed.logical_now != signed.logical_now
-        || confirmed.revocation != signed.revocation
-        || fresh.state != current.state
-    {
+    if !currentness_still_matches(&fresh, &current) {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Stale));
     }
     // Re-read independent roots after the quorum round trip. A concurrent rotation denies.
@@ -68,6 +53,36 @@ pub(super) async fn restage(
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
     }
     Ok(actual)
+}
+
+fn restage_target_matches(
+    binding: &crate::fabric::CanonicalPortBinding,
+    effect: &crate::system_extension::TypedEffectRequest,
+    generation: u64,
+) -> bool {
+    let is_port_ok = binding.binding.key.port_id == crate::collaboration_scope::COMMIT_PORT_ID
+        && binding.binding.key.version == crate::collaboration_scope::COMMIT_PORT_VERSION;
+    let is_schema_ok = effect.operation == crate::collaboration_scope::COMMIT_OPERATION
+        && effect.input_schema_ref == crate::collaboration_scope::COMMIT_INPUT_SCHEMA
+        && effect.output_schema_ref == crate::collaboration_scope::COMMIT_OUTPUT_SCHEMA;
+    let is_target_ok = matches!(&effect.target, crate::system_extension::EffectTarget::FabricPort(key) if key == &binding.binding.key)
+        && effect.generation.get() == generation;
+    is_port_ok && is_schema_ok && is_target_ok
+}
+
+fn currentness_still_matches(
+    fresh: &crate::collaboration_scope::CurrentState,
+    current: &crate::collaboration_scope::CurrentState,
+) -> bool {
+    let confirmed = fresh.currentness();
+    let signed = current.currentness();
+    let is_epoch_ok = confirmed.service_generation == signed.service_generation
+        && confirmed.consistency_epoch == signed.consistency_epoch
+        && confirmed.committed_index == signed.committed_index;
+    let is_state_ok = confirmed.logical_now == signed.logical_now
+        && confirmed.revocation == signed.revocation
+        && fresh.state == current.state;
+    is_epoch_ok && is_state_ok
 }
 
 impl super::Driver {

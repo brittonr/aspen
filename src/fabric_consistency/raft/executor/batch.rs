@@ -141,6 +141,13 @@ fn barrier_effect<P: LiveReplicaEffectPorts>(
     }
 }
 
+fn sequence_u32(index: usize, kind: ReplicaEffectKind) -> std::result::Result<u32, EffectFailure> {
+    u32::try_from(index).map_err(|_| EffectFailure {
+        kind,
+        diagnostic: "live Raft effect sequence exceeds u32".to_string(),
+    })
+}
+
 impl Progress {
     fn record(
         &mut self,
@@ -149,10 +156,7 @@ impl Progress {
         result: crate::failures::Result<String>,
     ) -> std::result::Result<(), EffectFailure> {
         // Admission checked the entire fenced batch fits the sequence domain.
-        let sequence = u32::try_from(index).map_err(|_| EffectFailure {
-            kind,
-            diagnostic: "live Raft effect sequence exceeds u32".to_string(),
-        })?;
+        let sequence = sequence_u32(index, kind)?;
         let evidence_ref = result.map_err(|error| EffectFailure {
             kind,
             diagnostic: error.to_string(),
@@ -188,10 +192,7 @@ impl Progress {
             match result {
                 Ok(evidence_ref) => self.record(position, ReplicaEffectKind::Send, Ok(evidence_ref))?,
                 Err(error) => self.transport_failures.push(ReplicaSendFailureObservation {
-                    sequence: u32::try_from(position).map_err(|_| EffectFailure {
-                        kind: ReplicaEffectKind::Send,
-                        diagnostic: "live Raft effect sequence exceeds u32".to_string(),
-                    })?,
+                    sequence: sequence_u32(position, ReplicaEffectKind::Send)?,
                     diagnostic: effects::bounded_transport_diagnostic(&error),
                 }),
             }

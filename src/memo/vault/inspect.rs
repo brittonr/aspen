@@ -107,44 +107,54 @@ pub fn list(root: &Path, filter: &ListFilter) -> Result<Vec<EntrySummary>> {
     let mut entries = Vec::new();
     for item in values.iter().map_err(index_error)? {
         let (key_ref, bytes) = item.map_err(index_error)?;
-        let key_ref = key_ref.value().to_string();
+        let key_str = key_ref.value();
         let value = parse_value(&parse_canonical_bytes(bytes.value())?)?;
-        let Some(key_bytes) = keys.get(key_ref.as_str()).map_err(index_error)? else {
+        let Some(key_bytes) = keys.get(key_str).map_err(index_error)? else {
             continue;
         };
         let key = parse_key(&parse_canonical_bytes(key_bytes.value())?)?;
-        if filter.operation.as_ref().is_some_and(|operation| operation != &key.operation)
-            || filter.tier.as_ref().is_some_and(|tier| tier != &value.tier)
-            || filter.status.as_ref().is_some_and(|status| status != &value.status)
-            || filter.dependency_ref.as_ref().is_some_and(|reference| {
-                !key.dependency_refs.contains(reference) && !value.dependency_refs.contains(reference)
-            })
-            || filter
-                .policy_ref
-                .as_ref()
-                .is_some_and(|reference| !key.policy_refs.contains(reference) && !value.policy_refs.contains(reference))
-            || filter.capability_ref.as_ref().is_some_and(|reference| !key.capability_refs.contains(reference))
-            || filter.revocation_ref.as_ref().is_some_and(|reference| !key.revocation_refs.contains(reference))
-            || filter.evidence_ref.as_ref().is_some_and(|reference| !value.evidence_refs.contains(reference))
-        {
+        if !matches_list_filter(filter, &key, &value) {
             continue;
         }
+        let is_tombstoned = tombstones.get(key_str).map_err(index_error)?.is_some();
         push_bounded(
             &mut entries,
-            EntrySummary {
-                key_ref: key_ref.clone(),
-                operation: key.operation,
-                tier: value.tier,
-                status: value.status,
-                value_ref: value.value_ref,
-                tombstoned: tombstones.get(key_ref.as_str()).map_err(index_error)?.is_some(),
-            },
+            build_entry_summary(key_str, key, value, is_tombstoned),
             MAX_EVAL_CACHE_SCAN_ENTRIES,
             "eval cache entries",
         )?;
     }
     entries.sort_by(|left, right| left.key_ref.cmp(&right.key_ref));
     Ok(entries)
+}
+
+fn matches_list_filter(filter: &ListFilter, key: &Key, value: &Value) -> bool {
+    let is_basics_mismatch = filter.operation.as_ref().is_some_and(|op| op != &key.operation)
+        || filter.tier.as_ref().is_some_and(|tier| tier != &value.tier)
+        || filter.status.as_ref().is_some_and(|status| status != &value.status);
+    let is_shared_refs_mismatch = filter
+        .dependency_ref
+        .as_ref()
+        .is_some_and(|r| !key.dependency_refs.contains(r) && !value.dependency_refs.contains(r))
+        || filter
+            .policy_ref
+            .as_ref()
+            .is_some_and(|r| !key.policy_refs.contains(r) && !value.policy_refs.contains(r));
+    let is_other_refs_mismatch = filter.capability_ref.as_ref().is_some_and(|r| !key.capability_refs.contains(r))
+        || filter.revocation_ref.as_ref().is_some_and(|r| !key.revocation_refs.contains(r))
+        || filter.evidence_ref.as_ref().is_some_and(|r| !value.evidence_refs.contains(r));
+    !(is_basics_mismatch || is_shared_refs_mismatch || is_other_refs_mismatch)
+}
+
+fn build_entry_summary(key_ref: &str, key: Key, value: Value, is_tombstoned: bool) -> EntrySummary {
+    EntrySummary {
+        key_ref: key_ref.to_string(),
+        operation: key.operation,
+        tier: value.tier,
+        status: value.status,
+        value_ref: value.value_ref,
+        tombstoned: is_tombstoned,
+    }
 }
 
 pub fn read_key(root: &Path, key_ref: &str) -> Result<Key> {

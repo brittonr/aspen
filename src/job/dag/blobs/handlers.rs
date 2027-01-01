@@ -151,7 +151,7 @@ fn fetch_content(
             Ok(_) => {}
             Err(error) => {
                 is_content_verified = false;
-                push_ref(&mut diagnostics, error.to_string(), DIAGNOSTICS_LABEL)?;
+                push_error_diagnostic(&mut diagnostics, &error)?;
             }
         }
     }
@@ -161,6 +161,13 @@ fn fetch_content(
         diagnostics,
         is_content_verified,
     })
+}
+
+fn push_error_diagnostic(
+    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    error: &super::super::MoltenError,
+) -> super::super::Result<()> {
+    push_ref(diagnostics, error.to_string(), DIAGNOSTICS_LABEL)
 }
 
 // r[impl molten.blob_ref_jobs.content_verification]

@@ -131,7 +131,7 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
         .map_err(|_| super::invalid("symtab_entry_size cast"))?;
     let mut symbols = Vec::with_capacity(count);
     let mut intervals: Vec<(usize, usize, NpkgIsaProfile)> = Vec::with_capacity(count);
-    let mut seen: std::collections::BTreeSet<(String, NpkgIsaProfile)> = std::collections::BTreeSet::new();
+    let mut seen: std::collections::BTreeSet<(&str, NpkgIsaProfile)> = std::collections::BTreeSet::new();
 
     for idx in 0..count {
         let base = idx.checked_mul(entry_size).ok_or_else(|| super::invalid("symtab entry offset overflow"))?;
@@ -161,7 +161,7 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
         {
             return Err(super::invalid("npkg v3 aarch64/riscv64 symbol span is not 4-byte aligned"));
         }
-        if !seen.insert((name.to_owned(), isa)) {
+        if !seen.insert((name, isa)) {
             return Err(super::invalid(format!("npkg v3 duplicate symtab entry `{name}` for ISA `{isa_raw}`")));
         }
         intervals.push((start, end, isa));

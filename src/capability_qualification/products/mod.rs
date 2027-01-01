@@ -151,16 +151,21 @@ pub(super) fn verify_observation(scenario: super::Scenario, value: &preserves::I
         .collect_simple_record("capability-product-observation-v1", Some(6))
         .ok_or_else(|| super::invalid("expected native product observation"))?;
     let definition = scenario.definition();
-    if super::text(&fields[0])? != super::model::PRODUCT_OBSERVATION_SCHEMA
-        || super::text(&fields[1])? != definition.id
-        || super::text(&fields[2])? != definition.requirement
-        || super::text(&fields[3])? != definition.coverage_kind
-    {
+    let is_scenario_match = super::text(&fields[0])? == super::model::PRODUCT_OBSERVATION_SCHEMA
+        && super::text(&fields[1])? == definition.id;
+    if !is_scenario_match {
+        return Err(super::invalid("product observation scenario/requirement/coverage mismatch"));
+    }
+    let is_coverage_match =
+        super::text(&fields[2])? == definition.requirement && super::text(&fields[3])? == definition.coverage_kind;
+    if !is_coverage_match {
         return Err(super::invalid("product observation scenario/requirement/coverage mismatch"));
     }
     let checks = fields[4].collect_sequence().ok_or_else(|| super::invalid("product checks must be a sequence"))?;
     let runtime = fields[5].collect_sequence().ok_or_else(|| super::invalid("product runtime must be a sequence"))?;
-    if checks.is_empty() || runtime.is_empty() || checks.len() > MAX_CHECKS || runtime.len() > MAX_RUNTIME_VALUES {
+    let has_bounded_checks = !checks.is_empty() && checks.len() <= MAX_CHECKS;
+    let has_bounded_runtime = !runtime.is_empty() && runtime.len() <= MAX_RUNTIME_VALUES;
+    if !has_bounded_checks || !has_bounded_runtime {
         return Err(super::invalid("product observation lacks bounded checks or runtime receipts"));
     }
     let mut names = std::collections::BTreeSet::new();

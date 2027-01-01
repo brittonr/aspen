@@ -68,13 +68,13 @@ pub(in super::super) fn require_observed_bindings(input: &OutputBindingRefs<'_>)
 pub(in super::super) fn observed_file_refs(entries: [(&str, &str); 6]) -> Result<Vec<(String, String)>> {
     let mut file_refs = Vec::new();
     for (path, reference) in entries {
-        file_refs.push_limited_value(
-            (path.to_string(), reference.to_string()),
-            MAX_OPERATOR_REFS,
-            "Nix dogfood file refs",
-        )?;
+        push_observed_file_ref(&mut file_refs, path, reference)?;
     }
     Ok(file_refs)
+}
+
+fn push_observed_file_ref(file_refs: &mut Vec<(String, String)>, path: &str, reference: &str) -> Result<()> {
+    file_refs.push_limited_value((path.to_string(), reference.to_string()), MAX_OPERATOR_REFS, "Nix dogfood file refs")
 }
 
 pub(in super::super) fn observe_nix_dogfood_output(output_path: &Path) -> Result<ObservedNixDogfoodOutput> {

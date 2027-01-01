@@ -45,13 +45,13 @@ impl Configuration {
         authority.grant.verify_current(&authority.root)?;
         let configuration: Self = serde_json::from_value(authority.grant.configuration().clone())
             .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
-        if configuration.schema != "molten.live-registry-service.v1"
-            || configuration.bindings.len() != 7
-            || !(1..=256).contains(&configuration.ingress_capacity)
-            || !(1..=65_536).contains(&configuration.ingress_delivery_limit)
-            || !(1..=60_000).contains(&configuration.ingress_delivery_window_ms)
-            || !(1..=30_000).contains(&configuration.time.tick_ms)
-        {
+        let is_schema_bad =
+            configuration.schema != "molten.live-registry-service.v1" || configuration.bindings.len() != 7;
+        let is_ingress_bad = !(1..=256).contains(&configuration.ingress_capacity)
+            || !(1..=65_536).contains(&configuration.ingress_delivery_limit);
+        let is_timing_bad = !(1..=60_000).contains(&configuration.ingress_delivery_window_ms)
+            || !(1..=30_000).contains(&configuration.time.tick_ms);
+        if is_schema_bad || is_ingress_bad || is_timing_bad {
             return Err(crate::failures::Failure::invalid_harness(
                 "invalid bounded coordination service configuration",
             ));
@@ -62,20 +62,23 @@ impl Configuration {
         crate::node_state::RelativePath::parse(&configuration.health_path)?;
         let group = configuration.group.open(authority.grant.grant_ref())?;
         let grant = authority.grant.grant();
-        if grant.node_id != configuration.node_id
+        let is_grant_identity_bad = grant.node_id != configuration.node_id
             || grant.group_ref != group.binding_ref
-            || grant.membership_ref != configuration.membership.membership_ref
-            || grant.source_binding_ref != source.binding_ref()
+            || grant.membership_ref != configuration.membership.membership_ref;
+        let is_grant_binding_bad = grant.source_binding_ref != source.binding_ref()
             || grant.generation != group.service_generation
-            || grant.endpoint != configuration.admission.endpoint.to_string()
-            || configuration.replica.group_binding_ref != group.binding_ref
+            || grant.endpoint != configuration.admission.endpoint.to_string();
+        let is_replica_protocol_bad = configuration.replica.group_binding_ref != group.binding_ref
             || configuration.replica.protocol_ref.is_empty()
-            || configuration.transport.protocol.service_id != group.service_id
-            || configuration.transport.protocol.extension_id != group.extension_id
+            || configuration.transport.protocol.service_id != group.service_id;
+        let is_transport_peers_bad = configuration.transport.protocol.extension_id != group.extension_id
             || configuration.transport.protocol.generation != group.service_generation
             || configuration.durability.namespace.generation != group.service_generation
-            || configuration.transport.peers.keys().any(|peer| !configuration.membership.voters.contains(peer))
-        {
+            || configuration.transport.peers.keys().any(|peer| !configuration.membership.voters.contains(peer));
+        if is_grant_identity_bad || is_grant_binding_bad {
+            return Err(crate::failures::Failure::invalid_harness("service configuration differs from signed grant"));
+        }
+        if is_replica_protocol_bad || is_transport_peers_bad {
             return Err(crate::failures::Failure::invalid_harness("service configuration differs from signed grant"));
         }
         Ok((configuration, group))

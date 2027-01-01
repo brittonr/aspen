@@ -73,12 +73,12 @@ impl super::super::runner::runtime::Host {
             .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
         let proof = super::super::super::authority::verify_peer_probe(&peer.public_key, &signed, &challenge)?;
         let state = self.replica.state();
-        if !proof.ready
+        let is_group_mismatch = !proof.ready
             || proof.group_ref != state.profile.group_binding_ref
-            || proof.membership_ref != state.membership.membership_ref
-            || proof.generation != state.profile.service_generation
-            || proof.transport_session_ref != peer.transport_session_ref
-        {
+            || proof.membership_ref != state.membership.membership_ref;
+        let is_session_mismatch = proof.generation != state.profile.service_generation
+            || proof.transport_session_ref != peer.transport_session_ref;
+        if is_group_mismatch || is_session_mismatch {
             return Err(crate::failures::Failure::invalid_harness("leader signed probe is not current for this group"));
         }
         self.context.require_current("probe")

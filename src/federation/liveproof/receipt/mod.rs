@@ -93,11 +93,11 @@ pub fn seal(
     evidence: &Evidence,
     signing: &crate::mesh::envelope::signatures::SigningInput<'_>,
 ) -> crate::failures::Result<Vec<u8>> {
-    if signing.handle.public_key_ref != context.receiver_ref
-        || signing.context_ref != context.context_ref
-        || signing.policy_ref != context.policy_ref
-        || signing.purpose != molten_core::federation::RecordPurpose::Receipt
-    {
+    let is_identity_mismatch =
+        signing.handle.public_key_ref != context.receiver_ref || signing.context_ref != context.context_ref;
+    let is_policy_mismatch =
+        signing.policy_ref != context.policy_ref || signing.purpose != molten_core::federation::RecordPurpose::Receipt;
+    if is_identity_mismatch || is_policy_mismatch {
         return Err(invalid("bundle seal must use the receiver's bound production identity"));
     }
     let body = body(context, adapter.profile(), evidence)?;

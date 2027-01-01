@@ -48,7 +48,7 @@ fn read_graph(
         if !molten_core::startup_binding::closure::is_store_root(path) {
             return Err(super::invalid("source build graph contains a non-root store path"));
         }
-        paths.insert(path.to_string());
+        paths.insert(path);
         if paths.len() > molten_core::startup_binding::closure::MAX_PATHS {
             return Err(super::invalid("source build graph path bound exceeded"));
         }
@@ -56,6 +56,6 @@ fn read_graph(
     Ok(molten_core::startup_binding::closure::Graph {
         role: role.to_string(),
         graph_ref: crate::codec::content_ref_from_bytes(&bytes),
-        paths: paths.into_iter().collect(),
+        paths: paths.into_iter().map(str::to_string).collect(),
     })
 }

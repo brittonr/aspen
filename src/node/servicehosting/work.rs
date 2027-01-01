@@ -14,11 +14,10 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         crate::codec::ContentRef::parse(&presentation.work_ref)?;
         crate::system_extension::admit_callback_value(&payload, super::MAX_HOST_PAYLOAD_BYTES as u64)
             .map_err(|error| super::invalid(format!("durable work payload denied: {error:?}")))?;
-        if presentation.generation != instance.lifecycle.generation
-            || presentation.incarnation != instance.lifecycle.incarnation
-            || !instance.is_accepting_ingress
-            || self.state.work.contains_key(&presentation.work_ref)
-        {
+        let is_current_instance = presentation.generation == instance.lifecycle.generation
+            && presentation.incarnation == instance.lifecycle.incarnation;
+        let is_admissible = instance.is_accepting_ingress && !self.state.work.contains_key(&presentation.work_ref);
+        if !is_current_instance || !is_admissible {
             return Err(super::invalid("work is stale, duplicate, or member is fenced"));
         }
         self.admit("submit", member, &submission_ref(&presentation, &payload)?, logical_tick)?;
@@ -46,12 +45,12 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         self.available_group(&group_id, logical_tick)?;
         let instance = self.state.members.get(member).ok_or_else(|| super::invalid("unknown work member"))?;
         let work = self.state.work.get(work_ref).ok_or_else(|| super::invalid("unknown durable work"))?;
-        if work.member != member
-            || work.presentation.class != crate::system_extension::WorkClass::Durable
-            || work.presentation.generation != instance.lifecycle.generation
-            || !instance.is_accepting_ingress
-            || matches!(work.state, super::WorkState::Unknown | super::WorkState::Completed)
-        {
+        let is_owned_durable = work.member == member
+            && work.presentation.class == crate::system_extension::WorkClass::Durable
+            && work.presentation.generation == instance.lifecycle.generation;
+        let is_readmittable = instance.is_accepting_ingress
+            && !matches!(work.state, super::WorkState::Unknown | super::WorkState::Completed);
+        if !is_owned_durable || !is_readmittable {
             return Err(super::invalid(
                 "work cannot be readmitted: wrong owner/class/generation, fenced, or uncertain/complete",
             ));
@@ -78,13 +77,13 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
             .work
             .get(&input.presentation.work_ref)
             .ok_or_else(|| super::invalid("unknown retained work"))?;
-        if work.member != input.member
-            || work.presentation != input.presentation
-            || work.payload != input.ingress.payload
-            || !instance.is_accepting_ingress
-            || matches!(work.state, super::WorkState::Unknown | super::WorkState::Completed)
-            || work.claim.as_ref().map(|claim| claim.claim_ref.as_str()) != input.claim_ref.as_deref()
-        {
+        let is_matching_work = work.member == input.member
+            && work.presentation == input.presentation
+            && work.payload == input.ingress.payload;
+        let is_deliverable_state = instance.is_accepting_ingress
+            && !matches!(work.state, super::WorkState::Unknown | super::WorkState::Completed);
+        let is_matching_claim = work.claim.as_ref().map(|claim| claim.claim_ref.as_str()) == input.claim_ref.as_deref();
+        if !is_matching_work || !is_deliverable_state || !is_matching_claim {
             return Err(super::invalid("delivery differs from retained work/current claim or member is fenced"));
         }
         crate::system_extension::admit_work_delivery(&instance.lifecycle, &input.presentation, work.claim.as_ref())

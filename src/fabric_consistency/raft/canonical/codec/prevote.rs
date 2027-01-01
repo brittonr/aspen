@@ -11,16 +11,17 @@ pub(super) const TIMEOUT_NOW_ARITY: usize = 4;
 
 // r[impl molten.consensus.raft_pre_vote]
 pub(super) fn pre_vote_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
-    Ok(match message {
-        Message::PreVote {
-            term,
-            candidate_id,
-            round_ref,
-            last_log_index,
-            last_log_term,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("pre-vote", vec![
+    if let Message::PreVote {
+        term,
+        candidate_id,
+        round_ref,
+        last_log_index,
+        last_log_term,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("pre-vote", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(candidate_id),
             crate::codec::string(round_ref),
@@ -28,37 +29,41 @@ pub(super) fn pre_vote_message_value(message: &Message) -> crate::failures::Resu
             crate::codec::u64_value(*last_log_term),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::PreVoteResponse {
-            term,
-            voter_id,
-            round_ref,
-            granted,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("pre-vote-response", vec![
+        ]));
+    }
+    if let Message::PreVoteResponse {
+        term,
+        voter_id,
+        round_ref,
+        granted,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("pre-vote-response", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(voter_id),
             crate::codec::string(round_ref),
             crate::codec::bool_value(*granted),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::TimeoutNow {
-            term,
-            leader_id,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("timeout-now", vec![
+        ]));
+    }
+    if let Message::TimeoutNow {
+        term,
+        leader_id,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("timeout-now", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(leader_id),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        _ => {
-            return Err(crate::failures::Failure::invalid_harness("pre-vote encoding admitted a non-pre-vote message"));
-        }
-    })
+        ]));
+    }
+    Err(crate::failures::Failure::invalid_harness("pre-vote encoding admitted a non-pre-vote message"))
 }
 
 // r[impl molten.consensus.raft_pre_vote]

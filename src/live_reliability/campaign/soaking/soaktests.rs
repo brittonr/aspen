@@ -7,9 +7,13 @@ const HOSTS: [&str; 3] = ["aspen1", "aspen3", "britton-desktop"];
 
 /// `SHOW` with `key` replaced by `value`, or removed when `value` is `None`.
 fn show_with(key: &str, value: Option<&str>) -> String {
-    let line = |line: &str| match line.split_once('=') {
-        Some((name, _)) if name == key => value.map(|value| format!("{name}={value}")),
-        _ => Some(line.to_owned()),
+    let line = |line: &str| {
+        if let Some((name, _)) = line.split_once('=')
+            && name == key
+        {
+            return value.map(|value| format!("{name}={value}"));
+        }
+        Some(line.to_owned())
     };
     SHOW.lines().filter_map(line).collect::<Vec<_>>().join("\n")
 }

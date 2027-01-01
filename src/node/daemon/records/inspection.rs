@@ -73,39 +73,19 @@ pub fn node_lifecycle_files_with_root(
 }
 
 pub fn node_lifecycle_state(files: &NodeLifecycleFiles) -> NodeLifecycleState {
-    if !files.has_config
-        && !files.has_identity_receipt
-        && !files.has_startup
-        && !files.has_shutdown
-        && !files.has_active_lock
-    {
-        return NodeLifecycleState::Empty;
+    match (
+        files.has_config,
+        files.has_identity_receipt,
+        files.has_startup,
+        files.has_shutdown,
+        files.has_active_lock,
+    ) {
+        (false, false, false, false, false) => NodeLifecycleState::Empty,
+        (true, true, false, false, false) => NodeLifecycleState::Initialized,
+        (true, true, true, false, true) => NodeLifecycleState::Running,
+        (true, true, true, true, false) => NodeLifecycleState::Stopped,
+        _ => NodeLifecycleState::Inconsistent,
     }
-    if files.has_config
-        && files.has_identity_receipt
-        && !files.has_startup
-        && !files.has_shutdown
-        && !files.has_active_lock
-    {
-        return NodeLifecycleState::Initialized;
-    }
-    if files.has_config
-        && files.has_identity_receipt
-        && files.has_startup
-        && !files.has_shutdown
-        && files.has_active_lock
-    {
-        return NodeLifecycleState::Running;
-    }
-    if files.has_config
-        && files.has_identity_receipt
-        && files.has_startup
-        && files.has_shutdown
-        && !files.has_active_lock
-    {
-        return NodeLifecycleState::Stopped;
-    }
-    NodeLifecycleState::Inconsistent
 }
 
 /// Restart admission. Returns the unclean-run classification ref when `classify` recovered a run

@@ -53,15 +53,15 @@ impl Transport {
             },
         )
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("protocol registration failed: {error}")))?;
-        if !registration.state().protocols.values().any(|registered| {
+        let is_protocol_active = registration.state().protocols.values().any(|registered| {
             registered.descriptor == *protocol
                 && registered.phase == crate::fabric_transport::ProtocolRegistrationPhase::Active
-        }) || !admission.registration_active
-            || !admission.transport_capability_active
-            || !admission.protocol_capability_active
-            || !admission.profile_active
-            || !admission.listener_ready
-        {
+        });
+        let is_capabilities_active = admission.registration_active
+            && admission.transport_capability_active
+            && admission.protocol_capability_active;
+        let is_endpoint_ready = admission.profile_active && admission.listener_ready;
+        if !is_protocol_active || !is_capabilities_active || !is_endpoint_ready {
             return Err(crate::failures::Failure::invalid_harness("protocol registration is not actively admitted"));
         }
         Ok(registration)

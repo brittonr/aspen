@@ -114,14 +114,14 @@ pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) ->
 fn admit(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> crate::failures::Result<()> {
     let names = cohort.members.iter().map(|member| member.name.as_str()).collect::<std::collections::BTreeSet<_>>();
     let endpoints = cohort.members.iter().map(|member| member.endpoint.to_string()).collect::<Vec<_>>();
-    if cohort.schema != SCHEMA
+    let is_membership_invalid = cohort.schema != SCHEMA
         || crate::fabric_consistency::raft::admitted_voter_count(cohort.members.len()).is_none()
-        || names.len() != cohort.members.len()
-        || !names.iter().all(|name| is_label(name))
-        || keys.members.keys().map(String::as_str).ne(names.iter().copied())
-        || !(1..=MAX_GRANT_LIFETIME_MS).contains(&cohort.grant_lifetime_ms)
-        || now_ms < GRANT_BACKDATE_MS
-    {
+        || names.len() != cohort.members.len();
+    let is_keys_invalid =
+        !names.iter().all(|name| is_label(name)) || keys.members.keys().map(String::as_str).ne(names.iter().copied());
+    let is_timing_invalid =
+        !(1..=MAX_GRANT_LIFETIME_MS).contains(&cohort.grant_lifetime_ms) || now_ms < GRANT_BACKDATE_MS;
+    if is_membership_invalid || is_keys_invalid || is_timing_invalid {
         return Err(super::invalid("live cohort names, keys or grant lifetime are not admitted"));
     }
     if cohort.workload.endpoints != endpoints {

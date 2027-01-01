@@ -50,7 +50,7 @@ pub(in crate::addressable_actor::command) fn execute(
             match input.get("action").and_then(serde_json::Value::as_str) {
                 Some("request") => request(session, text(input, "payload")?),
                 Some("sleep") => sleep(session, text(input, "operation_id")?),
-                _ => apply_input(session, input),
+                Some(_) | None => apply_input(session, input),
             }
         }
         _ => Err(super::super::invalid("unknown public actor action")),

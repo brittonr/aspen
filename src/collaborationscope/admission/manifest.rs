@@ -13,13 +13,12 @@ pub fn admit_extension(
     input: &crate::system_extension::SystemExtensionManifestInput,
     context: AdmissionContext<'_>,
 ) -> crate::failures::Result<crate::system_extension::AdmittedManifest> {
-    if input.extension_id != EXTENSION_ID
-        || input.state_schema != SCHEMA
-        || input.resources.max_inflight_bytes == 0
-        || input.resources.max_inflight_bytes > MAX_RECORD_BYTES
-        || input.resources.max_queued_events == 0
-        || input.resources.max_queued_events > MAX_OPERATIONS as u64
-    {
+    let is_identity_mismatch = input.extension_id != EXTENSION_ID || input.state_schema != SCHEMA;
+    let is_invalid_inflight =
+        input.resources.max_inflight_bytes == 0 || input.resources.max_inflight_bytes > MAX_RECORD_BYTES;
+    let is_invalid_queued =
+        input.resources.max_queued_events == 0 || input.resources.max_queued_events > MAX_OPERATIONS as u64;
+    if is_identity_mismatch || is_invalid_inflight || is_invalid_queued {
         return Err(denied(Denial::Bound));
     }
     let admitted =

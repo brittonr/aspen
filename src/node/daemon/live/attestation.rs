@@ -56,8 +56,10 @@ impl FlowChecks<'_> {
                 ));
             }
             if envelope_ref != self.send.envelope_ref {
-                diagnostics
-                    .push_item("node control live workflow receive envelope does not match send envelope".to_string());
+                push_diagnostic(
+                    diagnostics,
+                    "node control live workflow receive envelope does not match send envelope",
+                );
             }
             receive_receipt_refs.push(receipt_ref);
         }
@@ -69,8 +71,7 @@ impl FlowChecks<'_> {
                 live_listener_receipt_refs(listener_value)?;
             for receive_ref in &receive_receipt_refs {
                 if !listener_transport_refs.iter().any(|reference| reference == receive_ref) {
-                    diagnostics
-                        .push_item("node control live workflow listener does not bind receive receipt".to_string());
+                    push_diagnostic(diagnostics, "node control live workflow listener does not bind receive receipt");
                 }
             }
             if listener_service_ref != self.service_receipt_ref {
@@ -87,6 +88,10 @@ impl FlowChecks<'_> {
             listener_receipt_ref,
         })
     }
+}
+
+fn push_diagnostic(diagnostics: &mut impl crate::bounded::VecSink<String>, message: &str) {
+    diagnostics.push_item(message.to_string());
 }
 
 fn import_flow_values(

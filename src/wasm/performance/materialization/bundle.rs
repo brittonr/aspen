@@ -87,11 +87,9 @@ pub fn verify(
     if !suite.materialization_bundle_refs.iter().any(|value| value == &bundle.bundle_ref) {
         blockers.push("performance suite does not bind the supplied Mantle bundle".to_string());
     }
-    if artifact_length == 0
-        || artifact_length > MAX_PERFORMANCE_ARTIFACT_BYTES
-        || artifact_length != bundle.artifact_length
-        || measured_artifact_ref != bundle.artifact_ref
-    {
+    let is_bounded_length = artifact_length > 0 && artifact_length <= MAX_PERFORMANCE_ARTIFACT_BYTES;
+    let is_identity_match = artifact_length == bundle.artifact_length && measured_artifact_ref == bundle.artifact_ref;
+    if !is_bounded_length || !is_identity_match {
         blockers.push("performance artifact bytes differ from the remeasured Mantle identity or bound".to_string());
     }
     if bundle.component_profile_ref != expected_component_profile_ref {
@@ -230,22 +228,20 @@ pub fn admit_precompiled_component(
     if manifest.schema_id != PRECOMPILED_ADMISSION_SCHEMA {
         blockers.push("precompiled component manifest schema is unsupported".to_string());
     }
-    if manifest.source_component_ref != materialized.source_component_ref
-        || manifest.output_ref != materialized.artifact_ref
-        || manifest.runtime_configuration_ref != materialized.runtime_configuration_ref
-        || manifest.component_profile_ref != materialized.component_profile_ref
-        || manifest.wasmtime_revision != materialized.wasmtime_revision
-        || manifest.target != materialized.target
-        || manifest.cpu_features != materialized.cpu_features
-    {
+    let is_refs_match = manifest.source_component_ref == materialized.source_component_ref
+        && manifest.output_ref == materialized.artifact_ref
+        && manifest.runtime_configuration_ref == materialized.runtime_configuration_ref;
+    let is_profile_match = manifest.component_profile_ref == materialized.component_profile_ref
+        && manifest.wasmtime_revision == materialized.wasmtime_revision;
+    let is_target_match = manifest.target == materialized.target && manifest.cpu_features == materialized.cpu_features;
+    if !is_refs_match || !is_profile_match || !is_target_match {
         blockers.push("precompiled component manifest differs from the admitted Mantle artifact".to_string());
     }
-    if manifest.wasmtime_revision != expectation.wasmtime_revision
-        || manifest.runtime_configuration_ref != expectation.runtime_configuration_ref
-        || manifest.component_profile_ref != expectation.component_profile_ref
-        || manifest.target != expectation.target
-        || manifest.cpu_features != expectation.cpu_features
-    {
+    let is_runtime_match = manifest.wasmtime_revision == expectation.wasmtime_revision
+        && manifest.runtime_configuration_ref == expectation.runtime_configuration_ref
+        && manifest.component_profile_ref == expectation.component_profile_ref;
+    let is_host_match = manifest.target == expectation.target && manifest.cpu_features == expectation.cpu_features;
+    if !is_runtime_match || !is_host_match {
         blockers
             .push("precompiled component is stale, cross-target, cross-profile, or cross-configuration".to_string());
     }

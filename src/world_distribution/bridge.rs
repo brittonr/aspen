@@ -181,12 +181,12 @@ fn validate_transfer_envelope(
     action: &molten_core::content_replication::Action,
     envelope: &crate::content_replication::TransferEnvelope,
 ) -> crate::failures::Result<()> {
-    if envelope.operation_id != action.operation_id
-        || envelope.content_ref != action.content_ref
-        || envelope.target_peer != action.target_peer
-        || envelope.encoded_bytes != action.encoded_bytes
-        || envelope.protected != action.preserve_protected_form
-    {
+    let is_route_match = envelope.operation_id == action.operation_id
+        && envelope.content_ref == action.content_ref
+        && envelope.target_peer == action.target_peer;
+    let is_payload_match =
+        envelope.encoded_bytes == action.encoded_bytes && envelope.protected == action.preserve_protected_form;
+    if !is_route_match || !is_payload_match {
         return Err(crate::failures::Failure::invalid_harness(
             "content replication returned a substituted or drifted world object envelope",
         ));

@@ -182,14 +182,14 @@ fn parse_campaign(campaign: &Campaign) -> Result<Parsed, Issue> {
     let admitted = crate::live_reliability::profile::admit(&register).map_err(|_| Issue::Plan)?;
     crate::live_reliability::generator::validate_plan(&admitted, &plan).map_err(|_| Issue::Plan)?;
     let source_ref = digest(&campaign.source_artifact);
-    if rail.schema != "onixos.live-reliability-profile.v2"
+    let is_schema_mismatch = rail.schema != "onixos.live-reliability-profile.v2"
         || source.schema != "onixos.live-source-artifact.v1"
-        || source.run_id != rail.authority.run_scope_id
-        || source.profile != digest(&campaign.profile)
+        || source.run_id != rail.authority.run_scope_id;
+    let is_digest_mismatch = source.profile != digest(&campaign.profile)
         || source.product_profile != digest(&campaign.product_profile)
-        || source.plan != digest(&campaign.plan)
-        || history["source_artifact"].as_str() != Some(source_ref.as_str())
-    {
+        || source.plan != digest(&campaign.plan);
+    let is_history_mismatch = history["source_artifact"].as_str() != Some(source_ref.as_str());
+    if is_schema_mismatch || is_digest_mismatch || is_history_mismatch {
         return Err(Issue::SourceBinding);
     }
     let stated: std::collections::BTreeSet<&str> = rail.non_claims.iter().map(String::as_str).collect();

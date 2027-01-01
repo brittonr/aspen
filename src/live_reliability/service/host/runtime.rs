@@ -16,20 +16,20 @@ impl HostAdmission {
         super::super::super::profile::admit(&self.profile).map_err(|issue| {
             crate::failures::Failure::invalid_harness(format!("invalid registry workload: {issue:?}"))
         })?;
-        if self.run_id.is_empty()
-            || self.run_id.len() > 256
-            || self.endpoint.port() == 0
-            || !(1..=MAX_CONCURRENT_CONNECTIONS).contains(&self.max_connections)
-        {
+        let is_invalid_run_id = self.run_id.is_empty() || self.run_id.len() > 256;
+        let is_invalid_endpoint =
+            self.endpoint.port() == 0 || !(1..=MAX_CONCURRENT_CONNECTIONS).contains(&self.max_connections);
+        if is_invalid_run_id || is_invalid_endpoint {
             return Err(crate::failures::Failure::invalid_harness("invalid bounded public registry host admission"));
         }
         let distinct_peers = self.peers.values().collect::<std::collections::BTreeSet<_>>().len();
-        if crate::fabric_consistency::raft::admitted_voter_count(self.peers.len()).is_none()
-            || self.peers.values().any(|endpoint| endpoint.port() == 0)
-            || distinct_peers != self.peers.len()
-            || self.profile.endpoints.iter().cloned().collect::<std::collections::BTreeSet<_>>()
-                != self.peers.values().map(ToString::to_string).collect()
-        {
+        let is_invalid_peer_set = crate::fabric_consistency::raft::admitted_voter_count(self.peers.len()).is_none()
+            || self.peers.values().any(|endpoint| endpoint.port() == 0);
+        let profile_endpoints: std::collections::BTreeSet<_> = self.profile.endpoints.iter().cloned().collect();
+        let configured_endpoints: std::collections::BTreeSet<_> =
+            self.peers.values().map(ToString::to_string).collect();
+        let is_endpoints_mismatch = distinct_peers != self.peers.len() || profile_endpoints != configured_endpoints;
+        if is_invalid_peer_set || is_endpoints_mismatch {
             return Err(crate::failures::Failure::invalid_harness(
                 "registry public endpoints do not match an exact three- or five-voter profile",
             ));

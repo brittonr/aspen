@@ -151,26 +151,34 @@ fn selected_stage_set(
             selected.insert(stage_id.clone());
             continue;
         }
-        let diagnostic = format!("unknown selected stage {stage_id}");
-        super::super::bridge::fields::push_bounded(
-            diagnostics,
-            diagnostic.clone(),
-            super::super::bridge::fields::MAX_JOB_REFS,
-            "job admission diagnostics",
-        )?;
-        let verdict = super::super::JobAdmissionStageVerdict {
-            stage_id: stage_id.clone(),
-            decision: "deny".to_string(),
-            diagnostics: vec![diagnostic],
-        };
-        super::super::bridge::fields::push_bounded(
-            stage_verdicts,
-            verdict,
-            super::super::bridge::fields::MAX_JOB_NODES,
-            STAGE_VERDICTS,
-        )?;
+        record_unknown_stage(stage_id, diagnostics, stage_verdicts)?;
     }
     Ok(selected)
+}
+
+fn record_unknown_stage(
+    stage_id: &str,
+    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    stage_verdicts: &mut impl crate::bounded::VecSink<super::super::JobAdmissionStageVerdict>,
+) -> super::super::Result<()> {
+    let diagnostic = format!("unknown selected stage {stage_id}");
+    super::super::bridge::fields::push_bounded(
+        diagnostics,
+        diagnostic.clone(),
+        super::super::bridge::fields::MAX_JOB_REFS,
+        "job admission diagnostics",
+    )?;
+    let verdict = super::super::JobAdmissionStageVerdict {
+        stage_id: stage_id.to_string(),
+        decision: "deny".to_string(),
+        diagnostics: vec![diagnostic],
+    };
+    super::super::bridge::fields::push_bounded(
+        stage_verdicts,
+        verdict,
+        super::super::bridge::fields::MAX_JOB_NODES,
+        STAGE_VERDICTS,
+    )
 }
 
 /// `job_artifact_ref` and the stage artifacts of the selected nodes, sorted and distinct.

@@ -40,11 +40,10 @@ pub fn validate(
     evidence: &std::collections::BTreeMap<String, ReadinessEvidence>,
 ) -> Result<(), crate::live_reliability::evidence::Issue> {
     let issue = crate::live_reliability::evidence::Issue::Recovery;
-    if endpoints.is_empty()
-        || endpoints.len() > molten_reliability_model_core::profile::MAX_ENDPOINTS
-        || expected.len() != endpoints.len()
-        || evidence.len() != endpoints.len()
-    {
+    let is_endpoint_count_bad =
+        endpoints.is_empty() || endpoints.len() > molten_reliability_model_core::profile::MAX_ENDPOINTS;
+    let is_map_len_mismatch = expected.len() != endpoints.len() || evidence.len() != endpoints.len();
+    if is_endpoint_count_bad || is_map_len_mismatch {
         return Err(issue);
     }
     for endpoint in endpoints {
@@ -63,28 +62,7 @@ fn validate_endpoint(
     let issue = crate::live_reliability::evidence::Issue::Recovery;
     let challenge = &expected.challenge;
     let state = &expected.state;
-    if challenge.endpoint != endpoint
-        || challenge.nonce == [0; 32]
-        || state.generation == 0
-        || !state.ready
-        || expected.probe_public_key.is_empty()
-        || expected.probe_public_key.len() > 128
-        || [
-            &challenge.node_id,
-            &challenge.endpoint,
-            &challenge.source_binding_ref,
-            &challenge.startup_ref,
-            &challenge.health_ref,
-            &state.grant_ref,
-            &state.group_ref,
-            &state.membership_ref,
-            &state.transport_session_ref,
-            &state.bootstrap_ref,
-        ]
-        .iter()
-        .any(|v| v.is_empty() || v.len() > 512)
-        || proof.signed_probe.signature.len() != 64
-    {
+    if !expected_probe_bounds_valid(endpoint, expected, proof) {
         return Err(issue);
     }
     // The key, nonce, current startup/health and state come from the independent expected record,
@@ -95,17 +73,7 @@ fn validate_endpoint(
         challenge,
     )
     .map_err(|_| issue)?;
-    if observed != *state
-        || proof.schema != "molten.experimental-readiness.v1"
-        || proof.node_id != challenge.node_id
-        || proof.endpoint != endpoint
-        || proof.source_binding_ref != challenge.source_binding_ref
-        || proof.startup_ref != challenge.startup_ref
-        || proof.health_ref != challenge.health_ref
-        || proof.grant_ref != state.grant_ref
-        || proof.generation != state.generation
-        || !proof.experimental_ready
-    {
+    if observed != *state || !proof_fields_match(endpoint, challenge, state, proof) {
         return Err(issue);
     }
     require_production_decision(expected, proof)?;
@@ -114,6 +82,48 @@ fn validate_endpoint(
         return Err(issue);
     }
     Ok(())
+}
+
+fn expected_probe_bounds_valid(endpoint: &str, expected: &ExpectedReadiness, proof: &ReadinessEvidence) -> bool {
+    let challenge = &expected.challenge;
+    let state = &expected.state;
+    let is_fields_ok = [
+        &challenge.node_id,
+        &challenge.endpoint,
+        &challenge.source_binding_ref,
+        &challenge.startup_ref,
+        &challenge.health_ref,
+        &state.grant_ref,
+        &state.group_ref,
+        &state.membership_ref,
+        &state.transport_session_ref,
+        &state.bootstrap_ref,
+    ]
+    .iter()
+    .all(|v| !v.is_empty() && v.len() <= 512);
+    let is_challenge_ok = challenge.endpoint == endpoint && challenge.nonce != [0; 32];
+    let is_state_ok = state.generation != 0 && state.ready;
+    let is_key_sig_ok = !expected.probe_public_key.is_empty()
+        && expected.probe_public_key.len() <= 128
+        && proof.signed_probe.signature.len() == 64;
+    is_challenge_ok && is_state_ok && is_key_sig_ok && is_fields_ok
+}
+
+fn proof_fields_match(
+    endpoint: &str,
+    challenge: &crate::live_reliability::authority::Challenge,
+    state: &crate::live_reliability::authority::ProbeState,
+    proof: &ReadinessEvidence,
+) -> bool {
+    let is_identity_ok = proof.schema == "molten.experimental-readiness.v1"
+        && proof.node_id == challenge.node_id
+        && proof.endpoint == endpoint;
+    let is_binding_ok = proof.source_binding_ref == challenge.source_binding_ref
+        && proof.startup_ref == challenge.startup_ref
+        && proof.health_ref == challenge.health_ref;
+    let is_state_ok =
+        proof.grant_ref == state.grant_ref && proof.generation == state.generation && proof.experimental_ready;
+    is_identity_ok && is_binding_ok && is_state_ok
 }
 
 /// The proof must report exactly the live Raft production denial, or exactly the admitting

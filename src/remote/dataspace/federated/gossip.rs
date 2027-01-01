@@ -183,41 +183,47 @@ impl AspenGossipDriver {
             if actions.len() >= MAX_GOSSIP_STEP_ACTIONS {
                 break;
             }
-            match out {
-                iroh_gossip::proto::topic::OutEvent::SendMessage(to, message) => {
-                    self.stats.outbound_messages_emitted = self.stats.outbound_messages_emitted.saturating_add(1);
-                    actions.push(GossipOutboundAction::SendWireMessage { to, message });
-                }
-                iroh_gossip::proto::topic::OutEvent::ScheduleTimer(delay, timer) => {
-                    actions.push(GossipOutboundAction::ScheduleTimer { delay, timer });
-                }
-                iroh_gossip::proto::topic::OutEvent::DisconnectPeer(peer) => {
-                    actions.push(GossipOutboundAction::DisconnectPeer(peer));
-                }
-                iroh_gossip::proto::topic::OutEvent::PeerData(_peer, _data) => {
-                    // Strictly suppress all inbound PeerData so gossip can NEVER feed plaintext
-                    // addresses or relay URLs into address lookup.
-                    self.stats.suppressed_inbound_peer_data_events =
-                        self.stats.suppressed_inbound_peer_data_events.saturating_add(1);
-                }
-                iroh_gossip::proto::topic::OutEvent::EmitEvent(ev) => match ev {
-                    iroh_gossip::proto::topic::Event::NeighborUp(peer) => {
-                        actions.push(GossipOutboundAction::NeighborUp(peer))
-                    }
-                    iroh_gossip::proto::topic::Event::NeighborDown(peer) => {
-                        actions.push(GossipOutboundAction::NeighborDown(peer))
-                    }
-                    iroh_gossip::proto::topic::Event::Received(msg) => {
-                        actions.push(GossipOutboundAction::DeliverFrame {
-                            delivered_from: msg.delivered_from,
-                            payload_bytes: msg.content.to_vec(),
-                        })
-                    }
-                    _ => {}
-                },
-                _ => {}
-            }
+            self.handle_out_event(out, &mut actions);
         }
         actions
+    }
+
+    fn handle_out_event(
+        &mut self,
+        out: iroh_gossip::proto::topic::OutEvent<GossipPeerKey>,
+        actions: &mut Vec<GossipOutboundAction>,
+    ) {
+        match out {
+            iroh_gossip::proto::topic::OutEvent::SendMessage(to, message) => {
+                self.stats.outbound_messages_emitted = self.stats.outbound_messages_emitted.saturating_add(1);
+                actions.push(GossipOutboundAction::SendWireMessage { to, message });
+            }
+            iroh_gossip::proto::topic::OutEvent::ScheduleTimer(delay, timer) => {
+                actions.push(GossipOutboundAction::ScheduleTimer { delay, timer });
+            }
+            iroh_gossip::proto::topic::OutEvent::DisconnectPeer(peer) => {
+                actions.push(GossipOutboundAction::DisconnectPeer(peer));
+            }
+            iroh_gossip::proto::topic::OutEvent::PeerData(_peer, _data) => {
+                // Strictly suppress all inbound PeerData so gossip can NEVER feed plaintext
+                // addresses or relay URLs into address lookup.
+                self.stats.suppressed_inbound_peer_data_events =
+                    self.stats.suppressed_inbound_peer_data_events.saturating_add(1);
+            }
+            iroh_gossip::proto::topic::OutEvent::EmitEvent(ev) => match ev {
+                iroh_gossip::proto::topic::Event::NeighborUp(peer) => {
+                    actions.push(GossipOutboundAction::NeighborUp(peer))
+                }
+                iroh_gossip::proto::topic::Event::NeighborDown(peer) => {
+                    actions.push(GossipOutboundAction::NeighborDown(peer))
+                }
+                iroh_gossip::proto::topic::Event::Received(msg) => actions.push(GossipOutboundAction::DeliverFrame {
+                    delivered_from: msg.delivered_from,
+                    payload_bytes: msg.content.to_vec(),
+                }),
+                other => drop(other),
+            },
+            other => drop(other),
+        }
     }
 }

@@ -113,11 +113,10 @@ pub(super) fn validate_group(
     if profile.service_generation != group.service_generation {
         return Err(crate::failures::Failure::invalid_harness("live Raft profile uses a stale service generation"));
     }
-    if profile.placement_ref != group.placement_ref
-        || profile.fencing_ref != group.fencing_ref
-        || profile.fencing_epoch != group.fencing_epoch
-        || profile.resource_profile_ref != group.resource_profile_ref
-    {
+    let is_placement_bound =
+        profile.placement_ref == group.placement_ref && profile.resource_profile_ref == group.resource_profile_ref;
+    let is_fencing_bound = profile.fencing_ref == group.fencing_ref && profile.fencing_epoch == group.fencing_epoch;
+    if !is_placement_bound || !is_fencing_bound {
         return Err(crate::failures::Failure::invalid_harness(
             "live Raft profile placement, fencing, or resource binding does not match the group",
         ));

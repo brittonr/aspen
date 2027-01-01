@@ -40,22 +40,22 @@ pub fn run_fixture(out: &std::path::Path) -> crate::failures::Result<Vec<(String
     })?;
     let delete = evaluation(&root, &seed, molten_retention_core::vocab::ACTION_TOMBSTONE)?;
     let mut members = vec![
-        ("retention-class.preserves", class),
-        ("pin.preserves", pin.pin.value),
-        ("pin-receipt.preserves", pin.receipt.value),
-        ("delete-denied.preserves", deny.receipt.value),
-        ("unpin-receipt.preserves", unpin.value),
-        ("tombstone-receipt.preserves", delete.receipt.value),
+        ("retention-class.preserves".to_string(), class),
+        ("pin.preserves".to_string(), pin.pin.value),
+        ("pin-receipt.preserves".to_string(), pin.receipt.value),
+        ("delete-denied.preserves".to_string(), deny.receipt.value),
+        ("unpin-receipt.preserves".to_string(), unpin.value),
+        ("tombstone-receipt.preserves".to_string(), delete.receipt.value),
     ];
     if let Some(tombstone) = delete.tombstone {
-        members.push(("tombstone.preserves", tombstone.value));
+        members.push(("tombstone.preserves".to_string(), tombstone.value));
     }
     let mut artifacts = Vec::new();
     for (name, value) in members {
         let value = super::bridge::io(&value)?;
         molten_retention_core::guard::push_bounded(
             &mut artifacts,
-            (name.to_string(), value),
+            (name, value),
             MAX_ARTIFACTS,
             "retention fixture artifacts",
         )?;

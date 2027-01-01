@@ -130,14 +130,11 @@ pub(super) fn observed_horizon(
     // A terminal election cannot retroactively stabilize an earlier interval.
     // The marker must cover the requested duration after advancement from the
     // independently observed reopen term, inside the admitted loop budget.
-    if reopen_term != Some(start_term)
-        || first_term <= start_term
-        || last_term < first_term
-        || last_step.checked_sub(first_step) != Some(input.recovery_ticks)
-        || last_step >= input.max_event_loop_iterations
-        || terminal_term.is_some_and(|term| term < last_term)
-        || !is_fault_off
-    {
+    let is_term_advanced = reopen_term == Some(start_term) && first_term > start_term && last_term >= first_term;
+    let is_step_bounded =
+        last_step.checked_sub(first_step) == Some(input.recovery_ticks) && last_step < input.max_event_loop_iterations;
+    let is_terminal_consistent = terminal_term.is_none_or(|term| term >= last_term) && is_fault_off;
+    if !is_term_advanced || !is_step_bounded || !is_terminal_consistent {
         return Err(crate::failures::Failure::invalid_harness("participant recovery interval is not stabilized"));
     }
     Ok((input.recovery_ticks, start_term, terminal_term.map(|_| last_term), is_fault_off))

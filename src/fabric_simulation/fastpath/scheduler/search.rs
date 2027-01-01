@@ -55,9 +55,12 @@ pub fn explore_seeds(
             *total = total.saturating_add(*value);
         }
         for record in &run.records {
-            let verb = record.selected.choice_id.split(':').next().unwrap_or_default().to_owned();
-            let total = summary.verbs.entry(verb).or_insert(0);
-            *total = total.saturating_add(1);
+            let verb = record.selected.choice_id.split(':').next().unwrap_or_default();
+            if let Some(total) = summary.verbs.get_mut(verb) {
+                *total = total.saturating_add(1);
+            } else {
+                insert_verb_count(&mut summary.verbs, verb);
+            }
         }
         if !run.is_safe() {
             summary.failures.push(SeedFailure {
@@ -67,6 +70,10 @@ pub fn explore_seeds(
         }
     }
     Ok(summary)
+}
+
+fn insert_verb_count(verbs: &mut std::collections::BTreeMap<String, u64>, verb: &str) {
+    verbs.insert(verb.to_owned(), 1);
 }
 
 /// Replay `run`'s schedule strictly and compare the traces.

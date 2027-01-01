@@ -56,7 +56,7 @@ fn valid_report_arity(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<usize> {
     let arity = report.fields_iter().count();
-    if arity != 13 && arity != 14 && arity != 15 && arity != 16 && arity != 17 {
+    if !(13..=17).contains(&arity) {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "expected <harness-report-v1 ...> with arity 13, 14, 15, 16, or 17, got {arity}"
         )));

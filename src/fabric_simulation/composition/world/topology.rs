@@ -46,24 +46,20 @@ impl FabricEffectPort for DeterministicPortRouter {
         if next_units > self.max_resource_units {
             return Err(crate::fabric::FabricPortError::capability("simulation resource envelope exhausted"));
         }
-        let output_ref = match profile.class {
-            crate::fabric::FabricPortClass::Transport => {
-                self.submit_transmission(&profile, effect, active_fault.as_ref())?
-            }
-            crate::fabric::FabricPortClass::DurableState => {
-                self.submit_storage_operation(&profile, effect, active_fault.as_ref())?
-            }
-            _ => {
-                let output_material = format!(
-                    "{}:{}:{}:{}:{}",
-                    profile.port_id,
-                    effect.request_ref,
-                    effect.generation,
-                    self.current_choice_position,
-                    active_fault.as_ref().map_or("none", |fault| fault.kind.as_str()),
-                );
-                blake3_ref(output_material.as_bytes())
-            }
+        let output_ref = if profile.class == crate::fabric::FabricPortClass::Transport {
+            self.submit_transmission(&profile, effect, active_fault.as_ref())?
+        } else if profile.class == crate::fabric::FabricPortClass::DurableState {
+            self.submit_storage_operation(&profile, effect, active_fault.as_ref())?
+        } else {
+            let output_material = format!(
+                "{}:{}:{}:{}:{}",
+                profile.port_id,
+                effect.request_ref,
+                effect.generation,
+                self.current_choice_position,
+                active_fault.as_ref().map_or("none", |fault| fault.kind.as_str()),
+            );
+            blake3_ref(output_material.as_bytes())
         };
         self.push_event(PortEventInput {
             choice_position: self.current_choice_position,

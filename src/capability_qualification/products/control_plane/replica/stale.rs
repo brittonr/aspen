@@ -40,12 +40,14 @@ pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crat
         (generation.saturating_sub(1), append),
         (generation, stale_fencing),
     ];
+    let from = super::super::fixture::NODE_A.to_string();
+    let to = super::super::fixture::NODE_B.to_string();
     for (service_generation, message) in envelopes {
         let envelope = crate::fabric_consistency::raft::ReplicaMessageEnvelope {
             group_binding_ref: group_binding_ref.clone(),
             service_generation,
-            from: super::super::fixture::NODE_A.to_string(),
-            to: super::super::fixture::NODE_B.to_string(),
+            from: from.clone(),
+            to: to.clone(),
             message,
         };
         node.service.ports_mut().transport.send(&envelope).await?;
@@ -126,7 +128,18 @@ pub(super) fn record_rejection(
         crate::fabric_consistency::raft::Message::VoteResponse { granted, .. } => {
             (super::super::receipt::Probe::TermVote, !granted)
         }
-        _ => return Ok(()),
+        crate::fabric_consistency::raft::Message::RecoveryQuery { .. }
+        | crate::fabric_consistency::raft::Message::RecoveryReport { .. }
+        | crate::fabric_consistency::raft::Message::RequestVote { .. }
+        | crate::fabric_consistency::raft::Message::PreVote { .. }
+        | crate::fabric_consistency::raft::Message::PreVoteResponse { .. }
+        | crate::fabric_consistency::raft::Message::AppendEntries { .. }
+        | crate::fabric_consistency::raft::Message::ReadProbe { .. }
+        | crate::fabric_consistency::raft::Message::ReadAcknowledgement { .. }
+        | crate::fabric_consistency::raft::Message::InstallSnapshot { .. }
+        | crate::fabric_consistency::raft::Message::SnapshotResponse { .. }
+        | crate::fabric_consistency::raft::Message::RebuildRequired { .. }
+        | crate::fabric_consistency::raft::Message::TimeoutNow { .. } => return Ok(()),
     };
     let output = super::super::receipt::rejection_file(run_directory, probe);
     if output.is_file() {

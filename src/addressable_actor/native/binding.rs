@@ -40,19 +40,21 @@ pub(super) fn observe(
         .map_err(|error| super::invalid(format!("current actor placement unavailable: {error:?}")))?
         .ok_or_else(|| super::invalid("actor has no current committed placement"))?;
     let role = &assignment.assignment;
-    if role.state != crate::fabric_membership::AssignmentState::Active
-        || role.uncertain_old_owner
-        || role.node_id != configuration.node_id
-        || role.role_id != configuration.role_id
-        || role.service_id != actor_key_ref
-        || role.extension_id != instance.extension_id
-        || role.service_generation != instance.lifecycle.generation.get()
-        || manifest.manifest_ref() != instance.manifest_ref
-        || manifest.manifest().service_id != actor_key_ref
-        || instance.profile_ref != configuration.profile.system_extension_profile_ref
-        || role.fencing_profile_ref != configuration.profile.placement_profile_ref
-        || !instance.unresolved.is_empty()
-    {
+    let is_active_node = role.state == crate::fabric_membership::AssignmentState::Active
+        && !role.uncertain_old_owner
+        && role.node_id == configuration.node_id;
+    let is_role_match = role.role_id == configuration.role_id
+        && role.service_id == actor_key_ref
+        && role.extension_id == instance.extension_id;
+    let is_manifest_match = role.service_generation == instance.lifecycle.generation.get()
+        && manifest.manifest_ref() == instance.manifest_ref
+        && manifest.manifest().service_id == actor_key_ref;
+    let is_profile_match = instance.profile_ref == configuration.profile.system_extension_profile_ref
+        && role.fencing_profile_ref == configuration.profile.placement_profile_ref
+        && instance.unresolved.is_empty();
+    let is_placement_valid = is_active_node && is_role_match;
+    let is_instance_valid = is_manifest_match && is_profile_match;
+    if !is_placement_valid || !is_instance_valid {
         return Err(super::invalid("actor native identity, placement, generation or unresolved-effect fence denied"));
     }
     let is_resource_usage_admitted =

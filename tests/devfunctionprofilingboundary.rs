@@ -64,11 +64,15 @@ fn collect_rust_files(root: &std::path::Path, files: &mut Vec<(String, String)>)
                 if files.len() >= MAX_CORE_SOURCE_FILES {
                     return Err(std::io::Error::other("core source file limit exceeded"));
                 }
-                files.push((path.display().to_string(), std::fs::read_to_string(&path)?));
+                files.push(read_rust_file(&path)?);
             }
         }
     }
     Ok(())
+}
+
+fn read_rust_file(path: &std::path::Path) -> std::io::Result<(String, String)> {
+    Ok((path.display().to_string(), std::fs::read_to_string(path)?))
 }
 
 // r[verify dev_profiling.dependency]

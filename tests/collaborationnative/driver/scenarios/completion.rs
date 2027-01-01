@@ -133,23 +133,22 @@ fn require_post_effect_failure(
     let position_value = molten::codec::value_to_iovalue(&fields[6]);
     let position = molten::codec::simple_record_fields(&position_value, "collaboration-live-commit-position-v1", 7)?;
     let index = crate::driver::operations::wire::number(&position[2])?;
-    if index <= intent.observation.currentness.committed_index
-        || crate::driver::operations::wire::number(&position[3])? < index
-        || crate::driver::operations::wire::number(&position[4])? < index
-        || state.currentness.committed_index < index
-        || crate::driver::operations::wire::text(&position[0])? != fixture.runtime.replica.group_binding_ref
-    {
+    let has_advanced_commit = index > intent.observation.currentness.committed_index
+        && crate::driver::operations::wire::number(&position[3])? >= index
+        && crate::driver::operations::wire::number(&position[4])? >= index;
+    let is_group_state_match = state.currentness.committed_index >= index
+        && crate::driver::operations::wire::text(&position[0])? == fixture.runtime.replica.group_binding_ref;
+    if !has_advanced_commit || !is_group_state_match {
         return Err("actual provider result lacks the committed and applied Raft position".into());
     }
     let molten::collaboration_scope::Mutation::Create(scope) = &intent.prepared.request.mutation else {
         return Err("expected genuine create mutation".into());
     };
     let has_failed_publication = has_failed_publication(native, future);
-    if state.scopes.get(&scope.reference) != Some(scope)
-        || !has_failed_publication
-        || native.completed_operation_refs.contains(&effect.operation_ref)
-        || native.state_ref.as_deref() == Some(future)
-    {
+    let has_scope_and_failure = state.scopes.get(&scope.reference) == Some(scope) && has_failed_publication;
+    let is_effect_unconsumed =
+        !native.completed_operation_refs.contains(&effect.operation_ref) && native.state_ref.as_deref() != Some(future);
+    if !has_scope_and_failure || !is_effect_unconsumed {
         return Err("actual failed completion publication or unconsumed effect not retained".into());
     }
     Ok((committed, completion, proposal))

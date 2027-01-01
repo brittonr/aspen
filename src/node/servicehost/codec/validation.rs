@@ -68,10 +68,11 @@ fn replacement_chains(bundle: &super::Bundle) -> crate::failures::Result<()> {
         }
     }
     let mut pending = bundle.replacements.iter().collect::<Vec<_>>();
+    let mut next = Vec::with_capacity(pending.len());
     while !pending.is_empty() {
         let previous = pending.len();
-        let mut next = Vec::with_capacity(previous);
-        for replacement in pending {
+        next.clear();
+        for replacement in pending.drain(..) {
             if let Some(original) = known.get(replacement.previous_manifest_ref.as_str()).copied() {
                 same_incarnation(original, &replacement.service)?;
                 if known.len() >= known_limit {
@@ -85,7 +86,7 @@ fn replacement_chains(bundle: &super::Bundle) -> crate::failures::Result<()> {
         if next.len() == previous {
             return Err(super::wire::error("replacement ancestry is unknown or cyclic"));
         }
-        pending = next;
+        std::mem::swap(&mut pending, &mut next);
     }
     Ok(())
 }
@@ -110,12 +111,12 @@ fn profile_capacity<'a>(
 }
 
 fn same_incarnation(original: &super::ExtensionInput, next: &super::ExtensionInput) -> crate::failures::Result<()> {
-    if original.manifest.service_id != next.manifest.service_id
-        || original.manifest.extension_id != next.manifest.extension_id
-        || original.context.instance_id != next.context.instance_id
-        || original.storage_namespace != next.storage_namespace
-        || original.cache_namespace != next.cache_namespace
-    {
+    let is_same_service = original.manifest.service_id == next.manifest.service_id
+        && original.manifest.extension_id == next.manifest.extension_id
+        && original.context.instance_id == next.context.instance_id;
+    let is_same_roots =
+        original.storage_namespace == next.storage_namespace && original.cache_namespace == next.cache_namespace;
+    if !is_same_service || !is_same_roots {
         return Err(super::wire::error("replacement must preserve original service, instance and durable roots"));
     }
     Ok(())
@@ -137,16 +138,19 @@ fn extension(input: &super::ExtensionInput) -> crate::failures::Result<()> {
     if input.executable.manifest_ref != manifest_ref || input.context.manifest_ref != manifest_ref {
         return Err(super::wire::error("native template manifest reference mismatch"));
     }
-    if input.manifest.service_id != input.request.service_id
-        || input.manifest.extension_id != input.request.extension_id
-        || input.context.service_id != input.manifest.service_id
-        || input.context.extension_id != input.manifest.extension_id
-        || input.context.executable_ref != input.executable.executable_ref
-        || input.resolved.executable_artifact_ref != input.request.executable_artifact_ref
-        || input.resolved.executable_identity_ref != input.request.executable_identity_ref
-        || input.resolved.workspace_ref != input.request.workspace_ref
-        || input.resolved.stdin_ref != input.request.stdin_ref
-    {
+    let is_request_service = input.manifest.service_id == input.request.service_id
+        && input.manifest.extension_id == input.request.extension_id;
+    let is_context_service = input.context.service_id == input.manifest.service_id
+        && input.context.extension_id == input.manifest.extension_id
+        && input.context.executable_ref == input.executable.executable_ref;
+    if !is_request_service || !is_context_service {
+        return Err(super::wire::error("native execution template identity mismatch"));
+    }
+    let is_resolved_exec = input.resolved.executable_artifact_ref == input.request.executable_artifact_ref
+        && input.resolved.executable_identity_ref == input.request.executable_identity_ref;
+    let is_resolved_io = input.resolved.workspace_ref == input.request.workspace_ref
+        && input.resolved.stdin_ref == input.request.stdin_ref;
+    if !is_resolved_exec || !is_resolved_io {
         return Err(super::wire::error("native execution template identity mismatch"));
     }
     let profile = crate::fabric_execution::admit_profile(&input.execution_profile)?;

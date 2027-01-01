@@ -50,6 +50,20 @@ struct PartsInput<'a> {
     chunk_size: usize,
 }
 
+fn record_part_denial(input: &PartsInput<'_>, error: &crate::failures::Failure) -> crate::failures::Result<()> {
+    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
+        "iroh-publish",
+        Some(&input.manifest.manifest_ref),
+        input.chunk_refs,
+        error.to_string(),
+        vec![
+            ("streaming-chunk-verification", "fail"),
+            ("deny-corrupt-or-missing-chunk", "pass"),
+        ],
+    );
+    crate::blocks::tree::registry::receipt(input.store_root, &receipt_value)
+}
+
 fn write_parts(
     input: PartsInput<'_>,
 ) -> crate::failures::Result<Vec<crate::blocks::tree::exchange::token::IrohChunkBlob>> {
@@ -58,17 +72,7 @@ fn write_parts(
         let bytes = match crate::blocks::read_verified_chunk(input.store_root, chunk, input.chunk_size) {
             Ok(bytes) => bytes,
             Err(error) => {
-                let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
-                    "iroh-publish",
-                    Some(&input.manifest.manifest_ref),
-                    input.chunk_refs,
-                    error.to_string(),
-                    vec![
-                        ("streaming-chunk-verification", "fail"),
-                        ("deny-corrupt-or-missing-chunk", "pass"),
-                    ],
-                );
-                crate::blocks::tree::registry::receipt(input.store_root, &receipt_value)?;
+                record_part_denial(&input, &error)?;
                 return Err(error);
             }
         };

@@ -263,7 +263,10 @@ pub(super) fn resolve_descriptor_bridge(
         std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory | std::io::ErrorKind::PermissionDenied => {
             std::io::Error::new(std::io::ErrorKind::Unsupported, format!("test descriptor bridge unavailable: {error}"))
         }
-        _ => error,
+        other => {
+            let _unused = other;
+            error
+        }
     })
 }
 

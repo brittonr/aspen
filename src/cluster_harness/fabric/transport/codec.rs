@@ -43,28 +43,37 @@ pub(super) fn collect_indexed_artifacts(
     ];
     let mut entries = Vec::with_capacity(definitions.len());
     for (relative_path, artifact_kind, format) in definitions {
-        let path = run_directory.join(relative_path);
-        ensure_regular_file(&path)?;
-        let bytes = std::fs::read(&path).map_err(crate::failures::Failure::from)?;
-        let expected_ref = if format == "preserves" {
-            let value = crate::codec::parse_canonical_bytes(&bytes)?;
-            crate::codec::canonical_hash(&value)?
-        } else if format == "binary" {
-            crate::codec::content_ref_from_bytes(&bytes)
-        } else if relative_path == REQUEST_INPUT_FILE {
-            text_ref("molten.fabric.transport.distinct-process-request-input.v1", &String::from_utf8_lossy(&bytes))
-        } else {
-            text_ref("molten.fabric.transport.distinct-process-log.v1", &String::from_utf8_lossy(&bytes))
-        };
-        entries.push(IndexedArtifact {
-            relative_path: relative_path.to_string(),
-            artifact_kind: artifact_kind.to_string(),
-            expected_ref,
-            format: format.to_string(),
-        });
+        entries.push(index_artifact(run_directory, relative_path, artifact_kind, format)?);
     }
     entries.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
     Ok(entries)
+}
+
+fn index_artifact(
+    run_directory: &std::path::Path,
+    relative_path: &str,
+    artifact_kind: &str,
+    format: &str,
+) -> crate::failures::Result<IndexedArtifact> {
+    let path = run_directory.join(relative_path);
+    ensure_regular_file(&path)?;
+    let bytes = std::fs::read(&path).map_err(crate::failures::Failure::from)?;
+    let expected_ref = if format == "preserves" {
+        let value = crate::codec::parse_canonical_bytes(&bytes)?;
+        crate::codec::canonical_hash(&value)?
+    } else if format == "binary" {
+        crate::codec::content_ref_from_bytes(&bytes)
+    } else if relative_path == REQUEST_INPUT_FILE {
+        text_ref("molten.fabric.transport.distinct-process-request-input.v1", &String::from_utf8_lossy(&bytes))
+    } else {
+        text_ref("molten.fabric.transport.distinct-process-log.v1", &String::from_utf8_lossy(&bytes))
+    };
+    Ok(IndexedArtifact {
+        relative_path: relative_path.to_string(),
+        artifact_kind: artifact_kind.to_string(),
+        expected_ref,
+        format: format.to_string(),
+    })
 }
 
 pub(super) fn render_index(entries: &[IndexedArtifact]) -> String {

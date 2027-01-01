@@ -40,8 +40,13 @@ pub fn simulate_sequence(input: SequenceRunInput<'_>) -> Result<Report> {
         steps,
         scripted_effects,
     } = input;
-    let actor_key_ref = identify_actor_key(actor_key);
-    let profile_ref = identify_addressable_actor_profile(profile);
+    let initial = ActorState::dormant(
+        identify_actor_key(actor_key),
+        identify_addressable_actor_profile(profile),
+        system_extension_manifest_ref.to_string(),
+        placement_ref.to_string(),
+        ADDRESSABLE_ACTOR_INITIAL_GENERATION,
+    );
     let mut commit = CommitPort::default();
     let mut effects = EffectPort {
         scripted: scripted_effects.iter().copied().collect(),
@@ -52,18 +57,7 @@ pub fn simulate_sequence(input: SequenceRunInput<'_>) -> Result<Report> {
     let mut effect_observations = Vec::with_capacity(steps.len().saturating_add(scripted_effects.len()));
 
     for step in steps {
-        let current = commit.state.as_ref().map_or_else(
-            || {
-                ActorState::dormant(
-                    actor_key_ref.clone(),
-                    profile_ref.clone(),
-                    system_extension_manifest_ref.to_string(),
-                    placement_ref.to_string(),
-                    ADDRESSABLE_ACTOR_INITIAL_GENERATION,
-                )
-            },
-            |published| published.state.clone(),
-        );
+        let current = commit.state.as_ref().map_or_else(|| initial.clone(), |published| published.state.clone());
         let expected = expected_state(commit.state.as_ref());
         let request = simulated_request(&current, step);
         let host_binding = simulated_host_binding(&current, profile);

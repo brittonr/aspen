@@ -27,16 +27,17 @@ pub(crate) fn recovery_corpus_ref(
 }
 
 pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
-    Ok(match message {
-        Message::RecoveryQuery {
-            term,
-            requester_id,
-            round_ref,
-            from_index,
-            is_barrier,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("recovery-query", vec![
+    if let Message::RecoveryQuery {
+        term,
+        requester_id,
+        round_ref,
+        from_index,
+        is_barrier,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("recovery-query", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(requester_id),
             crate::codec::string(round_ref),
@@ -44,20 +45,23 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
             crate::codec::bool_value(*is_barrier),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::RecoveryReport {
-            term,
-            peer_id,
-            round_ref,
-            observation_ref,
-            from_index,
-            last_log_index,
-            commit_index,
-            entries,
-            snapshot,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("recovery-report", vec![
+        ]));
+    }
+    if let Message::RecoveryReport {
+        term,
+        peer_id,
+        round_ref,
+        observation_ref,
+        from_index,
+        last_log_index,
+        commit_index,
+        entries,
+        snapshot,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("recovery-report", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(peer_id),
             crate::codec::string(round_ref),
@@ -72,26 +76,27 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
             ),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::RebuildRequired {
-            term,
-            leader_id,
-            acknowledged_index,
-            acknowledged_term,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("rebuild-required", vec![
+        ]));
+    }
+    if let Message::RebuildRequired {
+        term,
+        leader_id,
+        acknowledged_index,
+        acknowledged_term,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("rebuild-required", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(leader_id),
             crate::codec::u64_value(*acknowledged_index),
             crate::codec::u64_value(*acknowledged_term),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        _ => {
-            return Err(crate::failures::Failure::invalid_harness("recovery encoding admitted a non-recovery message"));
-        }
-    })
+        ]));
+    }
+    Err(crate::failures::Failure::invalid_harness("recovery encoding admitted a non-recovery message"))
 }
 
 pub(super) fn parse_recovery_message(

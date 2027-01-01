@@ -116,13 +116,13 @@ fn validate_input(input: &Input) -> crate::failures::Result<()> {
 }
 
 fn validate_binding(binding: &super::Group, plan: &super::PortPlan, input: &Input) -> crate::failures::Result<()> {
-    if plan.request_ref != input.request_ref
-        || plan.binding_ref != input.binding_ref
-        || binding.binding_ref != input.binding_ref
-        || binding.service_generation != input.service_generation
-        || binding.config_epoch != input.config_epoch
-        || binding.fencing_epoch != input.fencing_epoch
-    {
+    let is_ref_bound = plan.request_ref == input.request_ref
+        && plan.binding_ref == input.binding_ref
+        && binding.binding_ref == input.binding_ref;
+    let is_epoch_bound = binding.service_generation == input.service_generation
+        && binding.config_epoch == input.config_epoch
+        && binding.fencing_epoch == input.fencing_epoch;
+    if !is_ref_bound || !is_epoch_bound {
         return Err(crate::failures::Failure::invalid_harness(
             "consistency outcome binding, generation, or epoch mismatch",
         ));

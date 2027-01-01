@@ -112,12 +112,9 @@ impl<C: TimerClockAdapter> Bridge<C> {
                 .saturating_add(state.in_flight.len())
                 .saturating_add(state.dead_letter.len())
                 .saturating_add(state.completed.len());
-            if count >= MAX_REQUESTS
-                && !state.ready.contains_key(item_ref)
-                && !state.in_flight.contains_key(item_ref)
-                && !state.dead_letter.contains_key(item_ref)
-                && !state.completed.contains_key(item_ref)
-            {
+            let is_active = state.ready.contains_key(item_ref) || state.in_flight.contains_key(item_ref);
+            let is_terminal = state.dead_letter.contains_key(item_ref) || state.completed.contains_key(item_ref);
+            if count >= MAX_REQUESTS && !is_active && !is_terminal {
                 return Err(invalid("actor consumer request bound exhausted"));
             }
         }

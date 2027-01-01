@@ -26,11 +26,9 @@ pub(super) fn interpret(
 }
 
 fn validate_instances(dto: &Export) -> std::result::Result<OrderedMap<&str, &Instance>, &'static str> {
-    if dto.profile != SELECTED_SEQUENCE_PROFILE
-        || dto.instances.is_empty()
-        || dto.instances.len() > 256
-        || dto.connections.len() > 4096
-    {
+    let has_valid_profile_and_count = dto.profile == SELECTED_SEQUENCE_PROFILE && !dto.instances.is_empty();
+    let is_within_limits = dto.instances.len() <= 256 && dto.connections.len() <= 4096;
+    if !has_valid_profile_and_count || !is_within_limits {
         return Err("profile/budget");
     }
     let mut nodes = OrderedMap::new();

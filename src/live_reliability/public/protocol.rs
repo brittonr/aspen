@@ -179,7 +179,7 @@ pub fn validate_request(request: &Request) -> Result<std::net::SocketAddr, Strin
             Some("write") if request.phase == Phase::Invoke => {
                 validate_value(operation.get("value").ok_or("missing-value")?)?
             }
-            _ => return Err("unsupported-operation".into()),
+            Some(_) | None => return Err("unsupported-operation".into()),
         }
         if let Some(profile) = &request.profile {
             if operation.get("object_key").and_then(|v| v.as_str()) != Some(profile.keys[0].as_str()) {

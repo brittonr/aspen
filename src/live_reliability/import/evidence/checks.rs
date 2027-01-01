@@ -9,25 +9,27 @@ pub(super) fn validate_identity(expected: &super::Expected, evidence: &super::Ob
         return Err(super::Issue::Bounds);
     }
     let profile = expected.admitted.profile();
-    if expected.endpoints != profile.endpoints.iter().cloned().collect()
-        || expected.max_events as u64 > u64::from(profile.evidence.max_events)
+    let is_bounds_exceeded = expected.max_events as u64 > u64::from(profile.evidence.max_events)
         || expected.max_witness_bytes as u64 > profile.evidence.max_bytes
-        || expected.max_recovery_ms > profile.recovery.timeout_ms
-        || expected.identities.get("generator") != Some(&profile.generator_ref)
+        || expected.max_recovery_ms > profile.recovery.timeout_ms;
+    let is_profile_refs_mismatch = expected.identities.get("generator") != Some(&profile.generator_ref)
         || expected.identities.get("adapter") != Some(&profile.adapter_ref)
-        || expected.identities.get("model") != Some(&profile.model_ref)
+        || expected.identities.get("model") != Some(&profile.model_ref);
+    if expected.endpoints != profile.endpoints.iter().cloned().collect()
+        || is_bounds_exceeded
+        || is_profile_refs_mismatch
     {
         return Err(super::Issue::Identity);
     }
-    if expected.identities != evidence.identities
+    let is_identity_set_invalid = expected.identities != evidence.identities
         || expected.identities.len() > 32
         || super::IDENTITIES
             .iter()
-            .any(|key| !expected.identities.get(*key).is_some_and(|v| crate::live_reliability::checker::reference(v)))
-        || evidence.profile_ref != expected.admitted.profile_ref()
+            .any(|key| !expected.identities.get(*key).is_some_and(|v| crate::live_reliability::checker::reference(v)));
+    let is_profile_or_plan_mismatch = evidence.profile_ref != expected.admitted.profile_ref()
         || expected.identities.get("profile") != Some(&evidence.profile_ref)
-        || expected.identities.get("plan") != Some(&evidence.plan_ref)
-    {
+        || expected.identities.get("plan") != Some(&evidence.plan_ref);
+    if is_identity_set_invalid || is_profile_or_plan_mismatch {
         return Err(super::Issue::Identity);
     }
     let plan = serde_json::to_value(&expected.plan).map_err(|_| super::Issue::Plan)?;

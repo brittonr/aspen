@@ -39,12 +39,11 @@ fn validate_application_binding(
     plan: &super::PortPlan,
     outcome: &super::Port,
 ) -> crate::failures::Result<()> {
-    if plan.binding_ref != binding.binding_ref
-        || plan.lifecycle_before != binding.lifecycle
-        || outcome.plan_ref != plan.plan_ref
-        || outcome.request_ref != plan.request_ref
-        || outcome.binding_ref != binding.binding_ref
-    {
+    let is_plan_bound = plan.binding_ref == binding.binding_ref && plan.lifecycle_before == binding.lifecycle;
+    let is_outcome_bound = outcome.plan_ref == plan.plan_ref
+        && outcome.request_ref == plan.request_ref
+        && outcome.binding_ref == binding.binding_ref;
+    if !is_plan_bound || !is_outcome_bound {
         return Err(crate::failures::Failure::invalid_harness(
             "stale or mismatched consistency outcome cannot change group state",
         ));

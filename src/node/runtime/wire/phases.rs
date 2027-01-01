@@ -60,18 +60,23 @@ pub(in super::super) fn node_run_lifecycle(input: &NodeRunLifecycleInput<'_>) ->
     else {
         return NodeRunLifecycle::Unresolved;
     };
-    if input.operation != "shutdown"
-        || shutdown.decision != "pass"
-        || !lifecycle_ref_is_canonical(&observation.observation_ref)
-        || !lifecycle_ref_is_canonical(&shutdown.receipt_ref)
-        || observation.run_ref != input.current_run_ref
-        || observation.startup_receipt_ref != input.current_startup_receipt_ref
-        || control.startup_receipt_ref != input.current_startup_receipt_ref
-        || shutdown.startup_receipt_ref != input.current_startup_receipt_ref
-        || observation.control_receipt_ref != control.receipt_ref
-        || observation.shutdown_receipt_ref != shutdown.receipt_ref
-        || !control.subreceipt_refs.iter().any(|value| value == &shutdown.receipt_ref)
-    {
+    let is_valid_shutdown = input.operation == "shutdown" && shutdown.decision == "pass";
+    let has_canonical_refs =
+        lifecycle_ref_is_canonical(&observation.observation_ref) && lifecycle_ref_is_canonical(&shutdown.receipt_ref);
+    if !is_valid_shutdown || !has_canonical_refs {
+        return NodeRunLifecycle::Unresolved;
+    }
+    let is_current_run = observation.run_ref == input.current_run_ref
+        && observation.startup_receipt_ref == input.current_startup_receipt_ref;
+    let is_current_startup = control.startup_receipt_ref == input.current_startup_receipt_ref
+        && shutdown.startup_receipt_ref == input.current_startup_receipt_ref;
+    if !is_current_run || !is_current_startup {
+        return NodeRunLifecycle::Unresolved;
+    }
+    let is_linked_receipts = observation.control_receipt_ref == control.receipt_ref
+        && observation.shutdown_receipt_ref == shutdown.receipt_ref
+        && control.subreceipt_refs.iter().any(|value| value == &shutdown.receipt_ref);
+    if !is_linked_receipts {
         return NodeRunLifecycle::Unresolved;
     }
     NodeRunLifecycle::Stopped

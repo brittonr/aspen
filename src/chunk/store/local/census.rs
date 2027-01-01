@@ -32,13 +32,15 @@ pub fn evaluate_chunk_availability(
     if !missing.is_empty() {
         diagnostics.push("chunk-missing".to_string());
     }
-    if !available.is_subset(&manifest_refs)
-        || !missing.is_subset(&manifest_refs)
-        || !indexed_available.is_subset(&manifest_refs)
-        || !indexed_missing.is_subset(&manifest_refs)
-        || !partial_missing.is_subset(&manifest_refs)
-        || !partial_fetched.is_subset(&manifest_refs)
-    {
+    let sets = [
+        &available,
+        &missing,
+        &indexed_available,
+        &indexed_missing,
+        &partial_missing,
+        &partial_fetched,
+    ];
+    if sets.iter().any(|set| !set.is_subset(&manifest_refs)) {
         diagnostics.push("unknown-chunk-ref".to_string());
     }
     if !partial_missing.is_empty()
@@ -95,15 +97,19 @@ pub fn list_receipt_refs_with_root(root: &crate::blocks::CapabilityChunkRoot) ->
     let mut refs = Vec::new();
     for item in table.iter().map_err(crate::blocks::tree::registry::index_error)? {
         let (key, _value) = item.map_err(crate::blocks::tree::registry::index_error)?;
-        crate::bounded::push(
-            &mut refs,
-            key.value().to_string(),
-            crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
-            "chunk store receipt refs",
-        )?;
+        push_receipt_ref(&mut refs, key.value())?;
     }
     refs.sort();
     Ok(refs)
+}
+
+fn push_receipt_ref(refs: &mut Vec<String>, key: &str) -> crate::failures::Result<()> {
+    crate::bounded::push(
+        refs,
+        key.to_string(),
+        crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS,
+        "chunk store receipt refs",
+    )
 }
 
 pub fn read_receipt(root: &std::path::Path, receipt_ref: &str) -> crate::failures::Result<crate::blocks::ChunkReceipt> {

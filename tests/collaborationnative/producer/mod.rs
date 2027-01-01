@@ -245,12 +245,11 @@ fn artifact(
     }
     let binding: molten::core_api::startup_binding::Binding = serde_json::from_slice(&binding_bytes)?;
     let bytes = read(signed_scope, 536_870_912)?;
-    if bytes.len() < 20
-        || &bytes[..4] != b"\x7fELF"
-        || bytes[4] != 2
-        || bytes[5] != 1
-        || u16::from_le_bytes([bytes[18], bytes[19]]) != 62
-    {
+    if bytes.len() < 20 || &bytes[..4] != b"\x7fELF" {
+        return Err("actual scope executable must be an ELF64 little-endian x86-64 artifact".into());
+    }
+    let is_elf64_x86_64 = bytes[4] == 2 && bytes[5] == 1 && u16::from_le_bytes([bytes[18], bytes[19]]) == 62;
+    if !is_elf64_x86_64 {
         return Err("actual scope executable must be an ELF64 little-endian x86-64 artifact".into());
     }
     let bytes_ref = molten::codec::content_ref_from_bytes(&bytes);

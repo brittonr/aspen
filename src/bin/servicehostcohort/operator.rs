@@ -61,14 +61,10 @@ impl Authority {
             &root.read(&molten::node_state::RelativePath::parse("service-host-trust")?, 262_144)?,
         )?;
         let now = unix_now()?;
-        if trust.issuer != self.issuer_did()?
-            || trust.holder != self.audience.as_str()
-            || trust.issuer_key != self.issuer_key
-            || trust.holder_key != self.holder_key
-            || trust.policy != self.policy
-            || now < trust.not_before
-            || now >= trust.expires
-        {
+        let has_matching_issuer = trust.issuer == self.issuer_did()? && trust.issuer_key == self.issuer_key;
+        let has_matching_holder = trust.holder == self.audience.as_str() && trust.holder_key == self.holder_key;
+        let is_policy_and_window_valid = trust.policy == self.policy && now >= trust.not_before && now < trust.expires;
+        if !has_matching_issuer || !has_matching_holder || !is_policy_and_window_valid {
             return Err(super::invalid(
                 "explicit signing keys/policy do not match current independently provisioned cohort trust",
             ));

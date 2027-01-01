@@ -90,10 +90,12 @@ pub(in super::super) fn startup_diagnostics(config: &NodeConfig, input: &NodeRun
 pub(in super::super) fn scan_gates(config_ref: &str, input: &NodeRuntimeStartInput) -> Result<GateScan> {
     let mut validation_refs = Vec::with_capacity(input.source_gate_receipt_values.len());
     let mut diagnostics = Vec::new();
+    let consumer = "node-startup".to_string();
+    let subject_ref = config_ref.to_string();
     for (index, value) in input.source_gate_receipt_values.iter().enumerate() {
         let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
-            consumer: "node-startup".to_string(),
-            subject_ref: config_ref.to_string(),
+            consumer: consumer.clone(),
+            subject_ref: subject_ref.clone(),
             receipt_value: Some(value.clone()),
             source_scope: Vec::new(),
         })?;

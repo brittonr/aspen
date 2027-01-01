@@ -264,12 +264,25 @@ pub(in super::super) fn release<
             command_schema_ref: queued.command.command_schema_ref.clone(),
         }));
         for peer in node.peers() {
-            let frame = node.frame(&peer, Message::Accept {
-                operation: Box::new(queued.operation.clone()),
-                command: queued.command.clone(),
-            });
-            node.send(frame);
+            send_accept_frame(node, &peer, &queued.operation, &queued.command);
         }
         super::launch::start_attempt(node, queued);
     }
+}
+
+fn send_accept_frame<
+    D: super::super::AcceptanceDurability,
+    B: super::super::ProposalBuffer,
+    R: super::super::FastPathRouter,
+>(
+    node: &mut super::super::FastPathNode<D, B, R>,
+    peer: &str,
+    operation: &super::super::Operation,
+    command: &super::super::Command,
+) {
+    let frame = node.frame(peer, Message::Accept {
+        operation: Box::new(operation.clone()),
+        command: command.clone(),
+    });
+    node.send(frame);
 }

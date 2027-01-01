@@ -209,7 +209,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
                     self.set_fault(super::NodeFault::Recovery(issue));
                 }
             }
-            _ => {}
+            Phase::Normal | Phase::Paused | Phase::Agreed | Phase::MarkerCommitted => {}
         }
         if self.lead.is_none() {
             self.install_view(entry.term);

@@ -81,11 +81,9 @@ pub(super) fn gates(
         let fields = value
             .collect_simple_record("federation-local-admission-v1", Some(7))
             .ok_or_else(|| invalid("malformed local admission gate"))?;
-        if fields[0].as_string().as_deref() != Some(name)
-            || fields[1] != imported[0]
-            || fields[2] != imported[1]
-            || fields[3] != imported[2]
-        {
+        let is_header_mismatch = fields[0].as_string().as_deref() != Some(name) || fields[1] != imported[0];
+        let is_body_mismatch = fields[2] != imported[1] || fields[3] != imported[2];
+        if is_header_mismatch || is_body_mismatch {
             return Err(invalid("local admission gate does not match exact imported session, generation and head"));
         }
     }
@@ -109,13 +107,13 @@ pub(super) fn transport(fields: &[preserves::Value<preserves::IOValue>]) -> crat
         let wire = crate::codec::canonical_bytes(&crate::codec::value_to_iovalue(&fields[index.saturating_add(1)]))?;
         let reference = crate::codec::content_ref_from_bytes(&wire);
         let frame_ref = crate::fabric_transport::cross_process::frame_ref(&reference, &wire);
-        if frame[2].as_string().as_deref() != Some(reference.as_str())
+        let is_ref_mismatch = frame[2].as_string().as_deref() != Some(reference.as_str())
             || frame[3].as_string().as_deref() != Some(frame_ref.as_str())
-            || frame[4].as_string().as_deref() != Some(frame_ref.as_str())
-            || frame[6].as_u64().and_then(|value| value.ok()) != u64::try_from(wire.len()).ok()
+            || frame[4].as_string().as_deref() != Some(frame_ref.as_str());
+        let is_meta_mismatch = frame[6].as_u64().and_then(|value| value.ok()) != u64::try_from(wire.len()).ok()
             || frame[7].as_u64().and_then(|value| value.ok()) != Some(0)
-            || (index != 0 && frame[1] != imported[0])
-        {
+            || (index != 0 && frame[1] != imported[0]);
+        if is_ref_mismatch || is_meta_mismatch {
             return Err(invalid("transport evidence does not bind actual signed bytes and receiver session"));
         }
     }
@@ -157,26 +155,30 @@ pub(super) fn supervision(
     let declared = manifest[4].collect_sequence().ok_or_else(|| invalid("manifest lacks admitted bindings"))?;
     let required = manifest[5].collect_sequence().ok_or_else(|| invalid("manifest lacks required DAG binding"))?;
     let required = required.iter().next().ok_or_else(|| invalid("manifest required DAG binding is empty"))?;
-    if !declared.iter().any(|value| value.as_string().as_deref() == Some(binding_ref.as_str()))
-        || required.as_string().as_deref() != Some(binding_ref.as_str())
-        || text(&binding[5], "descriptor-ref")? != crate::codec::canonical_hash(&values[3])?
-        || text(&binding[6], "registry-ref")? != crate::codec::canonical_hash(&values[4])?
-    {
+    let is_binding_missing = !declared.iter().any(|value| value.as_string().as_deref() == Some(binding_ref.as_str()))
+        || required.as_string().as_deref() != Some(binding_ref.as_str());
+    let is_binding_refs_mismatch = text(&binding[5], "descriptor-ref")? != crate::codec::canonical_hash(&values[3])?
+        || text(&binding[6], "registry-ref")? != crate::codec::canonical_hash(&values[4])?;
+    if is_binding_missing || is_binding_refs_mismatch {
         return Err(invalid("manifest binding does not retain its actual reviewed descriptor and registry"));
     }
-    if manifest[0].as_string().as_deref() != Some(extension_ref.as_str())
+    let is_manifest_or_cb_mismatch = manifest[0].as_string().as_deref() != Some(extension_ref.as_str())
         || manifest[2].as_u64().and_then(|value| value.ok()) != Some(generation)
-        || text(&callback[1], "manifest-ref")? != extension_ref
-        || text(&callback[4], "callback")? != "request"
+        || text(&callback[1], "manifest-ref")? != extension_ref;
+    let is_callback_exec_mismatch = text(&callback[4], "callback")? != "request"
         || text(&callback[9], "decision")? != "succeeded"
-        || number(&callback[5], "generation")? != generation
-        || text(&completion[1], "callback-receipt-ref")? != crate::codec::canonical_hash(&values[5])?
+        || number(&callback[5], "generation")? != generation;
+    let is_completion_binding_mismatch = text(&completion[1], "callback-receipt-ref")?
+        != crate::codec::canonical_hash(&values[5])?
         || text(&completion[2], "binding-ref")? != binding_ref
-        || text(&completion[3], "port-id")? != crate::dag_sync::DAG_SYNC_PORT_ID
-        || text(&completion[4], "port-version")? != crate::dag_sync::DAG_SYNC_PORT_VERSION
+        || text(&completion[3], "port-id")? != crate::dag_sync::DAG_SYNC_PORT_ID;
+    let is_completion_output_mismatch = text(&completion[4], "port-version")? != crate::dag_sync::DAG_SYNC_PORT_VERSION
         || number(&completion[6], "generation")? != generation
-        || text(&completion[8], "output-ref")? != dag_ref(&crate::codec::value_to_iovalue(&fields[5]))?
-    {
+        || text(&completion[8], "output-ref")? != dag_ref(&crate::codec::value_to_iovalue(&fields[5]))?;
+    if is_manifest_or_cb_mismatch || is_callback_exec_mismatch {
+        return Err(invalid("supervised callback, binding, generation or DAG completion chain mismatch"));
+    }
+    if is_completion_binding_mismatch || is_completion_output_mismatch {
         return Err(invalid("supervised callback, binding, generation or DAG completion chain mismatch"));
     }
     Ok(())

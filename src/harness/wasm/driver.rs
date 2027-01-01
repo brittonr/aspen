@@ -244,11 +244,12 @@ pub(super) fn link_imports(linker: &mut Linker<WasmExecutionState>, input: LinkI
             input.actor_id
         )));
     }
+    let base_operation = input.operation.to_string();
+    let base_response_bytes = input.has_preserves_abi.then(|| input.decision_bytes.to_vec());
     for hostcall in input.allowed {
         let captured_hostcall = hostcall.clone();
-        let operation = input.operation.to_string();
-        if input.has_preserves_abi {
-            let response_bytes = input.decision_bytes.to_vec();
+        let operation = base_operation.clone();
+        if let Some(response_bytes) = base_response_bytes.clone() {
             linker
                 .func_wrap(
                     "molten:hostcall",

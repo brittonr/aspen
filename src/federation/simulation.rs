@@ -39,18 +39,7 @@ pub fn replay(state: &mut Replay<'_>, inputs: Vec<Input>) -> crate::failures::Re
         let outcome = match input {
             Input::Inventory { record, now, requested } => inventory(state, &record, now, requested),
             Input::Transition { event, generation, now } => transition(state, &event, generation, now),
-            Input::Resume => {
-                if let Some(session) = &state.session {
-                    state.session = Some(super::lifecycle::checkpoint::decode(
-                        &super::lifecycle::checkpoint::encode(session),
-                        state.bounds,
-                    )?);
-                }
-                state.resource_history = super::lifecycle::resources::decode(&super::lifecycle::resources::encode(
-                    &state.resource_history,
-                )?)?;
-                Ok("resumed".to_string())
-            }
+            Input::Resume => resume_replay(state)?,
         };
         let (decision, detail) = match outcome {
             Ok(detail) => ("accepted", detail),
@@ -72,6 +61,15 @@ pub fn replay(state: &mut Replay<'_>, inputs: Vec<Input>) -> crate::failures::Re
         crate::codec::sequence(events),
         crate::codec::string("same-core deterministic regression evidence; not live transport or authority"),
     ]))
+}
+fn resume_replay(state: &mut Replay<'_>) -> crate::failures::Result<Result<String, String>> {
+    if let Some(session) = &state.session {
+        state.session =
+            Some(super::lifecycle::checkpoint::decode(&super::lifecycle::checkpoint::encode(session), state.bounds)?);
+    }
+    state.resource_history =
+        super::lifecycle::resources::decode(&super::lifecycle::resources::encode(&state.resource_history)?)?;
+    Ok(Ok("resumed".to_string()))
 }
 fn inventory(
     state: &mut Replay<'_>,

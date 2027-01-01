@@ -103,11 +103,9 @@ fn advances_commit(event: &crate::fabric_consistency::raft::ReplicaEvent) -> boo
 fn checkpoint_if_requested(node: &super::Node, run_directory: &std::path::Path) -> crate::failures::Result<()> {
     let output = super::super::receipt::node_file(run_directory, &node.node_id, "checkpoint");
     let state = node.service.state();
-    if !run_directory.join(super::super::receipt::CHECKPOINT_FILE).is_file()
-        || output.is_file()
-        || state.commit_index < super::REQUEST_INDEX
-        || state.last_applied < super::REQUEST_INDEX
-    {
+    let is_requested = run_directory.join(super::super::receipt::CHECKPOINT_FILE).is_file() && !output.is_file();
+    let is_applied = state.commit_index >= super::REQUEST_INDEX && state.last_applied >= super::REQUEST_INDEX;
+    if !is_requested || !is_applied {
         return Ok(());
     }
     super::super::super::peer::write_value(&output, &super::node_receipt(node)?.value())

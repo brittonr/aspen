@@ -74,19 +74,20 @@ pub fn verify_peer_probe(
 
 fn validate(grant: &super::VerifiedGrant, challenge: &Challenge, state: &ProbeState) -> crate::failures::Result<()> {
     let g = grant.grant();
-    if challenge.nonce == [0; 32]
-        || challenge.node_id != g.node_id
-        || challenge.endpoint != g.endpoint
-        || challenge.source_binding_ref != g.source_binding_ref
+    let is_challenge_identity_bad =
+        challenge.nonce == [0; 32] || challenge.node_id != g.node_id || challenge.endpoint != g.endpoint;
+    let is_challenge_refs_bad = challenge.source_binding_ref != g.source_binding_ref
         || challenge.startup_ref.is_empty()
-        || challenge.health_ref.is_empty()
-        || state.grant_ref != grant.grant_ref()
-        || state.generation != g.generation
-        || state.group_ref != g.group_ref
-        || state.membership_ref != g.membership_ref
+        || challenge.health_ref.is_empty();
+    let is_state_grant_bad =
+        state.grant_ref != grant.grant_ref() || state.generation != g.generation || state.group_ref != g.group_ref;
+    let is_state_session_bad = state.membership_ref != g.membership_ref
         || state.transport_session_ref != g.transport_session_ref
-        || state.bootstrap_ref.is_empty()
-    {
+        || state.bootstrap_ref.is_empty();
+    if is_challenge_identity_bad || is_challenge_refs_bad {
+        return Err(super::denied("probe state differs from verified authority or challenge"));
+    }
+    if is_state_grant_bad || is_state_session_bad {
         return Err(super::denied("probe state differs from verified authority or challenge"));
     }
     Ok(())

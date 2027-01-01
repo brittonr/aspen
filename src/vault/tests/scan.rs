@@ -59,7 +59,7 @@ fn value_order_marker(value: &IoValue) -> Option<String> {
 fn base_reason(marker: Option<String>) -> String {
     match marker.as_deref() {
         Some(reason @ ("credential" | "private" | "encrypted-ref")) => reason.to_string(),
-        _ => "secret".to_string(),
+        Some(_) | None => "secret".to_string(),
     }
 }
 

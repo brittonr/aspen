@@ -99,10 +99,9 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 pub(super) fn attempt_purpose(
     route: &molten_fastpath_core::acceleration::helm::RouteDecision,
 ) -> molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose {
-    match route.reason {
-        molten_fastpath_core::acceleration::helm::RouteReason::Probe => {
-            molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose::Probe
-        }
-        _ => molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose::Routed,
+    if route.reason == molten_fastpath_core::acceleration::helm::RouteReason::Probe {
+        molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose::Probe
+    } else {
+        molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose::Routed
     }
 }

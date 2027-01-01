@@ -73,12 +73,9 @@ pub fn verify_physical_placement(
     let mut machine_ids = std::collections::BTreeSet::new();
     let mut seen_nodes = std::collections::BTreeSet::new();
     for record in &readback.placements {
-        if is_loopback_endpoint(&record.endpoint)
-            || record.physical_address.is_loopback()
-            || record.physical_address.is_unspecified()
-            || record.route_next_hop.is_loopback()
-            || record.route_next_hop.is_unspecified()
-        {
+        let is_bad_phys_addr = record.physical_address.is_loopback() || record.physical_address.is_unspecified();
+        let is_bad_next_hop = record.route_next_hop.is_loopback() || record.route_next_hop.is_unspecified();
+        if is_loopback_endpoint(&record.endpoint) || is_bad_phys_addr || is_bad_next_hop {
             return Err(super::super::issue::DynamicIssue::LoopbackPathDenied);
         }
         let is_distinct = phys_hosts.insert(record.physical_host.as_str())
@@ -90,13 +87,12 @@ pub fn verify_physical_placement(
         let Some(declared) = declaration.hosts.iter().find(|h| h.node_id == record.node_id) else {
             return Err(super::super::issue::DynamicIssue::Cohort);
         };
-        if !seen_nodes.insert(record.node_id.as_str())
-            || record.endpoint != declared.endpoint()
-            || record.physical_host != declared.physical_host
-            || record.physical_address != declared.physical_address
-            || !crate::live_reliability::profile::is_ref(&record.host_machine_id_digest)
-            || record.hypervisor_unit.trim().is_empty()
-        {
+        let is_declared_match = record.endpoint == declared.endpoint()
+            && record.physical_host == declared.physical_host
+            && record.physical_address == declared.physical_address;
+        let has_host_metadata = crate::live_reliability::profile::is_ref(&record.host_machine_id_digest)
+            && !record.hypervisor_unit.trim().is_empty();
+        if !seen_nodes.insert(record.node_id.as_str()) || !is_declared_match || !has_host_metadata {
             return Err(super::super::issue::DynamicIssue::PlacementReadbackMissing);
         }
     }
@@ -111,13 +107,12 @@ pub fn verify_disk_loss_proof(
         return Err(super::super::issue::DynamicIssue::RebootSubstitutedForDiskLoss);
     }
     let has_member = declaration.hosts.iter().any(|h| h.member == proof.wiped_member);
-    if proof.trigger_mechanism != "single-member-disk-loss"
-        || !has_member
-        || !proof.wiped_raft_store_empty
-        || !proof.preserved_identity_and_keys
-        || proof.fence_term <= proof.max_reported_term
-        || proof.caught_up_commit_term < proof.fence_term
-    {
+    let has_valid_wipe =
+        proof.trigger_mechanism == "single-member-disk-loss" && has_member && proof.wiped_raft_store_empty;
+    let has_valid_terms = proof.preserved_identity_and_keys
+        && proof.fence_term > proof.max_reported_term
+        && proof.caught_up_commit_term >= proof.fence_term;
+    if !has_valid_wipe || !has_valid_terms {
         return Err(super::super::issue::DynamicIssue::DiskLossRequired);
     }
     Ok(())
@@ -129,13 +124,12 @@ pub fn verify_reconfiguration_proof(
 ) -> Result<(), super::super::issue::DynamicIssue> {
     let has_added_voter = declaration.hosts.iter().any(|h| h.member == proof.added_voter);
     let has_removed_voter = declaration.hosts.iter().any(|h| h.member == proof.removed_voter);
-    if proof.observed_sequence != declaration.membership.reconfiguration_sequence
-        || !has_added_voter
-        || !has_removed_voter
-        || !proof.single_server_step_only
-        || !proof.zero_safety_violations
-        || proof.committed_writes_linearizable == 0
-    {
+    let has_valid_membership = proof.observed_sequence == declaration.membership.reconfiguration_sequence
+        && has_added_voter
+        && has_removed_voter;
+    let has_valid_safety =
+        proof.single_server_step_only && proof.zero_safety_violations && proof.committed_writes_linearizable > 0;
+    if !has_valid_membership || !has_valid_safety {
         return Err(super::super::issue::DynamicIssue::ReconfigurationProofInvalid);
     }
     Ok(())

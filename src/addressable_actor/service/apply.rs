@@ -235,19 +235,20 @@ fn validate_profile(service: &Request<'_>) -> Result<()> {
 
 fn validate_host_binding(service: &Request<'_>, state: &ActorState) -> Result<()> {
     let host = service.host_binding;
-    if host.schema != ACTOR_HOST_BINDING_SCHEMA
-        || host.actor_key_ref != state.actor_key_ref
-        || host.profile_ref != state.profile_ref
-        || host.system_extension_manifest_ref != state.system_extension_manifest_ref
-        || host.placement_ref != state.placement_ref
-        || host.extension_generation != state.extension_generation
-        || host.delivery_profile_ref != service.profile.delivery_profile_ref
-        || !host.policy_current
-        || !host.capability_current
-        || !host.placement_current
-        || !host.resources_admitted
-        || !host.adapter_admitted
-    {
+    let is_identity_match = host.schema == ACTOR_HOST_BINDING_SCHEMA
+        && host.actor_key_ref == state.actor_key_ref
+        && host.profile_ref == state.profile_ref;
+    let is_manifest_match = host.system_extension_manifest_ref == state.system_extension_manifest_ref
+        && host.placement_ref == state.placement_ref
+        && host.extension_generation == state.extension_generation;
+    if !is_identity_match || !is_manifest_match {
+        return Err(Error::Host(ActorIssue::AdmissionDenied));
+    }
+    let is_current = host.delivery_profile_ref == service.profile.delivery_profile_ref
+        && host.policy_current
+        && host.capability_current;
+    let is_admitted = host.placement_current && host.resources_admitted && host.adapter_admitted;
+    if !is_current || !is_admitted {
         return Err(Error::Host(ActorIssue::AdmissionDenied));
     }
     let extension = molten_core::system_extension::LifecycleState {
@@ -263,11 +264,11 @@ fn validate_host_binding(service: &Request<'_>, state: &ActorState) -> Result<()
         && matches!(service.request.operation, ActorOperation::StartSucceeded { .. });
     let is_completed_recovery = state.phase == ActorPhase::Recovering
         && matches!(service.request.operation, ActorOperation::RecoverySucceeded { .. });
-    if (is_completed_start || is_completed_recovery)
-        && extension.phase == molten_core::system_extension::LifecyclePhase::Running
+    let is_completion = is_completed_start || is_completed_recovery;
+    let is_running_match = extension.phase == molten_core::system_extension::LifecyclePhase::Running
         && extension.generation.get() == state.extension_generation
-        && extension.checkpoint_ref == state.checkpoint_ref
-    {
+        && extension.checkpoint_ref == state.checkpoint_ref;
+    if is_completion && is_running_match {
         return Ok(());
     }
     if let Some(issue) = validate_system_extension_binding(state, &extension).into_iter().next() {

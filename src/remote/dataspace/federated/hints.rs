@@ -48,23 +48,23 @@ impl AddressLeakAudit {
 /// Scans serialized `/iroh-gossip/1` wire messages for any occurrence of forbidden plaintext IP
 /// addresses, ports, or relay URLs.
 pub fn audit_wire_bytes_for_plaintext_leak(wire_packets: &[Vec<u8>], forbidden_markers: &[&str]) -> AddressLeakAudit {
-    let mut leaked_markers = Vec::with_capacity(forbidden_markers.len());
+    let mut found_markers = Vec::with_capacity(forbidden_markers.len());
     let mut total_bytes_inspected = 0usize;
     for packet in wire_packets {
         total_bytes_inspected = total_bytes_inspected.saturating_add(packet.len());
-        for marker in forbidden_markers {
+        for &marker in forbidden_markers {
             if !marker.is_empty()
                 && packet.windows(marker.len()).any(|window| window == marker.as_bytes())
-                && !leaked_markers.iter().any(|found| found == marker)
+                && !found_markers.contains(&marker)
             {
-                leaked_markers.push((*marker).to_owned());
+                found_markers.push(marker);
             }
         }
     }
     AddressLeakAudit {
         packets_inspected: wire_packets.len(),
         total_bytes_inspected,
-        leaked_markers,
+        leaked_markers: found_markers.into_iter().map(str::to_owned).collect(),
     }
 }
 

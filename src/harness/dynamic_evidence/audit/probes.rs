@@ -103,11 +103,10 @@ pub(super) fn authenticate_controller_action(
         .ok_or(super::super::issue::DynamicIssue::ControllerSignature)?;
     let action: super::super::content_model::DynamicControllerAction =
         serde_json::from_slice(&bytes).map_err(|_| super::super::issue::DynamicIssue::ContentMalformed)?;
-    if action.payload.run_id != run_id
-        || action.payload.environment != input.environment
-        || action.payload.source_binding_ref != input.binding_ref
-        || action.payload.run_kind != run_kind
-    {
+    let is_run_match = action.payload.run_id == run_id && action.payload.environment == input.environment;
+    let is_binding_match =
+        action.payload.source_binding_ref == input.binding_ref && action.payload.run_kind == run_kind;
+    if !is_run_match || !is_binding_match {
         return Err(super::super::issue::DynamicIssue::ControllerSignature);
     }
     crate::live_reliability::authority::verify_invocation(

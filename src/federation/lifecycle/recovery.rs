@@ -50,18 +50,17 @@ pub(super) fn restore(service: &mut super::Service, scope: &crate::node_state::S
     let mut active = std::collections::BTreeMap::new();
     for value in super::checkpoint::items(&fields[3], service.manifest.bounds().concurrent_sessions)? {
         let session = super::checkpoint::decode(&crate::codec::value_to_iovalue(&value), service.manifest.bounds())?;
-        if session.generation != service.host.state().generation.get()
+        let is_fenced_or_terminal = session.generation != service.host.state().generation.get()
             || matches!(
                 session.phase,
                 molten_core::federation::SessionPhase::Committed | molten_core::federation::SessionPhase::Denied
-            )
-            || !service
-                .manifest
-                .peers()
-                .iter()
-                .any(|peer| peer.peer_ref == session.plan.peer_ref && peer.signer_ref == session.plan.signer_ref)
-            || active.insert(session.session_ref.clone(), session).is_some()
-        {
+            );
+        let is_unconfigured = !service
+            .manifest
+            .peers()
+            .iter()
+            .any(|peer| peer.peer_ref == session.plan.peer_ref && peer.signer_ref == session.plan.signer_ref);
+        if is_fenced_or_terminal || is_unconfigured || active.insert(session.session_ref.clone(), session).is_some() {
             return Err(invalid("checkpoint session is fenced, terminal, duplicate or not configured"));
         }
     }

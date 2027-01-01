@@ -15,7 +15,7 @@ pub(super) fn validate_normalized_phases(
         }
         let key = (phase.phase, phase.event.as_str());
         if previous_key.is_some_and(|previous| previous >= key) {
-            blockers.push_item("benchmark phase/event groups must be sorted and unique".to_string());
+            push_unsorted_phase_blocker(blockers);
         }
         previous_key = Some(key);
         let mut previous_sample = None;
@@ -30,6 +30,10 @@ pub(super) fn validate_normalized_phases(
             previous_sample = Some(sample_key);
         }
     }
+}
+
+fn push_unsorted_phase_blocker(blockers: &mut impl crate::bounded::VecSink<String>) {
+    blockers.push_item("benchmark phase/event groups must be sorted and unique".to_string());
 }
 
 pub(super) fn compatibility_blockers(

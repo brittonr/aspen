@@ -222,9 +222,9 @@ pub fn render_prometheus_snapshot(snapshot: &ObservationSnapshot) -> crate::fail
             }
             output.push('}');
         }
-        output.push(' ');
-        output.push_str(&series.value.to_string());
-        output.push('\n');
+        std::fmt::Write::write_fmt(&mut output, format_args!(" {}\n", series.value)).map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!("Prometheus metric rendering failed: {error}"))
+        })?;
     }
     Ok(output.into_bytes())
 }

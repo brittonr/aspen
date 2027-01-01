@@ -78,7 +78,7 @@ fn validate_nfat_payload_and_elf_binding(
         let slice_len = super::super::verify::read_u64_le(payload, rec_off.saturating_add(16), "NFAT slice_len")?;
         let res1 = super::super::verify::read_u64_le(payload, rec_off.saturating_add(24), "NFAT reserved1")?;
         let slice_b3 = super::super::verify::read_bytes32(payload, rec_off.saturating_add(32), "NFAT slice_blake3")?;
-        if res0 != 0 || res1 != 0 || slice_len == 0 || !slice_off.is_multiple_of(8) {
+        if !is_valid_nfat_slice_header(res0, res1, slice_off, slice_len) {
             return Err(super::invalid("npkg v3 NFAT slice record has invalid alignment, length, or reserved bytes"));
         }
         let isa = super::symbols::NpkgIsaProfile::from_wire_id(isa_wire_id)
@@ -113,6 +113,11 @@ fn validate_nfat_payload_and_elf_binding(
     Ok(())
 }
 
+const fn is_valid_nfat_slice_header(res0: u32, res1: u64, slice_off: u64, slice_len: u64) -> bool {
+    let is_reserved_zero = res0 == 0 && res1 == 0;
+    is_reserved_zero && slice_len != 0 && slice_off.is_multiple_of(8)
+}
+
 fn verify_exec_text_matches_pf_x(
     exec_text: &[u8],
     all_symbols: &[super::symbols::NpkgParsedSymbol],
@@ -131,21 +136,23 @@ fn verify_exec_text_matches_pf_x(
         return Ok(());
     }
 
-    if let (Some(&(first_start, _)), Some(&(_, last_end))) = (isa_spans.first(), isa_spans.last())
-        && let Some(end) = first_start.checked_add(elf_pf_x_bytes.len())
-        && end >= last_end
-        && end <= exec_text.len()
+    let (Some(&(first_start, _)), Some(&(_, last_end))) = (isa_spans.first(), isa_spans.last()) else {
+        return Err(super::invalid("npkg v3 split-brain detected: ELF64 PT_LOAD(PF_X) bytes do not match exec_text"));
+    };
+    let Some(end) = first_start.checked_add(elf_pf_x_bytes.len()) else {
+        return Err(super::invalid("npkg v3 split-brain detected: ELF64 PT_LOAD(PF_X) bytes do not match exec_text"));
+    };
+    if end < last_end || end > exec_text.len() {
+        return Err(super::invalid("npkg v3 split-brain detected: ELF64 PT_LOAD(PF_X) bytes do not match exec_text"));
+    }
+    let has_other_isa_overlap = all_symbols.iter().any(|sym| {
+        sym.isa != isa && sym.exec_offset < end && sym.exec_offset.saturating_add(sym.size_bytes) > first_start
+    });
+    if !has_other_isa_overlap
+        && exec_text.get(first_start..end) == Some(elf_pf_x_bytes)
+        && super::symbols::verify_npkg_exec_gap_padding(&exec_text[last_end..end], last_end, isa).is_ok()
     {
-        let has_other_isa_overlap = all_symbols.iter().any(|sym| {
-            sym.isa != isa && sym.exec_offset < end && sym.exec_offset.saturating_add(sym.size_bytes) > first_start
-        });
-        if !has_other_isa_overlap
-            && let Some(contiguous) = exec_text.get(first_start..end)
-            && elf_pf_x_bytes == contiguous
-            && super::symbols::verify_npkg_exec_gap_padding(&exec_text[last_end..end], last_end, isa).is_ok()
-        {
-            return Ok(());
-        }
+        return Ok(());
     }
 
     Err(super::invalid("npkg v3 split-brain detected: ELF64 PT_LOAD(PF_X) bytes do not match exec_text"))

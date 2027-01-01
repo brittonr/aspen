@@ -36,11 +36,10 @@ pub(in super::super) fn initialize(
 ) -> crate::failures::Result<serde_json::Value> {
     authority.require("init")?;
     let grant = authority.grant.grant();
-    if source.binding_ref() != grant.source_binding_ref
-        || group.binding_ref != grant.group_ref
-        || group.membership_ref != grant.membership_ref
-        || group.service_generation != grant.generation
-    {
+    let is_binding_mismatch = source.binding_ref() != grant.source_binding_ref || group.binding_ref != grant.group_ref;
+    let is_membership_mismatch =
+        group.membership_ref != grant.membership_ref || group.service_generation != grant.generation;
+    if is_binding_mismatch || is_membership_mismatch {
         return Err(crate::failures::Failure::invalid_harness(
             "bootstrap differs from independently signed domain grant",
         ));
@@ -223,11 +222,11 @@ fn active(authority: &super::super::operator::access::Authorization) -> crate::f
 
 fn validate(authority: &super::super::operator::access::Authorization, value: &Active) -> crate::failures::Result<()> {
     authority.grant.verify_current(&authority.root)?;
-    if value.schema != "molten.coordination-active.v1"
-        || value.grant_ref != authority.grant.grant_ref()
-        || value.node_id != authority.grant.node_id()
-        || value.endpoint != authority.grant.endpoint()
-    {
+    let is_grant_mismatch =
+        value.schema != "molten.coordination-active.v1" || value.grant_ref != authority.grant.grant_ref();
+    let is_endpoint_mismatch =
+        value.node_id != authority.grant.node_id() || value.endpoint != authority.grant.endpoint();
+    if is_grant_mismatch || is_endpoint_mismatch {
         return Err(crate::failures::Failure::invalid_harness(
             "coordination control state differs from current signed grant",
         ));

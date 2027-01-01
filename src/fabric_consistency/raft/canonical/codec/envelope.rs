@@ -79,51 +79,56 @@ pub(super) fn message_value(message: &Message) -> crate::failures::Result<preser
 }
 
 pub(super) fn vote_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
-    Ok(match message {
-        Message::RequestVote {
-            term,
-            candidate_id,
-            last_log_index,
-            last_log_term,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("request-vote", vec![
+    if let Message::RequestVote {
+        term,
+        candidate_id,
+        last_log_index,
+        last_log_term,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("request-vote", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(candidate_id),
             crate::codec::u64_value(*last_log_index),
             crate::codec::u64_value(*last_log_term),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::VoteResponse {
-            term,
-            voter_id,
-            granted,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("vote-response", vec![
+        ]));
+    }
+    if let Message::VoteResponse {
+        term,
+        voter_id,
+        granted,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("vote-response", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(voter_id),
             crate::codec::bool_value(*granted),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        _ => return Err(crate::failures::Failure::invalid_harness("vote encoding admitted a non-vote message")),
-    })
+        ]));
+    }
+    Err(crate::failures::Failure::invalid_harness("vote encoding admitted a non-vote message"))
 }
 
 pub(super) fn append_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
-    Ok(match message {
-        Message::AppendEntries {
-            term,
-            leader_id,
-            prev_log_index,
-            prev_log_term,
-            entries,
-            leader_commit,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("append-entries", vec![
+    if let Message::AppendEntries {
+        term,
+        leader_id,
+        prev_log_index,
+        prev_log_term,
+        entries,
+        leader_commit,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("append-entries", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(leader_id),
             crate::codec::u64_value(*prev_log_index),
@@ -132,17 +137,20 @@ pub(super) fn append_message_value(message: &Message) -> crate::failures::Result
             crate::codec::u64_value(*leader_commit),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::AppendResponse {
-            term,
-            follower_id,
-            success,
-            request_prev_log_index,
-            match_index,
-            conflict_index,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("append-response", vec![
+        ]));
+    }
+    if let Message::AppendResponse {
+        term,
+        follower_id,
+        success,
+        request_prev_log_index,
+        match_index,
+        conflict_index,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("append-response", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(follower_id),
             crate::codec::bool_value(*success),
@@ -151,79 +159,85 @@ pub(super) fn append_message_value(message: &Message) -> crate::failures::Result
             crate::codec::u64_value(*conflict_index),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        _ => return Err(crate::failures::Failure::invalid_harness("append encoding admitted a non-append message")),
-    })
+        ]));
+    }
+    Err(crate::failures::Failure::invalid_harness("append encoding admitted a non-append message"))
 }
 
 pub(super) fn read_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
-    Ok(match message {
-        Message::ReadProbe {
-            term,
-            leader_id,
-            request_ref,
-            required_index,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("read-probe", vec![
+    if let Message::ReadProbe {
+        term,
+        leader_id,
+        request_ref,
+        required_index,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("read-probe", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(leader_id),
             crate::codec::string(request_ref),
             crate::codec::u64_value(*required_index),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::ReadAcknowledgement {
-            term,
-            follower_id,
-            request_ref,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("read-acknowledgement", vec![
+        ]));
+    }
+    if let Message::ReadAcknowledgement {
+        term,
+        follower_id,
+        request_ref,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("read-acknowledgement", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(follower_id),
             crate::codec::string(request_ref),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        _ => return Err(crate::failures::Failure::invalid_harness("read encoding admitted a non-read message")),
-    })
+        ]));
+    }
+    Err(crate::failures::Failure::invalid_harness("read encoding admitted a non-read message"))
 }
 
 pub(super) fn snapshot_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
-    Ok(match message {
-        Message::InstallSnapshot {
-            term,
-            leader_id,
-            snapshot,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("install-snapshot", vec![
+    if let Message::InstallSnapshot {
+        term,
+        leader_id,
+        snapshot,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("install-snapshot", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(leader_id),
             super::durability::snapshot_value(snapshot),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        Message::SnapshotResponse {
-            term,
-            follower_id,
-            snapshot_index,
-            accepted,
-            config_epoch,
-            fencing_epoch,
-        } => crate::codec::record("snapshot-response", vec![
+        ]));
+    }
+    if let Message::SnapshotResponse {
+        term,
+        follower_id,
+        snapshot_index,
+        accepted,
+        config_epoch,
+        fencing_epoch,
+    } = message
+    {
+        return Ok(crate::codec::record("snapshot-response", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(follower_id),
             crate::codec::u64_value(*snapshot_index),
             crate::codec::bool_value(*accepted),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]),
-        _ => {
-            return Err(crate::failures::Failure::invalid_harness("snapshot encoding admitted a non-snapshot message"));
-        }
-    })
+        ]));
+    }
+    Err(crate::failures::Failure::invalid_harness("snapshot encoding admitted a non-snapshot message"))
 }
 
 pub(in super::super) fn entry_value(entry: &ReplicatedEntry) -> preserves::IOValue {

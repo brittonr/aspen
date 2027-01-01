@@ -77,18 +77,18 @@ fn predecessor_preserved(
             && operation.state == predecessor.state
             && operation.terminal_ref == predecessor.terminal_ref
     });
-    if !is_retained
-        || after.completed_operation_refs.contains(&predecessor.operation_ref)
-        || before.unresolved != after.unresolved
-        || before.completed_operation_refs != after.completed_operation_refs
-        || before.lifecycle.generation != after.lifecycle.generation
-        || before.lifecycle.incarnation != after.lifecycle.incarnation
-        || after.completed_operations.iter().any(|operation| {
-            operation.kind == molten::system_extension::NativeOperationKind::Effect
-                && operation.parent_ref == predecessor.parent_ref
-                && operation.operation_ref != predecessor.operation_ref
-        })
-    {
+    let has_extra_effect = after.completed_operations.iter().any(|operation| {
+        operation.kind == molten::system_extension::NativeOperationKind::Effect
+            && operation.parent_ref == predecessor.parent_ref
+            && operation.operation_ref != predecessor.operation_ref
+    });
+    let has_same_ops = is_retained
+        && !after.completed_operation_refs.contains(&predecessor.operation_ref)
+        && before.unresolved == after.unresolved;
+    let has_same_fence = before.completed_operation_refs == after.completed_operation_refs
+        && before.lifecycle.generation == after.lifecycle.generation
+        && before.lifecycle.incarnation == after.lifecycle.incarnation;
+    if !has_same_ops || !has_same_fence || has_extra_effect {
         return Err("replacement did not preserve the exact predecessor effect fence".into());
     }
     Ok(())
@@ -162,11 +162,9 @@ fn fenced_preview(
         tick,
         Some("--preview"),
     )?;
-    if success
-        || output.contains("<node-service-host-operation-request-v1")
-        || output.contains("<node-service-host-scope-observed-v1")
-        || output.contains("<collaboration-scope-observation-v1")
-    {
+    let has_leaked_request = output.contains("<node-service-host-operation-request-v1")
+        || output.contains("<node-service-host-scope-observed-v1");
+    if success || has_leaked_request || output.contains("<collaboration-scope-observation-v1") {
         return Err("replacement unresolved predecessor exposed a scope observation or signing request".into());
     }
     // Retained control only discloses its closed public error vocabulary, never raw process logs.
@@ -187,11 +185,9 @@ fn install_admission(
 ) -> crate::producer::Result<preserves::IOValue> {
     let configuration = molten::node_service_host::effects::config::reference(&fixture.effects)?;
     let reference = molten::node_service_host::authority::request_ref(&fixture.bundle_ref, install)?;
-    if install.operation != "install-effects"
-        || install.logical_tick != tick
-        || install.subject != configuration
-        || install.state_ref != configuration
-    {
+    let is_op_and_tick_match = install.operation == "install-effects" && install.logical_tick == tick;
+    let is_config_match = install.subject == configuration && install.state_ref == configuration;
+    if !is_op_and_tick_match || !is_config_match {
         return Err("replacement install request is not bound to the exact current effects configuration".into());
     }
     let key = molten::codec::canonical_hash(&molten::codec::record("node-service-host-replay-key-v1", vec![

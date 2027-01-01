@@ -193,13 +193,7 @@ pub(super) fn observe_release_export_members(output_path: &Path) -> Result<Vec<(
     let source = crate::materialization::SourceDirectoryRoot::open_existing(output_path)?;
     let mut members = Vec::new();
     for name in release_export_member_names() {
-        let path = policy.parse_path(name)?;
-        let bytes = source.read_path(&path, policy.max_member_bytes)?;
-        members.push_limited_value(
-            (name.to_string(), release_export_file_ref(name, &bytes)),
-            MAX_OPERATOR_REFS,
-            "release export members",
-        )?;
+        push_release_export_member(&source, &policy, name, &mut members)?;
     }
     let keyring_path = policy.parse_path("signed-keyring")?;
     let keyring = source.open_subdir(&keyring_path)?;
@@ -213,6 +207,21 @@ pub(super) fn observe_release_export_members(output_path: &Path) -> Result<Vec<(
         )?;
     }
     Ok(members)
+}
+
+fn push_release_export_member(
+    source: &crate::materialization::SourceDirectoryRoot,
+    policy: &crate::materialization::Policy,
+    name: &str,
+    members: &mut Vec<(String, String)>,
+) -> Result<()> {
+    let path = policy.parse_path(name)?;
+    let bytes = source.read_path(&path, policy.max_member_bytes)?;
+    members.push_limited_value(
+        (name.to_string(), release_export_file_ref(name, &bytes)),
+        MAX_OPERATOR_REFS,
+        "release export members",
+    )
 }
 
 pub(super) fn read_output_text(output_path: &Path, name: &str) -> Result<String> {

@@ -120,11 +120,9 @@ pub fn judge_actor_failover(run: &ActorFailoverRun) -> Result<(), super::super::
         && run.caller_host != run.failover_owner
         && run.initial_owner != run.failover_owner
         && run.returned_owner == run.initial_owner;
-    if !has_distinct_roles
-        || run.committed_before_failover == 0
-        || run.committed_during_failover == 0
-        || run.committed_after_return == 0
-    {
+    let has_progress =
+        run.committed_before_failover > 0 && run.committed_during_failover > 0 && run.committed_after_return > 0;
+    if !has_distinct_roles || !has_progress {
         return Err(super::super::bundle::DynamicIssue::ZeroProgressActorDenied);
     }
     if run.duplicate_committed_effects > 0

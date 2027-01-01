@@ -43,12 +43,11 @@ impl Selection {
     }
 
     pub fn validate(&self, actor_key_ref: &str) -> crate::failures::Result<()> {
-        if self.extension_id != "molten.addressable-counter"
-            || self.service_id != actor_key_ref
-            || self.service_generation != 1
-            || self.predecessor_assignment_ref.is_some()
-            || self.predecessor_epoch.is_some()
-        {
+        let is_initial_service = self.extension_id == "molten.addressable-counter"
+            && self.service_id == actor_key_ref
+            && self.service_generation == 1;
+        let has_predecessor = self.predecessor_assignment_ref.is_some() || self.predecessor_epoch.is_some();
+        if !is_initial_service || has_predecessor {
             return Err(super::invalid("counter placement must select the exact initial actor service"));
         }
         crate::fabric_membership::propose_assignment(&self.proposal())
@@ -66,11 +65,11 @@ mod effects;
 pub(super) fn initialize(session: &mut super::Session, path: &str) -> crate::failures::Result<serde_json::Value> {
     let proposal: Selection = super::read_json(&session.root, path)?;
     proposal.validate(&session.member())?;
-    if proposal.node_id != session.configuration.node_id
-        || proposal.assignment_id != session.configuration.assignment_id
-        || proposal.role_id != session.configuration.role_id
-        || proposal.fencing_profile_ref != session.configuration.profile.placement_profile_ref
-    {
+    let is_identity_match = proposal.node_id == session.configuration.node_id
+        && proposal.assignment_id == session.configuration.assignment_id
+        && proposal.role_id == session.configuration.role_id;
+    let is_fencing_match = proposal.fencing_profile_ref == session.configuration.profile.placement_profile_ref;
+    if !is_identity_match || !is_fencing_match {
         return Err(super::invalid("placement proposal differs from selected actor configuration"));
     }
     let input = serde_json::to_string(&proposal).map_err(super::problem)?;
@@ -90,13 +89,7 @@ pub(super) fn step(
     session: &mut super::Session,
     input: &serde_json::Value,
 ) -> crate::failures::Result<serde_json::Value> {
-    let kind = match input.get("kind").and_then(serde_json::Value::as_str) {
-        Some("reserve") => AssignmentCommandKind::Reserve,
-        Some("assign") => AssignmentCommandKind::Assign,
-        Some("acknowledge") => AssignmentCommandKind::Acknowledge,
-        Some("activate") => AssignmentCommandKind::Activate,
-        _ => return Err(super::invalid("bounded actor placement supports reserve, assign, acknowledge and activate")),
-    };
+    let kind = parse_step_kind(input)?;
     let current = session
         .placement
         .current(&session.configuration.assignment_id)
@@ -156,6 +149,18 @@ pub(super) fn step(
     step_result(session, outcome)
 }
 
+fn parse_step_kind(input: &serde_json::Value) -> crate::failures::Result<AssignmentCommandKind> {
+    match input.get("kind").and_then(serde_json::Value::as_str) {
+        Some("reserve") => Ok(AssignmentCommandKind::Reserve),
+        Some("assign") => Ok(AssignmentCommandKind::Assign),
+        Some("acknowledge") => Ok(AssignmentCommandKind::Acknowledge),
+        Some("activate") => Ok(AssignmentCommandKind::Activate),
+        Some(_) | None => {
+            Err(super::invalid("bounded actor placement supports reserve, assign, acknowledge and activate"))
+        }
+    }
+}
+
 /// Runs one placement command and, when the lifecycle refused the role effect before any native
 /// effect, clears that exact pending intent through the owner's port-verified abort so the next
 /// placement step reads a committed current assignment instead of failing on the pending intent.
@@ -211,12 +216,12 @@ fn validated_effect_port(
             "placement substituted exact admitted membership profile, descriptor or node scope",
         ));
     }
-    if binding.binding.implementation_profile != session.membership.profile.profile_id
-        || current.assignment.service_id != session.member()
-        || current.assignment.extension_id != native.extension_id
-        || current.assignment.service_generation != native.lifecycle.generation.get()
-        || !native.unresolved.is_empty()
-    {
+    let is_service_match = binding.binding.implementation_profile == session.membership.profile.profile_id
+        && current.assignment.service_id == session.member()
+        && current.assignment.extension_id == native.extension_id;
+    let is_fence_match =
+        current.assignment.service_generation == native.lifecycle.generation.get() && native.unresolved.is_empty();
+    if !is_service_match || !is_fence_match {
         return Err(super::invalid("placement native identity, profile or generation fence differs"));
     }
     Ok(binding.binding_ref.clone())

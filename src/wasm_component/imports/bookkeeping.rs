@@ -52,7 +52,9 @@ impl RootTypes {
                     // Instance/outer authority never becomes an admitted structural alias.
                     self.push(false)?;
                 }
-                _ => {}
+                wasmparser::ComponentAlias::Outer { .. }
+                | wasmparser::ComponentAlias::InstanceExport { .. }
+                | wasmparser::ComponentAlias::CoreInstanceExport { .. } => {}
             }
         }
         Ok(())

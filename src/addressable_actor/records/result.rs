@@ -56,15 +56,15 @@ pub fn public_outcome(outcome: &super::Outcome) -> PublicOutcome {
     let Some(commit) = &outcome.commit_observation else {
         return PublicOutcome::Unknown;
     };
-    if !outcome.receipt.status.commit_confirmed()
-        || !commit.currentness.is_current()
-        || commit.durability != super::DurabilityOutcome::Durable
-        || outcome.effect_observations.len() != outcome.transition.effects.len()
-        || outcome
+    let is_durable_commit = outcome.receipt.status.commit_confirmed()
+        && commit.currentness.is_current()
+        && commit.durability == super::DurabilityOutcome::Durable;
+    let is_effects_complete = outcome.effect_observations.len() == outcome.transition.effects.len()
+        && outcome
             .effect_observations
             .iter()
-            .any(|effect| effect.disposition != super::EffectDisposition::Succeeded || effect.outcome_ref.is_none())
-    {
+            .all(|effect| effect.disposition == super::EffectDisposition::Succeeded && effect.outcome_ref.is_some());
+    if !is_durable_commit || !is_effects_complete {
         return PublicOutcome::Unknown;
     }
     if outcome.transition.kind == molten_core::addressable_actor::ActorTransitionKind::DeliveryComplete

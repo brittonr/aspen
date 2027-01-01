@@ -102,12 +102,13 @@ fn validate_bounds(state: &super::State) -> crate::failures::Result<()> {
     }
     let mut ownership = std::collections::BTreeSet::new();
     for group in state.groups.values() {
-        if !crate::system_extension::validate_recovery_group(&group.declaration).is_empty()
-            || group.history.len() > crate::system_extension::MAX_RECOVERY_HISTORY
-            || group.declaration.max_restarts_per_group > crate::system_extension::MAX_RECOVERY_HISTORY as u64
-            || group.pending.len() > super::MAX_HOST_MEMBERS * 2
-            || group.declaration.members.iter().any(|member| !state.members.contains_key(&member.member_id))
-        {
+        let is_valid_declaration = crate::system_extension::validate_recovery_group(&group.declaration).is_empty()
+            && group.declaration.max_restarts_per_group <= crate::system_extension::MAX_RECOVERY_HISTORY as u64;
+        let is_within_bounds = group.history.len() <= crate::system_extension::MAX_RECOVERY_HISTORY
+            && group.pending.len() <= super::MAX_HOST_MEMBERS * 2;
+        let has_known_members =
+            group.declaration.members.iter().all(|member| state.members.contains_key(&member.member_id));
+        if !is_valid_declaration || !is_within_bounds || !has_known_members {
             return Err(super::invalid("invalid persisted hosted group"));
         }
         for member in &group.declaration.members {
@@ -134,11 +135,11 @@ fn validate_bounds(state: &super::State) -> crate::failures::Result<()> {
         }
         if let Some(claim) = &work.claim {
             let member = state.members.get(&work.member).ok_or_else(|| super::invalid("unknown claim member"))?;
-            if work.presentation.class != crate::system_extension::WorkClass::Durable
-                || claim.class != crate::system_extension::WorkClass::Durable
-                || claim.generation != member.lifecycle.generation
-                || claim.incarnation != member.lifecycle.incarnation
-            {
+            let is_durable_work = work.presentation.class == crate::system_extension::WorkClass::Durable
+                && claim.class == crate::system_extension::WorkClass::Durable;
+            let is_current_claim =
+                claim.generation == member.lifecycle.generation && claim.incarnation == member.lifecycle.incarnation;
+            if !is_durable_work || !is_current_claim {
                 return Err(super::invalid("persisted work claim is not current for its member"));
             }
         }

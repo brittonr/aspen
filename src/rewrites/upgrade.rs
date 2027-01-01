@@ -86,16 +86,7 @@ fn rewrite_upgrade_tasks(
     for (index, installed) in rewrite.installed.iter().enumerate() {
         push_bounded(
             &mut tasks,
-            crate::migrations::UpgradeTaskInput {
-                task_id: format!("rewrite-install-{index}"),
-                kind: "install-artifact".to_string(),
-                subject: installed.old_artifact_ref.clone(),
-                from_ref: Some(installed.old_artifact_ref.clone()),
-                to_ref: Some(installed.new_artifact_ref.clone()),
-                precondition_refs: vec![rewrite.preview.plan_ref.clone(), preview_receipt_ref.to_string()],
-                postcondition_refs: vec![installed.install_receipt_ref.clone()],
-                reversible: true,
-            },
+            install_upgrade_task(index, installed, &rewrite.preview.plan_ref, preview_receipt_ref),
             MAX_REWRITE_ITEMS,
             "rewrite upgrade tasks",
         )?;
@@ -118,4 +109,22 @@ fn rewrite_upgrade_tasks(
         )?;
     }
     Ok(tasks)
+}
+
+fn install_upgrade_task(
+    index: usize,
+    installed: &RewriteInstalledArtifact,
+    plan_ref: &str,
+    preview_receipt_ref: &str,
+) -> crate::migrations::UpgradeTaskInput {
+    crate::migrations::UpgradeTaskInput {
+        task_id: format!("rewrite-install-{index}"),
+        kind: "install-artifact".to_string(),
+        subject: installed.old_artifact_ref.clone(),
+        from_ref: Some(installed.old_artifact_ref.clone()),
+        to_ref: Some(installed.new_artifact_ref.clone()),
+        precondition_refs: vec![plan_ref.to_string(), preview_receipt_ref.to_string()],
+        postcondition_refs: vec![installed.install_receipt_ref.clone()],
+        reversible: true,
+    }
 }

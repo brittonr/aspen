@@ -127,16 +127,7 @@ fn trellis_global(root: &Global) -> KernelResult<TrellisGlobal> {
         };
         match work {
             GlobalWork::Enter(node) => enter_global(&mut assembly, node),
-            GlobalWork::Comm(comm) => {
-                let next = Box::new(assembly.take_last()?);
-                assembly.finish(TrellisGlobal::Comm {
-                    from: comm.from,
-                    to: comm.to,
-                    label: comm.label,
-                    payload_tag: comm.payload_tag,
-                    next,
-                });
-            }
+            GlobalWork::Comm(comm) => finish_global_comm(&mut assembly, comm)?,
             GlobalWork::Choice { decider, labels } => {
                 let bodies = assembly.take_children(labels.len())?;
                 let branches = labels
@@ -191,10 +182,7 @@ fn kernel_local(root: &TrellisLocal) -> KernelResult<Local> {
         };
         match work {
             LocalWork::Enter(node) => enter_local(&mut assembly, node),
-            LocalWork::Action(action) => {
-                let next = Box::new(assembly.take_last()?);
-                assembly.finish(local_action(action, next));
-            }
+            LocalWork::Action(action) => finish_local_action(&mut assembly, action)?,
             LocalWork::Choice { from, labels } => {
                 let bodies = assembly.take_children(labels.len())?;
                 let branches = labels
@@ -264,6 +252,24 @@ fn local_action(action: LocalAction, next: Box<Local>) -> Local {
         payload_tag: action.payload_tag,
         next,
     }
+}
+
+fn finish_global_comm(assembly: &mut Assembly<GlobalWork<'_>, TrellisGlobal>, comm: GlobalComm) -> KernelResult<()> {
+    let next = Box::new(assembly.take_last()?);
+    assembly.finish(TrellisGlobal::Comm {
+        from: comm.from,
+        to: comm.to,
+        label: comm.label,
+        payload_tag: comm.payload_tag,
+        next,
+    });
+    Ok(())
+}
+
+fn finish_local_action(assembly: &mut Assembly<LocalWork<'_>, Local>, action: LocalAction) -> KernelResult<()> {
+    let next = Box::new(assembly.take_last()?);
+    assembly.finish(local_action(action, next));
+    Ok(())
 }
 
 fn conversion_fault() -> molten_protocol_session_core::denial::ProtocolError {

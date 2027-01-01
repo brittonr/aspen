@@ -84,6 +84,7 @@ pub(super) fn write_put_parts(
     let mut refs = Vec::new();
     let mut dedup_refs = Vec::new();
     let mut dedup_hits = 0usize;
+    let chunker = crate::blocks::FIXED_V1_CHUNKER.to_string();
     for chunk in bytes.chunks(chunk_size) {
         let (chunk_ref, was_present) = ensure_part(root, chunk, chunk_size)?;
         if was_present {
@@ -101,7 +102,7 @@ pub(super) fn write_put_parts(
                 chunk_ref: chunk_ref.clone(),
                 length: chunk.len() as u64,
                 domain: crate::blocks::tree::integrity::chunk_domain(chunk_size),
-                chunker: crate::blocks::FIXED_V1_CHUNKER.to_string(),
+                chunker: chunker.clone(),
                 transforms: transforms.clone(),
             },
             crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,

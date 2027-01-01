@@ -10,7 +10,7 @@ pub fn completion(
     tick: u64,
 ) -> crate::producer::Result<String> {
     let operation = super::operations::wire::operation("status", Vec::new());
-    let mut last = String::from("absent");
+    let mut last = None;
     for attempt in 0..COMPLETION_ATTEMPTS {
         let at = tick.saturating_add(attempt);
         super::flow::authorize(&super::process::host_of(node), fixture, &operation, at)?;
@@ -21,9 +21,10 @@ pub fn completion(
         if let Some(receipt) = completed(&output, work_ref)? {
             return Ok(receipt);
         }
-        last = state_of(&output, work_ref)?.unwrap_or_else(|| "absent".to_string());
+        last = state_of(&output, work_ref)?;
         std::thread::sleep(std::time::Duration::from_millis(STATUS_PAUSE_MS));
     }
+    let last = last.as_deref().unwrap_or("absent");
     let log = std::fs::read_to_string(&node.log).unwrap_or_default();
     let tail: String = log.chars().rev().take(2_000).collect::<String>().chars().rev().collect();
     Err(format!(
@@ -157,14 +158,13 @@ pub(super) fn observed_commit(
         &native.lifecycle,
         completion,
     )?;
-    if !readiness.ready
-        || !native.evidence_refs.contains(&readiness.readiness_ref)
-        || !native.is_accepting_ingress
-        || native
-            .unresolved
-            .iter()
-            .any(|operation| operation.kind == molten::system_extension::NativeOperationKind::Effect)
-    {
+    let has_unresolved_effect = native
+        .unresolved
+        .iter()
+        .any(|operation| operation.kind == molten::system_extension::NativeOperationKind::Effect);
+    let is_ready_and_accepting =
+        readiness.ready && native.evidence_refs.contains(&readiness.readiness_ref) && native.is_accepting_ingress;
+    if !is_ready_and_accepting || has_unresolved_effect {
         return Err("the actual completion callback did not retain healthy quiescent native evidence".into());
     }
     let (committed, completion_value) = commit::materialize(fixture, &native, &intent.prepared.effect_ref)?;

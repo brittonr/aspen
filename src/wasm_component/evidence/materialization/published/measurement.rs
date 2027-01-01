@@ -71,11 +71,10 @@ fn copy_source_closure(
     let observed = input
         .copy_source_closure(bundle, &destination)
         .map_err(|_| super::Denial::new("published Mantle source closure could not be privately copied"))?;
-    if observed.role != source.role
-        || observed.digest_blake3 != source.digest
-        || observed.size_bytes != source.size
-        || observed.status != Some(mantle_wasm_consumer_verifier::ConsumerMemberStatus::Matched)
-    {
+    let is_identity_match = observed.role == source.role && observed.digest_blake3 == source.digest;
+    let is_status_match = observed.size_bytes == source.size
+        && observed.status == Some(mantle_wasm_consumer_verifier::ConsumerMemberStatus::Matched);
+    if !is_identity_match || !is_status_match {
         return Err(super::Denial::new("published Mantle source closure copy differs from its declaration"));
     }
     Ok(Some(observed))
@@ -159,14 +158,18 @@ fn member_observations(
             );
             continue;
         }
-        observations.push(mantle_wasm_consumer_verifier::ConsumerMemberObservation {
-            role: member.role.to_string(),
-            digest_blake3: member.digest.clone(),
-            size_bytes: member.size,
-            status: Some(mantle_wasm_consumer_verifier::ConsumerMemberStatus::Matched),
-        });
+        observations.push(matched_observation(member));
     }
     Ok(observations)
+}
+
+fn matched_observation(member: &super::RequiredMember) -> mantle_wasm_consumer_verifier::ConsumerMemberObservation {
+    mantle_wasm_consumer_verifier::ConsumerMemberObservation {
+        role: member.role.to_string(),
+        digest_blake3: member.digest.clone(),
+        size_bytes: member.size,
+        status: Some(mantle_wasm_consumer_verifier::ConsumerMemberStatus::Matched),
+    }
 }
 
 fn admit_members<'a>(

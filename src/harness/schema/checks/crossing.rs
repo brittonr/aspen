@@ -139,15 +139,15 @@ fn boundary_order(
     observation: &super::super::model::observed::Observation,
     actor_output_event: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    if super::super::trace::tape::event_boundary(&observation.events[1])
-        != super::super::model::observed::EventBoundary::ActorInput
-        || super::super::trace::tape::event_boundary(&observation.events[2])
-            != super::super::model::observed::EventBoundary::HostcallRequest
-        || super::super::trace::tape::event_boundary(&observation.events[3])
-            != super::super::model::observed::EventBoundary::HostcallDecision
-        || super::super::trace::tape::event_boundary(actor_output_event)
-            != super::super::model::observed::EventBoundary::ActorOutput
-    {
+    let has_entry_boundaries = super::super::trace::tape::event_boundary(&observation.events[1])
+        == super::super::model::observed::EventBoundary::ActorInput
+        && super::super::trace::tape::event_boundary(&observation.events[2])
+            == super::super::model::observed::EventBoundary::HostcallRequest;
+    let has_exit_boundaries = super::super::trace::tape::event_boundary(&observation.events[3])
+        == super::super::model::observed::EventBoundary::HostcallDecision
+        && super::super::trace::tape::event_boundary(actor_output_event)
+            == super::super::model::observed::EventBoundary::ActorOutput;
+    if !has_entry_boundaries || !has_exit_boundaries {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor hostcall boundary order mismatch at observation {position}"
         )));

@@ -49,11 +49,9 @@ fn observe_queue(
     let prior = observations::read_optional(root, &path)?;
     if let Some(value) = &prior {
         let receipt = parse_control_queue_receipt(value)?;
-        if receipt.decision != "pass"
-            || receipt.request_ref != request.request_ref
-            || receipt.operation != request.operation
-            || receipt.location_ref != location_ref
-        {
+        let is_matching_request = receipt.decision == "pass" && receipt.request_ref == request.request_ref;
+        let is_matching_target = receipt.operation == request.operation && receipt.location_ref == location_ref;
+        if !is_matching_request || !is_matching_target {
             return Err(crate::failures::Failure::invalid_harness(
                 "existing queue evidence conflicts with exact publication",
             ));

@@ -120,16 +120,18 @@ where
     ) -> std::result::Result<(), Failure> {
         let current = self.host.manifest().manifest();
         let next = replacement.admission.admitted.manifest();
-        if current.extension_id != next.extension_id
-            || current.service_id != next.service_id
-            || next.execution_profile != ExecutionProfile::NativeProcess
-            || !next.declares_callback(CallbackKind::Recover)
-            || self.host.state().checkpoint_ref.as_deref() != Some(checkpoint)
-            || replacement.admission.admitted.manifest_ref() != replacement.admission.executable.executable.manifest_ref
-            || replacement.admission.profile != replacement.template.host_profile
-            || replacement.admission.executable != replacement.template.executable
-            || replacement.admission.admitted.manifest_ref() != replacement.template.admitted.manifest_ref()
-        {
+        let is_same_identity = current.extension_id == next.extension_id && current.service_id == next.service_id;
+        let is_recoverable_native = next.execution_profile == ExecutionProfile::NativeProcess
+            && next.declares_callback(CallbackKind::Recover)
+            && self.host.state().checkpoint_ref.as_deref() == Some(checkpoint);
+        let is_same_admission = replacement.admission.admitted.manifest_ref()
+            == replacement.admission.executable.executable.manifest_ref
+            && replacement.admission.profile == replacement.template.host_profile;
+        let is_same_template = replacement.admission.executable == replacement.template.executable
+            && replacement.admission.admitted.manifest_ref() == replacement.template.admitted.manifest_ref();
+        let is_identity_ready = is_same_identity && is_recoverable_native;
+        let is_bundle_ready = is_same_admission && is_same_template;
+        if !is_identity_ready || !is_bundle_ready {
             return Err(Failure::Host(
                 "native replacement admission does not match current identity or exact template".to_string(),
             ));

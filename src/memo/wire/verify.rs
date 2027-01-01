@@ -63,16 +63,18 @@ pub(in super::super) fn validate_value_against_key(key: &Key, input: &ValueInput
         if input.evidence_refs.is_empty() {
             return Err(MoltenError::invalid_harness("deterministic negative cache results require evidence refs"));
         }
+        let key_ref_lists = [
+            &key.evidence_refs,
+            &key.assumption_refs,
+            &key.policy_refs,
+            &key.policy_export_refs,
+            &key.capability_refs,
+            &key.revocation_refs,
+            &key.provenance_refs,
+            &key.source_gate_refs,
+        ];
         for evidence_ref in &input.evidence_refs {
-            if !key.evidence_refs.contains(evidence_ref)
-                && !key.assumption_refs.contains(evidence_ref)
-                && !key.policy_refs.contains(evidence_ref)
-                && !key.policy_export_refs.contains(evidence_ref)
-                && !key.capability_refs.contains(evidence_ref)
-                && !key.revocation_refs.contains(evidence_ref)
-                && !key.provenance_refs.contains(evidence_ref)
-                && !key.source_gate_refs.contains(evidence_ref)
-            {
+            if !key_ref_lists.iter().any(|refs| refs.contains(evidence_ref)) {
                 return Err(MoltenError::invalid_harness(
                     "negative cache result evidence refs must be represented in policy-aware key inputs",
                 ));

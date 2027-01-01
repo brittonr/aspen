@@ -194,17 +194,17 @@ fn require_request(
     let fields = molten::codec::simple_record_fields(&bridge, "collaboration-native-bridge-v1", 5)?;
     let previous = crate::driver::scenarios::admission::readback::member(&session.native_status)?;
     let sequence = crate::driver::operations::wire::number(&fields[3])?;
-    if sequence != native.callback_sequence
-        || sequence != member[7].as_u64().ok_or("actual callback sequence")??
-        || sequence
-            != previous[7]
-                .as_u64()
-                .ok_or("initial callback sequence")??
-                .checked_add(1)
-                .ok_or("callback sequence overflow")?
-        || crate::driver::operations::wire::number(&fields[1])? != session.member.generation
-        || crate::driver::operations::wire::number(&fields[2])? != session.member.incarnation
-    {
+    let expected_next = previous[7]
+        .as_u64()
+        .ok_or("initial callback sequence")??
+        .checked_add(1)
+        .ok_or("callback sequence overflow")?;
+    let is_sequence_match = sequence == native.callback_sequence
+        && sequence == member[7].as_u64().ok_or("actual callback sequence")??
+        && sequence == expected_next;
+    let is_fence_match = crate::driver::operations::wire::number(&fields[1])? == session.member.generation
+        && crate::driver::operations::wire::number(&fields[2])? == session.member.incarnation;
+    if !is_sequence_match || !is_fence_match {
         return Err("unconfigured bridge did not retain exactly its genuine Request callback".into());
     }
     let last = molten::codec::value_to_iovalue(&fields[4]);
