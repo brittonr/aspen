@@ -27,6 +27,8 @@ impl Mode {
         if before != delivery.intent.observation.currentness.revocation.as_str() {
             return Err("current trust moved before the declared scope fault".into());
         }
+        debug_assert_eq!(before, delivery.intent.observation.currentness.revocation.as_str());
+        debug_assert!(!before.is_empty());
         match self {
             Self::Missing => {
                 root.remove_regular_file(&credential_path(delivery)?)?;

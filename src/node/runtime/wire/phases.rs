@@ -79,6 +79,8 @@ pub(in super::super) fn node_run_lifecycle(input: &NodeRunLifecycleInput<'_>) ->
     if !is_linked_receipts {
         return NodeRunLifecycle::Unresolved;
     }
+    debug_assert!(is_current_run && is_current_startup);
+    debug_assert!(is_linked_receipts);
     NodeRunLifecycle::Stopped
 }
 

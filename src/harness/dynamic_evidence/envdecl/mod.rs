@@ -129,5 +129,7 @@ pub fn parse_dynamic_declaration(
         serde_json::from_value(canonical).map_err(|_| super::bundle::DynamicIssue::Declaration)?;
     decl.declaration_ref = crate::codec::content_ref_from_bytes(&bytes);
     self::checks::validate_dynamic_declaration(&decl)?;
+    debug_assert!(!decl.declaration_ref.is_empty());
+    debug_assert!(!bytes.is_empty());
     Ok(decl)
 }

@@ -41,6 +41,8 @@ pub(super) fn request(
         Vec::new(),
     );
     wake_request(session, &input.request_id, &ingress, &ack, reason)?;
+    debug_assert_eq!(input.actor_key_ref, session.member());
+    debug_assert!(!token.token_ref.is_empty());
     complete_request(session, &input.request_id, ingress, ack, token)
 }
 
@@ -97,6 +99,8 @@ pub(super) fn prepare_work(
             payload,
         },
     };
+    debug_assert!(!token.token_ref.is_empty());
+    debug_assert!(!ingress.ingress.endpoint_ref.is_empty());
     Ok(Some((ingress, token)))
 }
 
@@ -125,6 +129,8 @@ pub(super) fn submit_work(
         let submitted = session.owner.execute(work, session.tick)?;
         session.retain(&submitted)?;
     }
+    debug_assert!(!member.is_empty());
+    debug_assert!(!presentation.work_ref.is_empty());
     Ok(())
 }
 
@@ -166,6 +172,8 @@ pub(super) fn claim_request(
                 "counter request has no exact current durable coordination claim; use retained completion for replay",
             )
         })?;
+    debug_assert!(!token.token_ref.is_empty());
+    debug_assert!(!item_ref.is_empty());
     Ok(Some(token))
 }
 
@@ -177,6 +185,7 @@ pub(super) fn wake_request(
     reason: WakeReason,
 ) -> crate::failures::Result<()> {
     let wake_ref = identify_entity_wake(&reason);
+    debug_assert!(!wake_ref.is_empty());
     let tick = session.tick;
     let mut consumer = session.consumer()?;
     let fence = consumer.fence(tick)?;
@@ -205,6 +214,7 @@ pub(super) fn wake_request(
             return Err(super::super::invalid("actor startup remains unknown"));
         }
     }
+    debug_assert!(request_id.len() > 7);
     Ok(())
 }
 
@@ -250,5 +260,7 @@ pub(super) fn complete_request(
     result["replay"] = serde_json::json!({"operation_id":format!("replay-{}", &request_id[7..]), "operation":operation,
         "work":path, "acknowledgement":ack});
     result["counter"] = super::run::state(session, false)?;
+    debug_assert!(!path.is_empty());
+    debug_assert!(!outcome.receipt.receipt_ref.is_empty());
     Ok(result)
 }

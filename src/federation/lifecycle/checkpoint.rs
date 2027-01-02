@@ -60,17 +60,7 @@ pub fn decode(
         .iter()
         .map(decode_entry)
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let conflicts = items(&fields[13], bounds.inventory_entries)?
-        .iter()
-        .map(|value| {
-            let parts = value.collect_simple_record("conflict", Some(3)).ok_or_else(invalid)?;
-            Ok(molten_core::federation::Conflict {
-                name: string(&parts[0])?,
-                local_ref: reference(&parts[1])?,
-                remote: decode_entry(&parts[2])?,
-            })
-        })
-        .collect::<crate::failures::Result<Vec<_>>>()?;
+    let conflicts = decode_conflicts(&fields[13], bounds.inventory_entries)?;
     let session = molten_core::federation::Session {
         session_ref: reference(&fields[0])?,
         generation,
@@ -107,7 +97,26 @@ pub fn decode(
     if is_plan_bounds_exceeded || is_attempts_or_verified_invalid || is_progression_invalid {
         return Err(invalid());
     }
+    debug_assert!(session.plan.bytes <= bounds.fetch_bytes);
+    debug_assert!(session.attempts <= bounds.retries.saturating_add(1));
     Ok(session)
+}
+
+fn decode_conflicts(
+    value: &preserves::Value<preserves::IOValue>,
+    bound: usize,
+) -> crate::failures::Result<Vec<molten_core::federation::Conflict>> {
+    items(value, bound)?
+        .iter()
+        .map(|item| {
+            let parts = item.collect_simple_record("conflict", Some(3)).ok_or_else(invalid)?;
+            Ok(molten_core::federation::Conflict {
+                name: string(&parts[0])?,
+                local_ref: reference(&parts[1])?,
+                remote: decode_entry(&parts[2])?,
+            })
+        })
+        .collect()
 }
 
 fn entry(entry: &molten_core::federation::InventoryEntry) -> preserves::IOValue {

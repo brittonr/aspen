@@ -42,6 +42,8 @@ pub fn loopback(input: &RunInput) -> crate::failures::Result<preserves::IOValue>
     if readback.bundle_ref != verified.bundle_ref {
         return Err(invalid("live bundle drifted after receiver readback"));
     }
+    debug_assert_eq!(readback.bundle_ref, verified.bundle_ref);
+    debug_assert!(!verified.artifact_ref.is_empty());
     Ok(receipt::offline::public_result(&verified, "live-loopback"))
 }
 
@@ -98,6 +100,8 @@ pub fn distinct_process(
         crate::codec::u64_value(u64::from(std::process::id())),
     ]);
     setup::dagports::persist(&exchange, "distinct-process-proof.preserves", &value)?;
+    debug_assert!(provider_status.success());
+    debug_assert!(receiver_status.success());
     Ok(value)
 }
 

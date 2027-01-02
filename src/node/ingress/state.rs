@@ -65,6 +65,8 @@ pub(super) fn decide(
             })
         })
         .transpose()?;
+    debug_assert!(!envelope.operation_ref.is_empty());
+    debug_assert!(!envelope.request.request_ref.is_empty());
     Ok(reconcile(&ReconcileInput {
         operation_ref: &envelope.operation_ref,
         request_ref: &envelope.request.request_ref,

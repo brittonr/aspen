@@ -73,9 +73,12 @@ impl History {
             timed.extend(projected.into_iter().map(|event| (clock(&event), is_complete(&event), event)));
         }
         timed.sort_by_key(|(time, completes, _)| (*time, *completes));
+        let before_len = self.events.len();
         for (_, _, event) in timed {
             self.push(event);
         }
+        debug_assert!(self.events.len() >= before_len);
+        debug_assert!(self.events.len().saturating_sub(before_len) >= attempts.len());
         Ok(())
     }
 
@@ -100,6 +103,8 @@ impl History {
         let profile = admitted.profile();
         let attempts =
             u64::from(profile.operations).saturating_mul(u64::from(profile.evidence.max_attempts_per_operation));
+        debug_assert!(attempts >= u64::from(profile.operations));
+        debug_assert!(!admitted.profile_ref().is_empty());
         crate::live_reliability::history::Document {
             schema_version: 2,
             workload_profile: admitted.profile_ref().into(),

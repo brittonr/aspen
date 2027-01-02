@@ -244,6 +244,8 @@ pub(super) fn report_with_mandatory_gaps() -> IoValue {
         state_root_ref: &dogfood_ref("state").expect("state"),
     })
     .expect("checkpoint");
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!live_receipt.is_empty());
     dogfood_report_value(&DogfoodReportInput {
         workflow_value: &workflow,
         checkpoint_values: &[checkpoint],

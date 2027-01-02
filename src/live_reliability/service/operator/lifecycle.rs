@@ -3,6 +3,8 @@ pub fn command(operation: &str, root: &crate::node_state::DirectoryRoot) -> crat
     authorization.require(grant_operation(operation))?;
     let source = crate::daemon_core::admit_startup_source_gate_with_root(root)?;
     let (configuration, group) = super::super::setup::decoder::Configuration::load(&authorization, &source)?;
+    debug_assert!(!configuration.node_id.is_empty());
+    debug_assert_eq!(configuration.node_id, authorization.grant().node_id());
     match operation {
         "init" => super::super::operator::control::initialize(&authorization, &source, &group),
         "serve" => {
@@ -75,5 +77,7 @@ fn status(
     if !state.ready {
         return Err(crate::failures::Failure::invalid_harness("coordination host is not quorum-ready"));
     }
+    debug_assert!(state.ready);
+    debug_assert_eq!(challenge.node_id, configuration.node_id);
     serde_json::to_value(signed).map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))
 }

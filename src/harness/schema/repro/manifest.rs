@@ -70,6 +70,8 @@ pub(in super::super) fn report_artifact_refs(
         refs.push(("redaction-policy".to_string(), redaction_policy_ref.to_string()));
         refs.push(("redaction-gate".to_string(), redaction_gate_ref.to_string()));
     }
+    debug_assert!(refs.len() >= 25);
+    debug_assert!(!report.report_ref.is_empty());
     Ok(refs)
 }
 
@@ -97,6 +99,8 @@ fn report_authority_aggregate_refs(
                 .transpose()
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
+    debug_assert!(authorities.len() <= report.observations.iter().map(|o| o.events.len()).sum::<usize>());
+    debug_assert!(authorities.iter().all(|a| !a.request_ref.is_empty()));
     Ok(ReportAuthorityAggregateRefs {
         ucan_verification_receipts_ref: crate::codec::canonical_hash(&crate::codec::record(
             "ucan-verification-receipts",

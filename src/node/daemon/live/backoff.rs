@@ -56,6 +56,8 @@ pub(in super::super) async fn publish_with_retries(
             }
         }
     }
+    debug_assert_eq!(retry_receipt_refs.len(), retry_receipt_values.len());
+    debug_assert!(retry_receipt_refs.len() <= attempt_cap);
     Ok(super::super::online::sending::SendRetryOutcome {
         published,
         retry_receipt_refs,
@@ -92,6 +94,8 @@ async fn publish_over_joined_topic(
     let topic_id = super::super::listen::endpoints::control_live_topic_id(&envelope.topic);
     let join_timeout =
         std::time::Duration::from_millis(super::super::checks::tuning::effective_live_send_join_timeout_ms(input));
+    debug_assert!(!envelope.topic.is_empty());
+    debug_assert!(!input.from_peer.is_empty());
     let join_result =
         tokio::time::timeout(join_timeout, sender_gossip.subscribe_and_join(topic_id, vec![receiver_addr.id])).await;
     match join_result {
@@ -155,5 +159,7 @@ async fn attempt_control_live_send(
         }
         result = result.map_err(|existing| format!("{existing}; {diagnostic}"));
     }
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(!input.from_peer.is_empty());
     Ok(result)
 }

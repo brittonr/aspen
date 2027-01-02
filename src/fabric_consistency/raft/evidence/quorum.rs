@@ -34,5 +34,7 @@ pub(super) fn read_quorum(
         acknowledgement_members,
         source_ref,
     })?;
+    debug_assert!(!validated.evidence_ref.is_empty());
+    debug_assert!(!validated.acknowledgement_members.is_empty());
     Ok(Some((pending.required_index, validated)))
 }

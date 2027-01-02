@@ -81,10 +81,10 @@ pub(super) fn intent(
         observation.currentness.clone(),
         molten::collaboration_scope::Mutation::Create(scope),
     )?;
-    Ok(Intent {
-        prepared: crate::authority::intent::prepare(request)?,
-        observation,
-    })
+    let prepared = crate::authority::intent::prepare(request)?;
+    debug_assert!(!prepared.effect_ref.is_empty());
+    debug_assert!(!prepared.staged_bytes.is_empty());
+    Ok(Intent { prepared, observation })
 }
 
 pub mod wire {
@@ -164,6 +164,8 @@ fn finish_commit(
     {
         return Err("the exact work completion did not survive owner shutdown and source-admitted reopen".into());
     }
+    debug_assert!(!completed.is_empty());
+    debug_assert!(observation.is_record());
     retain(cohort, nodes, observation, ObservedReceipts {
         delivered: output,
         reopened: &reopened,
@@ -191,6 +193,8 @@ fn retain(
         let text = std::str::from_utf8(&log)?;
         ready.push(molten::codec::parse_text(super::flow::value(text, super::flow::RecordTag(super::READY))?)?);
     }
+    debug_assert_eq!(ready.len(), nodes.len());
+    debug_assert!(observation.is_record());
     Ok(molten::codec::record("collaboration-native-consumer-observations-v1", vec![
         molten::codec::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
         molten::codec::sequence(ready),

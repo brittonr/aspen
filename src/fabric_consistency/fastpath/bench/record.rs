@@ -94,7 +94,9 @@ fn run_ref(
                 crate::codec::u64_value(metrics.network_bytes),
             ])
         })
-        .collect();
+        .collect::<Vec<_>>();
+    debug_assert_eq!(arms.len(), runs.len());
+    debug_assert!(!profile.profile_ref().is_empty());
     crate::codec::canonical_hash(&crate::codec::record("fastpath-bench-run-v1", vec![
         crate::codec::string(profile.profile_ref()),
         crate::codec::sequence(arms),
@@ -141,6 +143,8 @@ pub(super) fn admitted_descriptor() -> crate::failures::Result<(Descriptor, Payl
         config_epoch: state.membership.config_epoch,
         fencing_epoch: state.profile.fencing_epoch,
     };
+    debug_assert!(!scope.group_ref.is_empty());
+    debug_assert!(!scope.environment_ref.is_empty());
     Ok((descriptor, Payload::Admission(admission), scope))
 }
 

@@ -43,6 +43,8 @@ pub(in super::super) fn live_workflow_bundle_reconcile_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let reconcile_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.apply_receipt_ref.is_empty());
+    debug_assert!(!input.bundle_ref.is_empty());
     Ok(crate::codec::record("node-control-live-workflow-bundle-reconcile-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -105,6 +107,8 @@ pub(in super::super) fn live_workflow_bundle_ack_value(
     super::super::records::guards::validate_decision(input.receiver_decision)?;
     let opt_val = super::super::records::fields::optional_value;
     let opt_str = super::super::records::fields::optional_string;
+    debug_assert!(!input.apply_receipt_ref.is_empty());
+    debug_assert!(!input.reconcile_receipt_ref.is_empty());
     Ok(crate::codec::record("node-control-live-workflow-bundle-ack-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_SCHEMA),
         crate::codec::record("apply-receipt", vec![input.apply_receipt_value.clone()]),

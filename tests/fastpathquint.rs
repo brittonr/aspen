@@ -184,6 +184,8 @@ impl Driver for FastPathDriver {
             "Converge" => self.converge(pick(step, "command")?)?,
             other => return Err(std::io::Error::other(format!("unknown Quint action {other}")).into()),
         }
+        debug_assert!(!step.action_taken.is_empty());
+        debug_assert!(self.recovery.base_view > 0);
         Ok(())
     }
 }
@@ -195,6 +197,7 @@ impl State<FastPathDriver> for Projection {
         // The model supplies the caller's ordered-convergence precondition; the
         // ledger itself does not implement a consensus ordering engine.
         assert_eq!(driver.ledger.applied_operations().count(), driver.applied.len());
+        assert!(driver.recovery.base_view > 0);
         Ok(Self {
             phase: format!("{:?}", driver.recovery.phase),
             acceleration_view: driver.recovery.acceleration_view,

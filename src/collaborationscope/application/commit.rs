@@ -31,6 +31,8 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Application {
         let receipt_ref = self.store.commit(&self.reference, &loaded, &receipt)?;
         self.state = loaded;
         self.reference = reference;
+        debug_assert_eq!(self.reference.as_str(), snapshot.application_state_ref);
+        debug_assert!(!receipt_ref.is_empty());
         Ok(receipt_ref)
     }
 
@@ -87,6 +89,8 @@ impl Application {
             plan.next.currentness.committed_index = batch.last_index;
             plan.reference = validated_state_ref(&plan.next)?;
         }
+        debug_assert_eq!(plan.outcomes.len(), batch.commands.len());
+        debug_assert!(plan.next.currentness.committed_index >= batch.last_index);
         Ok(plan)
     }
 
@@ -131,6 +135,8 @@ impl Application {
             }
         };
         next.currentness.committed_index = committed.log_index;
+        debug_assert_eq!(next.currentness.committed_index, committed.log_index);
+        debug_assert!(!outcome.is_empty());
         Ok(outcome)
     }
 

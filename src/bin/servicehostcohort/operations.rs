@@ -50,6 +50,8 @@ pub(super) fn publish(
     for (target, fields) in writes {
         write(root, target, fields)?;
     }
+    debug_assert!(!main.group_id.is_empty());
+    debug_assert!(!sibling.group_id.is_empty());
     publish_upgrade(root, bundle)?;
     root.write_new(
         &molten::node_state::RelativePath::parse("startup-selector.preserves")?,
@@ -73,6 +75,8 @@ fn publish_upgrade(
         molten::codec::string(&replacement.service.executable.executable_ref),
         molten::codec::string(&replacement.service.host_profile.profile_ref),
     ]))?;
+    debug_assert!(!replacement_ref.is_empty());
+    debug_assert!(!replacement.service.manifest.service_id.is_empty());
     write(
         root,
         FileTarget {
@@ -134,6 +138,8 @@ pub(super) fn publish_counter(
         },
         Vec::new(),
     )?;
+    debug_assert!(!actor.group_id.is_empty());
+    debug_assert!(!delivery.group_id.is_empty());
     root.write_new(
         &molten::node_state::RelativePath::parse("startup-selector.preserves")?,
         &molten::codec::canonical_bytes(&molten::codec::record("node-service-host-startup-v1", vec![

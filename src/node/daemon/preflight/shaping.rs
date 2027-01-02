@@ -37,6 +37,8 @@ pub(in super::super) fn validate_live_topology_profile(
     {
         return Err(crate::failures::Failure::invalid_harness("live topology profile role must not be empty"));
     }
+    debug_assert!(!profile.allowed_alpns.is_empty());
+    debug_assert!(!profile.profile_ref.is_empty());
     Ok(())
 }
 
@@ -89,6 +91,8 @@ pub(in super::super) fn live_send_profile_preflight(
     let effective_max_attempts = super::super::checks::tuning::effective_live_send_max_attempts(input.send);
     let effective_join_timeout_ms = super::super::checks::tuning::effective_live_send_join_timeout_ms(input.send);
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(effective_max_attempts > 0);
     Ok(super::super::vocabulary::offers::LiveProfilePreflight {
         decision: decision.to_string(),
         topology_profile_ref: super::super::checks::tuning::selected_topology_profile_ref(input.send)
@@ -141,6 +145,8 @@ fn live_topology_profile_diagnostics(
         diagnostics
             .push(format!("live topology profile ALPNs {:?} do not admit live Iroh gossip", profile.allowed_alpns));
     }
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(!ticket.ticket_ref.is_empty());
     diagnostics
 }
 
@@ -178,6 +184,8 @@ fn live_transport_profile_diagnostics(
             MAX_CONTROL_LIVE_SEND_TIMEOUT_MS = super::super::vocabulary::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS
         ));
     }
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(profile.max_attempts > 0 || !diagnostics.is_empty());
     diagnostics
 }
 

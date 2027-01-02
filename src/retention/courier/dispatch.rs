@@ -60,6 +60,8 @@ pub async fn send_remote_gc_clearance_live_request(
         bind_addr: None,
     })
     .await?;
+    debug_assert!(!control_ref.is_empty());
+    debug_assert!(!request.request_ref.is_empty());
     Ok(super::inputs::RemoteGcClearanceLiveRequestSend {
         request,
         control_ref,
@@ -122,6 +124,8 @@ pub async fn send_remote_gc_clearance_live_response(
         bind_addr: None,
     })
     .await?;
+    debug_assert!(!control_ref.is_empty());
+    debug_assert!(!response.response_ref.is_empty());
     Ok(super::inputs::RemoteGcClearanceLiveResponseSend {
         response,
         control_ref,

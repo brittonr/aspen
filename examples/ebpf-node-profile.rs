@@ -141,7 +141,9 @@ fn provision(args: Provision) -> Result<()> {
     if molten::codec::content_ref_from_bytes(&endpoint) != selection.endpoint_content_ref {
         return Err("immutable endpoint bytes differ from signed operator intent".into());
     }
+    debug_assert_eq!(selection.source_validation_ref, validation.expected_startup_validation_ref);
     let (trust, credential) = operator::authorize(&args, &selection)?;
+    debug_assert!(!trust.is_empty());
     inputs::install(&root, &selection, &profile, &endpoint)?;
     let authority = molten::node_state::RelativePath::parse("linux-observation-trust")?;
     root.write_new(&authority, &trust)?;

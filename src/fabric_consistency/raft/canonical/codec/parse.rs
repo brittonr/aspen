@@ -4,8 +4,8 @@ use super::*;
 pub(super) fn parse_response_or_snapshot_message(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Message> {
-    if let Some(fields) = value.collect_simple_record("append-response", Some(APPEND_RESPONSE_ARITY)) {
-        return Ok(Message::AppendResponse {
+    let message = if let Some(fields) = value.collect_simple_record("append-response", Some(APPEND_RESPONSE_ARITY)) {
+        Message::AppendResponse {
             term: required_u64(&fields[0], "Raft append response term")?,
             follower_id: required_string(&fields[1], "Raft append response follower")?,
             success: required_bool(&fields[2], "Raft append response decision")?,
@@ -14,49 +14,49 @@ pub(super) fn parse_response_or_snapshot_message(
             conflict_index: required_u64(&fields[5], "Raft append response conflict index")?,
             config_epoch: required_u64(&fields[6], "Raft append response config epoch")?,
             fencing_epoch: required_u64(&fields[7], "Raft append response fencing epoch")?,
-        });
-    }
-    if let Some(fields) = value.collect_simple_record("read-probe", Some(READ_PROBE_ARITY)) {
-        return Ok(Message::ReadProbe {
+        }
+    } else if let Some(fields) = value.collect_simple_record("read-probe", Some(READ_PROBE_ARITY)) {
+        Message::ReadProbe {
             term: required_u64(&fields[0], "Raft read probe term")?,
             leader_id: required_string(&fields[1], "Raft read probe leader")?,
             request_ref: required_string(&fields[2], "Raft read probe request ref")?,
             required_index: required_u64(&fields[3], "Raft read probe required index")?,
             config_epoch: required_u64(&fields[4], "Raft read probe config epoch")?,
             fencing_epoch: required_u64(&fields[5], "Raft read probe fencing epoch")?,
-        });
-    }
-    if let Some(fields) = value.collect_simple_record("read-acknowledgement", Some(READ_ACKNOWLEDGEMENT_ARITY)) {
-        return Ok(Message::ReadAcknowledgement {
+        }
+    } else if let Some(fields) = value.collect_simple_record("read-acknowledgement", Some(READ_ACKNOWLEDGEMENT_ARITY)) {
+        Message::ReadAcknowledgement {
             term: required_u64(&fields[0], "Raft read acknowledgement term")?,
             follower_id: required_string(&fields[1], "Raft read acknowledgement follower")?,
             request_ref: required_string(&fields[2], "Raft read acknowledgement request ref")?,
             config_epoch: required_u64(&fields[3], "Raft read acknowledgement config epoch")?,
             fencing_epoch: required_u64(&fields[4], "Raft read acknowledgement fencing epoch")?,
-        });
-    }
-    if let Some(fields) = value.collect_simple_record("install-snapshot", Some(INSTALL_SNAPSHOT_ARITY)) {
+        }
+    } else if let Some(fields) = value.collect_simple_record("install-snapshot", Some(INSTALL_SNAPSHOT_ARITY)) {
         let snapshot_value: &preserves::IOValue = (&fields[2]).into();
         let snapshot_bytes = crate::codec::canonical_bytes(snapshot_value)?;
-        return Ok(Message::InstallSnapshot {
+        Message::InstallSnapshot {
             term: required_u64(&fields[0], "Raft install snapshot term")?,
             leader_id: required_string(&fields[1], "Raft install snapshot leader")?,
             snapshot: Box::new(super::recovery::parse_snapshot(&snapshot_bytes)?),
             config_epoch: required_u64(&fields[3], "Raft install snapshot config epoch")?,
             fencing_epoch: required_u64(&fields[4], "Raft install snapshot fencing epoch")?,
-        });
-    }
-    if let Some(fields) = value.collect_simple_record("snapshot-response", Some(SNAPSHOT_RESPONSE_ARITY)) {
-        return Ok(Message::SnapshotResponse {
+        }
+    } else if let Some(fields) = value.collect_simple_record("snapshot-response", Some(SNAPSHOT_RESPONSE_ARITY)) {
+        Message::SnapshotResponse {
             term: required_u64(&fields[0], "Raft snapshot response term")?,
             follower_id: required_string(&fields[1], "Raft snapshot response follower")?,
             snapshot_index: required_u64(&fields[2], "Raft snapshot response index")?,
             accepted: required_bool(&fields[3], "Raft snapshot response decision")?,
             config_epoch: required_u64(&fields[4], "Raft snapshot response config epoch")?,
             fencing_epoch: required_u64(&fields[5], "Raft snapshot response fencing epoch")?,
-        });
-    }
-    Err(crate::failures::Failure::invalid_harness("unsupported canonical Raft message variant"))
+        }
+    } else {
+        return Err(crate::failures::Failure::invalid_harness("unsupported canonical Raft message variant"));
+    };
+    debug_assert!(value.is_record());
+    debug_assert!(APPEND_RESPONSE_ARITY > 0);
+    Ok(message)
 }
 
 pub(super) fn parse_append_entries(
@@ -71,6 +71,8 @@ pub(super) fn parse_append_entries(
         ));
     }
     let entries = sequence.as_ref().as_slice().iter().map(parse_entry).collect::<crate::failures::Result<Vec<_>>>()?;
+    debug_assert!(entries.len() <= MAX_REPLICA_MESSAGE_ENTRIES);
+    debug_assert_eq!(fields.len(), APPEND_ENTRIES_ARITY);
     Ok(Message::AppendEntries {
         term: required_u64(&fields[0], "Raft append term")?,
         leader_id: required_string(&fields[1], "Raft append leader")?,

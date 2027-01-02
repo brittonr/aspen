@@ -58,6 +58,8 @@ pub fn protocol_status(
     let safety = |expected: fn(&molten_core::protocol_oracle::OracleVerdict) -> bool| {
         count(evidence.safety.iter().map(|result| expected(&result.verdict)))
     };
+    debug_assert!(!evidence_ref.is_empty());
+    debug_assert!(matches!(verdict, "pass" | "fail" | "incomplete"));
     Ok(ProtocolStatus {
         evidence_ref: evidence_ref.to_string(),
         verdict: verdict.to_string(),
@@ -135,6 +137,8 @@ pub(super) fn parse_protocol_status(
             .ok_or_else(|| crate::failures::Failure::invalid_harness("expected optional protocol failure"))?;
         Some(required_string(&some[0], "first-failure")?)
     };
+    debug_assert_eq!(fields.fields_iter().count(), PROTOCOL_STATUS_FIELD_COUNT);
+    debug_assert!(!evidence_ref.is_empty());
     Ok(ProtocolStatus {
         evidence_ref,
         verdict,

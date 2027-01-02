@@ -63,6 +63,8 @@ pub(in super::super) fn start_group(
         config_epoch: GROUP_EPOCH,
         voter_count: voters,
     };
+    debug_assert_eq!(usize::try_from(voters.voters()).ok(), Some(ids.len()));
+    debug_assert_eq!(binding.config_epoch, GROUP_EPOCH);
     ids.iter()
         .map(|id| {
             let admitted = molten_raft_core::admission::validate_membership(id, membership.clone(), &binding)
@@ -115,6 +117,8 @@ pub(in super::super) fn restarted(
         &crate::fabric_consistency::raft::CanonicalReplicaIdentity,
     )
     .map_err(raft_failure)?;
+    debug_assert_eq!(state.role, molten_raft_core::model::ReplicaRole::Follower);
+    debug_assert_eq!(state.last_applied, state.commit_index);
     Ok(state)
 }
 

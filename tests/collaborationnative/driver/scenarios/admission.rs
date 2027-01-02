@@ -48,6 +48,8 @@ pub(super) fn run(
     {
         return Err("source-admitted reopen changed denied application state".into());
     }
+    debug_assert!(!is_delivered);
+    debug_assert_eq!(proposals, reopened_proposals);
     Ok(super::Observed {
         actor,
         work_ref: session.work.presentation.work_ref,
@@ -90,5 +92,7 @@ fn require_unresolved_effect(
     if !has_unknown_effect || has_completed_effect {
         return Err("scope denial did not retain the exact unresolved nonretryable effect".into());
     }
+    debug_assert_eq!(effects.len(), 1);
+    debug_assert!(!has_completed_effect);
     Ok(())
 }

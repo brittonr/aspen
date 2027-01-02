@@ -32,6 +32,8 @@ pub fn build_family_artifact(
         1,
     )
     .expect("sign family header");
+    debug_assert_eq!(header.family_id, family.as_str());
+    debug_assert_eq!(header.binding_ref, binding);
     (
         crate::testbed::dynamic_evidence::family_model::FamilyEvidenceArtifact {
             header,
@@ -78,6 +80,8 @@ fn build_family_payload(
     ctx: PayloadContext<'_>,
 ) -> (crate::testbed::dynamic_evidence::family_model::FamilyEvidencePayload, super::super::fixtures::Files) {
     let (binding, backend) = (ctx.binding, ctx.backend);
+    debug_assert!(!binding.is_empty());
+    debug_assert!(!backend.is_empty());
     let payload = match family {
         crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId::DurableRestartNixosVm
         | crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId::DurableRestartCrossHost => {

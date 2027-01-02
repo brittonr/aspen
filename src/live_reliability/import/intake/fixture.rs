@@ -64,6 +64,8 @@ impl Scenario {
             right: vec![endpoint("192.168.1.1"), endpoint("192.168.1.2")],
             duration_ms: 500,
         };
+        debug_assert_eq!(nodes.len(), NODES.len());
+        debug_assert_eq!(fault["class"], "network_partition");
         Self::new(fault, (mechanism, "temporary-partition", nodes))
     }
 
@@ -113,6 +115,8 @@ impl Scenario {
         }
         let register = register();
         let readiness = readiness(&crate::live_reliability::evidenceproof::tests::source_binding());
+        debug_assert!(!fault_id.is_empty());
+        debug_assert_eq!(readiness.len(), NODES.len());
         Self {
             rail: rail_profile(fault),
             effect,
@@ -178,6 +182,8 @@ impl Scenario {
             "checker_id":"chaoscontrol-semantic-checker.v1","model":"register","profile_id":admitted.profile_ref(),
             "bounds":history["profile"]["bounds"],"completeness":history["completeness"],"verdict":"valid",
             "witness":[],"invalid":null,"unknown":null,"reference_status":"not_run"});
+        debug_assert!(!source_digest.is_empty());
+        debug_assert!(!effect_digest.is_empty());
         super::Campaign {
             profile,
             targets: bytes(&targets()),

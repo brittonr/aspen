@@ -1,18 +1,17 @@
 use super::super::*;
 
 pub(in super::super) fn evidence_summary(value: &IoValue) -> Option<String> {
-    if let Ok(evidence) = parse_nix_dogfood_evidence(value) {
-        return Some(format!(
+    let summary = if let Ok(evidence) = parse_nix_dogfood_evidence(value) {
+        format!(
             "operator Nix dogfood evidence ref={} output={} report={} release_gate={} nextest={} (summary is non-normative)",
             evidence.evidence_ref,
             evidence.output_path,
             evidence.report_ref,
             evidence.release_gate_ref,
             evidence.nextest_check_path
-        ));
-    }
-    if let Ok(receipt) = parse_nix_dogfood_verify_receipt(value) {
-        return Some(format!(
+        )
+    } else if let Ok(receipt) = parse_nix_dogfood_verify_receipt(value) {
+        format!(
             "operator Nix dogfood verify receipt ref={} decision={} evidence={} report={} release_gate={} diagnostics={} (summary is non-normative)",
             receipt.receipt_ref,
             receipt.decision,
@@ -20,10 +19,9 @@ pub(in super::super) fn evidence_summary(value: &IoValue) -> Option<String> {
             receipt.report_ref,
             receipt.release_gate_ref,
             receipt.diagnostics.len()
-        ));
-    }
-    if let Ok(bundle) = parse_release_evidence_bundle(value) {
-        return Some(format!(
+        )
+    } else if let Ok(bundle) = parse_release_evidence_bundle(value) {
+        format!(
             "operator release evidence bundle ref={} schema={} output={} report={} release_gate={} nix_verify={} members={} (summary is non-normative)",
             bundle.bundle_ref,
             bundle.schema_ref,
@@ -32,10 +30,9 @@ pub(in super::super) fn evidence_summary(value: &IoValue) -> Option<String> {
             bundle.release_gate_ref,
             bundle.nix_verify_ref,
             bundle.member_refs.len()
-        ));
-    }
-    if let Ok(receipt) = parse_release_evidence_bundle_verify_receipt(value) {
-        return Some(format!(
+        )
+    } else if let Ok(receipt) = parse_release_evidence_bundle_verify_receipt(value) {
+        format!(
             "operator release evidence bundle verify receipt ref={} decision={} bundle={} report={} release_gate={} diagnostics={} (summary is non-normative)",
             receipt.receipt_ref,
             receipt.decision,
@@ -43,14 +40,18 @@ pub(in super::super) fn evidence_summary(value: &IoValue) -> Option<String> {
             receipt.report_ref,
             receipt.release_gate_ref,
             receipt.diagnostics.len()
-        ));
-    }
-    None
+        )
+    } else {
+        return None;
+    };
+    debug_assert!(!summary.is_empty());
+    debug_assert!(summary.contains("non-normative"));
+    Some(summary)
 }
 
 pub(in super::super) fn promotion_summary(value: &IoValue) -> Option<String> {
-    if let Ok(receipt) = parse_release_promotion_gate_receipt(value) {
-        return Some(format!(
+    let summary = if let Ok(receipt) = parse_release_promotion_gate_receipt(value) {
+        format!(
             "operator release promotion gate receipt ref={} decision={} bundle_verify={} key={} source={} octet={} cairn={} diagnostics={} (summary is non-normative)",
             receipt.receipt_ref,
             receipt.decision,
@@ -60,10 +61,9 @@ pub(in super::super) fn promotion_summary(value: &IoValue) -> Option<String> {
             receipt.octet_ref,
             receipt.cairn_ref,
             receipt.diagnostics.len()
-        ));
-    }
-    if let Ok(summary) = parse_release_promotion_summary(value) {
-        return Some(format!(
+        )
+    } else if let Ok(summary) = parse_release_promotion_summary(value) {
+        format!(
             "operator release promotion summary ref={} decision={} promotion={} signed={} key={} source={} octet={} cairn={} diagnostics={} (summary is non-normative)",
             summary.summary_ref,
             summary.decision,
@@ -74,31 +74,38 @@ pub(in super::super) fn promotion_summary(value: &IoValue) -> Option<String> {
             summary.octet_ref,
             summary.cairn_ref,
             summary.diagnostics.len()
-        ));
-    }
-    None
+        )
+    } else {
+        return None;
+    };
+    debug_assert!(!summary.is_empty());
+    debug_assert!(summary.contains("non-normative"));
+    Some(summary)
 }
 
 pub(in super::super) fn export_summary(value: &IoValue) -> Option<String> {
-    if let Ok(manifest) = parse_release_export_manifest(value) {
-        return Some(format!(
+    let summary = if let Ok(manifest) = parse_release_export_manifest(value) {
+        format!(
             "operator release export manifest ref={} promotion_summary={} members={} (summary is non-normative)",
             manifest.manifest_ref,
             manifest.promotion_summary_ref,
             manifest.member_refs.len()
-        ));
-    }
-    if let Ok(receipt) = parse_release_export_verify_receipt(value) {
-        return Some(format!(
+        )
+    } else if let Ok(receipt) = parse_release_export_verify_receipt(value) {
+        format!(
             "operator release export verify receipt ref={} decision={} manifest={} promotion_summary={} diagnostics={} (summary is non-normative)",
             receipt.receipt_ref,
             receipt.decision,
             receipt.manifest_ref,
             receipt.promotion_summary_ref,
             receipt.diagnostics.len()
-        ));
-    }
-    None
+        )
+    } else {
+        return None;
+    };
+    debug_assert!(!summary.is_empty());
+    debug_assert!(summary.contains("non-normative"));
+    Some(summary)
 }
 
 pub(in super::super) struct StepCheckpointInput<'a> {
@@ -146,7 +153,10 @@ pub(in super::super) fn push_step_checkpoint(
         state_root_ref: input.state_root_ref,
     })?;
     buffers.steps.push_limited_value(step, MAX_OPERATOR_STEPS, "operator steps")?;
-    buffers.checkpoints.push_limited_value(checkpoint, MAX_OPERATOR_STEPS, "operator checkpoints")
+    buffers.checkpoints.push_limited_value(checkpoint, MAX_OPERATOR_STEPS, "operator checkpoints")?;
+    debug_assert_eq!(buffers.steps.len(), buffers.checkpoints.len());
+    debug_assert!(!step_ref.is_empty());
+    Ok(())
 }
 
 pub(in super::super) fn dirty_state_report(state_root_ref: &str, diagnostic: String) -> Result<LocalNodeDogfoodRun> {
@@ -185,6 +195,8 @@ pub(in super::super) fn dirty_state_report(state_root_ref: &str, diagnostic: Str
     })?;
     let report = parse_dogfood_report(&report_value)?;
     let StepCheckpointBuffers { steps, checkpoints } = step_checkpoints;
+    debug_assert_eq!(steps.len(), 1);
+    debug_assert_eq!(checkpoints.len(), 1);
     Ok(LocalNodeDogfoodRun {
         decision: report.decision,
         workflow_ref: crate::codec::canonical_hash(&workflow_value)?,
@@ -241,6 +253,8 @@ pub(in super::super) fn start_node(
         effect_profile_refs: &[effects_ref],
     })?;
     let fixture_gate = dogfood_fixture_gate()?;
+    debug_assert!(!adapter_bindings.is_empty());
+    debug_assert!(!identity.identity_ref.is_empty());
     crate::kernel::start_node_runtime_with_unqualified_fixture_gate(
         &crate::kernel::NodeRuntimeStartInput {
             config_value,
@@ -255,31 +269,4 @@ pub(in super::super) fn start_node(
         },
         &fixture_gate,
     )
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in super::super) struct JobStackInput<'a> {
-    pub(in super::super) state_root: &'a Path,
-    pub(in super::super) source: &'a Path,
-    pub(in super::super) target: &'a Path,
-    pub(in super::super) policy_refs: &'a [String],
-    pub(in super::super) capability_refs: &'a [String],
-    pub(in super::super) resource_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(in super::super) struct JobRun {
-    pub(in super::super) execution_request_ref: String,
-    pub(in super::super) execution_receipt_ref: String,
-    pub(in super::super) decision: String,
-    pub(in super::super) diagnostics: Vec<String>,
-    pub(in super::super) artifact_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in super::super) struct GcWorkflowInput<'a> {
-    pub(in super::super) root: &'a Path,
-    pub(in super::super) bundle_dir: &'a Path,
-    pub(in super::super) ledger_root: &'a Path,
-    pub(in super::super) registry_root: &'a Path,
 }

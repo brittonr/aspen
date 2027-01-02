@@ -147,6 +147,8 @@ pub(super) fn run_vm_on_current_thread(
         interrupt: Shared::new(move || controller.interrupt()),
     };
     register_sandbox(&mut engine, &meter, expected_operation, allowed_hostcalls);
+    debug_assert!(!prepared.entry.is_empty());
+    debug_assert!(prepared.input_text.len() <= STEEL_MAX_INPUT_BYTES);
     let outcome = meter
         .charge(ResourceCharge {
             fuel: 0,

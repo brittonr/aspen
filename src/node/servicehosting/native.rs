@@ -131,7 +131,10 @@ where
                 service.upgrade(replacement, logical_tick).map_err(supervisor_error)?;
             }
         }
-        service.instance().map_err(supervisor_error)
+        let instance = service.instance().map_err(supervisor_error)?;
+        debug_assert!(!member.is_empty());
+        debug_assert_eq!(instance.service_id, member);
+        Ok(instance)
     }
 
     fn deliver(
@@ -172,6 +175,8 @@ where
         {
             return Err(super::invalid("migration schema label differs from the executing admitted manifest"));
         }
+        debug_assert!(value.is_record());
+        debug_assert!(!migration_ref.is_empty());
         Ok(value)
     }
 }

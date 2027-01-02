@@ -61,6 +61,8 @@ fn traffic_values() -> Traffic {
     let response_ingress = fake_ref("multihost-response-ingress");
     let request_publish = fake_ref("multihost-request-publish");
     let response_publish = fake_ref("multihost-response-publish");
+    assert_ne!(request_ingress, response_ingress);
+    assert_ne!(request_publish, response_publish);
     let request_receive = super::fake_live_transport_receipt(super::FakeTransportSpec {
         operation: "receive",
         node_id: "peer-node",

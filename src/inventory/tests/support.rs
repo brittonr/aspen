@@ -200,6 +200,8 @@ pub(crate) fn gc_case(root: &Path, spec: GcCaseSpec<'_>) -> GcCase {
         execution_ref: &execution.execution_ref,
     })
     .expect("audit retention GC catalog execution");
+    debug_assert!(!plan.plan_ref.is_empty());
+    debug_assert!(!apply.apply_ref.is_empty());
     GcCase {
         object_ref: seed.object_ref,
         plan,

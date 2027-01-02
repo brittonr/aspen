@@ -194,6 +194,7 @@ fn setup_legacy_dual_generation() -> LegacyDualGen {
         super::super::crown::generation_keyed_trust_filename(hash_a),
         super::super::crown::generation_keyed_trust_filename(hash_b),
     );
+    assert_ne!(hash_a, hash_b);
     assert_ne!(gen_a_file, gen_b_file);
     std::fs::write(
         fixture.root_path.join(super::super::crown::SOURCE_GATE_TRUST_FILE),

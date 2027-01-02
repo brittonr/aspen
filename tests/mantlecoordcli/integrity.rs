@@ -114,6 +114,8 @@ fn verify_mutated_lease_rejection(
         "mutated lease v2 envelope must fail closed",
     )?;
     std::fs::write(&lease_path, &orig_lease)?;
+    debug_assert_ne!(mutated_lease, orig_lease);
+    debug_assert!(lease_path.is_file());
     Ok(())
 }
 
@@ -154,7 +156,10 @@ fn verify_trailing_replay_rejection(state_root: &std::path::Path, state_str: &st
     super::assert_molten_denied(
         &["mantle-coord", "replay-list", "--state-root", state_str, "--json"],
         "trailing bytes on replay v2 envelope must fail closed",
-    )
+    )?;
+    debug_assert!(replay_trailing.ends_with(&[0x00]));
+    debug_assert!(replay_path.is_file());
+    Ok(())
 }
 
 // r[verify molten.preserves.kamacite_envelope_canonical_v2]

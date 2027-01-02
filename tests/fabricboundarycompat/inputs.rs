@@ -49,17 +49,16 @@ struct NodePlacement<'a> {
 }
 
 fn node_descriptor(placement: NodePlacement<'_>) -> molten::fabric_membership::NodeDescriptor {
-    let NodePlacement { node_id, zone } = placement;
     molten::fabric_membership::NodeDescriptor {
         schema: molten::fabric_membership::NODE_DESCRIPTOR_SCHEMA.to_string(),
-        node_id: node_id.to_string(),
-        descriptor_ref: input_ref(&format!("descriptor-{node_id}")),
+        node_id: placement.node_id.to_string(),
+        descriptor_ref: input_ref(&format!("descriptor-{}", placement.node_id)),
         compatibility_ref: compatibility_ref(),
         labels: vec![molten::fabric_membership::NodeLabel {
             key: "zone".to_string(),
-            value: zone.to_string(),
+            value: placement.zone.to_string(),
             authority: molten::fabric_membership::LabelAuthority::Authoritative,
-            evidence_ref: input_ref(&format!("descriptor-{node_id}-zone")),
+            evidence_ref: input_ref(&format!("descriptor-{}-zone", placement.node_id)),
         }],
         runtime_features: vec!["system-extension-v1".to_string()],
         capacity: molten::fabric_membership::ResourceAmount {

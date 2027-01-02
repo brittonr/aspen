@@ -61,6 +61,8 @@ pub(super) fn admitted() -> crate::failures::Result<super::super::Evidence> {
     for receipt in run.authority_receipts {
         evidence.runtime(receipt);
     }
+    debug_assert!(!steps.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 
@@ -101,6 +103,8 @@ pub(super) fn authority_denied(revoke: bool) -> crate::failures::Result<super::s
     for receipt in run.authority_receipts {
         evidence.runtime(receipt);
     }
+    debug_assert!(!evidence.checks.is_empty());
+    debug_assert!(!evidence.runtime.is_empty());
     Ok(evidence)
 }
 
@@ -186,6 +190,8 @@ fn sealed_plan<'a>(
         materialized: 0,
     };
     let capsule = capsule_store.capsule(requirements)?;
+    debug_assert!(!capsule.members.is_empty());
+    debug_assert!(!closures.is_empty());
     let request = molten_core::world_replay::PlaybackBlueprintRequest {
         supported_profile_refs: vec![recording.trace.profile.profile_ref.as_str().to_string()],
         trace: recording.trace.clone(),
@@ -219,38 +225,15 @@ fn admitted_destination(
     Ok((node, descriptor))
 }
 
-/// Sign the execution token and publish the current authority document; with
-/// `revoke` the document revokes the token issuer.
-fn published_authority(
-    root: &crate::node_state::DirectoryRoot,
-    request: &molten_core::world_replay::PlaybackBlueprintRequest,
-    revoke: bool,
-) -> crate::failures::Result<(
-    ed25519_dalek::VerifyingKey,
-    crate::capabilities_core::GrantToken,
-    ed25519_dalek::Signature,
-)> {
-    let issuer = super::runtime::fixture_key("world replay execution authority");
-    let (token, signature) = admission::execution_token(&issuer, request)?;
-    let revoked = if revoke {
-        vec![token.issuer_ref.clone()]
-    } else {
-        Vec::new()
-    };
-    admission::CurrentAuthority::publish(root, AUTHORITY_GENERATION, &revoked)?;
-    Ok((issuer.verifying_key(), token, signature))
-}
-
 fn execute(revoke: bool) -> crate::failures::Result<Run> {
     let scratch = super::super::scratch("world-replay")?;
     let source = super::fixture::NodeRoot::open(&scratch.path().join("source"), "replay-source")?;
     let recording = history::record(&source.root)?;
     let boundary = history::boundary(&recording.trace)?;
     let (mut capsule_store, request) = sealed_plan(&recording, &boundary)?;
-
     let (node, descriptor) = admitted_destination(scratch.path(), &recording)?;
-    let (issuer, token, signature) = published_authority(&node.root, &request, revoke)?;
-
+    let (issuer, token, signature) =
+        admission::published_authority(&node.root, &request, revoke, AUTHORITY_GENERATION)?;
     let receipt_root = node.root.clone();
     let store = super::runtime::commit_store(&node.root)?;
     let shared = ports::Destination::shared(node, descriptor, store);
@@ -285,12 +268,13 @@ fn execute(revoke: bool) -> crate::failures::Result<Run> {
             receipts: &mut receipts,
         },
     )?;
-    let materialized = capsule_store.materialized;
     let destination = shared.borrow();
+    debug_assert!(!recording.commits.is_empty());
+    debug_assert!(!receipts.kinds.is_empty());
     Ok(Run {
         request,
         outcome,
-        materialized,
+        materialized: capsule_store.materialized,
         restores: destination.restores,
         executed: destination.executed.clone(),
         captured: destination.captured,

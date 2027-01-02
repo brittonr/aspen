@@ -49,6 +49,8 @@ fn gc_targets(
             "chunk store removed chunks",
         )?;
     }
+    debug_assert!(manifests.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_MANIFESTS);
+    debug_assert!(chunks.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(GcTargets { manifests, chunks })
 }
 
@@ -119,6 +121,8 @@ fn gc_tombstone_value(input: GcReceiptInput<'_>) -> Option<preserves::IOValue> {
     {
         return None;
     }
+    debug_assert!(!input.is_dry_run);
+    debug_assert_eq!(input.decision, "pass");
     Some(crate::blocks::tree::wire::outcome::receipt_value(
         crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
             operation: "tombstone",
@@ -195,6 +199,8 @@ fn finish_gc(input: GcFinishInput<'_>) -> crate::failures::Result<crate::blocks:
         receipt_value: &receipt_value,
         tombstone_receipt: tombstone_receipt.as_ref(),
     })?;
+    debug_assert!(decision == "pass" || removed_manifests.is_empty());
+    debug_assert!(decision == "pass" || removed_chunks.is_empty());
     Ok(crate::blocks::ChunkGc {
         dry_run: input.is_dry_run,
         decision: decision.to_string(),
@@ -256,6 +262,8 @@ pub fn gc_with_root(
             retention_class: crate::custody::CLASS_DURABLE_VALUE,
         })?;
     }
+    debug_assert!(!requester_ref.is_empty());
+    debug_assert!(evidence_summary.is_record());
     finish_gc(GcFinishInput {
         root,
         is_dry_run: input.dry_run,

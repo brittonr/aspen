@@ -107,6 +107,8 @@ impl Commit {
         for record in &history {
             if proof.validate_record(record, &ingress.parent_ref, receipt.generation).is_ok() {
                 proof.journal_commit_ref = crate::system_extension::canonical_instance_record(record)?.record_ref;
+                debug_assert!(!proof.journal_commit_ref.is_empty());
+                debug_assert_eq!(proof.generation, receipt.generation);
                 return Ok(Some(proof));
             }
         }
@@ -175,6 +177,8 @@ impl Commit {
                 if record.manifest_ref != host.manifest().manifest_ref() {
                     return Err(super::invalid("native actor semantic journal manifest mismatch"));
                 }
+                debug_assert_eq!(record.manifest_ref, host.manifest().manifest_ref());
+                debug_assert_eq!(host.state().generation.get(), generation);
                 return self.validate_record(record, content_ref, generation);
             }
         }
@@ -246,6 +250,8 @@ impl Commit {
                 "native actor completion lacks exact original ingress, callback, state or receipt publication",
             ));
         }
+        debug_assert_eq!(record.instance_id, self.instance_id);
+        debug_assert_eq!(self.content_ref, content_ref);
         Ok(())
     }
 }

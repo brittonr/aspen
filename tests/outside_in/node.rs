@@ -93,6 +93,25 @@ pub(crate) fn prepare_receiver(harness: &mut Harness) -> StepResult<Receiver> {
             &export,
         ]),
     )?;
+    let peer_ref = written_ref(&admitted, RefPrefix("node live peer admission"))?;
+    let authority_ref = grant_receiver_authority(harness, &state_root, &artifacts)?;
+    debug_assert!(!peer_ref.is_empty());
+    debug_assert!(!authority_ref.is_empty());
+    Ok(Receiver {
+        peer_ref,
+        authority_ref,
+        state_root,
+        artifacts,
+        labels: std::collections::BTreeMap::new(),
+        listener_runs: 0,
+    })
+}
+
+fn grant_receiver_authority(
+    harness: &mut Harness,
+    state_root: &std::path::Path,
+    artifacts: &std::path::Path,
+) -> StepResult<String> {
     let grant = artifacts.join("grant.preserves");
     let granted = harness.run(
         "authority-grant",
@@ -111,14 +130,10 @@ pub(crate) fn prepare_receiver(harness: &mut Harness) -> StepResult<Receiver> {
             &grant,
         ]),
     )?;
-    Ok(Receiver {
-        peer_ref: written_ref(&admitted, RefPrefix("node live peer admission"))?,
-        authority_ref: written_ref(&granted, RefPrefix("node authority grant"))?,
-        state_root,
-        artifacts,
-        labels: std::collections::BTreeMap::new(),
-        listener_runs: 0,
-    })
+    let authority_ref = written_ref(&granted, RefPrefix("node authority grant"))?;
+    debug_assert!(grant.is_file());
+    debug_assert!(!authority_ref.is_empty());
+    Ok(authority_ref)
 }
 
 /// Build a distinct status request. The ordinal selects its payload and sequence.
@@ -146,7 +161,10 @@ pub(crate) fn build_request(harness: &mut Harness, receiver: &mut Receiver, ordi
         _ => parts.extend(arguments(&[&"--payload", &peer])),
     }
     let output = harness.run("control-request", &parts)?;
-    receiver.labels.insert(written_ref(&output, RefPrefix("node control request"))?, label.clone());
+    let request_ref = written_ref(&output, RefPrefix("node control request"))?;
+    receiver.labels.insert(request_ref.clone(), label.clone());
+    debug_assert!(path.is_file());
+    debug_assert_eq!(receiver.labels.get(&request_ref).map(String::as_str), Some(label.as_str()));
     Ok(Request {
         path,
         label,
@@ -191,6 +209,8 @@ pub(crate) fn start_listener_at(
         .lines()
         .find_map(|line| line.strip_prefix(BOUND_LINE).map(ToString::to_string))
         .ok_or_else(|| ScenarioStop::StartupFailed("listener endpoint".to_string()))?;
+    debug_assert!(ticket.is_file());
+    debug_assert!(!endpoint.is_empty());
     Ok(Listener {
         handle,
         ticket,

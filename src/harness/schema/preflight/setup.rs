@@ -41,6 +41,8 @@ pub(in super::super) fn parse_actor_executor_config(
         }
         return parse_remote_proxy_executor_config(value).map(super::super::model::ActorExecutorConfig::RemoteProxy);
     }
+    debug_assert!(value.collect_simple_record("steel-executor-v1", None).is_none());
+    debug_assert!(value.collect_simple_record("wasm-executor-v1", None).is_none());
     Err(crate::failures::Failure::invalid_harness(format!(
         "unsupported executor config for actor {actor_id}; expected <steel-executor-v1 ...>, <wasm-executor-v1 ...>, <adapter-executor-v1 ...>, or <remote-proxy-executor-v1 ...>"
     )))
@@ -74,6 +76,8 @@ fn parse_steel_executor_config(
             crate::codec::FieldLabel("Steel executor allowed hostcalls"),
         )?,
     )?;
+    debug_assert_eq!(schema, crate::codec::RUNTIME_STEEL_EXECUTOR_SCHEMA);
+    debug_assert_eq!(config.fields_iter().count(), 4);
     Ok(super::super::model::SteelExecutorConfig {
         source,
         callable,
@@ -112,6 +116,8 @@ fn parse_wasm_executor_config(
             crate::codec::FieldLabel("Wasm executor allowed hostcalls"),
         )?,
     )?;
+    debug_assert_eq!(schema, crate::codec::RUNTIME_WASM_EXECUTOR_SCHEMA);
+    debug_assert!(!module_hex.is_empty());
     Ok(super::super::model::WasmExecutorConfig {
         module_hex,
         wit,
@@ -152,6 +158,8 @@ fn parse_adapter_executor_config(
         "transcript",
         crate::codec::FieldLabel("adapter transcript"),
     )?;
+    debug_assert_eq!(schema, crate::codec::RUNTIME_ADAPTER_EXECUTOR_SCHEMA);
+    debug_assert_eq!(config.fields_iter().count(), 5);
     Ok(super::super::model::AdapterExecutorConfig {
         manifest,
         abi,
@@ -198,6 +206,8 @@ fn parse_remote_proxy_executor_config(
         "transcript",
         crate::codec::FieldLabel("remote-proxy transcript"),
     )?;
+    debug_assert_eq!(schema, crate::codec::RUNTIME_REMOTE_PROXY_EXECUTOR_SCHEMA);
+    debug_assert_eq!(config.fields_iter().count(), 6);
     Ok(super::super::model::RemoteProxyExecutorConfig {
         peer,
         endpoint,

@@ -8,6 +8,7 @@ fn value(label: &str) -> crate::system_extension::GuestCallbackValue {
 
 fn observation() -> crate::system_extension::HostedObservation {
     let reference = value("reference").value_ref;
+    assert!(!reference.is_empty());
     let invocation = crate::system_extension::CallbackInvocation {
         callback: crate::system_extension::CallbackKind::Request,
         generation: molten_core::system_extension::Generation::new(1),
@@ -29,7 +30,7 @@ fn observation() -> crate::system_extension::HostedObservation {
         resource_ref: reference,
         port_binding_refs: Vec::new(),
     };
-    crate::system_extension::HostedObservation {
+    let observed = crate::system_extension::HostedObservation {
         envelope: crate::system_extension::canonical_callback_envelope(
             &context,
             &invocation,
@@ -51,7 +52,9 @@ fn observation() -> crate::system_extension::HostedObservation {
         publications: Vec::with_capacity(super::super::publication::MAX_CALLBACK_PUBLICATIONS),
         is_publication_uncertain: false,
         is_committed: false,
-    }
+    };
+    assert!(!observed.is_committed);
+    observed
 }
 
 struct PublicationPort {
@@ -73,7 +76,9 @@ impl crate::system_extension::NativeCallbackValuePort for PublicationPort {
         value: &crate::system_extension::GuestCallbackValue,
         _: u64,
     ) -> Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure> {
-        self.calls += 1;
+        self.calls = self.calls.saturating_add(1);
+        assert!(self.calls >= 1);
+        assert!(!value.value_ref.is_empty());
         match self.mode {
             0 => Err(crate::system_extension::ValuePortFailure::new(
                 crate::system_extension::ValuePortFailureKind::RejectedBeforeAcceptance,

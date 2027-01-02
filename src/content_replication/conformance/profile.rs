@@ -24,7 +24,8 @@ pub(super) fn transport_spec(kind: TransportAdapterKind) -> crate::failures::Res
 
 pub(super) fn setup_commands(generation: u64) -> Vec<TransportCommand> {
     let protocol = protocol(generation);
-    vec![
+    debug_assert_eq!(protocol.generation, generation);
+    let commands = vec![
         TransportCommand::Register {
             operation_id: OPERATION_REF.to_string(),
             descriptor: protocol.clone(),
@@ -45,7 +46,9 @@ pub(super) fn setup_commands(generation: u64) -> Vec<TransportCommand> {
             direction: StreamDirection::Bidirectional,
             initial_credit_bytes: INFLIGHT_LIMIT,
         },
-    ]
+    ];
+    debug_assert_eq!(commands.len(), 3);
+    commands
 }
 
 pub(super) fn protocol(generation: u64) -> ProtocolDescriptor {

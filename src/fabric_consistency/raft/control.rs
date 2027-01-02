@@ -160,6 +160,8 @@ fn receipt_ref(config: &ReplicaConfig, kind: &ReplicaObservationKind) -> crate::
             crate::codec::record("lifecycle", vec![crate::codec::string(lifecycle.as_str())])
         }
     };
+    debug_assert!(!config.service_id.is_empty());
+    debug_assert!(!config.supervision_ref.is_empty());
     crate::codec::canonical_hash(&crate::codec::record("raft-control-observation-v1", vec![
         crate::codec::string(&config.service_id),
         crate::codec::u64_value(config.service_generation),

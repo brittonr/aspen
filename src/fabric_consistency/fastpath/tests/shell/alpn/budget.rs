@@ -39,6 +39,8 @@ impl crate::fabric_consistency::raft::ReplicaFrameSource for ScriptedFastPath {
 
 fn scripted_frame(label: &str) -> Frame {
     let label_ref = super::super::test_ref(label);
+    debug_assert!(!label.is_empty());
+    debug_assert!(!label_ref.is_empty());
     Frame {
         payload: super::frame_bytes(super::NODE_A),
         peer_id: super::NODE_A.to_owned(),

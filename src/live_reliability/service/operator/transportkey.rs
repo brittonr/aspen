@@ -24,6 +24,8 @@ pub fn install_transport_key(root: &crate::node_state::DirectoryRoot, secret: [u
         return Err(denied("operator transport-key installation cannot replace an installed key"));
     }
     let bytes = serde_json::to_vec(&secret).map_err(|error| denied(error.to_string()))?;
+    debug_assert_ne!(public, grant.probe_public_key);
+    debug_assert!(!bytes.is_empty());
     secrets.write_restricted(&path, &bytes, OWNER_ONLY)
 }
 

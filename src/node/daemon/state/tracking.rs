@@ -49,11 +49,20 @@ fn read_optional_node_artifact(
     name: &str,
 ) -> crate::failures::Result<Option<preserves::IOValue>> {
     let path = super::super::store::storage::fixed_node_path(name)?;
-    if root.try_exists(&path)? {
-        Ok(Some(super::super::store::storage::read_preserves(root, &path)?))
-    } else {
-        Ok(None)
-    }
+    root.try_exists(&path)?
+        .then(|| super::super::store::storage::read_preserves(root, &path))
+        .transpose()
+}
+
+fn publish_and_import_node_file(
+    root: &crate::node_state::DirectoryRoot,
+    name: &str,
+    value: &preserves::IOValue,
+) -> crate::failures::Result<()> {
+    let path = super::super::store::storage::fixed_node_path(name)?;
+    super::super::store::storage::publish_preserves(root, &path, value)?;
+    super::super::store::storage::import_artifact(root, value)?;
+    Ok(())
 }
 
 // r[impl molten.audit_f14.current_binding]
@@ -95,18 +104,15 @@ pub(in super::super) fn begin_node_run_binding(
         previous_run_ref: previous.as_ref().map(|binding| binding.run_ref.as_str()),
     })?;
     let binding = crate::kernel::parse_node_run_binding(&value)?;
-    super::super::store::storage::publish_preserves(
-        root,
-        &super::super::store::storage::fixed_node_path(CURRENT_RUN_FILE)?,
-        &value,
-    )?;
-    super::super::store::storage::import_artifact(root, &value)?;
+    publish_and_import_node_file(root, CURRENT_RUN_FILE, &value)?;
     for terminal in [CURRENT_RUN_SHUTDOWN_FILE, CURRENT_RUN_CLASSIFICATION_FILE] {
         let terminal_path = super::super::store::storage::fixed_node_path(terminal)?;
         if root.try_exists(&terminal_path)? {
             root.remove_regular_file(&terminal_path)?;
         }
     }
+    debug_assert_eq!(binding.startup_receipt_ref, startup_receipt_ref);
+    debug_assert!(!binding.run_ref.is_empty());
     Ok(binding)
 }
 
@@ -134,6 +140,8 @@ pub(in super::super) fn active_lock_run_ref(
     })?;
     let run_ref = super::super::records::fields::record_string(&fields[6], "run")?;
     super::super::records::guards::validate_ingress_ref(&run_ref, crate::codec::FieldLabel("node lock run ref"))?;
+    debug_assert_eq!(fields.fields_iter().count(), 7);
+    debug_assert!(!run_ref.is_empty());
     Ok(run_ref)
 }
 
@@ -160,6 +168,8 @@ pub(in super::super) fn read_node_run_observations(
         .as_ref()
         .map(crate::kernel::parse_node_shutdown_receipt)
         .transpose()?;
+    debug_assert_eq!(binding.startup_receipt_ref, startup_receipt_ref);
+    debug_assert!(!binding.run_ref.is_empty());
     Ok(NodeRunObservations {
         binding,
         active_run_ref,
@@ -185,13 +195,7 @@ pub(in super::super) fn write_node_run_shutdown_observation(
     input: &crate::kernel::NodeRunShutdownObservationValueInput<'_>,
 ) -> crate::failures::Result<()> {
     let value = crate::kernel::node_run_shutdown_observation_value(input)?;
-    super::super::store::storage::publish_preserves(
-        root,
-        &super::super::store::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?,
-        &value,
-    )?;
-    super::super::store::storage::import_artifact(root, &value)?;
-    Ok(())
+    publish_and_import_node_file(root, CURRENT_RUN_SHUTDOWN_FILE, &value)
 }
 
 /// Records a receipted unclean-run classification as the interrupted run's terminal observation.
@@ -200,13 +204,7 @@ pub(in super::super) fn write_node_run_classification_observation(
     root: &crate::node_state::DirectoryRoot,
     classification_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    super::super::store::storage::publish_preserves(
-        root,
-        &super::super::store::storage::fixed_node_path(CURRENT_RUN_CLASSIFICATION_FILE)?,
-        classification_value,
-    )?;
-    super::super::store::storage::import_artifact(root, classification_value)?;
-    Ok(())
+    publish_and_import_node_file(root, CURRENT_RUN_CLASSIFICATION_FILE, classification_value)
 }
 
 pub(in super::super) fn admit_current_run_shutdown_observations(

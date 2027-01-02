@@ -88,6 +88,8 @@ fn vet_missing(
             DIAGNOSTICS,
         )?;
     }
+    debug_assert_ne!(provenance.decision, "pass");
+    debug_assert!(!selection.diagnostics.is_empty());
     Ok(())
 }
 
@@ -158,6 +160,8 @@ fn install_candidate(
             "job sync target artifact {artifact_ref} differs from source"
         )));
     }
+    debug_assert_eq!(installed.artifact_ref, artifact_ref);
+    debug_assert_eq!(target.value, source.value);
     Ok(artifact_ref)
 }
 
@@ -209,6 +213,8 @@ pub fn sync_loopback(input: SyncLoopbackInput<'_>) -> super::super::Result<JobSy
         .map_err(super::super::bridge::convert::denied)?;
     let receipt_value = super::super::bridge::convert::shell(receipt)?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(JobSyncLoopback {
         receipt_ref,
         plan,

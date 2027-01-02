@@ -71,6 +71,8 @@ pub(super) fn local_recovery(
         return Err(crate::failures::Failure::invalid_harness("reopen receipt lineage mismatch"));
     }
     crate::codec::validate_content_ref(&observed.recovery_ref)?;
+    debug_assert_eq!(observed.node_id, query.participant);
+    debug_assert!(!reference.is_empty());
     let recovery = match canonical::required_string(&fields[8], "recovery source")?.as_str() {
         "local"
             if observed.request_completed
@@ -146,6 +148,8 @@ pub(super) fn terminal_health(
         return Err(crate::failures::Failure::invalid_harness("terminal health receipt mismatch"));
     }
     let observed = parse_health(&fields[5])?;
+    debug_assert!(!query.participant.is_empty());
+    debug_assert!(!query.input_ref.is_empty());
     // No observed reconciliation is synthesized just because this sample serves.
     Ok(match previous {
         crate::fabric_durability::AdapterHealth::Serving => observed,
@@ -183,5 +187,7 @@ pub(super) fn validate_owner_cohort(
             return Err(crate::failures::Failure::invalid_harness("snapshot peer lineage mismatch"));
         }
     }
+    debug_assert_eq!(process_ids.len(), records.len());
+    debug_assert_eq!(endpoint_ids.len(), records.len());
     Ok(())
 }

@@ -198,8 +198,10 @@ pub fn publish_bundle_with_root(root: &CapabilityExchangeRoot, bundle: &IoValue,
     if blob_ref != bundle_ref {
         return Err(Failure::invalid_harness("Iroh publish bundle blob ref does not match bundle ref"));
     }
+    debug_assert_eq!(blob_ref, bundle_ref);
     root.root().write(&blob_store_path(&bundle_ref)?, &bytes)?;
     let ticket = format!("iroh-local:{bundle_ref}");
+    debug_assert!(ticket.ends_with(&bundle_ref));
     let verify_ref = canonical_hash(&verify_receipt)?;
     let receipt_value = receipt_value(&ReceiptValueInput {
         operation: "publish",
@@ -249,6 +251,7 @@ pub fn fetch_bundle_with_root(input: &FetchBundleInput<'_, CapabilityExchangeRoo
             "Iroh fetched blob content hashes to {bundle_ref}, expected advertised bundle {advertised_ref}"
         )));
     }
+    debug_assert_eq!(bundle_ref, advertised_ref);
     let verify_receipt = crate::testbed::repro_verify_receipt_value(&bundle)?;
     if let Some(out) = input.out {
         write_explicit_bundle_output(out, &bundle)?;
@@ -258,6 +261,7 @@ pub fn fetch_bundle_with_root(input: &FetchBundleInput<'_, CapabilityExchangeRoo
         crate::journal::import_artifact(ledger_root, &verify_receipt)?;
     }
     let verify_ref = canonical_hash(&verify_receipt)?;
+    debug_assert!(!verify_ref.is_empty());
     let receipt_value = receipt_value(&ReceiptValueInput {
         operation: "fetch",
         decision: "pass",

@@ -111,6 +111,8 @@ pub fn canonical_receipt(receipt: &ExecutionReceipt) -> crate::failures::Result<
     if receipt.non_claims != expected {
         return Err(crate::failures::Failure::invalid_harness("content-replication receipt non-claims are incomplete"));
     }
+    debug_assert_eq!(receipt.non_claims, expected);
+    debug_assert!(!receipt.plan_ref.is_empty());
     canonical(
         "receipt",
         record("content-replication-receipt-v1", vec![
@@ -249,5 +251,7 @@ fn validate_status(status: &Status) -> crate::failures::Result<()> {
             return Err(crate::failures::Failure::invalid_harness("content-replication status has invalid references"));
         }
     }
+    debug_assert!(status.generation > 0 && status.placement_epoch > 0);
+    debug_assert!(status.verified_replicas <= status.desired_replicas);
     Ok(())
 }

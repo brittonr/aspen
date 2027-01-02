@@ -151,6 +151,8 @@ fn flow_imports(
         },
     )
     .expect("authority import");
+    debug_assert_eq!(ticket_import.decision, "pass");
+    debug_assert_eq!(authority_import.decision, "pass");
     FlowImports {
         receipt_values: vec![ticket_import.receipt_value, authority_import.receipt_value],
         authority_import_ref: authority_import.grant_ref,
@@ -168,6 +170,8 @@ fn flow_seed() -> FlowSeed {
     let admission = flow_admission(&receiver, &ticket, &policy_refs);
     let authority_value = flow_authority_value(&policy_refs, &operations);
     let imports = flow_imports(&staging, &ticket, &admission, &authority_value, &operations);
+    debug_assert!(!ticket.ticket_ref.is_empty());
+    debug_assert!(!imports.authority_import_ref.is_empty());
     FlowSeed {
         bundle_sender,
         operations,

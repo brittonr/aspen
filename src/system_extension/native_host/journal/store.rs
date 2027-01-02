@@ -114,6 +114,8 @@ impl NativeHostJournal for Durable {
                 durability: crate::fabric_durability::DurabilityLevel::MachineLoss,
             })
             .map_err(|error| Error::Storage(error.to_string()))?;
+        debug_assert!(!canonical.record_ref.is_empty());
+        debug_assert!(!canonical.bytes.is_empty());
         Ok(canonical)
     }
 
@@ -163,6 +165,8 @@ pub fn decode_instance_record(bytes: &[u8]) -> crate::failures::Result<GuestInst
     if schema != NATIVE_INSTANCE_STATE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness("native instance schema mismatch"));
     }
+    debug_assert_eq!(schema, NATIVE_INSTANCE_STATE_SCHEMA);
+    debug_assert!(decoded.value.is_record());
     Ok(GuestInstanceRecord {
         schema,
         instance_id: crate::codec::required_string_field(&fields[1], "native instance id")?,

@@ -39,6 +39,8 @@ pub(in super::super) fn live_workflow_bundle_gate_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let gate_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.bundle_ref.is_empty());
+    debug_assert!(!input.recomputed_verify_receipt_ref.is_empty());
     Ok(crate::codec::record("node-control-live-workflow-bundle-gate-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -95,6 +97,8 @@ pub(in super::super) fn live_workflow_bundle_apply_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let apply_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.bundle_ref.is_empty());
+    debug_assert!(!input.mode.is_empty());
     Ok(crate::codec::record("node-control-live-workflow-bundle-apply-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

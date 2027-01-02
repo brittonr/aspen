@@ -68,6 +68,8 @@ pub async fn receive_record(
     let (record, verification) = verified.ok_or_else(|| {
         crate::failures::Failure::invalid_harness("federation transport completed without verified record")
     })?;
+    debug_assert_eq!(record.purpose, input.verification.purpose);
+    debug_assert!(!verification.outcome_ref.is_empty());
     Ok(VerifiedRecord {
         record,
         verification,

@@ -34,6 +34,8 @@ impl RecordedSessionStore {
             }
             write.commit().map_err(recorded_error)?;
         }
+        debug_assert!(!identity.node_id.is_empty());
+        debug_assert!(!identity.identity_ref.is_empty());
         Ok(Self {
             database,
             receiver: identity.node_id,
@@ -86,25 +88,15 @@ impl RecordedSessionStore {
                 .map(|observation| string(&observation.observation_ref))
                 .into_iter()
                 .collect();
-            let session_ref = canonical_hash(&record("remote-recorded-session-binding-v1", vec![
-                string(&sender.node_id),
-                string(&self.receiver),
-                string(topic),
-                u64_value(generation),
-                string(&sender.identity_ref),
-                string(&self.receiver_identity),
-            ]))?;
-            let mut data = RecordedSessionData {
-                sender: sender.node_id,
-                receiver: self.receiver.clone(),
-                topic: topic.to_owned(),
+            let mut data = build_open_session_data(
+                sender,
+                OpenSessionTarget {
+                    receiver: &self.receiver,
+                    receiver_identity: &self.receiver_identity,
+                    topic,
+                },
                 generation,
-                session_ref,
-                sender_identity: sender.identity_ref,
-                receiver_identity: self.receiver_identity.clone(),
-                closed: false,
-                observations: Vec::new(),
-            };
+            )?;
             result = append_recorded(
                 &mut data,
                 "open",
@@ -115,6 +107,8 @@ impl RecordedSessionStore {
             table.insert(key.as_str(), encode_recorded(&data)?.as_slice()).map_err(recorded_error)?;
         }
         write.commit().map_err(recorded_error)?;
+        debug_assert!(!result.session_ref.is_empty());
+        debug_assert!(result.generation >= 1);
         Ok(result)
     }
 
@@ -202,6 +196,8 @@ impl RecordedSessionStore {
                 "receiver peer mismatch".to_owned(),
             );
         }
+        debug_assert_eq!(envelope.to_peer, self.receiver);
+        debug_assert!(!envelope.envelope_ref.is_empty());
         self.transition(RecordedTransitionInput {
             sender: &envelope.from_peer,
             topic: &envelope.topic,
@@ -287,6 +283,8 @@ impl RecordedSessionStore {
             table.insert(key.as_str(), bytes.as_slice()).map_err(recorded_error)?;
         }
         write.commit().map_err(recorded_error)?;
+        debug_assert_eq!(result.generation, generation);
+        debug_assert!(!result.observation_ref.is_empty());
         Ok(RecordedSessionOutcome::Committed(result))
     }
 }

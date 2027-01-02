@@ -66,20 +66,19 @@ fn execute(operation: Operation) -> Result<bool> {
             root,
             revision,
             provider_program,
-        } => campaign::run(&root, &revision, provider_program.as_deref())?,
+        } => campaign::run(&root, &revision, provider_program.as_deref()).map(|()| true),
         Operation::Provision {
             root,
             revision,
             provider_program,
-        } => provision::run(&root, &revision, provider_program.as_deref())?,
-        Operation::Advance { root, generation } => session::advance(&root, generation)?,
-        Operation::Check { root } => return session::check(&root),
-        Operation::Abandon { root } => session::abandon(&root)?,
-        Operation::ResolveOrphan { root } => session::resolve(&root)?,
-        Operation::IndexServe { root } => index::serve(&root)?,
-        Operation::IndexInitialize { root } => index::initialize(&root.join("index"))?,
+        } => provision::run(&root, &revision, provider_program.as_deref()).map(|()| true),
+        Operation::Advance { root, generation } => session::advance(&root, generation).map(|()| true),
+        Operation::Check { root } => session::check(&root),
+        Operation::Abandon { root } => session::abandon(&root).map(|()| true),
+        Operation::ResolveOrphan { root } => session::resolve(&root).map(|()| true),
+        Operation::IndexServe { root } => index::serve(&root).map(|()| true),
+        Operation::IndexInitialize { root } => index::initialize(&root.join("index")).map(|()| true),
     }
-    Ok(true)
 }
 
 fn main() -> std::process::ExitCode {

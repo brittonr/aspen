@@ -30,6 +30,8 @@ pub fn verify_run_directory(run_directory: &std::path::Path) -> crate::failures:
         }
     }
     let receipt = run_verification_value(&index_ref, &assessment)?;
+    debug_assert!(!index_ref.is_empty());
+    debug_assert_eq!(receipt.decision, assessment.decision);
     Ok(RunDirectoryVerification {
         decision: receipt.decision.clone(),
         index_ref,
@@ -63,6 +65,8 @@ pub(super) fn validate_execution_input(input: &ExecutionInput) -> crate::failure
             "cluster harness state root and output directory must be isolated",
         ));
     }
+    debug_assert!(input.child_timeout_ms > 0);
+    debug_assert_ne!(input.state_root, input.output_directory);
     Ok(())
 }
 
@@ -213,32 +217,9 @@ pub(super) fn execute_child(
             });
         }
     };
-    let mut deadline =
-        crate::fabric_time::SupervisionDeadline::after(std::time::Duration::from_millis(input.child_timeout_ms))?;
-    let mut is_timed_out = false;
-    let mut is_orphaned = false;
-    let mut process_error = None;
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) => {}
-            Err(error) => {
-                process_error = Some(format!("child status failed: {error}"));
-                if child.kill().is_err() {
-                    is_orphaned = true;
-                }
-                break;
-            }
-        }
-        if deadline.is_expired()? {
-            is_timed_out = true;
-            if child.kill().is_err() {
-                is_orphaned = true;
-            }
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(CHILD_POLL_INTERVAL_MS));
-    }
+    let (is_timed_out, is_orphaned, process_error) = wait_for_child_exit(&mut child, input.child_timeout_ms)?;
+    debug_assert!(!phase.is_empty());
+    debug_assert!(input.child_timeout_ms > 0);
     match child.wait_with_output() {
         Ok(output) => {
             let is_process_status_ok = process_error.is_none();
@@ -263,6 +244,27 @@ pub(super) fn execute_child(
             orphaned: true,
             succeeded: false,
         }),
+    }
+}
+
+fn wait_for_child_exit(
+    child: &mut std::process::Child,
+    child_timeout_ms: u64,
+) -> crate::failures::Result<(bool, bool, Option<String>)> {
+    let mut deadline =
+        crate::fabric_time::SupervisionDeadline::after(std::time::Duration::from_millis(child_timeout_ms))?;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return Ok((false, false, None)),
+            Ok(None) => {}
+            Err(error) => {
+                return Ok((false, child.kill().is_err(), Some(format!("child status failed: {error}"))));
+            }
+        }
+        if deadline.is_expired()? {
+            return Ok((true, child.kill().is_err(), None));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(CHILD_POLL_INTERVAL_MS));
     }
 }
 

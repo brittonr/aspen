@@ -99,6 +99,8 @@ pub fn verify(input: Input<'_>) -> crate::failures::Result<Verified> {
     if current::read(input.root, input.health_path)? != before {
         return Err(denied("node generation changed during probe"));
     }
+    debug_assert!(state.ready);
+    debug_assert_eq!(before.source_binding_ref, input.source_binding_ref);
     Ok(Verified {
         schema: "molten.experimental-readiness.v1",
         node_id: input.node_id.into(),
@@ -134,6 +136,8 @@ fn validate_descriptor(grant: &super::authority::VerifiedGrant, input: &Input<'_
     {
         return Err(denied("endpoint descriptor substitutes signed workload"));
     }
+    debug_assert_eq!(descriptor.node_id, input.node_id);
+    debug_assert_eq!(descriptor.endpoint, grant.endpoint());
     Ok(())
 }
 

@@ -53,6 +53,8 @@ pub fn export_control_live_workflow_bundle_ack(
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     diagnostics.shrink_to_fit();
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckExport {
         receiver_decision: ack.receiver_decision.clone(),
         ack,
@@ -87,6 +89,8 @@ pub fn import_control_live_workflow_bundle_ack(
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::super::store::storage::import_artifact(&state_root, &receipt_value)?;
     diagnostics.shrink_to_fit();
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAckImport {
         ack_ref: ack.ack_ref.clone(),
         bundle_ref: ack.bundle_ref.clone(),
@@ -133,6 +137,8 @@ fn live_workflow_bundle_ack_export_diagnostics(
             ));
         }
     }
+    debug_assert!(!reconcile.receipt_ref.is_empty());
+    debug_assert!(input.ingress_receipt_value.is_some() || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -164,7 +170,41 @@ fn validate_live_workflow_bundle_ack_import_input(
             crate::codec::FieldLabel("node control live workflow bundle ack import expected request ref"),
         )?;
     }
+    debug_assert!(input.expected_bundle_ref.is_none_or(|r| !r.is_empty()));
+    debug_assert!(input.expected_request_ref.is_none_or(|r| !r.is_empty()));
     Ok(())
+}
+
+fn note_ack_expected_refs(
+    input: &super::super::vocabulary::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
+    ack: &super::super::vocabulary::artifacts::ControlLiveWorkflowBundleAck,
+    diagnostics: &mut Vec<String>,
+) {
+    let initial_len = diagnostics.len();
+    debug_assert!(!ack.bundle_ref.is_empty());
+    if let Some(expected) = input.expected_bundle_ref
+        && ack.bundle_ref != expected
+    {
+        diagnostics.push(format!(
+            "node control live workflow bundle ack import bundle {} does not match expected {}",
+            ack.bundle_ref, expected
+        ));
+    }
+    for (label, observed, expected) in [
+        ("envelope", ack.envelope_ref.as_deref(), input.expected_envelope_ref),
+        ("operation", ack.operation_ref.as_deref(), input.expected_operation_ref),
+        ("request", ack.request_ref.as_deref(), input.expected_request_ref),
+    ] {
+        if let Some(expected) = expected
+            && observed != Some(expected)
+        {
+            diagnostics.push(format!(
+                "node control live workflow bundle ack import {label} {} does not match expected {expected}",
+                observed.unwrap_or("none")
+            ));
+        }
+    }
+    debug_assert!(diagnostics.len() >= initial_len);
 }
 
 fn live_workflow_bundle_ack_import_diagnostics(
@@ -202,41 +242,9 @@ fn live_workflow_bundle_ack_import_diagnostics(
             ));
         }
     }
-    if let Some(expected) = input.expected_bundle_ref
-        && ack.bundle_ref != expected
-    {
-        diagnostics.push(format!(
-            "node control live workflow bundle ack import bundle {} does not match expected {}",
-            ack.bundle_ref, expected
-        ));
-    }
-    if let Some(expected) = input.expected_envelope_ref
-        && ack.envelope_ref.as_deref() != Some(expected)
-    {
-        diagnostics.push(format!(
-            "node control live workflow bundle ack import envelope {} does not match expected {}",
-            ack.envelope_ref.as_deref().unwrap_or("none"),
-            expected
-        ));
-    }
-    if let Some(expected) = input.expected_operation_ref
-        && ack.operation_ref.as_deref() != Some(expected)
-    {
-        diagnostics.push(format!(
-            "node control live workflow bundle ack import operation {} does not match expected {}",
-            ack.operation_ref.as_deref().unwrap_or("none"),
-            expected
-        ));
-    }
-    if let Some(expected) = input.expected_request_ref
-        && ack.request_ref.as_deref() != Some(expected)
-    {
-        diagnostics.push(format!(
-            "node control live workflow bundle ack import request {} does not match expected {}",
-            ack.request_ref.as_deref().unwrap_or("none"),
-            expected
-        ));
-    }
+    note_ack_expected_refs(input, ack, &mut diagnostics);
+    debug_assert!(!ack.ack_ref.is_empty());
+    debug_assert!(ack.ingress_receipt_value.is_some() || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 

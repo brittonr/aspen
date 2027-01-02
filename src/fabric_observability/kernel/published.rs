@@ -100,6 +100,8 @@ impl<'a> EbpfEndpointReader<'a> {
         .map_err(EbpfEndpointFailure::Admission)?;
         let endpoint_ref =
             canonical_ebpf_window_ref(&window).map_err(|_| EbpfEndpointFailure::Admission(EbpfIssue::Canonical))?;
+        debug_assert!(self.closed);
+        debug_assert!(!endpoint_ref.is_empty());
         Ok(EbpfEndpointReadback {
             window,
             endpoint_ref,

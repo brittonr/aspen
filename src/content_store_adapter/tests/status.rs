@@ -93,6 +93,8 @@ fn live_transport_identity(
     let key_record = namespace.read(&key_path, crate::node_state::MAX_NODE_SECRET_BYTES).expect("transport key record");
     let material = crate::fabric_crypto_identity::transport_endpoint_material(&key_record, &backend_ref)
         .expect("transport endpoint material");
+    debug_assert!(!backend_ref.is_empty());
+    debug_assert!(!material.endpoint_id.is_empty());
     (namespace, backend_ref, material)
 }
 

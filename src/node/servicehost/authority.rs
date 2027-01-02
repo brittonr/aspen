@@ -102,6 +102,8 @@ impl<C: crate::world_witness::WallClock> crate::node_service_hosting::AuthorityP
             ))?),
             crate::codec::string(verified_digest),
         ]);
+        debug_assert!(!request_ref.is_empty());
+        debug_assert!(value.is_record());
         crate::codec::canonical_hash(&value)
     }
 }

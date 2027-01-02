@@ -38,6 +38,8 @@ pub(in super::super) fn gc_admissions(seed: GcSeed<'_>) -> Result<GcAdmissions> 
         remote_clearance_refs: vec![clearance.clearance_ref.clone()],
         is_reference_index_complete: true,
     };
+    debug_assert!(!policy.admission_ref.is_empty());
+    debug_assert!(!clearance.clearance_ref.is_empty());
     Ok(GcAdmissions {
         policy,
         authority,
@@ -101,6 +103,8 @@ pub(in super::super) fn gc_flow(
     let verify = crate::custody::verify_candidate_bundle(crate::custody::CandidateBundleVerifyInput {
         bundle_dir: input.bundle_dir,
     })?;
+    debug_assert!(!plan.plan_ref.is_empty());
+    debug_assert!(!verify.verify_ref.is_empty());
     Ok(GcFlow {
         plan,
         apply,
@@ -138,6 +142,8 @@ pub(in super::super) fn import_gc_values(root: &Path, admissions: &GcAdmissions,
             "retention dogfood ledger imports",
         )?;
     }
+    debug_assert_eq!(refs.len(), 14);
+    debug_assert!(refs.len() <= MAX_OPERATOR_REFS);
     Ok(refs)
 }
 
@@ -188,6 +194,8 @@ pub(in super::super) fn gc_artifact_refs(
         response_ref.to_string(),
     ];
     refs.extend(ledger_import_refs);
+    debug_assert!(refs.len() >= 15);
+    debug_assert!(!response_ref.is_empty());
     refs
 }
 
@@ -210,6 +218,8 @@ pub(in super::super) fn finish_gc_run(input: GcFinishInput) -> GcRun {
         profile,
         verify,
     } = flow;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(!plan.plan_ref.is_empty());
     GcRun {
         object_ref,
         plan_ref: plan.plan_ref,

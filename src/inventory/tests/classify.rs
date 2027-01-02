@@ -49,11 +49,13 @@ fn divergence_value() -> IoValue {
 fn seed_values(refs: &ReplayRefs<'_>) -> Values {
     let verify = verify_value(refs);
     let verify_ref = canonical_hash(&verify);
+    debug_assert!(!verify_ref.is_empty());
     let rollup = crate::playback::rollup_replay_receipts(&[crate::playback::ReplayRollupInput {
         expected_ref: Some(verify_ref.clone()),
         value: verify.clone(),
     }])
     .expect("replay rollup");
+    debug_assert!(!rollup.rollup_ref.is_empty());
     let index = crate::playback::index_replay_evidence(&[
         crate::playback::ReplayIndexInput {
             expected_ref: Some(verify_ref),

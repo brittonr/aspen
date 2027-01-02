@@ -30,6 +30,8 @@ fn successor(
     if !(1..=super::payload::GENERATIONS).contains(&generation) {
         return Err("pilot supports exactly generations 1 through 3".into());
     }
+    debug_assert!(generation >= 1);
+    debug_assert!(generation <= super::payload::GENERATIONS);
     Ok(molten_core::world_head::TipClaim {
         branch_id: branch()?,
         branch_class: molten_core::world_head::TipBranchClass::Local,

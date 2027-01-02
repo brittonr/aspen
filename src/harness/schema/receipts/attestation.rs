@@ -23,6 +23,8 @@ pub fn run_receipt_value(
         .as_ref()
         .map(|preflights| crate::codec::canonical_hash(&preflights.value))
         .transpose()?;
+    debug_assert_eq!(step_results.len(), report.observations.len());
+    debug_assert!(!report.report_ref.is_empty());
     Ok(crate::codec::record("harness-run-receipt-v1", vec![
         crate::codec::string(crate::codec::HARNESS_RUN_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -95,6 +97,8 @@ pub fn validate_harness_run_receipt(
     ] {
         super::super::vetting::clearance::require_executor_preflight_check(&checks, expected)?;
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_RUN_RECEIPT_SCHEMA);
+    debug_assert!(checks.len() >= 7);
     Ok(())
 }
 
@@ -132,6 +136,8 @@ pub fn deterministic_multipeer_receipt_value(
             matches!(actor.kind, super::super::model::ActorKind::RemoteProxy | super::super::model::ActorKind::Adapter)
         })
         .count() as u64;
+    debug_assert!(!peer_events.is_empty());
+    debug_assert!(!schedule_ref.is_empty());
     Ok(crate::codec::record("deterministic-multipeer-receipt-v1", vec![
         crate::codec::string(crate::codec::HARNESS_DETERMINISTIC_MULTIPEER_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -208,6 +214,8 @@ pub fn validate_deterministic_multipeer_receipt(
     ] {
         super::super::vetting::clearance::require_executor_preflight_check(&checks, expected)?;
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_DETERMINISTIC_MULTIPEER_RECEIPT_SCHEMA);
+    debug_assert!(checks.len() >= 6);
     Ok(())
 }
 

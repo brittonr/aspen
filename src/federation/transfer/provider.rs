@@ -92,6 +92,8 @@ pub async fn prepare_fetch(
             payload: &payload,
             ..input.signing
         })?;
+    debug_assert!(manifest.total_len <= input.maximum_bytes);
+    debug_assert_eq!(signed.purpose, molten_core::federation::RecordPurpose::Response);
     Ok(PreparedResponse {
         signed,
         client: input.response_client,
@@ -133,6 +135,8 @@ fn requested_object(
         return Err(invalid("fetch sequence is outside canonical protocol bounds"));
     }
     let object_ref = fields[1].as_string().ok_or_else(|| invalid("missing fetch object ref"))?;
+    debug_assert_eq!(fields[0].as_string().as_deref(), Some(session_ref));
+    debug_assert!(sequence_value < molten_core::dag_sync::MAX_DAG_STEPS);
     Ok(object_ref.to_string())
 }
 fn invalid(message: &str) -> crate::failures::Failure {

@@ -36,7 +36,7 @@ fn request(grant: &crate::wasm_component::ImportGrant) -> Vec<u8> {
         evidence_refs: Vec::new(),
     })
     .expect("effect request");
-    crate::wasm_component::encode_host_request(crate::wasm_component::HostRequestInput {
+    let encoded = crate::wasm_component::encode_host_request(crate::wasm_component::HostRequestInput {
         generation: 1,
         incarnation: 0,
         sequence: 0,
@@ -44,7 +44,10 @@ fn request(grant: &crate::wasm_component::ImportGrant) -> Vec<u8> {
         effect: &effect,
         payload: &payload,
     })
-    .expect("canonical host request")
+    .expect("canonical host request");
+    debug_assert!(!encoded.is_empty());
+    debug_assert_eq!(grant.import, crate::wasm_component::HOST_REQUEST_IMPORT);
+    encoded
 }
 
 #[test]

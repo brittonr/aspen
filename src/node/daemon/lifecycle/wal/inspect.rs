@@ -36,6 +36,8 @@ pub(super) fn list_wal_intent_entries(
             None,
         ));
     }
+    debug_assert!(entries.len() <= super::super::super::vocabulary::settings::MAX_WAL_INTENT_RECORDS);
+    debug_assert!(entries.windows(2).all(|pair| pair[0].name <= pair[1].name));
     Ok(Some((wal_scope, entries)))
 }
 
@@ -68,6 +70,8 @@ pub(super) fn apply_wal_intent_entry(
             failed_record_id: Some(intent.intent_id),
         });
     }
+    debug_assert_eq!(intent.startup_receipt_ref, expected_startup_ref);
+    debug_assert!(!intent_ref.is_empty());
     outcome.evidence_refs.push(intent_ref.clone());
     match intent.state {
         super::WalIntentState::CommittedLocal => outcome.reconciled_intent_refs.push(intent_ref),
@@ -110,6 +114,8 @@ pub(super) fn verify_optional_redb_wal(
     let _database = redb::Database::builder()
         .create_with_backend(backend)
         .map_err(|err| corrupt(format!("Redb WAL store corrupt or truncated: {err}"), Some("wal.redb".to_owned())))?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(bytes.len() as u64 <= crate::node_state::MAX_NODE_STATE_FILE_BYTES);
     Ok(())
 }
 
@@ -164,6 +170,8 @@ fn parse_wal_intent_fields(
     };
     let stored_checksum = super::super::super::records::fields::record_string(&fields[7], "checksum")?;
     validate_intent_invariants(&intent)?;
+    debug_assert_eq!(fields.fields_iter().count(), WAL_INTENT_FIELD_COUNT);
+    debug_assert!(!intent_ref.is_empty());
     Ok((intent, stored_checksum, intent_ref))
 }
 
@@ -187,6 +195,8 @@ pub(super) fn validate_intent_invariants(intent: &super::WalIntentRecord) -> cra
             crate::codec::FieldLabel("WAL intent completion receipt"),
         )?;
     }
+    debug_assert!(!intent.intent_id.trim().is_empty());
+    debug_assert!(!intent.startup_receipt_ref.is_empty());
     match (intent.domain.is_local_reconcilable(), intent.state, intent.completion_receipt_ref.is_some()) {
         (true, super::WalIntentState::CommittedLocal, false)
         | (false, super::WalIntentState::PreEffectPending, false)

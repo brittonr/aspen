@@ -16,6 +16,8 @@ impl<C: TimerClockAdapter> Bridge<C> {
             return Err(invalid("actor delivery clock does not match admitted time profile"));
         }
         let timers = timers::Scheduler::new(clock, time_profile.clone());
+        debug_assert_eq!(time_profile.profile_ref, manifest.time_profile_ref);
+        debug_assert!(!time_admission_ref.is_empty());
         Ok(Self {
             local,
             manifest,
@@ -59,12 +61,15 @@ impl<C: TimerClockAdapter> Bridge<C> {
             crate::codec::string(identify_dispatch_request(request)),
             commit.map_or_else(|| crate::codec::record("none", vec![]), |commit| commit.binding_value()),
         ]);
+        let input_ref = crate::codec::canonical_hash(&input)?;
+        debug_assert!(!state_ref.is_empty());
+        debug_assert!(!input_ref.is_empty());
         Ok(crate::node_service_hosting::OperationRequest {
             operation: format!("actor-delivery-{}", request.operation.kind()),
             subject: request.queue_id.clone(),
             logical_tick: request.logical_tick,
             state_ref,
-            input_ref: crate::codec::canonical_hash(&input)?,
+            input_ref,
         })
     }
 
@@ -124,6 +129,8 @@ impl<C: TimerClockAdapter> Bridge<C> {
         if !is_payload_match || !is_context_match {
             return Err(invalid("retained counter delivery differs from the exact queued request"));
         }
+        debug_assert_eq!(key, item_ref);
+        debug_assert_eq!(item.content_ref, *content_ref);
         Ok(true)
     }
 

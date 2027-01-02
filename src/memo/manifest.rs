@@ -84,8 +84,11 @@ pub fn rkyv_source_digest(source_ref: &str, canonical_source: &IoValue) -> Resul
 pub fn rkyv_derived_archive_manifest(input: &RkyvDerivedArchiveManifestInput) -> Result<RkyvDerivedArchiveManifest> {
     validate_rkyv_manifest_input(input)?;
     let value = rkyv_derived_archive_manifest_value(input)?;
+    let manifest_ref = canonical_hash(&value)?;
+    debug_assert!(!manifest_ref.is_empty());
+    debug_assert!(!input.source_digests.is_empty());
     Ok(RkyvDerivedArchiveManifest {
-        manifest_ref: canonical_hash(&value)?,
+        manifest_ref,
         cache_purpose: input.cache_purpose.clone(),
         artifact_kind: input.artifact_kind.clone(),
         profile_version: input.profile_version.clone(),

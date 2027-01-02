@@ -43,6 +43,8 @@ pub fn handoff_replica_keep(input: KeepHandoffInput<'_>) -> crate::failures::Res
         action: input.action,
         evidence: &evidence,
     })?;
+    debug_assert!(!report.record_ref.is_empty());
+    debug_assert!(evidence.evidence_refs.binary_search(&report.record_ref).is_ok());
     Ok(KeepHandoff {
         report,
         plan,

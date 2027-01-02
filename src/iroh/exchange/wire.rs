@@ -55,7 +55,7 @@ pub(super) fn parse_check_names(value: &Value<IoValue>) -> Result<Vec<String>> {
     let values = record[0]
         .collect_sequence()
         .ok_or_else(|| Failure::invalid_harness("expected sequence for checks"))?;
-    values
+    let names = values
         .iter()
         .map(|value| {
             let value = value_to_iovalue(value);
@@ -69,7 +69,10 @@ pub(super) fn parse_check_names(value: &Value<IoValue>) -> Result<Vec<String>> {
             }
             Ok(name)
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    debug_assert!(value.is_record());
+    debug_assert_eq!(names.len(), values.len());
+    Ok(names)
 }
 
 pub(super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
@@ -109,6 +112,8 @@ pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
     if let Some(verify_ref) = input.verify_ref {
         refs.push(record("artifact-ref", vec![string("verify-receipt"), string(verify_ref)]));
     }
+    debug_assert!(!input.bundle_ref.is_empty());
+    debug_assert_eq!(refs.len(), if input.verify_ref.is_some() { 2 } else { 1 });
     record("iroh-repro-exchange-receipt-v1", vec![
         string(REPRO_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),

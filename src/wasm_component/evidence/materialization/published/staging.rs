@@ -52,6 +52,8 @@ pub(super) fn with_private_stage<T>(
     restore_owner_access(&directory)
         .and_then(|()| directory.remove_open_dir_all())
         .map_err(|_| super::Denial::new("private materialization staging cleanup failed"))?;
+    debug_assert!(!leaf.is_empty());
+    debug_assert!(!leaf.contains('/'));
     result
 }
 
@@ -74,6 +76,8 @@ fn restore_owner_access(stage: &cap_std::fs::Dir) -> std::io::Result<()> {
             pending.push(directory.open_dir_nofollow(&name)?);
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(restored <= MAX_PRIVATE_STAGE_DIRECTORIES);
     Ok(())
 }
 
@@ -84,6 +88,8 @@ pub(super) fn create_member(root: &cap_std::fs::Dir, relative: &str) -> super::R
         if parts.peek().is_none() {
             let mut options = cap_std::fs::OpenOptions::new();
             options.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
+            debug_assert!(!part.is_empty());
+            debug_assert!(!relative.is_empty());
             return parent
                 .open_with(part, &options)
                 .map_err(|_| super::Denial::new("private staging member exists or cannot be created"));

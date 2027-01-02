@@ -7,6 +7,8 @@ fn public(byte: u8) -> String {
 
 fn node(index: u8) -> super::NodeInput {
     let id = format!("node-{index}");
+    debug_assert!(!id.is_empty());
+    debug_assert!(index > 0);
     super::NodeInput {
         node_id: id.clone(),
         grant_id: format!("grant-{index}"),
@@ -57,6 +59,8 @@ fn node(index: u8) -> super::NodeInput {
 fn input() -> super::Input {
     let nodes = vec![node(1), node(2), node(3)];
     let workload = workload(&nodes);
+    debug_assert_eq!(nodes.len(), 3);
+    debug_assert_eq!(workload.endpoints.len(), nodes.len());
     super::Input {
         run_id: "recipe-test".into(),
         group: group(),

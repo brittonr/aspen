@@ -55,6 +55,8 @@ fn build_hegel_turns(
         });
         prev_root = next_root;
     }
+    debug_assert_eq!(turns.len() as u64, turn_count);
+    debug_assert!(!prev_root.is_empty());
     turns
 }
 
@@ -72,6 +74,8 @@ fn build_hegel_capsule(
     let turns = build_hegel_turns(tc, spec.turn_count, &start_root);
     let mut start_entries = std::collections::BTreeMap::new();
     start_entries.insert("counter".to_string(), b"0".to_vec());
+    debug_assert_eq!(turns.len() as u64, spec.turn_count);
+    debug_assert!(!start_entries.is_empty());
     molten_core::fabric_observability::FlightCapsule {
         schema: molten_core::fabric_observability::FLIGHT_CAPSULE_SCHEMA.to_string(),
         capsule_id: "cap-hegel-1".to_string(),

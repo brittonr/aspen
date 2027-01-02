@@ -62,6 +62,8 @@ impl State {
             result,
         });
         self.value = result;
+        debug_assert!(self.completed.len() <= MAX_COMPLETED_REQUESTS);
+        debug_assert!(result > 0);
         Ok(result)
     }
 }
@@ -111,6 +113,8 @@ pub fn invoke(
     let materialized = state.materialize()?;
     let checkpoint = (envelope.invocation.callback == crate::system_extension::CallbackKind::Checkpoint)
         .then(|| materialized.clone());
+    debug_assert_eq!(state.actor_key_ref, envelope.context.service_id);
+    debug_assert!(!materialized.value_ref.is_empty());
     Ok(crate::system_extension::MaterializedCallbackOutcome {
         outputs,
         effects: Vec::new(),
@@ -139,6 +143,8 @@ pub fn run_stdio() -> crate::failures::Result<()> {
             maximum_items: 64,
         })?;
     let result = crate::system_extension::encode_callback_outcome(&invoke(&envelope)?)?;
+    debug_assert!(bytes.len() as u64 <= MAX_CALLBACK_BYTES);
+    debug_assert!(!result.is_empty());
     let mut output = std::io::stdout().lock();
     output.write_all(&result).map_err(crate::failures::Failure::from)?;
     output.flush().map_err(crate::failures::Failure::from)

@@ -75,10 +75,13 @@ fn group() -> Group {
 fn start_plan(group: &Group, bindings: Vec<String>) -> crate::fabric_consistency::raft::ReplicaStartPlan {
     let state = crate::fabric_consistency::raft::tests::started_state(group, LEADER);
     let timer_ref = state.active_election_timer_ref.clone();
-    let voters = state.membership.voter_count().expect("an admitted static voter count");
-    let production_admission_ref = crate::fabric_consistency::raft::production_admission_decision_for(voters)
-        .expect("production decision")
-        .receipt_ref;
+    let production_admission_ref = crate::fabric_consistency::raft::production_admission_decision_for(
+        state.membership.voter_count().expect("an admitted static voter count"),
+    )
+    .expect("production decision")
+    .receipt_ref;
+    debug_assert!(!timer_ref.is_empty());
+    debug_assert!(!production_admission_ref.is_empty());
     crate::fabric_consistency::raft::ReplicaStartPlan {
         state,
         service_id: group.service_id.clone(),
@@ -94,29 +97,6 @@ fn start_plan(group: &Group, bindings: Vec<String>) -> crate::fabric_consistency
         port_binding_refs: bindings,
         production_admitted: false,
         production_admission_ref,
-    }
-}
-
-fn identity(
-    plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
-) -> crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
-    let profile = &plan.state.profile;
-    crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
-        service_id: plan.service_id.clone(),
-        service_generation: profile.service_generation,
-        group_binding_ref: profile.group_binding_ref.clone(),
-        application_manifest_ref: plan.application_manifest_ref.clone(),
-        protocol_ref: profile.protocol_ref.clone(),
-        durable_log_ref: profile.durable_log_ref.clone(),
-        snapshot_store_ref: profile.snapshot_store_ref.clone(),
-        timer_profile_ref: profile.timer_profile_ref.clone(),
-        entropy_profile_ref: profile.entropy_profile_ref.clone(),
-        membership_ref: plan.state.membership.membership_ref.clone(),
-        placement_ref: profile.placement_ref.clone(),
-        fencing_ref: profile.fencing_ref.clone(),
-        supervision_ref: profile.supervision_ref.clone(),
-        resource_profile_ref: profile.resource_profile_ref.clone(),
-        fabric_binding_refs: plan.port_binding_refs.clone(),
     }
 }
 
@@ -154,7 +134,7 @@ impl ReplicaSet {
             application: ports::Quiet,
             control: ports::Quiet,
         };
-        let ports = Ports::new(identity(&plan), adapters).expect("bound port bundle");
+        let ports = Ports::new(ports::identity(&plan), adapters).expect("bound port bundle");
         let (_events, inbox) = tokio::sync::mpsc::channel(INBOX_CAPACITY);
         let followers = plan
             .state
@@ -170,6 +150,7 @@ impl ReplicaSet {
         let _election = cluster.leader.handle_event(Event::ElectionTimeout { timer_ref }).await;
         cluster.route().await;
         assert_eq!(cluster.leader.state().role, crate::fabric_consistency::raft::ReplicaRole::Leader);
+        debug_assert!(!cluster.followers.is_empty());
         cluster
     }
 

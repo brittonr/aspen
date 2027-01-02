@@ -21,6 +21,8 @@ fn receiver_manifest_input(
     let artifact_ref = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
     let local_policy = super::setup::profiles::local_policy(&artifact_ref, super::setup::profiles::SignerRef(&signer))?;
     let proofset = super::setup::profiles::proofset(&artifact_ref, super::setup::profiles::HolderRef(&signer))?;
+    debug_assert!(!signer.is_empty());
+    debug_assert!(!artifact_ref.is_empty());
     super::setup::admission::manifest_input(
         &local_policy,
         &proofset,

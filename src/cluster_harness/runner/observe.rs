@@ -31,6 +31,8 @@ pub(super) fn collect_ticket_paths(
             paths.push_item(next);
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(paths.item_count() <= MAX_TICKET_FILES);
     Ok(())
 }
 
@@ -69,9 +71,9 @@ pub(super) fn write_prepared_artifacts(
 
 pub(super) fn append_log_entries(
     output_directory: &std::path::Path,
-    mut entries: Vec<molten_core::cluster_harness::RunArtifactIndexEntry>,
+    mut entries: Vec<IndexEntry>,
     plan: &crate::cluster::Plan,
-) -> crate::failures::Result<Vec<molten_core::cluster_harness::RunArtifactIndexEntry>> {
+) -> crate::failures::Result<Vec<IndexEntry>> {
     for phase in ["init", "start", "workflow", "status", "stop"] {
         for node in &plan.nodes {
             if let Some(entry) = read_log_entry(output_directory, phase, node)? {
@@ -87,14 +89,14 @@ fn read_log_entry(
     output_directory: &std::path::Path,
     phase: &str,
     node: &crate::cluster::NodePlan,
-) -> crate::failures::Result<Option<molten_core::cluster_harness::RunArtifactIndexEntry>> {
+) -> crate::failures::Result<Option<IndexEntry>> {
     let relative_path = format!("logs/{phase}-{}.log", node.path_component);
     let path = output_directory.join(&relative_path);
     if !path.exists() {
         return Ok(None);
     }
     let text = std::fs::read_to_string(path).map_err(crate::failures::Failure::from)?;
-    Ok(Some(molten_core::cluster_harness::RunArtifactIndexEntry {
+    Ok(Some(IndexEntry {
         relative_path,
         artifact_kind: DIAGNOSTIC_LOG_KIND.to_string(),
         expected_ref: content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text),
@@ -120,25 +122,24 @@ pub(super) fn child_log_ref(
     Ok(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text))
 }
 
-pub(super) fn render_run_index(entries: &[molten_core::cluster_harness::RunArtifactIndexEntry]) -> String {
-    let mut output = String::from(RUN_INDEX_HEADER);
-    output.push('\n');
-    for entry in entries {
-        output.push_str(&entry.relative_path);
-        output.push('\t');
-        output.push_str(&entry.artifact_kind);
-        output.push('\t');
-        output.push_str(&entry.expected_ref);
-        output.push('\t');
-        output.push_str(&entry.format);
-        output.push('\n');
+pub(super) fn render_run_index(entries: &[IndexEntry]) -> String {
+    let mut output = format!("{RUN_INDEX_HEADER}\n");
+    for e in entries {
+        output.extend([
+            e.relative_path.as_str(),
+            "\t",
+            &e.artifact_kind,
+            "\t",
+            &e.expected_ref,
+            "\t",
+            &e.format,
+            "\n",
+        ]);
     }
     output
 }
 
-pub(crate) fn parse_run_index(
-    source: &str,
-) -> crate::failures::Result<Vec<molten_core::cluster_harness::RunArtifactIndexEntry>> {
+pub(crate) fn parse_run_index(source: &str) -> crate::failures::Result<Vec<IndexEntry>> {
     if source.len() > MAX_RUN_INDEX_BYTES {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster run index exceeds {MAX_RUN_INDEX_BYTES} bytes"
@@ -158,13 +159,12 @@ pub(crate) fn parse_run_index(
             crate::bounded::push(&mut entries, entry, MAX_RUN_INDEX_ENTRIES, "cluster run index entry")?;
         }
     }
+    debug_assert_eq!(header, RUN_INDEX_HEADER);
+    debug_assert!(entries.len() <= MAX_RUN_INDEX_ENTRIES);
     Ok(entries)
 }
 
-fn parse_run_index_entry(
-    line_index: usize,
-    line: &str,
-) -> crate::failures::Result<molten_core::cluster_harness::RunArtifactIndexEntry> {
+fn parse_run_index_entry(line_index: usize, line: &str) -> crate::failures::Result<IndexEntry> {
     let fields = line.split('\t').collect::<Vec<_>>();
     if fields.len() != RUN_INDEX_FIELD_COUNT {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -172,7 +172,7 @@ fn parse_run_index_entry(
             line_index.saturating_add(RUN_INDEX_ENTRY_LINE_OFFSET)
         )));
     }
-    Ok(molten_core::cluster_harness::RunArtifactIndexEntry {
+    Ok(IndexEntry {
         relative_path: fields[0].to_string(),
         artifact_kind: fields[1].to_string(),
         expected_ref: fields[RUN_INDEX_REF_FIELD].to_string(),
@@ -182,7 +182,7 @@ fn parse_run_index_entry(
 
 pub(super) fn assess_indexed_run_directory(
     run_directory: &std::path::Path,
-    entries: &[molten_core::cluster_harness::RunArtifactIndexEntry],
+    entries: &[IndexEntry],
 ) -> molten_core::cluster_harness::RunDirectoryAssessment {
     let mut observations =
         entries.iter().map(|entry| observe_indexed_artifact(run_directory, entry)).collect::<Vec<_>>();
@@ -232,6 +232,8 @@ pub(super) fn observe_preserves_artifact(path: &std::path::Path, entry: &IndexEn
         .ok()
         .flatten()
         .is_none_or(|decision| decision == molten_core::cluster_harness::RUN_DIRECTORY_PASS);
+    debug_assert!(!actual_kind.is_empty());
+    debug_assert!(!entry.relative_path.is_empty());
     ArtifactObservation {
         relative_path: entry.relative_path.clone(),
         artifact_kind: actual_kind,
@@ -243,19 +245,16 @@ pub(super) fn observe_preserves_artifact(path: &std::path::Path, entry: &IndexEn
 }
 
 pub(super) fn observe_text_artifact(path: &std::path::Path, entry: &IndexEntry) -> ArtifactObservation {
-    if !is_regular_file_without_symlink(path) {
+    let Some(text) = is_regular_file_without_symlink(path).then(|| std::fs::read_to_string(path).ok()).flatten() else {
         return missing_observation(entry);
-    }
-    match std::fs::read_to_string(path) {
-        Ok(text) => ArtifactObservation {
-            relative_path: entry.relative_path.clone(),
-            artifact_kind: entry.artifact_kind.clone(),
-            observed_ref: Some(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text)),
-            format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
-            canonical: true,
-            pass_eligible: true,
-        },
-        Err(_) => missing_observation(entry),
+    };
+    ArtifactObservation {
+        relative_path: entry.relative_path.clone(),
+        artifact_kind: entry.artifact_kind.clone(),
+        observed_ref: Some(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text)),
+        format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
+        canonical: true,
+        pass_eligible: true,
     }
 }
 
@@ -271,11 +270,12 @@ pub(super) fn missing_observation(entry: &IndexEntry) -> ArtifactObservation {
 }
 
 pub(super) fn observe_unexpected_artifact(run_directory: &std::path::Path, relative_path: &str) -> ArtifactObservation {
+    debug_assert!(!relative_path.is_empty());
     let path = run_directory.join(relative_path);
     if relative_path.ends_with(".preserves")
         && let Ok(value) = read_preserves_path(&path)
     {
-        return molten_core::cluster_harness::RunArtifactObservation {
+        return ArtifactObservation {
             relative_path: relative_path.to_string(),
             artifact_kind: crate::journal::artifact_kind(&value).to_string(),
             observed_ref: crate::codec::canonical_hash(&value).ok(),
@@ -285,10 +285,12 @@ pub(super) fn observe_unexpected_artifact(run_directory: &std::path::Path, relat
         };
     }
     let text = std::fs::read_to_string(path).unwrap_or_default();
-    molten_core::cluster_harness::RunArtifactObservation {
+    let observed_ref = content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text);
+    debug_assert!(!observed_ref.is_empty());
+    ArtifactObservation {
         relative_path: relative_path.to_string(),
         artifact_kind: "unexpected".to_string(),
-        observed_ref: Some(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text)),
+        observed_ref: Some(observed_ref),
         format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
         canonical: true,
         pass_eligible: false,

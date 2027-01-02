@@ -38,6 +38,7 @@ fn setup_dual_generation_fixture() -> DualGenSetup {
     let wire_b = super::seal_v2_for_fixture(&fixture, gen_b_path, hash_b, &operator_key).expect("seal B");
     let gen_a_v2_file = super::super::generation_keyed_trust_v2_filename(hash_a);
     let gen_b_v2_file = super::super::generation_keyed_trust_v2_filename(hash_b);
+    assert_ne!(hash_a, hash_b);
     assert_ne!(gen_a_v2_file, gen_b_v2_file);
     std::fs::write(fixture.root_path.join(molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE), &wire_b)
         .expect("write primary v2");
@@ -99,7 +100,8 @@ fn assert_explicit_legacy_rollback_gate(
     )
     .expect_err("legacy JSON must fail closed when legacy rollback is disabled");
     let legacy_keys = setup.fixture.legacy_trusted_pubkeys();
-    super::super::admit_root_v2_with_generation_fallback(
+    assert!(!legacy_keys.is_empty());
+    let admitted = super::super::admit_root_v2_with_generation_fallback(
         root,
         &super::super::V2FallbackContext {
             current_bin_hash: Some(setup.hash_a),
@@ -110,6 +112,7 @@ fn assert_explicit_legacy_rollback_gate(
         fs_a,
     )
     .expect("legacy JSON admits only when explicitly gated for $PREV_GEN rollback");
+    assert!(!admitted.binding_ref.is_empty());
 }
 
 #[test]

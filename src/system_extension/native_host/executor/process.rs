@@ -27,6 +27,8 @@ where
                 "native executor manifest snapshot differs from executable or callback context".to_string(),
             ));
         }
+        debug_assert_eq!(template.request.profile_ref, port.profile().profile.descriptor.profile_ref);
+        debug_assert_eq!(template.admitted.manifest_ref(), template.context.manifest_ref);
         Ok(Self {
             port,
             journal,
@@ -105,6 +107,8 @@ where
         }
         let request = self.execution_request(&operation_ref, &envelope)?;
         let resolved = self.resolved_context(&envelope);
+        debug_assert!(!operation_ref.is_empty());
+        debug_assert!(!envelope.envelope_ref.is_empty());
         let execution = self.port.execute(&request, &resolved, Some(&self.cancellation));
         match execution {
             Ok(receipt) => self.accept_execution_receipt(&operation_ref, &envelope, receipt),
@@ -147,6 +151,8 @@ where
         let next = commit_guest_operation_intent(&self.template.host_profile, &current, operation)
             .map_err(|issues| CallbackFailure::Admission(format!("value publication intent denied: {issues:?}")))?;
         self.replace_instance(next)?;
+        debug_assert!(!operation_ref.is_empty());
+        debug_assert!(!value.value_ref.is_empty());
         let publication = self
             .values
             .lock()
@@ -270,8 +276,12 @@ where
         let mut authority = self.template.authority.clone();
         authority.operation_ref = operation_ref.to_string();
         authority.generation = active_generation;
-        admit_request(self.port.profile(), &request, &authority, self.template.resources, active_generation)
-            .map_err(|error| CallbackFailure::Admission(error.to_string()))
+        let admitted =
+            admit_request(self.port.profile(), &request, &authority, self.template.resources, active_generation)
+                .map_err(|error| CallbackFailure::Admission(error.to_string()))?;
+        debug_assert!(!operation_ref.is_empty());
+        debug_assert!(active_generation >= 1);
+        Ok(admitted)
     }
 
     fn resolved_context(&self, envelope: &CanonicalCallbackEnvelope) -> ResolvedContext {

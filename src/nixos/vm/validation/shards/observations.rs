@@ -58,6 +58,8 @@ pub(in super::super) fn observe_nodes(
         });
     }
     reused_observation_diagnostics(&observations, diagnostics)?;
+    debug_assert_eq!(observations.len(), nodes.len());
+    debug_assert!(receipts.len() <= receipt_values.len());
     Ok(observations)
 }
 
@@ -87,6 +89,8 @@ pub(in super::super) fn node_identity_diagnostics(
         .and_then(|value| crate::kernel::parse_node_startup_receipt(value).ok());
     let is_bound = startup.is_some_and(|startup| startup.identity_receipt_ref == *identity_ref);
     push_if_named(diagnostics, !is_bound, "vm-shard-node-identity-startup-mismatch", NodeName(name))?;
+    debug_assert!(!name.is_empty());
+    debug_assert!(!identity_ref.is_empty());
     Ok(identity.node_id)
 }
 
@@ -139,6 +143,8 @@ pub(in super::super) fn node_startup_diagnostics(
             push_if_named(diagnostics, is_mismatched, "vm-shard-node-health-startup-mismatch", NodeName(name))?;
         }
     }
+    debug_assert!(!name.is_empty());
+    debug_assert!(!node.startup_ref.is_empty());
     Ok(())
 }
 
@@ -168,6 +174,8 @@ pub(in super::super) fn node_control_diagnostics(
             push_diagnostic(diagnostics, format!("vm-shard-node-{kind}-startup-mismatch:{}", node.node))?;
         }
     }
+    debug_assert!(!node.control_loop_ref.is_empty());
+    debug_assert!(!node.heartbeat_ref.is_empty());
     Ok(())
 }
 
@@ -200,6 +208,8 @@ pub(in super::super) fn reused_observation_diagnostics(
             }
         }
     }
+    debug_assert!(names.len() <= observations.len());
+    debug_assert!(node_ids.len() <= observations.len());
     Ok(())
 }
 

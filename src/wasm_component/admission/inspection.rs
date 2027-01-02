@@ -37,6 +37,8 @@ pub(crate) fn verify_artifact_facts(bytes: &[u8], expected: &super::ArtifactFact
             "component table count differs from admitted materialization facts",
         ));
     }
+    debug_assert_eq!(observed.memory, expected.memory);
+    debug_assert_eq!(observed.instances, expected.instances);
     Ok(())
 }
 
@@ -92,6 +94,8 @@ fn inspect_resources(bytes: &[u8]) -> super::super::model::Result<ObservedResour
             other => drop(other),
         }
     }
+    debug_assert_eq!(observed.memory.maximum, Some(observed.memory.initial));
+    debug_assert_eq!(observed.table.maximum, Some(observed.table.initial));
     Ok(observed)
 }
 
@@ -128,6 +132,8 @@ fn observe_memory(memory: wasmparser::MemoryType, observed: &mut ObservedResourc
         current: observed.memories,
         delta: 1,
     })?;
+    debug_assert_eq!(observed.memory.maximum, Some(observed.memory.initial));
+    debug_assert!(observed.memories > 0);
     Ok(())
 }
 

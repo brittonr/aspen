@@ -158,9 +158,12 @@ fn callback_envelope(callback: crate::system_extension::CallbackKind) -> Vec<u8>
         payload: Some(payload),
         state: Some(state),
     };
-    crate::system_extension::canonical_callback_envelope(&context, &invocation, &inputs)
+    let bytes = crate::system_extension::canonical_callback_envelope(&context, &invocation, &inputs)
         .expect("canonical product envelope")
-        .bytes
+        .bytes;
+    debug_assert!(!bytes.is_empty());
+    debug_assert_eq!(invocation.sequence, 1);
+    bytes
 }
 
 #[test]

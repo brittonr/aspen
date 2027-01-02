@@ -66,6 +66,8 @@ pub(in super::super) fn redacted_report_for_profile(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!manifest_ref.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(ProfiledTransformOutput {
         report_value: redacted_report_value,
         manifest_ref,
@@ -128,6 +130,8 @@ pub(in super::super) fn transform_sensitive_record(
         state.encrypted_refs.push(encrypted.encrypted_ref);
         return Ok(value.clone());
     }
+    debug_assert_ne!(location.label, "encrypted-ref");
+    debug_assert_ne!(location.label, "encrypted-ref-v1");
     match state.profile {
         super::super::model::ReproExportProfile::DenySensitive => {
             Err(crate::failures::Failure::invalid_harness(format!(
@@ -172,6 +176,8 @@ fn redaction_marker_for_value(
         marker_ref: Some(marker.marker_ref),
         encrypted_ref: None,
     });
+    debug_assert!(!state.marker_refs.is_empty());
+    debug_assert!(!state.marker_entries.is_empty());
     Ok(marker_value)
 }
 
@@ -205,6 +211,8 @@ fn encrypted_ref_for_value(
         marker_ref: None,
         encrypted_ref: Some(encrypted.encrypted_ref),
     });
+    debug_assert!(!state.encrypted_refs.is_empty());
+    debug_assert!(!state.marker_entries.is_empty());
     Ok(encrypted_value)
 }
 

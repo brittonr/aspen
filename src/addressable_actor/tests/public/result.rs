@@ -8,7 +8,7 @@ fn wake() -> Outcome {
     let key = key();
     let initial = initial_state(&profile, &key);
     let request = request(&initial, "wake", INITIAL_TICK, EntityOperation::Wake { reason: message_wake() });
-    apply_request(
+    let outcome = apply_request(
         &mut MemoryCommitPort::new(CommitMode::Apply),
         &mut MemoryEffectPort::succeeding(2),
         &mut MemoryStatusPort::default(),
@@ -21,7 +21,10 @@ fn wake() -> Outcome {
             requested_engine_epoch: ENGINE_EPOCH,
         },
     )
-    .expect("wake")
+    .expect("wake");
+    debug_assert!(!outcome.receipt.receipt_ref.is_empty());
+    debug_assert_eq!(outcome.effect_observations.len(), 2);
+    outcome
 }
 
 fn completion() -> Outcome {
@@ -38,15 +41,19 @@ fn completion() -> Outcome {
     });
     let mut commits = MemoryCommitPort::new(CommitMode::Apply);
     commits.head = Some(published.clone());
-    apply_request(&mut commits, &mut MemoryEffectPort::succeeding(1), &mut MemoryStatusPort::default(), &Request {
-        profile: &profile,
-        actor_key: &key,
-        host_binding: &host_binding(&profile, &running),
-        expected: expected(&published),
-        request: &request,
-        requested_engine_epoch: ENGINE_EPOCH,
-    })
-    .expect("complete actual actor transition")
+    let outcome =
+        apply_request(&mut commits, &mut MemoryEffectPort::succeeding(1), &mut MemoryStatusPort::default(), &Request {
+            profile: &profile,
+            actor_key: &key,
+            host_binding: &host_binding(&profile, &running),
+            expected: expected(&published),
+            request: &request,
+            requested_engine_epoch: ENGINE_EPOCH,
+        })
+        .expect("complete actual actor transition");
+    debug_assert!(!outcome.receipt.receipt_ref.is_empty());
+    debug_assert_eq!(outcome.effect_observations.len(), 1);
+    outcome
 }
 
 // r[verify molten.addressable_actor.public_result]
@@ -149,6 +156,28 @@ fn refused_acknowledgement_cannot_become_semantic_success_on_metadata_replay() {
     assert_eq!(public_outcome(&observed), PublicOutcome::Unknown);
 }
 
+fn acknowledgement_call(
+    token: molten_core::coordination_delivery::DispatchToken,
+) -> molten_core::coordination_delivery::DispatchCall {
+    molten_core::coordination_delivery::DispatchCall {
+        schema: molten_core::coordination_delivery::DELIVERY_REQUEST_SCHEMA.to_string(),
+        queue_id: token.queue_id.clone(),
+        operation_id: "original-acknowledgement".to_string(),
+        actor_id: token.consumer_id.clone(),
+        service_generation: 1,
+        consistency_epoch: 1,
+        engine_epoch: ENGINE_EPOCH,
+        time_profile_ref: reference("time"),
+        logical_tick: INITIAL_TICK,
+        currentness: molten_core::coordination_delivery::DispatchCurrentness::Linearizable,
+        authority_refs: vec![reference("authority")],
+        policy_refs: vec![token.policy_ref.clone()],
+        resource_refs: vec![reference("resource")],
+        evidence_refs: vec![reference("event"), reference("commit"), reference("semantic-state")],
+        operation: molten_core::coordination_delivery::DispatchOperation::Acknowledge { token },
+    }
+}
+
 fn completion_with_acknowledgement(refused: bool) -> (Outcome, crate::addressable_actor::store::completion::Evidence) {
     use molten_core::coordination_delivery::*;
 
@@ -178,23 +207,7 @@ fn completion_with_acknowledgement(refused: bool) -> (Outcome, crate::addressabl
         semantic_event_ref: reference("event"),
         semantic_commit_ref: reference("commit"),
     };
-    let acknowledgement = DispatchCall {
-        schema: DELIVERY_REQUEST_SCHEMA.to_string(),
-        queue_id: token.queue_id.clone(),
-        operation_id: "original-acknowledgement".to_string(),
-        actor_id: token.consumer_id.clone(),
-        service_generation: 1,
-        consistency_epoch: 1,
-        engine_epoch: ENGINE_EPOCH,
-        time_profile_ref: reference("time"),
-        logical_tick: INITIAL_TICK,
-        currentness: DispatchCurrentness::Linearizable,
-        authority_refs: vec![reference("authority")],
-        policy_refs: vec![token.policy_ref.clone()],
-        resource_refs: vec![reference("resource")],
-        evidence_refs: vec![reference("event"), reference("commit"), reference("semantic-state")],
-        operation: DispatchOperation::Acknowledge { token },
-    };
+    let acknowledgement = acknowledgement_call(token);
     let published = PublishedState::from_state(running.clone());
     let mut commits = MemoryCommitPort::new(CommitMode::Apply);
     commits.head = Some(published.clone());
@@ -210,6 +223,8 @@ fn completion_with_acknowledgement(refused: bool) -> (Outcome, crate::addressabl
         requested_engine_epoch: ENGINE_EPOCH,
     })
     .expect("actor completion with actual shell admission outcome");
+    debug_assert!(!outcome.receipt.receipt_ref.is_empty());
+    debug_assert_eq!(outcome.receipt.status == ServiceStatus::EffectAdmissionDenied, refused);
     let evidence = crate::addressable_actor::store::completion::Evidence {
         ingress_ref: reference("ingress"),
         actor_key_ref: running.actor_key_ref,

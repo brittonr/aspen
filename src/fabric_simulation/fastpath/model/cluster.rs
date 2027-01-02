@@ -68,6 +68,8 @@ impl FastPathWorld {
         let catalog = super::super::model::membership::EntryCatalog::new(
             workload.iter().map(|operation| operation.command_content_ref.clone()),
         );
+        debug_assert_eq!(ids.len(), voters);
+        debug_assert_eq!(states.len(), voters);
         Ok(Self {
             recovery_quorums: molten_fastpath_core::acceleration::recover::RecoveryQuorums {
                 replicas: ids.into_iter().collect(),

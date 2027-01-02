@@ -55,6 +55,8 @@ impl PooledTransferDriver {
             .iter()
             .map(|rule| (rule.content_ref.clone(), rule.manifest_ref.clone()))
             .collect();
+        debug_assert!(config.max_blob_bytes > 0);
+        debug_assert!(config.max_blob_bytes <= crate::blocks::DEFAULT_MAX_BLOB_BYTES);
         Ok(Self {
             runtime: config.runtime,
             client_endpoint: config.client_endpoint,
@@ -132,32 +134,21 @@ impl PooledTransferDriver {
         if let Some(hold) = self.reconciliation.get_hold(target) {
             return Ok(TransferOutcome::Uncertain(hold.evidence_ref.clone()));
         }
-
         let pending = self.allocate_pending_submission(&action.content_ref)?;
-
         #[cfg(test)]
         let active_fault = self.next_fault.take();
         #[cfg(not(test))]
         let active_fault: Option<()> = None;
-
-        // Pre-dial admission checks execute BEFORE opening a stream (`SubmissionProgress::PreSubmit`).
-        let is_pre_dial_denied = {
-            #[cfg(test)]
-            {
-                matches!(active_fault, Some(PooledTransferFault::PreDialAdmissionDenied))
-            }
-            #[cfg(not(test))]
-            {
-                false
-            }
-        };
+        #[cfg(test)]
+        let is_pre_dial_denied = matches!(active_fault, Some(PooledTransferFault::PreDialAdmissionDenied));
+        #[cfg(not(test))]
+        let is_pre_dial_denied = false;
         if is_pre_dial_denied
             || !self.peers.contains_key(source_peer_id)
             || !self.peers.contains_key(&action.target_peer)
         {
             return self.finish_pre_effect_denial(action, source_peer_id, pending);
         }
-
         let source_addr = self.peers[source_peer_id].endpoint_addr.clone();
         let target_store = std::sync::Arc::clone(&self.peers[&action.target_peer].store);
         let submitted = molten_core::fabric_transport::PendingFrameSubmission {
@@ -165,7 +156,8 @@ impl PooledTransferDriver {
             ..pending
         };
         self.wire_transfer_attempts = self.wire_transfer_attempts.saturating_add(1);
-
+        debug_assert!(!manifest_ref.is_empty());
+        debug_assert!(self.wire_transfer_attempts > 0);
         let fetch_result = crate::content_store_adapter::fetch_and_commit_durable_blob(
             crate::content_store_adapter::DurableBlobFetchInput {
                 client: &self.client_endpoint,
@@ -178,7 +170,6 @@ impl PooledTransferDriver {
             },
         )
         .await;
-
         let terminal_input = assemble_outcome_input(action, submitted, fetch_result, active_fault);
         self.finalize_transfer(action, source_peer_id, manifest_ref, terminal_input)
     }
@@ -205,6 +196,8 @@ impl PooledTransferDriver {
             classification: classification.clone(),
             evidence_ref: evidence_ref.clone(),
         });
+        debug_assert!(!evidence_ref.is_empty());
+        debug_assert!(!self.records.is_empty());
         match classification.delivery_outcome {
             molten_core::fabric_transport::DeliveryOutcome::Delivered if classification.is_durable_repair_verified => {
                 let commit_ref = terminal_input
@@ -282,6 +275,8 @@ impl PooledTransferDriver {
             classification,
             evidence_ref: evidence_ref.clone(),
         });
+        debug_assert!(!evidence_ref.is_empty());
+        debug_assert!(!self.records.is_empty());
         Ok(TransferOutcome::Unavailable(evidence_ref))
     }
 }

@@ -96,6 +96,8 @@ impl MantleFixture {
         std::fs::write(&pins_file, serde_json::to_vec_pretty(&pins).expect("serialize pins")).expect("write pins");
 
         let signing_key = ed25519_dalek::SigningKey::from_bytes(&[0x42; 32]);
+        debug_assert_eq!(bundles_json.len(), FIXTURE_BUNDLES.len());
+        debug_assert!(pins_file.is_file());
         Self {
             _workspace: workspace,
             root_path,

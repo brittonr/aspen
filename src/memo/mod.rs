@@ -13,6 +13,7 @@ pub use self::spec::models::*;
 pub use self::spec::status::*;
 pub use self::spec::types::*;
 pub use self::vault::evict::*;
+pub use self::vault::helpers::*;
 pub use self::vault::inspect::*;
 pub use self::vault::lookup::*;
 pub use self::vault::store::*;

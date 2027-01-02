@@ -84,6 +84,8 @@ impl EngineAdapter {
         }
         let facts = configuration::facts(request);
         let service = self.epoch_service();
+        debug_assert_eq!(self.profile_ref, super::super::profile::r#ref(request.profile));
+        debug_assert!(!facts.artifact_identity.is_empty());
         hardened_wasmtime_shell::ComponentInvocation::prepare(&self.inner, hardened_wasmtime_shell::PrepareOptions {
             artifact: hardened_wasmtime_shell::Artifact {
                 bytes: request.source.component_bytes(),
@@ -165,6 +167,8 @@ fn finish(
         fuel_remaining: Some(observation.fuel_remaining),
         parent_refs: parents,
     })?);
+    debug_assert!(!receipts.is_empty());
+    debug_assert_eq!(observation.class, hardened_wasmtime_runtime::outcomes::Class::Completed);
     Ok(super::shell::ExecutionOutcome {
         decision: super::super::evidence::receipt::Decision::Pass,
         output: Some(output),
@@ -224,6 +228,8 @@ fn observation_denial(observation: &hardened_wasmtime_shell::InvocationOutcome) 
             | hardened_wasmtime_runtime::outcomes::Class::Completed => super::super::model::DenialClass::ComponentTrap,
         }
     };
+    debug_assert!(!class.as_str().is_empty());
+    debug_assert!(super::super::model::DenialClass::parse(class.as_str()).is_some());
     super::super::model::Denial::classified(
         class,
         format!("component {:?} denied as {}: {:?}", observation.phase, class.as_str(), observation.class),

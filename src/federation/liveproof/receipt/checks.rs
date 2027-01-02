@@ -36,6 +36,8 @@ pub(super) fn dag_ref(value: &preserves::IOValue) -> crate::failures::Result<Str
     if canonical.value != *value {
         return Err(invalid("detached DAG receipt has missing, issues, or noncanonical fields"));
     }
+    debug_assert_eq!(canonical.value, *value);
+    debug_assert!(!canonical.record_ref.is_empty());
     Ok(canonical.record_ref)
 }
 pub(super) fn content(fields: &[preserves::Value<preserves::IOValue>]) -> crate::failures::Result<()> {
@@ -58,6 +60,8 @@ pub(super) fn content(fields: &[preserves::Value<preserves::IOValue>]) -> crate:
     {
         return Err(invalid("detached content completion does not bind the signed manifest and verified byte length"));
     }
+    debug_assert!(fields.len() > 6);
+    debug_assert!(!manifest.manifest_ref.is_empty());
     Ok(())
 }
 pub(super) fn gates(
@@ -87,6 +91,8 @@ pub(super) fn gates(
             return Err(invalid("local admission gate does not match exact imported session, generation and head"));
         }
     }
+    debug_assert_eq!(gates.len(), expected.len());
+    debug_assert!(imported.len() >= 4);
     Ok(())
 }
 pub(super) fn transport(fields: &[preserves::Value<preserves::IOValue>]) -> crate::failures::Result<()> {
@@ -127,6 +133,8 @@ pub(super) fn transport(fields: &[preserves::Value<preserves::IOValue>]) -> crat
     {
         return Err(invalid("invalid actual role process identity"));
     }
+    debug_assert_eq!(frames.len(), 4);
+    debug_assert!(fields.len() > 8);
     Ok(())
 }
 pub(super) fn supervision(
@@ -181,6 +189,8 @@ pub(super) fn supervision(
     if is_completion_binding_mismatch || is_completion_output_mismatch {
         return Err(invalid("supervised callback, binding, generation or DAG completion chain mismatch"));
     }
+    debug_assert_eq!(values.len(), 7);
+    debug_assert!(!binding_ref.is_empty());
     Ok(())
 }
 pub(super) fn correlate(
@@ -233,6 +243,8 @@ pub(super) fn correlate(
     }) {
         return Err(invalid("imported artifact absent from signed inventory"));
     }
+    debug_assert_eq!(crate::codec::content_ref_from_bytes(&bytes), artifact_ref);
+    debug_assert!(!request_ref.is_empty());
     Ok(())
 }
 

@@ -65,6 +65,8 @@ pub(super) fn attempt(
             proposal_order_preserved: spec.promise_mode != "reorder",
         }]
     };
+    debug_assert!(first < end);
+    debug_assert!(end <= REPLICAS);
     molten::fabric_consistency::fastpath::StableViewAttempt {
         operation,
         original_operation,

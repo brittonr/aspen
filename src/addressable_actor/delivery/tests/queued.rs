@@ -48,6 +48,8 @@ impl Queue {
                 consistency_epoch: 1,
             },
         ));
+        debug_assert_eq!(queue.bridge.policy.ready_max_items, 2);
+        debug_assert!(!queue.bridge.manifest.policy_ref.is_empty());
         queue
     }
 
@@ -72,6 +74,8 @@ impl Queue {
         )
         .expect("reopened clock");
         let bridge = Bridge::new(local, manifest, policy, time_profile, clock).expect("reopened delivery bridge");
+        debug_assert!(!bridge.manifest.policy_ref.is_empty());
+        debug_assert!(!bridge.time_profile.profile_ref.is_empty());
         Self {
             _temporary,
             storage,

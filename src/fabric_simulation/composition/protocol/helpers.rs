@@ -37,6 +37,8 @@ pub(in super::super) fn reference_invariants() -> Vec<SimulationInvariant> {
             invariant_id: "completion-requires-current-lease".to_string(),
         },
     ]);
+    debug_assert!(invariants.len() > REQUIRED_UNIVERSAL_INVARIANTS.len());
+    debug_assert_eq!(invariants.len(), REQUIRED_UNIVERSAL_INVARIANTS.len().saturating_add(6));
     invariants
 }
 

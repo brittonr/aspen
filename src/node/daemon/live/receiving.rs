@@ -45,6 +45,8 @@ pub(in super::super) fn try_receive_admitted_live_ingress_event(
         return Ok(None);
     };
     let delivered_from = format!("iroh:{}", message.delivered_from);
+    debug_assert!(delivered_from.starts_with("iroh:"));
+    debug_assert!(!target.topic.is_empty());
     match receive_control_live_ingress_bytes_with_root(state_root, IncomingLiveBytes {
         topic: target.topic,
         receiver_node: target.receiver_node,
@@ -138,6 +140,8 @@ fn authenticate_live_ingress_bytes(
             diagnostics.join("; ")
         )));
     }
+    debug_assert!(diagnostics.is_empty());
+    debug_assert_eq!(envelope.to_node, incoming.receiver_node);
     Ok((value, envelope))
 }
 
@@ -190,6 +194,8 @@ fn persist_and_deliver_live_ingress(
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!transport_receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::transits::ControlLiveIngressReceive {
         envelope_ref: envelope.envelope_ref,
         transport_receipt_ref,

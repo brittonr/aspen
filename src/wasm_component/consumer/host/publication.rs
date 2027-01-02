@@ -61,6 +61,7 @@ impl<V: NativeCallbackValuePort> NativeCallbackValuePort for RecordingValuePort<
             });
             index
         };
+        debug_assert!(index < self.recording.maximum_publications);
         let published = self.inner.publish(value, maximum);
         // Even a poisoned readback must retain the original post-acceptance
         // result. snapshot() still reports the poison and fences the consumer.
@@ -84,6 +85,7 @@ impl<V: NativeCallbackValuePort> NativeCallbackValuePort for RecordingValuePort<
                     attempt.failure = Some(failure.clone());
                     return Err(failure);
                 }
+                debug_assert_eq!(receipt.value_ref, value.value_ref);
                 attempt.receipt = Some(receipt.clone());
                 Ok(receipt)
             }

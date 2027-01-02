@@ -61,6 +61,8 @@ impl Case {
             envelope_value: &envelope.value,
         })
         .expect("persist envelope");
+        debug_assert!(!label.is_empty());
+        debug_assert!(!envelope.operation_ref.is_empty());
         Self { workspace, envelope }
     }
 
@@ -82,6 +84,8 @@ impl Case {
         })
         .expect("scope");
         let evidence = super::super::trust::mandates::ingress_idempotency_evidence_refs(&self.envelope);
+        debug_assert!(!scope.is_empty());
+        debug_assert!(!self.envelope.request.request_ref.is_empty());
         crate::dedupe::check_with_root(crate::dedupe::CapabilityCheckInput {
             root: &delivery,
             request: crate::dedupe::CheckRequest {

@@ -123,10 +123,13 @@ pub fn materialize(input: Input) -> crate::failures::Result<Output> {
             Ok((admission, (node.node_id.clone(), grant), (node.node_id.clone(), config)))
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let (readiness_admission, nodes): (_, Vec<_>) =
+    let (readiness_admission, nodes): (std::collections::BTreeMap<_, _>, Vec<_>) =
         materialized.into_iter().map(|(readiness, grant, config)| (readiness, (grant, config))).unzip();
-    let (unsigned_grants, configurations) = nodes.into_iter().unzip();
+    let (unsigned_grants, configurations): (std::collections::BTreeMap<_, _>, std::collections::BTreeMap<_, _>) =
+        nodes.into_iter().unzip();
     let unsigned_policy = policy(&input, &group);
+    debug_assert_eq!(configurations.len(), input.nodes.len());
+    debug_assert_eq!(unsigned_grants.len(), readiness_admission.len());
     Ok(Output {
         schema: "molten.experimental-coordination-recipe.v1".into(),
         configurations,

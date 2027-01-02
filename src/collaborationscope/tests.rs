@@ -191,12 +191,18 @@ fn bridge_envelope(
     let inputs = crate::system_extension::CallbackInputs { payload: None, state };
     let envelope = crate::system_extension::canonical_callback_envelope(context, &invocation, &inputs)
         .expect("canonical callback envelope");
-    crate::system_extension::decode_callback_envelope(&envelope.bytes, crate::system_extension::CallbackFrameBounds {
-        maximum_bytes: 1_048_576,
-        maximum_value_bytes: 1_048_576,
-        maximum_items: 16,
-    })
-    .expect("decoded callback envelope")
+    let decoded = crate::system_extension::decode_callback_envelope(
+        &envelope.bytes,
+        crate::system_extension::CallbackFrameBounds {
+            maximum_bytes: 1_048_576,
+            maximum_value_bytes: 1_048_576,
+            maximum_items: 16,
+        },
+    )
+    .expect("decoded callback envelope");
+    debug_assert_eq!(decoded.invocation.sequence, position.sequence);
+    debug_assert_eq!(decoded.invocation.callback, callback);
+    decoded
 }
 
 fn bridge_context() -> crate::system_extension::CallbackContext {

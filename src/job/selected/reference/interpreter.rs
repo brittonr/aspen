@@ -46,6 +46,8 @@ fn validate_instances(dto: &Export) -> std::result::Result<OrderedMap<&str, &Ins
             return Err("values");
         }
     }
+    debug_assert_eq!(nodes.len(), dto.instances.len());
+    debug_assert!(!nodes.is_empty());
     Ok(nodes)
 }
 
@@ -86,6 +88,8 @@ fn validate_connections(dto: &Export, nodes: &OrderedMap<&str, &Instance>) -> st
             return Err("multiplicity");
         }
     }
+    debug_assert_eq!(seen.len(), dto.connections.len());
+    debug_assert!(!nodes.is_empty());
     Ok(())
 }
 
@@ -147,5 +151,7 @@ fn eval_node(
         _ => return Err("operation"),
     }
     outputs.insert((ready.id.clone(), "done".into()), Vec::new());
+    debug_assert!(outputs.contains_key(&(ready.id.clone(), "done".into())));
+    debug_assert!(!ready.id.is_empty());
     Ok(())
 }

@@ -51,6 +51,8 @@ pub(in super::super) fn require_active_lock(
         expected: &binding.run_ref,
         label: "node lock current run",
     })?;
+    debug_assert_eq!(binding.startup_receipt_ref, startup.receipt_ref);
+    debug_assert_eq!(run_ref, binding.run_ref);
     Ok(binding)
 }
 
@@ -153,6 +155,8 @@ pub(in super::super) fn pending_control_requests(
             content_ref: crate::codec::content_ref_from_bytes(&bytes),
         });
     }
+    debug_assert!(requests.len() <= super::super::vocabulary::settings::MAX_PENDING_CONTROL_REQUESTS);
+    debug_assert!(requests.iter().all(|req| req.entry.name.ends_with(".preserves")));
     Ok(requests)
 }
 

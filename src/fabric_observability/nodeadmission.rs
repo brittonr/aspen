@@ -89,6 +89,8 @@ pub fn node_observation_binding(
         crate::codec::string(request.state_ref),
         crate::codec::string(request.input_ref),
     ]);
+    debug_assert!(profile.is_record());
+    debug_assert!(value.is_record());
     Ok(basalt::ucan::OperationBinding::new(
         basalt::ucan::OperationProfileId::from_bytes(
             *blake3::hash(&crate::codec::canonical_bytes(&profile)?).as_bytes(),
@@ -172,6 +174,8 @@ fn selection_value(s: &NodeObservationSelection) -> crate::failures::Result<pres
     {
         return Err(denied());
     }
+    debug_assert!(!s.endpoint_leaf.contains('/'));
+    debug_assert_eq!(s.boot_id.len(), 36);
     Ok(crate::codec::record("linux-observation-selection-v1", vec![
         crate::codec::string(&s.source_validation_ref),
         crate::codec::string(&s.checked_profile_path),

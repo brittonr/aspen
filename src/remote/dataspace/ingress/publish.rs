@@ -51,8 +51,11 @@ pub fn parse_envelope(value: &IoValue) -> Result<Envelope> {
         capability_refs: &capability_refs,
         evidence_refs: &evidence_refs,
     })?;
+    let envelope_ref = canonical_hash(value)?;
+    debug_assert!(!envelope_ref.is_empty());
+    debug_assert!(!operation_ref.is_empty());
     Ok(Envelope {
-        envelope_ref: canonical_hash(value)?,
+        envelope_ref,
         from_peer,
         from_actor,
         to_peer,
@@ -113,6 +116,8 @@ fn parsed_ref(input: RefParts<'_>) -> Result<String> {
             "remote dataspace operation ref {operation_ref} does not match canonical ref {expected_operation_ref}"
         )));
     }
+    debug_assert_eq!(operation_ref, expected_operation_ref);
+    debug_assert!(!operation_ref.is_empty());
     Ok(operation_ref)
 }
 
@@ -197,6 +202,8 @@ fn publish_local_gossip_admitted(root: &CapabilityDataspaceRoot, envelope: &Enve
         })?,
         &canonical_bytes(&envelope.value)?,
     )?;
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(!node.trim().is_empty());
     Ok(Exchange {
         envelope_ref: envelope.envelope_ref.clone(),
         receipt_value: transport_receipt_value_for_transport(TransportReceiptInput {

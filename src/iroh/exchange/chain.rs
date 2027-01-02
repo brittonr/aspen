@@ -29,8 +29,10 @@ pub fn publish_chain_segment_with_root(
     if blob_ref != parsed.bundle_ref {
         return Err(Failure::invalid_harness("Iroh publish chain bundle blob ref does not match bundle ref"));
     }
+    debug_assert_eq!(blob_ref, parsed.bundle_ref);
     input.iroh_root.root().write(&blob_store_path(&parsed.bundle_ref)?, &bytes)?;
     let ticket = format!("iroh-local-chain:{}", parsed.bundle_ref);
+    debug_assert!(ticket.ends_with(&parsed.bundle_ref));
     let receipt_value = chain_receipt_value(&ChainReceiptValueInput {
         operation: "publish",
         decision: "pass",
@@ -85,6 +87,8 @@ pub fn fetch_chain_segment_with_root(
             parsed.bundle_ref
         )));
     }
+    debug_assert_eq!(parsed.bundle_ref, advertised_ref);
+    debug_assert!(!parsed.artifacts.is_empty());
     for artifact in &parsed.artifacts {
         crate::journal::import_artifact(input.ledger_root, &artifact.value)?;
     }
@@ -167,6 +171,8 @@ fn build_chain_segment_bundle_value(
             ])
         })
         .collect::<Vec<_>>();
+    debug_assert_eq!(artifact_values.len(), artifacts.len());
+    debug_assert!(artifacts.contains_key(&verified.receipt_ref));
     Ok(chain_segment_bundle_value(&ChainSegmentBundleValueInput {
         chain,
         anchor_ref,
@@ -236,8 +242,11 @@ fn parse_chain_segment_bundle(
         checkpoint_refs: &checkpoint_refs,
         fork_policy,
     })?;
+    let bundle_ref = canonical_hash(value)?;
+    debug_assert!(!bundle_ref.is_empty());
+    debug_assert!(!artifacts.is_empty());
     Ok(ChainSegmentBundle {
-        bundle_ref: canonical_hash(value)?,
+        bundle_ref,
         chain,
         anchor_ref,
         head_ref,
@@ -281,5 +290,7 @@ fn validate_chain_bundle(input: ValidateChainBundleInput<'_>) -> Result<()> {
     predicates(primary, &parts.predicates)?;
     let checkpoints = checkpoints(input.checkpoint_refs, &parts.artifacts)?;
     validate_bundle_checkpoints(input.chain, &checkpoints, &parts.artifacts, &parts.links, &parts.predicates)?;
+    debug_assert_eq!(primary.chain, *input.chain);
+    debug_assert_eq!(checkpoints.len(), input.checkpoint_refs.len());
     Ok(())
 }

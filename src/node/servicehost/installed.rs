@@ -121,6 +121,8 @@ impl Owner {
             crate::codec::u64_value(logical_tick),
             status,
         ]);
+        debug_assert!(!bundle_ref.is_empty());
+        debug_assert!(ready.is_record());
         Ok(Self {
             host,
             files: materialized.files,
@@ -174,6 +176,8 @@ impl Owner {
                 crate::codec::u64_value(actual.lifecycle.incarnation.get()),
                 crate::codec::string(read.as_str()),
             ]))?;
+        debug_assert_eq!(actual.manifest_ref, observer.manifest_ref);
+        debug_assert!(!input_ref.is_empty());
         self.host.request(
             crate::node_service_hosting::OperationSpec {
                 operation: "scope-observe",
@@ -209,6 +213,8 @@ impl Owner {
             crate::codec::string(admission),
             observation.value(),
         ]);
+        debug_assert!(!request.input_ref.is_empty());
+        debug_assert!(outcome.is_record());
         Ok(crate::codec::record("node-service-host-receipt-v1", vec![
             crate::codec::string(&request.operation),
             crate::codec::string(&self.bundle_ref),

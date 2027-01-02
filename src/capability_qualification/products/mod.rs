@@ -125,6 +125,8 @@ pub(super) fn observation(
         return Err(super::invalid("product observation repeats an invariant check"));
     }
     let definition = scenario.definition();
+    debug_assert_eq!(names.len(), evidence.checks.len());
+    debug_assert!(!evidence.runtime.is_empty());
     Ok(crate::codec::record("capability-product-observation-v1", vec![
         crate::codec::string(super::model::PRODUCT_OBSERVATION_SCHEMA),
         crate::codec::string(definition.id),
@@ -184,6 +186,8 @@ pub(super) fn verify_observation(scenario: super::Scenario, value: &preserves::I
             return Err(super::invalid("product invariant did not hold"));
         }
     }
+    debug_assert_eq!(names.len(), checks.len());
+    debug_assert!(runtime.len() <= MAX_RUNTIME_VALUES);
     Ok(())
 }
 

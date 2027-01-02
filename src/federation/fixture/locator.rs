@@ -70,6 +70,8 @@ pub fn locator_announcement(input: &LocatorAnnouncementInput<'_>) -> Result<Loca
         record("evidence", vec![string_sequence(input.evidence_refs)]),
         locator_caveats(),
     ]);
+    debug_assert!(value.is_record());
+    debug_assert!(!input.signer.trim().is_empty());
     locator_evidence("pass", value, Vec::new())
 }
 
@@ -110,6 +112,8 @@ pub fn admit_locator_import(input: &LocatorAdmissionInput<'_>) -> Result<Locator
         record("diagnostics", vec![string_sequence(&diagnostics)]),
         locator_caveats(),
     ]);
+    debug_assert!(diagnostics.len() <= LOCATOR_DIAGNOSTIC_CAPACITY);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     locator_evidence(decision, value, diagnostics)
 }
 
@@ -135,6 +139,8 @@ pub fn pkarr_locator_result(input: &PkarrLocatorInput<'_>) -> Result<LocatorEvid
         record("diagnostics", vec![string_sequence(&diagnostics)]),
         locator_caveats(),
     ]);
+    debug_assert!(diagnostics.len() <= LOCATOR_DIAGNOSTIC_CAPACITY);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     locator_evidence(decision, value, diagnostics)
 }
 

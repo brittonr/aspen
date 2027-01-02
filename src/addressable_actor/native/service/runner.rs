@@ -21,6 +21,8 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
             return Err(super::super::invalid("native actor delivery/time profile was silently substituted"));
         }
         let store = crate::addressable_actor::Local::open(storage, engine_epoch).map_err(problem)?;
+        debug_assert_eq!(configuration.profile.delivery_profile_ref, delivery.delivery_manifest_ref());
+        debug_assert_eq!(configuration.profile.time_profile_ref, delivery.time_profile_ref());
         Ok(Self {
             configuration,
             owner,
@@ -98,6 +100,8 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         {
             return Err(super::super::invalid("native actor initialization was not confirmed current and durable"));
         }
+        debug_assert_eq!(result.disposition, crate::addressable_actor::CommitDisposition::Applied);
+        debug_assert!(!next.state_ref.is_empty());
         Ok(next)
     }
 
@@ -114,6 +118,8 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
                 input_ref: &current.state_ref,
                 logical_tick,
             })?;
+        debug_assert!(!key.is_empty());
+        debug_assert!(!current.state_ref.is_empty());
         Ok(super::super::Fence {
             actor_key_ref: key,
             placement_ref: current.state.placement_ref,
@@ -194,6 +200,8 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
             let ingress_ref = work.map(|item| item.ingress.request_ref.as_str());
             self.retain_applied_completion(request, &outcome, ingress_ref, acknowledgement)?;
         }
+        debug_assert!(!outcome.receipt.receipt_ref.is_empty());
+        debug_assert!(!outcome.final_state.state_ref.is_empty());
         Ok(outcome)
     }
 

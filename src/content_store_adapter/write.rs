@@ -74,6 +74,8 @@ pub fn execute_simulated_put(input: SimulatedStreamInput<'_>) -> crate::failures
         state = mark_content_durable(profile, &state).map_err(transition_error)?;
         events.push(terminal_stream_event(input, &state, None, None)?);
     }
+    debug_assert_eq!(state.manifest_ref, manifest.manifest_ref);
+    debug_assert!(events.len() <= remaining_chunks.saturating_add(1));
     finish(profile, manifest, state, events)
 }
 

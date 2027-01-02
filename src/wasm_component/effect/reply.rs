@@ -42,6 +42,8 @@ pub fn decode_host_response(
         return Err(super::invalid("component effect response has no exact optional output"));
     };
     let response = validate(request, &response, output.as_ref())?;
+    debug_assert_eq!(schema, super::HOST_RESPONSE_SCHEMA);
+    debug_assert_eq!(request_ref, request.request_ref());
     Ok(super::HostResponse {
         request_ref,
         response,

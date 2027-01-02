@@ -15,6 +15,8 @@ pub(super) fn answer(
     };
     let (is_quorate, term, observes) = (state.quorum.contains(&node), member.term, member.observes);
     let rebuild = super::remote::rebuild_status(member, state.now_ns);
+    debug_assert!(!node.is_empty());
+    debug_assert!(!target.is_empty());
     match request.phase {
         crate::live_reliability::protocol::Phase::Probe => {
             let mut response =
@@ -81,6 +83,8 @@ fn invoke(
     }
     let written = operation.and_then(|value| value.get("value")).and_then(|value| value.get("value"));
     state.value = written.and_then(serde_json::Value::as_i64);
+    debug_assert_eq!(authorization.fence_term, state.term);
+    debug_assert!(state.nonces.contains(&authorization.nonce));
     reply(request, crate::live_reliability::protocol::Outcome::Ok, serde_json::Value::Null, None)
 }
 

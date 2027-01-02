@@ -69,6 +69,8 @@ pub fn evaluate_network_preflight(input: &NetworkPreflightInput) -> NetworkPrefl
     }
     let is_ready_for_campaign =
         input.relay_reachable && input.direct_path_status == DirectPathStatus::DirectUpgraded && is_rtt_within_bound;
+    debug_assert_eq!(is_ready_for_campaign, diagnostics.is_empty());
+    debug_assert!(diagnostics.len() <= 3);
     NetworkPreflightReport {
         schema: PREFLIGHT_SCHEMA.into(),
         environment: input.environment.clone(),
@@ -131,6 +133,8 @@ pub fn judge_actor_failover(run: &ActorFailoverRun) -> Result<(), super::super::
     {
         return Err(super::super::bundle::DynamicIssue::ContentMalformed);
     }
+    debug_assert_eq!(run.unauthorized_dials_accepted, 0);
+    debug_assert_eq!(run.duplicate_committed_effects, 0);
     Ok(())
 }
 
@@ -183,6 +187,8 @@ pub fn evaluate_lattice_promotion_gate(
         };
         return Err((super::super::bundle::DynamicIssue::SoakGapOrFailure, verdict));
     }
+    debug_assert!(!input.stages.is_empty());
+    debug_assert!(input.observed_soak_gap_ms <= input.max_soak_gap_ms);
     Ok(LatticePromotionVerdict {
         promoted: true,
         denial: None,

@@ -121,7 +121,7 @@ fn nixos_vm_entries() -> Vec<serde_json::Value> {
 }
 
 pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration {
-    let doc = serde_json::json!({
+    crate::testbed::dynamic_evidence::declaration::parse_dynamic_declaration(&serde_json::json!({
         "schema": crate::testbed::dynamic_evidence::classes::DYNAMIC_DECLARATION_SCHEMA,
         "environment": "onix-home-lan-4vm-dynamic-v1",
         "algorithm_profile": "raft",
@@ -166,13 +166,12 @@ pub fn multi_host_declaration() -> crate::testbed::dynamic_evidence::declaration
         },
         "evidence_classes": crate::testbed::dynamic_evidence::classes::DYNAMIC_EVIDENCE_CLASSES,
         "admissible_run_kinds": crate::testbed::dynamic_evidence::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS,
-    });
-    crate::testbed::dynamic_evidence::declaration::parse_dynamic_declaration(&doc)
-        .expect("valid multi-host dynamic declaration")
+    }))
+    .expect("valid multi-host dynamic declaration")
 }
 
 pub fn nixos_vm_declaration() -> crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration {
-    let doc = serde_json::json!({
+    crate::testbed::dynamic_evidence::declaration::parse_dynamic_declaration(&serde_json::json!({
         "schema": crate::testbed::dynamic_evidence::classes::DYNAMIC_DECLARATION_SCHEMA,
         "environment": "onix-local-nixos-vm-dynamic-v1",
         "algorithm_profile": "raft",
@@ -213,27 +212,13 @@ pub fn nixos_vm_declaration() -> crate::testbed::dynamic_evidence::declaration::
         },
         "evidence_classes": crate::testbed::dynamic_evidence::classes::DYNAMIC_EVIDENCE_CLASSES,
         "admissible_run_kinds": crate::testbed::dynamic_evidence::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS,
-    });
-    crate::testbed::dynamic_evidence::declaration::parse_dynamic_declaration(&doc)
-        .expect("valid nixos-vm dynamic declaration")
+    }))
+    .expect("valid nixos-vm dynamic declaration")
 }
 
 pub fn valid_placement(
     decl: &crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration,
 ) -> crate::testbed::dynamic_evidence::content::PhysicalPlacementReadback {
-    let placements = decl
-        .hosts
-        .iter()
-        .map(|h| crate::testbed::dynamic_evidence::content::HostPlacementRecord {
-            node_id: h.node_id.clone(),
-            endpoint: h.endpoint(),
-            physical_host: h.physical_host.clone(),
-            physical_address: h.physical_address,
-            host_machine_id_digest: ref_of(&format!("machine-id:{}", h.physical_host)),
-            hypervisor_unit: format!("cloud-hypervisor-{}.service", h.member),
-            route_next_hop: h.physical_address,
-        })
-        .collect();
     crate::testbed::dynamic_evidence::content::PhysicalPlacementReadback {
         schema: crate::testbed::dynamic_evidence::classes::PLACEMENT_READBACK_SCHEMA.into(),
         mode: crate::testbed::dynamic_evidence::classes::PLACEMENT_MODE_HOST_LAYER.into(),
@@ -241,7 +226,19 @@ pub fn valid_placement(
             "host-layer-cloud-hypervisor-unit-inventory".into(),
             "host-machine-id-and-lan-interface-digest".into(),
         ],
-        placements,
+        placements: decl
+            .hosts
+            .iter()
+            .map(|h| crate::testbed::dynamic_evidence::content::HostPlacementRecord {
+                node_id: h.node_id.clone(),
+                endpoint: h.endpoint(),
+                physical_host: h.physical_host.clone(),
+                physical_address: h.physical_address,
+                host_machine_id_digest: ref_of(&format!("machine-id:{}", h.physical_host)),
+                hypervisor_unit: format!("cloud-hypervisor-{}.service", h.member),
+                route_next_hop: h.physical_address,
+            })
+            .collect(),
     }
 }
 

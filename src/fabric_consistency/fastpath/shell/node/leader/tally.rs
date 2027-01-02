@@ -43,6 +43,8 @@ pub(in super::super) fn close_view<
         );
     }
     super::lead::close_term(node);
+    debug_assert!(node.lead.is_none());
+    debug_assert!(node.tally.first.is_none());
 }
 
 /// Record the recovery sealed by the marker committed at `marker_index`, and the view it
@@ -86,4 +88,6 @@ pub(in super::super) fn record_recovery<
             cause: molten_fastpath_core::acceleration::ledger::ViewCause::RecoveryResumed,
         }),
     );
+    debug_assert!(!node.effects.is_empty());
+    debug_assert!(marker_index >= 1);
 }

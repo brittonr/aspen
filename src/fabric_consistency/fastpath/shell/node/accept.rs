@@ -41,6 +41,8 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             }
         };
         let accepted = self.log.accept(&Persisted { record, durability_ref });
+        debug_assert!(!operation.command_ref.is_empty());
+        debug_assert!(!command.command_ref.is_empty());
         match accepted {
             Ok(acceptance) => {
                 self.counters.accepted = self.counters.accepted.saturating_add(1);
@@ -75,6 +77,8 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         if !base.is_leader && self.lead.is_some() {
             super::leader::lead::close_term(self);
         }
+        debug_assert_eq!(self.fencing_epoch, base.fencing_epoch);
+        debug_assert_eq!(self.config_epoch, base.config_epoch);
         Ok(())
     }
 
@@ -140,6 +144,8 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         if !self.track(request_ref, operation.clone(), command.clone()) {
             return;
         }
+        debug_assert!(self.is_from_leader(from));
+        debug_assert_eq!(self.log.scope().base_view, self.term);
         match self.accept_durably(&operation, &command) {
             Some(Acceptance::Acknowledged(acknowledgement)) => {
                 self.counters.acknowledged = self.counters.acknowledged.saturating_add(1);
@@ -216,6 +222,8 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         if self.lead.is_none() {
             self.install_view(entry.term);
         }
+        debug_assert!(self.anchored.is_empty());
+        debug_assert!(!entry.request_ref.is_empty());
         Ok(())
     }
 }

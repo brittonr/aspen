@@ -31,6 +31,8 @@ pub(super) fn save(
     if u64::try_from(bytes.len()).map_err(|_| invalid("checkpoint byte overflow"))? > MAX_CHECKPOINT_BYTES {
         return Err(invalid("checkpoint exceeds retained byte bound"));
     }
+    debug_assert!(active_count <= service.manifest.bounds().concurrent_sessions);
+    debug_assert!(u64::try_from(bytes.len()).is_ok_and(|length| length <= MAX_CHECKPOINT_BYTES));
     scope.write(&path()?, &bytes)
 }
 
@@ -66,6 +68,8 @@ pub(super) fn restore(service: &mut super::Service, scope: &crate::node_state::S
     }
     service.status_sequence = super::checkpoint::integer(&fields[2])?;
     service.active = active;
+    debug_assert!(service.active.len() <= service.manifest.bounds().concurrent_sessions);
+    debug_assert!(service.active.values().all(|session| session.generation == service.host.state().generation.get()));
     Ok(())
 }
 fn path() -> crate::failures::Result<crate::node_state::RelativePath> {

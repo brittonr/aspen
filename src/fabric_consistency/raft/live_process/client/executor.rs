@@ -107,6 +107,8 @@ impl WorkloadExecutor for Driver<'_> {
         match self.command(command.command) {
             Ok(()) => {
                 self.executed.push(step.request_ref.clone());
+                debug_assert_eq!(self.executed.len(), position.saturating_add(1));
+                debug_assert!(self.failure.is_none());
                 Some(crate::fabric_simulation::OutcomeClass::Delivered)
             }
             Err(error) => {

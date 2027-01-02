@@ -146,6 +146,8 @@ fn observe(session: &super::super::effects::Session<'_>, probe: &Probe) -> Resul
         }
         (None, None) => return Err(super::super::Denial::new("membership-probe-shape")),
     }
+    debug_assert!(observed.response.is_some() || observed.exit.is_some());
+    debug_assert!(observed.output.len() <= MAX_CAPTURE_BYTES);
     Ok(observed)
 }
 

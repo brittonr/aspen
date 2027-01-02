@@ -34,6 +34,8 @@ pub(in super::super) fn record_gc_plan_steps(
     state_root_ref: &str,
     retention_gc: &GcRun,
 ) -> Result<()> {
+    debug_assert!(!state_root_ref.is_empty());
+    debug_assert!(!retention_gc.plan_ref.is_empty());
     push_step_checkpoint(checkpoints, StepCheckpointInput {
         name: "plan-retention-gc",
         request_ref: Some(&retention_gc.object_ref),
@@ -77,6 +79,8 @@ pub(in super::super) fn record_gc_review_steps(
     state_root_ref: &str,
     retention_gc: &GcRun,
 ) -> Result<()> {
+    debug_assert!(!state_root_ref.is_empty());
+    debug_assert!(!retention_gc.audit_ref.is_empty());
     push_step_checkpoint(checkpoints, StepCheckpointInput {
         name: "audit-retention-gc",
         request_ref: Some(&retention_gc.execution_ref),
@@ -197,6 +201,8 @@ pub(in super::super) fn record_replay_shutdown(input: ReplayShutdownInput<'_>) -
         job,
         checkpoints: &mut step_checkpoints,
     })?;
+    debug_assert!(!shutdown.shutdown_ref.is_empty());
+    debug_assert!(!shutdown.health_ref.is_empty());
     Ok(ReplayShutdown {
         replay_verify: replay.replay_verify,
         replay_index: replay.replay_index,
@@ -234,61 +240,11 @@ pub(in super::super) fn record_replay_step(
         diagnostics: &[],
         state_root_ref,
     })?;
+    debug_assert!(!replay_verify.receipt_ref.is_empty());
+    debug_assert!(!replay_index.index_ref.is_empty());
     Ok(ReplayStep {
         replay_verify,
         replay_index,
         replay_index_refs,
     })
-}
-
-pub(in super::super) fn record_shutdown_step(input: ShutdownStepInput<'_>) -> Result<ShutdownStep> {
-    let shutdown = crate::kernel::node_shutdown_receipt_value(&crate::kernel::ShutdownReceiptValueInput {
-        decision: "pass",
-        startup_receipt_ref: input.startup_ref,
-        adapter_receipts: &input.node_started.adapter_receipts,
-        drained_job_refs: std::slice::from_ref(&input.job.execution_receipt_ref),
-        index_receipt_refs: &[dogfood_ref("shutdown-index")?],
-        diagnostics: &[],
-    })?;
-    let shutdown_ref = crate::codec::canonical_hash(&shutdown)?;
-    let health = crate::kernel::node_restart_health_receipt_value(&crate::kernel::RestartHealthReceiptValueInput {
-        startup_receipt: &input.node_started.startup_receipt,
-        shutdown_receipt_ref: Some(&shutdown_ref),
-        index_receipt_refs: &[dogfood_ref("restart-health-index")?],
-        head_refs: &[
-            input.installed.artifact_ref.clone(),
-            input.job.execution_receipt_ref.clone(),
-        ],
-        open_job_refs: &[],
-        diagnostics: &[],
-    })?;
-    let health_ref = crate::codec::canonical_hash(&health)?;
-    push_step_checkpoint(input.checkpoints, StepCheckpointInput {
-        name: "shutdown-node",
-        request_ref: Some(input.startup_ref),
-        receipt_ref: Some(&shutdown_ref),
-        result_ref: Some(&health_ref),
-        decision: "pass",
-        replay_status: "recorded",
-        mandatory: true,
-        artifact_refs: std::slice::from_ref(&health_ref),
-        diagnostics: &[],
-        state_root_ref: input.state_root_ref,
-    })?;
-    Ok(ShutdownStep {
-        shutdown_ref,
-        health_ref,
-    })
-}
-
-pub(in super::super) struct FinishReportInput<'a> {
-    pub(in super::super) state_root_ref: &'a str,
-    pub(in super::super) shutdown_ref: &'a str,
-    pub(in super::super) health_ref: &'a str,
-    pub(in super::super) checkpoints: &'a StepCheckpointBuffers,
-    pub(in super::super) policy_refs: &'a [String],
-    pub(in super::super) capability_refs: &'a [String],
-    pub(in super::super) resource_refs: &'a [String],
-    pub(in super::super) gate_receipt_refs: &'a [String],
-    pub(in super::super) repro_bundle_refs: &'a [String],
 }

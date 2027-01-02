@@ -97,13 +97,15 @@ pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) ->
             .ok_or_else(|| super::invalid("missing readiness admission"))?;
         Ok(((member.name.clone(), grant), (member.name.clone(), admission)))
     };
-    let (grants, readiness) = cohort
+    let (grants, readiness): (std::collections::BTreeMap<_, _>, std::collections::BTreeMap<_, _>) = cohort
         .members
         .iter()
         .map(&mut take)
         .collect::<crate::failures::Result<Vec<_>>>()?
         .into_iter()
         .unzip();
+    debug_assert_eq!(grants.len(), cohort.members.len());
+    debug_assert_eq!(readiness.len(), cohort.members.len());
     Ok(Lowered {
         policy: output.unsigned_policy,
         grants,
@@ -144,6 +146,8 @@ fn node_input(
 ) -> crate::failures::Result<super::NodeInput> {
     let own = keys.members.get(&member.name).ok_or_else(|| super::invalid("missing member public keys"))?;
     let label = |kind: &str| reference(cohort, &format!("{kind}:{}", member.name));
+    debug_assert!(!member.node_id.is_empty());
+    debug_assert!(!own.transport.is_empty());
     Ok(super::NodeInput {
         node_id: member.node_id.clone(),
         grant_id: format!("grant-{}", member.name),
@@ -197,6 +201,9 @@ fn node_input(
 
 fn group(cohort: &Description) -> crate::failures::Result<super::super::setup::consensus::Group> {
     let label = |name: &str| reference(cohort, name);
+    let profile = implementation_profile(cohort)?;
+    debug_assert!(!profile.is_empty());
+    debug_assert!(!cohort.workload.group.is_empty());
     Ok(super::super::setup::consensus::Group {
         group_id: cohort.workload.group.clone(),
         extension_id: cohort.extension_id.clone(),
@@ -204,7 +211,7 @@ fn group(cohort: &Description) -> crate::failures::Result<super::super::setup::c
         service_generation: 1,
         application_manifest_ref: label("application-manifest")?,
         engine_algorithm_profile: crate::fabric_consistency::raft::LIVE_RAFT_ALGORITHM_PROFILE.into(),
-        engine_implementation_profile: implementation_profile(cohort)?.into(),
+        engine_implementation_profile: profile.into(),
         membership_ref: label("membership")?,
         config_epoch: 1,
         placement_ref: label("placement")?,

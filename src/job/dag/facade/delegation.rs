@@ -81,6 +81,8 @@ pub fn job_worker_envelope_with_evidence(
             input.to_peer, request.target_peer
         )));
     }
+    debug_assert_eq!(input.to_peer, request.target_peer);
+    debug_assert!(!input.topic.is_empty());
     let envelope = crate::meshspace::EnvelopeInput {
         from_peer: input.from_peer.to_string(),
         from_actor: input.from_actor.to_string(),

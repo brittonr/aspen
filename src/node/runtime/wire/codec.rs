@@ -11,6 +11,8 @@ pub fn parse_node_health_receipt(value: &IoValue) -> Result<NodeHealthReceipt> {
     )?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "canonical-receipt", crate::codec::FieldLabel("node health receipt"))?;
+    debug_assert_eq!(fields.fields_iter().count(), 11);
+    debug_assert!(!checks.is_empty());
     Ok(NodeHealthReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
@@ -43,6 +45,8 @@ pub fn node_restart_health_receipt_value(input: &RestartHealthReceiptValueInput<
     }
     let is_replay_eligible = health_diagnostics.is_empty();
     let decision = if is_replay_eligible { "pass" } else { "deny" };
+    debug_assert_eq!(decision == "pass", is_replay_eligible);
+    debug_assert!(!input.startup_receipt.receipt_ref.is_empty());
     node_health_receipt_value(&HealthReceiptValueInput {
         decision,
         startup_receipt_ref: &input.startup_receipt.receipt_ref,
@@ -67,6 +71,8 @@ pub fn parse_node_startup_receipt(value: &IoValue) -> Result<NodeStartupReceipt>
     )?;
     let checks = parse_checks(&fields[13])?;
     require_check(&checks, "canonical-receipt", crate::codec::FieldLabel("node startup receipt"))?;
+    debug_assert_eq!(fields.fields_iter().count(), 14);
+    debug_assert!(!checks.is_empty());
     Ok(NodeStartupReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
@@ -145,6 +151,8 @@ pub(in super::super) fn parse_adapter_bindings(value: &Value<IoValue>) -> Result
         })?);
     }
     ensure_unique_adapter_names(&adapters)?;
+    debug_assert_eq!(adapters.len(), items.len());
+    debug_assert!(adapters.len() <= MAX_NODE_ADAPTERS);
     Ok(adapters)
 }
 
@@ -170,6 +178,8 @@ pub(in super::super) fn parse_adapter_receipt_refs(value: &Value<IoValue>) -> Re
             receipt_ref: required_ref(&fields[1], "adapter receipt ref")?,
         });
     }
+    debug_assert_eq!(adapters.len(), items.len());
+    debug_assert!(adapters.len() <= MAX_NODE_ADAPTERS);
     Ok(adapters)
 }
 

@@ -48,6 +48,8 @@ pub(super) fn aggregate(
             selected_refs,
             crate::codec::bool_value(crate::codec::BooleanAtom::from(production_admitted)),
         ]))?;
+    debug_assert!(!evidence_ref.is_empty());
+    debug_assert!(!status.is_empty());
     Ok(ReplicaAggregateHealth {
         status: status.to_string(),
         selected_record_count: ledger.records.len(),

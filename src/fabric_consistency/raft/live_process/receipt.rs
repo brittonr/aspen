@@ -64,7 +64,7 @@ fn read(path: &std::path::Path) -> crate::failures::Result<Observation> {
 pub(super) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Observation> {
     let fields = canonical::required_record(value, RECEIPT_SCHEMA, RECEIPT_FIELD_COUNT)
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid participant receipt: {error}")))?;
-    Ok(Observation {
+    let observation = Observation {
         node_id: canonical::required_string(&fields[0], "receipt node")?,
         process_id: canonical::required_u64(&fields[1], "receipt process")?,
         endpoint_identity: canonical::required_string(&fields[2], "receipt endpoint")?,
@@ -90,7 +90,10 @@ pub(super) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Obser
         commit_effect_ref: canonical::required_string(&fields[22], "receipt commit effect")?,
         commit_quorum_ref: canonical::required_string(&fields[23], "receipt commit quorum")?,
         commit_quorum_members: parse_member_sequence(&fields[24], "receipt commit quorum members")?,
-    })
+    };
+    debug_assert_eq!(fields.len(), RECEIPT_FIELD_COUNT);
+    debug_assert!(observation.admitted_voters.len() <= HARNESS_VOTERS);
+    Ok(observation)
 }
 
 fn parse_member_sequence(
@@ -136,6 +139,8 @@ pub(super) fn from_node(
     let commit_effect_ref = commit_evidence.map_or_else(String::new, |record| record.source_ref.clone());
     let commit_quorum_ref = commit_evidence.and_then(|record| record.quorum_evidence_ref.clone()).unwrap_or_default();
     let commit_quorum_members = commit_evidence.map_or_else(Vec::new, |record| record.quorum_members.clone());
+    debug_assert!(!node_id.is_empty());
+    debug_assert!(state.commit_index >= state.last_applied);
     Ok(Observation {
         node_id: node_id.to_string(),
         process_id: u64::from(std::process::id()),

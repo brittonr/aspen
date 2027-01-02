@@ -53,6 +53,8 @@ fn store_content_member(
     let member = root
         .root()
         .publish_content_member(&path, bytes, |existing| verify_existing_member(artifact_ref, existing))?;
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert!(!bytes.is_empty());
     Ok(match member {
         crate::local_store::ContentMember::RepairedTorn { torn_len } => Some(TornMemberRepair {
             torn_len,

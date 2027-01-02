@@ -11,6 +11,8 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
     // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
     pub fn spawn_source(source: S, config: ReplicaIngressConfig) -> crate::failures::Result<Self> {
         validate_ingress_config(&config)?;
+        debug_assert!(config.event_cap > 0);
+        debug_assert!(config.delivery_cap > 0);
         let (event_sender, events) = tokio::sync::mpsc::channel(config.event_cap);
         let (cancel, mut cancellation) = tokio::sync::oneshot::channel();
         let dropped_frames = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
@@ -202,5 +204,7 @@ pub(in super::super) fn validate_ingress_config(config: &ReplicaIngressConfig) -
             "live Raft ingress delivery window is outside its static bound",
         ));
     }
+    debug_assert!(config.event_cap <= MAX_REPLICA_INGRESS_EVENTS);
+    debug_assert!(config.delivery_cap <= MAX_REPLICA_INGRESS_DELIVERIES);
     Ok(())
 }

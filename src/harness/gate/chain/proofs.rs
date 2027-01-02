@@ -1,64 +1,61 @@
 use super::super::*;
 
 pub(in super::super) fn pass_predicates(link: &PassLink) -> Result<PassPredicates> {
-    let genesis_checks = vec![
-        crate::lineage::ChainCheck::pass("trellis-bounded-predicate"),
-        crate::lineage::ChainCheck::pass("predicate-decision-binding"),
-    ];
-    let segment_checks = vec![
-        crate::lineage::ChainCheck::pass("segment-contiguity"),
-        crate::lineage::ChainCheck::pass("canonical-link-order"),
-    ];
-    let fork_checks = vec![
-        crate::lineage::ChainCheck::pass("fork-policy-profile"),
-        crate::lineage::ChainCheck::pass("fork-evidence-binding"),
-    ];
-    let anchor_checks = vec![
-        crate::lineage::ChainCheck::pass("anchor-descent"),
-        crate::lineage::ChainCheck::pass("head-binding"),
-    ];
-    let checkpoint_checks = vec![
-        crate::lineage::ChainCheck::pass("checkpoint-range-coverage"),
-        crate::lineage::ChainCheck::pass("verified-range"),
-    ];
     let values = vec![
         pass_predicate(Pred {
             predicate: crate::lineage::GENESIS_VALID_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.payload_refs,
             context_refs: &link.context_refs,
-            checks: &genesis_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("trellis-bounded-predicate"),
+                crate::lineage::ChainCheck::pass("predicate-decision-binding"),
+            ],
         })?,
         pass_predicate(Pred {
             predicate: crate::lineage::SEGMENT_NO_GAP_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.payload_refs,
             context_refs: &link.context_refs,
-            checks: &segment_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("segment-contiguity"),
+                crate::lineage::ChainCheck::pass("canonical-link-order"),
+            ],
         })?,
         pass_predicate(Pred {
             predicate: crate::lineage::SEGMENT_NO_FORK_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.subject_refs,
             context_refs: &link.context_refs,
-            checks: &fork_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("fork-policy-profile"),
+                crate::lineage::ChainCheck::pass("fork-evidence-binding"),
+            ],
         })?,
         pass_predicate(Pred {
             predicate: crate::lineage::DESCENDS_FROM_ANCHOR_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.subject_refs,
             context_refs: &link.context_refs,
-            checks: &anchor_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("anchor-descent"),
+                crate::lineage::ChainCheck::pass("head-binding"),
+            ],
         })?,
         pass_predicate(Pred {
             predicate: crate::lineage::CHECKPOINT_COVERS_RANGE_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.payload_refs,
             context_refs: &link.context_refs,
-            checks: &checkpoint_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("checkpoint-range-coverage"),
+                crate::lineage::ChainCheck::pass("verified-range"),
+            ],
         })?,
     ];
     let (refs, range_ref) = pass_predicate_refs(&values)?;
+    debug_assert_eq!(values.len(), 5);
+    debug_assert_eq!(refs.len(), values.len());
     Ok(PassPredicates {
         values,
         refs,
@@ -129,6 +126,8 @@ pub(in super::super) fn pass_artifacts(
         ],
     })?;
     let checkpoint_ref = canonical_hash(&checkpoint_value)?;
+    debug_assert!(!anchor_ref.is_empty());
+    debug_assert!(!checkpoint_ref.is_empty());
     Ok(PassArtifacts {
         anchor_ref,
         anchor_value,
@@ -203,6 +202,8 @@ pub(in super::super) fn parse_chain_evidence(value: &Value<IoValue>) -> Result<C
         &checkpoint.range_predicate_ref,
         &predicates.refs,
     )?;
+    debug_assert_eq!(anchor.link_ref, link_ref);
+    debug_assert_eq!(checkpoint.verify_receipt_ref, verify_receipt_ref);
 
     Ok(ChainEvidence {
         link_ref,
@@ -231,6 +232,8 @@ pub(in super::super) fn evidence_parts(value: &Value<IoValue>) -> Result<Evidenc
     require_check(&checks, "chain-anchor-descent")?;
     require_check(&checks, "chain-checkpoint-freshness")?;
     require_check(&checks, "chain-predicate-receipts")?;
+    debug_assert_eq!(profile, "local-pass-evidence-chain");
+    debug_assert!(checks.len() >= 4);
     Ok(EvidenceParts {
         link_value: required_record_value(&evidence[1], "link")?,
         anchor_value: required_record_value(&evidence[2], "anchor")?,

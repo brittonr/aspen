@@ -86,6 +86,8 @@ fn elected_pair(
     )
     .unwrap()
     .next;
+    debug_assert_eq!(leader.role, crate::fabric_consistency::raft::ReplicaRole::Leader);
+    debug_assert_eq!(vote.next.current_term, leader.current_term);
     (leader, vote.next)
 }
 
@@ -190,12 +192,14 @@ fn admit_frame(
             callback_generation: protocol.generation,
         },
     ];
-    commands
+    let inflight = commands
         .into_iter()
         .fold(session, |state, command| {
             crate::fabric_transport::apply_cross_process_session_command(&state, &command).unwrap().next
         })
-        .inflight_bytes
+        .inflight_bytes;
+    debug_assert_eq!(inflight, bytes);
+    inflight
 }
 
 // r[verify molten.consensus.bounded_request_dedup]

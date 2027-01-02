@@ -122,8 +122,11 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Res
     if bytes.len() > MAX_ACTOR_RECEIPT_BYTES {
         return Err(crate::failures::Failure::invalid_harness("addressable actor receipt exceeds its byte bound"));
     }
+    let receipt_ref = hash_bytes(ACTOR_RECEIPT_DOMAIN, &bytes);
+    debug_assert!(bytes.len() <= MAX_ACTOR_RECEIPT_BYTES);
+    debug_assert!(!receipt_ref.is_empty());
     Ok(CanonicalCommitReceipt {
-        receipt_ref: hash_bytes(ACTOR_RECEIPT_DOMAIN, &bytes),
+        receipt_ref,
         status: receipt.status,
         value,
         bytes,
@@ -178,7 +181,10 @@ pub fn identify_canonical_status(status: &EntitySummary) -> crate::failures::Res
     if bytes.len() > MAX_ACTOR_STATUS_BYTES {
         return Err(crate::failures::Failure::invalid_harness("addressable actor status exceeds its byte bound"));
     }
-    Ok(hash_bytes(ACTOR_STATUS_DOMAIN, &bytes))
+    let status_ref = hash_bytes(ACTOR_STATUS_DOMAIN, &bytes);
+    debug_assert!(bytes.len() <= MAX_ACTOR_STATUS_BYTES);
+    debug_assert!(!status_ref.is_empty());
+    Ok(status_ref)
 }
 
 pub(crate) fn commit_receipt_ref(bytes: &[u8]) -> String {

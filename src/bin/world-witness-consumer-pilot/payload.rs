@@ -23,6 +23,8 @@ pub fn policy() -> super::Result<(molten_core::world_head::TipPolicy, Vec<u8>)> 
     ]))?;
     let policy_ref = molten_core::world_head::WorldHeadPolicyRef::new(molten::codec::content_ref_from_bytes(&bytes))
         .map_err(|error| format!("canonical policy digest: {error:?}"))?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!policy_ref.as_str().is_empty());
     Ok((
         molten_core::world_head::TipPolicy {
             policy_ref,

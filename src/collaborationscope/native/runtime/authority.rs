@@ -52,6 +52,8 @@ pub(super) async fn restage(
     if actual.request_ref != expected.request_ref || actual.command_schema_ref != expected.command_schema_ref {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
     }
+    debug_assert_eq!(actual.request_ref, expected.request_ref);
+    debug_assert_eq!(actual.command_schema_ref, expected.command_schema_ref);
     Ok(actual)
 }
 
@@ -109,6 +111,8 @@ impl super::Driver {
         if self.authority.trust()?.reference != trust.reference {
             return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Stale));
         }
+        debug_assert_eq!(currentness.service_generation, self.installation.generation());
+        debug_assert!(!state.as_str().is_empty());
         Ok(super::Observation {
             read: request,
             state,
@@ -130,6 +134,8 @@ impl super::Driver {
             })
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Partition))?;
         // The runtime timer owns the deadline; the read path never samples a clock.
+        debug_assert!(!request.as_str().is_empty());
+        debug_assert!(!self.timeout.is_zero());
         let deadline = tokio::time::sleep(self.timeout);
         tokio::pin!(deadline);
         loop {

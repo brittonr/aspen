@@ -67,6 +67,8 @@ pub fn sync_missing_chunks_with_roots(
             fetched: &fetched_chunks,
         },
     )?;
+    debug_assert_eq!(fetched_chunks.len(), scan.missing_before.len());
+    debug_assert_eq!(available_after.len(), manifest.chunks.len());
     Ok(crate::blocks::ChunkSync {
         manifest_ref: manifest.manifest_ref,
         missing_before: scan.missing_before,
@@ -148,6 +150,8 @@ fn scan_refs(
             )?;
         }
     }
+    debug_assert_eq!(missing_before.len().saturating_add(already_available.len()), manifest.chunks.len());
+    debug_assert!(missing_before.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(Scan {
         missing_before,
         already_available,
@@ -187,6 +191,8 @@ fn copy_refs(input: CopyInput<'_>) -> crate::failures::Result<Vec<String>> {
             },
         )?;
     }
+    debug_assert_eq!(fetched_chunks.len(), input.missing_before.len());
+    debug_assert!(fetched_chunks.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(fetched_chunks)
 }
 

@@ -61,6 +61,8 @@ pub(in super::super) fn preflight_control_live_send_with_root(
         ));
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(super::super::vocabulary::transits::ControlLiveSendPreflight {
         decision: decision.to_string(),
         envelope_ref: envelope.envelope_ref,
@@ -104,6 +106,8 @@ fn validate_live_send_request(
     if let Some(endpoint) = input.expected_endpoint {
         super::super::store::storage::validate_node_id(endpoint)?;
     }
+    debug_assert!(!input.from_peer.is_empty());
+    debug_assert!(input.max_attempts > 0);
     Ok(())
 }
 
@@ -111,30 +115,7 @@ pub(in super::super) fn validate_send_input(
     input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
 ) -> crate::failures::Result<()> {
-    if let Some(path) = input.state_root {
-        super::super::store::storage::validate_state_root(path)?;
-    }
-    if let Some(state_root) = state_root {
-        super::super::store::storage::ensure_state_layout(state_root)?;
-    }
-    super::super::store::storage::validate_node_id(input.from_peer)?;
-    super::super::records::guards::validate_live_send_timeout(input.join_timeout_ms)?;
-    super::super::records::guards::validate_live_send_attempts(input.max_attempts)?;
-    if let Some(operation_ref) = input.expected_operation_ref {
-        super::super::records::guards::validate_ingress_ref(
-            operation_ref,
-            crate::codec::FieldLabel("node control live send operation id"),
-        )?;
-    }
-    if let Some(node) = input.expected_receiver_node {
-        super::super::store::storage::validate_node_id(node)?;
-    }
-    if let Some(topic) = input.expected_topic {
-        super::super::store::storage::validate_node_id(topic)?;
-    }
-    if let Some(endpoint) = input.expected_endpoint {
-        super::super::store::storage::validate_node_id(endpoint)?;
-    }
+    validate_live_send_request(input, state_root)?;
     if let Some(profile) = input.topology_profile {
         super::super::checks::shaping::validate_live_topology_profile(profile)?;
     }
@@ -191,6 +172,8 @@ pub(in super::super) fn send_receiver_addr(
         );
         return Ok(Err(diagnostics));
     }
+    debug_assert!(!ticket.address_refs.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     match super::super::trust::admissibility::live_ticket_endpoint_addr(ticket) {
         Ok(addr) if diagnostics.is_empty() => Ok(Ok(addr)),
         Ok(_) => Ok(Err(diagnostics)),

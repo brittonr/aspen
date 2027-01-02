@@ -183,6 +183,8 @@ impl Replay {
                 "component replay effect-log entry differs from its recorded boundary",
             ));
         }
+        debug_assert_eq!(effect.entry.sequence, request.sequence());
+        debug_assert_eq!(effect.entry.run_identity_ref, self.scope.run_ref);
         let response = effect.response_bytes.clone();
         self.recording.retain(effect)?;
         Ok(response)

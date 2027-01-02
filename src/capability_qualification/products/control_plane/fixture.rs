@@ -100,6 +100,8 @@ pub(super) fn group() -> crate::failures::Result<crate::fabric_consistency::Grou
         evidence_refs: vec![reference("open-evidence")],
         diagnostics: Vec::new(),
     })?;
+    debug_assert_eq!(plan.request_ref, outcome.request_ref);
+    debug_assert_eq!(declared.service_generation, SERVICE_GENERATION);
     crate::fabric_consistency::apply_outcome(&declared, &plan, &outcome)
 }
 
@@ -173,6 +175,8 @@ pub(super) fn runtime_identity(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
 ) -> crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
     let profile = &plan.state.profile;
+    debug_assert!(!plan.service_id.is_empty());
+    debug_assert!(!profile.group_binding_ref.is_empty());
     crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
         service_id: plan.service_id.clone(),
         service_generation: profile.service_generation,
@@ -244,6 +248,8 @@ pub(super) fn durable_profile() -> crate::failures::Result<crate::fabric_durabil
 pub(super) fn durable_namespace(node_id: &str) -> crate::fabric_durability::DurableNamespaceDescriptor {
     let adapter_id = format!("qualification-live-raft-{node_id}-adapter");
     let namespace_id = format!("qualification-live-raft-{node_id}-namespace");
+    debug_assert!(!node_id.is_empty());
+    debug_assert_ne!(adapter_id, namespace_id);
     crate::fabric_durability::DurableNamespaceDescriptor {
         schema: crate::fabric_durability::DURABLE_STATE_NAMESPACE_SCHEMA.to_string(),
         profile_ref: reference("durable-profile"),

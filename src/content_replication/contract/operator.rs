@@ -9,6 +9,8 @@ use super::super::*;
 /// the current placement and never decide which head is authoritative.
 pub fn canonical_service_status(view: &OperatorStatusView) -> crate::failures::Result<CanonicalMirrorEntry> {
     validate_service_status(view)?;
+    debug_assert!(matches!(view.repair_completeness.as_str(), REPAIR_COMPLETE | REPAIR_INCOMPLETE));
+    debug_assert!(view.repair_non_claims.iter().any(|claim| claim == REPAIR_BYTES_NOT_AUTHORITY));
     canonical(
         "operator-status",
         record("content-replication-operator-status-v2", vec![

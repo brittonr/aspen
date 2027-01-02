@@ -26,6 +26,8 @@ pub fn extension_world_value(world: &AdmittedSimulatedWorld) -> crate::failures:
         .installed()
         .ok_or_else(|| crate::failures::Failure::invalid_harness("not an installed simulation world"))?;
     let input = installed.input();
+    debug_assert!(!installed.profiles().is_empty());
+    debug_assert!(!input.nodes.is_empty());
     Ok(crate::codec::record("fabric-installed-extension-world-v1", vec![
         super::canonical::world_value(&world.manifest),
         crate::codec::sequence(installed.profiles().iter().map(profile_value).collect()),

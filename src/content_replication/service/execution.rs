@@ -63,6 +63,8 @@ pub(super) fn execute_actions<'a>(
             operations.push(operation);
         }
     }
+    debug_assert!(operations.len() >= history.len());
+    debug_assert_eq!(replays.len(), history.len());
     Ok(DispatchOutcome {
         operations,
         durable: execution_ports.durable,
@@ -104,6 +106,7 @@ fn execute_transfer(
     } = ports;
     let pin = retention.acquire_pin(action)?;
     validate_pin(manifest, action, &pin)?;
+    debug_assert!(!pin.pin_ref.is_empty());
     evidence_refs.push_item(pin.pin_ref);
     let outcome = transport.fetch(action)?;
     let (outcome, result_ref) = match outcome {
@@ -126,6 +129,7 @@ fn execute_transfer(
             (OperationOutcome::Failed, Some(reference))
         }
     };
+    debug_assert!(result_ref.is_some());
     operation_from_action(manifest, action, outcome, result_ref)
 }
 
@@ -195,6 +199,8 @@ pub(super) fn build_receipt(input: ReceiptInput<'_>) -> ExecutionReceipt {
     } else {
         ReceiptDecision::Partial
     };
+    debug_assert!(!plan.plan_ref.is_empty());
+    debug_assert!(!canonical_status.record_ref.is_empty());
     ExecutionReceipt {
         decision,
         service_id: instance.manifest.service_id.clone(),

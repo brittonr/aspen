@@ -49,6 +49,8 @@ pub(super) fn review_entries(input: ReviewInput<'_>, candidates: &[Entry]) -> cr
             )?;
         }
     }
+    debug_assert_eq!(review.retention_receipt_refs.len(), candidates.len());
+    debug_assert!(review.denied_refs.len() <= candidates.len());
     Ok(review)
 }
 
@@ -81,5 +83,7 @@ pub(super) fn pinned_refs(root: &std::path::Path) -> crate::failures::Result<Vec
             push_bounded(&mut refs, reference, MAX_SCAN_ENTRIES, "ledger pinned refs")?;
         }
     }
+    debug_assert!(refs.len() <= MAX_SCAN_ENTRIES);
+    debug_assert!(refs.iter().all(|reference| !reference.is_empty()));
     Ok(refs)
 }

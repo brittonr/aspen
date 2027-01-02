@@ -114,6 +114,8 @@ impl OfflineSession {
                 "offline replay cursor overflow",
             )
         })?;
+        debug_assert!(self.cursor_index <= self.recorded_log.len());
+        debug_assert_eq!(expected_request_ref, recorded.entry.request_ref);
         match &recorded.entry.outcome {
             molten_wasm_policy_core::fabric::session::HostcallOutcome::Completed { response_ref: _ } => {
                 let bytes = recorded.response_bytes.clone().ok_or_else(|| {

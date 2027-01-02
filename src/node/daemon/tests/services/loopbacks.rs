@@ -184,6 +184,8 @@ pub(in super::super) fn publish_status_ingress(root: &std::path::Path) {
         },
     )
     .expect("ingress envelope");
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(!envelope.operation_ref.is_empty());
     super::super::super::checks::delivery::publish_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressPublishInput {
             state_root: root,

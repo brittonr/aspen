@@ -33,6 +33,8 @@ impl RecordedCliFixture {
         let message = workspace.join("message.preserves");
         std::fs::write(&introduction, format!("<ready \"{reference}\">"))?;
         std::fs::write(&message, format!("<use \"état 🦀\" \"{reference}\">"))?;
+        debug_assert!(!reference.is_empty());
+        debug_assert!(introduction.is_file() && message.is_file());
         Ok(Self {
             _workspace: workspace,
             sender,
@@ -104,6 +106,8 @@ impl RecordedCliFixture {
             .arg("--receipt-out")
             .arg(receipt);
         self.source(&mut command, generation);
+        debug_assert!(generation > 0);
+        debug_assert!(!self.reference.is_empty());
         command
     }
 
@@ -122,6 +126,8 @@ impl RecordedCliFixture {
             .args(["--node", "node:recorded-cli-sender", "--receipt-out"])
             .arg(receipt);
         self.source(&mut command, generation);
+        debug_assert!(generation > 0);
+        debug_assert!(!self.reference.is_empty());
         command
     }
 }

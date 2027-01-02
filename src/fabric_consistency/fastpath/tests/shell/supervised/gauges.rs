@@ -77,6 +77,8 @@ fn profile(on_missing: Missing) -> molten_fastpath_core::acceleration::helm::cou
         },
         on_missing_telemetry: on_missing,
     };
+    debug_assert!(adaptive.telemetry_slots > 0);
+    debug_assert_eq!(adaptive.attempts.max_fast_attempts, 8);
     molten_fastpath_core::acceleration::helm::course::RoutingProfile {
         identity: molten_fastpath_core::acceleration::helm::course::RoutingIdentity {
             routing_id: "adaptive-shell-test-routing-v1".to_owned(),

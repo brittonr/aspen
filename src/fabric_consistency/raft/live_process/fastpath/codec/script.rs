@@ -211,10 +211,6 @@ fn put_of(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Resu
 }
 
 pub(in super::super) fn command_value(command: &Command) -> preserves::IOValue {
-    let peer = |label: &'static str, to: &str, mut rest: Vec<preserves::IOValue>| {
-        rest.insert(0, crate::codec::string(to));
-        crate::codec::record(label, rest)
-    };
     match command {
         Command::Campaign => crate::codec::record("campaign", Vec::new()),
         Command::Lapse => crate::codec::record("lapse", Vec::new()),
@@ -227,9 +223,11 @@ pub(in super::super) fn command_value(command: &Command) -> preserves::IOValue {
             crate::codec::string(switch.as_str()),
             crate::codec::bool_value(crate::codec::BooleanAtom::from(*is_on)),
         ]),
-        Command::Replay { to } => peer("replay", to, Vec::new()),
-        Command::Forge { to, forgery } => peer("forge", to, vec![crate::codec::string(forgery.as_str())]),
-        Command::SwapAccepts { to } => peer("swap-accepts", to, Vec::new()),
+        Command::Replay { to } => crate::codec::record("replay", vec![crate::codec::string(to)]),
+        Command::Forge { to, forgery } => {
+            crate::codec::record("forge", vec![crate::codec::string(to), crate::codec::string(forgery.as_str())])
+        }
+        Command::SwapAccepts { to } => crate::codec::record("swap-accepts", vec![crate::codec::string(to)]),
         Command::Stop => crate::codec::record("stop", Vec::new()),
     }
 }
@@ -263,6 +261,8 @@ pub(in super::super) fn command_of(value: &preserves::Value<preserves::IOValue>)
         })
         .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live command is unsupported"))?;
     let peer = || canonical::required_string(&fields[0], "command peer");
+    debug_assert!(!label.is_empty());
+    debug_assert!(COMMAND_SHAPES.iter().any(|(name, _)| *name == label));
     match label {
         "campaign" => Ok(Command::Campaign),
         "lapse" => Ok(Command::Lapse),

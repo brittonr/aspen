@@ -94,6 +94,8 @@ fn execution_unknown_after_start(shell: &std::path::Path) -> crate::failures::Re
         effect.reconcile() == crate::fabric_execution::ReconciliationStatus::UnknownRequiresReconciliation,
     );
     evidence.runtime(bounded::failure_value(&failure));
+    debug_assert!(!evidence.checks.is_empty());
+    debug_assert!(!evidence.runtime.is_empty());
     Ok(evidence)
 }
 
@@ -129,6 +131,8 @@ fn execution_prestart_definite(shell: &std::path::Path) -> crate::failures::Resu
     evidence.check("no-output-published", effect.published() == 0);
     evidence.check("spawn-failure-started-no-child", !effect.child_started());
     evidence.runtime(bounded::failure_value(&missing));
+    debug_assert!(!evidence.checks.is_empty());
+    debug_assert_eq!(effect.published(), 0);
     Ok(evidence)
 }
 
@@ -156,6 +160,8 @@ fn native_work_unknown_after_start(shell: &std::path::Path) -> crate::failures::
     evidence.check("reopened-work-still-unknown", host::work_state(&status)? == "unknown");
     evidence.check("reopen-does-not-requeue-effect", attempts.get() == 1);
     evidence.runtime(status);
+    debug_assert!(!evidence.checks.is_empty());
+    debug_assert!(!evidence.runtime.is_empty());
     Ok(evidence)
 }
 
@@ -189,6 +195,8 @@ fn native_uncertain_work_not_readmitted(shell: &std::path::Path) -> crate::failu
     let status = reopened.status(REOPEN_TICK)?;
     evidence.check("durable-work-unknown", host::work_state(&status)? == "unknown");
     evidence.runtime(status);
+    debug_assert!(!work_ref.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 

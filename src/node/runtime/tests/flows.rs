@@ -77,6 +77,8 @@ pub(super) fn lifecycle_fixture() -> LifecycleFixture {
         shutdown_receipt_ref: &shutdown.receipt_ref,
         control_receipt_ref: &control.receipt_ref,
     });
+    debug_assert!(!run_ref.is_empty());
+    debug_assert_eq!(shutdown.decision, "pass");
     LifecycleFixture {
         run_ref,
         startup_ref,

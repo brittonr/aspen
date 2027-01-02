@@ -124,7 +124,10 @@ pub(crate) fn pipeline_value() -> Result<IoValue> {
         from_node: "map",
         to_node: "out",
     })?;
-    test_dag_value(vec![source, filter, map, materialize], vec![e1, e2, e3], &["out".to_string()])
+    let dag = test_dag_value(vec![source, filter, map, materialize], vec![e1, e2, e3], &["out".to_string()])?;
+    debug_assert!(dag.collect_simple_record("job-dag-v1", None).is_some());
+    debug_assert!(!crate::codec::canonical_hash(&dag)?.is_empty());
+    Ok(dag)
 }
 
 pub(crate) fn fixture_value(operation: &str) -> IoValue {
@@ -157,7 +160,10 @@ pub(crate) fn fixture_value(operation: &str) -> IoValue {
         to_node: "stage",
     })
     .expect("edge");
-    test_dag_value(vec![source, stage], vec![edge], &["stage".to_string()]).expect("dag")
+    let dag = test_dag_value(vec![source, stage], vec![edge], &["stage".to_string()]).expect("dag");
+    debug_assert!(!operation.is_empty());
+    debug_assert!(matches!(stage_kind, "reduce" | "map"));
+    dag
 }
 
 pub(crate) fn test_ref(label: &str) -> String {

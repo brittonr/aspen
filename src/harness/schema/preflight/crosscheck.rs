@@ -101,6 +101,8 @@ fn validate_hostcall_preflight_event(
             admission_request.actor
         )));
     }
+    debug_assert!(arity == 9 || arity == 11 || arity == 15);
+    debug_assert!(allowed_hostcalls.iter().any(|allowed| allowed.as_str() == operation));
     Ok(())
 }
 
@@ -116,6 +118,8 @@ fn validate_actor_executor_preflight(
             actor.id
         )));
     }
+    debug_assert_eq!(preflight.conformance_refs, expected_conformance_refs);
+    debug_assert_eq!(preflight.kind, actor.kind);
     match (&actor.kind, &actor.executor) {
         (super::super::model::ActorKind::Native, None) => {
             super::super::executors::variants::validate_native_preflight(actor, preflight)

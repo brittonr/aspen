@@ -118,6 +118,8 @@ fn validate_input(input: &Input) -> crate::failures::Result<()> {
     for diagnostic in &input.diagnostics {
         super::binding::validate_identifier(diagnostic, crate::codec::FieldLabel("consistency outcome diagnostic"))?;
     }
+    debug_assert!(!input.evidence_refs.is_empty());
+    debug_assert!(input.diagnostics.len() <= super::MAX_CONSISTENCY_DIAGNOSTICS);
     Ok(())
 }
 
@@ -173,6 +175,8 @@ fn validate_kind(plan: &super::PortPlan, kind: Kind) -> crate::failures::Result<
                 | (super::Request::Remove, Kind::Removed)
         );
     if is_compatible {
+        debug_assert_ne!(plan.decision, super::PlanDecision::Denied);
+        debug_assert!(!kind.as_str().is_empty());
         Ok(())
     } else {
         Err(crate::failures::Failure::invalid_harness(

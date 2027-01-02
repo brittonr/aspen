@@ -4,6 +4,8 @@ pub(super) fn parse_admission_authority(
     let authority_value = crate::codec::value_to_iovalue(value);
     let fields = super::super::super::model::fields::simple_record(&authority_value, "authority", 10)?;
     let (basalt_enforcement_receipt_ref, basalt_enforcement_receipt_value) = parse_authority_basalt(&fields)?;
+    debug_assert_eq!(fields.fields_iter().count(), 10);
+    debug_assert!(!basalt_enforcement_receipt_ref.is_empty());
     Ok(super::super::super::model::observed::AdmissionAuthorityEvidence {
         source: super::super::super::model::fields::required_record_string(
             &fields[0],

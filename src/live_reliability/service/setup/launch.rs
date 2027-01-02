@@ -59,41 +59,22 @@ pub async fn start(input: Startup) -> crate::failures::Result<super::super::runn
     admit_production(&mut plan, input.production.as_ref())?;
     let mut durability = input.durability.reconcile_repaired_storage()?;
     plan = plan_start(&mut durability, plan, input.production.as_ref())?;
-    let identity = identity(&input.group, &plan);
-    let queue_depth = usize::try_from(input.timer.profile.max_scheduler_queue_depth)
-        .ok()
-        .filter(|depth| (1..=256).contains(depth))
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("registry timer queue must be bounded to 1..256"))?;
-    let (sender, inbox) = tokio::sync::mpsc::channel(queue_depth);
-    let time = crate::fabric_consistency::raft::TokioReplicaPort::new_operating_system(input.timer, sender)?;
-    let (sender, observations) = tokio::sync::mpsc::channel(256);
-    let control = crate::fabric_consistency::raft::ChannelReplicaPort::new(
-        crate::fabric_consistency::raft::ReplicaConfig {
-            service_id: input.group.service_id,
-            service_generation: plan.state.profile.service_generation,
-            supervision_ref: plan.state.profile.supervision_ref.clone(),
-        },
-        sender,
-    )?;
-    let application = application_port(&plan, input.handler_ref, input.registry)?;
-    let ports = crate::fabric_consistency::raft::assemble_scoped_concrete_replica(
-        identity,
-        crate::fabric_consistency::raft::ReplicaAdapterSet {
-            durability,
-            transport: input.transport,
-            time,
-            application,
-            control,
-        },
-    )?;
+    let (ports, channels) = build_ports(&input.group, &plan, durability, PortInputs {
+        transport: input.transport,
+        timer: input.timer,
+        handler_ref: input.handler_ref,
+        registry: input.registry,
+    })?;
     let (_unused_sender, unused_inbox) = tokio::sync::mpsc::channel(1);
     let replica = crate::fabric_consistency::raft::ScopedLiveReplica::start(plan, ports, unused_inbox).await?;
     let ingress = crate::fabric_consistency::raft::ReplicaIngressPump::spawn(input.listener, input.ingress)?;
+    debug_assert!(!instance_ref.is_empty());
+    debug_assert!(!native.run_ref.is_empty());
     Ok(super::super::runner::runtime::Host::new(
         input.host,
         replica,
         ingress,
-        (inbox, observations),
+        channels,
         super::super::runner::session::Context {
             authorization: input.authorization,
             source_gate: input.source_gate,
@@ -107,6 +88,56 @@ pub async fn start(input: Startup) -> crate::failures::Result<super::super::runn
             is_production_pinned: input.production.is_some(),
         },
     ))
+}
+
+struct PortInputs {
+    transport: crate::fabric_consistency::raft::ReplicaTransportPort,
+    timer: crate::fabric_consistency::raft::TokioReplicaConfig,
+    handler_ref: String,
+    registry: super::super::setup::registry::Catalog,
+}
+
+type RuntimeChannels = (
+    tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaEvent>,
+    tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
+);
+
+fn build_ports(
+    group: &crate::fabric_consistency::Group,
+    plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
+    durability: crate::fabric_consistency::raft::RedbReplicaPort,
+    inputs: PortInputs,
+) -> crate::failures::Result<(Ports, RuntimeChannels)> {
+    let identity = identity(group, plan);
+    let queue_depth = usize::try_from(inputs.timer.profile.max_scheduler_queue_depth)
+        .ok()
+        .filter(|depth| (1..=256).contains(depth))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("registry timer queue must be bounded to 1..256"))?;
+    let (sender, inbox) = tokio::sync::mpsc::channel(queue_depth);
+    let time = crate::fabric_consistency::raft::TokioReplicaPort::new_operating_system(inputs.timer, sender)?;
+    let (sender, observations) = tokio::sync::mpsc::channel(256);
+    let control = crate::fabric_consistency::raft::ChannelReplicaPort::new(
+        crate::fabric_consistency::raft::ReplicaConfig {
+            service_id: group.service_id.clone(),
+            service_generation: plan.state.profile.service_generation,
+            supervision_ref: plan.state.profile.supervision_ref.clone(),
+        },
+        sender,
+    )?;
+    let application = application_port(plan, inputs.handler_ref, inputs.registry)?;
+    let ports = crate::fabric_consistency::raft::assemble_scoped_concrete_replica(
+        identity,
+        crate::fabric_consistency::raft::ReplicaAdapterSet {
+            durability,
+            transport: inputs.transport,
+            time,
+            application,
+            control,
+        },
+    )?;
+    debug_assert!((1..=256).contains(&queue_depth));
+    debug_assert_eq!(plan.state.profile.group_binding_ref, group.binding_ref);
+    Ok((ports, (inbox, observations)))
 }
 
 /// Plan the start over this host's Raft namespace. An empty namespace is a fresh cohort's first
@@ -173,6 +204,8 @@ fn admit_cohort(input: &Startup) -> crate::failures::Result<()> {
             "existing registry durable state requires recovery startup",
         ));
     }
+    debug_assert_eq!(host_peers, voters);
+    debug_assert_eq!(profile_values, registry_values);
     Ok(())
 }
 
@@ -210,22 +243,21 @@ fn identity(
     group: &crate::fabric_consistency::Group,
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
 ) -> crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
-    let profile = &plan.state.profile;
     crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
         service_id: group.service_id.clone(),
-        service_generation: profile.service_generation,
-        group_binding_ref: profile.group_binding_ref.clone(),
+        service_generation: plan.state.profile.service_generation,
+        group_binding_ref: plan.state.profile.group_binding_ref.clone(),
         application_manifest_ref: group.application_manifest_ref.clone(),
-        protocol_ref: profile.protocol_ref.clone(),
-        durable_log_ref: profile.durable_log_ref.clone(),
-        snapshot_store_ref: profile.snapshot_store_ref.clone(),
-        timer_profile_ref: profile.timer_profile_ref.clone(),
-        entropy_profile_ref: profile.entropy_profile_ref.clone(),
+        protocol_ref: plan.state.profile.protocol_ref.clone(),
+        durable_log_ref: plan.state.profile.durable_log_ref.clone(),
+        snapshot_store_ref: plan.state.profile.snapshot_store_ref.clone(),
+        timer_profile_ref: plan.state.profile.timer_profile_ref.clone(),
+        entropy_profile_ref: plan.state.profile.entropy_profile_ref.clone(),
         membership_ref: plan.state.membership.membership_ref.clone(),
-        placement_ref: profile.placement_ref.clone(),
-        fencing_ref: profile.fencing_ref.clone(),
-        supervision_ref: profile.supervision_ref.clone(),
-        resource_profile_ref: profile.resource_profile_ref.clone(),
+        placement_ref: plan.state.profile.placement_ref.clone(),
+        fencing_ref: plan.state.profile.fencing_ref.clone(),
+        supervision_ref: plan.state.profile.supervision_ref.clone(),
+        resource_profile_ref: plan.state.profile.resource_profile_ref.clone(),
         fabric_binding_refs: plan.port_binding_refs.clone(),
     }
 }

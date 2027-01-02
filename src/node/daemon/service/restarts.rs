@@ -47,6 +47,8 @@ pub(in super::super) fn handle_existing_service_lock(
         supervisor_policy,
         &supervisor_receipt_refs,
     )?;
+    debug_assert_eq!(denied.decision, "deny");
+    debug_assert!(!denied.service_receipt_ref.is_empty());
     Ok(super::super::ops::serving::ExistingServiceLock {
         supervisor_receipt_refs,
         denied: Some(denied),
@@ -116,6 +118,8 @@ pub(in super::super) fn denied_restart_attempt(
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!service_receipt_ref.is_empty());
+    debug_assert!(prior_runs > policy.max_restarts);
     Ok(super::super::vocabulary::outcomes::ControlServe {
         service_receipt_ref,
         service_receipt_value: receipt_value,
@@ -186,6 +190,8 @@ pub(in super::super) fn start_service_run(
         )?;
         supervisor_receipt_refs.push(receipt_ref);
     }
+    debug_assert!(!service_lock_ref.is_empty());
+    debug_assert!(!identity.node_id.is_empty());
     Ok(super::super::ops::serving::ServiceStart {
         service_lock_ref,
         supervisor_receipt_refs,

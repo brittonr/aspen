@@ -40,6 +40,8 @@ pub(super) async fn run(
                     "recovered live node never regained voting admission",
                 ));
             }
+            debug_assert_eq!(node.service.state().rejoin, ReplicaRejoin::Voter);
+            debug_assert!(!node_id.is_empty());
             node.listener = Some(ingress.shutdown().await?);
             return child::finish_node(node_id, endpoint_identity, node, run_directory).await;
         }
@@ -50,20 +52,7 @@ pub(super) async fn run(
             send_stale_leader_frame(&mut node).await?;
             is_stale_frame_sent = true;
         }
-        if let Some(event) = child::poll_event(&mut ingress).await? {
-            let message_term = if let ReplicaEvent::Message { envelope } = &event.event {
-                Some(envelope.message.term())
-            } else {
-                None
-            };
-            child::require_applied(node.service.handle_event(event.event).await)?;
-            if node_id == super::super::tests::NODE_B && node.service.state().role == ReplicaRole::Leader {
-                write_signal(&run_directory.join(RECOVERED_LEADER_FILE), "recovered-leader")?;
-                if message_term == Some(STALE_LEADER_TERM) && node.service.state().current_term > STALE_LEADER_TERM {
-                    write_signal(&run_directory.join(STALE_FENCED_FILE), "stale-fenced")?;
-                }
-            }
-        }
+        handle_ingress(&mut node, &mut ingress, &node_id, run_directory).await?;
         if let Some(input) = &client_input {
             let tick = super::client_projection::HorizonTick {
                 step: step as u64,
@@ -73,6 +62,30 @@ pub(super) async fn run(
         }
     }
     Err(crate::failures::Failure::invalid_harness("recovered replica exhausted its bounded event loop"))
+}
+
+async fn handle_ingress(
+    node: &mut crate::fabric_consistency::raft::live_cluster::Node,
+    ingress: &mut ReplicaIngressPump,
+    node_id: &str,
+    run_directory: &std::path::Path,
+) -> crate::failures::Result<()> {
+    let Some(event) = child::poll_event(ingress).await? else {
+        return Ok(());
+    };
+    let message_term = if let ReplicaEvent::Message { envelope } = &event.event {
+        Some(envelope.message.term())
+    } else {
+        None
+    };
+    child::require_applied(node.service.handle_event(event.event).await)?;
+    if node_id == super::super::tests::NODE_B && node.service.state().role == ReplicaRole::Leader {
+        write_signal(&run_directory.join(RECOVERED_LEADER_FILE), "recovered-leader")?;
+        if message_term == Some(STALE_LEADER_TERM) && node.service.state().current_term > STALE_LEADER_TERM {
+            write_signal(&run_directory.join(STALE_FENCED_FILE), "stale-fenced")?;
+        }
+    }
+    Ok(())
 }
 
 async fn send_stale_leader_frame(
@@ -96,6 +109,8 @@ async fn send_stale_leader_frame(
         },
     };
     let _evidence_ref = node.service.ports_mut().transport.send(&envelope).await?;
+    debug_assert_eq!(envelope.from, super::super::tests::NODE_A);
+    debug_assert_eq!(envelope.to, super::super::tests::NODE_B);
     Ok(())
 }
 
@@ -127,5 +142,7 @@ async fn drive_recovery(
         let timer_ref = node.service.state().active_election_timer_ref.clone();
         child::require_applied(node.service.handle_event(ReplicaEvent::ElectionTimeout { timer_ref }).await)?;
     }
+    debug_assert!(!node_id.is_empty());
+    debug_assert!(step < EVENT_LOOP_LIMIT);
     Ok(is_campaign_started)
 }

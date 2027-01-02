@@ -124,6 +124,8 @@ impl Session {
         eprintln!("driver: require live");
         session.require_live()?;
         eprintln!("driver: live");
+        debug_assert!(!session.nodes.is_empty());
+        debug_assert!(!session.claim_ref.is_empty());
         Ok(session)
     }
 
@@ -197,5 +199,7 @@ pub(super) fn start_nodes(
         super::await_ready(node)?;
         eprintln!("driver: ready node {}", node.index);
     }
+    debug_assert_eq!(nodes.len(), cohort.nodes.len());
+    debug_assert!(!nodes.is_empty());
     Ok(nodes)
 }

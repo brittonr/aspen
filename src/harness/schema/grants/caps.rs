@@ -72,6 +72,37 @@ pub fn parse_capability_gate(
     let authority_contract = super::super::grants::warrant::parse_authority_contract_evidence(&gate[3])?;
     let authority_preflight = super::super::grants::warrant::parse_basalt_authority_preflight_evidence(&gate[4])?;
     let proofset = super::super::grants::proofs::parse_ucan_proofset_evidence(&gate[5])?;
+    verify_capability_gate_refs(&capability_ref, &authority_contract, &authority_preflight, &proofset)?;
+    let ctx = crate::codec::FieldLabel("capability gate");
+    let checks = crate::codec::parse_pass_checks(&gate[6], "checks", ctx)?;
+    for check in REQUIRED_CAPABILITY_GATE_CHECKS {
+        crate::codec::require_check_name(&checks, check, ctx)?;
+    }
+    let derived_grant_refs = if proofset.derived_grant_refs.is_empty() {
+        authority_preflight.grant_refs.clone()
+    } else {
+        proofset.derived_grant_refs.clone()
+    };
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(authority_preflight.capability_ref, capability_ref);
+    Ok(super::super::model::observed::CapabilityGateEvidence {
+        value: value.clone(),
+        capability_ref,
+        authority_preflight_ref: authority_preflight.receipt_ref,
+        proofset_ref: proofset.proofset_ref,
+        grant_refs: authority_preflight.grant_refs,
+        ucan_verification_receipt_refs: proofset.verification_receipt_refs,
+        derived_grant_refs,
+        checks,
+    })
+}
+
+fn verify_capability_gate_refs(
+    capability_ref: &str,
+    authority_contract: &super::super::grants::warrant::AuthorityContractEvidence,
+    authority_preflight: &super::super::grants::warrant::BasaltAuthorityPreflightEvidence,
+    proofset: &super::super::grants::proofs::UcanProofsetEvidence,
+) -> crate::failures::Result<()> {
     if authority_contract.normalized_capability_ref != capability_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "authority contract normalized capability ref does not match capability gate ref",
@@ -92,26 +123,9 @@ pub fn parse_capability_gate(
             "Basalt authority preflight proofset ref does not match UCAN proofset evidence",
         ));
     }
-    let ctx = crate::codec::FieldLabel("capability gate");
-    let checks = crate::codec::parse_pass_checks(&gate[6], "checks", ctx)?;
-    for check in REQUIRED_CAPABILITY_GATE_CHECKS {
-        crate::codec::require_check_name(&checks, check, ctx)?;
-    }
-    let derived_grant_refs = if proofset.derived_grant_refs.is_empty() {
-        authority_preflight.grant_refs.clone()
-    } else {
-        proofset.derived_grant_refs.clone()
-    };
-    Ok(super::super::model::observed::CapabilityGateEvidence {
-        value: value.clone(),
-        capability_ref,
-        authority_preflight_ref: authority_preflight.receipt_ref,
-        proofset_ref: proofset.proofset_ref,
-        grant_refs: authority_preflight.grant_refs,
-        ucan_verification_receipt_refs: proofset.verification_receipt_refs,
-        derived_grant_refs,
-        checks,
-    })
+    debug_assert_eq!(authority_preflight.capability_ref, capability_ref);
+    debug_assert_eq!(authority_preflight.proofset_ref, proofset.proofset_ref);
+    Ok(())
 }
 
 pub fn validate_capability_gate_evidence(
@@ -159,6 +173,8 @@ pub fn validate_capability_gate_evidence(
             "capability gate evidence does not match embedded authority preflight: gate hashes to {actual_gate_ref}, expected {expected_gate_ref}"
         )));
     }
+    debug_assert_eq!(capability_gate.capability_ref, expected_ref);
+    debug_assert_eq!(actual_gate_ref, expected_gate_ref);
     Ok(())
 }
 
@@ -193,6 +209,8 @@ pub fn parse_capabilities(value: &preserves::IOValue) -> crate::failures::Result
             value: super::super::model::fields::optional_runtime_match_value(&grant[3])?,
         });
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_CAPABILITIES_SCHEMA);
+    debug_assert_eq!(grants.len(), grant_values.len());
     Ok(crate::engine::CapabilityContext::from_grants(grants))
 }
 

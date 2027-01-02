@@ -196,6 +196,8 @@ pub fn decide_readback(input: &ReadInput<'_>) -> Result<ReadDecision> {
         .transpose()?
         .unwrap_or_default();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(matches!(decision.as_str(), "pass" | "deny"));
     let receipt_value = read_receipt_value(ReadReceiptInput {
         decision: &decision,
         object_ref: &input.object_ref,
@@ -261,6 +263,8 @@ pub fn verify_range(input: &RangeVerificationInput<'_>) -> Result<RangeVerificat
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let bytes = if decision == "pass" { verified } else { Vec::new() };
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(bytes.len() <= MAX_CHUNK_BYTES);
     let receipt_value = range_receipt_value(RangeReceiptInput {
         decision: &decision,
         manifest_ref: &manifest.manifest_ref,

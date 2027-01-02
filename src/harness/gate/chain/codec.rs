@@ -55,6 +55,8 @@ pub(in super::super) fn turn_journal_context_refs(
         };
         refs.push(crate::lineage::ChainContextRef::new(label, event_ref.clone()));
     }
+    debug_assert!(refs.len() >= 7);
+    debug_assert!(!actor_id.is_empty());
     Ok(refs)
 }
 
@@ -182,6 +184,8 @@ pub(in super::super) fn parse_turn_journal(
         &parsed_links.payload_refs,
         &predicate_receipt_refs,
     )?;
+    debug_assert_eq!(parsed_links.link_refs.len(), link_values.len());
+    debug_assert_eq!(predicate_receipt_refs.len(), predicate_values.len());
     Ok(TurnJournalChainEvidence {
         actor_id,
         link_refs: parsed_links.link_refs,
@@ -225,6 +229,8 @@ pub(in super::super) fn parse_turn_journal_links(
         link_refs.push(link.link_ref.clone());
         links.push(link);
     }
+    debug_assert_eq!(links.len(), link_values.len());
+    debug_assert_eq!(link_refs.len(), payload_refs.len());
     Ok(ParsedTurnJournalLinks {
         links,
         link_refs,
@@ -254,11 +260,11 @@ pub(in super::super) fn validate_turn_journal_link(input: TurnJournalLinkValidat
     validate_turn_journal_previous_ref(input.link, input.position, input.link_refs)?;
     require_context_ref(&input.link.context_refs, crate::codec::FieldLabel("report"), input.report_ref)?;
     require_context_ref(&input.link.context_refs, crate::codec::FieldLabel("suite"), input.suite_ref)?;
-    require_context_ref_kind(&input.link.context_refs, "step")?;
-    require_context_ref_kind(&input.link.context_refs, "before-state")?;
-    require_context_ref_kind(&input.link.context_refs, "after-state")?;
-    require_context_ref_kind(&input.link.context_refs, "admission")?;
-    require_context_ref_kind(&input.link.context_refs, "trace")?;
+    for kind in ["step", "before-state", "after-state", "admission", "trace"] {
+        require_context_ref_kind(&input.link.context_refs, kind)?;
+    }
+    debug_assert_eq!(input.link.chain.id, input.actor_id);
+    debug_assert_eq!(input.link.sequence, input.position as u64);
     Ok(())
 }
 

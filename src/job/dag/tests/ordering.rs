@@ -39,6 +39,8 @@ fn generated_chain_dag(node_count: usize) -> JobDag {
         }
     }
     let output_roots = vec![generated_node_id(node_count.saturating_sub(1))];
+    debug_assert_eq!(nodes.len(), node_count);
+    debug_assert_eq!(edges.len(), node_count.saturating_sub(1));
     let value = test_dag_value(nodes, edges, &output_roots).expect("generated dag");
     parse_job_dag_value(&value).expect("generated dag parses")
 }

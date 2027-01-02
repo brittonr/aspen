@@ -134,6 +134,8 @@ pub fn verify_decisions(
         }
     }
     let verified_digest = verify_invocation(input.request, input.ability, &resource, credential, services)?;
+    debug_assert!(!input.policies.is_empty());
+    debug_assert!(!verified_digest.is_empty());
     input.policies.iter().map(|policy| decision(input, &policy.reference, &verified_digest)).collect()
 }
 
@@ -145,6 +147,8 @@ fn verify_invocation(
     services: &basalt::ucan_enforcement::UcanEnforcementBoundaries<'_>,
 ) -> crate::failures::Result<String> {
     let operation = operation_binding(request)?;
+    debug_assert!(!resource.is_empty());
+    debug_assert!(!credential.token.is_empty());
     let profiles = ExactProfile(operation.profile());
     let invocation = basalt::ucan::HolderInvocationRequest::new(
         credential.token,
@@ -188,6 +192,8 @@ fn decision(
     let basalt = crate::codec::record("collaboration-basalt-decision-v1", vec![binding.clone()]);
     let ucan =
         crate::codec::record("collaboration-ucan-decision-v1", vec![binding, crate::codec::string(verified_digest)]);
+    debug_assert!(!verified_digest.is_empty());
+    debug_assert!(!input.request.as_str().is_empty());
     Ok(AuthorityDecision {
         request: input.request.clone(),
         subject: input.subject.clone(),

@@ -175,6 +175,8 @@ fn parse_case_selection(raw: &str) -> crate::producer::Result<Vec<scenarios::Cas
     if selected.is_empty() {
         return Err("native case selection is empty".into());
     }
+    debug_assert!(!selected.is_empty());
+    debug_assert!(selected.len() <= scenarios::Case::all().len());
     Ok(selected)
 }
 
@@ -221,6 +223,8 @@ pub fn start(
         child.stdout.take().ok_or("retained stdout pipe")?,
         output,
     );
+    debug_assert!(!startup.is_empty());
+    debug_assert!(log.is_file());
     Ok(Node {
         index,
         state_root: node.path.clone(),

@@ -111,6 +111,8 @@ impl Router {
                 "max_concurrent_streams exceeds platform semaphore capacity",
             )
         })?;
+        debug_assert!(permits > 0);
+        debug_assert!(config.max_concurrent_streams > 0);
         Ok(Self {
             hosted_callee: config.hosted_callee,
             admitted_methods: config.admitted_methods,
@@ -147,21 +149,7 @@ impl Router {
                 "request dual payload identity does not match measured WIT-wire and Preserves digests",
             ));
         }
-        let plan_request = molten_wasm_policy_core::witrpc::model::PlanRequest {
-            profile_id: frame.profile_id.clone(),
-            transport,
-            codec: frame.codec,
-            caller: frame.caller.clone(),
-            callee: frame.callee.clone(),
-            method_scope: frame.method_scope.clone(),
-            admitted_methods: self.admitted_methods.clone(),
-            authority: frame.authority.clone(),
-            resources: frame.resources.clone(),
-            delivery: frame.delivery.clone(),
-            retry_dedup: frame.retry_dedup.clone(),
-            request_identity: measured_request,
-            replay_context_ref: frame.replay_context_ref.clone(),
-        };
+        let plan_request = self.build_plan_request(transport, frame, measured_request);
         let plan = molten_wasm_policy_core::witrpc::planning::admit_call(&plan_request)?;
         self.verify_hosted_callee(&plan)?;
         self.verify_and_record_dedup(&plan.retry_dedup)?;
@@ -197,12 +185,37 @@ impl Router {
         let sequence = self.next_sequence.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let recorded = transcript::seal_and_verify(&plan, sequence, response_identity.clone())?;
         self.store_transcript(recorded.clone())?;
+        debug_assert!(!recorded.transcript_ref.is_empty());
+        debug_assert_eq!(recorded.record.sequence, sequence);
         Ok(RpcCallOutcome {
             response_identity,
             wit_wire_bytes: output.wit_wire_bytes,
             preserves_bytes: output.preserves_bytes,
             transcript: recorded,
         })
+    }
+
+    fn build_plan_request(
+        &self,
+        transport: molten_wasm_policy_core::witrpc::model::TransportProvenance,
+        frame: &super::framing::WireRequestFrame,
+        request_identity: molten_wasm_policy_core::witrpc::model::DualPayloadIdentity,
+    ) -> molten_wasm_policy_core::witrpc::model::PlanRequest {
+        molten_wasm_policy_core::witrpc::model::PlanRequest {
+            profile_id: frame.profile_id.clone(),
+            transport,
+            codec: frame.codec,
+            caller: frame.caller.clone(),
+            callee: frame.callee.clone(),
+            method_scope: frame.method_scope.clone(),
+            admitted_methods: self.admitted_methods.clone(),
+            authority: frame.authority.clone(),
+            resources: frame.resources.clone(),
+            delivery: frame.delivery.clone(),
+            retry_dedup: frame.retry_dedup.clone(),
+            request_identity,
+            replay_context_ref: frame.replay_context_ref.clone(),
+        }
     }
 
     fn verify_hosted_callee(
@@ -252,6 +265,8 @@ impl Router {
             dedup_key_ref: retry_dedup.dedup_key_ref.clone(),
             invocation_id: retry_dedup.invocation_id.clone(),
         });
+        debug_assert!(guard.dedup_registry.len() <= MAX_DEDUP_ENTRIES);
+        debug_assert!(guard.dedup_registry.contains_key(&retry_dedup.operation_id));
         Ok(())
     }
 

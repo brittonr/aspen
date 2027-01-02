@@ -90,7 +90,7 @@ pub(super) fn port_specs() -> Vec<TestPortSpec> {
     type A = crate::fabric::FabricAuthority;
     type C = crate::fabric::FabricPortClass;
     type R = crate::fabric::FabricResource;
-    vec![
+    let specs = vec![
         port_spec(
             crate::fabric_transport::FABRIC_TRANSPORT_PORT_ID,
             C::Transport,
@@ -116,7 +116,10 @@ pub(super) fn port_specs() -> Vec<TestPortSpec> {
             &[A::Placement, A::Policy, A::Resources],
             &[R::Diagnostics],
         ),
-    ]
+    ];
+    debug_assert_eq!(specs.len(), 7);
+    debug_assert!(!specs.is_empty());
+    specs
 }
 
 pub(super) fn port_descriptor(spec: &TestPortSpec) -> crate::fabric::FabricPortDescriptor {
@@ -219,6 +222,8 @@ pub(super) fn host_without(omitted_port_id: Option<&str>) -> crate::system_exten
         &[crate::system_extension::ExecutionProfile::InProcessNative],
     )
     .expect("admitted live Raft host manifest");
+    debug_assert_eq!(descriptors.len(), specs.len());
+    debug_assert!(!admitted.manifest_ref().is_empty());
     crate::system_extension::Dispatcher::new(admitted, TestExecutor).expect("live Raft host")
 }
 
@@ -247,6 +252,8 @@ pub(super) fn active_group_for_host_with_policies(
     )
     .expect("live group open plan");
     let outcome = normalized_success(&declared, &plan, Kind::Opened);
+    debug_assert_eq!(plan.decision, PlanDecision::Admitted);
+    debug_assert!(!declared.binding_ref.is_empty());
     apply_outcome(&declared, &plan, &outcome).expect("active live group")
 }
 

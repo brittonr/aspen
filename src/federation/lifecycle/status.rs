@@ -19,6 +19,8 @@ pub fn session_value(session: &molten_core::federation::Session) -> crate::failu
         molten_core::federation::SessionPhase::Committed => "committed",
         molten_core::federation::SessionPhase::Denied => "denied",
     };
+    debug_assert!(session.plan.missing.len() <= molten_core::federation::MAX_FEDERATION_ENTRIES);
+    debug_assert!(!phase.is_empty());
     Ok(crate::codec::record("federation-status-v1", vec![
         crate::codec::string(&session.session_ref),
         crate::codec::u64_value(session.generation),
@@ -65,7 +67,7 @@ pub fn peers_value(
     if peers.len() > molten_core::federation::MAX_FEDERATION_PEERS {
         return Err(crate::failures::Failure::invalid_harness("federation peer status exceeds bound"));
     }
-    Ok(crate::codec::record("federation-peers-v1", vec![crate::codec::sequence(
+    let value = crate::codec::record("federation-peers-v1", vec![crate::codec::sequence(
         peers
             .iter()
             .map(|peer| {
@@ -88,7 +90,10 @@ pub fn peers_value(
                 ])
             })
             .collect(),
-    )]))
+    )]);
+    debug_assert!(peers.len() <= molten_core::federation::MAX_FEDERATION_PEERS);
+    debug_assert!(value.is_record());
+    Ok(value)
 }
 fn refs(values: &[String]) -> preserves::IOValue {
     crate::codec::sequence(values.iter().map(crate::codec::string).collect())
@@ -125,6 +130,8 @@ pub fn terminal_denial(input: DenialInput<'_>) -> crate::failures::Result<preser
     ) {
         return Err(crate::failures::Failure::invalid_harness("unknown federation denial class"));
     }
+    debug_assert!(!subject.is_empty());
+    debug_assert!(!reason.is_empty());
     Ok(crate::codec::record("federation-terminal-denial-v1", vec![
         crate::codec::string(subject),
         crate::codec::u64_value(generation),

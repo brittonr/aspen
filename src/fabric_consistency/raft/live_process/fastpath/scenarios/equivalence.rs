@@ -56,6 +56,7 @@ fn canonical_run(label: &str, shell: super::super::codec::script::Shell) -> (Sta
         }
     }
     let finals = cluster.stop();
+    debug_assert!(!finals.is_empty());
     (midway, finals)
 }
 

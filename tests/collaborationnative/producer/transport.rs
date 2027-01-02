@@ -34,6 +34,8 @@ impl Cohort {
             cohort.nodes.push(node);
             cohort.endpoints.push(endpoint);
         }
+        debug_assert_eq!(cohort.nodes.len(), 3);
+        debug_assert_eq!(cohort.endpoints.len(), 3);
         Ok(cohort)
     }
 
@@ -65,6 +67,8 @@ impl Cohort {
                 request_ref: super::reference(&format!("{}:{}:request", self.nodes[index], self.nodes[remote])),
             });
         }
+        debug_assert_eq!(peers.len(), super::MAX_PEERS);
+        debug_assert!(index < self.nodes.len());
         Ok(molten::live_reliability::service::Transport {
             profile: mechanisms.transport.clone(),
             protocol: mechanisms.protocol.clone(),

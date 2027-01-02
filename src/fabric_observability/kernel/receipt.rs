@@ -58,6 +58,8 @@ impl<'a> OnixBpfReader<'a> {
             self.close();
             return Err(issue);
         }
+        debug_assert!(!self.closed);
+        debug_assert!(bytes.len() as u64 <= ONIX_BPF_STATUS_MAX_BYTES);
         Ok(status)
     }
 

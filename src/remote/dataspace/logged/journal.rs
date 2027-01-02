@@ -41,6 +41,8 @@ pub(super) fn replay_recorded_state(data: &RecordedSessionData) -> Result<Runtim
     if is_closed != data.closed {
         return Err(recorded_error("close marker mismatch"));
     }
+    debug_assert_eq!(binding, data.session_ref);
+    debug_assert_eq!(is_closed, data.closed);
     Ok(state)
 }
 
@@ -174,6 +176,8 @@ pub(in super::super) fn append_recorded(
     data.closed = operation == "close";
     let state_ref = replay_recorded_state(data)?.snapshot().snapshot_ref();
     let receipt_value = record("remote-recorded-session-commit-v1", vec![receipt_value, string(state_ref)]);
+    debug_assert!(!observation_ref.is_empty());
+    debug_assert!(data.observations.len() <= MAX_RECORDED_OBSERVATIONS);
     Ok(RecordedSessionCommit {
         session_ref: data.session_ref.clone(),
         generation: data.generation,

@@ -84,6 +84,8 @@ pub(super) fn initialize(session: &mut super::Session, path: &str) -> crate::fai
         input_ref: &input_ref,
     })?;
     let current = session.placement.initialize(&proposal.proposal()).map_err(super::problem)?;
+    debug_assert!(!current.assignment_ref.is_empty());
+    debug_assert_eq!(proposal.assignment_id, session.configuration.assignment_id);
     Ok(
         serde_json::json!({"assignment_ref": current.assignment_ref, "state": current.assignment.state.as_str(),
         "authority": "exact-current-operator-invocation", "semantic_outcome": "progress"}),
@@ -150,6 +152,8 @@ pub(super) fn step(
         &command,
         &authority,
     )?;
+    debug_assert!(!current.assignment_ref.is_empty());
+    debug_assert!(!command.transition_ref.is_empty());
     step_result(session, outcome)
 }
 
@@ -195,6 +199,8 @@ fn execute_and_abort_pre_effect(
             lifecycle,
         )
         .map_err(|error| super::invalid(format!("placement refusal left an unresolved intent: {error}")))?;
+    debug_assert!(!intent_ref.is_empty());
+    debug_assert!(!uncertain.effect_may_have_happened);
     Err(super::invalid(format!(
         "placement role effect refused before any native effect; pending intent aborted: {}",
         uncertain.message
@@ -234,6 +240,8 @@ fn validated_effect_port(
     if !is_service_match || !is_fence_match {
         return Err(super::invalid("placement native identity, profile or generation fence differs"));
     }
+    debug_assert_eq!(binding.descriptor_ref, descriptor_ref);
+    debug_assert!(!binding.binding_ref.is_empty());
     Ok(binding.binding_ref.clone())
 }
 

@@ -15,6 +15,8 @@ pub(super) fn recovery_entry(index: u64) -> ReplicatedEntry {
 pub(super) fn recovery_report(position: molten_raft_core::model::LogPosition) -> ReplicaMessageEnvelope {
     let group = super::tests::active_group();
     let state = super::tests::started_state(&group, super::tests::NODE_A);
+    debug_assert!(!state.profile.group_binding_ref.is_empty());
+    debug_assert!(!group.binding_ref.is_empty());
     ReplicaMessageEnvelope {
         group_binding_ref: state.profile.group_binding_ref,
         service_generation: state.profile.service_generation,
@@ -83,6 +85,8 @@ pub(super) fn unchecked_recovery_report_bytes(envelope: &ReplicaMessageEnvelope)
         crate::codec::u64_value(*config_epoch),
         crate::codec::u64_value(*fencing_epoch),
     ]);
+    debug_assert!(!envelope.group_binding_ref.is_empty());
+    debug_assert!(!peer_id.is_empty());
     crate::codec::canonical_bytes(&crate::codec::record("raft-message-envelope-v1", vec![
         crate::codec::string(RAFT_MESSAGE_ENVELOPE_SCHEMA),
         crate::codec::string(&envelope.group_binding_ref),

@@ -100,6 +100,8 @@ pub(in super::super) fn classify_unclean_run_v2(
         super::super::ops::draining::remove_service_lock(root, lock_ref)?;
     }
     probes::write_classified_v2_restart_health(root, startup, &reference)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(evidence.is_recovered());
     Ok(reference)
 }
 
@@ -124,6 +126,8 @@ fn build_quarantine_if_needed(
     } else {
         evidence.node_id.as_str()
     };
+    debug_assert!(!detail.is_empty());
+    debug_assert!(!node_id.is_empty());
     molten_playback::quarantine::build_wal_quarantine_record(&molten_playback::quarantine::WalQuarantineInput {
         node_id,
         startup_receipt_ref: startup_ref,
@@ -163,6 +167,8 @@ fn load_identity_and_startup(root: &crate::node_state::DirectoryRoot, evidence: 
                 Some((molten_playback::quarantine::WalQuarantineReason::TamperedStartupReceipt, None));
         }
     }
+    debug_assert!(evidence.startup.is_some() || evidence.quarantine_reason.is_some());
+    debug_assert!(evidence.startup.is_some() || !evidence.diagnostics.is_empty());
 }
 
 fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
@@ -196,6 +202,8 @@ fn gather_v2(root: &crate::node_state::DirectoryRoot) -> EvidenceV2 {
         wal_check,
         molten_playback::quarantine::WalQuarantineReason::CorruptOrTruncatedWalFrame,
     );
+    debug_assert_eq!(evidence.checks.len(), 4);
+    debug_assert!(evidence.is_recovered() || !evidence.diagnostics.is_empty());
     evidence
 }
 

@@ -32,6 +32,8 @@ pub async fn run_remote_gc_clearance_live_loopback(
         &request_leg,
         &response_leg,
     ])?;
+    debug_assert!(!request.request_ref.is_empty());
+    debug_assert!(!response.response_ref.is_empty());
     Ok(super::inputs::RemoteGcClearanceLiveLoopback {
         request,
         response,
@@ -109,6 +111,8 @@ fn store_workflow(
             transport_diagnostics: &transport_diagnostics,
         },
     )?;
+    debug_assert!(!request_leg.control_ref.is_empty());
+    debug_assert!(!response_leg.control_ref.is_empty());
     super::super::entry::clearing::store_remote_gc_clearance_live_workflow_with_root(root, &workflow_value)
 }
 
@@ -190,6 +194,8 @@ async fn leg(
             (input.requester_node_root, input.peer_node_id, input.requester_node_id, input.response_sequence)
         }
     };
+    debug_assert!(!from_peer.is_empty());
+    debug_assert!(!to_node.is_empty());
     crate::daemon_core::control_live_iroh_loopback(&crate::daemon_core::ControlLiveLoopbackInput {
         state_root,
         request_value: control_value,

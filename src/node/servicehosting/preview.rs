@@ -55,6 +55,8 @@ pub(super) fn build<A: super::AuthorityPort, R: super::RuntimePort>(
             ("readmit-migrated", member, super::work::migration::input_ref(input)?)
         }
     };
+    debug_assert!(!operation.is_empty());
+    debug_assert!(!input_ref.is_empty());
     host.request(
         super::OperationSpec {
             operation,

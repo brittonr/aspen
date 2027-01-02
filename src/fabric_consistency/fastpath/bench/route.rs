@@ -135,6 +135,8 @@ pub(super) fn adaptive_loopback() -> Profile {
         },
         on_missing_telemetry: molten_fastpath_core::acceleration::helm::course::MissingTelemetryPolicy::OriginalOnly,
     };
+    debug_assert_eq!(adaptive.topology.replica_count, 3);
+    debug_assert!(adaptive.attempts.max_fast_attempts > 0);
     Profile {
         identity: molten_fastpath_core::acceleration::helm::course::RoutingIdentity {
             routing_id: ADAPTIVE_ROUTING_REF.to_owned(),

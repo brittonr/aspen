@@ -59,6 +59,8 @@ pub(super) fn build(
         let (_, value) = molten::fabric::canonical_port_descriptor(descriptor)?;
         super::super::source::retain(&source.root, &value)?;
     }
+    debug_assert!(!descriptors.is_empty());
+    debug_assert!(!time.profile_ref.is_empty());
     Ok(Selected {
         time,
         membership,
@@ -128,6 +130,8 @@ pub(super) fn build_services(
         pair.delivery_group,
         std::mem::take(&mut selected.descriptors),
     )?;
+    debug_assert!(selected.descriptors.is_empty());
+    debug_assert_ne!(actor_service.manifest.service_id, delivery_service.manifest.service_id);
     Ok((actor_service, delivery_service))
 }
 
@@ -202,7 +206,7 @@ fn delivery_descriptors(context: &super::super::service::Context<'_>) -> Vec<mol
             molten::fabric::FabricResource::Diagnostics,
         ),
     ];
-    specifications
+    let descriptors: Vec<_> = specifications
         .into_iter()
         .map(|(port, class, authority, resource)| molten::fabric::FabricPortDescriptor {
             schema: molten::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
@@ -225,5 +229,52 @@ fn delivery_descriptors(context: &super::super::service::Context<'_>) -> Vec<mol
             non_claims: molten::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
             enabled: true,
         })
-        .collect()
+        .collect();
+    debug_assert_eq!(descriptors.len(), specifications.len());
+    debug_assert!(descriptors.iter().all(|descriptor| descriptor.enabled));
+    descriptors
+}
+
+pub(super) fn admit(
+    service: &molten::node_service_host::codec::ExtensionInput,
+) -> molten::failures::Result<molten::system_extension::AdmittedManifest> {
+    let tier = molten::fabric::canonical_extension_tier_admission(&service.tier)?;
+    molten::system_extension::admit_manifest(&service.manifest, &service.descriptors, &tier, &[
+        molten::system_extension::ExecutionProfile::NativeProcess,
+    ])
+}
+
+pub(super) fn delivery_manifest(
+    admitted: &molten::system_extension::AdmittedManifest,
+    selected: &Selected,
+) -> molten::failures::Result<molten::core_api::coordination_delivery::DispatchManifest> {
+    let bindings = molten::core_api::coordination_delivery::REQUIRED_DELIVERY_PORTS
+        .into_iter()
+        .map(|port| {
+            let key = molten::fabric::FabricPortKey {
+                port_id: port.to_string(),
+                version: "v1".to_string(),
+            };
+            let binding = admitted
+                .binding_for(&key)
+                .ok_or_else(|| super::super::invalid("counter delivery lacks exact host binding"))?;
+            Ok((port.to_string(), binding.binding_ref.clone()))
+        })
+        .collect::<molten::failures::Result<_>>()?;
+    let manifest = molten::core_api::coordination_delivery::DispatchManifest {
+        schema: molten::core_api::coordination_delivery::DELIVERY_MANIFEST_SCHEMA.to_string(),
+        extension_id: admitted.manifest().extension_id.clone(),
+        service_id: admitted.manifest().service_id.clone(),
+        service_generation: 1,
+        implementation_ref: admitted.manifest().implementation_ref.clone(),
+        time_profile_ref: selected.time.profile.profile_ref.clone(),
+        policy_ref: molten::core_api::coordination_delivery::identify_dispatch_policy(&selected.policy),
+        port_bindings: bindings,
+        non_claims: molten::core_api::coordination_delivery::required_dispatch_non_claims(),
+    };
+    molten::core_api::coordination_delivery::validate_dispatch_manifest(&manifest, &selected.policy)
+        .map_err(|issues| super::super::invalid(format!("counter delivery manifest denied: {issues:?}")))?;
+    debug_assert_eq!(manifest.service_generation, 1);
+    debug_assert!(!manifest.port_bindings.is_empty());
+    Ok(manifest)
 }

@@ -72,6 +72,8 @@ impl Host {
             if let Some(status) = child.try_wait().map_err(crate::failures::Failure::from)? {
                 self.child = None;
                 let outcome = std::fs::read_to_string(&self.outcome).unwrap_or_default();
+                debug_assert!(self.child.is_none());
+                debug_assert!(!bound.is_zero());
                 return Ok(Exit {
                     success: status.success(),
                     outcome,

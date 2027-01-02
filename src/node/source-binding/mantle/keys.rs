@@ -32,6 +32,8 @@ impl PinnedEd25519Allowlist {
                 )));
             }
         }
+        debug_assert_eq!(map.len(), keys.len());
+        debug_assert!(map.len() <= super::types::MAX_TRUSTED_PUBKEYS);
         Ok(Self { keys: map })
     }
 
@@ -150,6 +152,8 @@ pub fn parse_trusted_ed25519_public_keys_env(raw: &str) -> crate::failures::Resu
     }
     let keys: Vec<String> = candidates.into_iter().map(str::to_owned).collect();
     let _allowlist = PinnedEd25519Allowlist::from_hex_keys(&keys)?;
+    debug_assert!(!keys.is_empty());
+    debug_assert!(keys.len() <= super::types::MAX_TRUSTED_PUBKEYS);
     Ok(keys)
 }
 
@@ -198,6 +202,8 @@ pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> cra
                 super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV
             ))
         })?;
+    debug_assert!(!leaf.is_empty());
+    debug_assert!(bytes.len() as u64 <= super::types::TRUSTED_PUBKEYS_MAX_BYTES);
     parse_trusted_ed25519_public_keys_json(&bytes)
 }
 

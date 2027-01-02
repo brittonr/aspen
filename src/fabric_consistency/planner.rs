@@ -28,6 +28,8 @@ pub(super) fn plan_operation(
         diagnostics: &diagnostics,
     });
     let plan_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert!(diagnostics.len() <= super::MAX_CONSISTENCY_DIAGNOSTICS);
     Ok(super::PortPlan {
         plan_ref,
         request_ref: input.request_ref,
@@ -74,6 +76,8 @@ fn validate_command_input(input: &super::PortCommandInput) -> crate::failures::R
         "consistency command authority refs",
         true,
     )?;
+    debug_assert!(!input.policy_refs.is_empty());
+    debug_assert!(!input.authority_refs.is_empty());
     validate_operation(&input.operation)
 }
 
@@ -171,6 +175,8 @@ fn collect_operation_diagnostics(
         }
         _ => {}
     }
+    debug_assert!(!binding.supported_read_modes.is_empty());
+    debug_assert!(binding.max_command_bytes > 0);
 }
 
 fn collect_configuration_diagnostics(

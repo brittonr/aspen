@@ -48,6 +48,8 @@ impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: sup
                 self.active = Some(active);
                 self.inactive = None;
                 self.aggregated = super::super::FastPathCounters::default();
+                debug_assert!(self.active.is_some());
+                debug_assert!(self.inactive.is_none());
                 Ok(())
             }
             Err(reason) => {

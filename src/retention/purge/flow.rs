@@ -49,6 +49,8 @@ impl super::ErasureBarrierCoordinator {
         if merged_slots.len() > super::MAX_BARRIER_ITEMS || merged_digests.len() > super::MAX_BARRIER_ITEMS {
             return Err(crate::failures::Failure::invalid_harness("erasure barrier item count exceeds safety bound"));
         }
+        debug_assert!(merged_slots.len() <= super::MAX_BARRIER_ITEMS);
+        debug_assert!(merged_digests.len() <= super::MAX_BARRIER_ITEMS);
 
         let value = crate::codec::record("retention-erasure-barrier-v1", vec![
             crate::codec::string(super::ERASURE_BARRIER_SCHEMA),
@@ -108,6 +110,8 @@ impl super::ErasureBarrierCoordinator {
             &unpin_targets,
         );
         let plan_ref = crate::codec::canonical_hash(&value)?;
+        debug_assert!(!sorted_peers.is_empty());
+        debug_assert!(!plan_ref.is_empty());
 
         Ok(super::ErasureClearancePlan {
             scope_id: scope_id.to_owned(),
@@ -192,6 +196,8 @@ fn build_unpin_targets(
         }
     }
     unpin_targets.sort();
+    debug_assert_eq!(unpin_targets.len(), target_count);
+    debug_assert!(unpin_targets.len() <= MAX_ERASURE_UNPIN_TARGETS);
     Ok(unpin_targets)
 }
 
@@ -205,7 +211,7 @@ fn encode_clearance_plan(
     barrier: &super::ErasureBarrierRecord,
     unpin_targets: &[super::ErasureUnpinTarget],
 ) -> preserves::IOValue {
-    let target_values = unpin_targets
+    let target_values: Vec<_> = unpin_targets
         .iter()
         .map(|target| {
             crate::codec::record("unpin-target", vec![
@@ -215,6 +221,8 @@ fn encode_clearance_plan(
             ])
         })
         .collect();
+    debug_assert_eq!(target_values.len(), unpin_targets.len());
+    debug_assert!(!barrier.barrier_ref.is_empty());
     crate::codec::record("retention-erasure-clearance-plan-v1", vec![
         crate::codec::string(super::ERASURE_CLEARANCE_PLAN_SCHEMA),
         crate::codec::record("scope", vec![crate::codec::string(header.scope_id)]),

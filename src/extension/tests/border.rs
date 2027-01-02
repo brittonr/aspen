@@ -20,7 +20,7 @@ fn tagged(label: &str, value: PackedValue) -> PackedValue {
 fn replacements() -> Vec<PackedValue> {
     let text = |value: &str| tagged("x", string(value));
     let huge = PackedValue::from(u128::MAX);
-    vec![
+    let items = vec![
         string("not-a-record"),
         record("wrong", Vec::new()),
         sequence(Vec::new()),
@@ -45,7 +45,10 @@ fn replacements() -> Vec<PackedValue> {
         molten_preserves_core::build::checks_value(&[("a", "unknown")]),
         molten_preserves_core::build::symbol("schema"),
         string("molten.plugin.hostcall-receipt.v0"),
-    ]
+    ];
+    debug_assert!(!items.is_empty());
+    debug_assert_eq!(items.len(), 24);
+    items
 }
 
 fn with_field(value: &PackedValue, index: usize, replacement: PackedValue) -> PackedValue {
@@ -143,6 +146,7 @@ fn descriptor_mutations(contract: &PackedValue) -> Vec<(usize, PackedValue)> {
     let PackedValue::Sequence(items) = &descriptors else {
         panic!("descriptors are a sequence");
     };
+    debug_assert!(!items.is_empty());
     let descriptor = items[0].clone();
     let doubled = tagged("hostcalls", sequence(vec![descriptor.clone(), descriptor.clone()]));
     let mut mutations = vec![(5, doubled), (5, tagged("hostcalls", sequence(vec![string("x")])))];
@@ -161,6 +165,7 @@ fn descriptor_mutations(contract: &PackedValue) -> Vec<(usize, PackedValue)> {
             mutations.push((5, tagged("hostcalls", sequence(vec![mutated]))));
         }
     }
+    debug_assert!(mutations.len() > 2);
     mutations
 }
 

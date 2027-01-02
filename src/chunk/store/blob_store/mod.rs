@@ -68,6 +68,8 @@ impl PersistentBlobStore {
             )));
         }
         crate::blocks::tree::layout::ensure_iroh_dirs(&root)?;
+        debug_assert!(max_blob_bytes >= 1);
+        debug_assert!(max_blob_bytes <= max_allowed);
         Ok(Self { root, max_blob_bytes })
     }
 
@@ -131,6 +133,8 @@ impl PersistentBlobStore {
         })?;
 
         let is_deduplicated = matches!(member, crate::local_store::ContentMember::Existing);
+        debug_assert!(byte_len >= 1);
+        debug_assert!(byte_len <= self.max_blob_bytes);
         Ok(BlobPutOutcome {
             blob_ref,
             iroh_hash: iroh_blobs::Hash::from_bytes(*actual_hash.as_bytes()),
@@ -167,6 +171,8 @@ impl PersistentBlobStore {
                             "existing persistent blob {blob_ref} failed BLAKE3 integrity verification"
                         )));
                     }
+                    debug_assert!(on_disk_len <= max_u64);
+                    debug_assert_eq!(blake3::hash(&existing), actual_hash);
                     return Ok(Some(BlobPutOutcome {
                         blob_ref: blob_ref.to_owned(),
                         iroh_hash: iroh_blobs::Hash::from_bytes(*actual_hash.as_bytes()),
@@ -209,6 +215,8 @@ impl PersistentBlobStore {
                 crate::codec::content_ref_from_blake3_hash(actual_hash)
             )));
         }
+        debug_assert!(!bytes.is_empty());
+        debug_assert_eq!(actual_hash, blake3::Hash::from_bytes(expected_digest));
         Ok(bytes)
     }
 

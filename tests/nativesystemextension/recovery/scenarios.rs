@@ -105,6 +105,7 @@ pub(super) fn storm(twin: &mut super::twin::Live) -> TestResult<molten::testbed:
     let mut facts = molten::testbed::composition::ScenarioFacts::empty();
     facts.storm_terminated = is_terminated;
     facts.sibling_progressed = has_sibling_progressed;
+    debug_assert!(!group_id.is_empty());
     Ok(facts)
 }
 
@@ -173,6 +174,7 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbe
         && retained.lineage.iter().any(|reference| reference == &migration_ref);
     facts.durable_work_lost = retained.receipt_ref.is_none();
     facts.sibling_progressed = has_sibling_progressed_before && twin.progress_sibling(16)?;
+    debug_assert!(!migration_ref.is_empty());
     Ok(facts)
 }
 
@@ -256,5 +258,7 @@ fn migrate_and_deliver(
     };
     let sequence = active.sequence;
     let was_delivered = twin.deliver_work(&work, &payload, Some(&claim), 14)?;
+    debug_assert!(!claim.is_empty());
+    debug_assert_eq!(work.work_ref, source.work_ref);
     Ok(was_delivered && twin.status(14)?.members.get(member).or_fail("transformed work callback")?.sequence > sequence)
 }

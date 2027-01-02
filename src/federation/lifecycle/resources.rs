@@ -60,6 +60,8 @@ pub(in crate::mesh) fn decode(
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
     validate(&history)?;
+    debug_assert!(history.len() <= molten_core::federation::MAX_FEDERATION_ENTRIES);
+    debug_assert!(value.is_record());
     Ok(history)
 }
 fn validate(history: &[molten_core::federation::ResourceHistory]) -> crate::failures::Result<()> {

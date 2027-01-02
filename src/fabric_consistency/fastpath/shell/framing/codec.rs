@@ -153,6 +153,7 @@ fn shape_of(value: &Value) -> crate::failures::Result<Shape> {
         ("alias", |alias| Shape::Alias { alias }),
         ("unknown", |schema_ref| Shape::Unknown { schema_ref }),
     ];
+    debug_assert_eq!(singles.len(), 4);
     for (label, build) in singles {
         if let Some(decoded) = single(value, label) {
             return decoded.map(build);
@@ -164,6 +165,7 @@ fn shape_of(value: &Value) -> crate::failures::Result<Shape> {
         ("conditional", |(key, precondition_ref)| Shape::Conditional { key, precondition_ref }),
         ("response-dependent", |(key, dependency_ref)| Shape::ResponseDependent { key, dependency_ref }),
     ];
+    debug_assert_eq!(pairs.len(), 4);
     for (label, build) in pairs {
         if let Some(decoded) = pair(value, label) {
             return decoded.map(build);

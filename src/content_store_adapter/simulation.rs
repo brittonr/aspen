@@ -107,6 +107,8 @@ fn observe_simulated_chunks(
         }
     }
     let state = partial_state(profile, manifest, &state)?;
+    debug_assert!(verified_chunks.len() <= remaining_chunks);
+    debug_assert!(events.len() <= remaining_chunks);
     Ok(ModelExecution {
         state,
         events,
@@ -176,6 +178,8 @@ pub(super) fn begin_simulated_state(
                 .map(std::ops::ControlFlow::Break);
         }
     }
+    debug_assert_eq!(input.profile.class, ContentAdapterClass::DeterministicSimulation);
+    debug_assert_eq!(preflight.terminal, ContentTerminal::Accepted);
     Ok(std::ops::ControlFlow::Continue(state))
 }
 
@@ -230,6 +234,8 @@ pub(super) fn simulated_chunk_observation<'a>(
         observed_length_bytes = observed_length_bytes.saturating_sub(1);
     }
     let sequence = next_sequence(state)?;
+    debug_assert!(!observed_ref.is_empty());
+    debug_assert_eq!(state.manifest_ref, manifest.manifest_ref);
     Ok((bytes, ContentChunkObservation {
         operation_ref: command.operation_ref.clone(),
         manifest_ref: manifest.manifest_ref.clone(),
@@ -247,21 +253,18 @@ fn terminal_execution(
     command: &ContentCommand,
     state: ContentPartialState,
 ) -> crate::failures::Result<ModelExecution> {
-    let event = bind_event(
-        profile,
-        &event(EventInput {
-            command,
-            sequence: terminal_sequence(&state)?,
-            terminal: state.terminal,
-            chunk_ref: None,
-            observed_bytes: 0,
-            failure: state.failure,
-            evidence_refs: &manifest.evidence_refs,
-        }),
-    )?;
+    let ev = event(EventInput {
+        command,
+        sequence: terminal_sequence(&state)?,
+        terminal: state.terminal,
+        chunk_ref: None,
+        observed_bytes: 0,
+        failure: state.failure,
+        evidence_refs: &manifest.evidence_refs,
+    });
     Ok(ModelExecution {
         state: partial_state(profile, manifest, &state)?,
-        events: vec![event],
+        events: vec![bind_event(profile, &ev)?],
         verified_chunks: Vec::new(),
     })
 }

@@ -50,6 +50,8 @@ fn copy_artifacts(source: &FilePath) -> CopyArtifacts {
         vec![base.artifact_ref.clone()],
         crate::codec::FieldLabel("install stage"),
     );
+    debug_assert_eq!(base.decision, "pass");
+    debug_assert_eq!(stage.decision, "pass");
     CopyArtifacts {
         base,
         source_stage,
@@ -108,6 +110,8 @@ pub(crate) fn copy_case() -> CopyCase {
         evidence_refs: &[test_ref("sync-evidence")],
     })
     .expect("sync request");
+    debug_assert_eq!(installed_job.decision, "pass");
+    debug_assert!(!installed_job.job_ref.is_empty());
     CopyCase {
         root,
         source,
@@ -222,5 +226,7 @@ pub(crate) fn passing_execution(case: &CopyCase, flow: &CopyFlow) -> (IoValue, J
         request_value: &request,
     })
     .expect("execution loopback");
+    debug_assert!(!execution.receipt_ref.is_empty());
+    debug_assert_eq!(execution.decision, "pass");
     (request, execution)
 }

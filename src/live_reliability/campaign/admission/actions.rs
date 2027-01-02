@@ -73,7 +73,8 @@ impl Action {
 
     pub fn script(&self, config: &super::super::config::Selection, host: &super::super::config::Host) -> String {
         let unit = &host.unit;
-        match self {
+        debug_assert!(!unit.is_empty());
+        let rendered = match self {
             Self::MainPid => format!("systemctl show -p MainPID --value {unit}"),
             Self::KillStop => format!("systemctl kill -s SIGKILL {unit} && systemctl stop {unit}"),
             Self::Vanished { pid } => {
@@ -102,7 +103,9 @@ impl Action {
                 "echo \"addresses=$(ip -4 -o addr show | awk '{{print $4}}' | cut -d/ -f1 | paste -sd, -)\" \
                  && echo \"exec=$(systemctl show -p ExecStart --value {unit})\""
             ),
-        }
+        };
+        debug_assert!(!rendered.is_empty());
+        rendered
     }
 }
 
@@ -120,6 +123,8 @@ fn wipe(unit: &str, pid: u32, paths: &[String]) -> String {
 fn partition(ports: &[u16], drops: &[String]) -> String {
     let ports = ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
     let addresses = drops.join(", ");
+    debug_assert!(!ports.is_empty());
+    debug_assert!(!addresses.is_empty());
     let chain = |name: &str, hook: &str| {
         format!("nft add chain {FAULT_TABLE} {name} '{{ type filter hook {hook} priority -10; policy accept; }}'")
     };

@@ -62,6 +62,8 @@ pub(in super::super) fn require_observed_bindings(input: &OutputBindingRefs<'_>)
             input.replay_index_ref
         )));
     }
+    debug_assert_eq!(input.report.decision, "pass");
+    debug_assert_eq!(input.release_gate.report_ref, input.report.report_ref);
     Ok(())
 }
 
@@ -116,6 +118,8 @@ pub(in super::super) fn observe_nix_dogfood_output(output_path: &Path) -> Result
         ("dogfood-summary.txt", summary_ref.as_str()),
         ("after-nextest.txt", nextest_marker_ref.as_str()),
     ])?;
+    debug_assert_eq!(file_refs.len(), 6);
+    debug_assert!(!nextest_check_path.is_empty());
     Ok(ObservedNixDogfoodOutput {
         output_path: output_path_string,
         output_path_ref,
@@ -224,6 +228,8 @@ pub(in super::super) fn observe_release_bundle_output(output_path: &Path) -> Res
         MAX_OPERATOR_REFS,
         "release evidence bundle members",
     )?;
+    debug_assert_eq!(member_refs.len(), observed_nix.file_refs.len().saturating_add(2));
+    debug_assert!(!nix_verify.receipt_ref.is_empty());
     Ok(ObservedReleaseBundleOutput {
         output_path: observed_nix.output_path,
         output_path_ref: observed_nix.output_path_ref,
@@ -272,5 +278,7 @@ pub(in super::super) fn ensure_nix_release_artifacts_match(
             verify.receipt_ref, verify.decision
         )));
     }
+    debug_assert_eq!(verify.decision, "pass");
+    debug_assert_eq!(evidence.report_ref, observed.report_ref);
     Ok(())
 }

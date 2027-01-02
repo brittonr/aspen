@@ -45,6 +45,7 @@ pub(super) fn pre_vote_grant(
         })
         .expect("node B response");
     assert!(matches!(grant.message, Message::PreVoteResponse { granted: true, .. }));
+    debug_assert_eq!(grant.to, NODE_A);
     ReplicaEvent::Message { envelope: grant }
 }
 

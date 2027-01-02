@@ -86,6 +86,8 @@ pub fn simulate_sequence(input: SequenceRunInput<'_>) -> Result<Report> {
             OutcomeCertainty::Known,
         ))
     })?;
+    debug_assert_eq!(receipt_refs.len(), steps.len());
+    debug_assert!(effects.scripted.is_empty());
     Ok(Report {
         receipt_refs,
         final_state,
@@ -124,6 +126,8 @@ fn simulated_request(current: &EntityLedger, step: &Step) -> EntityCall {
         resources_admitted: true,
         adapter_admitted: true,
     };
+    debug_assert!(!current.actor_key_ref.is_empty());
+    debug_assert!(!step.operation_id.is_empty());
     EntityCall {
         schema: ACTOR_REQUEST_SCHEMA.to_string(),
         operation_id: step.operation_id.clone(),
@@ -196,6 +200,8 @@ impl ActorCommitPort for CommitPort {
             });
         }
         self.state = Some(request.next.clone());
+        debug_assert!(self.state.is_some());
+        debug_assert!(!request.next.state_ref.is_empty());
         Ok(CommitObservation {
             disposition: CommitDisposition::Applied,
             currentness: CommitCurrentness::Linearizable,

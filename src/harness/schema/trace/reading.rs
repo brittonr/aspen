@@ -30,6 +30,8 @@ pub fn parse_report(report_value: &preserves::IOValue) -> crate::failures::Resul
     let (cursor, executor_preflights) = preflights_after_registry(&report, RecordCursor { index: cursor, arity })?;
     let (cursor, observations) = observations_after(&report, cursor)?;
     let (effect_log, budget) = log_and_budget(&report, cursor, &header.suite)?;
+    debug_assert!((13..=17).contains(&arity));
+    debug_assert!(cursor < arity);
 
     Ok(super::super::model::Report {
         report_ref: crate::codec::canonical_hash(report_value)?,
@@ -103,6 +105,8 @@ fn parsed_header(
             "suite ref mismatch: report has {suite_ref}, embedded suite hashes to {actual_suite_ref}"
         )));
     }
+    debug_assert_eq!(status, "pass");
+    debug_assert_eq!(suite_ref, actual_suite_ref);
     Ok(ParsedHeader {
         status,
         replay_status,

@@ -25,6 +25,8 @@ struct ForgedExecutionInput<'a> {
 
 /// The shell's execution-gate record built from arbitrary links (no input validation).
 fn forged_execution_value(input: &ForgedExecutionInput<'_>) -> preserves::IOValue {
+    assert!(!input.decision.is_empty());
+    assert!(!input.object_ref.is_empty());
     let has_unchanged_plan = input.plan_ref.is_some() && input.plan_ref == input.recomputed_plan_ref;
     let has_tombstone_binding =
         !molten_retention_core::vocab::is_destructive_action(input.action) || input.tombstone_ref.is_some();

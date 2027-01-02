@@ -46,6 +46,8 @@ pub fn base_production_admission(decision: &Decision, request: &Request<'_>) -> 
     if !decision.is_admitted() {
         return Admission::Denied(Denial::DecisionDenied);
     }
+    debug_assert!(!decision.receipt_ref.is_empty());
+    debug_assert!(!decision.descriptor_ref.is_empty());
     Admission::Receipted(molten_fastpath_core::acceleration::warrant::BaseProductionReceipt {
         decision_ref: decision.receipt_ref.clone(),
         base: molten_fastpath_core::acceleration::blueprint::BaseEngineIdentity {

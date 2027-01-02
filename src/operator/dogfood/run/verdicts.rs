@@ -19,34 +19,31 @@ pub fn operator_dogfood_decision(value: &IoValue) -> Result<OperatorDogfoodDecis
         receipt_ref,
         decision,
     };
-    if let Ok(report) = parse_dogfood_report(value) {
-        return Ok(readback("dogfood-report", report.report_ref, report.decision));
-    }
-    if let Ok(gate) = parse_release_gate_receipt(value) {
-        return Ok(readback("release-gate-receipt", gate.receipt_ref, gate.decision));
-    }
-    let replay = value
+    let decision = if let Ok(report) = parse_dogfood_report(value) {
+        readback("dogfood-report", report.report_ref, report.decision)
+    } else if let Ok(gate) = parse_release_gate_receipt(value) {
+        readback("release-gate-receipt", gate.receipt_ref, gate.decision)
+    } else if let Some(fields) = value
         .collect_simple_record("deterministic-replay-verify-v1", Some(13))
-        .or_else(|| value.collect_simple_record("deterministic-replay-verify-v1", Some(7)));
-    if let Some(fields) = replay {
+        .or_else(|| value.collect_simple_record("deterministic-replay-verify-v1", Some(7)))
+    {
         require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA, Context("replay verify"))?;
         let decision = required_string(&fields[1], "replay verify decision")?;
-        return Ok(readback("deterministic-replay-verify", crate::codec::canonical_hash(value)?, decision));
-    }
-    if let Ok(receipt) = parse_nix_dogfood_verify_receipt(value) {
-        return Ok(readback("nix-dogfood-verify-receipt", receipt.receipt_ref, receipt.decision));
-    }
-    if let Ok(receipt) = parse_release_evidence_bundle_verify_receipt(value) {
-        return Ok(readback("release-evidence-bundle-verify-receipt", receipt.receipt_ref, receipt.decision));
-    }
-    if let Ok(receipt) = parse_release_promotion_gate_receipt(value) {
-        return Ok(readback("release-promotion-gate-receipt", receipt.receipt_ref, receipt.decision));
-    }
-    if let Ok(summary) = parse_release_promotion_summary(value) {
-        return Ok(readback("release-promotion-summary", summary.summary_ref, summary.decision));
-    }
-    if let Ok(receipt) = parse_release_export_verify_receipt(value) {
-        return Ok(readback("release-export-verify-receipt", receipt.receipt_ref, receipt.decision));
-    }
-    Err(Failure::invalid_harness("unsupported operator dogfood artifact for decision readback"))
+        readback("deterministic-replay-verify", crate::codec::canonical_hash(value)?, decision)
+    } else if let Ok(receipt) = parse_nix_dogfood_verify_receipt(value) {
+        readback("nix-dogfood-verify-receipt", receipt.receipt_ref, receipt.decision)
+    } else if let Ok(receipt) = parse_release_evidence_bundle_verify_receipt(value) {
+        readback("release-evidence-bundle-verify-receipt", receipt.receipt_ref, receipt.decision)
+    } else if let Ok(receipt) = parse_release_promotion_gate_receipt(value) {
+        readback("release-promotion-gate-receipt", receipt.receipt_ref, receipt.decision)
+    } else if let Ok(summary) = parse_release_promotion_summary(value) {
+        readback("release-promotion-summary", summary.summary_ref, summary.decision)
+    } else if let Ok(receipt) = parse_release_export_verify_receipt(value) {
+        readback("release-export-verify-receipt", receipt.receipt_ref, receipt.decision)
+    } else {
+        return Err(Failure::invalid_harness("unsupported operator dogfood artifact for decision readback"));
+    };
+    debug_assert!(!decision.kind.is_empty());
+    debug_assert!(!decision.receipt_ref.is_empty());
+    Ok(decision)
 }

@@ -52,6 +52,8 @@ pub(crate) fn running_state() -> Result<LifecycleState, crate::failures::Failure
         )
         .map_err(|issues| crate::failures::Failure::invalid_harness(format!("transition denied: {issues:?}")))?;
     }
+    debug_assert_eq!(state.phase, LifecyclePhase::Running);
+    debug_assert_eq!(state.generation.get(), INITIAL_GENERATION);
     Ok(state)
 }
 
@@ -83,6 +85,8 @@ pub(crate) fn restart(state: &LifecycleState) -> Result<LifecycleState, crate::f
         MAX_RESTART_ATTEMPTS,
     )
     .map_err(|issues| crate::failures::Failure::invalid_harness(format!("the member starts: {issues:?}")))?;
+    debug_assert_eq!(starting.generation, state.generation);
+    debug_assert!(starting.incarnation > state.incarnation);
     plan_lifecycle_transition(
         &starting,
         &LifecycleEvent::simple(LifecycleEventKind::StartSucceeded, state.generation, starting.incarnation),

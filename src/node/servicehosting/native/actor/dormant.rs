@@ -25,6 +25,8 @@ pub(super) fn stage_preview<A: AuthorityPort, R: RuntimePort>(
             "dormant staging requires current Drained durable work with available unique bounded storage",
         ));
     }
+    debug_assert!(is_drained && is_current_durable);
+    debug_assert!(has_capacity);
     crate::codec::ContentRef::parse(&presentation.work_ref)?;
     crate::system_extension::admit_callback_value(payload, crate::node_service_hosting::MAX_HOST_PAYLOAD_BYTES as u64)
         .map_err(|error| crate::node_service_hosting::invalid(format!("dormant work payload denied: {error:?}")))?;
@@ -78,5 +80,7 @@ pub(super) fn stage_submit<A: AuthorityPort, R: RuntimePort>(
         .get_mut(&group_id)
         .ok_or_else(|| crate::node_service_hosting::invalid("unknown dormant work group"))?
         .last_tick = logical_tick;
+    debug_assert!(!request.input_ref.is_empty());
+    debug_assert!(next.work.len() <= crate::node_service_hosting::MAX_HOST_WORK);
     host.commit(next)
 }

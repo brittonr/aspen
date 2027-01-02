@@ -45,6 +45,8 @@ fn expected_nix_args<'a>(invocation: NixInvocation<'a>, tail: &[&'a str]) -> Vec
         "",
     ];
     args.extend_from_slice(tail);
+    debug_assert!(!invocation.store.is_empty());
+    debug_assert_eq!(args.len(), tail.len().saturating_add(20));
     args
 }
 

@@ -21,7 +21,7 @@ struct Register {
 
 fn peer(fault: Fault) -> (Vec<String>, std::thread::JoinHandle<()>) {
     let listeners: Vec<_> = (0..2).map(|_| std::net::TcpListener::bind("127.0.0.1:0").expect("bind")).collect();
-    let endpoints = listeners.iter().map(|l| l.local_addr().expect("address").to_string()).collect();
+    let endpoints: Vec<String> = listeners.iter().map(|l| l.local_addr().expect("address").to_string()).collect();
     for listener in &listeners {
         listener.set_nonblocking(true).expect("nonblocking");
     }
@@ -51,6 +51,7 @@ fn peer(fault: Fault) -> (Vec<String>, std::thread::JoinHandle<()>) {
             }
         }
     });
+    debug_assert_eq!(endpoints.len(), 2);
     (endpoints, handle)
 }
 
@@ -103,13 +104,13 @@ fn serve(mut stream: std::net::TcpStream, endpoint: usize, fault: Fault, registe
     let response = super::super::protocol::response(&request, super::super::protocol::Outcome::Ok, value, None);
     let mut bytes = serde_json::to_vec(&response).expect("wire response");
     bytes.push(b'\n');
+    debug_assert!(bytes.ends_with(b"\n"));
     std::io::Write::write_all(&mut stream, &bytes).expect("response");
 }
 
 fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
-
 fn profile(endpoints: Vec<String>) -> super::super::profile::Register {
     serde_json::from_value(serde_json::json!({"schema":"molten.live-register-profile.v1","group":"group",
         "service":"registry","keys":["key"],"initial_value":null,"values":[1,2],"generator_ref":reference("generator"),
@@ -194,6 +195,8 @@ fn observe(fault: Fault) -> Observation {
     thread.join().expect("fault peer");
     let history = history(&admitted, events);
     super::super::history::validate(&admitted, &plan, &history).expect("complete public operation history");
+    debug_assert_eq!(history.events.len(), plan.operations.len().saturating_mul(2));
+    debug_assert_ne!(plan.operations[0].value, plan.operations[1].value);
     Observation {
         first_write: plan.operations[0].value,
         latest_write: plan.operations[1].value,
@@ -205,7 +208,6 @@ fn history(
     admitted: &super::super::profile::Admitted,
     events: Vec<super::super::history::Event>,
 ) -> super::super::history::Document {
-    let p = admitted.profile();
     super::super::history::Document {
         schema_version: 2,
         workload_profile: admitted.profile_ref().into(),
@@ -217,10 +219,10 @@ fn history(
             bounds: super::super::history::CheckerBounds {
                 max_operations: 4,
                 max_depth: 4,
-                max_states: p.evidence.checker_states,
-                max_branches: p.evidence.checker_branches,
-                max_memo_bytes: p.evidence.checker_memo_bytes,
-                max_reductions: p.evidence.checker_reductions,
+                max_states: admitted.profile().evidence.checker_states,
+                max_branches: admitted.profile().evidence.checker_branches,
+                max_memo_bytes: admitted.profile().evidence.checker_memo_bytes,
+                max_reductions: admitted.profile().evidence.checker_reductions,
             },
         },
         completeness: super::super::history::Completeness {
@@ -245,7 +247,6 @@ fn completions(
     }
     out
 }
-
 // r[verify molten.testing.live_reliability_validation]
 #[test]
 fn stale_cache_read_survives_public_transport_and_history_projection() {

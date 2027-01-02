@@ -59,6 +59,8 @@ pub(super) fn parse_lineage_checks(
             "chunk lineage checks",
         )?;
     }
+    debug_assert_eq!(parsed.len(), check_values.len());
+    debug_assert!(parsed.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHECKS);
     Ok(parsed)
 }
 
@@ -160,6 +162,8 @@ pub(super) fn validate_chunk_lineage_verify_receipt(
     if crate::blocks::tree::wire::fields::record_string_sequence(&receipt[8], "predicates")? != predicate_receipt_refs {
         return Err(crate::failures::Failure::invalid_harness("chunk lineage verify receipt predicate refs mismatch"));
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(&receipt_chain, chain);
     Ok(())
 }
 

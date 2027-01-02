@@ -54,6 +54,8 @@ pub fn run(input: CampaignInput<'_, '_>) -> crate::failures::Result<preserves::I
     scheduled.record.semantic_output_ref = crate::codec::canonical_hash(&output)?;
     let terminal = molten_core::fabric_simulation::finish_simulation_scheduler(world, &scheduled.next)
         .map_err(|issue| invalid(&format!("federation scheduler completion denied: {issue:?}")))?;
+    debug_assert!(terminal.terminal);
+    debug_assert_eq!(selected.workload.request_ref.as_str(), input.inventory.verification().outcome_ref);
     Ok(crate::codec::record("federation-installed-simulation-proof-v1", vec![
         crate::codec::string(profile.profile_ref.as_str()),
         crate::codec::string(&world_artifact.world_ref),
@@ -101,6 +103,8 @@ fn inputs(
             invariant,
         })
         .collect();
+    debug_assert_eq!(nodes.len(), 1);
+    debug_assert_eq!(workload.len(), 1);
     Ok((
         molten_core::fabric_simulation::InstalledWorldInput {
             mechanisms,
@@ -153,6 +157,8 @@ fn extension_profile(
         max_steps: 1,
     };
     profile.profile_ref = crate::fabric_simulation::extension_profile_ref(&profile)?;
+    debug_assert_eq!(profile.required_invariants.len(), 7);
+    debug_assert_eq!(profile.max_nodes, 1);
     Ok(profile)
 }
 
@@ -189,6 +195,8 @@ fn mechanisms(
         simulation: core,
     };
     let node_id = node.node_id.clone();
+    debug_assert_eq!(mechanisms.nodes.len(), 1);
+    debug_assert!(!node_id.is_empty());
     Ok((mechanisms, node_id))
 }
 
@@ -273,6 +281,8 @@ fn initial_state_ref(input: &CampaignInput<'_, '_>) -> crate::failures::Result<S
         .replay
         .last_query
         .map_or_else(|| crate::codec::record("none", Vec::new()), crate::codec::u64_value);
+    debug_assert!(input.replay.local.len() <= molten_core::federation::MAX_FEDERATION_ENTRIES);
+    debug_assert!(input.replay.generation > 0);
     crate::codec::canonical_hash(&crate::codec::record("federation-initial-state-v1", vec![
         crate::codec::string(input.replay.manifest_ref),
         crate::codec::u64_value(input.replay.generation),

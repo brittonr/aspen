@@ -168,6 +168,8 @@ fn child_invocation(
             return Err(crate::failures::Failure::invalid_harness(format!("{label} mode is absent or invalid")));
         }
     };
+    debug_assert!(voters.contains(&node_id.as_str()));
+    debug_assert!(!label.is_empty());
     Ok(Some((node_id, std::path::PathBuf::from(run_directory), mode)))
 }
 
@@ -261,6 +263,8 @@ fn clear_phase_files(run_directory: &std::path::Path) -> crate::failures::Result
             remove_file_if_present(&path)?;
         }
     }
+    debug_assert!(!run_directory.join(START_FILE).exists());
+    debug_assert!(!run_directory.join(STOP_FILE).exists());
     Ok(())
 }
 

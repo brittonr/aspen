@@ -40,6 +40,8 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     ph[48..56].copy_from_slice(&4096u64.to_le_bytes());
 
     elf[p_offset_idx_bytes..p_offset_idx_bytes + pf_x_code.len()].copy_from_slice(pf_x_code);
+    debug_assert_eq!(&elf[0..4], b"\x7fELF");
+    debug_assert_eq!(elf.len(), p_offset_idx_bytes.saturating_add(pf_x_code.len()));
     elf
 }
 
@@ -68,6 +70,8 @@ fn build_dual_isa_symtab(lengths: DualIsaLengths) -> Vec<u8> {
         e1[72..76].copy_from_slice(&64u32.to_le_bytes());
         e1[80..92].copy_from_slice(b"aarch64-neon");
     }
+    debug_assert_eq!(symtab.len(), symtab_entry_size_bytes.saturating_mul(2));
+    debug_assert_eq!(&symtab[0..6], b"k_main");
     symtab
 }
 
@@ -99,6 +103,8 @@ fn build_nfat_payload(x86_code: &[u8], arm_code: &[u8]) -> Vec<u8> {
         r1[16..24].copy_from_slice(&(arm_elf.len() as u64).to_le_bytes());
         r1[32..64].copy_from_slice(blake3::hash(&arm_elf).as_bytes());
     }
+    debug_assert_eq!(&payload[0..8], super::super::crown::NFAT_V1_MAGIC);
+    debug_assert!(arm_off > x86_off);
     payload
 }
 
@@ -135,6 +141,8 @@ fn build_proof_table(entry_count: u32) -> Vec<u8> {
         rec[184..188].copy_from_slice(&super::super::crown::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
         rec[188..192].copy_from_slice(&0u32.to_le_bytes());
     }
+    debug_assert_eq!(&proof_table[0..8], super::super::crown::NPTB_V1_MAGIC);
+    debug_assert!(proof_table.len() >= dir_end);
     proof_table
 }
 
@@ -206,6 +214,8 @@ fn assemble_npkg_v3(parts: &NpkgV3Parts<'_>) -> Vec<u8> {
     bytes[536..540].copy_from_slice(&super::super::crown::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
     bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
     reseal_npkg_v3_headers(&mut bytes);
+    debug_assert_eq!(&bytes[0..8], super::super::crown::NPKG_V3_MAGIC);
+    debug_assert_eq!(bytes.len() as u64, total_file_len);
     bytes
 }
 
@@ -223,6 +233,8 @@ pub(super) fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u
     let payload = build_nfat_payload(&x86_code, &arm_code);
     let metadata = format!("{{\"tag\":\"{}\"}}", hex::encode(&tag_hash[..8])).into_bytes();
     let proof_table = build_proof_table(entry_count);
+    debug_assert!(!payload.is_empty());
+    debug_assert!(!proof_table.is_empty());
     assemble_npkg_v3(&NpkgV3Parts {
         symtab: &symtab,
         metadata: &metadata,

@@ -124,6 +124,8 @@ i32.const 4096)
   (func (export "molten_dealloc") (param i32) (param i32))
 {exports})"#
     );
+    debug_assert!(!operations.is_empty());
+    debug_assert!(!wat.is_empty());
     bytes_to_hex(&wat::parse_str(wat).expect("compile wat"))
 }
 
@@ -148,6 +150,8 @@ call $assert
 drop
 i64.const {descriptor}))"#
     );
+    debug_assert!(!output_bytes.is_empty());
+    debug_assert!(!wat.is_empty());
     bytes_to_hex(&wat::parse_str(wat).expect("compile invalid hostcall wat"))
 }
 

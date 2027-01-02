@@ -45,6 +45,8 @@ where
             },
             _ => super::super::NativeEffectDisposition::NotRequested,
         };
+        debug_assert!(!member.is_empty());
+        debug_assert!(!result.admission.acknowledgement_ref.is_empty());
         Ok(super::super::RuntimeDelivery {
             admission: result.admission,
             dispatch: result.dispatch,
@@ -81,6 +83,7 @@ where
     if completions.len() != receipt.approved_effects.len() {
         return Err(super::super::invalid("routed effect completion inventory is incomplete; work remains unknown"));
     }
+    debug_assert_eq!(completions.len(), receipt.approved_effects.len());
     let mut committed = Vec::with_capacity(completions.len());
     for completion in completions {
         match service.deliver_effect_completion(&completion, logical_tick).map_err(super::supervisor_error)? {
@@ -98,5 +101,6 @@ where
             }
         }
     }
+    debug_assert_eq!(committed.len(), receipt.approved_effects.len());
     Ok(super::super::NativeEffectDisposition::Completed(committed))
 }

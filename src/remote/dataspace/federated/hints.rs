@@ -61,6 +61,8 @@ pub fn audit_wire_bytes_for_plaintext_leak(wire_packets: &[Vec<u8>], forbidden_m
             }
         }
     }
+    debug_assert!(found_markers.len() <= forbidden_markers.len());
+    debug_assert!(wire_packets.first().is_none_or(|packet| total_bytes_inspected >= packet.len()));
     AddressLeakAudit {
         packets_inspected: wire_packets.len(),
         total_bytes_inspected,
@@ -173,6 +175,8 @@ impl ScopedHintVault {
             signature,
         )?;
         self.published_hints.push(sealed.clone());
+        debug_assert!(!sealed.ciphertext.is_empty());
+        debug_assert_eq!(sealed.signature.len(), 64);
         Ok(sealed)
     }
 
@@ -206,6 +210,8 @@ impl ScopedHintVault {
         envelope.ciphertext_blake3 = molten_core::fabric_transport::AckDigest::from_payload(&ciphertext);
         envelope.ciphertext_len_bytes = u32::try_from(ciphertext.len())
             .map_err(|_| FederatedShellError::HintScopeDenied("hint ciphertext overflow".into()))?;
+        debug_assert_eq!(ciphertext.len(), plaintext.len());
+        debug_assert_eq!(usize::try_from(envelope.ciphertext_len_bytes), Ok(ciphertext.len()));
         Ok(ScopedRebindHint {
             envelope,
             ciphertext,
@@ -242,6 +248,8 @@ impl ScopedHintVault {
             .ok_or_else(|| FederatedShellError::HintScopeDenied("scope secret unavailable".into()))?;
         let plaintext =
             xor_keystream(&secret, &sealed.envelope.nonce, sealed.envelope.aad_digest.as_bytes(), &sealed.ciphertext);
+        debug_assert_eq!(plaintext.len(), sealed.ciphertext.len());
+        debug_assert!(!reader_member_id.is_empty());
         String::from_utf8(plaintext).map_err(|err| FederatedShellError::HintScopeDenied(format!("{err}")))
     }
 }

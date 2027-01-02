@@ -12,6 +12,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                 expected.as_str()
             )));
         }
+        debug_assert_eq!(actual, expected);
+        debug_assert!(!admitted.manifest_ref().is_empty());
         Ok(Self {
             admitted,
             executor,
@@ -62,6 +64,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                 "recovered system-extension state contains live resource usage",
             ));
         }
+        debug_assert_eq!(actual, expected);
+        debug_assert!(usage.is_idle());
         Ok(Self {
             admitted,
             executor,
@@ -129,6 +133,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         self.apply_simple_transition(super::LifecycleEventKind::StartSucceeded)?;
 
         let (lifecycle_receipts, callback_receipts) = super::types::collect_artifacts(&self.evidence[evidence_start..]);
+        debug_assert_eq!(self.state.phase, super::LifecyclePhase::Running);
+        debug_assert!(!lifecycle_receipts.is_empty());
         Ok(ActivationArtifacts {
             lifecycle_receipts,
             callback_receipts,
@@ -176,6 +182,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         };
         self.invocation_sequence = invocation.sequence;
         self.record_observed_invocation(invocation.callback)?;
+        debug_assert_eq!(self.invocation_sequence, invocation.sequence);
+        debug_assert_eq!(invocation.generation, self.state.generation);
 
         match self.executor.invoke(&invocation) {
             Err(executor_error) => self.fail_invocation(InvocationFailureInput {
@@ -250,6 +258,16 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             self.semantic_state_ref = Some(state_ref.clone());
         }
         self.state.health = outcome.health;
+        debug_assert!(outcome_issues.is_empty());
+        debug_assert_eq!(self.state.health, outcome.health);
+        self.finish_executed_outcome(invocation, outcome)
+    }
+
+    fn finish_executed_outcome(
+        &mut self,
+        invocation: &super::CallbackInvocation,
+        outcome: super::CallbackOutcome,
+    ) -> crate::failures::Result<DispatchResult> {
         let receipt = super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
             manifest_ref: self.admitted.manifest_ref(),
             extension_id: &self.admitted.manifest().extension_id,

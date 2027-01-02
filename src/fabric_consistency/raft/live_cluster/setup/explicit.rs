@@ -100,6 +100,8 @@ impl ExplicitNodeTransport {
                 "explicit cohort election maximum exceeds the admitted time profile",
             ));
         }
+        debug_assert!(maximum >= minimum);
+        debug_assert!(maximum <= max_span_ticks);
         Ok(())
     }
 }

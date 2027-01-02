@@ -52,15 +52,9 @@ pub fn boundary_coverage_value(report_value: &preserves::IOValue) -> crate::fail
         report_value_contains_label(report_value, "redaction-gate-v1"),
     );
 
-    let unexercised = coverage
-        .iter()
-        .filter_map(|value| {
-            let fields = value.collect_simple_record("boundary", Some(2))?;
-            let name = super::super::model::fields::required_string(&fields[0], "coverage boundary name").ok()?;
-            let status = super::super::model::fields::required_string(&fields[1], "coverage boundary status").ok()?;
-            (status == "unexercised").then_some(crate::codec::string(name))
-        })
-        .collect::<Vec<_>>();
+    let unexercised = unexercised_boundaries(&coverage);
+    debug_assert_eq!(coverage.len(), 12);
+    debug_assert!(unexercised.len() <= coverage.len());
 
     Ok(crate::codec::record("harness-boundary-coverage-v1", vec![
         crate::codec::string("molten.harness.boundary-coverage.v1"),
@@ -69,6 +63,18 @@ pub fn boundary_coverage_value(report_value: &preserves::IOValue) -> crate::fail
         crate::codec::sequence(coverage),
         crate::codec::record("unexercised", vec![crate::codec::sequence(unexercised)]),
     ]))
+}
+
+fn unexercised_boundaries(coverage: &[preserves::IOValue]) -> Vec<preserves::IOValue> {
+    coverage
+        .iter()
+        .filter_map(|value| {
+            let fields = value.collect_simple_record("boundary", Some(2))?;
+            let name = super::super::model::fields::required_string(&fields[0], "coverage boundary name").ok()?;
+            let status = super::super::model::fields::required_string(&fields[1], "coverage boundary status").ok()?;
+            (status == "unexercised").then_some(crate::codec::string(name))
+        })
+        .collect()
 }
 
 fn push_boundary_coverage(out: &mut impl crate::bounded::VecSink<preserves::IOValue>, name: &str, exercised: bool) {

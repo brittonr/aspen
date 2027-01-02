@@ -109,6 +109,8 @@ impl PinnedProductionAdmission {
         if !decision.is_admitted() {
             return Ok(None);
         }
+        debug_assert!(decision.is_admitted());
+        debug_assert!(!source_binding_ref.is_empty());
         Ok(Some(Self {
             source,
             source_binding_ref: source_binding_ref.into(),

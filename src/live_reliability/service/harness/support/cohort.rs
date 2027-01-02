@@ -97,12 +97,14 @@ pub(in super::super) fn materialize(tunings: [Tuning; 3]) -> crate::failures::Re
         .collect::<Vec<_>>();
     let workload = super::super::support::register::workload(&sockets);
     let mut output = super::super::super::recipe::materialize(recipe_input(nodes, workload.clone())?)?;
-    let nodes = NODES
+    let nodes: Vec<NodeMaterial> = NODES
         .iter()
         .zip(tunings)
         .zip(0u8..)
         .map(|((node_id, tuning), index)| node_material(&mut output, node_id, index, tuning))
         .collect::<crate::failures::Result<_>>()?;
+    debug_assert_eq!(nodes.len(), NODES.len());
+    debug_assert_eq!(workload.endpoints.len(), NODES.len());
     Ok(Material {
         operator_secret: OPERATOR_SECRET,
         policy: output.unsigned_policy,
@@ -139,6 +141,8 @@ fn recipe_input(
     workload: crate::live_reliability::profile::Register,
 ) -> crate::failures::Result<super::super::super::recipe::Input> {
     let now = now_ms()?;
+    debug_assert_eq!(nodes.len(), NODES.len());
+    debug_assert!(now >= GRANT_BACKDATE_MS);
     Ok(super::super::super::recipe::Input {
         run_id: RUN_ID.into(),
         group: super::super::support::register::group(),
@@ -181,10 +185,9 @@ fn node_input(
     seed: MemberSeed<'_>,
     sockets: &super::super::support::ports::Sockets,
 ) -> super::super::super::recipe::NodeInput {
-    let node_id = seed.node_id;
     super::super::super::recipe::NodeInput {
-        node_id: node_id.into(),
-        grant_id: format!("grant-{node_id}"),
+        node_id: seed.node_id.into(),
+        grant_id: format!("grant-{}", seed.node_id),
         source_binding_ref: seed.source_binding_ref.into(),
         endpoint: sockets.endpoint,
         transport_public_key: public(transport_secret(sockets.endpoint)),
@@ -197,7 +200,7 @@ fn node_input(
         client_scope_ref: reference("client-scope"),
         transport_capability_ref: reference("transport-capability"),
         time_capability_ref: reference("time-capability"),
-        listener_identity_ref: reference(&format!("listener-{node_id}")),
+        listener_identity_ref: reference(&format!("listener-{}", seed.node_id)),
         peer_context_ref: reference("peer-context"),
         locator_cohort_ref: reference("locator-cohort"),
         validity: super::super::super::profiles::EndpointValidityCohortDto {
@@ -213,7 +216,7 @@ fn node_input(
             profile_active: true,
             listener_ready: true,
         },
-        transport_session_ref: reference(&format!("session-{node_id}")),
+        transport_session_ref: reference(&format!("session-{}", seed.node_id)),
         storage_namespace: "coordination".into(),
         health_path: HEALTH_PATH.into(),
         supervision_ref: reference("supervision"),
@@ -223,7 +226,7 @@ fn node_input(
                 port_id: (*port).into(),
                 version: (*version).into(),
                 implementation_profile: "experimental".into(),
-                binding_ref: reference(&format!("binding:{node_id}:{port}")),
+                binding_ref: reference(&format!("binding:{}:{port}", seed.node_id)),
             })
             .collect(),
     }

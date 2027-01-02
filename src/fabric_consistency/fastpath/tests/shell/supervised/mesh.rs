@@ -34,6 +34,8 @@ impl KernelReplica {
             return;
         };
         self.state = transition.next;
+        debug_assert!(!self.state.node_id.is_empty());
+        debug_assert!(self.state.current_term >= 1 || self.state.commit_index == 0);
         self.outbox.extend(transition.effects.into_iter().filter_map(|effect| match effect {
             Effect::Send { envelope } => Some(envelope),
             Effect::PersistHardState { .. }
@@ -146,6 +148,8 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> PeerGroup<R>
             mesh.services.insert(id.clone(), service);
             mesh._storages.insert(id, storage);
         }
+        debug_assert_eq!(mesh.services.len(), mesh.replicas.len());
+        debug_assert!(!mesh.services.is_empty());
         mesh
     }
 

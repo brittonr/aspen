@@ -47,15 +47,13 @@ pub fn parse_manifest_value(
     })?;
     let manifest_ref = checked_manifest_ref(value, expected_manifest_ref)?;
     validate_chunker_shape(&chunker, chunk_size_bytes)?;
-    crate::blocks::tree::wire::policy::validate_transform_shape(&transforms)?;
-    let chunks = refs_from_values(&chunk_values, chunk_size_bytes, &transforms)?;
     let layout = crate::blocks::tree::wire::policy::FixedChunkLayout {
         total_len,
         chunk_size_bytes,
     };
-    crate::blocks::tree::wire::policy::validate_fixed_chunk_lengths(layout, &chunks)?;
-    ensure_distinct_commitments(&chunks)?;
-    require_root(&chunks, &root_ref)?;
+    let chunks = validated_chunks(&chunk_values, layout, &transforms, &root_ref)?;
+    debug_assert!(!manifest_ref.is_empty());
+    debug_assert_eq!(chunker, crate::blocks::FIXED_V1_CHUNKER);
     Ok(crate::blocks::ChunkManifest {
         manifest_ref,
         object_kind,
@@ -70,6 +68,20 @@ pub fn parse_manifest_value(
         evidence_refs,
         value: value.clone(),
     })
+}
+
+fn validated_chunks(
+    chunk_values: &[preserves::IOValue],
+    layout: crate::blocks::tree::wire::policy::FixedChunkLayout,
+    transforms: &crate::blocks::ChunkTransforms,
+    root_ref: &str,
+) -> crate::failures::Result<Vec<crate::blocks::ChunkRef>> {
+    crate::blocks::tree::wire::policy::validate_transform_shape(transforms)?;
+    let chunks = refs_from_values(chunk_values, layout.chunk_size_bytes, transforms)?;
+    crate::blocks::tree::wire::policy::validate_fixed_chunk_lengths(layout, &chunks)?;
+    ensure_distinct_commitments(&chunks)?;
+    require_root(&chunks, root_ref)?;
+    Ok(chunks)
 }
 
 fn checked_manifest_ref(
@@ -122,6 +134,8 @@ fn validate_manifest_refs(refs: &ManifestRefs<'_>) -> crate::failures::Result<()
     validate_content_ref_field(refs.metadata_ref, crate::codec::FieldLabel("chunk manifest metadata-ref"))?;
     validate_content_ref_sequence(refs.policy_refs, "chunk manifest policy-ref")?;
     validate_content_ref_field(refs.root_ref, crate::codec::FieldLabel("chunk manifest root-ref"))?;
+    debug_assert!(refs.policy_refs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS);
+    debug_assert!(refs.chunk_count <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     validate_content_ref_sequence(refs.evidence_refs, "chunk manifest evidence-ref")
 }
 
@@ -247,6 +261,8 @@ pub fn parse_chunk_ref_value(
         )));
     }
     crate::blocks::tree::wire::policy::validate_transform_shape(&transforms)?;
+    debug_assert!(length_bytes > 0);
+    debug_assert!(length_bytes <= expected_chunk_size_bytes);
     Ok(crate::blocks::ChunkRef {
         chunk_ref,
         length_bytes,

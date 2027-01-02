@@ -61,6 +61,8 @@ pub fn fixture_bundle(kind: ArtifactKind, artifact_bytes: &[u8], source_componen
     };
     bundle.mantle_stage_receipt_refs.sort();
     bundle.bundle_ref = bundle_ref(&bundle);
+    debug_assert!(!bundle.bundle_ref.is_empty());
+    debug_assert!(!bundle.mantle_stage_receipt_refs.is_empty());
     bundle
 }
 

@@ -21,23 +21,30 @@ pub(super) fn run(
         registry_root,
         ledger_root,
     };
-    let result = match route {
-        Route::List(input) => catalog.list(&input),
-        Route::View(input) => catalog.view(&input),
-        Route::Search(input) => catalog.search(&input),
-        Route::Dependencies(input) => catalog.dependencies(&input),
-        Route::Dependents(input) => catalog.dependents(&input),
-        Route::Impact(input) => catalog.impact(&input),
-        Route::Receipts(input) => catalog.receipts(&input),
-        Route::ShortId(input) => return Ok(catalog.resolve_short_id(&input)?.into()),
+    execute_route(catalog, chunk_root, route)
+}
+
+fn execute_route(
+    catalog: crate::inventory::walk::Stores<'_>,
+    chunk_root: Option<&Path>,
+    route: Route,
+) -> Result<Answer> {
+    match route {
+        Route::List(input) => Ok(catalog.list(&input)?.into()),
+        Route::View(input) => Ok(catalog.view(&input)?.into()),
+        Route::Search(input) => Ok(catalog.search(&input)?.into()),
+        Route::Dependencies(input) => Ok(catalog.dependencies(&input)?.into()),
+        Route::Dependents(input) => Ok(catalog.dependents(&input)?.into()),
+        Route::Impact(input) => Ok(catalog.impact(&input)?.into()),
+        Route::Receipts(input) => Ok(catalog.receipts(&input)?.into()),
+        Route::ShortId(input) => Ok(catalog.resolve_short_id(&input)?.into()),
         Route::ChunkStore(input) => {
             let Some(chunk_root) = chunk_root else {
                 return Err(crate::failures::Failure::invalid_harness(
                     "catalog MCP chunk-store tool requires a chunk store root supplied by the caller",
                 ));
             };
-            crate::inventory::walk::chunks::chunk_store(chunk_root, &input)
+            Ok(crate::inventory::walk::chunks::chunk_store(chunk_root, &input)?.into())
         }
-    };
-    Ok(result?.into())
+    }
 }

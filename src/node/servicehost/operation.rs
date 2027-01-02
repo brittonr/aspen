@@ -44,6 +44,8 @@ pub fn decode(bytes: &[u8], command: &str, logical_tick: u64) -> crate::failures
         _ => return Err(super::invalid("unknown service host command")),
     };
     let fields: Vec<Field> = crate::codec::simple_record_fields(&value, &tag, count)?.fields_iter().cloned().collect();
+    debug_assert!(bytes.len() <= MAX_OPERATION_BYTES);
+    debug_assert_eq!(fields.len() as u64, count);
     match command {
         "status" => Ok(Invocation::Status),
         "install" => Ok(Invocation::Install(text(&fields[0])?)),
@@ -97,10 +99,14 @@ fn supervise(fields: &[Field]) -> crate::failures::Result<Invocation> {
         _ => return Err(super::invalid("invalid recovery failure class")),
     };
     let was_successful = fields[2].as_boolean().ok_or_else(|| super::invalid("exit observation requires boolean"))?;
+    let group = text(&fields[0])?;
+    let member_id = text(&fields[1])?;
+    debug_assert_eq!(fields.len(), 4);
+    debug_assert!(group.len() <= 4096);
     Ok(Invocation::Supervise {
-        group: text(&fields[0])?,
+        group,
         exit: crate::system_extension::RecoveryExit {
-            member_id: text(&fields[1])?,
+            member_id,
             was_successful,
             failure,
         },
@@ -162,7 +168,11 @@ fn payload(value: &Field) -> crate::failures::Result<crate::system_extension::Gu
 fn ingress(value: &Field) -> crate::failures::Result<crate::system_extension::GuestIngressEnvelope> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = crate::codec::simple_record_fields(&value, "node-service-host-ingress-v1", 13)?;
-    Ok(crate::system_extension::GuestIngressEnvelope {
+    let protocol = text(&fields[12])?;
+    if protocol != "materialized-native-v3" {
+        return Err(super::invalid("unsupported ingress protocol"));
+    }
+    let ingress = crate::system_extension::GuestIngressEnvelope {
         schema: crate::system_extension::NATIVE_INGRESS_SCHEMA.to_string(),
         request_ref: reference(&fields[0])?,
         endpoint_ref: reference(&fields[1])?,
@@ -178,13 +188,10 @@ fn ingress(value: &Field) -> crate::failures::Result<crate::system_extension::Gu
         framing: crate::system_extension::NATIVE_FRAMING.to_string(),
         payload: payload(&fields[10])?,
         accounted_bytes: number(&fields[11])?,
-    })
-    .and_then(|ingress| {
-        if text(&fields[12])? != "materialized-native-v3" {
-            return Err(super::invalid("unsupported ingress protocol"));
-        }
-        Ok(ingress)
-    })
+    };
+    debug_assert_eq!(protocol, "materialized-native-v3");
+    debug_assert!(!ingress.request_ref.is_empty());
+    Ok(ingress)
 }
 
 fn text(value: &Field) -> crate::failures::Result<String> {

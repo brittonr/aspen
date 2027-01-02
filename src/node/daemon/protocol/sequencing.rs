@@ -40,6 +40,8 @@ fn live_workflow_required_steps(
     if input.ack_import.is_none() && input.protocol_gate.is_none() {
         diagnostics.push_item("node-control-live-workflow-terminal-evidence-missing".to_string());
     }
+    debug_assert!(input.bundle.is_none_or(|b| !b.bundle_ref.is_empty()));
+    debug_assert!(input.gate.is_none_or(|g| !g.receipt_ref.is_empty()));
 }
 
 fn live_workflow_step_decisions(
@@ -84,6 +86,8 @@ fn live_workflow_step_decisions(
         diagnostics.push_item(format!("node-control-live-workflow-protocol-gate-decision-{}", protocol_gate.decision));
         diagnostics.extend_items(protocol_gate.diagnostics.iter().cloned());
     }
+    debug_assert!(input.gate.is_none_or(|gate| !gate.receipt_ref.is_empty()));
+    debug_assert!(input.apply.is_none_or(|apply| !apply.receipt_ref.is_empty()));
 }
 
 fn live_workflow_ordered_links(
@@ -155,6 +159,8 @@ fn live_workflow_ordered_links(
             diagnostics.push_item("node-control-live-workflow-ack-import-bundle-mismatch".to_string());
         }
     }
+    debug_assert!(input.bundle.is_none_or(|bundle| !bundle.bundle_ref.is_empty()));
+    debug_assert!(input.reconcile.is_none_or(|reconcile| !reconcile.receipt_ref.is_empty()));
 }
 
 fn live_workflow_expected_refs(
@@ -201,6 +207,8 @@ fn live_workflow_expected_refs(
         request_ref,
         input.expected_request_ref,
     );
+    debug_assert!(envelope_ref.is_none_or(|r| !r.is_empty()));
+    debug_assert!(operation_ref.is_none_or(|r| !r.is_empty()));
 }
 
 fn live_workflow_note_expected(

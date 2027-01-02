@@ -110,6 +110,8 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
             execution = crate::wasm_component::runtime::denial::deny_completed_execution(execution, denial);
         }
         let host_records = binding.recording.snapshot();
+        debug_assert!(self.pending.is_none());
+        debug_assert!(self.last_invocation.is_some());
         self.record_execution_outcome(invocation, envelope, execution, host_records)
     }
 
@@ -172,6 +174,8 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
             outcome,
             observation_index,
         });
+        debug_assert!(self.pending.is_some());
+        debug_assert!(!is_uncertain);
         Ok(projected)
     }
 
@@ -198,6 +202,8 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
         {
             return Err("component invocation generation, incarnation or sequence is stale".to_string());
         }
+        debug_assert!(self.publication_fence.is_none());
+        debug_assert!(invocation.deadline_tick >= invocation.logical_tick);
         Ok(())
     }
 
@@ -245,6 +251,8 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
             self.context.state_ref = Some(state_ref.clone());
         }
         self.observations[pending.observation_index].is_committed = true;
+        debug_assert!(self.publication_fence.is_none());
+        debug_assert!(invocation.deadline_tick >= invocation.logical_tick);
         Ok(())
     }
 }

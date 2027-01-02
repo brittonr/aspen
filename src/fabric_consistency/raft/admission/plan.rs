@@ -75,6 +75,7 @@ pub(crate) fn plan_live_replica_start(input: ReplicaStartInput) -> crate::failur
     .map_err(super::replica_failure)?;
     let initial_effects = molten_raft_core::admission::initial_effects(&state).map_err(super::replica_failure)?;
     let production = super::production_admission_decision_for(voter_count)?;
+    debug_assert!(!production.receipt_ref.is_empty());
     Ok(super::ReplicaStartPlan {
         state,
         service_id: input.group.service_id,
@@ -121,6 +122,8 @@ pub(super) fn validate_group(
             "live Raft profile placement, fencing, or resource binding does not match the group",
         ));
     }
+    debug_assert_eq!(group.lifecycle, crate::fabric_consistency::GroupLifecycle::Active);
+    debug_assert_eq!(profile.group_binding_ref, group.binding_ref);
     Ok(voter_count)
 }
 
@@ -152,5 +155,7 @@ pub(super) fn validate_group_integrity(group: &crate::fabric_consistency::Group)
             "live Raft consistency-group binding failed canonical integrity validation",
         ));
     }
+    debug_assert_eq!(group.binding_ref, expected_ref);
+    debug_assert!(!expected_ref.is_empty());
     Ok(())
 }

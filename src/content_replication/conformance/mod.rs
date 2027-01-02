@@ -106,6 +106,8 @@ impl FabricTransferAdapter {
             stream_id: scoped_id(STREAM_REF, manifest.generation),
         };
         opened.apply_setup()?;
+        debug_assert_eq!(opened.generation, manifest.generation);
+        debug_assert_eq!(opened.call_count, 0);
         Ok(opened)
     }
 
@@ -170,6 +172,8 @@ impl FabricTransferAdapter {
                     .transition_ref
             }
         };
+        debug_assert!(!payload.is_empty());
+        debug_assert!(!transfer_ref.is_empty());
         self.received(action, transfer_ref)
     }
 
@@ -178,6 +182,8 @@ impl FabricTransferAdapter {
             self.manifest_refs.get(&action.content_ref).cloned().ok_or_else(|| {
                 crate::failures::Failure::invalid_harness("replication action lacks a manifest binding")
             })?;
+        debug_assert!(!manifest_ref.is_empty());
+        debug_assert!(!transfer_ref.is_empty());
         Ok(TransferOutcome::Received(TransferEnvelope {
             transport_verification_ref: transfer_ref.clone(),
             transfer_ref,
@@ -206,6 +212,8 @@ impl FabricTransferAdapter {
                 "replication fault injection requires deterministic transport",
             ));
         };
+        debug_assert!(!payload.is_empty());
+        debug_assert_eq!(self.session_id.generation, self.generation);
         match fault {
             TransferFault::CancelAt { .. } => {
                 let cancelled = adapter

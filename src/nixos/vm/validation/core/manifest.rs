@@ -17,6 +17,8 @@ pub(in super::super) fn parse_fault_receipts(values: &[IoValue]) -> Result<Vec<P
 pub(in super::super) fn parse_fault_receipt(value: &IoValue) -> Result<ParsedFaultReceipt> {
     let receipt = simple_record(value, "nixos-vm-fault-receipt-v1", FAULT_RECEIPT_ARITY)?;
     require_schema(&receipt[FAULT_RECEIPT_SCHEMA_INDEX], VM_FAULT_RECEIPT_SCHEMA, FieldCtx("fault receipt"))?;
+    debug_assert_eq!(receipt.fields_iter().count(), FAULT_RECEIPT_ARITY);
+    debug_assert!(FAULT_RECEIPT_CAVEATS_INDEX < receipt.fields_iter().count());
     Ok(ParsedFaultReceipt {
         decision: required_record_string(
             &receipt[FAULT_RECEIPT_DECISION_INDEX],
@@ -91,6 +93,8 @@ pub(in super::super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedPro
         .collect_simple_record("prod-soak-run-v1", None)
         .ok_or_else(|| Failure::invalid_harness("expected prod-soak-run-v1 receipt"))?;
     require_schema(&run[0], crate::codec::PROD_SOAK_RUN_SCHEMA, FieldCtx("prod soak run"))?;
+    debug_assert!(run.fields_iter().count() > 0);
+    debug_assert!(SOAK_RUN_CAVEATS_INDEX < run.fields_iter().count());
     Ok(ParsedProdSoakRun {
         decision: required_record_string(&run[SOAK_RUN_DECISION_INDEX], "decision", FieldCtx("prod soak decision"))?,
         topology_ref: required_record_ref(&run[SOAK_RUN_TOPOLOGY_INDEX], "topology", FieldCtx("prod soak topology"))?,
@@ -120,6 +124,8 @@ pub(in super::super) fn vm_evidence_value(input: ValueInput<'_>) -> Result<IoVal
     validate_ref_list("child artifact", input.child_artifact_refs)?;
     validate_decision(input.decision)?;
     validate_strings("validation diagnostic", input.diagnostics)?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.topology_ref.is_empty());
     Ok(record("nixos-vm-evidence-validation-v1", vec![
         string(VM_EVIDENCE_VALIDATION_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -152,6 +158,8 @@ pub(in super::super) fn vm_fault_value(
     validate_ref_list("fault descriptor", descriptor_refs)?;
     validate_ref_list("fault receipt", receipt_refs)?;
     validate_strings("fault validation diagnostic", diagnostics)?;
+    debug_assert!(!decision.0.is_empty());
+    debug_assert!(!topology_ref.is_empty());
     Ok(record("nixos-vm-fault-validation-v1", vec![
         string(VM_FAULT_VALIDATION_SCHEMA),
         record("decision", vec![string(decision.0)]),
@@ -198,6 +206,8 @@ pub(in super::super) fn validate_manifest_entries(entries: &[VmEvidenceManifestE
             return Err(Failure::invalid_harness(format!("duplicate VM evidence manifest path {}", entry.path)));
         }
     }
+    debug_assert_eq!(paths.len(), entries.len());
+    debug_assert!(!entries.is_empty());
     Ok(())
 }
 
@@ -245,6 +255,8 @@ pub(in super::super) fn manifest_closure_diagnostics(
         push_if(&mut diagnostics, entry.kind != required.kind, "required-artifact-kind-mismatch")?;
         push_if(&mut diagnostics, entry.diagnostic_only, "required-artifact-only-present-as-diagnostic")?;
     }
+    debug_assert!(semantic_artifacts.len() <= entries.len());
+    debug_assert!(entries_by_ref.len() <= entries.len());
     Ok(diagnostics)
 }
 

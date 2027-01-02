@@ -66,5 +66,9 @@ pub(super) fn identities(
         ("reference-checker", reference),
     ];
     let derived = derived.into_iter().filter_map(|(key, value)| value.map(|value| (key.to_owned(), value)));
-    Ok(operator.identities.clone().into_iter().chain(derived).collect())
+    let all: std::collections::BTreeMap<String, String> =
+        operator.identities.clone().into_iter().chain(derived).collect();
+    debug_assert!(all.contains_key("profile"));
+    debug_assert!(all.contains_key("semantic-history"));
+    Ok(all)
 }

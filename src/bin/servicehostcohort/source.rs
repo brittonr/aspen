@@ -64,6 +64,8 @@ pub(super) fn prepare(args: &super::Arguments) -> molten::failures::Result<Prepa
         molten::codec::string(&closure_ref),
         molten::codec::string(&provenance_ref),
     ])?;
+    debug_assert!(!callback_ref.is_empty());
+    debug_assert!(!artifact_ref.is_empty());
     Ok(Prepared {
         root,
         root_path: args.output_parent.join(&args.name),
@@ -197,6 +199,8 @@ fn publish_elf(
     if header_len != header.len() {
         return Err(super::invalid("actual callback ELF is truncated"));
     }
+    debug_assert_eq!(header_len, header.len());
+    debug_assert!(total <= 536_870_912);
     target
         .set_permissions(std::fs::Permissions::from_mode(0o500))
         .map_err(molten::failures::Failure::from)?;

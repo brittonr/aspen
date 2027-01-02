@@ -30,6 +30,7 @@ fn checked_npkg_section<'a>(
         if offset != 0 {
             return Err(super::invalid(format!("npkg v3 empty section {label} must have offset 0")));
         }
+        debug_assert_eq!(offset, 0);
         return Ok(&[]);
     }
     let header_u64 =
@@ -44,6 +45,7 @@ fn checked_npkg_section<'a>(
     if end > total_file_len {
         return Err(super::invalid(format!("npkg v3 section {label} extends past end of file")));
     }
+    debug_assert!(end <= total_file_len);
     let start_usize = usize::try_from(offset).map_err(|_| super::invalid(format!("npkg v3 {label} offset cast")))?;
     let end_usize = usize::try_from(end).map_err(|_| super::invalid(format!("npkg v3 {label} end cast")))?;
     bytes
@@ -98,6 +100,8 @@ fn read_header_ranges(bytes: &[u8]) -> crate::failures::Result<HeaderRanges> {
         super::super::verify::read_bytes32(bytes, 384, "npkg v3 witness_blake3")?,
         super::super::verify::read_bytes32(bytes, 416, "npkg v3 approval_blake3")?,
     ];
+    debug_assert!(symtab_count > 0);
+    debug_assert!(symtab_len > 0);
     Ok(HeaderRanges {
         artifact_blake3,
         symtab_span: (symtab_off, symtab_len),
@@ -143,6 +147,8 @@ fn verify_disjoint_regions(
             ));
         }
     }
+    debug_assert!(!regions.is_empty());
+    debug_assert!(regions.windows(2).all(|pair| pair[0].1 <= pair[1].0));
     Ok(())
 }
 
@@ -182,6 +188,8 @@ pub(super) fn parse_and_validate_npkg_v3_sections<'a>(
     if ranges.approval_span.1 > 0 && *blake3::hash(approval).as_bytes() != ranges.digests[5] {
         return Err(super::invalid("npkg v3 approval_blake3 digest mismatch"));
     }
+    debug_assert_eq!(ranges.artifact_blake3, payload_digest);
+    debug_assert!(!exec_text.is_empty());
     Ok(NpkgV3Sections {
         symtab,
         symtab_count: ranges.symtab_count,

@@ -72,6 +72,8 @@ impl Session {
         self.is_poisoned = true;
         let outcome = self.dispatch(&request, request_bytes, admission, current.limits, values)?;
         self.is_poisoned = false;
+        debug_assert!(!self.is_poisoned);
+        debug_assert_eq!(self.next_sequence, next);
         Ok(outcome)
     }
 
@@ -139,6 +141,8 @@ impl Session {
         })?;
         let record = publish_value(values, &record)?;
         let entry = recording::entry(&self.scope, request, response_ref);
+        debug_assert!(!response.bytes.is_empty());
+        debug_assert_eq!(entry.sequence, request.sequence());
         Ok(Outcome {
             response_bytes: response.bytes,
             record,

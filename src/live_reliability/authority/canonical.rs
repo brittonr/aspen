@@ -29,6 +29,8 @@ pub fn value(input: &serde_json::Value) -> crate::failures::Result<preserves::IO
             }
         }
     }
+    debug_assert!(work.is_empty());
+    debug_assert_eq!(out.len(), 1);
     out.pop().ok_or_else(|| super::denied("canonical payload missing"))
 }
 
@@ -63,6 +65,8 @@ fn push_visit<'a>(
             }
         }
     }
+    debug_assert!(!work.is_empty() || !out.is_empty());
+    debug_assert!(work.capacity() >= work.len());
     Ok(())
 }
 
@@ -80,10 +84,13 @@ fn statement<T: serde::Serialize>(
     key: &iroh::PublicKey,
 ) -> crate::failures::Result<artifact_auth_core::ArtifactStatement> {
     let digest = identity(purpose, payload)?;
+    let digest_hex = digest.trim_start_matches("blake3:");
+    debug_assert!(!purpose.is_empty());
+    debug_assert!(!digest_hex.is_empty());
     let reference = artifact_auth_core::ArtifactRef {
         profile: "molten-coordination-canonical-preserves-v1".into(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.into(),
-        digest_hex: digest.trim_start_matches("blake3:").into(),
+        digest_hex: digest_hex.into(),
     };
     Ok(artifact_auth_core::ArtifactStatement {
         schema: artifact_auth_core::STATEMENT_SCHEMA_V1.into(),

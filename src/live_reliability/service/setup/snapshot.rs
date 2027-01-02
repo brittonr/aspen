@@ -52,6 +52,8 @@ fn largest_message(retention: u64) -> crate::failures::Result<crate::fabric_cons
     };
     snapshot.snapshot_ref = crate::fabric_consistency::raft::snapshot_ref(&snapshot)?;
     let leader = "a".repeat(256);
+    debug_assert_eq!(snapshot.completed_requests.len() as u64, retention);
+    debug_assert!(!snapshot.snapshot_ref.is_empty());
     crate::fabric_consistency::raft::replica_message(&crate::fabric_consistency::raft::ReplicaMessageEnvelope {
         group_binding_ref: reference,
         service_generation: u64::MAX,

@@ -210,6 +210,8 @@ impl ContinuousDaemonRouter {
             builder = builder.accept(kind.alpn(), handler);
         }
         let router = builder.spawn();
+        debug_assert!(!mounted_protocols.is_empty());
+        debug_assert_eq!(mounted_protocols.len(), mounted_alpns.len());
         Ok(Self {
             router,
             endpoint_addr,

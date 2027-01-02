@@ -46,6 +46,8 @@ impl super::EngineAdapter {
             adapter_id: super::super::super::effect::HOST_PROFILE_ID.to_string(),
         };
         let mut admitted_grant = Some(grant.clone());
+        debug_assert_eq!(request.profile.wit.world, super::super::super::effect::HOST_WIT_WORLD);
+        debug_assert_eq!(grant.import, super::super::super::effect::HOST_REQUEST_IMPORT);
         let inspection =
             super::stage(request, &admitted, super::super::super::evidence::receipt::Stage::Inspection, Vec::new())?;
         let invocation = match self.prepare_bound(request, deadline_ticks, std::slice::from_ref(&descriptor)) {

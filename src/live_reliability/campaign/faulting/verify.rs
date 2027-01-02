@@ -48,12 +48,14 @@ pub fn cohort(session: &super::super::effects::Session<'_>, label: &str) -> Coho
         agreed_term = agreed(session);
         agreed_term.is_some()
     });
-    let reads = session
+    let reads: Vec<Read> = session
         .config()
         .hosts
         .iter()
         .map(|host| read(session, crate::codec::FieldLabel(label), &host.endpoint))
         .collect();
+    debug_assert_eq!(reads.len(), session.config().hosts.len());
+    debug_assert!(!label.is_empty());
     Cohort {
         at_ns: session.now_ns(),
         units_active: has_active_units,

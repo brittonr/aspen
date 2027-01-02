@@ -25,6 +25,8 @@ pub(in super::super) fn receipt_value(
     input: &AuthorityReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.envelope.envelope_ref.is_empty());
+    debug_assert!(!input.envelope.request.operation.is_empty());
     Ok(crate::codec::record("node-control-authority-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -62,6 +64,8 @@ pub(in super::super) fn live_workflow_receipt_value(
     input: &LiveWorkflowReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.ticket.ticket_ref.is_empty());
+    debug_assert!(!input.service_receipt_ref.is_empty());
     Ok(crate::codec::record("node-control-live-workflow-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

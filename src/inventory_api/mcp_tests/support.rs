@@ -108,6 +108,8 @@ fn replay_records(fixture: &ReplayCase) -> (IoValue, IoValue) {
         arg(ArgLabel("actual-ref"), &fixture.actual_ref),
         checks_value(&["evidence-only", "first-divergence"]),
     ]);
+    debug_assert!(verify.is_record());
+    debug_assert!(divergence.is_record());
     (verify, divergence)
 }
 
@@ -121,6 +123,7 @@ pub(super) fn replay_case(ledger_root: &Path) -> ReplayCase {
     };
     let (verify, divergence) = replay_records(&fixture);
     let verify_ref = canonical_hash(&verify);
+    debug_assert!(!verify_ref.is_empty());
     let rollup = crate::playback::rollup_replay_receipts(&[crate::playback::ReplayRollupInput {
         expected_ref: Some(verify_ref.clone()),
         value: verify.clone(),
@@ -140,5 +143,6 @@ pub(super) fn replay_case(ledger_root: &Path) -> ReplayCase {
     for value in [&verify, &divergence, &rollup.value, &index.value] {
         crate::journal::import_artifact(ledger_root, value).expect("import replay evidence");
     }
+    debug_assert!(ledger_root.is_dir());
     fixture
 }

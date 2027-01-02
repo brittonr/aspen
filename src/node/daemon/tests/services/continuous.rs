@@ -8,6 +8,7 @@ async fn test_dial_endpoint(
     target: &iroh::EndpointAddr,
     alpn: &[u8],
 ) -> Result<(iroh::Endpoint, iroh::endpoint::Connection), String> {
+    debug_assert!(!alpn.is_empty());
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     lookup.add_endpoint_info(target.clone());
     let client = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
@@ -21,7 +22,10 @@ async fn test_dial_endpoint(
         .map_err(|err| format!("client bind: {err}"))?;
     let connected = tokio::time::timeout(std::time::Duration::from_secs(3), client.connect(target.clone(), alpn)).await;
     match connected {
-        Ok(Ok(conn)) => Ok((client, conn)),
+        Ok(Ok(conn)) => {
+            debug_assert_eq!(conn.alpn(), alpn);
+            Ok((client, conn))
+        }
         Ok(Err(err)) => {
             client.close().await;
             Err(format!("connect failed: {err}"))
@@ -70,6 +74,8 @@ fn build_c3_router_config(
     config.mount_mesh_pool(mesh_handler.clone()).expect("mount mesh pool");
     config.mount_iroh_bytes(blob_handler).expect("mount iroh bytes");
     config.mount_suppressed_gossip(gossip_handler.clone()).expect("mount suppressed gossip");
+    debug_assert_eq!(mesh_handler.accepted_connections(), 0);
+    debug_assert_eq!(gossip_handler.accepted_connections(), 0);
     (config, mesh_handler, gossip_handler)
 }
 
@@ -81,7 +87,6 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
         node_id: "node:continuous-router",
     });
     let state_root = crate::node_state::DirectoryRoot::open_existing(&root).expect("state root");
-
     let mut bad_config = super::super::super::listen::mux::ContinuousRouterConfig::new();
     bad_config
         .mount_mesh_pool(super::super::super::listen::mux::MeshPoolRouterHandler::new(None, None))
@@ -92,7 +97,6 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
         .err()
         .expect("unimplemented protocol refused");
     assert!(err.to_string().contains("molten/observe/1"), "{err}");
-
     let (config, mesh_handler, gossip_handler) = build_c3_router_config(&state_root);
     let router = super::super::super::listen::mux::ContinuousDaemonRouter::bind_with_root(&state_root, None, config)
         .await
@@ -100,14 +104,12 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
     assert!(router.gossip_plaintext_peer_data_suppressed());
     assert_eq!(gossip_handler.suppression_stats().expect("stats").local_peer_data_bytes_configured, 0);
     assert!(gossip_handler.reject_plaintext_peer_data(b"127.0.0.1:4433").is_err());
-
     assert_eq!(router.mounted_alpns().len(), 3);
     assert!(router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::MeshPool));
     assert!(router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::IrohBytes));
     assert!(router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::IrohGossip));
     assert!(!router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::FabricWitRpc));
     assert!(!router.is_protocol_mounted(super::super::super::listen::mux::DaemonProtocolKind::Observe));
-
     assert_bi_ack(
         router.endpoint_addr(),
         super::super::super::listen::mux::CONTINUOUS_MESH_POOL_ALPN,
@@ -124,7 +126,6 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
     )
     .await;
     assert_eq!(gossip_handler.accepted_connections(), 1);
-
     let wit_err =
         test_dial_endpoint(router.endpoint_addr(), super::super::super::listen::mux::CONTINUOUS_FABRIC_WIT_RPC_ALPN)
             .await
@@ -134,7 +135,6 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
         .await
         .expect_err("unenabled observe ALPN must be refused");
     assert!(!obs_err.is_empty());
-
     router.shutdown().await.expect("shutdown shared router");
 }
 
@@ -196,6 +196,8 @@ fn continuous_daemon_idle_cycles_meet_low_io_write_budget_past_legacy_tick_windo
 }
 
 fn spawn_outbox_shutdown_trigger(outbox_dir: std::path::PathBuf) -> tokio::sync::oneshot::Receiver<()> {
+    debug_assert!(!outbox_dir.as_os_str().is_empty());
+    debug_assert!(outbox_dir.file_name().is_some());
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
     tokio::spawn(async move {
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);

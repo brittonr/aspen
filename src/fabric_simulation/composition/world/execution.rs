@@ -34,6 +34,8 @@ pub(in super::super) fn execute_port_choice(
     transition: &SimulationSchedulerTransition,
 ) -> crate::failures::Result<String> {
     let selected = &transition.record.selected;
+    debug_assert!(!selected.choice_id.is_empty());
+    debug_assert!(transition.record.position <= transition.next.next_choice_position);
     match selected.kind {
         SchedulerChoiceKind::StorageCompletion => {
             let operation = router
@@ -98,6 +100,8 @@ pub(in super::super) fn finish_reference_hosts(
     }
     final_state_refs.sort();
     host_evidence_refs.sort();
+    debug_assert_eq!(final_state_refs.len(), host_count);
+    debug_assert_eq!(service_states.len(), host_count);
     Ok(FinishedReferenceHosts {
         final_state_refs,
         host_evidence_refs,
@@ -211,6 +215,8 @@ pub(in super::super) fn execute_workload_step(
         port_event_ref,
         projection_ref,
     })?);
+    debug_assert!(!completions.is_empty());
+    debug_assert!(!semantic_output_ref.is_empty());
     Ok(semantic_output_ref)
 }
 
@@ -258,6 +264,8 @@ pub(in super::super) fn rebuild_hosts_from_image(
         host.activate(FIRST_VIRTUAL_TICK)?;
         prepared.hosts.insert(node_id, host);
     }
+    debug_assert!(replayed.len() <= prepared.hosts.len());
+    debug_assert!(!prepared.hosts.is_empty());
     Ok(replayed.into_iter().collect())
 }
 
@@ -272,19 +280,13 @@ pub(in super::super) fn reference_contract_differential(
         .manifest
         .port_profiles
         .iter()
-        .map(|profile| {
-            blake3_ref(
-                format!(
-                    "{}:{}:{}:{}",
-                    profile.class.as_str(),
-                    profile.port_id,
-                    profile.command_schema_ref,
-                    profile.event_schema_ref
-                )
-                .as_bytes(),
-            )
+        .map(|p| {
+            let key = format!("{}:{}:{}:{}", p.class.as_str(), p.port_id, p.command_schema_ref, p.event_schema_ref);
+            blake3_ref(key.as_bytes())
         })
         .collect::<Vec<_>>();
+    debug_assert_ne!(simulation_profile_ref, live_profile_ref);
+    debug_assert_eq!(trace_refs.len(), world.admitted.manifest.port_profiles.len());
     differential(DifferentialInput {
         simulation_profile_ref: &simulation_profile_ref,
         live_profile_ref: &live_profile_ref,

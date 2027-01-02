@@ -47,7 +47,7 @@ fn declared_group(
     generation: u64,
 ) -> crate::fabric_consistency::Group {
     let manifest = host.manifest().manifest();
-    crate::fabric_consistency::canonical_group(crate::fabric_consistency::GroupInput {
+    let group = crate::fabric_consistency::canonical_group(crate::fabric_consistency::GroupInput {
         group_id: "group:collaboration-scope".to_string(),
         extension_id: manifest.extension_id.clone(),
         service_id: manifest.service_id.clone(),
@@ -73,7 +73,10 @@ fn declared_group(
         max_command_bytes: 4_096,
         max_in_flight_operations: 8,
     })
-    .expect("declared collaboration group")
+    .expect("declared collaboration group");
+    debug_assert_eq!(group.service_generation, generation);
+    debug_assert_eq!(group.extension_id, manifest.extension_id);
+    group
 }
 
 fn active(declared: &crate::fabric_consistency::Group) -> crate::fabric_consistency::Group {
@@ -113,7 +116,11 @@ fn active(declared: &crate::fabric_consistency::Group) -> crate::fabric_consiste
         diagnostics: Vec::new(),
     })
     .expect("normalized group open");
-    crate::fabric_consistency::apply_outcome(declared, &plan, &outcome).expect("active collaboration group")
+    let group =
+        crate::fabric_consistency::apply_outcome(declared, &plan, &outcome).expect("active collaboration group");
+    debug_assert_eq!(group.lifecycle, crate::fabric_consistency::GroupLifecycle::Active);
+    debug_assert_eq!(group.group_id, declared.group_id);
+    group
 }
 
 fn denial(result: crate::failures::Result<Installation>) -> String {

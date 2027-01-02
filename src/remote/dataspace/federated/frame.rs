@@ -124,6 +124,8 @@ impl WireTombstone {
                 ("peer-facet".to_owned(), origin_node.clone(), Some(facet_id.clone()))
             }
         };
+        debug_assert!(matches!(subject_kind.as_str(), "value-ref" | "capability" | "peer-facet"));
+        debug_assert_eq!(subject_kind == "peer-facet", subject_secondary.is_some());
         Self {
             subject_kind,
             subject_primary,
@@ -149,6 +151,8 @@ impl WireTombstone {
                 return Err(FederatedShellError::FrameCodec(format!("unknown tombstone subject kind `{other}`")));
             }
         };
+        debug_assert!(matches!(self.subject_kind.as_str(), "value-ref" | "capability" | "peer-facet"));
+        debug_assert!(!self.revoked_by_node.is_empty());
         Ok(molten_dataspace_core::federated::RevocationTombstone {
             subject,
             revocation_epoch: self.revocation_epoch,

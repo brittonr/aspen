@@ -47,6 +47,8 @@ pub(in super::super) fn evaluate_live_peer_bootstrap(
     if admitted_peer_ref.is_none() {
         diagnostics.push("node control live peer bootstrap missing admitted ticket".to_string());
     }
+    debug_assert!(admitted_peer_ref.is_some() || !diagnostics.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(diagnostics)
 }
 
@@ -140,6 +142,8 @@ fn live_peer_admission_diagnostics(
             admission.admission_ref
         ));
     }
+    debug_assert!(!admission.admission_ref.is_empty());
+    debug_assert!(admission.decision == "pass" || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 

@@ -113,7 +113,10 @@ fn clear_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> crate::failur
         for key in keys {
             table.remove(key.as_str()).map_err(index_error)?;
         }
+        debug_assert!(table_keys(&table)?.is_empty());
     }
+    let manifests = write_txn.open_table(INDEX_MANIFESTS).map_err(index_error)?;
+    debug_assert!(table_keys(&manifests)?.is_empty());
     Ok(())
 }
 

@@ -18,7 +18,7 @@ pub(super) fn encode(template: ModuleTemplate<'_>) -> Vec<u8> {
         other_components,
         lift_options,
     } = template;
-    wat::parse_str(format!(
+    let bytes = wat::parse_str(format!(
         r#"(component
   (core module $guest
     (memory (export "memory") {memory_pages} {memory_pages})
@@ -33,7 +33,10 @@ pub(super) fn encode(template: ModuleTemplate<'_>) -> Vec<u8> {
     (canon lift (core func $i "invoke")
       (memory (core memory $i "memory")) (realloc (core func $i "realloc")) {lift_options})))"#
     ))
-    .expect("actual parity component")
+    .expect("actual parity component");
+    debug_assert!(bytes.starts_with(b"\0asm"));
+    debug_assert!(bytes.len() > 8);
+    bytes
 }
 
 pub(super) fn start_trap() -> Vec<u8> {

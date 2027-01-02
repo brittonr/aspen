@@ -32,6 +32,8 @@ fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
             fallback_ref = Some(apply_ref.as_str());
         }
     }
+    debug_assert!(input.apply_refs.is_empty() == fallback_ref.is_none());
+    debug_assert!(!input.object_ref.is_empty());
     fallback_ref
 }
 
@@ -107,6 +109,8 @@ impl GcNotes {
                 "chunk store retention denials",
             )?;
         }
+        debug_assert!(!self.receipts.is_empty());
+        debug_assert!(self.receipts.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS);
         Ok(())
     }
 
@@ -166,6 +170,8 @@ impl GcNotes {
                 "chunk store retention execution diagnostics",
             )?;
         }
+        debug_assert!(!self.execution_gates.is_empty());
+        debug_assert_ne!(execution_gate.decision, "pass");
         Ok(true)
     }
 }

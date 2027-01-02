@@ -65,6 +65,8 @@ fn pooled_gate(client_id: iroh::EndpointId, blob_ref: &str) -> crate::content_st
         basalt::ucan::TokenTimeBounds::new(100, 200).expect("bounds"),
     )
     .expect("token");
+    debug_assert!(!blob_ref.is_empty());
+    debug_assert!(!token.as_str().is_empty());
     crate::content_store_adapter::BasaltBlobGate::new(crate::content_store_adapter::BasaltBlobPolicyInput {
         policy_json: crate::content_store_adapter::default_blob_policy_json().to_owned(),
         trusted_issuer_did: issuer_did,
@@ -114,6 +116,7 @@ impl PooledClusterHarness {
             start_provider(&dir_b, client_endpoint.id(), &content_ref, 80u8.wrapping_add(seed_delta)).await;
         let published = provider_a.publish_blob(Some(&content_ref), &payload).expect("publish on A");
         assert!(published.exceeds_control_frame_bound);
+        debug_assert_eq!(published.byte_len, payload.len() as u64);
         let manifest = pooled_manifest(&content_ref, published.byte_len);
         let peers = vec![
             PooledPeerBinding {

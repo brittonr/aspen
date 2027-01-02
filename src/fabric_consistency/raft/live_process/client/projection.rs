@@ -42,6 +42,8 @@ pub(super) fn sample(
     } else {
         "unavailable"
     };
+    debug_assert!(!owner_ref.is_empty());
+    debug_assert!(!recovery_source.is_empty());
     let sample = crate::codec::record("molten-client-native-sample-v1", vec![
         crate::codec::string(crate::fabric_simulation::bounded_client::input_ref(&input)?),
         crate::codec::string(&state.node_id),
@@ -116,6 +118,8 @@ pub(super) fn duplicate_if_requested(
             ]),
         )?;
     }
+    debug_assert!(count >= 1);
+    debug_assert!(!request.is_empty());
     Ok(())
 }
 
@@ -174,6 +178,8 @@ impl RecoveryHorizon {
             ]),
         )?;
         self.is_complete = true;
+        debug_assert!(tick.term > self.start_term);
+        debug_assert!(self.is_complete);
         Ok(())
     }
 }

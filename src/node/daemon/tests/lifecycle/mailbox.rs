@@ -45,13 +45,15 @@ pub(in super::super) fn submit_and_dispatch(
             .try_exists(&crate::node_state::RelativePath::parse(&submitted.inbox_entry).expect("inbox entry"))
             .expect("inspect inbox entry")
     );
-    super::super::super::lifecycle::submission::dispatch_control_request_entry(
+    let dispatched = super::super::super::lifecycle::submission::dispatch_control_request_entry(
         &super::super::super::vocabulary::requests::ControlDispatchEntryInput {
             state_root: root,
             request_entry: Some(&submitted.inbox_entry),
         },
     )
-    .expect("dispatch request")
+    .expect("dispatch request");
+    assert_eq!(dispatched.request_ref, submitted.request_ref);
+    dispatched
 }
 
 fn assert_status_dispatch(root: &std::path::Path) -> crate::kernel::ControlRequest {

@@ -88,6 +88,8 @@ pub fn prepare(
         &molten::node_state::RelativePath::parse(crate::producer::EFFECTS)?,
         &molten::node_service_host::effects::config::encode(&node.effects)?,
     )?;
+    debug_assert!(success);
+    debug_assert!(!validation_ref.is_empty());
     eprintln!("setup {index}: complete");
     Ok(())
 }
@@ -127,6 +129,8 @@ pub(super) fn authorize_replacement(
     super::process::sign(&host, node, &install, super::process::SignAt { tick, role: 3 })?;
     let status = super::operations::wire::operation("status", Vec::new());
     super::flow::authorize(&host, node, &status, tick)?;
+    debug_assert_eq!(install.logical_tick, tick);
+    debug_assert!(!load.state_ref.is_empty());
     Ok(install)
 }
 
@@ -157,6 +161,8 @@ fn preview_load(
         .ok_or("missing load preview request")?;
     let parsed = molten::codec::parse_text(line)?;
     let fields = molten::codec::simple_record_fields(&parsed, "node-service-host-operation-request-v1", 5)?;
+    debug_assert!(output.status.success());
+    debug_assert!(parsed.is_record());
     Ok(molten::node_service_hosting::OperationRequest {
         operation: molten::codec::required_string_field(&fields[0], "load operation")?,
         subject: molten::codec::required_string_field(&fields[1], "load subject")?,

@@ -56,6 +56,8 @@ fn fixture_source(scenarios: &[Scenario]) -> (ReadbackFeed, preserves::IOValue) 
             crate::codec::canonical_hash(&value).expect("actually executed native fixture ref"),
         );
     }
+    debug_assert_eq!(source.observed_receipts.len(), scenarios.len());
+    debug_assert!(!source.binding_ref.is_empty());
     (source, validation)
 }
 

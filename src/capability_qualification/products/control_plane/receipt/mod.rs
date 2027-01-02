@@ -126,6 +126,8 @@ impl Replica {
             durable_commit_index: 0,
             replay_entry_count: 0,
         });
+        debug_assert!(!self.node_id.is_empty());
+        debug_assert!(!self.role.is_empty());
         crate::codec::record(REPLICA_SCHEMA, vec![
             crate::codec::string(&self.node_id),
             crate::codec::u64_value(self.process_id),
@@ -163,6 +165,8 @@ impl Replica {
         let has_quorum = decode::flag(&fields[16])?;
         let has_recovery = decode::flag(&fields[22])?;
         let recovery = decode::fields_of(&fields[23], "recovery", 3)?;
+        debug_assert_eq!(fields.len(), REPLICA_FIELD_COUNT);
+        debug_assert_eq!(recovery.len(), 3);
         Ok(Self {
             node_id: decode::text(&fields[0])?,
             process_id: decode::number(&fields[1])?,

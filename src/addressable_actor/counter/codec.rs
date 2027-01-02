@@ -38,6 +38,8 @@ pub(super) fn state_value(
     if state.completed.len() > super::MAX_COMPLETED_REQUESTS {
         return Err(super::invalid("counter state exceeds completed request bound"));
     }
+    debug_assert!(!state.actor_key_ref.is_empty());
+    debug_assert!(state.completed.len() <= super::MAX_COMPLETED_REQUESTS);
     materialize(crate::codec::record("addressable-counter-state-v1", vec![
         crate::codec::string(&state.actor_key_ref),
         crate::codec::u64_value(state.value),
@@ -93,6 +95,8 @@ pub(super) fn decode_state(bytes: &[u8]) -> crate::failures::Result<super::State
     if state.value != number(&fields[1])? {
         return Err(super::invalid("counter state has inconsistent total"));
     }
+    debug_assert_eq!(state.completed.len(), completed.len());
+    debug_assert!(state.completed.len() <= super::MAX_COMPLETED_REQUESTS);
     Ok(state)
 }
 

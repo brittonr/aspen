@@ -62,6 +62,8 @@ async fn pair(action: service::OpenAction, clock: fn() -> std::time::Instant) ->
     let outbound = outbound(&listener, clock)?;
     let (listener_socket, listener_peer) = tokio::net::UnixStream::pair()?;
     let (client_socket, client_peer) = tokio::net::UnixStream::pair()?;
+    debug_assert!(listener_peer.peer_addr().is_ok());
+    debug_assert!(client_peer.peer_addr().is_ok());
     Ok(Pair {
         listener,
         outbound,

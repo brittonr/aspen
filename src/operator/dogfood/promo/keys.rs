@@ -29,6 +29,8 @@ pub fn parse_release_promotion_gate_receipt(value: &IoValue) -> Result<ReleasePr
     require_check(&checks, "cairn-evidence-bound", ctx)?;
     require_check(&checks, "release-promotion-is-evidence-only", ctx)?;
     require_check(&checks, "no-subsystem-authority-granted", ctx)?;
+    debug_assert!(checks.len() >= 8);
+    debug_assert!(!checks.is_empty());
     Ok(ReleasePromotionGateReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -146,6 +148,8 @@ pub(in super::super) fn read_summary_gate(
             )?;
         }
     }
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
+    debug_assert!(!output_path_ref.is_empty());
     Ok(GateReadback { promotion, diagnostics })
 }
 
@@ -171,6 +175,8 @@ pub(in super::super) fn summary_gate_diagnostics(
             "release promotion summary diagnostics",
         )?;
     }
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
+    debug_assert!(!promotion.receipt_ref.is_empty());
     Ok(diagnostics)
 }
 
@@ -192,6 +198,8 @@ pub(in super::super) fn read_signed_summary(
                 revocations: input.signed_key_revocations,
             })
         });
+    debug_assert!(!input.signed_trust_root.is_empty());
+    debug_assert!(!RELEASE_PROMOTION_SIGNING_PURPOSE.is_empty());
     match signed_result {
         Ok(signed) => Ok(SignedReadback {
             signed: Some(SummarySigned {
@@ -249,6 +257,8 @@ pub(in super::super) fn summary_refs(facts: &SummaryFacts) -> Result<SummaryRefs
         .signed
         .as_ref()
         .map_or_else(|| dogfood_ref("missing-signed-release-key"), |signed| Ok(signed.key_ref.clone()))?;
+    debug_assert!(!promotion_ref.is_empty());
+    debug_assert!(!signed_key_ref.is_empty());
     Ok(SummaryRefs {
         promotion_ref,
         promotion_decision,

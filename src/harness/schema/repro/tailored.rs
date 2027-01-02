@@ -43,11 +43,8 @@ pub(in super::super) fn parse_profiled_report_repro_bundle(
 fn parse_profiled_body(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<ProfiledBody> {
-    let kind = super::super::model::fields::required_record_string(
-        &bundle[1],
-        "bundle-kind",
-        crate::codec::FieldLabel("repro bundle kind"),
-    )?;
+    let req_rec_str = super::super::model::fields::required_record_string;
+    let kind = req_rec_str(&bundle[1], "bundle-kind", crate::codec::FieldLabel("repro bundle kind"))?;
     if kind != "report" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "expected report repro bundle kind, got {kind}"
@@ -98,6 +95,8 @@ fn parse_profiled_body(
             suite_value: &suite_value,
         },
     )?;
+    debug_assert_eq!(kind, "report");
+    debug_assert_eq!(report.report_ref, output_report_ref);
     Ok(ProfiledBody {
         artifact_refs,
         source_report_ref,
@@ -154,6 +153,8 @@ fn parse_profiled_evidence(
         body.export_profile.profile,
     )?;
     require_profiled_output_inventory(body, &transform_receipt)?;
+    debug_assert_eq!(transform_receipt.policy_ref, policy_ref);
+    debug_assert_eq!(transform_receipt.manifest_ref, manifest_ref);
     Ok(ProfiledEvidence {
         policy_ref,
         manifest_ref,
@@ -220,6 +221,8 @@ fn parse_profiled_private(
             "private bundle profile does not bind encrypted refs and diagnostic-only transform receipt",
         ));
     }
+    debug_assert_eq!(arity, 24);
+    debug_assert!(!private.is_gate_preserving);
     Ok(ProfiledPrivate {
         private_bundle_profile_ref: Some(crate::codec::canonical_hash(&private_value)?),
         private_bundle_profile_value: Some(private_value),
@@ -254,6 +257,8 @@ fn require_profiled_checks(
             crate::codec::require_check_name(checks, "encrypted-ref-validation", ctx)?;
         }
     }
+    debug_assert!(checks.len() >= 7);
+    debug_assert!(!checks.is_empty());
     Ok(())
 }
 
@@ -263,7 +268,6 @@ fn profiled_report_bundle(
     evidence: ProfiledEvidence,
     private: ProfiledPrivate,
 ) -> crate::failures::Result<super::super::model::ReproBundle> {
-    let transform_receipt = evidence.transform_receipt;
     Ok(super::super::model::ReproBundle {
         bundle_ref: crate::codec::canonical_hash(bundle_value)?,
         kind: super::super::model::ReproBundleKind::Report,
@@ -281,11 +285,11 @@ fn profiled_report_bundle(
         source_suite_ref: Some(body.source_suite_ref),
         redaction_transform_manifest_ref: Some(evidence.manifest_ref),
         redaction_transform_manifest_value: Some(evidence.manifest_value),
-        redaction_transform_receipt_ref: Some(transform_receipt.receipt_ref.clone()),
-        redaction_transform_receipt_value: Some(transform_receipt.value.clone()),
+        redaction_transform_receipt_ref: Some(evidence.transform_receipt.receipt_ref.clone()),
+        redaction_transform_receipt_value: Some(evidence.transform_receipt.value.clone()),
         private_bundle_profile_ref: private.private_bundle_profile_ref,
         private_bundle_profile_value: private.private_bundle_profile_value,
-        loss_classification: Some(transform_receipt.loss_classification.clone()),
-        encrypted_refs: transform_receipt.encrypted_refs.clone(),
+        loss_classification: Some(evidence.transform_receipt.loss_classification.clone()),
+        encrypted_refs: evidence.transform_receipt.encrypted_refs.clone(),
     })
 }

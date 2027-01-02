@@ -21,10 +21,9 @@ impl NativeCallbackValuePort for ControlledPort {
         maximum: u64,
     ) -> Result<crate::system_extension::ValuePublicationReceipt, crate::system_extension::ValuePortFailure> {
         let before = self.recording.snapshot().expect("port can inspect readback without a held recording lock");
-        assert_eq!(
-            before.publications.last().expect("attempt must precede real port dispatch").value_ref,
-            value.value_ref
-        );
+        let last_pub = before.publications.last().expect("attempt must precede real port dispatch");
+        assert_eq!(last_pub.value_ref, value.value_ref);
+        assert!(last_pub.receipt.is_none());
         if self.mode == 0 {
             return Err(crate::system_extension::ValuePortFailure::new(
                 crate::system_extension::ValuePortFailureKind::RejectedBeforeAcceptance,

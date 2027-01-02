@@ -36,14 +36,10 @@ pub(super) fn descriptor(source_ref: &str) -> molten::fabric::FabricPortDescript
     }
 }
 
-pub(super) fn build(
-    context: &super::Context<'_>,
-    member: &str,
-    group: &molten::system_extension::RecoveryGroupDeclaration,
-    successor: bool,
-) -> molten::system_extension::SystemExtensionManifestInput {
-    let descriptor = descriptor(&context.source.validation.selected_output_validation_ref);
-    let requirement = molten::fabric::FabricPortRequirement {
+fn requirement_from_descriptor(
+    descriptor: molten::fabric::FabricPortDescriptor,
+) -> molten::fabric::FabricPortRequirement {
+    molten::fabric::FabricPortRequirement {
         port_id: descriptor.port_id,
         version: descriptor.version,
         class: descriptor.class,
@@ -55,7 +51,19 @@ pub(super) fn build(
         expected_determinism: descriptor.determinism,
         expected_replay: descriptor.replay,
         expected_profile: descriptor.implementation_profile,
-    };
+    }
+}
+
+pub(super) fn build(
+    context: &super::Context<'_>,
+    member: &str,
+    group: &molten::system_extension::RecoveryGroupDeclaration,
+    successor: bool,
+) -> molten::system_extension::SystemExtensionManifestInput {
+    debug_assert!(!member.is_empty());
+    debug_assert!(!group.group_id.is_empty());
+    let requirement =
+        requirement_from_descriptor(descriptor(&context.source.validation.selected_output_validation_ref));
     let schema = if successor {
         "molten.fixture.native.state.v2"
     } else {

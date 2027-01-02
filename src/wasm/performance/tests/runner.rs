@@ -39,7 +39,10 @@ fn raw_measurements_with_sampling(architecture: &str, sampling: SamplingCounts) 
             })
         })
         .collect::<Vec<_>>();
-    serde_json::to_vec(&values).expect("Sightglass JSON fixture")
+    let bytes = serde_json::to_vec(&values).expect("Sightglass JSON fixture");
+    debug_assert!(!values.is_empty());
+    debug_assert!(!bytes.is_empty());
+    bytes
 }
 
 #[test]

@@ -40,6 +40,8 @@ fn rail_verify_checks(diagnostics: &[ChainDiagnostic], fork_policy: ChainForkPol
 
 fn rail_verify_receipt(input: &ChainVerifyReceiptPolicyValueInput<'_>) -> IoValue {
     let receipt = input.receipt;
+    debug_assert!(!receipt.decision.is_empty());
+    debug_assert!(matches!(receipt.decision, "pass" | "fail"));
     let diagnostic = |diagnostic: &ChainDiagnostic| {
         record("diagnostic", vec![
             string(&diagnostic.kind),

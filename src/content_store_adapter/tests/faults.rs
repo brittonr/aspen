@@ -141,6 +141,8 @@ fn retain_put_fault_receipt(
             ),
         ]));
     }
+    debug_assert_eq!(rows.len(), scenarios.len());
+    debug_assert!(!simulation_profile.profile_ref.is_empty());
     let receipt = crate::codec::record("content-store-put-fault-receipt-v1", vec![
         crate::codec::string(&simulation_profile.profile_ref),
         crate::codec::string(&manifest.manifest_ref),

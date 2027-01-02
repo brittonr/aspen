@@ -229,6 +229,8 @@ fn reference_value(value: &preserves::IOValue) -> crate::failures::Result<()> {
             return Err(error("bundle collection bound exceeded"));
         }
         pending.extend(nested);
+        debug_assert!(pending.len() <= MAX_PENDING_REFERENCES);
     }
+    debug_assert!(pending.is_empty());
     Ok(())
 }

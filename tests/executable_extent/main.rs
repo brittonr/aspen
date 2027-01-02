@@ -10,8 +10,6 @@
 // r[verify molten.world_extents.receipts]
 // r[verify molten.world_extents.verification]
 
-use std::collections::BTreeMap;
-
 use molten::executable_extent::*;
 
 mod rejections;
@@ -40,12 +38,12 @@ const EXPECTED_TRANSITION_CORPUS_IDENTITY: [u8; blake3::OUT_LEN] = [
 const CONSUMER_IMPLEMENTATION_ID: &str = "molten-private-rad-consumer@v1";
 
 struct MemorySource {
-    members: BTreeMap<String, Vec<u8>>,
+    members: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 impl MemorySource {
     fn complete() -> Self {
-        let members = BTreeMap::from([
+        let members = std::collections::BTreeMap::from([
             (BUNDLE_LEAF.to_string(), BUNDLE.as_bytes().to_vec()),
             (PRODUCER_RECEIPT_LEAF.to_string(), PRODUCER_RECEIPT.as_bytes().to_vec()),
             (EXTENT_LEAF.to_string(), vec![SOURCE_BYTE; PAGE_BYTES]),

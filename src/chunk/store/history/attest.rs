@@ -41,6 +41,8 @@ pub(super) fn pass_evidence(
         predicate_refs: &predicate_refs,
     })?;
     let verify_ref = crate::codec::canonical_hash(&verify_value)?;
+    debug_assert_eq!(predicate_refs.len(), predicate_values.len());
+    debug_assert!(!verify_ref.is_empty());
     Ok(PassEvidence {
         predicate_values,
         predicate_refs,
@@ -91,7 +93,7 @@ fn predicate_set(input: PredicateInput<'_>) -> crate::failures::Result<Vec<prese
         crate::lineage::ChainCheck::pass("checkpoint-range-coverage"),
         crate::lineage::ChainCheck::pass("verified-range"),
     ];
-    Ok(vec![
+    let predicates = vec![
         crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
             predicate: crate::lineage::SEGMENT_NO_GAP_PREDICATE,
             decision: "pass",
@@ -124,7 +126,10 @@ fn predicate_set(input: PredicateInput<'_>) -> crate::failures::Result<Vec<prese
             context_refs: &context_refs,
             checks: &checkpoint_checks,
         })?,
-    ])
+    ];
+    debug_assert_eq!(predicates.len(), 4);
+    debug_assert_eq!(context_refs.len(), 3);
+    Ok(predicates)
 }
 
 struct VerifyInput<'a> {

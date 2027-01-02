@@ -113,7 +113,8 @@ fn base_log<D, B, R>(
             identities.entry(request_ref).or_insert_with(|| operation.clone());
         }
     }
-    node.anchored
+    let entries: Vec<super::super::Operation> = node
+        .anchored
         .iter()
         .map(|entry| {
             identities.get(&entry.request_ref).cloned().unwrap_or_else(|| super::super::Operation {
@@ -129,7 +130,10 @@ fn base_log<D, B, R>(
                 engine_epoch: 0,
             })
         })
-        .collect()
+        .collect();
+    debug_assert_eq!(entries.len(), node.anchored.len());
+    debug_assert!(identities.len() >= node.known.len());
+    entries
 }
 
 // r[impl molten.consensus.fast_path_acceleration.recovery]
@@ -179,6 +183,8 @@ fn plan_catchup<
         });
     }
     drain_duplicates(node);
+    debug_assert_eq!(anchored_log.len(), node.anchored.len());
+    debug_assert!(!quorums.replicas.is_empty());
     Ok(())
 }
 
@@ -258,5 +264,7 @@ pub(in super::super) fn resume<
     if let Some(lead) = node.lead.as_mut() {
         lead.is_resumed = true;
     }
+    debug_assert!(node.gate.admits_new_view_work());
+    debug_assert!(entry.index >= 1);
     Ok(())
 }

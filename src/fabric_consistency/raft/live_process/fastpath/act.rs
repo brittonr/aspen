@@ -137,6 +137,8 @@ impl super::turn::Replica {
             }
             super::codec::script::Forgery::NotLeader => {}
         }
+        debug_assert!(!frame.from.is_empty());
+        debug_assert!(!frame.to.is_empty());
         Ok(frame)
     }
 
@@ -162,6 +164,8 @@ impl super::turn::Replica {
             answer: Some(answer),
         });
         self.poll_answers();
+        debug_assert!(!self.node_id.is_empty());
+        debug_assert!(self.parts.shell.is_some());
         Ok(())
     }
 
@@ -186,6 +190,8 @@ impl super::turn::Replica {
             }
         }
         self.pending = unsettled;
+        debug_assert!(self.pending.len() <= self.pending.capacity());
+        debug_assert!(!self.node_id.is_empty());
     }
 
     fn record(&mut self, request_ref: String, outcome: Outcome) {

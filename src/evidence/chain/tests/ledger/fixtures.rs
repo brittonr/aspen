@@ -15,6 +15,7 @@ pub(in super::super) fn assert_bad_subjects(case: &MismatchCase<'_>) {
     let tampered_predicate_ref = crate::journal::import_artifact(case.root, &tampered_predicate_value)
         .expect("import tampered predicate")
         .artifact_ref;
+    debug_assert!(!tampered_predicate_ref.is_empty());
     let fake_verify_link_refs = vec![case.genesis.link_ref.clone()];
     let fake_verify_diagnostics = Vec::new();
     let fake_verify_predicate_refs = vec![tampered_predicate_ref.clone()];
@@ -63,6 +64,7 @@ pub(in super::super) fn assert_wrong_kind(case: &MismatchCase<'_>) {
         })
         .expect("no-gap predicate")
         .clone();
+    debug_assert!(!wrong_predicate_ref.is_empty());
     let wrong_predicate = accept_chain_checkpoint(case.root, &ChainCheckpointInput {
         chain: case.chain.clone(),
         prior_checkpoint_ref: None,
@@ -144,6 +146,8 @@ pub(in super::super) fn append_linear_chain(root: &Path, chain: &ChainScope, lab
         previous = Some(link.clone());
         links.push(link);
     }
+    debug_assert_eq!(links.len(), labels.len());
+    debug_assert_eq!(previous.is_some(), !labels.is_empty());
     links
 }
 

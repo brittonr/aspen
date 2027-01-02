@@ -42,6 +42,8 @@ pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crat
     ];
     let from = super::super::fixture::NODE_A.to_string();
     let to = super::super::fixture::NODE_B.to_string();
+    debug_assert_ne!(from, to);
+    debug_assert_eq!(envelopes.len(), super::super::receipt::Probe::ALL.len());
     for (service_generation, message) in envelopes {
         let envelope = crate::fabric_consistency::raft::ReplicaMessageEnvelope {
             group_binding_ref: group_binding_ref.clone(),
@@ -70,6 +72,8 @@ pub(crate) fn classify(event: &crate::fabric_consistency::raft::ReplicaEvent) ->
     if !is_append && !is_vote {
         return None;
     }
+    debug_assert_eq!(envelope.from, super::super::fixture::NODE_A);
+    debug_assert!(is_append || is_vote);
     Some(if envelope.service_generation != super::super::fixture::SERVICE_GENERATION {
         super::super::receipt::Probe::ServiceGeneration
     } else if envelope.message.fencing_epoch() != super::super::fixture::FENCING_EPOCH {
@@ -104,6 +108,8 @@ pub(super) async fn handle_probe(
         commit_retained: after.commit_index == before.commit_index,
         log_retained: after.log == before.log,
     };
+    debug_assert!(!recorded.probe.is_empty());
+    debug_assert!(!recorded.outcome.is_empty());
     super::super::super::peer::write_value(&super::super::receipt::probe_file(run_directory, probe), &recorded.value())
 }
 
@@ -148,5 +154,7 @@ pub(super) fn record_rejection(
         is_rejected,
         is_responder_term_newer: envelope.message.term() > stale_term,
     };
+    debug_assert_eq!(envelope.from, super::super::fixture::NODE_B);
+    debug_assert!(!rejection.probe.is_empty());
     super::super::super::peer::write_value(&output, &rejection.value())
 }

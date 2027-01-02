@@ -112,9 +112,16 @@ fn wipe(
         pid,
         paths: paths.clone(),
     });
-    let removed = output.text().lines().filter(|line| paths.iter().any(|path| path == line)).map(str::to_owned);
+    let removed: Vec<String> = output
+        .text()
+        .lines()
+        .filter(|line| paths.iter().any(|path| path == line))
+        .map(str::to_owned)
+        .collect();
+    debug_assert_ne!(pid, 0);
+    debug_assert_eq!(paths.len(), RAFT_NAMESPACE.len());
     Wipe {
-        removed: removed.collect(),
+        removed,
         absent: output.is_success(),
         paths,
         refusal: None,

@@ -81,6 +81,8 @@ pub fn decode_input(bytes: &[u8]) -> crate::failures::Result<Input> {
         steps,
     };
     input.validate()?;
+    debug_assert!(bytes.len() <= MAX_CLIENT_INPUT_BYTES);
+    debug_assert_eq!(input.participants.len(), CLIENT_PARTICIPANTS.len());
     Ok(input)
 }
 

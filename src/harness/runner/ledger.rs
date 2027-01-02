@@ -107,6 +107,8 @@ pub(super) fn replay_effect_events(
     }
 
     *replay_effect_index = (*replay_effect_index).saturating_add(1);
+    debug_assert_eq!(request_hash, recorded_request_hash);
+    debug_assert_eq!(response_hash, recorded_response_hash);
     with_time_random_handler_receipt(step, step_index, vec![request_value, response_value])
 }
 
@@ -151,6 +153,8 @@ pub(super) fn with_time_random_handler_receipt(
             crate::codec::string("pass"),
         ])]),
     ]);
+    debug_assert_eq!(events.len(), 2);
+    debug_assert!(!handler_binding_ref.is_empty());
     Ok(vec![events[0].clone(), receipt, events[1].clone()])
 }
 
@@ -162,4 +166,20 @@ pub(super) fn divergence(
     detail: impl Into<String>,
 ) -> Failure {
     Failure::harness_divergence(HarnessDivergence::new(kind, step, expected, actual, detail))
+}
+
+pub(super) struct ActorExecutionInput<'a> {
+    pub(super) suite: &'a super::super::schema::Suite,
+    pub(super) step: &'a super::super::core::CoreStep,
+    pub(super) step_index: u64,
+    pub(super) step_ref: &'a str,
+    pub(super) actor_input: &'a preserves::IOValue,
+    pub(super) hostcall_request: &'a preserves::IOValue,
+    pub(super) hostcall_decision: &'a preserves::IOValue,
+    pub(super) admission_decision: &'a crate::engine::GateDecision,
+}
+
+pub(super) struct ActorExecutionEvents {
+    pub(super) steel: Option<preserves::IOValue>,
+    pub(super) wasm: Option<preserves::IOValue>,
 }

@@ -91,6 +91,8 @@ impl VerifiedTransferExecutor {
             )));
         }
 
+        debug_assert!(state.is_complete());
+        debug_assert!(state.pending_assignments().is_empty());
         Ok(TransferExecutionReport {
             direction: TransferDirection::Pull,
             deduplicated_chunks: state.already_present().clone(),
@@ -160,6 +162,8 @@ impl VerifiedTransferExecutor {
             committed_chunks.insert(desc.chunk_ref.clone());
         }
 
+        debug_assert!(desired.len() <= config.max_chunks_per_batch);
+        debug_assert!(peer_inventories.len() <= config.max_peers);
         Ok(TransferExecutionReport {
             direction: TransferDirection::Push,
             deduplicated_chunks,
@@ -193,6 +197,8 @@ impl VerifiedTransferExecutor {
         };
         match state.validate_incoming_chunk(incoming) {
             Ok(()) => {
+                debug_assert_eq!(observed_ref, target.chunk_ref);
+                debug_assert!(bytes.len() <= state.config().max_chunk_bytes);
                 // Persist durably FIRST; if storage rejects or fails, `state` stays uncommitted
                 // and retryable.
                 let _outcome = local_store.put_verified(Some(target.chunk_ref), bytes)?;
@@ -244,6 +250,8 @@ fn pull_one_chunk(step: &mut PullStep<'_>, target: PeerChunkRef<'_>) -> crate::f
     };
     match step.state.validate_incoming_chunk(incoming) {
         Ok(()) => {
+            debug_assert_eq!(observed_ref, target.chunk_ref);
+            debug_assert!(bytes.len() <= step.max_chunk_bytes);
             let _outcome = step.local_store.put_verified(Some(target.chunk_ref), &bytes)?;
             let _decision = step.state.mark_chunk_committed(target);
             step.peer_assignments

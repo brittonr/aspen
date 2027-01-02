@@ -78,6 +78,8 @@ pub fn parse_declaration(document: &serde_json::Value) -> crate::failures::Resul
     if !has_distinct_keys(&declaration) {
         return Err(denied("environment declaration keys are malformed, shared, or the client's is a member's"));
     }
+    debug_assert_eq!(declaration.hosts.len(), declaration.voters);
+    debug_assert!(!declaration.declaration_ref.is_empty());
     Ok(declaration)
 }
 
@@ -138,6 +140,8 @@ fn canonical_json(value: &serde_json::Value) -> crate::failures::Result<serde_js
         }
         built.push(rebuilt);
     }
+    debug_assert!(steps.is_empty());
+    debug_assert!(built.len() <= MAX_DECLARATION_VALUES);
     built.pop().ok_or_else(|| denied("environment declaration is empty"))
 }
 
@@ -171,6 +175,8 @@ impl EnvironmentDeclaration {
         {
             return Err(denied("this node's binds are not its declared address and ports"));
         }
+        debug_assert_eq!(cohort.voters.len(), self.voters);
+        debug_assert_eq!(local.node_id, cohort.node_id);
         Ok(())
     }
 }

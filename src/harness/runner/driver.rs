@@ -87,6 +87,8 @@ pub(super) fn prepare_suite_run(suite: &super::super::schema::Suite) -> Result<S
             "suite step count exceeds budget",
         ));
     }
+    debug_assert!(suite.actors_explicit);
+    debug_assert!(suite.steps.len() as u64 <= budget.max_steps);
     Ok(SuiteRunMaterial {
         suite_ref: super::super::schema::suite_ref(suite)?,
         policy_gate: super::super::schema::policy_gate_value(&suite.policy)?,
@@ -138,10 +140,11 @@ pub(super) fn collect_trace(
             &material.budget,
         )?;
         super::super::schema::append_effect_entries_from_events(&outcome.events, &mut effect_log)?;
+        let effect_count = effect_log.len() as u64;
         check_effect_budget(
             BudgetCheck {
                 step_index: index as u64,
-                count: effect_log.len() as u64,
+                count: effect_count,
             },
             &material.budget,
         )?;
@@ -154,6 +157,8 @@ pub(super) fn collect_trace(
         })?);
     }
     check_replay_consumed(replay_effect_log, replay_effect_index)?;
+    debug_assert_eq!(observations.len(), suite.steps.len());
+    debug_assert!(total_events <= material.budget.max_events);
     Ok(RunTrace {
         initial_state_hash,
         final_state_hash: crate::codec::canonical_hash(&super::super::schema::snapshot_value(&state.snapshot())?)?,
@@ -224,6 +229,8 @@ pub(super) fn run_step(input: StepRunInput<'_>) -> Result<StepOutcome> {
         budget_ref: &input.material.budget_ref,
         events: &events,
     })?);
+    debug_assert!(!step_ref.is_empty());
+    debug_assert!(events.len() >= 6);
     Ok(StepOutcome {
         step_ref,
         before_state_hash,
@@ -263,6 +270,8 @@ pub(super) fn admission_step<'a>(
     let actor_input = super::super::schema::actor_input_value(suite, step, context)?;
     let hostcall_request = super::super::schema::hostcall_request_value(suite, step, context, &decision)?;
     let hostcall_decision = super::super::schema::hostcall_decision_value(context, &event, &authority, &decision)?;
+    debug_assert_eq!(context.sequence, step_index);
+    debug_assert!(!step_ref.is_empty());
     Ok(AdmissionStep {
         decision,
         context,
@@ -276,20 +285,4 @@ pub(super) fn admission_step<'a>(
         hostcall_request,
         hostcall_decision,
     })
-}
-
-pub(super) struct ActorExecutionInput<'a> {
-    pub(super) suite: &'a super::super::schema::Suite,
-    pub(super) step: &'a super::super::core::CoreStep,
-    pub(super) step_index: u64,
-    pub(super) step_ref: &'a str,
-    pub(super) actor_input: &'a preserves::IOValue,
-    pub(super) hostcall_request: &'a preserves::IOValue,
-    pub(super) hostcall_decision: &'a preserves::IOValue,
-    pub(super) admission_decision: &'a crate::engine::GateDecision,
-}
-
-pub(super) struct ActorExecutionEvents {
-    pub(super) steel: Option<preserves::IOValue>,
-    pub(super) wasm: Option<preserves::IOValue>,
 }

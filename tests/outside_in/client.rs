@@ -44,6 +44,8 @@ pub(crate) fn start_send(
 ) -> StepResult<ProcessHandle> {
     let sequence = request.sequence.to_string();
     let join_timeout = join_timeout_ms.to_string();
+    debug_assert!(!receiver.peer_ref.is_empty());
+    debug_assert!(!receiver.authority_ref.is_empty());
     harness.start(
         "client",
         &arguments(&[
@@ -151,10 +153,13 @@ fn parse_history(output: &str, labels: &std::collections::BTreeMap<String, Strin
         (header.get("pending")?, history.pending_requests.len()),
         (header.get("processed")?, history.processed.len()),
     ];
-    counts
-        .iter()
-        .all(|(declared, read)| declared.parse::<usize>().ok() == Some(*read))
-        .then_some(history)
+    let is_matched = counts.iter().all(|(declared, read)| declared.parse::<usize>().ok() == Some(*read));
+    if !is_matched {
+        return None;
+    }
+    debug_assert_eq!(counts.len(), 3);
+    debug_assert!(header.contains_key("deliveries"));
+    Some(history)
 }
 
 fn fields(text: &str) -> std::collections::BTreeMap<String, String> {

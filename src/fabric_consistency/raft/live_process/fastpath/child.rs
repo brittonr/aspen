@@ -78,6 +78,8 @@ pub(super) async fn run(
         storage,
         shell,
     };
+    debug_assert!(!node_id.is_empty());
+    debug_assert!(!voters.is_empty());
     super::turn::Replica::new(node_id, run_directory, parts).run().await
 }
 
@@ -112,6 +114,8 @@ async fn build(
     };
     let root = durability_path(run_directory, node_id);
     std::fs::create_dir_all(&root).map_err(crate::failures::Failure::from)?;
+    debug_assert!(root.is_dir());
+    debug_assert!(!node_id.is_empty());
     let is_recover = mode == ChildMode::Recover;
     if matches!(config.shell, super::codec::script::Shell::Admitted | super::codec::script::Shell::Adaptive) {
         return crate::fabric_consistency::raft::live_cluster::setup::build_fastpath_node_at_root(
@@ -144,6 +148,8 @@ fn start_shell(
     };
     let (decision, descriptor) = super::support::profile::decision(node.service.state(), is_enabled)?;
     let service_profile_ref = super::super::super::tests::test_ref("fastpath-live-service-profile");
+    debug_assert!(!service_profile_ref.is_empty());
+    debug_assert!(!descriptor.non_claims.is_empty());
     let (wire, storage) = (wire.clone(), storage.clone());
     let factory: Factory = Box::new(move || {
         Ok(crate::fabric_consistency::fastpath::shell::FastPathBindings {

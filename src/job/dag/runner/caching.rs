@@ -93,6 +93,8 @@ fn dependency_refs(
     refs.extend(node.stage_artifact_ref.iter().cloned());
     refs.extend(node.effect_manifest_refs.iter().cloned());
     refs.extend(node.evidence_refs.iter().cloned());
+    debug_assert_eq!(refs.len(), dependency_slots);
+    debug_assert!(refs.len() <= super::super::bridge::fields::MAX_JOB_REFS);
     Ok(super::super::bridge::fields::sorted_unique(&refs))
 }
 
@@ -152,6 +154,8 @@ pub(in super::super) fn stage_cache_key_input(
         ]))?;
     let input_ref = stage_input_ref(dag, request, node, &stage_artifact_ref, inputs)?;
     let assumption_refs = assumption_refs(dag, request, node)?;
+    debug_assert!(!dependency_closure_hash.is_empty());
+    debug_assert!(!input_ref.is_empty());
     Ok(crate::memo::KeyInput {
         operation: super::super::JOB_CACHE_OPERATION.to_string(),
         version: "v1".to_string(),
@@ -184,6 +188,8 @@ pub(in super::super) fn run_stage_with_cache(
     let key_input = stage_cache_key_input(dag, request, node, inputs)?;
     let key_value = crate::memo::key_value(&key_input)?;
     let key = crate::memo::parse_key(&key_value)?;
+    debug_assert!(!key.key_ref.is_empty());
+    debug_assert_eq!(is_cacheable, node.kind != "materialize");
     let memo = StageMemo {
         dag,
         request,

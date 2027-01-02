@@ -84,6 +84,8 @@ where
             }
         };
         self.sync_instance(true)?;
+        debug_assert_eq!(self.host.state().generation, generation);
+        debug_assert!(!checkpoint.is_empty());
         Ok(artifacts)
     }
 
@@ -146,6 +148,8 @@ where
             target_schema: &next.state_schema,
         })
         .map_err(|issues| Failure::Host(format!("native replacement migration denied: {issues:?}")))?;
+        debug_assert!(is_identity_ready);
+        debug_assert!(is_bundle_ready);
         Ok(())
     }
 }
@@ -175,6 +179,8 @@ where
         let mut next = self.instance()?;
         next.lifecycle = planned;
         next.is_accepting_ingress = false;
+        debug_assert!(!next.is_accepting_ingress);
+        debug_assert!(next.lifecycle.incarnation >= state.incarnation);
         self.replace_instance(next)
     }
 

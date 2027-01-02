@@ -57,6 +57,8 @@ pub(super) fn failover_commit_survives(
     evidence.runtime(super::invariants::committed_log(quorum.term));
     evidence.runtime(super::replica::application_state_value(&[super::replica::request_ref()]));
     evidence.runtime(recovery_value(&recovered));
+    debug_assert!(!expected_log_ref.is_empty());
+    debug_assert!(!expected_state_ref.is_empty());
     Ok(evidence)
 }
 
@@ -116,6 +118,8 @@ pub(super) fn stale_leader_fenced(
     for rejection in &recovered.rejections {
         evidence.runtime(rejection.value());
     }
+    debug_assert!(!expected_log_ref.is_empty());
+    debug_assert_eq!(recovered.probes.len(), super::receipt::Probe::ALL.len());
     Ok(evidence)
 }
 
@@ -194,6 +198,8 @@ pub(super) fn final_quorum_evidence(
         acknowledgers.iter().all(|replica| replica.committed_log_ref == expected_log_ref),
     );
     evidence.runtime(super::invariants::quorum_value(&observed, &validated));
+    debug_assert!(!expected_log_ref.is_empty());
+    debug_assert!(!acknowledgers.is_empty());
     Ok(evidence)
 }
 
@@ -221,5 +227,7 @@ pub(super) fn false_quorum_denied(
             ]));
         }
     }
+    debug_assert!(!evidence.checks.is_empty());
+    debug_assert!(!leader.node_id.is_empty());
     Ok(evidence)
 }

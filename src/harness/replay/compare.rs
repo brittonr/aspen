@@ -22,6 +22,8 @@ pub(super) fn report_start(expected: &ParsedReport, actual: &ParsedReport) -> Re
             "observation count differs",
         ));
     }
+    debug_assert_eq!(expected.initial_state_hash, actual.initial_state_hash);
+    debug_assert_eq!(expected.observations.len(), actual.observations.len());
     Ok(())
 }
 
@@ -53,6 +55,8 @@ fn observation_metadata(expected: &Observation, actual: &Observation) -> Result<
             "before state hash differs",
         ));
     }
+    debug_assert_eq!(expected.step_ref, actual.step_ref);
+    debug_assert_eq!(expected.before_state_hash, actual.before_state_hash);
     Ok(())
 }
 
@@ -108,6 +112,8 @@ fn observation_tail(expected: &Observation, actual: &Observation) -> Result<()> 
             "turn observation metadata differs",
         ));
     }
+    debug_assert_eq!(expected.after_state_hash, actual.after_state_hash);
+    debug_assert_eq!(expected_hash, actual_hash);
     Ok(())
 }
 
@@ -130,5 +136,7 @@ pub(super) fn report_end(expected: &ParsedReport, actual: &ParsedReport) -> Resu
             "report metadata differs after deterministic replay",
         ));
     }
+    debug_assert_eq!(expected.final_state_hash, actual.final_state_hash);
+    debug_assert_eq!(expected.report_ref, actual.report_ref);
     Ok(())
 }

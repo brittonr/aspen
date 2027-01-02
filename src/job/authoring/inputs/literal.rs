@@ -51,37 +51,12 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
     // Each admitted value and each container edge consumes at most three frames.
     for _ in 0..(3 * MAX_JOB_AUTHORING_BYTES) {
         let Some(frame) = pending.pop() else {
+            debug_assert!(output.text.len() <= MAX_JOB_AUTHORING_BYTES);
+            debug_assert!(pending.is_empty());
             return Ok(output.text);
         };
         match frame {
-            LiteralFrame::Value(value, depth) => {
-                ensure_count_at_most(depth, CountLimit(32), "captured parameter depth")?;
-                match value {
-                    serde_json::Value::Null => output.append("null")?,
-                    serde_json::Value::Bool(value) => output.append(if *value { "true" } else { "false" })?,
-                    serde_json::Value::Number(value) => {
-                        let value = value
-                            .as_u64()
-                            .ok_or_else(|| Failure::invalid_harness("captured numbers must be lossless u64"))?;
-                        output.append_u64(value)?;
-                    }
-                    serde_json::Value::String(value) => output.append(&nickel_quoted(value)?)?,
-                    serde_json::Value::Array(values) => {
-                        ensure_count_at_most(
-                            values.len(),
-                            CountLimit(MAX_JOB_STAGE_VALUES),
-                            "captured parameter array",
-                        )?;
-                        output.append("[")?;
-                        pending.push(LiteralFrame::Array(values.iter(), depth.saturating_add(1), true));
-                    }
-                    serde_json::Value::Object(values) => {
-                        ensure_count_at_most(values.len(), CountLimit(MAX_JOB_NODES), "captured parameter record")?;
-                        output.append("{")?;
-                        pending.push(LiteralFrame::Record(values.iter(), depth.saturating_add(1), true));
-                    }
-                }
-            }
+            LiteralFrame::Value(value, depth) => emit_literal_value(value, depth, &mut output, &mut pending)?,
             LiteralFrame::Array(mut values, depth, is_first) => {
                 if let Some(value) = values.next() {
                     if !is_first {
@@ -110,4 +85,37 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
         }
     }
     Err(Failure::invalid_harness("captured literal traversal exceeded its admitted work bound"))
+}
+
+fn emit_literal_value<'a>(
+    value: &'a serde_json::Value,
+    depth: usize,
+    output: &mut Buffer,
+    pending: &mut Vec<LiteralFrame<'a>>,
+) -> Result<()> {
+    ensure_count_at_most(depth, CountLimit(32), "captured parameter depth")?;
+    debug_assert!(depth <= 32);
+    debug_assert!(output.text.len() <= MAX_JOB_AUTHORING_BYTES);
+    match value {
+        serde_json::Value::Null => output.append("null"),
+        serde_json::Value::Bool(value) => output.append(if *value { "true" } else { "false" }),
+        serde_json::Value::Number(value) => {
+            let value =
+                value.as_u64().ok_or_else(|| Failure::invalid_harness("captured numbers must be lossless u64"))?;
+            output.append_u64(value)
+        }
+        serde_json::Value::String(value) => output.append(&nickel_quoted(value)?),
+        serde_json::Value::Array(values) => {
+            ensure_count_at_most(values.len(), CountLimit(MAX_JOB_STAGE_VALUES), "captured parameter array")?;
+            output.append("[")?;
+            pending.push(LiteralFrame::Array(values.iter(), depth.saturating_add(1), true));
+            Ok(())
+        }
+        serde_json::Value::Object(values) => {
+            ensure_count_at_most(values.len(), CountLimit(MAX_JOB_NODES), "captured parameter record")?;
+            output.append("{")?;
+            pending.push(LiteralFrame::Record(values.iter(), depth.saturating_add(1), true));
+            Ok(())
+        }
+    }
 }

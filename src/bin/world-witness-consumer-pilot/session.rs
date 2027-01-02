@@ -46,6 +46,8 @@ pub fn advance(root: &std::path::Path, generation: u64) -> super::Result<()> {
     if local.generation != generation {
         return Err("pilot head generation differs after commit".into());
     }
+    debug_assert_eq!(local.generation, generation);
+    debug_assert!(!receipt_ref.is_empty());
     println!(
         "committed generation={generation} external_ordinal={} receipt={receipt_ref}",
         reserved.claim.generation
@@ -93,6 +95,8 @@ pub fn check(root: &std::path::Path) -> super::Result<bool> {
         }
     };
     let highest = admission.highest.ok_or("independent read lacks highest")?;
+    debug_assert!(highest.checkpoint.revision >= reserved.claim.generation);
+    debug_assert_eq!(canonical.claim.successor_generation, local.generation);
     println!(
         "current generation={} external_ordinal={} external_revision={}",
         local.generation, reserved.claim.generation, highest.checkpoint.revision
@@ -157,6 +161,8 @@ pub fn abandon(root: &std::path::Path) -> super::Result<()> {
     if after != head || retained != highest {
         return Err("consumer state changed while the competitor was reserved".into());
     }
+    debug_assert_eq!(after, head);
+    debug_assert_eq!(retained, highest);
     let orphan = provider.orphan(&reservation)?;
     std::fs::write(root.join(RESERVATION_FILE), serde_json::to_vec(&reservation)?)?;
     println!(

@@ -65,6 +65,8 @@ impl CapsuleStore<'_> {
                 .ok_or_else(|| super::super::invalid("capsule member is absent from the recorded closure"))?,
         };
         let identity = crate::codec::content_ref_from_bytes(&bytes);
+        debug_assert!(!object_ref.is_empty());
+        debug_assert!(!identity.is_empty());
         Ok((bytes, identity))
     }
 
@@ -107,6 +109,8 @@ impl CapsuleStore<'_> {
         };
         capsule.capsule_ref = molten_core::world_replay::identify_playback_capsule(&capsule)
             .map_err(|issue| super::super::invalid(format!("capsule identity: {issue:?}")))?;
+        debug_assert!(!capsule.capsule_ref.is_empty());
+        debug_assert!(!capsule.members.is_empty());
         Ok(capsule)
     }
 }
@@ -124,6 +128,8 @@ impl WorldReplayMaterializationPort for CapsuleStore<'_> {
                 .checked_add(1)
                 .ok_or_else(|| super::super::invalid("materialized member count overflowed"))?;
         }
+        debug_assert!(!identity.is_empty());
+        debug_assert!(!member.object_ref.is_empty());
         Ok(crate::world_replay::PlaybackMaterializationObservation {
             object_ref: member.object_ref.clone(),
             observation_ref: crate::codec::canonical_hash(&crate::codec::record(

@@ -22,6 +22,8 @@ impl ContentPort for ReplicaStore {
         envelope: &TransferEnvelope,
     ) -> crate::failures::Result<VerificationObservation> {
         self.events.borrow_mut().push("verify");
+        debug_assert!(!action.operation_id.is_empty());
+        debug_assert!(!action.content_ref.is_empty());
         Ok(VerificationObservation {
             verification_ref: digest('1'),
             operation_id: action.operation_id.clone(),
@@ -64,6 +66,8 @@ impl TransportPort for Transport {
         self.events.borrow_mut().push("transport");
         self.calls = self.calls.saturating_add(1);
         let reference = digest('3');
+        debug_assert!(self.calls > 0);
+        debug_assert!(!reference.is_empty());
         match self.outcome.unwrap_or(OperationOutcome::Verified) {
             OperationOutcome::Verified | OperationOutcome::Planned => Ok(TransferOutcome::Received(TransferEnvelope {
                 transport_verification_ref: reference.clone(),

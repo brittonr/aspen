@@ -62,6 +62,11 @@ fn compatibility_request_entry<'a>(
     })?;
     crate::node_state::RelativePath::parse(super::super::vocabulary::settings::CONTROL_INBOX_DIR)?
         .join_segment(entry)?;
+    debug_assert!(!entry.is_empty());
+    debug_assert_eq!(
+        relative.parent(),
+        Some(std::path::Path::new(super::super::vocabulary::settings::CONTROL_INBOX_DIR))
+    );
     Ok(Some(entry))
 }
 
@@ -100,6 +105,8 @@ pub(in super::super) fn dispatch_pending_control_request(
     let request_value = crate::codec::parse_text(&text)?;
     let request = crate::kernel::parse_control_request(&request_value)?;
     super::super::store::storage::import_artifact(root, &request_value)?;
+    debug_assert_eq!(observed_ref, pending.content_ref);
+    debug_assert!(!request.request_ref.is_empty());
     if let Some(prior) = super::super::route::handlers::prior_dispatch_for_request(root, &request)? {
         super::super::ingress::dispatch::complete(root, &request, &mut publication_store)?;
         super::super::store::leases::archive_dispatched_request(root, &pending.entry, &request.value)?;
@@ -189,6 +196,8 @@ fn drain_control_loop_requests(
     {
         diagnostics.push("node control loop reached max requests with pending inbox entries".to_string());
     }
+    debug_assert_eq!(processed_request_refs.len(), dispatch_receipt_refs.len());
+    debug_assert!(processed_request_refs.len() <= max_requests);
     Ok(ControlLoopDrain {
         processed_request_refs,
         dispatch_receipt_refs,
@@ -240,6 +249,8 @@ pub fn run_control_loop_with_root(
         &loop_value,
     )?;
     super::super::store::storage::import_artifact(root, &loop_value)?;
+    debug_assert!(!loop_receipt_ref.is_empty());
+    debug_assert_eq!(is_denied, decision == "deny");
     Ok(super::super::vocabulary::outcomes::ControlLoop {
         loop_receipt_ref,
         loop_receipt_value: loop_value,

@@ -19,6 +19,8 @@ pub fn run_reference_shrink_fixture() -> crate::failures::Result<ReferenceShrink
     })?;
     let shrunk_world = admit_world(&result.world)?;
     let shrink = shrink(&original_world.world_ref, &shrunk_world, result)?;
+    debug_assert!(!original_world.world_ref.is_empty());
+    debug_assert!(!shrunk_world.world_ref.is_empty());
     Ok(ReferenceShrinkFixture {
         original_world,
         shrunk_world,
@@ -68,6 +70,8 @@ pub(in super::super) fn prepare_world_for_manifest(
         }
         admissions.insert(node.node_id.clone(), admitted);
     }
+    debug_assert_eq!(hosts.len(), manifest.nodes.len());
+    debug_assert_eq!(admissions.len(), manifest.nodes.len());
     Ok(PreparedReferenceWorld {
         world,
         hosts,
@@ -164,6 +168,8 @@ pub(in super::super) fn run_prepared_reference_world(
         structural: &differential,
         execution: &execution_differential,
     })?;
+    debug_assert!(!run.run_ref.is_empty());
+    debug_assert!(!bundle.bundle_ref.is_empty());
     Ok(ReferenceFixtureRun {
         world: prepared.world,
         run,
@@ -256,6 +262,8 @@ pub(in super::super) fn run_reference_choices(
         choice_records.push(transition.record);
         scheduler = transition.next;
     }
+    debug_assert!(choice_records.len() <= max_choice_records);
+    debug_assert!(pending.is_empty());
     Ok(ReferenceChoiceTrace {
         scheduler,
         observations,

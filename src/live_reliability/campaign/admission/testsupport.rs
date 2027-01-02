@@ -96,6 +96,8 @@ pub(in super::super) fn config(scenario: super::super::config::Scenario) -> supe
             )
         })
         .collect();
+    debug_assert_eq!(GUESTS.len(), 3);
+    debug_assert!(!crate::live_reliability::intake::OPERATOR_IDENTITIES.is_empty());
     super::super::config::Selection {
         schema: super::super::config::SCHEMA.into(),
         run_id: "cohort-campaign-test".into(),

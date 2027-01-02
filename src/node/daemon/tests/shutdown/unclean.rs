@@ -55,6 +55,7 @@ pub(in super::super) fn write_killed_service_lock(
     let service_run_ref =
         super::super::super::store::storage::local_ref("node-control-service-run", crate::codec::FieldLabel("killed"))
             .expect("run ref");
+    debug_assert!(!service_run_ref.is_empty());
     let lock_value = super::super::super::stamping::services::service_lock_value(
         &super::super::super::stamping::services::ServiceLockValueInput {
             startup_receipt_ref: startup_ref.unwrap_or(&startup.receipt_ref),
@@ -74,7 +75,9 @@ pub(in super::super) fn write_killed_service_lock(
         &lock_value,
     )
     .expect("write service lock");
-    crate::codec::canonical_hash(&lock_value).expect("service lock ref")
+    let lock_ref = crate::codec::canonical_hash(&lock_value).expect("service lock ref");
+    debug_assert!(!lock_ref.is_empty());
+    lock_ref
 }
 
 #[test]

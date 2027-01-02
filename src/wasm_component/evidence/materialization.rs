@@ -117,7 +117,10 @@ pub fn mantle_bundle_ref(bundle: &MantleBundle) -> String {
             .into_iter()
             .map(|value| format!("embedded-admission:{value}")),
     );
-    super::super::model::content_ref(lines.join("\n").as_bytes())
+    debug_assert!(lines.len() >= 13);
+    let digest = super::super::model::content_ref(lines.join("\n").as_bytes());
+    debug_assert!(!digest.is_empty());
+    digest
 }
 
 pub fn verify(
@@ -128,6 +131,8 @@ pub fn verify(
     let component = MaterializedObjectIdentity::measure(source.component_bytes())?;
     let wit = MaterializedObjectIdentity::measure(source.wit_bytes())?;
     validate_byte_bounds(profile, &component, &wit)?;
+    debug_assert!(component.size_bytes <= profile.resources.max_component_bytes);
+    debug_assert!(wit.size_bytes <= profile.resources.max_wit_bytes);
     match source {
         ArtifactSource::Mantle {
             bundle,
@@ -236,6 +241,8 @@ fn verify_bundle(input: BundleVerificationInput<'_>) -> super::super::model::Res
     if !blockers.is_empty() {
         return Err(super::super::model::Denial::from_blockers(blockers));
     }
+    debug_assert_eq!(input.requested_scope, super::super::model::EvidenceScope::Production);
+    debug_assert_eq!(input.bundle.schema_id, MANTLE_COMPONENT_BUNDLE_SCHEMA);
     Ok(Admission {
         evidence_scope: super::super::model::EvidenceScope::Production,
         component_ref: input.measured_component.content_ref.clone(),

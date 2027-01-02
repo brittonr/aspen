@@ -43,6 +43,7 @@ fn run_case(
     if !is_raw {
         site.fetch(&workspace, "client-evidence.preserves")?;
     }
+    assert!(!case.is_empty());
     finish_case(&workspace, case, !is_raw, placement, evidence_dir)
 }
 
@@ -121,5 +122,6 @@ async fn crossed_context(config: config::RoleSpec, clock: fn() -> std::time::Ins
         }
     };
     assert_eq!(error, molten::fabric::BoundaryError::malformed("direct-context-mismatch"));
+    assert!(!config.role.is_empty());
     Ok(())
 }

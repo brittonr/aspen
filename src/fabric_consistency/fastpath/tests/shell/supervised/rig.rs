@@ -105,6 +105,8 @@ pub(in super::super) fn descriptor(size: Size, selection: Mode, environment: &st
         replicas,
         placement_ref: state.profile.placement_ref,
     };
+    debug_assert!(!descriptor.topology.replicas.is_empty());
+    debug_assert!(!descriptor.environment.environment_ref.is_empty());
     descriptor
 }
 
@@ -160,6 +162,8 @@ pub(in super::super) fn admit(profile: &Service, descriptor: &Descriptor, state:
         group: &group,
         catalog: &catalog,
     };
+    debug_assert!(!group.membership.is_empty());
+    debug_assert_eq!(catalog.len(), 1);
     molten_fastpath_core::acceleration::compose::berth::admit_service(
         &input,
         &crate::fabric_consistency::fastpath::RegisteredBaseProduction,

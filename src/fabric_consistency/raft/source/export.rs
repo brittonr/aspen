@@ -46,6 +46,8 @@ pub fn production_policy_value(
     let value = policy_value(&policy);
     molten_coordination_core::roster::parse_consensus_engine_production_policy(&value)
         .map_err(crate::failures::Failure::from_kernel)?;
+    debug_assert!(!super::is_reserved_environment(environment));
+    debug_assert_eq!(policy.environment, environment);
     Ok(value)
 }
 
@@ -60,6 +62,8 @@ fn policy_value(policy: &AuthoredPolicy) -> molten_preserves_core::model::Packed
             ])
         })
         .collect();
+    debug_assert!(!policy.policy_id.is_empty());
+    debug_assert!(!policy.environment.is_empty());
     molten_preserves_core::build::record(POLICY_LABEL, vec![
         molten_preserves_core::build::string(&policy.schema),
         text(crate::codec::FieldLabel("policy-id"), &policy.policy_id),

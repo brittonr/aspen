@@ -120,6 +120,8 @@ impl SystemExtensionExecutor for ServiceExecutor {
         let state_ref = reference_state_ref(&transition.next);
         let decision_ref = blake3_ref(transition.decision.as_str().as_bytes());
         self.last_transition = Some(transition);
+        debug_assert!(!state_ref.is_empty());
+        debug_assert!(!decision_ref.is_empty());
         Ok(crate::system_extension::CallbackOutcome {
             output_refs: vec![decision_ref],
             effects,
@@ -158,6 +160,8 @@ impl ServiceExecutor {
             .get(&class)
             .ok_or_else(|| format!("reference service has no deterministic {} port profile", class.as_str()))?;
         let request_material = format!("{payload_ref}:{}:{}", class.as_str(), generation.get());
+        debug_assert!(!profile.port_id.is_empty());
+        debug_assert!(!request_material.is_empty());
         Ok(crate::system_extension::TypedEffectRequest {
             incarnation,
             target: crate::system_extension::EffectTarget::FabricPort(crate::fabric::FabricPortKey {
@@ -245,6 +249,8 @@ pub fn baseline_manifest_input(
         });
     }
     let service = kind.as_str();
+    debug_assert_eq!(required_ports.len(), required_ports.capacity());
+    debug_assert!(!service.is_empty());
     Ok(crate::system_extension::SystemExtensionManifestInput {
         schema: crate::system_extension::SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),
         extension_id: format!("molten.reference.{service}.extension"),

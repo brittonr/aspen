@@ -3,6 +3,8 @@ use super::*;
 
 fn observed() -> ReconcileInput {
     let manifest = manifest();
+    debug_assert!(!manifest.contents.is_empty());
+    debug_assert!(!manifest.service_id.is_empty());
     ReconcileInput {
         inventory: Inventory {
             replicas: vec![source_replica(&manifest)],

@@ -52,6 +52,8 @@ pub fn workload(session: &super::super::effects::Session<'_>) -> Result<Outcome,
         violations: Vec::new(),
     };
     let (effects, closed) = run.execute(&plan, fault, selected.as_ref())?;
+    debug_assert!(!closed.history.is_empty());
+    debug_assert!(!closed.verdict.is_empty());
     let campaign = crate::live_reliability::intake::Campaign {
         profile: statics.profile,
         targets: statics.targets,
@@ -110,6 +112,8 @@ impl Run<'_, '_> {
         let recorder = std::mem::replace(&mut self.recorder, super::super::recorder::History::new(String::new()));
         let document = recorder.document(&self.session.admitted.profile, effect_ref.as_deref());
         let closed = self.close(plan, &document, readiness, (is_residual_free, is_ready))?;
+        debug_assert!(control <= finals);
+        debug_assert!(!closed.history.is_empty());
         Ok((effects, closed))
     }
 
@@ -207,6 +211,8 @@ impl Run<'_, '_> {
         self.require(is_recovered, "fault-not-recovered");
         let stages = [is_applied, is_observed, is_healed && is_recovered];
         let record = super::super::faults::effect_record(self.session, selected, &states, stages);
+        debug_assert!(!selected.id.is_empty());
+        debug_assert_eq!(stages.len(), 3);
         serde_json::to_vec_pretty(&record).map_err(|error| super::super::Denial::new(format!("encoding:{error}")))
     }
 
@@ -220,6 +226,8 @@ impl Run<'_, '_> {
         let recovery = &session.config().profile.recovery;
         let window_ns = super::super::verify::stable_window_ms(fault).saturating_mul(NS_PER_MS);
         let start = session.now_ns();
+        debug_assert!(recovery.stable_membership_observations > 0);
+        debug_assert!(recovery.timeout_ms > 0);
         let mut streak = None;
         while session.now_ns().saturating_sub(start) <= recovery.timeout_ms.saturating_mul(NS_PER_MS) {
             let agreed = super::super::verify::agreement(session);

@@ -48,6 +48,8 @@ pub(super) fn compile_program(spec: ProgramSpec<'_>) -> std::result::Result<(Str
         renderer.expression(body, 0)?;
         renderer.text.push_str(")\n");
     }
+    debug_assert!(globals.contains(callable));
+    debug_assert!(!renderer.text.is_empty());
     Ok((renderer.text, format!("{USER_NAMESPACE}{callable}")))
 }
 
@@ -90,6 +92,8 @@ pub(super) fn validate_bracket_depth(source: &str) -> std::result::Result<(), St
             _ => {}
         }
     }
+    debug_assert!(depth <= STEEL_MAX_BRACKET_DEPTH);
+    debug_assert!(characters.next().is_none());
     Ok(())
 }
 

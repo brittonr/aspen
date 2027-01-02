@@ -24,6 +24,8 @@ pub(crate) fn write_release_export_test_archive(
     }
     let encoder = builder.into_inner()?;
     encoder.finish()?;
+    debug_assert!(archive_path.is_file());
+    debug_assert!(manifest_path.is_none_or(|path| path.is_file()));
     Ok(())
 }
 
@@ -56,6 +58,8 @@ pub(crate) fn write_release_export_test_archive_with_extra(
     append_release_export_test_bytes(&mut builder, extra.name, extra.bytes)?;
     let encoder = builder.into_inner()?;
     encoder.finish()?;
+    debug_assert!(archive_path.is_file());
+    debug_assert!(!extra.name.is_empty());
     Ok(())
 }
 
@@ -86,6 +90,8 @@ pub(crate) fn write_release_export_test_archive_with_tamper(
     }
     let encoder = builder.into_inner()?;
     encoder.finish()?;
+    debug_assert!(archive_path.is_file());
+    debug_assert!(manifest_path.is_file());
     Ok(())
 }
 
@@ -113,6 +119,8 @@ pub(crate) fn write_release_export_test_archive_with_duplicate(
     append_release_export_test_bytes(&mut builder, &first.0, &std::fs::read(output_dir.join(&first.0))?)?;
     let encoder = builder.into_inner()?;
     encoder.finish()?;
+    debug_assert!(archive_path.is_file());
+    debug_assert!(manifest_path.is_file());
     Ok(())
 }
 

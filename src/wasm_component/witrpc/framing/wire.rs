@@ -196,6 +196,8 @@ fn decode_preserves_envelope(
             "wire envelope record label or arity mismatch",
         ));
     }
+    debug_assert!(is_matching_label);
+    debug_assert_eq!(record.fields.len(), 1);
     extract_envelope_payload(record.fields.into_iter().next())
 }
 

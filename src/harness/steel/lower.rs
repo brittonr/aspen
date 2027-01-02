@@ -48,6 +48,8 @@ impl<'a> Renderer<'a> {
             return Err(format!("expressions nest deeper than {STEEL_MAX_NESTING}"));
         }
         let next = depth.saturating_add(1);
+        debug_assert!(depth <= STEEL_MAX_NESTING);
+        debug_assert!(next <= STEEL_MAX_NESTING.saturating_add(1));
         match expr {
             Expr::Atom(atom) => self.atom(&atom.syn.ty),
             Expr::If(branch) => {
@@ -143,6 +145,8 @@ impl<'a> Renderer<'a> {
             RenderTask::Scope(scope_depth),
             RenderTask::Expression(&function.body, next),
         ]);
+        debug_assert_eq!(self.scope.len(), scope_depth.saturating_add(function.args.len()));
+        debug_assert!(closure_bytes >= STEEL_CLOSURE_BYTES);
         Ok(())
     }
 
@@ -201,6 +205,8 @@ impl<'a> Renderer<'a> {
         if depth > STEEL_MAX_NESTING {
             return Err(format!("quoted data nests deeper than {STEEL_MAX_NESTING}"));
         }
+        debug_assert!(depth <= STEEL_MAX_NESTING);
+        debug_assert!(self.scope.len() <= STEEL_MAX_NESTING.saturating_mul(STEEL_MAX_ARITY));
         match expr {
             Expr::Atom(atom) => match &atom.syn.ty {
                 Token::Identifier(name) => {

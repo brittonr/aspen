@@ -33,6 +33,8 @@ pub fn differential(input: DifferentialInput<'_>) -> crate::failures::Result<Dif
         ]),
     ]);
     let report_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!report_ref.is_empty());
+    debug_assert_eq!(is_equivalent, simulation_trace_refs == live_trace_refs && normalized_difference_refs.is_empty());
     Ok(Differential {
         report_ref,
         simulation_profile_ref: simulation_profile_ref.to_string(),
@@ -65,6 +67,8 @@ pub fn claim_promotion(
         ]),
     ]);
     let decision_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!decision_ref.is_empty());
+    debug_assert_eq!(decision.admitted, decision.missing_evidence.is_empty());
     Ok(ClaimPromotion {
         decision_ref,
         current,
@@ -97,6 +101,8 @@ pub fn shrink(
         ]),
     ]);
     let shrink_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!shrink_ref.is_empty());
+    debug_assert!(!shrunk_world.world_ref.is_empty());
     Ok(Shrink {
         shrink_ref,
         original_world_ref: original_world_ref.to_string(),
@@ -130,6 +136,8 @@ pub fn repro_bundle(
         ]),
     ]);
     let bundle_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert_eq!(run.world_ref, world.world_ref);
+    debug_assert!(!bundle_ref.is_empty());
     Ok(ReproBundle {
         bundle_ref,
         world_ref: world.world_ref.clone(),
@@ -165,6 +173,8 @@ pub fn parse_run_readback(value: &preserves::IOValue) -> crate::failures::Result
     crate::codec::validate_content_ref(&world_ref)?;
     let final_state_refs = record_string_sequence_field(&fields[RUN_FINAL_STATE_REFS_FIELD_INDEX], "final-state-refs")?;
     validate_refs("readback final state", &final_state_refs)?;
+    debug_assert_eq!(fields.fields_iter().count(), RUN_READBACK_FIELD_COUNT);
+    debug_assert_eq!(schema, FABRIC_SIMULATION_RUN_SCHEMA);
     Ok(RunReadback {
         decision,
         profile,

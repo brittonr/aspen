@@ -15,7 +15,7 @@ pub(super) fn configuration(
         peers: input.nodes.iter().map(|node| (node.node_id.clone(), node.endpoint)).collect(),
         profile: input.workload.clone(),
     };
-    let peer_probes = input
+    let peer_probes: std::collections::BTreeMap<_, _> = input
         .nodes
         .iter()
         .filter(|peer| peer.node_id != node.node_id)
@@ -27,6 +27,8 @@ pub(super) fn configuration(
             })
         })
         .collect();
+    debug_assert_eq!(peer_probes.len(), transport.peers.len());
+    debug_assert_eq!(admission.peers.len(), input.nodes.len());
     Ok(super::super::setup::decoder::Configuration {
         schema: "molten.live-registry-service.v1".into(),
         node_id: node.node_id.clone(),
@@ -111,6 +113,8 @@ fn replica(
         max_effects_per_step: 128,
     };
     profile.profile_ref = definition_ref(&profile)?;
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(profile.election_min_ticks < profile.election_max_ticks);
     Ok(profile)
 }
 

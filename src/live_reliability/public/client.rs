@@ -85,7 +85,10 @@ fn exchange(
     std::io::Write::write_all(&mut stream, &bytes).map_err(|error| format!("write-uncertain:{error}"))?;
     let bytes = read_frame(&mut stream, &mut deadline)?;
     let response = serde_json::from_slice(&bytes).map_err(|error| format!("malformed-response:{error}"))?;
-    super::super::protocol::validate_response(request, response).map_err(Lost::from)
+    let validated = super::super::protocol::validate_response(request, response).map_err(Lost::from)?;
+    debug_assert_eq!(validated.run_id, request.run_id);
+    debug_assert_eq!(validated.endpoint, request.endpoint);
+    Ok(validated)
 }
 
 fn remaining(deadline: &mut crate::fabric_time::SupervisionDeadline) -> Result<std::time::Duration, String> {
@@ -119,6 +122,8 @@ fn read_frame(
         bytes.extend_from_slice(&available[..count]);
         std::io::BufRead::consume(&mut reader, count);
         if is_complete {
+            debug_assert!(bytes.ends_with(b"\n"));
+            debug_assert!(bytes.len() as u64 <= super::super::protocol::MAX_FRAME_BYTES);
             return Ok(bytes);
         }
     }

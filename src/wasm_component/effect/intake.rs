@@ -30,6 +30,8 @@ pub fn decode_host_request(bytes: &[u8]) -> super::super::model::Result<super::H
     let effect = crate::codec::value_to_iovalue(&fields[5]);
     let payload = crate::codec::value_to_iovalue(&fields[6]);
     let parsed = validate(&grant, &effect, &payload)?;
+    debug_assert_eq!(schema, super::HOST_REQUEST_SCHEMA);
+    debug_assert_eq!(parsed.effect_id, "blob.get");
     Ok(super::HostRequest {
         generation: integer(&fields[1])?,
         incarnation: integer(&fields[2])?,
@@ -66,6 +68,8 @@ fn validate(
     if crate::codec::canonical_hash(payload).map_err(super::convert)? != request.input_ref {
         return Err(super::invalid("component effect input identity does not match its materialized payload"));
     }
+    debug_assert_eq!(request.operation, "get");
+    debug_assert!(!request.capability_refs.is_empty());
     Ok(request)
 }
 

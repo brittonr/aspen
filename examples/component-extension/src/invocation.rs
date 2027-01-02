@@ -37,5 +37,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Projection<'_>, alloc::string::Stri
     } else {
         None
     };
+    debug_assert!(position <= bytes.len());
+    debug_assert!(bytes.len() <= super::codec::MAX_BYTES);
     Ok(Projection { callback, value })
 }

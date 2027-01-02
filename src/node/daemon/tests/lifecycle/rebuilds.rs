@@ -45,6 +45,10 @@ fn build_case(root: &std::path::Path) -> BuildCase {
 fn build_material(root: &std::path::Path) -> BuildMaterial {
     let payload_value =
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("reproducible-provenance")]);
+    let payload_ref =
+        super::super::super::store::storage::import_artifact(root, &payload_value).expect("import payload");
+    debug_assert!(!payload_ref.is_empty());
+    debug_assert!(root.is_dir());
     BuildMaterial {
         authority_refs: vec![
             super::super::super::store::storage::local_ref(
@@ -67,8 +71,7 @@ fn build_material(root: &std::path::Path) -> BuildMaterial {
             )
             .expect("resource ref"),
         ],
-        payload_ref: super::super::super::store::storage::import_artifact(root, &payload_value)
-            .expect("import payload"),
+        payload_ref,
         source_refs: vec![
             super::super::super::store::storage::local_ref(
                 "node-control-source",

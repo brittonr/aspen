@@ -241,12 +241,11 @@ pub(super) struct SeedSetInput<'a> {
 
 /// Policy, authority, support, reference-index and remote-GC admissions labelled `{label}-{kind}`.
 pub(super) fn seed_set(input: SeedSetInput<'_>) -> [String; 5] {
-    let empty_refs: &[String] = &[];
     [
-        (ADMISSION_KIND_POLICY, "policy", empty_refs),
-        (ADMISSION_KIND_AUTHORITY, "authority", empty_refs),
-        (ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", empty_refs),
-        (ADMISSION_KIND_REFERENCE_INDEX, "index", empty_refs),
+        (ADMISSION_KIND_POLICY, "policy", &[][..]),
+        (ADMISSION_KIND_AUTHORITY, "authority", &[][..]),
+        (ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", &[][..]),
+        (ADMISSION_KIND_REFERENCE_INDEX, "index", &[][..]),
         (ADMISSION_KIND_REMOTE_GC, "remote-gc", input.remote_refs),
     ]
     .map(|(kind, suffix, remote_refs)| {

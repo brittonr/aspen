@@ -31,6 +31,8 @@ fn counters_of(values: &[u64]) -> crate::failures::Result<Counters> {
         original_only,
     ] = <[u64; super::state::COUNTER_COUNT]>::try_from(values)
         .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live counters have the wrong arity"))?;
+    debug_assert_eq!(values.len(), super::state::COUNTER_COUNT);
+    debug_assert!(super::state::COUNTER_COUNT > 0);
     Ok(Counters {
         accepted,
         acknowledged,
@@ -122,6 +124,8 @@ pub(in super::super) fn state_of(value: &Value) -> crate::failures::Result<super
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid fast-path live state: {error}")))?;
     let wire = <[u64; 4]>::try_from(numbers_of(&fields[9], "wire counts")?)
         .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live wire counts have the wrong arity"))?;
+    debug_assert_eq!(wire.len(), 4);
+    debug_assert_eq!(fields.len(), super::state::STATE_ARITY);
     Ok(super::state::NodeSnapshot {
         node_id: canonical::required_string(&fields[0], "state node")?,
         process_id: canonical::required_u64(&fields[1], "state process")?,

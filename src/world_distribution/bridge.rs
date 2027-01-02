@@ -28,6 +28,8 @@ impl ReplicationRelay {
                 "world replication bridge requires one transferable action set for every closure object",
             ));
         }
+        debug_assert_eq!(actions.len(), plan.manifest.contents.len());
+        debug_assert!(actions.values().all(|candidates| !candidates.is_empty()));
         Ok(Self {
             state: std::rc::Rc::new(std::cell::RefCell::new(RelayState {
                 actions,
@@ -68,10 +70,12 @@ where T: TransportPort
         request: &molten_core::dag_sync::GraphFetchRequest,
     ) -> crate::failures::Result<crate::dag_sync::TransferOutcome> {
         let action = select_action(&self.state.borrow(), request)?.clone();
+        debug_assert_eq!(action.content_ref, request.object_ref.as_str());
         match self.inner.fetch(&action)? {
             crate::content_replication::TransferOutcome::Received(envelope) => {
                 validate_transfer_envelope(&action, &envelope)?;
                 self.state.borrow_mut().envelopes.insert(request.object_ref.as_str().to_string(), envelope.clone());
+                debug_assert!(self.state.borrow().envelopes.contains_key(request.object_ref.as_str()));
                 Ok(crate::dag_sync::TransferOutcome::Received(crate::dag_sync::TransportEnvelope {
                     object_ref: request.object_ref.clone(),
                     assigned_peer: request.assigned_peer.clone(),
@@ -120,6 +124,8 @@ where C: ContentPort
                 "world replication verification observation drifted from the transfer action",
             ));
         }
+        debug_assert_eq!(verification.operation_id, action.operation_id);
+        debug_assert_eq!(verification.replica.content_ref, action.content_ref);
         Ok(molten_core::dag_sync::GraphResponseObservation {
             epoch_ref: plan.epoch_ref.clone(),
             generation: plan.generation,

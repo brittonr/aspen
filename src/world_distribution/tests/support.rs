@@ -3,7 +3,8 @@ use super::*;
 pub(super) fn claim_context() -> HeadAssertionAdmissionContext {
     let root = commit_ref("claim-root");
     let successor = commit_ref("claim-successor");
-    HeadAssertionAdmissionContext {
+    assert_ne!(root, successor);
+    let context = HeadAssertionAdmissionContext {
         current: Some(TipState {
             branch_id: branch(),
             branch_class: TipBranchClass::Local,
@@ -33,7 +34,9 @@ pub(super) fn claim_context() -> HeadAssertionAdmissionContext {
         },
         bounds: TipBounds::standard(),
         max_claims: MAX_WORLD_DISTRIBUTION_CLAIMS,
-    }
+    };
+    assert_eq!(context.history.len(), 2);
+    context
 }
 
 pub(super) fn source_inventory(

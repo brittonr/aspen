@@ -49,6 +49,8 @@ pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::failures:
         &predicate_receipt_refs,
     )?;
     let verify_receipt_ref = crate::codec::canonical_hash(&verify_receipt_value)?;
+    debug_assert_eq!(entries.link_refs.len(), entries.receipt_refs.len());
+    debug_assert!(!verify_receipt_ref.is_empty());
     Ok(crate::blocks::ChunkLineage {
         lineage_ref: crate::codec::canonical_hash(value)?,
         manifest_ref,
@@ -96,6 +98,8 @@ fn bound_predicate_refs(
             "chunk lineage range predicate does not bind lineage links and receipts",
         ));
     }
+    debug_assert_eq!(predicate_receipt_refs.len(), predicates.len());
+    debug_assert_eq!(range_predicate.subject_refs.as_slice(), entries.link_refs.as_slice());
     Ok(predicate_receipt_refs)
 }
 
@@ -148,6 +152,8 @@ fn parsed_entries(input: EntryInput<'_>) -> crate::failures::Result<ParsedEntrie
     }
     let first_chain =
         first_chain.ok_or_else(|| crate::failures::Failure::invalid_harness("chunk lineage missing first link"))?;
+    debug_assert_eq!(link_refs.len(), receipt_refs.len());
+    debug_assert!(!link_refs.is_empty());
     Ok(ParsedEntries {
         first_chain,
         link_refs,
@@ -220,6 +226,8 @@ fn checked_entry(input: LinkInput<'_>) -> crate::failures::Result<CheckedEntry> 
             chunk_ref,
         )?;
     }
+    debug_assert_eq!(link.chain.id, input.manifest_ref);
+    debug_assert_eq!(link.payload.artifact_ref, input.receipt.receipt_ref);
     Ok(CheckedEntry {
         chain: link.chain,
         link_ref: link.link_ref,

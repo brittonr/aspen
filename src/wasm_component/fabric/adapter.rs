@@ -150,6 +150,8 @@ impl HostSession {
             request_bytes: request.request_bytes.clone(),
         };
         let host_result = self.await_bounded_host_future(dispatch, token.effective_timeout_ms).await;
+        debug_assert_eq!(token.sequence, request.sequence);
+        debug_assert_eq!(token.fence, request.fence);
         self.finalize_host_result(token, &request.request_bytes, host_result)
     }
 
@@ -182,35 +184,23 @@ impl HostSession {
         request_bytes: &[u8],
         host_result: Result<Result<Vec<u8>, super::ports::HostPortError>, tokio::time::error::Elapsed>,
     ) -> molten_wasm_policy_core::fabric::Result<HostcallOutcome> {
-        let response_bytes = match host_result {
-            Err(_elapsed) => {
-                return self.poison_and_record(
-                    token,
-                    request_bytes,
-                    molten_wasm_policy_core::fabric::session::PoisonReason::HostFutureDeadlineExceeded,
-                );
+        let poison_reason = match host_result {
+            Ok(Ok(bytes)) => {
+                debug_assert!(!self.is_poisoned());
+                debug_assert!(!token.request_ref.is_empty());
+                return self.commit_response(token, request_bytes, bytes);
             }
+            Err(_elapsed) => molten_wasm_policy_core::fabric::session::PoisonReason::HostFutureDeadlineExceeded,
             Ok(Err(super::ports::HostPortError::LostResultAfterSubmission { detail: _ })) => {
-                return self.poison_and_record(
-                    token,
-                    request_bytes,
-                    molten_wasm_policy_core::fabric::session::PoisonReason::LostResultAfterSubmission,
-                );
+                molten_wasm_policy_core::fabric::session::PoisonReason::LostResultAfterSubmission
             }
             Ok(Err(
                 super::ports::HostPortError::Cancelled
                 | super::ports::HostPortError::ExecutionFault { detail: _ }
                 | super::ports::HostPortError::PersistenceFault { detail: _ },
-            )) => {
-                return self.poison_and_record(
-                    token,
-                    request_bytes,
-                    molten_wasm_policy_core::fabric::session::PoisonReason::PostReservationHostFailure,
-                );
-            }
-            Ok(Ok(bytes)) => bytes,
+            )) => molten_wasm_policy_core::fabric::session::PoisonReason::PostReservationHostFailure,
         };
-        self.commit_response(token, request_bytes, response_bytes)
+        self.poison_and_record(token, request_bytes, poison_reason)
     }
 
     fn commit_response(
@@ -272,6 +262,8 @@ impl HostSession {
             );
         }
         let committed_entry = self.policy.record_terminal_response(token, &response_bytes)?;
+        debug_assert!(response_len_bytes <= limits.max_single_hostcall_bytes);
+        debug_assert!(!self.is_poisoned());
         Ok(HostcallOutcome::Completed {
             entry: committed_entry,
             response_bytes,

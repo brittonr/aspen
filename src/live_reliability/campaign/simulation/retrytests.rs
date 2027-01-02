@@ -205,7 +205,10 @@ fn deployed(mechanism: Mechanism) -> super::super::config::Admitted {
         probe_interval_ms: 250,
         reboot_return_ms: 600_000,
     };
-    super::super::config::admit(config).expect("admitted deployed campaign")
+    let admitted = super::super::config::admit(config).expect("admitted deployed campaign");
+    debug_assert_eq!(admitted.profile.profile().evidence.max_attempts_per_operation, 3);
+    debug_assert_eq!(admitted.profile.profile().evidence.max_uncertain, 16);
+    admitted
 }
 
 /// Runs `mechanism` against the deployed profile with the leader on the first member; returns the

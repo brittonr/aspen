@@ -31,6 +31,8 @@ pub fn apply_outcome(
     }
     let value = super::canonical::binding_value(&input, plan.lifecycle_after);
     let binding_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!binding_ref.is_empty());
+    debug_assert_eq!(input.group_id, binding.group_id);
     Ok(binding_from_input(input, binding_ref, plan.lifecycle_after, value))
 }
 

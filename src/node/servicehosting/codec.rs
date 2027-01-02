@@ -51,6 +51,8 @@ pub(super) fn decode(bytes: &[u8]) -> crate::failures::Result<super::State> {
         }
     }
     validate_bounds(&state)?;
+    debug_assert!(state.groups.len() <= super::MAX_HOST_GROUPS);
+    debug_assert!(state.members.len() <= super::MAX_HOST_MEMBERS);
     Ok(state)
 }
 
@@ -155,5 +157,7 @@ fn validate_bounds(state: &super::State) -> crate::failures::Result<()> {
         crate::system_extension::admit_callback_value(&work.payload, super::MAX_HOST_PAYLOAD_BYTES as u64)
             .map_err(|error| super::invalid(format!("invalid durable payload: {error:?}")))?;
     }
+    debug_assert!(state.groups.len() <= super::MAX_HOST_GROUPS);
+    debug_assert!(state.work.len() <= super::MAX_HOST_WORK);
     Ok(())
 }

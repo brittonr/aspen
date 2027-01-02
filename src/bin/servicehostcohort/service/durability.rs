@@ -61,5 +61,7 @@ pub(super) fn build(
         quota_bytes: 134_217_728,
     };
     molten::fabric_durability::durable_profile(&profile)?;
+    debug_assert_eq!(profile.profile_ref, namespace.profile_ref);
+    debug_assert!(!namespace.value_schema_ref.is_empty());
     Ok((profile, namespace))
 }

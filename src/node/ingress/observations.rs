@@ -51,6 +51,8 @@ impl ControlEvidence {
             has_conflict,
         };
         evidence.validate_queue_location(root, request)?;
+        debug_assert!(!request.request_ref.is_empty());
+        debug_assert!(!evidence.has_dispatch_gap || evidence.dispatch.is_none());
         Ok(evidence)
     }
 
@@ -121,6 +123,8 @@ impl ControlEvidence {
         if queue.location_ref != expected {
             return Err(crate::failures::Failure::invalid_harness("queue observation location conflicts with request"));
         }
+        debug_assert_eq!(queue.location_ref, expected);
+        debug_assert!(!expected.is_empty());
         Ok(())
     }
 }

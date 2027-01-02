@@ -58,6 +58,8 @@ pub fn replay(state: &mut Replay<'_>, inputs: Vec<Input>) -> crate::failures::Re
             super::lifecycle::resources::encode(&state.resource_history)?,
         ]));
     }
+    debug_assert!(events.len() <= molten_core::federation::MAX_FEDERATION_ENTRIES);
+    debug_assert!(state.generation > 0);
     Ok(crate::codec::record("federation-deterministic-trace-v1", vec![
         crate::codec::u64_value(state.generation),
         crate::codec::sequence(events),
@@ -90,24 +92,17 @@ fn inventory(
         now,
         last_query: state.last_query,
         resource_history: &state.resource_history,
-        active_sessions: usize::from(state.session.as_ref().is_some_and(|session| {
-            !matches!(
-                session.phase,
-                molten_core::federation::SessionPhase::Committed | molten_core::federation::SessionPhase::Denied
-            )
-        })),
+        active_sessions: usize::from(state.session.as_ref().is_some_and(|session| is_active_phase(session.phase))),
         receiver_requested: requested,
     })
     .map_err(|issue| format!("{issue:?}"))?;
     let session = super::lifecycle::planned_session(state.manifest_ref, state.generation, plan, record)
         .map_err(|_| "session-identity-rejected".to_string())?;
-    if state.session.as_ref().is_some_and(|existing| {
-        existing.session_ref == session.session_ref
-            && !matches!(
-                existing.phase,
-                molten_core::federation::SessionPhase::Committed | molten_core::federation::SessionPhase::Denied
-            )
-    }) {
+    if state
+        .session
+        .as_ref()
+        .is_some_and(|existing| existing.session_ref == session.session_ref && is_active_phase(existing.phase))
+    {
         return Err("duplicate-active-session".to_string());
     }
     state.resource_history =
@@ -115,7 +110,15 @@ fn inventory(
             .map_err(|issue| format!("{issue:?}"))?;
     state.last_query = Some(now);
     state.session = Some(session);
+    debug_assert_eq!(state.last_query, Some(now));
+    debug_assert!(state.session.is_some());
     Ok("planned".to_string())
+}
+fn is_active_phase(phase: molten_core::federation::SessionPhase) -> bool {
+    !matches!(
+        phase,
+        molten_core::federation::SessionPhase::Committed | molten_core::federation::SessionPhase::Denied
+    )
 }
 fn transition(
     state: &mut Replay<'_>,
@@ -173,6 +176,8 @@ fn event_value(event: &molten_core::federation::SessionEvent) -> preserves::IOVa
             &prerequisites.import_ref,
         ]),
     };
+    debug_assert!(!kind.is_empty());
+    debug_assert!(references.len() <= 8);
     crate::codec::record(
         kind,
         references
@@ -207,6 +212,8 @@ pub fn compare_live_plan(
         ));
     }
     let status = super::lifecycle::status::session_value(live)?;
+    debug_assert_eq!(state.session.as_ref(), Some(live));
+    debug_assert!(status.is_record());
     Ok(crate::codec::record("federation-live-plan-comparison-v1", vec![
         crate::codec::string(&live.session_ref),
         crate::codec::string(crate::codec::canonical_hash(&trace)?),
@@ -243,12 +250,12 @@ pub fn compare_recorded_run(run: RecordedRun<'_>) -> crate::failures::Result<pre
         .cloned()
         .ok_or_else(invalid)?;
     let mut state = run.template;
-    let mut inputs = Vec::with_capacity(run.events.len().saturating_add(1));
-    inputs.push(Input::Inventory {
+    let first = Input::Inventory {
         record: Box::new(run.inventory),
         now: run.now,
         requested: true,
-    });
+    };
+    let mut inputs = vec![first];
     inputs.extend(run.events.into_iter().map(|event| Input::Transition {
         event,
         generation: state.generation,
@@ -266,22 +273,22 @@ pub fn compare_recorded_run(run: RecordedRun<'_>) -> crate::failures::Result<pre
         return Err(invalid());
     }
     let status = super::lifecycle::status::session_value(state.session.as_ref().ok_or_else(invalid)?)?;
-    let live_status = super::lifecycle::status::session_value(&run.live)?;
-    if crate::codec::canonical_bytes(&status)? != crate::codec::canonical_bytes(&live_status)? {
+    if crate::codec::canonical_bytes(&status)?
+        != crate::codec::canonical_bytes(&super::lifecycle::status::session_value(&run.live)?)?
+    {
         return Err(invalid());
     }
-    let terminal = state.session.clone();
-    let resources = state.resource_history.clone();
-    let terminal_clock = molten_core::federation::SessionClock {
-        generation: run.live.generation,
-        now: run.now,
-    };
-    if transition(&mut state, &guard, terminal_clock).err().as_deref() != Some("Terminal")
+    let (terminal, resources) = (state.session.clone(), state.resource_history.clone());
+    let (generation, now) = (run.live.generation, run.now);
+    let clock = molten_core::federation::SessionClock { generation, now };
+    if transition(&mut state, &guard, clock).err().as_deref() != Some("Terminal")
         || state.session != terminal
         || state.resource_history != resources
     {
         return Err(invalid());
     }
+    debug_assert_eq!(state.session, terminal);
+    debug_assert_eq!(state.resource_history, resources);
     Ok(crate::codec::record("federation-recorded-terminal-comparison-v1", vec![
         crate::codec::string(&run.live.session_ref),
         trace,

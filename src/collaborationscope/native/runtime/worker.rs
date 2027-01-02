@@ -21,7 +21,10 @@ pub(super) fn run(
             }
         };
         let mut runtime = super::Driver::new(parts);
-        if ready.send(Ok(runtime.timeout.saturating_mul(3))).is_err() {
+        let worker_timeout = runtime.timeout.saturating_mul(3);
+        debug_assert!(!worker_timeout.is_zero());
+        debug_assert!(!runtime.is_uncertain);
+        if ready.send(Ok(worker_timeout)).is_err() {
             return;
         }
         drive(&mut runtime, receiver, &stopped).await;
@@ -84,7 +87,7 @@ async fn handle(runtime: &mut super::Driver, message: super::Message) {
 }
 
 fn redacted_failure(error: crate::failures::Failure) -> String {
-    if let crate::failures::Failure::InvalidHarness(message) = error
+    let redacted = if let crate::failures::Failure::InvalidHarness(message) = error
         && matches!(
             message.as_str(),
             "collaboration-scope/bound"
@@ -99,11 +102,14 @@ fn redacted_failure(error: crate::failures::Failure) -> String {
                 | "collaboration-scope/replay"
                 | "collaboration-scope/uncertain"
                 | "collaboration-scope/partition"
-        )
-    {
-        return message;
-    }
-    "collaboration mutation denied or completion uncertain".to_string()
+        ) {
+        message
+    } else {
+        "collaboration mutation denied or completion uncertain".to_string()
+    };
+    debug_assert!(!redacted.is_empty());
+    debug_assert!(!redacted.contains('\n'));
+    redacted
 }
 
 #[cfg(test)]

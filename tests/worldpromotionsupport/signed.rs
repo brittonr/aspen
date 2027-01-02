@@ -119,6 +119,8 @@ pub fn fixtures_naming_material(
     write_authority(&authority_path, &authority)?;
     let closure_value = serde_json::to_value(&closure).map_err(|err| super::fail("closure json", err))?;
     super::write(&closure_path, closure_value)?;
+    debug_assert!(request_path.is_file() && authority_path.is_file());
+    debug_assert!(closure_path.is_file() && !signer_hex.is_empty());
     Ok((signer_hex, request_path, authority_path, closure_path))
 }
 

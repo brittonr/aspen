@@ -62,6 +62,8 @@ impl DistinctProcessTransferAdapter {
                 ));
             }
         }
+        debug_assert!(!run_root.as_os_str().is_empty());
+        debug_assert!(!process_binary.as_os_str().is_empty());
         Ok(Self {
             run_root,
             process_binary,
@@ -113,6 +115,8 @@ impl TransportPort for DistinctProcessTransferAdapter {
                 run.diagnostics
             )));
         }
+        debug_assert_eq!(run.decision, "pass");
+        debug_assert!(run.diagnostics.is_empty());
         self.call_count = self
             .call_count
             .checked_add(1)
@@ -188,6 +192,8 @@ impl SimulatedDurableMirrorAdapter {
             retention_authority_ref: Some(DURABLE_AUTHORITY_REF.to_string()),
             quota_bytes: DURABLE_NAMESPACE_BYTE_LIMIT,
         };
+        debug_assert_eq!(descriptor.generation, manifest.generation);
+        debug_assert_eq!(descriptor.namespace_id, manifest.service_id);
         Ok(Self {
             inner: SimulatedDurableStateAdapter::new(profile, descriptor)?,
             history: Vec::new(),
@@ -223,6 +229,8 @@ impl SimulatedDurableMirrorAdapter {
                 transition.outcome
             )));
         }
+        debug_assert_eq!(transition.outcome, MutationOutcome::Durable);
+        debug_assert!(!transition.transition_ref.is_empty());
         Ok(transition.transition_ref)
     }
 }

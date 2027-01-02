@@ -75,6 +75,8 @@ pub fn plan_replica(
     let production = production_admission_decision_for(plan_voter_count(&start_plan)?)?;
     start_plan.production_admitted = production.is_admitted();
     start_plan.production_admission_ref = production.receipt_ref;
+    debug_assert!(!recovery_ref.is_empty());
+    debug_assert_eq!(start_plan.state.commit_index, durable_commit_index);
     Ok(ReplicaPlan {
         start_plan,
         recovery_ref,
@@ -159,6 +161,8 @@ pub(super) fn replay_durable_records(
             "live Raft recovery requires a complete compaction base",
         ));
     }
+    debug_assert_eq!(durable_record_refs.len(), durable_records.len());
+    debug_assert!(is_coverage_seen);
     Ok((durable_commit_index, durable_record_refs))
 }
 
@@ -184,6 +188,8 @@ pub(super) fn reset_state(initial: &ReplicaState) -> crate::failures::Result<Rep
     state.quorum_contact = None;
     state.is_leader_contact_fresh = false;
     state.pre_vote = None;
+    debug_assert_eq!(state.role, ReplicaRole::Follower);
+    debug_assert!(state.log.is_empty());
     Ok(state)
 }
 
@@ -219,6 +225,8 @@ pub(super) fn apply_log_mutation(
     if state.log.len() > state.profile.max_log_entries {
         return Err(crate::failures::Failure::invalid_harness("live Raft recovery exceeds the admitted log bound"));
     }
+    debug_assert!(state.log.len() <= state.profile.max_log_entries);
+    debug_assert!(truncate_from.is_none_or(|index| index > durable_commit_index));
     Ok(())
 }
 

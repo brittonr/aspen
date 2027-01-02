@@ -77,6 +77,8 @@ pub fn run(session: &super::super::effects::Session<'_>) -> Result<Transcript, s
     super::super::verify::cohort(session, "replay-restart");
     steps.push(resend(session, &captured, &host.endpoint, Kind::RestartReplay));
     steps.extend(committed(session, &host.endpoint, value, Kind::ResignedRetry)?.1);
+    debug_assert!(!steps.is_empty());
+    debug_assert!(!survivors.is_empty());
     Ok(Transcript {
         schema: SCHEMA.into(),
         run_id: admitted.config.run_id.clone(),
@@ -109,6 +111,8 @@ fn committed(
         let is_ok = response.outcome == crate::live_reliability::protocol::Outcome::Ok;
         attempts.push(step(session, kind, endpoint, signed.clone(), Some(response)));
         if let (true, Some(signed)) = (is_ok, signed) {
+            debug_assert!(!attempts.is_empty());
+            debug_assert!(attempts.len() <= MAX_ATTEMPTS);
             return Ok((signed, attempts));
         }
         session.ports.clock.sleep_ms(session.config().timing.probe_interval_ms);

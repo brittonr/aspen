@@ -84,6 +84,8 @@ pub(super) fn execute(
             durable: &durable,
         },
     )?;
+    debug_assert!(!head.is_empty());
+    debug_assert_eq!(outcome.session.generation, service.manifest.generation());
     conclude(service, &input, &stage, outcome, &mut policy)
 }
 fn ports<'a>(
@@ -104,6 +106,8 @@ fn ports<'a>(
         maximum_objects: 1,
         diagnostics: stage.durable,
     };
+    debug_assert!(!stage.head.is_empty());
+    debug_assert!(content.deadline >= content.now);
     Ok(Ports {
         transport,
         content,
@@ -175,6 +179,8 @@ fn conclude(
     if outcome.session.phase != molten_core::federation::SessionPhase::Committed || outcome.imports.len() != 1 {
         return Err(super::super::invalid("live receiver did not commit exactly one admitted import"));
     }
+    debug_assert_eq!(outcome.session.phase, molten_core::federation::SessionPhase::Committed);
+    debug_assert_eq!(outcome.imports.len(), 1);
     let readback = crate::journal::read_artifact_with_root(stage.registry, stage.head)?;
     super::super::terminal::compare(
         &service.manifest,
@@ -197,22 +203,7 @@ fn conclude(
             .ok_or_else(|| super::super::invalid("receiver omitted signed request"))?
             .clone(),
         response: object.origin().record().clone(),
-        transport: vec![
-            super::super::setup::transport::evidence(input.inventory.transport()),
-            super::super::setup::transport::evidence(
-                stage
-                    .cells
-                    .request_transport
-                    .borrow()
-                    .first()
-                    .ok_or_else(|| super::super::invalid("receiver omitted send evidence"))?,
-            ),
-            super::super::setup::transport::evidence(object.origin().transport()),
-            crate::codec::record("federation-live-role-processes-v1", vec![
-                crate::codec::u64_value(input.peer.process_id),
-                crate::codec::u64_value(u64::from(std::process::id())),
-            ]),
-        ],
+        transport: transport_evidence(input, stage, object)?,
         dag: outcome.dag.canonical_receipt.value,
         content: object.content_evidence.clone(),
         admission: policy.take_evidence(),
@@ -274,6 +265,8 @@ fn supervision(
         .iter()
         .find(|binding| binding.binding_ref == completion.binding_ref)
         .ok_or_else(|| super::super::invalid("missing admitted DAG binding"))?;
+    debug_assert_eq!(completion.output_ref, dag_ref);
+    debug_assert_eq!(binding.binding_ref, completion.binding_ref);
     Ok(vec![
         service.manifest.value().clone(),
         service.manifest.extension().value().clone(),
@@ -282,5 +275,23 @@ fn supervision(
         binding.registry_value.clone(),
         callback.value.clone(),
         completion.value.clone(),
+    ])
+}
+
+fn transport_evidence(
+    input: &super::Pull<'_>,
+    stage: &Stage<'_>,
+    object: &crate::mesh::transfer::quarantine::QuarantinedObject,
+) -> crate::failures::Result<Vec<preserves::IOValue>> {
+    let send = stage.cells.request_transport.borrow();
+    let send = send.first().ok_or_else(|| super::super::invalid("receiver omitted send evidence"))?;
+    Ok(vec![
+        super::super::setup::transport::evidence(input.inventory.transport()),
+        super::super::setup::transport::evidence(send),
+        super::super::setup::transport::evidence(object.origin().transport()),
+        crate::codec::record("federation-live-role-processes-v1", vec![
+            crate::codec::u64_value(input.peer.process_id),
+            crate::codec::u64_value(u64::from(std::process::id())),
+        ]),
     ])
 }

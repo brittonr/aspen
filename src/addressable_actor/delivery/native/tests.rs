@@ -37,9 +37,12 @@ fn receipt(
         },
     )
     .expect("original canonical callback receipt");
+    let bytes = crate::codec::canonical_bytes(&receipt.value).expect("canonical receipt bytes");
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(!bytes.is_empty());
     crate::system_extension::GuestCallbackValue {
         value_ref: receipt.receipt_ref,
-        bytes: crate::codec::canonical_bytes(&receipt.value).expect("canonical receipt bytes"),
+        bytes,
     }
 }
 
@@ -126,7 +129,7 @@ fn completed_operations(proof: &Commit) -> Vec<crate::system_extension::GuestOpe
             is_retry_permitted: false,
         }
     };
-    vec![
+    let operations = vec![
         operation(
             proof.ingress_request_ref.clone(),
             proof.content_ref.clone(),
@@ -161,7 +164,10 @@ fn completed_operations(proof: &Commit) -> Vec<crate::system_extension::GuestOpe
             crate::system_extension::GuestOperationKind::ValuePublication,
             reference("receipt-publication"),
         ),
-    ]
+    ];
+    debug_assert_eq!(operations.len(), 4);
+    debug_assert!(!manifest_ref.is_empty());
+    operations
 }
 
 fn instance_record(proof: &Commit) -> crate::system_extension::GuestInstanceRecord {

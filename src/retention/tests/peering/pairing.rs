@@ -47,6 +47,8 @@ fn two_node_refs(root: &std::path::Path) -> TwoNodeRefs {
     let peer_ref = fake_ref("two-node-peer");
     let object_ref = fake_ref("two-node-object");
     let remote_ref = fake_ref("two-node-remote");
+    assert_ne!(requester_ref, peer_ref);
+    assert_ne!(object_ref, remote_ref);
     let [policy, authority, support, index, remote_gc] = seed_set(SeedSetInput {
         root,
         label: "two-node",
@@ -200,6 +202,7 @@ fn assert_two_node_import(
 
 fn assert_two_node_admission(root: &std::path::Path, refs: TwoNodeRefs, imported: RemoteGcClearanceLiveImportWorkflow) {
     let clearance_ref = imported.import.clearance_ref.expect("clearance stored");
+    assert!(!clearance_ref.is_empty());
     let TwoNodeRefs {
         requester_ref,
         peer_ref,

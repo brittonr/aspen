@@ -195,5 +195,7 @@ where
         self.phase = OverseerPhase::BackingOff {
             restart_tick: now.saturating_add(self.policy.backoff_ticks(self.window.len())),
         };
+        debug_assert!(self.failures >= 1);
+        debug_assert!(!self.window.is_empty());
     }
 }

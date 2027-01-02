@@ -203,6 +203,8 @@ impl<'a> RedactionTraversal<'a> {
             )?;
             return self.outputs.push(redacted);
         }
+        debug_assert!(!path.is_empty());
+        debug_assert!(self.stack.frames.len() <= MAX_REDACTION_TRANSFORM_NODES);
         match value.value_class() {
             preserves::ValueClass::Atomic(_) | preserves::ValueClass::Embedded => self.outputs.push(value),
             preserves::ValueClass::Compound(preserves::CompoundClass::Record) => self.enter_record(value, path),

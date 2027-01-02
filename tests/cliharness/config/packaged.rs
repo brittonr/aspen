@@ -114,7 +114,9 @@ fn packaged_control_gate_validation(
     assert_no_workspace_diagnostic(&output, "packaged source-gate validation");
     let validation = read_preserves(&receipt)?;
     assert_eq!(molten::journal::artifact_kind(&validation), "octet-source-gate-validation");
-    Ok((output, molten::codec::to_text(&validation)?))
+    let text = molten::codec::to_text(&validation)?;
+    debug_assert!(!text.is_empty());
+    Ok((output, text))
 }
 
 /// Replaces the gate receipt's Octet configuration hash with a different well-formed one.

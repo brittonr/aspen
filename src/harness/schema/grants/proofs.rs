@@ -53,6 +53,8 @@ pub(in super::super) fn parse_ucan_proofset_evidence(
     }
     let proof_refs = parse_ucan_proof_refs(&proofset[1])?;
     let receipts = parse_ucan_verification_receipts(&proofset[2], &proofset_ref, &proof_refs)?;
+    debug_assert_eq!(arity, UCAN_PROOFSET_VERIFIED_ARITY);
+    debug_assert!(!proof_refs.is_empty());
     Ok(UcanProofsetEvidence {
         proofset_ref,
         verification_receipt_refs: receipts.verification_receipt_refs,
@@ -125,6 +127,8 @@ fn parse_ucan_verification_receipts(
         verification_receipt_refs.push(parsed.receipt_ref);
         derived_grant_ref_sets.push(parsed.derived_grant_refs);
     }
+    debug_assert_eq!(verification_receipt_refs.len(), receipts.len());
+    debug_assert!(!derived_grant_ref_sets.is_empty());
     Ok(ParsedUcanVerificationReceipts {
         verification_receipt_refs,
         derived_grant_refs: derived_grant_ref_sets.into_iter().flatten().collect(),
@@ -160,6 +164,8 @@ pub fn admission_authority_evidence(
         },
     });
     let basalt_enforcement_receipt_ref = crate::codec::canonical_hash(&enforcement_value)?;
+    debug_assert!(!capability_ref.is_empty());
+    debug_assert!(!basalt_enforcement_receipt_ref.is_empty());
     Ok(super::super::model::observed::AdmissionAuthorityEvidence {
         source: "local-fixture".to_string(),
         capability_ref,

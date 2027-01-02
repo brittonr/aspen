@@ -67,6 +67,8 @@ impl Cluster {
             &crate::node_state::DirectoryRoot::open_existing(&first.root)?,
             material.workload,
         )?;
+        debug_assert_eq!(nodes.len(), super::super::support::cohort::NODES.len());
+        debug_assert!(!label.is_empty());
         Ok(Self {
             run,
             nodes,

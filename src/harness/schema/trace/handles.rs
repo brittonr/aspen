@@ -78,6 +78,8 @@ fn call_base(
     let allowed_hostcalls = super::super::vetting::readiness::allowed_hostcalls_for_actor(suite, actor);
     let executor_preflight = super::super::vetting::readiness::executor_preflight_value(actor, &allowed_hostcalls)?;
     let preflight_ref = crate::codec::canonical_hash(&executor_preflight)?;
+    debug_assert!(!actor_ref.is_empty());
+    debug_assert!(!preflight_ref.is_empty());
     Ok(CallBase {
         actor_id: actor.id.clone(),
         actor_kind: actor.kind.as_str(),
@@ -131,6 +133,8 @@ fn call_binding(
         evidence_refs: base.evidence_refs.clone(),
     })?;
     let handle_ref = crate::codec::canonical_hash(&handle)?;
+    debug_assert!(!value_ref.is_empty());
+    debug_assert!(!handle_ref.is_empty());
     Ok(CallBinding {
         value,
         value_ref,
@@ -267,6 +271,8 @@ fn validate_call_handle(
     if validation.handler_binding_ref != binding.value_ref || validation.handle_ref != binding.handle_ref {
         return Err(crate::failures::Failure::invalid_harness("hostcall effect handle validation ref mismatch"));
     }
+    debug_assert_eq!(validation.handler_binding_ref, binding.value_ref);
+    debug_assert_eq!(validation.handle_ref, binding.handle_ref);
     Ok(())
 }
 

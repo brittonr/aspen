@@ -128,6 +128,8 @@ pub fn proofset(head: &str, holder: HolderRef<'_>) -> crate::failures::Result<cr
         delegation_refs: Vec::new(),
         evidence_refs: vec![holder.to_string()],
     };
+    debug_assert!(!policies.is_empty());
+    debug_assert!(!resources.is_empty());
     Ok(crate::capabilities_core::GrantProofset {
         holder_ref: holder.to_string(),
         session_ref: session,

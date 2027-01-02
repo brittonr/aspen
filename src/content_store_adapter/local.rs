@@ -100,6 +100,8 @@ pub fn execute_stream_put(input: StreamPutInput<'_>) -> crate::failures::Result<
         failure: None,
         evidence_refs: &manifest.evidence_refs,
     });
+    debug_assert_eq!(manifest, *expected_manifest);
+    debug_assert_eq!(event.terminal, ContentTerminal::Durable);
     Ok(PutExecution {
         manifest,
         event: bind_event(profile, &event)?,
@@ -121,26 +123,29 @@ pub fn execute_stream_get(
     }
     let source_manifest = crate::blocks::read_manifest_with_root(root, &command.manifest_ref)?;
     let manifest = manifest_descriptor(&source_manifest);
-    let backlog = molten_core::content_store_adapter::ContentBacklog {
-        active_operations: 0,
-        queued_bytes: 0,
-    };
-    let preflight = preflight_content_operation(profile, &manifest, command, backlog);
-    require_accepted("local content get", &preflight)?;
+    require_accepted(
+        "local content get",
+        &preflight_content_operation(profile, &manifest, command, molten_core::content_store_adapter::ContentBacklog {
+            active_operations: 0,
+            queued_bytes: 0,
+        }),
+    )?;
     let mut state = begin_partial_state(profile, &manifest, command, generation, retained)
         .map_err(|issues| validation_error("local partial state", &issues))?;
     let resume_position = state.verified_chunk_refs.len();
     let mut verified_chunks = Vec::with_capacity(source_manifest.chunks.len().saturating_sub(resume_position));
     let mut events = Vec::with_capacity(verified_chunks.capacity());
+    let chunk_size_bytes = usize::try_from(source_manifest.chunk_size_bytes)
+        .map_err(|_| crate::failures::Failure::invalid_harness("content manifest chunk size does not fit usize"))?;
     for (position, chunk) in source_manifest.chunks.iter().enumerate().skip(resume_position) {
-        let manifest_chunk_size_bytes = usize::try_from(source_manifest.chunk_size_bytes)
-            .map_err(|_| crate::failures::Failure::invalid_harness("content manifest chunk size does not fit usize"))?;
-        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size_bytes)?;
-        let observed_content_ref = crate::blocks::hash_chunk(&bytes, manifest_chunk_size_bytes);
+        let bytes = crate::blocks::read_verified_chunk(root, chunk, chunk_size_bytes)?;
+        let observed_content_ref = crate::blocks::hash_chunk(&bytes, chunk_size_bytes);
         let sequence = state
             .last_sequence
             .map_or(Some(0), |value| value.checked_add(1))
             .ok_or_else(|| crate::failures::Failure::invalid_harness("local content event sequence overflow"))?;
+        let observed_length_bytes = u64::try_from(bytes.len())
+            .map_err(|_| crate::failures::Failure::invalid_harness("content chunk length does not fit u64"))?;
         let observation = ContentChunkObservation {
             operation_ref: command.operation_ref.clone(),
             manifest_ref: manifest.manifest_ref.clone(),
@@ -148,21 +153,20 @@ pub fn execute_stream_get(
             chunk_ref: chunk.chunk_ref.clone(),
             position,
             observed_content_ref,
-            observed_length_bytes: u64::try_from(bytes.len())
-                .map_err(|_| crate::failures::Failure::invalid_harness("content chunk length does not fit u64"))?,
+            observed_length_bytes,
         };
         state = apply_chunk_observation(profile, &manifest, &state, &observation)
             .map_err(|issues| validation_error("local content chunk", &issues))?;
-        let event = event(EventInput {
+        let ev = event(EventInput {
             command,
             sequence,
             terminal: state.terminal,
             chunk_ref: Some(chunk.chunk_ref.clone()),
-            observed_bytes: observation.observed_length_bytes,
+            observed_bytes: observed_length_bytes,
             failure: None,
             evidence_refs: &source_manifest.evidence_refs,
         });
-        events.push(bind_event(profile, &event)?);
+        events.push(bind_event(profile, &ev)?);
         verified_chunks.push(VerifiedChunkPayload {
             chunk_ref: chunk.chunk_ref.clone(),
             position,
@@ -172,12 +176,9 @@ pub fn execute_stream_get(
     if !content_is_available(&manifest, &state) {
         return Err(crate::failures::Failure::invalid_harness("local content get ended without complete verification"));
     }
-    let state = if profile.capabilities.contains(&ContentCapability::DurableCompletion) {
-        mark_content_durable(profile, &state).map_err(|issue| validation_error("local durability", &[issue]))?
-    } else {
-        state
-    };
-    let state = partial_state(profile, &manifest, &state)?;
+    let state = finish_stream_state(profile, &manifest, state)?;
+    debug_assert_eq!(events.len(), verified_chunks.len());
+    debug_assert_eq!(manifest.manifest_ref, command.manifest_ref);
     Ok(RootExecution {
         manifest,
         state,
@@ -185,6 +186,19 @@ pub fn execute_stream_get(
         verified_chunks,
         backend_hint_ref: backend_hint_ref(profile.class, &command.manifest_ref),
     })
+}
+
+fn finish_stream_state(
+    profile: &ContentAdapterProfile,
+    manifest: &ContentManifestDescriptor,
+    state: ContentPartialState,
+) -> crate::failures::Result<Artifact<ContentPartialState>> {
+    let state = if profile.capabilities.contains(&ContentCapability::DurableCompletion) {
+        mark_content_durable(profile, &state).map_err(|issue| validation_error("local durability", &[issue]))?
+    } else {
+        state
+    };
+    partial_state(profile, manifest, &state)
 }
 
 pub fn execute_verified_range(
@@ -213,6 +227,8 @@ pub fn execute_verified_range(
     if u64::try_from(read.bytes.len()).ok() != Some(range.length_bytes) {
         return Err(crate::failures::Failure::invalid_harness("verified range adapter returned unexpected length"));
     }
+    debug_assert_eq!(u64::try_from(read.bytes.len()).ok(), Some(range.length_bytes));
+    debug_assert_eq!(command.operation, ContentOperation::RangeRead);
     Ok(read.bytes)
 }
 

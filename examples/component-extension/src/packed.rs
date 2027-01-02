@@ -45,11 +45,13 @@ pub(super) fn write(output: &mut alloc::vec::Vec<u8>, bytes: &[u8]) {
         count += usize::from(size);
         remaining = tail;
     }
+    debug_assert!(count <= bytes.len().saturating_mul(4));
     unsafe {
         output.set_len(start + count);
     }
     output.push(0x84);
     output.push(0x84);
+    debug_assert!(output.ends_with(&[0x84, 0x84]));
 }
 
 // SAFETY: target has room for twelve bytes whenever bytes contains four inputs.
@@ -106,6 +108,8 @@ pub(super) fn decode(bytes: &[u8], position: &mut usize) -> Result<alloc::vec::V
         count += 1;
         remaining = unsafe { remaining.get_unchecked(consumed..) };
     }
+    debug_assert!(count <= result.capacity());
+    debug_assert!(*position <= bytes.len());
     unsafe {
         result.set_len(count);
     }
@@ -134,6 +138,8 @@ fn ascii_run(bytes: &[u8]) -> Option<u32> {
     if zero_bytes != 0 {
         return None;
     }
+    debug_assert!(bytes.len() >= 12);
+    debug_assert_eq!(word & 0x80808080, 0);
     Some(word)
 }
 

@@ -59,6 +59,8 @@ pub(in super::super) fn decide_attempt<
     let is_complete = attempt.acknowledged >= node.config.voters.len();
     let result = attempt.collector.fast_result(&decision);
     let bound = attempt.collector.bound().clone();
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!node.config.voters.is_empty());
     match (commit, decision) {
         (Some(commit), _) => commit_fast(node, request_ref, &bound, &result, commit.position),
         (None, Decision::Fallback(reason)) if is_complete => {
@@ -150,6 +152,8 @@ pub(in super::super) fn deliver_original<
         submission: waiter.original,
         outcome: Outcome::Committed,
     };
+    debug_assert!(!waiter.is_original_only);
+    debug_assert!(!request_ref.is_empty());
     converge(node, &waiter.bound, &result);
 }
 

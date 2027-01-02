@@ -72,6 +72,8 @@ pub fn validate_admission_evidence(
             validate_denied_observation_events(position, &observation.events[1..])?;
         }
     }
+    debug_assert_eq!(observations.len(), suite.steps.len());
+    debug_assert!(!capability_gate.capability_ref.is_empty());
     Ok(())
 }
 
@@ -119,6 +121,8 @@ fn validate_authority_binding(
             )));
         }
     }
+    debug_assert_eq!(recorded_authority.capability_ref, capability_gate.capability_ref);
+    debug_assert_eq!(recorded_authority.proofset_ref, capability_gate.proofset_ref);
     Ok(())
 }
 
@@ -148,6 +152,8 @@ pub fn parse_admission_decision_event(
         (None, 2)
     };
     let decision = self::decode::parse_admission_decision(&admission[decision_index])?;
+    debug_assert_eq!(schema, crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA);
+    debug_assert!(arity == 3 || arity == 4);
     Ok(super::super::model::observed::AdmissionDecisionEvent {
         value: value.clone(),
         request,
@@ -202,6 +208,8 @@ fn validate_denied_observation_events(position: usize, events: &[preserves::IOVa
             "denied turn missing rollback evidence at observation {position}"
         )));
     }
+    debug_assert!(has_rollback_event);
+    debug_assert!(!events.is_empty());
     Ok(())
 }
 

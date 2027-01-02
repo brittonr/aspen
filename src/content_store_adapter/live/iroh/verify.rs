@@ -58,6 +58,8 @@ pub(super) async fn verify_located_chunk<'a>(
         observed_length_bytes: u64::try_from(bytes.len())
             .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh chunk length does not fit u64"))?,
     };
+    debug_assert_eq!(descriptor.chunk_ref, locator.chunk_ref);
+    debug_assert_eq!(observation.position, descriptor.position);
     match apply_chunk_observation(profile, &publication.manifest, state, &observation) {
         Ok(next_state) => Ok(Ok(VerifiedChunk {
             descriptor,

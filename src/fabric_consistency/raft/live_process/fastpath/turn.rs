@@ -124,6 +124,8 @@ impl Replica {
         }
         self.settle_replies().await?;
         self.publish()?;
+        debug_assert!(!self.node_id.is_empty());
+        debug_assert!(self.held_turns <= FAST_HOLD_TURNS);
         Ok(false)
     }
 
@@ -189,6 +191,8 @@ impl Replica {
         } else {
             None
         };
+        debug_assert!(!self.switches.is_isolated);
+        debug_assert!(self.deferred.is_empty());
         match sender {
             Some(sender) if self.switches.is_canonical && self.is_collecting_responses() => {
                 self.canonical.entry(sender).or_default().push_back(event);

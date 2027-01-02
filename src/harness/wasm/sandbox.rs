@@ -36,6 +36,8 @@ pub(super) fn new_store(engine: &Engine, actor_id: &str) -> Result<Store<WasmExe
     store.set_fuel(WASM_FUEL_LIMIT).map_err(|error| {
         Failure::invalid_harness(format!("Wasm executor fuel setup failed for actor {actor_id}: {error}"))
     })?;
+    debug_assert!(!actor_id.is_empty());
+    debug_assert!(store.data().hostcalls.is_empty());
     Ok(store)
 }
 
@@ -91,6 +93,8 @@ pub(super) fn invoke_actor_export(
         )
         .map(Some);
     }
+    debug_assert!(!prepared.has_preserves_abi);
+    debug_assert!(!prepared.export.is_empty());
     instance
         .get_typed_func::<(), ()>(&mut *store, &prepared.export)
         .map_err(|error| {

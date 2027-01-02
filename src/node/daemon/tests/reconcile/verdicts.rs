@@ -51,6 +51,7 @@ fn export_reconcile_bundle(
     )
     .expect("export reconcile workflow bundle");
     assert_eq!(exported.decision, "pass");
+    debug_assert!(!exported.bundle.bundle_ref.is_empty());
     exported
 }
 
@@ -105,8 +106,6 @@ fn apply_reconcile_value(
     gated: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate,
     expected: &super::super::super::wire::intake::LiveWorkflowBundleExpectedInput<'_>,
 ) -> preserves::IOValue {
-    let imported_refs = Vec::new();
-    let diagnostics = Vec::new();
     super::super::super::encoding::gates::live_workflow_bundle_apply_receipt_value(
         &super::super::super::encoding::gates::LiveWorkflowBundleApplyReceiptValueInput {
             decision: "pass",
@@ -114,7 +113,7 @@ fn apply_reconcile_value(
             gate_receipt_ref: Some(&gated.receipt_ref),
             recomputed_verify_receipt_ref: &verified.receipt_ref,
             import_receipt_ref: None,
-            imported_refs: &imported_refs,
+            imported_refs: &[],
             mode: "dry-run",
             envelope_ref: Some(&delivery.envelope.envelope_ref),
             operation_ref: Some(&delivery.envelope.operation_ref),
@@ -124,7 +123,7 @@ fn apply_reconcile_value(
             effective_max_attempts: super::super::super::vocabulary::settings::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
             effective_join_timeout_ms: super::super::super::vocabulary::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS,
             expected,
-            diagnostics: &diagnostics,
+            diagnostics: &[],
         },
     )
     .expect("apply receipt")

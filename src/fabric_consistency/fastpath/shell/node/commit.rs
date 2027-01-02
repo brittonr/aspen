@@ -52,6 +52,8 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         self.log.observe_committed(&operation);
         self.observe_gate_commit(Some(&operation));
         super::leader::settle::deliver_original(self, &entry.request_ref);
+        debug_assert!(!entry.is_leader_noop());
+        debug_assert_ne!(entry.command_schema_ref, self.marker_schema_ref);
         Ok(())
     }
 

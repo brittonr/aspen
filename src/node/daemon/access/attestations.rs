@@ -25,6 +25,8 @@ pub(in super::super) fn live_ticket_import_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.ticket.ticket_ref.is_empty());
+    debug_assert!(binding_status == "pass" || binding_status == "fail");
     Ok(crate::codec::record("node-control-live-ticket-import-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TICKET_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -78,6 +80,8 @@ pub(in super::super) fn authority_grant_import_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.grant.grant_ref.is_empty());
+    debug_assert!(binding_status == "pass" || binding_status == "fail");
     Ok(crate::codec::record("node-control-authority-grant-import-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_GRANT_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

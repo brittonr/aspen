@@ -1,12 +1,7 @@
 use super::*;
 
-pub(super) fn linked_storage_fixture(
-    uid: u32,
-    post_tree_ref: &str,
-) -> (IoValue, IoValue, IoValue, IoValue, IoValue, IoValue) {
-    // Structural validator fixture only. It is not evidence that a VM ran.
-    let package = "/nix/store/example-molten";
-    let topology = crate::machine::topology_value(&crate::machine::NixosVmTopologyInput {
+fn storage_fixture_topology(package: &str) -> IoValue {
+    crate::machine::topology_value(&crate::machine::NixosVmTopologyInput {
         nodes: &[NODE_A.to_string(), NODE_B.to_string()],
         package_ref: &format!("store:{package}"),
         package_path: package,
@@ -14,7 +9,16 @@ pub(super) fn linked_storage_fixture(
         nix_inputs: &["source:locked".to_string()],
         caveats: &["structural fixture, not execution evidence".to_string()],
     })
-    .expect("topology");
+    .expect("topology")
+}
+
+pub(super) fn linked_storage_fixture(
+    uid: u32,
+    post_tree_ref: &str,
+) -> (IoValue, IoValue, IoValue, IoValue, IoValue, IoValue) {
+    // Structural validator fixture only. It is not evidence that a VM ran.
+    let package = "/nix/store/example-molten";
+    let topology = storage_fixture_topology(package);
     let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
     let startup_ref = local_ref("storage-startup");
     let config_ref = local_ref("storage-config");
@@ -72,6 +76,8 @@ pub(super) fn linked_storage_fixture(
     let pre = observation("pre", &tree_ref);
     let post = observation("post", post_tree_ref);
     let receipt = linked_denial_receipt(&descriptor, &attempt, &pre, &post);
+    debug_assert!(!topology_ref.is_empty());
+    debug_assert!(!post_tree_ref.is_empty());
     (topology, descriptor, receipt, attempt, pre, post)
 }
 
@@ -80,6 +86,8 @@ pub(super) fn linked_denial_receipt(descriptor: &IoValue, attempt: &IoValue, pre
     let attempt_ref = crate::codec::canonical_hash(attempt).expect("attempt ref");
     let pre_ref = crate::codec::canonical_hash(pre).expect("pre ref");
     let post_ref = crate::codec::canonical_hash(post).expect("post ref");
+    debug_assert!(!descriptor_ref.is_empty());
+    debug_assert!(!attempt_ref.is_empty());
     crate::machine::vm_fault_receipt_value(&crate::machine::NixosVmFaultReceiptInput {
         decision: "deny",
         descriptor_ref: &descriptor_ref,

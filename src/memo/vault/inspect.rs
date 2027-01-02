@@ -27,6 +27,8 @@ pub(in super::super) fn invalidate_diagnostics(
     ));
     diagnostics.extend(run.admission_diagnostics.iter().cloned());
     diagnostics.extend(run.execution_diagnostics.iter().cloned());
+    debug_assert!(matches!(decision, "pass" | "deny"));
+    debug_assert!(diagnostics.len() >= 2);
     diagnostics
 }
 
@@ -94,6 +96,22 @@ pub fn status(root: &Path) -> Result<Status> {
             _ => {}
         }
     }
+    debug_assert!(
+        status
+            .pure
+            .saturating_add(status.simulated)
+            .saturating_add(status.policy_current)
+            .saturating_add(status.trace_only_tier)
+            <= status.values
+    );
+    debug_assert!(
+        status
+            .pass
+            .saturating_add(status.deny)
+            .saturating_add(status.error)
+            .saturating_add(status.trace_only_status)
+            <= status.values
+    );
     Ok(status)
 }
 
@@ -125,6 +143,8 @@ pub fn list(root: &Path, filter: &ListFilter) -> Result<Vec<EntrySummary>> {
         )?;
     }
     entries.sort_by(|left, right| left.key_ref.cmp(&right.key_ref));
+    debug_assert!(entries.len() <= MAX_EVAL_CACHE_SCAN_ENTRIES);
+    debug_assert!(entries.windows(2).all(|pair| pair[0].key_ref <= pair[1].key_ref));
     Ok(entries)
 }
 
@@ -226,64 +246,7 @@ pub fn rebuild_index(root: &Path) -> Result<IoValue> {
     })?;
     store_receipt_in_tx(&write_txn, &receipt)?;
     write_txn.commit().map_err(index_error)?;
+    debug_assert_eq!(refs.len(), keys_values.len());
+    debug_assert!(keys_values.len() <= MAX_EVAL_CACHE_SCAN_ENTRIES);
     Ok(receipt)
-}
-
-pub fn schema_fingerprint_key_input(input: &SchemaFingerprintKeyInput<'_>) -> Result<KeyInput> {
-    validate_ref(input.normalized_shape_ref, crate::codec::FieldLabel("schema fingerprint shape ref"))?;
-    Ok(KeyInput {
-        operation: "schema-fingerprint".to_string(),
-        version: "v1".to_string(),
-        input_ref: input.normalized_shape_ref.to_string(),
-        dependency_closure_hash: canonical_hash(&record("eval-cache-empty-closure", Vec::new()))?,
-        dependency_refs: Vec::new(),
-        schema_refs: vec![input.normalized_shape_ref.to_string()],
-        handler_profile_ref: None,
-        policy_refs: input.policy_refs.to_vec(),
-        capability_refs: Vec::new(),
-        revocation_refs: Vec::new(),
-        tool_ref: input.tool_ref.to_string(),
-        tool_version: input.tool_version.to_string(),
-        assumption_refs: Vec::new(),
-        ..KeyInput::default()
-    })
-}
-
-pub fn schema_compatibility_key_input(input: &SchemaCompatibilityKeyInput<'_>) -> Result<KeyInput> {
-    let mut dependencies = vec![
-        input.expected_identity_ref.to_string(),
-        input.actual_identity_ref.to_string(),
-    ];
-    if let Some(alias_ref) = input.alias_ref {
-        validate_ref(alias_ref, crate::codec::FieldLabel("schema compatibility alias ref"))?;
-        dependencies.push(alias_ref.to_string());
-    }
-    if let Some(migration_ref) = input.migration_ref {
-        validate_ref(migration_ref, crate::codec::FieldLabel("schema compatibility migration ref"))?;
-        dependencies.push(migration_ref.to_string());
-    }
-    dependencies.sort();
-    let closure_hash = canonical_hash(&record("eval-cache-schema-compat-closure", vec![refs_sequence(&dependencies)]))?;
-    Ok(KeyInput {
-        operation: "schema-compat".to_string(),
-        version: "v1".to_string(),
-        input_ref: canonical_hash(&record("eval-cache-schema-compat-input", vec![
-            string(input.expected_identity_ref),
-            string(input.actual_identity_ref),
-            optional_ref_value(input.alias_ref),
-            optional_ref_value(input.migration_ref),
-        ]))?,
-        dependency_closure_hash: closure_hash,
-        dependency_refs: dependencies.clone(),
-        schema_refs: dependencies,
-        handler_profile_ref: None,
-        policy_refs: input.policy_refs.to_vec(),
-        capability_refs: Vec::new(),
-        revocation_refs: Vec::new(),
-        tool_ref: input.tool_ref.to_string(),
-        tool_version: input.tool_version.to_string(),
-        assumption_refs: Vec::new(),
-        compatibility_refs: [input.alias_ref, input.migration_ref].into_iter().flatten().map(str::to_string).collect(),
-        ..KeyInput::default()
-    })
 }

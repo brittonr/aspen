@@ -78,6 +78,8 @@ pub(super) fn read_regular_file_bounded(spec: &BoundedReadSpec<'_>) -> crate::fa
         crate::failures::Failure::invalid_harness(format!("read persistent blob {blob_ref}: {error}"))
     })?;
     validate_read_len(bytes.len(), on_disk_len, spec)?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(u64::try_from(bytes.len()).is_ok_and(|len| len == on_disk_len));
     Ok(bytes)
 }
 
@@ -121,5 +123,7 @@ fn validate_read_len(read_len: usize, on_disk_len: u64, spec: &BoundedReadSpec<'
             "persistent blob {blob_ref} length mismatch: read {actual_len}, expected {exp}"
         )));
     }
+    debug_assert!(actual_len <= max_u64);
+    debug_assert_eq!(actual_len, on_disk_len);
     Ok(())
 }

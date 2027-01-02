@@ -202,5 +202,7 @@ fn write_reveal_case(dir: &std::path::Path, spec: RevealCaseSpec<'_>) -> CliResu
     })?;
     let reveal_path = dir.join(name);
     std::fs::write(&reveal_path, molten::codec::to_text(&reveal)?)?;
+    debug_assert!(!secret_ref.is_empty());
+    debug_assert!(reveal_path.is_file());
     Ok(reveal_path)
 }

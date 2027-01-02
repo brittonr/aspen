@@ -92,7 +92,7 @@ pub fn remote_gc_clearance_live_workflow_value(
     let request_value = input.request_value.packed()?;
     let response_value = input.response_value.packed()?;
     let import_value = input.import_value.packed()?;
-    super::bridge::io_result(molten_retention_core::peer::relay::remote_gc_clearance_live_workflow_value(
+    let value = super::bridge::io_result(molten_retention_core::peer::relay::remote_gc_clearance_live_workflow_value(
         &molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflowValueInput {
             request_value: &request_value,
             response_value: &response_value,
@@ -107,5 +107,8 @@ pub fn remote_gc_clearance_live_workflow_value(
             response_ingress_ref: input.response_ingress_ref,
             transport_diagnostics: input.transport_diagnostics,
         },
-    ))
+    ))?;
+    debug_assert!(!input.request_control_ref.is_empty());
+    debug_assert!(!input.response_control_ref.is_empty());
+    Ok(value)
 }

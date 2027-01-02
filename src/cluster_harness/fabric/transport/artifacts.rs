@@ -30,6 +30,8 @@ pub(super) fn wait_for_handoff(
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout)?;
     loop {
         if handoff_path.is_file() {
+            debug_assert!(!timeout.is_zero());
+            debug_assert!(!child.finished);
             return Ok(());
         }
         if let Some(status) = child.try_wait()? {
@@ -162,67 +164,60 @@ pub(super) const PARTICIPANT_CHECKS: [&str; 4] = [
 ];
 
 pub(super) fn participant_artifact(input: ParticipantInput<'_>) -> crate::failures::Result<ParticipantArtifact> {
-    let ParticipantInput {
-        role,
-        invocation_ref,
-        frame,
-        endpoint_cleanup_ref,
-        drain_reason,
-        profile,
-        protocol,
-        handoff_ref,
-    } = input;
-    for reference in [invocation_ref, endpoint_cleanup_ref, handoff_ref] {
+    for reference in [input.invocation_ref, input.endpoint_cleanup_ref, input.handoff_ref] {
         crate::codec::validate_content_ref(reference)?;
     }
+    let drain_reason = input.drain_reason.map_or(NOT_APPLICABLE, ListenerDrainReason::as_str);
     let value = crate::codec::record("fabric-transport-participant-terminal-v1", vec![
         crate::codec::string(PARTICIPANT_SCHEMA),
         crate::codec::string(PASS_DECISION),
-        crate::codec::string(role.as_str()),
-        crate::codec::string(invocation_ref),
-        crate::codec::string(&frame.descriptor_ref),
-        crate::codec::string(handoff_ref),
-        crate::codec::string(&profile.profile_id),
-        crate::codec::string(&protocol.protocol_id),
-        crate::codec::string(&protocol.alpn),
-        crate::codec::string(&protocol.service_id),
-        crate::codec::u64_value(protocol.generation),
-        crate::codec::string(&frame.request_ref),
-        crate::codec::string(&frame.payload_ref),
-        crate::codec::string(&frame.acknowledgement_ref),
-        crate::codec::string(&frame.remote_transport_identity_ref),
-        crate::codec::u64_value(frame.payload_bytes),
-        crate::codec::string(frame.delivery.as_str()),
-        crate::codec::string(frame.retry.as_str()),
-        crate::codec::u64_value(frame.automatic_retry_count),
-        crate::codec::string(&frame.cleanup_evidence_ref),
-        crate::codec::string(endpoint_cleanup_ref),
-        crate::codec::string(drain_reason.map_or(NOT_APPLICABLE, ListenerDrainReason::as_str)),
-        strings_value(profile.non_claims.iter().map(|claim| claim.as_str())),
+        crate::codec::string(input.role.as_str()),
+        crate::codec::string(input.invocation_ref),
+        crate::codec::string(&input.frame.descriptor_ref),
+        crate::codec::string(input.handoff_ref),
+        crate::codec::string(&input.profile.profile_id),
+        crate::codec::string(&input.protocol.protocol_id),
+        crate::codec::string(&input.protocol.alpn),
+        crate::codec::string(&input.protocol.service_id),
+        crate::codec::u64_value(input.protocol.generation),
+        crate::codec::string(&input.frame.request_ref),
+        crate::codec::string(&input.frame.payload_ref),
+        crate::codec::string(&input.frame.acknowledgement_ref),
+        crate::codec::string(&input.frame.remote_transport_identity_ref),
+        crate::codec::u64_value(input.frame.payload_bytes),
+        crate::codec::string(input.frame.delivery.as_str()),
+        crate::codec::string(input.frame.retry.as_str()),
+        crate::codec::u64_value(input.frame.automatic_retry_count),
+        crate::codec::string(&input.frame.cleanup_evidence_ref),
+        crate::codec::string(input.endpoint_cleanup_ref),
+        crate::codec::string(drain_reason),
+        strings_value(input.profile.non_claims.iter().map(|claim| claim.as_str())),
         checks(&PARTICIPANT_CHECKS),
     ]);
     let artifact_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert!(!input.frame.descriptor_ref.is_empty());
     Ok(ParticipantArtifact {
-        role,
-        invocation_ref: invocation_ref.to_string(),
-        descriptor_ref: frame.descriptor_ref.clone(),
-        handoff_ref: handoff_ref.to_string(),
-        profile_id: profile.profile_id.clone(),
-        protocol_id: protocol.protocol_id.clone(),
-        alpn: protocol.alpn.clone(),
-        service_id: protocol.service_id.clone(),
-        generation: protocol.generation,
-        request_ref: frame.request_ref.clone(),
-        payload_ref: frame.payload_ref.clone(),
-        acknowledgement_ref: frame.acknowledgement_ref.clone(),
-        remote_transport_identity_ref: frame.remote_transport_identity_ref.clone(),
-        payload_bytes: frame.payload_bytes,
-        delivery: frame.delivery,
-        retry: frame.retry,
-        automatic_retry_count: frame.automatic_retry_count,
-        session_cleanup_ref: frame.cleanup_evidence_ref.clone(),
-        endpoint_cleanup_ref: endpoint_cleanup_ref.to_string(),
-        drain_reason: drain_reason.map_or(NOT_APPLICABLE, ListenerDrainReason::as_str).to_string(),
+        role: input.role,
+        invocation_ref: input.invocation_ref.to_string(),
+        descriptor_ref: input.frame.descriptor_ref.clone(),
+        handoff_ref: input.handoff_ref.to_string(),
+        profile_id: input.profile.profile_id.clone(),
+        protocol_id: input.protocol.protocol_id.clone(),
+        alpn: input.protocol.alpn.clone(),
+        service_id: input.protocol.service_id.clone(),
+        generation: input.protocol.generation,
+        request_ref: input.frame.request_ref.clone(),
+        payload_ref: input.frame.payload_ref.clone(),
+        acknowledgement_ref: input.frame.acknowledgement_ref.clone(),
+        remote_transport_identity_ref: input.frame.remote_transport_identity_ref.clone(),
+        payload_bytes: input.frame.payload_bytes,
+        delivery: input.frame.delivery,
+        retry: input.frame.retry,
+        automatic_retry_count: input.frame.automatic_retry_count,
+        session_cleanup_ref: input.frame.cleanup_evidence_ref.clone(),
+        endpoint_cleanup_ref: input.endpoint_cleanup_ref.to_string(),
+        drain_reason: drain_reason.to_string(),
         value,
         artifact_ref,
     })
@@ -243,6 +238,8 @@ pub(super) fn start_artifact(
         checks(&["parent-observed-start", "raw-process-id-excluded"]),
     ]);
     let artifact_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert!(!command_profile_ref.is_empty());
     Ok(StartArtifact {
         role,
         invocation_ref: invocation_ref.to_string(),
@@ -282,6 +279,8 @@ pub(super) fn cleanup_artifact(
         ]),
     ]);
     let artifact_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert_ne!(listener.role, client.role);
     Ok(CleanupArtifact {
         listener_terminal_ref: listener.artifact_ref.clone(),
         client_terminal_ref: client.artifact_ref.clone(),

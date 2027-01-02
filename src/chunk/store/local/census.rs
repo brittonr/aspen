@@ -54,6 +54,8 @@ pub fn evaluate_chunk_availability(
     diagnostics.sort();
     diagnostics.dedup();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(diagnostics.len() <= CHUNK_AVAILABILITY_DIAGNOSTIC_CAPACITY);
+    debug_assert!((decision == "pass") == diagnostics.is_empty());
     crate::blocks::ChunkAvailabilityDecision {
         decision: decision.to_string(),
         diagnostics,

@@ -13,6 +13,28 @@ fn effect_ref(label: &str) -> crate::failures::Result<String> {
     Ok(super::super::test_ref(label))
 }
 
+pub(super) fn identity(
+    plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
+) -> crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
+    crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
+        service_id: plan.service_id.clone(),
+        service_generation: plan.state.profile.service_generation,
+        group_binding_ref: plan.state.profile.group_binding_ref.clone(),
+        application_manifest_ref: plan.application_manifest_ref.clone(),
+        protocol_ref: plan.state.profile.protocol_ref.clone(),
+        durable_log_ref: plan.state.profile.durable_log_ref.clone(),
+        snapshot_store_ref: plan.state.profile.snapshot_store_ref.clone(),
+        timer_profile_ref: plan.state.profile.timer_profile_ref.clone(),
+        entropy_profile_ref: plan.state.profile.entropy_profile_ref.clone(),
+        membership_ref: plan.state.membership.membership_ref.clone(),
+        placement_ref: plan.state.profile.placement_ref.clone(),
+        fencing_ref: plan.state.profile.fencing_ref.clone(),
+        supervision_ref: plan.state.profile.supervision_ref.clone(),
+        resource_profile_ref: plan.state.profile.resource_profile_ref.clone(),
+        fabric_binding_refs: plan.port_binding_refs.clone(),
+    }
+}
+
 /// The durability, time, application, and control ports: every effect succeeds with a fixed ref.
 pub(in super::super) struct Quiet;
 

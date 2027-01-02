@@ -43,6 +43,8 @@ pub(crate) fn declaration() -> serde_json::Value {
             })
         })
         .collect::<Vec<_>>();
+    debug_assert_eq!(hosts.len(), ADDRESSES.len());
+    debug_assert!(!ENVIRONMENT.is_empty());
     serde_json::json!({
         "schema": super::super::DECLARATION_SCHEMA,
         "environment": ENVIRONMENT,

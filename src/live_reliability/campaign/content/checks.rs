@@ -107,6 +107,8 @@ pub(in super::super) fn check(
     if !super::super::classes::admissible(&input.class).contains(&kind) {
         return Err(Issue::RunKind);
     }
+    debug_assert_eq!(summary.classification, BOUNDED_LIVE_VALID);
+    debug_assert!(super::super::classes::admissible(&input.class).contains(&kind));
     Ok(kind)
 }
 

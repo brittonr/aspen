@@ -54,7 +54,8 @@ impl<'a, 'r> Listed<'a, 'r> {
             .map(|(path, digest)| (*path, *digest))
             .collect();
         let (run_id, read, remaining) = (self.run_id, &mut self.read, &mut self.remaining);
-        wanted
+        let expected_count = wanted.len();
+        let loaded: Retained = wanted
             .into_iter()
             .map(|(path, digest)| {
                 let bytes = read(&format!("{run_id}/{path}"))?;
@@ -64,7 +65,10 @@ impl<'a, 'r> Listed<'a, 'r> {
                 *remaining = remaining.checked_sub(bytes.len() as u64).ok_or(Issue::JudgedBytes)?;
                 Ok((path.to_owned(), bytes))
             })
-            .collect()
+            .collect::<Result<_, _>>()?;
+        debug_assert_eq!(loaded.len(), expected_count);
+        debug_assert!(!run_id.is_empty());
+        Ok(loaded)
     }
 
     /// The one listed file `name`, or `None` when the run does not list it.

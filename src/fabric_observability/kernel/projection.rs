@@ -29,9 +29,12 @@ pub fn canonical_ebpf_window(
         canonical.sample_ref = seed.artifact_ref;
         samples.push(metric_sample(profile, &descriptor.descriptor, &canonical, now)?);
     }
+    let health = health_input(profile, &projection.health, now)?;
+    debug_assert_eq!(samples.len(), projection.samples.len());
+    debug_assert!(!health.artifact_ref.is_empty());
     Ok(EbpfArtifacts {
         samples,
-        health: health_input(profile, &projection.health, now)?,
+        health,
         complete: projection.complete,
     })
 }

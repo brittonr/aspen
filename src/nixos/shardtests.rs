@@ -43,6 +43,8 @@ pub(super) fn observed_node(node: &str) -> ObservedNode {
     })
     .expect("control loop");
     let identity_ref = canonical_hash(&init.identity_receipt_value).expect("identity ref");
+    debug_assert!(!node.is_empty());
+    debug_assert!(!identity_ref.is_empty());
     let evidence = observed_evidence(node, Some(&identity_ref), &[
         &run.startup_value,
         &status.health_value,
@@ -181,6 +183,8 @@ pub(super) fn observed_shard_case() -> ShardCase {
     let children = vec![nodes[0].loop_receipt.clone()];
     let child_refs = vec![canonical_hash(&children[0]).expect("child ref")];
     let test_run = shard_test_run(&topology, &node_evidence, &child_refs, "pass");
+    debug_assert_eq!(nodes.len(), SHARD_NODES.len());
+    debug_assert_eq!(node_evidence.len(), nodes.len());
     ShardCase {
         nodes,
         topology,

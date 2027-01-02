@@ -40,6 +40,8 @@ fn fixture() -> (iroh::SecretKey, iroh::SecretKey, super::SignedPolicy, super::S
         signature: super::canonical::sign("operator-grant", &grant, &operator).unwrap(),
         grant,
     };
+    debug_assert!(!policy.signature.is_empty());
+    debug_assert!(!grant.signature.is_empty());
     (operator, probe, policy, grant)
 }
 

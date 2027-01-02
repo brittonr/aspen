@@ -38,6 +38,8 @@ pub(super) fn build(
         )
     })?;
     let bounds = bounds(&profile.resources)?;
+    debug_assert!(bounds.max_memory_pages > 0);
+    debug_assert!(bounds.max_memories > 0);
     hardened_wasmtime_shell::BoundedRuntime::build(&policy, bounds, hardened_wasmtime_runtime::Strategy::Cranelift)
         .map_err(|error| {
             super::super::super::model::Denial::classified(
@@ -66,6 +68,8 @@ fn bounds(
     let max_total_memory_pages = max_memory_pages
         .checked_mul(resources.max_memories)
         .ok_or_else(|| resource_denial("shared aggregate memory bound overflowed"))?;
+    debug_assert!(max_memory_pages > 0);
+    debug_assert!(max_total_memory_pages >= max_memory_pages);
     Ok(hardened_wasmtime_runtime::resource::admission::RuntimeBounds {
         fuel: resources.fuel,
         max_stack_bytes: resources.max_stack_bytes,

@@ -22,7 +22,9 @@ fn text_marker(value: &IoValue) -> bool {
 fn value_order_children(value: &IoValue) -> Vec<IoValue> {
     if value.is_record() {
         let fields = value.iter().map(IoValue::from);
-        return std::iter::once(IoValue::from(value.label())).chain(fields).collect();
+        let children: Vec<IoValue> = std::iter::once(IoValue::from(value.label())).chain(fields).collect();
+        debug_assert!(!children.is_empty());
+        return children;
     }
     if value.is_sequence() {
         return value.iter().map(IoValue::from).collect();
@@ -36,7 +38,10 @@ fn value_order_children(value: &IoValue) -> Vec<IoValue> {
         let mut entries =
             value.entries().map(|(key, item)| (IoValue::from(key), IoValue::from(item))).collect::<Vec<_>>();
         entries.sort_by(|left, right| left.0.cmp(&right.0));
-        return entries.into_iter().flat_map(|(key, item)| [key, item]).collect();
+        let entry_count = entries.len();
+        let children: Vec<IoValue> = entries.into_iter().flat_map(|(key, item)| [key, item]).collect();
+        debug_assert_eq!(children.len(), entry_count.saturating_mul(2));
+        return children;
     }
     value.as_embedded().map(|inner| inner.into_owned()).into_iter().collect()
 }

@@ -98,6 +98,8 @@ impl BasaltBlobGate {
                 ));
             }
         }
+        debug_assert_eq!(issuer.as_str(), input.trusted_issuer_did);
+        debug_assert!(!input.trusted_issuer_did.is_empty());
         Ok(Self {
             policy,
             trusted_issuer_did: input.trusted_issuer_did,
@@ -140,6 +142,8 @@ impl BasaltBlobGate {
         }
         let resource = format!("{BLOB_PROVIDER_RESOURCE_PREFIX}{blob_ref}");
         let verified_cap = self.verify_ucan_grant(grant, &resource)?;
+        debug_assert!(resource.starts_with(BLOB_PROVIDER_RESOURCE_PREFIX));
+        debug_assert_eq!(verified_cap.ability, BLOB_PROVIDER_ABILITY);
         let enforcement = basalt::EnforcementRequest::new(BLOB_PROVIDER_CONTRACT, &resource, BLOB_PROVIDER_ABILITY)
             .with_capabilities(vec![basalt::CapabilityGrant::new(
                 verified_cap.resource,
@@ -196,6 +200,8 @@ impl BasaltBlobGate {
         if token.issuer().as_str() != self.trusted_issuer_did || token.audience().as_str() != grant.holder_did {
             return Err(iroh_blobs::provider::events::AbortReason::Permission);
         }
+        debug_assert_eq!(token.issuer().as_str(), self.trusted_issuer_did);
+        debug_assert_eq!(token.audience().as_str(), grant.holder_did);
         match token.authorize_with_policies(resource, BLOB_PROVIDER_ABILITY, &basalt::ucan::token::DenyUnknownCaveats) {
             basalt::ucan::AuthorizationDecision::Allowed { matched_capability } => Ok(matched_capability),
             basalt::ucan::AuthorizationDecision::Denied { .. } => {

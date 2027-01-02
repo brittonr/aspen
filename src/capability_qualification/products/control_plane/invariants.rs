@@ -49,6 +49,8 @@ pub(super) fn check_fresh(
         "durable-log-written-by-every-process",
         fresh.replicas.iter().all(|replica| replica.durable_record_count > 0),
     );
+    debug_assert_eq!(reported.len(), fresh.replicas.len());
+    debug_assert!(!quorum.members.is_empty());
     Ok(quorum)
 }
 
@@ -83,6 +85,8 @@ pub(super) fn check_recovered_processes(
                 .is_some_and(|recovery| crate::codec::validate_content_ref(&recovery.recovery_ref).is_ok())
         }),
     );
+    debug_assert!(reported.len() <= recovered.terminal.len());
+    debug_assert_eq!(fresh.replicas.len(), recovered.terminal.len());
 }
 
 pub(super) fn check_reelection(

@@ -66,6 +66,8 @@ fn run_captured_nickel(input: &CapturedNickelJobInput<'_>, source: Vec<u8>, vers
             input.source_name, output.disposition
         )));
     }
+    debug_assert_eq!(output.disposition, bounded_exec::Disposition::Succeeded);
+    debug_assert!(input.workspace.is_absolute());
     Ok(output.stdout.bytes)
 }
 
@@ -126,6 +128,8 @@ pub fn lower_captured_nickel_job(input: CapturedNickelJobInput<'_>) -> Result<Lo
     if evaluator_ref != job_evaluator_identity(input.nickel)? || limiter_ref != job_evaluator_identity(input.prlimit)? {
         return Err(Failure::invalid_harness("captured evaluator/limiter changed during export"));
     }
+    debug_assert_eq!(evaluator_ref, input.expected_evaluator_ref);
+    debug_assert_eq!(limiter_ref, input.expected_limiter_ref);
     let sources = super::lowered::LoweringSources {
         export: &export_text,
         source: &source,

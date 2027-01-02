@@ -19,6 +19,8 @@ pub(super) fn rkyv_manifest_input(label: &str) -> (RkyvDerivedArchiveManifestInp
         retention_class: RKYV_RETENTION_EPHEMERAL_CACHE.to_string(),
         identity_claim: RKYV_IDENTITY_DERIVED_SIDECAR.to_string(),
     };
+    debug_assert!(!source_ref.is_empty());
+    debug_assert_eq!(input.source_digests.len(), 1);
     (input, vec![source])
 }
 

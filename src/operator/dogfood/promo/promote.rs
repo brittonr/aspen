@@ -26,6 +26,8 @@ pub fn verify_release_evidence_bundle(
         )?;
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!bundle.bundle_ref.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
     let value = crate::codec::record("release-evidence-bundle-verify-receipt-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_VERIFY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
@@ -87,6 +89,8 @@ pub fn parse_release_evidence_bundle_verify_receipt(value: &IoValue) -> Result<R
     require_check(&checks, "signed-receipts-evidence-only", ctx)?;
     require_check(&checks, "release-evidence-only", ctx)?;
     require_check(&checks, "no-text-oracle", ctx)?;
+    debug_assert!(checks.len() >= 8);
+    debug_assert!(!checks.is_empty());
     Ok(ReleaseEvidenceBundleVerifyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -130,6 +134,8 @@ pub fn release_promotion_gate_receipt_value(
     let bundle_verify = parse_release_evidence_bundle_verify_receipt(input.bundle_verify_value)?;
     let facts = promotion_facts(input, &bundle_verify)?;
     let decision = if facts.diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!bundle_verify.receipt_ref.is_empty());
+    debug_assert!(!facts.source_ref.is_empty());
     let value = crate::codec::record("release-promotion-gate-receipt-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_PROMOTION_GATE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
@@ -210,6 +216,8 @@ pub(in super::super) fn promotion_facts(
         .iter()
         .map(|revocation| revocation.revocation_ref.clone())
         .collect::<Vec<_>>();
+    debug_assert_eq!(key_revocation_refs.len(), input.signed_key_revocations.len());
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
     Ok(PromotionFacts {
         output_path_ref,
         source_ref,
@@ -254,6 +262,8 @@ pub(in super::super) fn promotion_diagnostics(
             "release promotion diagnostics",
         )?;
     }
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
+    debug_assert!(!output_path_ref.is_empty());
     Ok(diagnostics)
 }
 

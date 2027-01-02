@@ -71,6 +71,7 @@ pub(super) fn rotate_seed_key(ledger: &std::path::Path) -> CliResult<()> {
         .args(["--new-key-id", "rotate-key-2", "--new-key", "rotate-key-2"])
         .output()?;
     assert_success(&rotate_success, "receipts key rotate");
+    assert!(!rotate_key_ref.is_empty());
     assert!(stdout(&rotate_success).contains("new-key-id=rotate-key-2"));
     Ok(())
 }
@@ -111,6 +112,8 @@ pub(super) fn member_files(dir: &std::path::Path, base: &BaseOutputs, keys: &Key
         assert_success(&signed, "receipts sign release member");
     }
     verify_member_file(base, keys, &members.report)?;
+    debug_assert!(members.report.is_file());
+    debug_assert!(members.gate.is_file());
     Ok(members)
 }
 

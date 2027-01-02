@@ -25,6 +25,8 @@ pub(super) fn run(cohort: &crate::producer::Cohort) -> crate::producer::Result<p
         return Err("source-admitted reopen changed the unconfigured native bridge state".into());
     }
     let ready = readiness(cohort, &session)?;
+    debug_assert_eq!(bridge, reopened_bridge);
+    debug_assert_eq!(ready.len(), session.nodes.len());
     Ok(molten::codec::record("collaboration-native-unconfigured-observation-v1", vec![
         molten::codec::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
         molten::codec::sequence(ready),
@@ -87,6 +89,8 @@ fn prepare(
         claim_ref,
         native_status,
     };
+    debug_assert_eq!(session.work.actor, 0);
+    debug_assert_ne!(metadata_actor, 0);
     Ok((session, metadata_actor, started_absence))
 }
 
@@ -212,6 +216,8 @@ fn require_request(
     if crate::driver::operations::wire::text(&last[0])? != session.intent.prepared.request.reference.as_str() {
         return Err("actual Request callback did not consume the intended staged request".into());
     }
+    debug_assert_eq!(sequence, native.callback_sequence);
+    debug_assert!(bridge.is_record());
     Ok(bridge)
 }
 

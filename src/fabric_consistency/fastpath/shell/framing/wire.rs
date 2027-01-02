@@ -93,24 +93,21 @@ fn message_value(message: &FastPathMessage) -> crate::failures::Result<preserves
 
 fn message_of(value: &Value) -> crate::failures::Result<FastPathMessage> {
     use preserves::ValueImpl;
-    if let Some(fields) = value.collect_simple_record("accept", Some(ACCEPT_ARITY)) {
+    let message = if let Some(fields) = value.collect_simple_record("accept", Some(ACCEPT_ARITY)) {
         let fields: Vec<Value> = fields.iter().collect();
-        return Ok(FastPathMessage::Accept {
+        FastPathMessage::Accept {
             operation: Box::new(super::codec::operation_of(&fields[0])?),
             command: super::codec::command_of(&fields[1])?,
-        });
-    }
-    if let Some(fields) = value.collect_simple_record("acknowledge", Some(ACKNOWLEDGE_ARITY)) {
+        }
+    } else if let Some(fields) = value.collect_simple_record("acknowledge", Some(ACKNOWLEDGE_ARITY)) {
         let fields: Vec<Value> = fields.iter().collect();
-        return ack_of(&fields);
-    }
-    if value.collect_simple_record("request-reports", Some(0)).is_some() {
-        return Ok(FastPathMessage::RequestReports);
-    }
-    if let Some(fields) = value.collect_simple_record("report", Some(REPORT_ARITY)) {
+        ack_of(&fields)?
+    } else if value.collect_simple_record("request-reports", Some(0)).is_some() {
+        FastPathMessage::RequestReports
+    } else if let Some(fields) = value.collect_simple_record("report", Some(REPORT_ARITY)) {
         let fields: Vec<Value> = fields.iter().collect();
         let commands = super::codec::items_of(&fields[3], "reported commands")?;
-        return Ok(FastPathMessage::Report {
+        FastPathMessage::Report {
             report: Report {
                 replica_id: super::codec::string_of(&fields[0], "reporting replica")?,
                 base_view: super::codec::count_of(&fields[1], "report base view")?,
@@ -121,15 +118,18 @@ fn message_of(value: &Value) -> crate::failures::Result<FastPathMessage> {
                 .iter()
                 .map(super::codec::command_of)
                 .collect::<crate::failures::Result<_>>()?,
-        });
-    }
-    if let Some(fields) = value.collect_simple_record("install", Some(INSTALL_ARITY)) {
+        }
+    } else if let Some(fields) = value.collect_simple_record("install", Some(INSTALL_ARITY)) {
         let fields: Vec<Value> = fields.iter().collect();
-        return Ok(FastPathMessage::Install {
+        FastPathMessage::Install {
             view: super::codec::count_of(&fields[0], "installed view")?,
-        });
-    }
-    Err(crate::failures::Failure::invalid_harness("unsupported canonical fast-path message"))
+        }
+    } else {
+        return Err(crate::failures::Failure::invalid_harness("unsupported canonical fast-path message"));
+    };
+    debug_assert!(value.is_record());
+    debug_assert!(ACCEPT_ARITY > 0);
+    Ok(message)
 }
 
 /// The canonical bytes of a frame.

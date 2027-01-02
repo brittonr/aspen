@@ -53,6 +53,8 @@ pub(in super::super) async fn recover(
     let Some((membership_ref, generation)) = observed else {
         return super::super::super::protocol::uncertain(request, "no-stable-membership-observations".into());
     };
+    debug_assert!(required > 0);
+    debug_assert!(!membership_ref.is_empty());
     super::super::super::protocol::response(
         request,
         super::super::super::protocol::Outcome::Ok,

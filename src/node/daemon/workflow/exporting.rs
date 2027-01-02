@@ -43,6 +43,8 @@ pub fn export_control_live_workflow_bundle(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleExport {
         bundle,
         receipt_ref,
@@ -82,6 +84,8 @@ pub(in super::super) fn live_workflow_bundle_binding_diagnostics(
     if !authority.revocation_refs.is_empty() {
         diagnostics.push("node control live workflow bundle authority grant has revocation refs".to_string());
     }
+    debug_assert!(!ticket.ticket_ref.is_empty());
+    debug_assert!(admission.decision == "pass" || !diagnostics.is_empty());
     diagnostics
 }
 

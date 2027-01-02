@@ -124,6 +124,8 @@ impl Application {
         preview_mutation(&self.state, &self.reference, request, &decisions).map_err(denied)?;
         let value = super::super::codec::command::proposal_value(request, &decisions);
         let command_ref = self.store.stage(&value)?;
+        debug_assert_eq!(decisions.len(), policies.len());
+        debug_assert!(!command_ref.is_empty());
         let bytes = crate::codec::canonical_bytes(&value)?;
         self.values
             .publish(
@@ -195,6 +197,8 @@ impl Application {
             )?);
         }
         decisions.sort_by(|left, right| (&left.subject, &left.policy).cmp(&(&right.subject, &right.policy)));
+        debug_assert_eq!(subjects.len(), credentials.len());
+        debug_assert_eq!(decisions.len(), credentials.len().saturating_mul(policies.len()));
         admit_audience(&self.state, &self.reference, request, &decisions).map_err(denied)
     }
 

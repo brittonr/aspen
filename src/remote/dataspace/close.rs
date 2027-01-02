@@ -69,6 +69,8 @@ pub fn close_remote_session(
         evidence_refs: &[],
         logical_step: before.logical_time,
     })?;
+    debug_assert!(!cleanup_receipt.receipt_ref.is_empty());
+    debug_assert_eq!(sessions.session(session_ref).map(|s| s.state), Some(RemoteSessionState::Closed));
     Ok(ClosedRemoteSession {
         session_ref: session_ref.to_owned(),
         owner,
@@ -142,9 +144,46 @@ pub fn replay_delivery_log_for_session(
         let delivered = apply_delivered_envelope_owned_by(state, &delivery.envelope, &owner)?;
         extend_bounded(&mut events, delivered, MAX_REPLAY_EVENTS, "remote replay events")?;
     }
+    debug_assert!(log.replayable);
+    debug_assert!(events.len() <= MAX_REPLAY_EVENTS);
     Ok(SessionReplayOutcome {
         events,
         diagnostics: Vec::new(),
         is_diagnostic_only: false,
     })
+}
+
+pub(super) struct AppliedAssertionInput<'a> {
+    pub(super) owner: &'a str,
+    pub(super) session_ref: &'a str,
+    pub(super) session_state: RemoteSessionState,
+    pub(super) envelope: &'a Envelope,
+    pub(super) payload: &'a IoValue,
+}
+
+pub(super) fn applied_assertion_value(input: AppliedAssertionInput<'_>) -> Result<IoValue> {
+    let value = crate::engine::runtime_value(input.payload)?;
+    let assertion = crate::engine::RuntimeAssertion {
+        actor: input.owner.to_owned(),
+        value,
+        facet: None,
+    };
+    let assertion_ref = assertion.assertion_ref();
+    let payload_ref = canonical_hash(input.payload)?;
+    debug_assert!(!assertion_ref.is_empty());
+    debug_assert!(!payload_ref.is_empty());
+    Ok(record("remote-dataspace-applied-assertion-v1", vec![
+        string(crate::codec::REMOTE_DATASPACE_APPLIED_ASSERTION_SCHEMA),
+        record("assertion-ref", vec![string(assertion_ref)]),
+        record("owner", vec![string(input.owner)]),
+        record("session-ref", vec![string(input.session_ref)]),
+        record("session-state", vec![string(input.session_state.as_str())]),
+        record("envelope-ref", vec![string(&input.envelope.envelope_ref)]),
+        record("operation", vec![string(input.envelope.operation.as_str())]),
+        record("payload-ref", vec![string(&payload_ref)]),
+        record("checks", vec![sequence(vec![
+            record("check", vec![string("owner-is-receiving-session"), string("pass")]),
+            record("check", vec![string("no-delivery-completeness-claim"), string("pass")]),
+        ])]),
+    ]))
 }

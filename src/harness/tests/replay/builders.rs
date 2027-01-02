@@ -14,6 +14,8 @@ pub(in super::super) fn single_assert_wasm_suite(spec: WasmSuiteSpec<'_>) -> pre
         module_hex,
         allowed,
     } = spec;
+    debug_assert!(!name.is_empty());
+    debug_assert!(!module_hex.is_empty());
     parse_text(&format!(
         r#"<harness-suite-v1 "molten.harness.suite.v1" "{name}" 5
           <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>

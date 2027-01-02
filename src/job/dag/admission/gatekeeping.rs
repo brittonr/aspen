@@ -72,6 +72,8 @@ fn admission_plan_with_gate(
     let readiness = super::super::gating::readiness::scan_target(target_registry, &request, &mut diagnostics)?;
     let has_resource_profile =
         super::super::gating::vetting::resource_profile_admits(&request, &readiness.stage_order, &mut diagnostics)?;
+    debug_assert!(!request.job_ref.is_empty());
+    debug_assert!(has_capability_authority || !request.capability_refs.is_empty() || !diagnostics.is_empty());
     finish_plan(PlanOutcomeInput {
         request,
         readiness,
@@ -112,6 +114,8 @@ fn finish_plan(input: PlanOutcomeInput) -> super::super::Result<JobAdmissionPlan
         },
     ))?;
     let plan_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert!(matches!(decision, "pass" | "deny"));
     let receipt_value = admission_receipt_value(ReceiptInput {
         operation: "admit-plan",
         decision,
@@ -183,6 +187,8 @@ fn plan_checks(input: &PlanOutcomeInput) -> Checks {
             super::super::bridge::fields::status(input.has_source_gate_evidence),
         ));
     }
+    debug_assert!(checks.len() >= 9);
+    debug_assert_eq!(checks.len(), if input.is_unqualified_fixture_gate { 10 } else { 9 });
     checks
 }
 
@@ -234,6 +240,8 @@ fn loopback_checks(plan: &JobAdmissionPlan) -> Checks {
     if plan.is_unqualified_fixture_gate {
         checks.push(("unqualified-fixture-source-gate", super::super::bridge::fields::status(is_pass)));
     }
+    debug_assert!(checks.len() >= 10);
+    debug_assert_eq!(checks.len(), if plan.is_unqualified_fixture_gate { 11 } else { 10 });
     checks
 }
 
@@ -253,6 +261,8 @@ fn loopback_receipt_for(plan: JobAdmissionPlan) -> super::super::Result<JobAdmis
         checks: &checks,
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(JobAdmissionLoopback {
         receipt_ref,
         plan,

@@ -1,17 +1,13 @@
 pub(in super::super) fn steel_review_receipt_value(
     config: &super::super::model::SteelExecutorConfig,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
     Ok(crate::codec::record("steel-review-receipt-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_STEEL_REVIEW_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
         crate::codec::record("source-ref", vec![crate::codec::string(steel_source_ref(config)?)]),
         crate::codec::record("callable", vec![crate::codec::string(&config.callable)]),
         crate::codec::record("allowed-hostcalls", vec![crate::codec::sequence(
-            allowed_hostcalls
-                .iter()
-                .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
-                .collect::<Vec<_>>(),
+            config.allowed_hostcalls.iter().map(|hostcall| crate::codec::string(hostcall.as_str())).collect(),
         )]),
         super::super::trace::calls::hostcall_checks_value(&[
             "source-ref-binding",
@@ -25,7 +21,6 @@ pub(in super::super) fn steel_review_receipt_value(
 pub(in super::super) fn adapter_preflight_receipt_value(
     config: &super::super::model::AdapterExecutorConfig,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
     Ok(crate::codec::record("adapter-preflight-receipt-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_ADAPTER_PREFLIGHT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -34,10 +29,7 @@ pub(in super::super) fn adapter_preflight_receipt_value(
             &crate::codec::string(&config.abi),
         )?)]),
         crate::codec::record("allowed-hostcalls", vec![crate::codec::sequence(
-            allowed_hostcalls
-                .iter()
-                .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
-                .collect::<Vec<_>>(),
+            config.allowed_hostcalls.iter().map(|hostcall| crate::codec::string(hostcall.as_str())).collect(),
         )]),
         crate::codec::record("transcript", vec![crate::codec::string(&config.transcript)]),
         super::super::trace::calls::hostcall_checks_value(&[
@@ -52,7 +44,6 @@ pub(in super::super) fn adapter_preflight_receipt_value(
 pub(in super::super) fn remote_proxy_preflight_receipt_value(
     config: &super::super::model::RemoteProxyExecutorConfig,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
     Ok(crate::codec::record("remote-proxy-preflight-receipt-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_REMOTE_PROXY_PREFLIGHT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -64,10 +55,7 @@ pub(in super::super) fn remote_proxy_preflight_receipt_value(
             &crate::codec::string(&config.contract),
         )?)]),
         crate::codec::record("allowed-hostcalls", vec![crate::codec::sequence(
-            allowed_hostcalls
-                .iter()
-                .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
-                .collect::<Vec<_>>(),
+            config.allowed_hostcalls.iter().map(|hostcall| crate::codec::string(hostcall.as_str())).collect(),
         )]),
         crate::codec::record("transcript", vec![crate::codec::string(&config.transcript)]),
         super::super::trace::calls::hostcall_checks_value(&[
@@ -100,6 +88,8 @@ pub(in super::super) fn validate_steel_executor_config(
             )));
         }
     }
+    debug_assert!(!config.source.trim().is_empty());
+    debug_assert!(!config.callable.trim().is_empty());
     Ok(())
 }
 
@@ -152,6 +142,8 @@ pub(in super::super) fn validate_adapter_executor_config(
             "adapter executor transcript profile for actor {actor_id} must be deterministic-local or verified"
         )));
     }
+    debug_assert!(!config.manifest.trim().is_empty());
+    debug_assert!(!config.abi.trim().is_empty());
     Ok(())
 }
 
@@ -197,6 +189,8 @@ pub(in super::super) fn validate_remote_proxy_executor_config(
             "remote-proxy transcript profile for actor {actor_id} must be verified before deterministic gates"
         )));
     }
+    debug_assert!(config.endpoint.starts_with("iroh:"));
+    debug_assert_eq!(config.transcript, "verified");
     Ok(())
 }
 

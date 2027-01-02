@@ -111,6 +111,8 @@ fn execute_in<S: NodeState>(
     let mut effects = Vec::new();
     let output_values = stage_outputs(dag, node, inputs, state, &mut effects)?;
     let output_refs = super::super::runner::caching::refs_for_values(&output_values)?;
+    debug_assert_eq!(output_refs.len(), output_values.len());
+    debug_assert!(!node.id.is_empty());
     let operation = if node.kind == "materialize" {
         "materialize"
     } else {

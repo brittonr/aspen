@@ -131,6 +131,8 @@ fn apply_fault(
         | super::super::scheduler::choices::Action::Acknowledge(_)
         | super::super::scheduler::choices::Action::Flush(_) => {}
     }
+    debug_assert!(!world.nodes.is_empty());
+    debug_assert!(world.isolated.is_none_or(|node| node < world.nodes.len()));
     Ok(())
 }
 
@@ -161,6 +163,8 @@ fn cut_off_every_leader(world: &mut super::super::model::cluster::FastPathWorld)
         .collect();
     for leader in leaders {
         let window = molten_raft_core::transition::acknowledgement_window(&world.nodes[leader].raft.profile);
+        debug_assert!(leader < world.nodes.len());
+        debug_assert!(window > 0);
         for _ in 0..=window {
             if crate::fabric_consistency::raft::is_cut_off_leader(&world.nodes[leader].raft) {
                 break;
@@ -235,6 +239,8 @@ fn dispatch(
     if !world.nodes[to].is_up || world.nodes[to].is_draining {
         return Ok(());
     }
+    debug_assert!(to < world.nodes.len());
+    debug_assert!(world.nodes[to].is_up);
     match payload {
         super::super::model::wire::Payload::Raft(envelope) => {
             super::super::protocol::stepping::raft_event(world, to, molten_raft_core::model::ReplicaEvent::Message {

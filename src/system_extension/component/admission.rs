@@ -56,6 +56,8 @@ impl Installation {
                 "extension policy references are absent from current component admission",
             ));
         }
+        debug_assert!(verdict.is_admitted);
+        debug_assert_eq!(materialization.component_ref, manifest.implementation_ref);
         Ok(materialization)
     }
 
@@ -104,7 +106,9 @@ impl Installation {
             }
             borrowed_refs.push(reference);
         }
-        let port_binding_refs = borrowed_refs.into_iter().map(str::to_string).collect();
+        let port_binding_refs: Vec<String> = borrowed_refs.into_iter().map(str::to_string).collect();
+        debug_assert!(port_binding_refs.len() <= MAX_INSTALLED_BINDING_REFS);
+        debug_assert!(!self.instance_id.is_empty());
         Ok(crate::system_extension::CallbackContext {
             manifest_ref: self.admitted.manifest_ref().to_string(),
             executable_ref: manifest.implementation_ref.clone(),

@@ -40,6 +40,8 @@ pub(crate) const OCTET_WARNING_SUMMARY: &str = "--- octet summary ---\nStatus: w
 
 pub(crate) fn octet_noncritical_status(total: u64) -> CliResult<String> {
     let (config_hash, profile_hash) = current_octet_hashes()?;
+    debug_assert!(!config_hash.is_empty());
+    debug_assert!(!profile_hash.is_empty());
     Ok(format!(
         r#"{{
   "status": "warning-only",
@@ -113,6 +115,8 @@ pub(crate) fn current_octet_hashes() -> CliResult<(String, String)> {
         scope_args: &scope_args,
     })?;
     let profile_hash = b3_full_hash(&profile_payload);
+    debug_assert!(!config_hash.is_empty());
+    debug_assert!(!profile_hash.is_empty());
     Ok((config_hash, profile_hash))
 }
 

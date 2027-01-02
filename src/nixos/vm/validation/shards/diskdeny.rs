@@ -67,6 +67,8 @@ pub(in super::super) fn validate_observed_storage_denial(
         !pre.target_absent || !post.target_absent || pre.tree_ref != post.tree_ref,
         "vm-fault-observed-denial-protected-state-changed",
     )?;
+    debug_assert_eq!(scope.descriptors.values.len(), scope.descriptors.refs.len());
+    debug_assert!(!scope.receipt.descriptor_ref.is_empty());
     Ok(())
 }
 
@@ -89,30 +91,28 @@ fn check_denial_refs(
 }
 
 fn has_binding_mismatch(bundle: &DenialBundle<'_>) -> bool {
-    let (descriptor, topology, attempt, pre, post) =
-        (bundle.descriptor, bundle.topology, bundle.attempt, bundle.pre, bundle.post);
-    pre.phase != "pre"
-        || post.phase != "post"
-        || pre.target_node != descriptor.target_node
-        || post.target_node != descriptor.target_node
-        || !topology.nodes.contains(&descriptor.target_node)
-        || topology.package_ref != format!("store:{}", topology.package_path)
-        || pre.package_path != topology.package_path
-        || post.package_path != topology.package_path
-        || attempt.executable_path != format!("{}/bin/molten", topology.package_path)
-        || pre.executable_ref != post.executable_ref
-        || attempt.executable_ref != pre.executable_ref
-        || pre.startup_ref != post.startup_ref
-        || attempt.startup_ref != pre.startup_ref
-        || pre.config_ref != post.config_ref
-        || attempt.config_ref != pre.config_ref
-        || pre.binding_ref != post.binding_ref
-        || attempt.binding_ref != pre.binding_ref
-        || pre.state_root != post.state_root
-        || attempt.state_root != pre.state_root
-        || pre.target != "health-receipt.preserves"
-        || post.target != pre.target
-        || attempt.target != pre.target
+    bundle.pre.phase != "pre"
+        || bundle.post.phase != "post"
+        || bundle.pre.target_node != bundle.descriptor.target_node
+        || bundle.post.target_node != bundle.descriptor.target_node
+        || !bundle.topology.nodes.contains(&bundle.descriptor.target_node)
+        || bundle.topology.package_ref != format!("store:{}", bundle.topology.package_path)
+        || bundle.pre.package_path != bundle.topology.package_path
+        || bundle.post.package_path != bundle.topology.package_path
+        || bundle.attempt.executable_path != format!("{}/bin/molten", bundle.topology.package_path)
+        || bundle.pre.executable_ref != bundle.post.executable_ref
+        || bundle.attempt.executable_ref != bundle.pre.executable_ref
+        || bundle.pre.startup_ref != bundle.post.startup_ref
+        || bundle.attempt.startup_ref != bundle.pre.startup_ref
+        || bundle.pre.config_ref != bundle.post.config_ref
+        || bundle.attempt.config_ref != bundle.pre.config_ref
+        || bundle.pre.binding_ref != bundle.post.binding_ref
+        || bundle.attempt.binding_ref != bundle.pre.binding_ref
+        || bundle.pre.state_root != bundle.post.state_root
+        || bundle.attempt.state_root != bundle.pre.state_root
+        || bundle.pre.target != "health-receipt.preserves"
+        || bundle.post.target != bundle.pre.target
+        || bundle.attempt.target != bundle.pre.target
 }
 
 fn has_permission_mismatch(bundle: &DenialBundle<'_>) -> bool {

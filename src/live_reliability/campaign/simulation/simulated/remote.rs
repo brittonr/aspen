@@ -66,6 +66,8 @@ fn partition_action(
         super::super::super::actions::Action::Residual => status(member.drops.is_none()),
         _ => return None,
     };
+    debug_assert!(!member.peer_address.is_empty());
+    debug_assert!(output.exit == 0 || output.exit == 1);
     Some(output)
 }
 

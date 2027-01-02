@@ -78,6 +78,8 @@ impl super::EngineAdapter {
         if let Err(denial) = initialize(&mut invocation, &ledger) {
             return Err(super::denied(request, &admitted, denial, vec![inspection]).unwrap_or_else(early_denial));
         }
+        debug_assert!(request.requested_profile.requests_time_slicing());
+        debug_assert!(ledger.quantum_fuel > 0);
         Ok(SlicedExecution {
             request,
             admitted,
@@ -103,6 +105,8 @@ fn initialize(
         .checked_div(ledger.quantum_fuel)
         .and_then(|slices| slices.checked_add(1))
         .ok_or_else(|| resource_denial("the slice budget admits no instantiation polls"))?;
+    debug_assert!(polls >= 1);
+    debug_assert!(ledger.quantum_fuel > 0);
     for _ in 0..polls {
         match invocation
             .run_slice()
@@ -166,6 +170,8 @@ impl SlicedExecution<'_> {
                 let outcome =
                     super::finish(self.request, &self.admitted, std::mem::take(&mut self.receipts), observation)
                         .unwrap_or_else(|denial| super::denied_outcome(self.request, denial));
+                debug_assert!(self.invocation.is_none());
+                debug_assert!(self.ledger.consumed_fuel <= self.ledger.total_budget_fuel);
                 SliceProgress::Completed(outcome)
             }
             Ok(

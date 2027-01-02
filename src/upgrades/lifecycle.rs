@@ -96,6 +96,8 @@ pub fn status(root: &UpgradeStore, plan_ref: &str) -> Result<UpgradeStatus> {
         };
         molten_preserves_core::bounded::push(&mut tasks, entry, MAX_UPGRADE_TASKS, "upgrade task status entries")?;
     }
+    debug_assert_eq!(tasks.len(), plan.tasks.len());
+    debug_assert!(remaining_task_ids.len() <= tasks.len());
     Ok(UpgradeStatus {
         plan_ref: plan.plan_ref,
         session_id: plan.session_id,

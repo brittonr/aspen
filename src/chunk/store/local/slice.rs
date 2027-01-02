@@ -59,6 +59,8 @@ fn span_window(manifest: &crate::blocks::ChunkManifest, range: ChunkByteRange) -
     let first = offset_idx_bytes
         .checked_div(chunk_size_bytes)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("range chunk size must be non-zero"))?;
+    debug_assert!(chunk_size_bytes > 0);
+    debug_assert!(end_usize >= offset_idx_bytes);
     Ok(SpanWindow {
         chunk_size_bytes,
         offset_bytes: offset_idx_bytes,
@@ -134,6 +136,8 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
         crate::blocks::tree::registry::receipt(input.root, &receipt_value)?;
         return Err(crate::failures::Failure::invalid_harness(message));
     }
+    debug_assert_eq!(bytes.len(), expected_len);
+    debug_assert!(refs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(SpanData { bytes, refs })
 }
 
@@ -197,6 +201,8 @@ pub fn range_read_with_root(
             ],
         });
     crate::blocks::tree::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
+    debug_assert!(end <= manifest.total_len);
+    debug_assert!(u64::try_from(span.bytes.len()).is_ok_and(|len| len == range.length_bytes));
     Ok(crate::blocks::ChunkRangeRead {
         manifest_ref: manifest.manifest_ref,
         offset_bytes: range.offset_bytes,

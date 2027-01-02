@@ -85,6 +85,8 @@ pub fn admit_manifest(input: ManifestInput) -> crate::failures::Result<Manifest>
     }
     let value = manifest_value(&input);
     let manifest_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(input.generation > 0);
+    debug_assert!(input.peers.len() <= molten_core::federation::MAX_FEDERATION_PEERS);
     Ok(Manifest {
         input,
         manifest_ref,
@@ -115,6 +117,8 @@ fn validate_bindings(input: &ManifestInput) -> crate::failures::Result<()> {
     }) {
         return Err(invalid("federation requires an owner-admitted DAG binding"));
     }
+    debug_assert!(!input.dag_binding_ref.is_empty());
+    debug_assert!(input.extension.required_port_bindings().len() >= required.len());
     Ok(())
 }
 
@@ -198,6 +202,8 @@ pub fn peer_configuration_ref(peers: &[molten_core::federation::PeerHint]) -> cr
             return Err(invalid("configured peer must be static"));
         }
     }
+    debug_assert!(peers.len() <= molten_core::federation::MAX_FEDERATION_PEERS);
+    debug_assert!(peers.iter().all(|peer| peer.source == molten_core::federation::LocatorSource::Static));
     crate::codec::canonical_hash(&crate::codec::record("federation-static-peer-config-v1", vec![
         crate::codec::sequence(
             peers

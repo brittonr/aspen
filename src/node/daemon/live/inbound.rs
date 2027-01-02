@@ -66,5 +66,7 @@ pub(in super::super) fn live_receive_diagnostics(
     if envelope.resource_refs.is_empty() || envelope.request.resource_refs.is_empty() {
         diagnostics.push("node control live receive resource refs missing".to_string());
     }
+    debug_assert!(!target.topic.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     diagnostics
 }

@@ -57,6 +57,8 @@ impl RootTypes {
                 | wasmparser::ComponentAlias::CoreInstanceExport { .. } => {}
             }
         }
+        debug_assert!(self.byte_lists.len() <= super::observation::MAX_OBSERVED_SURFACE_ENTRIES);
+        debug_assert!(self.byte_lists.capacity() >= self.byte_lists.len());
         Ok(())
     }
 

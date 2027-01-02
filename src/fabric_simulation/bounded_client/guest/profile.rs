@@ -111,6 +111,8 @@ pub fn verify_guest_closure(
     let manifest: GuestClosureManifest = serde_json::from_slice(manifest_bytes)
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("guest closure manifest: {error}")))?;
     validate_manifest(&manifest)?;
+    debug_assert!(manifest_bytes.len() <= MAX_GUEST_MANIFEST_BYTES);
+    debug_assert_eq!(manifest.schema, GUEST_CLOSURE_SCHEMA);
     Ok(manifest)
 }
 

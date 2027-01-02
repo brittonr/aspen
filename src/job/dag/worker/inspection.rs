@@ -68,6 +68,8 @@ pub(in super::super) fn worker_outputs(
         }
         diagnostics.extend_cloned_items(&execution.diagnostics);
     }
+    debug_assert!(!resource_receipt_refs.is_empty());
+    debug_assert_eq!(execution_receipt_ref.is_some(), execution.is_some());
     Ok(WorkerOutputs {
         execution_receipt_ref,
         output_refs,
@@ -152,6 +154,8 @@ fn push_delivery_checks(
     if !has_recorded_delivery {
         buffers.note("job worker delivery log is missing, non-replayable, or does not bind request envelope");
     }
+    debug_assert!(buffers.checks.len() >= 3);
+    debug_assert!(!has_recorded_delivery || delivery_log_ref.is_some());
     (delivery_log_ref, has_recorded_delivery)
 }
 
@@ -181,6 +185,8 @@ fn push_input_checks(
         ));
     }
     let admission = super::super::parse_job_admission_receipt_value(input.admission_receipt_value)?;
+    debug_assert!(!execution_request_ref.is_empty());
+    debug_assert!(!admission_ref.is_empty());
     Ok((execution_request, admission))
 }
 
@@ -210,6 +216,8 @@ fn push_reference_checks(
     if !has_execution_admission_binding {
         buffers.note("job worker execution request does not bind worker admission ref");
     }
+    debug_assert!(buffers.checks.len() >= 3);
+    debug_assert!(!request.job_ref.is_empty());
 }
 
 fn push_evidence_checks(
@@ -242,6 +250,8 @@ fn push_evidence_checks(
     if !has_bootstrap_identity {
         buffers.note("job worker requires peer bootstrap and node identity evidence separate from transport");
     }
+    debug_assert!(buffers.checks.len() >= 3);
+    debug_assert!(!request.sync_ref.is_empty());
 }
 
 fn push_authority_checks(

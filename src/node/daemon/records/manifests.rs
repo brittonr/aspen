@@ -31,6 +31,8 @@ pub fn parse_control_live_workflow_bundle_verify_receipt(
     let _checks = super::super::records::fields::record_sequence_len(&fields[9], "checks")?;
     let decision = super::super::records::fields::record_string(&fields[1], "decision")?;
     super::super::records::guards::validate_decision(&decision)?;
+    debug_assert_eq!(fields.fields_iter().count(), 10);
+    debug_assert!(!decision.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerifyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
@@ -76,6 +78,8 @@ pub fn parse_control_live_workflow_bundle_gate_receipt(
     let _checks = super::super::records::fields::record_sequence_len(&fields[11], "checks")?;
     let decision = super::super::records::fields::record_string(&fields[1], "decision")?;
     super::super::records::guards::validate_decision(&decision)?;
+    debug_assert_eq!(fields.fields_iter().count(), 12);
+    debug_assert!(!decision.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGateReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
@@ -135,6 +139,8 @@ pub fn parse_control_live_workflow_bundle(
             "node control live workflow bundle receipt refs mismatch",
         ));
     }
+    debug_assert_eq!(parsed_ticket.ticket_ref, ticket_ref);
+    debug_assert_eq!(parsed_receipt_refs.len(), receipt_values.len());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundle {
         bundle_ref: crate::codec::canonical_hash(value)?,
         bundle_value: value.clone(),

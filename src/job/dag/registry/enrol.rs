@@ -58,6 +58,8 @@ pub fn install_job_dag(
     let stage_deps = dag.nodes.iter().filter_map(|node| node.stage_artifact_ref.clone()).collect::<Vec<_>>();
     let install = crate::objects::install_artifact(registry_root, &artifact_input(&dag, &stage_deps))?;
     let artifact_receipt_ref = crate::codec::canonical_hash(&install.receipt_value)?;
+    debug_assert!(!dag.job_ref.is_empty());
+    debug_assert!(!artifact_receipt_ref.is_empty());
     let evidence_refs = vec![artifact_receipt_ref];
     let diagnostics = install
         .missing_dependencies

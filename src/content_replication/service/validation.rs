@@ -145,6 +145,8 @@ pub(super) fn validate_envelope(
             "content-replication transfer envelope is stale or mismatched",
         ));
     }
+    debug_assert!(is_route_match);
+    debug_assert!(is_state_match);
     Ok(())
 }
 
@@ -173,6 +175,8 @@ pub(super) fn validate_verification(
             "content-replication verification is incomplete or stale",
         ));
     }
+    debug_assert!(is_subject_match);
+    debug_assert!(is_state_match);
     Ok(())
 }
 

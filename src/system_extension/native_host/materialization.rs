@@ -141,6 +141,8 @@ impl NativeCallbackValuePort for InMemoryCallbackValuePort {
         let byte_count = u64::try_from(value.bytes.len()).map_err(|_| {
             ValuePortFailure::new(ValuePortFailureKind::BoundExceeded, "native value byte count does not fit u64")
         })?;
+        debug_assert!(byte_count <= maximum_bytes);
+        debug_assert!(self.values.contains_key(&value.value_ref));
         Ok(ValuePublicationReceipt {
             value_ref: value.value_ref.clone(),
             publication_ref: guest_identity_ref(&[

@@ -57,6 +57,8 @@ fn observe_queue(
             ));
         }
     }
+    debug_assert!(!location_ref.is_empty());
+    debug_assert!(!request.request_ref.is_empty());
     Ok(QueuePublication {
         path,
         location_ref,
@@ -97,6 +99,8 @@ fn write_queue(
         }
     };
     let queue_receipt_ref = super::super::store::storage::import_artifact(root, &receipt_value)?;
+    debug_assert!(!queue_receipt_ref.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(ControlSubmit {
         request_ref: request.request_ref.clone(),
         inbox_entry: super::super::store::paths::control_inbox_entry_name(&request.request_ref),
@@ -113,6 +117,8 @@ pub(super) fn publish_request(
     let inbox_path = super::super::store::paths::control_inbox_path(&request.request_ref)?;
     let has_inbox = observe_inbox(root, request, &inbox_path)?;
     let queue = observe_queue(root, request)?;
+    debug_assert!(!queue.location_ref.is_empty());
+    debug_assert!(!request.request_ref.is_empty());
     let result: crate::failures::Result<Publication> = (|| {
         super::super::store::storage::import_artifact(root, &request.value)?;
         if !has_inbox {

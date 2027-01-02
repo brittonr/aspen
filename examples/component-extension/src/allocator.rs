@@ -40,8 +40,11 @@ unsafe impl GlobalAlloc for Arena {
             run += available;
             index += available;
             if run >= blocks {
+                debug_assert!(start.saturating_add(blocks) <= BLOCK_COUNT);
                 unsafe { set_range(BlockRange { first: start, blocks }, true); }
-                return unsafe { base.add(start * BLOCK_BYTES) };
+                let allocated = unsafe { base.add(start * BLOCK_BYTES) };
+                debug_assert_eq!((allocated as usize) & layout.align().wrapping_sub(1), 0);
+                return allocated;
             }
         }
         core::ptr::null_mut()
@@ -59,6 +62,8 @@ unsafe impl GlobalAlloc for Arena {
         let new_blocks = new_size_bytes.max(1).div_ceil(BLOCK_BYTES);
         let base = unsafe { core::ptr::addr_of_mut!(HEAP.0).cast::<u8>() };
         let first = (pointer as usize - base as usize) / BLOCK_BYTES;
+        debug_assert!(first < BLOCK_COUNT);
+        debug_assert!(first.saturating_add(old_blocks) <= BLOCK_COUNT);
         if new_blocks <= old_blocks {
             unsafe {
                 set_range(BlockRange { first: first + new_blocks, blocks: old_blocks - new_blocks }, false);

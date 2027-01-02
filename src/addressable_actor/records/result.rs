@@ -67,6 +67,8 @@ pub fn public_outcome(outcome: &super::Outcome) -> PublicOutcome {
     if !is_durable_commit || !is_effects_complete {
         return PublicOutcome::Unknown;
     }
+    debug_assert!(outcome.receipt.status.commit_confirmed());
+    debug_assert_eq!(outcome.effect_observations.len(), outcome.transition.effects.len());
     if outcome.transition.kind == molten_core::addressable_actor::EntityTransitionKind::DeliveryComplete
         && outcome.transition.effects.len() == 1
         && outcome.transition.effects[0].kind

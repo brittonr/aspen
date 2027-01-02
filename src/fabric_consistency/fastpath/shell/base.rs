@@ -100,6 +100,8 @@ pub fn observe_origin(state: &State, observed_index: u64) -> OriginView {
         .collect();
     let is_gap = state.commit_index > observed_index
         && committed.first().is_none_or(|entry| entry.index != observed_index.saturating_add(1));
+    debug_assert!(!state.node_id.is_empty());
+    debug_assert!(committed.iter().all(|entry| entry.index > observed_index));
     OriginView {
         node_id: state.node_id.clone(),
         term: state.current_term,

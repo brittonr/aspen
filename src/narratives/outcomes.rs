@@ -1,5 +1,9 @@
 use super::*;
 
+fn fail(message: impl Into<String>) -> Failure {
+    Failure::invalid_harness(message)
+}
+
 pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Result<Option<IoValue>> {
     match args.first().copied() {
         Some("put") => {
@@ -78,6 +82,8 @@ pub(super) fn execute_report_cli(state: &RunnerState) -> Result<Option<IoValue>>
 
 pub(super) fn execute_expectation(state: &RunnerState, content: &str) -> Result<Option<IoValue>> {
     let expectation = parse_text(content)?;
+    debug_assert!(!content.trim().is_empty());
+    debug_assert!(!state.root.as_os_str().is_empty());
     if let Some(fields) = expectation.collect_simple_record("expect-output", Some(1)) {
         let expected = value_to_iovalue(&fields[0]);
         expect_value_ref(state, &canonical_hash(&expected)?)?;
@@ -107,13 +113,11 @@ pub(super) fn execute_expectation(state: &RunnerState, content: &str) -> Result<
         return Ok(Some(expectation));
     }
     if let Some(fields) = expectation.collect_simple_record("expect-receipt-kind", Some(1)) {
-        let expected_kind = required_string(&fields[0], "expected receipt kind")?;
-        expect_receipt(state, &expected_kind, None)?;
+        expect_receipt(state, &required_string(&fields[0], "expected receipt kind")?, None)?;
         return Ok(Some(expectation));
     }
     if let Some(fields) = expectation.collect_simple_record("expect-failure-class", Some(1)) {
-        let expected = required_string(&fields[0], "expected failure class")?;
-        expect_failure_class(state, &expected)?;
+        expect_failure_class(state, &required_string(&fields[0], "expected failure class")?)?;
         return Ok(Some(expectation));
     }
     execute_state_expectation(state, expectation)
@@ -121,6 +125,8 @@ pub(super) fn execute_expectation(state: &RunnerState, content: &str) -> Result<
 
 /// Trace-marker, absent-output, kind, error, and raw-output expectations.
 fn execute_state_expectation(state: &RunnerState, expectation: IoValue) -> Result<Option<IoValue>> {
+    debug_assert!(!state.root.as_os_str().is_empty());
+    debug_assert!(!state.registry.as_os_str().is_empty());
     if let Some(fields) = expectation.collect_simple_record("expect-trace-marker", Some(1)) {
         expect_trace_marker(state, &required_ref(&fields[0], "expected trace marker")?)?;
         return Ok(Some(expectation));
@@ -165,35 +171,30 @@ fn expect_value_ref(state: &RunnerState, expected_ref: &str) -> Result<()> {
     let actual = state
         .last_output
         .as_ref()
-        .ok_or_else(|| Failure::invalid_harness("canonical value expectation requires previous output"))?;
+        .ok_or_else(|| fail("canonical value expectation requires previous output"))?;
     let actual_ref = canonical_hash(actual)?;
     if expected_ref != actual_ref {
-        return Err(Failure::invalid_harness(format!(
-            "expect-value-ref mismatch: expected {expected_ref}, got {actual_ref}"
-        )));
+        return Err(fail(format!("expect-value-ref mismatch: expected {expected_ref}, got {actual_ref}")));
     }
     Ok(())
 }
 
 fn expect_receipt(state: &RunnerState, expected_kind: &str, expected_decision: Option<&str>) -> Result<()> {
-    let actual = state
-        .last_output
-        .as_ref()
-        .ok_or_else(|| Failure::invalid_harness("receipt expectation requires previous output"))?;
+    let actual = state.last_output.as_ref().ok_or_else(|| fail("receipt expectation requires previous output"))?;
     if actual.collect_simple_record(expected_kind, None).is_none() {
-        return Err(Failure::invalid_harness(format!(
-            "expect-receipt mismatch: previous output is not {expected_kind}"
-        )));
+        return Err(fail(format!("expect-receipt mismatch: previous output is not {expected_kind}")));
     }
     if let Some(expected_decision) = expected_decision {
         validate_decision_or_receipt_decision(expected_decision)?;
         let actual_decision = receipt_decision(actual, expected_kind)?;
         if actual_decision != expected_decision {
-            return Err(Failure::invalid_harness(format!(
+            return Err(fail(format!(
                 "expect-receipt decision mismatch: expected {expected_decision}, got {actual_decision}"
             )));
         }
     }
+    debug_assert!(!expected_kind.is_empty());
+    debug_assert!(actual.collect_simple_record(expected_kind, None).is_some());
     Ok(())
 }
 
@@ -201,16 +202,12 @@ fn expect_failure_class(state: &RunnerState, expected: &str) -> Result<()> {
     let decision = state
         .last_decision
         .as_ref()
-        .ok_or_else(|| Failure::invalid_harness("failure-class expectation requires previous outcome"))?;
+        .ok_or_else(|| fail("failure-class expectation requires previous outcome"))?;
     if decision != DECISION_DENY && decision != DECISION_ERROR && decision != DECISION_KNOWN_BUG {
-        return Err(Failure::invalid_harness(format!(
-            "expect-failure-class mismatch: previous decision was {decision}"
-        )));
+        return Err(fail(format!("expect-failure-class mismatch: previous decision was {decision}")));
     }
     if !state.last_diagnostics.iter().any(|diagnostic| diagnostic.contains(expected)) {
-        return Err(Failure::invalid_harness(format!(
-            "expect-failure-class mismatch: diagnostics did not contain {expected:?}"
-        )));
+        return Err(fail(format!("expect-failure-class mismatch: diagnostics did not contain {expected:?}")));
     }
     Ok(())
 }
@@ -220,12 +217,9 @@ fn expect_trace_marker(state: &RunnerState, expected_ref: &str) -> Result<()> {
     let actual = state
         .last_output
         .as_ref()
-        .ok_or_else(|| Failure::invalid_harness("trace marker expectation requires previous output"))?;
-    let actual_text = to_text(actual)?;
-    if !actual_text.contains(expected_ref) && canonical_hash(actual)? != expected_ref {
-        return Err(Failure::invalid_harness(format!(
-            "expect-trace-marker mismatch: previous output did not bind {expected_ref}"
-        )));
+        .ok_or_else(|| fail("trace marker expectation requires previous output"))?;
+    if !to_text(actual)?.contains(expected_ref) && canonical_hash(actual)? != expected_ref {
+        return Err(fail(format!("expect-trace-marker mismatch: previous output did not bind {expected_ref}")));
     }
     Ok(())
 }
@@ -257,6 +251,8 @@ pub(super) fn stanza_outcome(
     diagnostics: Vec<String>,
 ) -> Result<StanzaOutcome> {
     validate_decision(decision)?;
+    debug_assert!(!stanza.stanza_ref.is_empty());
+    debug_assert!(!decision.is_empty());
     let output_ref = output.as_ref().map(canonical_hash).transpose()?;
     let value = record("transcript-stanza-outcome-v1", vec![
         string(TRANSCRIPT_STANZA_OUTCOME_SCHEMA),
@@ -280,10 +276,11 @@ pub(super) fn stanza_outcome(
 }
 
 pub(super) fn denial_outcome(index: u64, kind: &str, diagnostic: String) -> Result<StanzaOutcome> {
+    let label = format!("{index}:{kind}");
     let stanza = TranscriptStanza {
         stanza_ref: local_ref(LocalRefSpec {
             kind: "transcript-denial-stanza",
-            label: &format!("{index}:{kind}"),
+            label: &label,
         })?,
         index,
         kind: kind.to_string(),
@@ -296,5 +293,7 @@ pub(super) fn denial_outcome(index: u64, kind: &str, diagnostic: String) -> Resu
         declared_refs: Vec::new(),
         value: record("transcript-denial-placeholder", vec![string(&diagnostic)]),
     };
+    debug_assert!(!stanza.stanza_ref.is_empty());
+    debug_assert!(!stanza.content_ref.is_empty());
     stanza_outcome(&stanza, DECISION_DENY, None, vec![diagnostic])
 }

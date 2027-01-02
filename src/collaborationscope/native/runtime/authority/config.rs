@@ -106,6 +106,8 @@ fn decode_trust(value: &preserves::IOValue) -> crate::failures::Result<Trust> {
     if policies.is_empty() {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
     }
+    debug_assert_eq!(keys.len(), 2);
+    debug_assert!(!policies.is_empty());
     let revoked = crate::collaboration_scope::codec::decode::items(&f[5], crate::collaboration_scope::MAX_OPERATIONS)?
         .iter()
         .map(|v| {

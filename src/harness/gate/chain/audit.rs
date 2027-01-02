@@ -50,6 +50,8 @@ pub(in super::super) fn validate_turn_journal_verify_receipt(
     if required_record_hash_sequence(&receipt[8], "predicates")? != predicate_receipt_refs {
         return Err(Failure::invalid_harness("turn journal verify receipt predicate refs mismatch"));
     }
+    debug_assert_eq!(&receipt_chain, chain);
+    debug_assert!(!link_refs.is_empty());
     Ok(())
 }
 
@@ -146,6 +148,8 @@ pub(in super::super) fn parse_validation(value: &Value<IoValue>) -> Result<Valid
             "gate receipt validation observation count does not match budget step usage",
         ));
     }
+    debug_assert_eq!(status, "pass");
+    debug_assert_eq!(observations, budget.usage.steps);
     Ok(ValidationReceipt {
         report_ref,
         suite_ref,
@@ -178,6 +182,8 @@ pub(in super::super) fn parse_replay(value: &Value<IoValue>) -> Result<ReplayRec
         actual_report_ref: &actual_report_ref,
         final_state_hash: &final_state_hash,
     })?;
+    debug_assert_eq!(status, "pass");
+    debug_assert!(!verify_ref.is_empty());
     Ok(ReplayReceipt {
         expected_report_ref,
         actual_report_ref,
@@ -245,6 +251,8 @@ pub(in super::super) fn validate_harness_replay_verify_value(
     {
         return Err(Failure::invalid_harness("deterministic replay verify refs do not match gate replay refs"));
     }
+    debug_assert_eq!(actual_verify_ref, refs.expected_verify_ref);
+    debug_assert_eq!(divergence, "none");
     Ok(())
 }
 

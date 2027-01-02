@@ -95,36 +95,28 @@ pub(super) struct ExecutionTemplateInput<'a> {
 }
 
 pub(super) fn execution_template(input: ExecutionTemplateInput<'_>) -> ExecutionTemplate {
-    let ExecutionTemplateInput {
-        native_profile,
-        executable,
-        execution,
-        executable_path,
-        instance_id,
-        admitted,
-    } = input;
     ExecutionTemplate {
-        host_profile: native_profile.clone(),
-        executable: executable.clone(),
-        admitted: admitted.clone(),
-        request: execution_request(executable, execution, admitted),
+        host_profile: input.native_profile.clone(),
+        executable: input.executable.clone(),
+        admitted: input.admitted.clone(),
+        request: execution_request(input.executable, input.execution, input.admitted),
         authority: RunnerAuthorityFacts {
-            authority_ref: executable.executable.authority_ref.clone(),
+            authority_ref: input.executable.executable.authority_ref.clone(),
             executable_authority_ref: HASH_A.to_string(),
-            provenance_ref: executable.executable.provenance_ref.clone(),
+            provenance_ref: input.executable.executable.provenance_ref.clone(),
             effect_admission_ref: HASH_B.to_string(),
             workspace_authority_ref: HASH_C.to_string(),
             process_authority_ref: HASH_D.to_string(),
-            resource_grant_ref: executable.executable.resource_ref.clone(),
-            policy_ref: executable.executable.policy_ref.clone(),
-            executable_artifact_ref: executable.executable.executable_ref.clone(),
-            executable_identity_ref: executable.executable.executable_bytes_ref.clone(),
+            resource_grant_ref: input.executable.executable.resource_ref.clone(),
+            policy_ref: input.executable.executable.policy_ref.clone(),
+            executable_artifact_ref: input.executable.executable.executable_ref.clone(),
+            executable_identity_ref: input.executable.executable.executable_bytes_ref.clone(),
             workspace_ref: HASH_D.to_string(),
             operation_ref: HASH_A.to_string(),
-            extension_id: admitted.manifest().extension_id.clone(),
-            service_id: admitted.manifest().service_id.clone(),
+            extension_id: input.admitted.manifest().extension_id.clone(),
+            service_id: input.admitted.manifest().service_id.clone(),
             generation: GENERATION,
-            profile_ref: execution.profile.descriptor.profile_ref.clone(),
+            profile_ref: input.execution.profile.descriptor.profile_ref.clone(),
         },
         resources: RunnerResourceGrant {
             memory_bytes: CALLBACK_LIMIT + DIAGNOSTIC_LIMIT,
@@ -135,24 +127,24 @@ pub(super) fn execution_template(input: ExecutionTemplateInput<'_>) -> Execution
             queue_units: QUEUE_UNITS,
         },
         resolved: ResolvedContext {
-            executable_path,
-            executable_artifact_ref: executable.executable.executable_ref.clone(),
-            executable_identity_ref: executable.executable.executable_bytes_ref.clone(),
+            executable_path: input.executable_path,
+            executable_artifact_ref: input.executable.executable.executable_ref.clone(),
+            executable_identity_ref: input.executable.executable.executable_bytes_ref.clone(),
             workspace_path: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")),
             workspace_ref: HASH_D.to_string(),
             stdin_ref: None,
             stdin_bytes: None,
         },
         context: CallbackContext {
-            manifest_ref: admitted.manifest_ref().to_string(),
-            executable_ref: executable.executable.executable_ref.clone(),
-            instance_id,
-            extension_id: admitted.manifest().extension_id.clone(),
-            service_id: admitted.manifest().service_id.clone(),
+            manifest_ref: input.admitted.manifest_ref().to_string(),
+            executable_ref: input.executable.executable.executable_ref.clone(),
+            instance_id: input.instance_id,
+            extension_id: input.admitted.manifest().extension_id.clone(),
+            service_id: input.admitted.manifest().service_id.clone(),
             state_ref: None,
-            policy_refs: admitted.manifest().policy_refs.clone(),
-            resource_ref: executable.executable.resource_ref.clone(),
-            port_binding_refs: admitted.all_binding_refs().map(str::to_string).collect(),
+            policy_refs: input.admitted.manifest().policy_refs.clone(),
+            resource_ref: input.executable.executable.resource_ref.clone(),
+            port_binding_refs: input.admitted.all_binding_refs().map(str::to_string).collect(),
         },
     }
 }
@@ -215,6 +207,8 @@ pub(super) fn admitted_manifest() -> TestResult<AdmittedManifest> {
         admission_evidence: REQUIRED_SYSTEM_EXTENSION_EVIDENCE.to_vec(),
     })
     .or_fail("native extension tier")?;
+    debug_assert!(!tier.admission_ref.is_empty());
+    debug_assert!(tier.value.is_record());
     admit_manifest(
         &SystemExtensionManifestInput {
             schema: SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),

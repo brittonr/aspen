@@ -34,6 +34,8 @@ pub(super) fn collect(
         push_ledger_entries(registry_root, ledger_root, &seen, visibility, &mut summaries)?;
     }
     summaries.sort_by(|left, right| left.artifact_ref.cmp(&right.artifact_ref));
+    debug_assert!(summaries.len() <= MAX_CATALOG_ITEMS);
+    debug_assert!(summaries.windows(2).all(|pair| pair[0].artifact_ref <= pair[1].artifact_ref));
     Ok(summaries)
 }
 
@@ -93,6 +95,8 @@ pub(super) fn registry_entry(
         visibility_decision: "visible",
         redaction_profile_ref: visibility.redaction_profile_ref.as_deref(),
     })?;
+    debug_assert!(!artifact.artifact_ref.is_empty());
+    debug_assert!(!classifications.is_empty());
     Ok(Summary {
         artifact_ref: artifact.artifact_ref,
         artifact_kind: artifact.kind,
@@ -165,6 +169,8 @@ pub(super) fn ledger_entry(
         visibility_decision: "visible",
         redaction_profile_ref: visibility.redaction_profile_ref.as_deref(),
     })?;
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert!(classifications.len() >= 2);
     Ok(Summary {
         artifact_ref: artifact_ref.to_string(),
         artifact_kind: kind,

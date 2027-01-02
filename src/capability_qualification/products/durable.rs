@@ -66,6 +66,8 @@ fn restart_recovery() -> crate::failures::Result<super::Evidence> {
     evidence.check("restored-bytes-match-content-ref", bytes == payload);
     evidence.check("restored-state-ref-bound", plan.restored_state_ref == ordered_state_ref());
     evidence.runtime(reopened.status()?.value);
+    debug_assert!(!payload.is_empty());
+    debug_assert_eq!(bytes, payload);
     Ok(evidence)
 }
 
@@ -133,6 +135,8 @@ fn corrupt_snapshot_denied() -> crate::failures::Result<super::Evidence> {
     );
     evidence.check("stale-generation-diagnosed", !stale.decision.diagnostics.is_empty());
     evidence.runtime(stale.value);
+    debug_assert!(!payload.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 
@@ -188,6 +192,8 @@ fn corrupt_snapshot_payload(root: &std::path::Path) -> crate::failures::Result<(
     let [payload] = payloads.as_slice() else {
         return Err(super::super::invalid("expected exactly one published snapshot payload to corrupt"));
     };
+    debug_assert_eq!(payloads.len(), 1);
+    debug_assert!(payload.is_file());
     std::fs::write(payload, b"corrupted snapshot payload").map_err(crate::failures::Failure::from)
 }
 
@@ -244,11 +250,6 @@ fn profile() -> crate::failures::Result<crate::fabric_durability::DurableProfile
 }
 
 fn descriptor() -> crate::fabric_durability::DurableNamespaceDescriptor {
-    let levels = vec![
-        crate::fabric_durability::DurabilityLevel::Buffered,
-        crate::fabric_durability::DurabilityLevel::ProcessLoss,
-        crate::fabric_durability::DurabilityLevel::MachineLoss,
-    ];
     crate::fabric_durability::DurableNamespaceDescriptor {
         schema: crate::fabric_durability::DURABLE_STATE_NAMESPACE_SCHEMA.to_string(),
         profile_ref: reference("qualification durable profile declaration"),
@@ -270,7 +271,11 @@ fn descriptor() -> crate::fabric_durability::DurableNamespaceDescriptor {
             ],
             max_operations: PROFILE_LIMIT,
             max_bytes: OPERATION_BYTE_LIMIT,
-            supported_levels: levels,
+            supported_levels: vec![
+                crate::fabric_durability::DurabilityLevel::Buffered,
+                crate::fabric_durability::DurabilityLevel::ProcessLoss,
+                crate::fabric_durability::DurabilityLevel::MachineLoss,
+            ],
         },
         retention_authority_ref: Some(reference("qualification durable retention authority")),
         quota_bytes: NAMESPACE_BYTE_LIMIT,

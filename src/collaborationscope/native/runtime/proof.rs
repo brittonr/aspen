@@ -38,6 +38,8 @@ pub(super) fn complete(
     let value = completion_value(runtime, command, effect, committed)?;
     let bytes = crate::codec::canonical_bytes(&value)?;
     let reference = crate::codec::content_ref_from_bytes(&bytes);
+    debug_assert!(replica.commit_index >= *index);
+    debug_assert!(!reference.is_empty());
     Ok(Some(crate::system_extension::PortEffectOutput {
         output_schema_ref: super::super::super::COMMIT_OUTPUT_SCHEMA.to_string(),
         output_ref: reference.clone(),

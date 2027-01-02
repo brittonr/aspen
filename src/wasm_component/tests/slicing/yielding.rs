@@ -41,7 +41,10 @@ fn time_profile() -> molten_core::fabric_time::AdmittedTimeProfile {
         evidence_mode: TimeEvidenceMode::Aggregate,
         non_claims: REQUIRED_TIME_NON_CLAIMS.to_vec(),
     };
-    crate::fabric_time::admit_profile(&descriptor).expect("admitted time profile").profile
+    let profile = crate::fabric_time::admit_profile(&descriptor).expect("admitted time profile").profile;
+    debug_assert_eq!(descriptor.profile_id, "component-slicing-test");
+    debug_assert!(descriptor.max_timers > 0);
+    profile
 }
 
 fn policy() -> molten_core::fabric_time::SchedulerPolicy {

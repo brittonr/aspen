@@ -25,6 +25,8 @@ pub(in super::super) fn prior_dispatch_for_request(
             "node control duplicate receipt conflicts with request ref",
         ));
     }
+    debug_assert_eq!(control.request_ref, request.request_ref);
+    debug_assert!(!control.receipt_ref.is_empty());
     Ok(Some(super::super::vocabulary::outcomes::ControlDispatch {
         operation: request.operation.clone(),
         request_ref: request.request_ref.clone(),
@@ -63,6 +65,8 @@ pub(in super::super) fn write_dispatch_queue_receipt(
         &queue_receipt,
     )?;
     super::super::store::storage::import_artifact(root, &queue_receipt)?;
+    debug_assert!(!queue_receipt_ref.is_empty());
+    debug_assert!(!phase.is_empty());
     Ok(queue_receipt_ref)
 }
 
@@ -108,6 +112,8 @@ pub(in super::super) fn dispatch_shutdown_request(
         &super::super::store::paths::control_outbox_receipt_path(&request.request_ref)?,
         &stop.control_receipt_value,
     )?;
+    debug_assert!(!stop.control_receipt_ref.is_empty());
+    debug_assert!(!stop.shutdown_ref.is_empty());
     Ok(super::super::vocabulary::outcomes::ControlDispatch {
         operation: request.operation.clone(),
         request_ref: request.request_ref.clone(),
@@ -165,5 +171,7 @@ pub(in super::super) fn evaluate_control_provenance(
         &evaluation.receipt_value,
     )?;
     super::super::store::storage::import_artifact(input.state_root, &evaluation.receipt_value)?;
+    debug_assert!(!evaluation.receipt_ref.is_empty());
+    debug_assert!(!input.artifact_ref.is_empty());
     Ok(evaluation)
 }

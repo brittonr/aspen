@@ -37,6 +37,8 @@ pub(in super::super) fn validate_sealed_report_bundle(
             "sealed repro bundle embedded gate receipt does not match report: receipt hashes to {actual_receipt_ref}, expected {expected_receipt_ref}"
         )));
     }
+    debug_assert_eq!(receipt.artifact_ref, bundle.artifact_ref);
+    debug_assert_eq!(actual_receipt_ref, expected_receipt_ref);
     Ok(())
 }
 

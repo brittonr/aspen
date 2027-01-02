@@ -77,6 +77,8 @@ pub fn plan_chunk_traversal_sync(
         planned_refs.iter().filter(|reference| !present.contains(reference)).cloned().collect::<Vec<_>>();
     let fetch_effects = partition_chunk_fetches(&missing_refs, input.candidate_peers, input.strategy);
     let diagnostics = Vec::with_capacity(CHUNK_SYNC_DIAGNOSTIC_CAPACITY);
+    debug_assert_eq!(already_present_refs.len().saturating_add(missing_refs.len()), planned_refs.len());
+    debug_assert_eq!(fetch_effects.len(), missing_refs.len());
     let receipt_value = chunk_sync_plan_receipt_value(SyncPlanReceiptInput {
         decision: "pass",
         manifest_ref: &input.manifest.manifest_ref,
@@ -120,6 +122,8 @@ pub fn validate_chunk_sync_response(
         }
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!decision.is_empty());
+    debug_assert!(requested.len() <= input.plan.missing_refs.len());
     let receipt_value = crate::codec::record("chunk-traversal-sync-receipt-v1", vec![
         crate::codec::string(CHUNK_TRAVERSAL_SYNC_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
@@ -251,6 +255,8 @@ fn chunk_sync_plan_receipt_value(input: SyncPlanReceiptInput<'_>) -> preserves::
         fetch_effects,
         diagnostics,
     } = input;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!manifest_ref.is_empty());
     crate::codec::record("chunk-traversal-sync-plan-v1", vec![
         crate::codec::string(CHUNK_TRAVERSAL_SYNC_PLAN_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),

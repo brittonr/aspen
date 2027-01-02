@@ -110,6 +110,8 @@ fn assert_raw_manifest(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
             "execution-profile-no-fallback",
         ]),
     ]);
+    assert!(!run.manifest_ref.is_empty());
+    assert_eq!(manifest.initial_generation.get(), 1);
     assert_raw_identity(&run.manifest_value, &run.manifest_ref, &raw_manifest);
 }
 
@@ -157,7 +159,29 @@ fn assert_raw_lifecycle(run: &super::fixture::ExecutableRun, admitted: &Admitted
             "receipt-is-not-consensus-or-durability-proof",
         ]),
     ]);
+    assert!(!lifecycle.receipt_ref.is_empty());
     assert_raw_identity(&lifecycle.value, &lifecycle.receipt_ref, &raw_lifecycle);
+}
+
+fn raw_binding_value(manifest_ref: &str, invocation: &CallbackInvocation) -> preserves::IOValue {
+    crate::codec::record("system-extension-execution-binding-v1", vec![
+        crate::codec::string(SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA),
+        raw_field("manifest-ref", crate::codec::string(manifest_ref)),
+        raw_field("execution-profile", crate::codec::string("in-process-native")),
+        raw_field("callback", crate::codec::string(invocation.callback.as_str())),
+        raw_field("generation", crate::codec::u64_value(1)),
+        raw_field("sequence", crate::codec::u64_value(invocation.sequence)),
+        raw_field("event-ref", crate::codec::string(&invocation.event_ref)),
+        raw_field("decision", crate::codec::string("executor-failed")),
+        raw_field("output-refs", raw_strings([])),
+        raw_field("effect-refs", raw_strings([])),
+        raw_checks(&[
+            "executor-invoked",
+            "profile-matched",
+            "generation-matched",
+            "outcome-validated-before-effect-release",
+        ]),
+    ])
 }
 
 fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedManifest) {
@@ -188,26 +212,10 @@ fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
         diagnostic: Some("fixture-failure"),
     })
     .unwrap();
-    let raw_binding = crate::codec::record("system-extension-execution-binding-v1", vec![
-        string(SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA),
-        raw_field("manifest-ref", string(&run.manifest_ref)),
-        raw_field("execution-profile", string("in-process-native")),
-        raw_field("callback", string(invocation.callback.as_str())),
-        raw_field("generation", number(1)),
-        raw_field("sequence", number(invocation.sequence)),
-        raw_field("event-ref", string(&invocation.event_ref)),
-        raw_field("decision", string("executor-failed")),
-        raw_field("output-refs", raw_strings([])),
-        raw_field("effect-refs", raw_strings([])),
-        raw_checks(&[
-            "executor-invoked",
-            "profile-matched",
-            "generation-matched",
-            "outcome-validated-before-effect-release",
-        ]),
-    ]);
+    let raw_binding = raw_binding_value(&run.manifest_ref, invocation);
     let binding_ref = crate::codec::canonical_hash(&raw_binding).unwrap();
     assert_eq!(callback.execution_binding_ref, binding_ref);
+    assert!(!callback.receipt_ref.is_empty());
     let raw_callback = crate::codec::record("system-extension-callback-receipt-v1", vec![
         string(SYSTEM_EXTENSION_CALLBACK_SCHEMA),
         raw_field("manifest-ref", string(&run.manifest_ref)),
@@ -261,5 +269,6 @@ fn assert_raw_effect(run: &super::fixture::ExecutableRun, admitted: &AdmittedMan
             "completion-is-not-durability-proof",
         ]),
     ]);
+    assert!(!completion.completion_ref.is_empty());
     assert_raw_identity(&completion.value, &completion.completion_ref, &raw_effect);
 }

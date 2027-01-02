@@ -88,6 +88,8 @@ impl Control {
             .map_err(|error| format!("retained control reader: {error}"))?;
         let outcome = response_value(&response, call)?;
         session.is_failed = false;
+        debug_assert!(!session.is_failed);
+        debug_assert!(text.len() <= MAX_FRAME_BYTES);
         Ok(outcome)
     }
 }
@@ -117,6 +119,8 @@ fn response_value(response: &str, call: ControlCall<'_>) -> crate::producer::Res
     {
         return Err("retained control result identity mismatch".into());
     }
+    debug_assert!(parsed.is_record());
+    debug_assert!(!call.command.is_empty());
     Ok((true, molten::codec::to_text(&molten::codec::value_to_iovalue(&fields[3]))?))
 }
 
@@ -136,6 +140,8 @@ fn spool(
                 break;
             }
         };
+        debug_assert!(!frame.is_empty());
+        debug_assert!(frame.len() <= MAX_FRAME_BYTES.saturating_add(1));
         if let Err(error) = log.write_all(&frame).and_then(|()| log.flush()) {
             send_spool_error(&sender, error);
             break;
@@ -176,6 +182,8 @@ fn read_frame(reader: &mut impl std::io::BufRead) -> std::io::Result<Option<Vec<
         frame.extend_from_slice(&bytes[..count]);
         reader.consume(count);
         if newline.is_some() {
+            debug_assert!(!frame.is_empty());
+            debug_assert!(frame.len() <= MAX_FRAME_BYTES.saturating_add(1));
             return Ok(Some(frame));
         }
     }
@@ -215,6 +223,8 @@ pub(super) fn invoke(
         process.arg(mode);
     }
     let output = process.output()?;
+    debug_assert!(!command.is_empty());
+    debug_assert!(host.control.is_none());
     Ok((output.status.success(), rendered(&output)))
 }
 
@@ -274,13 +284,8 @@ pub(super) fn reopened_status(
     fixture: &crate::producer::Node,
     tick: u64,
 ) -> crate::producer::Result<String> {
-    let host = Host {
-        signed_main: &node.signed_main,
-        state_root: &node.state_root,
-        issuer: &node.issuer,
-        index: node.index,
-        control: None,
-    };
+    let mut host = host_of(node);
+    host.control = None;
     let operation = super::operations::wire::operation("status", Vec::new());
     super::flow::authorize(&host, fixture, &operation, tick)?;
     let (success, output) = invoke(&host, "status", tick, None)?;

@@ -72,6 +72,8 @@ fn run_recovery_peer_exchange(
             }
         }));
     }
+    debug_assert_eq!(peers.len(), 2);
+    debug_assert!(!state.node_id.is_empty());
     state
 }
 

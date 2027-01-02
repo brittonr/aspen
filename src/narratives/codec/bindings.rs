@@ -5,6 +5,8 @@ pub(in crate::narratives) fn run_receipt_value(input: &RunReceiptValueInput<'_>)
     validate_decision(input.decision)?;
     let output_ref = input.output.map(canonical_hash).transpose()?;
     let bindings = transcript_run_bindings_value(input.transcript)?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.mode.is_empty());
     Ok(record("transcript-run-receipt-v1", vec![
         string(TRANSCRIPT_RUN_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -74,23 +76,9 @@ pub(in crate::narratives) fn validate_kind(kind: &str) -> Result<()> {
 }
 
 pub(in crate::narratives) fn validate_modifier(modifier: &str) -> Result<()> {
-    if matches!(
-        modifier,
-        "error"
-            | "bug"
-            | "hide"
-            | "skip"
-            | "requires"
-            | "seed"
-            | "profile"
-            | "artifact-ref"
-            | "schema-ref"
-            | "policy-ref"
-            | "effect-ref"
-            | "capability-ref"
-            | "resource-ref"
-            | "resolution-ref"
-    ) {
+    if is_ref_modifier(modifier)
+        || matches!(modifier, "error" | "bug" | "hide" | "skip" | "requires" | "seed" | "profile")
+    {
         Ok(())
     } else {
         Err(Failure::invalid_harness(format!("unsupported transcript modifier {modifier}")))
@@ -234,25 +222,32 @@ pub(in crate::narratives) fn optional_first_ref(refs: &[String]) -> Option<Strin
 }
 
 pub(in crate::narratives) fn validate_parse_input(input: &TranscriptParseInput) -> Result<()> {
-    validate_refs(&input.dependency_refs, "transcript dependency ref")?;
-    validate_refs(&input.artifact_refs, "transcript artifact ref")?;
-    validate_refs(&input.schema_refs, "transcript schema ref")?;
-    if let Some(hash) = input.dependency_closure_hash.as_ref() {
-        validate_ref(hash, crate::codec::FieldLabel("transcript dependency closure hash"))?;
+    for (refs, label) in [
+        (&input.dependency_refs, "transcript dependency ref"),
+        (&input.artifact_refs, "transcript artifact ref"),
+        (&input.schema_refs, "transcript schema ref"),
+        (&input.policy_refs, "transcript policy ref"),
+        (&input.capability_refs, "transcript capability ref"),
+        (&input.resource_refs, "transcript resource ref"),
+        (&input.effect_manifest_refs, "transcript effect manifest ref"),
+        (&input.revocation_refs, "transcript revocation ref"),
+        (&input.expected_refs, "transcript expected ref"),
+        (&input.resolution_refs, "transcript resolution ref"),
+    ] {
+        validate_refs(refs, label)?;
     }
-    if let Some(handler) = input.handler_profile_ref.as_ref() {
-        validate_ref(handler, crate::codec::FieldLabel("transcript handler profile ref"))?;
+    for (opt, label) in [
+        (&input.dependency_closure_hash, "transcript dependency closure hash"),
+        (&input.handler_profile_ref, "transcript handler profile ref"),
+        (&input.seed_ref, "transcript seed ref"),
+    ] {
+        if let Some(value) = opt.as_ref() {
+            validate_ref(value, crate::codec::FieldLabel(label))?;
+        }
     }
-    validate_refs(&input.policy_refs, "transcript policy ref")?;
-    validate_refs(&input.capability_refs, "transcript capability ref")?;
-    validate_refs(&input.resource_refs, "transcript resource ref")?;
-    validate_refs(&input.effect_manifest_refs, "transcript effect manifest ref")?;
-    validate_refs(&input.revocation_refs, "transcript revocation ref")?;
-    if let Some(seed) = input.seed_ref.as_ref() {
-        validate_ref(seed, crate::codec::FieldLabel("transcript seed ref"))?;
-    }
-    validate_refs(&input.expected_refs, "transcript expected ref")?;
-    validate_refs(&input.resolution_refs, "transcript resolution ref")
+    debug_assert!(input.dependency_closure_hash.as_deref().is_none_or(|hash| !hash.is_empty()));
+    debug_assert!(input.seed_ref.as_deref().is_none_or(|seed| !seed.is_empty()));
+    Ok(())
 }
 
 pub(in crate::narratives) fn final_decision(outcomes: &[StanzaOutcome]) -> String {

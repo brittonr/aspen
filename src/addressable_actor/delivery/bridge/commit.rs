@@ -58,6 +58,8 @@ impl<C: TimerClockAdapter> Bridge<C> {
         {
             return Err(invalid("actor acknowledgement must bind native event, state and durable journal commit"));
         }
+        debug_assert_eq!(active.token, *token);
+        debug_assert_eq!(token.queue_id, request.queue_id);
         self.apply_admitted(authority, delivery_host, request, Some(commit))
             .map(|outcome| Acknowledgement::Committed {
                 receipt_ref: outcome.receipt.receipt_ref,
@@ -138,6 +140,8 @@ impl<C: TimerClockAdapter> Bridge<C> {
         if !super::super::super::ports::valid_reference(&admission) {
             return Err(invalid("actor delivery current authority returned an invalid admission reference"));
         }
+        debug_assert!(super::super::super::ports::valid_reference(&admission));
+        debug_assert_eq!(expected.state_ref.is_some(), observed.is_some());
         self.timers.bind(native, request.logical_tick)?;
         if let Some(published) = &observed {
             self.timers.restore(&published.state)?;

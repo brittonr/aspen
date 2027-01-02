@@ -54,6 +54,8 @@ pub(super) fn observe_snapshot(manifest: &Manifest, input: FactPorts<'_>) -> cra
     validate_placement(manifest, &placement)?;
     let time = time_port.observe(manifest)?;
     validate_ref(&time.observation_ref, crate::codec::FieldLabel("replication time observation"))?;
+    debug_assert!(!time.observation_ref.is_empty());
+    debug_assert!(!manifest.service_id.is_empty());
     Ok(ObservedSnapshot {
         authority,
         identity,

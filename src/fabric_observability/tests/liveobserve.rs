@@ -132,6 +132,8 @@ fn live_observe_stream_revocation_with_queued_frames_and_slow_watcher_eviction()
 fn build_three_turn_recorder() -> molten_node_host::observability::FlightRecorder {
     let mut start_state = std::collections::BTreeMap::new();
     start_state.insert("balance".to_string(), b"100".to_vec());
+    debug_assert!(start_state.contains_key("balance"));
+    debug_assert_eq!(start_state.len(), 1);
     let closure = molten_node_host::observability::make_complete_capsule_closure(
         b3(1),
         start_state,

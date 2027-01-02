@@ -13,6 +13,8 @@ pub fn node_health_receipt_value(input: &HealthReceiptValueInput<'_>) -> Result<
         validate_adapter_name(&adapter.name)?;
         validate_ref(&adapter.receipt_ref, crate::codec::FieldLabel("node health adapter receipt ref"))?;
     }
+    debug_assert!(!input.startup_receipt_ref.is_empty());
+    debug_assert!(matches!(input.decision, "pass" | "deny"));
     Ok(record("node-health-receipt-v1", vec![
         string(crate::codec::NODE_HEALTH_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),

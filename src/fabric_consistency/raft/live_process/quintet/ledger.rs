@@ -45,6 +45,8 @@ pub(super) fn participant(node: &crate::fabric_consistency::raft::live_cluster::
         .records()
         .iter()
         .find(|record| record.kind == ReplicaKind::Commit && record.index > REQUEST_INDEX);
+    debug_assert!(!state.node_id.is_empty());
+    debug_assert!(state.commit_index >= state.last_applied);
     Participant {
         node_id: state.node_id.clone(),
         process_id: u64::from(std::process::id()),
@@ -97,6 +99,8 @@ pub(super) fn read_receipt(path: &std::path::Path) -> crate::failures::Result<Pa
     if members.len() > FIVE_STATIC_VOTERS {
         return Err(crate::failures::Failure::invalid_harness("five-voter quorum exceeds the static voter bound"));
     }
+    debug_assert_eq!(fields.len(), PARTICIPANT_FIELD_COUNT);
+    debug_assert!(members.len() <= FIVE_STATIC_VOTERS);
     Ok(Participant {
         node_id: canonical::required_string(&fields[0], "five-voter node")?,
         process_id: canonical::required_u64(&fields[1], "five-voter process")?,

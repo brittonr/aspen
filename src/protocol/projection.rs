@@ -128,18 +128,25 @@ fn trellis_global(root: &Global) -> KernelResult<TrellisGlobal> {
         match work {
             GlobalWork::Enter(node) => enter_global(&mut assembly, node),
             GlobalWork::Comm(comm) => finish_global_comm(&mut assembly, comm)?,
-            GlobalWork::Choice { decider, labels } => {
-                let bodies = assembly.take_children(labels.len())?;
-                let branches = labels
-                    .into_iter()
-                    .zip(bodies)
-                    .map(|(label, body)| trellis::choreography_global::GlobalBranch { label, body })
-                    .collect();
-                assembly.finish(TrellisGlobal::Choice { decider, branches });
-            }
+            GlobalWork::Choice { decider, labels } => finish_global_choice(&mut assembly, decider, labels)?,
         }
     }
     Err(copy_bound_fault())
+}
+
+fn finish_global_choice(
+    assembly: &mut Assembly<GlobalWork<'_>, TrellisGlobal>,
+    decider: u32,
+    labels: Vec<u32>,
+) -> KernelResult<()> {
+    let bodies = assembly.take_children(labels.len())?;
+    let branches = labels
+        .into_iter()
+        .zip(bodies)
+        .map(|(label, body)| trellis::choreography_global::GlobalBranch { label, body })
+        .collect();
+    assembly.finish(TrellisGlobal::Choice { decider, branches });
+    Ok(())
 }
 
 fn enter_global<'a>(assembly: &mut Assembly<GlobalWork<'a>, TrellisGlobal>, node: &'a Global) {
@@ -183,21 +190,28 @@ fn kernel_local(root: &TrellisLocal) -> KernelResult<Local> {
         match work {
             LocalWork::Enter(node) => enter_local(&mut assembly, node),
             LocalWork::Action(action) => finish_local_action(&mut assembly, action)?,
-            LocalWork::Choice { from, labels } => {
-                let bodies = assembly.take_children(labels.len())?;
-                let branches = labels
-                    .into_iter()
-                    .zip(bodies)
-                    .map(|(label, body)| molten_protocol_session_core::choreography::LocalBranch { label, body })
-                    .collect();
-                assembly.finish(match from {
-                    Some(from) => Local::Offer { from, branches },
-                    None => Local::InternalChoice { branches },
-                });
-            }
+            LocalWork::Choice { from, labels } => finish_local_choice(&mut assembly, from, labels)?,
         }
     }
     Err(copy_bound_fault())
+}
+
+fn finish_local_choice(
+    assembly: &mut Assembly<LocalWork<'_>, Local>,
+    from: Option<u32>,
+    labels: Vec<u32>,
+) -> KernelResult<()> {
+    let bodies = assembly.take_children(labels.len())?;
+    let branches = labels
+        .into_iter()
+        .zip(bodies)
+        .map(|(label, body)| molten_protocol_session_core::choreography::LocalBranch { label, body })
+        .collect();
+    assembly.finish(match from {
+        Some(from) => Local::Offer { from, branches },
+        None => Local::InternalChoice { branches },
+    });
+    Ok(())
 }
 
 fn enter_local<'a>(assembly: &mut Assembly<LocalWork<'a>, Local>, node: &'a TrellisLocal) {
@@ -210,20 +224,22 @@ fn enter_local<'a>(assembly: &mut Assembly<LocalWork<'a>, Local>, node: &'a Trel
             label,
             payload_tag,
             next,
-        } => (true, peer, label, payload_tag, next),
+        } => (true, *peer, *label, *payload_tag, next),
         TrellisLocal::Recv {
             peer,
             label,
             payload_tag,
             next,
-        } => (false, peer, label, payload_tag, next),
+        } => (false, *peer, *label, *payload_tag, next),
     };
     let action = LocalAction {
         is_send,
-        peer: *peer,
-        label: *label,
-        payload_tag: *payload_tag,
+        peer,
+        label,
+        payload_tag,
     };
+    debug_assert_eq!(action.is_send, matches!(node, TrellisLocal::Send { .. }));
+    debug_assert!(matches!(node, TrellisLocal::Send { .. } | TrellisLocal::Recv { .. }));
     assembly.open(LocalWork::Action(action), core::iter::once(LocalWork::Enter(next)));
 }
 

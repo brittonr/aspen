@@ -68,6 +68,8 @@ pub fn bounds_for(case: &str) -> molten::fabric_transport::DirectStreamBounds {
 
 pub fn profile(case: &str) -> TestResult<molten::fabric_transport::Profile> {
     let frame_bytes = bounds_for(case).max_frame_bytes;
+    debug_assert!(frame_bytes > 0);
+    debug_assert!(MIN_PROFILE_BUFFER_BYTES >= FRAME_BYTES);
     Ok(molten::fabric_transport::profile(&molten::fabric_transport::TransportProfile {
         schema: molten::fabric_transport::TRANSPORT_PROFILE_SCHEMA.to_owned(),
         profile_id: PROFILE_ID.to_owned(),
@@ -247,6 +249,8 @@ mod endpoints {
         endpoint: molten::fabric_transport::Endpoint,
     ) -> TestResult<molten::fabric_transport::ClientInput> {
         let d = &endpoint.descriptor;
+        debug_assert!(!d.profile_id.is_empty());
+        debug_assert!(!d.alpn.is_empty());
         Ok(molten::fabric_transport::ClientInput {
             profile: profile(&config.case)?,
             protocol: protocol(config.client_generation, &config.case)?,

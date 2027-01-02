@@ -29,6 +29,8 @@ pub(super) fn validate(input: &super::Input) -> crate::failures::Result<()> {
         crate::codec::validate_content_ref(&peer.session_ref)?;
         crate::codec::validate_content_ref(&peer.request_ref)?;
     }
+    debug_assert_eq!(transport.peers.len(), 2);
+    debug_assert_eq!(protocol.generation, input.group.service_generation);
     Ok(())
 }
 
@@ -68,6 +70,8 @@ pub(super) async fn open(
         peers,
         std::time::Duration::from_millis(transport.timeout_ms),
     )?;
+    debug_assert_eq!(transport.peers.len(), 2);
+    debug_assert!(!input.replica.protocol_ref.is_empty());
     Ok((listener, port))
 }
 
@@ -133,5 +137,7 @@ async fn listener(
     {
         return Err(super::codec::invalid("actual listener differs from admitted descriptor"));
     }
+    debug_assert_eq!(listener.handoff().descriptor_ref, transport.local_descriptor_ref);
+    debug_assert_eq!(listener.state().phase, crate::fabric_transport::CrossProcessListenerPhase::Ready);
     Ok(listener)
 }

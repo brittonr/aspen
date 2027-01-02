@@ -19,6 +19,8 @@ pub(in super::super) fn delete_evidence_for(
     target: &DeleteTarget<'_>,
 ) -> crate::custody::DestructiveEvidence {
     let requester_ref = ref_for(&format!("{}-requester", target.label));
+    debug_assert!(!target.label.is_empty());
+    debug_assert!(!requester_ref.is_empty());
     crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref.clone()),
         policy_refs: vec![store_delete_admission(&DeleteAdmissionInput {
@@ -55,6 +57,8 @@ pub(in super::super) fn delete_evidence_for(
 }
 
 pub(in super::super) fn store_delete_admission(input: &DeleteAdmissionInput<'_>) -> String {
+    debug_assert!(!input.requester_ref.is_empty());
+    debug_assert!(!input.target.object_ref.is_empty());
     let bound_refs = vec![input.target.object_ref.to_string()];
     let diagnostics = vec![format!("{}-{}", input.target.label, input.kind)];
     crate::custody::store_evidence_admission(input.root, &crate::custody::EvidenceAdmissionInput {

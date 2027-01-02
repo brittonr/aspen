@@ -34,6 +34,8 @@ impl super::Host {
         stop_result?;
         result?;
         ingress_result?;
+        debug_assert!(self.fail_stop.latched().is_none());
+        debug_assert_ne!(self.admission.endpoint.port(), 0);
         Ok(())
     }
 
@@ -45,6 +47,8 @@ impl super::Host {
         // After a stall the next polls stay 100 ms apart, so the stop poll's bound keeps its duration.
         control.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut stop = super::super::super::operator::control::StopPoll::default();
+        debug_assert!(self.admission.max_connections > 0);
+        debug_assert!(connections.has_capacity());
         loop {
             let incoming = tokio::select! {
                 event = self.timers.recv() => Incoming::Timer(event.ok_or_else(|| crate::failures::Failure::invalid_harness("timer queue closed"))?),
@@ -102,6 +106,8 @@ impl super::Host {
         if let Some(failure) = self.fail_stop.take() {
             return Err(failure);
         }
+        debug_assert!(!bytes.is_empty());
+        debug_assert!(self.fail_stop.latched().is_none());
         Ok(should_stop)
     }
 }

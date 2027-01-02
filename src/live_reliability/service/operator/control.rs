@@ -56,8 +56,11 @@ pub(in super::super) fn initialize(
     } else {
         authority.root.write_new(&path, &bytes)?;
     }
+    let hash = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!hash.is_empty());
     Ok(serde_json::json!({"schema":"molten.coordination-initialized.v1",
-        "bootstrap_ref":crate::codec::canonical_hash(&value)?, "production_admitted":false}))
+        "bootstrap_ref":hash, "production_admitted":false}))
 }
 
 pub(in super::super) fn bootstrap_ref(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<String> {
@@ -206,6 +209,8 @@ pub(in super::super) fn stop(
             return Err(crate::failures::Failure::invalid_harness("coordination process changed while stopping"));
         }
         if observed.state == "stopped" {
+            debug_assert_eq!(observed.instance_ref, active.instance_ref);
+            debug_assert_eq!(observed.state, "stopped");
             return Ok(serde_json::json!({"stopped":true,"instance_ref":active.instance_ref}));
         }
         std::thread::sleep(std::time::Duration::from_millis(50));

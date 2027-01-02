@@ -50,6 +50,8 @@ pub(in super::super) fn validate_steel_preflight(
             actor.id
         )));
     }
+    debug_assert_eq!(review.source_ref, source_ref);
+    debug_assert_eq!(review.callable, config.callable);
     Ok(())
 }
 
@@ -96,6 +98,8 @@ pub(in super::super) fn validate_wasm_preflight(
             actor.id
         )));
     }
+    debug_assert_eq!(inspection.module_ref, module_ref);
+    debug_assert_eq!(preflight.allowed_hostcalls, config.allowed_hostcalls);
     super::super::executors::introspect::validate_wasm_imports(
         &actor.id,
         &inspection.imports,
@@ -127,6 +131,8 @@ pub(in super::super) fn validate_adapter_preflight(
             actor.id
         )));
     }
+    debug_assert_eq!(preflight.artifact_ref.as_deref(), Some(manifest_ref.as_str()));
+    debug_assert_eq!(preflight.allowed_hostcalls, config.allowed_hostcalls);
     Ok(())
 }
 

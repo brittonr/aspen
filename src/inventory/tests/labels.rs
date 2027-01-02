@@ -57,19 +57,18 @@ fn octet_baseline() -> IoValue {
     ])
 }
 
+fn octet_review_manifest(profile: IoValue, expires: &str) -> IoValue {
+    record("octet-review-manifest-v1", vec![
+        string("s"),
+        profile,
+        field(Label("expires-at"), expires),
+        items("finding-keys", 4),
+        string("a"),
+        string("b"),
+    ])
+}
+
 fn octet_evidence() -> Vec<IoValue> {
-    let review_refs = sequence(vec![string(test_ref("review-a")), string(test_ref("review-b"))]);
-    let manifest = |profile: IoValue, expires: &str| {
-        let fields = vec![
-            string("s"),
-            profile,
-            field(Label("expires-at"), expires),
-            items("finding-keys", 4),
-            string("a"),
-            string("b"),
-        ];
-        record("octet-review-manifest-v1", fields)
-    };
     vec![
         fields_with("octet-structured-findings-v1", 7, vec![
             (0, string("s")),
@@ -98,13 +97,16 @@ fn octet_evidence() -> Vec<IoValue> {
             items("removed-findings", 2),
             items("unchanged-findings", 3),
             items("critical-unreviewed", 0),
-            record("review-refs", vec![review_refs]),
+            record("review-refs", vec![sequence(vec![
+                string(test_ref("review-a")),
+                string(test_ref("review-b")),
+            ])]),
             string("c"),
             string("d"),
             string("e"),
         ]),
-        manifest(field(Label("profile"), "strict"), "2026-07-01"),
-        manifest(string("strict"), "2026-07-02"),
+        octet_review_manifest(field(Label("profile"), "strict"), "2026-07-01"),
+        octet_review_manifest(string("strict"), "2026-07-02"),
         record("octet-gate-policy-v1", vec![
             string("s"),
             field(Label("profile"), "strict"),
@@ -142,6 +144,7 @@ fn receipts_and_verifications() -> Vec<IoValue> {
         "actual-final-state-ref",
     ];
     let values = ["ei", "ai", "ee", "ae", "eo", "ao", "ef", "af"];
+    debug_assert_eq!(refs.len(), values.len());
     let mut fixture = vec![
         (0, string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA)),
         (1, string("pass")),
@@ -153,6 +156,7 @@ fn receipts_and_verifications() -> Vec<IoValue> {
             .enumerate()
             .map(|(index, (label, value))| (index + 2, field(Label(label), value))),
     );
+    debug_assert_eq!(fixture.len(), 11);
     vec![
         record("upgrade-receipt-v1", vec![
             string(crate::codec::UPGRADE_RECEIPT_SCHEMA),
@@ -202,11 +206,13 @@ fn replay_chain() -> Vec<IoValue> {
         sequence(vec![string("safe-canonical-refs-only")]),
     ]);
     let verify_ref = canonical_hash(&verify);
+    debug_assert!(!verify_ref.is_empty());
     let rollup_input = crate::playback::ReplayRollupInput {
         expected_ref: Some(verify_ref.clone()),
         value: verify.clone(),
     };
     let rollup = crate::playback::rollup_replay_receipts(&[rollup_input]).expect("rollup");
+    debug_assert!(!rollup.rollup_ref.is_empty());
     let index = crate::playback::index_replay_evidence(&[
         crate::playback::ReplayIndexInput {
             expected_ref: Some(verify_ref),
@@ -259,6 +265,8 @@ fn provenance_and_retention(root: &Path) -> Vec<IoValue> {
         subsystem: "ledger-gc",
     });
     let chain = [&gc.plan.value, &gc.apply.value, &gc.execution.value, &gc.audit.value].map(io);
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert_eq!(chain.len(), 4);
     [provenance, evaluation.receipt_value, class, index].into_iter().chain(chain).collect()
 }
 

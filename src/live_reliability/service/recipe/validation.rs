@@ -41,6 +41,8 @@ pub(super) fn input(input: &super::Input) -> crate::failures::Result<()> {
     for node in &input.nodes {
         node_input(node)?;
     }
+    debug_assert!(!input.nodes.is_empty());
+    debug_assert_eq!(input.workload.group, input.group.group_id);
     Ok(())
 }
 
@@ -64,6 +66,8 @@ fn keys(input: &super::Input) -> crate::failures::Result<()> {
     if is_reuses_operator || is_roles_overlap {
         return Err(super::invalid("operator, transport, probe and client signing purposes must be separated"));
     }
+    debug_assert_eq!(transport_keys.len(), input.nodes.len());
+    debug_assert_eq!(probe_keys.len(), input.nodes.len());
     Ok(())
 }
 
@@ -106,7 +110,10 @@ fn node_input(node: &super::NodeInput) -> crate::failures::Result<()> {
     crate::node_state::RelativePath::parse(&node.health_path)?;
     crate::local_store::Locator::parse(&node.storage_namespace)?;
     node.validity.clone().into_cohort()?;
-    unicast_admission(node)
+    unicast_admission(node)?;
+    debug_assert_eq!(node.bindings.len(), 7);
+    debug_assert_ne!(node.endpoint, node.bind_addr);
+    Ok(())
 }
 
 /// A unicast bind admission names a content reference, an exportable non-loopback listener socket
@@ -157,5 +164,7 @@ pub(super) fn configuration(
     if !crate::fabric_consistency::raft::is_plan_production_accepted(&plan, None)? {
         return Err(super::invalid("experimental recipe cannot admit production"));
     }
+    debug_assert_eq!(plan.state.node_id, config.node_id);
+    debug_assert!(!plan.state.profile.group_binding_ref.is_empty());
     Ok(())
 }

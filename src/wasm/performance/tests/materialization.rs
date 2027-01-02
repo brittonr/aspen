@@ -154,6 +154,7 @@ fn assert_cross_target_precompile_denied(profile: &Profile, bytes: &[u8], source
         cpu_features: manifest.cpu_features.clone(),
     };
     cross_target.target = "aarch64-unknown-linux-gnu".to_string();
+    assert_ne!(cross_target.target, manifest.target);
     assert!(admit_precompiled_component(&precompiled, &manifest, &cross_target).is_err());
 }
 

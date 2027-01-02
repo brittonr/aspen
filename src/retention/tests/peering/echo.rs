@@ -124,6 +124,7 @@ fn live_direction_refs(root: &std::path::Path, peer_id: &str, label: DirectionLa
         .expect("authority grant value");
     let authority =
         crate::daemon_core::import_control_authority_grant(root, &authority_value).expect("import authority grant");
+    assert!(!authority.grant_ref.is_empty());
     LiveDirectionRefs {
         peer_bootstrap_refs: vec![admission.admission_ref],
         authority_refs: vec![authority.grant_ref],

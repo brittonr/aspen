@@ -26,6 +26,8 @@ impl Signers {
             currentness: current.currentness.clone(),
         };
         request.reference = audience_request_ref(&request)?;
+        debug_assert!(!request.audience.is_empty());
+        debug_assert_eq!(request.scope, scope.reference);
         Ok(request)
     }
 
@@ -68,6 +70,8 @@ impl Signers {
         )
         .map_err(|_| denied(Denial::Authority))?;
         let issuer = self.issuer_ref();
+        debug_assert!(!token.as_str().is_empty());
+        debug_assert!(!issuer.is_empty());
         let policies = [PolicyInput {
             reference: policy_ref(POLICY)?,
             json: POLICY,

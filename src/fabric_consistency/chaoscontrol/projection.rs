@@ -193,6 +193,8 @@ impl ChaosControlChainProjector {
             .ok_or_else(|| crate::failures::Failure::invalid_harness("ChaosControl command index overflow"))?;
         self.last_lifecycle_generation = apply.lifecycle_generation;
         self.projected_count = self.projected_count.saturating_add(1);
+        debug_assert_eq!(observation.next_digest, self.prior_digest);
+        debug_assert!(self.projected_count <= self.profile.max_projected_observations);
         Ok(observation)
     }
 
@@ -220,6 +222,8 @@ impl ChaosControlChainProjector {
         if apply.command_index < FIRST_CHAOSCONTROL_COMMAND_INDEX {
             return Err(crate::failures::Failure::invalid_harness("ChaosControl command index must start at one"));
         }
+        debug_assert!(!apply.command_bytes.is_empty());
+        debug_assert!(apply.command_index >= FIRST_CHAOSCONTROL_COMMAND_INDEX);
         Ok(())
     }
 }

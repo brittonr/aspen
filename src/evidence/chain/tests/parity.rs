@@ -75,6 +75,8 @@ fn rail_append_receipt(link: &ChainLink, head_before: Option<&str>, predicate_re
     } else {
         checks.push(pass("genesis-valid"));
     }
+    debug_assert_eq!(checks.len(), 6);
+    debug_assert!(!predicate_receipt_ref.is_empty());
     record("chain-append-receipt-v1", vec![
         string(crate::codec::EVIDENCE_CHAIN_APPEND_RECEIPT_SCHEMA),
         record("decision", vec![string("pass")]),

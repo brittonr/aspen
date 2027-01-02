@@ -96,7 +96,7 @@ pub fn select(
         targets,
         sides: None,
     };
-    Ok(Some(match mechanism {
+    let selected = match mechanism {
         crate::live_reliability::fault::Mechanism::NoFault => return Ok(None),
         crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, down_ms, .. } => crash(
             "process-restart",
@@ -141,7 +141,10 @@ pub fn select(
                 targets: left.into_iter().chain(right).collect(),
             }
         }
-    }))
+    };
+    debug_assert!(!selected.targets.is_empty());
+    debug_assert!(!selected.id.is_empty());
+    Ok(Some(selected))
 }
 
 /// Applies the fault to every target; returns their states and whether every action succeeded.
@@ -178,7 +181,9 @@ pub fn apply(session: &super::super::effects::Session<'_>, selected: &Selected) 
             };
             state
         })
-        .collect();
+        .collect::<Vec<_>>();
+    debug_assert_eq!(states.len(), selected.targets.len());
+    debug_assert!(!selected.class.is_empty());
     (states, is_applied)
 }
 

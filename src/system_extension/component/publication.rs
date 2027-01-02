@@ -63,5 +63,7 @@ fn publish_single_outcome_value(
         return Err(format!("component callback value publication: {failure:?}"));
     }
     observation.publication_refs.push(publication_ref);
+    debug_assert!(!observation.publication_refs.is_empty());
+    debug_assert!(!observation.publications.is_empty());
     Ok(())
 }

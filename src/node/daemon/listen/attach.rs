@@ -65,6 +65,8 @@ impl BoundControlLiveListener<'_> {
         };
         served.live_ticket_ref = Some(self.live_ticket.ticket_ref);
         served.live_ticket_value = Some(self.live_ticket.value);
+        debug_assert!(!served.listener_receipt_ref.is_empty());
+        debug_assert!(served.live_ticket_ref.is_some());
         Ok(Some(served))
     }
 }
@@ -107,6 +109,8 @@ pub async fn bind_control_live_listener<'a>(
         .map_err(|error| {
             crate::failures::Failure::invalid_harness(format!("live Iroh serve subscribe failed: {error}"))
         })?;
+    debug_assert!(bound_endpoint_id.starts_with("iroh:"));
+    debug_assert!(!live_ticket.ticket_ref.is_empty());
     Ok(BoundControlLiveListener {
         input: *input,
         state_root,

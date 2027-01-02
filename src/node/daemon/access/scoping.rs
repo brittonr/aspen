@@ -82,6 +82,8 @@ pub fn evaluate_live_ticket_scope(
             .push(format!("node control live ticket import missing peer admission for expected peer {expected}"));
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!input.ticket.ticket_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     super::super::access::entitlements::LiveTicketScopeDecision {
         decision: decision.to_string(),
         diagnostics,
@@ -147,5 +149,7 @@ fn live_ticket_admission_scope_diagnostics(
             admission.admission_ref
         ));
     }
+    debug_assert!(!admission.admission_ref.is_empty());
+    debug_assert!(admission.decision == "pass" || !diagnostics.is_empty());
     diagnostics
 }

@@ -113,6 +113,8 @@ pub fn admit<E: crate::system_extension::SystemExtensionExecutor>(
     let time = input.time.profile.clone().into_descriptor()?.profile;
     validation::host(&input, host, &time)?;
     validation::validate(&input, &plan, &installation, &time)?;
+    debug_assert!(bytes.len() <= codec::MAX_BYTES);
+    debug_assert_eq!(installation.generation(), host.state().generation.get());
     Ok(AdmittedPlan {
         input,
         plan,

@@ -25,6 +25,8 @@ pub(in super::super) fn live_send_ticket_diagnostics(
             ticket.live_endpoint_id
         ));
     }
+    debug_assert!(!ticket.ticket_ref.is_empty());
+    debug_assert!(diagnostics.len() <= 3);
     diagnostics
 }
 
@@ -67,6 +69,8 @@ pub(in super::super) fn live_send_state_root_evidence_diagnostics(
             );
         }
     }
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(!input.from_peer.is_empty());
     Ok(diagnostics)
 }
 
@@ -124,6 +128,8 @@ pub(in super::super) fn live_send_authority_grant_diagnostics(
     if !has_admitted_grant {
         diagnostics.push("node control live send authority delegation missing admitted grant".to_string());
     }
+    debug_assert!(has_admitted_grant || !diagnostics.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(diagnostics)
 }
 
@@ -159,5 +165,7 @@ pub(in super::super) fn live_ticket_endpoint_addr(
         };
         addrs.push(addr);
     }
+    debug_assert_eq!(addrs.len(), ticket.address_refs.len());
+    debug_assert!(ticket.live_endpoint_id.starts_with("iroh:"));
     Ok(iroh::EndpointAddr::from_parts(endpoint_id, addrs))
 }

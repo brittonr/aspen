@@ -59,6 +59,8 @@ pub(in super::super) fn parse_effect_log(
             response,
         });
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_EFFECT_LOG_SCHEMA);
+    debug_assert_eq!(entries.len(), entry_values.len());
     Ok(entries)
 }
 
@@ -115,6 +117,8 @@ pub fn effect_log_from_observations(
     if pending_request.is_some() {
         return Err(crate::failures::Failure::invalid_harness("effect request without response"));
     }
+    debug_assert!(pending_request.is_none());
+    debug_assert!(entries.len() <= MAX_HARNESS_EFFECT_LOG_ENTRIES);
     Ok(entries)
 }
 
@@ -167,6 +171,8 @@ pub fn append_effect_entries_from_events(
     if pending_request.is_some() {
         return Err(crate::failures::Failure::invalid_harness("effect request without response"));
     }
+    debug_assert!(pending_request.is_none());
+    debug_assert!(entries.item_count() <= MAX_HARNESS_EFFECT_LOG_ENTRIES);
     Ok(())
 }
 
@@ -249,5 +255,7 @@ pub fn event_boundary(value: &preserves::IOValue) -> super::super::model::observ
     if value.collect_simple_record("runtime-predicate-receipt-v1", None).is_some() {
         return super::super::model::observed::EventBoundary::RuntimePredicate;
     }
+    debug_assert!(value.collect_simple_record("effect-request", None).is_none());
+    debug_assert!(value.collect_simple_record("admission-decision-v1", None).is_none());
     super::super::model::observed::EventBoundary::Trace
 }

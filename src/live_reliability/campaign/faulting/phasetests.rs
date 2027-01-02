@@ -88,7 +88,7 @@ fn probes() -> Vec<super::super::membership::Probe> {
             expect: expect.into(),
         }
     };
-    vec![
+    let result = vec![
         probe(
             "non-member",
             super::super::membership::Kind::NonMemberGrant,
@@ -113,7 +113,10 @@ fn probes() -> Vec<super::super::membership::Probe> {
             None,
             "teardown-outside-local-endpoint",
         ),
-    ]
+    ];
+    debug_assert_ne!(a, b);
+    debug_assert_eq!(result.len(), 3);
+    result
 }
 
 // r[verify molten.testing.live_cohort_campaign]
@@ -153,7 +156,7 @@ fn steps() -> Vec<super::super::runbook::Step> {
             })
             .collect(),
     };
-    vec![
+    let result = vec![
         step("cold", super::super::runbook::Kind::ColdRestart, &[
             "systemctl stop molten-coordination.service",
             "systemctl start molten-coordination.service",
@@ -167,7 +170,10 @@ fn steps() -> Vec<super::super::runbook::Step> {
         step("forward", super::super::runbook::Kind::RollForward, &[
             "/nix/var/nix/profiles/system/bin/switch-to-configuration switch",
         ]),
-    ]
+    ];
+    debug_assert_eq!(result.len(), 4);
+    debug_assert!(result.iter().all(|item| !item.actions.is_empty()));
+    result
 }
 
 // r[verify molten.testing.live_cohort_campaign]

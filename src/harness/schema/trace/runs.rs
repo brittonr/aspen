@@ -121,5 +121,7 @@ pub fn wasm_execution_receipt_value(input: WasmExecutionReceiptInput<'_>) -> pre
         ]);
     }
     fields.push(super::super::trace::calls::hostcall_checks_value(&checks));
+    debug_assert!(fields.len() == 9 || fields.len() == 13);
+    debug_assert!(input.fuel_remaining <= input.fuel_budget);
     crate::codec::record("wasm-execution-receipt-v1", fields)
 }

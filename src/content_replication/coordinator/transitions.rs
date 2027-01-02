@@ -30,6 +30,8 @@ impl TransferPlanTracker {
         if incoming.observed_ref != incoming.chunk_ref {
             return Err(TransferRejectionReason::DigestMismatch);
         }
+        debug_assert_eq!(incoming.observed_bytes, expected_bytes);
+        debug_assert_eq!(incoming.observed_ref, incoming.chunk_ref);
         Ok(())
     }
 
@@ -75,6 +77,8 @@ impl TransferPlanTracker {
         let next_peer = self.peer_sources.get(target.chunk_ref).and_then(|peers| {
             peers.iter().find(|candidate| failed.is_none_or(|bad| !bad.contains(*candidate))).cloned()
         });
+        debug_assert!(self.failed_sources.get(target.chunk_ref).is_some_and(|set| set.contains(target.peer_id)));
+        debug_assert!(next_peer.as_deref() != Some(target.peer_id));
         match next_peer {
             Some(peer) => {
                 self.pending_assignments.insert(target.chunk_ref.to_owned(), peer.clone());

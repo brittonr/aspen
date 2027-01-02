@@ -24,6 +24,8 @@ pub(super) fn materialize(
     })?;
     let fields = molten::codec::simple_record_fields(&value, "system-extension-effect-completion-v2", 11)?;
     let output = inline(&molten::codec::value_to_iovalue(&fields[9]), terminal)?;
+    debug_assert!(!terminal.is_empty());
+    debug_assert!(value.is_record());
     Ok((output, value))
 }
 
@@ -71,7 +73,10 @@ pub(in crate::driver) fn find_completion(
             return Err("native effect has multiple matching cached completions".into());
         }
     }
-    found.ok_or_else(|| "actual cached completion for the terminal native effect is absent".into())
+    let value = found.ok_or("actual cached completion for the terminal native effect is absent")?;
+    debug_assert!(value.is_record());
+    debug_assert!(!refs.output.is_empty());
+    Ok(value)
 }
 
 fn matches_completion(
@@ -133,6 +138,8 @@ fn matches_completion(
     }) {
         return Err("actual completion does not link the exact native Request callback".into());
     }
+    debug_assert!(!operation_ref.is_empty());
+    debug_assert!(!receipt.is_empty());
     Ok(true)
 }
 
@@ -160,6 +167,10 @@ pub(in crate::driver) fn inline(
     if molten::codec::content_ref_from_bytes(&bytes) != output_ref {
         return Err("inline provider output bytes differ from the native terminal identity".into());
     }
+    debug_assert_eq!(molten::codec::content_ref_from_bytes(&bytes), output_ref);
+    debug_assert!(
+        u64::try_from(bytes.len()).is_ok_and(|length| length <= molten::collaboration_scope::MAX_RECORD_BYTES)
+    );
     Ok(molten::codec::parse_canonical_bytes(&bytes)?)
 }
 
@@ -216,6 +227,8 @@ pub(in crate::driver) fn require(
     for field in [5, 6] {
         molten::codec::validate_content_ref(&crate::driver::operations::wire::text(&position[field])?)?;
     }
+    debug_assert!(index > 0);
+    debug_assert!(proposal.is_record());
     Ok(proposal)
 }
 
@@ -243,5 +256,7 @@ pub(in crate::driver) fn require_proposal(
     if !is_request_subject_match || !is_policy_scope_match {
         return Err("actual proposal lacks its exact allowed current create-scope decision".into());
     }
+    debug_assert!(decision.is_allowed);
+    debug_assert_eq!(request, intent.prepared.request);
     Ok(value)
 }

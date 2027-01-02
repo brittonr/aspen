@@ -79,6 +79,8 @@ impl Evidence {
         if !is_effect_match || !is_token_refs_match || !is_token_id_match {
             return Err(inconsistent());
         }
+        debug_assert_eq!(token.item_ref, *delivery_item_ref);
+        debug_assert_eq!(token.token_ref, *delivery_token_ref);
         Ok(())
     }
 
@@ -124,6 +126,8 @@ impl Local {
             }
             table.insert(key.as_str(), bytes.as_slice()).map_err(redb_error)?;
         }
+        debug_assert!(bytes.len() <= MAX_ACTOR_STATE_BYTES);
+        debug_assert!(!key.is_empty());
         write.commit().map_err(redb_error)
     }
 
@@ -147,6 +151,8 @@ impl Local {
                 "stored actor completion evidence belongs to another request",
             ));
         }
+        debug_assert_eq!(evidence.actor_key_ref, target.actor_key_ref);
+        debug_assert_eq!(evidence.ingress_ref, target.ingress_ref);
         Ok(Some(evidence))
     }
 }

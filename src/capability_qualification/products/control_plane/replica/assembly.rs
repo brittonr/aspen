@@ -69,6 +69,8 @@ pub(super) async fn open(
             delivery_window: super::INGRESS_DELIVERY_WINDOW,
         },
     )?;
+    debug_assert!(!endpoint_identity.is_empty());
+    debug_assert!(queue_slots > 0);
     Ok(super::Node {
         node_id: node_id.to_string(),
         endpoint_identity,
@@ -113,6 +115,8 @@ async fn peer_clients(
         )?;
         peers.push((peer_id, input));
     }
+    debug_assert_eq!(peers.len(), crate::fabric_consistency::raft::THREE_STATIC_VOTERS.saturating_sub(1));
+    debug_assert!(peers.iter().all(|(peer_id, _)| peer_id != node_id));
     Ok(peers.into_iter().collect())
 }
 
@@ -162,6 +166,8 @@ fn recover(
         }
         super::Mode::Fresh | super::Mode::Recover => {}
     }
+    debug_assert_eq!(matches!(mode, super::Mode::Recover), has_durable_state);
+    debug_assert!(matches!(mode, super::Mode::Fresh) || has_durable_state);
     match durability.plan_start(plan)? {
         crate::fabric_consistency::raft::PlannedStart::Empty(plan) => Ok((*plan, None)),
         crate::fabric_consistency::raft::PlannedStart::Recovered(recovered) => {

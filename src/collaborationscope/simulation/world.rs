@@ -49,7 +49,7 @@ pub(super) fn inputs(
             })
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let invariants = profile
+    let invariants: Vec<_> = profile
         .required_invariants
         .iter()
         .cloned()
@@ -58,6 +58,8 @@ pub(super) fn inputs(
             invariant,
         })
         .collect();
+    debug_assert_eq!(workload.len(), commands.len().saturating_mul(3));
+    debug_assert_eq!(invariants.len(), profile.required_invariants.len());
     Ok((
         crate::fabric_simulation::InstalledWorldInput {
             mechanisms,
@@ -107,6 +109,8 @@ fn core_identity()
             include_str!("../admission/manifest.rs"),
         )?,
     };
+    debug_assert!(!identity.implementation_ref.is_empty());
+    debug_assert!(!handler.as_str().is_empty());
     Ok((identity, handler))
 }
 fn extension_profile(
@@ -169,6 +173,8 @@ fn bind_mechanisms(
             simulation: identity.clone(),
         };
     }
+    debug_assert!(!mechanisms.nodes.is_empty());
+    debug_assert!(!mechanisms.invariants.is_empty());
     Ok(())
 }
 fn declare_faults(
@@ -211,6 +217,8 @@ fn declare_faults(
             direct_extension_state_mutation: false,
         },
     ];
+    debug_assert_eq!(mechanisms.faults.len(), 2);
+    debug_assert!(!mechanisms.port_profiles.is_empty());
     Ok(())
 }
 pub(super) fn manifest(

@@ -17,6 +17,7 @@ fn run() -> molten::failures::Result<()> {
     if bytes.len() as u64 > molten::collaboration_scope::MAX_RECORD_BYTES {
         return Err(molten::failures::Failure::invalid_harness("collaboration native input bound"));
     }
+    debug_assert!(u64::try_from(bytes.len()).is_ok_and(|len| len <= molten::collaboration_scope::MAX_RECORD_BYTES));
     let envelope =
         molten::system_extension::decode_callback_envelope(&bytes, molten::system_extension::CallbackFrameBounds {
             maximum_bytes: molten::collaboration_scope::MAX_RECORD_BYTES,
@@ -25,6 +26,7 @@ fn run() -> molten::failures::Result<()> {
         })?;
     let outcome = molten::collaboration_scope::handle_callback(&envelope)?;
     let encoded = molten::system_extension::encode_callback_outcome(&outcome)?;
+    debug_assert!(!encoded.is_empty());
     std::io::stdout()
         .write_all(&encoded)
         .map_err(|_| molten::failures::Failure::invalid_harness("collaboration native output unavailable"))?;

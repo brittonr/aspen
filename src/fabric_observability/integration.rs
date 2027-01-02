@@ -20,9 +20,12 @@ pub fn system_extension_health_input(
 ) -> HealthInput {
     let mut context = projection_context(&input);
     context.generation = state.generation.get();
+    let health_ref = health_projection_ref(&input, state.generation.get(), state.health.as_str());
+    debug_assert_eq!(context.generation, state.generation.get());
+    debug_assert!(!health_ref.is_empty());
     HealthInput {
         schema: HEALTH_INPUT_SCHEMA.to_string(),
-        health_ref: health_projection_ref(&input, state.generation.get(), state.health.as_str()),
+        health_ref,
         context,
         state: match state.health {
             crate::system_extension::HealthState::Healthy => HealthState::Healthy,
@@ -73,27 +76,18 @@ pub struct CounterSampleInput<'a> {
 
 // r[impl molten.fabric_observability.adapter_contract]
 pub fn runtime_counter_sample(input: CounterSampleInput<'_>) -> crate::failures::Result<Artifact<MetricSample>> {
-    let CounterSampleInput {
-        profile,
-        descriptor,
-        sample_ref,
-        context,
-        labels,
-        value,
-        as_of_tick,
-    } = input;
     metric_sample(
-        profile,
-        descriptor,
+        input.profile,
+        input.descriptor,
         &MetricSample {
             schema: METRIC_SAMPLE_SCHEMA.to_string(),
-            sample_ref,
-            descriptor_ref: descriptor.descriptor_ref.clone(),
-            context,
-            labels,
-            value,
+            sample_ref: input.sample_ref,
+            descriptor_ref: input.descriptor.descriptor_ref.clone(),
+            context: input.context,
+            labels: input.labels,
+            value: input.value,
         },
-        as_of_tick,
+        input.as_of_tick,
     )
 }
 

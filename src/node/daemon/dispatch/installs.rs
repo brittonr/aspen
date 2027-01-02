@@ -62,6 +62,8 @@ fn install_refs(
     if let Some(target_ref) = request.target_ref.as_ref() {
         evidence_refs.push(target_ref.clone());
     }
+    debug_assert_eq!(schema_refs.len(), 1);
+    debug_assert!(evidence_refs.len() >= 2);
     Ok(InstallRefs {
         schema_refs,
         evidence_refs,
@@ -121,6 +123,8 @@ fn finish_install(
             .extend(install.missing_dependencies.iter().map(|reference| format!("missing dependency {reference}")));
     }
     let subreceipt_refs = [provenance_receipt_refs[0].clone(), install_receipt_ref];
+    debug_assert!(!subreceipt_refs[1].is_empty());
+    debug_assert!(install.decision == "pass" || !diagnostics.is_empty());
     finish_install_dispatch(input.state_root, input.request, input.startup_receipt_ref, &subreceipt_refs, &diagnostics)
 }
 
@@ -164,6 +168,8 @@ pub(in super::super) fn dispatch_install_request(
             &diagnostics,
         );
     }
+    debug_assert_eq!(provenance.decision, "pass");
+    debug_assert!(!payload_ref.is_empty());
     finish_install(InstallFinishInput {
         state_root,
         request,

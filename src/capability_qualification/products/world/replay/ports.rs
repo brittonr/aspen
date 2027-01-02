@@ -83,6 +83,8 @@ impl WorldReplayRestorePort for SnapshotRestore {
             .restores
             .checked_add(1)
             .ok_or_else(|| super::super::invalid("restore count overflowed"))?;
+        debug_assert!(destination.restores > 0);
+        debug_assert_eq!(destination.parent.as_ref(), Some(&initial_commit.commit_ref));
         Ok(crate::world_replay::PlaybackRestoreObservation {
             observation_ref: restored.restore.receipt.artifact_ref,
             profile_ref: profile.profile_ref.as_str().to_string(),
@@ -131,6 +133,8 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
             .ok_or_else(|| super::super::invalid("transition executed before the runtime owner was restored"))?;
         let events = world.apply(input);
         destination.executed.push(step.position);
+        debug_assert_eq!(input.step_ref(), step.input.input_ref);
+        debug_assert_eq!(destination.executed.last(), Some(&step.position));
         Ok(crate::world_replay::PlaybackExecutionObservation {
             observation_ref: molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record(
                 "aspen-runtime-turn-observation-v1",
@@ -173,6 +177,8 @@ impl WorldReplayCapturePort for RuntimeCapture {
             .captured
             .checked_add(1)
             .ok_or_else(|| super::super::invalid("capture count overflowed"))?;
+        debug_assert!(destination.captured > 0);
+        debug_assert!(!receipt.receipt_ref.is_empty());
         Ok(crate::world_replay::PlaybackCaptureObservation {
             observation_ref: receipt.receipt_ref,
             transition: molten_core::world_replay::PlaybackTransitionObservation {

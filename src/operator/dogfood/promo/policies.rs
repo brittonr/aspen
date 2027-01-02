@@ -38,6 +38,8 @@ pub fn release_cairn_validation_value(input: &ReleaseCairnValidationInput<'_>) -
         documents
             .push(crate::codec::record("document", vec![crate::codec::string(&path), crate::codec::string(&digest)]));
     }
+    debug_assert!(documents.len() <= MAX_CAIRN_DOCUMENTS);
+    debug_assert!(!text.is_empty());
     Ok(crate::codec::record(RELEASE_CAIRN_VALIDATION_LABEL, vec![
         crate::codec::string(RELEASE_CAIRN_VALIDATION_SCHEMA),
         crate::codec::record("mode", vec![crate::codec::string(RELEASE_CAIRN_STRICT_MODE)]),
@@ -123,6 +125,8 @@ pub(in super::super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBind
     if documents.len() != entries.len() {
         return Err(Failure::invalid_harness("duplicate Cairn document path"));
     }
+    debug_assert!(documents.len() <= MAX_CAIRN_DOCUMENTS);
+    debug_assert_eq!(documents.len(), entries.len());
     Ok(CairnBinding {
         value: value.clone(),
         mode: record_string(&fields[1], "mode")?,
@@ -171,6 +175,8 @@ pub(in super::super) fn cairn_binding_diagnostics(
             ),
         )?;
     }
+    debug_assert!(changed.len() <= binding.documents.len());
+    debug_assert!(diagnostics.item_count() <= MAX_OPERATOR_DIAGNOSTICS);
     Ok(())
 }
 
@@ -230,6 +236,8 @@ pub(in super::super) fn cairn_inventory_diagnostics(
             ),
         )?;
     }
+    debug_assert!(unvalidated.len() <= MAX_CAIRN_INVENTORY_DIAGNOSTICS);
+    debug_assert!(foreign.len() <= MAX_CAIRN_INVENTORY_DIAGNOSTICS);
     Ok(())
 }
 

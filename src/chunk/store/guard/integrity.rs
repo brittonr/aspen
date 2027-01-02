@@ -56,6 +56,8 @@ fn verify_manifest_chunks_into(
             actual_len, manifest.total_len
         )));
     }
+    debug_assert_eq!(actual_len, manifest.total_len);
+    debug_assert!(total_len <= crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES);
     Ok(())
 }
 

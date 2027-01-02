@@ -2,6 +2,18 @@
 use super::*;
 
 pub(in super::super) fn validate_graph(nodes: &[JobNode], edges: &[StageEdge], roots: &[String]) -> Result<()> {
+    let operations = validate_graph_nodes(nodes)?;
+    validate_graph_edges(nodes, edges, &operations)?;
+    let mut unique_roots = OrderedSet::new();
+    for root in roots {
+        if !unique_roots.insert(root) {
+            return Err(Failure::invalid_harness("duplicate selected output root"));
+        }
+    }
+    Ok(())
+}
+
+fn validate_graph_nodes(nodes: &[JobNode]) -> Result<Vec<String>> {
     let mut operations = Vec::with_capacity(nodes.len());
     for node in nodes {
         ensure_count_at_most(node.id.len(), CountLimit(128), "selected instance identifier bytes")?;
@@ -30,6 +42,12 @@ pub(in super::super) fn validate_graph(nodes: &[JobNode], edges: &[StageEdge], r
         }
         operations.push(operation);
     }
+    debug_assert_eq!(operations.len(), nodes.len());
+    debug_assert!(operations.iter().all(|op| stage_kind(op).is_ok()));
+    Ok(operations)
+}
+
+fn validate_graph_edges(nodes: &[JobNode], edges: &[StageEdge], operations: &[String]) -> Result<()> {
     let data_schema = sequence_schema()?;
     let control_schema = control_schema()?;
     let mut connections = OrderedSet::new();
@@ -55,7 +73,7 @@ pub(in super::super) fn validate_graph(nodes: &[JobNode], edges: &[StageEdge], r
         let count = input_counts.entry((edge.to_node.as_str(), edge.to_port.as_str())).or_insert(0usize);
         *count = count.saturating_add(1);
     }
-    for (node, operation) in nodes.iter().zip(&operations) {
+    for (node, operation) in nodes.iter().zip(operations) {
         let count = input_counts.get(&(node.id.as_str(), "in")).copied().unwrap_or(0);
         if operation != "source-u64" && count == 0 {
             return Err(Failure::invalid_harness("missing required selected input"));
@@ -64,12 +82,8 @@ pub(in super::super) fn validate_graph(nodes: &[JobNode], edges: &[StageEdge], r
             return Err(Failure::invalid_harness("excess selected single-input connections"));
         }
     }
-    let mut unique_roots = OrderedSet::new();
-    for root in roots {
-        if !unique_roots.insert(root) {
-            return Err(Failure::invalid_harness("duplicate selected output root"));
-        }
-    }
+    debug_assert_eq!(connections.len(), edges.len());
+    debug_assert_eq!(operations.len(), nodes.len());
     Ok(())
 }
 

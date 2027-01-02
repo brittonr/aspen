@@ -74,6 +74,8 @@ impl Executor {
             last_denial: None,
         };
         let bytes = source_bytes(input.source)?;
+        debug_assert!(admitted.memory_bytes <= limits.max_memory_bytes);
+        debug_assert!(!bytes.is_empty());
         self.run_component(admitted, bytes, input.input_bytes, limits, state).await
     }
 
@@ -106,6 +108,8 @@ impl Executor {
             last_denial: None,
         };
         let bytes = source_bytes(input.source)?;
+        debug_assert_eq!(env.live_adapter_count, 0);
+        debug_assert_eq!(env.authority_grant_count, 0);
         self.run_component(admitted, bytes, input.input_bytes, limits, state).await
     }
 
@@ -117,12 +121,8 @@ impl Executor {
         limits: molten_wasm_policy_core::fabric::budget::Limits,
         state: super::linker::StoreState,
     ) -> molten_wasm_policy_core::fabric::Result<TurnOutput> {
-        let component = wasmtime::component::Component::new(&self.engine, component_bytes).map_err(|error| {
-            molten_wasm_policy_core::fabric::Denial::new(
-                molten_wasm_policy_core::fabric::DenialClass::InvalidImportSurface,
-                format!("wasmtime 49 component compilation failed: {error}"),
-            )
-        })?;
+        let component = wasmtime::component::Component::new(&self.engine, component_bytes)
+            .map_err(|error| surface_denial("wasmtime 49 component compilation failed", error))?;
         let mut linker = wasmtime::component::Linker::new(&self.engine);
         super::linker::bind_admitted_imports(&mut linker, &admitted.imports)?;
         let mut store = wasmtime::Store::new(&self.engine, state);
@@ -139,20 +139,13 @@ impl Executor {
             interval_ms: limits.epoch_tick_interval_ms,
             max_ticks,
         });
-        let instance = linker.instantiate_async(&mut store, &component).await.map_err(|error| {
-            molten_wasm_policy_core::fabric::Denial::new(
-                molten_wasm_policy_core::fabric::DenialClass::InvalidImportSurface,
-                format!("wasmtime 49 component instantiation failed: {error}"),
-            )
-        })?;
-        let invoke = instance.get_typed_func::<(Vec<u8>,), (Result<Vec<u8>, String>,)>(&mut store, "invoke").map_err(
-            |error| {
-                molten_wasm_policy_core::fabric::Denial::new(
-                    molten_wasm_policy_core::fabric::DenialClass::InvalidImportSurface,
-                    format!("component missing canonical invoke export: {error}"),
-                )
-            },
-        )?;
+        let instance = linker
+            .instantiate_async(&mut store, &component)
+            .await
+            .map_err(|error| surface_denial("wasmtime 49 component instantiation failed", error))?;
+        let invoke = instance
+            .get_typed_func::<(Vec<u8>,), (Result<Vec<u8>, String>,)>(&mut store, "invoke")
+            .map_err(|error| surface_denial("component missing canonical invoke export", error))?;
         let (guest_result,) = invoke
             .call_async(&mut store, (input_bytes.to_vec(),))
             .await
@@ -160,12 +153,8 @@ impl Executor {
         if let Some(denial) = store.data().last_denial.clone() {
             return Err(denial);
         }
-        let output_bytes = guest_result.map_err(|guest_error| {
-            molten_wasm_policy_core::fabric::Denial::new(
-                molten_wasm_policy_core::fabric::DenialClass::InvalidImportSurface,
-                format!("guest invoke returned explicit error: {guest_error}"),
-            )
-        })?;
+        let output_bytes =
+            guest_result.map_err(|guest_error| surface_denial("guest invoke returned explicit error", guest_error))?;
         let output_ref = molten_wasm_policy_core::fabric::session::replay::validate_canonical_output(
             &output_bytes,
             self.profile.base_resources.max_result_bytes,
@@ -178,6 +167,8 @@ impl Executor {
             }
         };
         let fuel_remaining = store.get_fuel().unwrap_or(0);
+        debug_assert!(fuel_remaining <= limits.max_fuel);
+        debug_assert!(!output_ref.is_empty());
         Ok(TurnOutput {
             component_ref: admitted.component_ref,
             output_bytes,
@@ -186,6 +177,13 @@ impl Executor {
             is_session_poisoned,
         })
     }
+}
+
+fn surface_denial(prefix: &str, error: impl std::fmt::Display) -> molten_wasm_policy_core::fabric::Denial {
+    molten_wasm_policy_core::fabric::Denial::new(
+        molten_wasm_policy_core::fabric::DenialClass::InvalidImportSurface,
+        format!("{prefix}: {error}"),
+    )
 }
 
 fn build_store_limits(

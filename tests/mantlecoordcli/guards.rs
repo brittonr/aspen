@@ -110,6 +110,7 @@ fn verify_b3_replay_bundle(b3_str: &str) -> super::TestResult {
         "single b3: prefix on --bundle-blake3",
     )?;
     assert_eq!(rec_json["record"]["bundle_blake3"], serde_json::json!(raw_bundle));
+    debug_assert!(b3_bundle.starts_with("b3:"));
 
     super::assert_molten_denied(
         &[
@@ -143,50 +144,26 @@ fn verify_b3_replay_bundle(b3_str: &str) -> super::TestResult {
 
 fn verify_host_validation(root: &std::path::Path, raw_plan_digest: &str) -> super::TestResult {
     let valid_decision = super::hex_digest("valid-decision-digest");
-    let cases: [(&str, &str, Vec<u8>); 6] = [
-        (
-            "host-mismatch",
-            "aspen1.preserves",
-            seal_host_envelope(HostFenceSpec {
-                host: "other-host",
-                generation: 1,
-                plan_hex: raw_plan_digest,
-                dec_hex: &valid_decision,
-            })?,
-        ),
+    let mut cases: Vec<(&str, &str, Vec<u8>)> = vec![
         ("corrupt-bytes", "aspen1.preserves", b"{not valid preserves".to_vec()),
-        (
-            "zero-fence",
-            "aspen1.preserves",
-            seal_host_envelope(HostFenceSpec {
-                host: "aspen1",
-                generation: 0,
-                plan_hex: raw_plan_digest,
-                dec_hex: &valid_decision,
-            })?,
-        ),
-        (
-            "bad-plan-digest",
-            "aspen1.preserves",
-            seal_host_envelope(HostFenceSpec {
-                host: "aspen1",
-                generation: 2,
-                plan_hex: "not-64-hex",
-                dec_hex: &valid_decision,
-            })?,
-        ),
-        (
-            "bad-decision-digest",
-            "aspen1.preserves",
-            seal_host_envelope(HostFenceSpec {
-                host: "aspen1",
-                generation: 2,
-                plan_hex: raw_plan_digest,
-                dec_hex: "DEAD",
-            })?,
-        ),
         ("legacy-json-fence", "aspen1.json", br#"{"schema":"aspen.mantle.gc-host-fence.v1"}"#.to_vec()),
     ];
+    for (label, host, generation, plan_hex, dec_hex) in [
+        ("host-mismatch", "other-host", 1, raw_plan_digest, valid_decision.as_str()),
+        ("zero-fence", "aspen1", 0, raw_plan_digest, valid_decision.as_str()),
+        ("bad-plan-digest", "aspen1", 2, "not-64-hex", valid_decision.as_str()),
+        ("bad-decision-digest", "aspen1", 2, raw_plan_digest, "DEAD"),
+    ] {
+        let body = seal_host_envelope(HostFenceSpec {
+            host,
+            generation,
+            plan_hex,
+            dec_hex,
+        })?;
+        cases.push((label, "aspen1.preserves", body));
+    }
+    debug_assert_eq!(cases.len(), 6);
+    debug_assert!(!raw_plan_digest.is_empty());
 
     for (label, filename, body) in cases {
         let case_root = root.join(format!("fence-{label}"));
@@ -267,6 +244,7 @@ fn verify_receipt_before_commit(root: &std::path::Path, raw_plan_digest: &str) -
         !order_root.join("mantle-coord").join("gc-fences").join("aspen2.preserves").exists(),
         "failed receipt write must never create or bump host GC fence"
     );
+    debug_assert!(!expected_digest.is_empty());
     Ok(())
 }
 

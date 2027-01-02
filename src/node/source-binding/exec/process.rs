@@ -162,6 +162,8 @@ pub(super) fn authenticated_closure(
     if !signatures.iter().any(|signature| signature.as_str().is_some_and(|text| text.starts_with(&prefix))) {
         return Err(super::invalid("source output has no signature by the independently selected key"));
     }
+    debug_assert!(!info.is_empty());
+    debug_assert!(!prefix.is_empty());
     Ok(info.keys().cloned().collect())
 }
 
@@ -232,5 +234,7 @@ fn run_paths(
     if output.disposition != bounded_exec::Disposition::Succeeded {
         return Err(super::invalid(format!("source verifier denied: {:?}", output.disposition)));
     }
+    debug_assert_eq!(output.disposition, bounded_exec::Disposition::Succeeded);
+    debug_assert!(output.stdout.bytes.len() <= budget.stdout_max_bytes);
     Ok(output.stdout.bytes)
 }

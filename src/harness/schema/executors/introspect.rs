@@ -13,6 +13,8 @@ pub(in super::super) fn wasm_inspection_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     let inspection = inspect_wasm_module(config)?;
     let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
+    debug_assert!(!inspection.module_kind.is_empty());
+    debug_assert!(inspection.imports.len() <= MAX_WASM_IMPORT_EVIDENCE);
     Ok(crate::codec::record("wasm-inspection-receipt-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_WASM_INSPECTION_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -99,6 +101,8 @@ fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crat
             }
         }
     }
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(imports.len() <= MAX_WASM_IMPORT_EVIDENCE);
     Ok(WasmInspection {
         module_kind: module_kind.unwrap_or("unknown").to_string(),
         imports,
@@ -159,6 +163,8 @@ pub(in super::super) fn validate_wasm_imports(
             import.module, import.name
         )));
     }
+    debug_assert!(!actor_id.is_empty());
+    debug_assert!(imports.iter().all(|import| allowed_hostcalls.iter().any(|allowed| allowed == &import.name)));
     Ok(())
 }
 
@@ -225,6 +231,8 @@ pub(in super::super) fn normalize_hex(
             "{field} must contain an even number of hex digits"
         )));
     }
+    debug_assert!(!normalized.is_empty());
+    debug_assert!(normalized.len().is_multiple_of(2));
     Ok(normalized)
 }
 

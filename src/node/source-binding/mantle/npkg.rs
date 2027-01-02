@@ -90,6 +90,8 @@ pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<super::ty
     )?;
     fatbin::validate_npkg_v3_payload_and_elf_binding(parsed_sections.payload, parsed_sections.exec_text, &symbols)?;
     let nld1_entry_count = proofs::validate_nptb_and_nld1_entries(bytes, &ext)?;
+    debug_assert_eq!(declared_file_len, total_file_len_actual);
+    debug_assert!(nld1_entry_count > 0);
     Ok(super::types::NpkgV3Verification {
         blake3: blake3::hash(bytes),
         size_bytes: total_file_len_actual,
@@ -153,6 +155,8 @@ fn parse_npkg_v3_ext_header(
         return Err(invalid(format!("npkg v3 ext_reserved must be 0, got {ext_reserved}")));
     }
     let proof_table_blake3 = super::verify::read_bytes32(bytes, 544, "npkg v3 proof_table_blake3")?;
+    debug_assert!(proof_table_end <= total_file_len);
+    debug_assert!(proof_entry_count >= 1);
     Ok(super::types::NpkgV3ExtHeader {
         proof_table_offset_bytes,
         proof_table_len,

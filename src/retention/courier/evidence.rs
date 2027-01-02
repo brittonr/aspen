@@ -50,6 +50,8 @@ fn receipt_fields(
     )?;
     let decision = molten_retention_core::codec::reader::record_string(field(2)?, "decision")?;
     molten_retention_core::vocab::validate_decision(&decision)?;
+    debug_assert!(fields.len() > 10);
+    debug_assert!(!decision.is_empty());
     Ok(NodeLiveTransportReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(packed),
         operation: molten_retention_core::codec::reader::record_string(field(1)?, "operation")?,

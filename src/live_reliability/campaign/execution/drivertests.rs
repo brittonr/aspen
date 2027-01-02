@@ -72,6 +72,8 @@ pub(in super::super) fn import(
         reference_checked: None,
         readiness: serde_json::from_value(field("readiness")).expect("readiness"),
     };
+    debug_assert!(!expected.checked.history_ref.is_empty());
+    debug_assert!(!expected.checked.report_ref.is_empty());
     crate::live_reliability::evidence::import(&expected, &observed).map_err(|issue| format!("{issue:?}"))
 }
 

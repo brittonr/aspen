@@ -105,6 +105,8 @@ fn run(seed: u64) -> crate::failures::Result<Run> {
     if nodes.iter().any(|node| node.state_ref() != nodes[0].state_ref()) {
         return Err(denied(Denial::Conflict));
     }
+    debug_assert_eq!(nodes.len(), 3);
+    debug_assert_eq!(commands.len(), labels.len());
     let world_ref = crate::codec::canonical_hash(&crate::fabric_simulation::extension_world_value(&world)?)?;
     let trace = crate::codec::canonical_hash(&crate::codec::record("collaboration-simulation-run-v1", vec![
         crate::codec::u64_value(seed),

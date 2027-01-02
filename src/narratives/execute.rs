@@ -39,6 +39,8 @@ pub(super) fn parse_markdown_stanzas(source: &str) -> Result<Vec<TranscriptStanz
         prose: &mut prose,
         stanzas: &mut stanzas,
     })?;
+    debug_assert!(fence_info.is_none());
+    debug_assert!(prose.is_empty());
     Ok(stanzas)
 }
 
@@ -83,6 +85,8 @@ fn push_stanza_from_fence(input: StanzaFenceInput<'_>) -> Result<()> {
     let mut first_parts = first.split(':');
     let kind = first_parts.next().unwrap_or_default();
     validate_kind(kind)?;
+    debug_assert!(!kind.is_empty());
+    debug_assert!(!input.info.is_empty());
     let mut modifiers = first_parts.map(parse_modifier_token).collect::<Result<Vec<_>>>()?;
     for token in tokens {
         modifiers.push(parse_modifier_token(token)?);
@@ -127,6 +131,8 @@ pub(super) fn run_stanza(
     transcript: &TranscriptArtifact,
     stanza: &TranscriptStanza,
 ) -> Result<StanzaOutcome> {
+    debug_assert!(!transcript.transcript_ref.is_empty());
+    debug_assert!(!stanza.stanza_ref.is_empty());
     if stanza.has_modifier("skip") {
         return stanza_outcome(stanza, DECISION_SKIP, None, vec!["stanza skipped by modifier".to_string()]);
     }
@@ -189,23 +195,21 @@ fn execute_stanza(
 
 fn run_cli_command(state: &mut RunnerState, content: &str, admission: &StanzaAdmissionRefs) -> Result<Option<IoValue>> {
     let args = content.split_whitespace().collect::<Vec<_>>();
-    if args.is_empty() {
-        return Err(Failure::invalid_harness("empty molten-cli stanza"));
-    }
-    if args.first() != Some(&"test") {
-        return Err(Failure::invalid_harness("molten-cli stanzas must start with `test`"));
-    }
-    match args.get(1).copied() {
-        Some("artifact") => execute_artifact_cli(state, &args[2..], admission),
-        Some("schema") => execute_schema_cli(state, &args[2..]),
-        Some("storage") => execute_storage_cli(state, &args[2..]),
-        Some("cache") => execute_cache_cli(state, &args[2..]),
-        Some("report") => execute_report_cli(state),
-        Some("nondeterministic") => Err(Failure::invalid_harness(
+    match args.as_slice() {
+        [] => Err(Failure::invalid_harness("empty molten-cli stanza")),
+        ["test"] => Err(Failure::invalid_harness("missing molten-cli test subcommand")),
+        ["test", "artifact", rest @ ..] => execute_artifact_cli(state, rest, admission),
+        ["test", "schema", rest @ ..] => execute_schema_cli(state, rest),
+        ["test", "storage", rest @ ..] => execute_storage_cli(state, rest),
+        ["test", "cache", rest @ ..] => execute_cache_cli(state, rest),
+        ["test", "report", ..] => execute_report_cli(state),
+        ["test", "nondeterministic", ..] => Err(Failure::invalid_harness(
             "nondeterministic transcript output is denied unless canonicalized by an admitted handler",
         )),
-        Some(other) => Err(Failure::invalid_harness(format!("unsupported transcript molten-cli test command {other}"))),
-        None => Err(Failure::invalid_harness("missing molten-cli test subcommand")),
+        ["test", other, ..] => {
+            Err(Failure::invalid_harness(format!("unsupported transcript molten-cli test command {other}")))
+        }
+        [..] => Err(Failure::invalid_harness("molten-cli stanzas must start with `test`")),
     }
 }
 

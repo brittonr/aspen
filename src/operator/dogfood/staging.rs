@@ -48,6 +48,8 @@ pub(super) fn file_ref_mismatch_diagnostics(
             )?;
         }
     }
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
+    debug_assert!(diagnostics.is_empty() || expected != observed);
     Ok(diagnostics)
 }
 

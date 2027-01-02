@@ -216,5 +216,7 @@ pub fn run_secrets_fixture(retention_root: &std::path::Path) -> Result<SecretsFi
         .tombstone
         .as_ref()
         .ok_or_else(|| crate::failures::Failure::invalid_harness("secrets cleanup retention missing tombstone"))?;
+    debug_assert!(!fixture.secret.secret_ref.is_empty());
+    debug_assert!(!fixture.requester_ref.is_empty());
     Ok(vault::complete_secrets_fixture(fixture, &retention.receipt, tombstone)?)
 }

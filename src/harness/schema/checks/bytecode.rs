@@ -37,6 +37,8 @@ pub(in super::super) fn validate_wasm_execution_evidence(
             input.position
         )));
     };
+    debug_assert!(input.decision.is_allowed());
+    debug_assert_eq!(decl.kind, super::super::model::ActorKind::Wasm);
     validate_wasm_execution_receipt(decl, input, receipt)
 }
 
@@ -104,6 +106,8 @@ fn validate_wasm_receipt_identity(
             actor.id
         )));
     }
+    debug_assert_eq!(actor_id, actor.id);
+    debug_assert_eq!(schema, crate::codec::RUNTIME_WASM_EXECUTION_RECEIPT_SCHEMA);
     Ok(())
 }
 
@@ -148,6 +152,8 @@ fn validate_wasm_receipt_operation(
             actor.id
         )));
     }
+    debug_assert_eq!(export, expected_export);
+    debug_assert_eq!(hostcalls.len(), 1);
     Ok(())
 }
 
@@ -227,6 +233,8 @@ fn validate_wasm_abi_fields(
             actor.id
         )));
     }
+    debug_assert_eq!(input_ref, expected_input_ref);
+    debug_assert!(output_bytes <= WASM_ABI_MAX_OUTPUT_BYTES_FOR_VALIDATION);
     Ok(())
 }
 

@@ -77,6 +77,8 @@ pub(super) async fn replicate_until_commit(
     let receive_a = receive_replica_event(&mut node_a.listener, &session_a, timeout());
     let (follower_append, append_response) = tokio::join!(follower_append, receive_a);
     require_applied(follower_append)?;
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!session_a.is_empty());
     require_applied_transition(node_a.service.handle_event(append_response?.event).await)
 }
 
@@ -179,6 +181,7 @@ pub(super) async fn snapshot_catch_up(
     let (accept, suffix) = tokio::join!(accept, receive_c);
     require_applied(accept)?;
     let _suffix = suffix?;
+    debug_assert!(!application_state_ref.is_empty());
     Ok(())
 }
 

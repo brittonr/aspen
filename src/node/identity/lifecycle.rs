@@ -10,6 +10,7 @@ pub fn admit_iroh_endpoint_observation(facts: &IrohEndpointObservationFacts) -> 
         };
     };
     if prior_endpoint_id == facts.observed_endpoint_id {
+        debug_assert_eq!(prior_endpoint_id, facts.observed_endpoint_id);
         return IrohEndpointObservationDecision {
             kind: IrohEndpointObservationDecisionKind::Accept,
             previous_endpoint_id: Some(prior_endpoint_id),
@@ -41,6 +42,7 @@ pub fn admit_iroh_endpoint_observation(facts: &IrohEndpointObservationFacts) -> 
             diagnostic: "endpoint rotation admitted by matching recovery receipt",
         };
     }
+    debug_assert_ne!(prior_endpoint_id, facts.observed_endpoint_id);
     IrohEndpointObservationDecision {
         kind: IrohEndpointObservationDecisionKind::Deny,
         previous_endpoint_id: Some(prior_endpoint_id),
@@ -104,7 +106,44 @@ pub fn resolve_with_root(config: &Config, root: &crate::node_state::Scope) -> Re
         key_source_class: source_decision.key_source_class,
         backend_ref: &backend_ref,
     })?;
+    if source_decision.kind == IrohSecretSourceDecisionKind::Deny {
+        return source_denial(
+            config,
+            SourceDenialRefs {
+                backend_ref: &backend_ref,
+                source_metadata_ref: &source_metadata_ref,
+            },
+            &source_decision,
+        );
+    }
     let (secret_record, permission_status, is_first_boot) =
+        load_secret_record(config, root, &secret_path, secret_observation, &source_decision)?;
+    let material = derive_endpoint_material(&secret_record, &backend_ref)?;
+    debug_assert!(!backend_ref.is_empty());
+    debug_assert!(!material.endpoint_id.is_empty());
+    finish_resolution(ResolutionInput {
+        config,
+        root,
+        operation: source_decision.key_source_class,
+        secret_record: &secret_record,
+        material: &material,
+        backend_ref: &backend_ref,
+        source_metadata_ref: &source_metadata_ref,
+        permission_status,
+        endpoint_path: &endpoint_path,
+        is_first_boot,
+    })
+}
+
+fn load_secret_record(
+    config: &Config,
+    root: &crate::node_state::Scope,
+    secret_path: &crate::node_state::RelativePath,
+    secret_observation: crate::node_state::FileObservation,
+    source_decision: &IrohSecretSourceDecision,
+) -> Result<(Vec<u8>, IrohSecretPermissionStatus, bool)> {
+    debug_assert_ne!(source_decision.kind, IrohSecretSourceDecisionKind::Deny);
+    let loaded =
         match source_decision.kind {
             IrohSecretSourceDecisionKind::LoadExplicit => {
                 let explicit_key = config.explicit_key.as_deref().ok_or_else(|| {
@@ -125,33 +164,15 @@ pub fn resolve_with_root(config: &Config, root: &crate::node_state::Scope) -> Re
             }
             IrohSecretSourceDecisionKind::GenerateAndPersist => {
                 let secret_record = crate::fabric_crypto_identity::generate_transport_key_record();
-                persist_new_secret(root, &secret_path, &secret_record)?;
+                persist_new_secret(root, secret_path, &secret_record)?;
                 (secret_record, IrohSecretPermissionStatus::Restricted, true)
             }
             IrohSecretSourceDecisionKind::Deny => {
-                return source_denial(
-                    config,
-                    SourceDenialRefs {
-                        backend_ref: &backend_ref,
-                        source_metadata_ref: &source_metadata_ref,
-                    },
-                    &source_decision,
-                );
+                return Err(Failure::invalid_harness("denied secret source reached loader"));
             }
         };
-    let material = derive_endpoint_material(&secret_record, &backend_ref)?;
-    finish_resolution(ResolutionInput {
-        config,
-        root,
-        operation: source_decision.key_source_class,
-        secret_record: &secret_record,
-        material: &material,
-        backend_ref: &backend_ref,
-        source_metadata_ref: &source_metadata_ref,
-        permission_status,
-        endpoint_path: &endpoint_path,
-        is_first_boot,
-    })
+    debug_assert!(!loaded.0.is_empty());
+    Ok(loaded)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -221,6 +242,8 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
     let ev = crate::codec::FieldLabel("node identity evidence");
     crate::codec::require_passing_check(&checks, "no-ambient-authority", ev)?;
     crate::codec::require_passing_check(&checks, "secret-material-redacted", ev)?;
+    debug_assert_eq!(fields.fields_iter().count(), 7);
+    debug_assert_eq!(endpoint_fields.fields_iter().count(), 3);
     Ok(Identity {
         identity_ref: crate::codec::canonical_hash(value)?,
         node_id: record_string(&node_fields[0], "id")?,
@@ -241,6 +264,8 @@ pub fn bootstrap_handshake_value(identity: &Identity, peer: &str, policy_refs: &
         return Err(Failure::invalid_harness("node bootstrap peer must not be empty"));
     }
     validate_refs(policy_refs, "node bootstrap policy ref")?;
+    debug_assert!(!peer.trim().is_empty());
+    debug_assert!(!identity.identity_ref.is_empty());
     Ok(record("node-identity-bootstrap-v1", vec![
         string(crate::codec::NODE_IDENTITY_BOOTSTRAP_SCHEMA),
         record("node", vec![

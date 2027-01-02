@@ -48,6 +48,8 @@ fn raft_port(
         &crate::local_store::Locator::parse(&configuration.durability.storage_namespace)?,
     )?;
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open_root(store, profile, descriptor)?;
+    debug_assert!(!configuration.replica.durable_log_ref.is_empty());
+    debug_assert!(!configuration.replica.snapshot_store_ref.is_empty());
     crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
         crate::fabric_consistency::raft::ReplicaStorageRefs {

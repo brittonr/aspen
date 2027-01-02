@@ -68,6 +68,8 @@ pub(super) fn admit_request(request: &ExecutionRequest<'_>) -> super::super::mod
     }
     let input_ref = crate::codec::canonical_hash(request.input)
         .map_err(|error| super::super::model::Denial::new(format!("component input identity failed: {error}")))?;
+    debug_assert!(input_len_bytes <= request.profile.resources.max_hostcall_bytes);
+    debug_assert!(!input_ref.is_empty());
     Ok(AdmittedRequest {
         plan,
         input_bytes,
@@ -99,6 +101,8 @@ pub(super) fn decode_output(
     })?;
     let output_ref = crate::codec::canonical_hash(&output)
         .map_err(|error| super::super::model::Denial::new(format!("component output identity failed: {error}")))?;
+    debug_assert!(output_len_bytes <= profile.resources.max_result_bytes);
+    debug_assert!(!output_ref.is_empty());
     Ok((output, output_ref))
 }
 
@@ -125,6 +129,8 @@ pub(super) fn plan_receipt(
         fuel_remaining,
         parent_refs,
     } = input;
+    debug_assert!(!plan.component_ref.is_empty());
+    debug_assert!(!plan.runtime_configuration_ref.is_empty());
     super::super::evidence::receipt::build(super::super::evidence::receipt::Input {
         stage,
         decision: super::super::evidence::receipt::Decision::Pass,

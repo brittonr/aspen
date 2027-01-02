@@ -107,6 +107,8 @@ pub fn admit_proposal_attempts(attempts: &[ChaosControlProposalAttempt]) -> crat
             ChaosControlProposalOutcome::Indefinite => is_saw_indefinite = true,
         }
     }
+    debug_assert!(!attempts.is_empty());
+    debug_assert!(identity.sequence >= 1);
     Ok(())
 }
 

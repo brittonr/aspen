@@ -77,6 +77,8 @@ where
         crate::bounded::u64_from_usize(dag.receipt.verified, "world sync verified objects")?,
     )?;
     ports.receipts.publish_world_distribution_receipt(&canonical_receipt)?;
+    debug_assert_eq!(dag.plan.plan_ref, initial_plan.shared_plan.plan_ref);
+    debug_assert!(!canonical_receipt.record_ref.is_empty());
     Ok(ReplicaSyncOutcome {
         initial_plan,
         dag,

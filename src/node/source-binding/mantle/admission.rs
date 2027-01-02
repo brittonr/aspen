@@ -95,6 +95,8 @@ pub fn seal_mantle_trust_from_digests(
     });
     let signature = ed25519_dalek::Signer::sign(signing_key, message.as_bytes());
     let signature_hex = hex::encode(signature.to_bytes());
+    debug_assert_eq!(molten_bin_blake3.len(), 64);
+    debug_assert_eq!(signature_hex.len(), 128);
     Ok(super::types::MantleTrust {
         schema: super::types::MANTLE_TRUST_SCHEMA.to_owned(),
         host: inputs.host.to_owned(),
@@ -133,6 +135,8 @@ pub fn seal_mantle_trust_paths(
         super::types::FLEET_TCB_PINS_MAX_BYTES,
     )?;
     let verified_ca = super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
+    debug_assert!(!molten_bin_str.is_empty());
+    debug_assert!(!verified_ca.verified_bundles.is_empty());
     seal_mantle_trust_from_digests(
         &TrustDigestInputs {
             host,
@@ -202,6 +206,8 @@ pub(in super::super) fn admit_v2_envelope_with_fs(
     if !admitted.claims.fleet_tcb_pins_blake3.ct_eq(&actual_pins_canonical) {
         return Err(super::super::invalid("mantle source trust v2 fleet-tcb-pins.json BLAKE3 digest mismatch"));
     }
+    debug_assert!(admitted.claims.molten_bin_blake3.ct_eq(&actual_bin_canonical));
+    debug_assert!(admitted.claims.fleet_tcb_pins_blake3.ct_eq(&actual_pins_canonical));
     let verified_ca = super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
     receipts::build_accepted_evidence_v2(envelope_bytes, &admitted, &executing_ref, &verified_ca)
 }
@@ -226,7 +232,10 @@ pub(in super::super) fn admit_root_v2_with_generation_fallback(
     let primary_v2_err = if root.try_exists(&default_v2_path)? {
         let primary_bytes = root.read(&default_v2_path, super::types::SOURCE_GATE_TRUST_MAX_BYTES)?;
         match admit_v2_envelope_with_fs(&primary_bytes, context.measurement, context.pinned_roots, fs) {
-            Ok(accepted) => return Ok(accepted),
+            Ok(accepted) => {
+                debug_assert!(!accepted.validation_ref.is_empty());
+                return Ok(accepted);
+            }
             Err(err) => Some(err),
         }
     } else {
@@ -252,6 +261,7 @@ pub(in super::super) fn admit_root_v2_with_generation_fallback(
         );
     }
 
+    debug_assert!(context.legacy_rollback_keys.is_none());
     match primary_v2_err {
         Some(err) => Err(err),
         None => Err(super::super::invalid(format!(

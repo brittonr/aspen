@@ -69,6 +69,8 @@ impl BranchRuntime {
             crate::codec::sequence(revocations),
         ]))?;
         root.write(&crate::node_state::RelativePath::parse(super::REVOCATION_PATH)?, &ledger)?;
+        debug_assert!(!token.issuer_ref.is_empty());
+        debug_assert!(!ledger.is_empty());
         Ok(Self {
             root,
             issuer,
@@ -106,6 +108,8 @@ impl BranchRuntime {
                 revoked.push(crate::codec::required_string_field(&pair[0], "revoked ref")?);
             }
         }
+        debug_assert!(revoked.len() <= entries.as_slice().len());
+        debug_assert!(!bytes.is_empty());
         Ok(revoked)
     }
 

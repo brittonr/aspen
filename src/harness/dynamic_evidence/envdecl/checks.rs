@@ -66,6 +66,8 @@ fn validate_keys_and_addresses(
             return Err(super::super::bundle::DynamicIssue::Declaration);
         }
     }
+    debug_assert_eq!(members.len(), decl.hosts.len());
+    debug_assert_eq!(node_ids.len(), decl.hosts.len());
     Ok(())
 }
 
@@ -94,6 +96,8 @@ fn validate_classes_and_kinds(
     if !has_matching_classes || !has_matching_kinds || !has_valid_policy {
         return Err(super::super::bundle::DynamicIssue::Declaration);
     }
+    debug_assert!(has_matching_classes);
+    debug_assert!(has_matching_kinds);
     Ok(())
 }
 
@@ -144,6 +148,8 @@ fn validate_rail_invariants(
             }
         }
     }
+    debug_assert!(!allowed.is_empty());
+    debug_assert!(allowed.is_disjoint(&forbidden));
     Ok(())
 }
 
@@ -187,5 +193,7 @@ pub(super) fn canonical_json(
         }
         built.push(rebuilt);
     }
+    debug_assert!(steps.is_empty());
+    debug_assert!(built.len() <= MAX_DECLARATION_VALUES);
     built.pop().ok_or(super::super::bundle::DynamicIssue::Declaration)
 }

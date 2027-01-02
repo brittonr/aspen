@@ -61,6 +61,8 @@ pub(super) fn select(
                         && final_read.currentness.logical_now == first.currentness.committed_index =>
                 {
                     eprintln!("scope: node {index} stable at {}", final_read.currentness.committed_index);
+                    debug_assert_eq!(final_read.currentness.committed_index, first.currentness.committed_index);
+                    debug_assert!(tick > 3);
                     return Ok((index, tick, final_read));
                 }
                 Ok(_) => {
@@ -132,6 +134,8 @@ fn observe(
     if observation.read.as_str() != read {
         return Err("scope observation read mismatch".into());
     }
+    debug_assert_eq!(observation.read.as_str(), read);
+    debug_assert!(success);
     Ok(Ok(observation))
 }
 

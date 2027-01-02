@@ -107,5 +107,7 @@ fn open_node(
         fencing_epoch: state.profile.fencing_epoch,
         config_epoch: state.membership.config_epoch,
     };
+    debug_assert!(!config.node_id.is_empty());
+    debug_assert!(!config.voters.is_empty());
     Ok((durability, config, origin))
 }

@@ -43,6 +43,8 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
                 )));
             }
         };
+        debug_assert!(!state.node_id.is_empty());
+        debug_assert!(!plan.production_admission_ref.is_empty());
         Ok(Self {
             state,
             ports,

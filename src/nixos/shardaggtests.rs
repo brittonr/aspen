@@ -117,6 +117,8 @@ fn legacy_claimed_pass_shard(case: &ShardCase, with_obsolete_fields: bool) -> Io
     } else {
         ("validation", "test-run")
     };
+    debug_assert!(!claimed.is_empty());
+    debug_assert!(!fixture.is_empty());
     super::shardtests::record("nixos-vm-shard-run-v1", vec![
         super::shardtests::string("molten.testing.nixos-vm.shard-run.v1"),
         super::shardtests::record("decision", vec![super::shardtests::string("pass")]),

@@ -63,6 +63,8 @@ pub(crate) fn admit_time_profile(profile: &crate::fabric_time::AdmittedTimeProfi
         evidence_mode: profile.evidence_mode,
         non_claims: profile.non_claims.clone(),
     })?;
+    debug_assert!(!admitted.profile_ref.is_empty());
+    debug_assert_eq!(admitted.profile.profile_id, profile.profile_id);
     Ok(admitted.profile_ref)
 }
 

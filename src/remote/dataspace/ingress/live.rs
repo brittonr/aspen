@@ -16,6 +16,8 @@ pub async fn publish_live_gossip(
         .broadcast(canonical_bytes(&envelope.value)?.into())
         .await
         .map_err(|error| Failure::invalid_harness(format!("live Iroh gossip publish failed: {error}")))?;
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(!node.trim().is_empty());
     Ok(Exchange {
         envelope_ref: envelope.envelope_ref.clone(),
         receipt_value: transport_receipt_value_for_transport(TransportReceiptInput {
@@ -131,6 +133,8 @@ pub fn deliver_live_gossip_bytes_with_root(
             ("transport-is-not-authority".to_owned(), "pass".to_owned()),
         ],
     });
+    debug_assert_eq!(envelope.topic, topic);
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(Delivery {
         envelope,
         receipt_value,

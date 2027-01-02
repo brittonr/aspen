@@ -54,6 +54,8 @@ impl super::Run<'_, '_> {
             history_issues,
         };
         let (teardown, rail_receipt) = super::super::super::retained::closing(session.config(), &facts)?;
+        debug_assert!(!history.is_empty());
+        debug_assert!(!rail_receipt.is_empty());
         Ok(Closed {
             history,
             rail_receipt,

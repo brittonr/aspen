@@ -119,6 +119,8 @@ pub fn evaluate_vm_shard_run(input: &NixosVmShardRunInput<'_>) -> Result<NixosVm
         decision,
         evidence_scope,
     })?;
+    debug_assert!(decision == "pass" || decision == "fail");
+    debug_assert!(!derivation_ref.is_empty());
     Ok(NixosVmShardRunReceipt {
         decision: decision.to_string(),
         evidence_scope: evidence_scope.to_string(),
@@ -176,6 +178,8 @@ pub(super) fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFac
     }));
     let derivation_ref = shard_derivation_ref(&fields)?;
     fields.push(record("derivation", vec![string(&derivation_ref)]));
+    debug_assert_eq!(fields.len(), SHARD_RUN_ARITY);
+    debug_assert!(!derivation_ref.is_empty());
     Ok((record("nixos-vm-shard-run-v1", fields), derivation_ref))
 }
 

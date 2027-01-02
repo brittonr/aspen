@@ -71,6 +71,8 @@ impl Worker {
             .recv_timeout(std::time::Duration::from_secs(120))
             .map_err(|_| super::super::denied(super::super::Denial::Uncertain))?
             .map_err(|_| super::super::denied(super::super::Denial::Uncertain))?;
+        debug_assert!(!timeout.is_zero());
+        debug_assert!(!sender.is_closed());
         Ok(Self {
             sender: Some(sender),
             stop,

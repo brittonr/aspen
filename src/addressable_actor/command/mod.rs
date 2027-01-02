@@ -128,6 +128,8 @@ pub fn run(command: Subcommand) -> crate::failures::Result<()> {
         engine_epoch: args.engine_epoch,
         tick: args.logical_tick,
     };
+    debug_assert!(!session.bundle_ref.is_empty());
+    debug_assert!(args.interactive_signing);
     execute_session(session, &args, action)
 }
 

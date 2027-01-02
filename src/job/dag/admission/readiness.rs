@@ -54,6 +54,8 @@ pub(in super::super) fn scan_target(
     scan.has_target_closure = is_complete;
     scan.closure_refs = refs;
     diagnostics.extend_cloned_items(&notes);
+    debug_assert!(!request.job_ref.is_empty());
+    debug_assert_eq!(scan.has_target_closure, notes.is_empty());
     Ok(scan)
 }
 
@@ -88,6 +90,8 @@ fn scan_topology(
             "job admission completed node indices",
         )?;
     }
+    debug_assert_eq!(completed_indices.len(), scan.stage_order.len());
+    debug_assert!(completed_indices.len() <= super::super::bridge::fields::MAX_JOB_NODES);
     Ok(())
 }
 
@@ -130,6 +134,8 @@ fn scan_stage(
         super::super::bridge::fields::MAX_JOB_NODES,
         "job admission stage order",
     )?;
+    debug_assert!(!input.node_id.is_empty());
+    debug_assert!(scan.stage_order.len() <= super::super::bridge::fields::MAX_JOB_NODES);
     super::super::bridge::fields::usize_to_u64(node_index, "job admission completed node index")
 }
 
@@ -162,6 +168,8 @@ fn record_unknown_stage(
     stage_verdicts: &mut impl crate::bounded::VecSink<super::super::AdmissionStageVerdict>,
 ) -> super::super::Result<()> {
     let diagnostic = format!("unknown selected stage {stage_id}");
+    debug_assert!(!diagnostic.is_empty());
+    debug_assert!(diagnostic.contains(stage_id));
     super::super::bridge::fields::push_bounded(
         diagnostics,
         diagnostic.clone(),
@@ -245,6 +253,8 @@ fn target_closure_state(
             .iter()
             .filter_map(|artifact_ref| target_closure_artifact_diagnostic(target_registry, artifact_ref)),
     );
+    debug_assert!(!roots.is_empty());
+    debug_assert!(diagnostics.len() <= diagnostic_slots);
     Ok((diagnostics.is_empty(), closure_refs, diagnostics))
 }
 

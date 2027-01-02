@@ -23,6 +23,8 @@ impl super::super::fixture::Scenario {
             ],
             down_ms: 500,
         };
+        debug_assert_eq!(nodes.len(), 2);
+        debug_assert_eq!(fault["class"], "majority_stop");
         Self::new(fault, (mechanism, "majority-stop", nodes))
     }
 

@@ -56,6 +56,8 @@ pub fn admit_wizer_artifact(
         blockers.push("Wizer transform omits the semantic-equivalence non-claim".to_string());
     }
     if blockers.is_empty() {
+        debug_assert_eq!(manifest.transformed_component_ref, materialized.artifact_ref);
+        debug_assert!(!manifest.observed_ambient_state);
         Ok(())
     } else {
         Err(super::super::model::Denial::from_blockers(blockers))
@@ -63,6 +65,7 @@ pub fn admit_wizer_artifact(
 }
 
 pub(super) fn validate_bundle_identity_fields(bundle: &Bundle, blockers: &mut impl crate::bounded::VecSink<String>) {
+    let initial_blockers = blockers.item_count();
     for (label, value) in [
         ("source component", bundle.source_component_ref.as_str()),
         ("artifact", bundle.artifact_ref.as_str()),
@@ -73,6 +76,8 @@ pub(super) fn validate_bundle_identity_fields(bundle: &Bundle, blockers: &mut im
             blockers.push_item(format!("performance Mantle bundle {label} ref is malformed"));
         }
     }
+    let after_refs = blockers.item_count();
+    debug_assert!(after_refs >= initial_blockers);
     if bundle.wasmtime_revision != super::super::profile::WASMTIME_COMPONENT_COHORT
         || bundle.target.trim().is_empty()
         || super::super::model::sorted_unique(&bundle.cpu_features) != bundle.cpu_features
@@ -82,6 +87,7 @@ pub(super) fn validate_bundle_identity_fields(bundle: &Bundle, blockers: &mut im
     super::preinit::validate_ref_set("Mantle stage", &bundle.mantle_stage_receipt_refs, blockers);
     super::preinit::validate_ref_set("Valence sidecar", &bundle.valence_sidecar_refs, blockers);
     super::preinit::validate_ref_set("build input", &bundle.build_input_refs, blockers);
+    debug_assert!(blockers.item_count() >= after_refs);
 }
 
 pub(super) fn validate_artifact_kind(bundle: &Bundle, blockers: &mut impl crate::bounded::VecSink<String>) {
@@ -116,6 +122,7 @@ fn validate_wizer_imports(manifest: &WizerTransformManifest, blockers: &mut impl
         blockers.push_item("Wizer declared and denied imports must be bounded, sorted, and unique".to_string());
     }
     let virtual_names = manifest.virtual_imports.iter().map(|binding| binding.import.clone()).collect::<Vec<_>>();
+    debug_assert_eq!(virtual_names.len(), manifest.virtual_imports.len());
     if manifest.virtual_imports.len() > MAX_PERFORMANCE_EVIDENCE_REFS
         || super::super::model::sorted_unique(&virtual_names) != virtual_names
         || manifest.virtual_imports.iter().any(|binding| {
@@ -135,6 +142,9 @@ fn validate_wizer_imports(manifest: &WizerTransformManifest, blockers: &mut impl
     let mut admitted_imports = manifest.denied_imports.clone();
     admitted_imports.extend(virtual_names);
     admitted_imports = super::super::model::sorted_unique(&admitted_imports);
+    debug_assert!(
+        admitted_imports.len() <= manifest.denied_imports.len().saturating_add(manifest.virtual_imports.len())
+    );
     if admitted_imports != manifest.declared_imports {
         blockers.push_item("Wizer imports are not completely denied or deterministically virtualized".to_string());
     }

@@ -19,7 +19,7 @@ pub type CanonicalReplicaEntry = crate::codec::CanonicalRecord;
 
 pub fn canonical_sync_request(plan: &ReplicaBundlePlan) -> crate::failures::Result<CanonicalReplicaEntry> {
     require_non_claims(&plan.non_claims)?;
-    canonical(
+    let entry = canonical(
         "sync-request",
         record(SYNC_REQUEST_RECORD, vec![
             field("commit-ref", string(plan.projection.requested.as_str())),
@@ -42,12 +42,15 @@ pub fn canonical_sync_request(plan: &ReplicaBundlePlan) -> crate::failures::Resu
             field("object-limit", usize_value(plan.request.bounds.max_nodes)?),
             non_claims(),
         ]),
-    )
+    )?;
+    debug_assert!(!entry.record_ref.is_empty());
+    debug_assert_eq!(plan.non_claims, mesh_non_claims());
+    Ok(entry)
 }
 
 pub fn canonical_closure_plan(plan: &ReplicaBundlePlan) -> crate::failures::Result<CanonicalReplicaEntry> {
     require_non_claims(&plan.non_claims)?;
-    canonical(
+    let entry = canonical(
         "closure-plan",
         record(CLOSURE_PLAN_RECORD, vec![
             field("commit-ref", string(plan.projection.requested.as_str())),
@@ -67,7 +70,10 @@ pub fn canonical_closure_plan(plan: &ReplicaBundlePlan) -> crate::failures::Resu
             field("activation-authorized", boolean(plan.activation_authorized)),
             non_claims(),
         ]),
-    )
+    )?;
+    debug_assert!(!entry.record_ref.is_empty());
+    debug_assert_eq!(plan.non_claims, mesh_non_claims());
+    Ok(entry)
 }
 
 pub fn canonical_claim_admission(admission: &ReplicaClaimAdmission) -> crate::failures::Result<CanonicalReplicaEntry> {
@@ -92,7 +98,7 @@ pub fn canonical_claim_admission(admission: &ReplicaClaimAdmission) -> crate::fa
             ])])
         },
     );
-    canonical(
+    let entry = canonical(
         "claim-admission",
         record(CLAIM_ADMISSION_RECORD, vec![
             field(
@@ -125,12 +131,15 @@ pub fn canonical_claim_admission(admission: &ReplicaClaimAdmission) -> crate::fa
             field("head-mutation-authorized", boolean(admission.head_mutation_authorized)),
             non_claims(),
         ]),
-    )
+    )?;
+    debug_assert!(!entry.record_ref.is_empty());
+    debug_assert_eq!(admission.non_claims, mesh_non_claims());
+    Ok(entry)
 }
 
 pub fn canonical_retention_report(report: &ReplicaKeepReport) -> crate::failures::Result<CanonicalReplicaEntry> {
     require_non_claims(&report.non_claims)?;
-    canonical(
+    let entry = canonical(
         "retention-report",
         record(RETENTION_REPORT_RECORD, vec![
             field("snapshot-ref", string(&report.snapshot_ref)),
@@ -150,7 +159,10 @@ pub fn canonical_retention_report(report: &ReplicaKeepReport) -> crate::failures
             field("deletion-authorized", boolean(report.deletion_authorized)),
             non_claims(),
         ]),
-    )
+    )?;
+    debug_assert!(!entry.record_ref.is_empty());
+    debug_assert_eq!(report.non_claims, mesh_non_claims());
+    Ok(entry)
 }
 
 pub fn canonical_reachability_receipt(report: &ReplicaKeepReport) -> crate::failures::Result<CanonicalReplicaEntry> {

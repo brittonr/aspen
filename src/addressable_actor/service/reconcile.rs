@@ -13,6 +13,13 @@ pub(super) fn reconcile_unknown_commit(
     } else {
         (ServiceStatus::Unknown, observed.map(|published| published.state_ref))
     };
+    debug_assert!(matches!(
+        status,
+        ServiceStatus::AppliedAfterReconciliation
+            | ServiceStatus::NotAppliedAfterReconciliation
+            | ServiceStatus::Unknown
+    ));
+    debug_assert!(!request.actor_key_ref.is_empty());
     Ok((
         status,
         original.unwrap_or(CommitObservation {
@@ -59,6 +66,8 @@ pub(super) fn record_unknown_effect_state(
         requested_engine_epoch: service.requested_engine_epoch,
     };
     let (status, _observation) = commit_with_reconciliation(commit_port, &request)?;
+    debug_assert!(!next.state_ref.is_empty());
+    debug_assert_eq!(transition.decision, EntityDecision::Applied);
     if status.commit_confirmed() {
         Ok(next)
     } else {
@@ -128,6 +137,8 @@ pub(super) fn no_commit_outcome(
         effects: &effect_observations,
         status_observation: &status_observation,
     })?;
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(effect_observations.is_empty());
     Ok(Outcome {
         transition,
         receipt,
@@ -156,6 +167,8 @@ pub(super) fn build_receipt(input: ReceiptInput<'_>) -> Result<CanonicalCommitRe
         effects,
         status_observation,
     } = input;
+    debug_assert!(!transition.request_ref.is_empty());
+    debug_assert!(!final_state.state_ref.is_empty());
     canonical_commit_receipt(&CommitReceipt {
         actor_key_ref: transition.next_state.actor_key_ref.clone(),
         request_ref: transition.request_ref.clone(),
@@ -185,6 +198,8 @@ pub(super) fn stale_transition(state: &EntityLedger, request: &EntityCall) -> En
     let request_ref = identify_entity_request(request);
     let operation_ref = identify_entity_operation(&request_ref, &request.operation);
     let state_ref = identify_entity_state(state);
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!state_ref.is_empty());
     EntityTransition {
         schema: ACTOR_TRANSITION_SCHEMA.to_string(),
         decision: EntityDecision::Denied,

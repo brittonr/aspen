@@ -63,6 +63,8 @@ pub(super) fn build(
         context.profiles.resources,
         1,
     )?;
+    debug_assert_eq!(request.operation_ref, authority.operation_ref);
+    debug_assert_eq!(request.workspace_ref, resolved.workspace_ref);
     Ok(Template {
         request,
         authority,
@@ -86,6 +88,8 @@ fn request(
         operation_ref,
         workspace_ref,
     } = refs;
+    debug_assert!(!operation_ref.is_empty());
+    debug_assert!(!workspace_ref.is_empty());
     molten::fabric_execution::RunnerJob {
         schema: molten::fabric_execution::EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: operation_ref.to_string(),

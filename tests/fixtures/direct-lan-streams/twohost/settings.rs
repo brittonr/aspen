@@ -64,6 +64,8 @@ pub fn validate(settings: &RunSpec) -> Result<(), &'static str> {
     if settings.build_ref.trim().is_empty() || settings.build_ref.len() > MAX_BUILD_REF_BYTES {
         return Err("two-host-build-ref");
     }
+    debug_assert_eq!(settings.schema, SCHEMA);
+    debug_assert_eq!(settings.relay, "disabled");
     Ok(())
 }
 

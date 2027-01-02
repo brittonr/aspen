@@ -21,6 +21,8 @@ pub(super) fn authorize(
     let holder = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes(holder_seed);
     issuer_seed.fill(0);
     holder_seed.fill(0);
+    debug_assert_ne!(issuer_key, holder_key);
+    debug_assert!(args.not_before < args.expires);
     let audience = basalt::ucan::AudienceDid::from(
         basalt::ucan::TokenSigner::issuer(&holder).map_err(|_| "holder DID derivation denied")?,
     );
@@ -79,6 +81,8 @@ fn token(
     if !basalt::enforce(&policy, &request).map_err(|_| "observer policy evaluation failed")?.is_allowed() {
         return Err("explicit observer policy denies the exact selection read capability".into());
     }
+    debug_assert!(args.not_before < args.expires);
+    debug_assert!(!resource.is_empty());
     let capability = basalt::ucan::CapabilityDocument::new(resource.to_owned(), "read".to_owned())
         .map_err(|_| "exact observer capability denied")?;
     let capabilities = basalt::ucan::CapabilitySet::new(vec![capability]).map_err(|_| "capability set denied")?;
@@ -111,6 +115,8 @@ pub(super) fn revoke(path: &std::path::Path) -> super::Result<()> {
     if !trust.revoked.contains(&reference) {
         trust.revoked.push(reference);
     }
+    debug_assert!(trust.revoked.contains(&reference));
+    debug_assert!(!credential.token.is_empty());
     root.write(&locator, &molten::fabric_observability::nodeadmission::encode_node_observer_trust(&trust)?)?;
     println!(
         "{}",

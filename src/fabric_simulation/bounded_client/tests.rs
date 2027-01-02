@@ -42,6 +42,8 @@ fn fixture() -> (Input, History) {
         deployed_control: SemanticControl::Healthy,
         is_control_reached: false,
     };
+    debug_assert_eq!(history.participants.len(), input.participants.len());
+    debug_assert_eq!(history.executed_requests.len(), input.steps.len());
     (input, history)
 }
 

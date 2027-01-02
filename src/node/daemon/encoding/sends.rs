@@ -45,6 +45,8 @@ struct LiveSendReceiptChecks {
 
 fn live_send_receipt_checks(input: &LiveSendReceiptValueInput<'_>) -> LiveSendReceiptChecks {
     let has_addresses = !input.ticket.address_refs.is_empty();
+    debug_assert!(!input.ticket.ticket_ref.is_empty());
+    debug_assert!(!input.from_peer.is_empty());
     LiveSendReceiptChecks {
         has_addresses,
         has_operation_mismatch: super::super::records::fields::diagnostics_include(input.diagnostics, "operation-id"),
@@ -81,9 +83,11 @@ fn live_send_receipt_checks(input: &LiveSendReceiptValueInput<'_>) -> LiveSendRe
 }
 
 fn live_send_check_sequence(checks: &LiveSendReceiptChecks) -> preserves::IOValue {
-    let pass = super::super::stamping::stamps::CheckOutcome::Pass;
     crate::codec::sequence(vec![
-        super::super::stamping::stamps::receipt_check_value("receiver-ticket-bound", pass),
+        super::super::stamping::stamps::receipt_check_value(
+            "receiver-ticket-bound",
+            super::super::stamping::stamps::CheckOutcome::Pass,
+        ),
         super::super::stamping::stamps::receipt_check_value(
             "receiver-address-bound",
             super::super::stamping::stamps::pass_if(checks.has_addresses),
@@ -108,11 +112,26 @@ fn live_send_check_sequence(checks: &LiveSendReceiptChecks) -> preserves::IOValu
             "join-or-publish-succeeded",
             super::super::stamping::stamps::pass_if(checks.has_transport_success),
         ),
-        super::super::stamping::stamps::receipt_check_value("canonical-envelope-ref", pass),
-        super::super::stamping::stamps::receipt_check_value("live-iroh-gossip", pass),
-        super::super::stamping::stamps::receipt_check_value("live-profile-is-not-authority", pass),
-        super::super::stamping::stamps::receipt_check_value("transport-is-not-authority", pass),
-        super::super::stamping::stamps::receipt_check_value("durable-inbox-boundary", pass),
+        super::super::stamping::stamps::receipt_check_value(
+            "canonical-envelope-ref",
+            super::super::stamping::stamps::CheckOutcome::Pass,
+        ),
+        super::super::stamping::stamps::receipt_check_value(
+            "live-iroh-gossip",
+            super::super::stamping::stamps::CheckOutcome::Pass,
+        ),
+        super::super::stamping::stamps::receipt_check_value(
+            "live-profile-is-not-authority",
+            super::super::stamping::stamps::CheckOutcome::Pass,
+        ),
+        super::super::stamping::stamps::receipt_check_value(
+            "transport-is-not-authority",
+            super::super::stamping::stamps::CheckOutcome::Pass,
+        ),
+        super::super::stamping::stamps::receipt_check_value(
+            "durable-inbox-boundary",
+            super::super::stamping::stamps::CheckOutcome::Pass,
+        ),
     ])
 }
 
@@ -121,6 +140,8 @@ pub(in super::super) fn live_send_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let checks = live_send_receipt_checks(input);
+    debug_assert!(!input.envelope.envelope_ref.is_empty());
+    debug_assert!(!input.ticket.node_id.is_empty());
     Ok(crate::codec::record("node-control-live-send-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -157,6 +178,8 @@ pub(in super::super) fn live_send_retry_receipt_value(
     input: &LiveSendRetryReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.envelope.envelope_ref.is_empty());
+    debug_assert!(input.attempt <= input.max_attempts || input.max_attempts == 0);
     Ok(crate::codec::record("node-control-live-send-retry-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_SEND_RETRY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

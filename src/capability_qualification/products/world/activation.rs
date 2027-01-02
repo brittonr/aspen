@@ -112,6 +112,8 @@ pub(super) fn current_facts() -> crate::failures::Result<super::super::Evidence>
             && runtime.activation_calls == 1
             && runtime.observations.iter().skip(2).any(|current| !current.replay_current),
     );
+    debug_assert!(!runtime.observations.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 
@@ -148,5 +150,7 @@ pub(super) fn revoked_denied(revoke: bool) -> crate::failures::Result<super::sup
     for admission in runtime.admissions {
         evidence.runtime(admission);
     }
+    debug_assert!(!evidence.checks.is_empty());
+    debug_assert!(!evidence.runtime.is_empty());
     Ok(evidence)
 }

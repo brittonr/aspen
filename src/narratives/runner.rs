@@ -11,7 +11,7 @@ pub fn parse_transcript_stanza(value: &IoValue) -> Result<TranscriptStanza> {
     let inline_fields = simple_record(&inline, "inline", 2)?;
     let checks = parse_checks(&fields[6])?;
     require_check(&checks, "bounded-stanza", crate::codec::FieldLabel("transcript stanza"))?;
-    Ok(TranscriptStanza {
+    let stanza = TranscriptStanza {
         stanza_ref: canonical_hash(value)?,
         index: record_u64(&fields[1], "index")?,
         kind: record_string(&fields[2], "kind")?,
@@ -20,7 +20,10 @@ pub fn parse_transcript_stanza(value: &IoValue) -> Result<TranscriptStanza> {
         content: required_string(&inline_fields[1], "stanza content")?,
         declared_refs: record_ref_sequence(&fields[5], "refs")?,
         value: value.clone(),
-    })
+    };
+    debug_assert!(!stanza.stanza_ref.is_empty());
+    debug_assert!(!stanza.kind.is_empty());
+    Ok(stanza)
 }
 
 /// Runs against caller-admitted state allocation. The allocator is invoked only for a
@@ -78,6 +81,8 @@ pub fn run_transcript(
     })?;
     let cache_receipt_value = store_run(input, transcript, &decision, &receipt)?;
     let receipt_ref = canonical_hash(&receipt)?;
+    debug_assert_eq!(outcomes.len(), transcript.stanzas.len());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(TranscriptRun {
         transcript_ref: transcript.transcript_ref.clone(),
         decision,
@@ -85,15 +90,13 @@ pub fn run_transcript(
         receipt_value: receipt,
         receipt_ref,
         cache_receipt_value,
-        state_root: if matches!(input.mode, TranscriptRunMode::Save) {
-            Some(state.root)
-        } else {
-            None
-        },
+        state_root: matches!(input.mode, TranscriptRunMode::Save).then_some(state.root),
     })
 }
 
 fn denied_run(transcript: &TranscriptArtifact, input: &TranscriptRunInput) -> Result<TranscriptRun> {
+    debug_assert!(matches!(input.mode, TranscriptRunMode::ForkDenied | TranscriptRunMode::InPlaceDenied));
+    debug_assert!(!transcript.transcript_ref.is_empty());
     let outcome = denial_outcome(0, "mode", format!("{} mode denied by default", input.mode.as_str()))?;
     let receipt = run_receipt_value(&RunReceiptValueInput {
         operation: "deny",
@@ -121,6 +124,8 @@ fn cached_run(transcript: &TranscriptArtifact, input: &TranscriptRunInput) -> Re
     let Some(cache_root) = input.cache_root.as_ref() else {
         return Ok(None);
     };
+    debug_assert!(!cache_root.as_os_str().is_empty());
+    debug_assert!(!transcript.transcript_ref.is_empty());
     let cache_key = transcript_cache_key(transcript)?;
     if let Ok(cache_get) =
         crate::memo::get(cache_root, &canonical_hash(&crate::memo::key_value(&cache_key)?)?, &crate::memo::GetInput {
@@ -189,6 +194,8 @@ pub fn parse_transcript_run_receipt(value: &IoValue) -> Result<TranscriptRunRece
     if checks.is_empty() {
         return Err(Failure::invalid_harness("transcript run receipt missing checks"));
     }
+    debug_assert!(!checks.is_empty());
+    debug_assert!(field_count >= TRANSCRIPT_RUN_RECEIPT_LEGACY_FIELD_COUNT);
     Ok(TranscriptRunReceipt {
         receipt_ref: canonical_hash(value)?,
         operation: record_string(&fields[1], "operation")?,
@@ -226,12 +233,16 @@ pub fn render_transcript(transcript: &TranscriptArtifact, run: Option<&Transcrip
     if let Some(run) = run {
         rendered.push_str(&format!("\nFinal decision: {}\nReceipt: {}\n", run.decision, run.receipt_ref));
     }
+    debug_assert!(!transcript.transcript_ref.is_empty());
+    debug_assert!(!rendered.is_empty());
     Ok(rendered)
 }
 
 pub fn transcript_cache_key(transcript: &TranscriptArtifact) -> Result<crate::memo::KeyInput> {
     let handler_profile_ref = effective_handler_profile_ref(transcript)?;
     let tool_ref = canonical_hash(&record("transcript-runner-tool", vec![string("molten-local-transcript-runner")]))?;
+    debug_assert!(!handler_profile_ref.is_empty());
+    debug_assert!(!tool_ref.is_empty());
     let cache_dependency_refs = transcript_cache_dependency_refs(transcript)?;
     let mut key = crate::memo::transcript_run_key_placeholder(&crate::memo::TranscriptRunKeyInput {
         transcript_ref: &transcript.transcript_ref,
@@ -268,15 +279,11 @@ impl TranscriptStanza {
 
 impl RunnerState {
     pub(super) fn new(root: PathBuf) -> Result<Self> {
-        fs::create_dir_all(&root).map_err(Failure::from)?;
-        let registry = root.join("registry");
-        let ledger = root.join("ledger");
-        let storage = root.join("typed-storage");
-        let cache = root.join("eval-cache");
-        fs::create_dir_all(&registry).map_err(Failure::from)?;
-        fs::create_dir_all(&ledger).map_err(Failure::from)?;
-        fs::create_dir_all(&storage).map_err(Failure::from)?;
-        fs::create_dir_all(&cache).map_err(Failure::from)?;
+        let [registry, ledger, storage, cache] =
+            ["registry", "ledger", "typed-storage", "eval-cache"].map(|sub| root.join(sub));
+        for dir in [&root, &registry, &ledger, &storage, &cache] {
+            fs::create_dir_all(dir).map_err(Failure::from)?;
+        }
         Ok(Self {
             root,
             registry,

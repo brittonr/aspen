@@ -199,6 +199,8 @@ impl SenderSessionView<'_> {
         if data.generation != self.generation || data.closed || data.receiver_identity != self.store.receiver_identity {
             return Err(recorded_error("stale, closed, or identity-replaced session"));
         }
+        debug_assert_eq!(data.generation, self.generation);
+        debug_assert!(!data.closed);
         Ok(data)
     }
 
@@ -244,4 +246,38 @@ pub(super) fn validate_prior_session(
         return Err(recorded_error("close the current generation before readmission"));
     }
     prior.generation.checked_add(1).ok_or_else(|| recorded_error("generation exhausted"))
+}
+
+pub(super) struct OpenSessionTarget<'a> {
+    pub(super) receiver: &'a str,
+    pub(super) receiver_identity: &'a str,
+    pub(super) topic: &'a str,
+}
+
+pub(super) fn build_open_session_data(
+    sender: crate::credential::Identity,
+    target: OpenSessionTarget<'_>,
+    generation: u64,
+) -> Result<RecordedSessionData> {
+    let session_ref = canonical_hash(&record("remote-recorded-session-binding-v1", vec![
+        string(&sender.node_id),
+        string(target.receiver),
+        string(target.topic),
+        u64_value(generation),
+        string(&sender.identity_ref),
+        string(target.receiver_identity),
+    ]))?;
+    debug_assert!(!session_ref.is_empty());
+    debug_assert!(generation >= 1);
+    Ok(RecordedSessionData {
+        sender: sender.node_id,
+        receiver: target.receiver.to_owned(),
+        topic: target.topic.to_owned(),
+        generation,
+        session_ref,
+        sender_identity: sender.identity_ref,
+        receiver_identity: target.receiver_identity.to_owned(),
+        closed: false,
+        observations: Vec::new(),
+    })
 }

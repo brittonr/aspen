@@ -35,6 +35,8 @@ impl Operator {
             &molten::node_state::RelativePath::parse("service-host-trust")?,
             &molten::node_service_host::authority::wire::encode_trust(&trust)?,
         )?;
+        debug_assert!(expires > not_before);
+        debug_assert!(!audience.as_str().is_empty());
         Ok(Self {
             issuer,
             holder,
@@ -85,6 +87,8 @@ impl Operator {
             &molten::node_service_host::authority::credential_path(&reference)?,
             &molten::node_service_host::authority::wire::encode_credential(&credential)?,
         )?;
+        debug_assert!(self.nonce > 0);
+        debug_assert!(!reference.is_empty());
         Ok(())
     }
 }

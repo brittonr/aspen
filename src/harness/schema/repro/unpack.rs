@@ -28,6 +28,8 @@ pub fn parse_repro_bundle(value: &preserves::IOValue) -> crate::failures::Result
     if arity == 8 {
         return super::super::bundles::sealing::parse_failure_repro_bundle(value, &bundle);
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA);
+    debug_assert!(arity != 11 && arity != 16);
     Err(crate::failures::Failure::invalid_harness(format!(
         "expected <harness-repro-bundle-v1 ...> with arity 8, 11, 16, 19, 21, 23, or 24, got {arity}"
     )))
@@ -95,6 +97,8 @@ fn parse_legacy_report_repro_bundle(
             suite_value: &suite_value,
         },
     )?;
+    debug_assert_eq!(report.report_ref, report_ref);
+    debug_assert_eq!(report.suite_ref, suite_ref);
     Ok(super::super::model::ReproBundle {
         bundle_ref: crate::codec::canonical_hash(bundle_value)?,
         kind: super::super::model::ReproBundleKind::Report,
@@ -153,29 +157,15 @@ pub(in super::super) fn parse_report_body(
         )));
     }
     super::super::bundles::manifest::validate_tool_record(&bundle[2])?;
-    super::super::bundles::manifest::validate_sequence_record(
-        &bundle[3],
-        "command",
-        crate::codec::FieldLabel("repro bundle command"),
-    )?;
-    super::super::bundles::manifest::validate_sequence_record(
-        &bundle[4],
-        "replay-instructions",
-        crate::codec::FieldLabel("repro bundle replay instructions"),
-    )?;
+    let val_seq = super::super::bundles::manifest::validate_sequence_record;
+    val_seq(&bundle[3], "command", crate::codec::FieldLabel("repro bundle command"))?;
+    val_seq(&bundle[4], "replay-instructions", crate::codec::FieldLabel("repro bundle replay instructions"))?;
     let artifact_refs = super::super::bundles::manifest::parse_artifact_refs(&bundle[5])?;
     let report_ref = super::super::model::fields::required_string(&bundle[6], "repro bundle report ref")?;
     let suite_ref = super::super::model::fields::required_string(&bundle[7], "repro bundle suite ref")?;
-    super::super::bundles::manifest::require_artifact_ref(
-        &artifact_refs,
-        crate::codec::FieldLabel("report"),
-        &report_ref,
-    )?;
-    super::super::bundles::manifest::require_artifact_ref(
-        &artifact_refs,
-        crate::codec::FieldLabel("suite"),
-        &suite_ref,
-    )?;
+    let req_ref = super::super::bundles::manifest::require_artifact_ref;
+    req_ref(&artifact_refs, crate::codec::FieldLabel("report"), &report_ref)?;
+    req_ref(&artifact_refs, crate::codec::FieldLabel("suite"), &suite_ref)?;
     let initial_state_hash = super::super::model::fields::required_hash(&bundle[8], "repro bundle initial state hash")?;
     let final_state_hash = super::super::model::fields::required_hash(&bundle[9], "repro bundle final state hash")?;
     let replay_status = super::super::model::fields::required_string(&bundle[10], "repro bundle replay status")?;
@@ -199,6 +189,8 @@ pub(in super::super) fn parse_report_body(
             suite_value: &suite_value,
         },
     )?;
+    debug_assert_eq!(kind, "report");
+    debug_assert_eq!(report.report_ref, report_ref);
     Ok(ReportBundleBody {
         artifact_refs,
         report_ref,

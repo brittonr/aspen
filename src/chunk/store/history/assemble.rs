@@ -48,6 +48,8 @@ pub fn build_chunk_lineage_with_root(
         },
     );
     let lineage_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!receipts.is_empty());
+    debug_assert!(!lineage_ref.is_empty());
     Ok(crate::blocks::ChunkLineage {
         lineage_ref,
         manifest_ref: manifest.manifest_ref,
@@ -121,6 +123,8 @@ fn link_series(
         crate::bounded::push(&mut values, link_value, max_receipts, "chunk lineage link values")?;
         crate::bounded::push(&mut links, link, max_receipts, "chunk lineage links")?;
     }
+    debug_assert_eq!(links.len(), receipts.len());
+    debug_assert_eq!(receipt_refs.len(), receipts.len());
     Ok(LinkSeries {
         refs: links.iter().map(|link| link.link_ref.clone()).collect(),
         values,

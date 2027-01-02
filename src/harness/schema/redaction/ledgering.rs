@@ -129,6 +129,8 @@ fn parse_redaction_transform_header(
         crate::codec::FieldLabel("redaction profile"),
     )?;
     let profile = super::super::model::ReproExportProfile::parse(&profile_name)?;
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(profile_name, profile.as_str());
     Ok(RedactionTransformHeader {
         source_report_ref,
         source_suite_ref,
@@ -176,6 +178,8 @@ pub(in super::super) fn parse_redaction_transform_receipt(
     for check in redaction_transform_check_names(header.profile) {
         super::super::filters::disclosure::require_redaction_check(&checks, check)?;
     }
+    debug_assert_eq!(loss_classification, header.profile.loss_classification());
+    debug_assert!(!manifest_ref.is_empty());
     Ok(RedactionTransformReceiptEvidence {
         receipt_ref: crate::codec::canonical_hash(value)?,
         source_report_ref: header.source_report_ref,
@@ -228,5 +232,7 @@ fn redaction_transform_check_names(profile: super::super::model::ReproExportProf
             checks.push("encrypted-ref-validation");
         }
     }
+    debug_assert!(checks.len() >= 10);
+    debug_assert!(checks.len() <= 11);
     checks
 }

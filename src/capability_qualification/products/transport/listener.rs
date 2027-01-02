@@ -38,6 +38,8 @@ pub(super) async fn serve(run_directory: &std::path::Path, should_withhold: bool
         })
         .await?;
     let cleanup = listener.drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
+    debug_assert!(!outcome.is_empty());
+    debug_assert!(run_directory.exists());
     super::super::peer::write_value(
         &run_directory.join(super::LISTENER_REPORT_FILE),
         &crate::codec::record("qualification-transport-listener-v1", vec![
@@ -85,6 +87,8 @@ async fn accept(
             Err(super::super::super::invalid("qualification listener withholds the acknowledgement"))
         })
         .await;
+    debug_assert!(should_withhold);
+    debug_assert!(refused.is_err() || withheld_payload_ref.is_some());
     Ok(match (refused, withheld_payload_ref) {
         (Err(_), Some(payload_ref)) => ("acknowledgement-withheld", None, payload_ref),
         (Err(_), None) => ("no-frame-received", None, String::new()),

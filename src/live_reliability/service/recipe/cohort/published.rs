@@ -52,7 +52,7 @@ pub fn admit(manifest: &Manifest) -> crate::failures::Result<PublicKeys> {
     if manifest.schema != MANIFEST_SCHEMA || manifest.algorithm != ALGORITHM {
         return Err(invalid("public-key manifest schema or algorithm is not admitted"));
     }
-    let members = manifest
+    let members: std::collections::BTreeMap<String, MemberKeys> = manifest
         .nodes
         .iter()
         .map(|(name, slots)| {
@@ -63,9 +63,13 @@ pub fn admit(manifest: &Manifest) -> crate::failures::Result<PublicKeys> {
             Ok((name.clone(), keys))
         })
         .collect::<crate::failures::Result<_>>()?;
+    let operator = slot(&manifest.shared, OPERATOR_SLOT)?;
+    let client = slot(&manifest.shared, CLIENT_SLOT)?;
+    debug_assert_eq!(members.len(), manifest.nodes.len());
+    debug_assert!(!operator.is_empty() && !client.is_empty());
     Ok(PublicKeys {
-        operator: slot(&manifest.shared, OPERATOR_SLOT)?,
-        client: slot(&manifest.shared, CLIENT_SLOT)?,
+        operator,
+        client,
         members,
     })
 }

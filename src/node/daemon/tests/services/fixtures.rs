@@ -15,21 +15,13 @@ pub(in super::super) fn install_job_fixture(root: &std::path::Path) -> super::su
 }
 
 fn install_stage_pair(registry: &std::path::Path) -> super::super::services::dispatches::StagePair {
-    let stage_schema =
-        super::super::super::store::storage::local_ref("node-job-stage-schema", crate::codec::FieldLabel("ops"))
-            .expect("stage schema");
-    let stage_policy =
-        super::super::super::store::storage::local_ref("node-job-stage-policy", crate::codec::FieldLabel("ops"))
-            .expect("stage policy");
-    let stage_evidence =
-        super::super::super::store::storage::local_ref("node-job-stage-evidence", crate::codec::FieldLabel("ops"))
-            .expect("stage evidence");
-    let stage_installer =
-        super::super::super::store::storage::local_ref("node-job-stage-installer", crate::codec::FieldLabel("ops"))
-            .expect("stage installer");
-    let stage_capability =
-        super::super::super::store::storage::local_ref("node-job-stage-capability", crate::codec::FieldLabel("ops"))
-            .expect("stage capability");
+    let stage_ref =
+        |kind| super::super::super::store::storage::local_ref(kind, crate::codec::FieldLabel("ops")).expect(kind);
+    let stage_schema = stage_ref("node-job-stage-schema");
+    let stage_policy = stage_ref("node-job-stage-policy");
+    let stage_evidence = stage_ref("node-job-stage-evidence");
+    let stage_installer = stage_ref("node-job-stage-installer");
+    let stage_capability = stage_ref("node-job-stage-capability");
     let source_stage = crate::objects::install_artifact(registry, &crate::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
         payload: crate::workload::builtin_stage_operation_value("source").expect("source operation"),
@@ -54,6 +46,8 @@ fn install_stage_pair(registry: &std::path::Path) -> super::super::services::dis
         capability_refs: vec![stage_capability],
     })
     .expect("install map stage");
+    debug_assert!(!source_stage.artifact_ref.is_empty());
+    debug_assert!(!map_stage.artifact_ref.is_empty());
     super::super::services::dispatches::StagePair {
         source_ref: source_stage.artifact_ref,
         map_ref: map_stage.artifact_ref,
@@ -149,6 +143,7 @@ fn admit_graph(registry: &std::path::Path, graph_ref: &str) -> super::super::ser
     .expect("admission request");
     let admission = crate::workload::admission_loopback(registry, &admission_request).expect("admission loopback");
     assert_eq!(admission.plan.decision, "pass");
+    debug_assert!(!admission.plan.stage_order.is_empty());
     super::super::services::dispatches::AdmissionParts {
         receipt_ref: crate::codec::canonical_hash(&admission.receipt_value).expect("admission ref"),
         receipt_value: admission.receipt_value,
@@ -242,6 +237,7 @@ fn install_job_authority(registry: &std::path::Path, job_ref: &str) -> String {
     })
     .expect("install authority context");
     assert_eq!(install.decision, "pass");
+    debug_assert!(!context_ref.is_empty());
     context_ref
 }
 
@@ -280,6 +276,7 @@ fn install_clean_gate(registry: &std::path::Path) -> String {
     })
     .expect("install gate");
     assert_eq!(install.decision, "pass");
+    debug_assert!(!gate_ref.is_empty());
     gate_ref
 }
 

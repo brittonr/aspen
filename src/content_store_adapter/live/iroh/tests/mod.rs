@@ -59,6 +59,8 @@ fn build_basalt_gate(
         bounds,
     )
     .expect("signed UCAN token");
+    debug_assert_ne!(issuer_did, holder_did);
+    debug_assert!(!token.as_str().is_empty());
     BasaltBlobGate::new(BasaltBlobPolicyInput {
         policy_json: default_blob_policy_json().to_owned(),
         trusted_issuer_did: issuer_did,

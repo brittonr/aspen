@@ -66,6 +66,8 @@ fn chunk_values(
             "source chunk values",
         )?;
     }
+    debug_assert_eq!(output.len(), items.len());
+    debug_assert!(effects.item_count() > 0);
     Ok(output)
 }
 

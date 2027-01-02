@@ -27,6 +27,8 @@ pub fn validate_actor_registry_evidence(
             }
         }
     }
+    debug_assert!(suite.actors_explicit);
+    debug_assert_eq!(actor_ids.len(), suite.actors.len());
     Ok(())
 }
 
@@ -53,6 +55,8 @@ fn actor_ids_for_event(event: &preserves::IOValue) -> crate::failures::Result<Ve
     if let Some(actors) = receipt_participants(event)? {
         return Ok(actors);
     }
+    debug_assert!(message_participants(event).is_ok());
+    debug_assert!(assertion_participants(event).is_ok());
     Ok(Vec::new())
 }
 
@@ -97,6 +101,8 @@ fn assertion_participants(event: &preserves::IOValue) -> crate::failures::Result
             super::super::model::fields::required_string(&observed[1], "assertion retraction owner")?,
         ]));
     }
+    debug_assert!(event.collect_simple_record("assertion-committed", Some(2)).is_none());
+    debug_assert!(event.collect_simple_record("assertion-retracted", Some(2)).is_none());
     Ok(None)
 }
 
@@ -131,6 +137,8 @@ fn effect_participants(event: &preserves::IOValue) -> crate::failures::Result<Op
             "rollback actor",
         )?]));
     }
+    debug_assert!(event.collect_simple_record("effect-request", None).is_none());
+    debug_assert!(event.collect_simple_record("effect-response", None).is_none());
     Ok(None)
 }
 
@@ -180,6 +188,8 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<
             crate::codec::FieldLabel("actor output actor"),
         )?]));
     }
+    debug_assert!(event.collect_simple_record("actor-input-v1", Some(9)).is_none());
+    debug_assert!(event.collect_simple_record("hostcall-request-v1", None).is_none());
     Ok(None)
 }
 

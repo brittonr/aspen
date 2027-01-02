@@ -232,6 +232,7 @@ fn quorum_loss_fixture(before_stop: usize, inside_outcome: &str) -> (super::supe
     };
     expected.fault.effect_ref = Some(effect);
     expected.checked = super::support::checked(&evidence);
+    debug_assert_eq!(evidence.faults.len(), 1);
     (expected, evidence)
 }
 

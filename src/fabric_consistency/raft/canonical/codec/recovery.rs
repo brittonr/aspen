@@ -34,7 +34,7 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
         fencing_epoch,
     } = message
     {
-        return Ok(crate::codec::record("recovery-query", vec![
+        Ok(crate::codec::record("recovery-query", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(requester_id),
             crate::codec::string(round_ref),
@@ -42,9 +42,8 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
             crate::codec::bool_value(crate::codec::BooleanAtom::from(*is_barrier)),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]));
-    }
-    if let Message::RecoveryReport {
+        ]))
+    } else if let Message::RecoveryReport {
         term,
         peer_id,
         round_ref,
@@ -58,7 +57,7 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
         fencing_epoch,
     } = message
     {
-        return Ok(crate::codec::record("recovery-report", vec![
+        Ok(crate::codec::record("recovery-report", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(peer_id),
             crate::codec::string(round_ref),
@@ -73,9 +72,8 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
             ),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]));
-    }
-    if let Message::RebuildRequired {
+        ]))
+    } else if let Message::RebuildRequired {
         term,
         leader_id,
         acknowledged_index,
@@ -84,23 +82,24 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Resu
         fencing_epoch,
     } = message
     {
-        return Ok(crate::codec::record("rebuild-required", vec![
+        Ok(crate::codec::record("rebuild-required", vec![
             crate::codec::u64_value(*term),
             crate::codec::string(leader_id),
             crate::codec::u64_value(*acknowledged_index),
             crate::codec::u64_value(*acknowledged_term),
             crate::codec::u64_value(*config_epoch),
             crate::codec::u64_value(*fencing_epoch),
-        ]));
+        ]))
+    } else {
+        Err(crate::failures::Failure::invalid_harness("recovery encoding admitted a non-recovery message"))
     }
-    Err(crate::failures::Failure::invalid_harness("recovery encoding admitted a non-recovery message"))
 }
 
 pub(super) fn parse_recovery_message(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Option<Message>> {
-    if let Some(fields) = value.collect_simple_record("recovery-query", Some(7)) {
-        return Ok(Some(Message::RecoveryQuery {
+    let parsed = if let Some(fields) = value.collect_simple_record("recovery-query", Some(7)) {
+        Some(Message::RecoveryQuery {
             term: required_u64(&fields[0], "Raft recovery query term")?,
             requester_id: required_string(&fields[1], "Raft recovery requester")?,
             round_ref: required_string(&fields[2], "Raft recovery round")?,
@@ -108,9 +107,8 @@ pub(super) fn parse_recovery_message(
             is_barrier: required_bool(&fields[4], "Raft recovery barrier flag")?,
             config_epoch: required_u64(&fields[5], "Raft recovery config epoch")?,
             fencing_epoch: required_u64(&fields[6], "Raft recovery fencing epoch")?,
-        }));
-    }
-    if let Some(fields) = value.collect_simple_record("recovery-report", Some(11)) {
+        })
+    } else if let Some(fields) = value.collect_simple_record("recovery-report", Some(11)) {
         let sequence = fields[7]
             .collect_sequence()
             .ok_or_else(|| crate::failures::Failure::invalid_harness("Raft recovery entries must be a sequence"))?;
@@ -126,7 +124,7 @@ pub(super) fn parse_recovery_message(
             let value: &preserves::IOValue = (&snapshot_fields[0]).into();
             Some(Box::new(super::recovery::parse_snapshot(&crate::codec::canonical_bytes(value)?)?))
         };
-        return Ok(Some(Message::RecoveryReport {
+        Some(Message::RecoveryReport {
             term: required_u64(&fields[0], "Raft recovery report term")?,
             peer_id: required_string(&fields[1], "Raft recovery peer")?,
             round_ref: required_string(&fields[2], "Raft recovery round")?,
@@ -138,17 +136,20 @@ pub(super) fn parse_recovery_message(
             snapshot,
             config_epoch: required_u64(&fields[9], "Raft recovery config epoch")?,
             fencing_epoch: required_u64(&fields[10], "Raft recovery fencing epoch")?,
-        }));
-    }
-    if let Some(fields) = value.collect_simple_record("rebuild-required", Some(6)) {
-        return Ok(Some(Message::RebuildRequired {
+        })
+    } else if let Some(fields) = value.collect_simple_record("rebuild-required", Some(6)) {
+        Some(Message::RebuildRequired {
             term: required_u64(&fields[0], "Raft rebuild notice term")?,
             leader_id: required_string(&fields[1], "Raft rebuild notice leader")?,
             acknowledged_index: required_u64(&fields[2], "Raft rebuild notice acknowledged index")?,
             acknowledged_term: required_u64(&fields[3], "Raft rebuild notice acknowledged term")?,
             config_epoch: required_u64(&fields[4], "Raft rebuild notice config epoch")?,
             fencing_epoch: required_u64(&fields[5], "Raft rebuild notice fencing epoch")?,
-        }));
-    }
-    Ok(None)
+        })
+    } else {
+        None
+    };
+    debug_assert!(parsed.is_none() || value.is_record());
+    debug_assert!(MAX_REPLICA_MESSAGE_ENTRIES > 0);
+    Ok(parsed)
 }

@@ -66,6 +66,8 @@ impl Installation {
             .iter()
             .find(|binding| binding.binding.class == crate::fabric::FabricPortClass::Time)
             .ok_or_else(|| denied(Denial::Missing))?;
+        debug_assert_eq!(manifest.extension_id, EXTENSION_ID);
+        debug_assert_eq!(group.service_generation, host.state().generation.get());
         Ok(Self {
             generation: host.state().generation.get(),
             service: manifest.service_id.clone(),
@@ -139,6 +141,8 @@ impl Installation {
             position: *observed_index,
         });
         crate::fabric_time::validate_time_value(source.time_profile, &logical).map_err(|_| denied(Denial::Domain))?;
+        debug_assert_eq!(*observed_index, source.replica.last_applied);
+        debug_assert!(proof.quorum_members.len() >= 2);
         Ok(Currentness {
             service_generation: self.generation,
             consistency_epoch: source.replica.current_term,

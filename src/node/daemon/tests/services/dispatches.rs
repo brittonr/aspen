@@ -27,7 +27,7 @@ fn op_case() -> OpCase {
         &super::super::super::vocabulary::requests::RunInput { state_root: &root },
     )
     .expect("run node");
-    OpCase {
+    let case = OpCase {
         root,
         authority_refs: vec![
             super::super::super::store::storage::local_ref("node-control-authority", crate::codec::FieldLabel("ops"))
@@ -41,7 +41,10 @@ fn op_case() -> OpCase {
             super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel("ops"))
                 .expect("resource ref"),
         ],
-    }
+    };
+    debug_assert!(!case.authority_refs.is_empty());
+    debug_assert!(!case.policy_refs.is_empty());
+    case
 }
 
 fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::kernel::ControlReceipt {
@@ -52,6 +55,7 @@ fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::kernel::C
         },
     )
     .expect("submit request");
+    debug_assert!(!submitted.inbox_entry.is_empty());
     let request_path = case
         .root
         .join(super::super::super::vocabulary::settings::CONTROL_INBOX_DIR)
@@ -63,7 +67,9 @@ fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::kernel::C
         },
     )
     .expect("dispatch request");
-    crate::kernel::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt")
+    let receipt = crate::kernel::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt");
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    receipt
 }
 
 fn assert_install(case: &OpCase) {
@@ -141,6 +147,7 @@ fn assert_run(case: &OpCase) {
     .expect("run request");
     let run_receipt = dispatch_value(case, &run_request);
     assert_eq!(run_receipt.decision, "pass");
+    assert!(!run_receipt.receipt_ref.is_empty());
 }
 
 fn assert_ledger(root: &std::path::Path) {

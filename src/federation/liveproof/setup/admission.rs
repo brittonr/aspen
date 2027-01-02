@@ -50,6 +50,8 @@ pub fn manifest_input(
         .ok_or_else(|| super::super::invalid("admitted extension omitted DAG binding"))?
         .binding_ref
         .clone();
+    debug_assert!(!dag_binding_ref.is_empty());
+    debug_assert_eq!(peers.len(), 1);
     Ok(crate::mesh::admission::ManifestInput {
         extension,
         generation: 1,
@@ -134,6 +136,8 @@ fn admit_extension(
         initial_generation: molten_core::system_extension::Generation::new(1),
         non_claims: crate::system_extension::REQUIRED_SYSTEM_EXTENSION_NON_CLAIMS.to_vec(),
     };
+    debug_assert_eq!(input.required_ports.len(), descriptors.len());
+    debug_assert!(!input.capability_refs.is_empty());
     crate::system_extension::admit_manifest(&input, descriptors, &tier, &[
         crate::system_extension::ExecutionProfile::InProcessNative,
     ])

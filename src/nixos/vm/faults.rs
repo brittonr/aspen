@@ -10,6 +10,8 @@ pub fn vm_fault_receipt_value(input: &NixosVmFaultReceiptInput<'_>) -> Result<Io
     validate_ref_slice("fault post", input.post_fault_refs)?;
     validate_text_field(FieldName("fault replay status"), input.replay_status)?;
     validate_ref_slice("fault log", input.log_refs)?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.descriptor_ref.is_empty());
     Ok(record("nixos-vm-fault-receipt-v1", vec![
         string(NIXOS_VM_FAULT_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -46,6 +48,8 @@ pub fn network_control_probe_value(input: &NixosVmNetworkControlProbeInput<'_>) 
     validate_content_ref(input.topology_ref)?;
     validate_host_support(input.host_support)?;
     validate_text_field(FieldName("network-control cleanup strategy"), input.cleanup_strategy)?;
+    debug_assert!(!input.backend.is_empty());
+    debug_assert!(!input.topology_ref.is_empty());
     Ok(record("nixos-vm-network-control-probe-v1", vec![
         string(NIXOS_VM_NETWORK_CONTROL_PROBE_SCHEMA),
         record("backend", vec![string(input.backend)]),

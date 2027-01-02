@@ -47,6 +47,8 @@ pub(super) fn validate_selected_outputs(node: &JobNode, values: &[IoValue]) -> R
             return Err(Failure::invalid_harness("selected control output must be Unit"));
         }
     }
+    debug_assert_eq!(values.len(), node.output_ports.len());
+    debug_assert!(count <= MAX_JOB_STAGE_VALUES);
     Ok(())
 }
 
@@ -100,6 +102,8 @@ pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Resu
     }
     outputs.push(port_output(node, "done", Vec::new()));
     validate_selected_outputs(node, &outputs)?;
+    debug_assert_eq!(outputs.len(), node.output_ports.len());
+    debug_assert!(!outputs.is_empty());
     Ok(outputs)
 }
 
@@ -138,6 +142,8 @@ pub(super) fn gather_selected_inputs(
             extend_cloned_bounded(&mut values, &selected, MAX_JOB_STAGE_VALUES, "selected routed fan-in")?;
         }
     }
+    debug_assert!(values.len() <= MAX_JOB_STAGE_VALUES);
+    debug_assert!(!node.id.is_empty());
     Ok(values)
 }
 

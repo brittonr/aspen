@@ -70,6 +70,8 @@ fn build_ebpf_binding_and_profile()
         freshness_ticks: 5,
         required: true,
     };
+    debug_assert_eq!(ebpf_profile.binding, binding);
+    debug_assert!(!ebpf_profile.mappings.is_empty());
     (binding, ebpf_profile)
 }
 
@@ -114,6 +116,8 @@ fn build_window_and_context(
         evidence_refs: vec![b3(4)],
         non_claims: molten_core::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
     };
+    debug_assert_eq!(window.generation, generation);
+    debug_assert_eq!(context.generation, generation);
     (window, context)
 }
 

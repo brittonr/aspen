@@ -44,6 +44,8 @@ pub(super) fn check_primary(input: PrimaryCheck<'_>) -> Result<()> {
     if has_fork_diagnostics && !input.has_forks {
         return Err(Failure::invalid_harness("chain bundle fork diagnostics require fork evidence artifacts"));
     }
+    debug_assert_eq!(primary.decision, "pass");
+    debug_assert_eq!(&primary.chain, input.chain);
     Ok(())
 }
 
@@ -131,6 +133,8 @@ pub(super) fn validate_chain_links(
             crate::lineage::validate_append(previous, link)?;
         }
     }
+    debug_assert!(!verify.verified_links.is_empty());
+    debug_assert!(verify.verified_links.iter().all(|link_ref| links.contains_key(link_ref)));
     Ok(())
 }
 
@@ -169,5 +173,7 @@ pub(super) fn validate_bundle_checkpoints(
             ));
         }
     }
+    debug_assert!(checkpoints.iter().all(|checkpoint| &checkpoint.chain == chain));
+    debug_assert!(checkpoints.iter().all(|checkpoint| predicates.contains_key(&checkpoint.range_predicate_ref)));
     Ok(())
 }

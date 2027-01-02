@@ -64,6 +64,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
                 consistency_epoch: token.consistency_epoch,
             })?;
         }
+        debug_assert!(self.scheduled.len() <= super::MAX_REQUESTS);
+        debug_assert!(self.scheduled.len() >= state.in_flight.len());
         Ok(())
     }
 
@@ -89,6 +91,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         self.scheduled
             .retain(|_, scheduled| scheduled.timer.phase == crate::fabric_time::TimerPhase::Scheduled);
         due.sort_by(|left, right| (left.deadline_tick, &left.timer_id).cmp(&(right.deadline_tick, &right.timer_id)));
+        debug_assert!(due.len() <= super::MAX_REQUESTS);
+        debug_assert!(due.windows(2).all(|pair| pair[0].deadline_tick <= pair[1].deadline_tick));
         Ok(due)
     }
 
@@ -124,7 +128,9 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
             let scheduled = self.scheduled.get(&id).ok_or_else(|| super::invalid("actor timer disappeared"))?;
             crate::fabric_time::cancel_timer(&scheduled.timer, intent.service_generation).map_err(super::problem)?;
             self.scheduled.remove(&id);
+            debug_assert!(!self.scheduled.contains_key(&id));
         }
+        debug_assert!(self.scheduled.len() <= super::MAX_REQUESTS);
         Ok(())
     }
 
@@ -184,6 +190,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
             timer,
         });
         self.next_sequence = next_sequence;
+        debug_assert!(self.scheduled.contains_key(&intent.timer_id));
+        debug_assert!(self.scheduled.len() <= super::MAX_REQUESTS);
         Ok(())
     }
 }

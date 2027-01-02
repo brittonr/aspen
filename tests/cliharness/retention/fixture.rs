@@ -47,6 +47,7 @@ pub(super) fn run_gc_plan_cli(
     assert_success(&output, "retention gc-plan regression fixture");
     let plan = molten::custody::parse_gc_plan(&read_preserves(out)?)?;
     assert_eq!(plan.decision, "pass");
+    debug_assert!(out.is_file());
     Ok(plan)
 }
 

@@ -81,6 +81,8 @@ pub fn prepare(
             effects,
         });
     }
+    debug_assert_eq!(nodes.len(), 3);
+    debug_assert!(signed_main.is_file());
     Ok(Cohort {
         nodes,
         signed_main,
@@ -177,6 +179,8 @@ pub(super) fn admit(input: Input<'_>) -> Result<Source> {
         &closure_ref,
         &provenance_ref,
     ])?;
+    debug_assert!(!bytes_ref.is_empty());
+    debug_assert!(!artifact_ref.is_empty());
     Ok(Source {
         path: input.workspace.join(name),
         root,
@@ -258,6 +262,8 @@ fn artifact(
     target.write_all(&bytes)?;
     target.set_permissions(std::fs::Permissions::from_mode(0o500))?;
     target.sync_all()?;
+    debug_assert!(is_elf64_x86_64);
+    debug_assert!(!bytes_ref.is_empty());
     Ok((bytes.len().to_string(), bytes_ref, binding.dependencies_ref))
 }
 

@@ -90,6 +90,8 @@ pub(in super::super) fn validate_delivery_evidence(envelope: &Envelope, evidence
             )));
         }
     }
+    debug_assert!(!evidence.capability_refs.is_empty());
+    debug_assert!(!evidence_refs.is_empty());
     Ok(())
 }
 
@@ -167,6 +169,8 @@ pub(in super::super) fn envelope_value(input: &EnvelopeInput) -> Result<IoValue>
         evidence_refs: &input.evidence_refs,
         sequence: delivery_sequence,
     })?;
+    debug_assert!(!operation_ref.is_empty());
+    debug_assert!(!input.topic.is_empty());
     Ok(record("remote-dataspace-envelope-v1", vec![
         string(ENVELOPE_SCHEMA),
         record("from-peer", vec![string(&input.from_peer)]),
@@ -261,39 +265,4 @@ pub(in super::super) fn validate_name(value: &str, field: FieldTag<'_>) -> Resul
         return Err(Failure::invalid_harness(format!("invalid remote dataspace {} {value:?}", field.0)));
     }
     Ok(())
-}
-
-pub(in super::super) fn blob_store_path(reference: &str) -> Result<LocalStorePath> {
-    LocalStorePath::parse(&format!("blobs/{}", filename_for_ref(reference)?))
-}
-
-pub(in super::super) fn envelope_store_path(key: EnvelopeKey<'_>) -> Result<LocalStorePath> {
-    topic_store_path(key.topic)?.join(&filename_for_ref(key.envelope_ref)?)
-}
-
-pub(in super::super) fn topic_store_path(topic: &str) -> Result<LocalStorePath> {
-    let topic_hash = blake3::hash(topic.as_bytes()).to_hex().to_string();
-    LocalStorePath::parse(&format!("gossip/topic_{topic_hash}"))
-}
-
-#[cfg(test)]
-pub(in super::super) fn blob_path(root: &Path, reference: &str) -> Result<PathBuf> {
-    Ok(root.join("blobs").join(filename_for_ref(reference)?))
-}
-
-#[cfg(test)]
-pub(in super::super) fn envelope_path(root: &Path, key: EnvelopeKey<'_>) -> Result<PathBuf> {
-    Ok(topic_dir(root, key.topic).join(filename_for_ref(key.envelope_ref)?))
-}
-
-#[cfg(test)]
-pub(in super::super) fn topic_dir(root: &Path, topic: &str) -> PathBuf {
-    let topic_hash = blake3::hash(topic.as_bytes()).to_hex().to_string();
-    root.join("gossip").join(format!("topic_{topic_hash}"))
-}
-
-fn filename_for_ref(reference: &str) -> Result<String> {
-    validate_ref(reference, FieldTag("local materialized ref"))?;
-    let hex = content_ref_hex(reference)?;
-    Ok(format!("blake3_{hex}.bin"))
 }

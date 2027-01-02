@@ -95,6 +95,7 @@ pub fn evaluate_pooled_transfer(input: &TransferTerminalInput) -> TransferVerdic
     if let Some(receipt) = &input.durable_commit_receipt
         && receipt.is_valid()
     {
+        debug_assert!(receipt.is_valid());
         let ack_verdict = molten_core::fabric_transport::classify_compact_ack(&input.pending, &input.ack_observation);
         let diagnostic = if input.has_stream_interruption_after_receipt {
             "durable-commit-receipt-preserved-across-post-commit-stream-drop"
@@ -147,6 +148,7 @@ pub fn evaluate_pooled_transfer(input: &TransferTerminalInput) -> TransferVerdic
         }
         Some(_) | None => "missing-or-unverified-post-submission-outcome-classified-uncertain",
     };
+    debug_assert_ne!(input.pending.progress, molten_core::fabric_transport::SubmissionProgress::PreSubmit);
     TransferVerdict {
         delivery_outcome: molten_core::fabric_transport::DeliveryOutcome::Uncertain,
         retry_disposition: molten_core::fabric_transport::RetryDisposition::UnsafeWithoutReconciliation,

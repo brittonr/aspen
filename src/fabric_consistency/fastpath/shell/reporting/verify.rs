@@ -85,6 +85,8 @@ pub fn write_run(
         crate::codec::bool_value(crate::codec::BooleanAtom::from(ledger.is_saturated())),
     ]))?;
     storage.write(&path(MANIFEST_FILE)?, &manifest)?;
+    debug_assert!(!manifest.is_empty());
+    debug_assert!(ledger.entries().len() <= super::super::MAX_FAST_PATH_EVIDENCE_RECORDS);
     Ok(crate::codec::content_ref_from_bytes(&manifest))
 }
 
@@ -126,6 +128,8 @@ pub fn check_run(storage: &molten_node_host::node_state::Scope) -> crate::failur
         .chain(record_issues)
         .chain(record_refs.is_empty().then_some(RunIssue::AdmissionMissing))
         .collect();
+    debug_assert!(!ledger_ref.is_empty());
+    debug_assert_eq!(checks.max_recovery_set, max_recovery_set);
     Ok(RunVerification {
         record_refs,
         ledger_ref,
@@ -184,6 +188,8 @@ impl RecordChecks {
         issues.extend(self.recovery_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Recovery(sequence, issue)));
         issues.extend(rollback_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Rollback(sequence, issue)));
         issues.extend(benchmark_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Benchmark(sequence, issue)));
+        debug_assert_eq!(schema, molten_fastpath_core::acceleration::ledger::EVIDENCE_SCHEMA);
+        debug_assert_eq!(fields.len(), RECORD_ARITY);
         Ok(issues)
     }
 
@@ -204,6 +210,8 @@ impl RecordChecks {
         let marker_ref = super::super::framing::codec::string_of(&fields[4], "recovery marker ref")?;
         let marker_index = super::super::framing::codec::count_of(&fields[5], "recovery marker index")?;
         let recovered = crate::bounded::u64_from_usize(ordered.len(), "recovered operations")?;
+        debug_assert_eq!(fields.len(), RECOVERY_ARITY);
+        debug_assert!(distinct.len() <= ordered.len());
         Ok([
             (resumed_view <= last_normal_view).then_some(Issue::ViewNotAhead),
             (distinct.len() != ordered.len()).then_some(Issue::DuplicateRecoveredOperation),
@@ -253,6 +261,8 @@ fn benchmark_issues(payload: &Value) -> crate::failures::Result<Vec<Issue>> {
     let is_claim =
         is_symbol(verdict, "benefit")? || is_symbol(verdict, "non-regression")? || !is_symbol(claim, "non-claim")?;
     let is_bound = !is_symbol(environment, "loopback")? || !is_symbol(binding, "environment-unbound")?;
+    debug_assert_eq!(fields.len(), 9);
+    debug_assert!(payload.collect_simple_record("benchmark", None).is_some());
     Ok([
         is_claim.then_some(Issue::BenchmarkClaimed),
         (!is_symbol(thresholds, "unaccepted")?).then_some(Issue::ThresholdAccepted),

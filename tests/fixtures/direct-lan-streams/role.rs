@@ -37,6 +37,8 @@ pub async fn run(config: config::RoleSpec, clock: fn() -> std::time::Instant) ->
         let _stopped = application.await;
         assert_fault(&config.case, is_client, &service, &evidence)?;
     }
+    debug_assert!(!evidence.evidence_ref.is_empty());
+    debug_assert!(evidence.cleanup_observed);
     canonical_output(
         &config.root.join(if is_client {
             "client-evidence.preserves"
@@ -63,6 +65,7 @@ fn spawn_application(
 ) -> tokio::task::JoinHandle<TestResult> {
     let case = config.case.clone();
     let root = config.root.clone();
+    debug_assert!(!case.is_empty());
     tokio::spawn(async move {
         if case == "queue-saturation" {
             service::saturation_application(listener, &root, is_client).await
@@ -131,7 +134,10 @@ async fn proxy(
     }
     let result = listener.accept_proxy(config::request(config.generation)?, service, cancellation).await;
     let _cleanup = listener.drain_and_close(molten::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
-    Ok(result?)
+    let evidence = result?;
+    debug_assert!(evidence.cleanup_observed);
+    debug_assert!(!evidence.evidence_ref.is_empty());
+    Ok(evidence)
 }
 
 fn assert_bounds(case: &str, evidence: &molten::fabric_transport::direct::Evidence) {

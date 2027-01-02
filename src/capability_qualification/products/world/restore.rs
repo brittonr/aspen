@@ -82,6 +82,8 @@ fn restorable_state() -> crate::failures::Result<super::runtime::CommittedState>
         .ok_or_else(|| super::invalid("clock step did not open an effect request"))?;
     world.history.push(unresolved.to_value());
     world.unresolved_effects.push(unresolved);
+    debug_assert!(!world.history.is_empty());
+    debug_assert_eq!(world.unresolved_effects.len(), 1);
     Ok(world)
 }
 
@@ -173,6 +175,8 @@ pub(super) fn current_admission() -> crate::failures::Result<super::super::Evide
         "same-activation-idempotent",
         repeated.restore.receipt.artifact_ref == restored.restore.receipt.artifact_ref,
     );
+    debug_assert!(!steps.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 
@@ -217,6 +221,8 @@ impl Tamper {
         if !tampered {
             return prepared.admit(&current, &current);
         }
+        debug_assert!(tampered);
+        debug_assert!(!prepared.descriptor_ref.is_empty());
         match self {
             Self::Revoked => {
                 let revoked = super::fixture::admission_document(
@@ -279,5 +285,7 @@ pub(super) fn stale_admission_denied(tampered: bool) -> crate::failures::Result<
             class,
         ]));
     }
+    debug_assert_eq!(evidence.runtime.len(), Tamper::ALL.len());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }

@@ -25,6 +25,8 @@ pub(super) fn stage(
             })
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
+    debug_assert!(!policies.is_empty());
+    debug_assert!(!trust.issuer.is_empty());
     let credential = crate::collaboration_scope::HolderCredential {
         token: &credential.token,
         issuer: &trust.issuer,

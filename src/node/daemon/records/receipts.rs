@@ -25,6 +25,8 @@ pub fn parse_control_live_workflow_bundle_apply_receipt(
     let _checks = super::super::records::fields::record_sequence_len(&fields[14], "checks")?;
     let decision = super::super::records::fields::record_string(&fields[1], "decision")?;
     super::super::records::guards::validate_decision(&decision)?;
+    debug_assert!(matches!(fields.fields_iter().count(), 15 | 17));
+    debug_assert!(!decision.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApplyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
@@ -69,6 +71,8 @@ pub fn parse_control_live_workflow_bundle_reconcile_receipt(
     let _checks = super::super::records::fields::record_sequence_len(&fields[12], "checks")?;
     let decision = super::super::records::fields::record_string(&fields[1], "decision")?;
     super::super::records::guards::validate_decision(&decision)?;
+    debug_assert_eq!(fields.fields_iter().count(), 13);
+    debug_assert!(!decision.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcileReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
@@ -102,6 +106,8 @@ pub fn parse_control_ingress_receipt(
     let _checks = super::super::records::fields::record_sequence_len(&fields[14], "checks")?;
     let decision = super::super::records::fields::record_string(&fields[1], "decision")?;
     super::super::records::guards::validate_decision(&decision)?;
+    debug_assert_eq!(fields.fields_iter().count(), 15);
+    debug_assert!(!decision.is_empty());
     Ok(super::super::vocabulary::transits::ControlIngressReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
@@ -134,6 +140,8 @@ pub fn parse_control_queue_receipt(
     let _checks = super::super::records::fields::record_sequence_len(&fields[8], "checks")?;
     let decision = super::super::records::fields::record_string(&fields[1], "decision")?;
     super::super::records::guards::validate_decision(&decision)?;
+    debug_assert_eq!(fields.fields_iter().count(), 9);
+    debug_assert!(!decision.is_empty());
     Ok(super::super::vocabulary::transits::ControlQueueReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
@@ -165,6 +173,8 @@ pub fn parse_control_live_send_receipt(
             crate::codec::FieldLabel("node control live send transport receipt ref"),
         )?;
     }
+    debug_assert!(matches!(fields.fields_iter().count(), 13 | 15));
+    debug_assert!(transport_receipt_ref.as_deref().is_none_or(|r| !r.is_empty()));
     Ok(super::super::vocabulary::transits::ControlLiveSendReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: super::super::records::fields::record_string(&fields[1], "decision")?,

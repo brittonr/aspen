@@ -195,6 +195,8 @@ impl FederatedDataspaceShell {
                 }
             }
         }
+        debug_assert!(!self.grants.contains_key(origin_node));
+        debug_assert!(gossip_actions.len() <= MAX_GOSSIP_BATCH_ACTIONS);
         Ok((report, gossip_actions))
     }
 
@@ -234,6 +236,8 @@ impl FederatedDataspaceShell {
                 gossip_actions.push(action);
             }
         }
+        debug_assert!(gossip_actions.len() <= MAX_GOSSIP_BATCH_ACTIONS);
+        debug_assert!(self.grants.contains_key(facet.origin_node));
         Ok((report, gossip_actions))
     }
 

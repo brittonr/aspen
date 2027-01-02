@@ -69,7 +69,7 @@ pub(super) fn mismatched_idempotency_receipt(root: &Path) -> IoValue {
     let policy_refs = vec![fake_ref("mismatch-policy")];
     let evidence_refs = vec![fake_ref("mismatch-evidence")];
     let result_ref = fake_ref("mismatch-result");
-    crate::dedupe::check(crate::dedupe::CheckInput {
+    let checked = crate::dedupe::check(crate::dedupe::CheckInput {
         root: &store_root,
         scope_profile: crate::dedupe::SCOPE_REMOTE_TOPIC,
         scope_ref: &scope,
@@ -83,9 +83,10 @@ pub(super) fn mismatched_idempotency_receipt(root: &Path) -> IoValue {
         semantic_result_ref: Some(&result_ref),
         gap_policy: crate::dedupe::GapPolicy::Deny,
     })
-    .expect("mismatched idempotency receipt")
-    .receipt
-    .value
+    .expect("mismatched idempotency receipt");
+    debug_assert!(!scope.is_empty());
+    debug_assert!(!checked.operation.operation_ref.is_empty());
+    checked.receipt.value
 }
 
 pub(super) fn duplicate_receipt_without_prior(delivery: &Delivery) -> IoValue {
@@ -94,6 +95,8 @@ pub(super) fn duplicate_receipt_without_prior(delivery: &Delivery) -> IoValue {
         consumer_peer: &delivery.envelope.to_peer,
     })
     .expect("delivery scope");
+    debug_assert!(!scope.is_empty());
+    debug_assert!(!delivery.envelope.operation_ref.is_empty());
     record("delivery-idempotency-receipt-v1", vec![
         string(crate::codec::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA),
         record("decision", vec![string("duplicate")]),

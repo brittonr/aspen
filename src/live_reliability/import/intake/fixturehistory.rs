@@ -41,6 +41,8 @@ pub(super) fn events(
     events.push(lifecycle("final-observation", 1_006));
     attempts(&admitted, (finals, Wave::NoFault), 1_010, &mut value, &mut events);
     events.push(lifecycle("teardown", 1_100));
+    debug_assert!(!events.is_empty());
+    debug_assert_eq!(events.last().and_then(|e| e["phase"].as_str()), Some("teardown"));
     events
 }
 
@@ -85,6 +87,7 @@ fn attempts(
     events: &mut Vec<serde_json::Value>,
 ) {
     let mut has_timed_out = false;
+    let initial_len = events.len();
     for (operation, offset) in operations.iter().zip(0_u64..) {
         let is_write = operation.function == crate::live_reliability::generator::Function::Write;
         let outcome = match (is_write, wave == Wave::QuorumLoss) {
@@ -114,6 +117,8 @@ fn attempts(
             *value = operation.value;
         }
     }
+    debug_assert!(events.len() >= initial_len);
+    debug_assert!(operations.is_empty() || events.len() > initial_len);
 }
 
 #[derive(Clone, Copy)]
@@ -143,12 +148,16 @@ pub(super) fn history(
         events.iter().filter(|e| e["kind"] == kind && phase.is_none_or(|p| e["phase"] == p)).count()
     };
     let p = admitted.profile();
+    let invocations = count("invoke", None);
+    let completions = count("complete", None);
+    debug_assert!(invocations >= completions);
+    debug_assert!(!digests.source.is_empty());
     serde_json::json!({"schema_version":2,"workload_profile":admitted.profile_ref(),"source_artifact":digests.source,
         "profile":{"profile_id":admitted.profile_ref(),"model":"register","independent_key_decomposition":false,
         "bounds":{"max_operations":p.operations,"max_states":p.evidence.checker_states,
         "max_branches":p.evidence.checker_branches,"max_depth":p.operations,
         "max_memo_bytes":p.evidence.checker_memo_bytes,"max_reductions":p.evidence.checker_reductions}},
-        "completeness":{"invocations":count("invoke", None),"completions":count("complete", None),
-        "pending":count("invoke", None) - count("complete", None),"applied_faults":count("fault", Some("applied")),
+        "completeness":{"invocations":invocations,"completions":completions,
+        "pending":invocations.saturating_sub(completions),"applied_faults":count("fault", Some("applied")),
         "observed_faults":count("fault", Some("observed"))},"events":events})
 }

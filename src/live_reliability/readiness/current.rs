@@ -58,6 +58,8 @@ fn verify_active_node_lock(
     if state != binding.state_root_ref || startup_ref != startup_receipt_ref || run_ref != binding.run_ref {
         return Err(denied("active node lock does not bind current run"));
     }
+    debug_assert_eq!(startup_ref, startup_receipt_ref);
+    debug_assert_eq!(run_ref, binding.run_ref);
     Ok(run_ref)
 }
 
@@ -120,6 +122,8 @@ pub fn read_with_admitted_source(
     if source_trust_ref(root)? != trust_ref {
         return Err(denied("source trust changed during current-run check"));
     }
+    debug_assert_eq!(trust_ref, expected.expected_trust_ref);
+    debug_assert_eq!(lifecycle.lifecycle, crate::kernel::NodeRunLifecycle::Active);
     Ok(Node {
         source_binding_ref: expected.source.binding_ref().into(),
         startup_ref: startup.receipt_ref,

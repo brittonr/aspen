@@ -57,6 +57,8 @@ fn digest_entry(
         artifacts.iter().map(|artifact| (&artifact.role, &artifact.path)),
         super::DynamicIssue::DuplicateArtifact,
     )?;
+    debug_assert_eq!(artifacts.len(), entry.artifacts.len());
+    debug_assert!(!artifacts.is_empty());
     Ok(super::DynamicRun {
         run_id: entry.run_id.clone(),
         artifacts,
@@ -116,6 +118,8 @@ fn validate_header(input: &super::DynamicInput) -> Result<(), super::DynamicIssu
     if !crate::live_reliability::profile::is_ref(&input.declaration_ref) {
         return Err(super::DynamicIssue::DeclarationRef);
     }
+    debug_assert_eq!(input.schema, super::super::classes::DYNAMIC_BUNDLE_INPUT_SCHEMA);
+    debug_assert_eq!(input.profile_version, super::super::classes::DYNAMIC_PROFILE_VERSION);
     Ok(())
 }
 

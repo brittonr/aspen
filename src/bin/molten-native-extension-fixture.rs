@@ -38,6 +38,8 @@ fn run(has_inherited_home: bool) -> Result<(), String> {
     if byte_count > MAX_CALLBACK_BYTES {
         return Err("callback input exceeds fixture bound".to_string());
     }
+    debug_assert!(!has_inherited_home);
+    debug_assert!(byte_count <= MAX_CALLBACK_BYTES);
     let envelope =
         molten::system_extension::decode_callback_envelope(&bytes, molten::system_extension::CallbackFrameBounds {
             maximum_bytes: MAX_CALLBACK_BYTES,
@@ -88,6 +90,8 @@ fn effect_request(
     let request = value(format!("effect\0{}", envelope.invocation.event_ref).into_bytes());
     let accounted_bytes =
         u64::try_from(request.bytes.len()).map_err(|_| "effect request byte count does not fit u64".to_string())?;
+    debug_assert!(!request.value_ref.is_empty());
+    debug_assert!(accounted_bytes > 0);
     Ok(molten::system_extension::MaterializedEffectRequest {
         effect: molten::system_extension::TypedEffectRequest {
             target: molten::system_extension::EffectTarget::FabricPort(molten::fabric::FabricPortKey {

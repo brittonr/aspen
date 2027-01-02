@@ -46,6 +46,8 @@ pub fn verify_candidate_bundle_with_root(
     diagnostics.sort();
     diagnostics.dedup();
     let decision = molten_retention_core::vocab::GateVerdict::from_diagnostics(&diagnostics).as_str();
+    debug_assert!(!decision.is_empty());
+    debug_assert!(diagnostics.windows(2).all(|pair| pair[0] < pair[1]));
     Ok(molten_retention_core::review::attest::candidate_bundle_verify(
         &bundle,
         decision,
@@ -90,6 +92,8 @@ fn scan_artifact_files<S: crate::bounded::VecSink<String>>(
         };
         scan.group(root, &entry.name)?;
     }
+    debug_assert!(expected.iter().all(|reference| !reference.is_empty()));
+    debug_assert!(seen_files.iter().all(|entry| !entry.is_empty()));
     Ok(())
 }
 

@@ -19,6 +19,8 @@ fn parse_cached_stage_output(
             label,
         )?;
     }
+    debug_assert_eq!(values.len(), items.len());
+    debug_assert!(values.len() <= super::super::super::bridge::fields::MAX_JOB_STAGE_VALUES);
     Ok(values)
 }
 
@@ -47,6 +49,8 @@ pub(super) fn stage_memo_hit(
     }
     let output_refs = super::refs_for_values(&output_values)?;
     let cache_ref = crate::codec::canonical_hash(&hit.receipt_value)?;
+    debug_assert_eq!(output_refs.len(), output_values.len());
+    debug_assert!(!cache_ref.is_empty());
     let receipt_value = super::super::super::facade::outcomes::job_receipt_value(
         molten_job_dag_core::outcomes::WorkflowReceiptInput {
             operation: "memo-hit",
@@ -100,6 +104,8 @@ pub(super) fn stage_memo_store(
         diagnostics: Vec::new(),
     })?;
     let cache_ref = crate::codec::canonical_hash(&cache_put.receipt_value)?;
+    debug_assert!(!stage_receipt_ref.is_empty());
+    debug_assert!(!cache_ref.is_empty());
     let evidence_refs = vec![stage_receipt_ref, cache_ref.clone()];
     let receipt_value = super::super::super::facade::outcomes::job_receipt_value(
         molten_job_dag_core::outcomes::WorkflowReceiptInput {

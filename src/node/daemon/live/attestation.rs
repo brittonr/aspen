@@ -40,6 +40,8 @@ impl FlowChecks<'_> {
         if self.send.decision != "pass" {
             diagnostics.push_item(format!("node control live workflow send decision {}", self.send.decision));
         }
+        debug_assert!(!self.ticket.ticket_ref.is_empty());
+        debug_assert!(!self.service_receipt_ref.is_empty());
     }
 
     fn collect_refs(
@@ -83,6 +85,8 @@ impl FlowChecks<'_> {
         } else {
             None
         };
+        debug_assert_eq!(receive_receipt_refs.len(), input.receive_receipt_values.len());
+        debug_assert_eq!(listener_receipt_ref.is_some(), input.listener_receipt_value.is_some());
         Ok(FlowRefs {
             receive_receipt_refs,
             listener_receipt_ref,
@@ -111,12 +115,11 @@ fn import_flow_values(
         super::super::store::storage::import_artifact(state_root, listener_value)?;
     }
     super::super::store::storage::import_artifact(state_root, input.service_receipt_value)?;
-    super::super::store::storage::write_preserves(
-        state_root,
-        &super::super::store::paths::control_live_workflow_receipt_path(receipt_ref)?,
-        receipt_value,
-    )?;
+    let path = super::super::store::paths::control_live_workflow_receipt_path(receipt_ref)?;
+    super::super::store::storage::write_preserves(state_root, &path, receipt_value)?;
     super::super::store::storage::import_artifact(state_root, receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!path.display().is_empty());
     Ok(())
 }
 
@@ -163,6 +166,8 @@ pub fn control_live_workflow_receipt(
     if let Some(state_root) = state_root.as_ref() {
         import_flow_values(state_root, input, &receipt_ref, &receipt_value)?;
     }
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::transits::ControlLiveWorkflowReceipt {
         receipt_ref,
         receipt_value,

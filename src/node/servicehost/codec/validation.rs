@@ -42,6 +42,8 @@ pub(super) fn bundle(bundle: &super::Bundle) -> crate::failures::Result<()> {
             .chain(bundle.replacements.iter().map(|replacement| &replacement.service))
             .map(|input| (&input.host_profile, input.manifest.service_id.as_str())),
     )?;
+    debug_assert!(!bundle.services.is_empty());
+    debug_assert_eq!(services.len(), bundle.services.len());
     Ok(())
 }
 
@@ -88,6 +90,8 @@ fn replacement_chains(bundle: &super::Bundle) -> crate::failures::Result<()> {
         }
         std::mem::swap(&mut pending, &mut next);
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(known.len() <= known_cap);
     Ok(())
 }
 
@@ -161,6 +165,8 @@ fn extension(input: &super::ExtensionInput) -> crate::failures::Result<()> {
         input.resources,
         input.request.generation,
     )?;
+    debug_assert!(is_request_service && is_context_service);
+    debug_assert!(is_resolved_exec && is_resolved_io);
     Ok(())
 }
 
@@ -231,7 +237,7 @@ mod capacity_tests {
 
     fn profile() -> crate::system_extension::GuestDaemonProfile {
         let reference = crate::codec::content_ref_from_bytes(b"bounded-capacity-test-profile");
-        crate::system_extension::GuestDaemonProfile {
+        let built = crate::system_extension::GuestDaemonProfile {
             schema: crate::system_extension::NATIVE_HOST_PROFILE_SCHEMA.to_string(),
             profile_id: "capacity-test".to_string(),
             profile_ref: reference.clone(),
@@ -251,6 +257,9 @@ mod capacity_tests {
             is_local_live_pilot: true,
             requires_materialized_values: true,
             non_claims: crate::system_extension::REQUIRED_NATIVE_HOST_NON_CLAIMS.to_vec(),
-        }
+        };
+        debug_assert_eq!(built.max_instances, 1);
+        debug_assert!(!built.profile_ref.is_empty());
+        built
     }
 }

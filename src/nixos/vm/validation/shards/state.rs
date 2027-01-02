@@ -40,6 +40,8 @@ pub fn node_state_permission_attempt_value(input: &NodeStateAttemptInput<'_>) ->
             "only the actual status health open EACCES is an observed storage denial",
         ));
     }
+    debug_assert_eq!(input.target, "health-receipt.preserves");
+    debug_assert_eq!(input.errno, 13);
     Ok(record("node-state-operation-attempt-v1", vec![
         string("molten.node.state-operation-attempt.v1"),
         record("operation", vec![string("node-status-health-write")]),
@@ -93,6 +95,8 @@ pub fn vm_state_observation_value(input: &VmStateObservationInput<'_>) -> Result
     for value in [input.target_node, input.state_root, input.target, input.package_path] {
         validate_text(FieldCtx("VM state observation"), value)?;
     }
+    debug_assert!(matches!(input.phase, "pre" | "post"));
+    debug_assert!(!input.tree_ref.is_empty());
     Ok(record("nixos-vm-state-observation-v1", vec![
         string("molten.testing.nixos-vm.state-observation.v1"),
         record("phase", vec![string(input.phase)]),
@@ -154,6 +158,8 @@ pub(in super::super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedSta
     }
     let cap_eff = u64::from_str_radix(&number(13, "cap-eff", "attempt capabilities")?, 16)
         .map_err(|_| Failure::invalid_harness("invalid effective capabilities"))?;
+    debug_assert_eq!(fields.fields_iter().count(), 16);
+    debug_assert!(groups.len() <= MAX_VM_EFFECTIVE_GROUPS);
     Ok(ParsedStateAttempt {
         state_root: number(3, "state-root", "attempt state root")?,
         target: number(4, "target", "attempt target")?,
@@ -199,6 +205,8 @@ pub(in super::super) fn parse_state_observation(value: &IoValue) -> Result<Parse
     require_schema(&fields[0], "molten.testing.nixos-vm.state-observation.v1", FieldCtx("VM state observation"))?;
     let field =
         |index, label, context| -> Result<String> { required_record_string(&fields[index], label, FieldCtx(context)) };
+    debug_assert_eq!(fields.fields_iter().count(), 15);
+    debug_assert!(preserves::ValueImpl::is_record(value));
     Ok(ParsedStateObservation {
         phase: field(1, "phase", "observation phase")?,
         target_node: field(2, "target-node", "observation target node")?,

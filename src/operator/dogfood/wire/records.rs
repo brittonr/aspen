@@ -29,6 +29,8 @@ pub(in super::super) fn build_finish_report(input: FinishReportInput<'_>) -> Res
         diagnostics: &[],
     })?;
     let report = parse_dogfood_report(&report_value)?;
+    debug_assert!(!final_state_ref.is_empty());
+    debug_assert!(!report.report_ref.is_empty());
     Ok(FinishReport {
         workflow_value,
         report_value,
@@ -55,6 +57,8 @@ pub(in super::super) fn build_release_value(input: ReleaseValueInput<'_>) -> Res
         input.retention_gc.bundle_verify_ref.clone(),
         input.retention_gc.catalog_receipt_ref.clone(),
     ];
+    debug_assert_eq!(gc_release_refs.len(), 3);
+    debug_assert_eq!(validation_command_refs.len(), 1);
     if input.report.decision == "pass" {
         Ok(Some(release_gate_receipt_value(&ReleaseGateInput {
             report_value: input.report_value,
@@ -159,6 +163,8 @@ impl<'a> FinishState<'a> {
     ) -> Result<LocalNodeDogfoodRun> {
         let release_gate_ref = release_gate_value.as_ref().map(crate::codec::canonical_hash).transpose()?;
         let StepCheckpointBuffers { steps, checkpoints } = self.input.step_checkpoints;
+        debug_assert_eq!(steps.len(), checkpoints.len());
+        debug_assert!(!finish_report.report.report_ref.is_empty());
         Ok(LocalNodeDogfoodRun {
             decision: finish_report.report.decision,
             workflow_ref: crate::codec::canonical_hash(&finish_report.workflow_value)?,
@@ -248,52 +254,10 @@ pub(in super::super) fn record_start_steps(input: StartStepInput<'_>) -> Result<
         diagnostics: &node_started.startup_receipt.diagnostics,
         state_root_ref,
     })?;
+    debug_assert!(!identity_startup_ref.is_empty());
+    debug_assert!(!startup_ref.is_empty());
     Ok(StartSteps {
         node_started,
         startup_ref,
     })
-}
-
-pub(in super::super) struct InstallStepInput<'a> {
-    pub(in super::super) registry_root: &'a Path,
-    pub(in super::super) startup_ref: &'a str,
-    pub(in super::super) policy_refs: &'a [String],
-    pub(in super::super) capability_refs: &'a [String],
-    pub(in super::super) state_root_ref: &'a str,
-    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
-}
-
-pub(in super::super) fn record_install_step(input: InstallStepInput<'_>) -> Result<crate::objects::ArtifactInstall> {
-    let InstallStepInput {
-        registry_root,
-        startup_ref,
-        policy_refs,
-        capability_refs,
-        state_root_ref,
-        checkpoints,
-    } = input;
-    let installed = crate::objects::install_artifact(registry_root, &crate::objects::ArtifactInstallInput {
-        kind: "operator-artifact".to_string(),
-        payload: crate::codec::record("dogfood-artifact", vec![crate::codec::string("local-node")]),
-        schema_refs: Vec::new(),
-        dependency_refs: Vec::new(),
-        effect_manifest_ref: None,
-        policy_refs: policy_refs.to_vec(),
-        evidence_refs: vec![startup_ref.to_string()],
-        installer_ref: capability_refs[0].clone(),
-        capability_refs: capability_refs.to_vec(),
-    })?;
-    push_step_checkpoint(checkpoints, StepCheckpointInput {
-        name: "install-artifact",
-        request_ref: Some(startup_ref),
-        receipt_ref: Some(&crate::codec::canonical_hash(&installed.receipt_value)?),
-        result_ref: Some(&installed.artifact_ref),
-        decision: &installed.decision,
-        replay_status: "deterministic",
-        mandatory: true,
-        artifact_refs: std::slice::from_ref(&installed.artifact_ref),
-        diagnostics: &[],
-        state_root_ref,
-    })?;
-    Ok(installed)
 }

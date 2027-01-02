@@ -32,6 +32,7 @@ pub(in super::super::super) fn admit_root_with_generation_fallback(
     fs: &dyn MantleFs,
 ) -> crate::failures::Result<super::super::super::Accepted> {
     if !super::COMPILED_TCB_TRUST_ANCHORS.is_empty() {
+        debug_assert!(!super::COMPILED_TCB_TRUST_ANCHORS.is_empty());
         let compiled_roots = super::load_compiled_pinned_trust_root_set()?;
         return super::admit_root_v2_with_generation_fallback(
             root,
@@ -44,6 +45,7 @@ pub(in super::super::super) fn admit_root_with_generation_fallback(
             fs,
         );
     }
+    debug_assert!(super::COMPILED_TCB_TRUST_ANCHORS.is_empty());
     admit_root_legacy_json_with_generation_fallback(
         root,
         current_bin_hash,
@@ -64,7 +66,10 @@ pub(super) fn admit_root_legacy_json_with_generation_fallback(
     let primary_err = if root.try_exists(&default_path)? {
         let primary_bytes = root.read(&default_path, super::super::types::SOURCE_GATE_TRUST_MAX_BYTES)?;
         match admit_measured_with_fs(&primary_bytes, measurement, trusted_ed25519_public_keys, fs) {
-            Ok(accepted) => return Ok(accepted),
+            Ok(accepted) => {
+                debug_assert!(!accepted.validation_ref.is_empty());
+                return Ok(accepted);
+            }
             Err(err) => Some(err),
         }
     } else {
@@ -76,6 +81,7 @@ pub(super) fn admit_root_legacy_json_with_generation_fallback(
         let gen_path = crate::node_state::RelativePath::parse(&gen_file)?;
         if root.try_exists(&gen_path)? {
             let gen_bytes = root.read(&gen_path, super::super::types::SOURCE_GATE_TRUST_MAX_BYTES)?;
+            debug_assert!(gen_bytes.len() as u64 <= super::super::types::SOURCE_GATE_TRUST_MAX_BYTES);
             return admit_measured_with_fs(&gen_bytes, measurement, trusted_ed25519_public_keys, fs);
         }
     }
@@ -130,6 +136,8 @@ pub(in super::super::super) fn admit_measured_with_fs(
     if actual_pins_hash != parsed.expected_pins_hash {
         return Err(super::super::super::invalid("mantle source trust fleet-tcb-pins.json BLAKE3 digest mismatch"));
     }
+    debug_assert_eq!(actual_bin_hash, parsed.expected_bin_hash);
+    debug_assert_eq!(actual_pins_hash, parsed.expected_pins_hash);
     let verified_ca = super::super::anchors::verify_fleet_tcb_ca_dir(&ca_dir, &pins_bytes)?;
     super::receipts::build_accepted_evidence(trust_bytes, &parsed.trust, &executing_ref, &verified_ca)
 }
@@ -161,6 +169,8 @@ pub(super) fn parse_and_validate_mantle_trust(
     let signature_bytes =
         super::super::verify::decode_lower_hex::<64>(&trust.signature_hex, crate::codec::FieldLabel("signature_hex"))?;
 
+    debug_assert_eq!(trust.schema, super::super::types::MANTLE_TRUST_SCHEMA);
+    debug_assert_eq!(expected_bin_bytes.len(), 32);
     Ok(super::super::types::ParsedMantleTrust {
         trust,
         expected_bin_hash: blake3::Hash::from_bytes(expected_bin_bytes),

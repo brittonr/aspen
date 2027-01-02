@@ -75,6 +75,8 @@ where
     if has_stop_marker {
         state.diagnostics.push(super::super::super::ops::ticking::STOP_MARKER_OBSERVED.to_owned());
     }
+    debug_assert!(state.has_stopped || !state.diagnostics.is_empty());
+    debug_assert!(params.liveness_interval_ms > 0);
     Ok(state)
 }
 
@@ -89,6 +91,8 @@ pub(super) fn finish_continuous_run(
         .diagnostics
         .iter()
         .any(|diagnostic| diagnostic != super::super::super::ops::ticking::STOP_MARKER_OBSERVED);
+    debug_assert!(!service_lock_ref.is_empty());
+    debug_assert!(!is_denied || !state.diagnostics.is_empty());
     Ok(super::ContinuousServeOutcome {
         decision: if is_denied { "deny" } else { "pass" }.to_owned(),
         service_lock_ref: Some(service_lock_ref),
@@ -152,6 +156,8 @@ pub(super) fn run_continuous_turn(
         state.has_stopped = true;
         return Ok(true);
     }
+    debug_assert!(state.active_work_turns > 0);
+    debug_assert!(!loop_run.is_denied);
     Ok(false)
 }
 
@@ -197,6 +203,8 @@ fn drain_pending_ingress(
         }
     }
     state.undelivered_ingress_refs = undelivered;
+    debug_assert!(!topic.is_empty());
+    debug_assert!(state.undelivered_ingress_refs.iter().all(|r| !r.is_empty()));
     Ok(())
 }
 

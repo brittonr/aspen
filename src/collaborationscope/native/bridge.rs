@@ -42,6 +42,8 @@ impl HostState {
                 state.generation = invocation.generation.get();
                 state.incarnation = invocation.incarnation.get();
                 state.sequence = invocation.sequence;
+                debug_assert!(state.generation > 0);
+                debug_assert_eq!(state.sequence, invocation.sequence);
                 Ok(state)
             }
         }

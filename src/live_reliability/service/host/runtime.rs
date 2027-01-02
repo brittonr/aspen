@@ -34,6 +34,8 @@ impl HostAdmission {
                 "registry public endpoints do not match an exact three- or five-voter profile",
             ));
         }
+        debug_assert_eq!(distinct_peers, self.peers.len());
+        debug_assert_eq!(profile_endpoints, configured_endpoints);
         Ok(())
     }
 }

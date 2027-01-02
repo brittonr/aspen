@@ -94,6 +94,8 @@ pub fn verify_manifest_with_root(
             )])],
         });
     crate::blocks::tree::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
+    debug_assert_eq!(manifest.manifest_ref, manifest_ref);
+    debug_assert_eq!(chunk_refs.len(), manifest.chunks.len());
     Ok(crate::blocks::ChunkVerify {
         manifest_ref: manifest.manifest_ref,
         total_len: manifest.total_len,
@@ -151,6 +153,8 @@ pub fn read_object_with_root(
             )])],
         });
     crate::blocks::tree::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
+    debug_assert_eq!(manifest.manifest_ref, manifest_ref);
+    debug_assert!(u64::try_from(bytes.len()).is_ok_and(|len| len == manifest.total_len));
     Ok(crate::blocks::ChunkRead {
         manifest_ref: manifest.manifest_ref,
         bytes,
@@ -190,5 +194,7 @@ pub fn missing_chunks_with_root(
     crate::blocks::tree::registry::update::index_set_manifest_chunk_availability(
         root, &manifest, &available, &missing, None,
     )?;
+    debug_assert_eq!(available.len().saturating_add(missing.len()), manifest.chunks.len());
+    debug_assert!(missing.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(missing)
 }

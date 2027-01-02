@@ -102,30 +102,7 @@ pub fn build_index(
             ParentRef(&completion.callback_receipt_ref),
         );
     }
-    for operation in &instance.unresolved {
-        let role = match operation.kind {
-            GuestOperationKind::Effect => Some(Role::Effect),
-            GuestOperationKind::ValuePublication => Some(Role::ValuePublication),
-            GuestOperationKind::Callback | GuestOperationKind::Ingress => None,
-        };
-        if let Some(role) = role {
-            push_member(&mut members, role, &operation.operation_ref, state_parent);
-        }
-    }
-    for operation in &instance.completed_operations {
-        if operation.kind == GuestOperationKind::ValuePublication
-            && let Some(terminal_ref) = &operation.terminal_ref
-        {
-            push_member(&mut members, Role::ValuePublication, terminal_ref, state_parent);
-        }
-    }
-    let mut represented_refs =
-        members.iter().map(|member| member.artifact_ref.clone()).collect::<std::collections::BTreeSet<_>>();
-    for evidence_ref in &instance.evidence_refs {
-        if represented_refs.insert(evidence_ref.clone()) {
-            push_member(&mut members, Role::LifecycleEvidence, evidence_ref, state_parent);
-        }
-    }
+    collect_operation_members(instance, state_parent, &mut members);
     members.sort_by(|left, right| (left.role, &left.artifact_ref).cmp(&(right.role, &right.artifact_ref)));
     let value = index_value(&instance.manifest_ref, &members, &REQUIRED_NATIVE_HOST_NON_CLAIMS);
     let index_ref = crate::codec::canonical_hash(&value)?;
@@ -139,7 +116,38 @@ pub fn build_index(
     verify_index(&index).map_err(|issues| {
         crate::failures::Failure::invalid_harness(format!("native artifact index denied: {issues:?}"))
     })?;
+    debug_assert!(!index.index_ref.is_empty());
+    debug_assert!(index.members.len() <= MAX_ARTIFACT_MEMBERS);
     Ok(index)
+}
+
+fn collect_operation_members(instance: &GuestInstanceRecord, state_parent: ParentRef<'_>, members: &mut Vec<Member>) {
+    for operation in &instance.unresolved {
+        let role = match operation.kind {
+            GuestOperationKind::Effect => Some(Role::Effect),
+            GuestOperationKind::ValuePublication => Some(Role::ValuePublication),
+            GuestOperationKind::Callback | GuestOperationKind::Ingress => None,
+        };
+        if let Some(role) = role {
+            push_member(members, role, &operation.operation_ref, state_parent);
+        }
+    }
+    for operation in &instance.completed_operations {
+        if operation.kind == GuestOperationKind::ValuePublication
+            && let Some(terminal_ref) = &operation.terminal_ref
+        {
+            push_member(members, Role::ValuePublication, terminal_ref, state_parent);
+        }
+    }
+    let mut represented_refs =
+        members.iter().map(|member| member.artifact_ref.clone()).collect::<std::collections::BTreeSet<_>>();
+    for evidence_ref in &instance.evidence_refs {
+        if represented_refs.insert(evidence_ref.clone()) {
+            push_member(members, Role::LifecycleEvidence, evidence_ref, state_parent);
+        }
+    }
+    debug_assert!(!state_parent.0.is_empty());
+    debug_assert!(members.len() >= represented_refs.len());
 }
 
 #[derive(Clone, Copy)]
@@ -222,7 +230,13 @@ pub fn verify_index(index: &CanonicalIndex) -> std::result::Result<(), Vec<Index
     {
         issues.push(IndexIssue::IndexIdentityMismatch);
     }
-    if issues.is_empty() { Ok(()) } else { Err(issues) }
+    if issues.is_empty() {
+        debug_assert!(index.members.len() <= MAX_ARTIFACT_MEMBERS);
+        debug_assert_eq!(expected_value, index.value);
+        Ok(())
+    } else {
+        Err(issues)
+    }
 }
 
 fn index_value(manifest_ref: &str, members: &[Member], non_claims: &[GuestDaemonNonClaim]) -> preserves::IOValue {

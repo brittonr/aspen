@@ -26,7 +26,7 @@ pub fn worker_request_value(input: WorkerRequestValueInput<'_>) -> Result<Packed
     validate_refs(input.node_identity_refs, "job worker node identity ref")?;
     validate_refs(input.evidence_refs, "job worker evidence ref")?;
     debug_assert!(!input.target_peer.is_empty());
-    debug_assert!(!input.stage_ids.is_empty());
+    debug_assert!(input.job_ref.starts_with("blake3:"));
     Ok(record("job-worker-request-v1", vec![
         string(molten_preserves_core::schema::JOB_WORKER_REQUEST_SCHEMA),
         record("job", vec![string(input.job_ref)]),

@@ -48,6 +48,8 @@ pub(super) fn value(json: &serde_json::Value, depth: usize) -> crate::failures::
     if !stacks.built.is_empty() {
         return Err(invalid("configuration traversal left unconsumed values"));
     }
+    debug_assert!(stacks.pending.is_empty());
+    debug_assert!(stacks.built.is_empty());
     Ok(root)
 }
 
@@ -97,6 +99,8 @@ fn visit<'a>(json: &'a serde_json::Value, depth: usize, stacks: &mut Stacks<'a>)
             );
         }
     }
+    debug_assert!(depth <= MAX_DEPTH);
+    debug_assert!(!stacks.built.is_empty() || !stacks.pending.is_empty());
     Ok(())
 }
 
@@ -159,6 +163,8 @@ pub(super) fn parse(value: &preserves::IOValue, depth: usize) -> crate::failures
     if !stacks.built.is_empty() || !stacks.entries.is_empty() {
         return Err(invalid("configuration traversal left unconsumed values"));
     }
+    debug_assert!(stacks.pending.is_empty());
+    debug_assert!(stacks.entries.is_empty());
     Ok(root)
 }
 
@@ -166,6 +172,8 @@ fn visit_parse(value: &preserves::IOValue, depth: usize, stacks: &mut ParseStack
     if depth > MAX_DEPTH {
         return Err(invalid("configuration nesting bound"));
     }
+    debug_assert!(depth <= MAX_DEPTH);
+    debug_assert!(stacks.built.len() < MAX_NODES);
     for (label, result) in [
         ("null", serde_json::Value::Null),
         ("true", true.into()),
@@ -221,5 +229,7 @@ fn visit_object(value: &preserves::IOValue, depth: usize, stacks: &mut ParseStac
         stacks.pending.push(ParseTask::Entry(key));
         stacks.pending.push(ParseTask::Visit(item, depth.saturating_add(1)));
     }
+    debug_assert!(depth <= MAX_DEPTH);
+    debug_assert!(!stacks.pending.is_empty());
     Ok(())
 }

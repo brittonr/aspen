@@ -251,6 +251,7 @@ pub(in super::super) fn expired_lease_is_expirable_on_the_final_basis(
     expiring_token: &FencingToken,
 ) {
     let basis = runtime.state.time_basis_ref.clone();
+    assert!(!basis.is_empty());
     set_clock(runtime, 400);
     apply_generated_denial(
         runtime,

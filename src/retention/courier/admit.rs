@@ -65,7 +65,10 @@ pub(super) fn validate_loopback<Root: ?Sized>(input: &Inputs<'_, Root>) -> crate
     validate_refs(input.response_authority_refs, "retention live response authority ref")?;
     validate_refs(input.response_policy_refs, "retention live response policy ref")?;
     validate_refs(input.response_resource_refs, "retention live response resource ref")?;
-    validate_refs(input.response_transport_evidence_refs, "retention live response evidence ref")
+    validate_refs(input.response_transport_evidence_refs, "retention live response evidence ref")?;
+    debug_assert!(!input.requester_ref.is_empty());
+    debug_assert!(!input.peer_ref.is_empty());
+    Ok(())
 }
 
 pub(super) fn validate_request_send<Root: ?Sized>(
@@ -92,7 +95,10 @@ pub(super) fn validate_request_send<Root: ?Sized>(
     validate_refs(input.authority_refs, "retention live authority ref")?;
     validate_refs(input.policy_refs, "retention live policy ref")?;
     validate_refs(input.resource_refs, "retention live resource ref")?;
-    validate_refs(input.transport_evidence_refs, "retention live transport evidence ref")
+    validate_refs(input.transport_evidence_refs, "retention live transport evidence ref")?;
+    debug_assert!(!input.requester_node_id.is_empty());
+    debug_assert!(!input.peer_node_id.is_empty());
+    Ok(())
 }
 
 pub(super) fn validate_response_send<Root: ?Sized>(
@@ -117,7 +123,10 @@ pub(super) fn validate_response_send<Root: ?Sized>(
     validate_refs(input.authority_refs, "retention live response authority ref")?;
     validate_refs(input.policy_refs, "retention live response policy ref")?;
     validate_refs(input.resource_refs, "retention live response resource ref")?;
-    validate_refs(input.transport_evidence_refs, "retention live response transport evidence ref")
+    validate_refs(input.transport_evidence_refs, "retention live response transport evidence ref")?;
+    debug_assert!(!input.peer_node_id.is_empty());
+    debug_assert!(!input.topic.is_empty());
+    Ok(())
 }
 
 pub(super) fn validate_import<Root: ?Sized>(

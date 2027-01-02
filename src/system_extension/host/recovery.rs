@@ -39,6 +39,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             target_schema: &target_schema,
         })
         .map_err(|issues| super::types::validation_error("state migration", &issues))?;
+        debug_assert_eq!(self.admitted.manifest().extension_id, next.manifest().extension_id);
+        debug_assert_eq!(self.state.checkpoint_ref.as_deref(), Some(checkpoint_ref));
         Ok((source_schema, target_schema))
     }
 
@@ -94,6 +96,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             .invoke_lifecycle_callback(super::CallbackKind::Recover, Some(checkpoint_ref), logical_tick)?
             .require_executed("generation replacement recovery")?;
         let completion = self.apply_simple_transition(completion_kind)?;
+        debug_assert_eq!(self.state.generation, next_generation);
+        debug_assert!(!migration.receipt_ref.is_empty());
         Ok(GenerationReplacementArtifacts {
             begin,
             migration,
@@ -141,6 +145,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         });
         let event_ref = crate::codec::canonical_hash(&value)?;
         self.event_sequence = event_sequence;
+        debug_assert!(deadline_tick >= budget.logical_tick);
+        debug_assert!(!event_ref.is_empty());
         Ok(super::CallbackEvent {
             callback,
             generation: self.state.generation,
@@ -191,6 +197,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             checkpoint_ref: None,
             failure_class: Some(failure_class),
         })?;
+        debug_assert!(!receipt.receipt_ref.is_empty());
+        debug_assert!(!lifecycle.receipt_ref.is_empty());
         Ok(DispatchResult::Failed { receipt, lifecycle })
     }
 
@@ -232,32 +240,9 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         self.last_lifecycle_ref = Some(receipt.receipt_ref.clone());
         self.record_evidence(Evidence::Lifecycle(receipt.clone()))?;
         self.record_current_readiness(&receipt.receipt_ref)?;
+        debug_assert!(!receipt.receipt_ref.is_empty());
+        debug_assert_eq!(self.last_lifecycle_ref.as_deref(), Some(receipt.receipt_ref.as_str()));
         Ok(receipt)
-    }
-
-    pub(super) fn record_observed_invocation(&mut self, callback: super::CallbackKind) -> crate::failures::Result<()> {
-        let current = self.observations.get(&callback).copied().unwrap_or(0);
-        let next = current.checked_add(1).ok_or_else(|| {
-            crate::failures::Failure::invalid_harness("system-extension callback observation overflow")
-        })?;
-        self.observations.insert(callback, next);
-        Ok(())
-    }
-
-    pub(super) fn record_callback_receipt(&mut self, receipt: super::CallbackReceipt) -> crate::failures::Result<()> {
-        self.push_execution_binding_ref(receipt.execution_binding_ref.clone())?;
-        self.record_evidence(Evidence::Callback(receipt))
-    }
-
-    pub(super) fn record_current_readiness(&mut self, boundary_ref: &str) -> crate::failures::Result<()> {
-        let readiness = super::service_readiness(super::ServiceReadinessInput {
-            manifest_ref: self.admitted.manifest_ref(),
-            extension_id: &self.admitted.manifest().extension_id,
-            service_id: &self.admitted.manifest().service_id,
-            state: &self.state,
-            boundary_ref,
-        })?;
-        self.record_evidence(Evidence::Readiness(readiness))
     }
 
     pub(super) fn push_execution_binding_ref(&mut self, execution_binding_ref: String) -> crate::failures::Result<()> {

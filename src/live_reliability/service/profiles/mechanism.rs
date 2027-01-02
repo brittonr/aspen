@@ -48,6 +48,8 @@ pub fn experimental(input: ExperimentalInput) -> crate::failures::Result<Experim
     profiles.time.clone().into_descriptor()?;
     let admitted_durable = profiles.durable.clone().into_profile()?;
     profiles.namespace.clone().into_descriptor(&admitted_durable)?;
+    debug_assert_eq!(profiles.transport.profile_ref, profiles.protocol.profile_ref);
+    debug_assert_eq!(profiles.durable.profile_ref, profiles.namespace.profile_ref);
     Ok(profiles)
 }
 

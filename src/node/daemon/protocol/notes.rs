@@ -26,6 +26,8 @@ pub(in super::super) fn note_apply_part(
     apply: &super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApplyReceipt,
     refs: &super::super::wire::transcript::ReceiptRefs<'_>,
 ) {
+    debug_assert!(!apply.receipt_ref.is_empty());
+    debug_assert!(!refs.bundle.is_empty());
     super::super::wire::transcript::note_receipt_decision(
         diagnostics,
         super::super::wire::transcript::ReceiptDecisionNote {
@@ -55,6 +57,8 @@ pub(in super::super) fn note_reconcile_part(
     reconcile: &super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcileReceipt,
     refs: &super::super::wire::transcript::ReceiptRefs<'_>,
 ) {
+    debug_assert!(!reconcile.receipt_ref.is_empty());
+    debug_assert!(!refs.apply.is_empty());
     super::super::wire::transcript::note_receipt_decision(
         diagnostics,
         super::super::wire::transcript::ReceiptDecisionNote {
@@ -82,6 +86,8 @@ pub(in super::super) fn note_ack_part(
     refs: &super::super::wire::transcript::ReceiptRefs<'_>,
     expected: &super::super::wire::transcript::ExpectedRefs<'_>,
 ) {
+    debug_assert!(!ack.apply_receipt_ref.is_empty());
+    debug_assert!(!refs.reconcile.is_empty());
     if ack.receiver_decision != "pass" {
         diagnostics
             .push_item(format!("node control live workflow protocol ack receiver decision {}", ack.receiver_decision));

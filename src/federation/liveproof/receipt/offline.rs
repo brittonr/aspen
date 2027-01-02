@@ -39,6 +39,8 @@ fn parse_context(
     if crate::codec::value_to_iovalue(&fields[0]) != profile.value {
         return Err(super::super::invalid("trusted admitted crypto profile mismatch"));
     }
+    debug_assert_eq!(crate::codec::value_to_iovalue(&fields[0]), profile.value);
+    debug_assert!(value.is_record());
     Ok(super::PublicContext {
         provider_key: string(1)?,
         provider_ref: string(2)?,

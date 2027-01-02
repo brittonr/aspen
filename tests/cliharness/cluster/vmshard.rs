@@ -62,6 +62,8 @@ fn write_synthetic_vm_inputs(dir: &std::path::Path) -> CliResult<SyntheticVmInpu
     write_cli_preserves(&test_run, &test_run_value)?;
     let log = dir.join("vm.log");
     std::fs::write(&log, "decision=pass\n")?;
+    debug_assert!(!topology_ref.is_empty());
+    debug_assert_eq!(evidence.len(), nodes.len());
     Ok(SyntheticVmInputs {
         topology_ref,
         topology,
@@ -97,6 +99,8 @@ fn run_synthetic_shard(
     for path in &inputs.node_evidence {
         command.args(["--node-evidence"]).arg(path);
     }
+    debug_assert!(!inputs.node_evidence.is_empty());
+    debug_assert!(inputs.topology.is_file());
     Ok(command.output()?)
 }
 

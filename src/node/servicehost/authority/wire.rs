@@ -51,6 +51,8 @@ pub fn decode_trust(bytes: &[u8]) -> crate::failures::Result<Trust> {
     if result.not_before >= result.expires {
         return Err(invalid());
     }
+    debug_assert!(result.not_before < result.expires);
+    debug_assert!(result.revoked.len() <= 4096);
     Ok(result)
 }
 

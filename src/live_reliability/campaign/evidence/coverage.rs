@@ -49,6 +49,8 @@ fn bundle_diagnostics(policy: &Policy, verified: &Verified<'_>) -> [Option<Strin
     let bundle = verified.bundle;
     let class = &bundle.class;
     let bound = policy.evidence.get(class).map(String::as_str);
+    debug_assert!(!class.is_empty());
+    debug_assert!(!verified.evidence_ref.is_empty());
     [
         (bound != Some(verified.evidence_ref)).then(|| {
             format!(

@@ -68,6 +68,8 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
         evidence_refs.push(admit(crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE));
         reference_index_refs.push(admit(crate::custody::ADMISSION_KIND_REFERENCE_INDEX));
     }
+    debug_assert_eq!(policy_refs.len(), authority_refs.len());
+    debug_assert_eq!(evidence_refs.len(), reference_index_refs.len());
     crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs,
@@ -153,6 +155,8 @@ pub(super) fn policy_aware_key() -> KeyInput {
     key.source_gate_refs = vec![test_ref("source-gate-v1")];
     key.retention_refs = vec![test_ref("retention-v1")];
     key.evidence_refs = vec![test_ref("supporting-evidence-v1")];
+    debug_assert!(!key.policy_refs.is_empty());
+    debug_assert!(key.handler_profile_ref.is_some());
     key
 }
 

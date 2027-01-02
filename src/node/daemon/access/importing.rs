@@ -56,6 +56,8 @@ pub(in super::super) fn import_control_live_ticket_with_root(
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::access::entitlements::ControlLiveTicketImport {
         decision: decision.to_string(),
         ticket_ref: ticket.ticket_ref,
@@ -113,6 +115,8 @@ pub(in super::super) fn import_control_authority_grant_checked_with_root(
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::access::entitlements::ControlAuthorityGrantImport {
         decision: decision.to_string(),
         grant_ref: grant.grant_ref,
@@ -198,5 +202,7 @@ pub(in super::super) fn authority_grant_import_diagnostics(
     if !grant.revocation_refs.is_empty() {
         diagnostics.push("node control authority grant import has revocation refs".to_string());
     }
+    debug_assert!(!grant.grant_ref.is_empty());
+    debug_assert!(grant.revocation_refs.is_empty() || !diagnostics.is_empty());
     diagnostics
 }

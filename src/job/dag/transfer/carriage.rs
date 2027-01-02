@@ -84,6 +84,8 @@ pub fn sync_plan_value(
     ))?;
     let plan_ref = crate::codec::canonical_hash(&value)?;
     let receipt_value = plan_receipt_value(&request, &plan_ref)?;
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert!(!roots.is_empty());
     Ok(JobSyncPlan {
         plan_ref,
         request,
@@ -190,5 +192,7 @@ fn visit_install_order(
             push_install_frames(source_registry, current_ref, &mut pending)?;
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(visited.contains(artifact_ref));
     Ok(())
 }

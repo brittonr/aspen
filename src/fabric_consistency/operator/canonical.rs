@@ -42,6 +42,8 @@ pub(super) fn readback_ref(
     for reference in evidence_refs {
         crate::codec::validate_content_ref(reference)?;
     }
+    debug_assert!(!binding.binding_ref.is_empty());
+    debug_assert!(!replica.node_id.is_empty());
     crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-operator-readback-v1", vec![
         crate::codec::string(&binding.binding_ref),
         crate::codec::string(&binding.group_id),

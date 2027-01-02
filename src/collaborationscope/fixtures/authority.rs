@@ -80,6 +80,8 @@ impl Signers {
             &signature
         };
         let issuer = self.issuer_ref();
+        debug_assert!(!token.as_str().is_empty());
+        debug_assert!(!issuer.is_empty());
         let policies = [PolicyInput {
             reference: policy_ref(POLICY)?,
             json: POLICY,

@@ -25,6 +25,8 @@ fn redb_node(storage: &molten_node_host::node_state::Scope) -> RedbNode {
     let durability = Redb::open(storage).expect("fast-acceptance table");
     let (view, records) = durability.restore().expect("restore");
     let binding_ref = super::super::solo::group_ref();
+    debug_assert!(!binding_ref.is_empty());
+    debug_assert!(!super::super::solo::VOTERS.is_empty());
     crate::fabric_consistency::fastpath::shell::FastPathReplica::open(
         super::super::node_config(
             super::super::NodeBinding {

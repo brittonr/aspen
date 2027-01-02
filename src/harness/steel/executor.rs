@@ -168,6 +168,8 @@ pub fn execute_steel_actor_step(
     validate_bound_request(hostcall_request, &operation)?;
     let execution = run_vm(&prepared, &operation, &config.allowed_hostcalls).into_result(actor_id)?;
     let source_ref = source_ref(config)?;
+    debug_assert_eq!(actor.kind, ActorMode::Steel);
+    debug_assert!(!source_ref.is_empty());
 
     Ok(Some(finish_value(FinishInput {
         actor_id,
@@ -234,6 +236,8 @@ impl SteelRun {
                 "Steel executor output for actor {actor_id} exceeds deterministic resource limit"
             )));
         }
+        debug_assert!(self.meter.exhaustion.is_none());
+        debug_assert!(output_text.len() <= STEEL_MAX_OUTPUT_BYTES);
         Ok(Execution {
             output_text,
             hostcall_count: self.meter.hostcall_count,
@@ -272,6 +276,8 @@ fn prepare_run(actor_id: &str, program: ProgramSpec<'_>, actor_input: &Preserves
         ))
     })?;
     let (program, entry) = compiled;
+    debug_assert!(input_text.len() <= STEEL_MAX_INPUT_BYTES);
+    debug_assert!(!entry.is_empty());
     Ok(Prepared {
         input_text,
         program,

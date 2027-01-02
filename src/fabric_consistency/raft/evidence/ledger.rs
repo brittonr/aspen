@@ -50,6 +50,8 @@ impl ReplicaLedger {
                 source_ref,
             )?;
         }
+        debug_assert!(ledger.records.len() >= 2);
+        debug_assert!(ledger.records.len() <= record_cap);
         Ok(ledger)
     }
 
@@ -94,6 +96,8 @@ impl ReplicaLedger {
                 crate::failures::Failure::invalid_harness("live Raft suppressed heartbeat count overflow")
             })?;
         }
+        debug_assert!(self.records.len() >= records_before);
+        debug_assert!(self.records.len() <= self.record_cap);
         Ok(())
     }
 
@@ -163,6 +167,8 @@ impl ReplicaLedger {
                 source_ref,
             )?;
         }
+        debug_assert!(executed.next.commit_index >= before.commit_index);
+        debug_assert!(self.records.len() <= self.record_cap);
         Ok(())
     }
 
@@ -256,6 +262,8 @@ impl ReplicaLedger {
             .next_sequence
             .checked_add(1)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft evidence sequence overflow"))?;
+        debug_assert!(self.records.len() <= self.record_cap);
+        debug_assert!(self.next_sequence > sequence);
         Ok(())
     }
 }

@@ -67,6 +67,8 @@ pub(crate) fn run_scenario(
     };
     let (teardown, logs) = harness.teardown();
     let result = judge_scenario(declaration, &execution, teardown);
+    debug_assert!(!declaration.scenario_id.is_empty());
+    debug_assert!(validate_scenario(declaration).is_empty());
     if !result.is_pass() {
         for (label, log) in logs {
             eprintln!("--- retained output of {label}\n{log}");
@@ -163,6 +165,8 @@ fn partition_heal_body(harness: &mut Harness) -> StepResult<ObservedHistory> {
     finish_listener(harness, &listener)?;
     drop(forwarder);
     settle_and_read(harness, &receiver, &mut observed)?;
+    debug_assert_eq!(observed.attempts.len(), 2);
+    debug_assert!(!observed.checkpoints.is_empty());
     Ok(observed)
 }
 

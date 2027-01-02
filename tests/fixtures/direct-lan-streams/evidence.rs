@@ -63,6 +63,8 @@ fn retain_evidence(spec: RetainSpec<'_>) -> TestResult {
         molten::codec::sequence(artifacts),
         molten::codec::string(claim),
     ]);
+    debug_assert!(target.is_dir());
+    debug_assert!(index.is_record());
     std::fs::write(target.join("artifact-index.preserves"), molten::codec::canonical_bytes(&index)?)?;
     Ok(())
 }

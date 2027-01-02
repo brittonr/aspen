@@ -89,6 +89,8 @@ fn build_scrape_handler(bind_addr: std::net::SocketAddr) -> molten_node_host::ob
         },
     )
     .expect("budget");
+    debug_assert!(!policy.allowed_tokens.is_empty());
+    debug_assert!(!policy.revoked_tokens.is_empty());
     molten_node_host::observability::MetricsScrapeHandler::new(
         bind_addr,
         policy,

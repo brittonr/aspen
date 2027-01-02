@@ -47,7 +47,11 @@ pub(in super::super) fn transport_receipt_ref(
         },
     )
     .expect("transport receipt");
-    super::super::super::store::storage::import_artifact(root, &transport_value).expect("import transport receipt")
+    let receipt_ref =
+        super::super::super::store::storage::import_artifact(root, &transport_value).expect("import transport receipt");
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
+    receipt_ref
 }
 
 pub(in super::super) fn assert_transport_ref_does_not_bootstrap(
@@ -139,14 +143,17 @@ fn deliver_live_probe(
         },
     )
     .expect("publish live probe");
-    super::super::super::checks::delivery::deliver_control_ingress(
+    let delivered = super::super::super::checks::delivery::deliver_control_ingress(
         &super::super::super::vocabulary::requests::ControlIngressDeliverInput {
             state_root: root,
             topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             envelope_ref: &envelope.envelope_ref,
         },
     )
-    .expect("deliver live probe")
+    .expect("deliver live probe");
+    debug_assert_eq!(delivered.envelope_ref, envelope.envelope_ref);
+    debug_assert!(!delivered.ingress_receipt_ref.is_empty());
+    delivered
 }
 
 #[tokio::test]

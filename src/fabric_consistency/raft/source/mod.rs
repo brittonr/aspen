@@ -88,6 +88,8 @@ impl VerifiedAdmission {
         if !is_one_environment {
             return Err(denied("policy and declaration do not name the one selected environment"));
         }
+        debug_assert_eq!(declaration.declaration_ref, policy.failure_model_ref);
+        debug_assert_eq!(policy.environment, files.environment);
         Ok(Self {
             files,
             policy,

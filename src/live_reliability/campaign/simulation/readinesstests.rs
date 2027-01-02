@@ -14,6 +14,7 @@ fn reissued(state: &mut ProbeState) {
 /// admission read after its setup read, and its verified probe, carry the state `edit` derives, as
 /// a member whose authority unit issued another grant at boot would report.
 fn reissuing_hook(node: String, edit: fn(&mut ProbeState)) -> super::super::simulated::Hook {
+    debug_assert!(!node.is_empty());
     let target_reads = std::sync::atomic::AtomicU32::new(0);
     Box::new(move |host, action| {
         let is_target = host.node == node;
@@ -35,8 +36,10 @@ fn reissuing_hook(node: String, edit: fn(&mut ProbeState)) -> super::super::simu
             }
             _ => serde_json::to_value(&verified).expect("verified"),
         };
+        let rendered = document.to_string();
+        debug_assert!(!rendered.is_empty());
         Some(super::super::simulated::output(0, super::super::simulated::CommandStreams {
-            stdout: &document.to_string(),
+            stdout: &rendered,
             stderr: "",
         }))
     })

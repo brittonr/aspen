@@ -50,6 +50,8 @@ fn raft_input() -> Input {
 async fn fast_listener(admitted: &[&str]) -> crate::fabric_transport::Listener {
     let template = raft_input();
     let descriptor = &template.endpoint.descriptor;
+    debug_assert!(!descriptor.listener_identity_ref.is_empty());
+    debug_assert!(!template.protocol.protocol_id.is_empty());
     crate::fabric_transport::Listener::bind(crate::fabric_transport::ListenerInput {
         profile: template.profile.clone(),
         protocol: crate::fabric_consistency::raft::fast_path_protocol(&template.protocol),

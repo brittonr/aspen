@@ -1,5 +1,7 @@
 pub(super) fn encode(work: &super::super::Work) -> preserves::IOValue {
     let presentation = &work.presentation;
+    debug_assert!(!work.member.is_empty());
+    debug_assert!(!presentation.work_ref.is_empty());
     let claim = work
         .claim
         .as_ref()
@@ -68,6 +70,8 @@ pub(super) fn decode(value: &preserves::IOValue) -> crate::failures::Result<supe
         "completed" => super::super::WorkState::Completed,
         _ => return Err(super::super::invalid("invalid stored durable work disposition")),
     };
+    debug_assert!(bytes.len() <= super::super::MAX_HOST_PAYLOAD_BYTES);
+    debug_assert!(claims.len() <= 1);
     Ok(super::super::Work {
         member: super::text(&fields[0])?,
         presentation: crate::system_extension::WorkPresentation {

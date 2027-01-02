@@ -35,6 +35,8 @@ pub(in super::super) fn live_listener_receipt_value(
     input: &ListenerReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.startup_receipt_ref.is_empty());
+    debug_assert!(!input.node_id.is_empty());
     Ok(crate::codec::record("node-control-live-listener-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -84,6 +86,8 @@ pub(in super::super) fn live_transport_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let has_peer_bootstrap = !input.envelope.peer_bootstrap_refs.is_empty();
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.envelope.envelope_ref.is_empty());
     Ok(crate::codec::record("node-control-live-transport-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
         crate::codec::record("operation", vec![crate::codec::string(input.operation)]),

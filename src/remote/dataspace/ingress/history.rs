@@ -56,6 +56,7 @@ pub fn delivery_log_with_idempotency_receipts(
         }
         entries.push(record("entry", fields));
     }
+    debug_assert_eq!(entries.len(), deliveries.len());
     let idempotency_status = if idempotency_receipts.is_empty() { "n/a" } else { "pass" };
     let value = record("remote-dataspace-delivery-log-v1", vec![
         string(DELIVERY_LOG_SCHEMA),
@@ -68,8 +69,10 @@ pub fn delivery_log_with_idempotency_receipts(
             record("check", vec![string("no-live-network-during-replay"), string("pass")]),
         ])]),
     ]);
+    let log_ref = canonical_hash(&value)?;
+    debug_assert!(!log_ref.is_empty());
     Ok(DeliveryLog {
-        log_ref: canonical_hash(&value)?,
+        log_ref,
         replayable: is_replayable,
         entries: deliveries.to_vec(),
         value,
@@ -115,7 +118,10 @@ pub fn gate_receipt_value(
     }
     validate_refs(turn_context_refs, "turn journal context ref")?;
     let admission_refs: Vec<String> = admission_receipts.iter().map(canonical_hash).collect::<Result<Vec<_>>>()?;
-    let operation_refs = delivery_log.entries.iter().map(|delivery| string(&delivery.envelope.operation_ref)).collect();
+    let operation_refs: Vec<_> =
+        delivery_log.entries.iter().map(|delivery| string(&delivery.envelope.operation_ref)).collect();
+    debug_assert_eq!(admission_refs.len(), admission_receipts.len());
+    debug_assert_eq!(operation_refs.len(), delivery_log.entries.len());
     Ok(record("remote-dataspace-gate-receipt-v1", vec![
         string(GATE_RECEIPT_SCHEMA),
         record("decision", vec![string("pass")]),
@@ -173,6 +179,8 @@ pub fn two_peer_service_ready_harness(root: &Path, evidence: DeliveryEvidence) -
         std::slice::from_ref(&applied.admission_receipt_value),
         std::slice::from_ref(&applied.turn_journal_context_ref),
     )?;
+    debug_assert_eq!(applied.events, replayed_events);
+    debug_assert!(delivery_log.replayable);
     Ok(TwoPeerHarness {
         delivery_log,
         admission_receipt_value: applied.admission_receipt_value,

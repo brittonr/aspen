@@ -33,6 +33,8 @@ pub(crate) fn operator_status(status: OperatorStatus) -> crate::failures::Result
         ]),
     ]);
     let status_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(status.port_binding_refs.len() <= super::catalog::MAX_CANONICAL_EXTENSION_ITEMS);
+    debug_assert!(!status_ref.is_empty());
     Ok(OperatorStatusRecord {
         status_ref,
         status,
@@ -121,6 +123,8 @@ pub fn parse_operator_status_readback(value: &preserves::IOValue) -> crate::fail
         &READBACK_EXECUTION_PROFILES,
     )?;
     validate_readback_enum(&health, crate::codec::FieldLabel("health"), &READBACK_HEALTH_STATES)?;
+    debug_assert_eq!(schema, super::SYSTEM_EXTENSION_STATUS_SCHEMA);
+    debug_assert!(value.is_record());
     Ok(OperatorStatusReadback {
         extension_id,
         service_id,

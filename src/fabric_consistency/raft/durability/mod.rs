@@ -160,6 +160,8 @@ impl RedbReplicaPort {
                 ]))?;
         }
         rebuild::renew_round(&mut recovery.start_plan.state)?;
+        debug_assert_eq!(self.adapter.health(), crate::fabric_durability::AdapterHealth::Serving);
+        debug_assert!(!recovery.recovery_ref.is_empty());
         Ok(recovery)
     }
 

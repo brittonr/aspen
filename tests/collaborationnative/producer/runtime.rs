@@ -42,6 +42,8 @@ pub(super) fn build(
     let runtime_ref = molten::codec::content_ref_from_bytes(&bytes);
     source.root.write_new(&molten::node_state::RelativePath::parse(super::RUNTIME)?, &bytes)?;
     let effects = effects(service, &manifest, &input, runtime_ref)?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!effects.bindings.is_empty());
     Ok((input, effects))
 }
 
@@ -122,28 +124,18 @@ fn input(
     index: usize,
     parts: Parts<'_>,
 ) -> super::Result<molten::collaboration_scope::native_runtime::Input> {
-    let Parts {
-        group,
-        activation,
-        membership_ref,
-        active,
-        mechanisms,
-        time,
-        installation_ref,
-        bindings,
-    } = parts;
     Ok(molten::collaboration_scope::native_runtime::Input {
-        replica: replica(active, mechanisms)?,
-        group,
-        activation,
+        replica: replica(parts.active, parts.mechanisms)?,
+        group: parts.group,
+        activation: parts.activation,
         membership: molten::live_reliability::service::Membership {
-            membership_ref,
+            membership_ref: parts.membership_ref,
             config_epoch: 1,
             voters: cohort.nodes.clone(),
         },
-        bindings,
+        bindings: parts.bindings,
         node_id: cohort.nodes[index].clone(),
-        installation_ref: installation_ref.clone(),
+        installation_ref: parts.installation_ref,
         policy_ref: service.executable.policy_ref.clone(),
         resource_ref: service.executable.resource_ref.clone(),
         raft_store: store(StoreSpec {
@@ -160,7 +152,7 @@ fn input(
         })?,
         callback_namespace: service.cache_namespace.clone(),
         transport: cohort.configuration(source, index)?,
-        time,
+        time: parts.time,
         handler_ref: super::reference("collaboration-native-handler"),
         session_ref: super::reference(&format!("collaboration-native-session:{}", cohort.nodes[index])),
         ingress_slots: 64,
@@ -262,6 +254,8 @@ fn replica(
     profile.profile_ref = molten::live_reliability::checker::canonical_ref(&serde_json::json!({
         "schema": "molten.experimental-replica-definition.v1", "profile": definition
     }))?;
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(profile.election_max_ticks > profile.election_min_ticks);
     Ok(profile)
 }
 
@@ -277,6 +271,8 @@ fn effects(
             version: molten::collaboration_scope::COMMIT_PORT_VERSION.into(),
         })
         .ok_or("actual admitted native commit binding missing")?;
+    debug_assert!(!binding.binding_ref.is_empty());
+    debug_assert!(!runtime_ref.is_empty());
     Ok(molten::node_service_host::effects::config::Configuration {
         bindings: vec![molten::node_service_host::effects::config::Binding {
             service_id: super::SERVICE.into(),

@@ -43,6 +43,8 @@ pub fn replica_summary(
     evidence_refs.push(sync.canonical_receipt.record_ref.clone());
     evidence_refs.sort();
     evidence_refs.dedup();
+    debug_assert!(evidence_refs.binary_search(&sync.canonical_receipt.record_ref).is_ok());
+    debug_assert_eq!(missing.len(), sync.missing.len());
     ReplicaSummaryView {
         commit_ref: sync.initial_plan.projection.requested.as_str().to_string(),
         dag_plan_ref: sync.dag.plan.plan_ref.as_str().to_string(),

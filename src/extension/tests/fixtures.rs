@@ -73,7 +73,10 @@ pub(super) fn storage_contract(spec: StorageContractSpec<'_>) -> extension::Plug
         production_profile: profile == extension::PLUGIN_PROFILE_PRODUCTION,
     })
     .expect("contract value");
-    extension::parse_plugin_contract(&value).expect("parse contract")
+    let contract = extension::parse_plugin_contract(&value).expect("parse contract");
+    debug_assert!(!version.is_empty());
+    debug_assert_eq!(contract.hostcall_descriptors.len(), 1);
+    contract
 }
 
 pub(super) fn manifest_value_with_refs(extension_contract_refs: &[String]) -> PackedValue {
@@ -97,7 +100,9 @@ fn grant(
     manifest: &extension::PluginManifest,
     contract: &extension::PluginContract,
 ) -> extension::PluginCapabilityGrant {
+    debug_assert!(!contract.hostcall_descriptors.is_empty());
     let descriptor = &contract.hostcall_descriptors[0];
+    debug_assert!(!descriptor.resource_refs.is_empty());
     let value = extension::plugin_capability_grant_value(&extension::PluginCapabilityGrantInput {
         plugin_ref: &manifest.plugin_ref,
         plugin_id: &manifest.plugin_id,
@@ -133,7 +138,9 @@ fn grant(
 /// A passing contract hostcall receipt with a matching grant.
 pub(super) fn grant_hostcall_value(manifest_value: &PackedValue, contract: &extension::PluginContract) -> PackedValue {
     let manifest = extension::parse_plugin_manifest(manifest_value).expect("manifest");
+    debug_assert!(!contract.hostcall_descriptors.is_empty());
     let descriptor = &contract.hostcall_descriptors[0];
+    debug_assert!(!descriptor.resource_refs.is_empty());
     extension::plugin_hostcall_receipt_value(&extension::HostcallReceiptInput {
         manifest_value,
         operation: &descriptor.operation,

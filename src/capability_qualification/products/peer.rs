@@ -60,6 +60,8 @@ impl Launcher {
             .stderr(error_log)
             .spawn()
             .map_err(crate::failures::Failure::from)?;
+        debug_assert!(!role.is_empty());
+        debug_assert!(child.id() > 0);
         Ok(Process { child: Some(child) })
     }
 }

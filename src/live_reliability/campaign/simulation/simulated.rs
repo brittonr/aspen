@@ -104,6 +104,8 @@ impl Cohort {
             ..State::default()
         };
         state.elect(0);
+        debug_assert_eq!(state.members.len(), config.hosts.len());
+        debug_assert!(state.term >= 1);
         Self {
             state: std::sync::Mutex::new(state),
             now_ns: std::sync::atomic::AtomicU64::new(1),
@@ -168,6 +170,8 @@ impl super::super::ports::Remote for Cohort {
         let output =
             remote::act(&mut state, &node, action, now_ns.saturating_add(REBOOT_MS * super::super::effects::NS_PER_MS));
         state.elect(now_ns);
+        debug_assert!(!node.is_empty());
+        debug_assert!(now_ns > 0);
         output
     }
 }

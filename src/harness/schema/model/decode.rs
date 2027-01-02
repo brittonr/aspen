@@ -46,6 +46,8 @@ pub(in super::super) fn parse_observation(
     let before_state_hash =
         super::super::model::fields::required_hash(&observation[3], "observation before state hash")?;
     let after_state_hash = super::super::model::fields::required_hash(&observation[4], "observation after state hash")?;
+    debug_assert_eq!(schema, crate::codec::HARNESS_OBSERVATION_SCHEMA);
+    debug_assert!(arity == 6 || arity == 7);
     Ok(super::super::model::observed::Observation {
         value,
         observation_ref,
@@ -97,5 +99,7 @@ pub(in super::super) fn parse_step(
             upper: super::super::model::fields::required_u64(&record[1], "random upper bound")?,
         });
     }
+    debug_assert!(value.collect_simple_record("send", Some(3)).is_none());
+    debug_assert!(value.collect_simple_record("clock", Some(1)).is_none());
     Err(crate::failures::Failure::invalid_harness("unknown harness step record"))
 }

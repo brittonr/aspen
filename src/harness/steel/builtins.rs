@@ -32,6 +32,8 @@ pub(super) fn register_metering_primitives(
     });
 
     let hostcall = meter.clone();
+    debug_assert!(!expected_operation.is_empty());
+    debug_assert!(!FUEL_TICK.is_empty());
     let expected_operation = expected_operation.to_string();
     let allowed_hostcalls = allowed_hostcalls.to_vec();
     engine.register_fn(PRIM_HOSTCALL, move |operation: String, envelope: String| -> SteelResult<String> {
@@ -47,6 +49,8 @@ pub(super) fn register_metering_primitives(
 }
 
 pub(super) fn register_string_primitives(engine: &mut Engine, meter: &Meter) {
+    debug_assert!(!PRIM_STRING_APPEND.is_empty());
+    debug_assert!(!PRIM_SUBSTRING.is_empty());
     let append = meter.clone();
     engine.register_fn(PRIM_STRING_APPEND, move |left: String, right: String| -> SteelResult<String> {
         append.charge_string(left.len().saturating_add(right.len()))?;
@@ -77,6 +81,8 @@ pub(super) fn register_string_primitives(engine: &mut Engine, meter: &Meter) {
 }
 
 pub(super) fn register_value_primitives(engine: &mut Engine, meter: &Meter) {
+    debug_assert!(!PRIM_EQUAL.is_empty());
+    debug_assert!(!PRIM_LESS.is_empty());
     let equal = meter.clone();
     engine.register_fn(PRIM_EQUAL, move |left: SteelValue, right: SteelValue| -> SteelResult<bool> {
         equal.charge_scalar()?;
@@ -118,6 +124,8 @@ pub(super) fn register_integer(
 /// Metered `molten-preserves-core::kamacite_v2` primitives exposed to reviewed Steel actors.
 // r[impl molten.preserves.steel_rust_nickel_blake3_parity]
 pub(super) fn register_kamacite_v2_primitives(engine: &mut Engine, meter: &Meter) {
+    debug_assert!(!PRIM_KAMACITE_SEAL_V2_HEX.is_empty());
+    debug_assert!(!PRIM_KAMACITE_VERIFY_V2_SCHEMA.is_empty());
     let seal_meter = meter.clone();
     engine.register_fn(
         PRIM_KAMACITE_SEAL_V2_HEX,
@@ -223,6 +231,8 @@ pub(super) fn finish_value(input: FinishInput<'_>) -> Result<PreservesValue> {
     let input_ref = canonical_hash(input.actor_input)?;
     let output_ref = canonical_hash(&output_value)?;
     let hostcalls = vec![input.operation.to_string()];
+    debug_assert!(input.execution.fuel_remaining <= STEEL_FUEL_LIMIT);
+    debug_assert!(input.execution.hostcall_count <= STEEL_MAX_HOSTCALLS);
 
     Ok(receipt_value(RunReceipt {
         actor_id: input.actor_id,

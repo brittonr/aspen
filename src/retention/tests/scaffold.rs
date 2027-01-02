@@ -36,6 +36,8 @@ pub(super) fn store_passing_plan_fixture(root: &std::path::Path, label: &str) ->
         revoked_refs: &[],
         retained_refs: &[],
     });
+    assert_ne!(requester_ref, object_ref);
+    assert!(!remote_clearance.is_empty());
     PlanFixture {
         requester_ref: requester_ref.clone(),
         object_ref,
@@ -93,6 +95,8 @@ pub(super) fn passing_flow(root: &std::path::Path, fixture: &PlanFixture, subsys
         execution_ref: &execution.execution_ref,
     })
     .expect("audit execution");
+    assert!(!plan.plan_ref.is_empty());
+    assert!(!audit.audit_ref.is_empty());
     Flow {
         plan,
         apply,
@@ -126,6 +130,8 @@ pub(super) fn live_case(root: &std::path::Path, label: &str) -> LiveCase {
         remote_refs: std::slice::from_ref(&remote),
     });
     let [policy, authority, support, index, gc] = seeds;
+    assert_ne!(requester, peer);
+    assert_ne!(object, remote);
     LiveCase {
         requester,
         peer,
@@ -196,6 +202,8 @@ pub(super) fn pair_with_label(root: &std::path::Path, case: &LiveCase, label: &s
         diagnostics: &[],
     })
     .expect("response");
+    assert!(!request.request_ref.is_empty());
+    assert!(!response.response_ref.is_empty());
     Pair {
         request_value: request.value,
         response_value: response.value,
@@ -217,7 +225,7 @@ pub(super) struct ExplainFixtureInput<'a> {
 /// The shell's candidate-explain record with only GC plan refs listed (no input validation).
 pub(super) fn explain_fixture_value(input: &ExplainFixtureInput<'_>) -> preserves::IOValue {
     let empty = text_sequence(&[]);
-    crate::codec::record("retention-candidate-explain-v1", vec![
+    let value = crate::codec::record("retention-candidate-explain-v1", vec![
         crate::codec::string(crate::codec::RETENTION_CANDIDATE_EXPLAIN_SCHEMA),
         crate::codec::record("object", vec![
             crate::codec::string(input.object_ref),
@@ -246,5 +254,8 @@ pub(super) fn explain_fixture_value(input: &ExplainFixtureInput<'_>) -> preserve
             ("plan-apply-execute-still-required", "pass"),
             ("remote-clearance-import-still-required", "pass"),
         ]),
-    ])
+    ]);
+    assert!(value.is_record());
+    assert!(!input.object_ref.is_empty());
+    value
 }

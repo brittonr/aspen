@@ -60,6 +60,8 @@ pub(in super::super) fn attempt_scope(
         base_view: view,
     };
     let is_guarded = !world.has_defect(super::super::model::config::FastPathDefect::MissingProposerAcknowledgement);
+    debug_assert!(!proposer.is_empty());
+    debug_assert!(world.input.voters.voters() > 0);
     molten_fastpath_core::acceleration::muster::AttemptScope {
         fast: submission(molten_fastpath_core::acceleration::tether::PathKind::Fast),
         original: submission(molten_fastpath_core::acceleration::tether::PathKind::Original),

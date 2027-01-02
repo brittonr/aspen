@@ -51,6 +51,8 @@ pub fn load_partial_state(
     if !issues.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!("persisted partial state denied: {issues:?}")));
     }
+    debug_assert_eq!(state.operation_ref, operation_ref);
+    debug_assert!(issues.is_empty());
     Ok(Some(state))
 }
 
@@ -85,6 +87,8 @@ fn encode_partial_state(state: &ContentPartialState) -> String {
         state.last_sequence.map_or_else(|| ABSENT_VALUE.to_string(), |value| value.to_string()),
         state.failure.map_or(ABSENT_VALUE, ContentFailure::as_str).to_string(),
     ]);
+    debug_assert_eq!(lines[0], PARTIAL_STATE_MAGIC);
+    debug_assert!(lines.len() >= 13);
     lines.join("\n")
 }
 
@@ -119,6 +123,8 @@ fn decode_partial_state(text: &str) -> crate::failures::Result<ContentPartialSta
     if lines.next().is_some() {
         return Err(crate::failures::Failure::invalid_harness("partial state has trailing fields"));
     }
+    debug_assert_eq!(verified_chunk_refs.len(), verified_count);
+    debug_assert_eq!(missing_chunk_refs.len(), missing_count);
     Ok(ContentPartialState {
         schema,
         operation_ref,
@@ -231,5 +237,7 @@ fn parse_optional_failure(value: &str) -> crate::failures::Result<Option<Content
         "adapter-failure" => ContentFailure::AdapterFailure,
         _ => return Err(crate::failures::Failure::invalid_harness("partial state failure is unsupported")),
     };
+    debug_assert_ne!(value, ABSENT_VALUE);
+    debug_assert_eq!(failure.as_str(), value);
     Ok(Some(failure))
 }

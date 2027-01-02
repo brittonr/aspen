@@ -62,6 +62,8 @@ pub fn verify_family_evidence(
 
     let evidence_ref =
         crate::live_reliability::profile::canonical_ref(artifact).map_err(|_| super::issue::DynamicIssue::Encoding)?;
+    debug_assert_eq!(h.family_id, target_family.as_str());
+    debug_assert_eq!(h.binding_ref, expected_binding_ref);
     Ok(VerifiedFamilyRow {
         capability_id: target_family.capability_id(),
         family_id: target_family.as_str(),
@@ -154,6 +156,8 @@ fn check_family_environment_and_rail(
     if !is_allowed || is_forbidden {
         return Err(super::issue::DynamicIssue::FamilyEnvironmentMismatch);
     }
+    debug_assert_eq!(header.environment, target_family.environment());
+    debug_assert_eq!(declaration.execution_rail, target_family.expected_rail());
     Ok(())
 }
 
@@ -254,5 +258,7 @@ fn judge_transport_payload(payload: &FamilyEvidencePayload) -> Result<(), super:
     if !has_verified_frames || !has_fencing_checks {
         return Err(super::issue::DynamicIssue::ContentMalformed);
     }
+    debug_assert_ne!(sender_endpoint, receiver_endpoint);
+    debug_assert!(*authenticated_frames_verified > 0);
     Ok(())
 }

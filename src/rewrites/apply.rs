@@ -51,6 +51,8 @@ pub(super) fn diff_items(root: &Path, input: &RewritePlanInput, query: &RewriteQ
         )?;
     }
     diffs.sort_by(|left, right| left.artifact_ref.cmp(&right.artifact_ref));
+    debug_assert!(diffs.len() <= MAX_REWRITE_ITEMS);
+    debug_assert!(diffs.windows(2).all(|pair| pair[0].artifact_ref <= pair[1].artifact_ref));
     Ok(diffs)
 }
 
@@ -78,6 +80,49 @@ pub(super) fn plan_refs(input: &PlanRefs<'_>) -> Result<Vec<String>> {
     Ok(refs)
 }
 
+struct ApplyInstallContext<'a> {
+    plan_ref: &'a str,
+    preview_receipt_ref: &'a str,
+    query_receipt_ref: &'a str,
+}
+
+fn install_rewrite_diff(
+    root: &Path,
+    input: &RewritePlanInput,
+    diff: &RewriteDiff,
+    context: ApplyInstallContext<'_>,
+) -> Result<RewriteInstalledArtifact> {
+    let artifact = crate::objects::read_artifact(root, &diff.artifact_ref)?;
+    let mut policy_refs = sorted_unique_refs(&merge_refs(&artifact.policy_refs, &input.policy_refs));
+    policy_refs.push(context.plan_ref.to_string());
+    policy_refs = sorted_unique_refs(&policy_refs);
+    let mut evidence_refs = artifact.evidence_refs.clone();
+    evidence_refs.push(context.preview_receipt_ref.to_string());
+    evidence_refs.push(context.query_receipt_ref.to_string());
+    evidence_refs.extend(input.transcript_refs.as_slice().iter().cloned());
+    evidence_refs.extend(input.schema_migration_recipe_refs.as_slice().iter().cloned());
+    evidence_refs = sorted_unique_refs(&evidence_refs);
+    let install = crate::objects::install_artifact(root, &crate::objects::ArtifactInstallInput {
+        kind: artifact.kind,
+        payload: diff.new_payload.clone(),
+        schema_refs: artifact.schema_refs,
+        dependency_refs: artifact.dependency_refs,
+        effect_manifest_ref: artifact.effect_manifest_ref,
+        policy_refs,
+        evidence_refs,
+        installer_ref: input.planner_ref.clone(),
+        capability_refs: input.capability_refs.clone(),
+    })?;
+    let install_receipt_ref = canonical_hash(&install.receipt_value)?;
+    debug_assert!(!install.artifact_ref.is_empty());
+    debug_assert!(!install_receipt_ref.is_empty());
+    Ok(RewriteInstalledArtifact {
+        old_artifact_ref: diff.artifact_ref.clone(),
+        new_artifact_ref: install.artifact_ref,
+        install_receipt_ref,
+    })
+}
+
 pub fn apply(root: &Path, input: &RewritePlanInput) -> Result<RewriteApply> {
     let preview = preview(root, input)?;
     if preview.diffs.is_empty() {
@@ -87,38 +132,12 @@ pub fn apply(root: &Path, input: &RewritePlanInput) -> Result<RewriteApply> {
     let query_receipt_ref = canonical_hash(&preview.query.receipt_value)?;
     let mut installed = Vec::new();
     for diff in &preview.diffs {
-        let artifact = crate::objects::read_artifact(root, &diff.artifact_ref)?;
-        let mut policy_refs = sorted_unique_refs(&merge_refs(&artifact.policy_refs, &input.policy_refs));
-        policy_refs.push(preview.plan_ref.clone());
-        policy_refs = sorted_unique_refs(&policy_refs);
-        let mut evidence_refs = artifact.evidence_refs.clone();
-        evidence_refs.push(preview_receipt_ref.clone());
-        evidence_refs.push(query_receipt_ref.clone());
-        evidence_refs.extend(input.transcript_refs.as_slice().iter().cloned());
-        evidence_refs.extend(input.schema_migration_recipe_refs.as_slice().iter().cloned());
-        evidence_refs = sorted_unique_refs(&evidence_refs);
-        let install = crate::objects::install_artifact(root, &crate::objects::ArtifactInstallInput {
-            kind: artifact.kind,
-            payload: diff.new_payload.clone(),
-            schema_refs: artifact.schema_refs,
-            dependency_refs: artifact.dependency_refs,
-            effect_manifest_ref: artifact.effect_manifest_ref,
-            policy_refs,
-            evidence_refs,
-            installer_ref: input.planner_ref.clone(),
-            capability_refs: input.capability_refs.clone(),
+        let item = install_rewrite_diff(root, input, diff, ApplyInstallContext {
+            plan_ref: &preview.plan_ref,
+            preview_receipt_ref: &preview_receipt_ref,
+            query_receipt_ref: &query_receipt_ref,
         })?;
-        let install_receipt_ref = canonical_hash(&install.receipt_value)?;
-        push_bounded(
-            &mut installed,
-            RewriteInstalledArtifact {
-                old_artifact_ref: diff.artifact_ref.clone(),
-                new_artifact_ref: install.artifact_ref,
-                install_receipt_ref,
-            },
-            MAX_REWRITE_ITEMS,
-            "rewrite installed artifacts",
-        )?;
+        push_bounded(&mut installed, item, MAX_REWRITE_ITEMS, "rewrite installed artifacts")?;
     }
     let mut refs = vec![preview.plan_ref.clone(), preview_receipt_ref, query_receipt_ref];
     for item in &installed {
@@ -140,6 +159,8 @@ pub fn apply(root: &Path, input: &RewritePlanInput) -> Result<RewriteApply> {
             ("upgrade-session-hook-ready", "pass"),
         ],
     })?;
+    debug_assert_eq!(installed.len(), preview.diffs.len());
+    debug_assert!(receipt_value.is_record());
     Ok(RewriteApply {
         preview,
         installed,
@@ -177,6 +198,7 @@ pub fn parse_rewrite_receipt(value: &IoValue) -> Result<RewriteReceipt> {
 
 pub fn rewrite_summary(value: &IoValue) -> Result<String> {
     if let Ok(receipt) = parse_rewrite_receipt(value) {
+        debug_assert!(!receipt.operation.is_empty());
         return Ok(format!(
             "rewrite receipt operation={} decision={} subject={} refs={}",
             receipt.operation,
@@ -187,6 +209,7 @@ pub fn rewrite_summary(value: &IoValue) -> Result<String> {
     }
     if let Some(fields) = value.collect_simple_record("rewrite-plan-v1", Some(11)) {
         require_schema(&fields[0], crate::codec::REWRITE_PLAN_SCHEMA, crate::codec::FieldLabel("rewrite plan"))?;
+        debug_assert_eq!(fields.fields_iter().count(), 11);
         let diffs = value_to_iovalue(&fields[5]);
         let diff_record = simple_record(&diffs, "diffs", 1)?;
         let diff_count = required_sequence(&diff_record[0], "rewrite plan diffs")?.len();
@@ -194,6 +217,7 @@ pub fn rewrite_summary(value: &IoValue) -> Result<String> {
     }
     if let Some(fields) = value.collect_simple_record("rewrite-query-v1", Some(6)) {
         require_schema(&fields[0], crate::codec::REWRITE_QUERY_SCHEMA, crate::codec::FieldLabel("rewrite query"))?;
+        debug_assert_eq!(fields.fields_iter().count(), 6);
         return Ok(format!("rewrite query ref={}", canonical_hash(value)?));
     }
     Err(Failure::invalid_harness("unsupported rewrite artifact for show"))
@@ -201,7 +225,7 @@ pub fn rewrite_summary(value: &IoValue) -> Result<String> {
 
 pub fn rewrite_query_value(input: &RewriteQueryInput) -> Result<IoValue> {
     validate_query_input(input)?;
-    Ok(record("rewrite-query-v1", vec![
+    let value = record("rewrite-query-v1", vec![
         string(crate::codec::REWRITE_QUERY_SCHEMA),
         record("scope", vec![
             refs_sequence(&sorted_unique_refs(&input.root_refs)),
@@ -224,5 +248,8 @@ pub fn rewrite_query_value(input: &RewriteQueryInput) -> Result<IoValue> {
             "bounded-preserves-pattern",
             "no-text-only-bypass",
         ]),
-    ]))
+    ]);
+    debug_assert!(value.is_record());
+    debug_assert!(value.collect_simple_record("rewrite-query-v1", Some(6)).is_some());
+    Ok(value)
 }

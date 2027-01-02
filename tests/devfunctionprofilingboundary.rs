@@ -67,6 +67,8 @@ fn collect_rust_files(root: &std::path::Path, files: &mut Vec<(String, String)>)
             }
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(files.len() <= MAX_CORE_SOURCE_FILES);
     Ok(())
 }
 

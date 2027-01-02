@@ -101,6 +101,8 @@ pub fn run_world(
     }
     violations.sort_by_key(|violation| violation.oracle);
     world.tally_open_attempts();
+    debug_assert!(records.len() <= record_bound);
+    debug_assert!(violations.len() <= super::super::scheduler::invariant::FastPathOracle::ALL.len());
     Ok(FastPathRun {
         records,
         violations,
@@ -128,6 +130,8 @@ impl Cursor {
         if candidates.is_empty() {
             return Ok(None);
         }
+        debug_assert!(!candidates.is_empty());
+        debug_assert!(position <= u64::from(world.input.max_choices));
         match selection {
             Selection::Seeded => {
                 let count = u64::try_from(candidates.len())
@@ -196,6 +200,8 @@ impl Cursor {
                 }
             }
         }
+        debug_assert!(self.index >= script.len());
+        debug_assert!(!candidates.is_empty());
         Ok(None)
     }
 }

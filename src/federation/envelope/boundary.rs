@@ -82,6 +82,8 @@ pub fn read(scope: &crate::node_state::Scope) -> crate::failures::Result<Observa
     if generation == 0 || process_id == 0 {
         return Err(invalid());
     }
+    debug_assert!(generation > 0);
+    debug_assert!(process_id > 0);
     Ok(Observation {
         class,
         session_ref,

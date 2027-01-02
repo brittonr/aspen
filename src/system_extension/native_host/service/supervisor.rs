@@ -31,6 +31,8 @@ where
         let executor = Process::new(port, journal.clone(), values, instance.clone(), template)
             .map_err(|error| Failure::Host(format!("native executor construction failed: {error:?}")))?;
         let host = Dispatcher::new(admitted, executor)?;
+        debug_assert_eq!(record.manifest_ref, host.manifest().manifest_ref());
+        debug_assert_eq!(host.manifest().manifest().execution_profile, ExecutionProfile::NativeProcess);
         Ok(Self {
             profile,
             executable,
@@ -59,6 +61,7 @@ where
                 "durable native instance manifest differs from the admitted manifest".to_string(),
             ));
         }
+        debug_assert_eq!(restored.manifest_ref, admitted.manifest_ref());
         let host = Dispatcher::from_recovered_state(admitted, executor, RecoveredState {
             state: restored.lifecycle.clone(),
             usage: restored.usage,
@@ -67,6 +70,7 @@ where
             semantic_state_ref: restored.state_ref.clone(),
             last_lifecycle_ref: restored.evidence_refs.last().cloned(),
         })?;
+        debug_assert_eq!(host.manifest().manifest_ref(), restored.manifest_ref);
         Ok(Self {
             profile,
             executable,
@@ -169,6 +173,8 @@ where
         .map_err(Failure::Admission)?;
         self.replace_instance(terminal)?;
         self.sync_instance(true)?;
+        debug_assert!(!ingress.request_ref.is_empty());
+        debug_assert!(!admission.acknowledgement_ref.is_empty());
         Ok(IngressResult { admission, dispatch })
     }
 
@@ -234,6 +240,8 @@ where
             self.replace_instance(consumed)?;
         }
         self.sync_instance(true)?;
+        debug_assert!(!completion.completion_ref.is_empty());
+        debug_assert!(completion_bytes > 0);
         Ok(dispatch)
     }
 

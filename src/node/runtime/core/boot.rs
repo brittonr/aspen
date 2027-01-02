@@ -40,6 +40,8 @@ pub(in super::super) fn validate_start_input(config: &NodeConfig, input: &NodeRu
         },
         "node runtime source gate receipt values",
     )?;
+    debug_assert!(config.adapters.len() <= MAX_NODE_ADAPTERS);
+    debug_assert!(input.source_gate_receipt_refs.len() <= MAX_NODE_SOURCE_GATE_RECEIPTS);
     validate_ref(&input.identity_receipt_ref, crate::codec::FieldLabel("node runtime identity receipt ref"))
 }
 
@@ -66,6 +68,8 @@ pub(in super::super) fn startup_diagnostics(config: &NodeConfig, input: &NodeRun
     if input.source_gate_receipt_refs.len() != input.source_gate_receipt_values.len() {
         push("node runtime source gate refs must have matching receipt values".to_string())?;
     }
+    debug_assert!(diagnostics.len() <= MAX_NODE_DIAGNOSTICS);
+    debug_assert!(missing.is_empty() || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -109,6 +113,8 @@ pub(in super::super) fn scan_gates(config_ref: &str, input: &NodeRuntimeStartInp
             )?;
         }
     }
+    debug_assert_eq!(validation_refs.len(), input.source_gate_receipt_values.len());
+    debug_assert!(diagnostics.len() <= MAX_NODE_DIAGNOSTICS);
     Ok(GateScan {
         validation_refs,
         diagnostics,
@@ -139,6 +145,8 @@ pub(in super::super) fn adapter_start(
             receipt_ref: canonical_hash(receipt)?,
         });
     }
+    debug_assert_eq!(values.len(), ordered.len());
+    debug_assert_eq!(receipts.len(), ordered.len());
     Ok(AdapterStart { values, receipts })
 }
 
@@ -222,6 +230,8 @@ pub(in super::super) fn start_node_runtime_with_gate(
         is_unqualified_fixture_gate: matches!(gate, StartGate::UnqualifiedFixture(_)),
     })?;
     let startup_receipt = parse_node_startup_receipt(&startup_value)?;
+    debug_assert!(matches!(decision, "pass" | "deny"));
+    debug_assert_eq!(startup_receipt.decision, decision);
     Ok(NodeRuntimeStart {
         decision: decision.to_string(),
         config,
@@ -243,6 +253,8 @@ pub fn parse_node_config(value: &IoValue) -> Result<NodeConfig> {
     if adapters.is_empty() {
         return Err(Failure::invalid_harness("node config requires explicit adapter profiles"));
     }
+    debug_assert_eq!(fields.fields_iter().count(), 9);
+    debug_assert!(!adapters.is_empty());
     Ok(NodeConfig {
         config_ref: canonical_hash(value)?,
         identity_ref: record_ref(&fields[1], "node-id")?,

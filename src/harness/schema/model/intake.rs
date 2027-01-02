@@ -106,6 +106,8 @@ pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super:
         steps.push(super::super::model::decode::parse_step(step)?);
     }
     let actors = fixtures.actors.unwrap_or_else(|| super::super::audit::cast::infer_actor_registry(&steps));
+    debug_assert_eq!(schema, crate::codec::HARNESS_SUITE_SCHEMA);
+    debug_assert_eq!(steps.len(), step_values.len());
     Ok(super::super::model::Suite {
         name,
         seed,

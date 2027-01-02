@@ -69,6 +69,8 @@ pub(in crate::narratives) fn transcript_all_binding_refs(transcript: &Transcript
     if let Some(logical_time_ref) = transcript_logical_time_ref(transcript.logical_time)? {
         push_ref(&mut refs, logical_time_ref, "transcript logical time ref")?;
     }
+    debug_assert!(!refs.is_empty());
+    debug_assert!(refs.len() <= MAX_TRANSCRIPT_SEQUENCE_ITEMS);
     Ok(sorted_unique(&refs))
 }
 

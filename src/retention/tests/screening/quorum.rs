@@ -89,6 +89,8 @@ fn deny_case(root: &std::path::Path) -> DenyCase {
     let object = fake_ref("object-deny");
     let remotes = vec![fake_ref("remote-a"), fake_ref("remote-b")];
     let peers = vec![fake_ref("peer-a"), fake_ref("peer-b")];
+    assert_eq!(remotes.len(), 2);
+    assert_eq!(peers.len(), 2);
     let empty_refs: &[String] = &[];
     let [policy, authority, support, index, gc] = [
         (ADMISSION_KIND_POLICY, "policy-deny", empty_refs),
@@ -141,6 +143,8 @@ fn denial_refs(root: &std::path::Path, case: &DenyCase) -> DenyRefs {
     let empty_refs: &[String] = &[];
     let revoked_refs = vec![fake_ref("remote-revocation")];
     let retained_refs = vec![fake_ref("remote-retained-object")];
+    assert_eq!(revoked_refs.len(), 1);
+    assert_eq!(retained_refs.len(), 1);
     DenyRefs {
         partial: clear_ref(ClearInput {
             root,

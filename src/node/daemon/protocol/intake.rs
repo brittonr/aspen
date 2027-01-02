@@ -91,6 +91,8 @@ pub(in super::super) fn import_control_live_workflow_bundle_with_root(
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleImport {
         bundle_ref: bundle.bundle_ref,
         ticket_import_ref: parts.ticket_import_ref,
@@ -158,6 +160,8 @@ fn import_parts(
             parts.imported_refs.push(super::super::store::storage::import_artifact(state_root, receipt_value)?);
         }
     }
+    debug_assert!(parts.ticket_import_ref.is_some());
+    debug_assert!(parts.authority_import_ref.is_some());
     Ok((parts, diagnostics))
 }
 
@@ -166,6 +170,8 @@ fn live_workflow_bundle_import_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.bundle.bundle_ref.is_empty());
+    debug_assert!(binding_status == "pass" || binding_status == "fail");
     Ok(crate::codec::record("node-control-live-workflow-bundle-import-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

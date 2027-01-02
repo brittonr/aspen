@@ -18,6 +18,8 @@ pub fn execution_differential(input: ExecutionDifferentialInput<'_>) -> crate::f
         None => adapter_unavailable(workload),
     };
     let steps = execution_steps_value(workload, simulated, live);
+    debug_assert_eq!(steps.len(), workload.steps.len());
+    debug_assert!(!decision.result_kind().is_empty());
     let parts = execution_decision_parts(&decision)?;
     let value = crate::codec::record("fabric-simulation-execution-differential-v1", vec![
         crate::codec::string(FABRIC_SIMULATION_EXECUTION_DIFFERENTIAL_SCHEMA),
@@ -111,6 +113,8 @@ fn execution_decision_parts(decision: &LiveDifferentialDecision) -> crate::failu
         | LiveDifferentialDecision::PermittedDivergence { .. }
         | LiveDifferentialDecision::Incomplete { .. } => crate::codec::record("none", Vec::new()),
     };
+    debug_assert!(preserves::ValueImpl::is_record(&failure));
+    debug_assert!(ordering.is_empty() || matches!(decision, LiveDifferentialDecision::PermittedDivergence { .. }));
     Ok(ExecutionDecisionParts {
         divergences,
         ordering,
@@ -156,6 +160,8 @@ pub fn differential_evidence(input: DifferentialEvidenceInput<'_>) -> crate::fai
         field("incomplete-count", u64_len(incomplete_count)?),
         checks(&EXECUTION_DIFFERENTIAL_NON_CLAIMS),
     ]);
+    debug_assert_ne!(structural.report_ref, execution.report_ref);
+    debug_assert!(!execution.result_kind.is_empty());
     Ok(DifferentialEvidence {
         evidence_ref: crate::codec::canonical_hash(&value)?,
         structural_ref: structural.report_ref.clone(),

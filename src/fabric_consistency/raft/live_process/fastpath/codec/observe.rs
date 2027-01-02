@@ -55,6 +55,8 @@ impl super::super::turn::Replica {
             crate::codec::canonical_hash(&crate::codec::record("fastpath-live-base-evidence-v1", vec![
                 crate::codec::sequence(record_refs.map(crate::codec::string).collect()),
             ]))?;
+        debug_assert!(!evidence_ref.is_empty());
+        debug_assert!(!self.node_id.is_empty());
         Ok(super::state::NodeSnapshot {
             node_id: self.node_id.clone(),
             process_id: u64::from(std::process::id()),
@@ -93,6 +95,8 @@ impl super::super::turn::Replica {
             })
             .transpose()?
             .unwrap_or_default();
+        debug_assert!(!status.node_id.is_empty());
+        debug_assert!(!status.evidence_ref.is_empty());
         Ok(super::state::ShellSnapshot {
             is_active: status.is_active,
             inactive: status.inactive_reason.map(|reason| format!("{reason:?}")).unwrap_or_default(),

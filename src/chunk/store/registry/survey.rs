@@ -61,6 +61,13 @@ pub fn index_status_with_root(
         .map_err(crate::blocks::tree::registry::index_error)?
         .len()
         .map_err(crate::blocks::tree::registry::index_error)?;
+    debug_assert!(
+        available_chunks.saturating_add(missing_chunks)
+            <= availability.len().map_err(crate::blocks::tree::registry::index_error)?
+    );
+    debug_assert!(
+        manifest_pins.saturating_add(chunk_pins) <= pins.len().map_err(crate::blocks::tree::registry::index_error)?
+    );
     Ok(crate::blocks::ChunkIndexStatus {
         manifests,
         chunks,
@@ -113,6 +120,8 @@ fn scan_inputs(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Re
             "chunk store index manifest entries",
         )?;
     }
+    debug_assert!(manifest_entries.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_MANIFESTS);
+    debug_assert!(manifest_entries.iter().all(|(reference, _, _)| !reference.is_empty()));
     Ok(IndexInputs {
         manifest_entries,
         chunk_entries,
@@ -150,6 +159,8 @@ fn scan_manifest_chunks(
             })
             .or_insert_with(|| (chunk.clone(), available));
     }
+    debug_assert!(chunk_size_bytes > 0);
+    debug_assert!(manifest.chunks.iter().all(|chunk| chunk_entries.contains_key(&chunk.chunk_ref)));
     Ok(())
 }
 
@@ -229,11 +240,15 @@ fn write_pin_entries(
         });
         pins.insert(key.as_str(), "chunk").map_err(crate::blocks::tree::registry::index_error)?;
     }
+    debug_assert!(pinned_manifests.iter().all(|reference| !reference.is_empty()));
+    debug_assert!(pinned_chunks.iter().all(|reference| !reference.is_empty()));
     Ok(())
 }
 
 fn rebuild_receipt(inputs: &IndexInputs) -> preserves::IOValue {
     let chunk_refs = inputs.chunk_entries.keys().cloned().collect::<Vec<_>>();
+    debug_assert_eq!(chunk_refs.len(), inputs.chunk_entries.len());
+    debug_assert!(inputs.manifest_entries.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_MANIFESTS);
     crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
         operation: "index-rebuild",
         decision: "pass",

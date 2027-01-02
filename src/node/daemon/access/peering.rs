@@ -68,6 +68,8 @@ pub fn admit_control_live_peer(
     })?;
     let admission = parse_control_live_peer_admission(&value)?;
     super::super::store::storage::import_artifact(&state_root, &value)?;
+    debug_assert_eq!(admission.decision, decision);
+    debug_assert_eq!(admission.peer_id, input.peer_id);
     Ok(admission)
 }
 
@@ -117,6 +119,8 @@ fn control_live_peer_admission_value(
     if let Some(peer_endpoint_id) = input.peer_endpoint_id {
         fields.push(crate::codec::record("peer-endpoint", vec![crate::codec::string(peer_endpoint_id)]));
     }
+    debug_assert!(fields.len() == 12 || fields.len() == 13);
+    debug_assert!(!input.peer_id.is_empty());
     Ok(crate::codec::record("node-control-live-peer-admission-v1", fields))
 }
 
@@ -145,6 +149,8 @@ pub fn parse_control_live_peer_admission(
     } else {
         None
     };
+    debug_assert_eq!(has_peer_endpoint, peer_endpoint_id.is_some());
+    debug_assert_eq!(fields.fields_iter().count(), if has_peer_endpoint { 13 } else { 12 });
     Ok(super::super::access::entitlements::ControlLivePeerAdmission {
         admission_ref: crate::codec::canonical_hash(value)?,
         decision: super::super::records::fields::record_string(&fields[1], "decision")?,

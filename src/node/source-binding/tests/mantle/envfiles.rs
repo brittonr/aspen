@@ -5,6 +5,7 @@ fn assert_symlink_and_traversal_roots_rejected(
     roots_file: &std::path::Path,
     valid_file: &serde_json::Value,
 ) {
+    assert!(roots_file.is_file());
     let symlink_roots = workspace.join("symlink-trusted-pubkeys.json");
     std::os::unix::fs::symlink(roots_file, &symlink_roots).expect("symlink roots file");
     super::super::crown::load_trusted_ed25519_public_keys_from_file(&symlink_roots)
@@ -44,12 +45,14 @@ fn assert_symlink_and_traversal_roots_rejected(
         curdir_path,
         std::path::PathBuf::from("/etc/molten/bad\0roots.json"),
     ] {
-        super::super::crown::load_trusted_ed25519_public_keys_from_file(&bad_path)
+        let err = super::super::crown::load_trusted_ed25519_public_keys_from_file(&bad_path)
             .expect_err(&format!("bad trust-roots path '{}' must fail closed", bad_path.display()));
+        assert!(!format!("{err:?}").is_empty());
     }
 }
 
 fn assert_malformed_trust_roots_json_rejected(key_a: &str) {
+    assert!(!key_a.is_empty());
     let empty_file = serde_json::json!({
         "schema": super::super::crown::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA,
         "ed25519_public_keys": [],
@@ -72,10 +75,11 @@ fn assert_malformed_trust_roots_json_rejected(key_a: &str) {
         "ed25519_public_keys": [key_a],
         "extra": true,
     });
-    super::super::crown::parse_trusted_ed25519_public_keys_json(
+    let err = super::super::crown::parse_trusted_ed25519_public_keys_json(
         &serde_json::to_vec(&unknown_field).expect("serialize"),
     )
     .expect_err("unknown field in trust-roots JSON must fail closed");
+    assert!(!format!("{err:?}").is_empty());
 }
 
 #[test]

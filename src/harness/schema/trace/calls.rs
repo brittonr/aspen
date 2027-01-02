@@ -74,6 +74,8 @@ pub fn hostcall_request_value(
             effect_binding_receipt_ref,
         )]));
     }
+    debug_assert!(fields.len() == 11 || fields.len() == 15);
+    debug_assert!(!checks.is_empty());
     Ok(crate::codec::record("hostcall-request-v1", fields))
 }
 
@@ -104,6 +106,8 @@ pub fn validate_hostcall_effect_binding_request(
             super::super::model::fields::required_record_string(field, label, crate::codec::FieldLabel(label))?;
         crate::codec::validate_content_ref(&content_ref)?;
     }
+    debug_assert_eq!(request_operation, operation);
+    debug_assert_eq!(request.fields_iter().count(), 15);
     Ok(())
 }
 
@@ -114,6 +118,8 @@ pub fn hostcall_decision_value(
     decision: &crate::engine::GateDecision,
 ) -> crate::failures::Result<preserves::IOValue> {
     let authority_value = super::super::trace::events::admission_authority_value(authority);
+    debug_assert!(!context.step_ref.is_empty());
+    debug_assert!(!decision.status().is_empty());
     Ok(crate::codec::record("hostcall-decision-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_HOSTCALL_DECISION_SCHEMA),
         crate::codec::record("sequence", vec![crate::codec::u64_value(context.sequence)]),

@@ -124,6 +124,8 @@ fn capture_members(
             captured.wit_bytes = Some(bytes);
         }
     }
+    debug_assert!(!component_path.is_empty());
+    debug_assert!(!wit_path.is_empty());
     Ok(captured)
 }
 
@@ -190,6 +192,8 @@ fn admit_members<'a>(
                 .ok_or_else(|| super::Denial::new("published Mantle members exceed the aggregate byte bound"))?;
         }
     }
+    debug_assert!(total <= MAX_TOTAL_BYTES);
+    debug_assert!(declared.len() <= members.len());
     Ok(declared)
 }
 
@@ -229,6 +233,8 @@ pub(super) fn measure_member(
             let file = parent.open_with(part, &options).map_err(|_| {
                 super::Denial::new("published Mantle member is unavailable under the source capability")
             })?;
+            debug_assert!(!part.is_empty());
+            debug_assert!(!digest.is_empty());
             return measure_open_file(file, digest, size_bytes, is_captured, destination);
         }
         parent = parent
@@ -283,5 +289,7 @@ fn measure_open_file(
     if read != size_bytes || hash.finalize().to_hex().as_str() != digest {
         return Err(super::Denial::new("published Mantle member bytes differ from the declared identity"));
     }
+    debug_assert_eq!(read, size_bytes);
+    debug_assert_eq!(bytes.len(), capacity_bytes);
     Ok(bytes)
 }

@@ -32,6 +32,45 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
     {
         return Err(invalid("periodic timer generation or profile is not admitted"));
     }
+    let now = advance_schedule_checkpoint(service, clock, &input)?;
+    expire(service, now, input.durable)?;
+    let peers = service.manifest.peers().to_vec();
+    let mut evidence = Vec::with_capacity(peers.len());
+    for peer in peers {
+        if service.active.len() >= service.manifest.bounds().concurrent_sessions {
+            break;
+        }
+        if !peer.available || peer.observed_at > now || peer.expires_at < now {
+            continue;
+        }
+        let outcome = inventory
+            .request(&peer, molten_core::federation::SessionClock {
+                generation: input.generation,
+                now,
+            })
+            .and_then(|verified| {
+                let observed =
+                    crate::mesh::envelope::records::verified_inventory(&verified, service.manifest.bounds())?;
+                if observed.peer_ref != peer.peer_ref || observed.signer_ref != peer.signer_ref {
+                    return Err(invalid("periodic inventory response differs from requested peer"));
+                }
+                service.plan_inventory(&verified, input.local, now, input.durable)
+            });
+        match outcome {
+            Ok(session) => evidence.push(session.session_ref),
+            Err(_) => evidence.push(retain_denial(service, &peer.peer_ref, now, input.durable)?),
+        }
+    }
+    debug_assert_eq!(input.generation, service.host.state().generation.get());
+    debug_assert!(evidence.len() <= service.manifest.peers().len());
+    Ok(evidence)
+}
+
+fn advance_schedule_checkpoint<T: crate::fabric_time::TimerClockAdapter>(
+    service: &super::Service,
+    clock: &mut T,
+    input: &TickInput<'_>,
+) -> crate::failures::Result<u64> {
     let mut now = clock.now_ticks().map_err(|error| invalid(&error.to_string()))?;
     let path = crate::node_state::RelativePath::parse("federation-schedule.preserves")?;
     if input.durable.try_exists(&path)? {
@@ -61,35 +100,9 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
         crate::codec::u64_value(next),
     ]);
     input.durable.write(&path, &crate::codec::canonical_bytes(&value)?)?;
-    expire(service, now, input.durable)?;
-    let peers = service.manifest.peers().to_vec();
-    let mut evidence = Vec::with_capacity(peers.len());
-    for peer in peers {
-        if service.active.len() >= service.manifest.bounds().concurrent_sessions {
-            break;
-        }
-        if !peer.available || peer.observed_at > now || peer.expires_at < now {
-            continue;
-        }
-        let outcome = inventory
-            .request(&peer, molten_core::federation::SessionClock {
-                generation: input.generation,
-                now,
-            })
-            .and_then(|verified| {
-                let observed =
-                    crate::mesh::envelope::records::verified_inventory(&verified, service.manifest.bounds())?;
-                if observed.peer_ref != peer.peer_ref || observed.signer_ref != peer.signer_ref {
-                    return Err(invalid("periodic inventory response differs from requested peer"));
-                }
-                service.plan_inventory(&verified, input.local, now, input.durable)
-            });
-        match outcome {
-            Ok(session) => evidence.push(session.session_ref),
-            Err(_) => evidence.push(retain_denial(service, &peer.peer_ref, now, input.durable)?),
-        }
-    }
-    Ok(evidence)
+    debug_assert!(next >= now);
+    debug_assert!(value.is_record());
+    Ok(now)
 }
 fn expire(service: &mut super::Service, now: u64, durable: &crate::node_state::Scope) -> crate::failures::Result<()> {
     let expired: Vec<_> = service.active.values().filter(|session| now > session.plan.deadline).cloned().collect();
@@ -119,6 +132,8 @@ fn expire(service: &mut super::Service, now: u64, durable: &crate::node_state::S
         service.retain_status(&session, durable)?;
         service.active.remove(&session.session_ref);
     }
+    debug_assert!(service.active.values().all(|session| now <= session.plan.deadline));
+    debug_assert_eq!(service.host.state().generation.get(), service.manifest.generation());
     Ok(())
 }
 fn retain_denial(

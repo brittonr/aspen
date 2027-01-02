@@ -41,6 +41,8 @@ pub fn export_candidate_bundle_with_roots(
         write_redacted_view(bundle_root, &bundle)?;
     }
     super::seal::finalize(bundle_root)?;
+    debug_assert!(!bundle.bundle_ref.is_empty());
+    debug_assert!(u64::try_from(artifact_refs.len()).is_ok_and(|n| n <= molten_retention_core::vocab::MAX_REFS));
     Ok(bundle)
 }
 
@@ -88,6 +90,14 @@ fn write_redacted_view(
         let target = super::layout::bundle_path(&format!("{}/{file}", super::layout::REDACTED_DIR))?;
         super::layout::write_value(bundle_root, &target, &redacted)?;
     }
+    write_redacted_artifacts(bundle_root, bundle, &mut markers)
+}
+
+fn write_redacted_artifacts(
+    bundle_root: &crate::local_store::ArtifactStoreRoot,
+    bundle: &molten_retention_core::review::manifest::CandidateBundle,
+    markers: &mut Vec<String>,
+) -> crate::failures::Result<()> {
     for directory in molten_retention_core::review::manifest::ARTIFACT_DIRS {
         for (name, path) in super::layout::artifact_files(bundle_root, directory)? {
             let value = super::layout::read_value(bundle_root, &path)?;
@@ -98,7 +108,7 @@ fn write_redacted_view(
                     path: &scan_path,
                     bundle_ref: &bundle.bundle_ref,
                 },
-                &mut markers,
+                markers,
             )?;
             let target = format!("{}/artifacts/{directory}/{name}", super::layout::REDACTED_DIR);
             super::layout::write_value(bundle_root, &super::layout::bundle_path(&target)?, &redacted)?;

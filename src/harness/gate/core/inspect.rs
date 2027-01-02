@@ -59,6 +59,8 @@ pub(in super::super) fn check_report(
         profile: &report.profile,
     })?;
     let turn_journals = build_turn_journals(&report)?;
+    debug_assert_eq!(validation.report_ref, replay.actual_report_ref);
+    debug_assert_eq!(validation.final_state_hash, report.final_state_hash);
     Ok(Check {
         artifact_kind,
         artifact_ref: artifact_ref.unwrap_or_else(|| validation.report_ref.clone()),
@@ -118,6 +120,8 @@ pub(in super::super) fn evidence_refs(report: &super::super::super::schema::Repo
         .as_ref()
         .ok_or_else(|| Failure::invalid_harness("missing executor preflight evidence"))?;
     let authority_refs = authority_aggregate_refs(&report.observations)?;
+    debug_assert!(!policy.policy_ref.is_empty());
+    debug_assert!(!budget.budget_ref.is_empty());
     Ok(EvidenceRefs {
         executor_preflights_ref: canonical_hash(&preflights.value)?,
         executor_execution_receipts_ref: executor_execution_receipts_ref(&report.observations)?,
@@ -159,6 +163,8 @@ pub(in super::super) fn authority_aggregate_refs(
                 .transpose()
         })
         .collect::<Result<Vec<_>>>()?;
+    debug_assert!(authorities.len() <= observations.iter().map(|o| o.events.len()).sum::<usize>());
+    debug_assert!(authorities.iter().all(|a| !a.request_ref.is_empty()));
     Ok(AuthorityAggregateRefs {
         ucan_verification_receipts_ref: canonical_hash(&record("ucan-verification-receipts", vec![sequence(
             authorities

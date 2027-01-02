@@ -79,6 +79,8 @@ pub(in super::super) fn descriptor(state: &State) -> crate::failures::Result<Des
     let replicas: std::collections::BTreeSet<String> = state.membership.voters.iter().cloned().collect();
     let fanout = u32::try_from(replicas.len())
         .map_err(|_| crate::failures::Failure::invalid_harness("fast-path child voter count exceeds its bound"))?;
+    debug_assert!(!replicas.is_empty());
+    debug_assert!(!decision.descriptor_ref.is_empty());
     Ok(Blueprint {
         schema: molten_fastpath_core::acceleration::blueprint::ACCELERATION_DESCRIPTOR_SCHEMA.to_owned(),
         identity: molten_fastpath_core::acceleration::blueprint::ProfileIdentity {
@@ -129,25 +131,6 @@ pub(in super::super) fn descriptor(state: &State) -> crate::failures::Result<Des
     })
 }
 
-/// The service profile declaring the replica that runs `state` under `descriptor`.
-fn build_service_binding(
-    descriptor: &Descriptor,
-    state: &State,
-) -> molten_fastpath_core::acceleration::compose::berth::ServiceProfile {
-    molten_fastpath_core::acceleration::compose::berth::ServiceProfile {
-        schema: molten_fastpath_core::acceleration::compose::berth::SERVICE_PROFILE_SCHEMA.to_owned(),
-        profile_id: format!("molten-kv-fastpath-{}-replica-service-v1", state.membership.voters.len()),
-        group_ref: state.profile.group_binding_ref.clone(),
-        selection: molten_fastpath_core::acceleration::compose::berth::ManifestSelection {
-            acceleration: descriptor.identity.clone(),
-            generation: descriptor.generation,
-            source: molten_fastpath_core::acceleration::compose::berth::SelectionSource::GroupManifest,
-        },
-        replica: crate::fabric_consistency::fastpath::shell::replica_binding(descriptor, state),
-        denied: molten_fastpath_core::acceleration::compose::berth::denied_capabilities().iter().copied().collect(),
-    }
-}
-
 /// Service admission of `descriptor` beside the replica that runs `state`, through the registered
 /// base production-admission port.
 pub(in super::super) fn admit(descriptor: &Descriptor, state: &State) -> Decision {
@@ -172,7 +155,7 @@ pub(in super::super) fn admit(descriptor: &Descriptor, state: &State) -> Decisio
         identity: descriptor.identity.clone(),
         current_generation: descriptor.generation,
     }];
-    let profile = build_service_binding(descriptor, state);
+    let profile = super::wire::build_service_binding(descriptor, state);
     let running = crate::fabric_consistency::fastpath::shell::replica_binding(descriptor, state);
     let input = molten_fastpath_core::acceleration::compose::berth::ServiceAdmissionInput {
         profile: &profile,
@@ -181,6 +164,8 @@ pub(in super::super) fn admit(descriptor: &Descriptor, state: &State) -> Decisio
         group: &group,
         catalog: &catalog,
     };
+    debug_assert!(!group.membership.is_empty());
+    debug_assert_eq!(catalog.len(), 1);
     molten_fastpath_core::acceleration::compose::berth::admit_service(
         &input,
         &crate::fabric_consistency::fastpath::RegisteredBaseProduction,

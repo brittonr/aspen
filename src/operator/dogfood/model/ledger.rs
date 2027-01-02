@@ -42,6 +42,8 @@ impl ReportParts {
                 ))?;
             }
         }
+        debug_assert!(self.step_receipts.len() <= MAX_OPERATOR_STEPS);
+        debug_assert!(self.diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
         Ok(())
     }
 
@@ -65,6 +67,8 @@ impl ReportParts {
         if input.repro_bundle_refs.is_empty() {
             self.push_note("dogfood report requires a sealed/redacted repro bundle ref")?;
         }
+        debug_assert!(self.diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
+        debug_assert!(!workflow.workflow_ref.is_empty());
         Ok(())
     }
 
@@ -81,6 +85,8 @@ pub fn dogfood_report_value(input: &DogfoodReportInput<'_>) -> Result<IoValue> {
     validate_ref(input.final_state_ref, Context("dogfood final state ref"))?;
     let parts = ReportParts::collect(input, &workflow)?;
     let decision = if parts.diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!workflow.workflow_ref.is_empty());
+    debug_assert!(!input.final_state_ref.is_empty());
     Ok(crate::codec::record("dogfood-report-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_DOGFOOD_REPORT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
@@ -120,6 +126,8 @@ pub fn parse_dogfood_report(value: &IoValue) -> Result<DogfoodReport> {
     require_check(&checks, "canonical-report", ctx)?;
     require_check(&checks, "final-state-bound", ctx)?;
     require_check(&checks, "no-text-oracle", ctx)?;
+    debug_assert!(checks.len() >= 3);
+    debug_assert!(!checks.is_empty());
     Ok(DogfoodReport {
         report_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -151,6 +159,8 @@ pub fn release_gate_receipt_value(input: &ReleaseGateInput<'_>) -> Result<IoValu
     require_non_empty_refs(input.replay_index_refs, "dogfood release replay index ref")?;
     require_non_empty_refs(input.gc_refs, "dogfood release retention GC ref")?;
     require_non_empty_refs(input.validation_command_refs, "dogfood release validation command ref")?;
+    debug_assert_eq!(report.decision, "pass");
+    debug_assert!(!input.harness_gate_refs.is_empty());
     Ok(crate::codec::record("release-gate-receipt-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_GATE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -194,6 +204,8 @@ pub fn parse_release_gate_receipt(value: &IoValue) -> Result<ReleaseGateReceipt>
     require_check(&checks, "no-text-oracle", ctx)?;
     let node = crate::codec::value_to_iovalue(&fields[3]);
     let node_fields = simple_record(&node, "node", 2)?;
+    debug_assert!(checks.len() >= 4);
+    debug_assert!(!checks.is_empty());
     Ok(ReleaseGateReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -209,74 +221,4 @@ pub fn parse_release_gate_receipt(value: &IoValue) -> Result<ReleaseGateReceipt>
         checks,
         value: value.clone(),
     })
-}
-
-pub fn nix_dogfood_release_evidence_value(input: &NixDogfoodEvidenceInput<'_>) -> Result<IoValue> {
-    let observed = observe_nix_dogfood_output(input.output_path)?;
-    Ok(crate::codec::record("nix-dogfood-release-evidence-v1", vec![
-        crate::codec::string(crate::codec::OPERATOR_NIX_DOGFOOD_EVIDENCE_SCHEMA),
-        crate::codec::record("output-path", vec![
-            crate::codec::string(observed.output_path.as_str()),
-            crate::codec::string(&observed.output_path_ref),
-        ]),
-        crate::codec::record("report", vec![crate::codec::string(&observed.report_ref)]),
-        crate::codec::record("release-gate", vec![crate::codec::string(&observed.release_gate_ref)]),
-        crate::codec::record("replay-verify", vec![crate::codec::string(&observed.replay_verify_ref)]),
-        crate::codec::record("replay-index", vec![crate::codec::string(&observed.replay_index_ref)]),
-        crate::codec::record("summary", vec![crate::codec::string(&observed.summary_ref)]),
-        crate::codec::record("nextest", vec![
-            crate::codec::string(&observed.nextest_marker_ref),
-            crate::codec::string(observed.nextest_check_path.as_str()),
-        ]),
-        crate::codec::record("files", vec![file_refs_sequence(&observed.file_refs)]),
-        checks_value_from_pairs(&[
-            ("dogfood-report-pass", "pass"),
-            ("release-gate-ref-bound", "pass"),
-            ("replay-verify-ref-bound", "pass"),
-            ("replay-index-ref-bound", "pass"),
-            ("replay-index-is-evidence-only", "pass"),
-            ("nix-output-path-bound", "pass"),
-            ("nextest-dependency-bound", "pass"),
-            ("release-evidence-only", "pass"),
-            ("no-text-oracle", "pass"),
-        ]),
-    ]))
-}
-
-pub fn parse_nix_dogfood_evidence(value: &IoValue) -> Result<NixDogfoodEvidence> {
-    let fields = value
-        .collect_simple_record("nix-dogfood-release-evidence-v1", Some(10))
-        .ok_or_else(|| Failure::invalid_harness("expected <nix-dogfood-release-evidence-v1 ...>"))?;
-    let ctx = Context("Nix dogfood evidence");
-    require_schema(&fields[0], crate::codec::OPERATOR_NIX_DOGFOOD_EVIDENCE_SCHEMA, ctx)?;
-    let output_path = crate::codec::value_to_iovalue(&fields[1]);
-    let output_fields = simple_record(&output_path, "output-path", 2)?;
-    let nextest = crate::codec::value_to_iovalue(&fields[7]);
-    let nextest_fields = simple_record(&nextest, "nextest", 2)?;
-    let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "replay-verify-ref-bound", ctx)?;
-    require_check(&checks, "replay-index-ref-bound", ctx)?;
-    require_check(&checks, "replay-index-is-evidence-only", ctx)?;
-    require_check(&checks, "release-evidence-only", ctx)?;
-    require_check(&checks, "no-text-oracle", ctx)?;
-    Ok(NixDogfoodEvidence {
-        evidence_ref: crate::codec::canonical_hash(value)?,
-        output_path: required_string(&output_fields[0], "Nix dogfood output path")?,
-        output_path_ref: required_ref(&output_fields[1], "Nix dogfood output path ref")?,
-        report_ref: record_ref(&fields[2], "report")?,
-        release_gate_ref: record_ref(&fields[3], "release-gate")?,
-        replay_verify_ref: record_ref(&fields[4], "replay-verify")?,
-        replay_index_ref: record_ref(&fields[5], "replay-index")?,
-        summary_ref: record_ref(&fields[6], "summary")?,
-        nextest_marker_ref: required_ref(&nextest_fields[0], "Nix dogfood nextest marker ref")?,
-        nextest_check_path: required_string(&nextest_fields[1], "Nix dogfood nextest check path")?,
-        file_refs: record_file_refs(&fields[8], "files")?,
-        checks,
-        value: value.clone(),
-    })
-}
-
-pub(in super::super) struct NixObservation {
-    pub(in super::super) observed: ObservedNixDogfoodOutput,
-    pub(in super::super) is_output_observed: bool,
 }

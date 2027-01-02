@@ -42,6 +42,8 @@ impl crate::system_extension::SystemExtensionExecutor for Executor {
             crate::codec::u64_value(invocation.sequence),
         ]);
         let state_ref = crate::codec::canonical_hash(&value).map_err(|error| error.to_string())?;
+        debug_assert!(!state_ref.is_empty());
+        debug_assert!(effects.len() <= 1);
         Ok(crate::system_extension::CallbackOutcome {
             output_refs: Vec::new(),
             effects,

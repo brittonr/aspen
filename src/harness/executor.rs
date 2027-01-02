@@ -61,6 +61,8 @@ pub fn ensure_supported_actor_executors(actors: &[ActorDecl]) -> Result<()> {
             return Err(Failure::invalid_harness(message));
         }
     }
+    debug_assert!(actor_executor_registry(actors).iter().all(|executor| executor.supported));
+    debug_assert_eq!(actor_executor_registry(actors).len(), actors.len());
     Ok(())
 }
 

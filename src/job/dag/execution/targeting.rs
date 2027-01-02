@@ -80,6 +80,8 @@ fn check_selection<R: ?Sized>(
     record_check(checks, diagnostics, ("request-ref-binding", has_request_ref_bindings(request, admission)), || {
         "job execution request policy/capability/resource refs are not all bound by admission".to_string()
     });
+    debug_assert!(checks.item_count() >= 4);
+    debug_assert!(!full_stage_order.is_empty());
     Ok(())
 }
 

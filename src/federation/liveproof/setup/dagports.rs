@@ -27,6 +27,8 @@ impl crate::dag_sync::DagAuthorityPort for Authority<'_> {
         if admitted.decision != "pass" {
             return Err(super::super::invalid("DAG local capability denied"));
         }
+        debug_assert_eq!(admitted.decision, "pass");
+        debug_assert!(!admitted.receipt_ref.is_empty());
         Ok(crate::dag_sync::AuthorityObservation {
             authority_ref: admitted.receipt_ref,
             plan_ref: plan.plan_ref.clone(),
@@ -197,5 +199,7 @@ pub fn request(
             max_peers: 1,
         },
     };
+    debug_assert_eq!(graph.roots.len(), 1);
+    debug_assert_eq!(request.root_refs.len(), 1);
     Ok((graph, request))
 }

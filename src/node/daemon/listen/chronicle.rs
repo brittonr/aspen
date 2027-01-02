@@ -81,7 +81,8 @@ fn history_deliveries(root: &crate::node_state::DirectoryRoot) -> crate::failure
         return Ok(Vec::new());
     }
     let receipts = root.control_ingress()?.open_subdir(&crate::node_state::RelativePath::parse("receipts")?)?;
-    history_entries(&receipts, DELIVER_RECEIPT_SUFFIX)?
+    let entries = history_entries(&receipts, DELIVER_RECEIPT_SUFFIX)?;
+    let deliveries: Vec<_> = entries
         .iter()
         .map(|entry| {
             let bytes = receipts.read_entry(entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
@@ -98,7 +99,10 @@ fn history_deliveries(root: &crate::node_state::DirectoryRoot) -> crate::failure
                 phase: receipt.phase,
             })
         })
-        .collect()
+        .collect::<crate::failures::Result<_>>()?;
+    debug_assert_eq!(deliveries.len(), entries.len());
+    debug_assert!(deliveries.len() <= MAX_CONTROL_HISTORY_ENTRIES);
+    Ok(deliveries)
 }
 
 fn history_processed(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Vec<ControlHistoryProcessed>> {

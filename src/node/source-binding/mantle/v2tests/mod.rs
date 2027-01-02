@@ -76,6 +76,8 @@ impl V2Fixture {
         });
         let pins_bytes = serde_json::to_vec_pretty(&pins).map_err(|e| format!("{e}"))?;
         std::fs::write(&pins_file, &pins_bytes).map_err(|e| format!("{e}"))?;
+        debug_assert_eq!(bundles_json.len(), TEST_BUNDLES.len());
+        debug_assert!(pins_file.is_file());
 
         Ok(Self {
             _workspace: workspace,
@@ -147,7 +149,10 @@ fn seal_v2_for_fixture(
         signing_key,
     )
     .map_err(|e| format!("{e}"))?;
-    Ok(envelope.to_canonical_bytes())
+    let canonical = envelope.to_canonical_bytes();
+    debug_assert!(!bin_path.is_empty());
+    debug_assert!(!canonical.is_empty());
+    Ok(canonical)
 }
 
 #[test]

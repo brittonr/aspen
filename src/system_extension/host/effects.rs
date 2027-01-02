@@ -27,6 +27,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         if !effect_issues.is_empty() {
             return Err(super::types::validation_error("effect routing", &effect_issues));
         }
+        debug_assert!(is_receipt_is_host_owned);
+        debug_assert!(effect_issues.is_empty());
         self.ensure_evidence_capacity(callback_receipt.approved_effects.len())?;
         self.usage = super::effects::effect_request_count(callback_receipt.approved_effects.len())
             .and_then(|effect_count| {
@@ -68,6 +70,31 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             .and_then(|effect_count| super::release_effect_requests(self.usage, effect_count))
             .map_err(|issues| super::types::validation_error("effect routing resource release", &issues))?;
         routing_result
+    }
+
+    pub(super) fn record_observed_invocation(&mut self, callback: super::CallbackKind) -> crate::failures::Result<()> {
+        let current = self.observations.get(&callback).copied().unwrap_or(0);
+        let next = current.checked_add(1).ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("system-extension callback observation overflow")
+        })?;
+        self.observations.insert(callback, next);
+        Ok(())
+    }
+
+    pub(super) fn record_callback_receipt(&mut self, receipt: super::CallbackReceipt) -> crate::failures::Result<()> {
+        self.push_execution_binding_ref(receipt.execution_binding_ref.clone())?;
+        self.record_evidence(Evidence::Callback(receipt))
+    }
+
+    pub(super) fn record_current_readiness(&mut self, boundary_ref: &str) -> crate::failures::Result<()> {
+        let readiness = super::service_readiness(super::ServiceReadinessInput {
+            manifest_ref: self.admitted.manifest_ref(),
+            extension_id: &self.admitted.manifest().extension_id,
+            service_id: &self.admitted.manifest().service_id,
+            state: &self.state,
+            boundary_ref,
+        })?;
+        self.record_evidence(Evidence::Readiness(readiness))
     }
 
     pub fn health(&mut self, logical_tick: u64) -> crate::failures::Result<DispatchResult> {

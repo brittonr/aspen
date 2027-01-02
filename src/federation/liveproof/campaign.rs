@@ -17,6 +17,8 @@ pub fn loopback(input: &super::RunInput, fault: &str) -> crate::failures::Result
     if received.is_ok() {
         return Err(super::invalid("malicious response unexpectedly completed receiver import"));
     }
+    debug_assert!(received.is_err());
+    debug_assert!(!fault.is_empty());
     finish(
         &receiver_root,
         &provider_root,
@@ -54,6 +56,8 @@ pub fn distinct_process(
     {
         return Err(super::invalid("malicious campaign roles do not match distinct OS process identities"));
     }
+    debug_assert!(!received.success());
+    debug_assert_ne!(provider.child.id(), receiver.child.id());
     finish(
         &crate::node_state::DirectoryRoot::open_existing(&root.join("receiver"))?,
         &crate::node_state::DirectoryRoot::open_existing(&root.join("provider"))?,
@@ -122,6 +126,8 @@ fn finish(
             "actual boundary rejection does not match transmitted wire, receiver session and process",
         ));
     }
+    debug_assert_eq!(observed.class, expected);
+    debug_assert_eq!(observed.wire_ref, wire_ref);
     let value = crate::codec::record("federation-live-boundary-denial-v1", vec![
         crate::codec::string(mode),
         crate::codec::string(fault),
@@ -215,6 +221,8 @@ pub fn transform(
         crate::codec::string(crate::codec::content_ref_from_bytes(&wire)),
         crate::codec::parse_canonical_bytes(&wire)?,
     ]);
+    debug_assert!(!wire.is_empty());
+    debug_assert!(evidence.is_record());
     super::setup::dagports::persist(&root.receipts()?, "malicious-wire.preserves", &evidence).map(|_| ())
 }
 fn wrong_key(

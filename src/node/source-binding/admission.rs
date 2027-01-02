@@ -48,6 +48,8 @@ fn probe_root_trust_presence(
         }
         None => false,
     };
+    debug_assert!(!has_v2_gen || current_bin_hash.is_some());
+    debug_assert!(!has_legacy_gen || current_bin_hash.is_some());
     Ok(RootTrustPresence {
         has_v2: has_v2_primary || has_v2_gen,
         has_legacy_primary,
@@ -63,6 +65,7 @@ fn try_admit_v2_with_roots(
 ) -> crate::failures::Result<Option<super::Accepted>> {
     let (current_bin_hash, measurement, has_legacy) = context;
     if let Some(pinned_roots) = injected_v2_roots {
+        debug_assert!(injected_v2_roots.is_some());
         return super::crown::admission::admit_root_v2_with_generation_fallback(
             root,
             &super::crown::admission::V2FallbackContext {
@@ -91,6 +94,7 @@ fn try_admit_v2_with_roots(
             if !has_legacy {
                 return Err(compiled_err);
             }
+            debug_assert!(has_legacy);
             Ok(None)
         }
     }
@@ -139,6 +143,8 @@ pub(super) fn load_measured_with_v2_roots(
     }
     let legacy_path = crate::node_state::RelativePath::parse(super::crown::SOURCE_GATE_TRUST_FILE)?;
     let trust_bytes = root.read(&legacy_path, 16_384)?;
+    debug_assert!(presence.has_legacy_primary);
+    debug_assert!(trust_bytes.len() <= 16_384);
     if is_mantle_trust_v2(&trust_bytes) {
         if let Some(current_hash) = current_bin_hash {
             let trusted_pubkeys = super::crown::load_operator_trusted_ed25519_public_keys()?;

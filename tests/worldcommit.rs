@@ -150,6 +150,8 @@ fn inputs() -> TestResult<(CaptureInput, Roots, Revisions)> {
         })
         .collect::<TestResult<Vec<_>>>()?;
     let (root_entries, revision_entries): (Vec<_>, Vec<_>) = materials.into_iter().unzip();
+    debug_assert_eq!(root_entries.len(), root_kinds.len());
+    debug_assert_eq!(revision_entries.len(), root_kinds.len());
     Ok((
         CaptureInput {
             version: RevisionVersion::V1,

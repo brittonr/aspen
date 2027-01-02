@@ -58,6 +58,8 @@ impl ClientHost {
         };
         remote.await_master()?;
         remote.exec(&format!("mkdir -m 700 -- {}", quote(&remote.run_root)?))?;
+        debug_assert!(!remote.target.is_empty());
+        debug_assert!(remote.control.exists());
         Ok(remote)
     }
 

@@ -31,6 +31,8 @@ pub(super) fn execute_preserves_abi(
         descriptor,
     })?;
     let input_ref = canonical_hash(actor_input)?;
+    debug_assert!(!input_ref.is_empty());
+    debug_assert!(!output.output_ref.is_empty());
     Ok(AbiReceipt {
         input_ref,
         output_ref: output.output_ref,
@@ -99,6 +101,8 @@ pub(super) fn parts(
                 "Wasm executor actor {actor_id} export {export} must use molten.wasm.abi.v1 signature (i32,i32)->i64: {error}"
             ))
         })?;
+    debug_assert!(!actor_id.is_empty());
+    debug_assert!(!export.is_empty());
     Ok(Parts {
         memory,
         alloc,
@@ -122,6 +126,8 @@ pub(super) fn write_input(input: InputWrite<'_, '_>) -> Result<Written> {
         Failure::invalid_harness(format!("Wasm executor actor {} allocator trapped: {error}", input.actor_id))
     })?;
     write_memory_checked(input.actor_id, input.memory, &mut *input.store, input_ptr, &input_bytes)?;
+    debug_assert!(input_bytes.len() <= WASM_ABI_MAX_INPUT_BYTES);
+    debug_assert!(input_len >= 0);
     Ok(Written {
         ptr: input_ptr,
         len: input_len,
@@ -153,6 +159,8 @@ pub(super) fn read_output(input: OutputRead<'_, '_>) -> Result<Output> {
     input.dealloc.call(&mut *input.store, (output_ptr, output_len_i32)).map_err(|error| {
         Failure::invalid_harness(format!("Wasm executor actor {} output deallocator trapped: {error}", input.actor_id))
     })?;
+    debug_assert!(output_len <= WASM_ABI_MAX_OUTPUT_BYTES);
+    debug_assert!(!output_ref.is_empty());
     Ok(Output {
         output_ref,
         bytes: output_len as u64,
@@ -207,6 +215,8 @@ pub(super) fn module_exports(bytes: &[u8]) -> Result<Vec<(String, ExternalKind)>
             }
         }
     }
+    debug_assert!(exports.len() <= WASM_MAX_EXPORTS);
+    debug_assert!(!bytes.is_empty());
     Ok(exports.into_iter().map(|(name, kind)| (name.to_string(), kind)).collect())
 }
 

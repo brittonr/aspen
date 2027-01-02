@@ -115,6 +115,8 @@ pub(in crate::narratives) fn record_modifier_sequence(
             "transcript modifiers",
         )?;
     }
+    debug_assert_eq!(modifiers.len(), items.len());
+    debug_assert!(modifiers.len() <= MAX_TRANSCRIPT_SEQUENCE_ITEMS);
     Ok(modifiers)
 }
 

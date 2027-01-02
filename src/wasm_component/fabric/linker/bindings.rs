@@ -59,6 +59,14 @@ fn bind_state_interface(
         })
     })
     .map_err(link_denial)?;
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::StatePut.interface().resource_prefix(),
+        "molten://state/"
+    );
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::StateGet.interface().resource_prefix(),
+        "molten://state/"
+    );
     Ok(())
 }
 
@@ -96,6 +104,14 @@ fn bind_actor_interface(
         })
     })
     .map_err(link_denial)?;
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::ActorCall.interface().resource_prefix(),
+        "molten://actor/"
+    );
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::ActorSelfId.interface().resource_prefix(),
+        "molten://actor/"
+    );
     Ok(())
 }
 
@@ -123,6 +139,11 @@ fn bind_time_interface(
         })
     })
     .map_err(link_denial)?;
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::TimeLogicalNow.interface().resource_prefix(),
+        "molten://time/"
+    );
+    debug_assert!(!molten_wasm_policy_core::fabric::Operation::TimeLogicalNow.ucan_ability().is_empty());
     Ok(())
 }
 
@@ -146,6 +167,11 @@ fn bind_blob_interface(
         },
     )
     .map_err(link_denial)?;
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::BlobHas.interface().resource_prefix(),
+        "molten://blob/"
+    );
+    debug_assert!(!molten_wasm_policy_core::fabric::Operation::BlobHas.ucan_ability().is_empty());
     Ok(())
 }
 
@@ -169,6 +195,11 @@ fn bind_dataspace_interface(
         },
     )
     .map_err(link_denial)?;
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::DataspaceAssert.interface().resource_prefix(),
+        "molten://dataspace/"
+    );
+    debug_assert!(!molten_wasm_policy_core::fabric::Operation::DataspaceAssert.ucan_ability().is_empty());
     Ok(())
 }
 
@@ -192,6 +223,11 @@ fn bind_telemetry_interface(
         },
     )
     .map_err(link_denial)?;
+    debug_assert_eq!(
+        molten_wasm_policy_core::fabric::Operation::TelemetryEmit.interface().resource_prefix(),
+        "molten://telemetry/"
+    );
+    debug_assert!(!molten_wasm_policy_core::fabric::Operation::TelemetryEmit.ucan_ability().is_empty());
     Ok(())
 }
 

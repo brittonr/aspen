@@ -30,6 +30,11 @@ pub(super) async fn execute(
     }
     let is_write = request.operation.as_ref().and_then(|value| value.get("function")).and_then(|value| value.as_str())
         == Some("write");
+    debug_assert_eq!(host.replica.state().role, crate::fabric_consistency::raft::ReplicaRole::Leader);
+    debug_assert!(matches!(
+        request.phase,
+        super::super::super::super::protocol::Phase::Invoke | super::super::super::super::protocol::Phase::FinalRead
+    ));
     host.perform(request, is_write).await
 }
 

@@ -30,7 +30,10 @@ pub(in super::super) fn refs_for_key_value(key: &Key, value: &Value) -> Vec<Stri
     if let Some(handler) = key.handler_profile_ref.as_ref() {
         refs.push(handler.clone());
     }
-    sorted_unique(&refs)
+    let unique = sorted_unique(&refs);
+    debug_assert!(!refs.is_empty());
+    debug_assert!(unique.len() <= refs.len());
+    unique
 }
 
 pub fn evaluate_cache_hit_validity(input: CacheHitValidityInput<'_>) -> CacheHitValidityDecision {
@@ -77,6 +80,8 @@ pub fn evaluate_cache_hit_validity(input: CacheHitValidityInput<'_>) -> CacheHit
     diagnostics.sort();
     diagnostics.dedup();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(matches!(decision, "pass" | "deny"));
     CacheHitValidityDecision {
         decision: decision.to_string(),
         diagnostics,
@@ -127,6 +132,8 @@ pub(in super::super) fn admission_freshness_diagnostics(input: CacheHitValidityI
     {
         diagnostics.push("handler-profile-changed".to_string());
     }
+    debug_assert!(compatibility_refs.len() <= input.compatibility_refs.len());
+    debug_assert!(diagnostics.len() <= ref_checks.len().saturating_add(1));
     diagnostics
 }
 

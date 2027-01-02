@@ -113,6 +113,8 @@ pub(super) fn fixture_for(
         reference_checked: None,
         readiness: expected_readiness,
     };
+    debug_assert_eq!(expected.endpoints.len(), evidence.readiness.len());
+    debug_assert_eq!(expected.admitted.profile_ref(), evidence.profile_ref);
     (expected, evidence)
 }
 
@@ -168,6 +170,8 @@ fn history(
     events.push(serde_json::json!({"kind":"lifecycle","phase":"teardown",
         "event_index":events.len(),"controller_time_ns":SECOND_SAMPLE_NS + events.len() as u64}));
     let p = admitted.profile();
+    debug_assert_eq!(recovery.len(), p.endpoints.len());
+    debug_assert!(!events.is_empty());
     (
         serde_json::json!({"schema_version":2,"workload_profile":admitted.profile_ref(),"source_artifact":source,
         "profile":{"profile_id":admitted.profile_ref(),"model":"register","independent_key_decomposition":false,

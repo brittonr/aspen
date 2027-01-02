@@ -136,6 +136,8 @@ fn populated() -> Populated {
     crate::blocks::put_bytes(&chunks, "artifact", b"aaaacccc", 4).expect("put");
     crate::blocks::pin_manifest(&chunks, &first.manifest_ref).expect("pin manifest");
     crate::blocks::pin_chunk(&chunks, &first.chunk_refs[0]).expect("pin chunk");
+    debug_assert!(!first.chunk_refs.is_empty());
+    debug_assert!(!doc.artifact_ref.is_empty());
     Populated {
         registry,
         ledger,
@@ -220,6 +222,7 @@ fn assert_registry_queries(fixture: &Populated) {
             ),
         ),
     ];
+    assert_eq!(cases.len(), 7);
     for (outcome, (result, receipt)) in cases {
         assert_eq!(refs(outcome), pinned(PinnedRefs { result, receipt }));
     }

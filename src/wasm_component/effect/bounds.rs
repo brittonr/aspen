@@ -23,6 +23,8 @@ pub(super) fn check(bytes: &[u8]) -> super::super::model::Result<()> {
         }
         if depth == 0 {
             return if remaining.is_empty() {
+                debug_assert!(nodes > 0);
+                debug_assert!(length_bytes <= super::HOST_PAYLOAD_BYTES);
                 Ok(())
             } else {
                 Err(super::invalid("component effect carrier has trailing values"))

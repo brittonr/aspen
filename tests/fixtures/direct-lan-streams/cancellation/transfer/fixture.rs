@@ -137,6 +137,8 @@ impl Harness {
         })
         .await?;
         let (service, peer, events) = service(false)?;
+        debug_assert!(peer.peer_addr().is_ok());
+        debug_assert!(service.socket.is_some());
         Ok(Self {
             listener,
             service,
@@ -340,6 +342,8 @@ impl Ledger {
         if self.local_bytes != expected_local || self.remote_bytes != expected_remote {
             return Err("independent payload/progress mismatch (loss or duplicate dispatch)".into());
         }
+        debug_assert!(self.socket_released);
+        debug_assert!(is_progress_retained);
         Ok(())
     }
 
@@ -398,6 +402,8 @@ fn handoff(endpoint: &iroh::Endpoint) -> crate::TestResult<molten::fabric_transp
         },
         validity: input.validity,
     };
+    debug_assert!(!bindings.public_endpoint_identity.is_empty());
+    debug_assert!(!bindings.locators.is_empty());
     Ok(molten::fabric_transport::endpoint(&input.profile.profile, &input.protocol, &bindings)?)
 }
 

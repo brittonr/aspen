@@ -20,6 +20,8 @@ impl DeterministicPortRouter {
             .cloned()
             .map(|profile| (profile.port_id.clone(), profile))
             .collect();
+        debug_assert!(!world.world_ref.is_empty());
+        debug_assert!(world.admitted.manifest.bounds.max_resource_units > 0);
         Self {
             profiles,
             faults: world.admitted.manifest.faults.clone(),
@@ -91,6 +93,8 @@ impl DeterministicPortRouter {
                 self.opened_partition_faults.insert(fault_id);
             }
         }
+        debug_assert_eq!(self.current_choice_position, position);
+        debug_assert!(self.opened_partition_faults.len() <= self.faults.len());
     }
 
     pub(in super::super) fn fault_is_active(&self, fault: &SimulationFaultAction, position: u64) -> bool {
@@ -154,6 +158,8 @@ impl DeterministicPortRouter {
             return Err(crate::fabric::BoundaryError::malformed("simulation dropped transmission disappeared"));
         }
         let fault_kind = fault.map_or("none", |fault| fault.kind.as_str());
+        debug_assert!(!transmission_id.is_empty());
+        debug_assert!(eligible_at_tick >= self.current_virtual_tick);
         Ok(blake3_ref(format!("{transmission_id}:{SUBMISSION_ACK_MATERIAL}:{fault_kind}").as_bytes()))
     }
 
@@ -189,6 +195,8 @@ impl DeterministicPortRouter {
                 crate::fabric::BoundaryError::malformed(format!("simulation storage hold denied: {error:?}"))
             })?;
         }
+        debug_assert!(!operation_id.is_empty());
+        debug_assert!(self.next_submission_ordinal > ordinal);
         Ok(blake3_ref(format!("{operation_id}:{SUBMISSION_ACK_MATERIAL}").as_bytes()))
     }
 
@@ -226,6 +234,8 @@ impl DeterministicPortRouter {
             output_ref: &output_ref,
             fault: None,
         })?;
+        debug_assert!(!operation_id.is_empty());
+        debug_assert!(!output_ref.is_empty());
         Ok(output_ref)
     }
 
@@ -252,6 +262,8 @@ impl DeterministicPortRouter {
             output_ref: &output_ref,
             fault: None,
         })?;
+        debug_assert!(!transmission_id.is_empty());
+        debug_assert!(!output_ref.is_empty());
         Ok(output_ref)
     }
 
@@ -276,6 +288,8 @@ impl DeterministicPortRouter {
             output_ref: &recovery_ref,
             fault: Some(fault.kind),
         })?;
+        debug_assert!(!recovery_ref.is_empty());
+        debug_assert!(!fault.fault_id.is_empty());
         Ok(ReferenceCrashRecovery {
             fault_id: fault.fault_id.clone(),
             lost_operations,

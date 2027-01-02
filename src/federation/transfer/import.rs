@@ -93,6 +93,8 @@ fn verified_artifact(
     if crate::codec::canonical_hash(&artifact)? != input.head_ref {
         return Err(invalid("federation import identity differs from receiver plan"));
     }
+    debug_assert_eq!(manifest.total_len, selected.bytes);
+    debug_assert!(manifest.total_len <= input.bounds.fetch_bytes);
     Ok(artifact)
 }
 
@@ -151,6 +153,8 @@ pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::failures::
     persist(ports.durable, input.head_ref, PhaseTag("complete"), &receipt).map_err(|error| {
         invalid(&format!("federation import committed but completion persistence is uncertain: {error}"))
     })?;
+    debug_assert_eq!(session.generation, input.generation);
+    debug_assert!(!receipt_ref.is_empty());
     Ok(Outcome {
         session,
         receipt_ref,
@@ -175,6 +179,8 @@ fn run_gates(
         crate::codec::validate_content_ref(&observation.evidence_ref)?;
         refs.push(observation.evidence_ref);
     }
+    debug_assert_eq!(refs.len(), GATES.len());
+    debug_assert!(!subject.head_ref.is_empty());
     Ok(molten_core::federation::ImportPrerequisites {
         schema_ref: refs[0].clone(),
         policy_ref: refs[1].clone(),

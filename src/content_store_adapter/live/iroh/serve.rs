@@ -188,6 +188,10 @@ impl DurableBlobProtocolHandler {
                 return;
             }
         };
+        debug_assert!(encoded.len() >= 8);
+        debug_assert!(
+            self.path_policy != BulkStreamPathPolicy::DirectOnly || self.has_admitted_direct_path(&connection)
+        );
         self.stream_encoded_response(&mut send, &encoded).await;
     }
 
@@ -218,6 +222,8 @@ impl DurableBlobProtocolHandler {
         {
             *slot ^= 0xFF;
         }
+        debug_assert_eq!(outboard.root.as_bytes(), get_request.hash.as_bytes());
+        debug_assert!(encoded.len() >= 8);
         Ok(encoded)
     }
 

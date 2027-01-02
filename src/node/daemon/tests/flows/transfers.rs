@@ -49,10 +49,8 @@ struct ServedCase<'a> {
 }
 
 fn assert_served_case(case: ServedCase<'_>) {
-    assert_eq!(
-        (case.listener.service.decision.as_str(), case.listener.service.processed_request_refs.len()),
-        ("pass", 1)
-    );
+    assert_eq!(case.listener.service.decision, "pass");
+    assert_eq!(case.listener.service.processed_request_refs.len(), 1);
     assert_eq!(case.listener.transport_receipt_refs.len(), 1);
     assert!(case.listener.observed_events > 0);
     let read =
@@ -107,6 +105,8 @@ pub(in super::super) fn init_send_case() -> (std::path::PathBuf, crate::credenti
         .expect("identity"),
     )
     .expect("parse identity");
+    debug_assert_eq!(identity.node_id, "node:live-send");
+    debug_assert!(!identity.identity_ref.is_empty());
     (root, identity)
 }
 
@@ -114,14 +114,10 @@ pub(in super::super) fn send_material(
     root: &std::path::Path,
     ticket: &super::super::super::access::entitlements::ControlLiveTicket,
 ) -> SendMaterial {
-    let policy_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("live-send"))
-            .expect("policy ref"),
-    ];
-    let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel("live-send"))
-            .expect("resource ref"),
-    ];
+    let lr = super::super::super::store::storage::local_ref;
+    let lbl = crate::codec::FieldLabel("live-send");
+    let policy_refs = vec![lr("node-control-policy", lbl).expect("policy ref")];
+    let resource_refs = vec![lr("node-control-resource", lbl).expect("resource ref")];
     let loopback_endpoint =
         super::super::super::listen::listening::loopback_sender_endpoint_id(root).expect("loopback sender endpoint");
     let admission = super::super::super::access::peering::admit_control_live_peer(
@@ -158,6 +154,8 @@ pub(in super::super) fn send_material(
         evidence_refs: &[],
     })
     .expect("status request");
+    debug_assert!(!peer_bootstrap_refs.is_empty());
+    debug_assert!(!authority_refs.is_empty());
     SendMaterial {
         policy_refs,
         resource_refs,
@@ -250,6 +248,8 @@ async fn bind_test_receiver(
         super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
     );
     let receiver_topic = receiver_gossip.subscribe(topic_id, Vec::new()).await.expect("receiver subscribe");
+    debug_assert!(!live_ticket.ticket_ref.is_empty());
+    debug_assert!(!live_ticket.address_refs.is_empty());
     BoundTestReceiver {
         receiver_addr,
         live_ticket,

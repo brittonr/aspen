@@ -37,6 +37,8 @@ pub(in super::super) fn parse_delivery_log_entry(value: &Value<IoValue>) -> Resu
         }
         validate_replay_idempotency_receipt(&receipt)?;
     }
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(!envelope.operation_ref.is_empty());
     Ok(Delivery {
         envelope,
         receipt_value,

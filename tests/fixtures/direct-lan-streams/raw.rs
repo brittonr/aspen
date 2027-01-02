@@ -36,6 +36,8 @@ pub(crate) fn operation_digest_for_bounds(
         molten::codec::u64_value(request.generation),
         molten::codec::string(contract_ref),
     ]);
+    debug_assert!(contract.is_record());
+    debug_assert!(operation.is_record());
     Ok(*blake3::hash(&molten::codec::canonical_bytes(&operation)?).as_bytes())
 }
 

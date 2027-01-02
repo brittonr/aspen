@@ -65,6 +65,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
                 }
             }
         }
+        debug_assert_eq!(state.actor_key_ref, key);
+        debug_assert_eq!(materialized.value_ref, *durable_state_ref);
         Ok(())
     }
 

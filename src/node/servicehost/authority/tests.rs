@@ -52,6 +52,8 @@ fn fixture() -> Fixture {
         policy: r#"{"backends":{},"contracts":{"node-service-host":{"abilities":["install"],"description":"operator policy","id":"node-service-host","resource_prefixes":["molten://node-service-host/"]}},"schema_version":"ucan-nickel-contracts.policy.v1"}"#.into(),
         not_before: 100, expires: 200, revoked: Vec::new(),
     };
+    debug_assert!(!bundle.is_empty());
+    debug_assert!(trust.not_before < trust.expires);
     Fixture {
         temporary,
         root,

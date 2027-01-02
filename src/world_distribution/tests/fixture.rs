@@ -82,6 +82,8 @@ pub(super) fn memory_archive() -> (MemoryArchive, crate::world_commit::Canonical
     };
     let commit = crate::world_commit::canonical_revision(&core, &revision_bounds()).expect("canonical commit");
     store.commits.insert(commit.commit_ref.as_str().to_string(), commit.bytes.clone());
+    assert!(!store.roots.is_empty());
+    assert!(store.commits.contains_key(commit.commit_ref.as_str()));
     (store, commit)
 }
 

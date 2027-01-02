@@ -52,9 +52,12 @@ where
         roots: roots.into_values().collect(),
         bounds: bounds.clone(),
     };
-    molten_core::world_distribution::project_replica_dag(&input).map_err(|issues| {
+    let projection = molten_core::world_distribution::project_replica_dag(&input).map_err(|issues| {
         crate::failures::Failure::invalid_harness(format!("world distribution projection denied: {issues:?}"))
-    })
+    })?;
+    debug_assert!(!input.commits.is_empty());
+    debug_assert!(input.commits.len().saturating_add(input.roots.len()) <= bounds.max_closure_objects);
+    Ok(projection)
 }
 
 fn collect_commit_roots<S: WorldImmutableObjectPort>(
@@ -91,5 +94,7 @@ fn collect_commit_roots<S: WorldImmutableObjectPort>(
             ));
         }
     }
+    debug_assert!(roots.contains_key(schema_root));
+    debug_assert_eq!(schema_root.kind(), molten_core::world_commit::RootKind::Schema);
     Ok(())
 }

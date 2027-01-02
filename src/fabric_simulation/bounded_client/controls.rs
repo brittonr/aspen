@@ -30,6 +30,8 @@ pub fn classify_semantic_control(history: &History, check: &Check) -> SemanticCo
     if !history.is_control_reached {
         return SemanticControlVerdict::NotReached;
     }
+    debug_assert_ne!(history.deployed_control, SemanticControl::Healthy);
+    debug_assert!(history.is_control_reached);
     match &check.verdict {
         Verdict::Fail { property, .. } if property == APPLY_ONCE_PROPERTY => SemanticControlVerdict::ReachedDetected {
             property: property.clone(),
@@ -87,6 +89,8 @@ pub fn guest_dependency_blockers(dependencies: &GuestDependencies) -> Vec<String
             blockers.push(format!("{name} identity unavailable"));
         }
     }
+    debug_assert!(blockers.len() <= MAX_DEPENDENCY_BLOCKERS);
+    debug_assert!(blockers.iter().all(|blocker| !blocker.is_empty()));
     blockers
 }
 

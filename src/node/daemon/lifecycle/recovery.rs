@@ -92,6 +92,8 @@ pub(in super::super) fn classify_unclean_run(
         super::super::ops::draining::remove_service_lock(root, lock_ref)?;
     }
     write_classified_restart_health(root, startup, &reference)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(evidence.is_recovered());
     Ok(reference)
 }
 
@@ -122,6 +124,8 @@ fn gather(root: &crate::node_state::DirectoryRoot) -> Evidence {
     let adapters = adapter_classes(root, evidence.startup.as_ref());
     evidence.adapters = adapters.as_ref().cloned().unwrap_or_default();
     evidence.note("adapter-crash-classes-known", adapters.and_then(|classes| adapter_check(&classes)));
+    debug_assert_eq!(evidence.checks.len(), 5);
+    debug_assert!(evidence.startup.is_some() || !evidence.diagnostics.is_empty());
     evidence
 }
 

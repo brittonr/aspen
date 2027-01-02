@@ -51,6 +51,8 @@ pub(super) fn seed(root: &std::path::Path) -> Seed {
     let requester = token("requester");
     let object = token("object");
     let remote = token("remote");
+    assert_ne!(requester, object);
+    assert_ne!(object, remote);
     let remote_refs = std::slice::from_ref(&remote);
     let admit = |kind, remotes| {
         admission(root, AdmissionSpec {

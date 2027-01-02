@@ -78,6 +78,8 @@ pub(in super::super) fn validate_redaction_evidence(
         )));
     }
     parse_redaction_gate(gate_value, report, &expected_policy_ref, report_value)?;
+    debug_assert_eq!(actual_policy_ref, expected_policy_ref);
+    debug_assert_eq!(actual_gate_ref, expected_gate_ref);
     Ok((actual_policy_ref, actual_gate_ref))
 }
 
@@ -112,6 +114,8 @@ pub(in super::super) fn parse_redaction_policy(value: &preserves::IOValue) -> cr
             "redaction policy forbidden marker set is not canonical",
         ));
     }
+    debug_assert_eq!(mode, "deny-sensitive-markers");
+    debug_assert_eq!(actual.len(), FORBIDDEN_REDACTION_MARKERS.len());
     Ok(())
 }
 
@@ -139,41 +143,26 @@ fn parse_redaction_gate(
             "unsupported redaction gate decision {decision}"
         )));
     }
-    let actual_policy_ref = super::super::model::fields::required_record_hash(
-        &gate[2],
-        "policy-ref",
-        crate::codec::FieldLabel("redaction policy ref"),
-    )?;
+    let req_hash = super::super::model::fields::required_record_hash;
+    let actual_policy_ref = req_hash(&gate[2], "policy-ref", crate::codec::FieldLabel("redaction policy ref"))?;
     if actual_policy_ref != policy_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate policy ref does not match policy evidence",
         ));
     }
-    let report_ref = super::super::model::fields::required_record_hash(
-        &gate[3],
-        "report-ref",
-        crate::codec::FieldLabel("redaction gate report ref"),
-    )?;
+    let report_ref = req_hash(&gate[3], "report-ref", crate::codec::FieldLabel("redaction gate report ref"))?;
     if report_ref != report.report_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate report ref does not match embedded report",
         ));
     }
-    let suite_ref = super::super::model::fields::required_record_hash(
-        &gate[4],
-        "suite-ref",
-        crate::codec::FieldLabel("redaction gate suite ref"),
-    )?;
+    let suite_ref = req_hash(&gate[4], "suite-ref", crate::codec::FieldLabel("redaction gate suite ref"))?;
     if suite_ref != report.suite_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate suite ref does not match embedded report",
         ));
     }
-    let scan_root_ref = super::super::model::fields::required_record_hash(
-        &gate[5],
-        "scan-root-ref",
-        crate::codec::FieldLabel("redaction gate scan root ref"),
-    )?;
+    let scan_root_ref = req_hash(&gate[5], "scan-root-ref", crate::codec::FieldLabel("redaction gate scan root ref"))?;
     let actual_scan_root_ref = crate::codec::canonical_hash(report_value)?;
     if scan_root_ref != actual_scan_root_ref {
         return Err(crate::failures::Failure::invalid_harness(
@@ -181,13 +170,19 @@ fn parse_redaction_gate(
         ));
     }
     let checks = crate::codec::parse_pass_checks(&gate[6], "checks", crate::codec::FieldLabel("redaction gate"))?;
-    require_redaction_check(&checks, "redaction-policy")?;
-    require_redaction_check(&checks, "canonical-report-scan")?;
-    require_redaction_check(&checks, "no-secret-markers")?;
-    require_redaction_check(&checks, "no-confidential-markers")?;
-    require_redaction_check(&checks, "no-credential-markers")?;
-    require_redaction_check(&checks, "no-private-markers")?;
-    require_redaction_check(&checks, "no-unvalidated-encrypted-refs")?;
+    for check in [
+        "redaction-policy",
+        "canonical-report-scan",
+        "no-secret-markers",
+        "no-confidential-markers",
+        "no-credential-markers",
+        "no-private-markers",
+        "no-unvalidated-encrypted-refs",
+    ] {
+        require_redaction_check(&checks, check)?;
+    }
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(scan_root_ref, actual_scan_root_ref);
     Ok(())
 }
 
@@ -227,5 +222,7 @@ fn first_sensitive_marker(value: &preserves::IOValue) -> Option<String> {
             }
         }
     }
+    debug_assert!(stack.is_empty());
+    debug_assert!(!FORBIDDEN_REDACTION_MARKERS.is_empty());
     None
 }

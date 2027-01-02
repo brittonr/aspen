@@ -52,6 +52,8 @@ pub(super) fn startup(
     port_binding_refs: Vec<String>,
 ) -> ReplicaStartPlan {
     let timer_ref = state.active_election_timer_ref.clone();
+    debug_assert!(!timer_ref.is_empty());
+    debug_assert!(!group.service_id.is_empty());
     ReplicaStartPlan {
         state,
         service_id: group.service_id.clone(),

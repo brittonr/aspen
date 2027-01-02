@@ -86,6 +86,8 @@ fn validate_observation_predicates(
             )));
         }
     }
+    debug_assert!(runtime_predicates.len() <= observation.events.len());
+    debug_assert!(!observation.events.is_empty());
     Ok(())
 }
 
@@ -114,6 +116,8 @@ fn expected_runtime_predicates(
         | crate::testbed::nucleus::CoreStep::Clock { .. }
         | crate::testbed::nucleus::CoreStep::Random { .. } => {}
     }
+    debug_assert!(expected.len() <= 2);
+    debug_assert!(decision.is_allowed() || !expected.is_empty());
     expected
 }
 
@@ -176,5 +180,7 @@ fn parse_runtime_predicate_receipt(value: &preserves::IOValue) -> crate::failure
         return Err(crate::failures::Failure::invalid_harness("runtime predicate receipt missing checks"));
     }
     super::super::model::fields::sequence_strings(&receipt[7], "runtime predicate diagnostics")?;
+    debug_assert!(!state_refs.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(predicate)
 }

@@ -29,6 +29,8 @@ pub fn pin_manifest_with_root(
         pinned: true,
         receipt_value: Some(&receipt_value),
     })?;
+    debug_assert_eq!(chunk_refs.len(), manifest.chunks.len());
+    debug_assert!(!manifest_ref.is_empty());
     Ok(crate::blocks::ChunkPin {
         kind: "manifest".to_string(),
         reference: manifest_ref.to_string(),
@@ -66,6 +68,8 @@ pub fn unpin_manifest_with_root(
         pinned: false,
         receipt_value: Some(&receipt_value),
     })?;
+    debug_assert!(!manifest_ref.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(crate::blocks::ChunkPin {
         kind: "manifest".to_string(),
         reference: manifest_ref.to_string(),
@@ -115,6 +119,8 @@ pub fn pin_chunk_with_root(
         pinned: true,
         receipt_value: Some(&receipt_value),
     })?;
+    debug_assert!(!chunk_ref.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(crate::blocks::ChunkPin {
         kind: "chunk".to_string(),
         reference: chunk_ref.to_string(),
@@ -152,6 +158,8 @@ pub fn unpin_chunk_with_root(
         pinned: false,
         receipt_value: Some(&receipt_value),
     })?;
+    debug_assert!(!chunk_ref.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(crate::blocks::ChunkPin {
         kind: "chunk".to_string(),
         reference: chunk_ref.to_string(),

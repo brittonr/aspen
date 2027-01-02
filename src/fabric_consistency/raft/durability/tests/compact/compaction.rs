@@ -61,6 +61,8 @@ pub(in super::super) fn persist_durable_effects(port: &mut RedbReplicaPort, tran
         port.persist_hard_state(next.current_term, next.voted_for.as_deref(), HardStateRecovery::NotRequired)
             .expect("cleared marker");
     }
+    debug_assert!(!transition.next.node_id.is_empty());
+    debug_assert!(!transition.effects.is_empty() || !is_guarded);
 }
 
 pub(in super::super) struct DurableLeader {
@@ -99,6 +101,7 @@ impl DurableLeader {
             envelope: super::super::tests::sent_envelope_to(&vote, super::super::tests::NODE_A),
         });
         assert_eq!(durable.leader.role, ReplicaRole::Leader);
+        debug_assert!(durable.leader.current_term >= 1);
         durable
     }
 
@@ -131,6 +134,8 @@ impl DurableLeader {
         self.step(ReplicaEvent::Message {
             envelope: super::super::tests::sent_envelope_to(&replicated, super::super::tests::NODE_A),
         });
+        debug_assert!(!label.is_empty());
+        debug_assert_eq!(self.leader.role, ReplicaRole::Leader);
         is_snapshot_due(&self.leader).then(|| ReplicaEvent::CreateSnapshot {
             application_state_ref: super::super::tests::test_ref(&format!(
                 "compaction-application-{}",

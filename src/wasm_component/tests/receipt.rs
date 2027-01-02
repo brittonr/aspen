@@ -4,6 +4,8 @@ const OVER_BOUND_RECEIPT_REF_COUNT: usize = 129;
 
 fn input(fixture: &super::support::Fixture, stage: Stage, decision: Decision) -> Input {
     let denial_class = (decision == Decision::Deny).then(|| DenialClass::ComponentAdmissionDenial.as_str().to_string());
+    debug_assert!(!fixture.bundle.bundle_ref.is_empty());
+    debug_assert_eq!(denial_class.is_some(), decision == Decision::Deny);
     Input {
         stage,
         decision,

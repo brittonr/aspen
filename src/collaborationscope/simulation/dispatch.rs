@@ -57,6 +57,8 @@ pub(super) fn deliver(
         crate::codec::string(receipt),
     ]));
     *scheduler = plan.transition.next;
+    debug_assert!(node < nodes.len());
+    debug_assert!(!events.is_empty());
     Ok(())
 }
 fn ready(
@@ -83,6 +85,8 @@ fn ready(
     if eligible.is_empty() {
         return Err(denied(Denial::Partition));
     }
+    debug_assert!(!eligible.is_empty());
+    debug_assert!(scheduler.virtual_tick >= 5);
     Ok(eligible)
 }
 fn candidate(
@@ -104,6 +108,8 @@ fn candidate(
         .ok_or_else(|| denied(Denial::Domain))?
         .parse::<usize>()
         .map_err(|_| denied(Denial::Domain))?;
+    debug_assert!(node < 3);
+    debug_assert!(!command.request_ref.is_empty());
     Ok(crate::fabric_simulation::InstalledEligibleChoice {
         choice: choice.clone(),
         workload_sequence: (sequence * 3 + node) as u64,
@@ -139,5 +145,7 @@ fn verify_domain(state: &State, before: &str, epoch: u64, sequence: usize) -> cr
     if state.scopes.values().any(|scope| scope.members.len() > MAX_MEMBERS) {
         return Err(denied(Denial::Bound));
     }
+    debug_assert_eq!(state.scopes[&fixtures::space_ref()].membership_epoch, expected);
+    debug_assert!(state.bindings.len() <= MAX_BINDINGS);
     Ok(())
 }

@@ -1,5 +1,17 @@
 use super::*;
 
+fn fail(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
+}
+
+fn all_clean() -> CleanupChecks {
+    CleanupChecks {
+        is_listener_exited: true,
+        is_client_exited: true,
+        has_no_orphans: true,
+    }
+}
+
 pub(super) fn run_prepared_distinct_process(
     input: &DistinctProcessRunInput,
 ) -> crate::failures::Result<DistinctProcessRun> {
@@ -7,7 +19,6 @@ pub(super) fn run_prepared_distinct_process(
     write_input(&input.run_directory, &input.request_ref, &input.payload)?;
     let listener_invocation_ref = invocation_ref(LISTENER_ROLE);
     let client_invocation_ref = invocation_ref(CLIENT_ROLE);
-
     let mut listener = ReapingChild::spawn(
         &input.process_binary,
         "fabric-transport-listener-child",
@@ -19,7 +30,6 @@ pub(super) fn run_prepared_distinct_process(
     wait_for_handoff(&mut listener, &input.run_directory.join(HANDOFF_FILE), timeout)?;
     let handoff = read_endpoint_handoff(&input.run_directory.join(HANDOFF_FILE))?;
     validate_fixture_endpoint(&handoff)?;
-
     let mut client = ReapingChild::spawn(
         &input.process_binary,
         "fabric-transport-client-child",
@@ -29,27 +39,17 @@ pub(super) fn run_prepared_distinct_process(
     let is_child_handles_distinct = listener.id() != client.id();
     let client_start = start_artifact(EndpointParticipantRole::Client, &client_invocation_ref)?;
     write_preserves(&input.run_directory.join(CLIENT_START_FILE), &client_start.value)?;
-
     let client_status = client.wait_bounded(timeout, CLIENT_ROLE)?;
     if !client_status.success() {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "distinct-process client child exited with {client_status}"
-        )));
+        return Err(fail(format!("distinct-process client child exited with {client_status}")));
     }
     let listener_status = listener.wait_bounded(timeout, LISTENER_ROLE)?;
     if !listener_status.success() {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "distinct-process listener child exited with {listener_status}"
-        )));
+        return Err(fail(format!("distinct-process listener child exited with {listener_status}")));
     }
-
     let listener_terminal = read_participant(&input.run_directory.join(LISTENER_TERMINAL_FILE))?;
     let client_terminal = read_participant(&input.run_directory.join(CLIENT_TERMINAL_FILE))?;
-    let cleanup = cleanup_artifact(&listener_terminal, &client_terminal, CleanupChecks {
-        is_listener_exited: true,
-        is_client_exited: true,
-        has_no_orphans: true,
-    })?;
+    let cleanup = cleanup_artifact(&listener_terminal, &client_terminal, all_clean())?;
     write_preserves(&input.run_directory.join(CLEANUP_FILE), &cleanup.value)?;
     let run_artifacts = RunArtifacts {
         listener_start: &listener_start,
@@ -66,6 +66,8 @@ pub(super) fn run_prepared_distinct_process(
     write_index(&input.run_directory)?;
     let verification = verify_distinct_process_run_directory_inner(&input.run_directory, false)?;
     write_preserves(&input.run_directory.join(VERIFICATION_FILE), &verification.value)?;
+    debug_assert!(!parent_ref.is_empty());
+    debug_assert!(!verification.verification_ref.is_empty());
     Ok(DistinctProcessRun {
         decision: verification.decision,
         parent_ref,
@@ -113,6 +115,7 @@ pub fn run_distinct_process_listener_child(run_directory: &std::path::Path) -> c
             )
             .await?;
         let endpoint_cleanup = listener.drain_and_close(ListenerDrainReason::OperatorRequest).await?;
+        debug_assert!(!endpoint_cleanup.cleanup_evidence_ref.is_empty());
         let participant = participant_artifact(ParticipantInput {
             role: EndpointParticipantRole::Listener,
             invocation_ref: &invocation_ref(LISTENER_ROLE),
@@ -125,6 +128,7 @@ pub fn run_distinct_process_listener_child(run_directory: &std::path::Path) -> c
                 &read_endpoint_handoff(&run_directory.join(HANDOFF_FILE))?.value,
             )?,
         })?;
+        debug_assert!(!participant.artifact_ref.is_empty());
         write_preserves(&run_directory.join(LISTENER_TERMINAL_FILE), &participant.value)
     })
 }
@@ -165,6 +169,8 @@ pub fn run_distinct_process_client_child(run_directory: &std::path::Path) -> cra
             protocol: &fixture_protocol(),
             handoff_ref: &handoff.handoff_ref,
         })?;
+        debug_assert!(!participant.artifact_ref.is_empty());
+        debug_assert!(!handoff.handoff_ref.is_empty());
         write_preserves(&run_directory.join(CLIENT_TERMINAL_FILE), &participant.value)
     })
 }
@@ -186,11 +192,7 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     let listener_terminal = read_participant(&run_directory.join(LISTENER_TERMINAL_FILE))?;
     let client_terminal = read_participant(&run_directory.join(CLIENT_TERMINAL_FILE))?;
     let actual_cleanup = read_cleanup(&run_directory.join(CLEANUP_FILE))?;
-    let expected_cleanup = cleanup_artifact(&listener_terminal, &client_terminal, CleanupChecks {
-        is_listener_exited: true,
-        is_client_exited: true,
-        has_no_orphans: true,
-    })?;
+    let expected_cleanup = cleanup_artifact(&listener_terminal, &client_terminal, all_clean())?;
     if actual_cleanup.value != expected_cleanup.value {
         diagnostics.push("cleanup-artifact-mismatch".to_string());
     }
@@ -218,6 +220,7 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     diagnostics.sort();
     diagnostics.dedup();
     let index_ref = text_ref(HashDomain(RUN_INDEX_DOMAIN), &index_text);
+    let decision_for = |d: &[String]| if d.is_empty() { PASS_DECISION } else { DENY_DECISION };
     let initial_value = verification_value(VerificationValueInput {
         decision: decision_for(&diagnostics),
         index_ref: &index_ref,
@@ -237,6 +240,8 @@ pub(super) fn verify_distinct_process_run_directory_inner(
         diagnostics: &diagnostics,
     });
     let verification_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!parent_ref.is_empty());
+    debug_assert!(!verification_ref.is_empty());
     Ok(DistinctProcessVerification {
         decision,
         parent_ref,
@@ -246,33 +251,23 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     })
 }
 
-fn decision_for(diagnostics: &[String]) -> &'static str {
-    if diagnostics.is_empty() {
-        PASS_DECISION
-    } else {
-        DENY_DECISION
-    }
-}
-
 pub(super) fn validate_run_input(input: &DistinctProcessRunInput) -> crate::failures::Result<()> {
     if input.child_timeout_ms == 0 || input.child_timeout_ms > MAX_DISTINCT_PROCESS_TIMEOUT_MS {
-        return Err(crate::failures::Failure::invalid_harness(format!(
+        return Err(fail(format!(
             "distinct-process child timeout must be between 1 and {MAX_DISTINCT_PROCESS_TIMEOUT_MS} milliseconds"
         )));
     }
     if input.run_directory.as_os_str().is_empty() || input.process_binary.as_os_str().is_empty() {
-        return Err(crate::failures::Failure::invalid_harness(
-            "distinct-process run requires explicit run directory and process binary",
-        ));
+        return Err(fail("distinct-process run requires explicit run directory and process binary"));
     }
     crate::codec::validate_content_ref(&input.request_ref)?;
-    let payload_bytes = u64::try_from(input.payload.len())
-        .map_err(|_| crate::failures::Failure::invalid_harness("distinct-process payload length exceeds u64"))?;
+    let payload_bytes =
+        u64::try_from(input.payload.len()).map_err(|_| fail("distinct-process payload length exceeds u64"))?;
     if input.payload.is_empty() || payload_bytes > FRAME_LIMIT {
-        return Err(crate::failures::Failure::invalid_harness(
-            "distinct-process payload must be nonempty and within the frame bound",
-        ));
+        return Err(fail("distinct-process payload must be nonempty and within the frame bound"));
     }
+    debug_assert!(input.child_timeout_ms > 0);
+    debug_assert!(payload_bytes <= FRAME_LIMIT);
     Ok(())
 }
 
@@ -291,10 +286,10 @@ pub(super) fn read_input(run_directory: &std::path::Path) -> crate::failures::Re
         std::fs::read_to_string(run_directory.join(REQUEST_INPUT_FILE)).map_err(crate::failures::Failure::from)?;
     crate::codec::validate_content_ref(&request_ref)?;
     let payload = std::fs::read(run_directory.join(PAYLOAD_INPUT_FILE)).map_err(crate::failures::Failure::from)?;
-    let payload_bytes = u64::try_from(payload.len())
-        .map_err(|_| crate::failures::Failure::invalid_harness("distinct-process payload length exceeds u64"))?;
+    let payload_bytes =
+        u64::try_from(payload.len()).map_err(|_| fail("distinct-process payload length exceeds u64"))?;
     if payload.is_empty() || payload_bytes > FRAME_LIMIT {
-        return Err(crate::failures::Failure::invalid_harness("distinct-process payload input is empty or over-bound"));
+        return Err(fail("distinct-process payload input is empty or over-bound"));
     }
     Ok((request_ref, payload))
 }

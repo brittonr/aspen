@@ -80,6 +80,8 @@ fn saturation_time_profile() -> Result<molten_core::fabric_time::AdmittedTimePro
         evidence_mode: molten_core::fabric_time::TimeEvidenceMode::Aggregate,
         non_claims: molten_core::fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
     };
+    debug_assert!(!descriptor.profile_ref.is_empty());
+    debug_assert!(!descriptor.non_claims.is_empty());
     crate::fabric_time::admit_profile(&descriptor).map(|admitted| admitted.profile)
 }
 
@@ -170,6 +172,8 @@ pub fn run_saturation_scenario(
         facts.sibling_progressed = sibling_step < heavy_step;
         facts.saturating_work_bounded = is_within_budget;
     }
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(sibling_completed_at.is_none_or(|step| step < SATURATION_SLICE_LIMIT));
     Ok(facts)
 }
 

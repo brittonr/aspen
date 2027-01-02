@@ -59,6 +59,8 @@ impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: sup
             Decision::Admitted(composite) => Some(composite.quorums),
             Decision::BaseOnly | Decision::FallbackToBase(_) | Decision::Denied(_) => None,
         };
+        debug_assert!(!self.node_id.is_empty());
+        debug_assert!(!self.descriptor.non_claims.is_empty());
         Ok(FastPathReadback {
             node_id: self.node_id.clone(),
             is_active: node.is_some(),
@@ -119,6 +121,8 @@ impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: sup
                     .map_err(|_| crate::failures::Failure::invalid_harness("fast-path fan-out exceeds its bound"))?,
             },
         };
+        debug_assert!(window.last_tick >= window.first_tick);
+        debug_assert!(window.attempts >= window.fast_commits);
         self.ledger
             .append(molten_fastpath_core::acceleration::ledger::EvidencePayload::AggregateHealth(window))
     }

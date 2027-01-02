@@ -108,17 +108,16 @@ impl AspenGossipDriver {
             },
             max_message_size: MAX_FEDERATED_FRAME_BYTES.saturating_add(1_024),
         };
+        debug_assert!(config.max_message_size >= MAX_FEDERATED_FRAME_BYTES);
         let mut topic_state = iroh_gossip::proto::topic::State::new(me, None, config);
         let step_topic: TopicStepFn = Box::new(move |input, now| topic_state.handle(input, now.into()).collect());
-        Self {
-            me,
-            step_topic,
-            stats: PeerDataSuppressionStats {
-                suppressed_inbound_peer_data_events: 0,
-                outbound_messages_emitted: 0,
-                local_peer_data_bytes_configured: 0,
-            },
-        }
+        let stats = PeerDataSuppressionStats {
+            suppressed_inbound_peer_data_events: 0,
+            outbound_messages_emitted: 0,
+            local_peer_data_bytes_configured: 0,
+        };
+        debug_assert_eq!(stats.local_peer_data_bytes_configured, 0);
+        Self { me, step_topic, stats }
     }
 
     pub const fn me(&self) -> GossipPeerKey {

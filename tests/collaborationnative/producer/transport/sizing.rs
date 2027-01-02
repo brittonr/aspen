@@ -19,69 +19,66 @@ pub fn uncommitted_frame_budget() -> super::super::Result<u64> {
 }
 
 fn election_controls(reference: &str) -> [molten::fabric_consistency::raft::Message; 2] {
-    let maximum = u64::MAX;
     [
         molten::fabric_consistency::raft::Message::RequestVote {
-            term: maximum,
+            term: u64::MAX,
             candidate_id: reference.to_owned(),
-            last_log_index: maximum,
-            last_log_term: maximum,
-            config_epoch: maximum,
-            fencing_epoch: maximum,
+            last_log_index: u64::MAX,
+            last_log_term: u64::MAX,
+            config_epoch: u64::MAX,
+            fencing_epoch: u64::MAX,
         },
         molten::fabric_consistency::raft::Message::VoteResponse {
-            term: maximum,
+            term: u64::MAX,
             voter_id: reference.to_owned(),
             granted: true,
-            config_epoch: maximum,
-            fencing_epoch: maximum,
+            config_epoch: u64::MAX,
+            fencing_epoch: u64::MAX,
         },
     ]
 }
 
 fn read_controls(reference: &str) -> [molten::fabric_consistency::raft::Message; 2] {
-    let maximum = u64::MAX;
     [
         molten::fabric_consistency::raft::Message::ReadProbe {
-            term: maximum,
+            term: u64::MAX,
             leader_id: reference.to_owned(),
             request_ref: reference.to_owned(),
-            required_index: maximum,
-            config_epoch: maximum,
-            fencing_epoch: maximum,
+            required_index: u64::MAX,
+            config_epoch: u64::MAX,
+            fencing_epoch: u64::MAX,
         },
         molten::fabric_consistency::raft::Message::ReadAcknowledgement {
-            term: maximum,
+            term: u64::MAX,
             follower_id: reference.to_owned(),
             request_ref: reference.to_owned(),
-            config_epoch: maximum,
-            fencing_epoch: maximum,
+            config_epoch: u64::MAX,
+            fencing_epoch: u64::MAX,
         },
     ]
 }
 
 fn append_controls(reference: &str) -> [molten::fabric_consistency::raft::Message; 2] {
-    let maximum = u64::MAX;
     [
         molten::fabric_consistency::raft::Message::AppendEntries {
-            term: maximum,
+            term: u64::MAX,
             leader_id: reference.to_owned(),
-            prev_log_index: maximum.saturating_sub(1),
-            prev_log_term: maximum,
+            prev_log_index: u64::MAX.saturating_sub(1),
+            prev_log_term: u64::MAX,
             entries: Vec::new(),
-            leader_commit: maximum,
-            config_epoch: maximum,
-            fencing_epoch: maximum,
+            leader_commit: u64::MAX,
+            config_epoch: u64::MAX,
+            fencing_epoch: u64::MAX,
         },
         molten::fabric_consistency::raft::Message::AppendResponse {
-            term: maximum,
+            term: u64::MAX,
             follower_id: reference.to_owned(),
             success: true,
-            request_prev_log_index: maximum,
-            match_index: maximum,
-            conflict_index: maximum,
-            config_epoch: maximum,
-            fencing_epoch: maximum,
+            request_prev_log_index: u64::MAX,
+            match_index: u64::MAX,
+            conflict_index: u64::MAX,
+            config_epoch: u64::MAX,
+            fencing_epoch: u64::MAX,
         },
     ]
 }

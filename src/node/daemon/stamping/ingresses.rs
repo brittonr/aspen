@@ -72,6 +72,8 @@ pub(in super::super) fn ingress_receipt_value(
     input: &IngressReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.phase.is_empty());
+    debug_assert!(!input.envelope.envelope_ref.is_empty());
     Ok(crate::codec::record("node-control-ingress-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -100,6 +102,8 @@ fn ingress_check_sequence(input: &IngressReceiptValueInput<'_>) -> preserves::IO
     let has_authority = !input.envelope.authority_refs.is_empty() && !input.envelope.request.authority_refs.is_empty();
     let has_policy = !input.envelope.policy_refs.is_empty() && !input.envelope.request.policy_refs.is_empty();
     let has_resource = !input.envelope.resource_refs.is_empty() && !input.envelope.request.resource_refs.is_empty();
+    debug_assert!(!input.envelope.envelope_ref.is_empty());
+    debug_assert!(!input.decision.is_empty());
     crate::codec::sequence(vec![
         super::super::stamping::stamps::receipt_check_value(
             "peer-bootstrap-bound",
@@ -187,5 +191,7 @@ fn control_ingress_envelope_for_transport(
     })?;
     let value =
         super::super::stamping::ingresses::ingress_envelope_value(input, &request, &operation.operation_ref, binding)?;
+    debug_assert!(!operation.operation_ref.is_empty());
+    debug_assert!(!request.request_ref.is_empty());
     super::super::checks::delivery::parse_control_ingress_envelope(&value)
 }

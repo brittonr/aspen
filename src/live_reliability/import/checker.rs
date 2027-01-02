@@ -1,5 +1,8 @@
 //! Effect shell for the immutable semantic-history-contract executable.
 
+#[path = "checker/canonical.rs"]
+mod canonical;
+
 #[cfg(target_os = "linux")]
 #[path = "checker/image.rs"]
 mod image;
@@ -63,7 +66,6 @@ pub fn run_pair(
     files: &Files<'_>,
 ) -> Result<(CheckedReport, Option<CheckedReport>), String> {
     use cap_fs_ext::DirExt as _;
-
     let Some(reference) = reference else {
         return Ok((run(primary, files)?, None));
     };
@@ -73,16 +75,21 @@ pub fn run_pair(
     if primary.checker_ref == reference.checker_ref || primary.executable_blake3 == reference.executable_blake3 {
         return Err("reference-checker-not-independent".into());
     }
-    // Reserve the second work directory before either execution can overwrite a report.
-    let leaf = "reference-checker";
-    files.root.create_dir(leaf).map_err(|error| format!("reference-checker-directory:{error}"))?;
-    let directory =
-        files.root.open_dir_nofollow(leaf).map_err(|error| format!("reference-checker-directory:{error}"))?;
+    files
+        .root
+        .create_dir("reference-checker")
+        .map_err(|error| format!("reference-checker-directory:{error}"))?;
+    let dir = files
+        .root
+        .open_dir_nofollow("reference-checker")
+        .map_err(|e| format!("reference-checker-directory:{e}"))?;
     let primary = run(primary, files)?;
     let reference = run(reference, &Files {
-        root: &directory,
+        root: &dir,
         history: files.history,
     })?;
+    debug_assert_ne!(primary.checker_ref, reference.checker_ref);
+    debug_assert_ne!(primary.executable_blake3, reference.executable_blake3);
     Ok((primary, Some(reference)))
 }
 
@@ -98,7 +105,6 @@ pub fn run(checker: &Admitted, files: &Files<'_>) -> Result<CheckedReport, Strin
     if bytes.len() > checker.max_bytes {
         return Err("history-bound".into());
     }
-    // Caller supplies a dedicated admitted directory; no ambient path reconstruction.
     files.root.write("history.json", bytes).map_err(|e| e.to_string())?;
     if let Err(e) = files.root.remove_file("report.json")
         && e.kind() != std::io::ErrorKind::NotFound
@@ -126,6 +132,8 @@ pub fn run(checker: &Admitted, files: &Files<'_>) -> Result<CheckedReport, Strin
         return Err("report-bound".into());
     }
     let report = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    debug_assert!(bytes.len() <= checker.max_bytes);
+    debug_assert!(checker.is_admissible());
     Ok(CheckedReport {
         history_ref: crate::live_reliability::evidence::document_ref(files.history)?,
         report_ref: crate::live_reliability::evidence::document_ref(&report)?,
@@ -150,31 +158,35 @@ struct CommandTarget<'a> {
 #[cfg(target_os = "linux")]
 fn execute(target: CommandTarget<'_>, timeout_ms: u64) -> Result<(), String> {
     let mut child = std::process::Command::new(target.binary)
-        .arg(target.action)
-        .arg(format!("{}/history.json", target.directory))
-        .arg(format!("{}/report.json", target.directory))
+        .args([
+            target.action,
+            &format!("{}/history.json", target.directory),
+            &format!("{}/report.json", target.directory),
+        ])
         .env_clear()
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    let timeout = std::time::Duration::from_millis(timeout_ms);
-    let mut deadline = match crate::fabric_time::SupervisionDeadline::after(timeout) {
-        Ok(deadline) => deadline,
-        Err(e) => return Err(terminate(&mut child, e)),
-    };
+    let mut deadline =
+        match crate::fabric_time::SupervisionDeadline::after(std::time::Duration::from_millis(timeout_ms)) {
+            Ok(deadline) => deadline,
+            Err(e) => return Err(terminate(&mut child, e)),
+        };
     loop {
         match child.try_wait() {
-            Ok(Some(status)) if status.success() => return Ok(()),
+            Ok(Some(status)) if status.success() => {
+                debug_assert!(timeout_ms > 0);
+                debug_assert!(!target.action.is_empty());
+                return Ok(());
+            }
             Ok(Some(_)) => return Err(format!("checker-{}-failed", target.action)),
             Err(e) => return Err(terminate(&mut child, e)),
             Ok(None) => {}
         }
-        match deadline.is_expired() {
-            Ok(true) => return Err(terminate(&mut child, "checker-time-bound")),
-            Ok(false) => {}
-            Err(e) => return Err(terminate(&mut child, e)),
+        if deadline.is_expired().map_err(|e| terminate(&mut child, e))? {
+            return Err(terminate(&mut child, "checker-time-bound"));
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -213,74 +225,7 @@ pub fn canonical_value(value: &serde_json::Value) -> Result<preserves::IOValue, 
 /// [`canonical_value`] of a document of at most `budget` JSON values.
 pub fn canonical_value_within(value: &serde_json::Value, budget: u64) -> Result<preserves::IOValue, String> {
     let mut remaining = budget;
-    project(value, 0, &mut remaining)
-}
-
-#[octet::sealed_enum]
-enum ProjectStep<'a> {
-    Visit(&'a serde_json::Value, usize),
-    Array(usize),
-    Entry(&'a str),
-    Map(usize),
-}
-
-fn project(root: &serde_json::Value, depth: usize, remaining: &mut u64) -> Result<preserves::IOValue, String> {
-    let mut work = Vec::with_capacity(16);
-    work.push(ProjectStep::Visit(root, depth));
-    let mut out = Vec::with_capacity(16);
-    while let Some(step) = work.pop() {
-        match step {
-            ProjectStep::Visit(value, depth) => project_visit(value, depth, remaining, &mut work, &mut out)?,
-            ProjectStep::Array(count) => {
-                let items = out.split_off(out.len().saturating_sub(count));
-                out.push(crate::codec::sequence(items));
-            }
-            ProjectStep::Entry(key) => match out.pop() {
-                Some(item) => out.push(crate::codec::record("entry", vec![crate::codec::string(key), item])),
-                None => break,
-            },
-            ProjectStep::Map(count) => {
-                let fields = out.split_off(out.len().saturating_sub(count));
-                out.push(crate::codec::record("map", fields));
-            }
-        }
-    }
-    out.pop().ok_or_else(|| "canonical-value-bound".to_owned())
-}
-
-fn project_visit<'a>(
-    value: &'a serde_json::Value,
-    depth: usize,
-    remaining: &mut u64,
-    work: &mut Vec<ProjectStep<'a>>,
-    out: &mut Vec<preserves::IOValue>,
-) -> Result<(), String> {
-    if depth > 32 || *remaining == 0 {
-        return Err("canonical-value-bound".into());
-    }
-    *remaining = (*remaining).saturating_sub(1);
-    match value {
-        serde_json::Value::Null => out.push(crate::codec::record("null", vec![])),
-        serde_json::Value::Bool(v) => out.push(crate::codec::bool_value(crate::codec::BooleanAtom::from(*v))),
-        serde_json::Value::Number(v) => {
-            out.push(crate::codec::record("integer", vec![crate::codec::string(v.to_string())]));
-        }
-        serde_json::Value::String(v) if v.len() <= 1_048_576 => out.push(crate::codec::string(v)),
-        serde_json::Value::String(_) => return Err("canonical-string-bound".into()),
-        serde_json::Value::Array(values) => {
-            work.push(ProjectStep::Array(values.len()));
-            work.extend(values.iter().rev().map(|v| ProjectStep::Visit(v, depth.saturating_add(1))));
-        }
-        serde_json::Value::Object(values) => {
-            let ordered: std::collections::BTreeMap<_, _> = values.iter().collect();
-            work.push(ProjectStep::Map(ordered.len()));
-            for (k, v) in ordered.into_iter().rev() {
-                work.push(ProjectStep::Entry(k.as_str()));
-                work.push(ProjectStep::Visit(v, depth.saturating_add(1)));
-            }
-        }
-    }
-    Ok(())
+    canonical::project(value, 0, &mut remaining)
 }
 
 /// Producer-owned identity protocol, distinct from Molten canonical receipt references.

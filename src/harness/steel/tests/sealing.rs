@@ -31,14 +31,16 @@ fn rising_tide_fixture_payload() -> molten_preserves_core::model::PackedValue {
         molten_preserves_core::model::PackedValue::symbol("repo"),
         molten_preserves_core::model::PackedValue::string("Aspen"),
     );
-    meta.insert(
+    let prev_host = meta.insert(
         molten_preserves_core::model::PackedValue::symbol("host"),
         molten_preserves_core::model::PackedValue::string("aspen1"),
     );
-    meta.insert(
+    let prev_arch = meta.insert(
         molten_preserves_core::model::PackedValue::symbol("arch"),
         molten_preserves_core::model::PackedValue::string("x86_64-linux"),
     );
+    debug_assert!(prev_host.is_none());
+    debug_assert!(prev_arch.is_none());
     molten_preserves_core::model::PackedValue::symbol_record("kamacite-rising-tide-fixture", vec![
         molten_preserves_core::model::PackedValue::Dictionary(meta),
         molten_preserves_core::model::PackedValue::from(1_700_000_000_u64),

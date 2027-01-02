@@ -67,7 +67,10 @@ pub(super) fn readiness(
     if expected.len() != observations.len() || !expected.keys().eq(endpoints.iter()) {
         return Err(super::Issue::Readiness);
     }
-    let observed = observations.into_iter().map(|observation| (observation.endpoint, observation.verified)).collect();
+    let observed: ObservedMap =
+        observations.into_iter().map(|observation| (observation.endpoint, observation.verified)).collect();
+    debug_assert_eq!(expected.len(), endpoints.len());
+    debug_assert_eq!(observed.len(), expected.len());
     Ok((expected, observed))
 }
 
@@ -173,6 +176,8 @@ fn final_read(
         .zip(ready["controller_time_ns"].as_u64())
         .and_then(|(completed, ready)| completed.checked_sub(ready))
         .ok_or(super::Issue::FinalRead)?;
+    debug_assert!(ready_event < invoke_index);
+    debug_assert!(stable_membership_event < invoke_index);
     Ok(crate::live_reliability::evidence::FinalRead {
         endpoint: operation.endpoint.clone(),
         attempt_id: attempt_id.to_owned(),

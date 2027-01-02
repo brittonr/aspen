@@ -138,6 +138,8 @@ fn write_config_lint_root(dir: &std::path::Path, drift: bool) -> CliResult<()> {
             "[[package]]\nname = \"basalt\"\nsource = \"git+https://github.com/OnixResearch/basalt.git#{cargo_revision}\"\n"
         ),
     )?;
+    debug_assert!(dir.join("flake.nix").is_file());
+    debug_assert!(dir.join("Cargo.lock").is_file());
     Ok(())
 }
 

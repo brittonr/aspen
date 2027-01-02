@@ -290,5 +290,7 @@ pub(super) fn setup_retention_cli_candidate(input: CandidateInput<'_>) -> CliRes
         kind: molten::custody::ADMISSION_KIND_REFERENCE_INDEX,
         label: "index",
     })?;
+    debug_assert!(!candidate.policy_ref.is_empty());
+    debug_assert!(!candidate.index_ref.is_empty());
     Ok(candidate)
 }

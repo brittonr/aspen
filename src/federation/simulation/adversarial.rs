@@ -48,7 +48,28 @@ pub fn planner_campaign(
         ..base.clone()
     };
     cases.push(planner_case(("restart-rate-recovery", Some("RateLimited")), &rate, record, now, true)?);
-    let mut bounds = template.bounds.clone();
+    push_resource_and_conflict_cases(&mut cases, &base, &observed, record, now)?;
+    cases.push(session_case(&base, record, now)?);
+    cases.push(resource_case(&base, record, now)?);
+    debug_assert!(!observed.entries.is_empty());
+    debug_assert_eq!(cases.len(), 10);
+    Ok(crate::codec::record("federation-planner-campaign-v1", vec![
+        crate::codec::string(template.manifest_ref),
+        crate::codec::sequence(cases),
+        crate::codec::string(
+            "planner/session evidence only; crypto and content faults require actual adapter evidence",
+        ),
+    ]))
+}
+
+fn push_resource_and_conflict_cases(
+    cases: &mut Vec<preserves::IOValue>,
+    base: &super::Replay<'_>,
+    observed: &molten_core::federation::InventoryObservation,
+    record: &super::super::envelope::network::VerifiedRecord,
+    now: u64,
+) -> crate::failures::Result<()> {
+    let mut bounds = base.bounds.clone();
     bounds.fetch_bytes = 0;
     let exhausted = super::Replay {
         bounds: &bounds,
@@ -63,15 +84,7 @@ pub fn planner_campaign(
         ..base.clone()
     };
     cases.push(planner_case(("conflict-preserved", None), &conflicting, record, now, true)?);
-    cases.push(session_case(&base, record, now)?);
-    cases.push(resource_case(&base, record, now)?);
-    Ok(crate::codec::record("federation-planner-campaign-v1", vec![
-        crate::codec::string(template.manifest_ref),
-        crate::codec::sequence(cases),
-        crate::codec::string(
-            "planner/session evidence only; crypto and content faults require actual adapter evidence",
-        ),
-    ]))
+    Ok(())
 }
 
 fn planner_case(
@@ -105,6 +118,8 @@ fn planner_case(
         },
         super::Input::Resume,
     ])?;
+    debug_assert_eq!(outcome.as_ref().err().map(String::as_str), expected);
+    debug_assert!(trace.is_record());
     Ok(crate::codec::record("federation-planner-case-v1", vec![
         crate::codec::string(name),
         crate::codec::string(expected.unwrap_or("allowed")),
@@ -161,6 +176,8 @@ fn session_case(
         step(begin, template.generation, late),
         step(unadmitted, template.generation, now),
     ])?;
+    debug_assert_eq!(state.session.as_ref(), Some(&original));
+    debug_assert!(trace.is_record());
     Ok(crate::codec::record("federation-session-recovery-case-v1", vec![
         crate::codec::string("restart-resume-stale-generation-deadline-unadmitted-commit"),
         trace,
@@ -198,6 +215,8 @@ fn resource_case(
         now,
         true,
     )?;
+    debug_assert!(first.is_record());
+    debug_assert!(blocked.is_record());
     Ok(crate::codec::record("federation-resource-recovery-case-v1", vec![
         first,
         blocked,

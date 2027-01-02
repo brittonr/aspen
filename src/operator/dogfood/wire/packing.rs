@@ -58,6 +58,8 @@ pub(in super::super) fn install_stage_artifacts(
         installer_ref: dogfood_ref("job-stage-installer")?,
         capability_refs: capability_refs.to_vec(),
     })?;
+    debug_assert!(!base.artifact_ref.is_empty());
+    debug_assert!(!map_stage.artifact_ref.is_empty());
     Ok(StageArtifacts {
         base_ref: base.artifact_ref,
         source_ref: source_stage.artifact_ref,
@@ -99,6 +101,8 @@ pub(in super::super) fn job_graph_value(stages: &StageArtifacts, policy_refs: &[
         partitioning: "single",
         materialization: "stream",
     })?;
+    debug_assert!(!stages.source_ref.is_empty());
+    debug_assert!(!stages.map_ref.is_empty());
     crate::workload::job_dag_value(crate::workload::DagValueInput {
         nodes: vec![source_node, map_node],
         edges: vec![edge],
@@ -161,6 +165,8 @@ pub(in super::super) fn admit_job_stack(input: JobAdmissionInput<'_>) -> Result<
         &admission_request,
         &fixture_gate,
     )?;
+    debug_assert!(!authority_ref.is_empty());
+    debug_assert!(!admission.plan.stage_order.is_empty());
     Ok(JobAdmissionParts {
         authority_ref,
         receipt_ref: crate::codec::canonical_hash(&admission.receipt_value)?,
@@ -196,6 +202,8 @@ pub(in super::super) fn execute_job_stack(input: JobExecutionInput<'_>) -> Resul
     if let Some(run) = execution.run.as_ref() {
         output_refs.extend(run.output_refs.iter().cloned());
     }
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!execution.receipt_ref.is_empty());
     Ok(JobExecutionParts {
         request_ref,
         receipt_ref: execution.receipt_ref,

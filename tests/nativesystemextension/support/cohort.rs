@@ -125,6 +125,8 @@ impl FabricEffectPort for EffectPort {
             .checked_add(1)
             .ok_or_else(|| BoundaryError::malformed("fixture effect count overflow"))?;
         let output_ref = molten::codec::content_ref_from_bytes(EFFECT_OUTPUT_BYTES);
+        debug_assert!(self.routed > 0);
+        debug_assert!(!output_ref.is_empty());
         Ok(PortEffectOutput {
             output_schema_ref: effect_output_schema(),
             output_ref: output_ref.clone(),
@@ -187,6 +189,8 @@ impl Cohort {
             instance_id,
             admitted: &admitted,
         });
+        debug_assert!(!executable_bytes.is_empty());
+        debug_assert!(!admitted.manifest_ref().is_empty());
         Ok(Self {
             native_profile,
             executable,
@@ -244,6 +248,8 @@ impl Cohort {
 pub fn ingress(generation: u64, manifest_ref: &str) -> TestResult<GuestIngressEnvelope> {
     let payload = REQUEST_PAYLOAD.to_vec();
     let accounted_bytes = u64::try_from(payload.len()).or_fail("fixture ingress length")?;
+    debug_assert!(!payload.is_empty());
+    debug_assert!(!manifest_ref.is_empty());
     Ok(GuestIngressEnvelope {
         schema: NATIVE_INGRESS_SCHEMA.to_string(),
         request_ref: HASH_A.to_string(),

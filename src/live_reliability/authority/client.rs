@@ -76,6 +76,8 @@ pub fn verify_invocation<T: serde::Serialize>(
     {
         return Err(super::denied("client invocation grant, nonce, or exact request mismatch"));
     }
+    debug_assert_ne!(authorization.nonce, [0; 32]);
+    debug_assert!(!authorization.request_digest.is_empty());
     super::canonical::verify(
         super::canonical::VerificationTarget {
             purpose: INVOCATION_PURPOSE,

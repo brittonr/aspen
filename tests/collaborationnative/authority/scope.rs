@@ -26,6 +26,8 @@ impl super::Issuer {
         for token in input.revoked_tokens {
             basalt::ucan::CompactToken::new(token).map_err(|error| format!("{error:?}"))?;
         }
+        debug_assert!(!input.policies.is_empty());
+        debug_assert!(input.policies.len() <= 6);
         Ok(molten::codec::record("collaboration-operator-trust-v1", vec![
             molten::codec::string(self.issuer_did()?),
             molten::codec::string(super::hex(&self.issuer_key)),
@@ -93,6 +95,8 @@ impl super::Issuer {
             basalt::ucan::HolderInvocationLimits::try_new(512, 4_096, 256).map_err(|error| format!("{error:?}"))?;
         let signature = basalt::ucan::sign_holder_invocation(&invocation, &self.holder, limits, holder_limits)
             .map_err(|error| format!("{error:?}"))?;
+        debug_assert!(!token.as_str().is_empty());
+        debug_assert_eq!(signature.as_bytes().len(), 64);
         Ok(Credential {
             token: token.as_str().to_owned(),
             nonce,

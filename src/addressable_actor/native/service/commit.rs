@@ -87,6 +87,8 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         if input.actor_key_ref != key {
             return Err(super::super::invalid("counter payload targets wrong key"));
         }
+        debug_assert_eq!(input.actor_key_ref, key);
+        debug_assert_eq!(token.item_ref, claim.delivery_item_ref);
         Ok(())
     }
 
@@ -139,6 +141,8 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         if !is_delivery_match || !is_semantic_match {
             return Err(super::super::invalid("counter semantic completion lacks exact durable native proof"));
         }
+        debug_assert_eq!(proof.event_ref(), semantic_event_ref);
+        debug_assert_eq!(proof.commit_ref(), semantic_commit_ref);
         Ok(proof)
     }
 }

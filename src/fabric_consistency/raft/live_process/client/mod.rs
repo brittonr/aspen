@@ -69,6 +69,8 @@ fn run(
     if result.is_err() {
         retain(directory, &format!("{}-{}-execution-error", input.control.as_str(), input.steps.len()))?;
     }
+    debug_assert!(!executable.binary_ref.is_empty());
+    debug_assert!(!input.participants.is_empty());
     result
 }
 
@@ -148,6 +150,8 @@ fn persist_check(
         crate::fabric_simulation::bounded_client::Verdict::Invalid { reason } => ("invalid", reason.as_str(), ""),
         crate::fabric_simulation::bounded_client::Verdict::Unsupported => ("unsupported", "", ""),
     };
+    debug_assert!(!verdict.is_empty());
+    debug_assert!(!history.input_ref.is_empty());
     write_value(
         &directory.join("client-oracle.preserves"),
         &crate::codec::record("molten-client-native-check-v1", vec![
@@ -205,5 +209,7 @@ fn retain(directory: &std::path::Path, label: &str) -> crate::failures::Result<(
             std::fs::copy(entry.path(), output.join(entry.file_name())).map_err(crate::failures::Failure::from)?;
         }
     }
+    debug_assert!(output.is_dir());
+    debug_assert!(!label.is_empty());
     Ok(())
 }

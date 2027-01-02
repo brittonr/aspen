@@ -107,6 +107,8 @@ pub fn operator_step_value(input: &OperatorStepInput<'_>) -> Result<IoValue> {
     ensure_count_at_most(input.diagnostics.len(), CountCap(MAX_OPERATOR_DIAGNOSTICS), "operator step diagnostics")?;
     let has_receipt = input.receipt_ref.is_some();
     let mandatory_status = if input.mandatory { "pass" } else { "diagnostic" };
+    debug_assert!(!input.name.is_empty());
+    debug_assert!(input.artifact_refs.len() <= MAX_OPERATOR_REFS);
     Ok(crate::codec::record("operator-step-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_STEP_SCHEMA),
         crate::codec::record("name", vec![crate::codec::string(input.name)]),
@@ -149,8 +151,11 @@ pub fn parse_operator_step(value: &IoValue) -> Result<OperatorStep> {
     validate_step_name(&name)?;
     validate_decision(&decision)?;
     validate_replay_status(&replay_status)?;
+    let step_ref = crate::codec::canonical_hash(value)?;
+    debug_assert!(!step_ref.is_empty());
+    debug_assert!(!name.is_empty());
     Ok(OperatorStep {
-        step_ref: crate::codec::canonical_hash(value)?,
+        step_ref,
         name,
         request_ref,
         receipt_ref,
@@ -171,6 +176,8 @@ pub fn operator_checkpoint_value(input: &OperatorCheckpointInput<'_>) -> Result<
     validate_optional_ref(input.receipt_ref, "operator checkpoint receipt ref")?;
     validate_optional_ref(input.result_ref, "operator checkpoint result ref")?;
     validate_ref(input.state_root_ref, Context("operator checkpoint state root ref"))?;
+    debug_assert!(input.workflow_id.starts_with("dogfood:"));
+    debug_assert!(!input.step_ref.is_empty());
     Ok(crate::codec::record("operator-checkpoint-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_CHECKPOINT_SCHEMA),
         crate::codec::record("workflow", vec![crate::codec::string(input.workflow_id)]),
@@ -205,8 +212,11 @@ pub fn parse_operator_checkpoint(value: &IoValue) -> Result<OperatorCheckpoint> 
     let receipt_ref = record_optional_ref(&fields[5], "receipt")?;
     let result_ref = record_optional_ref(&fields[6], "result")?;
     let state_root_ref = record_ref(&fields[7], "state-root")?;
+    let checkpoint_ref = crate::codec::canonical_hash(value)?;
+    debug_assert!(!checkpoint_ref.is_empty());
+    debug_assert!(workflow_id.starts_with("dogfood:"));
     Ok(OperatorCheckpoint {
-        checkpoint_ref: crate::codec::canonical_hash(value)?,
+        checkpoint_ref,
         workflow_id,
         sequence,
         step_ref,
@@ -230,6 +240,8 @@ pub fn operator_workflow_value(input: &OperatorWorkflowInput<'_>) -> Result<IoVa
     let has_hidden_bypass = steps
         .iter()
         .any(|step| step.mandatory && (step.request_ref.is_none() || step.receipt_ref.is_none()));
+    debug_assert_eq!(steps.len(), input.steps.len());
+    debug_assert!(input.steps.len() <= MAX_OPERATOR_STEPS);
     Ok(crate::codec::record("operator-workflow-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_WORKFLOW_SCHEMA),
         crate::codec::record("workflow-id", vec![crate::codec::string(input.workflow_id)]),
@@ -260,8 +272,11 @@ pub fn parse_operator_workflow(value: &IoValue) -> Result<OperatorWorkflow> {
     let step_values = record_iovalue_sequence(&fields[2], "steps")?;
     ensure_count_at_most(step_values.len(), CountCap(MAX_OPERATOR_STEPS), "operator workflow steps")?;
     let steps = step_values.iter().map(parse_operator_step).collect::<Result<Vec<_>>>()?;
+    let workflow_ref = crate::codec::canonical_hash(value)?;
+    debug_assert!(!workflow_ref.is_empty());
+    debug_assert_eq!(steps.len(), step_values.len());
     Ok(OperatorWorkflow {
-        workflow_ref: crate::codec::canonical_hash(value)?,
+        workflow_ref,
         workflow_id: record_string(&fields[1], "workflow-id")?,
         steps,
         policy_refs: record_ref_sequence(&fields[3], "policy")?,

@@ -88,6 +88,8 @@ pub fn execution_loopback(input: ExecutionLoopbackInput<'_>) -> super::super::Re
     if has_failed_check(&vetted.checks) {
         return deny_result(vetted, &[NO_STAGE_EXECUTION_ON_DENY]);
     }
+    debug_assert!(!has_failed_check(&vetted.checks));
+    debug_assert!(!dag.job_ref.is_empty());
     let run = super::super::run_job_dag(&dag, &super::super::JobRunOptions {
         registry_root: input.target_registry,
         storage_root: input.storage_root,
@@ -126,6 +128,8 @@ pub fn execution_loopback_with_node_state(
     if has_failed_check(&vetted.checks) {
         return deny_result(vetted, &[NO_STAGE_EXECUTION_ON_DENY]);
     }
+    debug_assert!(!has_failed_check(&vetted.checks));
+    debug_assert!(!dag.job_ref.is_empty());
     let options = super::super::runner::pipeline::CapabilityJobRunOptions {
         chunk_root: &chunk_root,
     };
@@ -157,6 +161,8 @@ fn deny_result(
         checks: &super::super::bridge::fields::checks_with_extra(&vetted.checks, extra_checks),
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!extra_checks.is_empty());
     Ok(JobExecutionLoopback {
         receipt_ref,
         request: vetted.request,
@@ -181,6 +187,8 @@ fn pass_result(vetted: Vetted, run: super::super::JobRun) -> super::super::Resul
         checks: &super::super::bridge::fields::checks_with_extra(&vetted.checks, &PASS_CHECKS),
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!run_receipt_ref.is_empty());
     Ok(JobExecutionLoopback {
         receipt_ref,
         request: vetted.request,

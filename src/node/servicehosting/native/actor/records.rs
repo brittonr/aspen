@@ -120,6 +120,8 @@ where
         if value.value_ref != reference {
             return Err(crate::node_service_hosting::invalid("native actor materialization returned another identity"));
         }
+        debug_assert_eq!(value.value_ref, reference);
+        debug_assert!(!reference.is_empty());
         Ok(value)
     }
 }

@@ -35,6 +35,7 @@ pub(crate) fn flow_parts(target: &FilePath, installed: &JobInstall, sync_ref: &s
     })
     .expect("worker execution request");
     let execution_request_ref = crate::codec::canonical_hash(&execution_request).expect("worker execution request ref");
+    debug_assert!(!execution_request_ref.is_empty());
     FlowParts {
         context_ref,
         resource_refs,
@@ -69,6 +70,8 @@ pub(crate) fn request_parts(installed: &JobInstall, sync_ref: &str, flow: &FlowP
         evidence_refs: &evidence_refs,
     })
     .expect("worker request");
+    debug_assert_eq!(evidence_refs.len(), 5);
+    debug_assert!(!sync_ref.is_empty());
     RequestParts {
         peer_bootstrap_ref,
         identity_ref,
@@ -103,6 +106,8 @@ pub(crate) fn worker_fixture(name: &str) -> WorkerFixture {
         evidence_refs,
         worker_request,
     } = request;
+    debug_assert!(!name.is_empty());
+    debug_assert!(!sync_ref.is_empty());
     WorkerFixture {
         root,
         source,
@@ -161,6 +166,8 @@ pub(crate) fn deliver_worker_request(
     };
     let delivery_log =
         crate::meshspace::delivery_log(std::slice::from_ref(&delivery), replayability).expect("worker delivery log");
+    debug_assert!(!target_peer.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     (delivery, delivery_log)
 }
 
@@ -201,5 +208,8 @@ pub(crate) fn local_schedule_receipt(
         checks: &[("worker-result-bound", "pass")],
     })
     .expect("schedule receipt value");
-    parse_job_worker_schedule_receipt_value(&schedule_value).expect("schedule receipt")
+    let receipt = parse_job_worker_schedule_receipt_value(&schedule_value).expect("schedule receipt");
+    debug_assert_eq!(receipt.decision, JOB_DECISION_PASS);
+    debug_assert!(!refs.is_empty());
+    receipt
 }

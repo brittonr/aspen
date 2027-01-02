@@ -38,6 +38,8 @@ fn frame(message: Message) -> Frame {
 fn messages() -> Vec<Message> {
     let first = super::operation("session-a", 1);
     let second = super::operation("session-b", 2);
+    debug_assert_ne!(first.session_ref, second.session_ref);
+    debug_assert!(second.session_sequence > first.session_sequence);
     vec![
         Message::Accept {
             operation: Box::new(first.clone()),

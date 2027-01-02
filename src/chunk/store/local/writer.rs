@@ -57,6 +57,8 @@ fn ensure_part(
         }
         verified
     })?;
+    debug_assert!(!chunk_ref.is_empty());
+    debug_assert!(chunk.len() <= chunk_size_bytes);
     Ok((chunk_ref, member == crate::local_store::ContentMember::Existing))
 }
 
@@ -124,6 +126,8 @@ pub(super) fn write_put_parts(
             "chunk store chunk values",
         )?;
     }
+    debug_assert_eq!(values.len(), refs.len());
+    debug_assert_eq!(dedup_refs.len(), dedup_hits);
     Ok(Written {
         values,
         refs,
@@ -155,6 +159,8 @@ fn note_reuse(
                 refs.len() as u64,
             )])],
         });
+    debug_assert!(!refs.is_empty());
+    debug_assert!(!manifest_ref.is_empty());
     crate::blocks::tree::registry::receipt(root, &dedup_receipt)
 }
 
@@ -216,6 +222,8 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<cr
         });
     crate::blocks::tree::registry::update::index_put(input.root, &manifest_value, &refs, &receipt_value)?;
     note_reuse(input.root, &manifest_ref, &dedup_refs)?;
+    debug_assert!(!manifest_ref.is_empty());
+    debug_assert_eq!(values.len(), refs.len());
     Ok(crate::blocks::ChunkPut {
         manifest_ref,
         object_kind: input.object_kind.to_string(),

@@ -89,6 +89,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
             .delivery
             .queue_state_ref(&self.configuration.queue_id)?
             .ok_or_else(|| super::invalid("completed counter delivery queue disappeared"))?;
+        debug_assert_eq!(proof.content_ref(), payload.value_ref);
+        debug_assert!(!delivery_state_ref.is_empty());
         CounterResult::from_evidence(key, input, completed.result, Evidence {
             proof: &proof,
             actor,
@@ -123,6 +125,8 @@ fn verify_completion_binding(
     if !is_fields_match || !has_proof {
         return Err(super::invalid("retained actor completion differs from original native proof"));
     }
+    debug_assert_eq!(delivery_item_ref, payload_ref);
+    debug_assert_eq!(semantic_event_ref, proof.event_ref());
     Ok(())
 }
 
@@ -165,6 +169,8 @@ pub(crate) fn completed_evidence<C: crate::fabric_time::TimerClockAdapter>(
     }) {
         return Ok(None);
     }
+    debug_assert_eq!(completion.acknowledgement.queue_id, original.queue_id);
+    debug_assert!(terminal.is_some());
     Ok(Some(completion))
 }
 
@@ -200,6 +206,9 @@ impl CounterResult {
             )),
             crate::codec::string(&evidence.completion.receipt_ref),
         ]);
+        let receipt_ref = crate::codec::canonical_hash(&value)?;
+        debug_assert!(!receipt_ref.is_empty());
+        debug_assert!(!key.is_empty());
         Ok(Some(CounterResult {
             actor_key_ref: key,
             request_id: input.request_id.clone(),
@@ -213,7 +222,7 @@ impl CounterResult {
                 &evidence.completion.acknowledgement,
             ),
             actor_completion_receipt_ref: evidence.completion.receipt_ref.clone(),
-            receipt_ref: crate::codec::canonical_hash(&value)?,
+            receipt_ref,
             canonical_value: value,
         }))
     }

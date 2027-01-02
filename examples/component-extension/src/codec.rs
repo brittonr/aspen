@@ -23,6 +23,8 @@ fn length(bytes: &[u8], position: &mut usize) -> Result<usize, alloc::string::St
             if byte == 0 {
                 return Err(fail());
             }
+            debug_assert!(value >= 128);
+            debug_assert!(*position <= bytes.len());
             return Ok(value);
         }
     }
@@ -56,6 +58,8 @@ pub(super) fn skip(bytes: &[u8], position: &mut usize, depth: usize) -> Result<(
             _ => return Err(fail()),
         }
         if nesting == depth {
+            debug_assert!(*position <= bytes.len());
+            debug_assert_eq!(nesting, depth);
             return Ok(());
         }
     }
@@ -101,6 +105,8 @@ pub fn record<'a, const N: usize>(bytes: &'a [u8], label: &str) -> Result<[&'a [
     if bytes.get(position) != Some(&0x84) || position + 1 != bytes.len() {
         return Err(fail());
     }
+    debug_assert_eq!(bytes[position], 0x84);
+    debug_assert_eq!(position.saturating_add(1), bytes.len());
     Ok(fields)
 }
 
@@ -127,6 +133,8 @@ pub(super) fn admitted_value(
         return Err(fail());
     }
     *position += 2;
+    debug_assert!(*position <= bytes.len());
+    debug_assert!(bytes.len() <= MAX_BYTES);
     Ok(Some(content))
 }
 
@@ -194,5 +202,7 @@ pub fn outcome(output: Option<&[u8]>, state: Option<&[u8]>, checkpoint: Option<&
     write_optional(&mut bytes, checkpoint);
     write_atom(&mut bytes, 0xb1, b"healthy");
     bytes.push(0x84);
+    debug_assert_eq!(bytes.first(), Some(&0xb4));
+    debug_assert_eq!(bytes.last(), Some(&0x84));
     bytes
 }

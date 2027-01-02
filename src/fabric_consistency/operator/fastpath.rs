@@ -95,6 +95,8 @@ pub fn fast_path_status(
     production_admission_ref: &str,
 ) -> crate::failures::Result<FastPathStatus> {
     validate_snapshot(snapshot, production_admission_ref)?;
+    debug_assert!(!snapshot.node_id.is_empty());
+    debug_assert!(!production_admission_ref.is_empty());
     Ok(FastPathStatus {
         node_id: snapshot.node_id.clone(),
         selection: snapshot.selection,

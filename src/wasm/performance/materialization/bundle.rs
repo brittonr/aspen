@@ -59,7 +59,10 @@ pub fn bundle_ref(bundle: &Bundle) -> String {
             .into_iter()
             .map(|value| format!("build-input-ref:{value}")),
     );
-    super::super::model::content_ref(lines.join("\n").as_bytes())
+    let digest = super::super::model::content_ref(lines.join("\n").as_bytes());
+    debug_assert!(lines.len() >= 12);
+    debug_assert!(!digest.is_empty());
+    digest
 }
 
 pub fn verify(
@@ -106,6 +109,8 @@ pub fn verify(
     if !blockers.is_empty() {
         return Err(super::super::model::Denial::from_blockers(blockers));
     }
+    debug_assert!(blockers.is_empty());
+    debug_assert_eq!(measured_artifact_ref, bundle.artifact_ref);
     Ok(super::super::model::MaterializedArtifact {
         kind: bundle.kind,
         consumer: bundle.consumer,
@@ -254,6 +259,8 @@ pub fn admit_precompiled_component(
         blockers.push("precompiled component evidence differs from the exact Mantle and Valence links".to_string());
     }
     if blockers.is_empty() {
+        debug_assert_eq!(manifest.output_ref, materialized.artifact_ref);
+        debug_assert_eq!(manifest.target, expectation.target);
         Ok(AdmittedPrecompiledComponent {
             output_ref: materialized.artifact_ref.clone(),
             runtime_configuration_ref: materialized.runtime_configuration_ref.clone(),

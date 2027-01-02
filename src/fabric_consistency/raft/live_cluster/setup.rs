@@ -137,7 +137,7 @@ async fn build_node_with_root(
     });
     let identity = super::plan::runtime_identity(group, &state, fabric_binding_refs.clone());
     let mut plan = super::plan::startup(group, state, fabric_binding_refs);
-    let (transport, session_ref) = transport_for(node_id, endpoints, protocol_ref, start.explicit)?;
+    let (transport, session_ref) = clock::transport_for(node_id, endpoints, protocol_ref, start.explicit)?;
     let mut durability =
         durability_for_root(node_id, (durable_log_ref, snapshot_store_ref), durability_root, start.log_records)?;
     let recovery_ref = if startup_mode == NodeStartupMode::Recover {
@@ -160,6 +160,8 @@ async fn build_node_with_root(
     };
     let ports = assemble_scoped_concrete_replica(identity, adapters)?;
     let service = ScopedLiveReplica::start(plan, ports, inbox).await?;
+    debug_assert!(!session_ref.is_empty());
+    debug_assert_eq!(service.state().node_id, node_id);
     Ok(Node {
         service,
         listener: Some(listener),
@@ -168,36 +170,6 @@ async fn build_node_with_root(
         _workspace: start.workspace,
         _control_receiver: control_receiver,
     })
-}
-
-fn transport_for(
-    node_id: &str,
-    endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
-    protocol_ref: String,
-    explicit: Option<&ExplicitNodeTransport>,
-) -> crate::failures::Result<(ReplicaTransportPort, String)> {
-    // Each node dials as its own admitted peer (the deterministic test peer, or the explicit cohort
-    // member's own dialing key), so listeners bind its envelopes to `node_id`.
-    let client_input = |endpoint: &crate::fabric_transport::Endpoint| match explicit {
-        Some(explicit) => crate::fabric_transport::cross_process::tests::client_input_with(
-            endpoint.clone(),
-            explicit.capability.clone(),
-            explicit.bind_addr,
-        ),
-        None => crate::fabric_transport::cross_process::tests::client_input_for(endpoint.clone(), node_id),
-    };
-    let peers = endpoints
-        .iter()
-        .filter(|(peer_id, _endpoint)| peer_id.as_str() != node_id)
-        .map(|(peer_id, endpoint)| (peer_id.clone(), client_input(endpoint)))
-        .collect::<std::collections::BTreeMap<_, _>>();
-    let session_ref = peers
-        .values()
-        .next()
-        .map(|input| input.session_ref.clone())
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("live test node has no peers"))?;
-    let send_timeout = explicit.map_or_else(timeout, |explicit| explicit.send_timeout);
-    Ok((ReplicaTransportPort::new(protocol_ref, peers, send_timeout)?, session_ref))
 }
 
 fn durability_for_root(
@@ -251,6 +223,8 @@ fn application_for(
     if is_fastpath {
         command_schema_refs.insert(crate::fabric_consistency::fastpath::shell::marker_schema_ref()?);
     }
+    debug_assert!(!command_schema_refs.is_empty());
+    debug_assert!(!group.binding_ref.is_empty());
     AdmittedReplicaPort::new(
         ServiceReplicaConfig {
             group_binding_ref: group.binding_ref.clone(),

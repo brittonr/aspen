@@ -51,6 +51,8 @@ impl<'a> Context<'a> {
                 state_schema(source, "molten.fixture.native.state.v2")?,
             )
         };
+        debug_assert!(!grant_ref.is_empty());
+        debug_assert!(!evidence_ref.is_empty());
         Ok(Self {
             source,
             profiles,
@@ -147,6 +149,8 @@ fn build_selected(
     let cache_namespace = format!("callback-values/{member}");
     let execution = execution::build(context, &admitted, &executable, &cache_namespace)?;
     let (durability_profile, namespace) = durability::build(context, &member)?;
+    debug_assert!(!executable.manifest_ref.is_empty());
+    debug_assert!(!member.is_empty());
     Ok(molten::node_service_host::codec::ExtensionInput {
         manifest,
         tier,

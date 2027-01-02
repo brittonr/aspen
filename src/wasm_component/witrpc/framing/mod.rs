@@ -112,6 +112,8 @@ pub fn measure_dual_identity(
         ));
     }
     let wit_wire_digest_ref = molten_preserves_core::identity::ContentRef::of_bytes(wit_wire_bytes).into_string();
+    debug_assert!(wit_len_bytes <= max_payload_bytes);
+    debug_assert!(preserves_len_bytes <= max_payload_bytes);
     Ok(molten_wasm_policy_core::witrpc::model::DualPayloadIdentity {
         wit_wire_digest_ref,
         preserves_ref,

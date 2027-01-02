@@ -43,6 +43,8 @@ fn digest(byte: char) -> String {
 
 fn manifest() -> TestResult<Manifest> {
     let content_ref = molten::codec::content_ref_from_bytes(PAYLOAD);
+    debug_assert!(!content_ref.is_empty());
+    debug_assert!(DESIRED_REPLICAS > 0);
     Ok(Manifest {
         service_id: "content-replication-multiprocess".to_string(),
         generation: GENERATION,
@@ -153,10 +155,14 @@ fn action(manifest: &Manifest, corrupt_target: bool) -> TestResult<Action> {
         observed_tick: 1,
     })
     .or_fail("multiprocess plan")?;
-    plan.actions
+    let selected = plan
+        .actions
         .into_iter()
         .find(|action| matches!(action.kind, ActionKind::Transfer | ActionKind::Repair))
-        .or_fail("multiprocess action")
+        .or_fail("multiprocess action")?;
+    debug_assert!(!selected.content_ref.is_empty());
+    debug_assert!(matches!(selected.kind, ActionKind::Transfer | ActionKind::Repair));
+    Ok(selected)
 }
 
 fn run_action(label: &str, manifest: &Manifest, action: &Action) -> TestResult<TransferEnvelope> {

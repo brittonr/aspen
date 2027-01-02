@@ -165,11 +165,14 @@ impl CheckpointFixture {
         refs.extend(self.verify_predicate_refs.clone());
         refs.sort();
         refs.dedup();
+        debug_assert!(!refs.is_empty());
+        debug_assert!(refs.contains(&self.anchor_ref));
         refs
     }
 }
 
 fn checkpoint_fixture(name: &str) -> CheckpointFixture {
+    debug_assert!(!name.is_empty());
     let root = temp_dir(name);
     let chain = ChainScope::new("evidence-ledger", name, "epoch-1");
     let genesis_value = chain_link_value(&ChainLinkInput::genesis(
@@ -189,6 +192,7 @@ fn checkpoint_fixture(name: &str) -> CheckpointFixture {
         ref_for("append-input"),
     ));
     let second = parse_chain_link(&second_value).expect("parse checkpoint second");
+    debug_assert_ne!(genesis.link_ref, second.link_ref);
     let second_append = append_chain_link(&root, &second_value).expect("append checkpoint second");
     let policy_ref = ref_for("checkpoint-policy");
     let anchor =
@@ -261,6 +265,8 @@ fn signed_receipt_refs(
     .expect("sign verify receipt");
     let signed_verify_ref =
         crate::journal::import_artifact(root, &signed_verify).expect("import signed verify").artifact_ref;
+    debug_assert!(!signed_append_ref.is_empty());
+    debug_assert_ne!(signed_append_ref, signed_verify_ref);
     (signed_append_ref, signed_verify_ref)
 }
 

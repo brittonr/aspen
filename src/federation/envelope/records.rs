@@ -4,7 +4,7 @@ pub fn inventory_payload(
     if inventory.entries.len() > molten_core::federation::MAX_FEDERATION_ENTRIES {
         return Err(invalid("inventory entry bound exceeded"));
     }
-    Ok(crate::codec::record("federation-inventory-v1", vec![
+    let value = crate::codec::record("federation-inventory-v1", vec![
         crate::codec::string(&inventory.peer_ref),
         crate::codec::string(&inventory.signer_ref),
         crate::codec::u64_value(inventory.generation),
@@ -25,7 +25,10 @@ pub fn inventory_payload(
                 })
                 .collect(),
         ),
-    ]))
+    ]);
+    debug_assert!(inventory.entries.len() <= molten_core::federation::MAX_FEDERATION_ENTRIES);
+    debug_assert!(value.is_record());
+    Ok(value)
 }
 
 // r[impl molten.federated_pull_runtime.receiver_pull]
@@ -68,6 +71,8 @@ pub fn verified_inventory(
             })
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
+    debug_assert_eq!(signer_ref, record.record().signature.metadata.signer_public_ref);
+    debug_assert!(entries.len() <= bounds.inventory_entries);
     Ok(molten_core::federation::InventoryObservation {
         peer_ref,
         signer_ref,
@@ -122,6 +127,8 @@ pub fn verified_delegate(record: &super::network::VerifiedRecord) -> crate::fail
         policy_ref: text(&fields[3])?,
     };
     validate_delegate(&payload)?;
+    debug_assert_eq!(record.record().purpose, molten_core::federation::RecordPurpose::Delegate);
+    debug_assert!(!payload.capability.is_empty());
     Ok(DelegateHint {
         payload,
         signer_ref: record.record().signature.metadata.signer_public_ref.clone(),

@@ -22,6 +22,8 @@ pub(super) fn build(source: &super::Source) -> super::Result<Profiles> {
         &execution.profile_ref,
         "declaration-not-current-operator-authorization",
     ])?;
+    debug_assert_eq!(native.execution_profile_ref, execution.profile_ref);
+    debug_assert!(!grant_ref.is_empty());
     Ok(Profiles {
         execution,
         native,
@@ -74,6 +76,8 @@ fn execution_profile(source: &super::Source) -> super::Result<molten::fabric_exe
     };
     let admitted = molten::fabric_execution::admit_profile(&execution)?;
     super::retain(&source.root, &admitted.value)?;
+    debug_assert!(admitted.value.is_record());
+    debug_assert!(!execution.profile_ref.is_empty());
     Ok(execution)
 }
 
@@ -97,6 +101,8 @@ fn native_profile(
         "128",
         "16",
     ])?;
+    debug_assert!(!transport_ref.is_empty());
+    debug_assert!(!native_ref.is_empty());
     Ok(molten::system_extension::GuestDaemonProfile {
         schema: molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA.into(),
         profile_id: "collaboration-native-host".into(),
@@ -229,24 +235,35 @@ pub(super) fn descriptors(
     commit.input_schema_refs = vec![molten::collaboration_scope::COMMIT_INPUT_SCHEMA.into()];
     commit.output_schema_refs = vec![molten::collaboration_scope::COMMIT_OUTPUT_SCHEMA.into()];
     ports.push(commit);
-    ports.push(descriptor(PortSpec {
-        id: "molten.collaboration.authority",
-        class: molten::fabric::FabricPortClass::Authority,
-        operation: "authorize",
-        profile: "collaboration-current-operator",
-    }));
-    ports.push(descriptor(PortSpec {
-        id: "molten.collaboration.resources",
-        class: molten::fabric::FabricPortClass::Resources,
-        operation: "account",
-        profile: "collaboration-bounded-resources",
-    }));
-    ports.push(descriptor(PortSpec {
-        id: "molten.collaboration.evidence",
-        class: molten::fabric::FabricPortClass::Evidence,
-        operation: "record",
-        profile: "collaboration-canonical-evidence",
-    }));
+    for (id, class, operation, profile) in [
+        (
+            "molten.collaboration.authority",
+            molten::fabric::FabricPortClass::Authority,
+            "authorize",
+            "collaboration-current-operator",
+        ),
+        (
+            "molten.collaboration.resources",
+            molten::fabric::FabricPortClass::Resources,
+            "account",
+            "collaboration-bounded-resources",
+        ),
+        (
+            "molten.collaboration.evidence",
+            molten::fabric::FabricPortClass::Evidence,
+            "record",
+            "collaboration-canonical-evidence",
+        ),
+    ] {
+        ports.push(descriptor(PortSpec {
+            id,
+            class,
+            operation,
+            profile,
+        }));
+    }
+    debug_assert!(ports.len() >= 6);
+    debug_assert!(ports.iter().all(|port| port.enabled));
     Ok(ports)
 }
 
@@ -276,21 +293,5 @@ fn descriptor(spec: PortSpec<'_>) -> molten::fabric::FabricPortDescriptor {
         )],
         non_claims: molten::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
         enabled: true,
-    }
-}
-
-pub(super) fn requirement(port: &molten::fabric::FabricPortDescriptor) -> molten::fabric::FabricPortRequirement {
-    molten::fabric::FabricPortRequirement {
-        port_id: port.port_id.clone(),
-        version: port.version.clone(),
-        class: port.class,
-        operation_classes: port.operation_classes.clone(),
-        input_schema_refs: port.input_schema_refs.clone(),
-        output_schema_refs: port.output_schema_refs.clone(),
-        allowed_authorities: port.authority_requirements.clone(),
-        available_resources: port.resource_requirements.clone(),
-        expected_determinism: port.determinism,
-        expected_replay: port.replay,
-        expected_profile: port.implementation_profile.clone(),
     }
 }

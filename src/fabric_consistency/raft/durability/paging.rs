@@ -58,6 +58,8 @@ pub(super) fn mutation_pages(
         Some(is_start.then_some(index))
     });
     let bounds = std::iter::once(0).chain(starts.flatten()).chain(std::iter::once(values.len())).collect::<Vec<_>>();
+    debug_assert!(bounds.len() >= 2);
+    debug_assert_eq!(bounds.last().copied(), Some(values.len()));
     bounds
         .windows(2)
         .map(|pair| {
@@ -99,6 +101,8 @@ impl RedbReplicaPort {
         for page in pages {
             transition_refs.push(crate::codec::string(&self.append_bytes(page, durability)?));
         }
+        debug_assert!(!transition_refs.is_empty());
+        debug_assert!(transition_refs.len() > 1);
         crate::codec::canonical_hash(&crate::codec::record("raft-log-mutation-pages-v1", transition_refs))
     }
 }

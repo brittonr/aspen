@@ -146,6 +146,8 @@ fn release_labels(value: &IoValue) -> Labels {
     let Ok(receipt) = crate::pilot::parse_release_evidence_bundle_verify_receipt(value) else {
         return Ok(None);
     };
+    debug_assert!(!receipt.decision.is_empty());
+    debug_assert!(!receipt.replay_verify_ref.is_empty());
     Ok(Some(decided_labels(DecidedLabels {
         decision: &receipt.decision,
         verify: &receipt.replay_verify_ref,

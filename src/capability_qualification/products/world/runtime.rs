@@ -72,6 +72,8 @@ impl CommittedState {
         ] {
             world.apply(&step);
         }
+        debug_assert!(!world.history.is_empty());
+        debug_assert!(!world.policy_ref.is_empty());
         world
     }
 
@@ -110,6 +112,8 @@ impl CommittedState {
         &self,
     ) -> crate::failures::Result<std::collections::BTreeMap<molten_core::world_commit::RootKind, Vec<u8>>> {
         let snapshot = self.runtime.snapshot();
+        debug_assert!(!self.policy_ref.is_empty());
+        debug_assert!(!molten_core::world_commit::SnapshotProfileKind::Logical.required_roots().is_empty());
         molten_core::world_commit::SnapshotProfileKind::Logical
             .required_roots()
             .iter()
@@ -257,6 +261,8 @@ impl WorldRootObservationPort for CommittedRoots {
                 .map_err(|error| {
                     crate::world_commit::RevisionPortError::new("runtime-root-ref", format!("{error:?}"))
                 })?;
+        debug_assert!(!bytes.is_empty());
+        debug_assert_eq!(root.kind(), kind);
         Ok(crate::world_commit::ObservedRootMaterial {
             observation: molten_core::world_commit::RootObservation {
                 root,

@@ -30,6 +30,7 @@ async fn distinct_context_listeners() -> crate::failures::Result<(
         .map(|endpoint| endpoint.descriptor.expected_peer_context_ref.clone())
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(contexts.len(), VOTERS.len(), "every voter requires its own peer context");
+    debug_assert_eq!(listeners.len(), endpoints.len());
     for (node, listener) in &mut listeners {
         let local_context = listener.handoff().descriptor.expected_peer_context_ref.clone();
         for (peer, endpoint) in endpoints.iter().filter(|(peer, _endpoint)| *peer != node) {

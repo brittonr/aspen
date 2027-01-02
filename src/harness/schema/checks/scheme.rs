@@ -28,6 +28,8 @@ pub(in super::super) fn validate_steel_execution_evidence(
             "missing Steel execution evidence at observation {position}"
         )));
     };
+    debug_assert!(decision.is_allowed());
+    debug_assert_eq!(decl.kind, super::super::model::ActorKind::Steel);
     validate_steel_execution_receipt(decl, step, position, receipt)
 }
 
@@ -98,6 +100,8 @@ fn validate_steel_execution_receipt(
     }
     let checks_index = steel_execution_checks_index(receipt, arity)?;
     let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
+    debug_assert_eq!(hostcalls.len(), 1);
+    debug_assert!(checks_index < arity);
     require_steel_execution_checks(&checks, arity)
 }
 
@@ -147,6 +151,8 @@ fn validate_steel_receipt_identity(
             actor.id
         )));
     }
+    debug_assert_eq!(actor_id, actor.id);
+    debug_assert_eq!(callable, config.callable);
     Ok(())
 }
 
@@ -196,6 +202,8 @@ fn validate_steel_execution_resources(value: &preserves::Value<preserves::IOValu
     if hostcall_count > hostcall_budget {
         return Err(crate::failures::Failure::invalid_harness("Steel execution hostcall count exceeds limit"));
     }
+    debug_assert!(fuel_remaining <= fuel_budget);
+    debug_assert!(hostcall_count <= hostcall_budget);
     Ok(())
 }
 

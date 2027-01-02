@@ -198,7 +198,7 @@ fn scripted_process(
     bytes: &[u8],
 ) -> crate::fabric_execution::ProcessObservation {
     let byte_count = u64::try_from(bytes.len()).expect("fixture output byte count");
-    crate::fabric_execution::ProcessObservation {
+    let observation = crate::fabric_execution::ProcessObservation {
         lifecycle,
         start_observed: lifecycle != crate::fabric_execution::RunnerStageState::FailedBeforeStart,
         terminal_observed: !matches!(
@@ -228,7 +228,10 @@ fn scripted_process(
             retained_byte_count: 0,
             truncated: false,
         },
-    }
+    };
+    assert_eq!(observation.stdout.retained_bytes.len(), bytes.len());
+    assert_eq!(observation.exit_code, Some(SUCCESS_EXIT_CODE));
+    observation
 }
 
 // r[verify molten.fabric_execution.simulation]

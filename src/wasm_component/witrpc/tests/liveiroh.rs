@@ -26,6 +26,8 @@ fn to_wire_frame(input: super::super::dispatcher::RpcCallInput) -> super::super:
         input.resources.max_request_bytes,
     )
     .expect("dual id");
+    debug_assert!(!req_id.preserves_ref.is_empty());
+    debug_assert!(!req_id.wit_wire_digest_ref.is_empty());
     super::super::framing::WireRequestFrame {
         profile_id: input.profile_id,
         codec: input.codec,
@@ -72,6 +74,7 @@ fn spawn_rpc_server(
             }
         };
         assert_eq!(rejected_cross_alpn, 1, "server must reject cross-ALPN handshake");
+        debug_assert!(!server_ep_id.is_empty());
         let mut bi_tasks = tokio::task::JoinSet::new();
         for _ in 0..5 {
             let Ok((send, recv)) = conn.accept_bi().await else {

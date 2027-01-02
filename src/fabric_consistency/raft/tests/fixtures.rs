@@ -28,10 +28,9 @@ pub(crate) struct GroupBindingSpec<'a> {
 }
 
 pub(crate) fn active_group() -> crate::fabric_consistency::Group {
-    let manifest_ref = test_ref("application-manifest");
     active_group_for(GroupBindingSpec {
         extension_id: "extension-live-raft",
-        manifest_ref: &manifest_ref,
+        manifest_ref: &test_ref("application-manifest"),
     })
 }
 
@@ -101,6 +100,8 @@ pub(in super::super) fn active_group_bound(
         diagnostics: Vec::new(),
     })
     .expect("open outcome");
+    debug_assert!(!declared.binding_ref.is_empty());
+    debug_assert!(!plan.plan_ref.is_empty());
     crate::fabric_consistency::apply_outcome(&declared, &plan, &outcome).expect("active group")
 }
 

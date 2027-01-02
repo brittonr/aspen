@@ -33,6 +33,8 @@ pub(super) fn membership(run: &super::Run<'_>, retained: &Retained) -> Result<Ru
     }
     crate::live_reliability::campaign::membership::validate(&transcript, &run.endpoints())
         .map_err(|_| Issue::Transcript)?;
+    debug_assert_eq!(transcript.probes.len(), probes.len());
+    debug_assert_eq!(transcript.run_id, run.run_id);
     Ok(RunKind::MembershipProbes)
 }
 
@@ -163,6 +165,8 @@ fn authenticate(
         crate::live_reliability::protocol::validate_response(request, response.clone())
             .map_err(|_| Issue::Transcript)?;
     }
+    debug_assert!(!client.is_empty());
+    debug_assert!(!endpoints.is_empty());
     Ok(())
 }
 

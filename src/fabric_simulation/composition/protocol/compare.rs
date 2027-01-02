@@ -44,6 +44,8 @@ pub(in super::super) fn reference_execution_differential(
             })
         })
         .collect::<Vec<_>>();
+    debug_assert_eq!(simulated.len(), workload.steps.len());
+    debug_assert_ne!(simulation_side_ref, live_side_ref);
     execution_differential(ExecutionDifferentialInput {
         workload: &workload,
         simulation_side_ref: &simulation_side_ref,

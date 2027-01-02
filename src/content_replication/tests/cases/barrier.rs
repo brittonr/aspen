@@ -78,6 +78,8 @@ fn run_guarded_reconcile(
             receipts: &mut effects.receipts,
         })
     };
+    debug_assert!(!manifest.contents.is_empty());
+    debug_assert!(!envelope.ciphertext_digest.is_empty());
     (result, effects)
 }
 
@@ -122,6 +124,7 @@ fn assert_protected_form_rejections(
         observed_tick: 1,
     })
     .expect("plan");
+    assert!(!plan.actions.is_empty());
     let action = plan.actions.first().expect("transfer action");
     let transfer_env = build_transfer_envelope(manifest, action);
 

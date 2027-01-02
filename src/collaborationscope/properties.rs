@@ -138,6 +138,8 @@ fn membership_mutation(
 ) -> MutationRequest {
     let action = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(3));
     let label = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(SUBJECTS - 1));
+    debug_assert!(action <= 3);
+    debug_assert!(label < SUBJECTS);
     let (scope, owner) = (space(0), state.scopes[&space(0)].owner.clone());
     let target = subject(&format!("member-{label}"));
     match (action, applied.len()) {

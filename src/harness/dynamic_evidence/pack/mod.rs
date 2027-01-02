@@ -116,6 +116,8 @@ pub fn verify_dynamic_evidence_bundle_within(
         return Err(DynamicIssue::Digest);
     }
     self::intake::judge_entries(&request, declaration, bundle, read, judged_bytes)?;
+    debug_assert_eq!(bundle.schema, super::classes::DYNAMIC_BUNDLE_SCHEMA);
+    debug_assert_eq!(request.entries.len(), bundle.entries.len());
     canonical_bundle_ref(bundle)
 }
 

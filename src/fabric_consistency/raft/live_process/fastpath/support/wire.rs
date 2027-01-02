@@ -44,6 +44,8 @@ pub(in super::super) async fn bind(position: usize, voters: &[&str]) -> crate::f
     )?;
     let template = crate::fabric_transport::cross_process::tests::client_input_for(template, voters[position]);
     let descriptor = &template.endpoint.descriptor;
+    debug_assert!(position < voters.len());
+    debug_assert!(!descriptor.listener_identity_ref.is_empty());
     crate::fabric_transport::Listener::bind(crate::fabric_transport::ListenerInput {
         profile: template.profile.clone(),
         protocol: crate::fabric_consistency::raft::fast_path_protocol(&template.protocol),
@@ -66,6 +68,24 @@ fn fast_input(endpoint: crate::fabric_transport::Endpoint, node_id: &str) -> cra
     let mut input = crate::fabric_transport::cross_process::tests::client_input_for(endpoint, node_id);
     input.protocol = crate::fabric_consistency::raft::fast_path_protocol(&input.protocol);
     input
+}
+
+pub(super) fn build_service_binding(
+    descriptor: &molten_fastpath_core::acceleration::blueprint::ProfileDescriptor,
+    state: &ReplicaState,
+) -> molten_fastpath_core::acceleration::compose::berth::ServiceProfile {
+    molten_fastpath_core::acceleration::compose::berth::ServiceProfile {
+        schema: molten_fastpath_core::acceleration::compose::berth::SERVICE_PROFILE_SCHEMA.to_owned(),
+        profile_id: format!("molten-kv-fastpath-{}-replica-service-v1", state.membership.voters.len()),
+        group_ref: state.profile.group_binding_ref.clone(),
+        selection: molten_fastpath_core::acceleration::compose::berth::ManifestSelection {
+            acceleration: descriptor.identity.clone(),
+            generation: descriptor.generation,
+            source: molten_fastpath_core::acceleration::compose::berth::SelectionSource::GroupManifest,
+        },
+        replica: crate::fabric_consistency::fastpath::shell::replica_binding(descriptor, state),
+        denied: molten_fastpath_core::acceleration::compose::berth::denied_capabilities().iter().copied().collect(),
+    }
 }
 
 #[derive(Debug, Default)]
@@ -154,6 +174,8 @@ impl IrohChannel {
             inner.links.insert(peer, sender);
         }
         drop(inner);
+        debug_assert!(!node_id.is_empty());
+        debug_assert!(wire.inner.borrow().inbound.is_some());
         Ok(wire)
     }
 

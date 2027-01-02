@@ -49,6 +49,8 @@ pub(super) fn admit(
         crate::codec::string(&credential_ref),
         crate::codec::string(digest),
     ]))?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!trust_ref.is_empty());
     Ok(ObserverAuthorityLease {
         root: root.clone(),
         selection: selection.clone(),
@@ -69,6 +71,8 @@ impl ObserverAuthorityLease {
         if trust_ref != self.trust_ref || credential_ref != self.credential_ref {
             return Err(super::denied());
         }
+        debug_assert_eq!(trust_ref, self.trust_ref);
+        debug_assert_eq!(credential_ref, self.credential_ref);
         let resource = super::node_observation_resource(&self.selection)?;
         crate::node_service_host::authority::boundaries::verify_grant(
             &trust,

@@ -100,6 +100,8 @@ impl<'a> TextTraversal<'a> {
                 })?,
             }
         }
+        debug_assert!(self.frames.is_empty());
+        debug_assert_eq!(self.outputs.len(), 1);
         Ok(())
     }
 
@@ -128,6 +130,7 @@ impl<'a> TextTraversal<'a> {
     }
 
     fn visit_record(&mut self, current: IoValue, current_path: String) -> Result<()> {
+        debug_assert!(current.is_record());
         let label = value_to_iovalue(&current.label());
         let label_name = record_label_name(&current);
         let changed_count_before = self.changed_paths.len();
@@ -143,6 +146,7 @@ impl<'a> TextTraversal<'a> {
                 "rewrite traversal child frames",
             )?;
         }
+        debug_assert!(children.len() <= MAX_REWRITE_ITEMS);
         self.push_frame(TextFrame::FinishRecord {
             original: current,
             label,
@@ -153,6 +157,7 @@ impl<'a> TextTraversal<'a> {
     }
 
     fn visit_sequence(&mut self, current: IoValue, current_path: String) -> Result<()> {
+        debug_assert!(matches!(current.value_class(), ValueClass::Compound(CompoundClass::Sequence)));
         let changed_count_before = self.changed_paths.len();
         let mut children = Vec::new();
         for (index, child) in current.iter().enumerate() {
@@ -166,6 +171,7 @@ impl<'a> TextTraversal<'a> {
                 "rewrite traversal child frames",
             )?;
         }
+        debug_assert!(children.len() <= MAX_REWRITE_ITEMS);
         self.push_frame(TextFrame::FinishSequence {
             original: current,
             child_count: children.len(),

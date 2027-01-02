@@ -150,5 +150,7 @@ pub(super) fn retain_work(
         ]),
     ]);
     let reference = session.retain(&value)?;
+    debug_assert!(reference.starts_with("blake3:"));
+    debug_assert!(reference.len() > 7);
     Ok(format!("evidence/{}.preserves", &reference[7..]))
 }

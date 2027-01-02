@@ -184,6 +184,8 @@ pub(super) fn retention_evidence(
     let authority_refs = admit(crate::custody::ADMISSION_KIND_AUTHORITY);
     let evidence_refs = admit(crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE);
     let reference_index_refs = admit(crate::custody::ADMISSION_KIND_REFERENCE_INDEX);
+    debug_assert!(!requester_ref.is_empty());
+    debug_assert_eq!(policy_refs.len(), 1);
     crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs,

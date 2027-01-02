@@ -82,6 +82,8 @@ pub fn observation(observation: SimulationObservation) -> crate::failures::Resul
         ]),
     ]);
     let observation_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!observation_ref.is_empty());
+    debug_assert!(!observation.state_ref.is_empty());
     Ok(Observation {
         observation_ref,
         observation,
@@ -119,6 +121,8 @@ pub fn port_event(input: PortEventInput<'_>) -> crate::failures::Result<PortEven
         ]),
     ]);
     let event_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!event_ref.is_empty());
+    debug_assert!(!input.request_ref.is_empty());
     Ok(PortEvent {
         event_ref,
         choice_position: input.choice_position,
@@ -156,7 +160,9 @@ pub fn run(input: RunInput<'_>) -> crate::failures::Result<Run> {
         .iter()
         .map(choice_record_value)
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let invariant_values = summary.invariant_results.iter().map(invariant_result_value).collect();
+    let invariant_values: Vec<_> = summary.invariant_results.iter().map(invariant_result_value).collect();
+    debug_assert_eq!(choice_values.len(), summary.choice_records.len());
+    debug_assert_eq!(invariant_values.len(), summary.invariant_results.len());
     let value = crate::codec::record("fabric-simulation-run-v1", vec![
         crate::codec::string(FABRIC_SIMULATION_RUN_SCHEMA),
         field("decision", crate::codec::string(summary.decision.as_str())),

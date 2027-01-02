@@ -9,6 +9,21 @@ pub(in super::super) struct OperationFinalizeInput<'a> {
     pub(in super::super) diagnostics: &'a [String],
 }
 
+fn finalize_gate_deny(
+    state_root: &crate::node_state::DirectoryRoot,
+    request: &crate::kernel::ControlRequest,
+    startup_receipt_ref: &str,
+    diagnostics: &[String],
+) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
+    finalize_operation_dispatch(&OperationFinalizeInput {
+        state_root,
+        request,
+        startup_receipt_ref,
+        subreceipt_refs: &[],
+        diagnostics,
+    })
+}
+
 pub(in super::super) fn dispatch_gate_request(
     state_root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
@@ -17,44 +32,20 @@ pub(in super::super) fn dispatch_gate_request(
     let mut diagnostics = side_effect_preflight_diagnostics(request);
     let Some(subject_ref) = request.target_ref.as_deref() else {
         diagnostics.push("node control gate requires target subject ref".to_string());
-        return finalize_operation_dispatch(&OperationFinalizeInput {
-            state_root,
-            request,
-            startup_receipt_ref: &startup.receipt_ref,
-            subreceipt_refs: &[],
-            diagnostics: &diagnostics,
-        });
+        return finalize_gate_deny(state_root, request, &startup.receipt_ref, &diagnostics);
     };
     let Some(gate_receipt_ref) = request.payload_ref.as_deref() else {
         diagnostics.push("node control gate requires gate receipt payload ref".to_string());
-        return finalize_operation_dispatch(&OperationFinalizeInput {
-            state_root,
-            request,
-            startup_receipt_ref: &startup.receipt_ref,
-            subreceipt_refs: &[],
-            diagnostics: &diagnostics,
-        });
+        return finalize_gate_deny(state_root, request, &startup.receipt_ref, &diagnostics);
     };
     if !diagnostics.is_empty() {
-        return finalize_operation_dispatch(&OperationFinalizeInput {
-            state_root,
-            request,
-            startup_receipt_ref: &startup.receipt_ref,
-            subreceipt_refs: &[],
-            diagnostics: &diagnostics,
-        });
+        return finalize_gate_deny(state_root, request, &startup.receipt_ref, &diagnostics);
     }
     let gate_value = match super::super::store::storage::read_ledger_artifact(state_root, gate_receipt_ref) {
         Ok(value) => value,
         Err(error) => {
             diagnostics.push(format!("node control gate receipt not found in node ledger: {error}"));
-            return finalize_operation_dispatch(&OperationFinalizeInput {
-                state_root,
-                request,
-                startup_receipt_ref: &startup.receipt_ref,
-                subreceipt_refs: &[],
-                diagnostics: &diagnostics,
-            });
+            return finalize_gate_deny(state_root, request, &startup.receipt_ref, &diagnostics);
         }
     };
     let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
@@ -76,6 +67,8 @@ pub(in super::super) fn dispatch_gate_request(
     if validation.decision != "pass" && diagnostics.is_empty() {
         diagnostics.push("node control gate validation denied".to_string());
     }
+    debug_assert!(!validation.validation_ref.is_empty());
+    debug_assert!(validation.decision == "pass" || !diagnostics.is_empty());
     finalize_operation_dispatch(&OperationFinalizeInput {
         state_root,
         request,
@@ -120,6 +113,8 @@ pub(in super::super) fn finalize_operation_dispatch(
         &control_receipt,
     )?;
     super::super::store::storage::import_artifact(input.state_root, &control_receipt)?;
+    debug_assert!(!control_receipt_ref.is_empty());
+    debug_assert_eq!(all_subreceipt_refs.len(), input.subreceipt_refs.len().saturating_add(1));
     Ok(super::super::vocabulary::outcomes::ControlDispatch {
         operation: input.request.operation.clone(),
         request_ref: input.request.request_ref.clone(),
@@ -183,6 +178,8 @@ pub(in super::super) fn control_receipt_for_request(
     } else {
         Vec::new()
     };
+    debug_assert!(final_decision == "pass" || final_decision == "deny");
+    debug_assert_eq!(final_decision == "pass", receipt_diagnostics.is_empty() && has_required_refs);
     crate::kernel::control_receipt_value(&crate::kernel::ControlReceiptValueInput {
         decision: final_decision,
         request,

@@ -13,27 +13,22 @@ pub(super) fn assessment_input(
     artifacts: RunArtifacts<'_>,
     child_handles_distinct: bool,
 ) -> DistinctProcessTransportEvidenceInput {
-    let RunArtifacts {
-        listener_start,
-        client_start,
-        listener,
-        client,
-        cleanup,
-    } = artifacts;
     DistinctProcessTransportEvidenceInput {
-        listener: participant_evidence(listener_start, listener, cleanup.listener_exited),
-        client: participant_evidence(client_start, client, cleanup.client_exited),
-        handoff_ref: listener.handoff_ref.clone(),
+        listener: participant_evidence(artifacts.listener_start, artifacts.listener, artifacts.cleanup.listener_exited),
+        client: participant_evidence(artifacts.client_start, artifacts.client, artifacts.cleanup.client_exited),
+        handoff_ref: artifacts.listener.handoff_ref.clone(),
         child_handles_distinct,
         handoff_observed_before_client_start: true,
-        cleanup_succeeded: cleanup.listener_exited && cleanup.client_exited && cleanup.no_orphans,
+        cleanup_succeeded: artifacts.cleanup.listener_exited
+            && artifacts.cleanup.client_exited
+            && artifacts.cleanup.no_orphans,
         same_process_loopback: false,
         child_only_separation_claim: false,
         default_readback_redacted: true,
         payloads_excluded: true,
         accepted_sessions: GENERATION,
         max_sessions: PROFILE_LIMIT,
-        exchanged_bytes: listener.payload_bytes,
+        exchanged_bytes: artifacts.listener.payload_bytes,
         max_frame_bytes: FRAME_LIMIT,
     }
 }
@@ -44,6 +39,8 @@ pub(super) fn participant_evidence(
     exited: bool,
 ) -> DistinctProcessParticipantEvidence {
     let expected_command_profile_ref = command_profile_ref(participant.role.as_str());
+    debug_assert!(!expected_command_profile_ref.is_empty());
+    debug_assert!(!participant.artifact_ref.is_empty());
     let is_parent_observed_start = start.parent_observed
         && start.role == participant.role
         && start.invocation_ref == participant.invocation_ref
@@ -75,21 +72,16 @@ pub(super) fn parent_run_value(
     input: &DistinctProcessTransportEvidenceInput,
     assessment: &DistinctProcessTransportAssessment,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let RunArtifacts {
-        listener_start,
-        client_start,
-        listener,
-        client,
-        cleanup,
-    } = artifacts;
-    if listener.handoff_ref != client.handoff_ref {
+    if artifacts.listener.handoff_ref != artifacts.client.handoff_ref {
         return Err(crate::failures::Failure::invalid_harness("participant handoff refs do not match"));
     }
-    if listener.drain_reason == NOT_APPLICABLE || client.drain_reason != NOT_APPLICABLE {
+    if artifacts.listener.drain_reason == NOT_APPLICABLE || artifacts.client.drain_reason != NOT_APPLICABLE {
         return Err(crate::failures::Failure::invalid_harness(
             "participant drain reason does not match its listener/client role",
         ));
     }
+    debug_assert_eq!(artifacts.listener.handoff_ref, artifacts.client.handoff_ref);
+    debug_assert_ne!(artifacts.listener.drain_reason, NOT_APPLICABLE);
     let decision = if assessment.admitted {
         PASS_DECISION
     } else {
@@ -98,21 +90,21 @@ pub(super) fn parent_run_value(
     Ok(crate::codec::record("fabric-transport-distinct-process-run-v1", vec![
         crate::codec::string(RUN_SCHEMA),
         crate::codec::string(decision),
-        crate::codec::string(&listener_start.artifact_ref),
-        crate::codec::string(&client_start.artifact_ref),
-        crate::codec::string(&listener.artifact_ref),
-        crate::codec::string(&client.artifact_ref),
-        crate::codec::string(&cleanup.artifact_ref),
-        crate::codec::string(&listener.handoff_ref),
-        crate::codec::string(&listener.descriptor_ref),
-        crate::codec::string(&listener.profile_id),
-        crate::codec::string(&listener.protocol_id),
-        crate::codec::string(&listener.alpn),
-        crate::codec::string(&listener.service_id),
-        crate::codec::u64_value(listener.generation),
-        crate::codec::string(&listener.request_ref),
-        crate::codec::string(&listener.payload_ref),
-        crate::codec::string(&listener.acknowledgement_ref),
+        crate::codec::string(&artifacts.listener_start.artifact_ref),
+        crate::codec::string(&artifacts.client_start.artifact_ref),
+        crate::codec::string(&artifacts.listener.artifact_ref),
+        crate::codec::string(&artifacts.client.artifact_ref),
+        crate::codec::string(&artifacts.cleanup.artifact_ref),
+        crate::codec::string(&artifacts.listener.handoff_ref),
+        crate::codec::string(&artifacts.listener.descriptor_ref),
+        crate::codec::string(&artifacts.listener.profile_id),
+        crate::codec::string(&artifacts.listener.protocol_id),
+        crate::codec::string(&artifacts.listener.alpn),
+        crate::codec::string(&artifacts.listener.service_id),
+        crate::codec::u64_value(artifacts.listener.generation),
+        crate::codec::string(&artifacts.listener.request_ref),
+        crate::codec::string(&artifacts.listener.payload_ref),
+        crate::codec::string(&artifacts.listener.acknowledgement_ref),
         crate::codec::u64_value(input.accepted_sessions),
         crate::codec::u64_value(input.max_sessions),
         crate::codec::u64_value(input.exchanged_bytes),
@@ -198,6 +190,8 @@ pub(super) fn read_participant(path: &std::path::Path) -> crate::failures::Resul
     let _non_claims = next(&mut fields, "non-claims")?;
     let _checks = next(&mut fields, "checks")?;
     let artifact_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(fields.next().is_none());
+    debug_assert!(!artifact_ref.is_empty());
     Ok(ParticipantArtifact {
         role,
         invocation_ref,
@@ -235,6 +229,8 @@ pub(super) fn read_start(path: &std::path::Path) -> crate::failures::Result<Star
     let is_parent_observed = required_bool(next(&mut fields, "parent observed")?, "parent observed")?;
     let _checks = next(&mut fields, "start checks")?;
     let artifact_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(fields.next().is_none());
+    debug_assert!(!artifact_ref.is_empty());
     Ok(StartArtifact {
         role,
         invocation_ref,
@@ -259,6 +255,8 @@ pub(super) fn read_cleanup(path: &std::path::Path) -> crate::failures::Result<Cl
     let is_no_orphans = required_bool(next(&mut fields, "no orphans")?, "no orphans")?;
     let _checks = next(&mut fields, "cleanup checks")?;
     let artifact_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(fields.next().is_none());
+    debug_assert!(!artifact_ref.is_empty());
     Ok(CleanupArtifact {
         listener_terminal_ref,
         client_terminal_ref,

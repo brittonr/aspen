@@ -110,6 +110,8 @@ impl ProtocolTrace {
         self.projected_bytes = self.projected_bytes.saturating_add(encoded_bytes);
         let projection_ref = molten_core::protocol_oracle::projection_ref(&projection);
         self.projections.push(projection);
+        debug_assert!(!projection_ref.is_empty());
+        debug_assert!(!self.projections.is_empty());
         Ok(projection_ref)
     }
 
@@ -136,6 +138,8 @@ impl ProtocolTrace {
                 .map_err(|_| crate::failures::Failure::invalid_harness("port event count overflow"))?,
             storage_submissions: input.router.next_submission_ordinal,
         });
+        debug_assert!(!projection_ref.is_empty());
+        debug_assert!(!self.counters.is_empty());
         Ok(projection_ref)
     }
 
@@ -163,11 +167,14 @@ impl ProtocolTrace {
                 reported: Vec::new(),
             })?;
         }
+        debug_assert!(!fault_id.is_empty());
+        debug_assert!(self.tracks.len() >= prepared.hosts.len());
         Ok(())
     }
 
     /// Record the cumulative work counters after one workload step.
     pub(in super::super) fn record_work(&mut self, work: &WorkObservation) {
+        let before = self.counters.len();
         let generation = self.tracks.values().map(|track| track.generation).fold(0, u64::max);
         self.counters.extend([
             counter_observation("transitions", CounterReading {
@@ -187,6 +194,8 @@ impl ProtocolTrace {
                 value: self.projected_bytes,
             }),
         ]);
+        debug_assert_eq!(self.counters.len(), before.saturating_add(4));
+        debug_assert!(self.counters.len() >= 4);
     }
 }
 

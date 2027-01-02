@@ -77,6 +77,7 @@ async fn qualify(barrier: Barrier, interrupt: Interrupt, clock: fn() -> std::tim
     // Retain terminal-observation time rather than inventing that timestamp.
     ledger.terminal_observed_at = receipt.as_ref().map(|_| clock());
     observe_release(barrier, &mut fixture.peer, &mut ledger).await?;
+    assert!(ledger.socket_released);
     if let Some(receipt) = &receipt {
         assert_receipt(receipt, barrier, interrupt, &ledger);
         tokio::time::timeout(crate::CHILD_BUDGET, raw.connection()?.closed()).await?;

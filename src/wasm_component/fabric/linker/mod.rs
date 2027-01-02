@@ -115,6 +115,7 @@ async fn dispatch_live(
 ) -> Result<Vec<u8>, WitHostError> {
     let request_ref = molten_preserves_core::identity::ContentRef::of_bytes(&input.request_bytes).into_string();
     let sequence = *next_sequence;
+    debug_assert!(!request_ref.is_empty());
     let request = super::adapter::HostcallRequest {
         fence: session.policy().active_fence(),
         sequence,
@@ -125,6 +126,7 @@ async fn dispatch_live(
         fuel_cost_units: HOSTCALL_DEFAULT_FUEL_COST,
         requested_timeout_ms: input.timeout_override_ms.unwrap_or(default_timeout_ms),
     };
+    debug_assert_eq!(request.sequence, sequence);
     match session.invoke(&request).await {
         Ok(super::adapter::HostcallOutcome::Completed {
             entry: _,
@@ -162,6 +164,8 @@ fn dispatch_offline(
         operation: input.operation,
         request_bytes: input.request_bytes,
     };
+    debug_assert_eq!(step_input.sequence, sequence);
+    debug_assert_eq!(replay.environment().live_adapter_count, 0);
     match replay.replay_step(&step_input) {
         Ok(super::replay::StepOutcome::Completed {
             entry: _,
@@ -216,9 +220,12 @@ pub(super) fn denial_to_wit_error(denial: &molten_wasm_policy_core::fabric::Deni
         | molten_wasm_policy_core::fabric::DenialClass::ReplayEnvironmentUnsafe
         | molten_wasm_policy_core::fabric::DenialClass::ReplayDivergence => WitHostErrorClass::HostFault,
     };
+    let code = denial.class.as_str().to_string();
+    debug_assert!(!code.is_empty());
+    debug_assert!(!denial.detail.is_empty());
     WitHostError {
         class,
-        code: denial.class.as_str().to_string(),
+        code,
         detail: denial.detail.clone(),
     }
 }

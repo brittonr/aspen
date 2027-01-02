@@ -2,12 +2,14 @@
 
 pub(in super::super) fn supervisor_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Ok(policy) = super::super::lifecycle::supervision::parse_control_supervisor_policy(value) {
+        debug_assert!(!policy.policy_ref.is_empty());
         return Ok(Some(format!(
             "node control supervisor policy ref={} restarts={} stale_lock_recovery={}",
             policy.policy_ref, policy.max_restarts, policy.stale_lock_recovery
         )));
     }
     if let Ok(receipt) = super::super::lifecycle::supervision::parse_control_supervisor_receipt(value) {
+        debug_assert!(!receipt.decision.is_empty());
         return Ok(Some(format!(
             "node control supervisor decision={} operation={} policy={}",
             receipt.decision,
@@ -42,6 +44,7 @@ pub(in super::super) fn supervisor_summary(value: &preserves::IOValue) -> crate:
 
 pub(in super::super) fn control_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-queue-receipt-v1", Some(9)) {
+        debug_assert_eq!(fields.fields_iter().count(), 9);
         return Ok(Some(format!(
             "node control queue decision={} phase={} request={}",
             super::super::records::fields::record_string(&fields[1], "decision")?,
@@ -50,6 +53,7 @@ pub(in super::super) fn control_summary(value: &preserves::IOValue) -> crate::fa
         )));
     }
     if let Some(fields) = value.collect_simple_record("node-control-operation-receipt-v1", Some(8)) {
+        debug_assert_eq!(fields.fields_iter().count(), 8);
         return Ok(Some(format!(
             "node control operation decision={} operation={} request={}",
             super::super::records::fields::record_string(&fields[1], "decision")?,
@@ -79,6 +83,7 @@ pub(in super::super) fn control_summary(value: &preserves::IOValue) -> crate::fa
 
 pub(in super::super) fn run_state_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-lock-v2", Some(7)) {
+        debug_assert_eq!(fields.fields_iter().count(), 7);
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2,
@@ -92,6 +97,7 @@ pub(in super::super) fn run_state_summary(value: &preserves::IOValue) -> crate::
         )));
     }
     if let Ok(binding) = crate::kernel::parse_node_run_binding(value) {
+        debug_assert!(!binding.run_ref.is_empty());
         return Ok(Some(format!(
             "node control run binding run={} startup={}",
             binding.run_ref, binding.startup_receipt_ref

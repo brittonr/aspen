@@ -50,6 +50,8 @@ fn import_case() -> ImportCase {
         },
     )
     .expect("admit peer");
+    debug_assert!(!ticket.ticket_ref.is_empty());
+    debug_assert!(!admission.admission_ref.is_empty());
     ImportCase {
         sender,
         policy_refs,

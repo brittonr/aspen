@@ -28,6 +28,8 @@ pub(super) fn release_profile_command(out: &std::path::Path, include_candidate: 
     if include_candidate {
         command.args(["--candidate-ref", &release_profile_ref("candidate")]);
     }
+    debug_assert!(!generated_ref.is_empty());
+    debug_assert!(!policy_hash.is_empty());
     command
 }
 
@@ -90,6 +92,8 @@ pub(super) fn release_candidate_gate_command(out: &std::path::Path, rust_source_
         .args(["--pilot-decision-binding", &binding])
         .arg("--out")
         .arg(out);
+    debug_assert!(!source_ref.is_empty());
+    debug_assert!(!rust_binding.is_empty());
     command
 }
 

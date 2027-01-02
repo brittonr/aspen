@@ -68,6 +68,8 @@ pub fn handle_callback(
     let state = materialized(&bridge.value())?;
     let is_checkpoint = envelope.invocation.callback == crate::system_extension::CallbackKind::Checkpoint;
     let checkpoint = is_checkpoint.then(|| state.clone());
+    debug_assert!(!output.value_ref.is_empty());
+    debug_assert!(effects.len() <= 1);
     Ok(crate::system_extension::MaterializedCallbackOutcome {
         outputs: vec![output],
         effects,

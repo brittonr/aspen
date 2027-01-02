@@ -28,6 +28,8 @@ pub(super) fn index_replays<'a>(
             return Err(crate::failures::Failure::invalid_harness("replication saved operation binding conflicts"));
         }
     }
+    debug_assert_eq!(indexed.len(), history.len());
+    debug_assert!(indexed.values().all(|op| !op.operation_id.is_empty()));
     Ok(indexed)
 }
 

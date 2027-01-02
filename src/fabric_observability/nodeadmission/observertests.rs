@@ -72,6 +72,8 @@ fn fixture_for(selection: super::NodeObservationSelection) -> Fixture {
         credential,
     };
     provision(&f);
+    debug_assert!(!f.credential.token.is_empty());
+    debug_assert!(f.trust.not_before < f.trust.expires);
     f
 }
 

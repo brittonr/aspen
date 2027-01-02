@@ -19,6 +19,8 @@ pub(in super::super::super) fn open_large_suffix_port(root: &std::path::Path) ->
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(root, profile, namespace)
         .expect("bounded suffix adapter");
     let authority = adapter.state().descriptor.retention_authority_ref.clone().expect("retention authority");
+    debug_assert!(!authority.is_empty());
+    debug_assert_eq!(declaration.max_operation_bytes, SERVICE_OPERATION_BYTES);
     RedbReplicaPort::new(adapter, ReplicaStorageRefs {
         durable_log_ref: super::tests::test_ref("large-suffix-log"),
         snapshot_store_ref: super::tests::test_ref("large-suffix-store"),
@@ -65,6 +67,8 @@ pub(super) fn large_suffix_fixture(
         completed_requests: std::collections::BTreeMap::from([(boundary.request_ref, boundary.index)]),
     };
     snapshot.snapshot_ref = snapshot_ref(&snapshot).expect("snapshot identity");
+    debug_assert_eq!(suffix.len(), LARGE_SUFFIX_ENTRIES);
+    debug_assert!(!snapshot.snapshot_ref.is_empty());
     (port, initial, snapshot, suffix)
 }
 

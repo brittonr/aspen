@@ -92,6 +92,8 @@ pub fn invoke(name: &str, args: Arguments) -> crate::failures::Result<preserves:
     drop(host);
     drop(materialized.files);
     drop(materialized.directories);
+    debug_assert!(!bundle_ref.is_empty());
+    debug_assert!(outcome.is_record());
     Ok(crate::codec::record("node-service-host-receipt-v1", vec![
         crate::codec::string(name),
         crate::codec::string(&bundle_ref),
@@ -157,35 +159,40 @@ pub(super) fn execute(
     tick: u64,
 ) -> crate::failures::Result<preserves::IOValue> {
     match operation {
-        super::operation::Invocation::Status => return host.status(tick),
-        super::operation::Invocation::Install(group) => host.install(
-            groups.get(&group).ok_or_else(|| super::invalid("unknown admitted recovery group"))?.clone(),
-            tick,
-        )?,
+        super::operation::Invocation::Status => host.status(tick),
+        super::operation::Invocation::Install(group) => {
+            host.install(
+                groups.get(&group).ok_or_else(|| super::invalid("unknown admitted recovery group"))?.clone(),
+                tick,
+            )?;
+            Ok(crate::codec::record("node-service-host-committed-v1", Vec::new()))
+        }
         super::operation::Invocation::Supervise { group, exit } => {
             host.supervise(&group, &exit, tick)?;
+            Ok(crate::codec::record("node-service-host-committed-v1", Vec::new()))
         }
-        super::operation::Invocation::Submit { member, work, payload } => host.submit(&member, work, payload, tick)?,
-        super::operation::Invocation::Readmit { member, work_ref } => {
-            return host
-                .readmit(
-                    crate::node_service_hosting::MemberWork {
-                        member: &member,
-                        work_ref: &work_ref,
-                    },
-                    tick,
-                )
-                .map(claim_value);
+        super::operation::Invocation::Submit { member, work, payload } => {
+            host.submit(&member, work, payload, tick)?;
+            Ok(crate::codec::record("node-service-host-committed-v1", Vec::new()))
         }
+        super::operation::Invocation::Readmit { member, work_ref } => host
+            .readmit(
+                crate::node_service_hosting::MemberWork {
+                    member: &member,
+                    work_ref: &work_ref,
+                },
+                tick,
+            )
+            .map(claim_value),
         super::operation::Invocation::Migrate { member, input } => {
-            return host.readmit_migrated(&member, &input, tick).map(claim_value);
+            host.readmit_migrated(&member, &input, tick).map(claim_value)
         }
         super::operation::Invocation::Deliver(input) => {
             let result = host.deliver(&input)?;
-            return Ok(crate::codec::record("node-service-host-delivered-v1", vec![
+            Ok(crate::codec::record("node-service-host-delivered-v1", vec![
                 crate::codec::string(result.admission.acknowledgement_ref),
                 effect_outcome(&result.effects),
-            ]));
+            ]))
         }
         super::operation::Invocation::Upgrade {
             member,
@@ -198,12 +205,13 @@ pub(super) fn execute(
                 },
                 tick,
             )?;
+            Ok(crate::codec::record("node-service-host-committed-v1", Vec::new()))
         }
         super::operation::Invocation::Reconcile(group) => {
             host.reconcile(&group, tick)?;
+            Ok(crate::codec::record("node-service-host-committed-v1", Vec::new()))
         }
     }
-    Ok(crate::codec::record("node-service-host-committed-v1", Vec::new()))
 }
 
 /// The effect disposition an operator needs to tell an unrouted effect from a completed one.

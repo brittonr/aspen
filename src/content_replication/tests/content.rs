@@ -103,6 +103,8 @@ impl LocalStore {
         let descriptor = manifest_descriptor(&stored_manifest);
         manifest.contents[0].manifest_ref = descriptor.manifest_ref.clone();
         let profile = profile(manifest, ContentAdapterClass::CapabilityLocal)?;
+        debug_assert!(!bytes.is_empty());
+        debug_assert!(!descriptor.manifest_ref.is_empty());
         Ok(Self {
             _temp: temp,
             root,

@@ -36,6 +36,8 @@ pub(in super::super) fn live_workflow_bundle_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     let binding_status = if input.diagnostics.is_empty() { "pass" } else { "fail" };
     let receipt_refs = super::super::flows::exporting::live_workflow_bundle_receipt_refs(input.receipt_values)?;
+    debug_assert_eq!(receipt_refs.len(), input.receipt_values.len());
+    debug_assert!(!input.ticket.ticket_ref.is_empty());
     Ok(crate::codec::record("node-control-live-workflow-bundle-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA),
         crate::codec::record("ticket", vec![(*input.ticket_value).clone()]),
@@ -88,6 +90,8 @@ pub(in super::super) fn live_workflow_bundle_export_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.bundle.bundle_ref.is_empty());
+    debug_assert!(binding_status == "pass" || binding_status == "fail");
     Ok(crate::codec::record("node-control-live-workflow-bundle-export-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_EXPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -131,6 +135,8 @@ pub(in super::super) fn live_workflow_bundle_verify_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.bundle_ref.is_empty());
+    debug_assert!(binding_status == "pass" || binding_status == "fail");
     Ok(crate::codec::record("node-control-live-workflow-bundle-verify-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

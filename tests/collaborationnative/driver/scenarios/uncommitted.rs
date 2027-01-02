@@ -36,6 +36,8 @@ pub(super) fn queued(cohort: &crate::producer::Cohort) -> crate::producer::Resul
     }
     let reopened_native = crate::driver::status::latest_instance(fixture)?;
     require_unknown(&reopened_native, &session.intent.prepared.effect_ref)?;
+    debug_assert!(!success);
+    debug_assert_eq!(before, after);
     Ok(super::Observed {
         actor,
         work_ref: session.work.presentation.work_ref,
@@ -97,6 +99,8 @@ fn persisted(
             molten::codec::sequence(proposal.into_iter().collect()),
         ]));
     }
+    debug_assert_eq!(observations.len(), cohort.nodes.len());
+    debug_assert!(!observations.is_empty());
     Ok(molten::codec::sequence(observations))
 }
 
@@ -145,6 +149,8 @@ fn replica_log(
     if exact.as_ref().is_some_and(|(index, _)| commit_index >= *index) {
         return Err("actual queued log entry has a durable commit boundary".into());
     }
+    debug_assert!(exact.as_ref().is_none_or(|(index, _)| commit_index < *index));
+    debug_assert!(!command.request_ref.is_empty());
     Ok((retained, exact.map(|(_, proposal)| proposal)))
 }
 
@@ -205,5 +211,7 @@ pub(super) fn absent(
             retained,
         ]));
     }
+    debug_assert_eq!(observed.len(), cohort.nodes.len());
+    debug_assert!(!staged.request_ref.is_empty());
     Ok(molten::codec::sequence(observed))
 }

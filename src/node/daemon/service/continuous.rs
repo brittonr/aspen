@@ -113,6 +113,10 @@ where
 
     let state = driver::run_event_loop(state_root, &params, &work_notify, shutdown).await?;
     router.shutdown().await?;
+    debug_assert!(!start.service_lock_ref.is_empty());
+    debug_assert!(snapshot.bound_endpoint_id.starts_with("iroh:"));
+    debug_assert!(!start.service_lock_ref.is_empty());
+    debug_assert!(state.has_stopped || !state.diagnostics.is_empty());
     driver::finish_continuous_run(state_root, start.service_lock_ref, snapshot, state)
 }
 
@@ -164,6 +168,8 @@ pub(in super::super) fn serve_continuous_with_wait(
         wait.sleep_ms(config.liveness_interval_ms);
     }
 
+    debug_assert!(!start.service_lock_ref.is_empty());
+    debug_assert!(state.has_stopped || !state.diagnostics.is_empty());
     driver::finish_continuous_run(
         state_root,
         start.service_lock_ref,

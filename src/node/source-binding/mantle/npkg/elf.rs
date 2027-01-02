@@ -79,6 +79,8 @@ fn parse_header(
         return Err(super::invalid("npkg v3 ELF64 program header table extends past EOF"));
     }
     let phoff = usize::try_from(e_phoff).map_err(|_| super::invalid("ELF64 phoff cast"))?;
+    debug_assert!(ph_table_end <= len_u64);
+    debug_assert!(e_phnum > 0);
     Ok(HeaderInfo {
         e_entry,
         phoff,
@@ -132,6 +134,8 @@ fn scan_pt_load(elf: &[u8], header: &HeaderInfo, base: usize, scan: &mut PhdrSca
         scan.pf_x_bytes
             .extend_from_slice(elf.get(start..end).ok_or_else(|| super::invalid("ELF64 PF_X slice out of bounds"))?);
     }
+    debug_assert!(file_end <= header.len_u64);
+    debug_assert!(p_filesz <= p_memsz);
     Ok(())
 }
 
@@ -179,5 +183,7 @@ pub(super) fn validate_elf64_and_extract_pf_x(
     if header.e_entry != 0 && !scan.is_entry_in_pf_x {
         return Err(super::invalid("npkg v3 ELF64 e_entry lies outside PT_LOAD(PF_X)"));
     }
+    debug_assert_eq!(scan.pf_x_count, 1);
+    debug_assert!(!scan.pf_x_bytes.is_empty());
     Ok(scan.pf_x_bytes)
 }

@@ -84,6 +84,8 @@ pub fn holder_binding(
     ]);
     let profile = crate::codec::canonical_bytes(&profile).map_err(super::super::convert)?;
     let binding = crate::codec::canonical_bytes(&binding).map_err(super::super::convert)?;
+    debug_assert!(!profile.is_empty());
+    debug_assert!(!binding.is_empty());
     Ok(basalt::ucan::OperationBinding::new(
         basalt::ucan::OperationProfileId::from_bytes(*blake3::hash(&profile).as_bytes()),
         basalt::ucan::RequestBindingDigest::from_bytes(*blake3::hash(&binding).as_bytes()),
@@ -155,6 +157,8 @@ pub(super) fn admit(
     })?;
     let authorized = basalt::ucan::verify_holder_signed_invocation(&invocation, &token_context, &policy_context)
         .map_err(|_| denied("component host holder signature or replay admission denied"))?;
+    debug_assert!(resource.starts_with(BLOB_RESOURCE_PREFIX));
+    debug_assert!(!policy_ref.is_empty());
     Ok(crate::codec::record("component-host-authorized-v1", vec![
         crate::codec::string(request.request_ref()),
         super::context::scope_value(scope),

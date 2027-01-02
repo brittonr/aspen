@@ -7,6 +7,8 @@ pub(super) fn actor_execution_events(input: ActorExecutionInput<'_>) -> Result<A
             wasm: None,
         });
     }
+    debug_assert!(input.admission_decision.is_allowed());
+    debug_assert!(!input.step_ref.is_empty());
     Ok(ActorExecutionEvents {
         steel: super::super::steel_executor::execute_steel_actor_step(
             input.suite,
@@ -126,6 +128,8 @@ pub(super) fn build_report_value(
             "report byte size exceeds budget",
         ));
     }
+    debug_assert_eq!(usage.steps, suite.steps.len() as u64);
+    debug_assert!(usage.report_bytes <= material.budget.max_report_bytes);
     Ok(report_value_with_usage(suite, material, trace, &usage))
 }
 
@@ -202,6 +206,8 @@ pub(super) fn turn_journal_value(input: TurnJournalInput<'_>) -> Result<preserve
         }
         event_refs.push(event_ref);
     }
+    debug_assert_eq!(event_refs.len(), input.events.len());
+    debug_assert!(effect_refs.len() <= event_refs.len());
     Ok(crate::codec::record("turn-journal-v1", vec![
         crate::codec::string("molten.harness.turn-journal.v1"),
         crate::codec::u64_value(input.index),
@@ -259,6 +265,7 @@ pub(super) fn runtime_events_for_step(input: RuntimeStepInput<'_>) -> Result<Vec
     }
 
     let Some(replay_effect_log) = replay_effect_log else {
+        debug_assert!(admission_decision.is_allowed());
         if !is_dataspace_turn(step) {
             let events = event_values(&state.apply_step(step))?;
             return with_time_random_handler_receipt(step, step_index, events);
@@ -270,6 +277,7 @@ pub(super) fn runtime_events_for_step(input: RuntimeStepInput<'_>) -> Result<Vec
         let mut events = vec![predicate_receipt_value(&receipt.value)?];
         events.extend(event_values(&runtime_events)?);
         events.extend(step_predicate_receipts(step, &before, &after)?);
+        debug_assert!(!events.is_empty());
         return with_time_random_handler_receipt(step, step_index, events);
     };
 

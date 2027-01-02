@@ -86,6 +86,8 @@ impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
         };
         self.admissions.push(admission.value);
         self.observations.push(current.clone());
+        debug_assert_eq!(self.tick, at_tick);
+        debug_assert!(!current.observation_ref.is_empty());
         Ok(current)
     }
 }
@@ -130,6 +132,8 @@ impl DestinationGrantPort for super::state::BranchRuntime {
             })
             .collect::<crate::failures::Result<Vec<_>>>()?;
         self.realized.insert(plan.plan_ref.clone(), plan.destination_branch_ref.clone());
+        debug_assert!(!grant_ref.is_empty());
+        debug_assert!(!record.is_empty());
         Ok(molten_core::world_branch_authority::LineageRealizationObservation {
             plan_ref: plan.plan_ref.clone(),
             policy_ref: plan.policy_ref.clone(),
@@ -221,6 +225,8 @@ impl BranchActivationPort for super::state::BranchRuntime {
             crate::codec::string(&destination),
         ]))?;
         self.root.write_new(&path, &record)?;
+        debug_assert!(self.activation_calls > 0);
+        debug_assert!(!record.is_empty());
         Ok(crate::world_branch_authority::ActivationOutcome::Activated)
     }
 

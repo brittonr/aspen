@@ -114,6 +114,8 @@ fn validate_summary_header(
     if summary.classification != BOUNDED_LIVE_VALID {
         return Err(super::super::issue::DynamicIssue::SummaryClassification);
     }
+    debug_assert_eq!(summary.mode, "live");
+    debug_assert_eq!(summary.run_id, run_id);
     Ok(())
 }
 
@@ -185,6 +187,8 @@ pub fn check_dynamic_run(
             serde_json::from_slice(&reconfig_bytes).map_err(|_| super::super::issue::DynamicIssue::ContentMalformed)?;
         verify_reconfiguration_proof(declaration, &proof)?;
     }
+    debug_assert_eq!(summary.run_id, artifacts.run_id());
+    debug_assert!(!summary_bytes.is_empty());
     Ok(summary.run_kind)
 }
 

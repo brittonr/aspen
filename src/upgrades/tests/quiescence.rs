@@ -12,7 +12,7 @@ const UPGRADE_TEST_COMPATIBILITY_EXPIRY: u64 = 32;
 fn protocol_drain_gate(extra_diagnostics: Vec<String>) -> LifecycleGate {
     let lifecycle = crate::conversation::request_response_lifecycle().expect("protocol lifecycle");
     let operations = &lifecycle.operations;
-    crate::conversation::gate_protocol_session_lifecycle_with_diagnostics(
+    let gate = crate::conversation::gate_protocol_session_lifecycle_with_diagnostics(
         crate::conversation::LifecycleGateInput {
             install_receipt: lifecycle.install.value.clone(),
             initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
@@ -28,7 +28,10 @@ fn protocol_drain_gate(extra_diagnostics: Vec<String>) -> LifecycleGate {
         },
         extra_diagnostics,
     )
-    .expect("protocol gate")
+    .expect("protocol gate");
+    debug_assert!(!gate.protocol_ref.is_empty());
+    debug_assert!(!gate.receipt_ref.is_empty());
+    gate
 }
 
 fn refs_sequence(values: &[String]) -> IoValue {
@@ -40,7 +43,7 @@ fn protocol_drain_gate_with_terminal_state_refs(gate: &LifecycleGate, terminal_s
     let receipt = crate::conversation::parse_protocol_session_gate_receipt(&gate.value).expect("parse gate receipt");
     let gate_status = if receipt.decision == "pass" { "pass" } else { "fail" };
     let check = |name: &str, status: &str| record("check", vec![string(name), string(status)]);
-    record("protocol-session-gate-receipt-v1", vec![
+    let value = record("protocol-session-gate-receipt-v1", vec![
         string(crate::codec::PROTOCOL_SESSION_GATE_RECEIPT_SCHEMA),
         record("decision", vec![string(&receipt.decision)]),
         record("install", vec![string(&receipt.install_ref)]),
@@ -58,7 +61,10 @@ fn protocol_drain_gate_with_terminal_state_refs(gate: &LifecycleGate, terminal_s
             check("transport-neutral-message", gate_status),
             check("protocol-session-gate-is-not-authority", "pass"),
         ])]),
-    ])
+    ]);
+    debug_assert!(!receipt.install_ref.is_empty());
+    debug_assert!(value.is_record());
+    value
 }
 
 struct ProtocolTaskSpec<'a> {

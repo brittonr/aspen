@@ -126,6 +126,8 @@ pub(in super::super) fn supervisor_receipt_value(
     input: &SupervisorReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.startup_receipt_ref.is_empty());
     Ok(crate::codec::record("node-control-supervisor-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SUPERVISOR_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -190,6 +192,8 @@ pub(in super::super) fn service_run_receipt_value(
     input: &ServiceRunReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.startup_receipt_ref.is_empty());
+    debug_assert!(input.ticks <= input.max_ticks);
     Ok(crate::codec::record("node-control-service-run-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

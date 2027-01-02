@@ -63,6 +63,8 @@ pub(super) async fn invoke_remote(
         tokio::spawn(async move { serve_framed_stream(&mut server_stream, &meta, router.as_ref()).await });
     super::super::framing::write_framed_bytes(&mut client_stream, &encoded_req).await?;
     let encoded_resp = super::super::framing::read_framed_bytes(&mut client_stream).await?;
+    debug_assert!(!encoded_req.is_empty());
+    debug_assert!(!encoded_resp.is_empty());
     match server_task.await {
         Ok(Ok(())) | Ok(Err(_)) | Err(_) => {}
     }
@@ -131,5 +133,7 @@ pub async fn serve_framed_stream<S: AsyncRead + AsyncWrite + Unpin>(
         },
     };
     let encoded_resp = super::super::framing::encode_response_frame(&response_frame)?;
+    debug_assert!(!raw_req.is_empty());
+    debug_assert!(!encoded_resp.is_empty());
     super::super::framing::write_framed_bytes(stream, &encoded_resp).await
 }

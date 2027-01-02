@@ -27,6 +27,8 @@ pub(super) async fn recovered(
         phase: "ready",
     })?;
     super::await_value(&run_directory.join(super::super::receipt::RESTART_FILE), deadline).await?;
+    debug_assert!(!node.node_id.is_empty());
+    debug_assert!(super::PHASE_TURNS > 0);
     if super::is_recovering(&node) {
         super::election_timeout(&mut node).await?;
     }
@@ -101,6 +103,8 @@ async fn drive_campaign(
         })
         .is_file()
     });
+    debug_assert_ne!(node.service.state().role, crate::fabric_consistency::raft::ReplicaRole::Leader);
+    debug_assert!(!super::is_recovering(node));
     match campaign_polls {
         None if is_all_reconciled => {
             super::election_timeout(node).await?;
@@ -129,6 +133,8 @@ async fn finish(mut node: super::Node, run_directory: &std::path::Path) -> crate
     let listener = ingress.shutdown().await?;
     drop(node);
     listener.drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
+    debug_assert!(terminal.is_voter);
+    debug_assert!(!terminal.node_id.is_empty());
     super::super::super::peer::write_value(
         &super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
             node_id: &terminal.node_id,

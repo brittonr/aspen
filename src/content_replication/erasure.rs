@@ -28,6 +28,7 @@ pub fn verify_protected_form_with_barrier(
                     "content-replication protected_form stripped on transfer",
                 ));
             }
+            debug_assert!(!action.preserve_protected_form || envelope.protected);
             Ok(None)
         }
         crate::custody::erasure_barrier::ProtectedForm::EncryptedScopeEnvelope(scope_env) => {
@@ -44,6 +45,8 @@ pub fn verify_protected_form_with_barrier(
             }
             coordinator.verify_envelope(scope_env)?;
             let (envelope_ref, _) = scope_env.canonical_preserves()?;
+            debug_assert_eq!(scope_env.ciphertext_digest, action.content_ref);
+            debug_assert!(!envelope_ref.is_empty());
             Ok(Some(envelope_ref))
         }
     }

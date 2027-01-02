@@ -72,7 +72,10 @@ pub fn references_in_text(text: &str) -> Vec<String> {
         }
         index = index.saturating_add(1);
     }
-    references.into_iter().map(str::to_string).collect()
+    let found: Vec<String> = references.into_iter().map(str::to_string).collect();
+    debug_assert!(found.iter().all(|reference| reference.starts_with(PREFIX)));
+    debug_assert!(found.iter().all(|reference| reference.len() == PREFIX.len().saturating_add(HEX_LENGTH)));
+    found
 }
 
 /// Inventory content-bearing fields, not the envelope's schema/identity hashes.
@@ -100,7 +103,10 @@ pub fn semantic_payload_references(payload: &IoValue) -> Result<Vec<String>> {
         } else {
             refs.extend(references_in_text(&crate::codec::to_text(current)?));
         }
-        return Ok(refs.into_iter().collect());
+        let found: Vec<String> = refs.into_iter().collect();
+        debug_assert!(found.windows(2).all(|pair| pair[0] < pair[1]));
+        debug_assert!(found.iter().all(|reference| !reference.is_empty()));
+        return Ok(found);
     }
 }
 

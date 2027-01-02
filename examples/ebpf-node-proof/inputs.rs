@@ -29,6 +29,8 @@ pub(super) fn source(
         root.write_new(&locator, &bytes)?;
     }
     let validation = molten::daemon_core::verify_selected_node_output_with_root(&root)?;
+    debug_assert!(root.entry_kind(&locator)?.is_some());
+    debug_assert!(!validation.expected_startup_validation_ref.is_empty());
     Ok((root, validation))
 }
 

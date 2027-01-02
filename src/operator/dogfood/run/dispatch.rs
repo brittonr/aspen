@@ -29,6 +29,8 @@ pub fn evaluate_release_workflow_state(input: &ReleaseWorkflowStateInput<'_>) ->
     diagnostics.sort();
     diagnostics.dedup();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
+    debug_assert!(completed_stages.len() <= RELEASE_WORKFLOW_STAGE_COUNT);
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
     Ok(ReleaseWorkflowStateDecision {
         decision,
         completed_stages: completed_stages.into_iter().map(str::to_string).collect(),
@@ -57,7 +59,10 @@ pub(in super::super) fn validate_release_workflow_state_input(input: &ReleaseWor
     validate_optional_ref(input.export_manifest_ref, "release workflow export manifest ref")?;
     validate_optional_ref(input.export_manifest_summary_ref, "release workflow export manifest summary ref")?;
     validate_optional_ref(input.export_verify_ref, "release workflow export verify ref")?;
-    validate_optional_ref(input.export_verify_manifest_ref, "release workflow export verify manifest ref")
+    validate_optional_ref(input.export_verify_manifest_ref, "release workflow export verify manifest ref")?;
+    debug_assert!(RELEASE_WORKFLOW_STAGES.contains(&input.required_stage));
+    debug_assert!(!input.dogfood_report_decision.is_empty());
+    Ok(())
 }
 
 pub(in super::super) fn validate_release_workflow_stage(stage: &str) -> Result<()> {
@@ -82,6 +87,8 @@ pub(in super::super) fn release_workflow_stage_results(
         is_archive_export_complete,
         is_archive_verify_complete,
     ] = release_workflow_completion(input);
+    debug_assert_eq!(RELEASE_WORKFLOW_STAGE_COUNT, 9);
+    debug_assert!(!input.required_stage.is_empty());
     Ok(vec![
         workflow_stage_result(RELEASE_WORKFLOW_STAGE_DOGFOOD, is_dogfood_complete, dogfood_diagnostics(input))?,
         workflow_stage_result(
@@ -152,7 +159,7 @@ pub(in super::super) fn release_workflow_completion(input: &ReleaseWorkflowState
         && input.export_verify_ref.is_some()
         && input.export_verify_decision == "pass"
         && input.export_verify_manifest_ref == input.export_manifest_ref;
-    [
+    let completion = [
         is_dogfood_complete,
         is_bundle_export_complete,
         is_bundle_verify_complete,
@@ -162,7 +169,10 @@ pub(in super::super) fn release_workflow_completion(input: &ReleaseWorkflowState
         is_summary_complete,
         is_archive_export_complete,
         is_archive_verify_complete,
-    ]
+    ];
+    debug_assert_eq!(completion.len(), RELEASE_WORKFLOW_STAGE_COUNT);
+    debug_assert!(completion.windows(2).all(|pair| pair[0] || !pair[1]));
+    completion
 }
 
 pub(in super::super) fn workflow_stage_result(

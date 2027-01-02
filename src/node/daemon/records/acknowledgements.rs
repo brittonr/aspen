@@ -101,6 +101,8 @@ fn validate_ack_members(parts: &AckParts) -> crate::failures::Result<()> {
         parts.control_receipt_ref.as_deref(),
         "ack control receipt",
     )?;
+    debug_assert_eq!(apply.receipt_ref, parts.apply_receipt_ref);
+    debug_assert_eq!(reconcile.receipt_ref, parts.reconcile_receipt_ref);
     validate_ack_reconcile(parts, &reconcile)
 }
 
@@ -163,6 +165,8 @@ fn validate_ack_reconcile(
             "node control live workflow bundle ack receiver diagnostics mismatch",
         ));
     }
+    debug_assert_eq!(reconcile.apply_receipt_ref, parts.apply_receipt_ref);
+    debug_assert_eq!(reconcile.bundle_ref, parts.bundle_ref);
     Ok(())
 }
 
@@ -204,5 +208,7 @@ pub fn parse_control_live_workflow_bundle_ack(
         diagnostics: super::super::records::fields::record_strings(&fields[19], "diagnostics")?,
     };
     validate_ack_members(&parts)?;
+    debug_assert_eq!(fields.fields_iter().count(), 22);
+    debug_assert!(!parts.apply_receipt_ref.is_empty());
     parts.into_ack(value)
 }

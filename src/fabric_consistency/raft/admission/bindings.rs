@@ -34,6 +34,8 @@ pub(super) fn validate_port_bindings(
             )));
         }
     }
+    debug_assert_eq!(unique.len(), REQUIRED_REPLICA_PORTS.len());
     bindings.sort_by(|left, right| (&left.port_id, &left.version).cmp(&(&right.port_id, &right.version)));
+    debug_assert_eq!(bindings.len(), REQUIRED_REPLICA_PORTS.len());
     Ok(bindings)
 }

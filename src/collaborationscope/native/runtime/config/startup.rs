@@ -48,6 +48,8 @@ pub(super) async fn start(
     )?;
     let service = crate::fabric_consistency::raft::ScopedLiveReplica::start(admitted.plan, ports, inbox).await?;
     let ingress = super::assembly::ingress(input, listener)?;
+    debug_assert!(input.timeout_ms > 0);
+    debug_assert_eq!(admitted.installation.generation(), input.group.service_generation);
     Ok(super::super::Parts {
         service,
         ingress,
@@ -106,6 +108,8 @@ fn application(
     }
     let values = root.ledger()?.open_subdir(&crate::node_state::RelativePath::parse(&input.callback_namespace)?)?;
     let values = crate::system_extension::CapabilityCallbackValuePort::new(values)?;
+    debug_assert!(store.load().is_ok());
+    debug_assert!(!input.callback_namespace.is_empty());
     super::super::super::super::Application::open(store, Box::new(values))
 }
 
@@ -132,6 +136,8 @@ fn identity(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
 ) -> crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
     let profile = &plan.state.profile;
+    debug_assert!(!plan.service_id.is_empty());
+    debug_assert!(!profile.group_binding_ref.is_empty());
     crate::fabric_consistency::raft::ReplicaRuntimePortIdentity {
         service_id: plan.service_id.clone(),
         service_generation: profile.service_generation,

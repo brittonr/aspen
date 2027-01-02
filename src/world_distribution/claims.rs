@@ -80,6 +80,7 @@ where
     if carriers.len() > context.max_claims {
         return Err(crate::failures::Failure::invalid_harness("world claim transport exceeded the requested bound"));
     }
+    debug_assert!(carriers.len() <= context.max_claims);
     carriers.sort_by(|left, right| left.claim_ref.cmp(&right.claim_ref));
     let mut claims = Vec::with_capacity(carriers.len());
     let mut evidence_refs = Vec::with_capacity(carriers.len().saturating_mul(EVIDENCE_REFS_PER_CLAIM));
@@ -102,6 +103,7 @@ where
     evidence_refs.push(canonical_receipt.record_ref.clone());
     evidence_refs.sort();
     evidence_refs.dedup();
+    debug_assert!(evidence_refs.binary_search(&canonical_receipt.record_ref).is_ok());
     Ok(HeadAssertionExchangeOutcome {
         admission,
         evidence_refs,
@@ -141,6 +143,8 @@ where
         currentness: authority.currentness,
         encoded_bytes: carrier.encoded_bytes,
     };
+    debug_assert_eq!(refs[0], claim.peer_ref);
+    debug_assert_eq!(refs[1], claim.authentication.statement_ref.as_str());
     Ok((claim, refs))
 }
 

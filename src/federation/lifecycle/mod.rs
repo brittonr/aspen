@@ -74,6 +74,8 @@ impl Service {
         if session.phase != molten_core::federation::SessionPhase::Committed {
             self.active.insert(session_ref, session.clone());
         }
+        debug_assert_eq!(session.generation, self.manifest.generation());
+        debug_assert!(self.active.len() <= self.manifest.bounds().concurrent_sessions);
         Ok(session)
     }
 
@@ -92,6 +94,8 @@ impl Service {
         if is_fenced || is_expired {
             return Err(invalid("resource fetch reservation is is_fenced or is_expired"));
         }
+        debug_assert_eq!(session.generation, self.manifest.generation());
+        debug_assert!(now <= session.plan.deadline);
         let history = resources::load(durable)?;
         if session.attempts == 1 {
             if session.plan.missing.iter().any(|entry| {
@@ -198,6 +202,8 @@ pub(super) fn planned_session(
     } else {
         molten_core::federation::SessionPhase::Planned
     };
+    debug_assert!(value.is_record());
+    debug_assert_eq!(phase == molten_core::federation::SessionPhase::Committed, plan.missing.is_empty());
     Ok(molten_core::federation::Session {
         session_ref: crate::codec::canonical_hash(&value)?,
         generation,

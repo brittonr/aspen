@@ -47,6 +47,8 @@ pub(super) fn fresh_phase(
     })?;
     let replicas = read_replicas(directory, "checkpoint")?;
     let process_ids = peers.iter().filter_map(super::super::peer::Process::id).map(u64::from).collect();
+    debug_assert_eq!(peers.len(), crate::fabric_consistency::raft::THREE_STATIC_VOTERS);
+    debug_assert_eq!(replicas.len(), crate::fabric_consistency::raft::THREE_STATIC_VOTERS);
     Ok(Fresh {
         peers,
         process_ids,
@@ -112,6 +114,8 @@ pub(super) fn crash_and_recover(
     for peer in &mut peers {
         peer.wait_success(super::EXIT_TIMEOUT)?;
     }
+    debug_assert_eq!(probes.len(), super::receipt::Probe::ALL.len());
+    debug_assert_eq!(rejections.len(), 2);
     Ok(Recovered {
         process_ids,
         started,
@@ -160,6 +164,8 @@ fn clear_fresh_signals(directory: &std::path::Path) -> crate::failures::Result<(
             paths.push(super::receipt::node_file(directory, super::receipt::NodePhase { node_id, phase }));
         }
     }
+    debug_assert!(!paths.is_empty());
+    debug_assert!(directory.exists());
     for path in paths {
         match std::fs::remove_file(&path) {
             Ok(()) => {}

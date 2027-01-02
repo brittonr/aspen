@@ -24,6 +24,8 @@ pub(in super::super) struct ReceiptValueInput<'a> {
 
 pub fn key_value(input: &KeyInput) -> Result<IoValue> {
     validate_key_input(input)?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.input_ref.is_empty());
     Ok(record("eval-cache-key-v1", vec![
         string(EVAL_CACHE_KEY_SCHEMA),
         record("operation", vec![string(&input.operation)]),
@@ -71,8 +73,11 @@ pub fn parse_key(value: &IoValue) -> Result<Key> {
     let checks = parse_checks(&fields[22])?;
     require_check(&checks, "no-name-key", crate::codec::FieldLabel("eval cache key"))?;
     require_check(&checks, "policy-aware-admission-context-bound", crate::codec::FieldLabel("eval cache key"))?;
+    let key_ref = canonical_hash(value)?;
+    debug_assert!(!key_ref.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(Key {
-        key_ref: canonical_hash(value)?,
+        key_ref,
         operation: record_string(&fields[1], "operation")?,
         version: record_string(&fields[2], "version")?,
         input_ref: record_ref(&fields[3], "input")?,
@@ -125,8 +130,11 @@ pub fn parse_value(value: &IoValue) -> Result<Value> {
     require_schema(&fields[0], EVAL_CACHE_VALUE_SCHEMA, crate::codec::FieldLabel("eval cache value"))?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "determinism-inputs-bound", crate::codec::FieldLabel("eval cache value"))?;
+    let value_ref = canonical_hash(value)?;
+    debug_assert!(!value_ref.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(Value {
-        value_ref: canonical_hash(value)?,
+        value_ref,
         key_ref: record_ref(&fields[1], "key")?,
         tier: record_string(&fields[2], "tier")?,
         status: record_string(&fields[3], "status")?,
@@ -182,6 +190,8 @@ pub fn put(root: &Path, key_input: &KeyInput, value_input: &ValueInput) -> Resul
     store_key_value_in_tx(&write_txn, &key, &value, output_bytes.as_deref())?;
     store_receipt_in_tx(&write_txn, &receipt_value)?;
     write_txn.commit().map_err(index_error)?;
+    debug_assert_eq!(value.key_ref, key.key_ref);
+    debug_assert!(!value.value_ref.is_empty());
     Ok(Put {
         key,
         value,
@@ -248,48 +258,12 @@ pub fn get(root: &Path, key_ref: &str, input: &GetInput) -> Result<Get> {
     }
     let output = read_output(root, &key.key_ref, &value)?;
     let receipt_value = hit_receipt(root, entry, &refs)?;
+    debug_assert_eq!(validity.decision, "pass");
+    debug_assert_eq!(value.key_ref, key.key_ref);
     Ok(Get {
         key,
         value,
         output,
         receipt_value,
     })
-}
-
-pub(in super::super) struct TombstoneHit<'a> {
-    pub(in super::super) key_ref: &'a str,
-    pub(in super::super) reason: &'a str,
-}
-
-pub(in super::super) fn denied_tombstone(root: &Path, hit: TombstoneHit<'_>) -> Result<Failure> {
-    let receipt = store_and_return_receipt(root, &ReceiptValueInput {
-        operation: "miss",
-        decision: "deny",
-        key_ref: Some(hit.key_ref),
-        value_ref: None,
-        refs: &[hit.key_ref.to_string()],
-        diagnostics: &[format!("cache key tombstoned: {}", hit.reason)],
-        checks: &[("cache-miss", "pass"), ("tombstone", "pass")],
-    })?;
-    Ok(Failure::invalid_harness(format!(
-        "eval cache miss: key {} tombstoned ({})",
-        hit.key_ref,
-        parse_receipt(&receipt)?.receipt_ref
-    )))
-}
-
-pub(in super::super) fn denied_missing(root: &Path, key_ref: &str) -> Result<Failure> {
-    let receipt = store_and_return_receipt(root, &ReceiptValueInput {
-        operation: "miss",
-        decision: "deny",
-        key_ref: Some(key_ref),
-        value_ref: None,
-        refs: &[key_ref.to_string()],
-        diagnostics: &["cache key not found".to_string()],
-        checks: &[("cache-miss", "pass")],
-    })?;
-    Ok(Failure::invalid_harness(format!(
-        "eval cache miss: key {key_ref} not found ({})",
-        parse_receipt(&receipt)?.receipt_ref
-    )))
 }

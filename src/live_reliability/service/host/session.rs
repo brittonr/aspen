@@ -39,6 +39,8 @@ impl Context {
                 "native node generation or authenticated source changed",
             ));
         }
+        debug_assert_eq!(actual.run_ref, self.native_run_ref);
+        debug_assert_eq!(actual.startup_ref, self.native_startup_ref);
         Ok(())
     }
 }

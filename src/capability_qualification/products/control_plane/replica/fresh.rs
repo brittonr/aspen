@@ -16,6 +16,8 @@ pub(super) async fn leader(
     })?;
     complete_rebuild(node, run_directory, deadline).await?;
     super::election_timeout(node).await?;
+    debug_assert!(!node.node_id.is_empty());
+    debug_assert!(super::PHASE_TURNS > 0);
     let mut is_proposed = false;
     let mut is_catch_up_started = false;
     let mut is_done = false;
@@ -82,6 +84,8 @@ pub(super) async fn follower(
     })?;
     complete_rebuild(node, run_directory, deadline).await?;
     let is_lagging = node.node_id == super::super::fixture::NODE_C;
+    debug_assert_ne!(node.node_id, super::super::fixture::NODE_A);
+    debug_assert!(super::PHASE_TURNS > 0);
     for _turn in 0..super::PHASE_TURNS {
         deadline.require_before()?;
         checkpoint_if_requested(node, run_directory)?;
@@ -147,6 +151,11 @@ async fn complete_rebuild(
             .is_file()
         });
         if is_cohort_admitted {
+            debug_assert!(!matches!(
+                node.service.state().rejoin,
+                crate::fabric_consistency::raft::ReplicaRejoin::Rebuilding(_)
+            ));
+            debug_assert!(!node.node_id.is_empty());
             return Ok(());
         }
         let Some(event) = super::poll_event(node).await? else {

@@ -23,6 +23,8 @@ pub(super) fn parsed_parts(artifacts: &[ChainBundleArtifact]) -> Result<Parts<'_
         crate::lineage::parse_chain_fork_record(&artifact.value)?;
         has_forks = true;
     }
+    debug_assert!(parts.len() <= artifacts.len());
+    debug_assert!(links.len() <= artifacts.len());
     Ok(Parts {
         artifacts: parts,
         links,

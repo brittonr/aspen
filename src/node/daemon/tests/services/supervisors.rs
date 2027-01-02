@@ -96,6 +96,7 @@ fn canonical_lock_identity_is_portable_across_host_state_paths() {
 }
 
 fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
+    debug_assert!(!service_suffix.is_empty());
     let state_root = crate::node_state::DirectoryRoot::open(root).expect("open node state root");
     let startup = super::super::super::store::leases::current_startup_receipt(&state_root).expect("startup");
     let identity = crate::credential::parse_identity(
@@ -112,6 +113,7 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
         crate::codec::FieldLabel(service_suffix),
     )
     .expect("service run ref");
+    debug_assert!(!service_run_ref.is_empty());
     let lock_value = super::super::super::stamping::services::service_lock_value(
         &super::super::super::stamping::services::ServiceLockValueInput {
             startup_receipt_ref: &startup.receipt_ref,

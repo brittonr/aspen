@@ -101,6 +101,7 @@ fn write_unsupported_manifest() -> (crate::test_support::ProcessWorkspace, Strin
     .expect("write transformed manifest");
     let parsed = crate::blocks::read_manifest(&root, &transformed_manifest_ref).expect("parse transformed manifest");
     assert_eq!(parsed.transforms, unsupported);
+    assert_ne!(transformed_manifest_ref, put.manifest_ref);
     (root, transformed_manifest_ref)
 }
 

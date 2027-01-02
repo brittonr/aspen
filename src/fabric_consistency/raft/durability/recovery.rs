@@ -29,6 +29,8 @@ impl RedbReplicaPort {
             }
             selected = Some((snapshot, bytes));
         }
+        debug_assert!(selected.is_some());
+        debug_assert!(selected.as_ref().is_none_or(|(_, bytes)| !bytes.is_empty()));
         Ok(selected.map(|(_, bytes)| (bytes, coverage)))
     }
 }

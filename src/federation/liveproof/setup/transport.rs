@@ -118,6 +118,8 @@ pub fn client(
         peer_context_ref: descriptor.expected_peer_context_ref.clone(),
         observed_tick: NOW,
     };
+    debug_assert!(!session.is_empty());
+    debug_assert_eq!(expected.generation, descriptor.generation);
     Ok(crate::fabric_transport::cross_process::ClientInput {
         profile: profile()?,
         protocol: protocol(),

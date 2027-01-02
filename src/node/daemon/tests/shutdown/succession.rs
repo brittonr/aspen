@@ -1,6 +1,7 @@
 //! Current-run shutdown observation and restart lineage tests.
 
 fn current_run_protected_state(root: &std::path::Path) -> Vec<(std::path::PathBuf, Option<Vec<u8>>)> {
+    debug_assert!(root.exists());
     let mut paths = vec![
         root.join(super::super::super::vocabulary::settings::STARTUP_FILE),
         root.join(super::super::super::vocabulary::settings::HEALTH_FILE),
@@ -14,7 +15,8 @@ fn current_run_protected_state(root: &std::path::Path) -> Vec<(std::path::PathBu
             .iter()
             .map(|name| root.join(format!("receipts/adapter-shutdown-{name}.preserves"))),
     );
-    paths
+    let expected = paths.len();
+    let state: Vec<_> = paths
         .into_iter()
         .map(|path| {
             let bytes = if path.exists() {
@@ -24,7 +26,9 @@ fn current_run_protected_state(root: &std::path::Path) -> Vec<(std::path::PathBu
             };
             (path, bytes)
         })
-        .collect()
+        .collect();
+    debug_assert_eq!(state.len(), expected);
+    state
 }
 
 #[test]

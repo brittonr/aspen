@@ -33,6 +33,7 @@ fn name_move_fixture(root: &std::path::Path) -> (PathBuf, IoValue) {
         crate::journal::import_artifact(&ledger_root, &value).expect("import").artifact_ref
     };
     let (old, new) = (import("<module \"old\">"), import("<module \"new\">"));
+    debug_assert_ne!(old, new);
     let plan_value = name_move_plan_value(&ledger_root, &NameMovePlanInput {
         session_id: "session-capability-store".to_string(),
         name: "app/main".to_string(),
@@ -45,6 +46,7 @@ fn name_move_fixture(root: &std::path::Path) -> (PathBuf, IoValue) {
         source_gate_receipt_values: source_gate_values(),
     })
     .expect("plan value");
+    debug_assert!(plan_value.is_record());
     (ledger_root, plan_value)
 }
 

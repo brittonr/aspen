@@ -66,6 +66,8 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::failur
     };
     trace.trace_ref = molten_core::world_replay::identify_playback_transition_trace(&trace)
         .map_err(|issue| super::super::invalid(format!("world transition trace identity: {issue:?}")))?;
+    debug_assert!(!trace.trace_ref.is_empty());
+    debug_assert_eq!(commits.len(), trace.steps.len().saturating_add(1));
     Ok(Recording {
         store,
         initial,
@@ -112,6 +114,8 @@ pub(super) fn boundary(
     };
     ledger.ledger_ref = molten_core::world_replay::identify_playback_sighting_ledger(&ledger)
         .map_err(|issue| super::super::invalid(format!("replay observation ledger identity: {issue:?}")))?;
+    debug_assert!(!ledger.ledger_ref.is_empty());
+    debug_assert_eq!(ledger.trace_ref, trace.trace_ref);
     Ok(molten_core::world_replay::PlaybackSightingEdge {
         inventory,
         ledger,

@@ -76,6 +76,8 @@ pub(super) fn check(run: &super::Run<'_>, mut retained: Retained) -> Result<RunK
     if receipt.status != BOUNDED_VALID {
         return Err(Issue::NotBoundedValid);
     }
+    debug_assert_eq!(receipt.status, BOUNDED_VALID);
+    debug_assert_eq!(rail.authority.run_scope_id, run.run_id);
     Ok(kind)
 }
 
@@ -111,6 +113,8 @@ fn authenticate(run: &super::Run<'_>, conversion: &mut Conversion) -> Result<(),
         expected.probe_public_key.clone_from(&host.probe_public_key);
         expected.challenge = challenge;
     }
+    debug_assert_eq!(conversion.observed.readiness.len(), run.declaration.hosts.len());
+    debug_assert!(!run.input.binding_ref.is_empty());
     Ok(())
 }
 
@@ -132,6 +136,8 @@ fn tree(retained: &mut Retained) -> Result<crate::live_reliability::intake::Camp
     let (profile, targets, product_profile, plan) = (file(0)?, file(1)?, file(2)?, file(3)?);
     let (source_artifact, history, rail_receipt, teardown) = (file(4)?, file(5)?, file(6)?, file(7)?);
     let [reports, effects, readiness] = LISTED.map(|prefix| listed(retained, &format!("{TREE}{prefix}")));
+    debug_assert!(!profile.is_empty());
+    debug_assert!(!history.is_empty());
     Ok(crate::live_reliability::intake::Campaign {
         profile,
         targets,
@@ -207,5 +213,7 @@ fn import(
         reference_checked: None,
         readiness: document.readiness,
     };
+    debug_assert!(!expected.checked.history_ref.is_empty());
+    debug_assert!(!expected.checked.report_ref.is_empty());
     crate::live_reliability::evidence::import(&expected, &observed).map_err(|_| Issue::Import)
 }

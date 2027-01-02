@@ -20,6 +20,8 @@ fn write_signed_break_glass(
     bg.sign_with_key(&bg_key)?;
     let bg_path = tmp_path.join("break-glass.json");
     std::fs::write(&bg_path, serde_json::to_vec_pretty(&bg)?)?;
+    debug_assert!(!bg_pubkey.is_empty());
+    debug_assert!(bg_path.is_file());
     Ok((bg_pubkey, bg_path))
 }
 

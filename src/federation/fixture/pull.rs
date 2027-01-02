@@ -146,6 +146,8 @@ pub fn pull_chunk_manifest_from_announcement(input: &PullChunkManifestInput<'_>)
         skipped_refs: &[],
         denied_refs: &[],
     });
+    debug_assert_eq!(announcement.resource.resource_type, RESOURCE_CHUNK_MANIFEST);
+    debug_assert!(!imported_refs.is_empty());
     Ok(Pull {
         peer: announcement.peer,
         imported_refs,
@@ -172,37 +174,35 @@ pub fn status_assertions(pull: &Pull) -> Result<Vec<RuntimeAssertion>> {
         MAX_ASSERTIONS,
         "federation status assertions",
     )?;
-    for imported in &pull.imported_refs {
-        push_bounded(
-            &mut assertions,
-            RuntimeAssertion {
-                actor: "federation".to_string(),
-                value: crate::engine::runtime_value(&record("federation-imported-resource", vec![
-                    record("peer", vec![string(&pull.peer)]),
-                    record("ref", vec![string(imported)]),
-                ]))?,
-                facet: None,
-            },
-            MAX_ASSERTIONS,
-            "federation status assertions",
-        )?;
-    }
-    for denied in &pull.denied_refs {
-        push_bounded(
-            &mut assertions,
-            RuntimeAssertion {
-                actor: "federation".to_string(),
-                value: crate::engine::runtime_value(&record("federation-denied-resource", vec![
-                    record("peer", vec![string(&pull.peer)]),
-                    record("ref", vec![string(denied)]),
-                ]))?,
-                facet: None,
-            },
-            MAX_ASSERTIONS,
-            "federation status assertions",
-        )?;
-    }
+    push_resource_assertions(&mut assertions, pull, "federation-imported-resource", &pull.imported_refs)?;
+    push_resource_assertions(&mut assertions, pull, "federation-denied-resource", &pull.denied_refs)?;
+    debug_assert!(!assertions.is_empty());
+    debug_assert!(assertions.len() <= MAX_ASSERTIONS);
     Ok(assertions)
+}
+
+fn push_resource_assertions(
+    assertions: &mut Vec<RuntimeAssertion>,
+    pull: &Pull,
+    label: &'static str,
+    refs: &[String],
+) -> Result<()> {
+    for reference in refs {
+        push_bounded(
+            assertions,
+            RuntimeAssertion {
+                actor: "federation".to_string(),
+                value: crate::engine::runtime_value(&record(label, vec![
+                    record("peer", vec![string(&pull.peer)]),
+                    record("ref", vec![string(reference)]),
+                ]))?,
+                facet: None,
+            },
+            MAX_ASSERTIONS,
+            "federation status assertions",
+        )?;
+    }
+    Ok(())
 }
 
 fn has_valid_delegate(

@@ -65,5 +65,7 @@ pub(super) fn activate(
     if outcome.kind != molten::fabric_consistency::Kind::Opened {
         return Err("group activation not opened".into());
     }
+    debug_assert!(plan.admitted());
+    debug_assert_eq!(outcome.kind, molten::fabric_consistency::Kind::Opened);
     Ok(molten::fabric_consistency::apply_outcome(&group, &plan, &outcome)?)
 }

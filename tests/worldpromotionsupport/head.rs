@@ -50,6 +50,8 @@ pub fn seed(root: &DirectoryRoot, policy_ref: &WorldHeadPolicyRef) -> TestResult
             })
         })
         .map_err(|err| fail("seed", err))?;
+    debug_assert_eq!(plan.after.generation, 1);
+    debug_assert_eq!(plan.after.branch_id.as_str(), "release");
     Ok(())
 }
 

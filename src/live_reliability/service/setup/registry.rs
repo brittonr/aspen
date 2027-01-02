@@ -39,7 +39,10 @@ impl Catalog {
             })
             .collect::<crate::failures::Result<Vec<_>>>()?;
         let (commands, states): (std::collections::BTreeMap<_, _>, Vec<_>) = entries.into_iter().unzip();
-        let snapshots = std::iter::once((state_ref(&admission.object_key, None)?, None)).chain(states).collect();
+        let snapshots: std::collections::BTreeMap<_, _> =
+            std::iter::once((state_ref(&admission.object_key, None)?, None)).chain(states).collect();
+        debug_assert_eq!(commands.len(), admission.endpoints.len());
+        debug_assert_eq!(snapshots.len(), admission.endpoints.len().saturating_add(1));
         Ok(Self {
             admission,
             commands,

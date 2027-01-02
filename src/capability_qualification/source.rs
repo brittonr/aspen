@@ -42,6 +42,8 @@ pub fn readback(
     if !is_refs_match || !is_capability_set_exact || !has_matching_subjects {
         return Err(super::invalid("admitted executable readback differs from selected source/build/closure"));
     }
+    debug_assert_eq!(observed.binding_ref, validated.binding_ref);
+    debug_assert_eq!(observed.subjects.len(), super::CAPABILITIES.len());
     Ok(ReadbackFeed {
         binding_ref: observed.binding_ref,
         validation_ref: observed.validation_ref,
@@ -125,5 +127,7 @@ fn describe(
     if result.disposition != bounded_exec::Disposition::Succeeded {
         return Err(super::invalid("admitted subject readback denied or unavailable"));
     }
+    debug_assert_eq!(result.disposition, bounded_exec::Disposition::Succeeded);
+    debug_assert!(!result.stdout.bytes.is_empty());
     serde_json::from_slice(&result.stdout.bytes).map_err(|_| super::invalid("invalid native subject readback"))
 }

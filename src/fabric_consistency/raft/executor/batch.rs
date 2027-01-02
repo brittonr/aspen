@@ -41,6 +41,8 @@ pub(super) async fn execute_planned_transition<P: LiveReplicaEffectPorts>(
             diagnostic: "live Raft durable intent exceeds the admitted effect bound".to_string(),
         };
     }
+    debug_assert!(effect_count <= retained.profile.max_effects_per_step);
+    debug_assert!(effect_count >= planned.effects.len());
     execute_intents(retained, planned, ports, IntentAdmission {
         is_guarded,
         has_prepend,
@@ -94,6 +96,8 @@ async fn execute_intents<P: LiveReplicaEffectPorts>(
             }
         }
     }
+    debug_assert_eq!(index, admission.effect_count);
+    debug_assert!(progress.completed.len() <= admission.effect_count);
     ReplicaExecutionOutcome::Applied(ExecutedReplicaTransition {
         next: planned.next,
         observations: progress.completed,

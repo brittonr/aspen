@@ -169,6 +169,8 @@ pub(crate) fn client_input(
         peer_context_ref: super::reference("peer-context"),
         observed_tick: OBSERVED_TICK,
     };
+    debug_assert_eq!(expected.protocol_id, protocol.protocol_id);
+    debug_assert_eq!(expected.service_id, protocol.service_id);
     Ok(crate::fabric_transport::ClientInput {
         profile: transport_profile()?,
         protocol,

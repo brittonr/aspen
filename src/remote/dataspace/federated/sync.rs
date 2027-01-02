@@ -90,6 +90,8 @@ impl FederatedDataspaceShell {
         let next_depth = depth.saturating_add(1);
         let left_local = WireRangeSummary::from_core(&self.state.range_summary(&left.into_core().bounds));
         let right_local = WireRangeSummary::from_core(&self.state.range_summary(&right.into_core().bounds));
+        debug_assert!(next_depth >= depth);
+        debug_assert!(!self.local_node_id.is_empty());
         vec![
             FederatedShellAction::AntiEntropyReply {
                 to_node: sender_node.clone(),
@@ -130,6 +132,8 @@ impl FederatedDataspaceShell {
         let full_summary = WireRangeSummary::from_core(
             &self.state.range_summary(&molten_dataspace_core::federated::RangeBounds::full()),
         );
+        debug_assert!(!self.local_node_id.is_empty());
+        debug_assert!(!signed.digest.origin_node.is_empty());
         Ok(vec![FederatedShellAction::AntiEntropyReply {
             to_node: signed.digest.origin_node,
             frame: Box::new(FederatedGossipFrame::RangeProbe {
@@ -151,6 +155,8 @@ impl FederatedDataspaceShell {
                 max_depth: molten_dataspace_core::federated::MAX_RECONCILE_DEPTH,
             }
         })?;
+        debug_assert_eq!(usize::try_from(depth_u32), Ok(depth));
+        debug_assert!(!self.local_node_id.is_empty());
         match self.state.reconcile_range_probe(&remote.into_core(), depth_u32)? {
             molten_dataspace_core::federated::RangeDiffAction::InSync => Ok(Vec::new()),
             molten_dataspace_core::federated::RangeDiffAction::Split { left, right } => {
@@ -196,7 +202,8 @@ impl FederatedDataspaceShell {
             tombstones.push(tomb.into_core()?);
         }
         let fences = wire_fences.into_iter().map(fence_from_wire).collect();
-        let mut authorized_assertions = Vec::with_capacity(wire_assertions.len());
+        let wire_assertion_count = wire_assertions.len();
+        let mut authorized_assertions = Vec::with_capacity(wire_assertion_count);
         for wire in wire_assertions {
             let assertion = wire.into_core()?;
             if let Some(grant) = self.grants.get(&assertion.origin_node)
@@ -210,9 +217,11 @@ impl FederatedDataspaceShell {
                 authorized_assertions.push(assertion);
             }
         }
+        debug_assert!(authorized_assertions.len() <= wire_assertion_count);
         let applied =
             self.state
                 .apply_anti_entropy_delta(tombstones, fences, peer_retracted_epochs, authorized_assertions)?;
+        debug_assert!(!self.local_node_id.is_empty());
         Ok(vec![FederatedShellAction::AntiEntropyApplied(applied)])
     }
 }

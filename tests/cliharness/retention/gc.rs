@@ -124,6 +124,8 @@ pub(super) fn build_refs(root: &std::path::Path) -> CliResult<Refs> {
         std::slice::from_ref(&refs.remote),
     )?;
     refs.clearance = clearance(root, &refs)?;
+    debug_assert!(!refs.policy.is_empty());
+    debug_assert!(!refs.clearance.is_empty());
     Ok(refs)
 }
 

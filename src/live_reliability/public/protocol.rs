@@ -155,6 +155,8 @@ pub fn validate_response(request: &Request, response: Response) -> Result<Respon
             validate_corpus(&response.value, profile, true)?;
         }
     }
+    debug_assert_eq!(response.schema, SCHEMA);
+    debug_assert_eq!(response.outcome == Outcome::Fail, response.pre_effect_denial);
     Ok(response)
 }
 
@@ -201,7 +203,10 @@ pub fn validate_request(request: &Request) -> Result<std::net::SocketAddr, Strin
             }
         }
     }
-    request.endpoint.parse().map_err(|_| "invalid-endpoint".into())
+    let addr = request.endpoint.parse().map_err(|_| "invalid-endpoint".to_owned())?;
+    debug_assert_eq!(request.schema, SCHEMA);
+    debug_assert!((1..=120_000).contains(&request.deadline_ms));
+    Ok(addr)
 }
 
 fn validate_value(value: &serde_json::Value) -> Result<(), String> {

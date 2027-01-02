@@ -86,6 +86,8 @@ pub fn exchange(
     let Some(fence_term) = fence_term else {
         return (None, denied("write-fence-term-unavailable"));
     };
+    debug_assert!(!request.endpoint.is_empty());
+    debug_assert!(access == ExchangeAccess::WriteFenced || fence_term == 0);
     match session.ports.client.sign(request, fence_term) {
         Ok(signed) => {
             let response = session.ports.client.send(&signed, &request.endpoint);
@@ -123,6 +125,8 @@ pub fn attempt(
         completed_ns: session.now_ns().max(started_ns),
         outcome,
     };
+    debug_assert!(attempt.completed_ns >= attempt.started_ns);
+    debug_assert_eq!(attempt.ordinal, ordinal);
     (attempt, violation)
 }
 

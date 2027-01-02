@@ -30,13 +30,16 @@ pub fn parse_mutation(value: &preserves::IOValue) -> crate::failures::Result<Mut
         }
     }
     let f = super::super::codec::decode::fields(value, "scope-move-v1", 3)?;
-    Ok(Mutation::Move {
+    debug_assert_eq!(f.len(), 3);
+    let mutation = Mutation::Move {
         resource: molten_core::nominal::ResourceRef::new(super::super::codec::decode::string(&f[0])?)
             .map_err(|_| denied(Denial::Domain))?,
         target: parse_ref(&f[1])?,
         replacement: BindingRef::new(super::super::codec::decode::string(&f[2])?)
             .map_err(|_| denied(Denial::Domain))?,
-    })
+    };
+    debug_assert!(matches!(mutation, Mutation::Move { .. }));
+    Ok(mutation)
 }
 fn parse_ref(value: &preserves::IOValue) -> crate::failures::Result<ScopeRef> {
     ScopeRef::new(super::super::codec::decode::string(value)?).map_err(|_| denied(Denial::Domain))
@@ -63,7 +66,8 @@ pub fn parse_decision(value: &preserves::IOValue) -> crate::failures::Result<Aut
         "denied" => false,
         _ => return Err(denied(Denial::Domain)),
     };
-    Ok(AuthorityDecision {
+    debug_assert_eq!(f.len(), 9);
+    let decision = AuthorityDecision {
         request: RequestRef::new(super::super::codec::decode::string(&f[0])?).map_err(|_| denied(Denial::Domain))?,
         subject: SubjectRef::new(super::super::codec::decode::string(&f[1])?).map_err(|_| denied(Denial::Domain))?,
         policy: molten_core::nominal::PolicyRef::new(super::super::codec::decode::string(&f[2])?)
@@ -77,7 +81,9 @@ pub fn parse_decision(value: &preserves::IOValue) -> crate::failures::Result<Aut
             .map_err(|_| denied(Denial::Domain))?,
         currentness: parse_currentness(&f[7])?,
         is_allowed,
-    })
+    };
+    debug_assert_eq!(decision.is_allowed, is_allowed);
+    Ok(decision)
 }
 
 pub(crate) fn proposal_value(request: &MutationRequest, decisions: &[AuthorityDecision]) -> preserves::IOValue {

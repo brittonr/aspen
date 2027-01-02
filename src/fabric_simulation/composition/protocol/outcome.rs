@@ -31,6 +31,8 @@ pub(in super::super) fn judge_reference_run(
     } else {
         SimulationDecision::InvariantFailed
     };
+    debug_assert_eq!(plain_observations.len(), observations.len());
+    debug_assert!(!protocol.evidence_ref.is_empty());
     Ok(ReferenceRunVerdict {
         protocol,
         invariant_results,
@@ -47,6 +49,8 @@ impl ProtocolRunEvidence {
     ) -> molten_core::protocol_oracle::CounterCohort {
         let schema = profile.counters.iter().map(|counter| counter.name.as_str()).collect::<Vec<_>>().join("\n");
         let bounds = &profile.bounds;
+        debug_assert!(!self.evidence.run.world_ref.is_empty());
+        debug_assert!(!profile.counters.is_empty());
         molten_core::protocol_oracle::CounterCohort {
             world_ref: self.evidence.run.world_ref.clone(),
             runtime_ref: self.evidence.run.runtime_ref.clone(),

@@ -100,19 +100,7 @@ fn create(args: Arguments) -> molten::failures::Result<()> {
     }
     let mut definitions = molten::testbed::composition::group_definitions()?;
     definitions.group.elapsed_source_ref = elapsed_ref.clone();
-    let sibling_group = molten::system_extension::RecoveryGroupDeclaration {
-        group_id: "molten.composition.sibling-group".to_string(),
-        members: vec![molten::system_extension::RecoveryGroupMember {
-            member_id: definitions.sibling_facade.service_id.clone(),
-            restart_class: molten::system_extension::RestartClass::Permanent,
-            after: Vec::new(),
-        }],
-        window_ticks: 100,
-        backoff_ticks: 5,
-        max_restarts_per_member: 4,
-        max_restarts_per_group: 3,
-        elapsed_source_ref: elapsed_ref,
-    };
+    let sibling_group = sibling_recovery_group(&definitions.sibling_facade.service_id, elapsed_ref);
     let context = service::Context::new(&source, &operator, &policy_ref)?;
     let mut services = Vec::with_capacity(3);
     for member in &definitions.group.members {
@@ -131,10 +119,35 @@ fn create(args: Arguments) -> molten::failures::Result<()> {
     let bytes = molten::node_service_host::codec::encode(&bundle)?;
     operations::publish(&source.root, &bundle)?;
     let bundle_ref = molten::codec::content_ref_from_bytes(&bytes);
+    debug_assert!(!bundle.services.is_empty());
+    debug_assert!(!bundle_ref.is_empty());
     source.root.write_new(&molten::node_state::RelativePath::parse("admission.preserves")?, &bytes)?;
     operator.publish(&source.root, &bundle_ref, &source.validation)?;
+    write_cohort_receipt(&source, &bundle_ref)
+}
+
+fn sibling_recovery_group(
+    member_id: &str,
+    elapsed_source_ref: String,
+) -> molten::system_extension::RecoveryGroupDeclaration {
+    molten::system_extension::RecoveryGroupDeclaration {
+        group_id: "molten.composition.sibling-group".to_string(),
+        members: vec![molten::system_extension::RecoveryGroupMember {
+            member_id: member_id.to_string(),
+            restart_class: molten::system_extension::RestartClass::Permanent,
+            after: Vec::new(),
+        }],
+        window_ticks: 100,
+        backoff_ticks: 5,
+        max_restarts_per_member: 4,
+        max_restarts_per_group: 3,
+        elapsed_source_ref,
+    }
+}
+
+fn write_cohort_receipt(source: &source::Prepared, bundle_ref: &str) -> molten::failures::Result<()> {
     let receipt = molten::codec::record("experimental-service-host-cohort-authored-v1", vec![
-        molten::codec::string(&bundle_ref),
+        molten::codec::string(bundle_ref),
         molten::codec::string(&source.validation.selected_output_validation_ref),
         molten::codec::string(&source.validation.expected_startup_validation_ref),
         molten::codec::string(&source.callback_ref),

@@ -47,7 +47,7 @@ fn diagnostic_process_ordinals(
             "Sightglass raw JSON has an incomplete or extra diagnostic process set",
         ));
     }
-    admitted_processes
+    let ordinals = admitted_processes
         .into_iter()
         .enumerate()
         .map(|(ordinal, diagnostic_process)| {
@@ -55,7 +55,10 @@ fn diagnostic_process_ordinals(
                 super::super::model::Denial::new(format!("Sightglass process ordinal is unsupported: {error}"))
             })
         })
-        .collect::<super::super::model::Result<std::collections::BTreeMap<_, _>>>()
+        .collect::<super::super::model::Result<std::collections::BTreeMap<_, _>>>()?;
+    debug_assert_eq!(ordinals.len(), expected_processes);
+    debug_assert_eq!(ordinals.values().copied().max().map_or(0, |max| max.saturating_add(1)), suite.sampling.processes);
+    Ok(ordinals)
 }
 
 /// Groups the selected measurements by phase, requiring one host architecture and one diagnostic
@@ -113,6 +116,8 @@ fn group_phase_samples(
             }),
         }
     }
+    debug_assert!(phases.len() <= suite.phases.len());
+    debug_assert!(phases.iter().all(|group| !group.samples.is_empty()));
     Ok(phases)
 }
 
@@ -171,6 +176,8 @@ fn validate_phase_grid(
             )));
         }
     }
+    debug_assert_eq!(phases.len(), suite.phases.len());
+    debug_assert!(phases.iter().all(|phase| phase.samples.len() == expected_samples));
     Ok(())
 }
 
@@ -248,6 +255,8 @@ pub(super) fn open_admitted_process_file(
     file.seek(std::io::SeekFrom::Start(0))
         .map_err(|error| super::super::model::Denial::new(format!("Sightglass {label} rewind failed: {error}")))?;
     let process_path = process_file_path(&file, label)?;
+    debug_assert!(bytes.len() <= maximum_bytes);
+    debug_assert!(!process_path.as_os_str().is_empty());
     Ok(AdmittedProcessFile {
         _file: file,
         process_path,

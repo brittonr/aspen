@@ -41,6 +41,8 @@ pub(super) fn deliver_work(
         },
         super::CLAIM_TICK,
     )?;
+    debug_assert!(!work_ref.is_empty());
+    debug_assert!(!claim.claim_ref.is_empty());
     Ok(host.deliver(&delivery_input(Some(claim.claim_ref))).map(|_| ()))
 }
 
@@ -212,6 +214,8 @@ impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
             }
         }
         self.instance.callback_sequence = self.instance.callback_sequence.saturating_add(1);
+        debug_assert_eq!(member, super::SERVICE_ID);
+        debug_assert!(self.instance.callback_sequence > 0);
         Ok(self.instance.clone())
     }
 

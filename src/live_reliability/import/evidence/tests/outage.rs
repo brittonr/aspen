@@ -80,6 +80,8 @@ fn restart_run_over(
     expected.fault.profile.heal_deadline_ms = spec.heal_deadline_ms;
     expected.fault.effect_ref = Some(effect);
     expected.checked = super::support::checked(&evidence);
+    debug_assert_eq!(evidence.faults.len(), 1);
+    debug_assert_eq!(expected.fault.profile.heal_deadline_ms, spec.heal_deadline_ms);
     (expected, evidence)
 }
 

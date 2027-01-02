@@ -56,6 +56,8 @@ fn emit_supersede_verified(ctx: super::CandidateContext<'_>) -> super::TestResul
         ],
         "allow before fail",
     )?;
+    debug_assert!(!supersede_pubkey.is_empty());
+    debug_assert!(!candidate_gen.is_empty());
     Ok(supersede_pubkey)
 }
 
@@ -161,7 +163,12 @@ fn verify_future_break_glass_and_schedule_stem(
         ],
         "future-dated break-glass must fail closed",
     )?;
+    debug_assert!(future_bg_path.is_file());
+    debug_assert!(!bg_pubkey.is_empty());
+    verify_schedule_stem_mismatch(root)
+}
 
+fn verify_schedule_stem_mismatch(root: &std::path::Path) -> super::TestResult {
     let sched_mismatch_root = root.join("sched-mismatch");
     let sched_dir = sched_mismatch_root.join("rising-tide").join("schedules");
     std::fs::create_dir_all(&sched_dir)?;
@@ -193,7 +200,10 @@ fn verify_future_break_glass_and_schedule_stem(
             "--json",
         ],
         "mismatched schedule filename stem must fail closed",
-    )
+    )?;
+    debug_assert_ne!(mismatched_schedule.schedule_id, "a");
+    debug_assert!(sched_dir.join("a.json").is_file());
+    Ok(())
 }
 
 #[test]

@@ -39,6 +39,8 @@ fn build_plan_request(spec: &PlanSpec<'_>) -> molten_wasm_policy_core::witrpc::m
     let payload = super::support::canonical_payload(crate::codec::FieldLabel("hegel-rpc"), "body");
     let request_identity =
         super::super::framing::measure_dual_identity(b"wit-wire:body", &payload, 65_536).expect("dual identity");
+    debug_assert!(!request_identity.preserves_ref.is_empty());
+    debug_assert!(!spec.method_name.is_empty());
     molten_wasm_policy_core::witrpc::model::PlanRequest {
         profile_id: molten_wasm_policy_core::witrpc::PROFILE_ID.to_string(),
         transport,

@@ -87,6 +87,8 @@ where
     } else {
         service.active.insert(session.session_ref.clone(), session.clone());
     }
+    debug_assert_eq!(session.generation, service.manifest.generation());
+    debug_assert!(!status_ref.is_empty());
     Ok(PullOutcome {
         session,
         dag,
@@ -155,6 +157,8 @@ fn import_missing(
             *active = session.clone();
         }
     }
+    debug_assert_eq!(imports.len(), session.plan.missing.len());
+    debug_assert_eq!(session.generation, service.manifest.generation());
     Ok(imports)
 }
 
@@ -194,6 +198,8 @@ fn validate_request(
             return Err(invalid("receiver DAG graph includes a root absent from the missing set"));
         }
     }
+    debug_assert_eq!(input.request.generation, session.generation);
+    debug_assert!(input.request.bounds.max_bytes <= bounds.fetch_bytes);
     Ok(())
 }
 fn invalid(message: &str) -> crate::failures::Failure {
@@ -265,6 +271,8 @@ where
             .map_err(crate::fabric::BoundaryError::from)?;
         let output_ref = outcome.canonical_receipt.record_ref.clone();
         self.outcome = Some(outcome);
+        debug_assert_eq!(binding.binding_ref, self.binding_ref);
+        debug_assert!(!output_ref.is_empty());
         Ok(crate::system_extension::PortEffectOutput {
             output_schema_ref: effect.output_schema_ref.clone(),
             output_ref,

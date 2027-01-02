@@ -72,7 +72,7 @@ fn execute(arguments: Arguments) -> Result<serde_json::Value, String> {
     )
     .map_err(|error| error.to_string())?;
     let input = || arguments.input.as_deref().map(std::path::Path::as_os_str).ok_or("missing INPUT.json".to_string());
-    match arguments.operation.as_str() {
+    let encoded = match arguments.operation.as_str() {
         "query" => encode(index.query(0)),
         "reserve" => {
             let reserve: Reserve = load(input()?)?;
@@ -87,7 +87,10 @@ fn execute(arguments: Arguments) -> Result<serde_json::Value, String> {
                 _ => Err("unknown operation".into()),
             }
         }
-    }
+    }?;
+    debug_assert!(encoded.is_object());
+    debug_assert!(encoded.get("outcome").is_some());
+    Ok(encoded)
 }
 
 fn encode<T: serde::Serialize>(

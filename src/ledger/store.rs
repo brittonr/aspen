@@ -83,6 +83,8 @@ pub fn export_artifact(
             crate::codec::record("check", vec![crate::codec::string("canonical-export"), crate::codec::string("pass")]),
         ])]),
     ]);
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert!(!artifact_kind.is_empty());
     Ok(Export {
         artifact_ref: artifact_ref.to_string(),
         artifact_kind,
@@ -152,6 +154,8 @@ pub fn read_artifact_bounded_with_root(
         return Err(crate::failures::Failure::invalid_harness("ledger artifact exceeds read bound"));
     }
     crate::codec::packed_bounds::preflight(&bytes, crate::codec::packed_bounds::MAX_VALUE_TOKENS)?;
+    debug_assert!(actual <= maximum_bytes);
+    debug_assert!(!artifact_ref.is_empty());
     Ok(crate::codec::strict_canonical_decode_with_ref(
         &bytes,
         artifact_ref,
@@ -178,6 +182,8 @@ pub fn list_artifacts(root: &std::path::Path) -> crate::failures::Result<Vec<Ent
         push_bounded(&mut entries, ledger_entry(artifact_ref, &value), MAX_SCAN_ENTRIES, "ledger artifact entries")?;
     }
     entries.sort_by(|left, right| left.artifact_ref.cmp(&right.artifact_ref));
+    debug_assert!(entries.len() <= MAX_SCAN_ENTRIES);
+    debug_assert!(entries.windows(2).all(|pair| pair[0].artifact_ref <= pair[1].artifact_ref));
     Ok(entries)
 }
 
@@ -220,6 +226,8 @@ pub fn gc(root: &std::path::Path, input: GcInput<'_>) -> crate::failures::Result
         evidence_summary,
         review: &review,
     });
+    debug_assert!(decision == "pass" || decision == "deny");
+    debug_assert_eq!(review.retention_receipt_refs.len(), candidates.len());
     Ok(Gc {
         dry_run: input.dry_run,
         decision: decision.to_string(),

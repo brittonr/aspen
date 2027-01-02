@@ -63,6 +63,8 @@ pub fn profile(
     };
     let issues = validate_content_profile(&profile);
     if issues.is_empty() {
+        debug_assert!(!profile.capabilities.is_empty());
+        debug_assert!(!profile.non_claims.is_empty());
         Ok(profile)
     } else {
         Err(crate::failures::Failure::invalid_harness(format!("content adapter profile denied: {issues:?}")))
@@ -86,6 +88,8 @@ pub fn command(profile: &ContentAdapterProfile, input: CommandInput<'_>) -> crat
     let mut policy_refs = input.policy_refs;
     policy_refs.sort();
     policy_refs.dedup();
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(!input.manifest.manifest_ref.is_empty());
     Ok(ContentCommand {
         schema: CONTENT_COMMAND_SCHEMA.to_string(),
         operation_ref: input.operation_ref,
@@ -137,6 +141,8 @@ pub fn assemble_verified(
     if u64::try_from(bytes.len()).ok() != Some(manifest.total_length_bytes) {
         return Err(crate::failures::Failure::invalid_harness("assembled content length does not match manifest"));
     }
+    debug_assert_eq!(chunks.len(), manifest.chunks.len());
+    debug_assert_eq!(u64::try_from(bytes.len()).ok(), Some(manifest.total_length_bytes));
     Ok(bytes)
 }
 
@@ -239,5 +245,7 @@ pub fn bounded_status(input: StatusInput<'_>) -> crate::failures::Result<Artifac
         issues,
         non_claims: REQUIRED_CONTENT_NON_CLAIMS.to_vec(),
     };
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(!status.non_claims.is_empty());
     crate::content_store_adapter::status(profile, &status)
 }

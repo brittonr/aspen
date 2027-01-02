@@ -65,6 +65,8 @@ pub(in super::super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmissio
     if !is_shard_consistent(&raw, &fields, &shard)? {
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-shard-inconsistent:{shard_ref}")));
     }
+    debug_assert_eq!(recomputed, declared);
+    debug_assert_eq!(fields.len(), SHARD_RUN_ARITY);
     Ok(ShardAdmission::Admitted(shard))
 }
 
@@ -86,6 +88,8 @@ pub(in super::super) fn parse_derived_shard(fields: &[Value<IoValue>], shard_ref
         simple_field_record(&fields[SHARD_RUN_UNAVAILABLE_INDEX], "unavailable", FieldCtx("VM shard unavailable"))?[0]
             .as_boolean()
             .ok_or_else(|| Failure::invalid_harness("VM shard unavailable must be a boolean"))?;
+    debug_assert_eq!(fields.len(), SHARD_RUN_ARITY);
+    debug_assert!(!shard_ref.is_empty());
     Ok(ParsedShardRun {
         shard_ref,
         shard_id: required_record_string(&fields[SHARD_RUN_SHARD_INDEX], "shard", FieldCtx("VM shard id"))?,
@@ -137,6 +141,8 @@ pub(in super::super) fn is_shard_consistent(
         && !shard.unavailable
         && !observations.is_empty()
         && (observations.len() < 2 || transport.len() == CROSS_NODE_TRANSPORT_RECEIPTS);
+    debug_assert_eq!(checks, fields[SHARD_RUN_CHECKS_INDEX]);
+    debug_assert_eq!(shard.decision, "pass");
     Ok(is_pass_shape && are_observations_distinct(&observations)?)
 }
 

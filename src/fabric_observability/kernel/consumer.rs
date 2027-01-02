@@ -86,6 +86,8 @@ pub fn observe_linux_ebpf(input: EbpfServiceInput<'_>) -> crate::failures::Resul
     } else {
         ReadinessRequirement::Optional
     };
+    debug_assert_eq!(context.scope, ClaimScope::LocalComponent);
+    debug_assert!(context.valid_until_tick >= context.observed_tick);
     let decision = decide_ebpf_service(requirement, fact);
     compose(input.profile, input.adapter, context, artifacts, (decision, dropped, accounting))
 }
@@ -105,6 +107,8 @@ fn read_selected(
     if control.now > control.deadline {
         return Err(EbpfLifecycleFact::Timeout);
     }
+    debug_assert!(!control.cancelled);
+    debug_assert!(control.now <= control.deadline);
     let capability = capability.ok_or(EbpfLifecycleFact::Unavailable)?;
     let selection = EbpfEndpointSelection {
         epoch: control.epoch,
@@ -113,12 +117,7 @@ fn read_selected(
     };
     let mut reader = EbpfEndpointReader::open(capability.root, capability.leaf, profile, adapter, selection)
         .map_err(endpoint_fact)?;
-    let poll_control = if control.cancelled {
-        PollControl::Cancelled
-    } else {
-        PollControl::Active
-    };
-    reader.poll(control.now, poll_control).map_err(endpoint_fact)
+    reader.poll(control.now, PollControl::Active).map_err(endpoint_fact)
 }
 
 fn endpoint_fact(failure: EbpfEndpointFailure) -> EbpfLifecycleFact {
@@ -232,6 +231,8 @@ fn compose(
             )?,
         ),
     };
+    debug_assert!(!status.artifact_ref.is_empty());
+    debug_assert!(!outcome.artifact_ref.is_empty());
     Ok(EbpfServiceObservation {
         samples,
         health,

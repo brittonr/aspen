@@ -111,6 +111,8 @@ fn admit_feature_cohort(
             format!("hardened Wasmtime feature admission denied: {error:?}"),
         )
     })?;
+    debug_assert!(features.component_model);
+    debug_assert!(determinism.fuel_interruption);
     Ok(())
 }
 
@@ -140,11 +142,14 @@ fn build_config(
     config.wasm_custom_page_sizes(features.custom_page_sizes);
     config.wasm_extended_const(features.extended_const);
     config.wasm_function_references(features.function_references);
-    config.max_wasm_stack(usize::try_from(profile.base_resources.max_stack_bytes).map_err(|_| {
+    let stack_bytes = usize::try_from(profile.base_resources.max_stack_bytes).map_err(|_| {
         molten_wasm_policy_core::fabric::Denial::new(
             molten_wasm_policy_core::fabric::DenialClass::InvalidBudget,
             "max_stack_bytes exceeds host stack bound",
         )
-    })?);
+    })?;
+    config.max_wasm_stack(stack_bytes);
+    debug_assert!(stack_bytes > 0);
+    debug_assert!(features.component_model);
     Ok(config)
 }

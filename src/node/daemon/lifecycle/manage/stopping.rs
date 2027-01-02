@@ -117,6 +117,8 @@ pub(in super::super) fn execute_shutdown_plan(
         },
     )?;
     super::super::store::leases::remove_active_lock(root)?;
+    debug_assert!(!shutdown_ref.is_empty());
+    debug_assert!(!control_receipt_ref.is_empty());
     Ok(super::super::vocabulary::outcomes::Stop {
         shutdown_ref,
         control_receipt_ref,
@@ -156,5 +158,7 @@ fn write_adapter_shutdown_receipts(
             receipt_ref,
         });
     }
+    debug_assert_eq!(shutdown_adapters.len(), plan.adapter_receipts.len());
+    debug_assert!(!plan.startup_receipt_ref.is_empty());
     Ok(shutdown_adapters)
 }

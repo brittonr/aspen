@@ -34,6 +34,8 @@ pub(in super::super) fn install_job_execute_authority_context(
         installer_ref: dogfood_ref("authority-installer")?,
         capability_refs: capability_refs.to_vec(),
     })?;
+    debug_assert!(!context_ref.is_empty());
+    debug_assert!(!job_ref.is_empty());
     Ok(context_ref)
 }
 
@@ -66,6 +68,8 @@ pub(in super::super) fn build_dogfood_repro() -> Result<DogfoodRepro> {
     let bundle_ref = crate::codec::canonical_hash(&bundle)?;
     let verify = crate::testbed::repro_verify_receipt_value(&bundle)?;
     let verify_ref = crate::codec::canonical_hash(&verify)?;
+    debug_assert!(!gate_ref.is_empty());
+    debug_assert!(!verify_ref.is_empty());
     Ok(DogfoodRepro {
         report_ref: run.report_ref,
         gate_ref,
@@ -114,6 +118,8 @@ pub(in super::super) fn import_dogfood_evidence(input: DogfoodEvidenceImportInpu
             "dogfood ledger import refs",
         )?;
     }
+    debug_assert!(imports.len() >= 4);
+    debug_assert!(imports.len() <= MAX_OPERATOR_REFS);
     Ok(imports)
 }
 

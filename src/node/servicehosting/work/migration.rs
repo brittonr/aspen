@@ -22,18 +22,7 @@ pub(in crate::node_service_hosting) fn readmit_migrated<
         .work
         .get(&input.work_ref)
         .ok_or_else(|| super::super::invalid("unknown migrated logical work"))?;
-    let is_adjacent_durable = work.member == member
-        && work.presentation.class == crate::system_extension::WorkClass::Durable
-        && work.presentation.generation.checked_add(1) == Some(current.lifecycle.generation);
-    let is_running_member =
-        current.is_accepting_ingress && current.lifecycle.phase == crate::system_extension::LifecyclePhase::Running;
-    let is_migratable = !matches!(work.state, super::super::WorkState::Unknown | super::super::WorkState::Completed)
-        && work.migrations.len() < super::super::MAX_HOST_WORK_MIGRATIONS;
-    if !is_adjacent_durable || !is_running_member || !is_migratable {
-        return Err(super::super::invalid(
-            "logical work is not eligible for an adjacent admitted generation migration",
-        ));
-    }
+    require_readmit_eligibility(member, current, work)?;
     let receipt = host.runtime.migration(super::super::MigrationQuery {
         member,
         migration_ref: &input.migration_ref,
@@ -58,6 +47,7 @@ pub(in crate::node_service_hosting) fn readmit_migrated<
         .work
         .get_mut(&input.work_ref)
         .ok_or_else(|| super::super::invalid("migrated work disappeared"))?;
+    debug_assert!(!admission_ref.is_empty());
     work.migrations.push(super::super::WorkMigration {
         source: work.presentation.clone(),
         source_payload_ref: work.payload.value_ref.clone(),
@@ -69,12 +59,33 @@ pub(in crate::node_service_hosting) fn readmit_migrated<
     work.payload = input.payload.clone();
     work.claim = Some(claim.clone());
     work.state = super::super::WorkState::Claimed;
+    debug_assert_eq!(work.state, super::super::WorkState::Claimed);
     next.groups
         .get_mut(&group_id)
         .ok_or_else(|| super::super::invalid("unknown migrated work group"))?
         .last_tick = logical_tick;
     host.commit(next)?;
     Ok(claim)
+}
+
+fn require_readmit_eligibility(
+    member: &str,
+    current: &crate::system_extension::GuestInstanceRecord,
+    work: &super::super::Work,
+) -> crate::failures::Result<()> {
+    let is_adjacent_durable = work.member == member
+        && work.presentation.class == crate::system_extension::WorkClass::Durable
+        && work.presentation.generation.checked_add(1) == Some(current.lifecycle.generation);
+    let is_running_member =
+        current.is_accepting_ingress && current.lifecycle.phase == crate::system_extension::LifecyclePhase::Running;
+    let is_migratable = !matches!(work.state, super::super::WorkState::Unknown | super::super::WorkState::Completed)
+        && work.migrations.len() < super::super::MAX_HOST_WORK_MIGRATIONS;
+    if !is_adjacent_durable || !is_running_member || !is_migratable {
+        return Err(super::super::invalid(
+            "logical work is not eligible for an adjacent admitted generation migration",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_receipt(

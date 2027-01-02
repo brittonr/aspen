@@ -95,6 +95,8 @@ fn validate_boundary_observation(
     })?;
     let expected_output =
         super::super::trace::calls::actor_output_value(step, context, &admission.decision, runtime_events)?;
+    debug_assert_eq!(context.sequence, position as u64);
+    debug_assert!(actor_output_index >= 4);
     require_hostcall_event(position, "actor-output", actor_output_event, &expected_output)
 }
 

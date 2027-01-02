@@ -87,6 +87,7 @@ impl DurableReconciliationLedger {
                 target.target_peer, target.content_ref
             ))
         })?;
+        debug_assert_eq!(hold.content_ref, target.content_ref);
         if receiver_store.contains_verified(target.content_ref)? {
             let verified = receiver_store.get_verified(target.content_ref, Some(hold.expected_bytes))?;
             let verified_bytes = u64::try_from(verified.len()).map_err(|_| {
@@ -94,6 +95,7 @@ impl DurableReconciliationLedger {
             })?;
             let reconciliation_ref = reconciliation_evidence_ref(target, "present", verified_bytes);
             self.holds.remove(&key);
+            debug_assert!(!self.holds.contains_key(&key));
             return Ok(DurableReconciliationOutcome::AlreadyDurablyPresent {
                 content_ref: target.content_ref.to_owned(),
                 target_peer: target.target_peer.to_owned(),
@@ -103,6 +105,7 @@ impl DurableReconciliationLedger {
         }
         let reconciliation_ref = reconciliation_evidence_ref(target, "absent", 0);
         self.holds.remove(&key);
+        debug_assert!(!self.holds.contains_key(&key));
         Ok(DurableReconciliationOutcome::ConfirmedAbsentRetryAdmitted {
             content_ref: target.content_ref.to_owned(),
             target_peer: target.target_peer.to_owned(),

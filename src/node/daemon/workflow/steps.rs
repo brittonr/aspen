@@ -41,6 +41,8 @@ pub(in super::super) fn apply_gate_check(
             None
         }
     };
+    debug_assert!(!verified.bundle_ref.is_empty());
+    debug_assert_eq!(receipt_ref.is_some(), input.receipt_value.is_some());
     Ok(super::super::flows::applying::Check {
         receipt_ref,
         diagnostics,
@@ -110,15 +112,27 @@ pub(in super::super) async fn apply_transfer_step(
         join_timeout_ms: input.join_timeout_ms,
         bind_addr: input.live_bind_addr,
     };
-    if input.should_send {
+    debug_assert!(!peer_bootstrap_refs.is_empty());
+    debug_assert!(!authority_refs.is_empty());
+    execute_apply_transfer(state_root, &send_input, input.should_send).await
+}
+
+async fn execute_apply_transfer(
+    state_root: &crate::node_state::DirectoryRoot,
+    send_input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
+    should_send: bool,
+) -> crate::failures::Result<super::super::flows::applying::TransferStep> {
+    if should_send {
         let sent =
-            super::super::online::sending::send_control_live_ingress_with_root(&send_input, Some(state_root)).await?;
+            super::super::online::sending::send_control_live_ingress_with_root(send_input, Some(state_root)).await?;
         let send_receipt = super::super::records::receipts::parse_control_live_send_receipt(&sent.send_receipt_value)?;
         let diagnostics = if send_receipt.decision == "pass" {
             Vec::new()
         } else {
             send_receipt.diagnostics
         };
+        debug_assert!(!sent.envelope_ref.is_empty());
+        debug_assert!(!sent.send_receipt_ref.is_empty());
         Ok(super::super::flows::applying::TransferStep {
             envelope_ref: Some(sent.envelope_ref),
             operation_ref: Some(sent.operation_ref),
@@ -128,12 +142,14 @@ pub(in super::super) async fn apply_transfer_step(
         })
     } else {
         let preflight =
-            super::super::checks::vetting::preflight_control_live_send_with_root(&send_input, Some(state_root))?;
+            super::super::checks::vetting::preflight_control_live_send_with_root(send_input, Some(state_root))?;
         let diagnostics = if preflight.decision == "pass" {
             Vec::new()
         } else {
             preflight.diagnostics
         };
+        debug_assert!(!preflight.envelope_ref.is_empty());
+        debug_assert!(!preflight.operation_ref.is_empty());
         Ok(super::super::flows::applying::TransferStep {
             envelope_ref: Some(preflight.envelope_ref),
             operation_ref: Some(preflight.operation_ref),
@@ -177,6 +193,8 @@ pub(in super::super) fn finish_apply(
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", input.diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleApply {
         bundle_ref: input.verified.bundle_ref,
         gate_receipt_ref: input.gate_receipt_ref,

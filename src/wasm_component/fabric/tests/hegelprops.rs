@@ -35,6 +35,8 @@ fn draw_preserves_tree(tc: &hegel::TestCase) -> molten_preserves_core::model::Pa
         };
         pool.push(node);
     }
+    debug_assert!(!pool.is_empty());
+    debug_assert!(leaf_count >= 1);
     molten_preserves_core::model::PackedValue::Sequence(pool)
 }
 
@@ -97,6 +99,7 @@ fn build_masked_matrix(masks: CapabilityMasks) -> molten_wasm_policy_core::fabri
             }
         }
     }
+    debug_assert!(molten_wasm_policy_core::fabric::Operation::ALL.len() <= 32);
     matrix
 }
 

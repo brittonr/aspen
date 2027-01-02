@@ -42,6 +42,8 @@ pub(super) fn rewrite_match_value(input: &RewriteMatchValueInput<'_>) -> Result<
     validate_ref(input.artifact_ref, crate::codec::FieldLabel("rewrite match artifact ref"))?;
     validate_ref(input.payload_ref, crate::codec::FieldLabel("rewrite match payload ref"))?;
     validate_non_empty(input.kind, crate::codec::FieldLabel("rewrite match kind"))?;
+    debug_assert!(!input.artifact_ref.is_empty());
+    debug_assert!(!input.kind.is_empty());
     Ok(record("rewrite-match-v1", vec![
         string(crate::codec::REWRITE_MATCH_SCHEMA),
         record("artifact", vec![
@@ -143,6 +145,8 @@ pub(super) fn rewrite_receipt_value(input: &RewriteReceiptValueInput<'_>) -> Res
     validate_refs(input.refs, "rewrite receipt ref")?;
     let mut all_checks = vec![("canonical-receipt", "pass")];
     all_checks.extend_from_slice(input.checks);
+    debug_assert!(matches!(input.decision, "pass" | "deny"));
+    debug_assert!(!all_checks.is_empty());
     Ok(record("rewrite-receipt-v1", vec![
         string(crate::codec::REWRITE_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -177,50 +181,59 @@ pub(super) fn collect_bindings(
             )?;
         }
         let mut children = Vec::new();
-        match current.value_class() {
-            ValueClass::Atomic(_) | ValueClass::Embedded => {}
-            ValueClass::Compound(CompoundClass::Record) => {
-                let label = record_label_name(&current);
-                for (index, child) in current.iter().enumerate() {
-                    push_bounded(
-                        &mut children,
-                        (value_to_iovalue(&child), format!("{current_path}/{label}/{index}")),
-                        MAX_REWRITE_ITEMS,
-                        "rewrite scan child values",
-                    )?;
-                }
-            }
-            ValueClass::Compound(CompoundClass::Sequence) | ValueClass::Compound(CompoundClass::Set) => {
-                for (index, child) in current.iter().enumerate() {
-                    push_bounded(
-                        &mut children,
-                        (value_to_iovalue(&child), format!("{current_path}/{index}")),
-                        MAX_REWRITE_ITEMS,
-                        "rewrite scan child values",
-                    )?;
-                }
-            }
-            ValueClass::Compound(CompoundClass::Dictionary) => {
-                for (index, (key, child)) in current.entries().enumerate() {
-                    push_bounded(
-                        &mut children,
-                        (value_to_iovalue(&key), format!("{current_path}/key/{index}")),
-                        MAX_REWRITE_ITEMS,
-                        "rewrite scan child values",
-                    )?;
-                    push_bounded(
-                        &mut children,
-                        (value_to_iovalue(&child), format!("{current_path}/value/{index}")),
-                        MAX_REWRITE_ITEMS,
-                        "rewrite scan child values",
-                    )?;
-                }
-            }
-        }
+        push_scan_children(&current, &current_path, &mut children)?;
         for child in children.into_iter().rev() {
             push_bounded(&mut pending, child, MAX_REWRITE_ITEMS, "rewrite scan values")?;
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(!path.is_empty());
+    Ok(())
+}
+
+fn push_scan_children(current: &IoValue, current_path: &str, children: &mut Vec<(IoValue, String)>) -> Result<()> {
+    match current.value_class() {
+        ValueClass::Atomic(_) | ValueClass::Embedded => {}
+        ValueClass::Compound(CompoundClass::Record) => {
+            let label = record_label_name(current);
+            for (index, child) in current.iter().enumerate() {
+                push_bounded(
+                    children,
+                    (value_to_iovalue(&child), format!("{current_path}/{label}/{index}")),
+                    MAX_REWRITE_ITEMS,
+                    "rewrite scan child values",
+                )?;
+            }
+        }
+        ValueClass::Compound(CompoundClass::Sequence) | ValueClass::Compound(CompoundClass::Set) => {
+            for (index, child) in current.iter().enumerate() {
+                push_bounded(
+                    children,
+                    (value_to_iovalue(&child), format!("{current_path}/{index}")),
+                    MAX_REWRITE_ITEMS,
+                    "rewrite scan child values",
+                )?;
+            }
+        }
+        ValueClass::Compound(CompoundClass::Dictionary) => {
+            for (index, (key, child)) in current.entries().enumerate() {
+                push_bounded(
+                    children,
+                    (value_to_iovalue(&key), format!("{current_path}/key/{index}")),
+                    MAX_REWRITE_ITEMS,
+                    "rewrite scan child values",
+                )?;
+                push_bounded(
+                    children,
+                    (value_to_iovalue(&child), format!("{current_path}/value/{index}")),
+                    MAX_REWRITE_ITEMS,
+                    "rewrite scan child values",
+                )?;
+            }
+        }
+    }
+    debug_assert!(children.len() <= MAX_REWRITE_ITEMS);
+    debug_assert!(!current_path.is_empty());
     Ok(())
 }
 

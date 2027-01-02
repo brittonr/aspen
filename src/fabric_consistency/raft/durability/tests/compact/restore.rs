@@ -137,6 +137,7 @@ pub(in super::super) fn compacted_rejoin(label: &str, rebuild: Option<RebuildCau
         .persist_hard_state(term, voted_for, HardStateRecovery::NotRequired)
         .expect("the executor's cleared intent");
     assert!(durable.port.adapter().state().durable_log.first().is_some_and(|record| record.sequence > 0));
+    debug_assert!(write >= 1);
     let DurableLeader { port, .. } = durable;
     drop(port);
     recovered_state(&open_compacting_port(&root)).rejoin

@@ -33,6 +33,8 @@ pub(super) fn release_bundle_mismatch_diagnostics(
             "release evidence bundle verify diagnostics",
         )?;
     }
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
+    debug_assert!(!bundle.bundle_ref.is_empty());
     Ok(diagnostics)
 }
 
@@ -99,6 +101,8 @@ pub(super) fn release_bundle_signature_diagnostics(
             }
         }
     }
+    debug_assert!(diagnostics.len() <= MAX_OPERATOR_DIAGNOSTICS);
+    debug_assert!(signed_subject_refs.len() <= MAX_OPERATOR_REFS);
     Ok(diagnostics)
 }
 
@@ -206,6 +210,8 @@ pub(super) fn observe_release_export_members(output_path: &Path) -> Result<Vec<(
             "release export members",
         )?;
     }
+    debug_assert!(members.len() >= release_export_member_names().len());
+    debug_assert!(members.len() <= MAX_OPERATOR_REFS);
     Ok(members)
 }
 

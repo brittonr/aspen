@@ -99,6 +99,8 @@ pub(super) fn admit_legacy_nix_trust(
         .map_err(|error| super::invalid(format!("produced gate receipt is not UTF-8: {error}")))?;
     let gate_value = crate::codec::parse_text(gate_text)?;
     let gate_ref = crate::quality::verify_produced_lint_receipt(&gate_value)?;
+    debug_assert!(!binding_ref.is_empty());
+    debug_assert!(!gate_ref.is_empty());
     accepted(&binding, AcceptedRefs { binding_ref, gate_ref }, gate_value, &executing_ref)
 }
 
@@ -181,6 +183,8 @@ fn measure_artifacts(
             content_ref: crate::codec::content_ref_from_bytes(&remediation),
         },
     ];
+    debug_assert_eq!(artifacts.len(), 4);
+    debug_assert!(artifacts.iter().all(|artifact| !artifact.content_ref.is_empty()));
     Ok((artifacts, gate))
 }
 

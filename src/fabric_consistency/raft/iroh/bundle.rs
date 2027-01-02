@@ -225,6 +225,8 @@ fn assembly_start_plan(
     port_binding_refs: Vec<String>,
 ) -> ReplicaStartPlan {
     let startup_timer_ref = replica_state.active_election_timer_ref.clone();
+    debug_assert!(!startup_timer_ref.is_empty());
+    debug_assert!(!group.service_id.is_empty());
     ReplicaStartPlan {
         state: replica_state,
         service_id: group.service_id.clone(),

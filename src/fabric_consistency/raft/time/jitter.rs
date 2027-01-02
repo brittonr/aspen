@@ -54,6 +54,8 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
             .election_min_ticks
             .checked_add(choice)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft election delay overflow"))?;
+        debug_assert!(election_ticks >= self.election_min_ticks);
+        debug_assert!(election_ticks <= self.election_max_ticks);
         Ok((election_ticks, crate::fabric_time::entropy_event(&metadata)?.evidence_ref))
     }
 }

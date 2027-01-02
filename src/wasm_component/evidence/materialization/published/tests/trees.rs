@@ -112,6 +112,8 @@ fn mutate_source(input: &cap_std::fs::Dir, spec: SourceMutation<'_>) -> Option<s
     let mut socket = None;
     let source = spec.source;
     let file = spec.file;
+    debug_assert!(!source.is_empty());
+    debug_assert!(!file.is_empty());
     match spec.mutation {
         "file-drift" => input.write(file, b"changed").expect("source drift"),
         // Empty directories participate in producer identity even though

@@ -42,6 +42,8 @@ pub(in super::super) fn queue_receipt_value(
     input: &QueueReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.phase.is_empty());
+    debug_assert!(!input.request_ref.is_empty());
     Ok(crate::codec::record("node-control-queue-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_QUEUE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -74,6 +76,8 @@ pub(in super::super) fn operation_receipt_value(
     input: &OperationReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.request.operation.is_empty());
+    debug_assert!(!input.request.request_ref.is_empty());
     Ok(crate::codec::record("node-control-operation-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_OPERATION_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -144,6 +148,8 @@ pub(in super::super) fn loop_receipt_value(
     input: &LoopReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
+    debug_assert!(!input.startup_receipt_ref.is_empty());
+    debug_assert_eq!(input.processed_request_refs.len(), input.dispatch_receipt_refs.len());
     Ok(crate::codec::record("node-control-loop-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LOOP_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

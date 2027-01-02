@@ -95,6 +95,8 @@ pub(super) fn parse_iroh_ticket_value(value: &preserves::IOValue) -> crate::fail
             "chunk store Iroh ticket chunks",
         )?;
     }
+    debug_assert_eq!(adapter, "iroh-local");
+    debug_assert_eq!(chunks.len(), seen.len());
     Ok(IrohChunkTicket {
         manifest_ref,
         manifest_blob_ref,
@@ -120,4 +122,49 @@ pub(super) fn read_iroh_blob(
         return Err(crate::failures::Failure::invalid_harness(format!("Iroh blob {blob_ref} hashes to {actual_ref}")));
     }
     Ok(bytes)
+}
+
+pub(super) fn part_for<'a>(
+    manifest: &'a crate::blocks::ChunkManifest,
+    part_ref: &str,
+) -> crate::failures::Result<&'a crate::blocks::ChunkRef> {
+    manifest
+        .chunks
+        .iter()
+        .find(|candidate| candidate.chunk_ref == part_ref)
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("manifest missing expected chunk {part_ref}")))
+}
+
+pub(super) fn blob_for<'a>(
+    parts: &'a std::collections::BTreeMap<String, IrohChunkBlob>,
+    part_ref: &str,
+) -> crate::failures::Result<&'a IrohChunkBlob> {
+    parts.get(part_ref).ok_or_else(|| {
+        crate::failures::Failure::invalid_harness(format!("Iroh ticket lacks blob mapping for chunk {part_ref}"))
+    })
+}
+
+pub(super) fn require_blob_len(
+    dest_root: &crate::blocks::CapabilityChunkRoot,
+    manifest: &crate::blocks::ChunkManifest,
+    refs: &[String],
+    part: &crate::blocks::ChunkRef,
+    blob: &IrohChunkBlob,
+) -> crate::failures::Result<()> {
+    if blob.length_bytes == part.length_bytes {
+        return Ok(());
+    }
+    let message = format!(
+        "Iroh ticket length {} for chunk {} does not match manifest length {}",
+        blob.length_bytes, part.chunk_ref, part.length_bytes
+    );
+    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
+        "iroh-fetch",
+        Some(&manifest.manifest_ref),
+        refs,
+        &message,
+        vec![("ticket-chunk-map", "fail"), ("deny-incomplete-ticket", "pass")],
+    );
+    crate::blocks::tree::registry::receipt(dest_root, &receipt_value)?;
+    Err(crate::failures::Failure::invalid_harness(message))
 }

@@ -56,5 +56,7 @@ pub(crate) fn features() -> crate::failures::Result<Vec<String>> {
     let mut result: Vec<_> =
         cohort.into_iter().filter(|(_, enabled)| *enabled).map(|(name, _)| name.to_string()).collect();
     result.sort();
+    debug_assert_eq!(declared.len(), cohort.len());
+    debug_assert!(result.len() <= cohort.len());
     Ok(result)
 }

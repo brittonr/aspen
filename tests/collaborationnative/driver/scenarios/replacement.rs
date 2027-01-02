@@ -29,6 +29,8 @@ pub(super) fn observe(
             "replacement changed Scope state, replay reservations or protected Raft proposal/commit inventory".into()
         );
     }
+    debug_assert_eq!(before, after);
+    debug_assert!(reopen_tick > tick);
     Ok(molten::codec::record("collaboration-native-process-replacement-observation-v1", vec![
         observed.value,
         molten::codec::u64_value(index),
@@ -92,6 +94,8 @@ fn predecessor_preserved(
     if !has_same_ops || !has_same_fence || has_extra_effect {
         return Err("replacement did not preserve the exact predecessor effect fence".into());
     }
+    debug_assert!(is_retained);
+    debug_assert!(!has_extra_effect);
     Ok(())
 }
 
@@ -103,6 +107,8 @@ fn startup(
 ) -> crate::producer::Result<preserves::IOValue> {
     let preview_tick = tick.checked_add(1).ok_or("replacement tick overflow")?;
     let status_tick = tick.checked_add(2).ok_or("replacement tick overflow")?;
+    debug_assert!(preview_tick > tick);
+    debug_assert!(status_tick > preview_tick);
     Ok(match crate::driver::await_ready(node) {
         Ok(output) => {
             let ready = molten::codec::parse_text(crate::driver::flow::value(
@@ -171,7 +177,8 @@ fn fenced_preview(
     if success || has_leaked_request || output.contains("<collaboration-scope-observation-v1") {
         return Err("replacement unresolved predecessor exposed a scope observation or signing request".into());
     }
-    // Retained control only discloses its closed public error vocabulary, never raw process logs.
+    debug_assert!(!success);
+    debug_assert!(!has_leaked_request);
     Ok(molten::codec::record("collaboration-native-replacement-scope-preview-denied-v1", vec![
         molten::codec::u64_value(tick),
         molten::codec::string(&read),
@@ -221,11 +228,11 @@ fn install_admission(
     if crate::driver::operations::wire::text(&fields[0])? != key {
         return Err("actual replacement install replay admission key mismatched".into());
     }
-    // The stored value is basalt's canonical holder-invocation digest, not the producer request
-    // reference; the exact request binding is proven by the credential path and nonce above.
     if digest == [0; 32] {
         return Err("actual replacement install replay admission digest is empty".into());
     }
+    debug_assert_ne!(digest, [0; 32]);
+    debug_assert_eq!(credential.nonce, nonce);
     Ok(receipt)
 }
 
@@ -252,6 +259,8 @@ fn inventory(cohort: &crate::producer::Cohort) -> crate::producer::Result<preser
             replay(fixture)?,
         ]));
     }
+    debug_assert_eq!(nodes.len(), cohort.nodes.len());
+    debug_assert!(!nodes.is_empty());
     Ok(molten::codec::sequence(nodes))
 }
 
@@ -282,5 +291,8 @@ fn replay(fixture: &crate::producer::Node) -> crate::producer::Result<preserves:
             Ok(value)
         })
         .collect();
-    Ok(molten::codec::sequence(values?))
+    let values = values?;
+    debug_assert!(values.len() <= adapter.state().ordered.len());
+    debug_assert!(!input.storage_namespace.is_empty());
+    Ok(molten::codec::sequence(values))
 }

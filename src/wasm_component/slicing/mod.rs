@@ -132,6 +132,8 @@ impl SliceLedger {
                 recomputed_fuel: 0,
             });
         }
+        debug_assert_eq!(self.boundaries.len(), recorded.boundaries.len());
+        debug_assert_eq!(self.quantum_fuel, recorded.quantum_fuel);
         Ok(())
     }
 }
@@ -231,5 +233,7 @@ pub fn admit_requested_profile(
             ),
         ));
     }
+    debug_assert_eq!(requested.requests_time_slicing(), is_slicing_admitted);
+    debug_assert!(!profile.profile_id.is_empty());
     Ok(())
 }

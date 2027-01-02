@@ -40,6 +40,8 @@ impl FabricEffectPort for InvalidEffectPort {
                 (value_ref.clone(), Some(GuestCallbackValue { value_ref, bytes }))
             }
         };
+        debug_assert!(self.routed > 0);
+        debug_assert!(!output_ref.is_empty());
         Ok(PortEffectOutput {
             output_schema_ref: effect_output_schema(),
             output_ref,
@@ -155,6 +157,8 @@ impl NativeCallbackValuePort for ControlledValuePort {
         if let Some(kind) = failure {
             inner.fail_next_publication(kind);
         }
+        debug_assert!(!value.value_ref.is_empty());
+        debug_assert!(maximum_bytes > 0);
         inner.publish(value, maximum_bytes)
     }
 }

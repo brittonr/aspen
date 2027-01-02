@@ -88,6 +88,8 @@ pub(super) fn verify_with(
         crate::codec::string(rebuilt),
         crate::codec::string("approval-evidence-only-no-startup-or-production-authority"),
     ]);
+    debug_assert!(!binding_ref.is_empty());
+    debug_assert!(value.is_record());
     Ok(VerificationEvidence {
         binding_ref,
         provenance_ref: binding.provenance_ref,

@@ -19,6 +19,8 @@ pub fn completion(
             return Err(format!("status denied at tick {at}: {output}").into());
         }
         if let Some(receipt) = completed(&output, WorkRef(work_ref))? {
+            debug_assert!(success);
+            debug_assert!(!receipt.is_empty());
             return Ok(receipt);
         }
         last = state_of(&output, WorkRef(work_ref))?;
@@ -75,6 +77,8 @@ pub fn completed(output: &str, work_ref: WorkRef<'_>) -> crate::producer::Result
         if receipt.len() != 1 {
             return Err("completed work lacks its one durable completion receipt".into());
         }
+        debug_assert_eq!(receipt.len(), 1);
+        debug_assert!(!work_ref.0.is_empty());
         return Ok(Some(molten::codec::required_string_field(&receipt[0], "completion receipt")?));
     }
     Ok(None)
@@ -128,6 +132,8 @@ pub fn membership(
             super::flow::RecordTag("node-service-host-receipt-v1"),
         )?)?;
         if let Some(member) = member(&receipt, at)? {
+            debug_assert!(success);
+            debug_assert!(receipt.is_record());
             return Ok((member, receipt));
         }
         std::thread::sleep(std::time::Duration::from_millis(STATUS_PAUSE_MS));
@@ -185,6 +191,8 @@ pub(super) fn observed_commit(
         return Err("the actual application did not retain the requested scope and membership".into());
     }
     let proposal = commit::require(fixture, intent, &committed, &state)?;
+    debug_assert!(readiness.ready);
+    debug_assert!(!has_unresolved_effect);
     Ok(molten::codec::record("collaboration-native-observation-v1", vec![
         molten::system_extension::canonical_instance_record(&native)?.value,
         readiness.value,

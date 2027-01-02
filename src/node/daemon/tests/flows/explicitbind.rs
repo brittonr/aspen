@@ -53,13 +53,11 @@ fn serve_explicit_pair(
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             super::super::super::online::sending::send_control_live_ingress(&send_input).await
         });
-        (
-            root.clone(),
-            listener_addr,
-            ticket,
-            sent.expect("explicit send"),
-            served.expect("explicit listener serve"),
-        )
+        let sent = sent.expect("explicit send");
+        let served = served.expect("explicit listener serve");
+        debug_assert!(!sent.send_receipt_ref.is_empty());
+        debug_assert!(!served.listener_receipt_ref.is_empty());
+        (root.clone(), listener_addr, ticket, sent, served)
     })
 }
 

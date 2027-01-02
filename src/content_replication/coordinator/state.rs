@@ -77,6 +77,8 @@ impl TransferPlanTracker {
             peer_sources.insert(chunk_ref.clone(), candidates);
         }
 
+        debug_assert!(expected.len() <= config.max_chunks_per_batch);
+        debug_assert!(pending_assignments.len() <= expected.len());
         Ok(Self {
             direction,
             config,
@@ -175,6 +177,8 @@ fn collect_expected_chunks(
             )));
         }
     }
+    debug_assert!(expected.len() <= desired.len());
+    debug_assert!(expected.values().all(|&len| len > 0 && len <= max_bytes_u64));
     Ok(expected)
 }
 

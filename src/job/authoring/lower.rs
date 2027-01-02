@@ -19,6 +19,8 @@ pub(super) fn lower_job_graph_export(
     })?;
     let dag = parse_job_dag_value(&value)?;
     let provenance = graph_lowering_provenance(sources, &dag, &dto.origins)?;
+    debug_assert!(!dag.job_ref.is_empty());
+    debug_assert_eq!(dag.nodes.len(), dto.instances.len());
     Ok(LoweredNickelJob {
         dag,
         provenance,
@@ -46,6 +48,8 @@ fn lower_graph_instances(dto: &super::authoring_model::JobGraphExport) -> Result
             crate::codec::sequence(instance.values.iter().copied().map(crate::codec::u64_value).collect()),
         )?);
     }
+    debug_assert_eq!(nodes.len(), dto.instances.len());
+    debug_assert_eq!(instance_ids.len(), nodes.len());
     Ok(nodes)
 }
 
@@ -75,6 +79,8 @@ fn lower_graph_connections(dto: &super::authoring_model::JobGraphExport) -> Resu
             materialization: "stream",
         })?);
     }
+    debug_assert_eq!(edges.len(), dto.connections.len());
+    debug_assert!(edges.len() <= MAX_JOB_EDGES);
     Ok(edges)
 }
 
@@ -105,6 +111,8 @@ fn validate_graph_origins(
             }
         }
     }
+    debug_assert_eq!(origin_ids.len(), dto.origins.len());
+    debug_assert!(origin_ids.len() <= MAX_JOB_NODES);
     Ok(())
 }
 
@@ -141,6 +149,8 @@ fn graph_lowering_provenance(
             ),
         )]))?;
     let origins = serde_json::to_string(origins).map_err(|error| Failure::invalid_harness(error.to_string()))?;
+    debug_assert!(!lowerer_ref.is_empty());
+    debug_assert!(!dag.job_ref.is_empty());
     Ok(crate::codec::record("job-nickel-lowering-v1", vec![
         crate::codec::string("molten.job-nickel-lowering.v1"),
         crate::codec::string(SELECTED_SEQUENCE_PROFILE),

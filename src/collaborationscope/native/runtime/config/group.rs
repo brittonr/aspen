@@ -31,6 +31,8 @@ pub(super) fn activate(
     if outcome.kind != crate::fabric_consistency::Kind::Opened {
         return Err(super::codec::invalid("group activation not opened"));
     }
+    debug_assert!(plan.admitted());
+    debug_assert_eq!(outcome.kind, crate::fabric_consistency::Kind::Opened);
     crate::fabric_consistency::apply_outcome(&group, &plan, &outcome)
 }
 

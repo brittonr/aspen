@@ -80,6 +80,8 @@ impl Forwarder {
         front.set_read_timeout(Some(READ_TIMEOUT))?;
         back.set_read_timeout(Some(READ_TIMEOUT))?;
         let front_addr = front.local_addr()?;
+        debug_assert!(front_addr.ip().is_loopback());
+        debug_assert_ne!(front_addr.port(), 0);
         let route = Route {
             front: std::sync::Arc::new(front),
             back: std::sync::Arc::new(back),

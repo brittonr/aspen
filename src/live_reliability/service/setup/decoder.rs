@@ -83,7 +83,40 @@ impl Configuration {
         if is_replica_protocol_bad || is_transport_peers_bad {
             return Err(crate::failures::Failure::invalid_harness("service configuration differs from signed grant"));
         }
+        debug_assert_eq!(configuration.node_id, grant.node_id);
+        debug_assert_eq!(configuration.replica.group_binding_ref, group.binding_ref);
         Ok((configuration, group))
+    }
+
+    fn open_durability(
+        durability: &Durability,
+        replica: &super::super::setup::consensus::Replica,
+        authority: &super::super::operator::access::Authorization,
+    ) -> crate::failures::Result<(crate::fabric_consistency::raft::RedbReplicaPort, bool)> {
+        let profile = durability.profile.clone().into_profile()?;
+        let namespace = durability.namespace.clone().into_descriptor(&profile)?;
+        let retention_authority_ref = namespace.retention_authority_ref.clone();
+        let root = crate::local_store::DurableStoreRoot::from_ledger(
+            &authority.root.ledger_store()?,
+            &crate::local_store::Locator::parse(&durability.storage_namespace)?,
+        )?;
+        let adapter = crate::fabric_durability::RedbDurableStateAdapter::open_root(root, profile, namespace)?;
+        let is_recovery = !adapter.state().durable_log.is_empty() || !adapter.state().snapshots.is_empty();
+        let port = crate::fabric_consistency::raft::RedbReplicaPort::new(
+            adapter,
+            crate::fabric_consistency::raft::ReplicaStorageRefs {
+                durable_log_ref: replica.durable_log_ref.clone(),
+                snapshot_store_ref: replica.snapshot_store_ref.clone(),
+            },
+        )?;
+        // r[impl molten.consensus.durable_log_compaction]
+        let port = match retention_authority_ref {
+            Some(authority_ref) => port.with_retention_authority(authority_ref)?,
+            None => port,
+        };
+        debug_assert!(!replica.durable_log_ref.is_empty());
+        debug_assert!(!replica.snapshot_store_ref.is_empty());
+        Ok((port, is_recovery))
     }
 
     pub async fn assemble(
@@ -95,29 +128,11 @@ impl Configuration {
         authority.require("serve")?;
         super::super::setup::snapshot::admit_configuration(&self)?;
         let production = self.pin_production(&authority.root, &source_gate)?;
-        let profile = self.durability.profile.into_profile()?;
-        let namespace = self.durability.namespace.into_descriptor(&profile)?;
-        let retention_authority_ref = namespace.retention_authority_ref.clone();
-        let root = crate::local_store::DurableStoreRoot::from_ledger(
-            &authority.root.ledger_store()?,
-            &crate::local_store::Locator::parse(&self.durability.storage_namespace)?,
-        )?;
-        let adapter = crate::fabric_durability::RedbDurableStateAdapter::open_root(root, profile, namespace)?;
-        let is_recovery = !adapter.state().durable_log.is_empty() || !adapter.state().snapshots.is_empty();
-        let durability = crate::fabric_consistency::raft::RedbReplicaPort::new(
-            adapter,
-            crate::fabric_consistency::raft::ReplicaStorageRefs {
-                durable_log_ref: self.replica.durable_log_ref.clone(),
-                snapshot_store_ref: self.replica.snapshot_store_ref.clone(),
-            },
-        )?;
-        // r[impl molten.consensus.durable_log_compaction]
-        let durability = match retention_authority_ref {
-            Some(authority_ref) => durability.with_retention_authority(authority_ref)?,
-            None => durability,
-        };
+        let (durability, is_recovery) = Self::open_durability(&self.durability, &self.replica, &authority)?;
         let transport = self.transport.open(&authority, &self.replica.protocol_ref).await?;
         let timer = self.time.profile.into_descriptor()?;
+        debug_assert_eq!(self.node_id, authority.grant.node_id());
+        debug_assert_eq!(self.replica.group_binding_ref, group.binding_ref);
         super::super::setup::launch::start(super::super::setup::launch::Startup {
             group,
             node_id: self.node_id,
@@ -222,5 +237,7 @@ pub(in super::super) fn admit_failover(configuration: &Configuration) -> crate::
              {election_ms} ms"
         )));
     }
+    debug_assert!(configuration.transport.timeout_ms < election_ms);
+    debug_assert!(silence < std::time::Duration::from_millis(election_ms));
     Ok(())
 }

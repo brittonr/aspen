@@ -103,6 +103,7 @@ fn ledger_classifies_consensus_receipts() {
 
 fn placement_and_simulation() -> (ConsensusPlacementReport, ConsensusSimulationReceipt) {
     let members = vec![test_ref("member-a"), test_ref("member-b"), test_ref("member-c")];
+    debug_assert_eq!(members.len(), 3);
     let placement = consensus_placement_report(&ConsensusPlacementInput {
         group_id: DEFAULT_GROUP_ID.to_owned(),
         candidate_members: members.clone(),
@@ -117,6 +118,7 @@ fn placement_and_simulation() -> (ConsensusPlacementReport, ConsensusSimulationR
         refresh_refs: Vec::new(),
     })
     .expect("placement");
+    debug_assert!(!placement.report_ref.is_empty());
     let simulation = run_consensus_simulation(&ConsensusSimulationInput {
         scenario: SCENARIO_MAJORITY_PROGRESS.to_owned(),
         algorithm_profile: CONSENSUS_PROFILE_RAFT.to_owned(),

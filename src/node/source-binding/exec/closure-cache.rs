@@ -45,6 +45,8 @@ pub(super) fn key(
             molten_core::startup_binding::closure::MAX_GRAPH_BYTES,
         )?)));
     }
+    debug_assert_eq!(retained.len(), profile.roles.len().saturating_add(1));
+    debug_assert!(!refs.binding_ref.is_empty());
     crate::codec::canonical_hash(&crate::codec::record("molten-source-closure-cache-key-v2", vec![
         crate::codec::string(trust.output.to_string_lossy().as_ref()),
         crate::codec::string(&trust.public_key),

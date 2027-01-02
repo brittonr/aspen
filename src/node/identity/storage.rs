@@ -58,6 +58,8 @@ pub(super) fn validate_config(config: &Config) -> Result<()> {
             crate::codec::FieldLabel("node identity rotation receipt ref"),
         )?;
     }
+    debug_assert!(!config.node_id.trim().is_empty());
+    debug_assert!(!config.display_name.trim().is_empty());
     validate_refs(&config.policy_refs, "node identity policy ref")
 }
 

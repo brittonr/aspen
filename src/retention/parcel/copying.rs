@@ -69,5 +69,7 @@ pub(super) fn export_groups(
     artifact_refs.dedup();
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert!(u64::try_from(artifact_refs.len()).is_ok_and(|n| n <= molten_retention_core::vocab::MAX_REFS));
+    debug_assert!(artifact_refs.windows(2).all(|pair| pair[0] < pair[1]));
     Ok((artifact_refs, diagnostics))
 }

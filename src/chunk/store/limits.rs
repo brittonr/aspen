@@ -108,5 +108,7 @@ pub(super) fn validate_put_bounds(input: PutBoundsInput) -> crate::failures::Res
         },
         "chunk store policy refs",
     )?;
+    debug_assert!(input.byte_len <= MAX_CHUNK_STORE_OBJECT_BYTES);
+    debug_assert!(input.policy_ref_count <= MAX_CHUNK_STORE_REFS);
     Ok(())
 }

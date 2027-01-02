@@ -64,6 +64,8 @@ pub(super) fn cohort_ref(root: &cap_std::fs::Dir, directory: &str) -> crate::fai
         hasher.update(&size_bytes.to_le_bytes());
         hash_file(file.into_std(), &mut hasher, size_bytes)?;
     }
+    debug_assert!(total <= MAX_COHORT_BYTES);
+    debug_assert!(!directory.is_empty());
     Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
 }
 
@@ -112,6 +114,8 @@ fn collect(scope: &cap_std::fs::Dir) -> crate::failures::Result<Vec<String>> {
             return Err(super::invalid("gate cohort contains non-regular member"));
         }
     }
+    debug_assert!(stack.is_empty());
+    debug_assert!(files.len() <= MAX_ENTRIES);
     Ok(files)
 }
 

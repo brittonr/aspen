@@ -43,17 +43,21 @@ pub(super) fn read_receipt(value: &crate::system_extension::GuestCallbackValue) 
     let state_record = crate::codec::simple_record_fields(&state_field, "state-ref", 1)?;
     let state_ref = crate::codec::optional_content_ref_string(&state_record[0], "callback state")?
         .ok_or_else(|| super::super::invalid("native actor callback has no semantic state result"))?;
+    let manifest_ref = crate::codec::record_content_ref_string(&fields[1], crate::codec::RecordField {
+        record: "manifest-ref",
+        field: "callback manifest",
+    })?;
+    let event_ref = crate::codec::record_content_ref_string(&fields[7], crate::codec::RecordField {
+        record: "event-ref",
+        field: "callback event",
+    })?;
+    debug_assert!(!manifest_ref.is_empty());
+    debug_assert!(!state_ref.is_empty());
     Ok(Receipt {
-        manifest_ref: crate::codec::record_content_ref_string(&fields[1], crate::codec::RecordField {
-            record: "manifest-ref",
-            field: "callback manifest",
-        })?,
+        manifest_ref,
         generation: number_field(&fields[5], "generation")?,
         sequence: number_field(&fields[6], "sequence")?,
-        event_ref: crate::codec::record_content_ref_string(&fields[7], crate::codec::RecordField {
-            record: "event-ref",
-            field: "callback event",
-        })?,
+        event_ref,
         state_ref,
     })
 }

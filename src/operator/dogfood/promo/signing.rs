@@ -11,6 +11,8 @@ pub(in super::super) fn summary_record(
     refs: &SummaryRefs,
 ) -> IoValue {
     let decision = if facts.diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!output.path_ref.is_empty());
+    debug_assert!(!refs.promotion_ref.is_empty());
     crate::codec::record("release-promotion-summary-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
@@ -80,6 +82,8 @@ pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromoti
     require_check(&checks, "signed-promotion-keyring-current", ctx)?;
     require_check(&checks, "release-promotion-summary-is-evidence-only", ctx)?;
     require_check(&checks, "no-release-authority-granted", ctx)?;
+    debug_assert!(checks.len() >= 7);
+    debug_assert!(!checks.is_empty());
     Ok(ReleasePromotionSummary {
         summary_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -110,6 +114,8 @@ pub fn release_export_manifest_value(input: &ReleaseExportManifestInput<'_>) -> 
         )));
     }
     let member_refs = observe_release_export_members(input.output_path)?;
+    debug_assert_eq!(summary.decision, "pass");
+    debug_assert!(!output_path_ref.is_empty());
     let value = crate::codec::record("release-export-manifest-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA),
         crate::codec::record("output", vec![
@@ -143,6 +149,8 @@ pub fn parse_release_export_manifest(value: &IoValue) -> Result<ReleaseExportMan
     require_check(&checks, "deterministic-archive-layout", ctx)?;
     require_check(&checks, "release-export-is-evidence-only", ctx)?;
     require_check(&checks, "no-release-authority-granted", ctx)?;
+    debug_assert!(checks.len() >= 4);
+    debug_assert!(!checks.is_empty());
     Ok(ReleaseExportManifest {
         manifest_ref: crate::codec::canonical_hash(value)?,
         output_path_ref: required_ref(&output_fields[1], "release export output path ref")?,
@@ -190,6 +198,8 @@ pub fn verify_release_export(input: &ReleaseExportVerifyInput<'_>) -> Result<Rel
         |manifest| Ok(manifest.promotion_summary_ref.clone()),
     )?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!manifest_ref.is_empty());
+    debug_assert!(!promotion_summary_ref.is_empty());
     let value = crate::codec::record("release-export-verify-receipt-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
@@ -221,6 +231,8 @@ pub fn parse_release_export_verify_receipt(value: &IoValue) -> Result<ReleaseExp
     require_check(&checks, "release-promotion-summary-bound", ctx)?;
     require_check(&checks, "release-export-is-evidence-only", ctx)?;
     require_check(&checks, "no-release-authority-granted", ctx)?;
+    debug_assert!(checks.len() >= 4);
+    debug_assert!(!checks.is_empty());
     Ok(ReleaseExportVerifyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -277,6 +289,8 @@ pub(in super::super) fn select_release_promotion_key<'a>(
             "multiple current signed receipt keys matched promotion policy; specify key ref or key id",
         ))
     } else {
+        debug_assert_eq!(current.len(), 1);
+        debug_assert_eq!(current[0].trust_root, input.signed_trust_root);
         Ok(current[0])
     }
 }

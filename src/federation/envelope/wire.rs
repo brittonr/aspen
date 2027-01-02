@@ -75,6 +75,8 @@ pub fn decode(
         policy_ref: input.policy_ref.to_string(),
     };
     let signature = crate::fabric_crypto_identity::signature_outcome(input.profile, &plan, &domain, signature)?;
+    debug_assert_eq!(signature.signature.len(), 64);
+    debug_assert!(!exceeds(bytes, maximum));
     Ok(super::signatures::SignedRecord {
         purpose: input.purpose,
         generation,

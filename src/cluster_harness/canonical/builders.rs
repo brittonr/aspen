@@ -131,6 +131,8 @@ pub fn command_plan_value(
     }
     validate_non_empty_strings("command plan node", node_ids)?;
     validate_non_empty_strings("expected artifact kind", expected_artifact_kinds)?;
+    debug_assert!(child_timeout_ms > 0);
+    debug_assert!(!node_ids.is_empty());
     let phases = ["init", "start", "workflow", "status", "stop"].into_iter().map(crate::codec::string).collect();
     Ok(crate::codec::record("cluster-harness-command-plan-v1", vec![
         crate::codec::string(COMMAND_PLAN_SCHEMA),
@@ -156,6 +158,8 @@ pub fn unavailable_lifecycle_value(
     validate_non_empty_strings("unavailable lifecycle node", node_ids)?;
     validate_non_empty_strings("unavailable lifecycle diagnostic", diagnostics)?;
     validate_non_empty_strings("unavailable lifecycle caveat", caveats)?;
+    debug_assert!(!node_ids.is_empty());
+    debug_assert!(!diagnostics.is_empty());
     Ok(crate::codec::record("cluster-lifecycle-run-v1", vec![
         crate::codec::string("molten.testing.cluster-lifecycle-run.v1"),
         crate::codec::record("decision", vec![crate::codec::string(DENY_DECISION)]),
@@ -180,6 +184,7 @@ pub fn drift_summary_value(summary: &crate::drift_core::ReceiptSummary) -> crate
     if summary.workflow.trim().is_empty() {
         return Err(crate::failures::Failure::invalid_harness("cluster drift summary workflow must be non-empty"));
     }
+    debug_assert!(!summary.workflow.trim().is_empty());
     let fields = summary
         .fields
         .iter()
@@ -192,7 +197,8 @@ pub fn drift_summary_value(summary: &crate::drift_core::ReceiptSummary) -> crate
                 ))]),
             ])
         })
-        .collect();
+        .collect::<Vec<_>>();
+    debug_assert_eq!(fields.len(), summary.fields.len());
     let expected_equalities = vec![
         crate::codec::string("fixture-manifest-ref"),
         crate::codec::string("phase-decisions"),
@@ -227,6 +233,8 @@ pub fn child_process_value(input: &ChildProcessInput) -> crate::failures::Result
     }
     crate::codec::validate_content_ref(&input.command_profile_ref)?;
     crate::codec::validate_content_ref(&input.diagnostic_log_ref)?;
+    debug_assert!(!input.node_id.trim().is_empty());
+    debug_assert!(!input.phase.trim().is_empty());
     let decision = if input.succeeded && !input.timed_out && !input.orphaned {
         PASS_DECISION
     } else {
@@ -270,6 +278,8 @@ pub fn cleanup_value(input: &CleanupInput) -> crate::failures::Result<IoValue> {
         } else {
             DENY_DECISION
         };
+    debug_assert!(!input.caveats.is_empty());
+    debug_assert!(matches!(decision, PASS_DECISION | DENY_DECISION));
     Ok(crate::codec::record("cluster-harness-cleanup-v1", vec![
         crate::codec::string(CLEANUP_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),

@@ -111,6 +111,8 @@ pub fn seal(
     let bundle = crate::codec::record("federation-detached-bundle-v1", vec![body, signature]);
     let bytes = crate::codec::canonical_bytes(&bundle)?;
     verify(adapter, context, &bytes)?;
+    debug_assert_eq!(signing.handle.public_key_ref, context.receiver_ref);
+    debug_assert!(!bytes.is_empty());
     Ok(bytes)
 }
 
@@ -152,6 +154,8 @@ pub fn verify(
     let artifact_ref = crate::codec::canonical_hash(&artifact)?;
     checks::correlate(&inventory, &request, &response, &artifact_ref)?;
     validate_evidence(&fields, &artifact_ref, context.service_generation)?;
+    debug_assert_eq!(signature.payload, body);
+    debug_assert!(!artifact_ref.is_empty());
     Ok(VerifiedBundle {
         bundle_ref: crate::codec::canonical_hash(&bundle)?,
         context_ref: crate::codec::canonical_hash(&expected_context)?,
@@ -244,6 +248,8 @@ fn validate_evidence(
     }
     checks::transport(fields)?;
     checks::supervision(fields, generation)?;
+    debug_assert_eq!(fetch[0], imported[0]);
+    debug_assert_eq!(imported[2].as_string().as_deref(), Some(artifact_ref));
     Ok(())
 }
 fn invalid(message: &str) -> crate::failures::Failure {

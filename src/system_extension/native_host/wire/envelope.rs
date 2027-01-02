@@ -115,6 +115,8 @@ pub fn canonical_callback_envelope(
     ]);
     let envelope_ref = crate::codec::canonical_hash(&value)?;
     let bytes = crate::codec::canonical_bytes(&value)?;
+    debug_assert!(!envelope_ref.is_empty());
+    debug_assert!(!bytes.is_empty());
     Ok(CanonicalCallbackEnvelope {
         envelope_ref,
         invocation: invocation.clone(),
@@ -182,6 +184,8 @@ pub fn decode_callback_envelope(
     };
     let inputs = CallbackInputs { payload, state };
     require_input_links(&context, &invocation, &inputs)?;
+    debug_assert_eq!(schema, NATIVE_CALLBACK_ENVELOPE_SCHEMA);
+    debug_assert_eq!(framing, NATIVE_FRAMING);
     Ok(DecodedCallbackEnvelope {
         invocation,
         context,
@@ -238,6 +242,8 @@ pub fn decode_callback_outcome(
         .iter()
         .map(|value| parse_effect(value, bounds.maximum_value_bytes))
         .collect::<crate::failures::Result<Vec<_>>>()?;
+    debug_assert_eq!(schema, NATIVE_CALLBACK_OUTCOME_SCHEMA);
+    debug_assert_eq!(outputs.len(), output_values.len());
     Ok(MaterializedCallbackOutcome {
         outputs,
         effects,
@@ -248,6 +254,8 @@ pub fn decode_callback_outcome(
 }
 
 fn effect_value(effect: &MaterializedEffectRequest) -> preserves::IOValue {
+    debug_assert!(!effect.effect.operation.is_empty());
+    debug_assert!(!effect.request.value_ref.is_empty());
     let target = match &effect.effect.target {
         EffectTarget::FabricPort(key) => crate::codec::record(PORT_TARGET_RECORD, vec![
             crate::codec::string(&key.port_id),

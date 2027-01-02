@@ -192,6 +192,8 @@ fn assert_other_defects_fail_only_their_oracles(seeds: &core::ops::Range<u64>) {
             crate::fabric_simulation::fastpath::FastPathOracle::Recoverability,
         ),
     ];
+    debug_assert_eq!(defects.len(), 3);
+    debug_assert!(seeds.start < seeds.end);
     for (defect, oracle) in defects {
         let caught = assert_defect_exploration(defect, oracle, seeds);
         println!("{} {seeds:?}: {caught} of {} seeds caught", defect.as_str(), (seeds.end - seeds.start) * 2);

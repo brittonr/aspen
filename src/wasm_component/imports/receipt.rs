@@ -138,6 +138,8 @@ fn validate_input_bounds(input: &AdmissionInput) -> super::super::model::Result<
             ));
         }
     }
+    debug_assert!(input.blockers.len() <= MAX_RECEIPT_BLOCKERS);
+    debug_assert!(input.manifest_ref.len() <= MAX_RECEIPT_FIELD_BYTES);
     Ok(())
 }
 

@@ -4,6 +4,8 @@ pub(in super::super) async fn exchange_at(
     endpoint: std::net::SocketAddr,
 ) -> super::super::super::protocol::Response {
     let forwarded = request.clone();
+    debug_assert_ne!(endpoint.port(), 0);
+    debug_assert!(!request.run_id.is_empty());
     let mut task = tokio::task::spawn_blocking(move || super::super::super::client::forward_at(&forwarded, endpoint));
     loop {
         tokio::select! {

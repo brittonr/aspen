@@ -88,6 +88,8 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         if current.checkpoint_ref.is_none() || current.state_ref.is_none() || current.evidence_refs.is_empty() {
             return Err(crate::node_service_hosting::invalid("native actor has no durable checkpoint/state evidence"));
         }
+        debug_assert!(current.checkpoint_ref.is_some());
+        debug_assert!(current.state_ref.is_some());
         match current.lifecycle.phase {
             crate::system_extension::LifecyclePhase::Running if current.is_accepting_ingress => {
                 self.actor_admit(Input::Rewake(member), logical_tick)?;
@@ -215,6 +217,8 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
             .groups
             .get_mut(&group_id)
             .ok_or_else(|| crate::node_service_hosting::invalid("unknown actor group"))?;
+        debug_assert_eq!(pending.len(), actions.len());
+        debug_assert!(!admission.is_empty());
         group.pending = pending;
         group.last_tick = logical_tick;
         group.admission_ref = admission;

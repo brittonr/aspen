@@ -258,5 +258,7 @@ pub(super) fn quarantine(state: &ReplicaState) -> ReplicaState {
         fence_term: None,
         peers: std::collections::BTreeMap::new(),
     });
+    debug_assert_eq!(retained.role, ReplicaRole::Follower);
+    debug_assert_eq!(retained.lifecycle, ReplicaLifecycle::Stopped);
     retained
 }

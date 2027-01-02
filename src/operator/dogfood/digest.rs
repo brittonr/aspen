@@ -68,6 +68,8 @@ fn sorted(value: &serde_json::Value) -> serde_json::Value {
             SortStep::Object(count) => built.push(build_json_object(&mut entries, count)),
         }
     }
+    debug_assert!(work.is_empty());
+    debug_assert!(entries.is_empty());
     built.pop().unwrap_or_else(|| value.clone())
 }
 

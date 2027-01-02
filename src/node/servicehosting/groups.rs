@@ -58,6 +58,8 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
             next.members.insert(member.member_id.clone(), instance);
         }
         let group_id = declaration.group_id.clone();
+        debug_assert!(!admission_ref.is_empty());
+        debug_assert_eq!(pending.len(), declaration.members.len().saturating_mul(2));
         next.groups.insert(group_id.clone(), super::Group {
             declaration,
             history: Vec::new(),
@@ -128,6 +130,8 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
                 observed_at_tick: logical_tick,
             });
         }
+        debug_assert!(!admission_ref.is_empty());
+        debug_assert!(group.history.len() <= crate::system_extension::MAX_RECOVERY_HISTORY);
         group.pending = actions;
         group.last_tick = logical_tick;
         group.admission_ref = admission_ref;

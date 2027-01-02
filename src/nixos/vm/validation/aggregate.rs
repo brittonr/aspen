@@ -68,6 +68,8 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
             check_value("logs-diagnostic-only", CheckState("pass")),
         ])]),
     ]);
+    debug_assert!(shards.len() <= input.shard_values.len());
+    debug_assert!(decision == "pass" || decision == "fail");
     Ok(NixosVmAggregateReceipt {
         decision,
         aggregate_ref: crate::codec::canonical_hash(&value)?,
@@ -105,5 +107,7 @@ pub(super) fn aggregate_diagnostics(
             push_diagnostic(diagnostics, format!("vm-aggregate-shard-topology-mismatch:{}", shard.shard_id))?;
         }
     }
+    debug_assert!(present.len() <= shards.len());
+    debug_assert!(!input.topology_ref.is_empty());
     push_if(diagnostics, input.caveats.is_empty(), "vm-aggregate-missing-caveat")
 }

@@ -5,24 +5,6 @@
 use super::*;
 
 fn choice_manifest() -> Value {
-    let left = BranchInput {
-        label: "left".to_string(),
-        steps: vec![CommInput {
-            from_role: "client".to_string(),
-            to_role: "server".to_string(),
-            label: "left".to_string(),
-            payload_tag: "left".to_string(),
-        }],
-    };
-    let right = BranchInput {
-        label: "right".to_string(),
-        steps: Vec::new(),
-    };
-    let global = protocol_global_choice_value(&ChoiceInput {
-        decider: "client".to_string(),
-        branches: vec![left, right],
-    })
-    .expect("choice");
     protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:baseline-choice".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
@@ -31,7 +13,25 @@ fn choice_manifest() -> Value {
             tag: "left".to_string(),
             schema_ref: test_ref("left-schema"),
         }],
-        global,
+        global: protocol_global_choice_value(&ChoiceInput {
+            decider: "client".to_string(),
+            branches: vec![
+                BranchInput {
+                    label: "left".to_string(),
+                    steps: vec![CommInput {
+                        from_role: "client".to_string(),
+                        to_role: "server".to_string(),
+                        label: "left".to_string(),
+                        payload_tag: "left".to_string(),
+                    }],
+                },
+                BranchInput {
+                    label: "right".to_string(),
+                    steps: Vec::new(),
+                },
+            ],
+        })
+        .expect("choice"),
         policy_refs: vec![test_ref("policy")],
         capability_refs: vec![test_ref("capability")],
         resource_refs: vec![test_ref("resource")],
@@ -40,12 +40,6 @@ fn choice_manifest() -> Value {
 }
 
 fn loop_manifest() -> Value {
-    let step = CommInput {
-        from_role: "client".to_string(),
-        to_role: "client".to_string(),
-        label: "loop".to_string(),
-        payload_tag: "loop".to_string(),
-    };
     protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:baseline-loop".to_string(),
         roles: vec!["client".to_string()],
@@ -54,7 +48,13 @@ fn loop_manifest() -> Value {
             tag: "loop".to_string(),
             schema_ref: test_ref("loop-schema"),
         }],
-        global: protocol_global_script_value(&[step]).expect("loop"),
+        global: protocol_global_script_value(&[CommInput {
+            from_role: "client".to_string(),
+            to_role: "client".to_string(),
+            label: "loop".to_string(),
+            payload_tag: "loop".to_string(),
+        }])
+        .expect("loop"),
         policy_refs: vec![test_ref("policy")],
         capability_refs: vec![test_ref("capability")],
         resource_refs: vec![test_ref("resource")],

@@ -48,6 +48,8 @@ pub(super) fn time_config(
         ),
         |explicit| (explicit.tick, explicit.election_ticks),
     );
+    debug_assert!(!tick_duration.is_zero());
+    debug_assert!(election_max_ticks >= election_min_ticks);
     TokioReplicaConfig {
         profile,
         generation: group.service_generation,
@@ -61,4 +63,34 @@ pub(super) fn time_config(
         election_min_ticks,
         election_max_ticks,
     }
+}
+
+pub(super) fn transport_for(
+    node_id: &str,
+    endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
+    protocol_ref: String,
+    explicit: Option<&ExplicitNodeTransport>,
+) -> crate::failures::Result<(ReplicaTransportPort, String)> {
+    let client_input = |endpoint: &crate::fabric_transport::Endpoint| match explicit {
+        Some(explicit) => crate::fabric_transport::cross_process::tests::client_input_with(
+            endpoint.clone(),
+            explicit.capability.clone(),
+            explicit.bind_addr,
+        ),
+        None => crate::fabric_transport::cross_process::tests::client_input_for(endpoint.clone(), node_id),
+    };
+    let peers = endpoints
+        .iter()
+        .filter(|(peer_id, _endpoint)| peer_id.as_str() != node_id)
+        .map(|(peer_id, endpoint)| (peer_id.clone(), client_input(endpoint)))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let session_ref = peers
+        .values()
+        .next()
+        .map(|input| input.session_ref.clone())
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live test node has no peers"))?;
+    let send_timeout = explicit.map_or_else(super::timeout, |explicit| explicit.send_timeout);
+    debug_assert!(!peers.is_empty());
+    debug_assert!(!session_ref.is_empty());
+    Ok((ReplicaTransportPort::new(protocol_ref, peers, send_timeout)?, session_ref))
 }

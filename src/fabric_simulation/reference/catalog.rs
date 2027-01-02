@@ -7,6 +7,8 @@ pub fn default_operations() -> Vec<(crate::fabric::ReferenceSystemKind, String, 
     let scheduler_submit_request = blake3_ref(b"reference-scheduler-submit");
     let scheduler_lease_request = blake3_ref(b"reference-scheduler-lease");
     let scheduler_complete_request = blake3_ref(b"reference-scheduler-complete");
+    debug_assert!(!kv_request.is_empty());
+    debug_assert_ne!(log_append_request, log_replicate_request);
     vec![
         (
             crate::fabric::ReferenceSystemKind::TransactionalKeyValue,

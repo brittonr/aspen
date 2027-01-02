@@ -68,6 +68,8 @@ fn ticket_pair() -> TicketPair {
             evidence_refs: &evidence,
         })
         .expect("requester ticket");
+    assert!(requester_root.exists());
+    assert!(peer_root.exists());
     TicketPair {
         requester_root,
         peer_root,

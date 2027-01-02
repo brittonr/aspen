@@ -36,6 +36,8 @@ pub(super) fn claim_manifest(
         crate::blocks::tree::registry::receipt(dest_root, &receipt_value)?;
         return Err(crate::failures::Failure::invalid_harness(message));
     }
+    debug_assert!(!advertised_manifest_ref.is_empty());
+    debug_assert!(expected_manifest_ref.is_none_or(|expected| expected == advertised_manifest_ref));
     Ok(advertised_manifest_ref.to_string())
 }
 
@@ -91,6 +93,8 @@ pub(super) fn loaded_ticket(
         crate::blocks::tree::registry::receipt(dest_root, &receipt_value)?;
         return Err(crate::failures::Failure::invalid_harness(message));
     }
+    debug_assert_eq!(parsed_ticket.manifest_ref, advertised_manifest_ref);
+    debug_assert!(!parsed_ticket.manifest_blob_ref.is_empty());
     Ok(parsed_ticket)
 }
 
@@ -159,6 +163,8 @@ pub(super) fn received_manifest(
         },
         crate::codec::parse_canonical_bytes,
     )?;
+    debug_assert_eq!(manifest_ref, parsed_ticket.manifest_ref);
+    debug_assert!(!manifest_bytes.is_empty());
     crate::blocks::parse_manifest_value(&manifest_value, Some(&manifest_ref))
 }
 
@@ -201,7 +207,11 @@ fn available_ref(
         return Ok(None);
     }
     match crate::blocks::read_verified_chunk(dest_root, part, part_size_bytes) {
-        Ok(_) => Ok(Some(part.chunk_ref.clone())),
+        Ok(_) => {
+            debug_assert!(!part.chunk_ref.is_empty());
+            debug_assert!(part.length_bytes > 0);
+            Ok(Some(part.chunk_ref.clone()))
+        }
         Err(error) => {
             let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
                 "iroh-fetch",
@@ -246,53 +256,10 @@ pub(super) fn plan_incoming(
             )?;
         }
     }
+    debug_assert_eq!(missing_before.len().saturating_add(already_available.len()), manifest.chunks.len());
+    debug_assert!(missing_before.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(crate::blocks::tree::exchange::mirror::Scan {
         missing_before,
         already_available,
     })
-}
-
-pub(super) fn part_for<'a>(
-    manifest: &'a crate::blocks::ChunkManifest,
-    part_ref: &str,
-) -> crate::failures::Result<&'a crate::blocks::ChunkRef> {
-    manifest
-        .chunks
-        .iter()
-        .find(|candidate| candidate.chunk_ref == part_ref)
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("manifest missing expected chunk {part_ref}")))
-}
-
-pub(super) fn blob_for<'a>(
-    parts: &'a std::collections::BTreeMap<String, crate::blocks::tree::exchange::token::IrohChunkBlob>,
-    part_ref: &str,
-) -> crate::failures::Result<&'a crate::blocks::tree::exchange::token::IrohChunkBlob> {
-    parts.get(part_ref).ok_or_else(|| {
-        crate::failures::Failure::invalid_harness(format!("Iroh ticket lacks blob mapping for chunk {part_ref}"))
-    })
-}
-
-pub(super) fn require_blob_len(
-    dest_root: &crate::blocks::CapabilityChunkRoot,
-    manifest: &crate::blocks::ChunkManifest,
-    refs: &[String],
-    part: &crate::blocks::ChunkRef,
-    blob: &crate::blocks::tree::exchange::token::IrohChunkBlob,
-) -> crate::failures::Result<()> {
-    if blob.length_bytes == part.length_bytes {
-        return Ok(());
-    }
-    let message = format!(
-        "Iroh ticket length {} for chunk {} does not match manifest length {}",
-        blob.length_bytes, part.chunk_ref, part.length_bytes
-    );
-    let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
-        "iroh-fetch",
-        Some(&manifest.manifest_ref),
-        refs,
-        &message,
-        vec![("ticket-chunk-map", "fail"), ("deny-incomplete-ticket", "pass")],
-    );
-    crate::blocks::tree::registry::receipt(dest_root, &receipt_value)?;
-    Err(crate::failures::Failure::invalid_harness(message))
 }

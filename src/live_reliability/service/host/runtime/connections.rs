@@ -51,6 +51,7 @@ impl Intake {
         while self.readers.try_join_next().is_some() {}
         let sender = self.sender.clone();
         let read_timeout = self.read_timeout;
+        debug_assert!(!read_timeout.is_zero());
         self.readers.spawn(async move {
             let mut stream = stream;
             // A connection that sends no complete frame in time is closed and frees its permit.
@@ -65,6 +66,7 @@ impl Intake {
                 })
                 .await;
         });
+        debug_assert!(!self.readers.is_empty());
         Ok(())
     }
 

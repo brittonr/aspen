@@ -20,6 +20,8 @@ pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> 
         "join-admission-still-required",
         crate::codec::FieldLabel("node identity evidence"),
     )?;
+    debug_assert_eq!(fields.fields_iter().count(), 5);
+    debug_assert_eq!(node_fields.fields_iter().count(), 3);
     Ok(BootstrapHandshake {
         handshake_ref: crate::codec::canonical_hash(value)?,
         identity_ref: record_string(&node_fields[0], "identity")?,
@@ -82,6 +84,8 @@ pub(super) fn source_denial(
         diagnostic: source_decision.diagnostic,
         checks: &checks,
     });
+    debug_assert!(!checks.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(Resolution {
         identity: None,
         receipt_ref: crate::codec::canonical_hash(&receipt_value)?,
@@ -153,6 +157,8 @@ pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution
     if observation.kind == IrohEndpointObservationDecisionKind::Deny {
         return endpoint_observation_denial(&input, &observation);
     }
+    debug_assert!(!input.secret_record.is_empty());
+    debug_assert_ne!(observation.kind, IrohEndpointObservationDecisionKind::Deny);
 
     input.root.write(input.endpoint_path, input.material.endpoint_id.as_bytes())?;
     let receipt_operation = resolution_operation(&input, observation.kind);
@@ -197,6 +203,8 @@ pub(super) fn endpoint_observation_denial(
         diagnostic: observation.diagnostic,
         checks: &checks,
     });
+    debug_assert!(!checks.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(Resolution {
         identity: None,
         receipt_ref: crate::codec::canonical_hash(&receipt_value)?,

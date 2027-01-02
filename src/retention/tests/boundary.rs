@@ -22,24 +22,28 @@ struct Links {
 fn receipt_value(links: &Links) -> PackedValue {
     let pins = vec![token("pin-a"), token("pin-b")];
     let policy = vec![token("policy")];
-    molten_retention_core::holds::verdict::build_receipt(molten_retention_core::holds::verdict::ReceiptBuildInput {
-        decision: "pass",
-        action: molten_retention_core::vocab::ACTION_DELETE,
-        object_ref: &token("object"),
-        object_kind: "chunk",
-        retention_class: molten_retention_core::vocab::CLASS_DURABLE_VALUE,
-        requester_ref: &token("requester"),
-        index_ref: &token("index"),
-        pin_refs: &pins,
-        retained_refs: &links.retained,
-        remote_refs: &links.remote,
-        policy_refs: &policy,
-        evidence_refs: &[],
-        tombstone_ref: links.tombstone.as_deref(),
-        diagnostics: &["note".to_string()],
-    })
-    .expect("build receipt")
-    .value
+    let receipt = molten_retention_core::holds::verdict::build_receipt(
+        molten_retention_core::holds::verdict::ReceiptBuildInput {
+            decision: "pass",
+            action: molten_retention_core::vocab::ACTION_DELETE,
+            object_ref: &token("object"),
+            object_kind: "chunk",
+            retention_class: molten_retention_core::vocab::CLASS_DURABLE_VALUE,
+            requester_ref: &token("requester"),
+            index_ref: &token("index"),
+            pin_refs: &pins,
+            retained_refs: &links.retained,
+            remote_refs: &links.remote,
+            policy_refs: &policy,
+            evidence_refs: &[],
+            tombstone_ref: links.tombstone.as_deref(),
+            diagnostics: &["note".to_string()],
+        },
+    )
+    .expect("build receipt");
+    assert!(!receipt.receipt_ref.is_empty());
+    assert_eq!(receipt.decision, "pass");
+    receipt.value
 }
 
 /// A tombstone-bound receipt with no retained or remote refs, and an unbound one with both.
@@ -75,7 +79,7 @@ fn checks_of(items: Vec<PackedValue>) -> PackedValue {
 fn replacements() -> Vec<(&'static str, PackedValue)> {
     let number = molten_preserves_core::build::u64_value;
     let dup = [token("dup"), token("dup")];
-    vec![
+    let cases = vec![
         ("bare string", text("not-a-record")),
         ("wrong label", molten_preserves_core::build::record("wrong", Vec::new())),
         ("empty sequence", molten_preserves_core::build::sequence(Vec::new())),
@@ -112,7 +116,10 @@ fn replacements() -> Vec<(&'static str, PackedValue)> {
         ),
         ("schema symbol", molten_preserves_core::build::symbol("schema")),
         ("stale schema", text("molten.retention.receipt.v0")),
-    ]
+    ];
+    assert_eq!(dup[0], dup[1]);
+    assert!(!cases.is_empty());
+    cases
 }
 
 /// The only (field, replacement) mutations the rail accepts: a `<none>` tombstone and a policy

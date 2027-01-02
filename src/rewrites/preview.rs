@@ -151,6 +151,8 @@ pub fn find(root: &Path, input: &RewriteQueryInput) -> Result<RewriteQuery> {
             ("no-text-only-bypass", "pass"),
         ],
     })?;
+    debug_assert!(!query_ref.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(RewriteQuery {
         query_ref,
         query_value,
@@ -194,6 +196,8 @@ pub fn preview(root: &Path, input: &RewritePlanInput) -> Result<RewritePreview> 
             ("capability-admission", "pass"),
         ],
     })?;
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert!(receipt_value.is_record());
     Ok(RewritePreview {
         query,
         plan_ref,
@@ -253,6 +257,8 @@ fn found_items(root: &Path, input: &RewriteQueryInput) -> Result<Vec<RewriteMatc
         }
     }
     matches.sort_by(|left, right| left.artifact_ref.cmp(&right.artifact_ref));
+    debug_assert!(matches.len() <= MAX_REWRITE_ITEMS);
+    debug_assert!(matches.windows(2).all(|pair| pair[0].artifact_ref <= pair[1].artifact_ref));
     Ok(matches)
 }
 

@@ -18,6 +18,8 @@ pub(super) fn encode(group: &super::super::Group) -> crate::failures::Result<pre
         crate::codec::sequence(actions),
         crate::codec::bool_value(crate::codec::BooleanAtom::from(group.is_terminal)),
     ]);
+    debug_assert_eq!(fields.len(), 12);
+    debug_assert!(!group.admission_ref.is_empty());
     Ok(crate::codec::record("host-group-v1", fields))
 }
 
@@ -37,7 +39,7 @@ fn declaration_fields(declaration: &crate::system_extension::RecoveryGroupDeclar
             ])
         })
         .collect();
-    vec![
+    let fields = vec![
         crate::codec::string(&declaration.group_id),
         crate::codec::sequence(members),
         crate::codec::u64_value(declaration.window_ticks),
@@ -45,7 +47,10 @@ fn declaration_fields(declaration: &crate::system_extension::RecoveryGroupDeclar
         crate::codec::u64_value(declaration.max_restarts_per_member),
         crate::codec::u64_value(declaration.max_restarts_per_group),
         crate::codec::string(&declaration.elapsed_source_ref),
-    ]
+    ];
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert!(!declaration.group_id.is_empty());
+    fields
 }
 
 pub(super) fn decode(value: &preserves::IOValue) -> crate::failures::Result<super::super::Group> {
@@ -69,6 +74,8 @@ pub(super) fn decode(value: &preserves::IOValue) -> crate::failures::Result<supe
         .iter()
         .map(decode_action)
         .collect::<crate::failures::Result<Vec<_>>>()?;
+    debug_assert!(members.len() <= super::super::MAX_HOST_MEMBERS);
+    debug_assert!(history.len() <= crate::system_extension::MAX_RECOVERY_HISTORY);
     Ok(super::super::Group {
         declaration: crate::system_extension::RecoveryGroupDeclaration {
             group_id: super::text(&fields[0])?,
@@ -144,8 +151,11 @@ fn decode_action(value: &preserves::Value<preserves::IOValue>) -> crate::failure
         _ => return Err(super::super::invalid("invalid stored lifecycle action")),
     };
     let bytes = crate::codec::canonical_bytes(&crate::codec::value_to_iovalue(&fields[3]))?;
+    let member = super::text(&fields[0])?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!member.is_empty());
     Ok(super::super::Action {
-        member: super::text(&fields[0])?,
+        member,
         kind,
         before: crate::system_extension::decode_instance_record(&bytes)?,
         is_attempted: super::boolean(&fields[4])?,

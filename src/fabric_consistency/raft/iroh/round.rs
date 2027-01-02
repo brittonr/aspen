@@ -155,7 +155,11 @@ impl<L: PeerLink> PeerFanout<L> {
                 }
             }
         }
-        results.into_iter().map(|result| result.unwrap_or_else(|| Err(unreached_failure()))).collect()
+        let out: Vec<_> =
+            results.into_iter().map(|result| result.unwrap_or_else(|| Err(unreached_failure()))).collect();
+        debug_assert_eq!(out.len(), envelopes.len());
+        debug_assert!(tasks.is_empty());
+        out
     }
 
     /// Release every skipped peer whose redial interval has ended, so this round dials it again.
@@ -236,6 +240,8 @@ async fn deliver_chain<L: PeerLink>(
         }
     };
     let _within_exchange_bound = tokio::time::timeout(bounds.exchange, deliveries).await;
+    debug_assert!(!outcome.peer.is_empty());
+    debug_assert!(outcome.delivered.len() <= outcome.delivered.capacity());
     outcome
 }
 

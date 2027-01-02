@@ -43,6 +43,8 @@ impl<'a> PolicyPort<'a> {
         if !input.manifest.extension().manifest().capability_refs.contains(&proofset_ref) {
             return Err(invalid("federation local capability proofset is not manifest-admitted"));
         }
+        debug_assert_eq!(policy_ref, input.manifest.local_policy_ref());
+        debug_assert!(input.policy.maximum_bytes <= input.manifest.bounds().fetch_bytes);
         Ok(Self {
             policy: input.policy,
             policy_ref,
@@ -69,6 +71,8 @@ impl<'a> PolicyPort<'a> {
         if subject.now > self.policy.expires_at || !self.policy.allowed_heads.contains(subject.head_ref) {
             return Err(invalid("local federation import policy expired or object is not allowed"));
         }
+        debug_assert!(subject.now <= self.policy.expires_at);
+        debug_assert!(self.policy.allowed_heads.contains(subject.head_ref));
         match gate {
             crate::mesh::transfer::import::Gate::Schema => {
                 let bytes = crate::codec::canonical_bytes(subject.artifact)?;
@@ -117,6 +121,8 @@ impl<'a> PolicyPort<'a> {
         if receipt.decision != "pass" {
             return Err(invalid("local federation capability admission denied"));
         }
+        debug_assert_eq!(receipt.decision, "pass");
+        debug_assert!(!receipt.receipt_ref.is_empty());
         Ok(receipt.receipt_ref)
     }
 
@@ -161,6 +167,8 @@ impl crate::mesh::transfer::import::LocalImportAdmissionPort for PolicyPort<'_> 
         ]);
         let evidence_ref = crate::codec::canonical_hash(&value)?;
         self.evidence_values.push(value);
+        debug_assert!(self.evidence_values.len() <= 4096);
+        debug_assert!(!evidence_ref.is_empty());
         Ok(crate::mesh::transfer::import::LocalGateObservation {
             gate,
             session_ref: subject.session_ref.to_string(),
@@ -185,6 +193,8 @@ pub fn policy_value(policy: &LocalPolicy) -> crate::failures::Result<preserves::
     }
     validate(policy)?;
     let schema_ref = crate::codec::boundary_schema_ref(&policy.schema)?;
+    debug_assert!(policy.maximum_bytes > 0);
+    debug_assert!(policy.allowed_heads.len() <= 4096);
     Ok(crate::codec::record("federation-local-policy-v1", vec![
         crate::codec::string(schema_ref.as_str()),
         crate::codec::sequence(policy.allowed_heads.iter().map(crate::codec::string).collect()),

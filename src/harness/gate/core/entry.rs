@@ -34,6 +34,8 @@ pub fn check_value(value: &IoValue) -> Result<Check> {
                 let mut check = check_report(&report_value, "repro-bundle".to_string(), Some(bundle.bundle_ref))?;
                 check.redaction_policy_ref = bundle.redaction_policy_ref;
                 check.redaction_gate_ref = bundle.redaction_gate_ref;
+                debug_assert_eq!(check.artifact_kind, "repro-bundle");
+                debug_assert!(check.redaction_policy_ref.is_some());
                 Ok(check)
             }
             super::super::super::schema::ReproBundleKind::Failure => Err(Failure::invalid_harness(format!(

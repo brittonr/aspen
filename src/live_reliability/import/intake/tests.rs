@@ -43,6 +43,7 @@ pub(super) fn import(
         reference_checked: None,
         readiness: field(&expected, "readiness"),
     };
+    debug_assert_eq!(expected.endpoints.len(), observed.readiness.len());
     crate::live_reliability::evidence::import(&expected, &observed)
 }
 

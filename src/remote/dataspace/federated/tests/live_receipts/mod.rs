@@ -68,6 +68,8 @@ fn setup_hint_vault(authorized: &[&str]) -> TestResult<ScopedHintVault> {
     .map_err(|e| e.code().to_owned())?;
     let mut vault = ScopedHintVault::new(registry);
     vault.install_scope_secret(key_id, [0x6Bu8; 32]);
+    debug_assert!(!authorized.is_empty());
+    debug_assert!(!vault.registry().active_keys.is_empty());
     Ok(vault)
 }
 

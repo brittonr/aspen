@@ -195,6 +195,8 @@ fn admit_hosts(config: &Selection) -> Result<(), super::super::Denial> {
     if vms.len() != config.hosts.len() {
         return Err(super::super::Denial::new("duplicate-vm"));
     }
+    debug_assert!(VOTER_COUNTS.contains(&config.hosts.len()));
+    debug_assert_eq!(vms.len(), config.hosts.len());
     Ok(())
 }
 
@@ -223,7 +225,10 @@ fn admit_host(
         (super::super::tokens::is_ssh_target(&host.vm.ssh) && host.vm.ssh != host.ssh, "vm-host-ssh-target"),
         (super::super::tokens::is_unit(&host.vm.unit), "vm-unit"),
     ];
-    first_failure(&checks)
+    first_failure(&checks)?;
+    debug_assert!(is_bound);
+    debug_assert_ne!(address, controller);
+    Ok(())
 }
 
 fn admit_timing(timing: &Timing) -> Result<(), super::super::Denial> {

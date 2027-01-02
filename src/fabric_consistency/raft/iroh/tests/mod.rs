@@ -210,6 +210,8 @@ fn scripted_event(label: &str) -> ReceivedReplicaEvent {
         timer_ref: state.active_election_timer_ref.clone(),
     })
     .expect("election");
+    debug_assert!(!label.is_empty());
+    debug_assert!(!election.effects.is_empty());
     ReceivedReplicaEvent {
         event: ReplicaEvent::Message {
             envelope: super::tests::sent_envelope_to(&election, NODE_B),

@@ -123,6 +123,8 @@ pub async fn publish_chunks(
         ContentAdapterClass::IrohBlobs,
         &format!("{}\0{}", identity.endpoint_id, identity.backend_ref),
     );
+    debug_assert_eq!(locators.len(), manifest.chunks.len());
+    debug_assert!(!backend_hint_ref.is_empty());
     Ok(Publication {
         router,
         _store: store,
@@ -156,6 +158,8 @@ fn publish_verified_locators(
             ),
         });
     }
+    debug_assert_eq!(locators.len(), source_manifest.chunks.len());
+    debug_assert!(allowed_hashes.len() <= locators.len());
     Ok((locators, allowed_hashes))
 }
 
@@ -191,6 +195,8 @@ fn begin_stream(input: StreamGetInput<'_>) -> crate::failures::Result<ContentPar
             preflight.issues
         )));
     }
+    debug_assert_eq!(preflight.terminal, ContentTerminal::Accepted);
+    debug_assert!(preflight.issues.is_empty());
     begin_partial_state(input.profile, &input.publication.manifest, input.command, input.generation, input.retained)
         .map_err(|issues| {
             crate::failures::Failure::invalid_harness(format!("live Iroh partial state denied: {issues:?}"))
@@ -254,6 +260,8 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<
     if !content_is_available(&publication.manifest, &state) {
         return Err(crate::failures::Failure::invalid_harness("live Iroh transfer ended before full verification"));
     }
+    debug_assert!(content_is_available(&publication.manifest, &state));
+    debug_assert_eq!(events.len(), verified_chunks.len());
     super::check::finish_execution(profile, publication, state, events, verified_chunks)
 }
 

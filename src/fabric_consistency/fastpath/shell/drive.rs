@@ -38,6 +38,8 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         }
         self.run_effects(replica).await?;
         self.feed_router();
+        debug_assert!(self.base_index <= replica.base_state().commit_index || self.active.is_none());
+        debug_assert!(self.base_term <= replica.base_state().current_term || self.active.is_none());
         Ok(())
     }
 
@@ -104,6 +106,8 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
                 let _uncertain = reply.send(Outcome::Uncertain);
             }
         }
+        debug_assert!(self.base_index >= state.commit_index);
+        debug_assert!(self.base_term >= state.current_term);
     }
 
     async fn run_effects<P: super::BaseReplica>(&mut self, replica: &mut P) -> crate::failures::Result<()> {
@@ -179,6 +183,8 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             }
             super::FastPathEffect::Observed(observation) => self.route_measured(&observation),
         }
+        debug_assert!(self.base_index <= replica.base_state().commit_index || self.active.is_none());
+        debug_assert!(self.base_term <= replica.base_state().current_term || self.active.is_none());
         Ok(())
     }
 }

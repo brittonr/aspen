@@ -111,6 +111,8 @@ impl super::super::model::cluster::FastPathWorld {
                 candidates.push(self.candidate(kind, format!("duplicate:{route}"), to, Action::Duplicate(*id)));
             }
         }
+        debug_assert!(candidates.len() <= self.frames.len().saturating_mul(3));
+        debug_assert!(is_fault_step || candidates.len() <= self.frames.len());
         candidates
     }
 
@@ -155,6 +157,8 @@ impl super::super::model::cluster::FastPathWorld {
         let storage = molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion;
         let lifecycle = molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle;
         let fault = molten_core::fabric_simulation::SchedulerChoiceKind::FaultActivation;
+        debug_assert!(index < self.nodes.len());
+        debug_assert!(!node.id.is_empty());
         [
             (is_faultable && !is_leader && is_timer_free, timer, "timeout", Action::ElectionTimeout(index)),
             (is_faultable && !is_leader && is_timer_free, timer, "depose", Action::Depose(index)),
@@ -212,6 +216,8 @@ impl super::super::model::cluster::FastPathWorld {
                 ));
             }
         }
+        debug_assert!(candidates.len() <= self.workload.len().saturating_mul(2));
+        debug_assert!(is_fault_step || candidates.len() <= self.workload.len());
         candidates
     }
 

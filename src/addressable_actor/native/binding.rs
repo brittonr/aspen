@@ -70,6 +70,8 @@ pub(super) fn observe(
     signing.prepare(&owner.actor_admission_preview(target, logical_tick)?)?;
     let authority_ref = owner.actor_authorize(target, logical_tick)?;
     crate::codec::ContentRef::parse(&authority_ref)?;
+    debug_assert!(is_resource_usage_admitted);
+    debug_assert!(!authority_ref.is_empty());
     Ok(Observation {
         instance,
         assignment,
@@ -83,6 +85,8 @@ impl Observation {
         let profile_ref = identify_entity_profile(&configuration.profile);
         let native = &self.instance;
         let is_authorized = crate::codec::ContentRef::parse(&self.authority_ref).is_ok();
+        debug_assert!(!profile_ref.is_empty());
+        debug_assert!(!native.manifest_ref.is_empty());
         crate::addressable_actor::HostBindingFacts {
             schema: ACTOR_HOST_BINDING_SCHEMA.to_string(),
             actor_key_ref: identify_entity_key(&configuration.actor_key),

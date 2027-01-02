@@ -113,6 +113,8 @@ pub(in super::super) fn snapshot() -> ObservationSnapshot {
     let profile = profile();
     let series =
         aggregate_metric_samples(&profile, &[descriptor()], &[sample()], OBSERVED_TICK).expect("aggregate sample");
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(!series.is_empty());
     ObservationSnapshot {
         schema: OBSERVATION_SNAPSHOT_SCHEMA.to_string(),
         snapshot_id: "extension-snapshot".to_string(),

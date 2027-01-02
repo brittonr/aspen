@@ -75,6 +75,8 @@ pub fn validate_report_value(report_value: &PreservesValue) -> Result<ReportVali
     if is_work_over_limit || is_output_over_limit {
         return Err(Failure::invalid_harness("budget usage exceeds declared limits"));
     }
+    debug_assert_eq!(usage.steps, report.observations.len() as u64);
+    debug_assert_eq!(usage.events, event_count);
     Ok(ReportValidation {
         report_ref: report.report_ref,
         suite_ref: report.suite_ref,

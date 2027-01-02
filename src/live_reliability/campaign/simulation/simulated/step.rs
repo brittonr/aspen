@@ -52,6 +52,8 @@ impl super::State {
         if self.leader.is_some() {
             self.term = self.term.saturating_add(1);
         }
+        debug_assert!(self.election_at.is_none());
+        debug_assert!(self.leader.is_none() || self.term > 0);
     }
 
     /// Whether `node` runs and answers its public endpoint.

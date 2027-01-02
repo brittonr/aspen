@@ -186,6 +186,8 @@ pub fn execute_acceleration_action<E: FastPathOperatorEffects>(
     };
     let execution_ref =
         execution_ref(&preflight.preflight_ref, preflight.subject.action(), status, effect_ref.as_deref())?;
+    debug_assert!(!preflight.preflight_ref.is_empty());
+    debug_assert!(!execution_ref.is_empty());
     Ok(super::super::Execution {
         action: preflight.subject.action(),
         status,
@@ -248,6 +250,8 @@ pub(super) fn preflight_ref(
                 .canonical_material(),
         ),
     };
+    debug_assert!(!subject.action().as_str().is_empty());
+    debug_assert!(denial.is_none_or(|value| !value.as_str().is_empty()));
     crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-fastpath-operator-preflight-v1", vec![
         crate::codec::string(subject.action().as_str()),
         crate::codec::bool_value(crate::codec::BooleanAtom::from(dry_run)),

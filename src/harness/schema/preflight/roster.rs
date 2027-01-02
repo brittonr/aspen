@@ -131,6 +131,8 @@ pub fn parse_actor_registry(
         };
         actors.push(super::super::model::ActorDecl { id, kind, executor });
     }
+    debug_assert_eq!(actors.len(), seen.len());
+    debug_assert_eq!(actors.len(), actor_values.len());
     Ok(actors)
 }
 

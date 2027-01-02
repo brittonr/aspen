@@ -19,6 +19,8 @@ pub(super) fn status<A: super::super::AuthorityPort, R: super::super::RuntimePor
         .collect::<crate::failures::Result<Vec<_>>>()?;
     let work = host.state.work.values().map(work_status).collect();
     let groups = host.state.groups.values().map(group_status).collect();
+    debug_assert!(!input_ref.is_empty());
+    debug_assert_eq!(members.len(), host.state.members.len());
     Ok(crate::codec::record("node-service-host-status-v1", vec![
         crate::codec::string(&host.state_ref()?),
         crate::codec::sequence(groups),
@@ -34,6 +36,8 @@ fn member_status<A: super::super::AuthorityPort, R: super::super::RuntimePort>(
     let observed = host.runtime.instance(&persisted.service_id)?;
     let group_id = host.member_group(&persisted.service_id)?;
     let group = host.state.groups.get(&group_id).ok_or_else(|| super::super::invalid("unknown status group"))?;
+    debug_assert_eq!(observed.service_id, persisted.service_id);
+    debug_assert!(!group_id.is_empty());
     let is_accepting = persisted.is_accepting_ingress
         && observed.is_accepting_ingress
         && !group.is_terminal

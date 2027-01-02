@@ -32,6 +32,7 @@ pub struct Http3IrohReadbackDecision {
 
 pub fn handle_http3_iroh_readback(input: &Http3IrohReadbackInput<'_>) -> Result<Http3IrohReadbackDecision> {
     validate_http3_adapter_input(input)?;
+    debug_assert!(!input.route.trim().is_empty());
     let mut diagnostics = Vec::with_capacity(HTTP3_ADAPTER_DIAGNOSTIC_CAPACITY);
     if !matches!(input.method, HTTP3_METHOD_GET | HTTP3_METHOD_HEAD) {
         diagnostics.push(format!("HTTP3-over-Iroh method {} is read-only unsupported", input.method));
@@ -55,6 +56,7 @@ pub fn handle_http3_iroh_readback(input: &Http3IrohReadbackInput<'_>) -> Result<
         "deny"
     };
     let status = http3_status_for_decision(decision);
+    debug_assert_eq!(decision == "pass", status == HTTP3_STATUS_OK);
     let receipt_value =
         http3_adapter_receipt_value(input, decision, status, Some(&gateway.receipt_value), &diagnostics)?;
     Ok(Http3IrohReadbackDecision {
@@ -96,6 +98,7 @@ pub(super) fn gateway_outcome(input: &Http3IrohReadbackInput<'_>, read: &ReadInp
         } else {
             Vec::new()
         };
+        debug_assert!(input.requested_range.is_some());
         return Ok(Http3GatewayOutcome {
             decision: range.decision,
             bytes,
@@ -104,6 +107,7 @@ pub(super) fn gateway_outcome(input: &Http3IrohReadbackInput<'_>, read: &ReadInp
         });
     }
     let decision = decide_readback(read)?;
+    debug_assert!(matches!(decision.decision.as_str(), "pass" | "deny"));
     Ok(Http3GatewayOutcome {
         decision: decision.decision,
         bytes: Vec::new(),
@@ -145,6 +149,8 @@ pub(super) fn http3_adapter_receipt_value(
     diagnostics: &[String],
 ) -> Result<IoValue> {
     let gateway_receipt_ref = gateway_receipt_value.map(crate::codec::canonical_hash).transpose()?;
+    debug_assert!(matches!(decision, "pass" | "deny"));
+    debug_assert!(matches!(status, HTTP3_STATUS_OK | HTTP3_STATUS_FORBIDDEN));
     Ok(record("http3-iroh-readback-adapter-v1", vec![
         string(HTTP3_IROH_READBACK_ADAPTER_SCHEMA),
         record("decision", vec![string(decision)]),

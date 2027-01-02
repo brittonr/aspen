@@ -106,7 +106,7 @@ fn cutover_plan_value(transition: RefTransition<'_>, mut prior_tasks: Vec<Upgrad
         postcondition_refs: Vec::new(),
         reversible: true,
     });
-    upgrade_plan_value(&UpgradePlanInput {
+    let plan = upgrade_plan_value(&UpgradePlanInput {
         session_id: "session-cutover".to_string(),
         reason: "cutover".to_string(),
         summary: "validate cutover gates".to_string(),
@@ -126,7 +126,10 @@ fn cutover_plan_value(transition: RefTransition<'_>, mut prior_tasks: Vec<Upgrad
         evidence_refs: vec![test_ref("review-evidence")],
         source_gate_receipt_values: source_gate_values(),
     })
-    .expect("cutover plan")
+    .expect("cutover plan");
+    debug_assert!(!transition.old.is_empty());
+    debug_assert!(plan.is_record());
+    plan
 }
 
 fn text(value: &IoValue) -> String {

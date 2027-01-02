@@ -65,6 +65,8 @@ pub(super) fn executor_manifest(registry: &std::path::Path, seed: &SeedRefs, pay
         installer_ref: seed.authority_ref.clone(),
         capability_refs: vec![seed.authority_ref.clone()],
     })?;
+    debug_assert!(!payload.is_empty());
+    debug_assert!(!installed.artifact_ref.is_empty());
     let callbacks = ["init", "start", "health", "stop", "remove"].map(str::to_owned);
     Ok(extension::plugin_manifest_value(&extension::PluginManifestInput {
         plugin_id: "plugin:minimal",
@@ -95,6 +97,8 @@ pub fn minimal_plugin_fixture(root: &std::path::Path) -> Result<PluginFixtureRun
         crate::journal::import_artifact(&root.join("ledger"), value)?;
     }
     let report = extension::plugin_fixture_report_value(&trace.report_input(&manifest.manifest_ref))?;
+    debug_assert!(!manifest.manifest_ref.is_empty());
+    debug_assert!(!evidence_values.is_empty());
     Ok(PluginFixtureRun {
         decision: trace.decision(&lifecycle.decision),
         manifest_ref: manifest.manifest_ref,

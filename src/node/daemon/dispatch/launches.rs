@@ -99,6 +99,8 @@ fn prepare_run(
             });
         }
     };
+    debug_assert!(diagnostics.is_empty());
+    debug_assert!(!execution_request.job_ref.is_empty());
     Ok(Ok(RunStart {
         diagnostics,
         prepared: PreparedRun {
@@ -164,6 +166,8 @@ fn complete_run(
     if execution.decision != "pass" && diagnostics.is_empty() {
         diagnostics.push("node control run execution denied".to_string());
     }
+    debug_assert!(subreceipt_refs.len() >= 2);
+    debug_assert!(execution.decision == "pass" || !diagnostics.is_empty());
     super::super::route::gating::finalize_operation_dispatch(&super::super::route::gating::OperationFinalizeInput {
         state_root: input.state_root,
         request: input.request,
@@ -205,6 +209,8 @@ pub(in super::super) fn dispatch_run_request(
             },
         );
     }
+    debug_assert_eq!(provenance.decision, "pass");
+    debug_assert!(!start.prepared.job_ref.is_empty());
     complete_run(CompleteRunInput {
         state_root,
         request,

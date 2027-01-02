@@ -109,6 +109,8 @@ pub(in super::super) fn parse_profile_services(
             service: service.service,
         });
     }
+    debug_assert_eq!(services.len(), services.capacity());
+    debug_assert_eq!(levels.len(), 4);
     Ok(services)
 }
 
@@ -190,6 +192,8 @@ pub fn parse_protocol_oracle_profile(
     if !issues.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!("protocol oracle profile denied: {issues:?}")));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert!(!profile.services.is_empty());
     Ok(profile)
 }
 
@@ -270,6 +274,8 @@ pub(in super::super) fn evaluate_protocol_trace(
     };
     let evidence_ref = evidence_ref(&evidence);
     let status = protocol_status(&evidence, &evidence_ref)?;
+    debug_assert!(!evidence_ref.is_empty());
+    debug_assert_eq!(status.evidence_ref, evidence_ref);
     Ok(ProtocolRunEvidence {
         evidence,
         evidence_ref,

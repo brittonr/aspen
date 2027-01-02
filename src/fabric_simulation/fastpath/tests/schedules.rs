@@ -211,6 +211,8 @@ pub(super) fn interrupted_recovery() -> Vec<super::super::Directive> {
         choose("timeout:node-2"),
         settle_holding(&["raft-append:t1"]),
     ]);
+    debug_assert!(!script.is_empty());
+    debug_assert!(script.len() >= 10);
     script
 }
 

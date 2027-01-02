@@ -70,5 +70,8 @@ pub(crate) fn selection(run_id: &str, site: &Site, scenario: serde_json::Value) 
         "scenario":scenario});
     let typed: super::super::config::Selection = serde_json::from_value(selection).expect("fixture selection");
     super::super::config::admit(typed.clone()).expect("admitted fixture selection");
-    serde_json::to_vec_pretty(&typed).expect("selection json")
+    let bytes = serde_json::to_vec_pretty(&typed).expect("selection json");
+    debug_assert_eq!(typed.run_id, run_id);
+    debug_assert!(!bytes.is_empty());
+    bytes
 }

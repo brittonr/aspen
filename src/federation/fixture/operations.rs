@@ -24,6 +24,8 @@ pub fn announce_resource(input: &AnnounceResourceInput<'_>) -> Result<Announceme
             record("check", vec![string("announcement-is-a-hint"), string("pass")]),
         ])]),
     ]);
+    debug_assert!(value.is_record());
+    debug_assert!(!input.peer.trim().is_empty());
     parse_announcement(&value, trust)
 }
 
@@ -84,6 +86,8 @@ pub fn inventory_for_resources_with_delegates(input: &InventoryWithDelegatesInpu
             record("check", vec![string("no-global-consistency-claim"), string("pass")]),
         ])]),
     ]);
+    debug_assert!(value.is_record());
+    debug_assert!(!input.peer.trim().is_empty());
     parse_inventory(&value, trust)
 }
 
@@ -102,6 +106,8 @@ pub fn delegate_resource(resource: &Resource, spec: &DelegateSignSpec<'_>) -> Re
         trust: spec.trust,
     })?;
     let value = record("federation-delegate-v1", vec![payload, signature]);
+    debug_assert!(value.is_record());
+    debug_assert!(!spec.capability.trim().is_empty());
     parse_delegate(
         &value,
         DelegateExpectation {
@@ -136,6 +142,8 @@ pub fn parse_delegate(value: &IoValue, expected: DelegateExpectation<'_>, trust:
         purpose: "federation-delegate",
         trust,
     })?;
+    debug_assert_eq!(actual_trust_root, trust.trust_root);
+    debug_assert!(!resource.resource_ref.is_empty());
     Ok(Delegate {
         delegate_ref: canonical_hash(value)?,
         resource_ref: resource.resource_ref,
@@ -160,6 +168,8 @@ pub(super) fn parse_delegate_unverified(value: &IoValue) -> Result<Delegate> {
     let signature_fields = signature
         .collect_simple_record("signature", Some(5))
         .ok_or_else(|| Failure::invalid_harness("expected federation signature"))?;
+    debug_assert!(value.is_record());
+    debug_assert!(!resource.resource_ref.is_empty());
     Ok(Delegate {
         delegate_ref: canonical_hash(value)?,
         resource_ref: resource.resource_ref,
@@ -184,6 +194,8 @@ pub fn parse_announcement(value: &IoValue, trust: TrustKey<'_>) -> Result<Announ
     let checks = parse_checks(&fields[3])?;
     require_check(&checks, "signed-announcement")?;
     require_check(&checks, "announcement-is-a-hint")?;
+    debug_assert_eq!(actual_trust_root, trust.trust_root);
+    debug_assert!(!peer.is_empty());
     Ok(Announcement {
         announcement_ref: canonical_hash(value)?,
         peer,
@@ -208,6 +220,8 @@ pub fn parse_inventory(value: &IoValue, trust: TrustKey<'_>) -> Result<Inventory
     let checks = parse_checks(&fields[3])?;
     require_check(&checks, "signed-inventory")?;
     require_check(&checks, "no-global-consistency-claim")?;
+    debug_assert_eq!(actual_trust_root, trust.trust_root);
+    debug_assert!(!peer.is_empty());
     Ok(Inventory {
         inventory_ref: canonical_hash(value)?,
         peer,

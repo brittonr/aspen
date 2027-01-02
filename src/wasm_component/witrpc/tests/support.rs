@@ -85,6 +85,8 @@ pub fn valid_call_input(
 ) -> super::super::dispatcher::RpcCallInput {
     let preserves_bytes = canonical_payload(crate::codec::FieldLabel("rpc-req"), spec.body);
     let wit_wire_bytes = format!("wit-wire:{}", spec.body).into_bytes();
+    debug_assert!(!preserves_bytes.is_empty());
+    debug_assert!(!wit_wire_bytes.is_empty());
     super::super::dispatcher::RpcCallInput {
         profile_id: molten_wasm_policy_core::witrpc::PROFILE_ID.to_string(),
         codec: molten_wasm_policy_core::witrpc::model::WireCodecKind::CanonicalPreservesDualIdentity,

@@ -67,6 +67,8 @@ impl crate::node_service_hosting::NativeEffectRouter for Scope {
         }
         self.pending.clone_from(&input.callback.approved_effects);
         self.logical_tick = Some(input.callback.invocation.logical_tick);
+        debug_assert!(!self.pending.is_empty());
+        debug_assert!(self.logical_tick.is_some());
         Ok(())
     }
 }
@@ -84,6 +86,8 @@ impl crate::system_extension::FabricEffectPort for Scope {
         let tick = self
             .logical_tick
             .ok_or_else(|| crate::fabric::BoundaryError::malformed("missing current effect tick"))?;
+        debug_assert!(position < self.pending.len());
+        debug_assert_eq!(self.logical_tick, Some(tick));
         // Consume this exact routing permission even if authority or the provider
         // later rejects: native intent/uncertainty owns any explicit recovery.
         self.pending.swap_remove(position);

@@ -127,6 +127,8 @@ impl FastPathLedger {
             bytes,
             record_ref: record_ref.clone(),
         });
+        debug_assert!(self.admission_ref.is_some());
+        debug_assert!(self.entries.len() <= MAX_FAST_PATH_EVIDENCE_RECORDS);
         Ok(Some(record_ref))
     }
 }

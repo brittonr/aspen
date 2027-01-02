@@ -79,8 +79,10 @@ pub(in super::super) fn policy_preflight_material(
         crate::codec::record("envelope-ref", vec![crate::codec::string(envelope_ref)]),
         crate::codec::record("policy-ref", vec![crate::codec::string(&policy_ref)]),
         crate::codec::record("normalized-source-ref", vec![crate::codec::string(source_ref)]),
-        crate::codec::record("reason", vec![crate::codec::string(receipt.reason)]),
+        crate::codec::record("reason", vec![crate::codec::string(&receipt.reason)]),
     ]);
+    debug_assert!(receipt.is_accepted());
+    debug_assert!(!policy_ref.is_empty());
     Ok(PolicyPreflightMaterial {
         policy_ref,
         nickel_source_value,
@@ -175,6 +177,8 @@ pub(in super::super) fn parse_nickel_source_evidence(
         "policy-ref",
         crate::codec::FieldLabel("Nickel policy source policy ref"),
     )?;
+    debug_assert_eq!(source_ref, actual_source_ref);
+    debug_assert_eq!(export_ref, actual_export_ref);
     Ok(NickelSourceEvidence {
         source_ref,
         export_ref,
@@ -214,6 +218,8 @@ pub(in super::super) fn parse_nickel_contract_evidence(
             receipt.reason
         )));
     }
+    debug_assert_eq!(envelope_ref, actual_envelope_ref);
+    debug_assert!(receipt.is_accepted());
     Ok(NickelContractEvidence {
         envelope_ref,
         normalized_source_ref: envelope.normalized_source_hash,
@@ -241,57 +247,3 @@ const POLICY_ENVELOPE_EXPECTATION: ContractEnvelopeExpectation<'static> = Contra
     output_schema: crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA,
     receipt_schema_version: crate::codec::HARNESS_BASALT_POLICY_PREFLIGHT_SCHEMA,
 };
-
-pub(in super::super) fn parse_expected_contract_envelope(
-    value: &preserves::IOValue,
-    expected: &ContractEnvelopeExpectation<'_>,
-) -> crate::failures::Result<basalt::ContractEnvelope> {
-    let envelope = super::super::model::fields::simple_record(value, "contract-envelope", 7)?;
-    let label = crate::codec::FieldLabel(expected.label);
-    let backend = super::super::model::fields::required_string(&envelope[0], &format!("{} backend", label.0))?;
-    if backend != "nickel" {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "{} requires Nickel backend, got {backend}",
-            expected.preflight_label
-        )));
-    }
-    let contract_id = expect_envelope_field(&envelope[1], label, "id", ExpectedValue(expected.contract_id))?;
-    let contract_version =
-        expect_envelope_field(&envelope[2], label, "version", ExpectedValue(expected.contract_version))?;
-    let normalized_source_hash =
-        super::super::model::fields::required_hash(&envelope[3], expected.normalized_ref_label)?;
-    let input_schema =
-        expect_envelope_field(&envelope[4], label, "input schema", ExpectedValue(expected.input_schema))?;
-    let output_schema =
-        expect_envelope_field(&envelope[5], label, "output schema", ExpectedValue(expected.output_schema))?;
-    let receipt_schema_version =
-        expect_envelope_field(&envelope[6], label, "receipt schema", ExpectedValue(expected.receipt_schema_version))?;
-    Ok(basalt::ContractEnvelope::new(
-        backend,
-        contract_id,
-        contract_version,
-        normalized_source_hash,
-        input_schema,
-        output_schema,
-        receipt_schema_version,
-    ))
-}
-
-#[derive(Clone, Copy)]
-struct ExpectedValue<'a>(&'a str);
-
-fn expect_envelope_field(
-    value: &preserves::Value<preserves::IOValue>,
-    label: crate::codec::FieldLabel<'_>,
-    field: &str,
-    expected: ExpectedValue<'_>,
-) -> crate::failures::Result<String> {
-    let actual = super::super::model::fields::required_string(value, &format!("{} {field}", label.0))?;
-    if actual != expected.0 {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported {} {field} {actual}; expected {}",
-            label.0, expected.0
-        )));
-    }
-    Ok(actual)
-}

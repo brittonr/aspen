@@ -112,6 +112,8 @@ pub async fn fetch_and_commit_durable_blob(
         .put_verified(Some(input.expected_blob_ref), &bytes)
         .map_err(|error| BlobTransferError::StorageFailure(error.to_string()))?;
     let durable_commit_ref = durable_commit_receipt_ref(&outcome.blob_ref, outcome.byte_len);
+    debug_assert_eq!(outcome.blob_ref, input.expected_blob_ref);
+    debug_assert!(!durable_commit_ref.is_empty());
     Ok(DurableBlobFetchReceipt {
         blob_ref: outcome.blob_ref,
         iroh_hash: outcome.iroh_hash,
@@ -148,6 +150,8 @@ pub(super) async fn receive_bao_verified_blob(
             }
         }
     }
+    debug_assert!(bytes.len() <= maximum);
+    debug_assert_eq!(u64::try_from(maximum).ok(), Some(maximum_bytes));
     Ok(bytes)
 }
 
@@ -191,7 +195,10 @@ fn classify_get_error(error: &iroh_blobs::get::GetError) -> BlobTransferError {
     {
         return BlobTransferError::IntegrityViolation(error.to_string());
     }
-    BlobTransferError::Disconnected(error.to_string())
+    let message = error.to_string();
+    debug_assert!(!message.is_empty());
+    debug_assert_ne!(error.iroh_error_code(), Some(iroh_blobs::protocol::ERR_PERMISSION));
+    BlobTransferError::Disconnected(message)
 }
 
 fn durable_commit_receipt_ref(blob_ref: &str, byte_len: u64) -> String {

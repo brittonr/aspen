@@ -38,6 +38,8 @@ pub(in super::super) fn run_service_ticks(
             Err(error) => run.diagnostics.push(format!("node control service pending-work scan failed: {error}")),
         }
     }
+    debug_assert!(run.ticks <= input.max_ticks);
+    debug_assert!(run.heartbeat_receipt_refs.len() as u64 <= run.ticks);
     Ok(run)
 }
 
@@ -132,6 +134,8 @@ fn write_service_heartbeat(
         &heartbeat_value,
     )?;
     super::super::store::storage::import_artifact(input.state_root, &heartbeat_value)?;
+    debug_assert!(!heartbeat_ref.is_empty());
+    debug_assert!(tick < input.max_ticks);
     run.heartbeat_receipt_refs.push(heartbeat_ref);
     Ok(())
 }
@@ -177,6 +181,10 @@ fn deliver_service_ingress(
     }
     // An envelope that failed this tick stays pending; idle waits do not wake for it again.
     run.undelivered_ingress_refs = undelivered;
+    debug_assert!(!input.topic.is_empty());
+    debug_assert!(
+        run.undelivered_ingress_refs.len() <= super::super::vocabulary::settings::MAX_PENDING_CONTROL_REQUESTS
+    );
     Ok(false)
 }
 
@@ -216,6 +224,8 @@ fn process_service_loop(
         super::super::store::tracking::note_service_shutdown_observation(input, run);
         return Ok(true);
     }
+    debug_assert!(!loop_run.has_stopped);
+    debug_assert!(!loop_run.is_denied);
     Ok(false)
 }
 
@@ -247,6 +257,8 @@ fn pending_ingress_envelope_refs(
             envelope_refs.push(envelope.envelope_ref);
         }
     }
+    debug_assert!(envelope_refs.len() <= super::super::vocabulary::settings::MAX_PENDING_CONTROL_REQUESTS);
+    debug_assert!(!topic_name.is_empty());
     Ok(envelope_refs)
 }
 

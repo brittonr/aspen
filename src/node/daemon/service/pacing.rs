@@ -51,6 +51,8 @@ impl LiveServiceWait {
             evidence_mode: crate::fabric_time::TimeEvidenceMode::SelectedSemanticBoundaries,
             non_claims: crate::fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
         })?;
+        debug_assert!(!profile.profile.profile_id.is_empty());
+        debug_assert_eq!(profile.profile.kind, crate::fabric_time::TimeProfileKind::Live);
         Ok(Self {
             clock: std::cell::RefCell::new(crate::fabric_time::LiveClockAdapter::new(&profile.profile, 0)?),
         })

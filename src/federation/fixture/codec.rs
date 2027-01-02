@@ -29,6 +29,8 @@ pub(super) fn parse_inventory_payload(value: &IoValue) -> Result<(String, Vec<Re
         .collect::<Result<Vec<_>>>()?;
     let checks = parse_checks(&fields[3])?;
     require_check(&checks, "inventory-does-not-import")?;
+    debug_assert_eq!(resources.len(), resource_values.len());
+    debug_assert_eq!(delegates.len(), delegate_values.len());
     Ok((peer, resources, delegates))
 }
 
@@ -145,6 +147,8 @@ pub(super) fn verify_signature_record(
     if signature != expected {
         return Err(Failure::invalid_harness("federation signature verification failed"));
     }
+    debug_assert_eq!(actual_purpose, spec.purpose);
+    debug_assert_eq!(algorithm, SIGNATURE_ALGORITHM);
     Ok((signer, actual_trust_root))
 }
 

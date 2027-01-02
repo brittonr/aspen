@@ -29,6 +29,8 @@ fn live_profile_send_case() -> (
         )
         .expect("live ticket");
         let material = super::super::flows::transfers::send_material(&root, &ticket);
+        debug_assert!(!ticket.ticket_ref.is_empty());
+        debug_assert!(!material.admission.admission_ref.is_empty());
         (root, ticket, material)
     })
 }

@@ -169,6 +169,8 @@ impl super::super::model::cluster::FastPathWorld {
             self.nodes[node].durable.paused_view = Some(term);
             report
         };
+        debug_assert!(term > joined);
+        debug_assert_eq!(report.base_view, term);
         self.publish_report(node, report);
         Ok(())
     }
@@ -236,6 +238,8 @@ impl super::super::model::cluster::FastPathWorld {
         replica.staged = None;
         replica.persisted = None;
         replica.view_leaders.insert(view, leader.0);
+        debug_assert_eq!(replica.durable.view, view);
+        debug_assert_eq!(replica.durable.installed.len(), recovered.len());
         self.advance_pipeline(node);
     }
 }

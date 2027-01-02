@@ -78,7 +78,10 @@ fn reattested(mut files: Files, node: &str, (node_id, key): (&str, &iroh::Secret
         "endpoint":endpoint,"setup_admission":admission,"admission":admission,"challenge":expected.challenge,
         "verified":verified});
     let path = format!("live-reliability/readiness/{node}.json");
-    files.insert(path, serde_json::to_vec_pretty(&document).expect("readiness json"));
+    let bytes = serde_json::to_vec_pretty(&document).expect("readiness json");
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!endpoint.is_empty());
+    files.insert(path, bytes);
     files
 }
 

@@ -61,6 +61,8 @@ impl Node {
             scope(&id, durable.view, inflight_bound),
             Vec::new(),
         );
+        debug_assert!(!id.is_empty());
+        debug_assert!(inflight_bound > 0);
         Self {
             id,
             raft,

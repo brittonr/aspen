@@ -79,6 +79,8 @@ pub fn run_sightglass_process(
     let diagnostic_stderr = bounded_diagnostic(&diagnostic_stderr_bytes);
     let phases =
         parse_sightglass_measurements(invocation.profile, invocation.suite, invocation.expected_architecture, &stdout)?;
+    debug_assert!(stdout.len() <= stdout_limit_bytes);
+    debug_assert_eq!(phases.len(), invocation.suite.phases.len());
     Ok(SightglassProcessResult {
         phases,
         diagnostic_stderr,
@@ -127,6 +129,8 @@ fn open_admitted_files(
         invocation.profile.comparison.max_sightglass_benchmark_bytes,
         super::metrics::ProcessFileLabel("benchmark"),
     )?;
+    debug_assert!(!runner_file.process_path.as_os_str().is_empty());
+    debug_assert!(!benchmark_file.process_path.as_os_str().is_empty());
     Ok([runner_file, engine_file, benchmark_file])
 }
 
@@ -259,6 +263,8 @@ fn run_sightglass_subprocess(input: SubprocessInput<'_>) -> super::super::model:
             bounded_diagnostic(&stderr)
         )));
     }
+    debug_assert!(stdout.len() <= stdout_limit_bytes);
+    debug_assert!(stderr.len() <= MAX_DIAGNOSTIC_STDERR_BYTES);
     Ok(SightglassSubprocessOutput { stdout, stderr })
 }
 

@@ -62,6 +62,8 @@ pub fn build_dynamic_run(
             artifacts,
         }],
     };
+    debug_assert_eq!(input.entries.len(), 1);
+    debug_assert_eq!(input.entries[0].artifacts.len(), files.len());
     (input, files)
 }
 
@@ -118,6 +120,8 @@ fn write_selection_and_summary(spec: &RunSpec<'_>, files: &mut super::fixtures::
         format!("{}/{}", spec.run_id, crate::testbed::dynamic_evidence::content::SUMMARY_FILE),
         serde_json::to_vec_pretty(&summary).expect("summary json"),
     );
+    debug_assert!(!spec.run_id.is_empty());
+    debug_assert!(files.len() >= 2);
 }
 
 fn write_member_readiness(spec: &RunSpec<'_>, files: &mut super::fixtures::Files) {
@@ -186,9 +190,13 @@ fn write_controller_action(spec: &RunSpec<'_>, files: &mut super::fixtures::File
         })
         .expect("controller action"),
     );
+    debug_assert!(!spec.run_id.is_empty());
+    debug_assert!(!files.is_empty());
 }
 
 fn write_kind_proofs(spec: &RunSpec<'_>, files: &mut super::fixtures::Files) {
+    debug_assert!(!spec.run_id.is_empty());
+    debug_assert!(spec.decl.hosts.len() >= 4);
     if spec.decl.placement_readback.required {
         files.insert(
             format!("{}/{}", spec.run_id, crate::testbed::dynamic_evidence::content::PLACEMENT_FILE),

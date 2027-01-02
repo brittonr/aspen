@@ -31,6 +31,8 @@ pub(in super::super) fn observe(
             crate::codec::string(source.validation_ref()),
             crate::codec::string("nonproduction-no-readiness-or-authority-claim"),
         ]))?;
+    debug_assert!(!state.node_id.is_empty());
+    debug_assert!(!observation_ref.is_empty());
     Ok(HostObservation {
         schema: "molten.live-registry-host-observation.v1".into(),
         node_id: state.node_id.clone(),

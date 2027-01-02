@@ -8,6 +8,8 @@ pub(in super::super) fn observed_nix_or_fallback(
     let output_path_string = output_path.display().to_string();
     let fallback_output_path_ref =
         raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
+    debug_assert!(!fallback_output_path_ref.is_empty());
+    debug_assert!(!evidence.report_ref.is_empty());
     match observe_nix_dogfood_output(output_path) {
         Ok(observed) => Ok(NixObservation {
             observed,
@@ -59,6 +61,8 @@ pub fn verify_nix_dogfood_evidence(input: &NixDogfoodVerifyInput<'_>) -> Result<
         diagnostics.push_limited_value(diagnostic, MAX_OPERATOR_DIAGNOSTICS, "Nix dogfood verify diagnostics")?;
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!evidence.evidence_ref.is_empty());
+    debug_assert!(!observed.output_path_ref.is_empty());
     let value = crate::codec::record("nix-dogfood-release-verify-receipt-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
@@ -105,6 +109,8 @@ pub fn parse_nix_dogfood_verify_receipt(value: &IoValue) -> Result<NixDogfoodVer
     require_check(&checks, "replay-index-is-evidence-only", ctx)?;
     require_check(&checks, "release-evidence-only", ctx)?;
     require_check(&checks, "no-text-oracle", ctx)?;
+    debug_assert!(checks.len() >= 5);
+    debug_assert!(!checks.is_empty());
     Ok(NixDogfoodVerifyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -122,6 +128,8 @@ pub fn parse_nix_dogfood_verify_receipt(value: &IoValue) -> Result<NixDogfoodVer
 
 pub fn release_evidence_bundle_value(input: &ReleaseEvidenceBundleInput<'_>) -> Result<IoValue> {
     let observed = observe_release_bundle_output(input.output_path)?;
+    debug_assert!(!observed.output_path_ref.is_empty());
+    debug_assert!(!observed.report_ref.is_empty());
     Ok(crate::codec::record("release-evidence-bundle-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA),
         crate::codec::record("output-path", vec![
@@ -185,6 +193,8 @@ pub fn parse_release_evidence_bundle(value: &IoValue) -> Result<ReleaseEvidenceB
     require_check(&checks, "replay-index-is-evidence-only", ctx)?;
     require_check(&checks, "release-evidence-only", ctx)?;
     require_check(&checks, "no-text-oracle", ctx)?;
+    debug_assert!(checks.len() >= 6);
+    debug_assert!(!checks.is_empty());
     Ok(ReleaseEvidenceBundle {
         bundle_ref: crate::codec::canonical_hash(value)?,
         schema_ref: schema_validation.schema_ref.into_string(),
@@ -213,75 +223,4 @@ pub(in super::super) struct BundleObservation {
 pub(in super::super) struct OutputPathIdentity {
     pub(in super::super) path: String,
     pub(in super::super) path_ref: String,
-}
-
-pub(in super::super) fn fallback_output(
-    output: OutputPathIdentity,
-    bundle: &ReleaseEvidenceBundle,
-) -> ObservedReleaseBundleOutput {
-    ObservedReleaseBundleOutput {
-        output_path: output.path,
-        output_path_ref: output.path_ref,
-        report_ref: bundle.report_ref.clone(),
-        release_gate_ref: bundle.release_gate_ref.clone(),
-        replay_verify_ref: bundle.replay_verify_ref.clone(),
-        replay_index_ref: bundle.replay_index_ref.clone(),
-        nix_evidence_ref: bundle.nix_evidence_ref.clone(),
-        nix_verify_ref: bundle.nix_verify_ref.clone(),
-        summary_ref: bundle.summary_ref.clone(),
-        nextest_marker_ref: bundle.nextest_marker_ref.clone(),
-        nextest_check_path: bundle.nextest_check_path.clone(),
-        member_refs: bundle.member_refs.clone(),
-    }
-}
-
-pub(in super::super) fn observed_or_fallback(
-    output_path: &Path,
-    bundle: &ReleaseEvidenceBundle,
-    diagnostics: &mut impl PushLimited<String>,
-) -> Result<BundleObservation> {
-    let output_path_string = output_path.display().to_string();
-    let fallback_output_path_ref =
-        raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
-    match observe_release_bundle_output(output_path) {
-        Ok(observed) => Ok(BundleObservation {
-            observed,
-            is_output_observed: true,
-        }),
-        Err(error) => {
-            diagnostics.push_limited_value(
-                format!("release evidence bundle output observation failed: {error}"),
-                MAX_OPERATOR_DIAGNOSTICS,
-                "release evidence bundle verify diagnostics",
-            )?;
-            Ok(BundleObservation {
-                observed: fallback_output(
-                    OutputPathIdentity {
-                        path: output_path_string,
-                        path_ref: fallback_output_path_ref,
-                    },
-                    bundle,
-                ),
-                is_output_observed: false,
-            })
-        }
-    }
-}
-
-pub(in super::super) fn fallback_nix_output(
-    output: OutputPathIdentity,
-    evidence: &NixDogfoodEvidence,
-) -> ObservedNixDogfoodOutput {
-    ObservedNixDogfoodOutput {
-        output_path: output.path,
-        output_path_ref: output.path_ref,
-        report_ref: evidence.report_ref.clone(),
-        release_gate_ref: evidence.release_gate_ref.clone(),
-        replay_verify_ref: evidence.replay_verify_ref.clone(),
-        replay_index_ref: evidence.replay_index_ref.clone(),
-        summary_ref: evidence.summary_ref.clone(),
-        nextest_marker_ref: evidence.nextest_marker_ref.clone(),
-        nextest_check_path: evidence.nextest_check_path.clone(),
-        file_refs: evidence.file_refs.clone(),
-    }
 }

@@ -6,7 +6,7 @@ pub(super) fn endpoints(
 ) -> crate::failures::Result<Endpoints> {
     let profile = mechanisms.transport.clone().into_profile()?;
     let protocol = mechanisms.protocol.clone().into_descriptor(&profile)?;
-    input
+    let result: Endpoints = input
         .nodes
         .iter()
         .map(|node| {
@@ -39,7 +39,54 @@ pub(super) fn endpoints(
             )?;
             Ok((node.node_id.clone(), endpoint))
         })
-        .collect()
+        .collect::<crate::failures::Result<_>>()?;
+    debug_assert_eq!(result.len(), input.nodes.len());
+    debug_assert!(!result.is_empty());
+    Ok(result)
+}
+
+fn peer_entry(
+    local: &super::NodeInput,
+    node: &super::NodeInput,
+    mechanisms: &super::super::profiles::Experimental,
+    endpoint: &crate::fabric_transport::cross_process::Endpoint,
+) -> crate::failures::Result<(String, super::super::setup::network::Peer)> {
+    let descriptor = &endpoint.descriptor;
+    let expected = super::super::profiles::ExpectedEndpointBindingDto {
+        profile_id: descriptor.profile_id.clone(),
+        profile_ref: descriptor.profile_ref.clone(),
+        protocol_id: descriptor.protocol_id.clone(),
+        protocol_version: descriptor.protocol_version.clone(),
+        alpn: descriptor.alpn.clone(),
+        extension_id: descriptor.extension_id.clone(),
+        service_id: descriptor.service_id.clone(),
+        generation: descriptor.generation,
+        public_endpoint_identity: descriptor.public_endpoint_identity.clone(),
+        listener_identity_ref: descriptor.listener_identity_ref.clone(),
+        peer_context_ref: descriptor.expected_peer_context_ref.clone(),
+        observed_tick: local.observed_tick,
+    };
+    let profile = mechanisms.transport.clone().into_profile()?;
+    let protocol = mechanisms.protocol.clone().into_descriptor(&profile)?;
+    crate::fabric_transport::admit_endpoint_import(
+        &profile.profile,
+        &protocol,
+        descriptor,
+        &expected.clone().into_binding()?,
+        local.transport_admission.clone().into_state()?,
+    )
+    .map_err(|issues| super::invalid(format!("peer endpoint admission: {issues:?}")))?;
+    let request_ref = super::identity(&serde_json::json!({ "schema": "molten.experimental-peer-request.v1",
+    "local": local.node_id, "remote": node.node_id, "endpoint": endpoint.descriptor_ref,
+    "session": node.transport_session_ref }))?;
+    debug_assert_ne!(local.node_id, node.node_id);
+    debug_assert!(!request_ref.is_empty());
+    Ok((node.node_id.clone(), super::super::setup::network::Peer {
+        endpoint: crate::codec::canonical_bytes(&endpoint.value)?,
+        expected,
+        session_ref: node.transport_session_ref.clone(),
+        request_ref,
+    }))
 }
 
 pub(super) fn configuration(
@@ -52,44 +99,10 @@ pub(super) fn configuration(
         .nodes
         .iter()
         .filter(|node| node.node_id != local.node_id)
-        .map(|node| {
-            let endpoint = &endpoints[&node.node_id];
-            let descriptor = &endpoint.descriptor;
-            let expected = super::super::profiles::ExpectedEndpointBindingDto {
-                profile_id: descriptor.profile_id.clone(),
-                profile_ref: descriptor.profile_ref.clone(),
-                protocol_id: descriptor.protocol_id.clone(),
-                protocol_version: descriptor.protocol_version.clone(),
-                alpn: descriptor.alpn.clone(),
-                extension_id: descriptor.extension_id.clone(),
-                service_id: descriptor.service_id.clone(),
-                generation: descriptor.generation,
-                public_endpoint_identity: descriptor.public_endpoint_identity.clone(),
-                listener_identity_ref: descriptor.listener_identity_ref.clone(),
-                peer_context_ref: descriptor.expected_peer_context_ref.clone(),
-                observed_tick: local.observed_tick,
-            };
-            let profile = mechanisms.transport.clone().into_profile()?;
-            let protocol = mechanisms.protocol.clone().into_descriptor(&profile)?;
-            crate::fabric_transport::admit_endpoint_import(
-                &profile.profile,
-                &protocol,
-                descriptor,
-                &expected.clone().into_binding()?,
-                local.transport_admission.clone().into_state()?,
-            )
-            .map_err(|issues| super::invalid(format!("peer endpoint admission: {issues:?}")))?;
-            let request_ref = super::identity(&serde_json::json!({ "schema": "molten.experimental-peer-request.v1",
-            "local": local.node_id, "remote": node.node_id, "endpoint": endpoint.descriptor_ref,
-            "session": node.transport_session_ref }))?;
-            Ok((node.node_id.clone(), super::super::setup::network::Peer {
-                endpoint: crate::codec::canonical_bytes(&endpoint.value)?,
-                expected,
-                session_ref: node.transport_session_ref.clone(),
-                request_ref,
-            }))
-        })
+        .map(|node| peer_entry(local, node, mechanisms, &endpoints[&node.node_id]))
         .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
+    debug_assert_eq!(peers.len().saturating_add(1), input.nodes.len());
+    debug_assert!(endpoints.contains_key(&local.node_id));
     Ok(super::super::setup::network::Transport {
         profile: mechanisms.transport.clone(),
         protocol: mechanisms.protocol.clone(),

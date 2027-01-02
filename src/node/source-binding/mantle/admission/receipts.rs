@@ -56,6 +56,8 @@ pub(super) fn build_accepted_evidence(
         crate::codec::string(&pins_ref),
     ]);
     let validation_ref = crate::codec::canonical_hash(&validation_value)?;
+    debug_assert!(!gate_ref.is_empty());
+    debug_assert!(!validation_ref.is_empty());
     Ok(super::super::super::Accepted {
         binding_ref,
         gate_ref,
@@ -111,6 +113,8 @@ pub(super) fn build_accepted_evidence_v2(
         crate::codec::string(&pins_ref),
     ]);
     let validation_ref = crate::codec::canonical_hash(&validation_value)?;
+    debug_assert!(!gate_ref.is_empty());
+    debug_assert!(!validation_ref.is_empty());
     Ok(super::super::super::Accepted {
         binding_ref,
         gate_ref,

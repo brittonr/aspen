@@ -77,6 +77,8 @@ pub async fn control_live_serve_listener_loopback(
     sender_router.shutdown().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh listener sender shutdown failed: {error}"))
     })?;
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(listener.live_ticket_ref.is_some());
     Ok(super::super::vocabulary::transits::ControlLiveServeLoopback {
         envelope_ref: envelope.envelope_ref,
         publish_receipt_ref: published.transport_receipt_ref,
@@ -161,6 +163,8 @@ async fn loopback_pair(
         crate::failures::Failure::invalid_harness(format!("live Iroh listener sender join failed: {error}"))
     })?;
     let (sender, _unused_receiver) = sender_topic.split();
+    debug_assert_ne!(receiver_id, sender_id);
+    debug_assert!(bound_endpoint_id.starts_with("iroh:"));
     Ok(LoopbackPair {
         ticket_ref: ticket.ticket_ref,
         ticket_value: ticket.value,
@@ -248,6 +252,8 @@ pub(in super::super) async fn scan_events(
             break;
         }
     }
+    debug_assert!(observed_events <= input.max_events);
+    debug_assert!(dropped_unauthenticated <= max_dropped);
     Ok(EventScan {
         diagnostics,
         transport_receipt_refs,

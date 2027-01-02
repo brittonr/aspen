@@ -50,6 +50,8 @@ pub(in super::super) async fn run(
         super::client_projection::sample(&run_directory, &node, &endpoint_identity, phase)?;
         return super::recovered::run(node_id, EndpointId(endpoint_identity), node, &run_directory).await;
     }
+    debug_assert!(!endpoint_identity.is_empty());
+    debug_assert!(!endpoints.is_empty());
     run_fresh_node(node_id, EndpointId(endpoint_identity), node, &run_directory).await
 }
 
@@ -79,6 +81,8 @@ pub(super) async fn run_fresh_node(
         run_follower(&mut node, &mut ingress, run_directory, &endpoint_identity.0, is_c).await?;
     }
     node.listener = Some(ingress.shutdown().await?);
+    debug_assert!(node.listener.is_some());
+    debug_assert!(!node_id.is_empty());
     finish_node(node_id, endpoint_identity, node, run_directory).await
 }
 
@@ -119,6 +123,8 @@ pub(super) async fn run_leader(
     endpoint_identity: &str,
 ) -> crate::failures::Result<()> {
     let timer_ref = node.service.state().active_election_timer_ref.clone();
+    debug_assert!(!timer_ref.is_empty());
+    debug_assert!(!endpoint_identity.is_empty());
     require_applied(node.service.handle_event(ReplicaEvent::ElectionTimeout { timer_ref }).await)?;
     let mut is_proposal_started = false;
     let mut is_read_started = false;
@@ -187,30 +193,6 @@ pub(super) async fn begin_read(
     )
 }
 
-pub(super) async fn begin_quorum_loss(
-    node: &mut crate::fabric_consistency::raft::live_cluster::Node,
-    run_directory: &std::path::Path,
-) -> crate::failures::Result<()> {
-    write_signal(&run_directory.join(PARTITION_FILE), "partition")?;
-    require_applied(
-        node.service
-            .handle_event(ReplicaEvent::Propose {
-                request_ref: super::super::super::tests::test_ref(QUORUM_LOSS_REQUEST_LABEL),
-                command_ref: super::super::super::tests::test_ref("distinct-process-quorum-loss-command"),
-                command_schema_ref: super::super::super::tests::test_ref("live-cluster-command-schema"),
-            })
-            .await,
-    )?;
-    require_applied(
-        node.service
-            .handle_event(ReplicaEvent::Read {
-                request_ref: super::super::super::tests::test_ref("distinct-process-quorum-loss-read"),
-                mode: crate::fabric_consistency::ReadMode::Linearizable,
-            })
-            .await,
-    )
-}
-
 pub(super) async fn begin_snapshot_catch_up(
     node: &mut crate::fabric_consistency::raft::live_cluster::Node,
 ) -> crate::failures::Result<()> {
@@ -232,6 +214,8 @@ pub(super) async fn run_follower(
     is_lag_until_snapshot: bool,
 ) -> crate::failures::Result<()> {
     let is_client = super::client_projection::input(run_directory)?.is_some();
+    debug_assert!(!endpoint_identity.is_empty());
+    debug_assert!(!node.service.state().node_id.is_empty());
     for _step in 0..EVENT_LOOP_LIMIT {
         if run_directory.join(STOP_FILE).is_file() {
             return Ok(());

@@ -121,6 +121,8 @@ pub(crate) fn initial_state() -> crate::failures::Result<State> {
         operation: molten_core::nominal::OperationRef::new("initial-binding").map_err(|_| denied(Denial::Domain))?,
         decision: DecisionRef::new(reference("initial-binding-evidence")).map_err(|_| denied(Denial::Domain))?,
     };
+    debug_assert_eq!(scope.members.len(), 1);
+    debug_assert_eq!(binding.owner_scope, scope.reference);
     Ok(State {
         scopes: [(scope.reference.clone(), scope)].into_iter().collect(),
         bindings: [(resource, binding)].into_iter().collect(),
@@ -204,6 +206,8 @@ pub(crate) fn current_from_replica(
     if is_proof_position_mismatch || is_proof_quorum_missing {
         return Err(denied(Denial::Partition));
     }
+    debug_assert_eq!(*observed_index, state.last_applied);
+    debug_assert!(proof.quorum_members.len() >= 2);
     Ok(CurrentState {
         state: application.state_ref().clone(),
         currentness: Currentness {

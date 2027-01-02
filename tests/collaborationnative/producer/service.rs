@@ -22,6 +22,8 @@ pub(super) fn build(
     let mechanisms = super::mechanisms::experimental("collaboration-journal")?;
     let durability = mechanisms.durable.into_profile()?;
     let namespace = mechanisms.namespace.into_descriptor(&durability)?;
+    debug_assert_eq!(executable.manifest_ref, admitted.manifest_ref());
+    debug_assert!(!descriptors.is_empty());
     Ok(molten::node_service_host::codec::ExtensionInput {
         manifest,
         tier,
@@ -72,6 +74,8 @@ fn executable(
         "collaboration-native-bridge-v1",
         &source.bytes_ref,
     ])?;
+    debug_assert!(!state_schema_ref.is_empty());
+    debug_assert!(!admitted.manifest_ref().is_empty());
     Ok(molten::system_extension::GuestExecutableEvidence {
         schema: molten::system_extension::NATIVE_EXECUTABLE_EVIDENCE_SCHEMA.into(),
         executable_ref: source.artifact_ref.clone(),
@@ -116,7 +120,7 @@ fn manifest(
         .iter()
         .map(|name| name.to_string())
         .collect(),
-        required_ports: descriptors.iter().map(super::mechanisms::requirement).collect(),
+        required_ports: descriptors.iter().map(requirement).collect(),
         optional_ports: Vec::new(),
         capability_refs: vec![profiles.grant_ref.clone()],
         policy_refs: vec![profiles.policy_ref.clone()],
@@ -154,5 +158,21 @@ fn manifest(
         evidence_profile_ref: source.validation.selected_output_validation_ref.clone(),
         initial_generation: molten::system_extension::Generation::new(1),
         non_claims: molten::system_extension::REQUIRED_SYSTEM_EXTENSION_NON_CLAIMS.to_vec(),
+    }
+}
+
+fn requirement(port: &molten::fabric::FabricPortDescriptor) -> molten::fabric::FabricPortRequirement {
+    molten::fabric::FabricPortRequirement {
+        port_id: port.port_id.clone(),
+        version: port.version.clone(),
+        class: port.class,
+        operation_classes: port.operation_classes.clone(),
+        input_schema_refs: port.input_schema_refs.clone(),
+        output_schema_refs: port.output_schema_refs.clone(),
+        allowed_authorities: port.authority_requirements.clone(),
+        available_resources: port.resource_requirements.clone(),
+        expected_determinism: port.determinism,
+        expected_replay: port.replay,
+        expected_profile: port.implementation_profile.clone(),
     }
 }

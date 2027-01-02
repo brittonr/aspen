@@ -25,11 +25,17 @@ fn bytes(required: bool) -> (Vec<u8>, Vec<u8>) {
         "accounting":{"attempts":1,"submitted":1,"producer_dropped":0,"consumer_dropped":0,"pending":0},
         "final_close_succeeded":true, "cancelled":false, "cross_stream_total_order_claimed":false,
     });
-    (serde_json::to_vec(&profile).unwrap(), serde_json::to_vec(&window).unwrap())
+    let profile_bytes = serde_json::to_vec(&profile).unwrap();
+    let window_bytes = serde_json::to_vec(&window).unwrap();
+    debug_assert!(!profile_bytes.is_empty());
+    debug_assert!(!window_bytes.is_empty());
+    (profile_bytes, window_bytes)
 }
 
 fn setup(required: bool) -> super::Fixture {
     let (profile, window) = bytes(required);
+    debug_assert!(!profile.is_empty());
+    debug_assert!(!window.is_empty());
     let reference = crate::codec::content_ref_from_bytes(b"fixture source");
     let f = super::fixture_for(super::super::NodeObservationSelection {
         source_validation_ref: reference.clone(),

@@ -58,6 +58,8 @@ pub(super) fn bundles(root: &std::path::Path, seed: &super::flow::Seed, ledger: 
     let stray = public_out.join("artifacts/gc-plans/stray.preserves");
     std::fs::write(stray, "\"stray\"").expect("write stray bundle file");
     ledger.note(super::EntryLabel("tampered-verify"), &verify(&public_out).verify_ref);
+    assert!(!bundle.bundle_ref.is_empty());
+    assert!(!public.bundle_ref.is_empty());
 }
 
 /// Captured from the root implementation before the kernel extraction (`054b09732`).

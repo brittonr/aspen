@@ -54,6 +54,8 @@ fn schedule(
         molten_fastpath_core::hazard::FaultScenarioKind::ReplicaRestart => (1, persist_then_crash_before_ack(), None),
         molten_fastpath_core::hazard::FaultScenarioKind::DuplicateConvergence => (1, duplicate_convergence(), None),
     };
+    debug_assert!(operations > 0);
+    debug_assert!(!script.is_empty());
     HazardSchedule {
         operations,
         script,

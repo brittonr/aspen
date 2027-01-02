@@ -46,6 +46,7 @@ pub fn execute_task(
     shelf::ensure_dirs(root)?;
     let plan = super::lifecycle::read_plan(root, task_key.plan_ref)?;
     let task = plan.task(task_key.task_id)?;
+    debug_assert_eq!(task.task_id, task_key.task_id);
     let mut completion = StoredCompletion { root, plan: &plan };
     let prior = molten_catalog_upgrades_core::migrations::first_incomplete_prior_task(
         &plan,
@@ -61,6 +62,7 @@ pub fn execute_task(
         return record_execution(root, (&plan, task), ("cutover", &before_state_ref), outcome);
     }
     let before_state_ref = shelf::upgrade_state_snapshot_ref(root)?;
+    debug_assert!(!before_state_ref.is_empty());
     let outcome = task_outcome(root, ledger_root, &plan, task)?;
     record_execution(root, (&plan, task), (&task.kind, &before_state_ref), outcome)
 }
@@ -85,6 +87,8 @@ fn record_execution(
     )?;
     let receipt_value = molten_catalog_upgrades_core::migrations::task_receipt_value(plan, task, &outcome, &refs)?;
     let receipt = super::lifecycle::issue_receipt(root, &receipt_value)?;
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(!plan.plan_ref.is_empty());
     if receipt.decision == "pass" {
         shelf::write_status(root, plan, shelf::TaskReceiptRef {
             task_id: &task.task_id,
@@ -189,6 +193,8 @@ fn drain_outcome(ledger_root: &Path, plan: &UpgradePlan, task: &UpgradeTask) -> 
             }
         }
     }
+    debug_assert_eq!(gate_evidence.len().saturating_add(unread_diagnostics.len()), evidence_refs.len());
+    debug_assert!(gate_evidence.len() <= evidence_refs.len());
     let outcome = molten_catalog_upgrades_core::migrations::drain_outcome(
         plan,
         task,

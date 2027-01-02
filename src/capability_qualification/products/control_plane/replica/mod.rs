@@ -181,6 +181,8 @@ fn node_receipt(node: &Node) -> crate::failures::Result<super::receipt::Replica>
             evidence_ref: record.quorum_evidence_ref.clone().unwrap_or_default(),
             members: record.quorum_members.clone(),
         });
+    debug_assert!(!node.node_id.is_empty());
+    debug_assert!(committed.iter().all(|entry| entry.index <= state.commit_index));
     Ok(super::receipt::Replica {
         node_id: node.node_id.clone(),
         process_id: u64::from(std::process::id()),

@@ -77,6 +77,8 @@ fn holds(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) {
     })
     .expect("unpin parity object");
     ledger.note_stored(root, EntryLabel("unpin-receipt"), StoreDir("receipts"), &unpinned.receipt_ref);
+    assert!(!pinned.pin.pin_ref.is_empty());
+    assert!(!unpinned.receipt_ref.is_empty());
     let missing = unpin_object(UnpinObjectInput {
         root,
         pin_ref: &flow::token("missing-pin"),
@@ -144,6 +146,8 @@ fn peer(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) -> Strin
         StoreDir("remote-clearance-live-workflows"),
         &stored.workflow_ref,
     );
+    assert!(!request.request_ref.is_empty());
+    assert!(!stored.workflow_ref.is_empty());
     import.clearance_ref.expect("imported clearance")
 }
 
@@ -192,6 +196,8 @@ fn sweep(root: &std::path::Path, seed: &flow::Seed, clearance_ref: String, ledge
     weak.authority_refs.clear();
     let denied = flow::plan(root, seed, &weak);
     ledger.note_stored(root, EntryLabel("denied-plan"), StoreDir("gc-plans"), &denied.plan_ref);
+    assert!(!plan.plan_ref.is_empty());
+    assert!(!audit.audit_ref.is_empty());
 }
 
 #[test]

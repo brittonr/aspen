@@ -126,5 +126,7 @@ pub(super) fn admit(
     if binding.decision != "pass" {
         return Err(super::super::invalid("component host request is not admitted by the installed effect manifest"));
     }
+    debug_assert_eq!(request.generation(), current.generation);
+    debug_assert_eq!(binding.decision, "pass");
     Ok(())
 }

@@ -64,6 +64,8 @@ pub(in super::super) async fn serve_node_control_live_listener_with_topic(
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!listener_receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", scan.diagnostics.is_empty());
     Ok(super::super::vocabulary::transits::ControlLiveServe {
         listener_receipt_ref,
         listener_receipt_value: receipt_value,
@@ -198,6 +200,8 @@ pub(in super::super) async fn live_gossip_endpoint(
     if let Some(secret_key) = secret_key {
         builder = builder.secret_key(secret_key);
     }
+    debug_assert!(!bind_addr.ip().is_unspecified());
+    debug_assert!(!bind_addr.ip().is_multicast());
     builder
         .bind()
         .await

@@ -28,6 +28,8 @@ pub(super) fn validate_checked(expected: &super::Expected, evidence: &super::Obs
         }
         _ => return Err(super::Issue::Checker),
     }
+    debug_assert_eq!(expected.checked.history_ref, history_ref);
+    debug_assert_eq!(expected.checked.report_ref, report_ref);
     Ok(())
 }
 
@@ -69,6 +71,8 @@ pub(super) fn validate_report<'a>(
     {
         return Err(super::Issue::Checker);
     }
+    debug_assert!(matches!(verdict, "valid" | "invalid" | "unknown"));
+    debug_assert_eq!(report["model"], "register");
     Ok(verdict)
 }
 

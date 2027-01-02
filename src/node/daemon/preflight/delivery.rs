@@ -45,6 +45,8 @@ pub fn parse_control_ingress_envelope(
     if expected_operation.operation_ref != operation_ref {
         return Err(crate::failures::Failure::invalid_harness("node control ingress operation ref mismatch"));
     }
+    debug_assert_eq!(request.request_ref, request_ref);
+    debug_assert_eq!(expected_operation.operation_ref, operation_ref);
     // r[impl molten.runtime_spine.canonical_content_refs.node_control]
     Ok(super::super::vocabulary::transits::ControlIngressEnvelope {
         envelope_ref: crate::codec::canonical_hash(value)?,
@@ -100,6 +102,8 @@ pub fn publish_control_ingress(
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(&state_root, &receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(super::super::vocabulary::transits::ControlIngressPublish {
         envelope_ref: envelope.envelope_ref,
         envelope_path,
@@ -199,6 +203,8 @@ pub(in super::super) fn deliver_control_ingress_with_root(
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert_eq!(envelope.envelope_ref, envelope_ref);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::transits::ControlIngressDeliver {
         envelope_ref: envelope.envelope_ref,
         request_ref: envelope.request.request_ref,
@@ -265,5 +271,7 @@ fn ingress_pre_enqueue_diagnostics(
             delivered_from,
         )?);
     }
+    debug_assert!(!identity.node_id.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(diagnostics)
 }

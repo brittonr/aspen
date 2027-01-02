@@ -85,6 +85,8 @@ impl FastViewTable {
             }
         }
         write.commit().map_err(|error| storage_failure("commit", error))?;
+        debug_assert_eq!(storage.kind(), molten_node_host::node_state::NamespaceKind::Storage);
+        debug_assert!(Self::exists(storage).unwrap_or(true));
         Ok(Self { database })
     }
 
@@ -120,7 +122,9 @@ impl FastViewTable {
                     bytes,
                 ))
             })
-            .collect::<crate::failures::Result<_>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
+        debug_assert!(u64::try_from(records.len()).is_ok_and(|count| count <= MAX_FAST_ACCEPTANCE_RECORDS));
+        debug_assert!(records.windows(2).all(|pair| pair[0].0 < pair[1].0));
         Ok(FastViewRecords { view, records })
     }
 
@@ -150,6 +154,8 @@ impl FastViewTable {
             sequence
         };
         write.commit().map_err(|error| storage_failure("commit", error))?;
+        debug_assert!(sequence >= FIRST_SEQUENCE);
+        debug_assert!(sequence <= MAX_FAST_ACCEPTANCE_RECORDS);
         record_digest_ref(RecordSlot { view, sequence }, bytes)
     }
 

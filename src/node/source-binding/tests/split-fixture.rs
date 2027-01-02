@@ -150,6 +150,8 @@ pub(super) fn pair(label: &str) -> Pair {
         nar,
         rebuild_matches: true,
     };
+    debug_assert_eq!(store.outputs.len(), 3);
+    debug_assert_eq!(store.closures.len(), 2);
     Pair {
         root: workspace.to_path_buf(),
         store,

@@ -55,6 +55,8 @@ impl<H: CommittedBatchHandler> Cluster<H> {
             handler(application),
         )
         .expect("application port");
+        debug_assert!(!label.is_empty());
+        debug_assert_eq!(port.last_applied_index(), 0);
         Self {
             _workspace: workspace,
             port,

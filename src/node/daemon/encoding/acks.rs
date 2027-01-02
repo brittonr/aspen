@@ -20,6 +20,8 @@ pub(in super::super) fn live_workflow_bundle_ack_export_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let ack_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.ack.ack_ref.is_empty());
+    debug_assert!(ack_status == "pass" || ack_status == "fail");
     Ok(crate::codec::record("node-control-live-workflow-bundle-ack-export-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_EXPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -85,6 +87,8 @@ pub(in super::super) fn live_workflow_bundle_ack_import_receipt_value(
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::records::guards::validate_decision(input.decision)?;
     let ack_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(!input.ack.ack_ref.is_empty());
+    debug_assert!(ack_status == "pass" || ack_status == "fail");
     Ok(crate::codec::record("node-control-live-workflow-bundle-ack-import-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

@@ -4,6 +4,7 @@ pub(super) fn collect_rkyv_admission_diagnostics(
     input: RkyvArchiveAdmissionInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<()> {
+    let initial_count = diagnostics.item_count();
     if input.manifest.identity_claim != RKYV_IDENTITY_DERIVED_SIDECAR {
         push_rkyv_diagnostic(diagnostics, "rkyv archive overclaims canonical identity")?;
     }
@@ -27,6 +28,8 @@ pub(super) fn collect_rkyv_admission_diagnostics(
     {
         push_rkyv_diagnostic(diagnostics, "rkyv archive validation receipt does not match exact bytes")?;
     }
+    debug_assert!(diagnostics.item_count() >= initial_count);
+    debug_assert!(diagnostics.item_count() <= RKYV_DIAGNOSTIC_LIMIT);
     Ok(())
 }
 
@@ -154,6 +157,8 @@ pub(super) fn validate_rkyv_sources(sources: &[RkyvSourceDigest], label: &str) -
             return Err(Failure::invalid_harness(format!("duplicate {label} ref {}", source.source_ref)));
         }
     }
+    debug_assert!(!sources.is_empty());
+    debug_assert_eq!(seen.len(), sources.len());
     Ok(())
 }
 

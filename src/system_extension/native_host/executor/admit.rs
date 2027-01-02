@@ -86,6 +86,8 @@ where
             receipt.receipt_ref,
             (GuestOperationState::Terminal, RunnerStageState::Exited, None),
         )?;
+        debug_assert!(is_accepted);
+        debug_assert!(issues.is_empty());
         Ok(outcome)
     }
 
@@ -132,6 +134,7 @@ where
         if let Some(checkpoint) = &outcome.checkpoint {
             insert_publication_value(&mut values, "checkpoint".to_string(), checkpoint)?;
         }
+        let total_values = values.len();
         for (_value_ref, (role, value)) in values {
             self.publish_external_value(ExternalValuePublication {
                 parent_ref: callback_operation_ref,
@@ -139,6 +142,8 @@ where
                 value,
             })?;
         }
+        debug_assert!(!callback_operation_ref.is_empty());
+        debug_assert!(total_values <= outcome.outputs.len().saturating_add(outcome.effects.len()).saturating_add(2));
         Ok(())
     }
 
@@ -171,6 +176,8 @@ where
             lifecycle,
             diagnostic_code: Some(failure.diagnostic_code),
         })?;
+        debug_assert!(!operation_ref.is_empty());
+        debug_assert!(!envelope.envelope_ref.is_empty());
         Err(CallbackFailure::Execution(failure))
     }
 
@@ -200,6 +207,8 @@ where
                 "callback completion generation differs from durable instance".to_string(),
             ));
         }
+        debug_assert!(!operation_ref.is_empty());
+        debug_assert!(!self.observations.is_empty());
         Ok(())
     }
 

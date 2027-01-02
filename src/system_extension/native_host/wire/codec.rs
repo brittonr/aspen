@@ -16,6 +16,8 @@ pub(super) fn parse_effect(
         return Err(crate::failures::Failure::invalid_harness("native callback effect schema mismatch"));
     }
     let request = parse_value(&fields[4], "effect request", maximum_value_bytes)?;
+    debug_assert_eq!(schema, NATIVE_CALLBACK_OUTCOME_SCHEMA);
+    debug_assert!(!request.value_ref.is_empty());
     Ok(MaterializedEffectRequest {
         effect: TypedEffectRequest {
             target: EffectTarget::FabricPort(crate::fabric::FabricPortKey {

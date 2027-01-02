@@ -76,6 +76,8 @@ impl NativeCallbackValuePort for CapabilityCallbackValuePort {
             crate::codec::u64_value(byte_count),
             crate::codec::string("process-visible-not-durable"),
         ]);
+        debug_assert!(byte_count <= maximum_bytes);
+        debug_assert!(!value.value_ref.is_empty());
         Ok(super::ValuePublicationReceipt {
             value_ref: value.value_ref.clone(),
             publication_ref: crate::codec::canonical_hash(&receipt).map_err(read_failure)?,

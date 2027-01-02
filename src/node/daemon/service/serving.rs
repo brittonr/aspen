@@ -46,13 +46,13 @@ pub(in super::super) fn admit_pacing(
     input.stop_marker.map(crate::node_state::RelativePath::parse).transpose()
 }
 
-/// Serves one run without holding a run that ended early and idle; the live listener's single
-/// drain tick calls it directly.
-pub(in super::super) fn serve_control_with_root(
+fn prepare_service_start(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::requests::ControlServeInput<'_>,
-    wait: &dyn super::super::ops::pacing::ServiceWaitPort,
-) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlServe> {
+) -> crate::failures::Result<(
+    Option<super::super::vocabulary::outcomes::ControlSupervisorPolicy>,
+    crate::kernel::NodeStartupReceipt,
+)> {
     admit_pacing(input)?;
     super::super::store::storage::validate_node_id(input.topic)?;
     super::super::store::storage::ensure_state_layout(state_root)?;
@@ -66,6 +66,17 @@ pub(in super::super) fn serve_control_with_root(
         .transpose()?;
     super::super::store::leases::require_active_lock(state_root)?;
     let startup = super::super::store::leases::current_startup_receipt(state_root)?;
+    Ok((supervisor_policy, startup))
+}
+
+/// Serves one run without holding a run that ended early and idle; the live listener's single
+/// drain tick calls it directly.
+pub(in super::super) fn serve_control_with_root(
+    state_root: &crate::node_state::DirectoryRoot,
+    input: &super::super::vocabulary::requests::ControlServeInput<'_>,
+    wait: &dyn super::super::ops::pacing::ServiceWaitPort,
+) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlServe> {
+    let (supervisor_policy, startup) = prepare_service_start(state_root, input)?;
 
     let existing_lock = super::super::ops::restarts::handle_existing_service_lock(
         state_root,
@@ -113,6 +124,8 @@ pub(in super::super) fn serve_control_with_root(
         supervisor_receipt_refs: start.supervisor_receipt_refs,
     })?;
     super::super::ops::draining::remove_service_lock(state_root, &start.service_lock_ref)?;
+    debug_assert!(!start.service_lock_ref.is_empty());
+    debug_assert!(!startup.receipt_ref.is_empty());
     super::super::ops::draining::finish_service_run(FinishServiceInput {
         state_root,
         topic: input.topic,
@@ -182,6 +195,8 @@ fn exhausted_restart_denial(
         )
         .map(Some);
     }
+    debug_assert!(prior_runs <= policy.max_restarts);
+    debug_assert!(!policy.policy_ref.is_empty());
     Ok(None)
 }
 

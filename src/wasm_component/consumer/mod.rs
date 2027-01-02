@@ -65,6 +65,8 @@ impl Actor {
         if !verdict.is_admitted {
             return Err(super::Denial::from_blockers(verdict.blockers));
         }
+        debug_assert!(verdict.is_admitted);
+        debug_assert!(!input.materialization.component_bytes().is_empty());
         super::plan_execution(&input.profile, admission, &input.import_manifest, &input.facts, &input.import_grants)?;
         let engine = super::Engine::build(&input.profile)?;
         Ok(Self {

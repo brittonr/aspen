@@ -193,5 +193,7 @@ pub fn validate_world_input(input: &FastPathWorldInput) -> Vec<WorldInputIssue> 
     }
     let over_budget = input.budget.classes().into_iter().filter(|(_, count)| *count > MAX_FAULT_ACTIVATIONS);
     issues.extend(over_budget.map(|(class, _)| WorldInputIssue::FaultBudgetExceeded(class)));
+    debug_assert!(input.operations != 0 || issues.contains(&WorldInputIssue::NoOperations));
+    debug_assert!(issues.len() <= 16);
     issues
 }

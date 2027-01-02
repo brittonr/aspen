@@ -112,6 +112,8 @@ fn parse_members(
             return Err("duplicate member observation".into());
         }
     }
+    debug_assert!(members.values().all(|member| !member.manifest_ref.is_empty()));
+    debug_assert!(members.values().all(|member| !member.phase.is_empty()));
     Ok(members)
 }
 
@@ -144,6 +146,8 @@ fn parse_work(
             return Err("duplicate work observation".into());
         }
     }
+    debug_assert!(work.values().all(|item| !item.member.is_empty()));
+    debug_assert!(work.values().all(|item| !item.payload_ref.is_empty()));
     Ok(work)
 }
 
@@ -169,5 +173,7 @@ fn parse_groups(field: &preserves::Value<preserves::IOValue>) -> TestResult<std:
             return Err("duplicate group observation".into());
         }
     }
+    debug_assert!(groups.keys().all(|group_id| !group_id.is_empty()));
+    debug_assert!(groups.values().all(|group| group.history.iter().all(|(member, _)| !member.is_empty())));
     Ok(groups)
 }

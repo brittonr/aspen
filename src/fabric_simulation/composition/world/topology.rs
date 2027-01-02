@@ -71,6 +71,8 @@ impl FabricEffectPort for DeterministicPortRouter {
             fault: active_fault.map(|fault| fault.kind),
         })?;
         self.resource_units = next_units;
+        debug_assert!(self.resource_units <= self.max_resource_units);
+        debug_assert!(!output_ref.is_empty());
         Ok(crate::system_extension::PortEffectOutput {
             output_schema_ref: effect.output_schema_ref.clone(),
             output_ref,
@@ -110,6 +112,8 @@ pub fn reference_world_manifest() -> crate::failures::Result<SimulatedWorldManif
         .find(|profile| profile.class == crate::fabric::FabricPortClass::Transport)
         .map(|profile| profile.port_id.clone())
         .ok_or_else(|| crate::failures::Failure::invalid_harness("reference world has no transport port profile"))?;
+    debug_assert!(!nodes.is_empty());
+    debug_assert_eq!(workload.len(), operations.len());
     Ok(SimulatedWorldManifest {
         schema: FABRIC_SIMULATION_WORLD_SCHEMA.to_string(),
         runtime_ref: blake3_ref(b"molten-runtime-reference-simulation"),
@@ -190,6 +194,8 @@ pub(in super::super) fn reference_nodes(
             required_port_classes: required_ports(kind),
         });
     }
+    debug_assert_eq!(nodes.len(), kinds.len());
+    debug_assert!(!profiles.is_empty());
     Ok(nodes)
 }
 
@@ -240,6 +246,8 @@ pub fn causal_acknowledgment_manifest(timing: CompletionTiming) -> crate::failur
         direct_extension_state_mutation: false,
     });
     manifest.faults = faults;
+    debug_assert_eq!(manifest.nodes.len(), 1);
+    debug_assert!(!manifest.faults.is_empty());
     Ok(manifest)
 }
 

@@ -57,6 +57,8 @@ pub(super) fn check_selection(
     if selected != declared {
         return Err(super::super::issue::DynamicIssue::Cohort);
     }
+    debug_assert_eq!(selected.len(), declared.len());
+    debug_assert_eq!(selection.run_id, run_id);
     Ok(())
 }
 
@@ -91,6 +93,8 @@ pub(super) fn authenticate_member_readiness(
         crate::live_reliability::authority::verify_peer_probe(&host.probe_public_key, &proof.signed_probe, &challenge)
             .map_err(|_| super::super::issue::DynamicIssue::ReadinessSignature)?;
     }
+    debug_assert!(!declaration.hosts.is_empty());
+    debug_assert!(!input.binding_ref.is_empty());
     Ok(())
 }
 

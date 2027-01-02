@@ -15,6 +15,8 @@ fn maximum_width_snapshot(retention: u64) -> crate::fabric_consistency::raft::Re
     };
     snapshot.snapshot_ref = crate::fabric_consistency::raft::snapshot_ref(&snapshot).unwrap();
     let leader = "a".repeat(256);
+    debug_assert_eq!(snapshot.completed_requests.len() as u64, retention);
+    debug_assert!(!snapshot.snapshot_ref.is_empty());
     crate::fabric_consistency::raft::replica_message(&crate::fabric_consistency::raft::ReplicaMessageEnvelope {
         group_binding_ref: snapshot.group_binding_ref.clone(),
         service_generation: u64::MAX,

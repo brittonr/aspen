@@ -65,6 +65,8 @@ impl Fixture {
         };
         let facts = valid_facts(&profile);
         let import_manifest = valid_import_manifest(&profile);
+        debug_assert!(!bundle.bundle_ref.is_empty());
+        debug_assert_eq!(envelope.bundle_ref, bundle.bundle_ref);
         Self {
             profile,
             component_bytes,
@@ -187,22 +189,18 @@ fn identity_invoke_body() -> String {
 pub fn cpu_heavy_bytes(iterations: u32) -> Vec<u8> {
     let invoke_body = format!(
         "(local $remaining i32)\n\
-         i32.const {iterations}\n\
-         local.set $remaining\n\
-         (block $done\n\
-           (loop $spin\n\
-             local.get $remaining\n\
-             i32.eqz\n\
-             br_if $done\n\
-             local.get $remaining\n\
-             i32.const 1\n\
-             i32.sub\n\
-             local.set $remaining\n\
-             br $spin))\n\
+         i32.const {iterations} local.set $remaining\n\
+         (block $done (loop $spin\n\
+           local.get $remaining i32.eqz br_if $done\n\
+           local.get $remaining i32.const 1 i32.sub local.set $remaining\n\
+           br $spin))\n\
          {}",
         identity_invoke_body()
     );
-    fixed_guest(&invoke_body)
+    let bytes = fixed_guest(&invoke_body);
+    debug_assert!(bytes.starts_with(b"\0asm"));
+    debug_assert!(bytes.len() > 8);
+    bytes
 }
 
 pub fn over_limit_memory_bytes() -> (Vec<u8>, u64) {
@@ -285,7 +283,10 @@ fn bytes_with_guest(t: GuestTemplate<'_>) -> Vec<u8> {
         extra = t.extra_guest_items,
         body = t.invoke_body,
     );
-    wat::parse_str(&wat).expect("component fixture WAT")
+    let bytes = wat::parse_str(&wat).expect("component fixture WAT");
+    debug_assert!(bytes.starts_with(b"\0asm"));
+    debug_assert!(bytes.len() > 8);
+    bytes
 }
 
 /// The operated product engine for a fixture's admitted profile.

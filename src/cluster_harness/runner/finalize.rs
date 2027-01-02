@@ -64,6 +64,8 @@ pub(super) fn record_run_evidence(
             .extend(local_executable.diagnostics.iter().map(|item| format!("local-run:{item}")));
     }
     push_artifact(&mut planned.artifacts, LOCAL_RUN_DESC, local_executable.value)?;
+    debug_assert_eq!(node_artifacts.len(), planned.plan.nodes.len());
+    debug_assert!(!cleanup_ref.is_empty());
     Ok(RunEvidence {
         plan: planned,
         child_executions: phases.child_executions,
@@ -136,44 +138,33 @@ pub(super) fn local_executable_run(
 
 /// Builds and records the parent receipt, writes the artifacts, run index, and verification, and
 /// writes a failure repro bundle when the parent or the verification denies.
-pub(super) fn finish_run(input: &ExecutionInput, evidence: RunEvidence) -> crate::failures::Result<Execution> {
-    let RunEvidence {
-        plan: mut planned,
-        child_executions,
-        mut diagnostics,
-        child_process_refs,
-        child_receipt_refs,
-        cleanup_ref,
-        lifecycle_ref,
-        drift_ref,
-        local_plan_ref,
-        local_run_ref,
-    } = evidence;
-    let diagnostic_log_refs = child_executions
+pub(super) fn finish_run(input: &ExecutionInput, mut evidence: RunEvidence) -> crate::failures::Result<Execution> {
+    let diagnostic_log_refs = evidence
+        .child_executions
         .iter()
-        .map(|child| child_log_ref(child, &input.output_directory, &planned.plan))
+        .map(|child| child_log_ref(child, &input.output_directory, &evidence.plan.plan))
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let observed_kinds = observed_artifact_kinds(&planned.artifacts);
-    diagnostics.sort();
-    diagnostics.dedup();
+    let observed_kinds = observed_artifact_kinds(&evidence.plan.artifacts);
+    evidence.diagnostics.sort();
+    evidence.diagnostics.dedup();
     let parent = build_parent(&ParentInput {
-        fixture_ref: planned.fixture_ref.clone(),
-        command_plan_ref: planned.command_plan_ref.clone(),
-        local_plan_ref: local_plan_ref.clone(),
-        local_run_ref,
-        lifecycle_ref: lifecycle_ref.clone(),
-        drift_summary_ref: drift_ref.clone(),
-        cleanup_ref,
-        child_receipt_refs: child_receipt_refs.clone(),
+        fixture_ref: evidence.plan.fixture_ref.clone(),
+        command_plan_ref: evidence.plan.command_plan_ref.clone(),
+        local_plan_ref: evidence.local_plan_ref.clone(),
+        local_run_ref: evidence.local_run_ref,
+        lifecycle_ref: evidence.lifecycle_ref.clone(),
+        drift_summary_ref: evidence.drift_ref.clone(),
+        cleanup_ref: evidence.cleanup_ref,
+        child_receipt_refs: evidence.child_receipt_refs.clone(),
         diagnostic_log_refs: diagnostic_log_refs.clone(),
         observed_artifact_kinds: observed_kinds,
-        required_artifact_kinds: planned.expected_kinds,
+        required_artifact_kinds: evidence.plan.expected_kinds,
         unsupported_pass_claim: false,
-        diagnostics,
-        caveats: planned.caveats,
+        diagnostics: evidence.diagnostics,
+        caveats: evidence.plan.caveats,
     })?;
-    push_artifact(&mut planned.artifacts, PARENT_DESC, parent.value.clone())?;
-    let verification = write_run_index_and_verification(input, planned.artifacts, &planned.plan)?;
+    push_artifact(&mut evidence.plan.artifacts, PARENT_DESC, parent.value.clone())?;
+    let verification = write_run_index_and_verification(input, evidence.plan.artifacts, &evidence.plan.plan)?;
 
     let is_passed = parent.decision == molten_core::cluster_harness::RUN_DIRECTORY_PASS
         && verification.decision == molten_core::cluster_harness::RUN_DIRECTORY_PASS;
@@ -181,13 +172,13 @@ pub(super) fn finish_run(input: &ExecutionInput, evidence: RunEvidence) -> crate
         None
     } else {
         Some(write_failure_bundle(input, &crate::multinode_core::FailureReproBundleInput {
-            scenario_fixture_ref: planned.fixture_ref,
-            topology_ref: local_plan_ref,
-            scheduler_ref: planned.command_plan_ref,
+            scenario_fixture_ref: evidence.plan.fixture_ref,
+            topology_ref: evidence.local_plan_ref,
+            scheduler_ref: evidence.plan.command_plan_ref,
             fault_plan_ref: parent.receipt_ref.clone(),
-            command_refs: child_process_refs,
-            node_summary_refs: vec![lifecycle_ref, drift_ref],
-            receipt_refs: child_receipt_refs,
+            command_refs: evidence.child_process_refs,
+            node_summary_refs: vec![evidence.lifecycle_ref, evidence.drift_ref],
+            receipt_refs: evidence.child_receipt_refs,
             diagnostic_refs: diagnostic_log_refs.clone(),
             log_refs: diagnostic_log_refs,
             ..sealed_failure_bundle_defaults()
@@ -198,6 +189,8 @@ pub(super) fn finish_run(input: &ExecutionInput, evidence: RunEvidence) -> crate
     } else {
         molten_core::cluster_harness::RUN_DIRECTORY_DENY
     };
+    debug_assert_eq!(failure_bundle_ref.is_none(), is_passed);
+    debug_assert!(!parent.receipt_ref.is_empty());
     Ok(Execution {
         decision: decision.to_string(),
         parent_ref: parent.receipt_ref,

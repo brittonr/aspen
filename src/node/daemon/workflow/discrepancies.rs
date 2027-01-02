@@ -36,6 +36,8 @@ pub(in super::super) fn live_workflow_bundle_reconcile_send_diagnostics(
             ));
         }
     }
+    debug_assert!(!artifacts.apply.receipt_ref.is_empty());
+    debug_assert!(artifacts.apply.send_receipt_ref.is_none() || artifacts.send.is_some() || !diagnostics.is_empty());
     diagnostics
 }
 
@@ -126,6 +128,8 @@ pub(in super::super) fn live_workflow_bundle_reconcile_ingress_diagnostics(
                 .to_string(),
         );
     }
+    debug_assert!(!ingress.receipt_ref.is_empty());
+    debug_assert!(ingress.decision == "pass" || !diagnostics.is_empty());
     diagnostics
 }
 
@@ -158,6 +162,8 @@ pub(in super::super) fn live_workflow_bundle_reconcile_queue_diagnostics(
             }
         }
     }
+    debug_assert!(artifacts.queue.is_none_or(|q| !q.receipt_ref.is_empty()));
+    debug_assert!(artifacts.queue.is_none_or(|q| q.decision == "pass" || !diagnostics.is_empty()));
     diagnostics
 }
 
@@ -182,5 +188,7 @@ pub(in super::super) fn live_workflow_bundle_reconcile_control_diagnostics(
             ));
         }
     }
+    debug_assert!(artifacts.control.is_none_or(|c| !c.receipt_ref.is_empty()));
+    debug_assert!(artifacts.control.is_none_or(|c| c.decision == "pass" || !diagnostics.is_empty()));
     diagnostics
 }

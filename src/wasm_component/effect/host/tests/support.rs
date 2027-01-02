@@ -17,14 +17,12 @@ pub(super) struct Fixture {
     pub replay: NonceAdmission,
     pub policy_json: String,
 }
-
 pub(super) struct Keys {
     pub holder: basalt::ucan::Ed25519InMemorySigner,
     pub issuer: String,
     pub audience: basalt::ucan::AudienceDid,
     pub resolver: basalt::ucan::KeyResolutionContext,
 }
-
 pub(super) struct Contract {
     pub manifest: preserves::IOValue,
     pub profile: preserves::IOValue,
@@ -32,14 +30,12 @@ pub(super) struct Contract {
     pub limits: super::super::Limits,
     pub capabilities: Vec<String>,
 }
-
 pub(super) struct NoCaveats;
 impl basalt::ucan::CaveatPolicySet for NoCaveats {
     fn policy_for(&self, _caveat: &basalt::ucan::CaveatIdentifier) -> Option<&dyn basalt::ucan::CaveatPolicy> {
         None
     }
 }
-
 pub(super) struct NonceAdmission(std::cell::Cell<bool>);
 impl HolderInvocationReplayAdmission for NonceAdmission {
     fn admit_holder_invocation(
@@ -53,7 +49,10 @@ impl HolderInvocationReplayAdmission for NonceAdmission {
         }
     }
 }
-
+const FENCE: super::super::LifecycleFence = super::super::LifecycleFence {
+    generation: 3,
+    incarnation: 5,
+};
 impl Fixture {
     pub fn new() -> Self {
         Self::with_policy(POLICY.to_string())
@@ -87,15 +86,18 @@ impl Fixture {
         .expect("namespace");
         let mut values = crate::system_extension::CapabilityCallbackValuePort::new(namespace).expect("value port");
         let bytes = crate::codec::canonical_bytes(&self.output).expect("blob bytes");
+        let value_ref = crate::codec::content_ref_from_bytes(&bytes);
+        debug_assert!(!bytes.is_empty());
         values
             .publish(
                 &crate::system_extension::GuestCallbackValue {
-                    value_ref: crate::codec::content_ref_from_bytes(&bytes),
+                    value_ref: value_ref.clone(),
                     bytes,
                 },
                 crate::wasm_component::HOST_PAYLOAD_BYTES,
             )
             .expect("publish actual blob");
+        debug_assert!(!value_ref.is_empty());
         values
     }
 
@@ -110,7 +112,7 @@ impl Fixture {
             evidence_refs: Vec::new(),
         })
         .expect("effect request");
-        crate::wasm_component::encode_host_request(crate::wasm_component::HostRequestInput {
+        let encoded = crate::wasm_component::encode_host_request(crate::wasm_component::HostRequestInput {
             generation: 3,
             incarnation: 5,
             sequence,
@@ -118,7 +120,10 @@ impl Fixture {
             effect: &request,
             payload: &self.payload,
         })
-        .expect("carrier")
+        .expect("carrier");
+        debug_assert!(!encoded.is_empty());
+        debug_assert!(!self.contract.capabilities.is_empty());
+        encoded
     }
 
     pub fn sign(&self, bytes: &[u8]) -> basalt::ucan::SignerSignature {
@@ -182,16 +187,10 @@ impl Fixture {
     }
 
     pub fn session(&self) -> super::super::Session {
-        super::super::Session::new(self.scope.clone(), super::super::LifecycleFence {
-            generation: 3,
-            incarnation: 5,
-        })
-        .expect("session")
+        super::super::Session::new(self.scope.clone(), FENCE).expect("session")
     }
 }
-
 static EMPTY_PROOFS: basalt::ucan::ProofCollection = basalt::ucan::ProofCollection::empty();
-
 fn keys_and_token(object_ref: &str) -> (Keys, basalt::ucan::CompactToken) {
     let issuer = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([11; 32]);
     let holder = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([13; 32]);
@@ -213,9 +212,12 @@ fn keys_and_token(object_ref: &str) -> (Keys, basalt::ucan::CompactToken) {
         issuer.verification_key().expect("issuer key"),
         holder.verification_key().expect("holder key"),
     ]);
+    let issuer_did = issuer.issuer().expect("issuer DID").as_str().to_string();
+    debug_assert!(!issuer_did.is_empty());
+    debug_assert!(!token.as_str().is_empty());
     (
         Keys {
-            issuer: issuer.issuer().expect("issuer DID").as_str().to_string(),
+            issuer: issuer_did,
             holder,
             audience,
             resolver,
@@ -276,12 +278,10 @@ fn contract(keys: &Keys, token: &basalt::ucan::CompactToken, policy_json: &str) 
         policy_ref: policy,
         authority_ref: authority,
         resource_ref: resources,
-        recorded_effect_ref: super::super::recording_ref(&scope, super::super::LifecycleFence {
-            generation: 3,
-            incarnation: 5,
-        })
-        .expect("recording ref"),
+        recorded_effect_ref: super::super::recording_ref(&scope, FENCE).expect("recording ref"),
     };
+    debug_assert!(!grant.recorded_effect_ref.is_empty());
+    debug_assert!(!scope.handler_profile_ref.is_empty());
     (
         Contract {
             manifest,

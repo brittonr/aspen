@@ -107,6 +107,8 @@ fn native(
     };
     let canonical = crate::system_extension::canonical_instance_record(&record)?;
     session.retain(&canonical.value)?;
+    debug_assert!(!canonical.record_ref.is_empty());
+    debug_assert!(!member.is_empty());
     Ok(serde_json::json!({"record_ref":canonical.record_ref, "phase":record.lifecycle.phase.as_str(),
         "generation":record.lifecycle.generation.get(), "incarnation":record.lifecycle.incarnation.get(),
         "callback_sequence":record.callback_sequence, "event_sequence":record.event_sequence,
@@ -153,6 +155,8 @@ pub(super) fn state(
     if decoded.actor_key_ref != member {
         return Err(super::super::invalid("counter result belongs to another actor"));
     }
+    debug_assert_eq!(decoded.actor_key_ref, member);
+    debug_assert!(!value.value_ref.is_empty());
     Ok(
         serde_json::json!({"state_ref": value.value_ref, "value": decoded.value, "actor_key_ref":decoded.actor_key_ref,
         "completed":decoded.completed.iter().map(|done| serde_json::json!({"request_id":done.request_id,"increment":done.increment,"result":done.result})).collect::<Vec<_>>(),
@@ -220,6 +224,8 @@ fn apply_input(
         }
     }
     drop(consumer);
+    debug_assert!(!operation_id.is_empty());
+    debug_assert!(!outcome.receipt.receipt_ref.is_empty());
     outcome_value(session, &outcome)
 }
 
@@ -244,5 +250,7 @@ fn sleep(session: &mut super::super::Session, operation_id: &str) -> crate::fail
         acknowledgement: None,
     })?;
     drop(consumer);
+    debug_assert!(!operation_id.is_empty());
+    debug_assert!(!outcome.receipt.receipt_ref.is_empty());
     outcome_value(session, &outcome)
 }

@@ -54,6 +54,8 @@ pub fn run(session: &super::super::effects::Session<'_>) -> Result<Soak, super::
         Ok(report) => (Some(report), None),
         Err(issue) => (None, Some(issue.as_str().to_owned())),
     };
+    debug_assert!(report.is_some() ^ issue.is_some());
+    debug_assert!(session.now_ns() >= start);
     Ok(Soak {
         schema: SCHEMA.into(),
         run_id: admitted.config.run_id.clone(),
@@ -81,12 +83,16 @@ pub fn sample(host: &str, at_ns: u64, output: &super::super::ports::Output) -> O
             show.push('\n');
         }
     }
+    let fds = fds?;
+    let redb_bytes = redb?;
+    debug_assert!(!host.is_empty());
+    debug_assert!(output.is_success());
     super::super::soak::parse_sample(super::super::soak::SampleInput {
         host,
         at_ns,
         show: &show,
-        fds: fds?,
-        redb_bytes: redb?,
+        fds,
+        redb_bytes,
     })
     .ok()
 }

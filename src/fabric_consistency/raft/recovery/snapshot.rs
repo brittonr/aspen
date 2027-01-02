@@ -42,6 +42,8 @@ pub(super) fn install_snapshot(
         .any(|entry| entry.index == snapshot.last_included_index && entry.term == snapshot.last_included_term);
     state.log.retain(|entry| has_matching_boundary && entry.index > snapshot.last_included_index);
     state.snapshot = Some(snapshot);
+    debug_assert!(state.snapshot.is_some());
+    debug_assert!(durable_commit_index >= state.snapshot.as_ref().map_or(0, |s| s.last_included_index));
     Ok(())
 }
 
@@ -108,6 +110,8 @@ pub(super) fn finish_recovered_state(
             peers: std::collections::BTreeMap::new(),
         });
     }
+    debug_assert_eq!(state.last_applied, durable_commit_index);
+    debug_assert!(!state.active_election_timer_ref.is_empty());
     validate_recovered_replica_state(state)
 }
 
@@ -139,6 +143,8 @@ pub(super) fn initial_effects(
     if effects.len() > state.profile.max_effects_per_step {
         return Err(crate::failures::Failure::invalid_harness("live Raft recovery exceeds the admitted effect bound"));
     }
+    debug_assert!(!effects.is_empty());
+    debug_assert!(effects.len() <= state.profile.max_effects_per_step);
     Ok(effects)
 }
 
@@ -244,5 +250,7 @@ pub(super) fn finish_compaction_base(
         *boundary_term = state.snapshot.as_ref().map(|snapshot| snapshot.last_included_term);
     }
     progress.is_required_complete = true;
+    debug_assert!(progress.pending.is_none());
+    debug_assert!(*durable_commit_index >= base.commit_index);
     Ok(())
 }

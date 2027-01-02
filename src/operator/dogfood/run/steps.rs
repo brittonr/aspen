@@ -112,6 +112,7 @@ pub fn evaluate_release_evidence_only_boundary(
     diagnostics.sort();
     diagnostics.dedup();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
+    debug_assert!(!input.operation.is_empty());
     Ok(ReleaseEvidenceBoundaryDecision { decision, diagnostics })
 }
 

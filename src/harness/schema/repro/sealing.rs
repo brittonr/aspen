@@ -38,6 +38,8 @@ pub(in super::super) fn parse_failure_repro_bundle(
             failure.failure_ref
         )));
     }
+    debug_assert_eq!(kind, "failure");
+    debug_assert_eq!(failure.failure_ref, failure_ref);
     Ok(super::super::model::ReproBundle {
         bundle_ref: crate::codec::canonical_hash(bundle_value)?,
         kind: super::super::model::ReproBundleKind::Failure,
@@ -139,6 +141,8 @@ pub(in super::super) fn parse_repro_seal(
             "repro seal replay status does not match bundle replay status",
         ));
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(sealed_report_ref, expected.report_ref);
     Ok(ReproSeal { gate_receipt_ref })
 }
 
@@ -200,6 +204,8 @@ pub(in super::super) fn require_repro_report_matches(input: &ReproReportMatchInp
             "repro bundle suite value does not match embedded report",
         ));
     }
+    debug_assert_eq!(input.report.report_ref, input.report_ref);
+    debug_assert_eq!(input.report.suite_ref, input.suite_ref);
     Ok(())
 }
 

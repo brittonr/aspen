@@ -22,6 +22,8 @@ pub(super) fn validate_input_bounds(input: &super::Input) -> super::super::super
         blockers.push("component receipt diagnostics exceed the canonical bound".to_string());
     }
     if blockers.is_empty() {
+        debug_assert!(input.imports.len() <= MAX_COMPONENT_RECEIPT_REFS);
+        debug_assert!(input.diagnostics.len() <= MAX_COMPONENT_RECEIPT_DIAGNOSTICS);
         Ok(())
     } else {
         Err(super::super::super::model::Denial::from_blockers(blockers))
@@ -84,6 +86,8 @@ pub(super) fn validate_shape(receipt: &super::ExecutionRecord) -> super::super::
         blockers.push("component receipt omits or changes required non-claims".to_string());
     }
     if blockers.is_empty() {
+        debug_assert_eq!(receipt.non_claims, expected_non_claims);
+        debug_assert!(!receipt.input.component_ref.is_empty());
         Ok(())
     } else {
         Err(super::super::super::model::Denial::from_blockers(blockers))
@@ -151,6 +155,8 @@ fn validate_stage_fields(receipt: &super::ExecutionRecord, blockers: &mut impl c
     {
         blockers.push_item("component receipt fuel remaining exceeds its admitted limit".to_string());
     }
+    debug_assert!(!receipt.input.stage.as_str().is_empty());
+    debug_assert!(!receipt.input.decision.as_str().is_empty());
 }
 
 fn validate_denial_fields(receipt: &super::ExecutionRecord, blockers: &mut impl crate::bounded::VecSink<String>) {

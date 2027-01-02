@@ -211,6 +211,8 @@ pub(super) fn assemble_bundle_against(
         .arg("--out")
         .arg(&bundle)
         .output()?;
+    debug_assert!(input.is_file());
+    debug_assert_eq!(entries.len(), runs.len());
     Ok((assembled, bundle))
 }
 

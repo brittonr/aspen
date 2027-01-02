@@ -35,6 +35,8 @@ pub(crate) fn plan_denied_outcome(
         diagnostics: vec![denial_class],
     })?;
     receipts.push(denial_receipt);
+    debug_assert!(!receipts.is_empty());
+    debug_assert!(!denial.blockers.is_empty());
     Ok(super::shell::ExecutionOutcome {
         decision: super::super::evidence::receipt::Decision::Deny,
         output: None,
@@ -58,6 +60,8 @@ pub(crate) fn denied_outcome(
     let profile_ref = super::super::profile::r#ref(request.profile);
     let runtime_configuration_ref =
         super::super::model::content_ref(format!("denied:{profile_ref}:{component_ref}:{wit_ref}").as_bytes());
+    debug_assert!(!denial_class.is_empty());
+    debug_assert!(!runtime_configuration_ref.is_empty());
     let receipt =
         super::provenance::bind_configuration_ref(&runtime_configuration_ref).and_then(|runtime_configuration_ref| {
             super::super::evidence::receipt::build(super::super::evidence::receipt::Input {
@@ -121,6 +125,8 @@ pub(crate) fn deny_completed_execution(
         Ok(receipt) => outcome.receipts.push(receipt),
         Err(failure) => outcome.diagnostics.extend(failure.blockers),
     }
+    debug_assert_eq!(outcome.decision, super::super::evidence::receipt::Decision::Deny);
+    debug_assert!(outcome.output.is_none());
     outcome
 }
 

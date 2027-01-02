@@ -128,6 +128,8 @@ pub fn verify_release_promotion_octet_receipt(
         note(&mut diagnostics, diagnostic.clone())?;
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!validation.validation_ref.is_empty());
     Ok(ReleasePromotionOctetEvidence {
         receipt_ref,
         validation_ref: validation.validation_ref,
@@ -167,6 +169,8 @@ pub fn verify_release_promotion_cairn_receipt(
         }
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(matches!(decision, "pass" | "deny"));
     Ok(ReleasePromotionCairnEvidence {
         receipt_ref,
         declared_receipt_hash,
@@ -209,6 +213,8 @@ pub(in super::super) fn cairn_receipt_diagnostics(
     {
         note(diagnostics, "cairn-validation-receipt-malformed: missing policy".to_string())?;
     }
+    debug_assert!(!CAIRN_REQUIRED_EMPTY_FIELDS.is_empty());
+    debug_assert!(diagnostics.item_count() <= MAX_OPERATOR_DIAGNOSTICS);
     cairn_inventory_diagnostics(receipt, candidate_spec_paths, diagnostics)?;
     cairn_receipt_hash_diagnostics(receipt, diagnostics)
 }
@@ -244,6 +250,8 @@ pub(in super::super) fn cairn_validation_receipt<'a>(
     if result.is_none() {
         note(diagnostics, "cairn-validation-receipt-malformed: machine outcome has no result object".to_string())?;
     }
+    debug_assert_eq!(schema.as_str(), Some(CAIRN_MACHINE_OUTCOME_SCHEMA));
+    debug_assert!(diagnostics.item_count() <= MAX_OPERATOR_DIAGNOSTICS);
     Ok(result)
 }
 
@@ -272,6 +280,8 @@ pub(in super::super) fn cairn_receipt_hash_diagnostics(
     hashed.remove(CAIRN_RECEIPT_HASH_FIELD);
     hashed.remove(CAIRN_RESOLUTION_FIELD);
     let computed = digest::canonical_json_hash(&serde_json::Value::Object(hashed));
+    debug_assert_eq!(declared.len(), CAIRN_HASH_HEX_LENGTH);
+    debug_assert_eq!(computed.len(), CAIRN_HASH_HEX_LENGTH);
     if computed != declared {
         note(
             diagnostics,

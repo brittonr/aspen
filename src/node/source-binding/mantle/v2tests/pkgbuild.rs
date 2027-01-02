@@ -36,6 +36,8 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     ph[40..48].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
     ph[48..56].copy_from_slice(&4096u64.to_le_bytes());
     elf[4096..4096 + pf_x_code.len()].copy_from_slice(pf_x_code);
+    debug_assert_eq!(&elf[0..4], b"\x7fELF");
+    debug_assert_eq!(elf.len(), pf_x_code.len().saturating_add(4096));
     elf
 }
 
@@ -59,6 +61,8 @@ fn build_dual_isa_symtab() -> Result<Vec<u8>, String> {
         e1[72..76].copy_from_slice(&64u32.to_le_bytes());
         e1[80..92].copy_from_slice(b"aarch64-neon");
     }
+    debug_assert_eq!(symtab.len(), sym_entry_size_bytes.saturating_mul(2));
+    debug_assert_eq!(&symtab[0..6], b"k_main");
     Ok(symtab)
 }
 
@@ -88,6 +92,8 @@ fn build_dual_isa_nfat_payload(x86_code: &[u8], arm_code: &[u8]) -> Result<Vec<u
         r1[16..24].copy_from_slice(&(arm_elf.len() as u64).to_le_bytes());
         r1[32..64].copy_from_slice(blake3::hash(&arm_elf).as_bytes());
     }
+    debug_assert_eq!(&payload[0..8], super::super::super::types::NFAT_V1_MAGIC);
+    debug_assert!(arm_off > x86_off);
     Ok(payload)
 }
 
@@ -129,6 +135,8 @@ fn build_v2_proof_table(entry_count: u32) -> Result<Vec<u8>, String> {
         rec[168..176].copy_from_slice(&(nld1.len() as u64).to_le_bytes());
         rec[184..188].copy_from_slice(&super::super::super::types::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
     }
+    debug_assert_eq!(&proof_table[0..8], super::super::super::types::NPTB_V1_MAGIC);
+    debug_assert!(proof_table.len() >= dir_end);
     Ok(proof_table)
 }
 
@@ -199,6 +207,8 @@ fn assemble_v2_npkg(parts: &NpkgParts<'_>) -> Result<Vec<u8>, String> {
     bytes[448..480].copy_from_slice(ext_hasher.finalize().as_bytes());
     let hdr_hash = blake3::hash(&bytes[0..480]);
     bytes[480..512].copy_from_slice(hdr_hash.as_bytes());
+    debug_assert_eq!(&bytes[0..8], super::super::super::types::NPKG_V3_MAGIC);
+    debug_assert_eq!(bytes.len() as u64, total_file_len);
     Ok(bytes)
 }
 
@@ -213,6 +223,8 @@ pub(super) fn build_valid_v2_npkg(payload_tag: &[u8], entry_count: u32) -> Resul
     let payload = build_dual_isa_nfat_payload(&x86_code, &arm_code)?;
     let metadata = format!("{{\"tag\":\"{}\"}}", hex::encode(&tag_hash[..8])).into_bytes();
     let proof_table = build_v2_proof_table(entry_count)?;
+    debug_assert!(!payload.is_empty());
+    debug_assert!(!proof_table.is_empty());
     assemble_v2_npkg(&NpkgParts {
         symtab: &symtab,
         metadata: &metadata,

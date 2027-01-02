@@ -56,6 +56,8 @@ fn build_raw_header_tamper_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8
     let table_hdr_hash = blake3::hash(&bad_table_hash[0..480]);
     bad_table_hash[480..512].copy_from_slice(table_hdr_hash.as_bytes());
 
+    debug_assert!(valid_base.len() >= 576);
+    debug_assert_ne!(bad_hdr_hash, valid_base);
     vec![
         (
             "spoofed-18-byte-fake",
@@ -72,6 +74,7 @@ fn build_raw_header_tamper_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8
 fn build_header_mutation_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8>, &'static str)> {
     let bad_len_val = (valid_base.len() as u64) + 8;
     let mut cases = build_raw_header_tamper_cases(valid_base);
+    let base_count = cases.len();
     cases.extend([
         (
             "wrong-magic",
@@ -114,7 +117,19 @@ fn build_header_mutation_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8>,
             "ext_reserved",
         ),
     ]);
+    debug_assert_eq!(cases.len(), base_count.saturating_add(8));
+    debug_assert!(bad_len_val > valid_base.len() as u64);
     cases
+}
+
+fn build_bad_nld1_internal(valid_base: &[u8], table_offset_bytes: usize, nld1_span: (usize, usize)) -> Vec<u8> {
+    let mut bad_nld1_internal = valid_base.to_vec();
+    bad_nld1_internal[nld1_span.0 + 64] ^= 0x01;
+    let resealed_entry_b3 = blake3::hash(&bad_nld1_internal[nld1_span.0..nld1_span.0 + nld1_span.1]);
+    bad_nld1_internal[table_offset_bytes + 16 + 128..table_offset_bytes + 16 + 160]
+        .copy_from_slice(resealed_entry_b3.as_bytes());
+    super::pkgbuild::reseal_npkg_v3_headers(&mut bad_nld1_internal);
+    bad_nld1_internal
 }
 
 fn build_proof_mutation_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8>, &'static str)> {
@@ -124,13 +139,9 @@ fn build_proof_mutation_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8>, 
         table_offset_bytes + first_nld1_rel,
         read_le_usize(valid_base, table_offset_bytes + 16 + 168, "nld1 len"),
     );
-
-    let mut bad_nld1_internal = valid_base.to_vec();
-    bad_nld1_internal[nld1_span.0 + 64] ^= 0x01;
-    let resealed_entry_b3 = blake3::hash(&bad_nld1_internal[nld1_span.0..nld1_span.0 + nld1_span.1]);
-    bad_nld1_internal[table_offset_bytes + 16 + 128..table_offset_bytes + 16 + 160]
-        .copy_from_slice(resealed_entry_b3.as_bytes());
-    super::pkgbuild::reseal_npkg_v3_headers(&mut bad_nld1_internal);
+    let bad_nld1_internal = build_bad_nld1_internal(valid_base, table_offset_bytes, nld1_span);
+    debug_assert!(table_offset_bytes >= 576);
+    debug_assert!(nld1_span.1 > 0);
 
     vec![
         (

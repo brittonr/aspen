@@ -33,6 +33,8 @@ pub(super) fn record_execution(
         MAX_SCAN_ENTRIES,
         "ledger retention execution gate refs",
     )?;
+    debug_assert!(!execution_gate.execution_ref.is_empty());
+    debug_assert!(!review.execution_gate_refs.is_empty());
     if execution_gate.decision == "pass" {
         return Ok(false);
     }
@@ -148,6 +150,8 @@ struct ApplyRefMatchInput<'a> {
 }
 
 fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
+    debug_assert!(!input.subsystem.is_empty());
+    debug_assert!(!input.object_ref.is_empty());
     let mut fallback_ref = None;
     for apply_ref in input.apply_refs {
         let Ok(apply) = crate::custody::read_gc_apply(input.root, apply_ref) else {

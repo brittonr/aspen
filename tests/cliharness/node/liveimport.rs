@@ -165,6 +165,8 @@ pub(super) fn prepare_live_import_case(
         resource_ref: case.resource_ref,
         label: "missing import request",
     })?;
+    debug_assert!(!authority_ref.is_empty());
+    debug_assert!(!bootstrap_ref.is_empty());
     Ok(LiveImportRefs {
         authority_ref,
         bootstrap_ref,

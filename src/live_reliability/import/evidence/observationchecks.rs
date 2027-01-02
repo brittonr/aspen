@@ -36,16 +36,8 @@ pub(super) fn validate_faults(
         return Err(super::Issue::Fault);
     }
     validate_fault_stages(fault, events)?;
-    let disruption = interval_ns(events, EventSpan {
-        start: fault.applied,
-        end: fault.healed,
-    })
-    .ok_or(super::Issue::Fault)?;
-    let recovery = interval_ns(events, EventSpan {
-        start: fault.healed,
-        end: fault.recovered,
-    })
-    .ok_or(super::Issue::Fault)?;
+    let disruption = interval_ns(events, (fault.applied, fault.healed)).ok_or(super::Issue::Fault)?;
+    let recovery = interval_ns(events, (fault.healed, fault.recovered)).ok_or(super::Issue::Fault)?;
     if !(duration_ms.saturating_mul(NS_PER_MS)..=profile.heal_deadline_ms.saturating_mul(NS_PER_MS))
         .contains(&disruption)
         || recovery > profile.recovery_deadline_ms.saturating_mul(NS_PER_MS)
@@ -58,6 +50,8 @@ pub(super) fn validate_faults(
     if matches!(profile.fault, crate::live_reliability::fault::Mechanism::DiskLoss { .. }) {
         validate_disk_loss_record(fault)?;
     }
+    debug_assert_eq!(fault_events, 3);
+    debug_assert_eq!(fault.mechanism, mechanism);
     Ok(())
 }
 
@@ -95,6 +89,8 @@ fn validate_quorum_loss(fault: &super::FaultObservation, events: &[serde_json::V
     if completions.is_empty() || completions.iter().any(|complete| complete["outcome"] == "ok") {
         return Err(super::Issue::Fault);
     }
+    debug_assert!(!completions.is_empty());
+    debug_assert!(fault.applied < fault.healed);
     Ok(())
 }
 
@@ -125,19 +121,15 @@ fn validate_fault_stages(fault: &super::FaultObservation, events: &[serde_json::
             return Err(super::Issue::Fault);
         }
     }
+    debug_assert!(fault.selected < fault.recovered);
+    debug_assert!(!fault.id.is_empty());
     Ok(())
 }
 
 const NS_PER_MS: u64 = 1_000_000;
 
-#[derive(Clone, Copy)]
-struct EventSpan {
-    start: u64,
-    end: u64,
-}
-
-fn interval_ns(events: &[serde_json::Value], span: EventSpan) -> Option<u64> {
-    elapsed_ns(event_at(events, span.start)?, event_at(events, span.end)?)
+fn interval_ns(events: &[serde_json::Value], (start, end): (u64, u64)) -> Option<u64> {
+    elapsed_ns(event_at(events, start)?, event_at(events, end)?)
 }
 
 fn elapsed_ns(start: &serde_json::Value, end: &serde_json::Value) -> Option<u64> {
@@ -166,6 +158,8 @@ pub(super) fn validate_recovery(
     if evidence.report["verdict"] == "valid" && evidence.recovery.windows(2).any(|r| r[0].value != r[1].value) {
         return Err(super::Issue::Recovery);
     }
+    debug_assert_eq!(endpoints.len(), expected.endpoints.len());
+    debug_assert_eq!(attempts.len(), evidence.recovery.len());
     Ok(())
 }
 
@@ -215,6 +209,8 @@ fn validate_final_read(
     {
         return Err(super::Issue::Recovery);
     }
+    debug_assert!(read.ready_event < invocation);
+    debug_assert!(read.stable_membership_event < invocation);
     validate_final_read_result(&check)
 }
 
@@ -269,6 +265,8 @@ fn validate_final_read_result(check: &FinalReadCheck<'_>) -> Result<(), super::I
     if is_op_mismatch || is_outcome_mismatch {
         return Err(super::Issue::Recovery);
     }
+    debug_assert_eq!(check.operation_endpoint, check.read.endpoint);
+    debug_assert_eq!(elapsed / NS_PER_MS, check.read.elapsed_ms);
     Ok(())
 }
 

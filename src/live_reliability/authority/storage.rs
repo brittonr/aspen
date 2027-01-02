@@ -115,7 +115,9 @@ pub fn provision(root: &crate::node_state::DirectoryRoot, input: ProvisionInput)
     persist(&secrets, GRANT, &grant)?;
     // Trust is installed last: partial provisioning cannot admit effects.
     persist(&secrets, TRUST, &operator.public().to_string())?;
-    load(root)?;
+    let loaded = load(root)?;
+    debug_assert_eq!(loaded.operator_public_key(), operator.public().to_string());
+    debug_assert_eq!(loaded.probe_public_key(), input.probe.public_key());
     Ok(())
 }
 
@@ -205,6 +207,8 @@ fn wall_clock() -> crate::failures::Result<crate::fabric_time::LiveClockAdapter>
         evidence_mode: crate::fabric_time::TimeEvidenceMode::SelectedSemanticBoundaries,
         non_claims: crate::fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
     })?;
+    debug_assert_eq!(profile.profile.kind, crate::fabric_time::TimeProfileKind::Live);
+    debug_assert!(!profile.profile.profile_id.is_empty());
     crate::fabric_time::LiveClockAdapter::new(&profile.profile, 0)
 }
 

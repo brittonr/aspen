@@ -69,6 +69,8 @@ fn remote_execution_fixture(label: &str) -> RemoteExecutionFixture {
         sender_payload_refs: vec![dependency_ref.clone()],
     })
     .expect("remote closure plan");
+    debug_assert!(!label.is_empty());
+    debug_assert_eq!(plan.missing_refs.len(), 1);
     RemoteExecutionFixture {
         root_ref,
         dependency_ref,

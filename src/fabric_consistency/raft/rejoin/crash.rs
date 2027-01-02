@@ -52,6 +52,8 @@ impl CommittedTail {
         snapshot.snapshot_ref = snapshot_ref(&snapshot).expect("peer snapshot identity");
         let pos = |index, term| molten_raft_core::model::LogPosition { index, term };
         let tail = entry(pos(COMMITTED_TAIL_INDEX, RECOVERY_TERM), "committed-tail");
+        debug_assert!(!snapshot.snapshot_ref.is_empty());
+        debug_assert_eq!(tail.index, COMMITTED_TAIL_INDEX);
         Self {
             local: vec![
                 entry(pos(SNAPSHOT_INDEX, OLDER_TERM), "faulty-first"),
@@ -120,6 +122,8 @@ fn report(state: &ReplicaState, peer: &str, corpus: &RecoveryObservation) -> Rep
     let ReplicaRejoin::Recovering(round) = &state.rejoin else {
         panic!("recovering state");
     };
+    debug_assert!(!peer.is_empty());
+    debug_assert!(!round.round_ref.is_empty());
     ReplicaEvent::Message {
         envelope: ReplicaMessageEnvelope {
             group_binding_ref: state.profile.group_binding_ref.clone(),
@@ -249,5 +253,6 @@ fn replay_after_crash(scenario: &CommittedTail, repaired: &ReplicaTransition) ->
         })
         .expect("restart after the crash");
     assert!(matches!(recovered.start_plan.state.rejoin, ReplicaRejoin::Recovering(_)));
+    debug_assert!(!recovered.recovery_ref.is_empty());
     recovered.start_plan.state.log
 }

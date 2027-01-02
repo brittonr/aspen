@@ -49,6 +49,8 @@ pub(super) fn collect_run_files_from(
             }
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(!root.as_os_str().is_empty());
     Ok(())
 }
 
@@ -130,6 +132,8 @@ pub(super) fn provision_source_trust(
     if bytes.len() as u64 > MAX_SOURCE_TRUST_BYTES {
         return Err(crate::failures::Failure::invalid_harness("source trust exceeds its byte bound"));
     }
+    debug_assert!(bytes.len() as u64 <= MAX_SOURCE_TRUST_BYTES);
+    debug_assert!(!plan.nodes.is_empty());
     let trust_path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
     for node in &plan.nodes {
         crate::node_state::DirectoryRoot::open_existing(&node.state_root)?.write_new(&trust_path, &bytes)?;

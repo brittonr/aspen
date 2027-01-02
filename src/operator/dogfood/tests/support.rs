@@ -227,6 +227,8 @@ pub(super) fn write_run_outputs(output_root: &std::path::Path, run: &LocalNodeDo
     .expect("write summary");
     std::fs::write(output_root.join("after-nextest.txt"), "/nix/store/test-molten-nextest\n")
         .expect("write nextest marker");
+    debug_assert!(output_root.join("dogfood-report.preserves").exists());
+    debug_assert!(output_root.join("after-nextest.txt").exists());
 }
 
 pub(super) fn assert_tampered_replay_denies(

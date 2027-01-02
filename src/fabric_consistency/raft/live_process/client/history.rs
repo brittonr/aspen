@@ -17,10 +17,12 @@ pub(super) fn collect(
         records.push(observe_participant(input, directory, participant)?);
     }
     evidence::validate_owner_cohort(&records)?;
-    let participants = records.into_iter().map(|(participant, _owner)| participant).collect();
+    let participants = records.into_iter().map(|(participant, _owner)| participant).collect::<Vec<_>>();
     let is_applied = input.participants[1..]
         .iter()
         .all(|participant| directory.join(format!("{participant}-client-fault-applied.preserves")).is_file());
+    debug_assert!(!input_ref.is_empty());
+    debug_assert!(participants.len() <= input.participants.len());
     Ok(crate::fabric_simulation::bounded_client::History {
         input_ref,
         executed_requests,
@@ -61,19 +63,7 @@ fn observe_participant(
         },
         &active,
     )?;
-    let terminal_path = path(directory, participant);
-    let terminal = if terminal_path.try_exists().map_err(crate::failures::Failure::from)? {
-        Some(parse(&read_value(&terminal_path)?)?)
-    } else {
-        None
-    };
-    let recovery_path = directory.join(format!("{participant}-client-reopen.preserves"));
-    let (recovery, reopen_term) = if recovery_path.try_exists().map_err(crate::failures::Failure::from)? {
-        let (recovery, term) = evidence::local_recovery(directory, query)?;
-        (recovery, Some(term))
-    } else {
-        (crate::fabric_simulation::bounded_client::RecoverySource::Unavailable, None)
-    };
+    let (terminal, recovery, reopen_term) = load_terminal_and_recovery(directory, participant, query)?;
     let (ticks, start_term, end_term, is_fault_off) =
         observed_horizon(directory, participant, input, reopen_term, terminal.as_ref().map(|terminal| terminal.term))?;
     let health = evidence::parse_health(&fields[5])?;
@@ -84,6 +74,8 @@ fn observe_participant(
     };
     let is_terminal_bound =
         terminal.as_ref().is_none_or(|terminal| evidence::is_terminal_bound(terminal, &active, participant));
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!sample_request.is_empty());
     let participant = crate::fabric_simulation::bounded_client::Participant {
         participant: participant.to_string(),
         receipt_ref,
@@ -112,6 +104,28 @@ fn observe_participant(
         is_fault_off,
     };
     Ok((participant, active))
+}
+
+fn load_terminal_and_recovery(
+    directory: &std::path::Path,
+    participant: &str,
+    query: evidence::ParticipantQuery<'_>,
+) -> crate::failures::Result<(Option<Observation>, crate::fabric_simulation::bounded_client::RecoverySource, Option<u64>)>
+{
+    let terminal_path = path(directory, participant);
+    let terminal = if terminal_path.try_exists().map_err(crate::failures::Failure::from)? {
+        Some(parse(&read_value(&terminal_path)?)?)
+    } else {
+        None
+    };
+    let recovery_path = directory.join(format!("{participant}-client-reopen.preserves"));
+    let (recovery, reopen_term) = if recovery_path.try_exists().map_err(crate::failures::Failure::from)? {
+        let (recovery, term) = evidence::local_recovery(directory, query)?;
+        (recovery, Some(term))
+    } else {
+        (crate::fabric_simulation::bounded_client::RecoverySource::Unavailable, None)
+    };
+    Ok((terminal, recovery, reopen_term))
 }
 
 pub(super) fn observed_horizon(
@@ -149,5 +163,7 @@ pub(super) fn observed_horizon(
     if !is_term_advanced || !is_step_bounded || !is_terminal_consistent {
         return Err(crate::failures::Failure::invalid_harness("participant recovery interval is not stabilized"));
     }
+    debug_assert!(last_term >= first_term);
+    debug_assert!(is_fault_off);
     Ok((input.recovery_ticks, start_term, terminal_term.map(|_| last_term), is_fault_off))
 }

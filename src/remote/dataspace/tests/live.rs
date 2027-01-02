@@ -29,12 +29,15 @@ fn introduction_envelope(root: &Path, payload: IoValue, content_refs: Vec<String
     )
     .expect("introduction envelope");
     publish_local_gossip(root, &envelope, "peer:a", None).expect("publish introduction envelope");
-    deliver_local_gossip(root, LocalGossipDelivery {
+    let delivery = deliver_local_gossip(root, LocalGossipDelivery {
         topic: session_fixture_topic(),
         envelope_ref: &envelope.envelope_ref,
         receiver_peer: session_fixture_peer(),
     })
-    .expect("deliver introduction envelope")
+    .expect("deliver introduction envelope");
+    debug_assert_eq!(delivery.envelope.envelope_ref, envelope.envelope_ref);
+    debug_assert_eq!(delivery.envelope.operation, Operation::Assert);
+    delivery
 }
 
 fn incoming_introduction_message(root: &Path, reference: &str) -> Delivery {
@@ -51,12 +54,15 @@ fn incoming_introduction_message(root: &Path, reference: &str) -> Delivery {
     })
     .expect("incoming untrusted message wire");
     super::ingress::emit::incoming_publish_fixture(root, &envelope, "peer:a").expect("publish incoming fixture");
-    deliver_local_gossip(root, LocalGossipDelivery {
+    let delivery = deliver_local_gossip(root, LocalGossipDelivery {
         topic: session_fixture_topic(),
         envelope_ref: &envelope.envelope_ref,
         receiver_peer: session_fixture_peer(),
     })
-    .expect("receive incoming fixture")
+    .expect("receive incoming fixture");
+    debug_assert_eq!(delivery.envelope.envelope_ref, envelope.envelope_ref);
+    debug_assert_eq!(delivery.envelope.operation, Operation::Message);
+    delivery
 }
 
 fn introduction_session(sessions: &mut RemoteSessionRegistry, bootstrap_references: Vec<String>) -> RemoteSession {

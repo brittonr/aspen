@@ -42,6 +42,8 @@ pub(super) fn install(input: InstallInput<'_>) -> crate::failures::Result<()> {
     let bytes = root.read(&selector, config::MAX_CONFIG_BYTES as u64)?;
     let reference = crate::codec::content_ref_from_bytes(&bytes);
     let configuration = config::decode(&bytes, &reference)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(configuration.bindings.len() <= config::MAX_BINDINGS);
     let mut authority = authority::Gate::open(root, authority::GateRefs {
         bundle_ref,
         config_ref: &reference,
@@ -121,5 +123,7 @@ fn validate_supervisor(
             "effect configuration differs from actual active service/port/generation/policy/resource",
         ));
     }
+    debug_assert!(is_instance_match && is_running_port);
+    debug_assert!(is_admitted_scope);
     Ok(())
 }

@@ -31,6 +31,8 @@ pub fn live_status(
     if !success {
         return Err("actual fault status denied".into());
     }
+    debug_assert!(success);
+    debug_assert!(!output.is_empty());
     receipt(&output)
 }
 

@@ -60,5 +60,7 @@ pub(super) fn parse_graph_export(export: &str) -> Result<JobGraphExport> {
     for root in &dto.outputs {
         ensure_count_at_most(root.len(), CountLimit(128), "captured output identifier")?;
     }
+    debug_assert_eq!(dto.profile, SELECTED_SEQUENCE_PROFILE);
+    debug_assert!(dto.instances.len() <= MAX_JOB_NODES);
     Ok(dto)
 }

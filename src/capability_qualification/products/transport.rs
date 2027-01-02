@@ -115,6 +115,8 @@ fn endpoint_import(launcher: &super::Launcher) -> crate::failures::Result<super:
     let report = peer.finish()?;
     evidence.check("listener-observed-one-delivered-session", report.delivered && !report.second_session);
     evidence.runtime(report.value);
+    debug_assert!(!status_text.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 
@@ -126,6 +128,7 @@ fn endpoint_tamper_denied(launcher: &super::Launcher) -> crate::failures::Result
         .handoff
         .collect_simple_record("fabric-transport-endpoint-descriptor-v1", Some(4))
         .ok_or_else(|| super::super::invalid("listener handoff is not an endpoint descriptor"))?;
+    debug_assert_eq!(fields.fields_iter().count(), 4);
     let tampered = crate::codec::record("fabric-transport-endpoint-descriptor-v1", vec![
         crate::codec::string(crate::fabric_transport::CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA),
         crate::codec::string(fixture::reference("qualification substituted descriptor")),
@@ -163,6 +166,7 @@ fn endpoint_tamper_denied(launcher: &super::Launcher) -> crate::failures::Result
     let report = peer.finish()?;
     evidence.check("denied-imports-never-reached-listener", report.delivered && !report.second_session);
     evidence.runtime(report.value);
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 
@@ -191,6 +195,8 @@ fn session_acknowledged(launcher: &super::Launcher) -> crate::failures::Result<s
     );
     evidence.check("listener-cleanup-clean", report.clean);
     evidence.runtime(report.value);
+    debug_assert!(!client.payload_ref.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 
@@ -218,6 +224,8 @@ fn session_lost_acknowledgement(launcher: &super::Launcher) -> crate::failures::
     evidence.check("client-did-not-retry-automatically", !report.second_session);
     evidence.check("listener-cleanup-clean", report.clean);
     evidence.runtime(report.value);
+    debug_assert!(!endpoint.descriptor.public_endpoint_identity.is_empty());
+    debug_assert!(!evidence.checks.is_empty());
     Ok(evidence)
 }
 

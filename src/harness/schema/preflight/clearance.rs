@@ -17,6 +17,8 @@ pub fn parse_executor_preflights(
     for preflight in preflight_values.iter() {
         entries.push(parse_executor_preflight(&crate::codec::value_to_iovalue(preflight))?);
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA);
+    debug_assert_eq!(entries.len(), preflight_values.len());
     Ok(super::super::model::observed::ExecutorPreflightsEvidence {
         value: value.clone(),
         preflights: entries,
@@ -44,11 +46,8 @@ fn parse_executor_preflight(
     }
     let req_str = super::super::model::fields::required_record_string;
     let actor_id = req_str(&preflight[1], "actor", crate::codec::FieldLabel("executor preflight actor"))?;
-    let kind = super::super::vetting::roster::parse_actor_kind(&req_str(
-        &preflight[2],
-        "kind",
-        crate::codec::FieldLabel("executor preflight kind"),
-    )?)?;
+    let kind_str = req_str(&preflight[2], "kind", crate::codec::FieldLabel("executor preflight kind"))?;
+    let kind = super::super::vetting::roster::parse_actor_kind(&kind_str)?;
     let artifact_ref =
         optional_executor_hash(&preflight[3], "artifact-ref", crate::codec::FieldLabel("executor artifact ref"))?;
     let sandbox_ref = super::super::model::fields::required_record_hash(
@@ -76,9 +75,15 @@ fn parse_executor_preflight(
         Vec::new()
     };
     let checks = parse_executor_preflight_checks(&preflight[arity.saturating_sub(1)])?;
-    require_executor_preflight_check(&checks, "actor-kind-binding")?;
-    require_executor_preflight_check(&checks, "allowed-hostcall-binding")?;
-    require_executor_preflight_check(&checks, "no-ambient-executor-io")?;
+    for check in [
+        "actor-kind-binding",
+        "allowed-hostcall-binding",
+        "no-ambient-executor-io",
+    ] {
+        require_executor_preflight_check(&checks, check)?;
+    }
+    debug_assert_eq!(schema, crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA);
+    debug_assert!(arity == 8 || arity == 9);
     Ok(super::super::model::observed::ExecutorPreflightEvidence {
         value: value.clone(),
         actor_id,
@@ -152,6 +157,8 @@ fn parse_steel_review_receipt(
     require_executor_preflight_check(&checks, "reviewed-callable")?;
     require_executor_preflight_check(&checks, "allowed-hostcall-contract")?;
     require_executor_preflight_check(&checks, "no-ambient-steel-io")?;
+    debug_assert_eq!(decision, "pass");
+    debug_assert!(!source_ref.is_empty());
     Ok(super::super::model::observed::SteelReviewReceipt {
         value: value.clone(),
         source_ref,
@@ -182,6 +189,8 @@ fn parse_wasm_inspection_receipt(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::model::observed::WasmInspectionReceipt> {
     let receipt = super::super::model::fields::simple_record(value, "wasm-inspection-receipt-v1", 8)?;
+    let req_str = super::super::model::fields::required_record_string;
+    let req_hash = super::super::model::fields::required_record_hash;
     let schema = super::super::model::fields::required_string(&receipt[0], "Wasm inspection receipt schema")?;
     if schema != crate::codec::RUNTIME_WASM_INSPECTION_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -189,26 +198,16 @@ fn parse_wasm_inspection_receipt(
             crate::codec::RUNTIME_WASM_INSPECTION_RECEIPT_SCHEMA
         )));
     }
-    let decision = super::super::model::fields::required_record_string(
-        &receipt[1],
-        "decision",
-        crate::codec::FieldLabel("Wasm inspection receipt decision"),
-    )?;
+    let decision = req_str(&receipt[1], "decision", crate::codec::FieldLabel("Wasm inspection receipt decision"))?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm inspection receipt decision {decision}"
         )));
     }
-    let module_ref = super::super::model::fields::required_record_hash(
-        &receipt[2],
-        "module-ref",
-        crate::codec::FieldLabel("Wasm inspection receipt module ref"),
-    )?;
-    let module_kind = super::super::model::fields::required_record_string(
-        &receipt[3],
-        "module-kind",
-        crate::codec::FieldLabel("Wasm inspection receipt module kind"),
-    )?;
+    let module_ref =
+        req_hash(&receipt[2], "module-ref", crate::codec::FieldLabel("Wasm inspection receipt module ref"))?;
+    let module_kind =
+        req_str(&receipt[3], "module-kind", crate::codec::FieldLabel("Wasm inspection receipt module kind"))?;
     if !matches!(module_kind.as_str(), "core-module" | "component") {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm inspection module kind {module_kind}"
@@ -223,22 +222,24 @@ fn parse_wasm_inspection_receipt(
     for import_value in import_values {
         imports.push(parse_wasm_import(&crate::codec::value_to_iovalue(&import_value))?);
     }
-    let wit_ref = super::super::model::fields::required_record_hash(
-        &receipt[5],
-        "wit-ref",
-        crate::codec::FieldLabel("Wasm inspection WIT ref"),
-    )?;
+    let wit_ref = req_hash(&receipt[5], "wit-ref", crate::codec::FieldLabel("Wasm inspection WIT ref"))?;
     let allowed_hostcalls = super::super::model::fields::required_record_string_sequence(
         &receipt[6],
         "allowed-hostcalls",
         crate::codec::FieldLabel("Wasm inspection allowed hostcalls"),
     )?;
     let checks = parse_executor_preflight_checks(&receipt[7])?;
-    require_executor_preflight_check(&checks, "module-ref-binding")?;
-    require_executor_preflight_check(&checks, "wasmparser-validated")?;
-    require_executor_preflight_check(&checks, "deny-by-default-wasi")?;
-    require_executor_preflight_check(&checks, "allowed-hostcall-contract")?;
-    require_executor_preflight_check(&checks, "wit-interface-binding")?;
+    for check in [
+        "module-ref-binding",
+        "wasmparser-validated",
+        "deny-by-default-wasi",
+        "allowed-hostcall-contract",
+        "wit-interface-binding",
+    ] {
+        require_executor_preflight_check(&checks, check)?;
+    }
+    debug_assert_eq!(decision, "pass");
+    debug_assert!(!module_ref.is_empty());
     Ok(super::super::model::observed::WasmInspectionReceipt {
         value: value.clone(),
         module_ref,

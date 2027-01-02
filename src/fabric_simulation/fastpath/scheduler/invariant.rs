@@ -82,6 +82,8 @@ fn committed_order_agreement(world: &super::super::model::cluster::FastPathWorld
             ));
         }
     }
+    debug_assert_eq!(by_position.len(), by_operation.len());
+    debug_assert_eq!(projections.len(), world.nodes.len());
     None
 }
 
@@ -113,6 +115,8 @@ fn recoverability(world: &super::super::model::cluster::FastPathWorld) -> Option
             }
         }
     }
+    debug_assert!(projection.len() <= max_entries);
+    debug_assert!(!world.nodes.is_empty());
     None
 }
 
@@ -133,6 +137,8 @@ fn at_most_once(world: &super::super::model::cluster::FastPathWorld) -> Option<S
             return Some(format!("{} applied {:?} for committed {:?}", node.id, node.applied, expected));
         }
     }
+    debug_assert!(!world.nodes.is_empty());
+    debug_assert!(world.quorums.majority > 0);
     None
 }
 
@@ -167,5 +173,7 @@ fn no_new_view_command_before_marker(world: &super::super::model::cluster::FastP
             }
         }
     }
+    debug_assert!(!world.nodes.is_empty());
+    debug_assert!(world.quorums.majority > 0);
     None
 }

@@ -112,6 +112,8 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             Err(reason) => (Some(reason), None),
         };
         let (sender, submissions) = tokio::sync::mpsc::channel(MAX_FAST_PATH_SUBMISSIONS);
+        debug_assert!(inactive.is_some() != active.is_some());
+        debug_assert!(!state.node_id.is_empty());
         Ok(Self {
             decision: decision.clone(),
             descriptor,

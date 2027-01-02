@@ -27,6 +27,8 @@ pub fn admit_and_apply_delivered_envelope(
         diagnostics: Vec::new(),
     });
     let events = apply_delivered_envelope(state, &delivery.envelope)?;
+    debug_assert!(!transport_receipt_ref.is_empty());
+    debug_assert!(!turn_journal_context_ref.is_empty());
     Ok(Applied {
         events,
         admission_receipt_value,
@@ -77,6 +79,8 @@ pub fn admit_and_apply_delivered_envelope_idempotent(
     } else {
         Vec::new()
     };
+    debug_assert!(!admission_receipt_ref.is_empty());
+    debug_assert!(!idempotency.operation.operation_ref.is_empty());
     Ok(IdempotentApplied {
         events,
         admission_receipt_value,
@@ -100,4 +104,39 @@ pub fn deny_admission_receipt_value(
         turn_context_refs: &[],
         diagnostics,
     })
+}
+
+pub(in super::super) fn blob_store_path(reference: &str) -> Result<LocalStorePath> {
+    LocalStorePath::parse(&format!("blobs/{}", filename_for_ref(reference)?))
+}
+
+pub(in super::super) fn envelope_store_path(key: EnvelopeKey<'_>) -> Result<LocalStorePath> {
+    topic_store_path(key.topic)?.join(&filename_for_ref(key.envelope_ref)?)
+}
+
+pub(in super::super) fn topic_store_path(topic: &str) -> Result<LocalStorePath> {
+    let topic_hash = blake3::hash(topic.as_bytes()).to_hex().to_string();
+    LocalStorePath::parse(&format!("gossip/topic_{topic_hash}"))
+}
+
+#[cfg(test)]
+pub(in super::super) fn blob_path(root: &Path, reference: &str) -> Result<PathBuf> {
+    Ok(root.join("blobs").join(filename_for_ref(reference)?))
+}
+
+#[cfg(test)]
+pub(in super::super) fn envelope_path(root: &Path, key: EnvelopeKey<'_>) -> Result<PathBuf> {
+    Ok(topic_dir(root, key.topic).join(filename_for_ref(key.envelope_ref)?))
+}
+
+#[cfg(test)]
+pub(in super::super) fn topic_dir(root: &Path, topic: &str) -> PathBuf {
+    let topic_hash = blake3::hash(topic.as_bytes()).to_hex().to_string();
+    root.join("gossip").join(format!("topic_{topic_hash}"))
+}
+
+fn filename_for_ref(reference: &str) -> Result<String> {
+    validate_ref(reference, FieldTag("local materialized ref"))?;
+    let hex = content_ref_hex(reference)?;
+    Ok(format!("blake3_{hex}.bin"))
 }

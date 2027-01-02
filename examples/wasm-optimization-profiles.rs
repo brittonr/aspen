@@ -187,6 +187,8 @@ fn measure_profile(
             call.push(call_elapsed);
         }
     }
+    debug_assert!(u64::try_from(compile.len()).is_ok_and(|count| count == samples));
+    debug_assert_eq!(compile.len(), call.len());
     Ok(serde_json::json!({
         "profile": profile.name,
         "pooling": profile.pooling,
@@ -224,6 +226,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for profile in PROFILES.iter() {
         profiles.push(measure_profile(*profile, &spec, &clock)?);
     }
+    debug_assert_eq!(profiles.len(), PROFILES.len());
+    debug_assert!(!wat.is_empty());
     let report = serde_json::json!({
         "workload": if is_short_lived { "short-lived-instances-v1" } else { "bounded-integer-loop-v1" },
         "samples": samples,

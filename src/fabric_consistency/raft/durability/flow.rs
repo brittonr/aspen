@@ -48,6 +48,8 @@ pub(in super::super) fn persist_snapshot_through(
     if last_step < Some(CompactionStep::BaseStarted) {
         return Ok(snapshot_transition_ref);
     }
+    debug_assert!(!authority_ref.is_empty());
+    debug_assert!(!snapshot_transition_ref.is_empty());
     compact_after_snapshot(port, &CompactionContext {
         snapshot,
         retained,
@@ -130,6 +132,8 @@ fn compact_after_snapshot(port: &mut RedbReplicaPort, ctx: &CompactionContext<'_
             authority_ref: Some(ctx.authority_ref),
         })?
         .transition_ref;
+    debug_assert!(!base_ref.is_empty());
+    debug_assert!(!truncate_ref.is_empty());
     crate::codec::canonical_hash(&crate::codec::record("raft-snapshot-compaction-v1", vec![
         crate::codec::string(ctx.snapshot_transition_ref),
         crate::codec::string(&base_ref),

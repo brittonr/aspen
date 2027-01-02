@@ -144,6 +144,8 @@ impl Stores<'_> {
                 crate::bounded::push(&mut items, summary.value.clone(), MAX_CATALOG_ITEMS, "catalog impact items")?;
             }
         }
+        debug_assert!(!items.is_empty());
+        debug_assert!(items.len() <= MAX_CATALOG_ITEMS);
         finish("impact", &query, items, impact.diagnostics)
     }
 

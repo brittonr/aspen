@@ -37,7 +37,10 @@ fn verify_dir_symlink_blocks(root: &std::path::Path, valid_digest: &str) -> supe
             "--json",
         ],
         "symlink inside replays/ must fail closed",
-    )
+    )?;
+    debug_assert!(decoy.is_file());
+    debug_assert!(sym_replays_dir.is_dir());
+    Ok(())
 }
 
 fn verify_lock_and_root_symlink_blocks(root: &std::path::Path) -> super::TestResult {
@@ -89,7 +92,10 @@ fn verify_lock_and_root_symlink_blocks(root: &std::path::Path) -> super::TestRes
             "5000",
         ],
         "symlink state-root must fail closed",
-    )
+    )?;
+    debug_assert!(lock_target.is_file());
+    debug_assert!(real_state.is_dir());
+    Ok(())
 }
 
 fn verify_state_root_traversal_block(root: &std::path::Path) -> super::TestResult {
@@ -167,12 +173,18 @@ fn verify_argument_traversal_blocks(root: &std::path::Path, valid_digest: &str) 
         ],
         "traversal replay-id must fail closed",
     )?;
+    debug_assert!(!clean_str.is_empty());
+    debug_assert!(!valid_digest.is_empty());
+    verify_evict_traversal_block(&clean_root, valid_digest)
+}
+
+fn verify_evict_traversal_block(clean_root: &std::path::Path, valid_digest: &str) -> super::TestResult {
     super::assert_molten_denied(
         &[
             "mantle-coord",
             "gc-plan-check",
             "--state-root",
-            clean_str,
+            super::utf8_str(clean_root)?,
             "--host",
             "aspen1",
             "--plan-digest",
@@ -218,7 +230,10 @@ fn verify_stem_mismatch_block(root: &std::path::Path, valid_digest: &str) -> sup
             "--json",
         ],
         "mismatched lease filename stem must fail closed",
-    )
+    )?;
+    debug_assert_ne!(bad_stem_lease.lease_id, "a");
+    debug_assert!(leases_dir.join("a.preserves").is_file());
+    Ok(())
 }
 
 #[test]

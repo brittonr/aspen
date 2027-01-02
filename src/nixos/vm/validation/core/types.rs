@@ -284,6 +284,8 @@ pub fn validate_nixos_vm_evidence(input: &NixosVmEvidenceInput<'_>) -> Result<Ni
         child_artifact_refs: &child_artifact_refs,
     })?;
     let validation_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert_eq!(parsed_nodes.len(), node_evidence_refs.len());
+    debug_assert_eq!(prod_soaks.len(), prod_soak_refs.len());
     Ok(NixosVmEvidence {
         decision,
         diagnostics,

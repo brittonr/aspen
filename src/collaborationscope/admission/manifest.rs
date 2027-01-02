@@ -49,5 +49,7 @@ pub fn admit_extension(
             return Err(denied(Denial::Missing));
         }
     }
+    debug_assert_eq!(input.extension_id, EXTENSION_ID);
+    debug_assert!(input.resources.max_inflight_bytes <= MAX_RECORD_BYTES);
     Ok(admitted)
 }

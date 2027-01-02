@@ -26,8 +26,11 @@ where
                 REQUIRED_NATIVE_HOST_NON_CLAIMS.iter().map(|claim| crate::codec::string(claim.as_str())).collect(),
             ),
         ]);
+        let status_ref = crate::codec::canonical_hash(&value)?;
+        debug_assert!(!status_ref.is_empty());
+        debug_assert!(!operator.status_ref.is_empty());
         Ok(CanonicalStatus {
-            status_ref: crate::codec::canonical_hash(&value)?,
+            status_ref,
             claim_level: CLAIM_LEVEL.to_string(),
             operator,
             recovery,
@@ -148,6 +151,8 @@ where
             Err(_) => (GuestOperationState::Unknown, None),
         };
         self.record_routed_outcome(&operation_ref, state, terminal_ref)?;
+        debug_assert!(!operation_ref.is_empty());
+        debug_assert!(!binding.binding_ref.is_empty());
         outcome
     }
 }

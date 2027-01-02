@@ -41,6 +41,8 @@ fn setup_c1_hint_vault(
     .expect("provision scope key");
     let mut vault = ScopedHintVault::new(registry);
     vault.install_scope_secret(key_id.clone(), [0x5A; 32]);
+    debug_assert!(!authorized_members.is_empty());
+    debug_assert!(!vault.registry().active_keys.is_empty());
     (vault, key_id)
 }
 
@@ -84,7 +86,9 @@ fn seed_shared_catalog(mesh: &mut FederatedMeshHarness, now: std::time::Instant)
             seed_q.push_back(("node-c".to_owned(), act));
         }
     }
+    debug_assert!(!seed_q.is_empty());
     mesh.pump_gossip(seed_q);
+    debug_assert!(!mesh.nodes["node-c"].state().assertions().is_empty());
 }
 
 fn assert_rebind_hint_scoping(mesh: &mut FederatedMeshHarness) {
@@ -172,6 +176,7 @@ fn run_partition_and_revocation(mesh: &mut FederatedMeshHarness, now: std::time:
         )
         .expect("revoke ephemeral facet");
     assert_eq!(revoke_report.turn_cause, molten_dataspace_core::journal::causality::RuntimeTurnCause::Cleanup);
+    assert!(!mesh.nodes["node-c"].state().tombstones().is_empty());
     let mut rq = std::collections::VecDeque::new();
     for act in revoke_actions {
         rq.push_back(("node-c".to_owned(), act));

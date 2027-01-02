@@ -120,6 +120,8 @@ fn seed_non_qualifying(ctx: super::super::CandidateContext<'_>) -> super::super:
         ],
         "emit na",
     )?;
+    debug_assert!(!state_str.is_empty());
+    debug_assert!(!candidate_gen.is_empty());
     Ok(())
 }
 

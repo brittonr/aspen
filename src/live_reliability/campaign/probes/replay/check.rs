@@ -49,6 +49,8 @@ pub fn validate(
     if !transcript.after.is_serving(endpoints) {
         return deny("cohort-not-serving-after");
     }
+    debug_assert!(failover_term > captured_term);
+    debug_assert_eq!(transcript.schema, super::SCHEMA);
     Ok(())
 }
 

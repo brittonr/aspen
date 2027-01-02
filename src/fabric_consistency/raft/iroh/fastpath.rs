@@ -147,6 +147,8 @@ async fn poll_fast_path_frame(
         Ok(frame_ref)
     };
     let polled = listener.poll_one_derived_frame(session_ref, timeout, derive).await?;
+    debug_assert!(!session_ref.is_empty());
+    debug_assert!(!timeout.is_zero());
     Ok(match polled {
         crate::fabric_transport::ListenerPoll::Idle => Ok(None),
         crate::fabric_transport::ListenerPoll::Received(received) => Ok(Some(ReceivedFastPathFrame {

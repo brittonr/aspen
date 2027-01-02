@@ -32,6 +32,8 @@ pub(super) fn replay_snapshot_prefix(
             return Ok(());
         }
     }
+    debug_assert!(state.snapshot.is_some());
+    debug_assert!(boundary >= INITIAL_COMMIT_INDEX);
     replay_value(state, durable_commit_index, value)
 }
 
@@ -82,6 +84,8 @@ pub(super) fn replay_value(
             ));
         }
         *durable_commit_index = through_index;
+        debug_assert!(*durable_commit_index <= support_last_log_index(state));
+        debug_assert!(through_index > INITIAL_COMMIT_INDEX);
         return Ok(());
     }
     Err(crate::failures::Failure::invalid_harness("live Raft recovery found an unsupported durable record"))
@@ -173,6 +177,8 @@ pub(super) fn compaction_base(
     let snapshot_ref = canonical::required_string(&fields[0], "compaction base snapshot ref")?;
     crate::codec::validate_content_ref(&snapshot_ref)?;
     let count = canonical::required_u64(&fields[4], "compaction base entry count")?;
+    debug_assert!(!snapshot_ref.is_empty());
+    debug_assert!(COMPACTION_BASE_ARITY == 6);
     Ok(Some(CompactionBase {
         snapshot_ref,
         boundary: canonical::required_u64(&fields[1], "compaction base boundary")?,
@@ -266,5 +272,7 @@ pub(super) fn replay_base_record(
         }
         progress.pending = None;
     }
+    debug_assert!(progress.pending.is_none());
+    debug_assert!(progress.is_required_complete);
     Ok(false)
 }

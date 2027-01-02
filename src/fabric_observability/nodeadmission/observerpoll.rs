@@ -98,6 +98,8 @@ impl super::ObserverAuthorityLease {
         let result = crate::fabric_observability::observe_linux_ebpf(input)?;
         // Do not return a window if re-reading the verifier inputs observes withdrawal.
         self.validate_current(tick.unix_seconds)?;
+        debug_assert_eq!(tick.boot_id, self.selection.boot_id);
+        debug_assert!(!result.status.artifact_ref.is_empty());
         let readiness = (adapter.required && !result.deny_required_readiness).then(|| ObserverReadiness {
             authority: self,
             from_ns: tick.monotonic_ns,

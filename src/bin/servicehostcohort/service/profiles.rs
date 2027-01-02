@@ -57,6 +57,8 @@ pub(super) fn build(source: &super::super::source::Prepared) -> molten::failures
         molten::codec::u64_value(resources.concurrency_units),
         molten::codec::u64_value(resources.queue_units),
     ])?;
+    debug_assert!(!admitted.profile_ref.is_empty());
+    debug_assert!(!resource_ref.is_empty());
     Ok(Selected {
         execution,
         admitted,
@@ -146,6 +148,8 @@ fn native_declaration(
     refs: NativeRefs<'_>,
 ) -> molten::failures::Result<String> {
     let NativeRefs { execution, transport } = refs;
+    debug_assert!(!execution.is_empty());
+    debug_assert!(!transport.is_empty());
     super::super::source::record(&source.root, "experimental-native-host-profile-v1", vec![
         molten::codec::string(molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA),
         molten::codec::string("native-host-local-pilot-v2"),

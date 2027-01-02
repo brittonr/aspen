@@ -78,6 +78,8 @@ fn two_node_roots() -> TwoNodeRoots {
         state_root: &roots.peer_node,
     })
     .expect("run peer node");
+    assert!(roots.requester_node.exists());
+    assert!(roots.peer_node.exists());
     roots
 }
 
@@ -108,6 +110,8 @@ pub(super) async fn two_node_live() -> TwoNodeLive {
         topic,
         policy_refs: &control_policy_refs,
     });
+    assert_ne!(peer_live.ticket.live_endpoint_id, requester_live.ticket.live_endpoint_id);
+    assert!(!request_evidence.authority_refs.is_empty());
     TwoNodeLive {
         roots,
         topic,
@@ -162,6 +166,8 @@ async fn start_bound_live_node(state_root: &std::path::Path, topic: &str) -> Liv
     })
     .expect("bound live ticket value");
     let ticket = crate::daemon_core::parse_control_live_ticket(&ticket_value).expect("bound live ticket");
+    assert!(!address_refs.is_empty());
+    assert_eq!(ticket.node_id, identity.node_id);
     lookup.add_endpoint_info(endpoint_addr);
     let gossip = iroh_gossip::Gossip::builder().spawn(endpoint.clone());
     let router = iroh::protocol::Router::builder(endpoint).accept(iroh_gossip::ALPN, gossip.clone()).spawn();
@@ -227,6 +233,8 @@ pub(super) async fn receive_one_live_ingress(
     receiver_node: ReceiverNode<'_>,
     receiver: &mut iroh_gossip::api::GossipTopic,
 ) -> crate::daemon_core::ControlLiveIngressReceive {
+    assert!(!topic.is_empty());
+    assert!(!receiver_node.0.is_empty());
     for _ in 0..16 {
         let event = tokio::time::timeout(std::time::Duration::from_millis(1_000), receiver.next())
             .await

@@ -219,6 +219,8 @@ pub(super) fn validate_workspace_path(value: &str) -> FixtureResult<()> {
     if component_count == 0 {
         return Err(invalid_input("test workspace path must contain a logical component"));
     }
+    debug_assert!(!value.is_empty());
+    debug_assert!(component_count <= MAX_WORKSPACE_PATH_COMPONENTS);
     Ok(())
 }
 

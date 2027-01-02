@@ -52,6 +52,8 @@ pub fn canonical_group(input: GroupInput) -> crate::failures::Result<Group> {
     let lifecycle = super::GroupLifecycle::Declared;
     let value = super::canonical::binding_value(&input, lifecycle);
     let binding_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!binding_ref.is_empty());
+    debug_assert!(!input.group_id.is_empty());
     Ok(Group {
         binding_ref,
         group_id: input.group_id,
@@ -159,6 +161,8 @@ fn validate_input(input: &GroupInput) -> crate::failures::Result<()> {
             "consistency in-flight operation bound is outside the admitted range",
         ));
     }
+    debug_assert!(input.max_command_bytes > 0);
+    debug_assert!(input.max_in_flight_operations > 0);
     Ok(())
 }
 

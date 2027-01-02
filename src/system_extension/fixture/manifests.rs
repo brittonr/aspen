@@ -24,6 +24,8 @@ pub(crate) fn sample_descriptors(
     let mut rollback_input = manifest_input(profile);
     rollback_input.compatible_state_schemas = vec![STATE_SCHEMA.to_string(), UPGRADED_STATE_SCHEMA.to_string()];
     let rollback_manifest = super::admit_manifest(&rollback_input, &descriptors, &tier, &[profile])?;
+    debug_assert_ne!(admitted.manifest_ref(), upgrade_manifest.manifest_ref());
+    debug_assert!(!rollback_manifest.manifest_ref().is_empty());
     Ok([admitted, upgrade_manifest, rollback_manifest])
 }
 
@@ -50,11 +52,13 @@ pub(super) fn fail_and_recover(
     if recovered_status.status.phase != super::LifecyclePhase::Running {
         return Err(crate::failures::Failure::invalid_harness("fixture recovery did not return to running phase"));
     }
+    debug_assert_eq!(recovered_status.status.phase, super::LifecyclePhase::Running);
     host.dispatch_request(HASH_C, super::DispatchBudget {
         accounted_bytes: REQUEST_BYTES,
         logical_tick: POST_RECOVERY_TICK,
     })?
     .require_executed("post-recovery request")?;
+    debug_assert!(!recovered_status.status_ref.is_empty());
     Ok(recovered_status)
 }
 
@@ -78,6 +82,8 @@ pub(super) fn validated_conformance(
             "executable fixture conformance denied: {issues:?}"
         )));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert!(!conformance.required_callbacks.is_empty());
     Ok(conformance)
 }
 

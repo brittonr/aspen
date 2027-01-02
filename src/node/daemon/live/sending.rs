@@ -7,12 +7,31 @@ pub async fn send_control_live_ingress(
     send_control_live_ingress_with_root(input, state_root.as_ref()).await
 }
 
+fn deny_send_without_retries(
+    input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
+    state_root: Option<&crate::node_state::DirectoryRoot>,
+    ticket: &super::super::access::entitlements::ControlLiveTicket,
+    envelope: super::super::vocabulary::transits::ControlIngressEnvelope,
+    diagnostics: Vec<String>,
+) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveSend> {
+    super::super::online::duplicates::denied_control_live_send_with_diagnostics(
+        super::super::online::duplicates::DeniedLiveSendInput {
+            input,
+            state_root,
+            ticket,
+            envelope,
+            diagnostics,
+            retry_receipt_refs: Vec::new(),
+            retry_receipt_values: Vec::new(),
+        },
+    )
+}
+
 pub(in super::super) async fn send_control_live_ingress_with_root(
     input: &super::super::vocabulary::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveSend> {
     type DeniedInput<'a> = super::super::online::duplicates::DeniedLiveSendInput<'a>;
-    let deny = super::super::online::duplicates::denied_control_live_send_with_diagnostics;
     super::super::checks::vetting::validate_send_input(input, state_root)?;
     let ticket = super::super::access::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
     let envelope = super::super::checks::vetting::send_envelope(input, &ticket)?;
@@ -23,29 +42,13 @@ pub(in super::super) async fn send_control_live_ingress_with_root(
             "node control live send operation-id {operation_ref} does not match derived {}",
             envelope.operation_ref
         )];
-        return deny(DeniedInput {
-            input,
-            state_root,
-            ticket: &ticket,
-            envelope,
-            diagnostics,
-            retry_receipt_refs: Vec::new(),
-            retry_receipt_values: Vec::new(),
-        });
+        return deny_send_without_retries(input, state_root, &ticket, envelope, diagnostics);
     }
     let receiver_addr = match super::super::checks::vetting::send_receiver_addr(input, state_root, &ticket, &envelope)?
     {
         Ok(addr) => addr,
         Err(diagnostics) => {
-            return deny(DeniedInput {
-                input,
-                state_root,
-                ticket: &ticket,
-                envelope,
-                diagnostics,
-                retry_receipt_refs: Vec::new(),
-                retry_receipt_values: Vec::new(),
-            });
+            return deny_send_without_retries(input, state_root, &ticket, envelope, diagnostics);
         }
     };
     if let Some(state_root) = state_root
@@ -58,7 +61,7 @@ pub(in super::super) async fn send_control_live_ingress_with_root(
         super::super::online::backoff::publish_with_retries(input, state_root, &receiver_addr, &ticket, &envelope)
             .await?;
     let Some(published) = retries.published else {
-        return deny(DeniedInput {
+        return super::super::online::duplicates::denied_control_live_send_with_diagnostics(DeniedInput {
             input,
             state_root,
             ticket: &ticket,
@@ -68,6 +71,8 @@ pub(in super::super) async fn send_control_live_ingress_with_root(
             retry_receipt_values: retries.retry_receipt_values,
         });
     };
+    debug_assert!(!published.transport_receipt_ref.is_empty());
+    debug_assert_eq!(retries.retry_receipt_refs.len(), retries.retry_receipt_values.len());
     finish_send(FinishSendInput {
         input,
         state_root,
@@ -140,6 +145,8 @@ fn finish_send(
         )?;
         super::super::store::storage::import_artifact(state_root, &send_receipt_value)?;
     }
+    debug_assert!(!send_receipt_ref.is_empty());
+    debug_assert_eq!(input.retry_receipt_refs.len(), input.retry_receipt_values.len());
     Ok(super::super::vocabulary::transits::ControlLiveSend {
         envelope_ref: input.envelope.envelope_ref,
         envelope_value: input.envelope.value,

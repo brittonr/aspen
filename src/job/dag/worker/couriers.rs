@@ -136,6 +136,8 @@ fn run_delivery(
         admission_receipt_value: input.admission_receipt_value,
         request_value: input.execution_request_value,
     })?;
+    debug_assert!(delivery.is_preliminary_pass);
+    debug_assert_eq!(status_values.len(), 2);
     Ok(WorkerRun {
         status_values,
         execution: Some(execution),
@@ -176,6 +178,8 @@ fn finish_delivery(mut input: FinishDeliveryInput<'_>) -> super::super::Result<J
     let result = worker_result(&input, &verdict)?;
     let receipt_value = worker_receipt(&input, &verdict, &result)?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!input.run.status_values.is_empty());
     let execution = JobWorkerExecution {
         request: Some(input.request),
         assignment_value: input.assignment_value,
@@ -266,6 +270,8 @@ fn worker_receipt(
         },
     )
     .map_err(super::super::bridge::convert::denied)?;
+    debug_assert_eq!(status_refs.len(), input.run.status_values.len());
+    debug_assert!(!receipt_checks.is_empty());
     super::super::bridge::convert::shell(value)
 }
 

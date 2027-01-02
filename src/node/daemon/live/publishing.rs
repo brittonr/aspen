@@ -39,6 +39,8 @@ pub async fn publish_control_live_ingress(
         },
     )?;
     let transport_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!transport_receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::transits::ControlLiveIngressPublish {
         envelope_ref: envelope.envelope_ref,
         transport_receipt_ref,
@@ -116,6 +118,8 @@ async fn start_loopback_pair(
     receiver_topic.joined().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh receiver join failed: {error}"))
     })?;
+    debug_assert_ne!(receiver_id, sender_id);
+    debug_assert!(!identity.node_id.is_empty());
     Ok(LoopbackPair {
         receiver_router,
         sender_router,
@@ -164,6 +168,8 @@ pub async fn control_live_iroh_loopback(
     pair.sender_router.shutdown().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh sender router shutdown failed: {error}"))
     })?;
+    debug_assert!(!published.transport_receipt_ref.is_empty());
+    debug_assert!(!received.transport_receipt_ref.is_empty());
     Ok(super::super::vocabulary::transits::ControlLiveLoopback {
         envelope_ref: envelope.envelope_ref,
         publish_receipt_ref: published.transport_receipt_ref,

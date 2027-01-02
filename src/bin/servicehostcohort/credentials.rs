@@ -54,6 +54,7 @@ pub(super) fn authorize(args: Arguments) -> molten::failures::Result<()> {
     {
         return Err(super::invalid("cohort source admission differs from actual verified selected output"));
     }
+    debug_assert!(!bundle_ref.is_empty());
     let mut operator = super::operator::Authority::open(&args.issuer_key, &args.holder_key, &args.policy, &root)?;
     operator.bind_existing_trust(&root)?;
     let request = request(&args.request, args.request_format)?;
@@ -63,6 +64,7 @@ pub(super) fn authorize(args: Arguments) -> molten::failures::Result<()> {
         .map_err(|_| super::invalid("invocation nonce must contain exactly 32 raw bytes"))?;
     operator.authorize(&root, &bundle_ref, &request, nonce)?;
     let reference = molten::node_service_host::authority::request_ref(&bundle_ref, &request)?;
+    debug_assert!(!reference.is_empty());
     if let Some(output) = args.revoked_trust_output {
         let path = molten::node_state::RelativePath::parse(&output)?;
         if output == "service-host-trust" {
@@ -112,9 +114,13 @@ fn request(
         .as_u64()
         .ok_or_else(|| super::invalid("logical tick must be u64"))?
         .map_err(|_| super::invalid("logical tick is out of range"))?;
+    let operation = molten::codec::required_string_field(&fields[0], "operation")?;
+    let subject = molten::codec::required_string_field(&fields[1], "subject")?;
+    debug_assert!(!operation.is_empty());
+    debug_assert!(!subject.is_empty());
     Ok(molten::node_service_hosting::OperationRequest {
-        operation: molten::codec::required_string_field(&fields[0], "operation")?,
-        subject: molten::codec::required_string_field(&fields[1], "subject")?,
+        operation,
+        subject,
         logical_tick: number,
         state_ref: molten::codec::required_content_ref_string(&fields[3], "state ref")?,
         input_ref: molten::codec::required_content_ref_string(&fields[4], "input ref")?,

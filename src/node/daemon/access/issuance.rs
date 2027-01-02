@@ -22,6 +22,8 @@ pub fn control_authority_grant_value(
         input.evidence_refs,
         "node control authority grant evidence ref",
     )?;
+    debug_assert!(!input.operations.is_empty());
+    debug_assert!(!input.peer_id.is_empty());
     Ok(crate::codec::record("node-control-authority-grant-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA),
         crate::codec::record("peer", vec![crate::codec::string(input.peer_id)]),
@@ -77,6 +79,8 @@ pub fn parse_control_authority_grant(
     if operations.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("node control authority grant operations missing"));
     }
+    debug_assert_eq!(fields.fields_iter().count(), 12);
+    debug_assert!(!operations.is_empty());
     Ok(super::super::access::entitlements::ControlAuthorityGrant {
         grant_ref: crate::codec::canonical_hash(value)?,
         peer_id: super::super::records::fields::record_string(&fields[1], "peer")?,
@@ -118,6 +122,8 @@ pub fn control_live_ticket_value(
     super::super::store::storage::validate_node_id(input.topic)?;
     super::super::records::guards::validate_ingress_refs(input.policy_refs, "node control live ticket policy ref")?;
     super::super::records::guards::validate_ingress_refs(input.evidence_refs, "node control live ticket evidence ref")?;
+    debug_assert!(!input.node_id.is_empty());
+    debug_assert!(!input.topic.is_empty());
     Ok(crate::codec::record("node-control-live-ticket-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TICKET_SCHEMA),
         crate::codec::record("node", vec![
@@ -178,6 +184,8 @@ pub fn parse_control_live_ticket(
     let live_fields = live
         .collect_simple_record("live", Some(3))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("node control live ticket missing live endpoint"))?;
+    debug_assert_eq!(node_fields.fields_iter().count(), 3);
+    debug_assert_eq!(live_fields.fields_iter().count(), 3);
     Ok(super::super::access::entitlements::ControlLiveTicket {
         ticket_ref: crate::codec::canonical_hash(value)?,
         node_id: super::super::records::fields::record_string(&node_fields[0], "id")?,
@@ -216,5 +224,7 @@ pub fn export_control_live_ticket(
     })?;
     let ticket = parse_control_live_ticket(&value)?;
     super::super::store::storage::import_artifact(&state_root, &value)?;
+    debug_assert_eq!(ticket.node_id, identity.node_id);
+    debug_assert_eq!(ticket.topic, input.topic);
     Ok(ticket)
 }

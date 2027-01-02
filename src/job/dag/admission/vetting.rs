@@ -68,6 +68,8 @@ fn admit_capability(
     if !is_pass {
         diagnostics.push_item(format!("authority context {capability_ref} denied job:execute for {}", request.job_ref));
     }
+    debug_assert!(!admission.receipt.receipt_ref.is_empty());
+    debug_assert!(!capability_ref.is_empty());
     Ok(is_pass)
 }
 
@@ -169,6 +171,8 @@ fn validate_gate_candidate(
         diagnostics
             .push_item(format!("strict Octet source gate {candidate} denied validation {}", validation.validation_ref));
     }
+    debug_assert!(!validation.validation_ref.is_empty());
+    debug_assert!(!candidate.is_empty());
     Ok(is_pass)
 }
 

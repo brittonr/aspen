@@ -53,5 +53,7 @@ pub(super) fn pin(checker: &super::Admitted) -> Result<std::fs::File, String> {
     if format!("blake3:{}", hasher.finalize().to_hex()) != checker.executable_blake3 {
         return Err("checker-identity".into());
     }
+    debug_assert_eq!(copied, metadata.len());
+    debug_assert!(metadata.len() <= MAX_EXECUTABLE_BYTES);
     Ok(executable)
 }

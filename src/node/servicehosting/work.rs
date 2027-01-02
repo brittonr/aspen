@@ -20,6 +20,8 @@ pub(super) fn submit<A: super::AuthorityPort, R: super::RuntimePort>(
         return Err(super::invalid("work is stale, duplicate, or member is fenced"));
     }
     let input_ref = submission_ref(&presentation, &payload)?;
+    debug_assert!(is_current_instance && is_admissible);
+    debug_assert!(!input_ref.is_empty());
     host.admit(
         super::OperationSpec {
             operation: "submit",
@@ -81,6 +83,8 @@ pub(super) fn readmit<A: super::AuthorityPort, R: super::RuntimePort>(
     work.state = super::WorkState::Claimed;
     next.groups.get_mut(&group_id).ok_or_else(|| super::invalid("unknown work group"))?.last_tick = logical_tick;
     host.commit(next)?;
+    debug_assert!(is_owned_durable && is_readmittable);
+    debug_assert!(!claim.claim_ref.is_empty());
     Ok(claim)
 }
 
@@ -106,6 +110,8 @@ pub(super) fn deliver<A: super::AuthorityPort, R: super::RuntimePort>(
     if !is_matching_work || !is_deliverable_state || !is_matching_claim {
         return Err(super::invalid("delivery differs from retained work/current claim or member is fenced"));
     }
+    debug_assert!(is_matching_work && is_deliverable_state);
+    debug_assert!(is_matching_claim);
     crate::system_extension::admit_work_delivery(&instance.lifecycle, &input.presentation, work.claim.as_ref())
         .map_err(|issues| super::invalid(format!("work delivery denied: {issues:?}")))?;
     let input_ref = ingress_ref(input)?;
@@ -129,6 +135,12 @@ pub(super) fn deliver<A: super::AuthorityPort, R: super::RuntimePort>(
     let mut next = host.state.clone();
     next.members.insert(input.member.clone(), observed);
     let work = next.work.get_mut(&input.presentation.work_ref).ok_or_else(|| super::invalid("work disappeared"))?;
+    apply_delivery_result(work, &result);
+    host.commit(next)?;
+    Ok(result)
+}
+
+fn apply_delivery_result(work: &mut super::Work, result: &super::RuntimeDelivery) {
     match &result.dispatch {
         crate::system_extension::DispatchResult::Executed {
             receipt,
@@ -156,12 +168,14 @@ pub(super) fn deliver<A: super::AuthorityPort, R: super::RuntimePort>(
             work.receipt_ref = Some(result.admission.acknowledgement_ref.clone())
         }
     }
-    host.commit(next)?;
-    Ok(result)
+    debug_assert!(work.receipt_ref.is_some());
+    debug_assert!(!result.admission.acknowledgement_ref.is_empty());
 }
 
 pub(super) fn ingress_ref(input: &super::DeliveryInput) -> crate::failures::Result<String> {
     let ingress = &input.ingress;
+    debug_assert!(!input.presentation.work_ref.is_empty());
+    debug_assert!(!ingress.request_ref.is_empty());
     crate::codec::canonical_hash(&crate::codec::record("host-delivery-input-v1", vec![
         crate::codec::string(&input.presentation.work_ref),
         super::codec::optional(input.claim_ref.as_deref()),

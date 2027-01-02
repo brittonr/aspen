@@ -26,10 +26,12 @@ fn memory_fixture(consumer: Consumer, layout: MemoryLayout) -> super::super::sup
         other_components: &other_components,
         lift_options: "",
     }));
-    fixture.facts.memory.initial = u64::from(layout.memory_pages) * 65_536;
+    fixture.facts.memory.initial = u64::from(layout.memory_pages).saturating_mul(65_536);
     fixture.facts.memory.maximum = Some(fixture.facts.memory.initial);
     fixture.facts.memories = u64::from(layout.memory_count);
     fixture.facts.instances = u64::from(layout.memory_count);
+    debug_assert!(layout.memory_count >= 1);
+    debug_assert_eq!(fixture.facts.memory.maximum, Some(fixture.facts.memory.initial));
     fixture
 }
 

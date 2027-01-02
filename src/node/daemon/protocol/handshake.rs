@@ -24,6 +24,8 @@ pub fn gate_control_live_workflow_protocol(
         },
         diagnostics,
     )?;
+    debug_assert!(!evidence.session_id.is_empty());
+    debug_assert!(!gate.receipt_ref.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowProtocolGate {
         session_id: evidence.session_id,
         install_receipt_ref: gate.install_ref.clone(),
@@ -126,6 +128,8 @@ fn step_leg(input: LegInput<'_>) -> crate::failures::Result<LegOutput> {
         resource_refs,
         carrier_refs: input.carrier_refs,
     })?;
+    debug_assert!(!input.target_role.is_empty());
+    debug_assert!(!input.label.is_empty());
     Ok(LegOutput {
         origin_next: protocol_next_state(&send, input.origin_label)?,
         target_next: protocol_next_state(&receive, input.target_label)?,
@@ -188,15 +192,21 @@ fn run_values(
         origin_label: "workflow ack receiver",
         target_label: "workflow ack sender",
     })?;
-    Ok(RunValues {
-        initial_state_values: vec![initial.sender.value.clone(), initial.receiver.value.clone()],
+    debug_assert!(!evidence.session_id.is_empty());
+    debug_assert!(!authority_refs.is_empty());
+    Ok(pack_run_values(initial, handoff, apply, ack))
+}
+
+fn pack_run_values(initial: RolePair, handoff: LegOutput, apply: LegOutput, ack: LegOutput) -> RunValues {
+    RunValues {
+        initial_state_values: vec![initial.sender.value, initial.receiver.value],
         operation_receipt_values: vec![
-            handoff.send.receipt.value.clone(),
-            handoff.receive.receipt.value.clone(),
-            apply.send.receipt.value.clone(),
-            apply.receive.receipt.value.clone(),
-            ack.send.receipt.value.clone(),
-            ack.receive.receipt.value.clone(),
+            handoff.send.receipt.value,
+            handoff.receive.receipt.value,
+            apply.send.receipt.value,
+            apply.receive.receipt.value,
+            ack.send.receipt.value,
+            ack.receive.receipt.value,
         ],
         message_values: vec![handoff.message.value, apply.message.value, ack.message.value],
         next_state_values: vec![
@@ -207,7 +217,7 @@ fn run_values(
             ack.origin_next.value,
             ack.target_next.value,
         ],
-    })
+    }
 }
 
 fn protocol_message(

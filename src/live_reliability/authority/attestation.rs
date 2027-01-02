@@ -97,5 +97,7 @@ fn validate(grant: &super::VerifiedGrant, challenge: &Challenge, state: &ProbeSt
     if is_state_grant_bad || is_state_session_bad {
         return Err(super::denied("probe state differs from verified authority or challenge"));
     }
+    debug_assert_eq!(challenge.node_id, g.node_id);
+    debug_assert_eq!(state.grant_ref, grant.grant_ref());
     Ok(())
 }

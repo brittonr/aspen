@@ -122,6 +122,8 @@ pub fn parse_sample(input: SampleInput<'_>) -> Result<Sample, Issue> {
         return Err(Issue::Host);
     }
     let fields = properties(input.show)?;
+    debug_assert!(!input.host.is_empty());
+    debug_assert!(!fields.is_empty());
     Ok(Sample {
         host: input.host.to_owned(),
         at_ns: input.at_ns,
@@ -156,6 +158,8 @@ pub fn evaluate(declared: &Declared, samples: &[Sample]) -> Result<Report, Issue
         let host_series = series.get(host.as_str()).ok_or(Issue::UnsampledHost)?;
         hosts.push(evaluate_host(declared, host_series)?);
     }
+    debug_assert_eq!(hosts.len(), declared.hosts.len());
+    debug_assert!(!hosts.is_empty());
     Ok(Report {
         schema: REPORT_SCHEMA.to_owned(),
         declared: declared.clone(),
@@ -185,20 +189,15 @@ fn properties(show: &str) -> Result<std::collections::BTreeMap<&str, &str>, Issu
 fn value<'a>(fields: &std::collections::BTreeMap<&str, &'a str>, key: &str) -> Result<&'a str, Issue> {
     fields.get(key).copied().ok_or(Issue::MissingKey)
 }
-
 fn current(fields: &std::collections::BTreeMap<&str, &str>, key: &str) -> Result<u64, Issue> {
     numeric(value(fields, key)?)
 }
-
-/// A unit limit; `infinity` is kept as `None` so evaluation can refuse it explicitly.
 fn limit(fields: &std::collections::BTreeMap<&str, &str>, key: &str) -> Result<Option<u64>, Issue> {
     match value(fields, key)? {
         "infinity" => Ok(None),
         text => numeric(text).map(Some),
     }
 }
-
-/// Plain decimal digits only: no sign, no unit suffix, no systemd `[not set]`.
 fn numeric(text: &str) -> Result<u64, Issue> {
     if text == "[not set]" {
         return Err(Issue::NotSet);
@@ -208,11 +207,9 @@ fn numeric(text: &str) -> Result<u64, Issue> {
     }
     text.parse().map_err(|_| Issue::Number)
 }
-
 fn first_failed<const N: usize>(checks: [(bool, Issue); N]) -> Result<(), Issue> {
     checks.into_iter().find(|(held, _)| !held).map_or(Ok(()), |(_, issue)| Err(issue))
 }
-
 fn validate_declared(declared: &Declared) -> Result<(), Issue> {
     let has_hosts = !declared.hosts.is_empty() && declared.hosts.iter().all(|host| host_admitted(host));
     first_failed([
@@ -221,15 +218,12 @@ fn validate_declared(declared: &Declared) -> Result<(), Issue> {
         ((1..=declared.max_gap_ms).contains(&declared.interval_ms), Issue::Interval),
     ])
 }
-
-/// The finite unit limits one host declared.
 #[derive(PartialEq, Eq)]
 struct Limits {
     memory: u64,
     tasks: u64,
     nofile: u64,
 }
-
 fn limits(sample: &Sample) -> Result<Limits, Issue> {
     let (Some(memory), Some(tasks), Some(nofile)) = (sample.memory_max, sample.tasks_max, sample.limit_nofile) else {
         return Err(Issue::Unbounded);
@@ -261,6 +255,8 @@ fn evaluate_host(declared: &Declared, series: &[&Sample]) -> Result<HostReport, 
     if last.at_ns.saturating_sub(first.at_ns) < declared.duration_ms.saturating_mul(NS_PER_MS) {
         return Err(Issue::Span);
     }
+    debug_assert!(!series.is_empty());
+    debug_assert!(last.at_ns >= first.at_ns);
     Ok(summarize(series, &declared_limits))
 }
 
@@ -278,6 +274,8 @@ fn summarize(series: &[&Sample], limits: &Limits) -> HostReport {
     let (first, last) = (series[0], series[series.len().saturating_sub(1)]);
     let max = |field: fn(&Sample) -> u64| series.iter().map(|sample| field(sample)).max().unwrap_or(0);
     let largest_gap = series.windows(2).map(|pair| pair[1].at_ns.saturating_sub(pair[0].at_ns)).max().unwrap_or(0);
+    debug_assert!(!series.is_empty());
+    debug_assert!(last.at_ns >= first.at_ns);
     HostReport {
         host: first.host.clone(),
         samples: series.len() as u64,

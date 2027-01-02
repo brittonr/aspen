@@ -121,6 +121,8 @@ pub fn execute_wasm_actor_step(input: &WasmActorStepInput<'_>) -> Result<Option<
     })?;
     let hostcalls = store.data().hostcalls.clone();
     require_single_call(&hostcalls, &prepared, input.sequence, input.step_ref)?;
+    debug_assert_eq!(hostcalls.len(), 1);
+    debug_assert!(fuel_remaining <= WASM_FUEL_LIMIT);
 
     Ok(Some(execution_receipt_value(ExecReceipt {
         actor_id: prepared.actor_id,
@@ -178,6 +180,8 @@ pub(super) fn prepare<'a>(input: &WasmActorStepInput<'a>) -> Result<Option<Prepa
         .iter()
         .any(|(name, kind)| name == "molten_alloc" && *kind == ExternalKind::Func);
     let module_ref = module_ref(config)?;
+    debug_assert_eq!(actor.kind, ActorMode::Wasm);
+    debug_assert!(!module_ref.is_empty());
 
     Ok(Some(Prepared {
         actor_id,
@@ -264,5 +268,7 @@ pub(super) fn link_imports(linker: &mut Linker<WasmExecutionState>, input: LinkI
                 })?;
         }
     }
+    debug_assert!(input.decision_bytes.len() <= WASM_ABI_MAX_HOSTCALL_BYTES);
+    debug_assert!(!base_operation.is_empty());
     Ok(())
 }

@@ -38,6 +38,8 @@ pub(super) struct PlanValueInput<'a> {
 pub(super) fn plan_value(input: PlanValueInput<'_>) -> preserves::IOValue {
     let binding = input.binding;
     let command = input.command;
+    debug_assert!(!command.request_ref.is_empty());
+    debug_assert!(!binding.binding_ref.is_empty());
     record("fabric-consistency-operation-plan-v1", vec![
         field("schema", string(super::CONSISTENCY_PORT_PLAN_SCHEMA)),
         field("request-ref", string(&command.request_ref)),

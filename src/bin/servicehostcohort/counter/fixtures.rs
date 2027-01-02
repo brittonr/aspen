@@ -54,6 +54,8 @@ pub(super) fn publish(source: &super::super::source::Prepared, inputs: Inputs<'_
     )?;
     root.write_new(&molten::node_state::RelativePath::parse("counter-flow.py")?, include_bytes!("flow.py"))?;
     root.write_new(&molten::node_state::RelativePath::parse("dialogue.py")?, include_bytes!("dialogue.py"))?;
+    debug_assert!(!configuration_ref.is_empty());
+    debug_assert_eq!(checkpoint_refs.len(), 2);
     Ok(configuration_ref)
 }
 
@@ -113,6 +115,8 @@ fn record_checkpoint(
     )?;
     let checkpoint = state.materialize()?;
     value(root, &format!("expected-checkpoint-{}.preserves", index.saturating_add(1)), &checkpoint)?;
+    debug_assert_eq!(state.value, result);
+    debug_assert!(!checkpoint.value_ref.is_empty());
     Ok(checkpoint.value_ref)
 }
 

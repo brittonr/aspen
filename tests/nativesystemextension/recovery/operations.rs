@@ -78,6 +78,8 @@ impl super::twin::Live {
             ]),
             tick,
         )?;
+        debug_assert!(!work.work_ref.is_empty());
+        debug_assert!(!payload.bytes.is_empty());
         Ok((work, payload))
     }
 
@@ -144,6 +146,8 @@ impl super::twin::Live {
             molten::codec::sequence(claim.into_iter().map(molten::codec::string).collect()),
             ingress,
         ]);
+        debug_assert!(delivery.is_record());
+        debug_assert!(!active.manifest_ref.is_empty());
         Ok(self
             .execute(
                 "deliver",
@@ -228,7 +232,10 @@ impl super::twin::Live {
             let generation_field = molten::codec::value_to_iovalue(&fields[9]);
             let generation_field = molten::codec::simple_record_fields(&generation_field, "generation", 1)?;
             if super::wire::number(&generation_field[0])? == generation {
-                return Ok(molten::codec::canonical_hash(&value)?);
+                let reference = molten::codec::canonical_hash(&value)?;
+                debug_assert!(!reference.is_empty());
+                debug_assert!(value.is_record());
+                return Ok(reference);
             }
         }
         Err("actual native migration receipt was not materially published".into())

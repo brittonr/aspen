@@ -79,6 +79,8 @@ impl RetentionPort for PruneRetention {
         if self.response == RetentionResponse::AdapterError {
             return Err(crate::failures::Failure::invalid_harness("controlled retention cleanup denial"));
         }
+        debug_assert!(!action.operation_id.is_empty());
+        debug_assert!(self.response != RetentionResponse::AdapterError);
         Ok(CleanupObservation {
             cleanup_ref: if self.response == RetentionResponse::Malformed {
                 "malformed-cleanup-admission".to_string()
@@ -142,7 +144,7 @@ impl PruneFixture {
             outcome: OperationOutcome::Failed,
             result_ref: Some(digest('f')),
         });
-        let replicas = [(PEER_A, ZONE_A), (PEER_B, ZONE_A), (PEER_C, ZONE_B)]
+        let replicas: Vec<_> = [(PEER_A, ZONE_A), (PEER_B, ZONE_A), (PEER_C, ZONE_B)]
             .iter()
             .map(|(id, domain)| {
                 let mut replica = source_replica(&manifest);
@@ -154,6 +156,8 @@ impl PruneFixture {
             })
             .collect();
         events.borrow_mut().clear();
+        debug_assert_eq!(facts.membership.peers.len(), 3);
+        debug_assert_eq!(replicas.len(), 3);
         Self {
             instance,
             facts,

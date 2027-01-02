@@ -46,6 +46,7 @@ pub(super) fn evaluate_publication_gate(
         if operation_id.is_empty() {
             continue;
         }
+        debug_assert!(!operation_id.is_empty());
         receivers.sort();
         receivers.dedup();
         domains.sort();
@@ -75,5 +76,6 @@ pub(super) fn evaluate_publication_gate(
         })?;
         receipts.push(receipt);
     }
+    debug_assert!(receipts.len() <= plan.replica_deficits.len());
     Ok(receipts)
 }

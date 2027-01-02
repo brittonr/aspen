@@ -37,6 +37,8 @@ pub fn statics(
         "product_executable":config.product_executable,"plan":super::super::digest(&plan),
         "checkers":[checker.executable_blake3]}))?;
     let source_ref = super::super::digest(&source_artifact);
+    debug_assert!(!source_ref.is_empty());
+    debug_assert!(!profile.is_empty());
     Ok(Static {
         profile,
         targets,

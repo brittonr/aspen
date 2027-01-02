@@ -70,6 +70,8 @@ pub(super) fn public_identity(secret: [u8; crate::fabric_transport::IROH_SECRET_
 /// except the OS-assigned loopback locator value and the refs that bind it.
 pub(super) fn endpoint_projection(endpoint: &crate::fabric_transport::Endpoint) -> preserves::IOValue {
     let descriptor = &endpoint.descriptor;
+    debug_assert!(!descriptor.schema.is_empty());
+    debug_assert!(!descriptor.public_endpoint_identity.is_empty());
     crate::codec::record("qualification-transport-endpoint-v1", vec![
         crate::codec::string(&descriptor.schema),
         crate::codec::string(&descriptor.profile_id),

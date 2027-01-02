@@ -117,6 +117,8 @@ pub(in super::super) fn verify_restart_state(
         };
     }
     verify_clean_restart(root, &startup_path, &shutdown_path)?;
+    debug_assert!(!classifier_binding_ref.is_empty());
+    debug_assert!(root.try_exists(&startup_path).unwrap_or(false));
     Ok(None)
 }
 
@@ -156,5 +158,7 @@ fn verify_clean_restart(
             health.receipt_ref
         )));
     }
+    debug_assert_eq!(health.decision, "pass");
+    debug_assert!(!shutdown_ref.is_empty());
     root.remove_regular_file(shutdown_path)
 }

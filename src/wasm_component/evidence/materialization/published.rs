@@ -13,6 +13,7 @@ const MAX_DECLARED_MEMBERS: usize = 8_192;
 
 type Denial = super::super::super::model::Denial;
 type Result<T, E = Denial> = std::result::Result<T, E>;
+type ConsumerReport = mantle_wasm_consumer_verifier::ConsumerVerificationReport;
 
 /// A byte snapshot, not runtime, policy, or filesystem authority.
 ///
@@ -87,14 +88,13 @@ impl VerifiedBundle {
             .iter()
             .find(|object| format!("blake3:{}", object.digest_blake3) == profile.wit.source_ref)
             .map(|object| object.logical_path.clone());
-        let is_portable_only = bundle.aot.is_none();
         let evidence_refs = vec![
             format!("blake3:{}", bundle.manifest_blake3),
             format!("blake3:{}", bundle.cohort_blake3),
             format!("blake3:{}", bundle.expected_octet_profile_blake3),
         ];
         let structural_report = mantle_wasm_consumer_verifier::verify_consumer_bundle(bundle.clone());
-        let profile_ref = verify_structural_and_profile(&structural_report, profile, is_portable_only)?;
+        let profile_ref = verify_structural_and_profile(&structural_report, profile, bundle.aot.is_none())?;
         let wit_path = wit_path.ok_or_else(|| Denial::new("published Mantle bundle lacks the admitted Molten WIT"))?;
         let measured = measurement::measure_members(
             root,
@@ -107,10 +107,11 @@ impl VerifiedBundle {
             },
             &bundle,
         )?;
-        let published_root = staging::consumer_root(staging)?;
-        let verification_report = published_root
+        let verification_report = staging::consumer_root(staging)?
             .verify_bundle(bundle)
             .map_err(|_| Denial::new("published Mantle byte verifier could not resolve staged members"))?;
+        debug_assert!(bundle_json.len() <= MAX_BUNDLE_JSON_BYTES);
+        debug_assert!(member_count <= MAX_DECLARED_MEMBERS);
         finalize_verified_bundle(
             (structural_report, verification_report),
             measured,
@@ -123,15 +124,12 @@ impl VerifiedBundle {
     pub const fn component_bytes(&self) -> &[u8] {
         self.component_bytes.as_slice()
     }
-
     pub const fn wit_bytes(&self) -> &[u8] {
         self.wit_bytes.as_slice()
     }
-
     pub fn bundle_ref(&self) -> &str {
         &self.bundle_ref
     }
-
     pub fn mantle_evidence_refs(&self) -> &[String] {
         &self.mantle_evidence_refs
     }
@@ -181,6 +179,8 @@ impl VerifiedBundle {
         if !blockers.is_empty() {
             return Err(Denial::from_blockers(blockers));
         }
+        debug_assert_eq!(scope, super::super::super::model::EvidenceScope::Production);
+        debug_assert!(!self.bundle_ref.is_empty());
         Ok(super::Admission {
             evidence_scope: scope,
             component_ref: super::super::super::model::content_ref(self.component_bytes()),
@@ -228,16 +228,12 @@ fn verify_structural_and_profile(
 }
 
 fn finalize_verified_bundle(
-    reports: (
-        mantle_wasm_consumer_verifier::ConsumerVerificationReport,
-        mantle_wasm_consumer_verifier::ConsumerVerificationReport,
-    ),
+    (structural_report, verification_report): (ConsumerReport, ConsumerReport),
     measured: measurement::MeasuredMembers,
     members: &[RequiredMember],
     profile_ref: String,
     mut evidence_refs: Vec<String>,
 ) -> Result<VerifiedBundle> {
-    let (structural_report, verification_report) = reports;
     require_complete(&structural_report, &verification_report, &measured.observations)?;
     let bundle_ref = structural_report
         .bundle_identity_blake3
@@ -245,6 +241,8 @@ fn finalize_verified_bundle(
         .map(|digest| format!("blake3:{digest}"))
         .ok_or_else(|| Denial::new("published Mantle structural verification omitted bundle identity"))?;
     evidence_refs.extend(members.iter().map(|member| format!("blake3:{}", member.digest)));
+    debug_assert!(!bundle_ref.is_empty());
+    debug_assert!(!measured.component_bytes.is_empty());
     Ok(VerifiedBundle {
         component_bytes: measured.component_bytes,
         wit_bytes: measured.wit_bytes,
@@ -293,6 +291,8 @@ fn require_complete(
             "published Mantle byte verification is blocked, rejected, or differs from source measurements",
         ));
     }
+    debug_assert!(complete.blockers.is_empty());
+    debug_assert_eq!(complete.members.len(), measured.len());
     Ok(())
 }
 

@@ -133,6 +133,8 @@ pub(super) fn verify(
         return Err(super::denied("coordination grant outside current operator policy"));
     }
     validate_identity(g, issuer)?;
+    debug_assert_eq!(g.policy_generation, p.generation);
+    debug_assert!(now >= g.not_before_ms && now < g.expires_at_ms);
     Ok(VerifiedGrant {
         grant: g.clone(),
         reference: super::canonical::identity("operator-grant", g)?,
@@ -189,5 +191,7 @@ fn validate_identity(g: &Grant, issuer: &str) -> crate::failures::Result<()> {
     if client.to_string() == issuer || client == probe {
         return Err(super::denied("client signing key must be purpose-separated from operator and probe"));
     }
+    debug_assert_ne!(client, probe);
+    debug_assert!(g.configuration.is_object());
     Ok(())
 }

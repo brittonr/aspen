@@ -128,6 +128,8 @@ fn port(
     let profile = profile.into_profile()?;
     let namespace = namespace.into_descriptor(&profile)?;
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(root, profile, namespace)?;
+    debug_assert!(!levels.is_empty());
+    debug_assert_eq!(adapter.state().buffered_log.len(), 0);
     crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
         crate::fabric_consistency::raft::ReplicaStorageRefs {

@@ -53,6 +53,8 @@ pub fn remote_byte_source_hint(input: &RemoteByteSourceHintInput<'_>) -> crate::
         )]),
     ]);
     let hint_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!hint_ref.is_empty());
+    debug_assert!(!input.location.is_empty());
     Ok(RemoteByteSourceHint {
         hint_ref,
         manifest_ref: input.manifest_ref.to_string(),
@@ -90,6 +92,8 @@ pub fn verify_remote_range_readback(
         bytes.clear();
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert!(diagnostics.is_empty() || bytes.is_empty());
+    debug_assert!(input.chunk_bytes.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     let receipt_value = readback_receipt(input, decision, &required_chunks, &diagnostics);
     Ok(RemoteRangeReadbackReceipt {
         decision: decision.to_string(),
@@ -142,6 +146,8 @@ fn verified_range_bytes(
             None => diagnostics.push_item(format!("remote byte-source missing required chunk {chunk_ref}")),
         }
     }
+    debug_assert!(bytes.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES);
+    debug_assert!(supplied.len() <= input.chunk_bytes.len());
     Ok(bytes)
 }
 
@@ -223,6 +229,8 @@ fn required_chunks_for_remote_range(
         }
         chunk_start = chunk_end;
     }
+    debug_assert!(refs.len() <= manifest.chunks.len());
+    debug_assert!(end >= range.offset_bytes);
     Ok(refs)
 }
 

@@ -92,6 +92,8 @@ fn signed(
             .expect("production decision")
             .receipt_ref,
     };
+    debug_assert_eq!(expected.challenge.endpoint, proof.endpoint);
+    debug_assert_eq!(expected.state.grant_ref, proof.grant_ref);
     (expected, proof)
 }
 

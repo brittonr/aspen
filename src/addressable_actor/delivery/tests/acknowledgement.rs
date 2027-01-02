@@ -145,5 +145,7 @@ fn active_claim(manifest: &DispatchManifest) -> (DispatchToken, DispatchLedger) 
         },
         token: token.clone(),
     });
+    debug_assert!(!token.token_ref.is_empty());
+    debug_assert_eq!(state.in_flight.len(), 1);
     (token, state)
 }

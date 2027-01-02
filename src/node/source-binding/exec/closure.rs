@@ -53,6 +53,8 @@ fn read_graph(
             return Err(super::invalid("source build graph path bound exceeded"));
         }
     }
+    debug_assert!(paths.len() <= molten_core::startup_binding::closure::MAX_PATHS);
+    debug_assert!(!role.is_empty());
     Ok(molten_core::startup_binding::closure::Graph {
         role: role.to_string(),
         graph_ref: crate::codec::content_ref_from_bytes(&bytes),

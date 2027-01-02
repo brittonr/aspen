@@ -33,6 +33,8 @@ pub fn authorize(
     let exact = request(value(&output, RecordTag("node-service-host-operation-request-v1"))?)?;
     super::process::sign(host, fixture, &exact, super::process::SignAt { tick, role: 1 })?;
     super::process::sign(host, fixture, &load, super::process::SignAt { tick, role: 2 })?;
+    debug_assert!(!exact.operation.is_empty());
+    debug_assert_eq!(exact.logical_tick, tick);
     Ok(exact)
 }
 
@@ -132,6 +134,8 @@ pub fn submit(
     if !success {
         return Err(format!("work submission denied at tick {tick}: {output}").into());
     }
+    debug_assert!(!work.work_ref.is_empty());
+    debug_assert!(!payload.bytes.is_empty());
     Ok(super::operations::Work {
         presentation: work,
         payload,
@@ -206,6 +210,8 @@ pub fn prepare_delivery(
     ]);
     // Trust is frozen at the final observation; delivery is attempted exactly once.
     super::scope::publish(node, fixture, intent, &work.payload.value_ref)?;
+    debug_assert!(!effect.request_ref.is_empty());
+    debug_assert!(!claim_ref.is_empty());
     authorize(&super::process::host_of(node), fixture, &operation, tick)
 }
 
@@ -241,6 +247,8 @@ fn delivery(
         molten::codec::u64_value(work.payload.bytes.len() as u64),
         molten::codec::string("materialized-native-v3"),
     ]);
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(ingress.is_record());
     Ok(molten::codec::record("node-service-host-delivery-v1", vec![
         molten::codec::sequence(vec![molten::codec::string(claim_ref)]),
         ingress,

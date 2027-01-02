@@ -76,6 +76,8 @@ pub fn parse_policy_gate(
     for check in REQUIRED_POLICY_GATE_CHECKS {
         crate::codec::require_check_name(&checks, check, ctx)?;
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert!(steel_predicates.is_empty());
     Ok(super::super::model::observed::PolicyGateEvidence {
         value: value.clone(),
         policy_ref,
@@ -117,6 +119,8 @@ fn verify_policy_gate_refs(
             "Basalt policy preflight source ref does not match Nickel source evidence",
         ));
     }
+    debug_assert_eq!(nickel_source.policy_ref, policy_ref);
+    debug_assert_eq!(basalt_preflight.envelope_ref, nickel_contract.envelope_ref);
     Ok(())
 }
 
@@ -144,6 +148,8 @@ pub fn validate_policy_gate_evidence(
             "policy gate evidence does not match embedded suite policy preflight: gate hashes to {actual_gate_ref}, expected {expected_gate_ref}"
         )));
     }
+    debug_assert_eq!(policy_gate.policy_ref, expected_ref);
+    debug_assert_eq!(actual_gate_ref, expected_gate_ref);
     Ok(())
 }
 
@@ -221,5 +227,7 @@ pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate
             reason,
         });
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_POLICY_SCHEMA);
+    debug_assert_eq!(rules.len(), rule_values.len());
     Ok(crate::engine::GatePolicy::from_deny_rules(rules))
 }

@@ -42,6 +42,8 @@ pub(super) fn parse_chain_bundle_artifacts(value: &Value<IoValue>) -> Result<Vec
     if parsed.is_empty() {
         return Err(Failure::invalid_harness("chain bundle must contain artifacts"));
     }
+    debug_assert!(!parsed.is_empty());
+    debug_assert!(parsed.len() <= MAX_CHAIN_BUNDLE_ARTIFACTS);
     Ok(parsed)
 }
 
@@ -55,8 +57,11 @@ pub(super) fn parse_chain_verify_receipt_value(value: &IoValue) -> Result<Parsed
         crate::codec::FieldLabel("chain verify receipt schema"),
     )?;
     let diagnostics = parse_diagnostic_kinds(&receipt[9])?;
+    let decision = record_string(&receipt[1], "decision")?;
+    debug_assert!(value.is_record());
+    debug_assert!(!decision.is_empty());
     Ok(ParsedChainVerifyReceipt {
-        decision: record_string(&receipt[1], "decision")?,
+        decision,
         chain: parse_chain_scope(&receipt[2])?,
         anchor_ref: parse_optional_ref_field(&receipt[3], "anchor")?,
         expected_head: parse_optional_ref_field(&receipt[4], "expected-head")?,
@@ -103,6 +108,11 @@ pub(super) fn chain_receipt_value(input: &ChainReceiptValueInput<'_>) -> IoValue
             .checkpoint_refs
             .iter()
             .map(|checkpoint_ref| record("artifact-ref", vec![string("chain-checkpoint"), string(checkpoint_ref)])),
+    );
+    debug_assert!(!input.bundle_ref.is_empty());
+    debug_assert_eq!(
+        refs.len(),
+        1usize.saturating_add(input.verify_receipt_refs.len()).saturating_add(input.checkpoint_refs.len())
     );
     record("iroh-chain-exchange-receipt-v1", vec![
         string(CHAIN_RECEIPT_SCHEMA),

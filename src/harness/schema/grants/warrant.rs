@@ -68,8 +68,10 @@ pub(in super::super) fn capability_preflight_material(
         crate::codec::record("capability-ref", vec![crate::codec::string(&capability_ref)]),
         crate::codec::record("proofset-ref", vec![crate::codec::string(proofset_ref)]),
         crate::codec::record("grant-refs", vec![crate::codec::sequence(grant_ref_values)]),
-        crate::codec::record("reason", vec![crate::codec::string(receipt.reason)]),
+        crate::codec::record("reason", vec![crate::codec::string(&receipt.reason)]),
     ]);
+    debug_assert!(receipt.is_accepted());
+    debug_assert!(!capability_ref.is_empty());
     Ok(CapabilityPreflightMaterial {
         capability_ref,
         authority_contract_value,
@@ -110,6 +112,8 @@ pub(in super::super) fn parse_authority_contract_evidence(
             receipt.reason
         )));
     }
+    debug_assert_eq!(envelope_ref, actual_envelope_ref);
+    debug_assert!(receipt.is_accepted());
     Ok(AuthorityContractEvidence {
         envelope_ref,
         normalized_capability_ref: envelope.normalized_source_hash,
@@ -182,6 +186,8 @@ pub(in super::super) fn parse_basalt_authority_preflight_evidence(
             "unsupported Basalt authority preflight reason {reason}"
         )));
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(reason, "accepted");
     Ok(BasaltAuthorityPreflightEvidence {
         receipt_ref: crate::codec::canonical_hash(&value)?,
         envelope_ref,

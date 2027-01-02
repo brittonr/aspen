@@ -51,6 +51,8 @@ pub(in super::super) fn validate_gate_chain_verify_receipt(
     if !predicate_refs.iter().any(|predicate_ref| predicate_ref == range_predicate_ref) {
         return Err(Failure::invalid_harness("gate chain verify receipt does not bind checkpoint range predicate"));
     }
+    debug_assert_eq!(anchor_ref, link.link_ref);
+    debug_assert_eq!(predicate_refs.len(), predicate_receipt_refs.len());
     Ok(())
 }
 
@@ -128,6 +130,8 @@ pub(in super::super) fn build_turn_journals(
         journals,
     };
     evidence.aggregate_ref = canonical_hash(&turn_journals_value(&evidence))?;
+    debug_assert_eq!(suite.steps.len(), report.observations.len());
+    debug_assert!(!evidence.aggregate_ref.is_empty());
     Ok(evidence)
 }
 
@@ -174,6 +178,8 @@ pub(in super::super) fn append_turn_journal_observation(
     builder.payload_refs.push(observation_ref);
     builder.link_values.push(link_value);
     builder.links.push(link);
+    debug_assert_eq!(builder.links.len(), builder.link_values.len());
+    debug_assert_eq!(builder.links.len(), builder.payload_refs.len());
     Ok(())
 }
 
@@ -204,6 +210,8 @@ pub(in super::super) fn build_turn_journal_chain(
     let verify_receipt_value =
         verify_value(&builder.chain, &link_refs, &builder.payload_refs, &ends, &predicate_receipt_refs)?;
     let verify_receipt_ref = canonical_hash(&verify_receipt_value)?;
+    debug_assert_eq!(link_refs.len(), builder.payload_refs.len());
+    debug_assert!(!verify_receipt_ref.is_empty());
     Ok(TurnJournalChainEvidence {
         actor_id: builder.actor_id,
         link_refs,
@@ -243,19 +251,6 @@ pub(in super::super) fn predicate_values(
     context_refs: &[String],
     ends: &LinkEnds<'_>,
 ) -> Result<Vec<IoValue>> {
-    let segment_checks = vec![
-        crate::lineage::ChainCheck::pass("segment-contiguity"),
-        crate::lineage::ChainCheck::pass("canonical-link-order"),
-    ];
-    let fork_checks = vec![
-        crate::lineage::ChainCheck::pass("fork-policy-profile"),
-        crate::lineage::ChainCheck::pass("fork-evidence-binding"),
-    ];
-    let anchor_subject_refs = vec![ends.anchor_ref.clone(), ends.head_ref.clone()];
-    let anchor_checks = vec![
-        crate::lineage::ChainCheck::pass("anchor-descent"),
-        crate::lineage::ChainCheck::pass("head-binding"),
-    ];
     Ok(vec![
         crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
             predicate: crate::lineage::SEGMENT_NO_GAP_PREDICATE,
@@ -263,7 +258,10 @@ pub(in super::super) fn predicate_values(
             subject_refs: link_refs,
             input_refs: payload_refs,
             context_refs,
-            checks: &segment_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("segment-contiguity"),
+                crate::lineage::ChainCheck::pass("canonical-link-order"),
+            ],
         })?,
         crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
             predicate: crate::lineage::SEGMENT_NO_FORK_PREDICATE,
@@ -271,15 +269,21 @@ pub(in super::super) fn predicate_values(
             subject_refs: std::slice::from_ref(ends.head_ref),
             input_refs: link_refs,
             context_refs,
-            checks: &fork_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("fork-policy-profile"),
+                crate::lineage::ChainCheck::pass("fork-evidence-binding"),
+            ],
         })?,
         crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
             predicate: crate::lineage::DESCENDS_FROM_ANCHOR_PREDICATE,
             decision: "pass",
-            subject_refs: &anchor_subject_refs,
+            subject_refs: &[ends.anchor_ref.clone(), ends.head_ref.clone()],
             input_refs: link_refs,
             context_refs,
-            checks: &anchor_checks,
+            checks: &[
+                crate::lineage::ChainCheck::pass("anchor-descent"),
+                crate::lineage::ChainCheck::pass("head-binding"),
+            ],
         })?,
     ])
 }

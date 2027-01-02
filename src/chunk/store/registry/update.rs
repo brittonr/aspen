@@ -106,6 +106,8 @@ pub(in crate::blocks) fn index_set_manifest_chunk_availability(
     if let Some(receipt_value) = receipt_value {
         crate::blocks::tree::registry::receipt_in_tx(&write_txn, receipt_value)?;
     }
+    debug_assert!(!manifest_bytes.is_empty());
+    debug_assert!(!manifest.manifest_ref.is_empty());
     write_txn.commit().map_err(crate::blocks::tree::registry::index_error)
 }
 
@@ -157,6 +159,8 @@ pub(in crate::blocks) fn index_set_pin(
     if let Some(receipt_value) = update.receipt_value {
         crate::blocks::tree::registry::receipt_in_tx(&write_txn, receipt_value)?;
     }
+    debug_assert!(!update.kind.is_empty());
+    debug_assert!(!update.reference.is_empty());
     write_txn.commit().map_err(crate::blocks::tree::registry::index_error)
 }
 
@@ -210,5 +214,7 @@ pub(in crate::blocks) fn index_apply_gc(input: &IndexApplyGcInput<'_>) -> crate:
     if let Some(tombstone_receipt) = input.tombstone_receipt {
         crate::blocks::tree::registry::receipt_in_tx(&write_txn, tombstone_receipt)?;
     }
+    debug_assert!(input.receipt_value.is_record());
+    debug_assert!(input.tombstone_receipt.is_none_or(|tombstone| tombstone.is_record()));
     write_txn.commit().map_err(crate::blocks::tree::registry::index_error)
 }

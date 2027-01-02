@@ -70,6 +70,8 @@ pub fn decode(bytes: &[u8], expected_ref: &str) -> crate::failures::Result<Confi
         .collect::<crate::failures::Result<Vec<_>>>()?;
     let configuration = Configuration { bindings };
     validate(&configuration)?;
+    debug_assert!(bytes.len() <= MAX_CONFIG_BYTES);
+    debug_assert!(configuration.bindings.len() <= MAX_BINDINGS);
     Ok(configuration)
 }
 
@@ -120,6 +122,8 @@ fn parse_binding(value: &preserves::IOValue) -> crate::failures::Result<Binding>
         runtime_artifact: text(&fields[11])?,
         runtime_ref: text(&fields[12])?,
     };
+    debug_assert!(!binding.service_id.is_empty());
+    debug_assert!(!binding.manifest_ref.is_empty());
     Ok(binding)
 }
 
@@ -173,6 +177,8 @@ fn validate_binding(binding: &Binding) -> crate::failures::Result<()> {
     }
     molten_node_host::node_state::RelativePath::parse(&binding.runtime_artifact)
         .map_err(|error| invalid(format!("invalid owned runtime artifact path: {error}")))?;
+    debug_assert_eq!(binding.port_id, crate::collaboration_scope::COMMIT_PORT_ID);
+    debug_assert_eq!(binding.operation, crate::collaboration_scope::COMMIT_OPERATION);
     Ok(())
 }
 

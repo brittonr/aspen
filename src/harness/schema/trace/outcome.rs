@@ -20,6 +20,8 @@ pub fn report_value(input: ReportValueInput<'_>) -> preserves::IOValue {
             crate::codec::record("error", vec![crate::codec::string(error.to_string())]),
         ]),
     };
+    debug_assert!(!input.suite_ref.is_empty());
+    debug_assert!(!input.final_state_hash.is_empty());
     crate::codec::record("harness-report-v1", vec![
         crate::codec::string(crate::codec::HARNESS_REPORT_SCHEMA),
         crate::codec::string("pass"),
@@ -107,6 +109,8 @@ pub fn parse_failure(failure_value: &preserves::IOValue) -> crate::failures::Res
     for diagnostic in diagnostic_values.iter() {
         diagnostics.push(crate::codec::value_to_iovalue(diagnostic));
     }
+    debug_assert_eq!(schema, crate::codec::HARNESS_FAILURE_SCHEMA);
+    debug_assert!(!kind.is_empty());
     Ok(super::super::model::Failure {
         failure_ref: crate::codec::canonical_hash(failure_value)?,
         phase,

@@ -77,6 +77,8 @@ impl Scenario {
         };
         let sequence = self.next_sequence;
         self.next_sequence += 1;
+        debug_assert!(!key.is_empty());
+        debug_assert_eq!(self.next_sequence, sequence.saturating_add(1));
         molten_coordination_core::scripted::fixture_request(molten_coordination_core::scripted::FixtureRequestInput {
             service: service.0,
             operation: operation.0,
@@ -171,6 +173,8 @@ fn primitive_steps(scenario: &mut Scenario) {
     scenario.step(Svc(SERVICE_LOCK), Op(OP_EXPIRE), "resource:golden", Sess("contender"), None);
     let token_payload = Some(g_record("token", vec![g_u64(token)]));
     scenario.step(Svc(SERVICE_LOCK), Op(OP_RELEASE), "resource:golden", Sess("holder"), token_payload);
+    debug_assert!(token > 0);
+    debug_assert!(leader_token > 0);
 }
 
 fn batch_steps(scenario: &mut Scenario) {
@@ -183,6 +187,8 @@ fn batch_steps(scenario: &mut Scenario) {
     );
     let second = scenario.request(Svc(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:batch", Sess("a"), None);
     let state_ref = snapshot_from_state(&scenario.runtime.state).expect("snapshot").state_ref;
+    debug_assert!(!state_ref.is_empty());
+    let refs_before = scenario.refs.len();
     for compare_state_ref in [Some(state_ref), Some(fixture_ref("stale-golden-state")), None] {
         let envelope = coordination_batch_envelope_value(&ControlBatchEnvelopeInput {
             batch_id_ref: fixture_ref("golden-batch"),
@@ -198,6 +204,7 @@ fn batch_steps(scenario: &mut Scenario) {
             scenario.refs.push(canonical_hash(value).expect("batch evidence ref"));
         }
     }
+    debug_assert!(scenario.refs.len() > refs_before);
 }
 
 fn clock_transition_steps(scenario: &mut Scenario) {

@@ -6,13 +6,16 @@ pub fn choreography_projection_key_input(input: &ChoreographyProjectionKeyInput<
     validate_ref(input.closure_hash, crate::codec::FieldLabel("choreography closure hash"))?;
     validate_refs(input.dependency_refs, "choreography dependency ref")?;
     validate_ref(input.projector_ref, crate::codec::FieldLabel("choreography projector ref"))?;
+    let input_ref = canonical_hash(&record("eval-cache-choreography-projection-input", vec![
+        string(input.protocol_artifact_ref),
+        string(input.role_ref),
+    ]))?;
+    debug_assert!(!input_ref.is_empty());
+    debug_assert!(!input.closure_hash.is_empty());
     Ok(KeyInput {
         operation: "choreography-projection".to_string(),
         version: "v1".to_string(),
-        input_ref: canonical_hash(&record("eval-cache-choreography-projection-input", vec![
-            string(input.protocol_artifact_ref),
-            string(input.role_ref),
-        ]))?,
+        input_ref,
         dependency_closure_hash: input.closure_hash.to_string(),
         dependency_refs: input.dependency_refs.to_vec(),
         handler_profile_ref: None,
@@ -24,49 +27,6 @@ pub fn choreography_projection_key_input(input: &ChoreographyProjectionKeyInput<
         assumption_refs: Vec::new(),
         artifact_refs: vec![input.protocol_artifact_ref.to_string()],
         provenance_refs: vec![input.role_ref.to_string()],
-        ..KeyInput::default()
-    })
-}
-
-pub fn wasm_inspection_key_placeholder(input: &WasmInspectionKeyInput<'_>) -> Result<KeyInput> {
-    validate_ref(input.module_artifact_ref, crate::codec::FieldLabel("wasm module artifact ref"))?;
-    Ok(KeyInput {
-        operation: "wasm-inspection".to_string(),
-        version: "v1".to_string(),
-        input_ref: input.module_artifact_ref.to_string(),
-        dependency_closure_hash: canonical_hash(&record("eval-cache-wasm-closure", vec![string(
-            input.module_artifact_ref,
-        )]))?,
-        dependency_refs: vec![input.module_artifact_ref.to_string()],
-        handler_profile_ref: None,
-        policy_refs: Vec::new(),
-        capability_refs: Vec::new(),
-        revocation_refs: Vec::new(),
-        tool_ref: input.inspector_ref.to_string(),
-        tool_version: input.inspector_version.to_string(),
-        assumption_refs: Vec::new(),
-        artifact_refs: vec![input.module_artifact_ref.to_string()],
-        ..KeyInput::default()
-    })
-}
-
-pub fn transcript_run_key_placeholder(input: &TranscriptRunKeyInput<'_>) -> Result<KeyInput> {
-    validate_ref(input.transcript_ref, crate::codec::FieldLabel("transcript ref"))?;
-    validate_ref(input.handler_profile_ref, crate::codec::FieldLabel("handler profile ref"))?;
-    Ok(KeyInput {
-        operation: "transcript-run".to_string(),
-        version: "v1".to_string(),
-        input_ref: input.transcript_ref.to_string(),
-        dependency_closure_hash: input.closure_hash.to_string(),
-        dependency_refs: input.dependency_refs.to_vec(),
-        handler_profile_ref: Some(input.handler_profile_ref.to_string()),
-        policy_refs: Vec::new(),
-        capability_refs: Vec::new(),
-        revocation_refs: Vec::new(),
-        tool_ref: input.harness_ref.to_string(),
-        tool_version: input.harness_version.to_string(),
-        assumption_refs: Vec::new(),
-        artifact_refs: vec![input.transcript_ref.to_string()],
         ..KeyInput::default()
     })
 }
@@ -218,6 +178,8 @@ pub(in super::super) fn store_derived_indexes_in_tx(
             })?;
         }
     }
+    debug_assert!(!key_ref.is_empty());
+    debug_assert_eq!(value.key_ref, key.key_ref);
     Ok(())
 }
 
@@ -273,6 +235,8 @@ pub(in super::super) fn receipt_value(input: &ReceiptValueInput<'_>) -> Result<I
         validate_ref(value_ref, crate::codec::FieldLabel("eval cache receipt value ref"))?;
     }
     validate_refs(input.refs, "eval cache receipt ref")?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(matches!(input.decision, "pass" | "deny"));
     Ok(record("eval-cache-receipt-v1", vec![
         string(EVAL_CACHE_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),

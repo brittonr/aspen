@@ -119,6 +119,8 @@ pub fn apply_request(
         effects: &effect_observations,
         status_observation: &status_observation,
     })?;
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(effect_observations.len() <= transition.effects.len());
     Ok(Outcome {
         transition,
         receipt,
@@ -183,6 +185,8 @@ fn admitted_effect_observation(
             outcome_ref: None,
         }));
     }
+    debug_assert!(admission.admits(effect));
+    debug_assert!(!admission.admission_ref.is_empty());
     std::ops::ControlFlow::Continue(match effect_port.execute(effect, &admission) {
         Ok(observation)
             if observation.effect_ref == effect.effect_ref && observation.admission_ref == admission.admission_ref =>
@@ -274,6 +278,8 @@ fn validate_host_binding(service: &Request<'_>, state: &EntityLedger) -> Result<
     if let Some(issue) = validate_system_extension_binding(state, &extension).into_iter().next() {
         return Err(Error::Host(issue));
     }
+    debug_assert_eq!(host.actor_key_ref, state.actor_key_ref);
+    debug_assert_eq!(host.extension_generation, state.extension_generation);
     Ok(())
 }
 

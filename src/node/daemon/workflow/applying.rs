@@ -76,6 +76,8 @@ pub async fn apply_control_live_workflow_bundle(
         TransferStep::default()
     };
     diagnostics.extend(transfer_diagnostics);
+    debug_assert!(!verified.bundle_ref.is_empty());
+    debug_assert!(!verified.receipt_ref.is_empty());
     super::super::flows::steps::finish_apply(&state_root, FinishInput {
         input,
         verified,
@@ -137,6 +139,8 @@ fn validate_live_workflow_bundle_apply_input(
     if let Some(profile) = input.transport_profile {
         super::super::checks::shaping::validate_live_transport_profile_shape(profile)?;
     }
+    debug_assert!(input.from_peer.is_none_or(|peer| !peer.is_empty()));
+    debug_assert!(input.expected_operation_ref.is_none_or(|r| !r.is_empty()));
     Ok(())
 }
 

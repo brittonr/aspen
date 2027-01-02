@@ -81,6 +81,8 @@ fn validate_endpoint(
     if proof.probe_ref != probe_ref {
         return Err(issue);
     }
+    debug_assert_eq!(proof.endpoint, endpoint);
+    debug_assert_eq!(proof.probe_ref, probe_ref);
     Ok(())
 }
 
@@ -106,7 +108,10 @@ fn expected_probe_bounds_valid(endpoint: &str, expected: &ExpectedReadiness, pro
     let is_key_sig_ok = !expected.probe_public_key.is_empty()
         && expected.probe_public_key.len() <= 128
         && proof.signed_probe.signature.len() == 64;
-    is_challenge_ok && is_state_ok && is_key_sig_ok && is_fields_ok
+    let is_valid = is_challenge_ok && is_state_ok && is_key_sig_ok && is_fields_ok;
+    debug_assert!(!is_valid || state.generation != 0);
+    debug_assert!(!is_valid || proof.signed_probe.signature.len() == 64);
+    is_valid
 }
 
 fn proof_fields_match(

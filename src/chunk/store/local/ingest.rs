@@ -87,6 +87,8 @@ fn put_bytes_with_transforms_root(
         ready.chunk_size_bytes,
         input.transforms,
     )?;
+    debug_assert!(ready.chunk_size_bytes > 0);
+    debug_assert!(!ready.metadata_ref.is_empty());
     crate::blocks::tree::local::writer::finish_put(crate::blocks::tree::local::writer::FinalizeInput {
         root: input.root,
         object_kind: input.object_kind,
@@ -147,6 +149,8 @@ fn prepare_put(input: &CapabilityPutBytesWithTransformsInput<'_>) -> crate::fail
         return Err(error);
     }
     let metadata_ref = store_metadata(input.root, input.metadata)?;
+    debug_assert!(!input.object_kind.is_empty());
+    debug_assert!(chunk_size_bytes > 0);
     Ok(Ready {
         chunk_size_bytes,
         metadata_ref,

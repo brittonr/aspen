@@ -60,6 +60,8 @@ fn collect_final_run_outputs(input: &CompleteInput<'_>, roots: Vec<String>) -> s
     }
     let value = crate::codec::sequence(final_values);
     let refs = ensure_final_output_ref(final_refs, &value)?;
+    debug_assert!(!refs.is_empty());
+    debug_assert!(refs.len() <= super::super::bridge::fields::MAX_JOB_REFS);
     Ok(FinalRunOutputs { refs, value })
 }
 

@@ -109,6 +109,8 @@ pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::super::
         None
     };
     let cleanup_refs = cleanup_content(input.chunk_root, &fetched.content_refs)?;
+    debug_assert_eq!(output.is_some(), has_preliminary_pass);
+    debug_assert!(!progress.status_values.is_empty());
     super::settle::finish_run(progress, FinishInput {
         ledger_root: input.ledger_root,
         output,
@@ -154,6 +156,8 @@ fn fetch_content(
             }
         }
     }
+    debug_assert_eq!(content_refs.len(), submission.inputs.len().saturating_add(1));
+    debug_assert!(input_bytes.len() <= submission.inputs.len());
     Ok(FetchOutcome {
         content_refs,
         input_bytes,
@@ -238,6 +242,8 @@ fn run_profile(
     for bytes in input_bytes {
         output.extend_from_slice(bytes);
     }
+    debug_assert_eq!(output.len(), total_len);
+    debug_assert!(output.len() <= MAX_OUTPUT_BYTES);
     Ok(output)
 }
 

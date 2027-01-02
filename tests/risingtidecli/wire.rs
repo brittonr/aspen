@@ -40,6 +40,8 @@ fn emit_base_v2_receipt(
     let signer_pubkey = emit_json["receipt"]["signer_key_id"].as_str().ok_or("signer_key_id")?.to_owned();
     let receipt_path = state_root.join("rising-tide").join("receipts").join(format!("{receipt_blake3}.preserves"));
     let original_bytes = std::fs::read(&receipt_path)?;
+    debug_assert!(!signer_pubkey.is_empty());
+    debug_assert!(!original_bytes.is_empty());
     Ok((signer_pubkey, receipt_path, original_bytes))
 }
 
@@ -83,7 +85,10 @@ fn verify_corrupt_and_legacy_envelopes(check: EnvelopeCheck<'_>) -> super::TestR
         state_root.join("rising-tide").join("receipts").join("legacy.json"),
         br#"{"schema":"aspen.rising-tide.receipt.v1"}"#,
     )?;
-    super::assert_molten_denied(&matrix_args, "legacy .json receipt in receipts/ must fail closed")
+    super::assert_molten_denied(&matrix_args, "legacy .json receipt in receipts/ must fail closed")?;
+    debug_assert_ne!(bit_flipped, original_bytes);
+    debug_assert!(receipt_path.is_file());
+    Ok(())
 }
 
 // r[verify molten.preserves.kamacite_envelope_canonical_v2]

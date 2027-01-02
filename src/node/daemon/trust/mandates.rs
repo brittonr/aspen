@@ -65,6 +65,8 @@ pub(in super::super) fn check_live_authority_delegation(
     if admitted_grant_ref.is_none() {
         diagnostics.push("node control live authority delegation missing admitted grant".to_string());
     }
+    debug_assert!(admitted_grant_ref.is_some() || !diagnostics.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok((admitted_grant_ref, diagnostics))
 }
 
@@ -92,6 +94,8 @@ pub(in super::super) fn evaluate_live_authority_delegation(
     if decision == "deny" {
         diagnostics.push(format!("node control authority receipt {receipt_ref} denied"));
     }
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", admitted_grant_ref.is_some());
     Ok(diagnostics)
 }
 
@@ -150,6 +154,8 @@ pub(in super::super) fn authority_grant_diagnostics(
             grant.grant_ref, grant.resource_scope
         ));
     }
+    debug_assert!(!grant.grant_ref.is_empty());
+    debug_assert!(grant.revocation_refs.is_empty() || !diagnostics.is_empty());
     diagnostics
 }
 

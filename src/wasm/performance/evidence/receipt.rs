@@ -69,6 +69,8 @@ pub fn validate_receipt_against(receipt: &Receipt, expected_input: &ReceiptInput
 pub fn receipt_value(receipt: &Receipt) -> preserves::IOValue {
     let run = &receipt.input.run;
     let phases = phase_values(run);
+    debug_assert_eq!(phases.len(), run.phases.len());
+    debug_assert!(!run.run_ref.is_empty());
     crate::codec::record("wasm-component-performance-receipt-v1", vec![
         crate::codec::record("schema", vec![crate::codec::string(PERFORMANCE_RECEIPT_SCHEMA)]),
         crate::codec::record("evidence-role", vec![crate::codec::string(receipt.evidence_role.as_str())]),
@@ -149,6 +151,7 @@ pub fn receipt_summary(receipt: &Receipt) -> String {
 
 fn validate_receipt_input(input: &ReceiptInput) -> super::super::model::Result<()> {
     super::super::comparison::validate_benchmark_run(&input.run)?;
+    debug_assert!(!input.run.run_ref.is_empty());
     if let Some(peer) = &input.comparison_peer_run {
         super::super::comparison::validate_benchmark_run(peer)?;
     }
@@ -209,6 +212,7 @@ fn validate_receipt_input(input: &ReceiptInput) -> super::super::model::Result<(
         (None, None) => {}
     }
     if blockers.is_empty() {
+        debug_assert!(blockers.is_empty());
         Ok(())
     } else {
         Err(super::super::model::Denial::from_blockers(blockers))

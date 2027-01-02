@@ -50,6 +50,8 @@ pub(super) fn collect_indexed_artifacts(
         })?);
     }
     entries.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
+    debug_assert_eq!(entries.len(), definitions.len());
+    debug_assert!(!entries.is_empty());
     Ok(entries)
 }
 
@@ -79,6 +81,8 @@ fn index_artifact(
     } else {
         text_ref(HashDomain("molten.fabric.transport.distinct-process-log.v1"), &String::from_utf8_lossy(&bytes))
     };
+    debug_assert!(!expected_ref.is_empty());
+    debug_assert!(!spec.relative_path.is_empty());
     Ok(IndexedArtifact {
         relative_path: spec.relative_path.to_string(),
         artifact_kind: spec.artifact_kind.to_string(),
@@ -125,6 +129,8 @@ pub(super) fn validate_run_membership(
         }
     }
     diagnostics.sort();
+    debug_assert!(!expected.is_empty());
+    debug_assert!(require_companion || !expected.contains(VERIFICATION_FILE));
     Ok(diagnostics)
 }
 
@@ -187,6 +193,8 @@ pub(super) fn collect_relative_files(
             }
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(output.len() <= MAX_RUN_FILES);
     Ok(())
 }
 

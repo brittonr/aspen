@@ -46,6 +46,8 @@ pub fn repro_verify_receipt_value(bundle_value: &IoValue) -> Result<IoValue> {
             "repro verify embedded receipt does not match recomputed bundle report refs",
         ));
     }
+    debug_assert_eq!(check.artifact_ref, bundle.bundle_ref);
+    debug_assert_eq!(embedded_receipt.report_ref, check.report_ref);
     Ok(record("repro-verify-receipt-v1", vec![
         string(HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA),
         record("decision", vec![string("pass")]),
@@ -99,6 +101,8 @@ pub fn receipt_value(check: &Check) -> IoValue {
     if let Some(redaction_gate_ref) = &check.redaction_gate_ref {
         refs.push(("redaction-gate", redaction_gate_ref.as_str()));
     }
+    debug_assert!(refs.len() >= 31);
+    debug_assert!(!check.report_ref.is_empty());
     record("gate-receipt-v1", vec![
         string(HARNESS_GATE_RECEIPT_SCHEMA),
         record("decision", vec![string("pass")]),
@@ -172,6 +176,8 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
     if artifact_kind == "repro-bundle" {
         require_kinds(&artifact_refs, REDACTION_KINDS)?;
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert!(!checks.is_empty());
 
     Ok(Receipt {
         receipt_ref: canonical_hash(value)?,
@@ -262,6 +268,8 @@ pub fn parse_repro_verify_receipt(value: &IoValue) -> Result<ReproVerifyReceipt>
     require_check(&checks, "report-validation")?;
     require_check(&checks, "deterministic-replay")?;
     require_check(&checks, "gate-receipt-recomputed")?;
+    debug_assert_eq!(artifact_ref, report_ref);
+    debug_assert_eq!(decision, "pass");
     Ok(ReproVerifyReceipt {
         receipt_ref: canonical_hash(value)?,
         decision,

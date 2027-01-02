@@ -37,6 +37,8 @@ impl super::Issuer {
             },
             window,
         )?;
+        debug_assert!(!resource.is_empty());
+        debug_assert!(!token.as_str().is_empty());
         Ok(molten::node_service_host::authority::sign_credential(
             molten::node_service_host::authority::SigningInput {
                 bundle_root: bundle,

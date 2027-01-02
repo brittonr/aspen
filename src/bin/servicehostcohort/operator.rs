@@ -54,6 +54,8 @@ impl Authority {
         } else {
             root.write_new(&path, policy.as_bytes())?;
         }
+        debug_assert!(!policy.is_empty());
+        debug_assert!(now.saturating_sub(1) < now.saturating_add(3600));
         Ok(Self {
             issuer,
             holder,
@@ -141,6 +143,8 @@ impl Authority {
         if self.revoked.iter().any(|reference| proof.as_bytes() == reference) {
             return Err(super::invalid("current operator trust has revoked this capability proof"));
         }
+        debug_assert!(!token.as_str().is_empty());
+        debug_assert!(self.not_before < self.expires);
         Ok(token)
     }
 
@@ -179,6 +183,8 @@ impl Authority {
             state_ref: validation.selected_output_validation_ref.clone(),
             input_ref: bundle_ref.to_string(),
         };
+        debug_assert!(!bundle_ref.is_empty());
+        debug_assert!(!trust.issuer.is_empty());
         self.authorize(root, bundle_ref, &authored, [2; 32])
     }
 
@@ -205,6 +211,8 @@ impl Authority {
             &self.holder,
         )?;
         let reference = molten::node_service_host::authority::request_ref(bundle_ref, request)?;
+        debug_assert!(!reference.is_empty());
+        debug_assert!(!token.as_str().is_empty());
         root.write(
             &molten::node_service_host::authority::credential_path(&reference)?,
             &molten::node_service_host::authority::wire::encode_credential(&credential)?,

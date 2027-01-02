@@ -50,6 +50,8 @@ impl Authorization {
         let mut unsigned = request.clone();
         unsigned.authorization = None;
         super::super::super::authority::verify_request(&self.grant, &unsigned, invocation)?;
+        debug_assert!(self.grant.allows(operation));
+        debug_assert!(unsigned.authorization.is_none());
         // Every node that admits the request, the executing term leader included, records the
         // replay marker durably before any effect; see `require_write_fence` for writes.
         super::super::super::authority::consume_nonce(&self.root, invocation)

@@ -74,6 +74,8 @@ impl Coordinator {
             Box::new(attempt.collector.fast_result(&molten_fastpath_core::quorate::StableViewDecision::FastCommitted));
         let bound = Box::new(attempt.collector.bound().clone());
         let gate_issue = self.gate.record_fast_commit(&commit.operation).err().map(|issue| issue.to_string());
+        debug_assert!(attempt.is_decided);
+        debug_assert!(self.attempts.contains_key(&operation));
         AcknowledgementOutcome::FastCommitted {
             position: commit.position,
             bound,
@@ -102,6 +104,8 @@ impl super::super::model::cluster::FastPathWorld {
             self.count(&format!("gate-refused:{issue}"));
             return;
         }
+        debug_assert!(is_leader);
+        debug_assert!(self.nodes[node].coordinator.is_none());
         self.nodes[node].coordinator = Some(Coordinator {
             view: term,
             gate,
@@ -224,6 +228,8 @@ impl super::super::model::cluster::FastPathWorld {
         let Some(coordinator) = self.nodes[node].coordinator.as_mut() else {
             return;
         };
+        debug_assert!(operation < self.workload.len());
+        debug_assert_eq!(coordinator.view, view);
         match coordinator.observe(operation, scope, acknowledgement, quorums) {
             AcknowledgementOutcome::Pending => {}
             AcknowledgementOutcome::Refused(counter) => self.count(&counter),

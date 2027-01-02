@@ -59,6 +59,8 @@ pub fn sign_record(
     )?;
     let signature =
         crate::fabric_crypto_identity::sign_federation_payload(adapter, input.handle, &domain, input.policy_ref)?;
+    debug_assert!(input.expires_at >= input.issued_at);
+    debug_assert!(value.is_record());
     Ok(SignedRecord {
         purpose: input.purpose,
         generation: input.handle.generation,
@@ -104,6 +106,8 @@ pub fn verify_record(
         policy_ref: input.policy_ref,
     })?;
     crate::fabric_crypto_identity::admit_federation_verification(&outcome)?;
+    debug_assert_eq!(record.purpose, input.purpose);
+    debug_assert!(record.expires_at >= input.now);
     Ok(outcome)
 }
 

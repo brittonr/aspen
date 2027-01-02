@@ -1,11 +1,8 @@
 use preserves::ValueImpl;
 
 const MAX_REDACTION_MARKER_REFS: usize = 100_000;
-
 const MAX_REDACTION_ENCRYPTED_REFS: usize = 100_000;
-
 const _: () = assert!(MAX_REDACTION_MARKER_REFS <= 1_000_000);
-
 const _: () = assert!(MAX_REDACTION_ENCRYPTED_REFS <= 1_000_000);
 
 #[derive(Clone, Copy)]
@@ -28,26 +25,15 @@ pub(in super::super) fn validate_redaction_transform_manifest(
             crate::codec::HARNESS_REDACTION_TRANSFORM_MANIFEST_SCHEMA
         )));
     }
-    let manifest_source_report = super::super::model::fields::required_record_hash(
-        &manifest[1],
-        "source-report",
-        crate::codec::FieldLabel("manifest source report"),
-    )?;
-    let manifest_source_suite = super::super::model::fields::required_record_hash(
-        &manifest[2],
-        "source-suite",
-        crate::codec::FieldLabel("manifest source suite"),
-    )?;
-    let manifest_output_report = super::super::model::fields::required_record_hash(
-        &manifest[3],
-        "output-report",
-        crate::codec::FieldLabel("manifest output report"),
-    )?;
-    let manifest_output_suite = super::super::model::fields::required_record_hash(
-        &manifest[4],
-        "output-suite",
-        crate::codec::FieldLabel("manifest output suite"),
-    )?;
+    let req_hash = super::super::model::fields::required_record_hash;
+    let manifest_source_report =
+        req_hash(&manifest[1], "source-report", crate::codec::FieldLabel("manifest source report"))?;
+    let manifest_source_suite =
+        req_hash(&manifest[2], "source-suite", crate::codec::FieldLabel("manifest source suite"))?;
+    let manifest_output_report =
+        req_hash(&manifest[3], "output-report", crate::codec::FieldLabel("manifest output report"))?;
+    let manifest_output_suite =
+        req_hash(&manifest[4], "output-suite", crate::codec::FieldLabel("manifest output suite"))?;
     let manifest_profile = super::super::model::fields::required_record_string(
         &manifest[5],
         "profile",
@@ -76,11 +62,17 @@ pub(in super::super) fn validate_redaction_transform_manifest(
         ));
     }
     let checks = crate::codec::parse_pass_checks(&manifest[8], "checks", crate::codec::FieldLabel("redaction gate"))?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "source-report-bound")?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "output-report-bound")?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "deterministic-traversal-order")?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "marker-coverage-manifest")?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "encrypted-ref-inventory")?;
+    for check in [
+        "source-report-bound",
+        "output-report-bound",
+        "deterministic-traversal-order",
+        "marker-coverage-manifest",
+        "encrypted-ref-inventory",
+    ] {
+        super::super::filters::disclosure::require_redaction_check(&checks, check)?;
+    }
+    debug_assert_eq!(manifest_source_report, source.report_ref);
+    debug_assert_eq!(manifest_output_report, report.report_ref);
     Ok(())
 }
 
@@ -118,6 +110,8 @@ pub(in super::super) fn collect_redaction_marker_refs(
     }
     refs.sort();
     refs.dedup();
+    debug_assert!(refs.len() <= MAX_REDACTION_MARKER_REFS);
+    debug_assert!(stack.is_empty());
     Ok(refs)
 }
 
@@ -178,28 +172,29 @@ pub(in super::super) fn parse_repro_export_profile(
             "repro export profile loss classification is not canonical",
         ));
     }
-    let is_gate_preserving = super::super::model::fields::required_record_bool(
-        &profile_value[3],
-        "gate-preserving",
-        crate::codec::FieldLabel("repro export gate preserving flag"),
-    )?;
+    let req_bool = super::super::model::fields::required_record_bool;
+    let is_gate_preserving =
+        req_bool(&profile_value[3], "gate-preserving", crate::codec::FieldLabel("repro export gate preserving flag"))?;
     if is_gate_preserving != profile.is_gate_preserving() {
         return Err(crate::failures::Failure::invalid_harness("repro export gate-preserving flag is not canonical"));
     }
-    let is_requires_reveal = super::super::model::fields::required_record_bool(
-        &profile_value[4],
-        "requires-reveal",
-        crate::codec::FieldLabel("repro export reveal flag"),
-    )?;
+    let is_requires_reveal =
+        req_bool(&profile_value[4], "requires-reveal", crate::codec::FieldLabel("repro export reveal flag"))?;
     if is_requires_reveal != profile.requires_reveal() {
         return Err(crate::failures::Failure::invalid_harness("repro export reveal flag is not canonical"));
     }
     let checks =
         crate::codec::parse_pass_checks(&profile_value[5], "checks", crate::codec::FieldLabel("redaction gate"))?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "explicit-export-profile")?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "loss-classification-bound")?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "gate-preserving-bound")?;
-    super::super::filters::disclosure::require_redaction_check(&checks, "reveal-requirement-bound")?;
+    for check in [
+        "explicit-export-profile",
+        "loss-classification-bound",
+        "gate-preserving-bound",
+        "reveal-requirement-bound",
+    ] {
+        super::super::filters::disclosure::require_redaction_check(&checks, check)?;
+    }
+    debug_assert_eq!(loss_classification, profile.loss_classification());
+    debug_assert_eq!(is_gate_preserving, profile.is_gate_preserving());
     Ok(ReproExportProfileEvidence {
         profile,
         profile_ref: crate::codec::canonical_hash(value)?,
@@ -228,6 +223,8 @@ pub(in super::super) fn profiled_repro_checks_value(
             checks.push("encrypted-ref-validation");
         }
     }
+    debug_assert!(checks.len() >= 7);
+    debug_assert!(checks.len() <= 8);
     crate::codec::record("seal-checks", vec![crate::codec::sequence(
         checks
             .as_slice()
@@ -296,5 +293,7 @@ pub(in super::super) fn validate_profiled_output(
     }
     encrypted_refs.sort();
     encrypted_refs.dedup();
+    debug_assert!(encrypted_refs.len() <= MAX_REDACTION_ENCRYPTED_REFS);
+    debug_assert!(stack.is_empty());
     Ok(encrypted_refs)
 }

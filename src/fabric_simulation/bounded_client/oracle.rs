@@ -135,6 +135,8 @@ pub fn check_history(input: &Input, history: &History, apply_once: ApplyOncePoli
         }
         FaultApplication::Applied => {}
     }
+    debug_assert!(is_apply_once_checked);
+    debug_assert_eq!(history.participants.len(), input.participants.len());
     evaluate_recovery(input, history)
 }
 
@@ -165,6 +167,8 @@ fn validate_participants(input: &Input, history: &History, is_apply_once_checked
             }));
         }
     }
+    debug_assert_eq!(seen.len(), history.participants.len());
+    debug_assert!(seen.len() <= input.participants.len());
     Ok(())
 }
 
@@ -188,6 +192,8 @@ fn validate_recovery_source(input: &Input, participant: &Participant) -> Result<
         }
         RecoverySource::Unavailable => {}
     }
+    debug_assert!(!participant.participant.is_empty());
+    debug_assert!(!input.participants.is_empty());
     Ok(())
 }
 
@@ -198,6 +204,8 @@ fn stabilization(participant: &Participant) -> molten_core::protocol_oracle::Par
     let health = classification.map_or(participant.health_before, |classification| {
         molten_core::fabric_durability::health_after(participant.health_before, classification)
     });
+    debug_assert!(!participant.participant.is_empty());
+    debug_assert_eq!(classification.is_some(), participant.persistence.is_some());
     molten_core::protocol_oracle::ParticipantStabilization {
         participant: participant.participant.clone(),
         is_ready: participant.is_ready,
@@ -231,6 +239,8 @@ fn evaluate_recovery(input: &Input, history: &History) -> Check {
         .zip(&liveness)
         .find_map(|(participant, progress)| recovery_verdict(participant, progress))
         .unwrap_or(Verdict::Pass);
+    debug_assert_eq!(facts.len(), history.participants.len());
+    debug_assert_eq!(liveness.len(), history.participants.len());
     Check { verdict, liveness }
 }
 
@@ -256,6 +266,8 @@ fn recovery_verdict(
             reason: "no acknowledged application observed".to_string(),
         });
     }
+    debug_assert!(participant.acknowledged);
+    debug_assert!(participant.recovered_acknowledgement);
     match progress.verdict {
         molten_core::protocol_oracle::LivenessVerdict::Pass => None,
         molten_core::protocol_oracle::LivenessVerdict::Fail => Some(Verdict::Fail {

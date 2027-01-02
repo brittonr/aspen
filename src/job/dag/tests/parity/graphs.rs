@@ -124,6 +124,8 @@ pub(super) fn sum_dag() -> JobDag {
             to_node: "out",
         }),
     ];
+    debug_assert_eq!(nodes.len(), 3);
+    debug_assert_eq!(edges.len(), 2);
     parsed(&test_dag_value(nodes, edges, &ids(&["out"])).expect("parity sum dag value"))
 }
 

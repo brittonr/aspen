@@ -2,6 +2,7 @@ pub fn run(root: &std::path::Path, revision: &str, program: Option<&std::path::P
     if revision.len() != 40 || !revision.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err("provider revision must be the actual reviewed full 40-hex source pin".into());
     }
+    debug_assert_eq!(revision.len(), 40);
     let witness_policy = super::index::policy(revision.to_owned())?;
     let witness_policy_ref = molten::world_witness::policy_identity(&witness_policy)?;
     std::fs::create_dir(root)?;
@@ -61,6 +62,7 @@ pub fn run(root: &std::path::Path, revision: &str, program: Option<&std::path::P
     super::authority::initialize(&root.join("operator"), &trust)?;
     super::index::provision(root, program)?;
     std::fs::write(root.join("provider-revision"), revision)?;
+    debug_assert!(!witness_policy_ref.is_empty());
     println!("private same-host nonproduction trust provisioned; fixed fixture issuer is not production authority");
     Ok(())
 }

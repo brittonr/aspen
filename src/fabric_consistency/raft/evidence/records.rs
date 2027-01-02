@@ -195,7 +195,7 @@ pub(super) fn commit_quorum(
     state: &super::ReplicaState,
     source_ref: String,
 ) -> crate::failures::Result<ValidatedReplicaQuorum> {
-    let acknowledgement_members = state
+    let acknowledgement_members: Vec<String> = state
         .membership
         .voters
         .iter()
@@ -206,6 +206,8 @@ pub(super) fn commit_quorum(
         })
         .cloned()
         .collect();
+    debug_assert!(!acknowledgement_members.is_empty());
+    debug_assert!(!state.membership.voters.is_empty());
     validate_replica_quorum(&ReplicaQuorum {
         boundary: ReplicaQuorumBoundary::Commit,
         group_binding_ref: state.profile.group_binding_ref.clone(),

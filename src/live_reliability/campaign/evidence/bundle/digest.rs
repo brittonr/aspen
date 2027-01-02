@@ -48,9 +48,12 @@ fn artifact(
         return Err(Issue::ArtifactBytes);
     }
     super::super::super::content::check_summary(input, run_id, &bytes)?;
+    let digest_ref = super::super::super::digest(&bytes);
+    debug_assert!(!digest_ref.is_empty());
+    debug_assert!(item.path.starts_with(run_id));
     Ok(super::Artifact {
         role: item.role.clone(),
         path: item.path.clone(),
-        digest_ref: super::super::super::digest(&bytes),
+        digest_ref,
     })
 }

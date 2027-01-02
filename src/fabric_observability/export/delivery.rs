@@ -63,14 +63,8 @@ pub fn execute_snapshot(
     format: Format,
     sink: &mut dyn ObservationSink,
 ) -> crate::failures::Result<Emission> {
-    let AdapterDelivery {
-        profile,
-        adapter,
-        request,
-        ..
-    } = delivery;
-    require_class(adapter.class, format)?;
-    let canonical = observation_snapshot(profile, snapshot, request.submitted_tick)?;
+    require_class(delivery.adapter.class, format)?;
+    let canonical = observation_snapshot(delivery.profile, snapshot, delivery.request.submitted_tick)?;
     let (media_type, payload) = render_snapshot(format, &canonical)?;
     let rendered = RenderedPayload {
         media_type,
@@ -85,14 +79,8 @@ pub fn execute_event(
     event: &ObservationEvent,
     sink: &mut dyn ObservationSink,
 ) -> crate::failures::Result<Emission> {
-    let AdapterDelivery {
-        profile,
-        adapter,
-        request,
-        ..
-    } = delivery;
     if !matches!(
-        adapter.class,
+        delivery.adapter.class,
         ObservationAdapterClass::Tracing
             | ObservationAdapterClass::OpenTelemetry
             | ObservationAdapterClass::DeterministicSimulation
@@ -101,8 +89,10 @@ pub fn execute_event(
             "event export requires tracing, OpenTelemetry, or deterministic simulation adapter",
         ));
     }
-    let canonical = observation_event(profile, event, request.submitted_tick)?;
-    let (media_type, payload) = render_event(adapter.class, &canonical)?;
+    let canonical = observation_event(delivery.profile, event, delivery.request.submitted_tick)?;
+    let (media_type, payload) = render_event(delivery.adapter.class, &canonical)?;
+    debug_assert!(!canonical.artifact_ref.is_empty());
+    debug_assert!(!media_type.is_empty());
     let rendered = RenderedPayload {
         media_type,
         payload,
@@ -129,6 +119,8 @@ fn execute_rendered(
         payload_ref,
     } = rendered;
     validate_request_binding(request, &payload_ref, payload.len())?;
+    debug_assert!(!payload_ref.is_empty());
+    debug_assert!(!media_type.is_empty());
     let preflight_runtime = AdapterRuntimeObservation {
         available: state.available,
         queued_bytes: state.queued_bytes,
@@ -198,6 +190,8 @@ fn render_event(
     .map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("OpenTelemetry event rendering failed: {error}"))
     })?;
+    debug_assert_ne!(class, ObservationAdapterClass::Tracing);
+    debug_assert!(!payload.is_empty());
     Ok((OTLP_EVENT_MEDIA_TYPE, payload))
 }
 
@@ -230,6 +224,8 @@ pub fn render_prometheus_snapshot(snapshot: &ObservationSnapshot) -> crate::fail
             crate::failures::Failure::invalid_harness(format!("Prometheus metric rendering failed: {error}"))
         })?;
     }
+    debug_assert!(snapshot.series.is_empty() || !output.is_empty());
+    debug_assert!(output.is_empty() || output.ends_with('\n'));
     Ok(output.into_bytes())
 }
 
@@ -264,6 +260,8 @@ pub fn render_opentelemetry_snapshot(snapshot: &ObservationSnapshot) -> crate::f
     if !payload.is_empty() {
         payload.push(b'\n');
     }
+    debug_assert_eq!(lines.len(), snapshot.series.len());
+    debug_assert!(payload.is_empty() || payload.ends_with(b"\n"));
     Ok(payload)
 }
 

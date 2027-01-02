@@ -45,5 +45,7 @@ pub(super) fn seal_and_verify(
         ("receipt_ref".to_string(), transcript_ref.clone()),
     ];
     molten_wasm_policy_core::witrpc::transcript::validate_telemetry_attributes(&telemetry, &transcript_ref)?;
+    debug_assert!(!transcript_ref.is_empty());
+    debug_assert_eq!(record.sequence, sequence);
     Ok(super::RecordedRpcTranscript { record, transcript_ref })
 }

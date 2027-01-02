@@ -28,6 +28,8 @@ pub fn apply_with_upgrade_plan(
     }
     let applied = apply(root, input)?;
     let plan = upgrade_plan_from_apply(&applied, upgrade)?;
+    debug_assert!(!applied.installed.is_empty());
+    debug_assert!(plan.is_record());
     Ok((applied, plan))
 }
 
@@ -43,6 +45,8 @@ fn upgrade_plan_from_apply(rewrite: &RewriteApply, input: &RewriteUpgradePlanInp
     } = *input;
     let apply_receipt_ref = canonical_hash(&rewrite.receipt_value)?;
     let preview_receipt_ref = canonical_hash(&rewrite.preview.receipt_value)?;
+    debug_assert!(!apply_receipt_ref.is_empty());
+    debug_assert!(!preview_receipt_ref.is_empty());
     let tasks = rewrite_upgrade_tasks(rewrite, ReceiptRefs {
         preview_receipt_ref: &preview_receipt_ref,
         apply_receipt_ref: &apply_receipt_ref,
@@ -123,6 +127,8 @@ fn rewrite_upgrade_tasks(
             "rewrite upgrade tasks",
         )?;
     }
+    debug_assert!(tasks.len() <= MAX_REWRITE_ITEMS);
+    debug_assert!(tasks.len() >= rewrite.installed.len());
     Ok(tasks)
 }
 

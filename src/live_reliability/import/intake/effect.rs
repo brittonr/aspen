@@ -53,6 +53,8 @@ pub(super) fn observe(
     bind_sides(input, &record, fault)?;
     let mut fault = stages(input.events, &selected, super::digest(bytes))?;
     fault.effect_record = Some(String::from_utf8(bytes.clone()).map_err(|_| super::Issue::EffectRecord)?);
+    debug_assert_eq!(fault.mechanism, selected.mechanism);
+    debug_assert!(fault.effect_record.is_some());
     Ok(Some(fault))
 }
 
@@ -96,6 +98,8 @@ fn select<'a>(
     if fault.class != class {
         return Err(super::Issue::FaultPolicy);
     }
+    debug_assert!(!mechanism.is_empty());
+    debug_assert_eq!(fault.class, class);
     Ok(Selected {
         mechanism,
         class,
@@ -113,7 +117,7 @@ fn bind_sides(input: &Input<'_>, record: &super::rail::Effect, fault: &super::ra
             .collect::<Option<_>>()
             .ok_or(super::Issue::EffectSides)
     };
-    match &input.policy.fault {
+    let result = match &input.policy.fault {
         crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, .. }
         | crate::live_reliability::fault::Mechanism::DiskLoss { endpoint, .. }
         | crate::live_reliability::fault::Mechanism::VmReboot { endpoint, .. }
@@ -127,7 +131,11 @@ fn bind_sides(input: &Input<'_>, record: &super::rail::Effect, fault: &super::ra
             bind_partition(input.targets, record, fault, (nodes(left)?, nodes(right)?))
         }
         crate::live_reliability::fault::Mechanism::NoFault => Err(super::Issue::FaultPolicy),
-    }
+    };
+    result?;
+    debug_assert!(!record.nodes.is_empty());
+    debug_assert_eq!(record.fault_id, fault.fault_id);
+    Ok(())
 }
 
 /// Process-level faults have no sides and one record entry per stopped node, exactly `stopped`,
@@ -182,6 +190,8 @@ fn bind_partition(
     if covered.len() != record.nodes.len() || covered != all || !record.nodes.iter().all(is_bound) {
         return Err(super::Issue::EffectSides);
     }
+    debug_assert_eq!(covered, all);
+    debug_assert_eq!(record.sides, fault.partition);
     Ok(())
 }
 
@@ -214,6 +224,9 @@ fn stages(
     };
     let observed = position("fault", "observed", None)?;
     let healed = position("lifecycle", "heal", Some(observed))?;
+    let recovered = position("lifecycle", "recovery", Some(healed))?;
+    debug_assert!(healed > observed);
+    debug_assert!(recovered > healed);
     Ok(crate::live_reliability::evidence::FaultObservation {
         id: id.to_owned(),
         mechanism: selected.mechanism.to_owned(),
@@ -221,7 +234,7 @@ fn stages(
         applied: position("fault", "applied", None)?,
         observed,
         healed,
-        recovered: position("lifecycle", "recovery", Some(healed))?,
+        recovered,
         effect_ref,
         effect_record: None,
     })
@@ -250,5 +263,8 @@ pub fn is_disk_loss_record(record: &[u8], fault_id: &str) -> bool {
         targets: targets.collect(),
     };
     let is_kind = effect.class == "disk_loss" && effect.mechanism == "disk-loss" && effect.fault_id == fault_id;
-    effect.schema == "onixos.live-fault-effect.v1" && is_kind && effect.is_observed_and_healed(&targets)
+    let is_valid = effect.schema == "onixos.live-fault-effect.v1" && is_kind && effect.is_observed_and_healed(&targets);
+    debug_assert_eq!(targets.targets.len(), effect.nodes.len());
+    debug_assert!(!is_valid || effect.class == "disk_loss");
+    is_valid
 }

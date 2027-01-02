@@ -59,6 +59,8 @@ pub fn run(
         &super::setup::transport::evidence(&sent),
     )?;
     runtime.block_on(listener.drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest))?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!session.is_empty());
     Ok(())
 }
 /// Provider-owned production material shared by the inventory announcement and the fetch response.
@@ -99,6 +101,8 @@ fn announce(role: &Role<'_>, head: &str, length_bytes: usize) -> crate::failures
         super::setup::transport::LIMIT,
         super::setup::transport::TIMEOUT,
     ))?;
+    debug_assert!(inventory.is_record());
+    debug_assert_eq!(signed.purpose, molten_core::federation::RecordPurpose::Inventory);
     Ok(())
 }
 fn fetch(
@@ -109,6 +113,8 @@ fn fetch(
     available: &std::collections::BTreeMap<String, String>,
 ) -> crate::failures::Result<crate::mesh::transfer::provider::PreparedResponse> {
     let content = super::setup::profiles::content()?;
+    debug_assert!(!session.is_empty());
+    debug_assert!(!available.is_empty());
     role.runtime.block_on(crate::mesh::transfer::provider::prepare_fetch(
         listener,
         role.adapter,

@@ -59,6 +59,8 @@ pub fn compare(
         now,
         live: outcome.session.clone(),
     })?;
+    debug_assert_eq!(generation, manifest.generation());
+    debug_assert!(proof.is_record());
     super::setup::dagports::persist(durable, "terminal-parity.preserves", &proof).map(|_| ())
 }
 struct SessionHead<'a> {
@@ -105,6 +107,8 @@ fn admission(
         retention_ref: reference(&references, "retention")?,
         import_ref: reference(&references, "import")?,
     };
+    debug_assert_eq!(references.len(), 7);
+    debug_assert!(observed_tick.is_some());
     Ok((prerequisites, observed_tick.ok_or_else(|| invalid("actual gate observation tick is absent"))?))
 }
 fn reference(references: &std::collections::BTreeMap<String, String>, gate: &str) -> crate::failures::Result<String> {

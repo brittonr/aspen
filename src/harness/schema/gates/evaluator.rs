@@ -23,6 +23,8 @@ pub(in super::super) fn nickel_policy_source(
         source.push_str("    },\n");
     }
     source.push_str("  ],\n}");
+    debug_assert!(!policy_ref.is_empty());
+    debug_assert!(source.ends_with('}'));
     Ok(source)
 }
 

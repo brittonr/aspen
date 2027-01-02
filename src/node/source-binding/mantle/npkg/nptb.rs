@@ -17,6 +17,39 @@ pub(super) fn validate_nptb_and_nld1_entries(
     if *blake3::hash(nptb_slice).as_bytes() != ext.proof_table_blake3 {
         return Err(super::invalid("npkg v3 proof_table_blake3 digest mismatch"));
     }
+    let dir_end = parse_nptb_dir_end(nptb_slice, ext)?;
+    let entry_count_usize =
+        usize::try_from(ext.proof_entry_count).map_err(|_| super::invalid("proof_entry_count cast overflow"))?;
+    let bounds = ProofTableBounds {
+        dir_end,
+        proof_table_len: ext.proof_table_len,
+    };
+    let mut nld1_ranges = Vec::with_capacity(entry_count_usize);
+    for idx in 0..entry_count_usize {
+        let entry_offset_bytes = super::super::types::NPTB_HEADER_SIZE
+            .checked_add(
+                idx.checked_mul(super::super::types::NPTB_ENTRY_SIZE)
+                    .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?,
+            )
+            .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?;
+        let entry_end = entry_offset_bytes
+            .checked_add(super::super::types::NPTB_ENTRY_SIZE)
+            .ok_or_else(|| super::invalid("npkg v3 NPTB entry end overflow"))?;
+        let entry = nptb_slice
+            .get(entry_offset_bytes..entry_end)
+            .ok_or_else(|| super::invalid("npkg v3 NPTB entry out of bounds"))?;
+        nld1_ranges.push(validate_single_nld1_entry(nptb_slice, entry, bounds)?);
+    }
+    nld1_ranges.sort_unstable_by_key(|&(start, _)| start);
+    if nld1_ranges.windows(2).any(|pair| pair[0].1 > pair[1].0) {
+        return Err(super::invalid("npkg v3 contains overlapping NLD1 proof blobs"));
+    }
+    debug_assert_eq!(nld1_ranges.len(), entry_count_usize);
+    debug_assert!(nld1_ranges.windows(2).all(|pair| pair[0].1 <= pair[1].0));
+    Ok(entry_count_usize)
+}
+
+fn parse_nptb_dir_end(nptb_slice: &[u8], ext: &super::super::types::NpkgV3ExtHeader) -> crate::failures::Result<u64> {
     if nptb_slice.get(0..8) != Some(super::super::types::NPTB_V1_MAGIC.as_slice()) {
         return Err(super::invalid("npkg v3 NPTB proof table missing NPTB\\x01\\x00\\x00\\x00 magic"));
     }
@@ -45,34 +78,9 @@ pub(super) fn validate_nptb_and_nld1_entries(
             ext.proof_table_len
         )));
     }
-
-    let entry_count_usize =
-        usize::try_from(ext.proof_entry_count).map_err(|_| super::invalid("proof_entry_count cast overflow"))?;
-    let bounds = ProofTableBounds {
-        dir_end,
-        proof_table_len: ext.proof_table_len,
-    };
-    let mut nld1_ranges = Vec::with_capacity(entry_count_usize);
-    for idx in 0..entry_count_usize {
-        let entry_offset_bytes = super::super::types::NPTB_HEADER_SIZE
-            .checked_add(
-                idx.checked_mul(super::super::types::NPTB_ENTRY_SIZE)
-                    .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?,
-            )
-            .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?;
-        let entry_end = entry_offset_bytes
-            .checked_add(super::super::types::NPTB_ENTRY_SIZE)
-            .ok_or_else(|| super::invalid("npkg v3 NPTB entry end overflow"))?;
-        let entry = nptb_slice
-            .get(entry_offset_bytes..entry_end)
-            .ok_or_else(|| super::invalid("npkg v3 NPTB entry out of bounds"))?;
-        nld1_ranges.push(validate_single_nld1_entry(nptb_slice, entry, bounds)?);
-    }
-    nld1_ranges.sort_unstable_by_key(|&(start, _)| start);
-    if nld1_ranges.windows(2).any(|pair| pair[0].1 > pair[1].0) {
-        return Err(super::invalid("npkg v3 contains overlapping NLD1 proof blobs"));
-    }
-    Ok(entry_count_usize)
+    debug_assert_eq!(nptb_entry_count, ext.proof_entry_count);
+    debug_assert!(dir_end <= ext.proof_table_len);
+    Ok(dir_end)
 }
 
 #[derive(Clone, Copy)]
@@ -123,6 +131,8 @@ fn validate_single_nld1_entry(
         .get(start_usize..end_usize)
         .ok_or_else(|| super::invalid("npkg v3 NLD1 proof blob out of bounds"))?;
     validate_nld1_blob(nld1_slice, &expected_proof_blake3)?;
+    debug_assert!(nld1_off >= bounds.dir_end);
+    debug_assert!(nld1_end <= bounds.proof_table_len);
     Ok((nld1_off, nld1_end))
 }
 
@@ -169,5 +179,7 @@ fn validate_nld1_blob(nld1_slice: &[u8], expected_proof_blake3: &[u8; 32]) -> cr
     if *blake3::hash(nld1_slice).as_bytes() != *expected_proof_blake3 {
         return Err(super::invalid("npkg v3 NLD1 proof_blake3 digest mismatch"));
     }
+    debug_assert_eq!(nld1_version, super::super::types::NLD1_VERSION_V1);
+    debug_assert!(delta_decl_count > 0);
     Ok(())
 }

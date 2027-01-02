@@ -10,7 +10,7 @@ fn reference(label: &str) -> String {
 
 pub(super) fn time_profile() -> crate::fabric_time::AdmittedTimeProfile {
     use crate::fabric_time::*;
-    AdmittedTimeProfile {
+    let profile = AdmittedTimeProfile {
         profile_id: "actor-delivery-tests".to_string(),
         profile_ref: reference("actor-time-profile"),
         kind: TimeProfileKind::DeterministicSimulation,
@@ -31,7 +31,10 @@ pub(super) fn time_profile() -> crate::fabric_time::AdmittedTimeProfile {
         },
         evidence_mode: TimeEvidenceMode::SelectedSemanticBoundaries,
         non_claims: REQUIRED_TIME_NON_CLAIMS.to_vec(),
-    }
+    };
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(!profile.supported_domains.is_empty());
+    profile
 }
 
 fn policy() -> DispatchRule {
@@ -97,6 +100,8 @@ fn mailbox_state(manifest: &DispatchManifest) -> DispatchLedger {
         acknowledged_at_tick: 1,
         total_attempts: 1,
     });
+    debug_assert_eq!(state.ready.len(), 1);
+    debug_assert_eq!(state.completed.len(), 1);
     state
 }
 

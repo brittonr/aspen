@@ -28,6 +28,7 @@ pub(super) fn verify_recording(state_str: &str) -> super::TestResult {
     ];
     let rec_1_json = super::run_molten_json(&rec_1_args, "replay-record 1")?;
     assert_eq!(rec_1_json["record"]["replay_id"], serde_json::json!("mantle-ci-fail-001"));
+    debug_assert_ne!(bundle_1, bundle_2);
     let _ = super::run_molten_json(&rec_1_args, "idempotent replay-record")?;
 
     let mut conflict_args = rec_1_args;

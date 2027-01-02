@@ -44,6 +44,8 @@ pub fn verify_control_live_workflow_bundle(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleVerify {
         bundle_ref,
         ticket_ref,
@@ -107,6 +109,8 @@ pub fn gate_control_live_workflow_bundle(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate {
         bundle_ref: verified.bundle_ref,
         verify_receipt_ref,
@@ -146,6 +150,8 @@ pub(in super::super) fn validate_live_workflow_bundle_verify_input(
     if let Some(scope) = input.expected_resource_scope {
         super::super::store::storage::validate_node_id(scope)?;
     }
+    debug_assert!(input.expected_node.is_none_or(|n| !n.is_empty()));
+    debug_assert!(input.expected_topic.is_none_or(|t| !t.is_empty()));
     Ok(())
 }
 

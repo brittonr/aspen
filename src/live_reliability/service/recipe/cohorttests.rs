@@ -4,6 +4,8 @@ const NAMES: [&str; 3] = [MEMBER_NAMES[0], MEMBER_NAMES[1], MEMBER_NAMES[2]];
 
 fn workload(endpoints: Vec<String>) -> crate::live_reliability::profile::Register {
     let reference = |label: &str| super::identity(&serde_json::json!({ "cohort-test": label })).unwrap();
+    debug_assert!(!endpoints.is_empty());
+    debug_assert_eq!(MEMBER_NAMES.len(), 5);
     crate::live_reliability::profile::Register {
         schema: "molten.live-register-profile.v1".into(),
         group: "live-register-group".into(),

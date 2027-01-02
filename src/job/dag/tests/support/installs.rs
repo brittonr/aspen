@@ -61,6 +61,7 @@ pub(crate) fn install_job_execute_authority_context(registry: &FilePath, job_ref
     })
     .expect("install authority context");
     assert_eq!(install.decision, "pass");
+    debug_assert!(!context_ref.is_empty());
     context_ref
 }
 

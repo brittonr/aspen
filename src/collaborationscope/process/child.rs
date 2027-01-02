@@ -8,6 +8,8 @@ pub(super) struct ParticipantSpec<'a> {
 
 pub(super) async fn run(root: &std::path::Path, spec: ParticipantSpec<'_>) -> crate::failures::Result<()> {
     let ParticipantSpec { node_id, phase } = spec;
+    debug_assert!(!node_id.is_empty());
+    debug_assert!(matches!(phase, "fresh" | "recover"));
     let storage = root.join(node_id);
     let mut node = start_node(root, spec, &storage).await?;
     let listener = node.listener.take().ok_or_else(|| invalid("participant listener missing"))?;
@@ -107,6 +109,8 @@ async fn start_node(
         })
         .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
     let manifest_ref = crate::collaboration_scope::fixtures::reference("collaboration-process-manifest");
+    debug_assert_eq!(endpoints.len(), NODES.len());
+    debug_assert!(!manifest_ref.is_empty());
     let group = crate::fabric_consistency::raft::tests::active_group_for(
         crate::fabric_consistency::raft::tests::GroupBindingSpec {
             extension_id: crate::collaboration_scope::EXTENSION_ID,
@@ -172,6 +176,8 @@ async fn recover(
     if step > 0 && step.is_multiple_of(10) && matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_)) {
         election(node).await?;
     }
+    debug_assert!(!node_id.is_empty());
+    debug_assert!(node_id == "node-b" || !has_campaigned);
     Ok(has_campaigned)
 }
 fn completed(node: &live_cluster::Node, root: &std::path::Path, phase: &str, progress: &flow::Progress) -> bool {
@@ -200,6 +206,8 @@ async fn checkpoint(
         .ok_or_else(|| invalid("collaboration application missing"))?;
     let state = crate::collaboration_scope::state_value(application.state());
     let state_ref = application.state_ref().as_str().to_string();
+    debug_assert!(!node_id.is_empty());
+    debug_assert!(!state_ref.is_empty());
     if phase == "fresh"
         && node.service.state().snapshot.as_ref().map(|snapshot| snapshot.last_included_index)
             != Some(FRESH_REMOVAL_INDEX)

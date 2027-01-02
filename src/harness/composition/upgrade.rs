@@ -68,6 +68,8 @@ pub(super) fn run(variant: ScenarioVariant) -> Result<ScenarioFacts, crate::fail
     facts.durable_work_readmitted = admit_work_delivery(&after, &durable, Some(&claim)).is_ok();
     facts.durable_work_lost = !facts.durable_work_readmitted;
     facts.sibling_progressed = admit_work_delivery(&sibling, &sibling_work, None).is_ok();
+    debug_assert!(after.generation > before.generation);
+    debug_assert!(!checkpoint_ref.is_empty());
     Ok(facts)
 }
 

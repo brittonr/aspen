@@ -84,5 +84,7 @@ pub(super) fn start_attempt<
             purpose,
         });
     }
+    debug_assert!(acknowledged <= 1);
+    debug_assert!(!queued.request_ref.is_empty());
     super::settle::decide_attempt(node, &queued.request_ref);
 }

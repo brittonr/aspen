@@ -192,6 +192,8 @@ pub fn import(expected: &Expected, evidence: &Observed) -> Result<ExternalReceip
             .map_err(|_| Issue::Bounds)?,
     ]);
     let receipt_ref = crate::codec::canonical_hash(&value).map_err(|_| Issue::Bounds)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(evidence.non_claims, required);
     Ok(ExternalReceipt {
         receipt_ref,
         value,

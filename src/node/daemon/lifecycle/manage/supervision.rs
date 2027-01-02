@@ -18,6 +18,8 @@ pub fn control_supervisor_policy_value(
     )?;
     super::super::records::guards::validate_ingress_refs(input.policy_refs, "node control supervisor policy ref")?;
     super::super::records::guards::validate_ingress_refs(input.evidence_refs, "node control supervisor evidence ref")?;
+    debug_assert!(input.restart_window_ticks > 0);
+    debug_assert!(input.heartbeat_expiry_ticks > 0);
     Ok(crate::codec::record("node-control-supervisor-policy-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SUPERVISOR_POLICY_SCHEMA),
         crate::codec::record("max-restarts", vec![crate::codec::string(input.max_restarts.to_string())]),
@@ -92,6 +94,8 @@ pub fn parse_control_supervisor_policy(
         "heartbeat timeout ticks",
     )?;
     super::super::records::guards::validate_supervisor_policy_bounds(shutdown_drain_ticks, "shutdown drain ticks")?;
+    debug_assert_eq!(fields.fields_iter().count(), 9);
+    debug_assert!(restart_window_ticks > 0);
     Ok(super::super::vocabulary::outcomes::ControlSupervisorPolicy {
         policy_ref: crate::codec::canonical_hash(value)?,
         max_restarts,
@@ -163,12 +167,14 @@ pub(in super::super) fn count_prior_supervised_service_runs(
 ) -> crate::failures::Result<u64> {
     let service = root.control_service()?;
     let mut count = 0_u64;
+    let mut checked = 0_u64;
     for entry in service.list_entries()? {
         if entry.kind != crate::node_state::EntryKind::RegularFile
             || !entry.name.ends_with(".service-run-receipt.preserves")
         {
             continue;
         }
+        checked = checked.saturating_add(1);
         let bytes = service.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
         let value = super::super::store::storage::decode_preserves(
             &format_args!("{}/{}", super::super::vocabulary::settings::CONTROL_SERVICE_DIR, entry.name),
@@ -180,5 +186,7 @@ pub(in super::super) fn count_prior_supervised_service_runs(
             })?;
         }
     }
+    debug_assert!(!supervisor_policy_ref.is_empty());
+    debug_assert!(count <= checked);
     Ok(count)
 }

@@ -94,6 +94,8 @@ pub fn admit_manifest(
     let value =
         encode_descriptor_value(&manifest, &tier.admission_ref, &required_port_bindings, &optional_port_bindings);
     let manifest_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert_eq!(required_port_bindings.len(), manifest.required_port_requirements.len());
+    debug_assert!(!manifest_ref.is_empty());
     Ok(AdmittedManifest {
         manifest,
         manifest_ref,
@@ -221,6 +223,8 @@ pub(crate) fn lifecycle_receipt(input: LifecycleReceiptInput<'_>) -> crate::fail
         ]),
     ]);
     let receipt_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!manifest_ref.is_empty());
     Ok(LifecycleReceipt {
         receipt_ref,
         previous: previous.clone(),

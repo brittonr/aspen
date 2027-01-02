@@ -103,6 +103,8 @@ fn reconcile_seed() -> ReconcileSeed {
         &policy_refs,
     )
     .expect("authority refs");
+    debug_assert!(!peer_bootstrap_refs.is_empty());
+    debug_assert!(!authority_refs.is_empty());
     ReconcileSeed {
         root,
         policy_refs,
@@ -169,6 +171,7 @@ fn deliver_reconcile_envelope(
         "{}",
         crate::codec::to_text(&delivered.ingress_receipt_value).expect("ingress receipt text")
     );
+    debug_assert!(!envelope.envelope_ref.is_empty());
     (envelope, delivered)
 }
 
@@ -197,6 +200,7 @@ fn dispatched_reconcile(
     .expect("control receipt");
     let control = crate::kernel::parse_control_receipt(&control_value).expect("parse control");
     assert_eq!(control.decision, "pass");
+    debug_assert!(!control.receipt_ref.is_empty());
     (queue_value, control_value, control.receipt_ref)
 }
 

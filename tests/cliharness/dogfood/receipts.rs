@@ -30,6 +30,8 @@ pub(super) fn repository_spec_paths() -> CliResult<Vec<String>> {
     }
     let mut paths: Vec<String> = raw_paths.into_iter().map(|path| path.display().to_string()).collect();
     paths.sort();
+    debug_assert!(paths.len() <= 100_000);
+    debug_assert!(paths.iter().all(|path| path.ends_with("spec.md")));
     Ok(paths)
 }
 
@@ -80,6 +82,8 @@ pub(super) fn write_release_receipts(dir: &std::path::Path) -> CliResult<Release
     })?;
     let cairn_validation = inputs.join("cairn-validation.preserves");
     std::fs::write(&cairn_validation, molten::codec::to_text(&binding)?)?;
+    debug_assert!(octet_gate.is_file());
+    debug_assert!(cairn_validation.is_file());
     Ok(ReleaseReceipts {
         octet_gate,
         octet_object_corpus,

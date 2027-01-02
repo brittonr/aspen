@@ -29,6 +29,8 @@ struct Output {
 
 impl Output {
     fn compress(&self, root: bool) -> [u32; 16] {
+        debug_assert!(self.length_bytes <= 64);
+        debug_assert_eq!(self.flags & 8, 0);
         let [mut s0, mut s1, mut s2, mut s3, mut s4, mut s5, mut s6, mut s7] = self.cv;
         let [mut s8, mut s9, mut s10, mut s11, ..] = IV;
         let counter = self.counter.to_le_bytes();
@@ -101,6 +103,7 @@ fn chunk_block(bytes: &[u8], start: usize) -> ([u32; 16], u32) {
 }
 
 fn chunk(bytes: &[u8], counter: u64) -> Output {
+    debug_assert!(bytes.len() <= 1024);
     let mut cv = IV;
     let blocks = bytes.len().max(1).div_ceil(64);
     let last = blocks.saturating_sub(1);
@@ -116,6 +119,7 @@ fn chunk(bytes: &[u8], counter: u64) -> Output {
         cv = output.chaining();
     }
     let (block, length_bytes) = chunk_block(bytes, last * 64);
+    debug_assert!(length_bytes <= 64);
     Output {
         cv,
         block,
@@ -158,6 +162,7 @@ pub fn reference(bytes: &[u8]) -> [u8; 71] {
         stack_depth -= 1;
         output = parent(stack[stack_depth], output.chaining());
     }
+    debug_assert_eq!(stack_depth, 0);
     let words = output.compress(true);
     let mut text = [0; 71];
     text[..7].copy_from_slice(b"blake3:");
@@ -168,5 +173,6 @@ pub fn reference(bytes: &[u8]) -> [u8; 71] {
             text[index + 1] = b"0123456789abcdef"[usize::from(byte & 15)];
         }
     }
+    debug_assert!(text.starts_with(b"blake3:"));
     text
 }

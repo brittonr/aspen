@@ -72,6 +72,8 @@ where
             "live Raft concrete adapter identity does not match the runtime port cohort",
         ));
     }
+    debug_assert_eq!(identity.protocol_ref, transport.protocol_ref());
+    debug_assert_eq!(identity.service_id, control.service_id());
     Ok(())
 }
 

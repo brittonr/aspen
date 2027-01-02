@@ -43,6 +43,8 @@ pub(super) fn finish_run(
     .map_err(super::super::bridge::convert::denied)?;
     let receipt_value = super::super::bridge::convert::shell(receipt)?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(status_refs.len(), progress.status_values.len());
     if let Some(ledger_root) = input.ledger_root {
         import_artifacts(ledger_root, &progress.status_values, &receipt_value)?;
     }

@@ -140,6 +140,8 @@ pub(super) fn plan_run(input: &ExecutionInput) -> crate::failures::Result<Planne
     for (relative_path, kind, value) in specs {
         push_artifact(&mut artifacts, ArtifactDescriptor { relative_path, kind }, value)?;
     }
+    debug_assert_eq!(artifacts.len(), 3);
+    debug_assert_eq!(node_ids.len(), plan.nodes.len());
     Ok(PlannedRun {
         plan,
         node_ids,
@@ -210,6 +212,8 @@ pub(super) fn run_lifecycle_phases(
     } else {
         true
     };
+    debug_assert!(is_init_passed || !is_start_passed);
+    debug_assert!(is_start_passed || !is_workflow_passed);
     Ok(LifecyclePhases {
         child_executions,
         diagnostics,

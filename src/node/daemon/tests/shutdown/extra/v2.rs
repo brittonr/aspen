@@ -81,6 +81,7 @@ struct SeededV2Intents {
 }
 
 fn seed_v2_reconcile_intents(cap_root: &crate::node_state::DirectoryRoot, startup_ref: &str) -> SeededV2Intents {
+    debug_assert!(!startup_ref.is_empty());
     let meta_payload = super::super::super::store::storage::local_ref("wal-meta", crate::codec::FieldLabel("v1"))
         .expect("meta payload");
     let raft_payload = super::super::super::store::storage::local_ref("wal-raft", crate::codec::FieldLabel("term-4"))
@@ -119,6 +120,7 @@ fn seed_v2_reconcile_intents(cap_root: &crate::node_state::DirectoryRoot, startu
         },
     )
     .expect("write pending external intent");
+    debug_assert!(!ext_pending_ref.is_empty());
     SeededV2Intents {
         reconciled_expected: vec![meta_ref, raft_ref, ds_ref],
         ext_payload,
@@ -195,6 +197,7 @@ fn assert_checksum_tamper_quarantined() {
         .expect("good payload");
     let tampered_payload = super::super::super::store::storage::local_ref("wal-meta", crate::codec::FieldLabel("evil"))
         .expect("evil payload");
+    assert_ne!(orig_payload, tampered_payload);
     write_local_intent(
         &cap,
         "intent-checksum",

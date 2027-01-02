@@ -60,6 +60,8 @@ fn gc_apply_refs(
             .apply_ref,
         );
     }
+    assert_eq!(apply_refs.len(), manifest_refs.len().saturating_add(chunk_refs.len()));
+    assert!(apply_refs.iter().all(|reference| !reference.is_empty()));
     apply_refs
 }
 
@@ -92,6 +94,8 @@ fn retention_evidence(root: &std::path::Path, label: &str) -> crate::custody::De
             &mut buckets,
         );
     }
+    assert!(!requester_ref.is_empty());
+    assert_eq!(buckets.policy_refs.len(), buckets.authority_refs.len());
     crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs: buckets.policy_refs,

@@ -65,6 +65,8 @@ pub(in super::super) fn receipt_diagnostics(
         push_if(&mut diagnostics, receipt.caveats.is_empty(), "vm-fault-missing-caveats")?;
         validate_fault_expected_outcome(receipt, descriptors, &mut diagnostics)?;
     }
+    debug_assert!(descriptor_ref_set.len() <= descriptors.refs.len());
+    debug_assert_eq!(descriptors.values.len(), descriptors.refs.len());
     Ok(diagnostics)
 }
 
@@ -91,5 +93,7 @@ pub(in super::super) fn validate_fault_expected_outcome(
         descriptor.fault_kind == "log-only-pass" && receipt.decision == "pass",
         "vm-fault-log-only-pass",
     )?;
+    debug_assert!(!receipt.descriptor_ref.is_empty());
+    debug_assert!(!descriptor.expected_outcome.is_empty());
     Ok(())
 }

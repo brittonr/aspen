@@ -143,6 +143,8 @@ pub fn validate_chain(receipts: &[ExecutionRecord]) -> super::super::model::Resu
         }
         previous_ref = Some(receipt.receipt_ref.clone());
     }
+    debug_assert!(previous_ref.is_some());
+    debug_assert!(configuration_ref.is_some());
     Ok(())
 }
 

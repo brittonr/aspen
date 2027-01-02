@@ -114,6 +114,8 @@ fn index_bindings<'a>(
             return Err(crate::failures::Failure::invalid_harness("duplicate durable scan binding item ref"));
         }
     }
+    debug_assert_eq!(index.len(), bindings.len());
+    debug_assert!(index.len() <= plan.max_items);
     Ok(index)
 }
 
@@ -160,6 +162,8 @@ fn observe_node_state_target(
             evidence_refs: Vec::new(),
         },
     };
+    debug_assert!(!binding.item_ref.is_empty());
+    debug_assert!(source.bytes.as_ref().is_none_or(|bytes| bytes.len() as u64 <= max_bytes));
     observation_from_source(plan, target, source)
 }
 

@@ -45,6 +45,8 @@ pub(super) fn sign_and_verify_promotion(
         .output()?;
     assert_success(&verify_signed_promotion, "verify signed release promotion receipt");
     std::fs::write(dir.join("release-promotion-gate-signed-verify.txt"), stdout(&verify_signed_promotion))?;
+    debug_assert!(signed_path.is_file());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(())
 }
 
@@ -87,6 +89,7 @@ pub(super) fn write_promotion_summary(
     }
     let parsed = molten::pilot::parse_release_promotion_summary(&read_preserves(&summary_path)?)?;
     assert_eq!(parsed.decision, expected_decision);
+    debug_assert!(!parsed.summary_ref.is_empty());
     Ok(PromotionRefs {
         promotion_ref: parsed.promotion_ref,
         summary_ref: parsed.summary_ref,
@@ -164,6 +167,8 @@ pub(super) fn archive_denials(dir: &std::path::Path, archive: &ArchiveCase) -> C
     let duplicate = dir.join("release-evidence-duplicate.tar.zst");
     write_release_export_test_archive_with_duplicate(dir, &duplicate, &archive.manifest, &archive.member_refs)?;
     verify_archive_deny(dir, &duplicate, "release-export-verify-duplicate.preserves")?;
+    debug_assert!(missing_manifest.is_file());
+    debug_assert!(duplicate.is_file());
     Ok(())
 }
 
@@ -280,5 +285,6 @@ pub(super) fn revoked_promotion_denial(dir: &std::path::Path, keys: &Keys, bundl
     assert_success(&revoked_promotion, "dogfood release-promote revoked key emits deny receipt");
     let receipt = molten::pilot::parse_release_promotion_gate_receipt(&read_preserves(&receipt_path)?)?;
     assert_eq!(receipt.decision, "deny");
+    debug_assert!(receipt_path.is_file());
     Ok(())
 }

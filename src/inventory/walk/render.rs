@@ -39,6 +39,8 @@ pub(super) fn view_item(
     };
     let value = crate::journal::read_artifact(ledger_root, full_ref)?;
     let summary = super::summaries::ledger_entry(registry_root, full_ref, value.clone(), &input.visibility)?;
+    debug_assert_eq!(summary.artifact_ref, full_ref);
+    debug_assert!(!summary.artifact_kind.is_empty());
     let rendered = if input.redacted {
         redacted(&value, &input.visibility)?
     } else {

@@ -70,6 +70,8 @@ pub fn observe_artifact_surface(
             other => drop(other),
         }
     }
+    debug_assert_eq!(depth, 0);
+    debug_assert!(imports.len() <= MAX_OBSERVED_SURFACE_ENTRIES);
     Ok(super::surface::DeclaredObservation {
         extraction_tool: super::expected_extraction_tool(),
         verifier: super::ADMISSION_VERIFIER.to_string(),
@@ -121,6 +123,8 @@ pub fn record_surface_admission(
         blockers: admission.blockers.clone(),
         labels: Vec::new(),
     })?;
+    debug_assert_eq!(receipt.input.is_admitted, admission.is_admitted);
+    debug_assert!(!receipt.receipt_ref.is_empty());
     Ok(AdmissionRecord {
         observation,
         admission,

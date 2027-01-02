@@ -169,6 +169,8 @@ pub fn convert(campaign: &Campaign, operator: &Operator) -> Result<Conversion, I
         readiness,
         non_claims: crate::live_reliability::evidence::NON_CLAIMS.iter().map(|claim| (*claim).to_owned()).collect(),
     };
+    debug_assert_eq!(expected.endpoints.len(), observed.readiness.len());
+    debug_assert_eq!(expected.identities, observed.identities);
     Ok(Conversion { expected, observed })
 }
 
@@ -198,6 +200,8 @@ fn parse_campaign(campaign: &Campaign) -> Result<Parsed, Issue> {
     }
     let endpoints = served_endpoints(admitted.profile(), &targets)?;
     let cluster_ref = digest(&campaign.targets);
+    debug_assert!(!endpoints.is_empty());
+    debug_assert_eq!(source.run_id, rail.authority.run_scope_id);
     Ok(Parsed {
         rail,
         targets,

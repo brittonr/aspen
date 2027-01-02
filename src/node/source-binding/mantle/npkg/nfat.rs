@@ -18,12 +18,14 @@ pub(super) fn validate_npkg_v3_payload_and_elf_binding(
     }
 
     if payload.get(0..8) == Some(super::super::types::NFAT_V1_MAGIC.as_slice()) {
+        debug_assert_eq!(payload.get(0..8), Some(super::super::types::NFAT_V1_MAGIC.as_slice()));
         return validate_nfat_payload_and_elf_binding(payload, exec_text, symbols, &syms_by_isa);
     }
     if payload.get(0..4) == Some(super::elf::ELF_MAGIC.as_slice()) {
         if syms_by_isa.len() != 1 {
             return Err(super::invalid("npkg v3 single-ELF64 payload must have symbols for exactly one ISA"));
         }
+        debug_assert_eq!(syms_by_isa.len(), 1);
         let (&isa, spans) = syms_by_isa
             .iter()
             .next()
@@ -59,6 +61,8 @@ fn parse_nfat_header(payload: &[u8]) -> crate::failures::Result<(usize, usize)> 
     if dir_end > payload.len() {
         return Err(super::invalid("npkg v3 NFAT directory extends past payload"));
     }
+    debug_assert!(count_usize > 0);
+    debug_assert!(dir_end <= payload.len());
     Ok((count_usize, dir_end))
 }
 
@@ -119,6 +123,8 @@ fn validate_nfat_payload_and_elf_binding(
             return Err(super::invalid("npkg v3 symtab ISA missing corresponding NFAT slice"));
         }
     }
+    debug_assert_eq!(seen_isas.len(), count_usize);
+    debug_assert!(cursor <= payload.len());
     Ok(())
 }
 
@@ -149,6 +155,7 @@ fn verify_exec_text_matches_pf_x(
         concat.extend_from_slice(slice);
     }
     if elf_pf_x_bytes == concat.as_slice() {
+        debug_assert_eq!(concat.len(), total_sym_bytes);
         return Ok(());
     }
 
@@ -170,6 +177,7 @@ fn verify_exec_text_matches_pf_x(
         && exec_text.get(first_start..end) == Some(elf_pf_x_bytes)
         && super::symbols::verify_npkg_exec_gap_padding(&exec_text[last_end..end], last_end, isa).is_ok()
     {
+        debug_assert!(end <= exec_text.len());
         return Ok(());
     }
 

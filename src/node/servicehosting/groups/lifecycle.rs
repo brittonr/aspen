@@ -25,6 +25,8 @@ pub(super) fn upgrade<A: super::super::AuthorityPort, R: super::super::RuntimePo
     ];
     super::fence(&mut next, member);
     let group = next.groups.get_mut(&group_id).ok_or_else(|| super::super::invalid("unknown upgrade group"))?;
+    debug_assert_eq!(pending.len(), 3);
+    debug_assert!(!receipt.is_empty());
     group.pending = pending;
     group.last_tick = logical_tick;
     group.admission_ref = receipt;
@@ -171,6 +173,8 @@ fn require_postcondition(
             "native lifecycle intent remains uncertain; callback is not repeated",
         ));
     }
+    debug_assert!(is_completed);
+    debug_assert_eq!(observed.instance_id, before.instance_id);
     Ok(())
 }
 

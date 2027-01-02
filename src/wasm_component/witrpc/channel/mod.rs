@@ -66,6 +66,8 @@ impl LocalRpcServer {
             generation,
         };
         let provenance = channel.provenance();
+        debug_assert!(!channel.channel_ref.is_empty());
+        debug_assert_eq!(channel.generation, generation);
         let server = Self {
             receiver,
             router,
@@ -97,6 +99,8 @@ impl LocalRpcServer {
                 Ok(()) | Err(_) => {}
             }
         }
+        debug_assert!(inflight.is_empty());
+        debug_assert!(self.receiver.is_closed());
     }
 }
 
@@ -135,6 +139,8 @@ impl RpcClient {
             &input.preserves_bytes,
             input.resources.max_request_bytes,
         )?;
+        debug_assert!(!request_identity.preserves_ref.is_empty());
+        debug_assert!(!request_identity.wit_wire_digest_ref.is_empty());
         let frame = super::framing::WireRequestFrame {
             profile_id: input.profile_id,
             codec: input.codec,

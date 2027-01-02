@@ -62,5 +62,7 @@ fn replay(
             return Err(super::codec::invalid("scope and replay stores require machine-loss ordered-value atomicity"));
         }
     }
+    debug_assert_ne!(replay.namespace_id, raft.namespace_id);
+    debug_assert_ne!(replay.namespace_id, scope.namespace_id);
     Ok(())
 }

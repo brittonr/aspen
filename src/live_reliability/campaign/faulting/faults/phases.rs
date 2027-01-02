@@ -11,6 +11,8 @@ pub fn observe(
     states: &mut [super::NodeState],
     bound_ms: u64,
 ) -> bool {
+    debug_assert_eq!(selected.targets.len(), states.len());
+    debug_assert!(!selected.class.is_empty());
     for (host, state) in selected.targets.iter().zip(states.iter_mut()) {
         match selected.class {
             "network_partition" => observe_partition_target(session, host, state),
@@ -49,6 +51,8 @@ pub fn heal(
     states: &mut [super::NodeState],
 ) -> bool {
     let bound_ms = session.config().timing.reboot_return_ms;
+    debug_assert_eq!(selected.targets.len(), states.len());
+    debug_assert!(bound_ms > 0);
     let mut is_healed = true;
     for (host, state) in selected.targets.iter().zip(states.iter_mut()) {
         is_healed &= match selected.class {
@@ -78,6 +82,8 @@ pub fn recover(
     states: &mut [super::NodeState],
     bound_ms: u64,
 ) -> bool {
+    debug_assert_eq!(selected.targets.len(), states.len());
+    debug_assert!(!selected.class.is_empty());
     for (host, state) in selected.targets.iter().zip(states.iter_mut()) {
         if selected.class == "network_partition" {
             state.residual_removed = session.run(host, &super::super::super::actions::Action::Residual).is_success();

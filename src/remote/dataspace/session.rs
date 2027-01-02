@@ -86,6 +86,8 @@ impl RemoteSessionRegistry {
             bootstrap_references: bootstrap_references.to_vec(),
         };
         self.sessions.insert(session.session_ref.clone(), session.clone());
+        debug_assert!(self.sessions.contains_key(&session.session_ref));
+        debug_assert_eq!(session.state, RemoteSessionState::Open);
         Ok(session)
     }
 
@@ -229,6 +231,8 @@ pub fn admit_and_apply_delivered_envelope_for_session(
             })
         })
         .transpose()?;
+    debug_assert!(!turn_journal_context_ref_value.is_empty());
+    debug_assert_eq!(delivery.envelope.operation == Operation::Assert, applied_assertion_value.is_some());
     Ok(SessionAdmission::Applied(SessionApplied {
         session_ref: session_ref.to_owned(),
         owner,
@@ -262,35 +266,4 @@ fn declared_owner_diagnostics(sessions: &RemoteSessionRegistry, session_ref: &st
         }
         Some(_) => None,
     }
-}
-
-struct AppliedAssertionInput<'a> {
-    owner: &'a str,
-    session_ref: &'a str,
-    session_state: RemoteSessionState,
-    envelope: &'a Envelope,
-    payload: &'a IoValue,
-}
-
-fn applied_assertion_value(input: AppliedAssertionInput<'_>) -> Result<IoValue> {
-    let value = crate::engine::runtime_value(input.payload)?;
-    let assertion = crate::engine::RuntimeAssertion {
-        actor: input.owner.to_owned(),
-        value,
-        facet: None,
-    };
-    Ok(record("remote-dataspace-applied-assertion-v1", vec![
-        string(crate::codec::REMOTE_DATASPACE_APPLIED_ASSERTION_SCHEMA),
-        record("assertion-ref", vec![string(assertion.assertion_ref())]),
-        record("owner", vec![string(input.owner)]),
-        record("session-ref", vec![string(input.session_ref)]),
-        record("session-state", vec![string(input.session_state.as_str())]),
-        record("envelope-ref", vec![string(&input.envelope.envelope_ref)]),
-        record("operation", vec![string(input.envelope.operation.as_str())]),
-        record("payload-ref", vec![string(&canonical_hash(input.payload)?)]),
-        record("checks", vec![sequence(vec![
-            record("check", vec![string("owner-is-receiving-session"), string("pass")]),
-            record("check", vec![string("no-delivery-completeness-claim"), string("pass")]),
-        ])]),
-    ]))
 }

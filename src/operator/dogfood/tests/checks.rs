@@ -76,6 +76,8 @@ pub(super) fn candidate_fixture(label: &str) -> CandidateFixture {
     fixture.write(RelativePath("dylint.toml"), PROMOTER_DYLINT_POLICY);
     fixture.octet = fixture.gate_with_config(&fixture.root);
     fixture.cairn = cairn_binding_bytes(&fixture, &cairn_receipt());
+    debug_assert!(!fixture.octet.is_empty());
+    debug_assert!(!fixture.cairn.is_empty());
     fixture
 }
 

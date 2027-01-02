@@ -39,6 +39,8 @@ fn write_head(input: HeadInput<'_>) -> crate::failures::Result<String> {
         bytes: &manifest_bytes,
         expected_ref: &manifest_blob_ref,
     })?;
+    debug_assert_eq!(manifest_blob_ref, input.manifest.manifest_ref);
+    debug_assert!(!manifest_bytes.is_empty());
     Ok(manifest_blob_ref)
 }
 
@@ -95,6 +97,8 @@ fn write_parts(
             "chunk store Iroh chunk blobs",
         )?;
     }
+    debug_assert_eq!(chunk_blobs.len(), input.manifest.chunks.len());
+    debug_assert!(chunk_blobs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(chunk_blobs)
 }
 
@@ -152,6 +156,8 @@ fn finish_pass(input: FinishInput<'_>) -> crate::failures::Result<crate::blocks:
             ],
         });
     crate::blocks::tree::registry::receipt(input.store_root, &receipt_value)?;
+    debug_assert!(!ticket_ref.is_empty());
+    debug_assert_eq!(chunk_blob_refs.len(), input.chunk_blobs.len());
     Ok(crate::blocks::ChunkIrohPublish {
         ticket,
         manifest_ref: input.manifest.manifest_ref,
@@ -214,6 +220,8 @@ pub fn publish_iroh_blobs_with_roots(
         chunk_refs: &chunk_refs,
         chunk_size_bytes,
     })?;
+    debug_assert_eq!(manifest_blob_ref, manifest.manifest_ref);
+    debug_assert_eq!(chunk_blobs.len(), chunk_refs.len());
 
     finish_pass(FinishInput {
         store_root,

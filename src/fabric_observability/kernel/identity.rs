@@ -14,6 +14,12 @@ pub fn canonical_ebpf_window_ref(window: &EbpfWindow) -> crate::failures::Result
     {
         return Err(crate::failures::Failure::invalid_harness("Linux evidence duplicate source fact denied"));
     }
+    debug_assert!(records.len() <= 65536);
+    debug_assert!(
+        records
+            .windows(2)
+            .all(|pair| (pair[0].stream, pair[0].sequence) < (pair[1].stream, pair[1].sequence))
+    );
     let records = records
         .into_iter()
         .map(|record| {

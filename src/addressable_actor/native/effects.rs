@@ -28,6 +28,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> crate::addressable_actor::ActorEf
         .map_err(|error| super::port_error(error, false))?;
         let host = observed.host(self.configuration);
         self.prepared_incarnation = Some(observed.instance.lifecycle.incarnation.get());
+        debug_assert!(!observed.authority_ref.is_empty());
+        debug_assert!(self.prepared_incarnation.is_some());
         Ok(crate::addressable_actor::EffectAdmissionObservation {
             admission_ref: observed.authority_ref,
             actor_key_ref: host.actor_key_ref,
@@ -86,6 +88,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> crate::addressable_actor::ActorEf
         let outcome = self
             .run(effect, &member, &mut is_attempted)
             .map_err(|error| super::port_error(error, is_attempted))?;
+        debug_assert!(is_attempted);
+        debug_assert!(!outcome.is_empty());
         Ok(crate::addressable_actor::EffectObservation {
             effect_ref: effect.effect_ref.clone(),
             admission_ref: admission.admission_ref.clone(),
@@ -153,7 +157,10 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
                 return Err(super::invalid("counter profile does not admit this wake/effect class"));
             }
         };
-        Ok(crate::system_extension::canonical_instance_record(&observed)?.record_ref)
+        let record_ref = crate::system_extension::canonical_instance_record(&observed)?.record_ref;
+        debug_assert!(*attempted);
+        debug_assert!(!record_ref.is_empty());
+        Ok(record_ref)
     }
 
     fn deliver_message(
@@ -212,6 +219,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
         {
             return Err(super::invalid("native durable state has no exact counter logical completion"));
         }
+        debug_assert!(*attempted);
+        debug_assert!(!proof.commit_ref().is_empty());
         Ok(proof.commit_ref().to_string())
     }
 
@@ -245,6 +254,8 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
             crate::addressable_actor::delivery::Acknowledgement::Committed { receipt_ref, status }
                 if status.commit_confirmed() =>
             {
+                debug_assert!(*attempted);
+                debug_assert!(!receipt_ref.is_empty());
                 Ok(receipt_ref)
             }
             crate::addressable_actor::delivery::Acknowledgement::AlreadyAcknowledged { state_ref, .. } => Ok(state_ref),

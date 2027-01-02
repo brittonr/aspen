@@ -44,6 +44,8 @@ fn enqueue_locked(
     if preflight != PublicationDecision::CheckDedup {
         return Ok(state::denied(preflight, "publication preflight cannot admit dedup or queue effects"));
     }
+    debug_assert_eq!(preflight, PublicationDecision::CheckDedup);
+    debug_assert!(!envelope.operation_ref.is_empty());
     let delivery = reserve(store, envelope)?;
     match complete_enqueue(root, envelope, store, delivery, &evidence) {
         Ok(outcome) => Ok(outcome),
@@ -93,7 +95,9 @@ fn complete_enqueue(
             .diagnostics
             .push(format!("node control ingress idempotency decision {}", delivery.receipt.decision));
     }
+    debug_assert!(!delivery.receipt.receipt_ref.is_empty());
     outcome.idempotency_receipt_ref = Some(delivery.receipt.receipt_ref);
+    debug_assert!(outcome.idempotency_receipt_ref.is_some());
     Ok(outcome)
 }
 
@@ -106,6 +110,8 @@ pub(super) fn reserve(
         topic: &envelope.topic,
         consumer_peer: &envelope.to_node,
     })?;
+    debug_assert!(!scope_ref.is_empty());
+    debug_assert!(!envelope.request.request_ref.is_empty());
     store.reserve(
         crate::dedupe::CheckRequest {
             scope_profile: crate::dedupe::SCOPE_REMOTE_TOPIC,
@@ -187,6 +193,8 @@ fn execute(
             return Ok(state::denied(decision, format!("publication reconciliation unresolved: {decision:?}")));
         }
     }
+    debug_assert!(!outcome.phase.is_empty());
+    debug_assert!(outcome.queue_receipt_ref.is_some());
     Ok(outcome)
 }
 

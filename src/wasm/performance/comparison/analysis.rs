@@ -8,6 +8,7 @@ pub(super) fn validate_normalized_phases(
         blockers.push_item("benchmark run has no phase samples".to_string());
         return;
     }
+    debug_assert!(!phases.is_empty());
     let mut previous_key = None;
     for phase in phases {
         if phase.event.trim().is_empty() || phase.samples.len() < MIN_STATISTICAL_SAMPLES {
@@ -30,6 +31,7 @@ pub(super) fn validate_normalized_phases(
             previous_sample = Some(sample_key);
         }
     }
+    debug_assert!(previous_key.is_some());
 }
 
 fn push_unsorted_phase_blocker(blockers: &mut impl crate::bounded::VecSink<String>) {
@@ -83,6 +85,8 @@ pub(super) fn compatibility_blockers(
     }
     let baseline_keys = baseline.phases.iter().map(|phase| (phase.phase, &phase.event)).collect::<Vec<_>>();
     let candidate_keys = candidate.phases.iter().map(|phase| (phase.phase, &phase.event)).collect::<Vec<_>>();
+    debug_assert_eq!(baseline_keys.len(), baseline.phases.len());
+    debug_assert_eq!(candidate_keys.len(), candidate.phases.len());
     if baseline_keys != candidate_keys {
         blockers.push("benchmark runs have incompatible phase/event groups".to_string());
     }
@@ -102,6 +106,7 @@ pub(super) fn compare_phase(
     if baseline_stats.mean_scaled == 0 {
         return Err(super::super::model::Denial::new("benchmark baseline mean cannot be zero"));
     }
+    debug_assert!(baseline_stats.mean_scaled > 0);
     let ratio_ppm = candidate_stats
         .mean_scaled
         .checked_mul(scale)
@@ -130,6 +135,7 @@ pub(super) fn compare_phase(
         .mean_scaled
         .checked_add(candidate_stats.confidence_half_width_scaled)
         .ok_or_else(|| super::super::model::Denial::new("benchmark candidate confidence upper bound overflowed"))?;
+    debug_assert!(baseline_lower <= baseline_upper);
     let class = if candidate_upper
         .checked_add(practical_delta)
         .is_some_and(|candidate_with_threshold| candidate_with_threshold < baseline_lower)
@@ -173,6 +179,8 @@ fn summarize_samples(
     if samples.len() < MIN_STATISTICAL_SAMPLES {
         return Err(super::super::model::Denial::new("benchmark comparison requires at least two samples"));
     }
+    debug_assert!(samples.len() >= MIN_STATISTICAL_SAMPLES);
+    debug_assert!(count >= 2);
     let sum = samples.iter().try_fold(0_u128, |total, sample| {
         total
             .checked_add(u128::from(sample.count))
@@ -215,6 +223,7 @@ fn integer_sqrt(value: u128) -> u128 {
     if value <= 1 {
         return value;
     }
+    debug_assert!(value > 1);
     let mut low = 1_u128;
     let mut high = value;
     while low < high {
@@ -237,5 +246,6 @@ fn integer_sqrt(value: u128) -> u128 {
             low = next;
         }
     }
+    debug_assert!(low.checked_mul(low).is_some_and(|square| square <= value));
     low
 }

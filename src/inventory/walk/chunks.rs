@@ -107,6 +107,8 @@ impl<'a> StoreScan<'a> {
             self.visible_manifest_pins = increment(self.visible_manifest_pins, "chunk catalog pins")?;
         }
         let stats = self.add_chunks(&manifest.chunks)?;
+        debug_assert_eq!(stats.available.saturating_add(stats.missing), stats.visible_chunks.len());
+        debug_assert!(!manifest.manifest_ref.is_empty());
         let item = molten_catalog_upgrades_core::inventory::chunk_manifest_value(&ChunkManifestInput {
             manifest_ref: &manifest.manifest_ref,
             object_kind: &manifest.object_kind,
@@ -143,6 +145,8 @@ impl<'a> StoreScan<'a> {
     }
 
     fn add_available(&mut self, chunk: &ChunkRef, stats: &mut ManifestScan) -> Result<()> {
+        debug_assert!(!chunk.chunk_ref.is_empty());
+        let before = stats.available.saturating_add(stats.missing);
         let chunk_ref = chunk.chunk_ref.clone();
         if self.available_chunk_refs.contains(&chunk.chunk_ref) {
             stats.available = increment(stats.available, "chunk catalog available")?;
@@ -151,7 +155,7 @@ impl<'a> StoreScan<'a> {
                 chunk_ref,
                 MAX_CATALOG_REFS,
                 "chunk catalog available chunks",
-            )
+            )?;
         } else {
             stats.missing = increment(stats.missing, "chunk catalog missing")?;
             insert_bounded(
@@ -159,8 +163,10 @@ impl<'a> StoreScan<'a> {
                 chunk_ref,
                 MAX_CATALOG_REFS,
                 "chunk catalog missing chunks",
-            )
+            )?;
         }
+        debug_assert_eq!(stats.available.saturating_add(stats.missing), before.saturating_add(1));
+        Ok(())
     }
 
     fn add_pin(&mut self, chunk: &ChunkRef, stats: &mut ManifestScan) -> Result<()> {

@@ -34,11 +34,9 @@ pub fn run(
         &artifact_ref,
         super::setup::profiles::HolderRef(&key.handle.handle.public_key_ref),
     )?;
-    let manifest = admit(exchange, &local_policy, &proofset, &peer.signer_ref, adapter.profile())?;
-    let mut host = crate::mesh::lifecycle::extension::create_host(&manifest)?;
-    host.activate(super::setup::transport::NOW)?;
     let durable = root.receipts()?;
-    let mut service = crate::mesh::lifecycle::Service::start(manifest, host, &durable)?;
+    let manifest = admit(exchange, &local_policy, &proofset, &peer.signer_ref, adapter.profile())?;
+    let mut service = start_service(manifest, &durable)?;
     let verification = super::setup::exchange::verification(
         &adapter,
         &peer,
@@ -72,7 +70,18 @@ pub fn run(
         proofset: &proofset,
         inventory: &inventory,
     };
+    debug_assert!(!session.session_ref.is_empty());
+    debug_assert!(!artifact_ref.is_empty());
     execute_and_finalize(&mut service, listener, &durable, input)
+}
+
+fn start_service(
+    manifest: crate::mesh::admission::Manifest,
+    durable: &crate::node_state::Scope,
+) -> crate::failures::Result<crate::mesh::lifecycle::Service> {
+    let mut host = crate::mesh::lifecycle::extension::create_host(&manifest)?;
+    host.activate(super::setup::transport::NOW)?;
+    crate::mesh::lifecycle::Service::start(manifest, host, durable)
 }
 
 fn execute_and_finalize(
@@ -220,6 +229,8 @@ fn replay(
         live_session: session,
         now: super::setup::transport::NOW,
     })?;
+    debug_assert!(first.is_record());
+    debug_assert!(installed.is_record());
     super::setup::dagports::persist(durable, "installed-simulation.preserves", &installed)?;
     super::setup::dagports::persist(durable, "deterministic-replay.preserves", &first).map(|_| ())
 }

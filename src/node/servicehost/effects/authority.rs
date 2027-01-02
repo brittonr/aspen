@@ -131,6 +131,8 @@ pub fn route_request(
         crate::codec::u64_value(effect.accounted_bytes),
         crate::codec::u64_value(tick),
     ]))?;
+    debug_assert!(!input.actual_binding.binding_ref.is_empty());
+    debug_assert!(!input_ref.is_empty());
     Ok(crate::node_service_hosting::OperationRequest {
         operation: "route-effect".to_owned(),
         subject: input.binding.service_id.clone(),
@@ -161,6 +163,8 @@ fn validate_route(input: &RouteInput<'_>) -> crate::failures::Result<()> {
     if !is_commit_port || !is_commit_schemas {
         return Err(denied());
     }
+    debug_assert!(is_binding_match && is_configured_port && is_configured_op);
+    debug_assert!(is_commit_port && is_commit_schemas);
     validate_metadata(actual)
 }
 
@@ -194,6 +198,8 @@ fn validate_metadata(actual: &crate::fabric::CanonicalPortBinding) -> crate::fai
     }
     validate_strings(&fields[7], "conformance-refs", binding.conformance_refs.iter().map(String::as_str))?;
     validate_strings(&fields[8], "non-claims", binding.non_claims.iter().map(|claim| claim.as_str()))?;
+    debug_assert!(!actual.binding_ref.is_empty());
+    debug_assert!(!actual.descriptor_ref.is_empty());
     Ok(())
 }
 

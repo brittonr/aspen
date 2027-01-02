@@ -24,6 +24,8 @@ impl Progress {
         node: &mut live_cluster::Node,
         root: &std::path::Path,
     ) -> crate::failures::Result<()> {
+        debug_assert_eq!(node.service.state().role, ReplicaRole::Leader);
+        debug_assert!(self.step <= 12);
         match self.step {
             0 if has_applied_its_noop(node) => {
                 begin_read(node, "scope-current-first").await?;
@@ -98,6 +100,8 @@ impl Progress {
         self.snapshot = Some(snapshot);
         begin_read(node, "scope-current-stage-first").await?;
         self.step = 12;
+        debug_assert!(self.snapshot.is_some());
+        debug_assert_eq!(self.step, 12);
         Ok(())
     }
 

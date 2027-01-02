@@ -11,11 +11,13 @@ pub fn invalidate(root: &Path, input: &InvalidateInput) -> Result<Invalidation> 
     )?;
     let run = run_retention(root, input, &requester_ref, &selected_key_refs)?;
     let decision = run.decision();
+    debug_assert!(matches!(decision, "pass" | "deny"));
     let invalidated_key_refs = if decision == "pass" {
         selected_key_refs
     } else {
         Vec::new()
     };
+    debug_assert_eq!(decision == "pass", run.denials.is_empty());
     let db = ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(index_error)?;
     if decision == "pass" {
@@ -146,6 +148,8 @@ impl InvalRun {
         if step.denied {
             push_bounded(&mut self.denials, step.key_ref, MAX_EVAL_CACHE_SCAN_ENTRIES, "eval cache retention denials")?;
         }
+        debug_assert!(!self.receipts.is_empty());
+        debug_assert_eq!(self.receipts.len(), self.gates.len());
         Ok(())
     }
 
@@ -229,6 +233,8 @@ pub(in super::super) fn evaluate_invalidate_key(
     })?;
     let is_gate_denied = gate.decision != "pass";
     let is_denied = admission.decision != "pass" || evaluation.receipt.decision != "pass" || is_gate_denied;
+    debug_assert!(!evaluation.receipt.receipt_ref.is_empty());
+    debug_assert!(!gate.execution_ref.is_empty());
     Ok(InvalStep {
         key_ref: key_ref.to_string(),
         admission_diagnostics: admission.diagnostics,
@@ -238,55 +244,4 @@ pub(in super::super) fn evaluate_invalidate_key(
         gate_ref: gate.execution_ref,
         denied: is_denied,
     })
-}
-
-pub(in super::super) struct RefSink {
-    pub(in super::super) refs: Vec<String>,
-}
-
-impl RefSink {
-    pub(in super::super) fn new(seed_refs: &[String]) -> Self {
-        Self {
-            refs: seed_refs.to_vec(),
-        }
-    }
-
-    pub(in super::super) fn push(&mut self, reference: &str) -> Result<()> {
-        push_bounded(&mut self.refs, reference.to_string(), MAX_EVAL_CACHE_SCAN_ENTRIES, "eval cache receipt refs")
-    }
-
-    pub(in super::super) fn push_all(&mut self, references: &[String]) -> Result<()> {
-        for reference in references {
-            self.push(reference)?;
-        }
-        Ok(())
-    }
-
-    pub(in super::super) fn finish(self) -> Vec<String> {
-        self.refs
-    }
-}
-
-pub(in super::super) fn invalidate_refs(
-    input: &InvalidateInput,
-    invalidated_key_refs: &[String],
-    run: &InvalRun,
-) -> Result<Vec<String>> {
-    let mut sink = RefSink::new(invalidated_key_refs);
-    if let Some(requester_ref) = input.retention_evidence.requester_ref.as_ref() {
-        sink.push(requester_ref)?;
-    }
-    sink.push_all(&input.retention_evidence.policy_refs)?;
-    sink.push_all(&input.retention_evidence.authority_refs)?;
-    sink.push_all(&input.retention_evidence.evidence_refs)?;
-    sink.push_all(&input.retention_evidence.retained_refs)?;
-    sink.push_all(&input.retention_evidence.remote_peer_refs)?;
-    sink.push_all(&input.retention_evidence.remote_refs)?;
-    sink.push_all(&input.retention_evidence.reference_index_refs)?;
-    sink.push_all(&input.retention_evidence.remote_gc_refs)?;
-    sink.push_all(&input.retention_evidence.remote_clearance_refs)?;
-    sink.push_all(&run.admission_refs)?;
-    sink.push_all(&run.receipts)?;
-    sink.push_all(&run.gates)?;
-    Ok(sink.finish())
 }

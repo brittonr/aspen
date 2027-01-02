@@ -109,6 +109,8 @@ pub fn parse_receipt_value(
             "chunk store receipt hash mismatch: got {receipt_ref}, expected {expected}"
         )));
     }
+    debug_assert!(!operation.is_empty());
+    debug_assert!(checks.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHECKS);
     Ok(crate::blocks::ChunkReceipt {
         receipt_ref,
         operation,

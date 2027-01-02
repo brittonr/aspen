@@ -82,6 +82,8 @@ pub fn run(settings_path: &std::path::Path, shell: &Shell) -> TestResult {
     if failed != 0 {
         return Err(format!("{failed} of {} two-host cases failed; see {}", cases.len(), manifest::FILE).into());
     }
+    debug_assert_eq!(failed, 0);
+    debug_assert!(!cases.is_empty());
     Ok(())
 }
 
@@ -128,6 +130,8 @@ fn qualify(
     });
     let wall_ms = elapsed_ms(started, (shell.monotonic)())?;
     cases.push(manifest::CaseRecord::observe("crossed-context", crossed, wall_ms, &identities, &redactions));
+    debug_assert_eq!(cases.len(), PROCESS_CASES.len().saturating_add(1));
+    debug_assert_ne!(listener.endpoint_id, client.endpoint_id);
     Ok(Qualified {
         listener,
         client,
@@ -199,6 +203,8 @@ fn redactions(
         redactions.push((text(home), "<home>"));
     }
     redactions.sort_by_key(|(needle, _)| std::cmp::Reverse(needle.len()));
+    debug_assert!(redactions.len() >= 11);
+    debug_assert!(redactions.windows(2).all(|pair| pair[0].0.len() >= pair[1].0.len()));
     redactions
 }
 

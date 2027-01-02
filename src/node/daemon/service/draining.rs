@@ -35,6 +35,8 @@ pub(in super::super) fn note_shutdown_drain(
         )?;
         supervisor_receipt_refs.push(receipt_ref);
     }
+    debug_assert!(!input.startup_receipt_ref.is_empty());
+    debug_assert!(!input.service_lock_ref.is_empty());
     Ok(super::super::ops::serving::ShutdownDrain {
         run,
         supervisor_receipt_refs,
@@ -78,6 +80,8 @@ pub(in super::super) fn finish_service_run(
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(input.state_root, &receipt_value)?;
+    debug_assert!(!service_receipt_ref.is_empty());
+    debug_assert_eq!(is_denied, decision == "deny");
     Ok(super::super::vocabulary::outcomes::ControlServe {
         service_receipt_ref,
         service_receipt_value: receipt_value,
@@ -150,6 +154,8 @@ pub(in super::super) fn denied_duplicate_service_run(
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
+    debug_assert!(!service_receipt_ref.is_empty());
+    debug_assert!(!service_lock_ref.is_empty());
     Ok(super::super::vocabulary::outcomes::ControlServe {
         service_receipt_ref,
         service_receipt_value: receipt_value,

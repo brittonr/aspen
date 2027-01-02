@@ -54,6 +54,8 @@ pub fn build_parent(input: &ParentInput) -> crate::failures::Result<ParentReceip
         ]),
     ]);
     let receipt_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == PASS_DECISION, diagnostics.is_empty());
     Ok(ParentReceipt {
         decision,
         diagnostics,
@@ -101,6 +103,8 @@ pub fn run_verification_value(
         ]),
     ]);
     let verification_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!verification_ref.is_empty());
+    debug_assert!(!assessment.decision.is_empty());
     Ok(RunVerificationReceipt {
         decision: assessment.decision.clone(),
         diagnostics: assessment.diagnostics.clone(),

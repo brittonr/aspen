@@ -77,6 +77,8 @@ fn membership_projections() -> TestResult<[FabricBoundaryCase; 3]> {
     )
     .or_fail("membership view admits")?;
     let assignment = assignment_transition(&super::inputs::assignment_proposal())?;
+    debug_assert!(!profile.admission_ref.is_empty());
+    debug_assert!(!view.view_ref.is_empty());
     Ok([
         FabricBoundaryCase {
             name: "membership-profile",
@@ -105,6 +107,8 @@ fn time_and_transport_projections(
     let transport = molten::fabric_transport::profile(&declaration).or_fail("transport profile admits")?;
     let descriptor = super::ports::protocol_descriptor(&declaration);
     let transition = transport_transition(&declaration, descriptor, empty_transport_state)?;
+    debug_assert!(!time.profile_ref.is_empty());
+    debug_assert!(!transport.profile_ref.is_empty());
     Ok([
         FabricBoundaryCase {
             name: "time-profile",

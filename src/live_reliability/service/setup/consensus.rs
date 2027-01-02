@@ -80,6 +80,8 @@ impl Group {
             evidence_refs: vec![authority_ref.into()],
             diagnostics: Vec::new(),
         })?;
+        debug_assert_eq!(group.group_id, self.group_id);
+        debug_assert!(!group.binding_ref.is_empty());
         crate::fabric_consistency::apply_outcome(&group, &plan, &outcome)
     }
 }

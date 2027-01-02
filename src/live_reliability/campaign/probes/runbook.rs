@@ -95,7 +95,11 @@ pub fn admit(admitted: &super::super::config::Admitted, steps: &[Step]) -> Resul
     };
     match steps.iter().find(|step| !is_step(step)) {
         Some(step) => deny(&format!("step-{}", step.id)),
-        None => Ok(()),
+        None => {
+            debug_assert!(steps.len() <= 32);
+            debug_assert_eq!(ids.len(), steps.len());
+            Ok(())
+        }
     }
 }
 
@@ -116,7 +120,7 @@ pub fn run(session: &super::super::effects::Session<'_>) -> Result<Transcript, s
 
 fn record(session: &super::super::effects::Session<'_>, step: &Step) -> Recorded {
     let started_ns = session.now_ns();
-    let executed = step
+    let executed: Vec<Executed> = step
         .actions
         .iter()
         .flat_map(|action| {
@@ -136,6 +140,8 @@ fn record(session: &super::super::effects::Session<'_>, step: &Step) -> Recorded
             })
         })
         .collect();
+    debug_assert!(!step.id.is_empty());
+    debug_assert!(executed.iter().all(|item| item.at_ns >= started_ns));
     Recorded {
         id: step.id.clone(),
         kind: step.kind,
@@ -172,5 +178,7 @@ pub fn validate(
             return deny(format!("{}-cohort-not-serving", step.id));
         }
     }
+    debug_assert_eq!(transcript.schema, SCHEMA);
+    debug_assert!(transcript.steps.len() >= REQUIRED.len());
     Ok(())
 }

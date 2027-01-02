@@ -31,6 +31,8 @@ pub(super) fn interrupt_attempt(
             external_completion_proven: false,
         })
         .map_err(|err| fail("attempting attempt", err))?;
+    debug_assert_eq!(reservation.state, molten_core::world_promotion::RolloutReleaseState::Attempting);
+    debug_assert!(!reservation_ref.as_str().is_empty());
     Ok((reservation_ref.to_string(), attempt_ref))
 }
 

@@ -91,6 +91,8 @@ pub(in super::super) fn begin_term<
         waiting: std::collections::BTreeMap::new(),
         held: std::collections::VecDeque::new(),
     });
+    debug_assert!(node.lead.is_some());
+    debug_assert!(!node.config.node_id.is_empty());
     super::recover::request_reports(node);
 }
 
@@ -150,6 +152,8 @@ pub(in super::super) fn submit<
         node.counters.held = node.counters.held.saturating_add(1);
         return;
     }
+    debug_assert_eq!(fencing_epoch, node.fencing_epoch);
+    debug_assert!(node.gate.admits_new_view_work());
     admit(node, operation, command);
 }
 
@@ -196,6 +200,8 @@ fn admit<D: super::super::AcceptanceDurability, B: super::super::ProposalBuffer,
         None => return refuse(node, operation, Outcome::Retryable),
     };
     wait_for(node, &request_ref, &operation, false);
+    debug_assert!(position >= 1);
+    debug_assert!(!request_ref.is_empty());
     node.buffer.push(QueuedProposal {
         position,
         request_ref,

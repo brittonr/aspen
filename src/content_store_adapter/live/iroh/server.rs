@@ -55,6 +55,8 @@ impl DurableBlobNode {
             config.path_policy,
         );
         let router = iroh::protocol::Router::builder(endpoint).accept(iroh_blobs::ALPN, handler.clone()).spawn();
+        debug_assert_eq!(endpoint_addr.id, endpoint_id);
+        debug_assert_eq!(store.max_blob_bytes(), max_blob_bytes);
         Ok(Self {
             router,
             store,

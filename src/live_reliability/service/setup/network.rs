@@ -64,7 +64,40 @@ impl Transport {
         if !is_protocol_active || !is_capabilities_active || !is_endpoint_ready {
             return Err(crate::failures::Failure::invalid_harness("protocol registration is not actively admitted"));
         }
+        debug_assert!(is_protocol_active);
+        debug_assert!(is_capabilities_active && is_endpoint_ready);
         Ok(registration)
+    }
+
+    fn peer_clients(
+        &self,
+        endpoints: std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
+        profile: &crate::fabric_transport::Profile,
+        protocol: &crate::fabric_transport::ProtocolDescriptor,
+        capability: &crate::fabric_transport::EndpointCapability,
+        admission: crate::fabric_transport::EndpointAdmissionState,
+    ) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>> {
+        // `peer_endpoints` preserves the configured peer order, so each endpoint pairs with its peer.
+        let peers = endpoints
+            .into_iter()
+            .zip(self.peers.values())
+            .map(|((node, endpoint), peer)| {
+                Ok((node, crate::fabric_transport::ClientInput {
+                    profile: profile.clone(),
+                    protocol: protocol.clone(),
+                    capability: capability.clone(),
+                    bind_addr: self.client_bind_addr,
+                    endpoint,
+                    expected: peer.expected.clone().into_binding()?,
+                    admission,
+                    session_ref: peer.session_ref.clone(),
+                    request_ref: peer.request_ref.clone(),
+                }))
+            })
+            .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
+        debug_assert_eq!(peers.len(), self.peers.len());
+        debug_assert_ne!(self.client_bind_addr.port(), 0);
+        Ok(peers)
     }
 
     pub async fn open(
@@ -105,29 +138,14 @@ impl Transport {
         if listener.state().phase != crate::fabric_transport::CrossProcessListenerPhase::Ready {
             return Err(crate::failures::Failure::invalid_harness("bound transport listener is not ready"));
         }
-        // `peer_endpoints` preserves the configured peer order, so each endpoint pairs with its peer.
-        let peers = endpoints
-            .into_iter()
-            .zip(self.peers.values())
-            .map(|((node, endpoint), peer)| {
-                Ok((node, crate::fabric_transport::ClientInput {
-                    profile: profile.clone(),
-                    protocol: protocol.clone(),
-                    capability: capability.clone(),
-                    bind_addr: self.client_bind_addr,
-                    endpoint,
-                    expected: peer.expected.clone().into_binding()?,
-                    admission,
-                    session_ref: peer.session_ref.clone(),
-                    request_ref: peer.request_ref.clone(),
-                }))
-            })
-            .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
+        let peers = self.peer_clients(endpoints, &profile, &protocol, &capability, admission)?;
         let transport = crate::fabric_consistency::raft::ReplicaTransportPort::new(
             protocol_ref.to_string(),
             peers,
             std::time::Duration::from_millis(self.timeout_ms),
         )?;
+        debug_assert_eq!(listener.handoff().descriptor_ref, self.local_descriptor_ref);
+        debug_assert_eq!(listener.state().phase, crate::fabric_transport::CrossProcessListenerPhase::Ready);
         Ok(Runtime {
             listener,
             port: transport,
@@ -181,6 +199,8 @@ impl Transport {
         }
         let capability =
             crate::fabric_transport::EndpointCapability::from_secret_bytes(bytes, self.capability_ref.clone())?;
+        debug_assert_ne!(key.public().to_string(), grant.probe_public_key);
+        debug_assert_ne!(key.public().to_string(), grant.client_public_key);
         self.admitted(capability)
     }
 

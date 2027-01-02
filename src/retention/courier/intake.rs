@@ -60,6 +60,8 @@ pub fn import_remote_gc_clearance_live_workflow(
         &retention_root,
         &workflow_value,
     )?;
+    debug_assert!(!outbound.send.receipt_ref.is_empty());
+    debug_assert!(!inbound.send.receipt_ref.is_empty());
     Ok(super::inputs::RemoteGcClearanceLiveImportWorkflow {
         import,
         workflow,
@@ -79,6 +81,8 @@ fn directions(input: &ImportInput<'_>) -> crate::failures::Result<(Direction, Di
     let response_send = crate::daemon_core::parse_control_live_send_receipt(input.response_send_receipt_value)?;
     let request_receive = super::evidence::parse_receipt(input.request_receive_receipt_value)?;
     let response_receive = super::evidence::parse_receipt(input.response_receive_receipt_value)?;
+    debug_assert!(!request_control_ref.is_empty());
+    debug_assert!(!response_control_ref.is_empty());
     Ok((
         Direction {
             control: request_control,
@@ -130,6 +134,8 @@ fn live_diagnostics(
         );
         push_all(&mut diagnostics, binding)?;
     }
+    debug_assert!(u64::try_from(diagnostics.len()).is_ok_and(|n| n <= molten_retention_core::vocab::MAX_DIAGNOSTICS));
+    debug_assert!(!refs.request_ref.is_empty());
     Ok(diagnostics)
 }
 

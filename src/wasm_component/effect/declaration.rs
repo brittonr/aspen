@@ -90,5 +90,7 @@ fn validate(contract: &Contract) -> super::super::model::Result<()> {
     if !(is_identity_bound && is_carrier_bound && is_linker_closed && is_authority_bound) {
         return Err(super::invalid("component effect contract differs from the reviewed closed cohort"));
     }
+    debug_assert_eq!(contract.schema_version, 1);
+    debug_assert_eq!(contract.allowed_imports.len(), 1);
     Ok(())
 }

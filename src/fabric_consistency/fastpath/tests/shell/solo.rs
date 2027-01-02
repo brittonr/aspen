@@ -40,6 +40,8 @@ where B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default {
         &VOTERS,
     );
     config.max_tracked_operations = bound;
+    debug_assert!(!node_id.is_empty());
+    debug_assert!(!binding_ref.is_empty());
     crate::fabric_consistency::fastpath::shell::FastPathReplica::open(
         config,
         (durability, B::default(), super::FixedRoute::fast()),
@@ -226,13 +228,8 @@ impl<B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default> Tr
             .iter()
             .skip(self.proposed)
             .filter_map(|(id, effect)| {
-                if let Effect::Propose(proposal) = effect
-                    && *id == self.leader
-                {
-                    Some(proposal.clone())
-                } else {
-                    None
-                }
+                let Effect::Propose(proposal) = effect else { return None };
+                (*id == self.leader).then(|| proposal.clone())
             })
             .collect();
         self.proposed = self.effects.len();

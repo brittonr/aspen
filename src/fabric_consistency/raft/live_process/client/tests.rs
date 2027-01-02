@@ -293,6 +293,8 @@ fn forge_owner_receipt(directory: &std::path::Path) {
             }
         })
         .collect();
+    debug_assert!(!reference.is_empty());
+    debug_assert_eq!(receipt.commit_quorum_members.len(), 2);
     write_value(&sample_path, &crate::codec::record("molten-client-native-sample-v1", values))
         .expect("bind forged receipt");
 }

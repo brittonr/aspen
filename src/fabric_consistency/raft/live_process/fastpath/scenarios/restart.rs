@@ -44,6 +44,7 @@ fn reboot_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> (
     let settled = cluster.settle(b);
     super::steps::assert_shells_healthy(&settled);
     cluster.stop();
+    debug_assert_eq!(restored.len(), settled.len());
     (restored, settled)
 }
 

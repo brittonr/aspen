@@ -83,6 +83,8 @@ pub(crate) fn seed_artifacts(source: &FilePath) -> SeedArtifacts {
         capability_refs: vec![test_ref("worker-stage-capability")],
     })
     .expect("install worker map stage");
+    debug_assert_eq!(base.decision, "pass");
+    debug_assert_eq!(map_stage.decision, "pass");
     SeedArtifacts {
         base,
         source_stage,
@@ -124,7 +126,10 @@ pub(crate) fn seed_graph(source: &FilePath, seed: &SeedArtifacts) -> JobInstall 
     .expect("worker edge");
     let dag_value =
         test_dag_value(vec![source_node, map_node], vec![edge], &["map".to_string()]).expect("worker dag value");
-    install_job_dag(source, &dag_value).expect("install worker job")
+    let installed = install_job_dag(source, &dag_value).expect("install worker job");
+    debug_assert_eq!(installed.decision, "pass");
+    debug_assert!(!installed.job_ref.is_empty());
+    installed
 }
 
 pub(crate) fn synced_ref(source: &FilePath, target: &FilePath, installed: &JobInstall, seed: &SeedArtifacts) -> String {
@@ -151,5 +156,8 @@ pub(crate) fn synced_ref(source: &FilePath, target: &FilePath, installed: &JobIn
         build_verification_values: &[],
     })
     .expect("worker sync loopback");
-    crate::codec::canonical_hash(&synced.receipt_value).expect("worker sync ref")
+    let sync_ref = crate::codec::canonical_hash(&synced.receipt_value).expect("worker sync ref");
+    debug_assert_eq!(synced.decision, "pass");
+    debug_assert!(!sync_ref.is_empty());
+    sync_ref
 }

@@ -14,25 +14,10 @@ pub(crate) fn callback_receipt(
         effect_refs.push(crate::codec::canonical_hash(value)?);
     }
     let output_refs = input.outcome.map_or(&[][..], |outcome| outcome.output_refs.as_slice());
-    let execution_binding_value = crate::codec::record("system-extension-execution-binding-v1", vec![
-        crate::codec::string(super::SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA),
-        super::inspect::field("manifest-ref", crate::codec::string(input.manifest_ref)),
-        super::inspect::field("execution-profile", crate::codec::string(input.execution_profile.as_str())),
-        super::inspect::field("callback", crate::codec::string(input.invocation.callback.as_str())),
-        super::inspect::field("generation", crate::codec::u64_value(input.invocation.generation.get())),
-        super::inspect::field("sequence", crate::codec::u64_value(input.invocation.sequence)),
-        super::inspect::field("event-ref", crate::codec::string(&input.invocation.event_ref)),
-        super::inspect::field("decision", crate::codec::string(input.decision.as_str())),
-        super::inspect::field("output-refs", super::inspect::strings_value(output_refs.iter().map(String::as_str))),
-        super::inspect::field("effect-refs", super::inspect::strings_value(effect_refs.iter().map(String::as_str))),
-        super::inspect::checks_value(&[
-            "executor-invoked",
-            "profile-matched",
-            "generation-matched",
-            "outcome-validated-before-effect-release",
-        ]),
-    ]);
+    let execution_binding_value = super::events::execution_binding_value(&input, output_refs, &effect_refs);
     let execution_binding_ref = crate::codec::canonical_hash(&execution_binding_value)?;
+    debug_assert_eq!(effect_refs.len(), approved_effects.len());
+    debug_assert!(!execution_binding_ref.is_empty());
     let value = crate::codec::record("system-extension-callback-receipt-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_CALLBACK_SCHEMA),
         super::inspect::field("manifest-ref", crate::codec::string(input.manifest_ref)),
@@ -138,6 +123,8 @@ pub(crate) fn effect_completion(
         ]),
     ]);
     let completion_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert_eq!(output.output_schema_ref, effect.output_schema_ref);
+    debug_assert!(!completion_ref.is_empty());
     Ok(EffectCompletion {
         completion_ref,
         callback_receipt_ref: callback_receipt_ref.to_string(),
@@ -209,6 +196,8 @@ pub(crate) fn state_migration_record(
         ]),
     ]);
     let receipt_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!input.checkpoint_ref.is_empty());
     Ok(StateMigrationReceipt {
         receipt_ref,
         operation: input.operation,
@@ -261,6 +250,8 @@ pub fn service_readiness(input: ServiceReadinessInput<'_>) -> crate::failures::R
         ]),
     ]);
     let readiness_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!readiness_ref.is_empty());
+    debug_assert!(!input.boundary_ref.is_empty());
     Ok(ServiceReadiness {
         readiness_ref,
         service_id: input.service_id.to_string(),

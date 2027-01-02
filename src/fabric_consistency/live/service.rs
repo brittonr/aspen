@@ -48,6 +48,8 @@ fn validate_host_scope<E: SystemExtensionExecutor>(
             "live Raft group policy refs are not admitted by the system-extension host",
         ));
     }
+    debug_assert_eq!(host.state().phase, crate::system_extension::LifecyclePhase::Running);
+    debug_assert_eq!(host.state().generation.get(), group.service_generation);
     Ok(())
 }
 
@@ -76,5 +78,7 @@ fn project_required_port_bindings<E: SystemExtensionExecutor>(
             binding_ref: binding.binding_ref.clone(),
         });
     }
+    debug_assert_eq!(bindings.len(), super::raft::REQUIRED_REPLICA_PORTS.len());
+    debug_assert!(!bindings.is_empty());
     Ok(bindings)
 }

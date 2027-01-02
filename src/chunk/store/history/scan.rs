@@ -39,6 +39,8 @@ pub(super) fn lineage_context_refs(
             refs: &mut refs,
         })?;
     }
+    debug_assert!(refs.len() >= 4);
+    debug_assert!(refs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS);
     Ok(refs)
 }
 
@@ -69,6 +71,8 @@ fn collect_detail_context_refs(input: DetailContextRefsInput<'_>) -> crate::fail
             pending: &mut pending,
         })?;
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(refs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS);
     Ok(())
 }
 
@@ -98,6 +102,8 @@ fn collect_detail_context_refs_push_text(input: DetailTextInput<'_>) -> crate::f
             "chunk lineage detail refs",
         )?;
     }
+    debug_assert!(input.refs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS);
+    debug_assert!(input.refs.iter().all(|ctx| !ctx.artifact_ref.is_empty()));
     Ok(())
 }
 
@@ -155,6 +161,8 @@ fn collect_detail_context_refs_push_children(input: DetailChildInput<'_>) -> cra
             }
         }
     }
+    debug_assert!(input.pending.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CONTEXT_REFS);
+    debug_assert!(input.value.collect_sequence().is_none());
     Ok(())
 }
 

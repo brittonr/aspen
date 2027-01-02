@@ -13,6 +13,8 @@ pub(in super::super) fn record_service_step(input: ServiceStepInput<'_>) -> Resu
     } else {
         "deny"
     };
+    debug_assert!(!service_run.report_ref.is_empty());
+    debug_assert!(!input.state_root_ref.is_empty());
     push_step_checkpoint(input.checkpoints, StepCheckpointInput {
         name: "start-service",
         request_ref: Some(&crate::codec::canonical_hash(&service_suite)?),
@@ -68,6 +70,8 @@ pub(in super::super) fn record_remote_step(input: RemoteStepInput<'_>) -> Result
         diagnostics: &[],
         state_root_ref: input.state_root_ref,
     })?;
+    debug_assert!(!gate_ref.is_empty());
+    debug_assert!(!remote.delivery_log.log_ref.is_empty());
     Ok(RemoteStep { run: remote, gate_ref })
 }
 
@@ -103,6 +107,8 @@ pub(in super::super) fn record_job_step(input: JobStepInput<'_>) -> Result<JobRu
         diagnostics: &job.diagnostics,
         state_root_ref: input.state_root_ref,
     })?;
+    debug_assert!(!job.execution_request_ref.is_empty());
+    debug_assert!(!job.execution_receipt_ref.is_empty());
     Ok(job)
 }
 
@@ -136,6 +142,8 @@ pub(in super::super) fn record_catalog_step(input: CatalogStepInput<'_>) -> Resu
         diagnostics: &[],
         state_root_ref: input.state_root_ref,
     })?;
+    debug_assert!(!mcp_receipt_ref.is_empty());
+    debug_assert!(!mcp_call.response_ref.is_empty());
     Ok(mcp_receipt_ref)
 }
 
@@ -171,6 +179,8 @@ pub(in super::super) fn record_repro_steps(input: ReproStepInput<'_>) -> Result<
         diagnostics: &[],
         state_root_ref: input.state_root_ref,
     })?;
+    debug_assert!(!repro.gate_ref.is_empty());
+    debug_assert!(!repro.bundle_ref.is_empty());
     Ok(repro)
 }
 
@@ -237,54 +247,4 @@ pub(in super::super) struct JobExecutionInput<'a> {
     pub(in super::super) admission: &'a JobAdmissionParts,
     pub(in super::super) policy_refs: &'a [String],
     pub(in super::super) resource_refs: &'a [String],
-}
-
-pub(in super::super) fn run_job_stack(input: JobStackInput<'_>) -> Result<JobRun> {
-    let JobStackInput {
-        state_root,
-        source,
-        target,
-        policy_refs,
-        capability_refs,
-        resource_refs,
-    } = input;
-    let parts = install_job_parts(source, policy_refs, capability_refs)?;
-    let sync_ref = sync_job_stack(JobSyncInput {
-        source,
-        target,
-        parts: &parts,
-        policy_refs,
-        capability_refs,
-    })?;
-    let admission = admit_job_stack(JobAdmissionInput {
-        target,
-        job_ref: &parts.job_ref,
-        sync_ref: &sync_ref,
-        policy_refs,
-        capability_refs,
-        resource_refs,
-    })?;
-    let execution = execute_job_stack(JobExecutionInput {
-        state_root,
-        target,
-        job_ref: &parts.job_ref,
-        admission: &admission,
-        policy_refs,
-        resource_refs,
-    })?;
-    let mut artifact_refs = vec![
-        parts.job_ref,
-        sync_ref,
-        admission.receipt_ref,
-        admission.authority_ref,
-        execution.request_ref.clone(),
-    ];
-    artifact_refs.extend(execution.output_refs);
-    Ok(JobRun {
-        execution_request_ref: execution.request_ref,
-        execution_receipt_ref: execution.receipt_ref,
-        decision: execution.decision,
-        diagnostics: execution.diagnostics,
-        artifact_refs,
-    })
 }

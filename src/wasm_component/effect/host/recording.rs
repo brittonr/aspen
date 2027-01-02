@@ -62,6 +62,8 @@ impl Replay {
         if crate::codec::canonical_hash(&expected).map_err(super::super::convert)? != input.expected_record_ref {
             return Err(super::super::invalid("component host replay scope, lifecycle, request or response diverged"));
         }
+        debug_assert_eq!(request.sequence(), self.session.next_sequence);
+        debug_assert_eq!(input.record.value_ref, input.expected_record_ref);
         Ok(response)
     }
 }

@@ -257,6 +257,9 @@ impl Effect {
         // Only a disk loss deletes state; a wipe in any other record is not that fault's effect.
         let is_kind = self.class == "disk_loss" || self.nodes.iter().all(|node| node.wipe.is_none());
         let is_healed = self.applied && self.observed && self.healed && is_kind;
-        is_healed && is_observed && every(&|node| node.residual_removed)
+        let is_valid = is_healed && is_observed && every(&|node| node.residual_removed);
+        debug_assert!(!is_valid || !self.nodes.is_empty());
+        debug_assert!(!is_valid || (self.applied && self.observed && self.healed));
+        is_valid
     }
 }

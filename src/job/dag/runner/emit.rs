@@ -80,6 +80,8 @@ fn typed_storage_output(
         admission,
     })?;
     effects.push_item(crate::codec::canonical_hash(&put.receipt_value)?);
+    debug_assert!(!node.id.is_empty());
+    debug_assert!(effects.item_count() > 0);
     Ok(vec![put.typed_ref_value])
 }
 
@@ -91,6 +93,8 @@ pub(in super::super) fn execute_materialize(
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     let config = materialize_config(&node.config)?;
     let value = crate::codec::sequence(inputs.to_vec());
+    debug_assert!(!node.id.is_empty());
+    debug_assert!(!config.kind.is_empty());
     match config.kind.as_str() {
         "inline" => Ok(vec![value]),
         "typed-storage" => typed_storage_output(node, config, value, options, effects),
@@ -116,6 +120,8 @@ pub(in super::super) fn execute_materialize_with_capabilities(
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     let config = materialize_config(&node.config)?;
     let value = crate::codec::sequence(inputs.to_vec());
+    debug_assert!(!node.id.is_empty());
+    debug_assert!(!config.kind.is_empty());
     match config.kind.as_str() {
         "inline" => Ok(vec![value]),
         "typed-storage" => Err(super::super::Failure::invalid_harness(

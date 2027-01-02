@@ -60,6 +60,8 @@ pub fn workload_operation(index: u32) -> WorkloadOperation {
         format!("fastpath-sim-request\n{}\n{}", identity.session_ref, identity.session_sequence).as_bytes(),
     );
     let command_content_ref = command_content_ref(&identity.command_ref);
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!command_content_ref.is_empty());
     WorkloadOperation {
         identity,
         command,

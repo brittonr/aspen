@@ -69,6 +69,8 @@ pub fn explore_seeds(
             });
         }
     }
+    debug_assert!(summary.fast_seeds <= summary.runs);
+    debug_assert!(summary.failures.len() as u64 <= summary.runs);
     Ok(summary)
 }
 
@@ -136,6 +138,8 @@ pub fn shrink_run(
         }
         chunk /= 2;
     }
+    debug_assert!(reruns <= bound);
+    debug_assert!(!fingerprint.is_empty());
     Ok(ShrunkSchedule {
         schedule,
         original_steps,

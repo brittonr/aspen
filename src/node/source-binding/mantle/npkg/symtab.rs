@@ -86,6 +86,7 @@ pub(super) fn verify_npkg_exec_gap_padding(
             if gap.iter().any(|&byte| byte != 0x00 && byte != 0x90 && byte != 0xcc) {
                 return Err(super::invalid("npkg v3 exec_text x86_64 gap contains non-inert bytes"));
             }
+            debug_assert!(!gap.is_empty());
             Ok(())
         }
         NpkgIsaProfile::Aarch64Neon => {
@@ -98,6 +99,7 @@ pub(super) fn verify_npkg_exec_gap_padding(
             if gap.chunks_exact(4).any(|word| word != [0, 0, 0, 0] && word != AARCH64_NOP_LE) {
                 return Err(super::invalid("npkg v3 exec_text aarch64 gap contains non-inert words"));
             }
+            debug_assert!(gap.len().is_multiple_of(4));
             Ok(())
         }
         NpkgIsaProfile::Riscv64 => {
@@ -187,5 +189,7 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
     if let Some(last_isa) = prev_isa {
         verify_npkg_exec_gap_padding(&exec_text[cursor..], cursor, last_isa)?;
     }
+    debug_assert_eq!(symbols.len(), count);
+    debug_assert!(cursor <= exec_text.len());
     Ok(symbols)
 }

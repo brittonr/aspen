@@ -1,5 +1,5 @@
 fn benchmark_run_value(run: &super::super::model::BenchmarkRun) -> preserves::IOValue {
-    let phases = run
+    let phases: Vec<_> = run
         .phases
         .iter()
         .map(|phase| {
@@ -21,6 +21,8 @@ fn benchmark_run_value(run: &super::super::model::BenchmarkRun) -> preserves::IO
             ])
         })
         .collect();
+    debug_assert_eq!(phases.len(), run.phases.len());
+    debug_assert!(!run.run_ref.is_empty());
     crate::codec::record("benchmark-run-v1", vec![
         crate::codec::record("suite-ref", vec![crate::codec::string(&run.suite_ref)]),
         crate::codec::record("run-ref", vec![crate::codec::string(&run.run_ref)]),

@@ -32,5 +32,7 @@ pub(super) async fn notify_followers(
     let (follower_commit, response) = tokio::join!(follower_commit, receive_a);
     super::require_applied(follower_commit)?;
     super::require_applied(node_a.service.handle_event(response?.event).await)?;
+    debug_assert!(!session_a.is_empty());
+    debug_assert!(!session_b.is_empty());
     Ok(())
 }

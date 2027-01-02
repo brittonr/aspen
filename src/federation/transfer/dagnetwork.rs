@@ -60,6 +60,8 @@ impl NetworkDagPort<'_> {
         self.requests.borrow_mut().push(record);
         let request_ref = sent.request_ref.clone();
         self.request_transport.borrow_mut().push(sent);
+        debug_assert!(!request_ref.is_empty());
+        debug_assert!(!self.requests.borrow().is_empty());
         Ok(request_ref)
     }
 
@@ -111,6 +113,8 @@ impl NetworkDagPort<'_> {
             )?;
             return Err(invalid("unsolicited or miscorrelated federation object response"));
         }
+        debug_assert_eq!(fields[0].as_string().as_deref(), Some(request_ref));
+        debug_assert_eq!(fields[1].as_string().as_deref(), Some(request.object_ref.as_str()));
         Ok(response)
     }
 }
@@ -152,6 +156,8 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
             transport_ref: transport_ref.clone(),
             encoded_bytes,
         });
+        debug_assert!(self.staged.borrow().is_some());
+        debug_assert!(!transport_ref.is_empty());
         Ok(crate::dag_sync::TransferOutcome::Received(crate::dag_sync::TransportEnvelope {
             object_ref: request.object_ref.clone(),
             assigned_peer: request.assigned_peer.clone(),

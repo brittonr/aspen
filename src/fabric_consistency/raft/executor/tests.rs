@@ -36,6 +36,7 @@ impl RecordingPorts {
         if self.fail_on == Some(kind) || self.fail_at == Some(self.executed.len() - 1) {
             return Err(crate::failures::Failure::invalid_harness(format!("injected {} failure", kind.as_str())));
         }
+        debug_assert!(!self.executed.is_empty());
         Ok(super::tests::test_ref(kind.as_str()))
     }
 }

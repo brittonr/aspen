@@ -157,6 +157,8 @@ impl EffectLogPort for InMemoryEffectLog {
             request_bytes: request_bytes.to_vec(),
             response_bytes: response_bytes.map(|bytes| bytes.to_vec()),
         });
+        debug_assert!(guard.records.len() <= MAX_LOG_RECORDS);
+        debug_assert!(!guard.records.is_empty());
         Ok(())
     }
 

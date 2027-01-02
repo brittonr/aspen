@@ -64,6 +64,8 @@ pub fn parse_budget_gate(
     ] {
         crate::codec::require_check_name(&checks, expected, ctx)?;
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert!(!checks.is_empty());
     Ok(super::super::model::observed::BudgetGateEvidence {
         value: value.clone(),
         budget_ref,
@@ -105,6 +107,8 @@ fn verify_budget_gate_refs(
             "Basalt resource preflight source ref does not match Nickel resource policy evidence",
         ));
     }
+    debug_assert_eq!(nickel_source.budget_ref, budget_ref);
+    debug_assert_eq!(resource_preflight.envelope_ref, resource_contract.envelope_ref);
     Ok(())
 }
 
@@ -138,6 +142,8 @@ pub fn validate_budget_gate_evidence(
             "budget gate evidence does not match embedded resource preflight: gate hashes to {actual_gate_ref}, expected {expected_gate_ref}"
         )));
     }
+    debug_assert_eq!(budget_gate.budget_ref, expected_ref);
+    debug_assert_eq!(actual_gate_ref, expected_gate_ref);
     Ok(())
 }
 

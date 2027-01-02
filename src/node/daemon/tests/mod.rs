@@ -98,5 +98,7 @@ fn test_live_peer_bootstrap_refs(
             policy_refs,
             evidence_refs: &[],
         })?;
+    debug_assert!(loopback_endpoint.starts_with("iroh:"));
+    debug_assert!(!admission.admission_ref.is_empty());
     Ok(vec![admission.admission_ref])
 }

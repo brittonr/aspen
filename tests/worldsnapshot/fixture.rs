@@ -66,6 +66,8 @@ impl Fixture {
         };
         let fixture = Self { workspace, root, signer, key, image, descriptor, destination_ref, current };
         fixture.admit(&fixture.current)?;
+        debug_assert!(!fixture.destination_ref.is_empty());
+        debug_assert!(!fixture.key.is_empty());
         Ok(fixture)
     }
 
@@ -129,6 +131,8 @@ fn initial_image() -> FixtureResult<molten::world_snapshot::LogicalRuntimeImage>
     let unresolved = runtime.begin_effect_for_step(&molten::engine::RuntimeStep::Clock { actor: "producer".into() })?
         .ok_or("fixture clock effect was not prepared")?;
     history.push(unresolved.to_value());
+    debug_assert!(!history.is_empty());
+    debug_assert!(history.len() <= 4096);
     Ok(molten::world_snapshot::LogicalRuntimeImage {
         snapshot: runtime.snapshot(), history, unresolved_effects: vec![unresolved],
         policy_ref: reference("selected policy"),

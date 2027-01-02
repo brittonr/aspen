@@ -9,26 +9,24 @@ pub(crate) struct StatusRequestArgs<'a> {
 }
 
 pub(crate) fn write_status_request(args: StatusRequestArgs<'_>) -> CliResult<()> {
-    assert_success(
-        &molten_cmd()
-            .args([
-                "test",
-                "node",
-                "control-request",
-                "--operation",
-                "status",
-                "--authority",
-            ])
-            .arg(args.authority_ref)
-            .args(["--policy"])
-            .arg(args.policy_ref)
-            .args(["--resource"])
-            .arg(args.resource_ref)
-            .args(["--out"])
-            .arg(args.path)
-            .output()?,
-        args.label,
-    );
+    let flags = [
+        "test",
+        "node",
+        "control-request",
+        "--operation",
+        "status",
+        "--authority",
+    ];
+    let output = molten_cmd()
+        .args(flags)
+        .arg(args.authority_ref)
+        .args(["--policy", args.policy_ref, "--resource", args.resource_ref])
+        .arg("--out")
+        .arg(args.path)
+        .output()?;
+    assert_success(&output, args.label);
+    debug_assert!(args.path.is_file());
+    debug_assert!(!args.authority_ref.is_empty());
     Ok(())
 }
 
@@ -42,26 +40,29 @@ pub(crate) struct GrantArgs<'a> {
 }
 
 pub(crate) fn grant_fixture(args: GrantArgs<'_>) -> CliResult<String> {
-    assert_success(
-        &molten_cmd()
-            .args(["test", "node", "authority-grant-fixture", "--state-root"])
-            .arg(args.root)
-            .args([
-                "--peer",
-                args.peer,
-                "--node",
-                args.node,
-                "--operation",
-                "status",
-                "--policy",
-            ])
-            .arg(args.policy_ref)
-            .args(["--out"])
-            .arg(args.grant)
-            .output()?,
-        args.label,
-    );
-    Ok(molten::codec::canonical_hash(&read_preserves(args.grant)?)?)
+    let flags = ["test", "node", "authority-grant-fixture", "--state-root"];
+    let peer = [
+        "--peer",
+        args.peer,
+        "--node",
+        args.node,
+        "--operation",
+        "status",
+        "--policy",
+    ];
+    let output = molten_cmd()
+        .args(flags)
+        .arg(args.root)
+        .args(peer)
+        .arg(args.policy_ref)
+        .arg("--out")
+        .arg(args.grant)
+        .output()?;
+    assert_success(&output, args.label);
+    let hash = molten::codec::canonical_hash(&read_preserves(args.grant)?)?;
+    debug_assert!(args.grant.is_file());
+    debug_assert!(!hash.is_empty());
+    Ok(hash)
 }
 
 pub(crate) struct ExportLabel<'a>(pub(crate) &'a str);
@@ -294,5 +295,6 @@ pub(crate) fn write_envelope(args: EnvelopeArgs<'_>) -> CliResult<String> {
     );
     let value = read_preserves(args.path)?;
     assert_eq!(molten::journal::artifact_kind(&value), "node-control-ingress-envelope");
+    debug_assert!(args.path.is_file());
     Ok(molten::codec::canonical_hash(&value)?)
 }

@@ -31,6 +31,7 @@ pub fn admit_node_shutdown(input: &ShutdownAdmissionInput<'_>) -> Result<Shutdow
     push_request_findings(input, &mut diagnostics)?;
     push_adapter_findings(input, &mut diagnostics)?;
     if diagnostics.is_empty() {
+        debug_assert!(diagnostics.is_empty());
         return Ok(ShutdownAdmission {
             decision: "pass".to_string(),
             diagnostics,
@@ -40,6 +41,7 @@ pub fn admit_node_shutdown(input: &ShutdownAdmissionInput<'_>) -> Result<Shutdow
             }),
         });
     }
+    debug_assert!(!diagnostics.is_empty());
     Ok(ShutdownAdmission {
         decision: "deny".to_string(),
         diagnostics,
@@ -67,8 +69,10 @@ pub(in super::super) fn push_request_findings(
         push_diagnostic(diagnostics, "node control resource refs missing".to_string())?;
     }
     if input.has_active_lock {
+        debug_assert!(input.has_active_lock);
         return Ok(());
     }
+    debug_assert!(!input.has_active_lock);
     push_diagnostic(diagnostics, "node shutdown admission requires an active node lock".to_string())
 }
 
@@ -83,6 +87,7 @@ pub(in super::super) fn push_adapter_findings(
         },
         "node shutdown admission adapters",
     )?;
+    debug_assert!(input.adapter_receipts.len() <= MAX_SHUTDOWN_ADMISSION_ADAPTERS);
     if input.adapter_receipts.is_empty() {
         push_diagnostic(diagnostics, "node shutdown admission requires startup adapter evidence".to_string())?;
     }
@@ -94,6 +99,7 @@ pub(in super::super) fn push_adapter_findings(
     for adapter in input.adapter_receipts {
         push_adapter_finding(diagnostics, adapter)?;
     }
+    debug_assert!(input.adapter_receipts.len() <= MAX_NODE_ADAPTERS);
     Ok(())
 }
 

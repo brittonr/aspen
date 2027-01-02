@@ -75,6 +75,8 @@ pub(super) fn scoped_refs(registry_root: &Path, root_refs: &[String], edges: Tra
             crate::bounded::push(&mut frontier, reference, MAX_CATALOG_REFS, "catalog scope frontier")?;
         }
     }
+    debug_assert!(scoped.len() <= MAX_CATALOG_REFS);
+    debug_assert!(root_refs.iter().all(|reference| scoped.contains(reference)));
     Ok(scoped)
 }
 

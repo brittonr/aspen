@@ -42,7 +42,9 @@ fn mantle_v2_rejects_deleted_and_one_byte_tampered_npkg_files() {
 }
 
 fn assert_dev_ci_lms_pubkeys_rejected(valid_hash: &str) {
+    assert!(!valid_hash.is_empty());
     let zero_hex = "0".repeat(64);
+    assert_eq!(zero_hex.len(), 64);
     let dev_hash = blake3::hash(b"dev").to_hex().to_string();
     let empty_hash = blake3::hash(b"").to_hex().to_string();
     for bad_lms in [

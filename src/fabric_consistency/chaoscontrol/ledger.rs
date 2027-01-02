@@ -167,6 +167,8 @@ impl ChaosControlObservation {
         history.digests.insert(observation.command_index, observation.next_digest.clone());
         history.state_refs.insert(observation.command_index, observation.application_state_ref.clone());
         history.highest_index = history.highest_index.max(Some(observation.command_index));
+        debug_assert!(history.highest_index.is_some());
+        debug_assert!(self.replicas.len() <= self.max_replicas);
         Ok(ChaosControlIngestStatus::Appended)
     }
 

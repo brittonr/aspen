@@ -66,6 +66,8 @@ pub fn reconcile_control_live_workflow_bundle(
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     diagnostics.shrink_to_fit();
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(super::super::vocabulary::artifacts::ControlLiveWorkflowBundleReconcile {
         bundle_ref: apply.bundle_ref.clone(),
         apply_receipt_ref: apply.receipt_ref.clone(),
@@ -104,6 +106,8 @@ fn validate_live_workflow_bundle_reconcile_input(
             crate::codec::FieldLabel("node control live workflow bundle reconcile expected request ref"),
         )?;
     }
+    debug_assert!(input.expected_envelope_ref.is_none_or(|r| !r.is_empty()));
+    debug_assert!(input.expected_request_ref.is_none_or(|r| !r.is_empty()));
     Ok(())
 }
 
@@ -132,6 +136,8 @@ fn live_workflow_bundle_reconcile_diagnostics(
     diagnostics.extend(super::super::flows::discrepancies::live_workflow_bundle_reconcile_queue_diagnostics(artifacts));
     diagnostics
         .extend(super::super::flows::discrepancies::live_workflow_bundle_reconcile_control_diagnostics(artifacts));
+    debug_assert!(!artifacts.apply.receipt_ref.is_empty());
+    debug_assert!(artifacts.apply.decision == "pass" || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -160,6 +166,8 @@ fn live_workflow_bundle_reconcile_bindings<'a>(
         .map(|control| control.request_ref.as_str())
         .or_else(|| artifacts.queue.map(|queue| queue.request_ref.as_str()))
         .or_else(|| artifacts.ingress.map(|ingress| ingress.request_ref.as_str()));
+    debug_assert!(send_receipt_ref.is_none_or(|r| !r.is_empty()));
+    debug_assert!(envelope_ref.is_none_or(|r| !r.is_empty()));
     LiveWorkflowBundleReconcileBindings {
         send_receipt_ref,
         ingress_receipt_ref,

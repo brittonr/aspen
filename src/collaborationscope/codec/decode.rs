@@ -86,11 +86,14 @@ pub fn parse_membership(value: &preserves::IOValue) -> crate::failures::Result<M
         "viewer" => MembershipRole::Viewer,
         _ => return Err(denied(Denial::Domain)),
     };
+    debug_assert_eq!(f.len(), 8);
+    let abilities = abilities(&f[2])?;
+    debug_assert!(abilities.len() <= 7);
     Ok(Membership {
         reference: reference!(MembershipRef, &f[0]),
         subject: reference!(SubjectRef, &f[1]),
         role,
-        abilities: abilities(&f[2])?,
+        abilities,
         start_epoch: integer(&f[3])?,
         expires_at: expiration(&f[4])?,
         decision: reference!(DecisionRef, &f[5]),
@@ -113,6 +116,8 @@ pub fn parse_space(value: &preserves::IOValue) -> crate::failures::Result<Collab
             return Err(denied(Denial::Conflict));
         }
     }
+    debug_assert_eq!(f.len(), 8);
+    debug_assert!(members.len() <= MAX_MEMBERS);
     Ok(CollaborationScope {
         reference: reference!(ScopeRef, &f[0]),
         kind,
@@ -176,5 +181,7 @@ pub fn parse_state(value: &preserves::IOValue) -> crate::failures::Result<State>
         }
     }
     validate_state(&state).map_err(denied)?;
+    debug_assert!(state.scopes.len() <= MAX_SCOPES);
+    debug_assert!(state.bindings.len() <= MAX_BINDINGS);
     Ok(state)
 }

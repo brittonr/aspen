@@ -134,6 +134,7 @@ pub fn provision(root: &std::path::Path, program: Option<&std::path::Path>) -> s
     if !status.success() {
         return Err("provider initialization process failed".into());
     }
+    debug_assert!(status.success());
     let request = release_channel_index::crypto::authenticate(&admin(), release_channel_index::model::Request {
         namespace: namespace(),
         challenge: [87; 32],
@@ -144,5 +145,6 @@ pub fn provision(root: &std::path::Path, program: Option<&std::path::Path>) -> s
     let mut transport = capability(root)?;
     let reply = molten::world_witness::provider::Transport::exchange(&mut transport, &request)?;
     release_channel_index::client::verify_reply(&pin(), &request.request, &reply, 0)?;
+    debug_assert!(root.join("index").exists());
     Ok(())
 }

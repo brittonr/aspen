@@ -32,6 +32,8 @@ fn identities(
     if is_topology_mismatch || configured_peers != expected_peers {
         return Err(err());
     }
+    debug_assert_eq!(input.membership.voters.len(), 3);
+    debug_assert_eq!(configured_peers, expected_peers);
     validate_bounds_and_namespaces(input, time).map_err(|_| err())
 }
 
@@ -57,6 +59,8 @@ fn validate_bounds_and_namespaces(
     if is_timing_invalid || is_namespace_collision {
         return Err(());
     }
+    debug_assert!(input.ingress_slots >= 1);
+    debug_assert_ne!(input.raft_store.storage_namespace, input.scope_store.storage_namespace);
     Ok(())
 }
 
@@ -128,6 +132,8 @@ fn measured_bindings<E: crate::system_extension::SystemExtensionExecutor>(
             return Err(super::codec::invalid("measured binding differs from running host"));
         }
     }
+    debug_assert_eq!(input.bindings.len(), crate::fabric_consistency::raft::REQUIRED_REPLICA_PORTS.len());
+    debug_assert!(!input.bindings.is_empty());
     Ok(())
 }
 

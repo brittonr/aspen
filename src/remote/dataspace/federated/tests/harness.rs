@@ -43,6 +43,8 @@ impl FederatedMeshHarness {
                 ));
             }
         }
+        debug_assert_eq!(nodes.len(), node_specs.len());
+        debug_assert_eq!(key_to_node.len(), nodes.len());
         Self {
             nodes,
             key_to_node,
@@ -78,6 +80,7 @@ impl FederatedMeshHarness {
 
     pub(super) fn pump_gossip(&mut self, mut queue: std::collections::VecDeque<(String, GossipOutboundAction)>) {
         let mut budget = 2_048usize;
+        debug_assert!(budget > 0);
         while let Some((sender_id, action)) = queue.pop_front() {
             if budget == 0 {
                 break;
@@ -121,6 +124,7 @@ impl FederatedMeshHarness {
                 | GossipOutboundAction::NeighborDown(_) => {}
             }
         }
+        debug_assert!(budget <= 2_048);
     }
 
     /// Runs signed-digest + range-bisection anti-entropy frames directly between two reachable
@@ -132,6 +136,7 @@ impl FederatedMeshHarness {
         let digest_b = self.nodes.get(responder).expect("responder").signed_digest_frame();
         queue.push_back((responder.to_owned(), digest_a));
         queue.push_back((initiator.to_owned(), digest_b));
+        debug_assert_eq!(queue.len(), 2);
         let mut budget = 128usize;
         while let Some((target, frame)) = queue.pop_front() {
             if budget == 0 {
@@ -150,6 +155,7 @@ impl FederatedMeshHarness {
                 }
             }
         }
+        debug_assert!(budget < 128);
     }
 }
 

@@ -36,3 +36,29 @@ pub(super) fn secret_byte(node_id: &str) -> crate::failures::Result<u8> {
         _ => Err(crate::failures::Failure::invalid_harness("child secret requested outside static membership")),
     }
 }
+
+pub(super) async fn begin_quorum_loss(
+    node: &mut crate::fabric_consistency::raft::live_cluster::Node,
+    run_directory: &std::path::Path,
+) -> crate::failures::Result<()> {
+    write_signal(&run_directory.join(PARTITION_FILE), "partition")?;
+    require_applied(
+        node.service
+            .handle_event(ReplicaEvent::Propose {
+                request_ref: super::super::super::tests::test_ref(QUORUM_LOSS_REQUEST_LABEL),
+                command_ref: super::super::super::tests::test_ref("distinct-process-quorum-loss-command"),
+                command_schema_ref: super::super::super::tests::test_ref("live-cluster-command-schema"),
+            })
+            .await,
+    )?;
+    debug_assert!(run_directory.join(PARTITION_FILE).is_file());
+    debug_assert!(!node.service.state().node_id.is_empty());
+    require_applied(
+        node.service
+            .handle_event(ReplicaEvent::Read {
+                request_ref: super::super::super::tests::test_ref("distinct-process-quorum-loss-read"),
+                mode: crate::fabric_consistency::ReadMode::Linearizable,
+            })
+            .await,
+    )
+}

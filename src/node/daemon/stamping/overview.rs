@@ -1,38 +1,24 @@
 //! Receipt summaries: dispatch by schema, runtime, import, access, and flow.
 
+const SUMMARY_HANDLERS: &[fn(&preserves::IOValue) -> crate::failures::Result<Option<String>>] = &[
+    runtime_summary,
+    import_summary,
+    access_summary,
+    flow_summary,
+    super::super::stamping::narration::bundle_summary,
+    super::super::stamping::narration::gate_summary,
+    super::super::stamping::narration::apply_summary,
+    super::super::stamping::narration::send_summary,
+    super::super::stamping::narration::state_summary,
+    super::super::stamping::phrasing::supervisor_summary,
+    super::super::stamping::phrasing::control_summary,
+];
+
 pub fn summary(value: &preserves::IOValue) -> crate::failures::Result<String> {
-    if let Some(summary) = runtime_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = import_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = access_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = flow_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = super::super::stamping::narration::bundle_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = super::super::stamping::narration::gate_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = super::super::stamping::narration::apply_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = super::super::stamping::narration::send_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = super::super::stamping::narration::state_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = super::super::stamping::phrasing::supervisor_summary(value)? {
-        return Ok(summary);
-    }
-    if let Some(summary) = super::super::stamping::phrasing::control_summary(value)? {
-        return Ok(summary);
+    for handler in SUMMARY_HANDLERS {
+        if let Some(summary) = handler(value)? {
+            return Ok(summary);
+        }
     }
     let protocol_summary =
         crate::codec::packed_from_iovalue(value).and_then(|packed| crate::conversation::protocol_summary(&packed));
@@ -47,6 +33,7 @@ pub fn summary(value: &preserves::IOValue) -> crate::failures::Result<String> {
 
 fn runtime_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Ok(config) = crate::kernel::parse_node_config(value) {
+        debug_assert!(!config.config_ref.is_empty());
         return Ok(Some(format!(
             "node config ref={} identity={} adapters={}",
             config.config_ref,
@@ -55,6 +42,7 @@ fn runtime_summary(value: &preserves::IOValue) -> crate::failures::Result<Option
         )));
     }
     if let Ok(startup) = crate::kernel::parse_node_startup_receipt(value) {
+        debug_assert!(!startup.receipt_ref.is_empty());
         return Ok(Some(format!(
             "node startup decision={} receipt={} adapters={}",
             startup.decision,
@@ -96,6 +84,7 @@ fn import_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<
         .collect_simple_record("node-control-live-ticket-import-receipt-v1", Some(15))
         .or_else(|| value.collect_simple_record("node-control-live-ticket-import-receipt-v1", Some(13)))
     {
+        debug_assert!(matches!(fields.fields_iter().count(), 13 | 15));
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LIVE_TICKET_IMPORT_RECEIPT_SCHEMA,
@@ -109,6 +98,7 @@ fn import_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<
         )));
     }
     if let Some(fields) = value.collect_simple_record("node-control-authority-grant-import-receipt-v1", Some(13)) {
+        debug_assert_eq!(fields.fields_iter().count(), 13);
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_AUTHORITY_GRANT_IMPORT_RECEIPT_SCHEMA,
@@ -126,12 +116,14 @@ fn import_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<
 
 fn access_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Ok(ticket) = super::super::access::issuance::parse_control_live_ticket(value) {
+        debug_assert!(!ticket.ticket_ref.is_empty());
         return Ok(Some(format!(
             "node control live ticket ref={} node={} topic={} endpoint={}",
             ticket.ticket_ref, ticket.node_id, ticket.topic, ticket.live_endpoint_id
         )));
     }
     if let Ok(admission) = super::super::access::peering::parse_control_live_peer_admission(value) {
+        debug_assert!(!admission.peer_id.is_empty());
         return Ok(Some(format!(
             "node control live peer admission decision={} peer={} node={} topic={}",
             admission.decision, admission.peer_id, admission.node_id, admission.topic
@@ -169,6 +161,7 @@ fn flow_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<St
         .collect_simple_record("node-control-live-listener-receipt-v1", Some(16))
         .or_else(|| value.collect_simple_record("node-control-live-listener-receipt-v1", Some(14)))
     {
+        debug_assert!(matches!(fields.fields_iter().count(), 14 | 16));
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
@@ -183,6 +176,7 @@ fn flow_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<St
         )));
     }
     if let Some(fields) = value.collect_simple_record("node-control-live-workflow-receipt-v1", Some(14)) {
+        debug_assert_eq!(fields.fields_iter().count(), 14);
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA,

@@ -20,6 +20,8 @@ pub fn validate_nixos_vm_fault_evidence(input: &NixosVmFaultEvidenceInput<'_>) -
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let value = vm_fault_value(FaultDecision(&decision), &topology_ref, &descriptor_refs, &receipt_refs, &diagnostics)?;
     let validation_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert_eq!(descriptors.len(), descriptor_refs.len());
+    debug_assert_eq!(receipts.len(), receipt_refs.len());
     Ok(NixosVmFaultEvidence {
         decision,
         diagnostics,
@@ -66,6 +68,8 @@ pub(in super::super) fn vm_evidence_manifest_value_inner(
     validate_decision(decision)?;
     validate_strings("manifest diagnostic", diagnostics)?;
     validate_strings("manifest caveat", caveats)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(entries.len() <= MAX_VM_VALIDATION_ITEMS);
     Ok(record("nixos-vm-evidence-manifest-v1", vec![
         string(VM_EVIDENCE_MANIFEST_SCHEMA),
         record("decision", vec![string(decision)]),
@@ -128,6 +132,8 @@ pub(in super::super) fn diagnostics(input: Context<'_>) -> Result<Vec<String>> {
         &mut diagnostics,
     )?;
     validate_prod_soak_runs(input.topology_ref, input.node_refs, input.prod_soaks, &mut diagnostics)?;
+    debug_assert!(!input.topology_ref.is_empty());
+    debug_assert_eq!(input.nodes.len(), input.node_refs.len());
     Ok(diagnostics)
 }
 
@@ -175,6 +181,8 @@ pub(in super::super) fn validate_node_evidence(
         test_run.node_evidence_refs.len() != node_refs.len(),
         "test-run-node-ref-count-mismatch",
     )?;
+    debug_assert!(evidence_node_count <= nodes.len());
+    debug_assert!(node_ref_set.len() <= node_refs.len());
     Ok(())
 }
 
@@ -239,6 +247,8 @@ pub(in super::super) fn validate_child_expectations(
             "expected-child-receipt-operation-mismatch",
         )?;
     }
+    debug_assert!(actual.len() <= actual_child_refs.len());
+    debug_assert!(artifacts_by_ref.len() <= child_artifacts.len());
     Ok(())
 }
 
@@ -264,10 +274,8 @@ pub(in super::super) fn validate_optional_child_binding(
     expected: Option<&str>,
     diagnostic: &'static str,
 ) -> Result<()> {
-    if let Some(expected_value) = expected {
-        push_if(diagnostics, actual.as_deref() != Some(expected_value), diagnostic)?;
-    }
-    Ok(())
+    expected
+        .map_or(Ok(()), |expected_value| push_if(diagnostics, actual.as_deref() != Some(expected_value), diagnostic))
 }
 
 pub(in super::super) fn validate_prod_soak_runs(

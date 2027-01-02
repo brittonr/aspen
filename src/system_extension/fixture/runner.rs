@@ -197,6 +197,8 @@ impl SystemExtensionExecutor for EchoExecutor {
         } else {
             None
         };
+        debug_assert!(!invocation.event_ref.is_empty());
+        debug_assert!(invocation.callback != super::CallbackKind::Request || !effects.is_empty());
         Ok(super::CallbackOutcome {
             output_refs: vec![HASH_A.to_string()],
             effects,
@@ -268,6 +270,8 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::failures::Resu
     let final_status = host.operator_status()?;
 
     let conformance = super::manifests::validated_conformance(&host)?;
+    debug_assert_ne!(profile, super::ExecutionProfile::NativeProcess);
+    debug_assert!(!host.evidence().is_empty());
 
     Ok(ExecutableRun {
         profile,

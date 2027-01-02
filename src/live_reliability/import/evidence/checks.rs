@@ -36,6 +36,8 @@ pub(super) fn validate_identity(expected: &super::Expected, evidence: &super::Ob
     if crate::live_reliability::checker::canonical_ref(&plan).map_err(|_| super::Issue::Plan)? != evidence.plan_ref {
         return Err(super::Issue::Plan);
     }
+    debug_assert_eq!(expected.identities, evidence.identities);
+    debug_assert_eq!(evidence.profile_ref, expected.admitted.profile_ref());
     Ok(())
 }
 

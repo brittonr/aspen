@@ -112,8 +112,10 @@ fn assert_forged_and_tampered_deny(
     .expect_err("forged signature under pinned pubkey must deny fail-closed");
 
     let mut tampered_wire = valid_wire.to_vec();
+    debug_assert!(!tampered_wire.is_empty());
     let tail = tampered_wire.len().saturating_sub(2);
     tampered_wire[tail] ^= 0x01;
+    assert_ne!(tampered_wire, valid_wire);
     super::super::admit_v2_envelope_with_fs(
         &tampered_wire,
         super::super::super::super::Measurement::SelectedOutput,

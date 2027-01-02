@@ -80,6 +80,8 @@ pub(super) fn validate_non_dev_lms_pubkey_blake3(
             "mantle source trust {field_name} must be a non-dev, non-placeholder LMS public key BLAKE3 digest"
         )));
     }
+    debug_assert!(!is_trivial && !is_placeholder);
+    debug_assert_eq!(decoded.len(), 32);
     Ok(())
 }
 
@@ -219,6 +221,8 @@ pub(super) fn open_regular_directory(path: &std::path::Path, field: &str) -> cra
             }
         }
     }
+    debug_assert!(path.is_absolute());
+    debug_assert!(!raw.contains('\0'));
     Ok(cap_std::fs::Dir::from_std_file(std::fs::File::from(current_fd)))
 }
 

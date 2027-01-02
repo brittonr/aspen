@@ -32,6 +32,8 @@ pub(in super::super) fn fault_diagnostics(
         push_if(&mut diagnostics, descriptor.caveats.is_empty(), "vm-fault-descriptor-missing-caveats")?;
     }
     diagnostics.extend(receipt_diagnostics(receipts, descriptors, topology, input)?);
+    debug_assert_eq!(descriptors.values.len(), descriptors.refs.len());
+    debug_assert!(!topology_ref.is_empty());
     Ok(diagnostics)
 }
 
@@ -47,6 +49,8 @@ pub(in super::super) fn parse_topology(value: &IoValue) -> Result<ParsedTopology
     let network = required_record_string(&topology[TOPOLOGY_NETWORK_INDEX], "network", FieldCtx("topology network"))?;
     let caveats =
         required_string_sequence_record(&topology[TOPOLOGY_CAVEATS_INDEX], "caveats", FieldCtx("topology caveats"))?;
+    debug_assert_eq!(topology.fields_iter().count(), TOPOLOGY_ARITY);
+    debug_assert!(!nodes.is_empty());
     Ok(ParsedTopology {
         nodes,
         package_ref,
@@ -73,6 +77,8 @@ pub(in super::super) fn parse_node_evidence_values(values: &[IoValue]) -> Result
 pub(in super::super) fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence> {
     let node = simple_record(value, "nixos-vm-node-evidence-v1", NODE_EVIDENCE_ARITY)?;
     require_schema(&node[NODE_SCHEMA_INDEX], crate::codec::NIXOS_VM_NODE_EVIDENCE_SCHEMA, FieldCtx("node evidence"))?;
+    debug_assert_eq!(node.fields_iter().count(), NODE_EVIDENCE_ARITY);
+    debug_assert!(NODE_LOGS_INDEX < node.fields_iter().count());
     Ok(ParsedNodeEvidence {
         node: required_record_string(&node[NODE_NAME_INDEX], "node", FieldCtx("node evidence node"))?,
         state_root: required_record_string(
@@ -116,6 +122,8 @@ pub(in super::super) fn optional_record_ref(
 pub(in super::super) fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {
     let run = simple_record(value, "nixos-vm-test-run-v1", TEST_RUN_ARITY)?;
     require_schema(&run[TEST_RUN_SCHEMA_INDEX], crate::codec::NIXOS_VM_TEST_RUN_SCHEMA, FieldCtx("test run"))?;
+    debug_assert_eq!(run.fields_iter().count(), TEST_RUN_ARITY);
+    debug_assert!(TEST_RUN_CAVEATS_INDEX < run.fields_iter().count());
     Ok(ParsedTestRun {
         decision: required_record_string(&run[TEST_RUN_DECISION_INDEX], "decision", FieldCtx("test run decision"))?,
         topology_ref: required_record_ref(&run[TEST_RUN_TOPOLOGY_INDEX], "topology", FieldCtx("test run topology"))?,
@@ -209,6 +217,8 @@ pub(in super::super) fn child_receipt_decision(value: &IoValue) -> Option<String
         )
         .ok();
     }
+    debug_assert!(simple_record(value, "nixos-vm-test-run-v1", TEST_RUN_ARITY).is_err());
+    debug_assert!(simple_record(value, "nixos-vm-shard-run-v1", SHARD_RUN_ARITY).is_err());
     None
 }
 
@@ -245,6 +255,8 @@ pub(in super::super) fn parse_fault_descriptor(value: &IoValue) -> Result<Parsed
         VM_FAULT_DESCRIPTOR_SCHEMA,
         FieldCtx("fault descriptor"),
     )?;
+    debug_assert_eq!(descriptor.fields_iter().count(), FAULT_DESCRIPTOR_ARITY);
+    debug_assert!(FAULT_DESCRIPTOR_CAVEATS_INDEX < descriptor.fields_iter().count());
     Ok(ParsedFaultDescriptor {
         id: required_record_string(&descriptor[FAULT_DESCRIPTOR_ID_INDEX], "id", FieldCtx("fault descriptor id"))?,
         topology_ref: required_record_ref(

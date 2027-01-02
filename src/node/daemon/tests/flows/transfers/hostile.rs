@@ -23,6 +23,8 @@ fn snapshot_tree(root: &std::path::Path) -> std::collections::BTreeMap<std::path
             }
         }
     }
+    debug_assert!(root.is_dir());
+    debug_assert!(files.len() <= MAX_SNAPSHOT_ENTRIES);
     files
 }
 
@@ -87,7 +89,10 @@ fn build_unpinned_envelope_bytes(
         },
     )
     .expect("unpinned envelope");
-    crate::codec::canonical_bytes(&envelope.value).expect("unpinned bytes")
+    let bytes = crate::codec::canonical_bytes(&envelope.value).expect("unpinned bytes");
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    bytes
 }
 
 fn build_spoofed_envelope_bytes(node_id: &str, material: &super::SendMaterial, sequence: u64) -> Vec<u8> {
@@ -187,6 +192,8 @@ async fn flood_spoofed_and_garbage_packets(
     .await
     .expect("attacker endpoint");
     attacker_lookup.add_endpoint_info(attacker_endpoint.addr());
+    debug_assert!(!spoof_bytes.is_empty());
+    debug_assert_ne!(attacker_endpoint.id(), receiver_addr.id);
     let attacker_gossip = iroh_gossip::Gossip::builder().spawn(attacker_endpoint.clone());
     let attacker_router = iroh::protocol::Router::builder(attacker_endpoint)
         .accept(iroh_gossip::ALPN, attacker_gossip.clone())

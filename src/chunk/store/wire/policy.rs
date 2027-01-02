@@ -21,6 +21,8 @@ pub(super) fn parse_transforms_field(
     let confidentiality = crate::blocks::tree::wire::fields::record_string(&transform_record[4], "confidentiality")?;
     let protected_commitment_ref =
         crate::blocks::tree::wire::fields::record_optional_string(&transform_record[5], "protected-commitment")?;
+    debug_assert!(value.is_record());
+    debug_assert!(fields[0].is_record());
     Ok(crate::blocks::ChunkTransforms {
         compression,
         encryption,
@@ -83,6 +85,8 @@ pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransfor
             ));
         }
     }
+    debug_assert_eq!(transforms.ordering, expected_ordering);
+    debug_assert!(!transforms.confidentiality.is_empty());
     Ok(())
 }
 
@@ -128,6 +132,8 @@ pub(in crate::blocks) fn unsupported_transform_message(manifest: &crate::blocks:
             ));
         }
     }
+    debug_assert_eq!(manifest.transforms, supported);
+    debug_assert!(manifest.chunks.iter().all(|chunk| chunk.transforms == supported));
     None
 }
 
@@ -168,5 +174,7 @@ pub(super) fn validate_fixed_chunk_lengths(
             )));
         }
     }
+    debug_assert_eq!(reconstructed, layout.total_len);
+    debug_assert!(!chunks.is_empty());
     Ok(())
 }

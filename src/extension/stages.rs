@@ -153,6 +153,8 @@ pub(super) fn run(
     let removal = removal(manifest_value, &life.remove.receipt_ref)?;
     let upgraded_manifest_value = super::rehearsal::executor_manifest(registry, seed, "minimal-v2")?;
     let upgrade = upgrade(manifest_value, &upgraded_manifest_value, &removal.receipt_ref)?;
+    debug_assert!(!install.receipt_ref.is_empty());
+    debug_assert!(!upgrade.receipt_ref.is_empty());
     Ok(Trace {
         install,
         permission,
@@ -241,6 +243,8 @@ impl Trace {
         } else {
             extension::PLUGIN_DECISION_DENY
         };
+        debug_assert!(!lifecycle_decision.is_empty());
+        debug_assert!(matches!(decision, extension::PLUGIN_DECISION_PASS | extension::PLUGIN_DECISION_DENY));
         decision.to_owned()
     }
 }

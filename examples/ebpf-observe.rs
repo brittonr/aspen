@@ -37,6 +37,7 @@ fn run(args: Arguments) -> Result<bool, String> {
     if export.binding != expected {
         return Err("independent binding/profile mismatch".into());
     }
+    debug_assert_eq!(export.binding, expected);
     let profile = molten::fabric_observability::ebpf_observation_profile(&export)
         .map_err(|issue| format!("profile {issue:?}"))?;
     let descriptors =
@@ -69,6 +70,7 @@ fn run(args: Arguments) -> Result<bool, String> {
         },
     )
     .map_err(|_| "canonical snapshot denied")?;
+    debug_assert!(!snapshot.artifact_ref.is_empty());
     println!(
         "{}",
         serde_json::json!({"complete": is_complete,
@@ -101,23 +103,27 @@ fn observe(
     )
     .map_err(|_| "endpoint capability unavailable")?;
     let leaf = molten::node_state::RelativePath::parse(&args.endpoint_leaf).map_err(|_| "endpoint locator")?;
-    molten::fabric_observability::observe_linux_ebpf(molten::fabric_observability::EbpfServiceInput {
-        profile,
-        adapter,
-        capability: Some(molten::fabric_observability::EbpfReadCapability {
-            root: &root,
-            leaf,
-            content_ref: None,
-        }),
-        control: molten::fabric_observability::EbpfServiceControl {
-            epoch: clock.epoch,
-            now: clock.now,
-            deadline: clock.now,
-            cancelled: false,
-        },
-        context: context(adapter, profile, clock)?,
-    })
-    .map_err(|_| "canonical service denied".to_string())
+    let observation =
+        molten::fabric_observability::observe_linux_ebpf(molten::fabric_observability::EbpfServiceInput {
+            profile,
+            adapter,
+            capability: Some(molten::fabric_observability::EbpfReadCapability {
+                root: &root,
+                leaf,
+                content_ref: None,
+            }),
+            control: molten::fabric_observability::EbpfServiceControl {
+                epoch: clock.epoch,
+                now: clock.now,
+                deadline: clock.now,
+                cancelled: false,
+            },
+            context: context(adapter, profile, clock)?,
+        })
+        .map_err(|_| "canonical service denied".to_string())?;
+    debug_assert!(!observation.status.artifact_ref.is_empty());
+    debug_assert!(!observation.health.artifact_ref.is_empty());
+    Ok(observation)
 }
 
 fn bounded(value: &str) -> Result<String, String> {
@@ -155,6 +161,8 @@ fn context(
     ];
     evidence_refs.sort();
     evidence_refs.dedup();
+    debug_assert!(!evidence_refs.is_empty());
+    debug_assert!(!profile.profile_ref.is_empty());
     Ok(molten::fabric_observability::ObservationContext {
         source_id: "linux-ebpf".into(),
         source_ref: binding.adapter.clone(),
@@ -205,6 +213,8 @@ fn consumer_privileges() -> Result<serde_json::Value, String> {
             return Err("consumer must not retain mutation capabilities".into());
         }
     }
+    debug_assert_eq!(fields.len(), selected.len());
+    debug_assert!(!uids.contains(&0));
     Ok(serde_json::json!({"uids": uids, "effective": fields["CapEff"], "permitted": fields["CapPrm"],
         "inheritable": fields["CapInh"], "ambient": fields["CapAmb"], "bounding": fields["CapBnd"], "no_new_privileges": true}))
 }

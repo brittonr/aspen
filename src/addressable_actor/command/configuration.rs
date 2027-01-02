@@ -28,6 +28,8 @@ pub struct TimeSelection {
 impl TimeSelection {
     pub fn from_profile(profile: &crate::fabric_time::Profile) -> Self {
         let p = &profile.profile;
+        debug_assert!(!profile.profile_ref.is_empty());
+        debug_assert!(!p.profile_id.is_empty());
         Self {
             canonical_ref: profile.profile_ref.clone(),
             profile_id: p.profile_id.clone(),
@@ -66,6 +68,8 @@ impl TimeSelection {
             "reject" => crate::fabric_time::SchedulerOverloadPolicy::Reject,
             _ => return Err(invalid("unsupported scheduler overload policy")),
         };
+        debug_assert_eq!(self.overload, "reject");
+        debug_assert!(!self.ordering.is_empty());
         Ok(crate::fabric_time::SchedulerPolicy {
             ordering,
             replay,
@@ -126,6 +130,8 @@ impl TimeSelection {
         if admitted.profile_ref != self.canonical_ref {
             return Err(invalid("time descriptor differs from exact canonical selection"));
         }
+        debug_assert_eq!(admitted.profile_ref, self.canonical_ref);
+        debug_assert!(!admitted.profile.supported_domains.is_empty());
         Ok(admitted)
     }
 }
@@ -192,6 +198,8 @@ impl MembershipSelection {
         if profile.admission_ref != self.canonical_ref {
             return Err(invalid("membership profile differs from exact canonical selection"));
         }
+        debug_assert_eq!(profile.admission_ref, self.canonical_ref);
+        debug_assert!(!profile.profile.profile_id.is_empty());
         Ok(profile)
     }
 }

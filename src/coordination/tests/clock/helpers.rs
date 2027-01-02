@@ -35,6 +35,7 @@ impl crate::fabric_time::TimerClockAdapter for FailingClockAdapter {
 /// Commits `sequences.len()` unrelated registry updates, the hostile stream a non-holder can
 /// produce.
 pub(in super::super) fn commit_unrelated(runtime: &mut CoordinationRuntime, sequences: std::ops::Range<u64>) {
+    debug_assert!(sequences.start < sequences.end);
     let endpoint = record("endpoint", vec![
         string(fixture_ref("clock-endpoint")),
         string(fixture_ref("clock-evidence")),
@@ -53,6 +54,7 @@ pub(in super::super) fn commit_unrelated(runtime: &mut CoordinationRuntime, sequ
             COORDINATION_DECISION_PASS,
         );
     }
+    debug_assert!(!runtime.state.time_basis_ref.is_empty());
 }
 
 pub(in super::super) fn token_payload(token: u64) -> PackedValue {
@@ -90,6 +92,7 @@ pub(super) fn assert_crashed_leader_expires_on_clock_and_admits_third(
     key: &str,
     successor_token: u64,
 ) {
+    assert!(!key.is_empty());
     apply_generated_denial(
         runtime,
         &request(Service(SERVICE_ELECTION), Op(OP_EXPIRE), key, Session("leader-c"), 8, Some(presented_time(30))),

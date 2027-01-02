@@ -35,6 +35,8 @@ pub(super) fn finalize_child_execution(
         succeeded: observation.succeeded,
     })?;
     let process_ref = crate::codec::canonical_hash(&value)?;
+    debug_assert!(!process_ref.is_empty());
+    debug_assert!(!phase.is_empty());
     let diagnostic = if observation.succeeded {
         None
     } else {
@@ -95,6 +97,8 @@ pub(super) fn capture_node_artifacts(
         child_receipt_refs.push_item(reference.clone());
         observed.assign(assign, reference);
     }
+    debug_assert!(!node.node_id.is_empty());
+    debug_assert!(!node.path_component.is_empty());
     Ok(observed)
 }
 
@@ -160,30 +164,24 @@ pub(super) struct LifecycleArtifactsInput<'a> {
 pub(super) fn build_lifecycle_artifacts(
     input: LifecycleArtifactsInput<'_>,
 ) -> crate::failures::Result<LifecycleArtifacts> {
-    let LifecycleArtifactsInput {
-        fixture_ref,
-        node_ids,
-        nodes,
-        child_executions,
-        diagnostics,
-        phases_passed,
-        caveats,
-    } = input;
-    let is_complete = phases_passed && nodes.len() == node_ids.len() && nodes.iter().all(NodeArtifacts::complete);
+    let is_complete = input.phases_passed
+        && input.nodes.len() == input.node_ids.len()
+        && input.nodes.iter().all(NodeArtifacts::complete);
     let (lifecycle_value, drift_summary) = if is_complete {
         let phase = |name: &str| crate::cluster::LifecyclePhaseObservation {
             phase: name.to_string(),
             decision: molten_core::cluster_harness::RUN_DIRECTORY_PASS.to_string(),
-            receipt_refs: child_executions
+            receipt_refs: input
+                .child_executions
                 .iter()
                 .filter(|child| child.phase == name)
                 .map(|child| child.process_ref.clone())
                 .collect(),
         };
-        let input = crate::cluster::LifecycleRunInput {
+        let lifecycle_input = crate::cluster::LifecycleRunInput {
             workflow_id: WORKFLOW_ID.to_string(),
-            manifest_ref: fixture_ref.to_string(),
-            ordered_node_ids: node_ids.to_vec(),
+            manifest_ref: input.fixture_ref.to_string(),
+            ordered_node_ids: input.node_ids.to_vec(),
             phases: vec![
                 phase("init"),
                 phase("start"),
@@ -191,20 +189,20 @@ pub(super) fn build_lifecycle_artifacts(
                 phase("status"),
                 phase("stop"),
             ],
-            node_summaries: lifecycle_node_summaries(fixture_ref, node_ids, nodes)?,
+            node_summaries: lifecycle_node_summaries(input.fixture_ref, input.node_ids, input.nodes)?,
             already_running_refs: Vec::new(),
-            stop_order: node_ids.iter().rev().cloned().collect(),
-            diagnostics: diagnostics.to_vec(),
-            caveats: caveats.to_vec(),
+            stop_order: input.node_ids.iter().rev().cloned().collect(),
+            diagnostics: input.diagnostics.to_vec(),
+            caveats: input.caveats.to_vec(),
         };
-        let lifecycle = crate::cluster::build_lifecycle_run_receipt(&input)?;
-        (lifecycle.value, crate::cluster::lifecycle_drift_summary(&input)?)
+        let lifecycle = crate::cluster::build_lifecycle_run_receipt(&lifecycle_input)?;
+        (lifecycle.value, crate::cluster::lifecycle_drift_summary(&lifecycle_input)?)
     } else {
-        let mut unavailable = diagnostics.to_vec();
+        let mut unavailable = input.diagnostics.to_vec();
         unavailable.push("cluster-harness-lifecycle-evidence-incomplete".to_string());
         unavailable.sort();
         unavailable.dedup();
-        let lifecycle = unavailable_lifecycle_value(fixture_ref, node_ids, &unavailable, caveats)?;
+        let lifecycle = unavailable_lifecycle_value(input.fixture_ref, input.node_ids, &unavailable, input.caveats)?;
         let summary = crate::drift_core::ReceiptSummary {
             workflow: WORKFLOW_ID.to_string(),
             fields: vec![crate::drift_core::ReceiptField {
@@ -218,6 +216,8 @@ pub(super) fn build_lifecycle_artifacts(
     let lifecycle_ref = crate::codec::canonical_hash(&lifecycle_value)?;
     let drift_value = drift_summary_value(&drift_summary)?;
     let drift_ref = crate::codec::canonical_hash(&drift_value)?;
+    debug_assert!(!lifecycle_ref.is_empty());
+    debug_assert!(!drift_ref.is_empty());
     Ok(LifecycleArtifacts {
         lifecycle_ref,
         lifecycle_value,
@@ -282,6 +282,8 @@ pub(super) fn cleanup_state_roots(plan: &crate::cluster::Plan) -> crate::failure
         collect_ticket_paths(&node.state_root, &node.state_root, &mut remaining)?;
     }
     let remaining_ticket_paths = remaining.into_iter().map(|path| path.display().to_string()).collect::<Vec<_>>();
+    debug_assert_eq!(removed_ticket_refs.len(), ticket_paths.len());
+    debug_assert!(remaining_ticket_paths.len() <= ticket_paths.len());
     Ok(CleanupObservation {
         removed_ticket_refs,
         succeeded: is_succeeded && remaining_ticket_paths.is_empty(),

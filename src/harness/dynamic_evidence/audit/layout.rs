@@ -96,6 +96,8 @@ pub fn verify_physical_placement(
             return Err(super::super::issue::DynamicIssue::PlacementReadbackMissing);
         }
     }
+    debug_assert_eq!(seen_nodes.len(), declaration.hosts.len());
+    debug_assert_eq!(phys_hosts.len(), declaration.hosts.len());
     Ok(())
 }
 

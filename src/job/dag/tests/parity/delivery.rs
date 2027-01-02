@@ -35,7 +35,10 @@ fn admission(job_ref: &str, stage_order: &[String]) -> JobAdmissionReceipt {
     };
     let receipt = molten_job_dag_core::outcomes::admission_receipt_value(input).expect("admission receipt value");
     let receipt = crate::workload::tree::bridge::convert::shell(receipt).expect("admission receipt shell value");
-    parse_job_admission_receipt_value(&receipt).expect("admission receipt")
+    let parsed = parse_job_admission_receipt_value(&receipt).expect("admission receipt");
+    debug_assert_eq!(parsed.decision, "pass");
+    debug_assert_eq!(parsed.stage_order, stage_order);
+    parsed
 }
 
 /// The capture's execution request ref for `admission`.

@@ -108,6 +108,8 @@ impl Input {
             steps,
         };
         input.validate()?;
+        debug_assert_eq!(input.steps.len(), CLIENT_PHASES.len());
+        debug_assert_eq!(input.participants.len(), CLIENT_PARTICIPANTS.len());
         Ok(input)
     }
 
@@ -148,6 +150,8 @@ impl Input {
                 ));
             }
         }
+        debug_assert_eq!(self.schema, CLIENT_SCHEMA);
+        debug_assert!(!self.steps.is_empty());
         Ok(())
     }
 
@@ -157,6 +161,8 @@ impl Input {
 
     pub fn differential_workload(&self) -> crate::failures::Result<crate::fabric_simulation::LiveWorkload> {
         self.validate()?;
+        debug_assert!(!self.steps.is_empty());
+        debug_assert!(self.steps.len() <= CLIENT_PHASES.len());
         crate::fabric_simulation::LiveWorkload::new(
             self.steps
                 .iter()

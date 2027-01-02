@@ -151,6 +151,8 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathRepl
             let request_ref = super::request_ref(&persisted.record.operation)?;
             node.track(request_ref, persisted.record.operation, command);
         }
+        debug_assert_eq!(node.term, origin.view);
+        debug_assert!(!node.marker_schema_ref.is_empty());
         Ok(node)
     }
 

@@ -56,6 +56,8 @@ impl ContentPort for PooledStorePort {
                 }
             }
         }
+        debug_assert!(replicas.len() <= max_replicas);
+        debug_assert!(replicas.iter().all(|replica| replica.present && replica.identity_verified));
         Ok(molten_core::content_replication::Inventory { replicas })
     }
 
@@ -80,6 +82,8 @@ impl ContentPort for PooledStorePort {
         hasher.update(action.content_ref.as_bytes());
         hasher.update(envelope.transfer_ref.as_bytes());
         let verification_ref = crate::codec::content_ref_from_blake3_hash(hasher.finalize());
+        debug_assert!(!verification_ref.is_empty());
+        debug_assert!(!actual_ref.is_empty());
         Ok(VerificationObservation {
             verification_ref,
             operation_id: action.operation_id.clone(),

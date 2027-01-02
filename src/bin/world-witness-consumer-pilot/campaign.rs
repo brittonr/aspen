@@ -7,6 +7,8 @@ pub fn run(root: &std::path::Path, revision: &str, program: Option<&std::path::P
     if root.exists() {
         return Err("rejected provider pin created pilot state".into());
     }
+    debug_assert!(!path.is_empty());
+    debug_assert!(!root.exists());
     let mut provision = vec!["provision", path, revision];
     if let Some(program) = program {
         provision.extend(["--provider-program", utf8(program)?]);
@@ -115,5 +117,7 @@ fn copy_tree(source: &std::path::Path, target: &std::path::Path) -> super::Resul
             }
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(copied <= MAX_SNAPSHOT_ENTRIES);
     Ok(())
 }

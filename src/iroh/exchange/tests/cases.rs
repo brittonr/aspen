@@ -254,6 +254,8 @@ fn remove_bundle_artifacts_of_kind(bundle: &IoValue, removed_kind: &str) -> IoVa
             (kind != removed_kind).then_some(artifact)
         })
         .collect::<Vec<_>>();
+    assert!(bundle.is_record());
+    assert!(filtered.len() <= artifact_values.len());
     record("chain-segment-bundle-v1", vec![
         value_to_iovalue(&fields[0]),
         value_to_iovalue(&fields[1]),

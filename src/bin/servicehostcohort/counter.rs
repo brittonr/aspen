@@ -40,6 +40,8 @@ pub(super) fn selected_key(args: &super::Arguments) -> molten::failures::Result<
     let placement: molten::addressable_actor::command::placement::Selection = serde_json::from_slice(&bytes)
         .map_err(|error| super::invalid(format!("invalid counter placement JSON: {error}")))?;
     placement.validate(&molten::core_api::addressable_actor::identify_entity_key(&key))?;
+    debug_assert!(issues.is_empty());
+    debug_assert_ne!(args.profile, super::Profile::NativeFixture);
     Ok(Some(Selection { key, placement }))
 }
 
@@ -80,8 +82,8 @@ pub(super) fn create(
             delivery_member: &delivery_member,
             delivery_group: &delivery_group,
         })?;
-    let admitted = admit(&delivery_service)?;
-    let delivery_manifest = delivery_manifest(&admitted, &selected)?;
+    let admitted = profiles::admit(&delivery_service)?;
+    let delivery_manifest = profiles::delivery_manifest(&admitted, &selected)?;
     let profile = actor_profile(
         &context,
         &selection.placement,
@@ -101,13 +103,7 @@ pub(super) fn create(
         queue_id: delivery_member.clone(),
         delivery_member,
     };
-    let bundle = molten::node_service_host::codec::Bundle {
-        services: vec![actor_service, delivery_service],
-        replacements: Vec::new(),
-    };
-    let bytes = molten::node_service_host::codec::encode(&bundle)?;
-    let bundle_ref = molten::codec::content_ref_from_bytes(&bytes);
-    source.root.write_new(&molten::node_state::RelativePath::parse("admission.preserves")?, &bytes)?;
+    let bundle_ref = write_bundle(&source.root, actor_service, delivery_service)?;
     super::operations::publish_counter(&source.root, &actor_group, &delivery_group)?;
     operator.publish(&source.root, &bundle_ref, &source.validation)?;
     let configuration_ref = fixtures::publish(source, fixtures::Inputs {
@@ -117,10 +113,27 @@ pub(super) fn create(
         delivery: &delivery_manifest,
         bundle_ref: &bundle_ref,
     })?;
+    debug_assert!(!bundle_ref.is_empty());
+    debug_assert!(!configuration_ref.is_empty());
     publish_receipt(source, &configuration.profile, &selected, &delivery_manifest, AuthoredReferences {
         bundle: &bundle_ref,
         configuration: &configuration_ref,
     })
+}
+
+fn write_bundle(
+    root: &molten::node_state::DirectoryRoot,
+    actor_service: molten::node_service_host::codec::ExtensionInput,
+    delivery_service: molten::node_service_host::codec::ExtensionInput,
+) -> molten::failures::Result<String> {
+    let bundle = molten::node_service_host::codec::Bundle {
+        services: vec![actor_service, delivery_service],
+        replacements: Vec::new(),
+    };
+    let bytes = molten::node_service_host::codec::encode(&bundle)?;
+    let bundle_ref = molten::codec::content_ref_from_bytes(&bytes);
+    root.write_new(&molten::node_state::RelativePath::parse("admission.preserves")?, &bytes)?;
+    Ok(bundle_ref)
 }
 
 struct AuthoredReferences<'a> {
@@ -148,6 +161,8 @@ fn publish_receipt(
         molten::codec::string("authorship-only-execution-evidence-missing-no-live-pass-or-production-admission"),
     ]);
     let receipt_bytes = molten::codec::canonical_bytes(&receipt)?;
+    debug_assert!(!receipt_bytes.is_empty());
+    debug_assert!(!references.bundle.is_empty());
     source
         .root
         .write_new(&molten::node_state::RelativePath::parse("authoring-receipt.preserves")?, &receipt_bytes)?;
@@ -238,49 +253,9 @@ fn actor_profile(
     if !issues.is_empty() {
         return Err(super::invalid(format!("counter actor profile denied: {issues:?}")));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert!(!profile.supervision_profile_ref.is_empty());
     Ok(profile)
-}
-
-fn admit(
-    service: &molten::node_service_host::codec::ExtensionInput,
-) -> molten::failures::Result<molten::system_extension::AdmittedManifest> {
-    let tier = molten::fabric::canonical_extension_tier_admission(&service.tier)?;
-    molten::system_extension::admit_manifest(&service.manifest, &service.descriptors, &tier, &[
-        molten::system_extension::ExecutionProfile::NativeProcess,
-    ])
-}
-
-fn delivery_manifest(
-    admitted: &molten::system_extension::AdmittedManifest,
-    selected: &profiles::Selected,
-) -> molten::failures::Result<molten::core_api::coordination_delivery::DispatchManifest> {
-    let bindings = molten::core_api::coordination_delivery::REQUIRED_DELIVERY_PORTS
-        .into_iter()
-        .map(|port| {
-            let key = molten::fabric::FabricPortKey {
-                port_id: port.to_string(),
-                version: "v1".to_string(),
-            };
-            let binding = admitted
-                .binding_for(&key)
-                .ok_or_else(|| super::invalid("counter delivery lacks exact host binding"))?;
-            Ok((port.to_string(), binding.binding_ref.clone()))
-        })
-        .collect::<molten::failures::Result<_>>()?;
-    let manifest = molten::core_api::coordination_delivery::DispatchManifest {
-        schema: molten::core_api::coordination_delivery::DELIVERY_MANIFEST_SCHEMA.to_string(),
-        extension_id: admitted.manifest().extension_id.clone(),
-        service_id: admitted.manifest().service_id.clone(),
-        service_generation: 1,
-        implementation_ref: admitted.manifest().implementation_ref.clone(),
-        time_profile_ref: selected.time.profile.profile_ref.clone(),
-        policy_ref: molten::core_api::coordination_delivery::identify_dispatch_policy(&selected.policy),
-        port_bindings: bindings,
-        non_claims: molten::core_api::coordination_delivery::required_dispatch_non_claims(),
-    };
-    molten::core_api::coordination_delivery::validate_dispatch_manifest(&manifest, &selected.policy)
-        .map_err(|issues| super::invalid(format!("counter delivery manifest denied: {issues:?}")))?;
-    Ok(manifest)
 }
 
 pub(super) fn requirement(descriptor: &molten::fabric::FabricPortDescriptor) -> molten::fabric::FabricPortRequirement {

@@ -109,6 +109,7 @@ async fn run_interrupted_handshake(interruption: Interruption, clock: fn() -> st
     let mut remaining = [0_u8; 1];
     let count = tokio::time::timeout(crate::CHILD_BUDGET, listener_peer.read(&mut remaining)).await??;
     let cleanup = listener.drain_and_close(molten::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
+    assert!(terminal_at >= effect_at);
     assert_interrupted_handshake(interruption, &Observed {
         effect_at,
         cancellation_at,

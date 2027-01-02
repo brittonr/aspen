@@ -161,4 +161,5 @@ fn assert_lifecycle_pass(
         },
     );
     assert_eq!(lifecycle.decision, "pass");
+    assert!(lifecycle.diagnostics.is_empty());
 }

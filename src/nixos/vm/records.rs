@@ -124,6 +124,8 @@ pub fn topology_value(input: &NixosVmTopologyInput<'_>) -> Result<IoValue> {
     validate_text_field(FieldName("package ref"), input.package_ref)?;
     validate_text_field(FieldName("package path"), input.package_path)?;
     validate_text_field(FieldName("network"), input.network)?;
+    debug_assert!(!input.nodes.is_empty());
+    debug_assert!(!input.package_ref.is_empty());
     Ok(record("nixos-vm-topology-v1", vec![
         string(NIXOS_VM_TOPOLOGY_SCHEMA),
         record("nodes", vec![sequence(node_values(input.nodes)?)]),
@@ -156,6 +158,8 @@ pub fn node_evidence_value(input: &NixosVmNodeEvidenceInput<'_>) -> Result<IoVal
     validate_content_ref(input.heartbeat_receipt_ref)?;
     validate_optional_ref("shutdown receipt", input.shutdown_receipt_ref)?;
     validate_ref_slice("node log", input.log_refs)?;
+    debug_assert!(!input.node.is_empty());
+    debug_assert!(!input.startup_receipt_ref.is_empty());
     Ok(record("nixos-vm-node-evidence-v1", vec![
         string(NIXOS_VM_NODE_EVIDENCE_SCHEMA),
         record("node", vec![string(input.node)]),
@@ -185,6 +189,8 @@ pub fn test_run_value(input: &NixosVmTestRunInput<'_>) -> Result<IoValue> {
     validate_ref_slice("child workflow", input.child_workflow_refs)?;
     validate_text_field(FieldName("replay status"), input.replay_status)?;
     validate_ref_slice("log", input.log_refs)?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.topology_ref.is_empty());
     Ok(record("nixos-vm-test-run-v1", vec![
         string(NIXOS_VM_TEST_RUN_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -226,6 +232,8 @@ pub fn vm_fault_descriptor_value(input: &NixosVmFaultDescriptorInput<'_>) -> Res
     }
     validate_text_field(FieldName("fault trigger"), input.trigger)?;
     validate_ref_slice("fault preflight", input.preflight_refs)?;
+    debug_assert!(input.duration_millis >= NIXOS_VM_FAULT_DESCRIPTOR_MIN_DURATION_MILLIS);
+    debug_assert!(!input.fault_id.is_empty());
     Ok(record("nixos-vm-fault-descriptor-v1", vec![
         string(NIXOS_VM_FAULT_DESCRIPTOR_SCHEMA),
         record("id", vec![string(input.fault_id)]),

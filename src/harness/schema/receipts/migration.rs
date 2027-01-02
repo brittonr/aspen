@@ -27,6 +27,8 @@ pub fn upgrade_replay_receipt_value(
     } else {
         "diagnosed"
     };
+    debug_assert!(!old_trace_ref.is_empty());
+    debug_assert!(!new_trace_ref.is_empty());
     Ok(crate::codec::record("upgrade-replay-receipt-v1", vec![
         crate::codec::string(crate::codec::HARNESS_UPGRADE_REPLAY_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -80,6 +82,8 @@ pub fn validate_upgrade_replay_receipt(
         compatibility_diagnostic_ref: &compatibility_diagnostic_ref,
         is_stable_replay,
     })?;
+    debug_assert!(!old_trace_ref.is_empty());
+    debug_assert!(!new_trace_ref.is_empty());
     require_upgrade_replay_checks(&receipt[11])
 }
 
@@ -111,6 +115,8 @@ fn require_upgrade_replay_header(
     if !matches!(outcome.as_str(), "stable" | "migrated" | "diagnosed") {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported upgrade replay outcome {outcome}")));
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(schema, crate::codec::HARNESS_UPGRADE_REPLAY_RECEIPT_SCHEMA);
     Ok(outcome)
 }
 
@@ -169,6 +175,8 @@ fn require_upgrade_replay_report_refs(
     {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay new state ref mismatch"));
     }
+    debug_assert!(!old_trace_ref.is_empty());
+    debug_assert!(!new_trace_ref.is_empty());
     Ok((old_trace_ref, new_trace_ref))
 }
 
@@ -207,6 +215,8 @@ fn require_upgrade_replay_drift_evidence(evidence: DriftEvidence<'_>) -> crate::
     if outcome != expected_outcome {
         return Err(crate::failures::Failure::invalid_harness("upgrade replay outcome does not match drift evidence"));
     }
+    debug_assert_eq!(outcome, expected_outcome);
+    debug_assert!(!outcome.is_empty());
     Ok(())
 }
 

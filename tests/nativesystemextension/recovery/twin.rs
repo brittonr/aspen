@@ -154,6 +154,8 @@ impl Live {
             }
             self.is_initialized = true;
         }
+        debug_assert!(self.is_initialized);
+        debug_assert!(self.node.is_file());
         Ok(())
     }
 
@@ -185,6 +187,8 @@ impl Live {
         let mut child = super::processes::Child::spawn(command)?;
         let ready = child.await_record("node-service-host-ready-v1")?;
         child.kill()?;
+        debug_assert!(self.is_initialized);
+        debug_assert!(ready.is_record());
         Ok(ready)
     }
 }
@@ -218,6 +222,8 @@ fn copy_artifacts(
         file.set_permissions(std::fs::Permissions::from_mode(0o500))?;
         file.sync_all()?;
     }
+    debug_assert!(!paths.is_empty());
+    debug_assert!(source.is_dir());
     Ok(())
 }
 

@@ -61,6 +61,8 @@ fn prepare(
     for intent in &mut intents {
         transition(store, intent, PublicationPhase::Dispatching)?;
     }
+    debug_assert!(!intents.is_empty());
+    debug_assert!(!request.request_ref.is_empty());
     Ok(intents)
 }
 

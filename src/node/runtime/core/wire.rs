@@ -5,6 +5,8 @@ pub fn node_adapter_lifecycle_receipt_value(input: &AdapterLifecycleReceiptInput
     validate_decision(input.decision)?;
     validate_refs(input.index_receipt_refs, "node adapter index receipt ref")?;
     validate_refs(input.resource_receipt_refs, "node adapter resource receipt ref")?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(matches!(input.decision, "pass" | "deny"));
     Ok(record("node-adapter-receipt-v1", vec![
         string(NODE_ADAPTER_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),

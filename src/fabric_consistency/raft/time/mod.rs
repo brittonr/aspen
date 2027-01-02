@@ -64,6 +64,8 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
         .map_err(|error| {
             crate::failures::Failure::invalid_harness(format!("live Raft entropy stream denied: {error:?}"))
         })?;
+        debug_assert!(!config.service_id.is_empty());
+        debug_assert!(!config.tick_duration.is_zero());
         Ok(Self {
             profile: config.profile,
             generation: config.generation,
@@ -131,6 +133,8 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
             .next_timer_sequence
             .checked_add(NEXT_TIMER_SEQUENCE)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft timer sequence overflow"))?;
+        debug_assert!(self.next_timer_sequence > timer.key.sequence);
+        debug_assert!(!self.profile.profile_ref.is_empty());
         crate::codec::canonical_hash(&crate::codec::record("raft-timer-plan-v1", vec![
             crate::codec::string(&self.profile.profile_ref),
             crate::codec::string(&timer.key.service_id),
@@ -184,6 +188,8 @@ impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
                 .await
                 .err();
         }));
+        debug_assert!(self.heartbeat_handle.is_none());
+        debug_assert!(self.election_handle.is_some());
         combined_timer_ref(ArmEvidence {
             kind: "election",
             plan_ref: &timer_evidence_ref,
@@ -206,6 +212,8 @@ impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
             tokio::time::sleep(duration).await;
             let _closed_event = sender.send(ReplicaEvent::HeartbeatTimeout).await.err();
         }));
+        debug_assert!(self.election_handle.is_none());
+        debug_assert!(self.heartbeat_handle.is_some());
         combined_timer_ref(ArmEvidence {
             kind: "heartbeat",
             plan_ref: &timer_evidence_ref,
@@ -245,6 +253,8 @@ fn validate_configuration(config: &TokioReplicaConfig) -> crate::failures::Resul
             "Tokio Raft election bound exceeds the admitted time profile",
         ));
     }
+    debug_assert!(config.heartbeat_ticks < config.election_min_ticks);
+    debug_assert!(config.election_min_ticks <= config.election_max_ticks);
     Ok(())
 }
 

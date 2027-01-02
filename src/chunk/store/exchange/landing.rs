@@ -26,6 +26,8 @@ fn blob_bytes(input: BlobInput<'_>) -> crate::failures::Result<Vec<u8>> {
             }
         };
     if crate::blocks::tree::integrity::hash_blob_bytes(&bytes) == input.blob.blob_ref {
+        debug_assert!(!input.blob.blob_ref.is_empty());
+        debug_assert_eq!(crate::blocks::tree::integrity::hash_blob_bytes(&bytes), input.blob.blob_ref);
         return Ok(bytes);
     }
     let message = format!("Iroh chunk blob {} failed blob hash verification", input.blob.blob_ref);
@@ -70,9 +72,9 @@ fn record_corrupt_chunk_denial(
 fn copy_incoming(input: IncomingInput<'_>) -> crate::failures::Result<Vec<String>> {
     let mut fetched_chunks = Vec::new();
     for part_ref in input.missing_before {
-        let part = crate::blocks::tree::exchange::intake::part_for(input.manifest, part_ref)?;
-        let blob = crate::blocks::tree::exchange::intake::blob_for(input.parts, part_ref)?;
-        crate::blocks::tree::exchange::intake::require_blob_len(
+        let part = crate::blocks::tree::exchange::token::part_for(input.manifest, part_ref)?;
+        let blob = crate::blocks::tree::exchange::token::blob_for(input.parts, part_ref)?;
+        crate::blocks::tree::exchange::token::require_blob_len(
             input.dest_root,
             input.manifest,
             input.refs,
@@ -117,6 +119,8 @@ fn copy_incoming(input: IncomingInput<'_>) -> crate::failures::Result<Vec<String
             },
         )?;
     }
+    debug_assert_eq!(fetched_chunks.len(), input.missing_before.len());
+    debug_assert!(fetched_chunks.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS);
     Ok(fetched_chunks)
 }
 
@@ -177,6 +181,8 @@ fn finish_incoming(input: FinishIncoming<'_>) -> crate::failures::Result<crate::
             fetched: &input.fetched_chunks,
         },
     )?;
+    debug_assert_eq!(available_after.len(), input.manifest.chunks.len());
+    debug_assert!(!input.manifest.manifest_ref.is_empty());
     Ok(crate::blocks::ChunkIrohFetch {
         ticket: input.ticket_text.to_string(),
         manifest_ref: input.manifest.manifest_ref,
@@ -258,6 +264,8 @@ pub fn fetch_iroh_blobs_with_roots(
         missing_before: &scan.missing_before,
         part_size_bytes: chunk_size_bytes,
     })?;
+    debug_assert_eq!(manifest.manifest_ref, advertised_manifest_ref);
+    debug_assert_eq!(fetched_chunks.len(), scan.missing_before.len());
 
     finish_incoming(FinishIncoming {
         dest_root,

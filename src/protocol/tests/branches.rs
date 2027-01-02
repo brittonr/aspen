@@ -151,29 +151,6 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
 /// Installs a client-decided left/right branch protocol with one client-to-server message per
 /// branch.
 fn branch_gate_install() -> InstallReceipt {
-    let left = BranchInput {
-        label: "left".to_string(),
-        steps: vec![CommInput {
-            from_role: "client".to_string(),
-            to_role: "server".to_string(),
-            label: "left".to_string(),
-            payload_tag: "left".to_string(),
-        }],
-    };
-    let right = BranchInput {
-        label: "right".to_string(),
-        steps: vec![CommInput {
-            from_role: "client".to_string(),
-            to_role: "server".to_string(),
-            label: "right".to_string(),
-            payload_tag: "right".to_string(),
-        }],
-    };
-    let global = protocol_global_choice_value(&ChoiceInput {
-        decider: "client".to_string(),
-        branches: vec![left, right],
-    })
-    .expect("branch global");
     let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
         protocol_id: "proto:branch-gate".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
@@ -188,13 +165,39 @@ fn branch_gate_install() -> InstallReceipt {
                 schema_ref: test_ref("right-schema"),
             },
         ],
-        global,
+        global: protocol_global_choice_value(&ChoiceInput {
+            decider: "client".to_string(),
+            branches: vec![
+                BranchInput {
+                    label: "left".to_string(),
+                    steps: vec![CommInput {
+                        from_role: "client".to_string(),
+                        to_role: "server".to_string(),
+                        label: "left".to_string(),
+                        payload_tag: "left".to_string(),
+                    }],
+                },
+                BranchInput {
+                    label: "right".to_string(),
+                    steps: vec![CommInput {
+                        from_role: "client".to_string(),
+                        to_role: "server".to_string(),
+                        label: "right".to_string(),
+                        payload_tag: "right".to_string(),
+                    }],
+                },
+            ],
+        })
+        .expect("branch global"),
         policy_refs: vec![test_ref("policy")],
         capability_refs: vec![test_ref("capability")],
         resource_refs: vec![test_ref("resource")],
     })
     .expect("branch manifest");
-    install_protocol_manifest_value(&manifest_value).expect("install branch")
+    let receipt = install_protocol_manifest_value(&manifest_value).expect("install branch");
+    assert!(!receipt.receipt_ref.is_empty());
+    assert!(!receipt.endpoints.is_empty());
+    receipt
 }
 
 #[test]

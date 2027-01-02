@@ -145,6 +145,8 @@ pub(in super::super) fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) ->
             && apply.object_kind == input.object_kind
             && apply.retention_class == input.retention_class;
         if is_pass_action && is_same_object {
+            debug_assert_eq!(apply.decision, "pass");
+            debug_assert_eq!(apply.object_ref, input.object_ref);
             return Some(apply_ref.as_str());
         }
         if fallback_ref.is_none() {
@@ -171,4 +173,74 @@ pub(in super::super) fn validate_non_empty(value: &str, field: crate::codec::Fie
 
 pub(in super::super) fn index_error(error: impl std::fmt::Display) -> Failure {
     Failure::invalid_harness(format!("eval cache redb index error: {error}"))
+}
+
+pub(in super::super) fn clear_derived_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> Result<()> {
+    clear_str_table(write_txn, INDEX_OPERATION)?;
+    clear_str_table(write_txn, INDEX_DEPENDENCY)?;
+    clear_str_table(write_txn, INDEX_POLICY)?;
+    clear_str_table(write_txn, INDEX_CAPABILITY)?;
+    clear_str_table(write_txn, INDEX_REVOCATION)?;
+    clear_str_table(write_txn, INDEX_EVIDENCE)?;
+    clear_str_table(write_txn, INDEX_STATUS)?;
+    clear_str_table(write_txn, INDEX_TIER)
+}
+
+pub(in super::super) fn clear_str_table(
+    write_txn: &redb::WriteTransaction,
+    table: TableDefinition<&str, &str>,
+) -> Result<()> {
+    let mut table = write_txn.open_table(table).map_err(index_error)?;
+    let keys = str_table_keys(&table)?;
+    for key in keys {
+        table.remove(key.as_str()).map_err(index_error)?;
+    }
+    Ok(())
+}
+
+pub(in super::super) fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> Result<Vec<String>> {
+    table
+        .iter()
+        .map_err(index_error)?
+        .map(|item| item.map(|(key, _value)| key.value().to_string()).map_err(index_error))
+        .collect()
+}
+
+pub(in super::super) fn ensure_dirs(root: &Path) -> Result<()> {
+    std::fs::create_dir_all(root).map_err(Failure::from)?;
+    std::fs::create_dir_all(chunk_root(root)).map_err(Failure::from)
+}
+
+pub(in super::super) fn ensure_index_tables(root: &Path) -> Result<Database> {
+    ensure_dirs(root)?;
+    let path = index_path(root);
+    let db = Database::create(&path).map_err(index_error)?;
+    let write_txn = db.begin_write().map_err(index_error)?;
+    {
+        write_txn.open_table(INDEX_KEYS).map_err(index_error)?;
+        write_txn.open_table(INDEX_VALUES).map_err(index_error)?;
+        write_txn.open_table(INDEX_OUTPUTS).map_err(index_error)?;
+        write_txn.open_table(INDEX_TOMBSTONES).map_err(index_error)?;
+        write_txn.open_table(INDEX_OPERATION).map_err(index_error)?;
+        write_txn.open_table(INDEX_DEPENDENCY).map_err(index_error)?;
+        write_txn.open_table(INDEX_POLICY).map_err(index_error)?;
+        write_txn.open_table(INDEX_CAPABILITY).map_err(index_error)?;
+        write_txn.open_table(INDEX_REVOCATION).map_err(index_error)?;
+        write_txn.open_table(INDEX_EVIDENCE).map_err(index_error)?;
+        write_txn.open_table(INDEX_STATUS).map_err(index_error)?;
+        write_txn.open_table(INDEX_TIER).map_err(index_error)?;
+        write_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
+    }
+    write_txn.commit().map_err(index_error)?;
+    debug_assert!(root.exists());
+    debug_assert!(path.exists());
+    Ok(db)
+}
+
+pub(in super::super) fn chunk_root(root: &Path) -> PathBuf {
+    root.join("chunks")
+}
+
+pub(in super::super) fn index_path(root: &Path) -> PathBuf {
+    root.join(INDEX_FILE)
 }

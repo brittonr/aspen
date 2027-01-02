@@ -135,6 +135,8 @@ fn fixture() -> (ObservationProfile, EbpfProfile, EbpfWindow, ObservationContext
         cross_stream_total_order_claimed: false,
     };
     let context = observation_context(&profile.profile_ref);
+    debug_assert_eq!(window.records.len(), signals.len());
+    debug_assert_eq!(adapter.mappings.len(), signals.len());
     (profile, adapter, window, context)
 }
 

@@ -63,6 +63,8 @@ pub fn run_fixture(out: &std::path::Path) -> crate::failures::Result<Vec<(String
     for (name, value) in &artifacts {
         super::parcel::write_member(&output_root, name, crate::codec::to_text(value)?)?;
     }
+    debug_assert!(!artifacts.is_empty());
+    debug_assert!(u64::try_from(artifacts.len()).is_ok_and(|n| n <= MAX_ARTIFACTS));
     Ok(artifacts)
 }
 

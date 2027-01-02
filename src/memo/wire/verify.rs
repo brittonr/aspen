@@ -25,7 +25,10 @@ pub(in super::super) fn validate_key_input(input: &KeyInput) -> Result<()> {
     validate_refs(&input.compatibility_refs, "eval cache compatibility ref")?;
     validate_ref(&input.tool_ref, crate::codec::FieldLabel("eval cache tool ref"))?;
     validate_non_empty(&input.tool_version, crate::codec::FieldLabel("eval cache tool version"))?;
-    validate_refs(&input.assumption_refs, "eval cache assumption ref")
+    validate_refs(&input.assumption_refs, "eval cache assumption ref")?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.input_ref.is_empty());
+    Ok(())
 }
 
 pub(in super::super) fn validate_value_input(input: &ValueInput) -> Result<()> {
@@ -49,6 +52,8 @@ pub(in super::super) fn validate_value_input(input: &ValueInput) -> Result<()> {
     if input.status == STATUS_PASS && input.output.is_none() {
         return Err(Failure::invalid_harness("passing eval cache values require output"));
     }
+    debug_assert!(!input.tier.is_empty());
+    debug_assert!(!input.status.is_empty());
     Ok(())
 }
 
@@ -81,6 +86,8 @@ pub(in super::super) fn validate_value_against_key(key: &Key, input: &ValueInput
             }
         }
     }
+    debug_assert!(input.dependency_refs.iter().all(|reference| key.dependency_refs.contains(reference)));
+    debug_assert!(input.policy_refs.iter().all(|reference| key.policy_refs.contains(reference)));
     Ok(())
 }
 
@@ -122,6 +129,8 @@ pub(in super::super) fn validate_invalidate_input(input: &InvalidateInput) -> Re
     }
     validate_refs(&input.apply_refs, "invalidate apply ref")?;
     crate::custody::validate_destructive_evidence(&input.retention_evidence)?;
+    debug_assert!(input.operation.as_deref().is_none_or(|op| !op.is_empty()));
+    debug_assert!(input.key_ref.as_deref().is_none_or(|key| !key.is_empty()));
     Ok(())
 }
 
@@ -180,86 +189,23 @@ pub(in super::super) fn parse_output_ref(value: &PreservesValue<IoValue>) -> Res
         return Ok(OutputRef::None);
     }
     if let Some(inline) = payload.collect_simple_record("inline", Some(2)) {
+        let output_ref = required_ref(&inline[0], "inline output ref")?;
+        debug_assert!(!output_ref.is_empty());
         return Ok(OutputRef::Inline {
-            output_ref: required_ref(&inline[0], "inline output ref")?,
+            output_ref,
             length_bytes: required_u64(&inline[1], "inline output length")?,
         });
     }
     if let Some(content) = payload.collect_simple_record("content-ref", Some(3)) {
+        let manifest_ref = required_ref(&content[0], "content output manifest ref")?;
+        debug_assert!(!manifest_ref.is_empty());
         return Ok(OutputRef::ContentRef {
-            manifest_ref: required_ref(&content[0], "content output manifest ref")?,
+            manifest_ref,
             output_ref: required_ref(&content[1], "content output ref")?,
             length_bytes: required_u64(&content[2], "content output length")?,
         });
     }
     Err(Failure::invalid_harness("eval cache output must be none, inline, or content-ref"))
-}
-
-pub(in super::super) fn clear_derived_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> Result<()> {
-    clear_str_table(write_txn, INDEX_OPERATION)?;
-    clear_str_table(write_txn, INDEX_DEPENDENCY)?;
-    clear_str_table(write_txn, INDEX_POLICY)?;
-    clear_str_table(write_txn, INDEX_CAPABILITY)?;
-    clear_str_table(write_txn, INDEX_REVOCATION)?;
-    clear_str_table(write_txn, INDEX_EVIDENCE)?;
-    clear_str_table(write_txn, INDEX_STATUS)?;
-    clear_str_table(write_txn, INDEX_TIER)
-}
-
-pub(in super::super) fn clear_str_table(
-    write_txn: &redb::WriteTransaction,
-    table: TableDefinition<&str, &str>,
-) -> Result<()> {
-    let mut table = write_txn.open_table(table).map_err(index_error)?;
-    let keys = str_table_keys(&table)?;
-    for key in keys {
-        table.remove(key.as_str()).map_err(index_error)?;
-    }
-    Ok(())
-}
-
-pub(in super::super) fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> Result<Vec<String>> {
-    table
-        .iter()
-        .map_err(index_error)?
-        .map(|item| item.map(|(key, _value)| key.value().to_string()).map_err(index_error))
-        .collect()
-}
-
-pub(in super::super) fn ensure_dirs(root: &Path) -> Result<()> {
-    std::fs::create_dir_all(root).map_err(Failure::from)?;
-    std::fs::create_dir_all(chunk_root(root)).map_err(Failure::from)
-}
-
-pub(in super::super) fn ensure_index_tables(root: &Path) -> Result<Database> {
-    ensure_dirs(root)?;
-    let db = Database::create(index_path(root)).map_err(index_error)?;
-    let write_txn = db.begin_write().map_err(index_error)?;
-    {
-        write_txn.open_table(INDEX_KEYS).map_err(index_error)?;
-        write_txn.open_table(INDEX_VALUES).map_err(index_error)?;
-        write_txn.open_table(INDEX_OUTPUTS).map_err(index_error)?;
-        write_txn.open_table(INDEX_TOMBSTONES).map_err(index_error)?;
-        write_txn.open_table(INDEX_OPERATION).map_err(index_error)?;
-        write_txn.open_table(INDEX_DEPENDENCY).map_err(index_error)?;
-        write_txn.open_table(INDEX_POLICY).map_err(index_error)?;
-        write_txn.open_table(INDEX_CAPABILITY).map_err(index_error)?;
-        write_txn.open_table(INDEX_REVOCATION).map_err(index_error)?;
-        write_txn.open_table(INDEX_EVIDENCE).map_err(index_error)?;
-        write_txn.open_table(INDEX_STATUS).map_err(index_error)?;
-        write_txn.open_table(INDEX_TIER).map_err(index_error)?;
-        write_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
-    }
-    write_txn.commit().map_err(index_error)?;
-    Ok(db)
-}
-
-pub(in super::super) fn chunk_root(root: &Path) -> PathBuf {
-    root.join("chunks")
-}
-
-pub(in super::super) fn index_path(root: &Path) -> PathBuf {
-    root.join(INDEX_FILE)
 }
 
 pub(in super::super) fn refs_sequence(refs: &[String]) -> IoValue {

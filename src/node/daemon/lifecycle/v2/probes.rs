@@ -53,11 +53,10 @@ pub(super) fn interrupted_run_v2(
             super::super::super::vocabulary::settings::CONTROL_LOCK_FILE,
         )?,
     )?;
-    Ok(CheckV2::holds(vec![
-        startup.receipt_ref.clone(),
-        observations.run_ref().to_owned(),
-        crate::codec::canonical_hash(&lock)?,
-    ]))
+    let lock_ref = crate::codec::canonical_hash(&lock)?;
+    debug_assert!(!startup.receipt_ref.is_empty());
+    debug_assert!(!lock_ref.is_empty());
+    Ok(CheckV2::holds(vec![startup.receipt_ref.clone(), observations.run_ref().to_owned(), lock_ref]))
 }
 
 pub(super) fn service_lock_v2(
@@ -115,7 +114,7 @@ pub(super) fn adapter_classes_v2(
         || root.try_exists(&crate::node_state::RelativePath::parse(
             super::super::super::vocabulary::settings::NATIVE_HOSTING_SELECTOR,
         )?)?;
-    Ok(startup
+    let classes: Vec<_> = startup
         .adapters
         .iter()
         .map(|adapter| {
@@ -124,7 +123,10 @@ pub(super) fn adapter_classes_v2(
                 super::super::super::records::crashes::adapter_crash_class(&adapter.name, is_hosting),
             )
         })
-        .collect())
+        .collect();
+    debug_assert_eq!(classes.len(), startup.adapters.len());
+    debug_assert!(!startup.receipt_ref.is_empty());
+    Ok(classes)
 }
 
 pub(super) fn adapter_check_v2(

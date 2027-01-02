@@ -61,7 +61,10 @@ pub fn build_envelope_with_evidence(
         });
     }
     let value = envelope_value(&input)?;
-    Ok(EnvelopeBuild::Built(Box::new(parse_envelope(&value)?)))
+    let parsed = parse_envelope(&value)?;
+    debug_assert!(diagnostics.is_empty());
+    debug_assert!(!parsed.envelope_ref.is_empty());
+    Ok(EnvelopeBuild::Built(Box::new(parsed)))
 }
 
 /// The routed message fields and live sender view an outbound reference check reads.
@@ -109,6 +112,8 @@ fn outbound_reference_diagnostics(input: OutboundReferenceInput<'_>) -> Result<V
                 .map(|reference| format!("message carries unintroduced reference {reference}")),
         );
     }
+    debug_assert!(!from_peer.is_empty());
+    debug_assert!(!topic.is_empty());
     Ok(diagnostics)
 }
 
@@ -151,7 +156,7 @@ pub fn outbound_envelope_denial(
             session,
         })?
     };
-    Ok((!diagnostics.is_empty()).then(|| {
+    let denial = (!diagnostics.is_empty()).then(|| {
         outbound_denial_value(
             OutboundDenialTarget {
                 from_peer: &parsed.from_peer,
@@ -161,7 +166,10 @@ pub fn outbound_envelope_denial(
             },
             &diagnostics,
         )
-    }))
+    });
+    debug_assert!(!parsed.envelope_ref.is_empty());
+    debug_assert_eq!(denial.is_some(), !diagnostics.is_empty());
+    Ok(denial)
 }
 
 pub(in super::super) fn require_outbound_envelope(

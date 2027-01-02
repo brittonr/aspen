@@ -63,6 +63,8 @@ fn parse_and_validate_fleet_tcb_pins_bytes(
             )?;
         }
     }
+    debug_assert!(!manifest.bundles.is_empty());
+    debug_assert_eq!(seen_filenames.len(), manifest.bundles.len());
     Ok((blake3::hash(bytes), manifest))
 }
 
@@ -123,6 +125,8 @@ pub(super) fn verify_fleet_tcb_ca_dir(
             super::types::FLEET_TCB_MIN_DUAL_ISA_KERNELS
         )));
     }
+    debug_assert_eq!(verified_bundles.len(), manifest.bundles.len());
+    debug_assert!(total_bytes <= super::types::FLEET_TCB_TOTAL_NPKG_MAX_BYTES);
     Ok(super::types::VerifiedFleetTcbCaDir {
         pins_hash,
         verified_bundles,

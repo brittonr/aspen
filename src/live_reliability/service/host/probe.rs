@@ -69,6 +69,8 @@ async fn evaluate(
     if is_binding_changed || is_run_changed {
         return Err(crate::failures::Failure::invalid_harness("node state changed during readiness probe"));
     }
+    debug_assert_eq!(before.run_ref, after.run_ref);
+    debug_assert_eq!(challenge.node_id, host.replica.state().node_id);
     sign_verified(host, challenge)
 }
 
@@ -98,6 +100,8 @@ fn sign_verified(
         },
     )?;
     host.context.authorization.grant.verify_current(&host.context.authorization.root)?;
+    debug_assert!(!signed.signature.is_empty());
+    debug_assert!(signed.state.ready);
     serde_json::to_value(signed).map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))
 }
 

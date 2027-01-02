@@ -128,6 +128,8 @@ impl Database {
         if outcome.outcome != crate::fabric_durability::MutationOutcome::Durable {
             return Err(denied(Denial::Uncertain));
         }
+        debug_assert_eq!(outcome.outcome, crate::fabric_durability::MutationOutcome::Durable);
+        debug_assert!(!receipt_ref.is_empty());
         Ok(receipt_ref)
     }
 
@@ -144,6 +146,8 @@ impl Database {
         let value = crate::codec::record("collaboration-operation-result-v1", vec![crate::codec::string(receipt_ref)]);
         let bytes = crate::codec::canonical_bytes(&value)?;
         let reference = crate::codec::canonical_hash(&value)?;
+        debug_assert!(requests.len() <= MAX_OPERATIONS);
+        debug_assert!(!reference.is_empty());
         // At most one result mutation per decoded request, already bounded by MAX_OPERATIONS.
         Ok(requests
             .into_iter()
@@ -259,6 +263,8 @@ impl Database {
         if outcome.outcome != crate::fabric_durability::MutationOutcome::Durable {
             return Err(denied(Denial::Uncertain));
         }
+        debug_assert_eq!(outcome.outcome, crate::fabric_durability::MutationOutcome::Durable);
+        debug_assert!(!outcome.transition_ref.is_empty());
         Ok(outcome.transition_ref)
     }
 

@@ -188,6 +188,7 @@ pub fn resolve_iroh_secret_source(facts: &IrohSecretSourceFacts) -> IrohSecretSo
             diagnostic: "managed secret backend is required but unavailable",
         };
     }
+    debug_assert!(!facts.explicit_key_present && !facts.managed_secret_present);
     if facts.persisted_file_present {
         return match facts.persisted_file_permission {
             IrohSecretPermissionStatus::Unsafe => IrohSecretSourceDecision {
@@ -212,6 +213,7 @@ pub fn resolve_iroh_secret_source(facts: &IrohSecretSourceFacts) -> IrohSecretSo
             diagnostic: "first boot generation admitted before persistence side effects",
         };
     }
+    debug_assert!(!facts.persisted_file_present && !facts.generation_allowed);
     IrohSecretSourceDecision {
         kind: IrohSecretSourceDecisionKind::Deny,
         key_source_class: KEY_SOURCE_UNAVAILABLE,

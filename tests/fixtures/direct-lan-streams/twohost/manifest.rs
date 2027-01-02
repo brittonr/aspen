@@ -171,6 +171,8 @@ pub fn value(run: &Run<'_>) -> preserves::IOValue {
         .map(|summary| summary.sent_bytes.saturating_add(summary.received_bytes))
         .sum();
     let stream_ms = listener_summaries.map(|summary| summary.duration_ms).sum();
+    debug_assert!(!run.run_id.is_empty());
+    debug_assert!(passed <= run.cases.len() as u64);
     molten::codec::record("fabric-direct-stream-two-host-run-v1", vec![
         molten::codec::string("molten.fabric.transport.direct-stream-two-host-run.v1"),
         molten::codec::string(run.run_id),

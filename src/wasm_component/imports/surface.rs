@@ -124,6 +124,8 @@ pub fn admit_declared(
     }
     let import_set_ref = super::super::model::content_ref(manifest.imports.join("\n").as_bytes());
     let export_set_ref = super::super::model::content_ref(manifest.exports.join("\n").as_bytes());
+    debug_assert!(!import_set_ref.is_empty());
+    debug_assert!(!export_set_ref.is_empty());
     Ok(DeclaredVerdict {
         is_admitted: blockers.is_empty(),
         manifest_ref: manifest.manifest_ref.clone(),
@@ -206,6 +208,8 @@ fn world_drift_blockers(manifest: &DeclaredManifest, world: &DeclaredWorld) -> V
             blockers.push(format!("ambient WASI surface {surface} is denied"));
         }
     }
+    debug_assert!(!world.wit_package.is_empty());
+    debug_assert!(!world.world.is_empty());
     blockers
 }
 
@@ -231,6 +235,8 @@ fn observation_drift_blockers(manifest: &DeclaredManifest, observation: &Declare
             blockers.push(format!("ambient WASI import {import} is denied"));
         }
     }
+    debug_assert!(!observation.component_ref.is_empty());
+    debug_assert!(!manifest.manifest_ref.is_empty());
     blockers
 }
 

@@ -36,6 +36,8 @@ pub(in super::super) fn parse_sealed_report_repro_bundle(
         crate::codec::FieldLabel("repro seal"),
     )?;
     require_report_seal_checks(&seal_checks, redaction.has_redaction)?;
+    debug_assert!(arity == 19 || arity == 21);
+    debug_assert!(!seal.gate_receipt_ref.is_empty());
     sealed_report_bundle(bundle_value, body, seal, receipt_value, redaction)
 }
 
@@ -72,6 +74,8 @@ fn parse_sealed_redaction(
         crate::codec::FieldLabel("redaction-gate"),
         &redaction_gate_ref,
     )?;
+    debug_assert_eq!(arity, 21);
+    debug_assert!(!redaction_gate_ref.is_empty());
     Ok(SealedRedaction {
         redaction_policy_ref: Some(redaction_policy_ref),
         redaction_gate_ref: Some(redaction_gate_ref),
@@ -117,6 +121,8 @@ fn require_report_seal_checks(checks: &[String], has_redaction: bool) -> crate::
         crate::codec::require_check_name(checks, "redaction-gate-ref-binding", ctx)?;
         crate::codec::require_check_name(checks, "no-sensitive-markers", ctx)?;
     }
+    debug_assert!(checks.len() >= 9);
+    debug_assert!(!has_redaction || checks.len() >= 12);
     crate::codec::require_check_name(checks, "replay-metadata-binding", ctx)
 }
 

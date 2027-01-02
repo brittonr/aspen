@@ -80,5 +80,7 @@ async fn peer_currentness(
     if is_group_mismatch || is_session_mismatch {
         return Err(crate::failures::Failure::invalid_harness("leader signed probe is not current for this group"));
     }
+    debug_assert!(proof.ready);
+    debug_assert_ne!(endpoint, host.admission.endpoint);
     host.context.require_current("probe")
 }

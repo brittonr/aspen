@@ -17,6 +17,8 @@ pub fn parse_markdown(source: &str, input: &TranscriptParseInput) -> Result<Tran
             &transcript_dependency_binding_refs(input, &stanzas)?,
         )]))?,
     };
+    debug_assert!(!source_ref.is_empty());
+    debug_assert!(!dependency_closure_hash.is_empty());
     let value = record("transcript-artifact-v1", vec![
         string(TRANSCRIPT_ARTIFACT_SCHEMA),
         record("source", vec![string(&source_ref)]),
@@ -64,6 +66,8 @@ pub fn parse_transcript_artifact(value: &IoValue) -> Result<TranscriptArtifact> 
     let checks_index = field_count.saturating_sub(1);
     let checks = parse_checks(&fields[checks_index])?;
     require_check(&checks, "no-ambient-identity", crate::codec::FieldLabel("transcript artifact"))?;
+    debug_assert!(!checks.is_empty());
+    debug_assert!(checks_index < field_count);
     let is_legacy = field_count == TRANSCRIPT_ARTIFACT_LEGACY_FIELD_COUNT;
     Ok(TranscriptArtifact {
         transcript_ref: canonical_hash(value)?,
@@ -134,6 +138,8 @@ pub(super) fn extend_transcript_parse_refs(
     if let Some(logical_time_ref) = transcript_logical_time_ref(input.logical_time)? {
         push_ref(refs, logical_time_ref, "transcript logical time ref")?;
     }
+    debug_assert!(refs.item_count() <= MAX_TRANSCRIPT_SEQUENCE_ITEMS);
+    debug_assert!(input.logical_time.is_none() || refs.item_count() > 0);
     Ok(())
 }
 

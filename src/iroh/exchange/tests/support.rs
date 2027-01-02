@@ -19,6 +19,8 @@ pub(super) fn test_link_value(
     payload_label: &str,
 ) -> IoValue {
     let payload = stored_payload(root, payload_label);
+    assert!(!payload_label.is_empty());
+    assert!(!payload.artifact_ref.is_empty());
     let value = match previous {
         Some(previous) => crate::lineage::chain_link_value(&crate::lineage::ChainLinkInput::append(
             previous,

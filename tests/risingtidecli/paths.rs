@@ -35,7 +35,12 @@ pub(super) fn verify_directory_and_key_symlinks(root: &std::path::Path, candidat
         ],
         "symlink inside schedules/ must fail closed",
     )?;
+    debug_assert!(decoy.is_file());
+    debug_assert!(sym_sched_dir.is_dir());
+    verify_key_symlink(root, candidate_gen)
+}
 
+fn verify_key_symlink(root: &std::path::Path, candidate_gen: &str) -> super::TestResult {
     let sym_key_root = root.join("sym-key");
     std::fs::create_dir_all(&sym_key_root)?;
     let real_key = root.join("real.key");
@@ -65,7 +70,10 @@ pub(super) fn verify_directory_and_key_symlinks(root: &std::path::Path, candidat
             "symlink key test",
         ],
         "symlink source-trust-signing.key must fail closed",
-    )
+    )?;
+    debug_assert!(real_key.is_file());
+    debug_assert!(!candidate_gen.is_empty());
+    Ok(())
 }
 
 pub(super) fn verify_lock_symlink_and_state_traversal(

@@ -30,6 +30,8 @@ pub(in super::super) fn progress_catchup(world: &mut super::super::model::cluste
         .into_iter()
         .map(|index| world.workload[index].identity.clone())
         .collect();
+    debug_assert!(is_noop_committed);
+    debug_assert!(reports.len() >= world.quorums.majority);
     agree_catchup(world, node, view, &reports, &base_log);
 }
 
@@ -61,6 +63,8 @@ fn agree_catchup(
         plan.ordered.iter().filter_map(|operation| world.operation_index(&operation.command_ref)).collect();
     world.evidence.agreed.insert(view, ordered.clone());
     world.count("recovery-agreed");
+    debug_assert!(reports.len() >= world.quorums.majority);
+    debug_assert!(world.evidence.agreed.contains_key(&view));
     for operation in ordered {
         world.propose(node, super::super::model::cluster::OperationIndex(operation));
     }
@@ -147,6 +151,8 @@ fn commit_marker(world: &mut super::super::model::cluster::FastPathWorld, node: 
         coordinator.gate.resume(view).map(|()| recovered)
     });
     let is_resumed_early = coordinator.is_resumed_early;
+    debug_assert_eq!(coordinator.view, view);
+    debug_assert_eq!(marker.base_view, view);
     match recovered {
         Err(issue) => world.count(&format!("gate-refused:{issue}")),
         Ok(_) if is_resumed_early => world.count("marker-after-early-resume"),

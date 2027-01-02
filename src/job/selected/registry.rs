@@ -75,6 +75,8 @@ pub fn stage_node_value(identity: StageNodeIdentity<'_>, payload: IoValue) -> Re
     ensure_count_at_most(identity.id.len(), CountLimit(128), "selected instance identifier bytes")?;
     let (inputs, outputs) = stage_ports(identity.operation);
     let signature = stage_signature(identity.operation)?;
+    debug_assert!(!inputs.is_empty());
+    debug_assert!(!signature.is_empty());
     job_node_value(NodeValueInput {
         id: identity.id,
         kind: stage_kind(identity.operation)?,

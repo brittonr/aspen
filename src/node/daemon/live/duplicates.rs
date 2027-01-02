@@ -51,6 +51,8 @@ pub(in super::super) fn duplicate_control_live_send(
         &duplicate_receipt_value,
     )?;
     super::super::store::storage::import_artifact(state_root, &duplicate_receipt_value)?;
+    debug_assert_eq!(prior_send.receipt_ref, send_receipt_ref);
+    debug_assert!(!duplicate_receipt_ref.is_empty());
     Ok(Some(super::super::vocabulary::transits::ControlLiveSend {
         envelope_ref: envelope.envelope_ref.clone(),
         envelope_value: envelope.value.clone(),
@@ -106,6 +108,8 @@ fn pass_send_receipt_refs(
         },
     )?;
     let send_receipt_ref = crate::codec::canonical_hash(&send_receipt_value)?;
+    debug_assert!(!transport_receipt_ref.is_empty());
+    debug_assert!(!send_receipt_ref.is_empty());
     Ok((transport_receipt_value, transport_receipt_ref, send_receipt_ref))
 }
 
@@ -142,6 +146,8 @@ pub(in super::super) fn denied_control_live_send_with_diagnostics(
         )?;
         super::super::store::storage::import_artifact(state_root, &send_receipt_value)?;
     }
+    debug_assert!(!send_receipt_ref.is_empty());
+    debug_assert_eq!(denied.retry_receipt_refs.len(), denied.retry_receipt_values.len());
     Ok(super::super::vocabulary::transits::ControlLiveSend {
         envelope_ref: denied.envelope.envelope_ref,
         envelope_value: denied.envelope.value,

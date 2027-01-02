@@ -53,6 +53,8 @@ pub(in super::super) fn pass_link(refs: PassEvidenceRefs<'_>) -> Result<PassLink
         string(&chain.id),
         string(&chain.epoch),
     ]))?;
+    debug_assert_eq!(link.payload.artifact_ref, refs.report_ref);
+    debug_assert!(!link_ref.is_empty());
     Ok(PassLink {
         chain,
         producer,
@@ -107,5 +109,7 @@ pub(in super::super) fn require_link_context(
     {
         return Err(Failure::invalid_harness("gate chain evidence context does not bind the gate final state ref"));
     }
+    debug_assert_eq!(link.payload.artifact_ref, refs.report_ref);
+    debug_assert!(link.context_refs.len() >= 2);
     Ok(())
 }

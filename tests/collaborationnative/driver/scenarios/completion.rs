@@ -41,6 +41,8 @@ pub(super) fn post_effect_failure(cohort: &crate::producer::Cohort) -> crate::pr
     {
         return Err("owner reopen changed actual committed application inventory".into());
     }
+    debug_assert!(!is_delivered);
+    debug_assert_eq!(proposals, reopened_proposals);
     Ok(super::Observed {
         actor,
         work_ref: session.work.presentation.work_ref,
@@ -96,6 +98,8 @@ fn obstruct_state(
         return Err("future completion value leaf already exists".into());
     }
     namespace.create_dir_all(&leaf)?;
+    debug_assert!(!future.is_empty());
+    debug_assert!(!digest.is_empty());
     Ok(future)
 }
 
@@ -157,6 +161,8 @@ fn require_post_effect_failure(
     if !has_scope_and_failure || !is_effect_unconsumed {
         return Err("actual failed completion publication or unconsumed effect not retained".into());
     }
+    debug_assert!(has_failed_publication);
+    debug_assert!(is_effect_unconsumed);
     Ok((committed, completion, proposal))
 }
 

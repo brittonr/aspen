@@ -41,6 +41,8 @@ pub(in super::super) struct LocalRunState<'a> {
 impl<'a> LocalRunState<'a> {
     fn new(state_root: &'a Path, state_root_ref: String) -> Result<Self> {
         std::fs::create_dir_all(state_root).map_err(Failure::from)?;
+        debug_assert!(!state_root_ref.is_empty());
+        debug_assert!(state_root.exists());
         Ok(Self {
             state_root,
             state_root_ref,
@@ -189,6 +191,8 @@ impl<'a> LocalRunState<'a> {
             replay_index_refs,
             ..
         } = self;
+        debug_assert!(!state_root_ref.is_empty());
+        debug_assert!(!start.startup_ref.is_empty());
         finish_run(FinishInput {
             ledger_root: &ledger_root,
             state_root_ref: &state_root_ref,
@@ -228,8 +232,8 @@ pub fn operator_dogfood_summary(value: &IoValue) -> Result<String> {
 }
 
 pub(in super::super) fn base_summary(value: &IoValue) -> Option<String> {
-    if let Ok(report) = parse_dogfood_report(value) {
-        return Some(format!(
+    let summary = if let Ok(report) = parse_dogfood_report(value) {
+        format!(
             "operator dogfood report ref={} decision={} workflow={} final_state={} steps={} gates={} repro={} diagnostics={} (summary is non-normative)",
             report.report_ref,
             report.decision,
@@ -239,35 +243,36 @@ pub(in super::super) fn base_summary(value: &IoValue) -> Option<String> {
             report.gate_receipts.len(),
             report.repro_bundles.len(),
             report.diagnostics.len()
-        ));
-    }
-    if let Ok(workflow) = parse_operator_workflow(value) {
-        return Some(format!(
+        )
+    } else if let Ok(workflow) = parse_operator_workflow(value) {
+        format!(
             "operator workflow ref={} id={} steps={} replay={} (summary is non-normative)",
             workflow.workflow_ref,
             workflow.workflow_id,
             workflow.steps.len(),
             workflow.replay_profile
-        ));
-    }
-    if let Ok(checkpoint) = parse_operator_checkpoint(value) {
-        return Some(format!(
+        )
+    } else if let Ok(checkpoint) = parse_operator_checkpoint(value) {
+        format!(
             "operator checkpoint ref={} workflow={} sequence={} step={} receipt={} (summary is non-normative)",
             checkpoint.checkpoint_ref,
             checkpoint.workflow_id,
             checkpoint.sequence,
             checkpoint.step_ref,
             checkpoint.receipt_ref.as_deref().unwrap_or("none")
-        ));
-    }
-    if let Ok(receipt) = parse_release_gate_receipt(value) {
-        return Some(format!(
+        )
+    } else if let Ok(receipt) = parse_release_gate_receipt(value) {
+        format!(
             "operator release gate receipt ref={} decision={} report={} checks={} (summary is non-normative)",
             receipt.receipt_ref,
             receipt.decision,
             receipt.report_ref,
             receipt.checks.len()
-        ));
-    }
-    None
+        )
+    } else {
+        return None;
+    };
+    debug_assert!(!summary.is_empty());
+    debug_assert!(summary.contains("non-normative"));
+    Some(summary)
 }

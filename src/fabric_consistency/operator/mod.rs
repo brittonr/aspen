@@ -164,6 +164,8 @@ pub fn execute_action<E: ConsistencyOperatorEffects>(
         (ExecutionStatus::Applied, Some(effect_ref))
     };
     let execution_ref = canonical::execution_ref(preflight, status, effect_ref.as_deref())?;
+    debug_assert!(!preflight.action.is_acceleration());
+    debug_assert!(!execution_ref.is_empty());
     Ok(Execution {
         action: preflight.action,
         status,
@@ -191,6 +193,8 @@ pub fn readback(
     selected_evidence_refs.reverse();
     let readback_ref =
         canonical::readback_ref(binding, replica, &selected_evidence_refs, is_evidence_truncated, health)?;
+    debug_assert!(selected_evidence_refs.len() <= MAX_OPERATOR_EVIDENCE_REFS);
+    debug_assert!(!readback_ref.is_empty());
     Ok(Readback {
         binding_ref: binding.binding_ref.clone(),
         group_id: binding.group_id.clone(),

@@ -120,17 +120,10 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
             is_runtime_admitted,
             is_effect_admitted,
         ];
-        let observation_ref =
-            crate::codec::canonical_hash(&crate::codec::record("aspen-qualification-replay-admission-v1", vec![
-                crate::codec::string(&trace.trace_ref),
-                crate::codec::string(&capsule.capsule_ref),
-                crate::codec::string(&admission.receipt_ref),
-                crate::codec::u64_value(generation),
-                crate::codec::sequence(
-                    facts.iter().map(|held| crate::codec::bool_value(crate::codec::BooleanAtom::from(*held))).collect(),
-                ),
-            ]))?;
+        let observation_ref = observation_digest(trace, capsule, &admission.receipt_ref, generation, &facts)?;
         self.receipts.push(admission.value);
+        debug_assert!(!observation_ref.is_empty());
+        debug_assert!(!self.receipts.is_empty());
         Ok(crate::world_replay::PlaybackAdmissionObservation {
             observation_ref,
             trace_ref: trace.trace_ref.clone(),
@@ -145,6 +138,47 @@ impl WorldReplayAdmissionPort for CurrentAuthority {
             effect_admitted: is_effect_admitted,
         })
     }
+}
+
+fn observation_digest(
+    trace: &molten_core::world_replay::PlaybackTransitionTrail,
+    capsule: &molten_core::world_replay::PlaybackPod,
+    receipt_ref: &str,
+    generation: u64,
+    facts: &[bool; 6],
+) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("aspen-qualification-replay-admission-v1", vec![
+        crate::codec::string(&trace.trace_ref),
+        crate::codec::string(&capsule.capsule_ref),
+        crate::codec::string(receipt_ref),
+        crate::codec::u64_value(generation),
+        crate::codec::sequence(
+            facts.iter().map(|held| crate::codec::bool_value(crate::codec::BooleanAtom::from(*held))).collect(),
+        ),
+    ]))
+}
+
+/// Sign the execution token and publish the current authority document; with
+/// `revoke` the document revokes the token issuer.
+pub(super) fn published_authority(
+    root: &crate::node_state::DirectoryRoot,
+    request: &molten_core::world_replay::PlaybackBlueprintRequest,
+    revoke: bool,
+    generation: u64,
+) -> crate::failures::Result<(
+    ed25519_dalek::VerifyingKey,
+    crate::capabilities_core::GrantToken,
+    ed25519_dalek::Signature,
+)> {
+    let issuer = super::super::runtime::fixture_key("world replay execution authority");
+    let (token, signature) = execution_token(&issuer, request)?;
+    let revoked = if revoke {
+        vec![token.issuer_ref.clone()]
+    } else {
+        Vec::new()
+    };
+    CurrentAuthority::publish(root, generation, &revoked)?;
+    Ok((issuer.verifying_key(), token, signature))
 }
 
 /// Sign the replay execution token the current authority admits.
@@ -172,5 +206,7 @@ pub(super) fn execution_token(
     };
     let bytes = crate::codec::canonical_bytes(&crate::capabilities_core::capability_token_value(&token)?)?;
     let signature = issuer.sign(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!token.issuer_ref.is_empty());
     Ok((token, signature))
 }

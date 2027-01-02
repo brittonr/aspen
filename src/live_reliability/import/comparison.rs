@@ -90,6 +90,8 @@ pub fn compare(profiles: &[ProfileEvidence]) -> Result<Report, Issue> {
     }
     let mut profiles = profiles.to_vec();
     profiles.sort_by_key(|p| p.environment);
+    debug_assert_eq!(profiles.len(), environments.len());
+    debug_assert!(profiles.len() <= 4);
     Ok(Report {
         profiles,
         scope: "separate finite histories; no profile substitutes for another".into(),

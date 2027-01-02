@@ -74,6 +74,8 @@ pub fn validate_executor_preflight_inputs(suite: &super::super::model::Suite) ->
             }
         }
     }
+    debug_assert!(suite.actors.iter().all(|actor| !actor.id.is_empty()));
+    debug_assert!(!suite.name.is_empty());
     Ok(())
 }
 
@@ -137,6 +139,8 @@ pub(in super::super) fn executor_preflight_value(
             )));
         }
     };
+    debug_assert!(!conformance_refs.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(crate::codec::record("executor-preflight-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA),
         crate::codec::record("actor", vec![crate::codec::string(&actor.id)]),

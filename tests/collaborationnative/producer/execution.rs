@@ -39,6 +39,8 @@ pub(super) fn build(
         profiles.resources,
         1,
     )?;
+    debug_assert_eq!(request.operation_ref, authority.operation_ref);
+    debug_assert_eq!(request.workspace_ref, resolved.workspace_ref);
     Ok(Template {
         request,
         authority,
@@ -122,18 +124,14 @@ fn request(
     profiles: &super::mechanisms::Profiles,
     refs: JobRefs<'_>,
 ) -> molten::fabric_execution::RunnerJob {
-    let JobRefs {
-        workspace_ref,
-        operation_ref,
-    } = refs;
     molten::fabric_execution::RunnerJob {
         schema: molten::fabric_execution::EXECUTION_REQUEST_SCHEMA.into(),
-        operation_ref: operation_ref.into(),
-        idempotency_ref: operation_ref.into(),
+        operation_ref: refs.operation_ref.into(),
+        idempotency_ref: refs.operation_ref.into(),
         extension_id: molten::collaboration_scope::EXTENSION_ID.into(),
         service_id: super::SERVICE.into(),
         callback_ref: profiles.native.profile_ref.clone(),
-        effect_ref: operation_ref.into(),
+        effect_ref: refs.operation_ref.into(),
         generation: 1,
         profile_ref: profiles.execution.profile_ref.clone(),
         executable_artifact_ref: source.artifact_ref.clone(),
@@ -143,7 +141,7 @@ fn request(
         environment_mode: molten::fabric_execution::RunnerEnvironmentMode::Clear,
         invocation_mode: molten::fabric_execution::RunnerInvocationMode::Direct,
         executable_resolution: molten::fabric_execution::ExecutableResolutionMode::ExactArtifact,
-        workspace_ref: workspace_ref.into(),
+        workspace_ref: refs.workspace_ref.into(),
         workspace_mode: molten::fabric_execution::WorkspaceMode::CapabilityRoot,
         stdin_ref: None,
         limits: molten::fabric_execution::RunnerJobLimits {

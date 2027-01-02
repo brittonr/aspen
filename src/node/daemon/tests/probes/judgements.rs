@@ -63,6 +63,8 @@ fn denied_case_refs(
             .expect("authority ref"),
         ]
     };
+    debug_assert!(!peer_bootstrap_refs.is_empty());
+    debug_assert!(!authority_refs.is_empty());
     super::super::probes::denycases::DenyCaseRefs {
         policy_refs,
         resource_refs,

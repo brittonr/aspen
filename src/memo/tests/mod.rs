@@ -22,6 +22,8 @@ const PURE_PASS: ValueSpec<'static> = ValueSpec {
 fn key_input(spec: KeySpec<'_>, dependency_refs: &[String]) -> KeyInput {
     let deps = dependency_refs.to_vec();
     let input_ref = test_ref(spec.input_label);
+    debug_assert!(!spec.operation.is_empty());
+    debug_assert!(!input_ref.is_empty());
     KeyInput {
         operation: spec.operation.to_string(),
         version: "v1".to_string(),

@@ -46,6 +46,8 @@ pub(super) fn disk_loss_selection(fault: serde_json::Value) -> serde_json::Value
     .iter()
     .map(|key| ((*key).to_owned(), campaign_ref(key).into()))
     .collect();
+    debug_assert_eq!(hosts.len(), guests.len());
+    debug_assert_eq!(identities.len(), 5);
     serde_json::json!({"schema":"molten.live-cohort-campaign.v1","run_id":"cli-disk-loss",
         "environment":"onix-home-lan-3vm-v1","aspen_rev":"7d1cbbb9f0000000000000000000000000000000",
         "production_admission":"denied","cohort_run_id":"molten-raft-cohort-onix-home-lan-3vm-v1",

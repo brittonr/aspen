@@ -71,6 +71,8 @@ pub(in super::super) fn cross_node_transport(
             push_diagnostic(diagnostics, diagnostic)?;
         }
     }
+    debug_assert_eq!(sends.len(), 1);
+    debug_assert_eq!(receives.len(), 1);
     Ok(vec![send.receipt_ref.clone(), receive.receipt_ref.clone()])
 }
 
@@ -98,6 +100,8 @@ pub(in super::super) fn parse_live_receive(value: &IoValue) -> Result<Option<Liv
     let (Some(decision), Some(node_id), Some(envelope_ref)) = (decision, node_id, envelope_ref) else {
         return Ok(None);
     };
+    debug_assert!(is_receive);
+    debug_assert!(!envelope_ref.is_empty());
     Ok(Some(LiveReceive {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
@@ -132,6 +136,8 @@ pub(in super::super) fn shard_child_diagnostics(
             Some(_) => {}
         }
     }
+    debug_assert_eq!(children.len(), child_values.len());
+    debug_assert_eq!(supplied.len(), children.len());
     Ok(children.into_iter().map(|child| child.child_ref).collect())
 }
 

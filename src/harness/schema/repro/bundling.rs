@@ -7,6 +7,8 @@ pub fn repro_bundle_value_with_command(
     command: &[String],
 ) -> crate::failures::Result<preserves::IOValue> {
     let report = super::super::trace::reading::parse_report(report_value)?;
+    debug_assert!(!report.report_ref.is_empty());
+    debug_assert!(!report.suite_ref.is_empty());
     Ok(crate::codec::record("harness-repro-bundle-v1", vec![
         crate::codec::string(crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA),
         crate::codec::record("bundle-kind", vec![crate::codec::string("report")]),
@@ -45,6 +47,8 @@ pub fn sealed_repro_bundle_value_with_command_and_receipt(
     let redaction_gate_ref = crate::codec::canonical_hash(&redaction_gate)?;
     let seal = super::super::bundles::sealing::repro_seal_value(&report, &gate_receipt_ref);
     let sealed_checks = super::super::bundles::sealing::sealed_repro_checks_value();
+    debug_assert!(!gate_receipt_ref.is_empty());
+    debug_assert!(!redaction_gate_ref.is_empty());
     Ok(crate::codec::record("harness-repro-bundle-v1", vec![
         crate::codec::string(crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA),
         crate::codec::record("bundle-kind", vec![crate::codec::string("report")]),
@@ -101,15 +105,8 @@ pub fn profiled_repro_bundle_value_with_command(
     let output_report = super::super::trace::reading::parse_report(&transform.report_value)?;
     let export_profile_value = super::super::filters::audience::repro_export_profile_value(profile);
     let export_profile_ref = crate::codec::canonical_hash(&export_profile_value)?;
-    let mut artifact_refs = super::super::bundles::manifest::report_artifact_refs(&output_report, None, None)?;
-    artifact_refs.extend([
-        ("source-report".to_string(), source_report.report_ref.clone()),
-        ("source-suite".to_string(), source_report.suite_ref.clone()),
-        ("redaction-policy".to_string(), policy_ref.clone()),
-        ("export-profile".to_string(), export_profile_ref),
-        ("redaction-transform-manifest".to_string(), transform.manifest_ref.clone()),
-        ("redaction-transform".to_string(), transform.receipt_ref.clone()),
-    ]);
+    let mut artifact_refs =
+        profiled_artifact_refs(&output_report, &source_report, &policy_ref, export_profile_ref, &transform)?;
     let private_profile_value = private_bundle_profile_if_encrypted(profile, &export_profile_value, &transform)?.map(
         |(value, profile_hash)| {
             artifact_refs.push(("private-bundle-profile".to_string(), profile_hash));
@@ -148,7 +145,28 @@ pub fn profiled_repro_bundle_value_with_command(
         fields.push(private_profile_value);
     }
     fields.push(super::super::filters::audience::profiled_repro_checks_value(profile));
+    debug_assert_ne!(profile, super::super::model::ReproExportProfile::DenySensitive);
+    debug_assert!(fields.len() >= 23);
     Ok(crate::codec::record("harness-repro-bundle-v1", fields))
+}
+
+fn profiled_artifact_refs(
+    output_report: &super::super::model::Report,
+    source_report: &super::super::model::Report,
+    policy_ref: &str,
+    export_profile_ref: String,
+    transform: &super::super::filters::masking::ProfiledTransformOutput,
+) -> crate::failures::Result<Vec<(String, String)>> {
+    let mut artifact_refs = super::super::bundles::manifest::report_artifact_refs(output_report, None, None)?;
+    artifact_refs.extend([
+        ("source-report".to_string(), source_report.report_ref.clone()),
+        ("source-suite".to_string(), source_report.suite_ref.clone()),
+        ("redaction-policy".to_string(), policy_ref.to_string()),
+        ("export-profile".to_string(), export_profile_ref),
+        ("redaction-transform-manifest".to_string(), transform.manifest_ref.clone()),
+        ("redaction-transform".to_string(), transform.receipt_ref.clone()),
+    ]);
+    Ok(artifact_refs)
 }
 
 fn private_bundle_profile_if_encrypted(

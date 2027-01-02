@@ -83,6 +83,8 @@ pub(super) fn refs_from_dir(
             )?;
         }
     }
+    debug_assert!(refs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS);
+    debug_assert!(refs.iter().all(|reference| !reference.is_empty()));
     Ok(refs)
 }
 
@@ -110,6 +112,8 @@ pub(super) fn pinned_refs(
         )?;
     }
     refs.sort();
+    debug_assert!(refs.len() <= crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS);
+    debug_assert!(refs.windows(2).all(|pair| pair[0] <= pair[1]));
     Ok(refs)
 }
 

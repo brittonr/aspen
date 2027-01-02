@@ -41,7 +41,9 @@ pub fn activate(manifest: Manifest, ports: ActivationPorts<'_>) -> crate::failur
     validate_membership(&manifest, &membership)?;
     let placement = ports.placement.observe(&manifest)?;
     validate_placement(&manifest, &placement)?;
-    let _canonical_manifest = canonical_manifest(&manifest)?;
+    let canonical_manifest = canonical_manifest(&manifest)?;
+    debug_assert!(issues.is_empty());
+    debug_assert!(!canonical_manifest.record_ref.is_empty());
     Ok(ServiceInstance {
         manifest,
         state: LifecycleState::Active,
@@ -159,6 +161,8 @@ pub fn reconcile(
     )?;
     let (status, canonical_status, receipt, canonical_receipt) = published;
     instance.last_plan_ref = Some(plan.plan_ref.clone());
+    debug_assert_eq!(instance.state, LifecycleState::Active);
+    debug_assert_eq!(instance.last_plan_ref.as_deref(), Some(plan.plan_ref.as_str()));
     Ok(ReconcileOutcome {
         instance,
         plan,
@@ -209,6 +213,8 @@ fn plan_reconciliation(
             plan.issues
         )));
     }
+    debug_assert_ne!(plan.decision, Decision::Denied);
+    debug_assert!(!plan.plan_ref.is_empty());
     Ok(Planning {
         plan,
         repair_plan,
@@ -252,6 +258,8 @@ fn publish_status_and_receipt(
     });
     let canonical_receipt = canonical_receipt(&receipt)?;
     ports.receipts.publish_receipt(&canonical_receipt)?;
+    debug_assert!(!canonical_status.record_ref.is_empty());
+    debug_assert!(!canonical_receipt.record_ref.is_empty());
     Ok((status, canonical_status, receipt, canonical_receipt))
 }
 

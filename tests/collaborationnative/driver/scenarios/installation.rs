@@ -154,6 +154,8 @@ fn refused_exit(node: &mut crate::driver::Node) -> crate::producer::Result<u64> 
     if log.lines().any(|line| line.trim_start().starts_with("<node-service-host-ready-v1")) {
         return Err(format!("node {} published readiness before refusing", node.index).into());
     }
+    debug_assert_eq!(code, 1);
+    debug_assert!(!status.success());
     Ok(u64::try_from(code).map_err(|_| "negative ordinary exit code")?)
 }
 
@@ -216,6 +218,8 @@ fn native_journal(fixture: &crate::producer::Node) -> crate::producer::Result<pr
     } else {
         "journal-absent"
     };
+    debug_assert!(!service.storage_namespace.is_empty());
+    debug_assert!(!journal_state.is_empty());
     Ok(journal_record(JournalState {
         namespace: &service.storage_namespace,
         namespace_state: "namespace-present",

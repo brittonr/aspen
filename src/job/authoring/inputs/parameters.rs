@@ -15,6 +15,8 @@ pub(in super::super) fn bound_job_parameters(value: &serde_json::Value, depth: u
     // Each admitted value and each container edge consumes at most three frames.
     for _ in 0..(3 * MAX_JOB_AUTHORING_BYTES) {
         let Some(frame) = pending.pop() else {
+            debug_assert!(pending.is_empty());
+            debug_assert!(*used <= MAX_JOB_AUTHORING_BYTES);
             return Ok(());
         };
         match frame {

@@ -51,6 +51,8 @@ impl InterruptedPromotion {
         if is_acknowledged {
             arguments.push("--acknowledge-duplicate-risk");
         }
+        debug_assert!(!self.reservation_ref.is_empty());
+        debug_assert!(arguments.len() >= 11);
         command::run_output(&arguments)
     }
 
@@ -75,6 +77,8 @@ impl InterruptedPromotion {
         if is_acknowledged {
             arguments.push("--acknowledge-unknown-outcome");
         }
+        debug_assert!(!self.attempt_ref.as_str().is_empty());
+        debug_assert!(arguments.len() >= 7);
         command::run_output(&arguments)
     }
 
@@ -126,8 +130,11 @@ impl OperatorGrants {
         let expired = grant("expired", targets.primary, 2, true)?;
         signed::edit_authority(&expired, |authority| authority.expires_at = 1)?;
         let wrong_label = format!("wrong-action-for-{}", targets.primary);
+        let current = grant("current", targets.primary, 2, true)?;
+        debug_assert!(current.is_file());
+        debug_assert!(expired.is_file());
         Ok(Self {
-            current: grant("current", targets.primary, 2, true)?,
+            current,
             stale: grant("stale", targets.primary, 1, true)?,
             revoked: grant("revoked", targets.primary, 2, false)?,
             expired,

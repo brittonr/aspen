@@ -80,6 +80,8 @@ fn read_bounded_rust_sources(root: &std::path::Path) -> BoundaryResult<Vec<Sourc
         }
     }
     files.sort_by(|left, right| left.path.cmp(&right.path));
+    debug_assert!(pending.is_empty());
+    debug_assert!(files.len() <= MAX_BOUNDARY_FILES);
     Ok(files)
 }
 

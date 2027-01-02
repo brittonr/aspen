@@ -99,11 +99,6 @@ fn run_local_with_source(
         &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_RECEIPT_FILE)?,
     )?;
     let identity_receipt_ref = crate::codec::canonical_hash(&identity_receipt)?;
-    let index_receipt_refs = super::super::store::storage::index_receipt_refs(root)?;
-    let resource_receipt_refs = super::super::store::storage::resource_receipt_refs(root)?;
-    let capability_receipt_refs = super::super::store::storage::capability_receipt_refs(root)?;
-    let version_refs = vec![source.binding_ref.clone()];
-    let profile_metadata_refs = super::super::store::storage::profile_metadata_refs(root)?;
     let admitted_gate = crate::kernel::ValidatedNodeSourceGate {
         binding_ref: source.binding_ref.clone(),
         gate_ref: source.gate_ref.clone(),
@@ -113,13 +108,13 @@ fn run_local_with_source(
         &crate::kernel::NodeRuntimeStartInput {
             config_value,
             identity_receipt_ref,
-            index_receipt_refs,
+            index_receipt_refs: super::super::store::storage::index_receipt_refs(root)?,
             source_gate_receipt_refs: vec![source.gate_ref],
             source_gate_receipt_values: vec![source.gate_value],
-            profile_metadata_refs,
-            capability_receipt_refs,
-            resource_receipt_refs,
-            version_refs,
+            profile_metadata_refs: super::super::store::storage::profile_metadata_refs(root)?,
+            capability_receipt_refs: super::super::store::storage::capability_receipt_refs(root)?,
+            resource_receipt_refs: super::super::store::storage::resource_receipt_refs(root)?,
+            version_refs: vec![source.binding_ref.clone()],
         },
         &admitted_gate,
     )?;
@@ -152,6 +147,8 @@ fn run_local_with_source(
     let startup_ref = run.startup_receipt.receipt_ref.clone();
     super::super::store::leases::write_active_lock(root, &startup_ref)?;
     super::super::store::storage::import_artifact(root, &run.startup_receipt.value)?;
+    debug_assert_eq!(run.decision, "pass");
+    debug_assert!(!startup_ref.is_empty());
     Ok(super::super::vocabulary::outcomes::Run {
         startup_ref,
         startup_value: run.startup_receipt.value,
@@ -230,6 +227,8 @@ pub(in super::super) fn status_local_node_with_request(
         &control_receipt_value,
     )?;
     super::super::store::storage::import_artifact(root, &control_receipt_value)?;
+    debug_assert!(!health_ref.is_empty());
+    debug_assert!(!control_receipt_ref.is_empty());
     Ok(super::super::vocabulary::outcomes::Status {
         health_ref,
         control_receipt_ref,
@@ -272,18 +271,11 @@ pub(in super::super) fn shutdown_request() -> crate::failures::Result<crate::ker
 }
 
 fn control_request(operation: &str) -> crate::failures::Result<crate::kernel::ControlRequest> {
-    let authority_refs = vec![super::super::store::storage::local_ref(
-        "node-control-authority",
-        crate::codec::FieldLabel(operation),
-    )?];
-    let policy_refs = vec![super::super::store::storage::local_ref(
-        "node-control-policy",
-        crate::codec::FieldLabel(operation),
-    )?];
-    let resource_refs = vec![super::super::store::storage::local_ref(
-        "node-control-resource",
-        crate::codec::FieldLabel(operation),
-    )?];
+    let local = super::super::store::storage::local_ref;
+    let label = crate::codec::FieldLabel(operation);
+    let authority_refs = [local("node-control-authority", label)?];
+    let policy_refs = [local("node-control-policy", label)?];
+    let resource_refs = [local("node-control-resource", label)?];
     let value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation,
         target_ref: None,

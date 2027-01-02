@@ -48,6 +48,8 @@ pub fn deliver_local_gossip_with_root(
             ("transport-is-not-authority".to_owned(), "pass".to_owned()),
         ],
     });
+    debug_assert_eq!(actual_ref, envelope_ref);
+    debug_assert_eq!(envelope.topic, topic);
     Ok(Delivery {
         envelope,
         receipt_value,

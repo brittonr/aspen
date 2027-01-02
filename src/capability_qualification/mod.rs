@@ -146,6 +146,8 @@ fn execute(
             if let Err(error) = crate::testbed::replay_report_value(&run.report_value) {
                 return Ok((crate::testbed::report_failure_value("replay", &error, &run.report_value)?, "fail"));
             }
+            debug_assert!(scenario.is_harness());
+            debug_assert!(preserves::ValueImpl::is_record(&run.report_value));
             Ok((run.report_value, "pass"))
         }
         Err(error) => Ok((crate::testbed::suite_failure_value("execute", &error, suite)?, "fail")),
@@ -227,6 +229,8 @@ pub fn validate(
         ("pass", _) => "pass",
         _ => "fail",
     };
+    debug_assert_eq!(&subject, expected);
+    debug_assert!(!definition.requirement.is_empty());
     Ok(Validated {
         requirement_id: definition.requirement,
         family: definition.family,

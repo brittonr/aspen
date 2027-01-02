@@ -57,6 +57,8 @@ fn member_failure(definitions: &GroupDefinitions) -> Result<ScenarioFacts, crate
         stateful_restart.is_some() && worker_restart.is_some() && worker_restart > stateful_restart;
     facts.restarted_member_incarnation_advanced =
         stateful_after.incarnation > stateful.incarnation && worker_after.incarnation > worker.incarnation;
+    debug_assert!(!plan.actions.is_empty());
+    debug_assert_eq!(stateful_after.phase, LifecyclePhase::Running);
     Ok(facts)
 }
 
@@ -81,6 +83,8 @@ fn delayed_delivery(
             .is_ok();
     let mut facts = ScenarioFacts::empty();
     facts.stale_delivery_acted = is_admitted;
+    debug_assert_eq!(after.phase, LifecyclePhase::Running);
+    debug_assert_eq!(delivery.incarnation, stateful.incarnation);
     Ok(facts)
 }
 
@@ -117,6 +121,8 @@ fn durable_readmission() -> Result<ScenarioFacts, crate::failures::Failure> {
     let mut facts = ScenarioFacts::empty();
     facts.durable_work_readmitted = is_readmitted;
     facts.durable_work_lost = !(is_readmitted && is_stale_claim_denied && is_runtime_local_denied);
+    debug_assert!(after.incarnation > stateful.incarnation);
+    debug_assert_eq!(after.generation, stateful.generation);
     Ok(facts)
 }
 
@@ -151,6 +157,8 @@ fn uncertain_effect() -> Result<ScenarioFacts, crate::failures::Failure> {
     let mut facts = ScenarioFacts::empty();
     facts.uncertain_effect_repeated = blind_repeat.is_ok();
     facts.durable_work_lost = phase != Some(molten_core::fabric_durability::EffectTransactionPhase::Uncertain);
+    debug_assert!(phase.is_some());
+    debug_assert!(!transaction_id.is_empty());
     Ok(facts)
 }
 
@@ -202,6 +210,8 @@ fn restart_storm(
     }
     let mut facts = ScenarioFacts::empty();
     facts.storm_terminated = is_terminated;
+    debug_assert!(history.len() <= RESTART_HISTORY_CAPACITY);
+    debug_assert!(is_terminated || variant == ScenarioVariant::GroupBudgetReset);
     Ok(facts)
 }
 

@@ -18,6 +18,8 @@ pub fn parse_audience(value: &preserves::IOValue) -> crate::failures::Result<Aud
     if audience.is_empty() {
         return Err(denied(Denial::Bound));
     }
+    debug_assert_eq!(f.len(), 15);
+    debug_assert!(audience.len() <= MAX_MEMBERS);
     Ok(AudienceRequest {
         reference: RequestRef::new(crate::codec::canonical_hash(value)?).map_err(|_| denied(Denial::Domain))?,
         scope: reference(&f[0])?,
@@ -74,6 +76,8 @@ pub fn decode_snapshot(bytes: &[u8]) -> crate::failures::Result<ScopeAdmissionSn
     if crate::codec::canonical_bytes(&snapshot_value(&snapshot))? != bytes {
         return Err(denied(Denial::Domain));
     }
+    debug_assert!(bytes.len() as u64 <= MAX_RECORD_BYTES);
+    debug_assert!(!snapshot.request.audience.is_empty());
     Ok(snapshot)
 }
 

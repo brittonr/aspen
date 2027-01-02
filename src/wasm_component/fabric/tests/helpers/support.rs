@@ -44,6 +44,8 @@ impl Fixture {
             authority_refs: vec![cref("fabric-authority")],
             resource_refs: vec![cref("fabric-resource")],
         };
+        debug_assert!(!bundle.bundle_ref.is_empty());
+        debug_assert_eq!(envelope.bundle_ref, bundle.bundle_ref);
         Self {
             profile,
             component_bytes,
@@ -173,7 +175,10 @@ pub fn time_calling_bytes() -> Vec<u8> {
     (type $invoke-type)
     (canon lift (core func $invoke) (memory $memory) (realloc $realloc)))
   (export "invoke" (func $invoke-lifted)))"#;
-    wat::parse_str(wat).expect("fabric time-calling component WAT")
+    let bytes = wat::parse_str(wat).expect("fabric time-calling component WAT");
+    debug_assert!(bytes.starts_with(b"\0asm"));
+    debug_assert!(bytes.len() > 8);
+    bytes
 }
 
 /// Component importing an ambient WASI interface (`wasi:clocks/wall-clock@0.2.6`).
@@ -199,7 +204,10 @@ pub fn ambient_wasi_bytes() -> Vec<u8> {
     (type $invoke-type)
     (canon lift (core func $invoke) (memory $memory) (realloc $realloc)))
   (export "invoke" (func $invoke-lifted)))"#;
-    wat::parse_str(wat).expect("ambient WASI component WAT")
+    let bytes = wat::parse_str(wat).expect("ambient WASI component WAT");
+    debug_assert!(bytes.starts_with(b"\0asm"));
+    debug_assert!(bytes.len() > 8);
+    bytes
 }
 
 /// Host port whose future never resolves, proving independent host-future cancellation.

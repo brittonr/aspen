@@ -67,6 +67,8 @@ pub fn init_local_with_root(
     publish(super::super::vocabulary::settings::PROFILE_RESOLUTION_FILE, &profile_resolution.resolution_value)?;
     publish(super::super::vocabulary::settings::IDENTITY_RECEIPT_FILE, &identity_resolution.receipt_value)?;
     publish(super::super::vocabulary::settings::IDENTITY_FILE, &identity.value)?;
+    debug_assert!(!profile_resolution.config_ref.is_empty());
+    debug_assert!(!identity.identity_ref.is_empty());
     Ok(super::super::vocabulary::outcomes::Init {
         config_ref: profile_resolution.config_ref,
         identity_ref: identity.identity_ref,
@@ -136,6 +138,8 @@ pub fn init_with_profile_and_root(
         &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::IDENTITY_FILE)?,
         &identity.value,
     )?;
+    debug_assert_eq!(profile_resolution.decision, "pass");
+    debug_assert!(!identity.identity_ref.is_empty());
     Ok(super::super::vocabulary::outcomes::Init {
         config_ref: profile_resolution.config_ref,
         identity_ref: identity.identity_ref,

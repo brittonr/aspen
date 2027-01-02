@@ -116,6 +116,8 @@ impl<H: CommittedBatchHandler> ReplicaApplicationEffects for AdmittedReplicaPort
                 crate::codec::string(&handler_evidence_ref),
             ]))?;
         self.last_applied_index = snapshot.last_included_index;
+        debug_assert!(!receipt_ref.is_empty());
+        debug_assert_eq!(self.last_applied_index, snapshot.last_included_index);
         Ok(receipt_ref)
     }
 
@@ -143,6 +145,8 @@ impl<H: CommittedBatchHandler> ReplicaApplicationEffects for AdmittedReplicaPort
         crate::codec::validate_content_ref(&handler_evidence_ref)?;
         let receipt_ref = receipt_ref(&self.config, &plan, &command_entries, &handler_evidence_ref)?;
         self.last_applied_index = plan.last_index;
+        debug_assert!(self.last_applied_index >= plan.first_index);
+        debug_assert!(!receipt_ref.is_empty());
         Ok(receipt_ref)
     }
 }
@@ -227,6 +231,8 @@ fn plan_batch(
         .last()
         .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft application batch became empty"))?
         .index;
+    debug_assert!(last_index >= first.index);
+    debug_assert_eq!(first.index, expected_first);
     Ok(BatchPlan {
         first_index: first.index,
         last_index,
@@ -251,6 +257,8 @@ fn receipt_ref(
             ])
         })
         .collect();
+    debug_assert!(plan.last_index >= plan.first_index);
+    debug_assert!(!handler_evidence_ref.is_empty());
     crate::codec::canonical_hash(&crate::codec::record("raft-application-batch-v1", vec![
         crate::codec::string(&config.application_manifest_ref),
         crate::codec::string(&config.handler_ref),

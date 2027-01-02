@@ -93,7 +93,9 @@ struct Case {
 impl Case {
     fn new() -> Self {
         let payload = crate::codec::record("blob-get", vec![crate::codec::string(reference("blob"))]);
-        Self {
+        let input_ref = crate::codec::canonical_hash(&payload).expect("input identity");
+        debug_assert!(!input_ref.is_empty());
+        let case = Self {
             grant: super::super::ImportGrant {
                 import: super::super::HOST_REQUEST_IMPORT.to_string(),
                 capability: super::super::HOST_BLOB_CAPABILITY.to_string(),
@@ -107,12 +109,14 @@ impl Case {
                 effect_id: "blob.get".to_string(),
                 operation: "get".to_string(),
                 handler_profile: crate::actions::HANDLER_PROFILE_PRODUCTION.to_string(),
-                input_ref: crate::codec::canonical_hash(&payload).expect("input identity"),
+                input_ref,
                 capability_refs: vec![reference("capability")],
                 evidence_refs: Vec::new(),
             },
             payload,
-        }
+        };
+        debug_assert_eq!(case.operation.effect_id, "blob.get");
+        case
     }
 
     fn bytes(&self, sequence: u64) -> Vec<u8> {
@@ -129,26 +133,25 @@ impl Case {
     }
 
     fn raw(&self, sequence: u64) -> preserves::IOValue {
-        let grant = crate::codec::record(
-            "import-grant",
-            [
-                &self.grant.import,
-                &self.grant.capability,
-                &self.grant.policy_ref,
-                &self.grant.authority_ref,
-                &self.grant.resource_ref,
-                &self.grant.recorded_effect_ref,
-            ]
-            .map(crate::codec::string)
-            .to_vec(),
-        );
+        let grant_fields = [
+            &self.grant.import,
+            &self.grant.capability,
+            &self.grant.policy_ref,
+            &self.grant.authority_ref,
+            &self.grant.resource_ref,
+            &self.grant.recorded_effect_ref,
+        ];
+        debug_assert_eq!(grant_fields.len(), 6);
+        let grant = crate::codec::record("import-grant", grant_fields.map(crate::codec::string).to_vec());
+        let effect = crate::actions::effect_request_value(&self.operation).expect("operation shape");
+        debug_assert!(!self.operation.artifact_ref.is_empty());
         crate::codec::record("component-effect-request-v1", vec![
             crate::codec::string(super::super::HOST_REQUEST_SCHEMA),
             crate::codec::u64_value(3),
             crate::codec::u64_value(5),
             crate::codec::u64_value(sequence),
             grant,
-            crate::actions::effect_request_value(&self.operation).expect("operation shape"),
+            effect,
             self.payload.clone(),
         ])
     }

@@ -68,6 +68,8 @@ fn stateful_facade() -> Result<AdmittedFacadeManifest, Vec<FacadeAdmissionIssue>
         timeout_fencing: None,
     };
     input.phase_table = vec![idle, running];
+    debug_assert_eq!(input.phase_table.len(), 2);
+    debug_assert_eq!(input.profile, FacadeProfile::StateMachine);
     admit_facade_manifest(&input)
 }
 
@@ -106,6 +108,8 @@ pub fn group_definitions() -> Result<GroupDefinitions, crate::failures::Failure>
     let sibling = service_facade(SIBLING_SERVICE_ID).map_err(|issues| {
         crate::failures::Failure::invalid_harness(format!("the sibling facade is not admitted: {issues:?}"))
     })?;
+    debug_assert_eq!(group.members.len(), 2);
+    debug_assert!(!group.group_id.is_empty());
     Ok(GroupDefinitions {
         group,
         stateful_facade: stateful,

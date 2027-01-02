@@ -58,6 +58,8 @@ pub(super) async fn run(
         delivery_window: INGRESS_DELIVERY_WINDOW,
     })?;
     write_signal(&run_directory.join(format!("{node_id}-ready.preserves")), "ready")?;
+    debug_assert_eq!(endpoints.len(), FIVE_STATIC_VOTERS);
+    debug_assert!(position < FIVE_STATIC_VOTERS);
     let is_leader = node_id == super::super::super::tests::NODE_A;
     match (mode, is_leader) {
         (ChildMode::Fresh, true) => lead_fresh(&mut node, &mut ingress, &run_directory).await?,
@@ -140,6 +142,8 @@ async fn lead_fresh(
     if !pump_until(node, ingress, NODE_LOOP_LIMIT, |node| is_replicated_everywhere(node, REQUEST_INDEX)).await? {
         return Err(crate::failures::Failure::invalid_harness("five-voter peers never all acknowledged"));
     }
+    debug_assert_eq!(node.service.state().role, ReplicaRole::Leader);
+    debug_assert!(is_applied(node, ALL_VOTERS_REQUEST));
     write_value(&run_directory.join(COMMITTED_ALL_FILE), &participant_value(&participant(node)))?;
     wait_for_file(&run_directory.join(MINORITY_DOWN_FILE))?;
     commit(node, ingress, MAJORITY_REQUEST).await?;
@@ -173,6 +177,8 @@ async fn rejoin(
                     "restarted voter never regained voting admission",
                 ));
             }
+            debug_assert_eq!(node.service.state().rejoin, ReplicaRejoin::Voter);
+            debug_assert!(!node_id.is_empty());
             return Ok(());
         }
         let is_recovering = matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_));

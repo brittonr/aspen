@@ -60,6 +60,8 @@ fn visit_store_members(
             }
         }
     }
+    debug_assert!(pending_dirs.is_empty());
+    debug_assert!(u64::try_from(scanned_entries).is_ok_and(|count| count <= MAX_UPGRADE_POINTERS));
     Ok(())
 }
 
@@ -123,9 +125,11 @@ pub(super) fn read_status_receipt_ref(
         &receipt_ref,
         molten_preserves_core::view::FieldLabel("upgrade task status receipt ref"),
     )?;
+    debug_assert!(!receipt_ref.is_empty());
     let Ok(receipt) = read_stored_receipt(root, &receipt_ref) else {
         return Ok(None);
     };
+    debug_assert_eq!(receipt.receipt_ref, receipt_ref);
     let is_complete = molten_catalog_upgrades_core::migrations::receipt_completes_task(
         &receipt,
         molten_catalog_upgrades_core::migrations::PlanTaskKey {

@@ -51,7 +51,9 @@ impl NativeNodeServiceRegistry {
                 maximum: self.max_instances,
             });
         }
+        debug_assert_eq!(instance.profile_ref, self.profile_ref);
         self.instances.insert(instance.instance_id.clone(), instance);
+        debug_assert!(self.instances.len() <= self.max_instances);
         Ok(())
     }
 
@@ -77,6 +79,8 @@ impl NativeNodeServiceRegistry {
                 active: current.lifecycle.incarnation.get(),
             });
         }
+        debug_assert!(instance.lifecycle.generation >= current.lifecycle.generation);
+        debug_assert!(instance.lifecycle.incarnation >= current.lifecycle.incarnation);
         self.instances.insert(instance.instance_id.clone(), instance);
         Ok(())
     }

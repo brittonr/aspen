@@ -68,6 +68,8 @@ impl VerificationPort<'_> {
             )?;
             return Err(invalid("federation object canonical identity mismatch"));
         }
+        debug_assert_eq!(u64::try_from(bytes.len()).ok(), Some(manifest.total_len));
+        debug_assert_eq!(crate::codec::content_ref_from_bytes(&bytes), envelope.object_ref.as_str());
         Ok((manifest, bytes))
     }
 }
@@ -123,6 +125,8 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
             content_evidence: execution.event.value,
             origin: staged.origin,
         });
+        debug_assert!(self.completed.borrow().len() <= self.maximum_objects);
+        debug_assert!(self.staged.borrow().is_none());
         Ok(molten_core::dag_sync::GraphResponseObservation {
             epoch_ref: plan.epoch_ref.clone(),
             generation: plan.generation,

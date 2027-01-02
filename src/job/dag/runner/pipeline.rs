@@ -112,6 +112,8 @@ where F: FnMut(
     if let Some(ledger_root) = mode.ledger_root {
         crate::journal::import_artifact(ledger_root, &finish.receipt_value)?;
     }
+    debug_assert_eq!(stages.receipt_refs.len(), plan.kernel.order_ids.len());
+    debug_assert!(!finish.output_refs.is_empty());
     Ok(JobRun {
         job_ref: dag.job_ref.clone(),
         request_ref: request.request_ref,
@@ -156,6 +158,8 @@ where
         }
         record_stage(&mut stages, plan, node_id, receipt_ref, stage)?;
     }
+    debug_assert_eq!(stages.receipt_refs.len(), plan.kernel.order_ids.len());
+    debug_assert_eq!(stages.completed_indices.len(), plan.kernel.order_ids.len());
     Ok(stages)
 }
 
@@ -207,6 +211,8 @@ fn record_stage(
         super::super::Failure::invalid_harness(format!("job output index {node_index} outside node set"))
     })?;
     *output_slot = Some(stage.output_values);
+    debug_assert!(node_index < stages.outputs_by_index.len());
+    debug_assert!(!node_id.is_empty());
     super::super::bridge::fields::push_bounded(
         &mut stages.completed_indices,
         super::super::bridge::fields::usize_to_u64(node_index, "trellis completed node index")?,
