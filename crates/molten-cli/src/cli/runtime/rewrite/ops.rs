@@ -171,9 +171,18 @@ fn rewrite_query(input: super::params::QueryRequest) -> Outcome<molten::transfor
         artifact_kinds: input.artifact_kinds,
         root_refs: input.root_refs,
         include_dependencies: input.dependency_inclusion_enabled,
-        pattern: parse_rewrite_pattern(&input.pattern_kind, &input.pattern)?,
-        policy_refs: vec![build_rewrite_ref("query-policy", &input.pattern_kind)?],
-        capability_refs: vec![build_rewrite_ref("query-capability", &input.pattern_kind)?],
+        pattern: parse_rewrite_pattern(PatternSpec {
+            kind: &input.pattern_kind,
+            pattern: &input.pattern,
+        })?,
+        policy_refs: vec![build_rewrite_ref(RefSpec {
+            kind: "query-policy",
+            label: &input.pattern_kind,
+        })?],
+        capability_refs: vec![build_rewrite_ref(RefSpec {
+            kind: "query-capability",
+            label: &input.pattern_kind,
+        })?],
         hidden_refs: input.hidden_refs,
     })
 }
@@ -192,15 +201,36 @@ fn rewrite_plan_input(input: super::params::PlanRequest) -> Outcome<molten::tran
             from: input.from.clone(),
             to: input.to,
         },
-        planner_ref: build_rewrite_ref("planner", &input.from)?,
-        policy_refs: vec![build_rewrite_ref("plan-policy", &input.from)?],
-        capability_refs: vec![build_rewrite_ref("plan-capability", &input.from)?],
-        transcript_refs: vec![build_rewrite_ref("transcript", &input.from)?],
-        schema_migration_recipe_refs: vec![build_rewrite_ref("schema-migration", &input.from)?],
+        planner_ref: build_rewrite_ref(RefSpec {
+            kind: "planner",
+            label: &input.from,
+        })?,
+        policy_refs: vec![build_rewrite_ref(RefSpec {
+            kind: "plan-policy",
+            label: &input.from,
+        })?],
+        capability_refs: vec![build_rewrite_ref(RefSpec {
+            kind: "plan-capability",
+            label: &input.from,
+        })?],
+        transcript_refs: vec![build_rewrite_ref(RefSpec {
+            kind: "transcript",
+            label: &input.from,
+        })?],
+        schema_migration_recipe_refs: vec![build_rewrite_ref(RefSpec {
+            kind: "schema-migration",
+            label: &input.from,
+        })?],
     })
 }
 
-fn parse_rewrite_pattern(kind: &str, pattern: &str) -> Outcome<molten::transforms::RewritePattern> {
+struct PatternSpec<'a> {
+    kind: &'a str,
+    pattern: &'a str,
+}
+
+fn parse_rewrite_pattern(spec: PatternSpec<'_>) -> Outcome<molten::transforms::RewritePattern> {
+    let PatternSpec { kind, pattern } = spec;
     match kind {
         "any" => Ok(molten::transforms::RewritePattern::Any),
         "artifact-kind" => Ok(molten::transforms::RewritePattern::ArtifactKind(pattern.to_string())),
@@ -216,8 +246,16 @@ fn parse_rewrite_pattern(kind: &str, pattern: &str) -> Outcome<molten::transform
     }
 }
 
-fn build_rewrite_ref(kind: &str, label: &str) -> Outcome<String> {
-    molten::transforms::default_local_ref(kind, label)
+struct RefSpec<'a> {
+    kind: &'a str,
+    label: &'a str,
+}
+
+fn build_rewrite_ref(spec: RefSpec<'_>) -> Outcome<String> {
+    molten::transforms::default_local_ref(molten::transforms::LocalRefTarget {
+        kind: spec.kind,
+        label: spec.label,
+    })
 }
 
 fn wrong_handler(name: &str) -> molten::failures::Failure {

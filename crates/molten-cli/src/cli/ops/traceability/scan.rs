@@ -126,22 +126,36 @@ fn parse_nextest_config(text: &str) -> Outcome<toml::Value> {
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("invalid nextest config TOML: {error}")))
 }
 
+#[derive(Clone, Copy)]
+struct FieldKey<'a>(&'a str);
+
+#[derive(Clone, Copy)]
+struct NestedKey<'a> {
+    table: &'a str,
+    field: &'a str,
+}
+
 fn nextest_profiles_from_config(config: &toml::Value) -> Outcome<Vec<molten::hardening_core::SemanticProfileInput>> {
     let mut profiles = molten::hardening_core::reviewed_nextest_profile_rows();
     for profile in &mut profiles {
+        let id = &profile.profile_id;
         profile.filter_expression =
-            nextest_profile_string(config, &profile.profile_id, NEXTEST_DEFAULT_FILTER_FIELD)?.unwrap_or_default();
-        profile.retry_policy = nextest_retry_policy(config, &profile.profile_id)?;
-        profile.expected_junit_path =
-            nextest_profile_nested_string(config, &profile.profile_id, NEXTEST_JUNIT_TABLE, NEXTEST_JUNIT_PATH_FIELD)?
-                .unwrap_or_default();
+            nextest_profile_string(config, id, FieldKey(NEXTEST_DEFAULT_FILTER_FIELD))?.unwrap_or_default();
+        profile.retry_policy = nextest_retry_policy(config, id)?;
+        let junit_key = NestedKey {
+            table: NEXTEST_JUNIT_TABLE,
+            field: NEXTEST_JUNIT_PATH_FIELD,
+        };
+        profile.expected_junit_path = nextest_profile_nested_string(config, id, junit_key)?.unwrap_or_default();
     }
     Ok(profiles)
 }
 
 fn nextest_retry_policy(config: &toml::Value, profile_id: &str) -> Outcome<String> {
-    let retries = nextest_profile_integer(config, profile_id, NEXTEST_RETRIES_FIELD)?.unwrap_or(NEXTEST_ZERO_RETRIES);
-    let flaky_result = nextest_profile_string(config, profile_id, NEXTEST_FLAKY_RESULT_FIELD)?.unwrap_or_default();
+    let retries =
+        nextest_profile_integer(config, profile_id, FieldKey(NEXTEST_RETRIES_FIELD))?.unwrap_or(NEXTEST_ZERO_RETRIES);
+    let flaky_result =
+        nextest_profile_string(config, profile_id, FieldKey(NEXTEST_FLAKY_RESULT_FIELD))?.unwrap_or_default();
     if retries == NEXTEST_ZERO_RETRIES {
         return Ok("zero-retry".to_string());
     }
@@ -152,10 +166,13 @@ fn nextest_retry_policy(config: &toml::Value, profile_id: &str) -> Outcome<Strin
     }
 }
 
-fn nextest_profile_string(config: &toml::Value, profile_id: &str, field: &str) -> Outcome<Option<String>> {
+fn nextest_profile_string(config: &toml::Value, profile_id: &str, field: FieldKey<'_>) -> Outcome<Option<String>> {
     nextest_profile_field(config, profile_id, field)?.map_or(Ok(None), |value| {
         value.as_str().map(|text| Some(text.to_string())).ok_or_else(|| {
-            molten::failures::Failure::invalid_harness(format!("profile {profile_id} field {field} must be a string"))
+            molten::failures::Failure::invalid_harness(format!(
+                "profile {profile_id} field {} must be a string",
+                field.0
+            ))
         })
     })
 }
@@ -163,22 +180,25 @@ fn nextest_profile_string(config: &toml::Value, profile_id: &str, field: &str) -
 fn nextest_profile_nested_string(
     config: &toml::Value,
     profile_id: &str,
-    table_field: &str,
-    field: &str,
+    key: NestedKey<'_>,
 ) -> Outcome<Option<String>> {
-    nextest_profile_nested_field(config, profile_id, table_field, field)?.map_or(Ok(None), |value| {
+    nextest_profile_nested_field(config, profile_id, key)?.map_or(Ok(None), |value| {
         value.as_str().map(|text| Some(text.to_string())).ok_or_else(|| {
             molten::failures::Failure::invalid_harness(format!(
-                "profile {profile_id} field {table_field}.{field} must be a string"
+                "profile {profile_id} field {}.{} must be a string",
+                key.table, key.field
             ))
         })
     })
 }
 
-fn nextest_profile_integer(config: &toml::Value, profile_id: &str, field: &str) -> Outcome<Option<i64>> {
+fn nextest_profile_integer(config: &toml::Value, profile_id: &str, field: FieldKey<'_>) -> Outcome<Option<i64>> {
     nextest_profile_field(config, profile_id, field)?.map_or(Ok(None), |value| {
         value.as_integer().map(Some).ok_or_else(|| {
-            molten::failures::Failure::invalid_harness(format!("profile {profile_id} field {field} must be an integer"))
+            molten::failures::Failure::invalid_harness(format!(
+                "profile {profile_id} field {} must be an integer",
+                field.0
+            ))
         })
     })
 }
@@ -186,14 +206,14 @@ fn nextest_profile_integer(config: &toml::Value, profile_id: &str, field: &str) 
 fn nextest_profile_field<'a>(
     config: &'a toml::Value,
     profile_id: &str,
-    field: &str,
+    field: FieldKey<'_>,
 ) -> Outcome<Option<&'a toml::Value>> {
     let mut current_profile = profile_id;
     for _depth in 0..MAX_NEXTEST_PROFILE_INHERITANCE_DEPTH {
         let Some(table) = nextest_profile_table(config, current_profile) else {
             return Ok(None);
         };
-        if let Some(value) = table.get(field) {
+        if let Some(value) = table.get(field.0) {
             return Ok(Some(value));
         }
         let Some(parent) = table.get(NEXTEST_INHERITS_FIELD).and_then(|value| value.as_str()) else {
@@ -209,8 +229,7 @@ fn nextest_profile_field<'a>(
 fn nextest_profile_nested_field<'a>(
     config: &'a toml::Value,
     profile_id: &str,
-    table_field: &str,
-    field: &str,
+    key: NestedKey<'_>,
 ) -> Outcome<Option<&'a toml::Value>> {
     let mut current_profile = profile_id;
     for _depth in 0..MAX_NEXTEST_PROFILE_INHERITANCE_DEPTH {
@@ -218,7 +237,7 @@ fn nextest_profile_nested_field<'a>(
             return Ok(None);
         };
         if let Some(value) =
-            table.get(table_field).and_then(|nested| nested.as_table()).and_then(|nested| nested.get(field))
+            table.get(key.table).and_then(|nested| nested.as_table()).and_then(|nested| nested.get(key.field))
         {
             return Ok(Some(value));
         }
@@ -253,43 +272,4 @@ fn render_nextest_profile_matrix_summary(matrix: &molten::hardening_core::Nextes
         "nextest-profile-matrix ref={} decision={} diagnostics={}\n",
         matrix.matrix_ref, matrix.decision, diagnostics
     )
-}
-
-pub(super) fn run_config_lint(input: ConfigLintCommandInput) -> Outcome<()> {
-    let files = read_config_lint_files(&input.root)?;
-    let source_pins = read_source_pin_records(&input.root)?;
-    let report =
-        molten::config_portability_core::build_report(&molten::config_portability_core::Input { files, source_pins })?;
-    write_optional_preserves(input.out.as_ref(), &report.value)?;
-    write_optional_text(input.summary_out.as_ref(), &render_config_lint_summary(&report))?;
-    eprintln!("config-portability report={} decision={}", report.report_ref, report.decision);
-    if report.decision == "pass" {
-        Ok(())
-    } else {
-        Err(molten::failures::Failure::invalid_harness(format!(
-            "config portability denied: {}",
-            report.diagnostics.join(DIAGNOSTIC_JOIN_SEPARATOR)
-        )))
-    }
-}
-
-fn read_single_config_lint_file(
-    root: &std::path::Path,
-    relative_path: &str,
-    release_scoped: bool,
-) -> Outcome<molten::config_portability_core::FileRecord> {
-    let contents = std::fs::read_to_string(root.join(relative_path)).map_err(molten::failures::Failure::from)?;
-    Ok(molten::config_portability_core::FileRecord {
-        path: relative_path.to_string(),
-        contents,
-        release_scoped,
-    })
-}
-
-fn read_config_lint_files(root: &std::path::Path) -> Outcome<Vec<molten::config_portability_core::FileRecord>> {
-    let mut records = Vec::with_capacity(CONFIG_LINT_FILES.len());
-    for &(relative_path, release_scoped) in CONFIG_LINT_FILES {
-        records.push(read_single_config_lint_file(root, relative_path, release_scoped)?);
-    }
-    Ok(records)
 }

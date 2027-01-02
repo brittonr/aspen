@@ -1,5 +1,15 @@
 use super::super::*;
 
+pub(in super::super) struct ChoiceClock {
+    pub(in super::super) position: u64,
+    pub(in super::super) virtual_tick: u64,
+}
+
+pub(in super::super) struct DispatchTarget<'a> {
+    pub(in super::super) node_id: &'a str,
+    pub(in super::super) request_ref: &'a str,
+}
+
 impl DeterministicPortRouter {
     pub(in super::super) fn new(world: &SimulatedWorld) -> Self {
         let profiles = world
@@ -27,14 +37,14 @@ impl DeterministicPortRouter {
         }
     }
 
-    pub(in super::super) fn begin_choice(&mut self, position: u64, virtual_tick: u64) {
-        self.current_choice_position = position;
-        self.current_virtual_tick = virtual_tick;
+    pub(in super::super) fn begin_choice(&mut self, clock: ChoiceClock) {
+        self.current_choice_position = clock.position;
+        self.current_virtual_tick = clock.virtual_tick;
     }
 
-    pub(in super::super) fn set_dispatching(&mut self, node_id: &str, request_ref: &str) {
-        self.dispatching_node = node_id.to_string();
-        self.dispatching_request_ref = request_ref.to_string();
+    pub(in super::super) fn set_dispatching(&mut self, target: DispatchTarget<'_>) {
+        self.dispatching_node = target.node_id.to_string();
+        self.dispatching_request_ref = target.request_ref.to_string();
     }
 
     pub(in super::super) fn events(&self) -> &[PortEvent] {

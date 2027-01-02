@@ -88,7 +88,15 @@ fn create(args: Arguments) -> molten::failures::Result<()> {
         molten::codec::string("explicit-signed-operation-ticks-not-wall-clock"),
     ])?;
     if let Some(key) = actor_key {
-        return counter::create(&source, &mut operator, &policy_ref, &elapsed_ref, key);
+        return counter::create(
+            &source,
+            &mut operator,
+            counter::CreateRefs {
+                policy: &policy_ref,
+                elapsed: &elapsed_ref,
+            },
+            key,
+        );
     }
     let mut definitions = molten::testbed::composition::group_definitions()?;
     definitions.group.elapsed_source_ref = elapsed_ref.clone();

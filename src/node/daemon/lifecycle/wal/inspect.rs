@@ -145,7 +145,7 @@ fn parse_wal_intent_fields(
     super::super::super::records::guards::require_schema(
         &fields[0],
         super::super::super::vocabulary::settings::NODE_WAL_INTENT_SCHEMA_V1,
-        "node WAL intent",
+        crate::codec::FieldLabel("node WAL intent"),
     )?;
     let intent = super::WalIntentRecord {
         intent_id: super::super::super::records::fields::record_string(&fields[1], "intent-id")?,
@@ -173,10 +173,19 @@ pub(super) fn validate_intent_invariants(intent: &super::WalIntentRecord) -> cra
     {
         return Err(crate::failures::Failure::invalid_harness("WAL intent id must be non-empty ASCII [A-Za-z0-9_-]"));
     }
-    super::super::super::records::guards::validate_ingress_ref(&intent.startup_receipt_ref, "WAL intent startup")?;
-    super::super::super::records::guards::validate_ingress_ref(&intent.payload_ref, "WAL intent payload")?;
+    super::super::super::records::guards::validate_ingress_ref(
+        &intent.startup_receipt_ref,
+        crate::codec::FieldLabel("WAL intent startup"),
+    )?;
+    super::super::super::records::guards::validate_ingress_ref(
+        &intent.payload_ref,
+        crate::codec::FieldLabel("WAL intent payload"),
+    )?;
     if let Some(completion) = intent.completion_receipt_ref.as_deref() {
-        super::super::super::records::guards::validate_ingress_ref(completion, "WAL intent completion receipt")?;
+        super::super::super::records::guards::validate_ingress_ref(
+            completion,
+            crate::codec::FieldLabel("WAL intent completion receipt"),
+        )?;
     }
     match (intent.domain.is_local_reconcilable(), intent.state, intent.completion_receipt_ref.is_some()) {
         (true, super::WalIntentState::CommittedLocal, false)

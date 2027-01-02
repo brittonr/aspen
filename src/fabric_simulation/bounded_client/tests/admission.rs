@@ -112,10 +112,10 @@ fn guest_handoff_rejects_smp_and_unavailable_dependency_identities() {
 const SIGNING_SEED: [u8; 32] = [7; 32];
 const KERNEL_REVISION: &str = "df559e43f8493c0103591417be5120400ebfbd7e";
 
-fn artifact(path: &str, label: &str) -> GuestArtifact {
+fn artifact(path: &str, label: crate::codec::FieldLabel<'_>) -> GuestArtifact {
     GuestArtifact {
         path: path.to_string(),
-        blake3: reference(label),
+        blake3: reference(label.0),
         bytes: 4_096,
     }
 }
@@ -128,9 +128,9 @@ fn manifest() -> GuestClosureManifest {
         source_revision: "a".repeat(40),
         source_ref: reference("source"),
         entry_test: GUEST_ENTRY_TEST.to_string(),
-        binary: artifact("bin/molten-guest-node", "binary"),
-        image: artifact("image/molten-guest.cpio", "image"),
-        closure: artifact("closure/store-paths.json", "closure"),
+        binary: artifact("bin/molten-guest-node", crate::codec::FieldLabel("binary")),
+        image: artifact("image/molten-guest.cpio", crate::codec::FieldLabel("image")),
+        closure: artifact("closure/store-paths.json", crate::codec::FieldLabel("closure")),
         closure_paths: 4,
         signing_profile: GUEST_SIGNING_PROFILE.to_string(),
         non_claims: GUEST_NON_CLAIMS.iter().map(|claim| (*claim).to_string()).collect(),
@@ -151,20 +151,29 @@ fn kernel() -> GuestKernelBinding {
         schema: GUEST_KERNEL_SCHEMA.to_string(),
         chaoscontrol_revision: KERNEL_REVISION.to_string(),
         attribute: GUEST_KERNEL_ATTRIBUTE.to_string(),
-        kernel: artifact("vmlinux", "kernel"),
+        kernel: artifact("vmlinux", crate::codec::FieldLabel("kernel")),
     }
 }
 
 fn verify_error(manifest: &GuestClosureManifest) -> String {
     let (bytes, public_key, signature) = signed(manifest);
-    verify_guest_closure(&bytes, &public_key, &signature).expect_err("manifest must deny").to_string()
+    verify_guest_closure(&bytes, GuestClosureSignature {
+        public_key_hex: &public_key,
+        signature_hex: &signature,
+    })
+    .expect_err("manifest must deny")
+    .to_string()
 }
 
 // r[verify molten.chaoscontrol_client.guest_boundary]
 #[test]
 fn signed_guest_profile_fills_every_dependency_identity() {
     let (bytes, public_key, signature) = signed(&manifest());
-    let verified = verify_guest_closure(&bytes, &public_key, &signature).expect("verified manifest");
+    let verified = verify_guest_closure(&bytes, GuestClosureSignature {
+        public_key_hex: &public_key,
+        signature_hex: &signature,
+    })
+    .expect("verified manifest");
     let kernel_bytes = serde_json::to_vec(&kernel()).expect("kernel JSON");
     let kernel = decode_guest_kernel(&kernel_bytes).expect("kernel binding");
     let dependencies = guest_dependencies(&verified, &kernel, guest_source_bindings().expect("source bindings"));
@@ -185,14 +194,38 @@ fn guest_manifest_signature_denies_tamper_wrong_key_and_malformed_encodings() {
     let mut tampered = bytes.clone();
     let position = tampered.iter().position(|byte| *byte == b'4').expect("a digit in the manifest");
     tampered[position] = b'5';
-    let denied = verify_guest_closure(&tampered, &public_key, &signature).expect_err("tampered manifest");
+    let valid_sig = GuestClosureSignature {
+        public_key_hex: &public_key,
+        signature_hex: &signature,
+    };
+    let denied = verify_guest_closure(&tampered, valid_sig).expect_err("tampered manifest");
     assert!(denied.to_string().contains("does not verify"));
     let other = hex::encode(ed25519_dalek::SigningKey::from_bytes(&[9; 32]).verifying_key().to_bytes());
-    assert!(verify_guest_closure(&bytes, &other, &signature).is_err());
-    assert!(verify_guest_closure(&bytes, "zz", &signature).expect_err("hex").to_string().contains("hexadecimal"));
-    assert!(verify_guest_closure(&bytes, &public_key, &signature[2..]).is_err());
+    assert!(
+        verify_guest_closure(&bytes, GuestClosureSignature {
+            public_key_hex: &other,
+            signature_hex: &signature,
+        })
+        .is_err()
+    );
+    assert!(
+        verify_guest_closure(&bytes, GuestClosureSignature {
+            public_key_hex: "zz",
+            signature_hex: &signature,
+        })
+        .expect_err("hex")
+        .to_string()
+        .contains("hexadecimal")
+    );
+    assert!(
+        verify_guest_closure(&bytes, GuestClosureSignature {
+            public_key_hex: &public_key,
+            signature_hex: &signature[2..],
+        })
+        .is_err()
+    );
     let oversize = vec![b' '; MAX_GUEST_MANIFEST_BYTES + 1];
-    assert!(verify_guest_closure(&oversize, &public_key, &signature).is_err());
+    assert!(verify_guest_closure(&oversize, valid_sig).is_err());
 }
 
 // r[verify molten.chaoscontrol_client.guest_boundary]

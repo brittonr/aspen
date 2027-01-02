@@ -220,19 +220,22 @@ fn execute_artifact_cli(
             let payload = state.last_output.clone().ok_or_else(|| {
                 Failure::invalid_harness("artifact install requires prior preserves/artifact stanza output")
             })?;
+            let spec = |prefix| LocalRefSpec {
+                kind: prefix,
+                label: kind,
+            };
             let install = crate::objects::install_artifact(&state.registry, &crate::objects::ArtifactInstallInput {
                 kind: kind.to_string(),
                 payload,
-                schema_refs: ref_binding_or_default(&admission.schema_refs, "transcript-artifact-schema", kind)?,
+                schema_refs: ref_binding_or_default(&admission.schema_refs, spec("transcript-artifact-schema"))?,
                 dependency_refs: Vec::new(),
                 effect_manifest_ref: optional_first_ref(&admission.effect_manifest_refs),
-                policy_refs: ref_binding_or_default(&admission.policy_refs, "transcript-artifact-policy", kind)?,
+                policy_refs: ref_binding_or_default(&admission.policy_refs, spec("transcript-artifact-policy"))?,
                 evidence_refs: install_evidence_refs(admission, kind)?,
-                installer_ref: local_ref("transcript-runner", kind)?,
+                installer_ref: local_ref(spec("transcript-runner"))?,
                 capability_refs: ref_binding_or_default(
                     &admission.capability_refs,
-                    "transcript-artifact-capability",
-                    kind,
+                    spec("transcript-artifact-capability"),
                 )?,
             })?;
             state.last_artifact_ref = Some(install.artifact_ref.clone());
@@ -262,9 +265,14 @@ fn execute_artifact_cli(
 fn execute_schema_cli(state: &mut RunnerState, args: &[&str]) -> Result<Option<IoValue>> {
     match args.first().copied() {
         Some("identity") => {
-            let schema_ref = option_value(args, "--schema-ref")
-                .map(str::to_string)
-                .unwrap_or(local_ref("transcript-schema", "identity")?);
+            let identity_ref = |kind| {
+                local_ref(LocalRefSpec {
+                    kind,
+                    label: "identity",
+                })
+            };
+            let schema_ref =
+                option_value(args, "--schema-ref").map(str::to_string).unwrap_or(identity_ref("transcript-schema")?);
             let mode = option_value(args, "--mode").unwrap_or(crate::descriptor::MODE_STRUCTURAL).to_string();
             let shape = state
                 .last_output
@@ -275,9 +283,9 @@ fn execute_schema_cli(state: &mut RunnerState, args: &[&str]) -> Result<Option<I
                 schema_ref,
                 shape,
                 brand_ref: None,
-                metadata_refs: vec![local_ref("transcript-schema-metadata", "identity")?],
-                policy_refs: vec![local_ref("transcript-schema-policy", "identity")?],
-                evidence_refs: vec![local_ref("transcript-schema-evidence", "identity")?],
+                metadata_refs: vec![identity_ref("transcript-schema-metadata")?],
+                policy_refs: vec![identity_ref("transcript-schema-policy")?],
+                evidence_refs: vec![identity_ref("transcript-schema-evidence")?],
             })?;
             Ok(Some(value))
         }

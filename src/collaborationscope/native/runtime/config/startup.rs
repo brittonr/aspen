@@ -9,8 +9,10 @@ pub(super) async fn start(
     let retention_authority_ref = adapter.state().descriptor.retention_authority_ref.clone();
     let durability = crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
-        input.replica.durable_log_ref.clone(),
-        input.replica.snapshot_store_ref.clone(),
+        crate::fabric_consistency::raft::ReplicaStorageRefs {
+            durable_log_ref: input.replica.durable_log_ref.clone(),
+            snapshot_store_ref: input.replica.snapshot_store_ref.clone(),
+        },
     )?
     .reconcile_repaired_storage()?;
     // r[impl molten.consensus.durable_log_compaction]

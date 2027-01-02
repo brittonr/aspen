@@ -54,8 +54,10 @@ pub(in super::super) fn apply(
             world.submitted.insert(operation);
             for to in 0..world.nodes.len() {
                 world.send(
-                    super::super::model::wire::CLIENT,
-                    to,
+                    super::super::model::cluster::FrameRoute {
+                        from: super::super::model::wire::CLIENT,
+                        to,
+                    },
                     super::super::model::wire::Payload::Request(operation),
                 );
             }
@@ -239,13 +241,15 @@ fn dispatch(
                 envelope: *envelope,
             })
         }
-        super::super::model::wire::Payload::Request(operation) => world.receive_request(to, operation),
+        super::super::model::wire::Payload::Request(operation) => {
+            world.receive_request(to, super::super::model::cluster::OperationIndex(operation))
+        }
         super::super::model::wire::Payload::Acknowledgement(acknowledgement) => {
             world.observe_acknowledgement(to, *acknowledgement)
         }
         super::super::model::wire::Payload::Report(report) => world.receive_report(to, *report),
         super::super::model::wire::Payload::Install { view, recovered } => {
-            world.install_view(to, from, view, &recovered)
+            world.install_view(to, super::super::model::cluster::LeaderIndex(from), view, &recovered)
         }
     }
     Ok(())

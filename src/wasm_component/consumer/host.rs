@@ -75,20 +75,18 @@ pub struct Live<C, V> {
 }
 
 impl<C: CurrentContext, V: NativeCallbackValuePort> Live<C, V> {
-    pub fn new(
-        scope: super::super::host::Scope,
-        generation: u64,
-        incarnation: u64,
-        current: C,
-        values: V,
-    ) -> super::super::Result<(Self, Recording)> {
-        let session = super::super::host::Session::new(scope, generation, incarnation)?;
+    pub fn new(input: LiveInput<C, V>) -> super::super::Result<(Self, Recording)> {
+        let fence = super::super::host::LifecycleFence {
+            generation: input.generation,
+            incarnation: input.incarnation,
+        };
+        let session = super::super::host::Session::new(input.scope, fence)?;
         let recording = Recording::with_capacity(MAX_RECORDED_EFFECTS, None);
         Ok((
             Self {
                 session,
-                current,
-                values: publication::RecordingValuePort::new(values, recording.clone()),
+                current: input.current,
+                values: publication::RecordingValuePort::new(input.values, recording.clone()),
                 recording: recording.clone(),
             },
             recording,
@@ -135,15 +133,14 @@ pub struct Replay {
 impl Replay {
     pub fn new(
         scope: super::super::host::Scope,
-        generation: u64,
-        incarnation: u64,
+        fence: super::super::host::LifecycleFence,
         effects: Vec<RecordedEffect>,
     ) -> super::super::Result<(Self, Recording)> {
         let maximum_effects = effects.len();
         if maximum_effects > MAX_RECORDED_EFFECTS {
             return Err(super::super::Denial::new("component replay exceeds the bounded host call cohort"));
         }
-        let replay = super::super::host::Replay::new(scope.clone(), generation, incarnation)?;
+        let replay = super::super::host::Replay::new(scope.clone(), fence)?;
         let recording = Recording::with_capacity(maximum_effects, Some(maximum_effects));
         Ok((
             Self {

@@ -23,7 +23,12 @@ pub fn pin_manifest_with_root(
             checks: vec![("manifest-exists", "pass"), ("pin-index-update", "pass")],
             details: vec![crate::codec::record("pin-kind", vec![crate::codec::string("manifest")])],
         });
-    crate::blocks::tree::registry::update::index_set_pin(root, "manifest", manifest_ref, true, Some(&receipt_value))?;
+    crate::blocks::tree::registry::update::index_set_pin(root, crate::blocks::tree::registry::update::PinChange {
+        kind: "manifest",
+        reference: manifest_ref,
+        pinned: true,
+        receipt_value: Some(&receipt_value),
+    })?;
     Ok(crate::blocks::ChunkPin {
         kind: "manifest".to_string(),
         reference: manifest_ref.to_string(),
@@ -55,7 +60,12 @@ pub fn unpin_manifest_with_root(
             checks: vec![("pin-removal-idempotent", "pass"), ("pin-index-update", "pass")],
             details: vec![crate::codec::record("pin-kind", vec![crate::codec::string("manifest")])],
         });
-    crate::blocks::tree::registry::update::index_set_pin(root, "manifest", manifest_ref, false, Some(&receipt_value))?;
+    crate::blocks::tree::registry::update::index_set_pin(root, crate::blocks::tree::registry::update::PinChange {
+        kind: "manifest",
+        reference: manifest_ref,
+        pinned: false,
+        receipt_value: Some(&receipt_value),
+    })?;
     Ok(crate::blocks::ChunkPin {
         kind: "manifest".to_string(),
         reference: manifest_ref.to_string(),
@@ -99,7 +109,12 @@ pub fn pin_chunk_with_root(
             checks: vec![("chunk-exists", "pass"), ("pin-index-update", "pass")],
             details: vec![crate::codec::record("pin-kind", vec![crate::codec::string("chunk")])],
         });
-    crate::blocks::tree::registry::update::index_set_pin(root, "chunk", chunk_ref, true, Some(&receipt_value))?;
+    crate::blocks::tree::registry::update::index_set_pin(root, crate::blocks::tree::registry::update::PinChange {
+        kind: "chunk",
+        reference: chunk_ref,
+        pinned: true,
+        receipt_value: Some(&receipt_value),
+    })?;
     Ok(crate::blocks::ChunkPin {
         kind: "chunk".to_string(),
         reference: chunk_ref.to_string(),
@@ -131,7 +146,12 @@ pub fn unpin_chunk_with_root(
             checks: vec![("pin-removal-idempotent", "pass"), ("pin-index-update", "pass")],
             details: vec![crate::codec::record("pin-kind", vec![crate::codec::string("chunk")])],
         });
-    crate::blocks::tree::registry::update::index_set_pin(root, "chunk", chunk_ref, false, Some(&receipt_value))?;
+    crate::blocks::tree::registry::update::index_set_pin(root, crate::blocks::tree::registry::update::PinChange {
+        kind: "chunk",
+        reference: chunk_ref,
+        pinned: false,
+        receipt_value: Some(&receipt_value),
+    })?;
     Ok(crate::blocks::ChunkPin {
         kind: "chunk".to_string(),
         reference: chunk_ref.to_string(),

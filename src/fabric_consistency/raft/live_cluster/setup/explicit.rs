@@ -151,11 +151,16 @@ mod tests {
         }
     }
 
+    struct TimingMillis {
+        tick: u64,
+        send: u64,
+    }
+
     /// A transport whose election bounds the constructor derives from its tick and send bound.
-    fn derived(tick_millis: u64, send_millis: u64) -> ExplicitNodeTransport {
+    fn derived(timing: TimingMillis) -> ExplicitNodeTransport {
         let bind_addr = std::net::SocketAddr::from(([10, 0, 0, 9], 0));
-        let tick = std::time::Duration::from_millis(tick_millis);
-        let send_timeout = std::time::Duration::from_millis(send_millis);
+        let tick = std::time::Duration::from_millis(timing.tick);
+        let send_timeout = std::time::Duration::from_millis(timing.send);
         ExplicitNodeTransport::new(dialer(), bind_addr, tick, send_timeout).expect("transport")
     }
 
@@ -192,7 +197,9 @@ mod tests {
     #[tokio::test]
     async fn explicit_node_denies_an_unadmitted_unicast_dialer_before_durable_state() {
         let (denied, is_durable) =
-            denied_explicit_start(&derived(100, 1_000), "explicit-node-denial").await.expect("denied start");
+            denied_explicit_start(&derived(TimingMillis { tick: 100, send: 1_000 }), "explicit-node-denial")
+                .await
+                .expect("denied start");
         assert!(denied.contains("admitted unicast bind"), "{denied}");
         assert!(!is_durable, "denial precedes durable state");
     }
@@ -201,18 +208,25 @@ mod tests {
     #[test]
     fn derived_election_minimum_is_the_fewest_ticks_above_twice_a_blocked_heartbeat_interval() {
         // 2 × (1 s + 100 ms) = 2.2 s = 22 ticks; 200 ms: 2 × 1.2 s = 12 ticks.
-        assert_eq!(derived(100, 1_000).election_ticks, (23, 46));
-        assert_eq!(derived(200, 1_000).election_ticks, (13, 26));
+        assert_eq!(derived(TimingMillis { tick: 100, send: 1_000 }).election_ticks, (23, 46));
+        assert_eq!(derived(TimingMillis { tick: 200, send: 1_000 }).election_ticks, (13, 26));
         // 77 ms does not divide the bound: 2 × 1.077 s = 2.154 s lies inside tick 28 (2.156 s).
-        let uneven = derived(77, 1_000);
+        let uneven = derived(TimingMillis { tick: 77, send: 1_000 });
         assert_eq!(uneven.election_ticks, (28, 56));
         let floor = election_floor(uneven.tick, uneven.send_timeout).expect("floor");
         assert!(uneven.tick * 28 > floor, "{floor:?}");
         assert!(uneven.tick * 27 <= floor, "{floor:?}");
         // The guest's fastest and slowest ticks (send bound 1 s and 4 ticks) stay within the
         // live time profile's cap.
-        assert_eq!(derived(50, 1_000).election_ticks, (43, 86));
-        assert_eq!(derived(10_000, 40_000).election_ticks, (11, 22));
+        assert_eq!(derived(TimingMillis { tick: 50, send: 1_000 }).election_ticks, (43, 86));
+        assert_eq!(
+            derived(TimingMillis {
+                tick: 10_000,
+                send: 40_000
+            })
+            .election_ticks,
+            (11, 22)
+        );
         let zero =
             ExplicitNodeTransport::new(dialer(), uneven.bind_addr, std::time::Duration::ZERO, uneven.send_timeout);
         assert!(zero.is_err());
@@ -253,7 +267,7 @@ mod tests {
     fn timer_configuration_carries_the_explicit_tick_and_election_bounds() {
         let group = crate::fabric_consistency::raft::tests::active_group();
         let entropy = crate::fabric_consistency::raft::tests::test_ref("explicit-entropy");
-        let explicit = derived(77, 1_000);
+        let explicit = derived(TimingMillis { tick: 77, send: 1_000 });
         let config = time_config(&group, "node-a", timer_profile(), entropy.clone(), Some(&explicit));
         let carried =
             (config.tick_duration, config.heartbeat_ticks, config.election_min_ticks, config.election_max_ticks);

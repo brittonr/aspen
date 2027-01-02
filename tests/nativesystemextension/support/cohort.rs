@@ -152,6 +152,13 @@ pub struct Cohort {
     pub values: SharedCallbackValuePort,
 }
 
+pub struct ProgramSpec {
+    pub path: std::path::PathBuf,
+    pub arguments: Vec<String>,
+    pub timeout_ms: u64,
+    pub stdout_max_bytes: u64,
+}
+
 impl Cohort {
     pub fn new() -> TestResult<Self> {
         let executable_path = std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten-native-extension-fixture"));
@@ -191,25 +198,19 @@ impl Cohort {
         })
     }
 
-    pub fn replace_program(
-        &mut self,
-        path: std::path::PathBuf,
-        arguments: Vec<String>,
-        timeout_ms: u64,
-        stdout_max_bytes: u64,
-    ) {
-        let executable_bytes_ref = std::fs::read(&path).map_or_else(
+    pub fn replace_program(&mut self, spec: ProgramSpec) {
+        let executable_bytes_ref = std::fs::read(&spec.path).map_or_else(
             |_| molten::codec::content_ref_from_bytes(b"missing-native-fixture"),
             |bytes| molten::codec::content_ref_from_bytes(&bytes),
         );
         self.executable.executable.executable_bytes_ref = executable_bytes_ref.clone();
         self.template.executable = self.executable.clone();
         self.template.request.executable_identity_ref = executable_bytes_ref.clone();
-        self.template.request.arguments = arguments;
-        self.template.request.limits.timeout_ms = timeout_ms;
-        self.template.request.limits.stdout_max_bytes = stdout_max_bytes;
+        self.template.request.arguments = spec.arguments;
+        self.template.request.limits.timeout_ms = spec.timeout_ms;
+        self.template.request.limits.stdout_max_bytes = spec.stdout_max_bytes;
         self.template.authority.executable_identity_ref = executable_bytes_ref.clone();
-        self.template.resolved.executable_path = path;
+        self.template.resolved.executable_path = spec.path;
         self.template.resolved.executable_identity_ref = executable_bytes_ref;
     }
 

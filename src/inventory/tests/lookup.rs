@@ -82,12 +82,18 @@ fn view_redacts_sensitive_payloads_before_rendering() {
     assert!(!text.contains("do-not-render"));
 }
 
-fn finding_key(key: &str, lint: &str, path: &str) -> super::support::IoValue {
+struct FindingKeySpec<'a> {
+    key: &'a str,
+    lint: &'a str,
+    path: &'a str,
+}
+
+fn finding_key(spec: FindingKeySpec<'_>) -> super::support::IoValue {
     record("finding-key", vec![
-        string(key),
-        string(lint),
+        string(spec.key),
+        string(spec.lint),
         string("molten"),
-        string(path),
+        string(spec.path),
         count_value(1),
     ])
 }
@@ -103,8 +109,16 @@ fn octet_baseline(review_ref: &str) -> super::support::IoValue {
         record("toolchain", vec![string("rustc-test")]),
         record("source-snapshot", vec![string(test_ref("source-snapshot"))]),
         record("finding-keys", vec![sequence(vec![
-            finding_key("b3:finding-a", "no_unwrap", "src/main.rs:1"),
-            finding_key("b3:finding-b", "bool_naming", "src/lib.rs:1"),
+            finding_key(FindingKeySpec {
+                key: "b3:finding-a",
+                lint: "no_unwrap",
+                path: "src/main.rs:1",
+            }),
+            finding_key(FindingKeySpec {
+                key: "b3:finding-b",
+                lint: "bool_naming",
+                path: "src/lib.rs:1",
+            }),
         ])]),
         record("critical-finding-keys", vec![sequence(vec![string("b3:finding-a")])]),
         record("allowed-profiles", vec![sequence(vec![string("quarantine-ci")])]),

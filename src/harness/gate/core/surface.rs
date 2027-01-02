@@ -126,18 +126,20 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
         )));
     }
 
-    let decision = required_record_string(&receipt[1], "decision", "gate receipt decision")?;
+    let decision = required_record_string(&receipt[1], "decision", crate::codec::FieldLabel("gate receipt decision"))?;
     if decision != "pass" {
         return Err(Failure::invalid_harness(format!("unsupported gate receipt decision {decision}")));
     }
-    let artifact_kind = required_record_string(&receipt[2], "artifact-kind", "gate receipt artifact kind")?;
+    let artifact_kind =
+        required_record_string(&receipt[2], "artifact-kind", crate::codec::FieldLabel("gate receipt artifact kind"))?;
     if !matches!(artifact_kind.as_str(), "report" | "repro-bundle") {
         return Err(Failure::invalid_harness(format!("unsupported gate receipt artifact kind {artifact_kind}")));
     }
-    let artifact_ref = required_record_hash(&receipt[3], "artifact", "gate receipt artifact ref")?;
+    let artifact_ref =
+        required_record_hash(&receipt[3], "artifact", crate::codec::FieldLabel("gate receipt artifact ref"))?;
     validate_tool_record(&receipt[4])?;
     let artifact_refs = parse_artifact_refs(&receipt[5])?;
-    require_artifact_ref(&artifact_refs, "artifact", &artifact_ref)?;
+    require_artifact_ref(&artifact_refs, crate::codec::FieldLabel("artifact"), &artifact_ref)?;
 
     let validation = parse_validation(&receipt[6])?;
     let replay = parse_replay(&receipt[7])?;
@@ -148,7 +150,10 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
     let report_ref = required_hash(&receipt[11], "gate receipt report ref")?;
     let suite_ref = required_hash(&receipt[12], "gate receipt suite ref")?;
     let final_state_hash = required_hash(&receipt[13], "gate receipt final state hash")?;
-    let turn_journals = parse_turn_journals(&receipt[10], &report_ref, &suite_ref)?;
+    let turn_journals = parse_turn_journals(&receipt[10], ReportSuiteRefs {
+        report_ref: &report_ref,
+        suite_ref: &suite_ref,
+    })?;
     require_core_refs(&CoreRefs {
         validation: &validation,
         replay: &replay,
@@ -157,17 +162,13 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
         final_state: &final_state_hash,
     })?;
     let chain_link = crate::lineage::parse_chain_link(&chain_evidence.link_value)?;
-    require_link_context(&chain_link, &report_ref, &suite_ref, &final_state_hash)?;
-    require_artifact_ref(&artifact_refs, "report", &report_ref)?;
-    require_artifact_ref(&artifact_refs, "suite", &suite_ref)?;
-    require_kinds(&artifact_refs, REQUIRED_KINDS)?;
-    require_artifact_ref(&artifact_refs, "chain-link", &chain_evidence.link_ref)?;
-    require_artifact_ref(&artifact_refs, "chain-anchor", &chain_evidence.anchor_ref)?;
-    require_artifact_ref(&artifact_refs, "chain-verify-receipt", &chain_evidence.verify_receipt_ref)?;
-    require_artifact_ref(&artifact_refs, "chain-checkpoint", &chain_evidence.checkpoint_ref)?;
-    require_artifact_ref(&artifact_refs, "chain-range-predicate", &chain_evidence.range_predicate_ref)?;
-    require_artifact_ref(&artifact_refs, "turn-journals", &turn_journals.aggregate_ref)?;
-    require_artifact_ref(&artifact_refs, "deterministic-replay-verify", &replay.verify_ref)?;
+    let link_refs = LinkContextRefs {
+        report_ref: &report_ref,
+        suite_ref: &suite_ref,
+        final_state_hash: &final_state_hash,
+    };
+    require_link_context(&chain_link, link_refs)?;
+    require_receipt_artifact_refs(&artifact_refs, link_refs, &chain_evidence, &turn_journals, &replay)?;
     if artifact_kind == "repro-bundle" {
         require_kinds(&artifact_refs, REDACTION_KINDS)?;
     }
@@ -182,6 +183,30 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
         final_state_hash,
         checks,
     })
+}
+
+fn require_receipt_artifact_refs(
+    artifact_refs: &[(String, String)],
+    refs: LinkContextRefs<'_>,
+    chain_evidence: &ChainEvidence,
+    turn_journals: &TurnJournalEvidence,
+    replay: &ReplayReceipt,
+) -> Result<()> {
+    require_kinds(artifact_refs, REQUIRED_KINDS)?;
+    for (kind, expected) in [
+        ("report", refs.report_ref),
+        ("suite", refs.suite_ref),
+        ("chain-link", chain_evidence.link_ref.as_str()),
+        ("chain-anchor", chain_evidence.anchor_ref.as_str()),
+        ("chain-verify-receipt", chain_evidence.verify_receipt_ref.as_str()),
+        ("chain-checkpoint", chain_evidence.checkpoint_ref.as_str()),
+        ("chain-range-predicate", chain_evidence.range_predicate_ref.as_str()),
+        ("turn-journals", turn_journals.aggregate_ref.as_str()),
+        ("deterministic-replay-verify", replay.verify_ref.as_str()),
+    ] {
+        require_artifact_ref(artifact_refs, crate::codec::FieldLabel(kind), expected)?;
+    }
+    Ok(())
 }
 
 pub fn check_summary(check: &Check) -> String {
@@ -214,19 +239,22 @@ pub fn parse_repro_verify_receipt(value: &IoValue) -> Result<ReproVerifyReceipt>
             "unsupported repro verify receipt schema {schema}; expected {HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA}"
         )));
     }
-    let decision = required_record_string(&receipt[1], "decision", "repro verify receipt decision")?;
+    let decision =
+        required_record_string(&receipt[1], "decision", crate::codec::FieldLabel("repro verify receipt decision"))?;
     if decision != "pass" {
         return Err(Failure::invalid_harness(format!("unsupported repro verify receipt decision {decision}")));
     }
     validate_tool_record(&receipt[2])?;
-    let bundle_ref = required_record_hash(&receipt[3], "bundle", "repro verify bundle ref")?;
-    let artifact_ref = required_record_hash(&receipt[4], "artifact", "repro verify artifact ref")?;
-    let report_ref = required_record_hash(&receipt[5], "report", "repro verify report ref")?;
+    let bundle_ref = required_record_hash(&receipt[3], "bundle", crate::codec::FieldLabel("repro verify bundle ref"))?;
+    let artifact_ref =
+        required_record_hash(&receipt[4], "artifact", crate::codec::FieldLabel("repro verify artifact ref"))?;
+    let report_ref = required_record_hash(&receipt[5], "report", crate::codec::FieldLabel("repro verify report ref"))?;
     if artifact_ref != report_ref {
         return Err(Failure::invalid_harness("repro verify receipt artifact ref does not match report ref"));
     }
-    let suite_ref = required_record_hash(&receipt[6], "suite", "repro verify suite ref")?;
-    let gate_receipt_ref = required_record_hash(&receipt[7], "gate-receipt", "repro verify gate receipt ref")?;
+    let suite_ref = required_record_hash(&receipt[6], "suite", crate::codec::FieldLabel("repro verify suite ref"))?;
+    let gate_receipt_ref =
+        required_record_hash(&receipt[7], "gate-receipt", crate::codec::FieldLabel("repro verify gate receipt ref"))?;
     let checks = parse_checks(&receipt[8])?;
     require_check(&checks, "sealed-bundle")?;
     require_check(&checks, "embedded-report")?;

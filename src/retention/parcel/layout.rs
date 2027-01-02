@@ -10,10 +10,16 @@ pub(super) fn bundle_path(path: &str) -> crate::failures::Result<crate::local_st
     crate::local_store::Locator::parse(path)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ArtifactDir<'a>(pub(super) &'a str);
+
 /// `artifacts/<directory>/<ref>.preserves`.
-pub(super) fn artifact_path(directory: &str, reference: &str) -> crate::failures::Result<crate::local_store::Locator> {
+pub(super) fn artifact_path(
+    directory: ArtifactDir<'_>,
+    reference: &str,
+) -> crate::failures::Result<crate::local_store::Locator> {
     let name = super::super::stockroom::ref_file_name(reference)?;
-    bundle_path(&format!("artifacts/{directory}/{name}.preserves"))
+    bundle_path(&format!("artifacts/{}/{name}.preserves", directory.0))
 }
 
 /// Materializes `value` as Preserves text at `path`.

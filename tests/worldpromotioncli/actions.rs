@@ -80,16 +80,28 @@ impl InterruptedPromotion {
 
     /// A grant for `action` on this reservation and attempt whose file name and single-use nonce
     /// derive from `label`.
-    fn grant(&self, label: &str, action: &str, generation: u64, admitted: bool) -> TestResult<std::path::PathBuf> {
-        self.promoted.operator_grant(&format!("{label}.json"), &signed::OperatorGrant {
-            action,
+    fn grant(&self, spec: GrantSpec<'_>) -> TestResult<std::path::PathBuf> {
+        self.promoted.operator_grant(&format!("{}.json", spec.label), &signed::OperatorGrant {
+            action: spec.action,
             reservation_ref: self.reservation_ref.as_str(),
             attempt_ref: Some(self.attempt_ref.as_str()),
-            generation,
-            admitted,
-            nonce_label: label,
+            generation: spec.generation,
+            admitted: spec.is_admitted,
+            nonce_label: spec.label,
         })
     }
+}
+
+struct GrantSpec<'a> {
+    label: &'a str,
+    action: &'a str,
+    generation: u64,
+    is_admitted: bool,
+}
+
+struct GrantTargets<'a> {
+    primary: &'a str,
+    other: &'a str,
 }
 
 struct OperatorGrants {
@@ -101,20 +113,32 @@ struct OperatorGrants {
 }
 
 impl OperatorGrants {
-    fn new(interrupted: &InterruptedPromotion, action: &str, other_action: &str) -> TestResult<Self> {
-        let grant = |purpose: &str, action: &str, generation: u64, admitted: bool| {
-            interrupted.grant(&format!("{purpose}-for-{action}"), action, generation, admitted)
+    fn new(interrupted: &InterruptedPromotion, targets: GrantTargets<'_>) -> TestResult<Self> {
+        let grant = |purpose: &str, action: &str, generation: u64, is_admitted: bool| {
+            let label = format!("{purpose}-for-{action}");
+            interrupted.grant(GrantSpec {
+                label: &label,
+                action,
+                generation,
+                is_admitted,
+            })
         };
-        let expired = grant("expired", action, 2, true)?;
+        let expired = grant("expired", targets.primary, 2, true)?;
         signed::edit_authority(&expired, |authority| authority.expires_at = 1)?;
+        let wrong_label = format!("wrong-action-for-{}", targets.primary);
         Ok(Self {
-            current: grant("current", action, 2, true)?,
-            stale: grant("stale", action, 1, true)?,
-            revoked: grant("revoked", action, 2, false)?,
+            current: grant("current", targets.primary, 2, true)?,
+            stale: grant("stale", targets.primary, 1, true)?,
+            revoked: grant("revoked", targets.primary, 2, false)?,
             expired,
             // Labelled by the action it is presented to, so its nonce is distinct from every
             // grant issued for `other_action` itself.
-            other_action: interrupted.grant(&format!("wrong-action-for-{action}"), other_action, 2, true)?,
+            other_action: interrupted.grant(GrantSpec {
+                label: &wrong_label,
+                action: targets.other,
+                generation: 2,
+                is_admitted: true,
+            })?,
         })
     }
 }
@@ -130,7 +154,10 @@ fn attempt_state(interrupted: &InterruptedPromotion) -> TestResult<molten_core::
 }
 
 fn assert_retry_planning(interrupted: &InterruptedPromotion) -> TestResult {
-    let grants = OperatorGrants::new(interrupted, "plan-retry", "abandon-uncertain")?;
+    let grants = OperatorGrants::new(interrupted, GrantTargets {
+        primary: "plan-retry",
+        other: "abandon-uncertain",
+    })?;
     for (authority, is_acknowledged) in [
         (None, true),
         (Some(grants.stale.as_path()), true),
@@ -156,7 +183,10 @@ fn assert_retry_planning(interrupted: &InterruptedPromotion) -> TestResult {
 }
 
 fn assert_abandon(interrupted: &InterruptedPromotion) -> TestResult {
-    let grants = OperatorGrants::new(interrupted, "abandon-uncertain", "plan-retry")?;
+    let grants = OperatorGrants::new(interrupted, GrantTargets {
+        primary: "abandon-uncertain",
+        other: "plan-retry",
+    })?;
     for (authority, is_acknowledged) in [
         (grants.stale.as_path(), true),
         (grants.revoked.as_path(), true),

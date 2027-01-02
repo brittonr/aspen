@@ -111,17 +111,22 @@ fn membership(group: &crate::fabric_consistency::Group) -> crate::fabric_consist
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ReplicaStartSpec<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) timer_profile_ref: &'a str,
+}
+
 /// The production live start plan of one replica.
 pub(super) fn start_plan(
     group: &crate::fabric_consistency::Group,
-    node_id: &str,
-    timer_profile_ref: &str,
+    spec: ReplicaStartSpec<'_>,
 ) -> crate::failures::Result<crate::fabric_consistency::raft::ReplicaStartPlan> {
     crate::fabric_consistency::raft::plan_live_replica_start(crate::fabric_consistency::raft::ReplicaStartInput {
         group: group.clone(),
-        node_id: node_id.to_string(),
+        node_id: spec.node_id.to_string(),
         membership: membership(group),
-        profile: replica_profile(group, node_id, timer_profile_ref),
+        profile: replica_profile(group, spec),
         port_bindings: crate::fabric_consistency::raft::REQUIRED_REPLICA_PORTS
             .iter()
             .map(|(port_id, version)| crate::fabric_consistency::raft::ReplicaPortBinding {
@@ -136,17 +141,16 @@ pub(super) fn start_plan(
 
 fn replica_profile(
     group: &crate::fabric_consistency::Group,
-    node_id: &str,
-    timer_profile_ref: &str,
+    spec: ReplicaStartSpec<'_>,
 ) -> crate::fabric_consistency::raft::ReplicaProfile {
     crate::fabric_consistency::raft::ReplicaProfile {
         profile_ref: reference("replica-profile"),
         group_binding_ref: group.binding_ref.clone(),
         service_generation: group.service_generation,
         protocol_ref: reference("protocol"),
-        durable_log_ref: reference(&format!("{node_id}/durable-log")),
-        snapshot_store_ref: reference(&format!("{node_id}/snapshot-store")),
-        timer_profile_ref: timer_profile_ref.to_string(),
+        durable_log_ref: reference(&format!("{}/durable-log", spec.node_id)),
+        snapshot_store_ref: reference(&format!("{}/snapshot-store", spec.node_id)),
+        timer_profile_ref: spec.timer_profile_ref.to_string(),
         entropy_profile_ref: reference("entropy-profile"),
         placement_ref: group.placement_ref.clone(),
         fencing_ref: group.fencing_ref.clone(),

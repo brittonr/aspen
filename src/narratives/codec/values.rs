@@ -92,7 +92,13 @@ pub(in crate::narratives) fn record_modifier_sequence(
     let value = value_to_iovalue(value);
     let record = simple_record(&value, "modifiers", 1)?;
     let items = required_sequence(&record[0], "modifiers")?;
-    ensure_count_at_most(items.len(), MAX_TRANSCRIPT_SEQUENCE_ITEMS, "transcript modifiers")?;
+    ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: items.len(),
+            maximum: MAX_TRANSCRIPT_SEQUENCE_ITEMS,
+        },
+        "transcript modifiers",
+    )?;
     let mut modifiers = Vec::with_capacity(items.len());
     for item in items.iter() {
         let item = value_to_iovalue(item);
@@ -160,24 +166,28 @@ pub(in crate::narratives) fn parse_checks(value: &PreservesValue<IoValue>) -> Re
     Ok(parsed)
 }
 
-pub(in crate::narratives) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
+pub(in crate::narratives) fn require_check(
+    checks: &[String],
+    expected: &str,
+    context: crate::codec::FieldLabel<'_>,
+) -> Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{} missing {expected} check", context.0)))
     }
 }
 
 pub(in crate::narratives) fn require_schema(
     value: &PreservesValue<IoValue>,
     expected: &str,
-    context: &str,
+    context: crate::codec::FieldLabel<'_>,
 ) -> Result<()> {
-    let actual = required_string(value, context)?;
+    let actual = required_string(value, context.0)?;
     if actual == expected {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
+        Err(Failure::invalid_harness(format!("unsupported {} schema {actual}; expected {expected}", context.0)))
     }
 }
 
@@ -213,7 +223,7 @@ pub(in crate::narratives) fn required_string(value: &PreservesValue<IoValue>, fi
 
 pub(in crate::narratives) fn required_ref(value: &PreservesValue<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
-    validate_ref(&value, field)?;
+    validate_ref(&value, crate::codec::FieldLabel(field))?;
     Ok(value)
 }
 

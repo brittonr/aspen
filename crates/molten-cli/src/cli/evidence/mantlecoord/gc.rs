@@ -47,7 +47,8 @@ fn evaluate_gc_plan_envelope(
         molten::mantle_coord::DEFAULT_PROTECTED_TCB_PATHS.iter().map(|path| String::from(*path)).collect();
     protected_paths.extend(args.protected_paths.iter().cloned());
 
-    let plan_digest_blake3 = super::io::parse_optional_b3_digest(&args.plan_digest, "plan_digest")?;
+    let plan_digest_blake3 =
+        super::io::parse_optional_b3_digest(&args.plan_digest, super::io::DigestField("plan_digest"))?;
     let plan = molten::mantle_coord::MantleGcPlan {
         host: args.host.clone(),
         store_dir: args.store_dir.clone(),

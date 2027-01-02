@@ -6,6 +6,7 @@ mod recovery;
 mod types;
 
 pub use self::types::ActivationArtifacts;
+pub use self::types::DispatchBudget;
 pub use self::types::DispatchResult;
 pub use self::types::Dispatcher;
 pub use self::types::Evidence;

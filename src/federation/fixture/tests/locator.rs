@@ -6,7 +6,7 @@ fn receiver_policy_denial_does_not_import_remote_resource() {
     let destination = temp_dir("federation-deny-destination");
     let artifact = record("federation-test-artifact", vec![string("hello")]);
     let imported = ledger::import_artifact(&source, &artifact).expect("source import");
-    let inventory = inventory_ledger(&source, "peer:source", "peer:source", "root", "key").expect("inventory");
+    let inventory = inventory_ledger(&source, &source_inventory_spec()).expect("inventory");
     let allowed = vec!["chain-link".to_string()];
     let pull = pull_ledger_inventory(&PullLedgerInventoryInput {
         source_root: &source,

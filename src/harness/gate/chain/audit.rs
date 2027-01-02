@@ -16,7 +16,8 @@ pub(in super::super) fn validate_turn_journal_verify_receipt(
             "unsupported turn journal verify receipt schema {schema}; expected {EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA}"
         )));
     }
-    let decision = required_record_string(&receipt[1], "decision", "turn journal verify decision")?;
+    let decision =
+        required_record_string(&receipt[1], "decision", crate::codec::FieldLabel("turn journal verify decision"))?;
     if decision != "pass" {
         return Err(Failure::invalid_harness(format!(
             "turn journal verify receipt decision must be pass, got {decision}"
@@ -26,10 +27,14 @@ pub(in super::super) fn validate_turn_journal_verify_receipt(
     if &receipt_chain != chain {
         return Err(Failure::invalid_harness("turn journal verify receipt chain scope mismatch"));
     }
-    let anchor = required_record_optional_hash(&receipt[3], "anchor", "turn journal anchor")?
+    let anchor = required_record_optional_hash(&receipt[3], "anchor", crate::codec::FieldLabel("turn journal anchor"))?
         .ok_or_else(|| Failure::invalid_harness("turn journal verify receipt missing anchor"))?;
-    let expected_head = required_record_optional_hash(&receipt[4], "expected-head", "turn journal expected head")?
-        .ok_or_else(|| Failure::invalid_harness("turn journal verify receipt missing expected head"))?;
+    let expected_head = required_record_optional_hash(
+        &receipt[4],
+        "expected-head",
+        crate::codec::FieldLabel("turn journal expected head"),
+    )?
+    .ok_or_else(|| Failure::invalid_harness("turn journal verify receipt missing expected head"))?;
     if Some(&anchor) != link_refs.first() || Some(&expected_head) != link_refs.last() {
         return Err(Failure::invalid_harness("turn journal verify receipt does not bind actor-local anchor/head"));
     }
@@ -50,13 +55,13 @@ pub(in super::super) fn validate_turn_journal_verify_receipt(
 
 pub(in super::super) fn require_context_ref(
     context_refs: &[crate::lineage::ChainContextRef],
-    label: &str,
+    label: crate::codec::FieldLabel<'_>,
     expected: &str,
 ) -> Result<()> {
-    if context_refs.iter().any(|context| context.label == label && context.artifact_ref == expected) {
+    if context_refs.iter().any(|context| context.label == label.0 && context.artifact_ref == expected) {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("turn journal link missing {label} context ref {expected}")))
+        Err(Failure::invalid_harness(format!("turn journal link missing {} context ref {expected}", label.0)))
     }
 }
 
@@ -119,14 +124,21 @@ pub(in super::super) struct ReplayReceipt {
 pub(in super::super) fn parse_validation(value: &Value<IoValue>) -> Result<ValidationReceipt> {
     let value = value_to_iovalue(value);
     let validation = simple_record(&value, "validation", 7)?;
-    let status = required_record_string(&validation[0], "status", "gate validation status")?;
+    let status = required_record_string(&validation[0], "status", crate::codec::FieldLabel("gate validation status"))?;
     if status != "pass" {
         return Err(Failure::invalid_harness(format!("unsupported gate validation status {status}")));
     }
-    let report_ref = required_record_hash(&validation[1], "report", "gate validation report ref")?;
-    let suite_ref = required_record_hash(&validation[2], "suite", "gate validation suite ref")?;
-    let final_state_hash = required_record_hash(&validation[3], "final-state", "gate validation final state hash")?;
-    let observations = required_record_u64(&validation[4], "observations", "gate validation observations")?;
+    let report_ref =
+        required_record_hash(&validation[1], "report", crate::codec::FieldLabel("gate validation report ref"))?;
+    let suite_ref =
+        required_record_hash(&validation[2], "suite", crate::codec::FieldLabel("gate validation suite ref"))?;
+    let final_state_hash = required_record_hash(
+        &validation[3],
+        "final-state",
+        crate::codec::FieldLabel("gate validation final state hash"),
+    )?;
+    let observations =
+        required_record_u64(&validation[4], "observations", crate::codec::FieldLabel("gate validation observations"))?;
     super::super::super::schema::parse_actor_registry(&value_to_iovalue(&validation[5]))?;
     let budget = super::super::super::schema::parse_budget(&value_to_iovalue(&validation[6]))?;
     if observations != budget.usage.steps {
@@ -144,22 +156,28 @@ pub(in super::super) fn parse_validation(value: &Value<IoValue>) -> Result<Valid
 pub(in super::super) fn parse_replay(value: &Value<IoValue>) -> Result<ReplayReceipt> {
     let value = value_to_iovalue(value);
     let replay = simple_record(&value, "replay", 6)?;
-    let status = required_record_string(&replay[0], "status", "gate replay status")?;
+    let status = required_record_string(&replay[0], "status", crate::codec::FieldLabel("gate replay status"))?;
     if status != "pass" {
         return Err(Failure::invalid_harness(format!("unsupported gate replay status {status}")));
     }
-    let expected_report_ref = required_record_hash(&replay[1], "expected-report", "gate replay expected report ref")?;
-    let actual_report_ref = required_record_hash(&replay[2], "actual-report", "gate replay actual report ref")?;
-    let final_state_hash = required_record_hash(&replay[3], "final-state", "gate replay final state hash")?;
-    let verify_ref = required_record_hash(&replay[4], "verify-ref", "gate replay verify ref")?;
-    let verify_value = value_to_iovalue(&replay[5]);
-    validate_harness_replay_verify_value(
-        &verify_value,
-        &verify_ref,
-        &expected_report_ref,
-        &actual_report_ref,
-        &final_state_hash,
+    let expected_report_ref = required_record_hash(
+        &replay[1],
+        "expected-report",
+        crate::codec::FieldLabel("gate replay expected report ref"),
     )?;
+    let actual_report_ref =
+        required_record_hash(&replay[2], "actual-report", crate::codec::FieldLabel("gate replay actual report ref"))?;
+    let final_state_hash =
+        required_record_hash(&replay[3], "final-state", crate::codec::FieldLabel("gate replay final state hash"))?;
+    let verify_ref =
+        required_record_hash(&replay[4], "verify-ref", crate::codec::FieldLabel("gate replay verify ref"))?;
+    let verify_value = value_to_iovalue(&replay[5]);
+    validate_harness_replay_verify_value(&verify_value, ReplayVerifyRefs {
+        expected_verify_ref: &verify_ref,
+        expected_report_ref: &expected_report_ref,
+        actual_report_ref: &actual_report_ref,
+        final_state_hash: &final_state_hash,
+    })?;
     Ok(ReplayReceipt {
         expected_report_ref,
         actual_report_ref,
@@ -168,15 +186,20 @@ pub(in super::super) fn parse_replay(value: &Value<IoValue>) -> Result<ReplayRec
     })
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct ReplayVerifyRefs<'a> {
+    pub(in super::super) expected_verify_ref: &'a str,
+    pub(in super::super) expected_report_ref: &'a str,
+    pub(in super::super) actual_report_ref: &'a str,
+    pub(in super::super) final_state_hash: &'a str,
+}
+
 pub(in super::super) fn validate_harness_replay_verify_value(
     value: &IoValue,
-    expected_verify_ref: &str,
-    expected_report_ref: &str,
-    actual_report_ref: &str,
-    final_state_hash: &str,
+    refs: ReplayVerifyRefs<'_>,
 ) -> Result<()> {
     let actual_verify_ref = canonical_hash(value)?;
-    if actual_verify_ref != expected_verify_ref {
+    if actual_verify_ref != refs.expected_verify_ref {
         return Err(Failure::invalid_harness("gate replay verify ref does not match embedded value"));
     }
     let receipt = simple_record(value, "deterministic-replay-verify-v1", 7)?;
@@ -190,12 +213,23 @@ pub(in super::super) fn validate_harness_replay_verify_value(
     if decision != "pass" {
         return Err(Failure::invalid_harness(format!("unsupported deterministic replay verify decision {decision}")));
     }
-    let verify_expected_report =
-        required_record_hash(&receipt[2], "expected-report-ref", "deterministic replay expected report")?;
-    let verify_actual_report =
-        required_record_hash(&receipt[3], "actual-report-ref", "deterministic replay actual report")?;
-    let verify_final_state = required_record_hash(&receipt[4], "final-state-ref", "deterministic replay final state")?;
-    let divergence = required_record_string(&receipt[5], "divergence", "deterministic replay divergence")?;
+    let verify_expected_report = required_record_hash(
+        &receipt[2],
+        "expected-report-ref",
+        crate::codec::FieldLabel("deterministic replay expected report"),
+    )?;
+    let verify_actual_report = required_record_hash(
+        &receipt[3],
+        "actual-report-ref",
+        crate::codec::FieldLabel("deterministic replay actual report"),
+    )?;
+    let verify_final_state = required_record_hash(
+        &receipt[4],
+        "final-state-ref",
+        crate::codec::FieldLabel("deterministic replay final state"),
+    )?;
+    let divergence =
+        required_record_string(&receipt[5], "divergence", crate::codec::FieldLabel("deterministic replay divergence"))?;
     if divergence != "none" {
         return Err(Failure::invalid_harness(format!(
             "deterministic replay verify divergence must be none, got {divergence}"
@@ -205,9 +239,9 @@ pub(in super::super) fn validate_harness_replay_verify_value(
     require_check(&checks, "report-replayed")?;
     require_check(&checks, "final-state-bound")?;
     require_check(&checks, "no-divergence")?;
-    if verify_expected_report != expected_report_ref
-        || verify_actual_report != actual_report_ref
-        || verify_final_state != final_state_hash
+    if verify_expected_report != refs.expected_report_ref
+        || verify_actual_report != refs.actual_report_ref
+        || verify_final_state != refs.final_state_hash
     {
         return Err(Failure::invalid_harness("deterministic replay verify refs do not match gate replay refs"));
     }
@@ -241,32 +275,6 @@ pub(in super::super) fn require_core_refs(input: &CoreRefs<'_>) -> Result<()> {
     }
     if input.final_state != input.validation.final_state_hash || input.final_state != input.replay.final_state_hash {
         return Err(Failure::invalid_harness("gate receipt final state refs are inconsistent"));
-    }
-    Ok(())
-}
-
-pub(in super::super) fn require_link_context(
-    link: &crate::lineage::ChainLink,
-    report_ref: &str,
-    suite_ref: &str,
-    final_state_hash: &str,
-) -> Result<()> {
-    if link.payload.artifact_ref != report_ref {
-        return Err(Failure::invalid_harness("gate chain evidence payload does not bind the gate report ref"));
-    }
-    if !link
-        .context_refs
-        .iter()
-        .any(|context| context.label == "suite" && context.artifact_ref == suite_ref)
-    {
-        return Err(Failure::invalid_harness("gate chain evidence context does not bind the gate suite ref"));
-    }
-    if !link
-        .context_refs
-        .iter()
-        .any(|context| context.label == "final-state" && context.artifact_ref == final_state_hash)
-    {
-        return Err(Failure::invalid_harness("gate chain evidence context does not bind the gate final state ref"));
     }
     Ok(())
 }

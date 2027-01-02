@@ -67,8 +67,22 @@ fn replica(
     mechanisms: &super::super::profiles::Experimental,
 ) -> crate::failures::Result<super::super::setup::consensus::Replica> {
     let protocol_ref = super::identity(&mechanisms.protocol)?;
-    let durable_log_ref = store_ref("log", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
-    let snapshot_store_ref = store_ref("snapshot", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
+    let durable_log_ref = store_ref(
+        StoreIdentity {
+            kind: "log",
+            storage_namespace: &node.storage_namespace,
+            node_id: &node.node_id,
+        },
+        &mechanisms.namespace,
+    )?;
+    let snapshot_store_ref = store_ref(
+        StoreIdentity {
+            kind: "snapshot",
+            storage_namespace: &node.storage_namespace,
+            node_id: &node.node_id,
+        },
+        &mechanisms.namespace,
+    )?;
     let entropy_profile_ref = super::identity(&serde_json::json!({
         "schema": "molten.experimental-os-entropy-binding.v1", "time_profile_ref": mechanisms.time.profile_ref,
         "capability_ref": node.time_capability_ref, "source_binding_ref": node.source_binding_ref,
@@ -111,14 +125,19 @@ fn definition_ref(profile: &super::super::setup::consensus::Replica) -> crate::f
         "schema": "molten.experimental-replica-definition.v1", "profile": definition }))
 }
 
+#[derive(Clone, Copy)]
+struct StoreIdentity<'a> {
+    kind: &'a str,
+    storage_namespace: &'a str,
+    node_id: &'a str,
+}
+
 fn store_ref(
-    kind: &str,
+    identity: StoreIdentity<'_>,
     namespace: &super::super::profiles::DurableNamespaceDescriptorDto,
-    storage_namespace: &str,
-    node_id: &str,
 ) -> crate::failures::Result<String> {
-    super::identity(&serde_json::json!({ "schema": "molten.experimental-replica-store.v1", "kind": kind,
-        "namespace": namespace, "storage_namespace": storage_namespace, "node_id": node_id }))
+    super::identity(&serde_json::json!({ "schema": "molten.experimental-replica-store.v1", "kind": identity.kind,
+        "namespace": namespace, "storage_namespace": identity.storage_namespace, "node_id": identity.node_id }))
 }
 
 /// Test-only: give one node's configuration another durable log record capacity, re-deriving every
@@ -139,10 +158,22 @@ pub(in crate::live_reliability::service) fn rebind_durable_log_records(
         .map_err(|error| super::invalid(error.to_string()))?;
     config.durability.namespace.profile_ref.clone_from(&config.durability.profile.profile_ref);
     let durability = &config.durability;
-    config.replica.durable_log_ref =
-        store_ref("log", &durability.namespace, &durability.storage_namespace, &config.node_id)?;
-    config.replica.snapshot_store_ref =
-        store_ref("snapshot", &durability.namespace, &durability.storage_namespace, &config.node_id)?;
+    config.replica.durable_log_ref = store_ref(
+        StoreIdentity {
+            kind: "log",
+            storage_namespace: &durability.storage_namespace,
+            node_id: &config.node_id,
+        },
+        &durability.namespace,
+    )?;
+    config.replica.snapshot_store_ref = store_ref(
+        StoreIdentity {
+            kind: "snapshot",
+            storage_namespace: &durability.storage_namespace,
+            node_id: &config.node_id,
+        },
+        &durability.namespace,
+    )?;
     config.replica.profile_ref = definition_ref(&config.replica)?;
     Ok(())
 }

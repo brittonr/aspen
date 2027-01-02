@@ -69,7 +69,11 @@ fn cli_node_live_send_denies_offline_ticket_without_addresses() -> CliResult<()>
     let resource_ref = test_ref("live-send-resource")?;
     let wrong_operation_ref = test_ref("wrong-live-send-operation")?;
 
-    start_state(trust.as_deref(), &state_root, "node:cli-live-send", "node live send init", "node live send run")?;
+    start_state(trust.as_deref(), &state_root, StartStateSpec {
+        node_id: "node:cli-live-send",
+        init_label: "node live send init",
+        run_label: "node live send run",
+    })?;
     let authority_ref = grant_fixture(GrantArgs {
         root: &state_root,
         grant: &authority_grant,
@@ -78,8 +82,14 @@ fn cli_node_live_send_denies_offline_ticket_without_addresses() -> CliResult<()>
         policy_ref: &policy_ref,
         label: "node live send authority grant",
     })?;
-    write_status_request(&request, &authority_ref, &policy_ref, &resource_ref, "node live send request")?;
-    ticket_export(&state_root, &ticket, &policy_ref, "node live send ticket")?;
+    write_status_request(StatusRequestArgs {
+        path: &request,
+        authority_ref: &authority_ref,
+        policy_ref: &policy_ref,
+        resource_ref: &resource_ref,
+        label: "node live send request",
+    })?;
+    ticket_export(&state_root, &ticket, &policy_ref, ExportLabel("node live send ticket"))?;
     let bootstrap_ref = peer_admit(AdmitArgs {
         root: &state_root,
         receipt: &peer_admission,
@@ -130,7 +140,11 @@ fn cli_node_serve_live_iroh_empty_listener_receipt() -> CliResult<()> {
     let listener_receipt = dir.join("listener.preserves");
     let service_receipt = dir.join("service.preserves");
     let live_ticket = dir.join("live-ticket.preserves");
-    start_state(trust.as_deref(), &state_root, "node:cli-serve-live", "node serve live init", "node serve live run")?;
+    start_state(trust.as_deref(), &state_root, StartStateSpec {
+        node_id: "node:cli-serve-live",
+        init_label: "node serve live init",
+        run_label: "node serve live run",
+    })?;
     let served = source_gated_node_command(trust.as_deref(), &state_root)?
         .args(["test", "node", "serve", "--state-root"])
         .arg(&state_root)
@@ -165,7 +179,11 @@ fn cli_node_supervisor_policy_fixture_and_serve_receipt() -> CliResult<()> {
     let service_receipt = dir.join("service.preserves");
     let policy_ref = test_ref("supervisor-policy")?;
 
-    start_state(trust.as_deref(), &state_root, "node:cli-supervisor", "node supervisor init", "node supervisor run")?;
+    start_state(trust.as_deref(), &state_root, StartStateSpec {
+        node_id: "node:cli-supervisor",
+        init_label: "node supervisor init",
+        run_label: "node supervisor run",
+    })?;
     assert_success(
         &molten_cmd()
             .args(["test", "node", "supervisor-policy-fixture", "--state-root"])
@@ -219,7 +237,11 @@ fn cli_node_serve_drains_shutdown_request() -> CliResult<()> {
     let policy_ref = test_ref("serve-policy")?;
     let resource_ref = test_ref("serve-resource")?;
 
-    start_state(trust.as_deref(), &state_root, "node:cli-serve", "node serve init", "node serve run")?;
+    start_state(trust.as_deref(), &state_root, StartStateSpec {
+        node_id: "node:cli-serve",
+        init_label: "node serve init",
+        run_label: "node serve run",
+    })?;
     assert_success(
         &molten_cmd()
             .args([

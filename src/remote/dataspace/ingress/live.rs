@@ -7,7 +7,7 @@ pub async fn publish_live_gossip(
     envelope: &Envelope,
     node: &str,
 ) -> Result<Exchange> {
-    validate_name(node, "publisher node")?;
+    validate_name(node, FieldTag("publisher node"))?;
     // This unbound live entrypoint has no receiver-observation capability. A
     // local recording is not a live receiver acknowledgment, so only reference-
     // free messages and introducing operations are admissible here.
@@ -34,31 +34,45 @@ pub async fn publish_live_gossip(
     })
 }
 
+/// Topic and receiver binding for live gossip event delivery.
+#[derive(Debug, Clone, Copy)]
+pub struct LiveGossipTarget<'a> {
+    pub topic: &'a str,
+    pub receiver_peer: &'a str,
+}
+
+/// Topic, receiver, and observed sender binding for live gossip byte delivery.
+#[derive(Debug, Clone, Copy)]
+pub struct LiveGossipInbound<'a> {
+    pub topic: &'a str,
+    pub receiver_peer: &'a str,
+    pub delivered_from: &'a str,
+}
+
 pub fn deliver_live_gossip_event(
     root: &Path,
     event: &iroh_gossip::api::Event,
-    topic: &str,
-    receiver_peer: &str,
+    target: LiveGossipTarget<'_>,
 ) -> Result<Option<Delivery>> {
     let root = open_capability_dataspace_root(root)?;
-    deliver_live_gossip_event_with_root(&root, event, topic, receiver_peer)
+    deliver_live_gossip_event_with_root(&root, event, target)
 }
 
 pub fn deliver_live_gossip_event_with_root(
     root: &CapabilityDataspaceRoot,
     event: &iroh_gossip::api::Event,
-    topic: &str,
-    receiver_peer: &str,
+    target: LiveGossipTarget<'_>,
 ) -> Result<Option<Delivery>> {
     match event {
-        iroh_gossip::api::Event::Received(message) => deliver_live_gossip_bytes_with_root(
-            root,
-            message.content.as_ref(),
-            topic,
-            receiver_peer,
-            &message.delivered_from.to_string(),
-        )
-        .map(Some),
+        iroh_gossip::api::Event::Received(message) => {
+            let delivered_from = message.delivered_from.to_string();
+            deliver_live_gossip_bytes_with_root(root, message.content.as_ref(), LiveGossipInbound {
+                topic: target.topic,
+                receiver_peer: target.receiver_peer,
+                delivered_from: &delivered_from,
+            })
+            .map(Some)
+        }
         iroh_gossip::api::Event::NeighborUp(_)
         | iroh_gossip::api::Event::NeighborDown(_)
         | iroh_gossip::api::Event::Lagged => Ok(None),
@@ -69,27 +83,24 @@ pub fn deliver_live_gossip_event_with_root(
     }
 }
 
-pub fn deliver_live_gossip_bytes(
-    root: &Path,
-    bytes: &[u8],
-    topic: &str,
-    receiver_peer: &str,
-    delivered_from: &str,
-) -> Result<Delivery> {
+pub fn deliver_live_gossip_bytes(root: &Path, bytes: &[u8], inbound: LiveGossipInbound<'_>) -> Result<Delivery> {
     let root = open_capability_dataspace_root(root)?;
-    deliver_live_gossip_bytes_with_root(&root, bytes, topic, receiver_peer, delivered_from)
+    deliver_live_gossip_bytes_with_root(&root, bytes, inbound)
 }
 
 pub fn deliver_live_gossip_bytes_with_root(
     root: &CapabilityDataspaceRoot,
     bytes: &[u8],
-    topic: &str,
-    receiver_peer: &str,
-    delivered_from: &str,
+    inbound: LiveGossipInbound<'_>,
 ) -> Result<Delivery> {
-    validate_name(topic, "topic")?;
-    validate_name(receiver_peer, "receiver peer")?;
-    validate_name(delivered_from, "delivered from")?;
+    let LiveGossipInbound {
+        topic,
+        receiver_peer,
+        delivered_from,
+    } = inbound;
+    validate_name(topic, FieldTag("topic"))?;
+    validate_name(receiver_peer, FieldTag("receiver peer"))?;
+    validate_name(delivered_from, FieldTag("delivered from"))?;
     let value = parse_canonical_bytes(bytes)?;
     let envelope = parse_envelope(&value)?;
     if envelope.topic != topic {

@@ -8,7 +8,7 @@ fn upgrade_session_commands_work() {
     let artifacts = import_upgrade_artifacts(&ledger_root);
     let plan = create_upgrade_plan(&dir, &ledger_root, &store, &artifacts);
     run_upgrade_tasks(&dir, &ledger_root, &store, &plan);
-    check_upgrade_result(&dir, ledger_root, store, artifacts.new);
+    check_upgrade_result(&dir, ResultRoots { ledger_root, store }, artifacts.new);
 }
 
 struct UpgradeArtifacts {
@@ -87,7 +87,13 @@ fn run_upgrade_tasks(dir: &Path, ledger_root: &Path, store: &Path, plan: &Upgrad
     .expect("upgrade status");
 }
 
-fn check_upgrade_result(dir: &Path, ledger_root: PathBuf, store: PathBuf, expected_ref: String) {
+struct ResultRoots {
+    ledger_root: PathBuf,
+    store: PathBuf,
+}
+
+fn check_upgrade_result(dir: &Path, roots: ResultRoots, expected_ref: String) {
+    let ResultRoots { ledger_root, store } = roots;
     let store_root = molten::local_store::UpgradeStoreRoot::open_existing(&store).expect("upgrade store");
     let pointer = molten::migrations::read_name_pointer(&store_root, "app/main")
         .expect("read name pointer")

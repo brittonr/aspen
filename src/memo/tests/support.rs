@@ -1,15 +1,19 @@
 use super::*;
 
+pub(super) struct ValueSpec<'a> {
+    pub(super) tier: &'a str,
+    pub(super) status: &'a str,
+}
+
 pub(super) fn value_input(
-    tier: &str,
-    status: &str,
+    spec: ValueSpec<'_>,
     output: Option<IoValue>,
     key: &KeyInput,
     evidence_refs: &[String],
 ) -> ValueInput {
     ValueInput {
-        tier: tier.to_string(),
-        status: status.to_string(),
+        tier: spec.tier.to_string(),
+        status: spec.status.to_string(),
         output,
         dependency_refs: key.dependency_refs.clone(),
         policy_refs: key.policy_refs.clone(),
@@ -49,42 +53,20 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
     let mut evidence_refs = Vec::with_capacity(summaries.len());
     let mut reference_index_refs = Vec::with_capacity(summaries.len());
     for summary in summaries {
-        policy_refs.push(store_admission(
-            root,
-            crate::custody::ADMISSION_KIND_POLICY,
-            label,
-            &requester_ref,
-            &summary.key_ref,
-            &[],
-            true,
-        ));
-        authority_refs.push(store_admission(
-            root,
-            crate::custody::ADMISSION_KIND_AUTHORITY,
-            label,
-            &requester_ref,
-            &summary.key_ref,
-            &[],
-            true,
-        ));
-        evidence_refs.push(store_admission(
-            root,
-            crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
-            label,
-            &requester_ref,
-            &summary.key_ref,
-            &[],
-            true,
-        ));
-        reference_index_refs.push(store_admission(
-            root,
-            crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
-            label,
-            &requester_ref,
-            &summary.key_ref,
-            &[],
-            true,
-        ));
+        let admit = |kind| {
+            store_admission(root, AdmissionInput {
+                kind,
+                label,
+                requester_ref: &requester_ref,
+                key_ref: &summary.key_ref,
+                remote_refs: &[],
+                is_reference_index_complete: true,
+            })
+        };
+        policy_refs.push(admit(crate::custody::ADMISSION_KIND_POLICY));
+        authority_refs.push(admit(crate::custody::ADMISSION_KIND_AUTHORITY));
+        evidence_refs.push(admit(crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE));
+        reference_index_refs.push(admit(crate::custody::ADMISSION_KIND_REFERENCE_INDEX));
     }
     crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
@@ -101,27 +83,28 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
     }
 }
 
-pub(super) fn store_admission(
-    root: &std::path::Path,
-    kind: &str,
-    label: &str,
-    requester_ref: &str,
-    key_ref: &str,
-    remote_refs: &[String],
-    is_reference_index_complete: bool,
-) -> String {
+pub(super) struct AdmissionInput<'a> {
+    pub(super) kind: &'a str,
+    pub(super) label: &'a str,
+    pub(super) requester_ref: &'a str,
+    pub(super) key_ref: &'a str,
+    pub(super) remote_refs: &'a [String],
+    pub(super) is_reference_index_complete: bool,
+}
+
+pub(super) fn store_admission(root: &std::path::Path, input: AdmissionInput<'_>) -> String {
     crate::custody::store_evidence_admission(root, &crate::custody::EvidenceAdmissionInput {
-        kind,
+        kind: input.kind,
         decision: "pass",
-        requester_ref,
-        object_ref: key_ref,
+        requester_ref: input.requester_ref,
+        object_ref: input.key_ref,
         object_kind: "eval-cache-key",
         retention_class: crate::custody::CLASS_EPHEMERAL_CACHE,
         action: crate::custody::ACTION_TOMBSTONE,
-        bound_refs: &[test_ref(&format!("{kind}-{label}"))],
+        bound_refs: &[test_ref(&format!("{}-{}", input.kind, input.label))],
         retained_refs: &[],
-        remote_refs,
-        is_reference_index_complete,
+        remote_refs: input.remote_refs,
+        is_reference_index_complete: input.is_reference_index_complete,
         is_current: true,
         revoked_refs: &[],
         diagnostics: &[],
@@ -153,7 +136,13 @@ pub(super) type TestCase = hegel::TestCase;
 /// A normative-validation key bound to one ref for each policy, capability, resource, provenance,
 /// retention, and evidence context.
 pub(super) fn policy_aware_key() -> KeyInput {
-    let mut key = key_input("normative-validation", "input", &[]);
+    let mut key = key_input(
+        KeySpec {
+            operation: "normative-validation",
+            input_label: "input",
+        },
+        &[],
+    );
     key.policy_refs = vec![test_ref("policy-v1")];
     key.policy_export_refs = vec![test_ref("policy-export-v1")];
     key.capability_refs = vec![test_ref("capability-context-v1")];

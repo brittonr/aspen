@@ -85,14 +85,12 @@ fn gc_requires_retention_pass_before_removal() {
         has_authority: true,
     })
     .expect("retention pin");
-    let retention_evidence = retention_evidence(
-        &root,
-        "retention-pin",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
-        retention_class(&imported.artifact_kind),
-        crate::custody::ACTION_DELETE,
-    );
+    let retention_evidence = retention_evidence(&root, RetentionEvidenceSpec {
+        label: "retention-pin",
+        imported: &imported,
+        retention_class: retention_class(&imported.artifact_kind),
+        action: crate::custody::ACTION_DELETE,
+    });
     let gc = gc(&root, GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,
@@ -110,14 +108,12 @@ fn gc_denies_missing_retention_authority_evidence() {
     let root = temp_dir("ledger-retention-missing-authority");
     let artifact = crate::codec::parse_text("<example \"missing-authority\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
-    let retention_evidence = retention_evidence_without_authority(
-        &root,
-        "missing-authority",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
-        retention_class(&imported.artifact_kind),
-        crate::custody::ACTION_DELETE,
-    );
+    let retention_evidence = retention_evidence_without_authority(&root, RetentionEvidenceSpec {
+        label: "missing-authority",
+        imported: &imported,
+        retention_class: retention_class(&imported.artifact_kind),
+        action: crate::custody::ACTION_DELETE,
+    });
     let gc = gc(&root, GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,
@@ -135,14 +131,12 @@ fn gc_denies_missing_policy_and_supporting_evidence() {
     let root = temp_dir("ledger-retention-missing-policy-evidence");
     let artifact = crate::codec::parse_text("<example \"missing-policy-evidence\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
-    let retention_evidence = retention_evidence_without_policy_evidence(
-        &root,
-        "missing-policy-evidence",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
-        retention_class(&imported.artifact_kind),
-        crate::custody::ACTION_DELETE,
-    );
+    let retention_evidence = retention_evidence_without_policy_evidence(&root, RetentionEvidenceSpec {
+        label: "missing-policy-evidence",
+        imported: &imported,
+        retention_class: retention_class(&imported.artifact_kind),
+        action: crate::custody::ACTION_DELETE,
+    });
     let gc = gc(&root, GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,
@@ -161,15 +155,21 @@ fn gc_requires_per_remote_clearance_before_removal() {
     let artifact = crate::codec::parse_text("<example \"remote-clearance\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
     let retention_class = retention_class(&imported.artifact_kind);
-    let mut retention_evidence = retention_evidence(
-        &root,
+    let mut retention_evidence = retention_evidence(&root, RetentionEvidenceSpec {
         label,
-        &imported.artifact_ref,
-        &imported.artifact_kind,
+        imported: &imported,
         retention_class,
-        crate::custody::ACTION_DELETE,
+        action: crate::custody::ACTION_DELETE,
+    });
+    let peer = add_peer_gate(
+        &root,
+        PeerGateSpec {
+            label,
+            imported: &imported,
+            retention_class,
+        },
+        &mut retention_evidence,
     );
-    let peer = add_peer_gate(&root, label, &imported, retention_class, &mut retention_evidence);
     let denied = gc(&root, GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,
@@ -186,14 +186,12 @@ fn gc_requires_per_remote_clearance_before_removal() {
         &retention_evidence,
         &peer,
     )];
-    let apply_refs = vec![apply_ref_for(
-        &root,
-        "ledger-gc",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
+    let apply_refs = vec![apply_ref_for(&root, ApplyRefSpec {
+        subsystem: "ledger-gc",
+        imported: &imported,
         retention_class,
-        &retention_evidence,
-    )];
+        evidence: &retention_evidence,
+    })];
     let passed = gc(&root, GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,
@@ -211,14 +209,12 @@ fn gc_requires_apply_ref_before_removal() {
     let artifact = crate::codec::parse_text("<example \"missing-apply\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
     let retention_class = retention_class(&imported.artifact_kind);
-    let retention_evidence = retention_evidence(
-        &root,
-        "missing-apply",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
+    let retention_evidence = retention_evidence(&root, RetentionEvidenceSpec {
+        label: "missing-apply",
+        imported: &imported,
         retention_class,
-        crate::custody::ACTION_DELETE,
-    );
+        action: crate::custody::ACTION_DELETE,
+    });
     let gc = gc(&root, GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,
@@ -238,22 +234,18 @@ fn gc_rejects_wrong_scope_apply_ref_before_removal() {
     let artifact = crate::codec::parse_text("<example \"wrong-scope\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
     let retention_class = retention_class(&imported.artifact_kind);
-    let retention_evidence = retention_evidence(
-        &root,
-        "wrong-scope",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
+    let retention_evidence = retention_evidence(&root, RetentionEvidenceSpec {
+        label: "wrong-scope",
+        imported: &imported,
         retention_class,
-        crate::custody::ACTION_DELETE,
-    );
-    let apply_refs = vec![apply_ref_for(
-        &root,
-        "chunk-gc",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
+        action: crate::custody::ACTION_DELETE,
+    });
+    let apply_refs = vec![apply_ref_for(&root, ApplyRefSpec {
+        subsystem: "chunk-gc",
+        imported: &imported,
         retention_class,
-        &retention_evidence,
-    )];
+        evidence: &retention_evidence,
+    })];
     let gc = gc(&root, GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,

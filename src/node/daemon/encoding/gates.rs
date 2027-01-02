@@ -150,8 +150,10 @@ pub(in super::super) fn live_workflow_bundle_apply_receipt_value(
         ])]),
         super::super::checks::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
         super::super::checks::tuning::live_effective_transport_record(
-            input.effective_max_attempts,
-            input.effective_join_timeout_ms,
+            super::super::checks::tuning::EffectiveTransportTiming {
+                max_attempts: input.effective_max_attempts,
+                join_timeout_ms: input.effective_join_timeout_ms,
+            },
         ),
     ]))
 }

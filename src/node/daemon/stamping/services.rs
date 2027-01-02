@@ -169,15 +169,16 @@ pub(in super::super) fn supervisor_receipt_value(
 fn service_run_check_sequence(input: &ServiceRunReceiptValueInput<'_>) -> preserves::IOValue {
     let has_supervisor_policy_binding =
         input.supervisor_policy_ref.is_none() || !input.supervisor_receipt_refs.is_empty();
+    let pass = super::super::stamping::stamps::CheckOutcome::Pass;
     crate::codec::sequence(vec![
         super::super::stamping::stamps::receipt_check_value(
             "single-active-service",
             super::super::stamping::stamps::pass_if(input.service_lock_ref.is_some()),
         ),
-        super::super::stamping::stamps::receipt_check_value("ingress-before-loop", "pass"),
-        super::super::stamping::stamps::receipt_check_value("loop-reuse", "pass"),
-        super::super::stamping::stamps::receipt_check_value("shutdown-stop-semantics", "pass"),
-        super::super::stamping::stamps::receipt_check_value("bounded-ticks", "pass"),
+        super::super::stamping::stamps::receipt_check_value("ingress-before-loop", pass),
+        super::super::stamping::stamps::receipt_check_value("loop-reuse", pass),
+        super::super::stamping::stamps::receipt_check_value("shutdown-stop-semantics", pass),
+        super::super::stamping::stamps::receipt_check_value("bounded-ticks", pass),
         super::super::stamping::stamps::receipt_check_value(
             "supervisor-policy-bound",
             super::super::stamping::stamps::pass_if(has_supervisor_policy_binding),

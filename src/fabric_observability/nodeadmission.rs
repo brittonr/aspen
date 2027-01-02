@@ -16,6 +16,7 @@ mod lease_facade {
     pub use super::observerlease::ObserverAuthorityLease;
     pub use super::observerlease::ObserverReadback;
     pub use super::observerlease::ObserverReadiness;
+    pub use super::observerlease::ObserverReadinessClock;
     pub use super::observerlease::ObserverWindowTick;
     pub use super::observerlease::admit_node_observation;
 }

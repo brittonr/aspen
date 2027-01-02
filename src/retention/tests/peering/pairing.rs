@@ -47,8 +47,13 @@ fn two_node_refs(root: &std::path::Path) -> TwoNodeRefs {
     let peer_ref = fake_ref("two-node-peer");
     let object_ref = fake_ref("two-node-object");
     let remote_ref = fake_ref("two-node-remote");
-    let [policy, authority, support, index, remote_gc] =
-        seed_set(root, "two-node", &requester_ref, &object_ref, std::slice::from_ref(&remote_ref));
+    let [policy, authority, support, index, remote_gc] = seed_set(SeedSetInput {
+        root,
+        label: "two-node",
+        requester_ref: &requester_ref,
+        object_ref: &object_ref,
+        remote_refs: std::slice::from_ref(&remote_ref),
+    });
     TwoNodeRefs {
         requester_ref,
         peer_ref,
@@ -95,8 +100,13 @@ async fn send_two_node_request(live: &mut TwoNodeLive, refs: &TwoNodeRefs) -> Se
         .expect("request send receipt");
     assert_eq!(receipt.decision, "pass");
     assert!(send.send.transport_receipt_ref.is_some());
-    let receive =
-        receive_one_live_ingress(&live.roots.peer_node, live.topic, "peer-node", &mut live.peer_live.topic).await;
+    let receive = receive_one_live_ingress(
+        &live.roots.peer_node,
+        live.topic,
+        ReceiverNode("peer-node"),
+        &mut live.peer_live.topic,
+    )
+    .await;
     assert!(receive.has_enqueued);
     assert_eq!(receive.envelope_ref, send.send.envelope_ref);
     SentRequest { send, receive }
@@ -135,7 +145,7 @@ async fn send_two_node_response(live: &mut TwoNodeLive, request: &SentRequest) -
     let receive = receive_one_live_ingress(
         &live.roots.requester_node,
         live.topic,
-        "requester-node",
+        ReceiverNode("requester-node"),
         &mut live.requester_live.topic,
     )
     .await;

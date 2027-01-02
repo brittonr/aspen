@@ -74,11 +74,17 @@ pub fn artifact() -> preserves::IOValue {
         crate::codec::string("receiver-admitted signed pull"),
     ])])
 }
-pub fn local_policy(head: &str, signer: &str) -> crate::failures::Result<crate::mesh::admission::rules::LocalPolicy> {
+pub struct SignerRef<'a>(pub &'a str);
+pub struct HolderRef<'a>(pub &'a str);
+
+pub fn local_policy(
+    head: &str,
+    signer: SignerRef<'_>,
+) -> crate::failures::Result<crate::mesh::admission::rules::LocalPolicy> {
     let mut policy = crate::mesh::admission::rules::LocalPolicy {
         schema: ARTIFACT_SCHEMA,
         allowed_heads: std::collections::BTreeSet::from([head.to_string()]),
-        allowed_signers: std::collections::BTreeSet::from([signer.to_string()]),
+        allowed_signers: std::collections::BTreeSet::from([signer.0.to_string()]),
         maximum_bytes: super::transport::LIMIT,
         expires_at: super::transport::UNTIL,
         retention_policy_ref: String::new(),
@@ -89,7 +95,8 @@ pub fn local_policy(head: &str, signer: &str) -> crate::failures::Result<crate::
     policy.provenance_policy_ref = crate::mesh::admission::rules::provenance_rule_ref(&policy)?;
     Ok(policy)
 }
-pub fn proofset(head: &str, holder: &str) -> crate::failures::Result<crate::capabilities_core::GrantProofset> {
+pub fn proofset(head: &str, holder: HolderRef<'_>) -> crate::failures::Result<crate::capabilities_core::GrantProofset> {
+    let holder = holder.0;
     let context = super::transport::reference("federation-live-local-authority-context");
     let session = super::transport::reference("federation-live-local-authority-session");
     let rule = crate::codec::record("federation-live-local-grant-rule-v1", vec![

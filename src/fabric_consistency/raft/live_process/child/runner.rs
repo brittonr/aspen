@@ -46,15 +46,16 @@ pub(in super::super) async fn run(
         }
     };
     if mode == ChildMode::Recover {
-        super::client_projection::sample(&run_directory, &node, &endpoint_identity, "reopen")?;
-        return super::recovered::run(node_id, endpoint_identity, node, &run_directory).await;
+        let phase = super::client_projection::SamplePhase("reopen");
+        super::client_projection::sample(&run_directory, &node, &endpoint_identity, phase)?;
+        return super::recovered::run(node_id, EndpointId(endpoint_identity), node, &run_directory).await;
     }
-    run_fresh_node(node_id, endpoint_identity, node, &run_directory).await
+    run_fresh_node(node_id, EndpointId(endpoint_identity), node, &run_directory).await
 }
 
 pub(super) async fn run_fresh_node(
     node_id: String,
-    endpoint_identity: String,
+    endpoint_identity: EndpointId,
     mut node: crate::fabric_consistency::raft::live_cluster::Node,
     run_directory: &std::path::Path,
 ) -> crate::failures::Result<()> {
@@ -72,16 +73,10 @@ pub(super) async fn run_fresh_node(
     write_signal(&run_directory.join(format!("{node_id}-ready.preserves")), "ready")?;
     if node_id == super::super::super::tests::NODE_A {
         wait_for_file(&run_directory.join(START_FILE))?;
-        run_leader(&mut node, &mut ingress, run_directory, &endpoint_identity).await?;
+        run_leader(&mut node, &mut ingress, run_directory, &endpoint_identity.0).await?;
     } else {
-        run_follower(
-            &mut node,
-            &mut ingress,
-            run_directory,
-            &endpoint_identity,
-            node_id == super::super::super::tests::NODE_C,
-        )
-        .await?;
+        let is_c = node_id == super::super::super::tests::NODE_C;
+        run_follower(&mut node, &mut ingress, run_directory, &endpoint_identity.0, is_c).await?;
     }
     node.listener = Some(ingress.shutdown().await?);
     finish_node(node_id, endpoint_identity, node, run_directory).await
@@ -89,12 +84,13 @@ pub(super) async fn run_fresh_node(
 
 pub(in super::super) async fn finish_node(
     node_id: String,
-    endpoint_identity: String,
+    endpoint_identity: EndpointId,
     node: crate::fabric_consistency::raft::live_cluster::Node,
     run_directory: &std::path::Path,
 ) -> crate::failures::Result<()> {
-    let mut receipt = from_node(&node_id, &endpoint_identity, &node)?;
-    super::client_projection::sample(run_directory, &node, &endpoint_identity, "terminal")?;
+    let mut receipt = from_node(&node_id, EndpointIdRef(&endpoint_identity.0), &node)?;
+    let phase = super::client_projection::SamplePhase("terminal");
+    super::client_projection::sample(run_directory, &node, &endpoint_identity.0, phase)?;
     crate::fabric_consistency::raft::live_cluster::setup::close_node(node).await;
     receipt.clean_shutdown = true;
     write_value(&path(run_directory, &node_id), &value(&receipt))
@@ -288,7 +284,8 @@ pub(super) fn write_checkpoint_if_requested(
     if !run_directory.join(CHECKPOINT_FILE).is_file() || output.is_file() {
         return Ok(());
     }
-    let receipt = from_node(&node.service.state().node_id, endpoint_identity, node)?;
-    super::client_projection::sample(run_directory, node, endpoint_identity, "checkpoint")?;
+    let receipt = from_node(&node.service.state().node_id, EndpointIdRef(endpoint_identity), node)?;
+    let phase = super::client_projection::SamplePhase("checkpoint");
+    super::client_projection::sample(run_directory, node, endpoint_identity, phase)?;
     write_value(&output, &value(&receipt))
 }

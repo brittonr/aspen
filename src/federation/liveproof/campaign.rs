@@ -17,7 +17,15 @@ pub fn loopback(input: &super::RunInput, fault: &str) -> crate::failures::Result
     if received.is_ok() {
         return Err(super::invalid("malicious response unexpectedly completed receiver import"));
     }
-    finish(&receiver_root, &provider_root, fault, "live-loopback", &exchange)
+    finish(
+        &receiver_root,
+        &provider_root,
+        FinishMode {
+            fault,
+            mode: "live-loopback",
+        },
+        &exchange,
+    )
 }
 pub fn distinct_process(
     input: &super::RunInput,
@@ -49,8 +57,10 @@ pub fn distinct_process(
     finish(
         &crate::node_state::DirectoryRoot::open_existing(&root.join("receiver"))?,
         &crate::node_state::DirectoryRoot::open_existing(&root.join("provider"))?,
-        fault,
-        "distinct-os-process",
+        FinishMode {
+            fault,
+            mode: "distinct-os-process",
+        },
         &exchange,
     )
 }
@@ -68,13 +78,17 @@ fn select(exchange: &crate::node_state::Scope, fault: &str) -> crate::failures::
     }
     super::setup::dagports::persist(exchange, "fixture-fault.preserves", &crate::codec::string(fault)).map(|_| ())
 }
+struct FinishMode<'a> {
+    fault: &'a str,
+    mode: &'a str,
+}
 fn finish(
     receiver: &crate::node_state::DirectoryRoot,
     provider: &crate::node_state::DirectoryRoot,
-    fault: &str,
-    mode: &str,
+    spec: FinishMode<'_>,
     exchange: &crate::node_state::Scope,
 ) -> crate::failures::Result<preserves::IOValue> {
+    let FinishMode { fault, mode } = spec;
     let head = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
     let registry = receiver.ledger_store()?;
     let path =
@@ -157,9 +171,13 @@ pub fn transform(
         crate::fabric_crypto_identity::FirstBootKeyGeneration::Disabled,
     )?;
     let mut payload = prepared.signed.payload.clone();
+    let scope = super::setup::exchange::SignaturePolicy {
+        context: &context,
+        policy: &policy,
+    };
     match fault.as_ref() {
         "corrupt-signature" => prepared.signed.signature.signature[0] ^= 1,
-        "wrong-key" => prepared.signed = wrong_key(root, &payload, &context, &policy)?,
+        "wrong-key" => prepared.signed = wrong_key(root, &payload, scope)?,
         "wrong-domain" => {
             prepared.signed = crate::mesh::envelope::signatures::sign_record(
                 adapter,
@@ -169,8 +187,7 @@ pub fn transform(
                         adapter,
                         &key.handle.handle,
                         molten_core::federation::RecordPurpose::Announcement,
-                        &context,
-                        &policy,
+                        scope,
                     )
                 },
             )?
@@ -185,8 +202,7 @@ pub fn transform(
                         adapter,
                         &key.handle.handle,
                         molten_core::federation::RecordPurpose::Response,
-                        &context,
-                        &policy,
+                        scope,
                     )
                 },
             )?;
@@ -204,14 +220,13 @@ pub fn transform(
 fn wrong_key(
     root: &crate::node_state::DirectoryRoot,
     payload: &preserves::IOValue,
-    context: &str,
-    policy: &str,
+    scope: super::setup::exchange::SignaturePolicy<'_>,
 ) -> crate::failures::Result<crate::mesh::envelope::signatures::SignedRecord> {
     let secrets = root.secrets()?.open_subdir(&crate::node_state::RelativePath::parse("wrong-origin")?)?;
     let wrong = super::setup::profiles::crypto(&secrets)?;
     let key = wrong.resolve_or_generate(
         crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
-        policy,
+        scope.policy,
         crate::fabric_crypto_identity::FirstBootKeyGeneration::Allowed,
     )?;
     crate::mesh::envelope::signatures::sign_record(&wrong, &crate::mesh::envelope::signatures::SigningInput {
@@ -220,8 +235,7 @@ fn wrong_key(
             &wrong,
             &key.handle.handle,
             molten_core::federation::RecordPurpose::Response,
-            context,
-            policy,
+            scope,
         )
     })
 }

@@ -17,8 +17,11 @@ pub(crate) fn arguments(parts: &[&dyn AsRef<std::ffi::OsStr>]) -> Vec<std::ffi::
     parts.iter().map(|part| part.as_ref().to_os_string()).collect()
 }
 
+struct RefPrefix<'a>(&'a str);
+
 /// The reference a command printed as `<label> <ref> written to <path>`.
-fn written_ref(output: &str, label: &str) -> StepResult<String> {
+fn written_ref(output: &str, label: RefPrefix<'_>) -> StepResult<String> {
+    let label = label.0;
     output
         .lines()
         .find_map(|line| line.strip_prefix(label)?.split_whitespace().next().map(ToString::to_string))
@@ -109,8 +112,8 @@ pub(crate) fn prepare_receiver(harness: &mut Harness) -> StepResult<Receiver> {
         ]),
     )?;
     Ok(Receiver {
-        peer_ref: written_ref(&admitted, "node live peer admission")?,
-        authority_ref: written_ref(&granted, "node authority grant")?,
+        peer_ref: written_ref(&admitted, RefPrefix("node live peer admission"))?,
+        authority_ref: written_ref(&granted, RefPrefix("node authority grant"))?,
         state_root,
         artifacts,
         labels: std::collections::BTreeMap::new(),
@@ -143,7 +146,7 @@ pub(crate) fn build_request(harness: &mut Harness, receiver: &mut Receiver, ordi
         _ => parts.extend(arguments(&[&"--payload", &peer])),
     }
     let output = harness.run("control-request", &parts)?;
-    receiver.labels.insert(written_ref(&output, "node control request")?, label.clone());
+    receiver.labels.insert(written_ref(&output, RefPrefix("node control request"))?, label.clone());
     Ok(Request {
         path,
         label,

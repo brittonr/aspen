@@ -50,11 +50,16 @@ fn database_path() -> crate::failures::Result<molten_node_host::node_state::Rela
     molten_node_host::node_state::RelativePath::parse(FAST_ACCEPTANCE_DATABASE_FILE)
 }
 
+struct RecordSlot {
+    view: u64,
+    sequence: u64,
+}
+
 /// The durability ref of one committed record: its view, sequence, and content.
-fn record_digest_ref(view: u64, sequence: u64, bytes: &[u8]) -> crate::failures::Result<String> {
+fn record_digest_ref(slot: RecordSlot, bytes: &[u8]) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("fastpath-acceptance-durable-v1", vec![
-        crate::codec::u64_value(view),
-        crate::codec::u64_value(sequence),
+        crate::codec::u64_value(slot.view),
+        crate::codec::u64_value(slot.sequence),
         crate::codec::string(crate::codec::content_ref_from_bytes(bytes)),
     ]))
 }
@@ -103,7 +108,17 @@ impl FastViewTable {
             .map(|entry| {
                 let (sequence, bytes) = entry.map_err(|error| storage_failure("record read", error))?;
                 let bytes = bytes.value().to_vec();
-                Ok((sequence.value(), record_digest_ref(view, sequence.value(), &bytes)?, bytes))
+                Ok((
+                    sequence.value(),
+                    record_digest_ref(
+                        RecordSlot {
+                            view,
+                            sequence: sequence.value(),
+                        },
+                        &bytes,
+                    )?,
+                    bytes,
+                ))
             })
             .collect::<crate::failures::Result<_>>()?;
         Ok(FastViewRecords { view, records })
@@ -135,7 +150,7 @@ impl FastViewTable {
             sequence
         };
         write.commit().map_err(|error| storage_failure("commit", error))?;
-        record_digest_ref(view, sequence, bytes)
+        record_digest_ref(RecordSlot { view, sequence }, bytes)
     }
 
     /// Install `view`: clear the previous view's records and record the new view, in one commit.

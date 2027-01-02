@@ -32,15 +32,14 @@ pub struct RedbReplicaPort {
 impl RedbReplicaPort {
     pub fn new(
         adapter: crate::fabric_durability::RedbDurableStateAdapter,
-        durable_log_ref: String,
-        snapshot_store_ref: String,
+        refs: ReplicaStorageRefs,
     ) -> crate::failures::Result<Self> {
-        crate::codec::validate_content_ref(&durable_log_ref)?;
-        crate::codec::validate_content_ref(&snapshot_store_ref)?;
+        crate::codec::validate_content_ref(&refs.durable_log_ref)?;
+        crate::codec::validate_content_ref(&refs.snapshot_store_ref)?;
         Ok(Self {
             adapter,
-            durable_log_ref,
-            snapshot_store_ref,
+            durable_log_ref: refs.durable_log_ref,
+            snapshot_store_ref: refs.snapshot_store_ref,
             retention_authority_ref: None,
         })
     }

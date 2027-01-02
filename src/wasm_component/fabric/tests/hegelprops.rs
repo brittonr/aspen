@@ -73,11 +73,16 @@ fn hegel_preserves_canonical_validation_and_non_canonical_rejection(tc: hegel::T
     }
 }
 
-fn build_masked_matrix(grant_mask: u32, revoke_mask: u32) -> molten_wasm_policy_core::fabric::capabilities::Matrix {
+struct CapabilityMasks {
+    grant_mask: u32,
+    revoke_mask: u32,
+}
+
+fn build_masked_matrix(masks: CapabilityMasks) -> molten_wasm_policy_core::fabric::capabilities::Matrix {
     let mut matrix = molten_wasm_policy_core::fabric::capabilities::Matrix::empty();
     for (idx, operation) in molten_wasm_policy_core::fabric::Operation::ALL.iter().enumerate() {
         let bit = 1_u32 << idx;
-        if (grant_mask & bit) != 0 {
+        if (masks.grant_mask & bit) != 0 {
             let grant = molten_wasm_policy_core::fabric::capabilities::Grant {
                 operation: *operation,
                 resource_scope: format!("{}allowed/", operation.interface().resource_prefix()),
@@ -87,7 +92,7 @@ fn build_masked_matrix(grant_mask: u32, revoke_mask: u32) -> molten_wasm_policy_
                 is_revoked: false,
             };
             matrix.grant(grant).expect("valid grant");
-            if (revoke_mask & bit) != 0 {
+            if (masks.revoke_mask & bit) != 0 {
                 assert!(matrix.revoke(*operation));
             }
         }
@@ -100,7 +105,10 @@ fn hegel_capability_matrix_enforces_every_grant_revocation_and_scope_combination
     let grant_mask = tc.draw(hegel::generators::integers::<u32>().min_value(0).max_value((1_u32 << 17) - 1));
     let revoke_mask = tc.draw(hegel::generators::integers::<u32>().min_value(0).max_value((1_u32 << 17) - 1));
     let is_matching_scope = tc.draw(hegel::generators::booleans());
-    let matrix = build_masked_matrix(grant_mask, revoke_mask);
+    let matrix = build_masked_matrix(CapabilityMasks {
+        grant_mask,
+        revoke_mask,
+    });
 
     for (idx, operation) in molten_wasm_policy_core::fabric::Operation::ALL.iter().enumerate() {
         let bit = 1_u32 << idx;

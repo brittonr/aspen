@@ -31,11 +31,10 @@ fn classify(root: &std::path::Path) -> crate::failures::Result<super::super::sup
 
 fn serve(root: &std::path::Path) -> crate::failures::Result<super::super::super::vocabulary::outcomes::ControlServe> {
     super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(
-            root,
-            2,
-            super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
-        ),
+        &super::super::support::clock::serve_input(root, super::super::support::clock::ServeTiming {
+            max_ticks: 2,
+            tick_interval_ms: super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        }),
         &super::super::support::clock::ManualWait::new(),
     )
 }

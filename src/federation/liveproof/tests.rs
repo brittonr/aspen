@@ -13,8 +13,11 @@ fn live_loopback_commits_real_receiver_registry_and_detached_evidence_denies_tam
     let exchange = crate::node_state::DirectoryRoot::open_existing(&workspace).unwrap().receipts().unwrap();
     let provider = super::setup::exchange::handoff(&exchange, "provider").unwrap();
     let receiver = super::setup::exchange::handoff(&exchange, "receiver").unwrap();
-    let context =
-        super::setup::exchange::context(&provider, &receiver.public_key, &receiver.signer_ref, receiver.generation);
+    let context = super::setup::exchange::context(&provider, super::setup::exchange::ReceiverIdentity {
+        key: &receiver.public_key,
+        signer_ref: &receiver.signer_ref,
+        generation: receiver.generation,
+    });
     let receipts = root.receipts().unwrap();
     let bytes = receipts
         .read(

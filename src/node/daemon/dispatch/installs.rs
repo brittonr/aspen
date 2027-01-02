@@ -31,16 +31,20 @@ fn finish_install_dispatch(
     })
 }
 
+struct InstallEvidenceRefs<'a> {
+    payload_ref: &'a str,
+    provenance_receipt_ref: &'a str,
+}
+
 fn install_refs(
     request: &crate::kernel::ControlRequest,
-    payload_ref: &str,
-    provenance_receipt_ref: &str,
+    refs: InstallEvidenceRefs<'_>,
 ) -> crate::failures::Result<InstallRefs> {
     let schema_refs = match request.target_ref.as_ref() {
         Some(target_ref) => vec![target_ref.clone()],
         None => vec![super::super::store::storage::local_ref(
             "node-control-install-schema",
-            &request.request_ref,
+            crate::codec::FieldLabel(&request.request_ref),
         )?],
     };
     let extra_evidence_refs = if request.target_ref.is_some() { 3 } else { 2 };
@@ -53,8 +57,8 @@ fn install_refs(
     );
     evidence_refs.extend(request.resource_refs.iter().cloned());
     evidence_refs.extend(request.evidence_refs.iter().cloned());
-    evidence_refs.push(provenance_receipt_ref.to_string());
-    evidence_refs.push(payload_ref.to_string());
+    evidence_refs.push(refs.provenance_receipt_ref.to_string());
+    evidence_refs.push(refs.payload_ref.to_string());
     if let Some(target_ref) = request.target_ref.as_ref() {
         evidence_refs.push(target_ref.clone());
     }
@@ -69,7 +73,10 @@ fn finish_install(
 ) -> crate::failures::Result<super::super::vocabulary::outcomes::ControlDispatch> {
     let mut diagnostics = input.diagnostics;
     let provenance_receipt_refs = [input.provenance.receipt_ref.clone()];
-    let refs = install_refs(input.request, input.payload_ref, &provenance_receipt_refs[0])?;
+    let refs = install_refs(input.request, InstallEvidenceRefs {
+        payload_ref: input.payload_ref,
+        provenance_receipt_ref: &provenance_receipt_refs[0],
+    })?;
     let artifact_root = input.state_root.artifact_store()?;
     let install =
         match crate::objects::install_artifact_with_root(&artifact_root, &crate::objects::ArtifactInstallInput {
@@ -98,7 +105,10 @@ fn finish_install(
     let install_receipt_ref = crate::codec::canonical_hash(&install.receipt_value)?;
     super::super::store::storage::write_preserves(
         input.state_root,
-        &super::super::store::paths::control_operation_subreceipt_path(&input.request.request_ref, "artifact-install")?,
+        &super::super::store::paths::control_operation_subreceipt_path(
+            &input.request.request_ref,
+            crate::codec::FieldLabel("artifact-install"),
+        )?,
         &install.receipt_value,
     )?;
     super::super::store::storage::import_artifact(input.state_root, &install.receipt_value)?;

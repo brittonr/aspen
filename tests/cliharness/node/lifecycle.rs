@@ -1,8 +1,14 @@
 use crate::suite::support::*;
 
-pub(super) fn manifest_arg(root: &std::path::Path, name: &str, bytes: &[u8], kind: &str) -> CliResult<String> {
-    let stored = molten::blocks::put_bytes(root, name, bytes, molten::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE)?;
-    Ok(format!("{}@{}@{}", stored.manifest_ref, stored.total_len, kind))
+pub(super) struct ManifestBlob<'a> {
+    pub(super) name: &'a str,
+    pub(super) bytes: &'a [u8],
+    pub(super) kind: &'a str,
+}
+
+pub(super) fn manifest_arg(root: &std::path::Path, blob: ManifestBlob<'_>) -> CliResult<String> {
+    let stored = molten::blocks::put_bytes(root, blob.name, blob.bytes, molten::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE)?;
+    Ok(format!("{}@{}@{}", stored.manifest_ref, stored.total_len, blob.kind))
 }
 
 #[test]
@@ -17,8 +23,16 @@ fn cli_blob_ref_job_submit_execute_status_and_receipt_show() -> CliResult<()> {
     let policy_ref = test_ref("cli-job-ref-policy")?;
     let provenance_ref = test_ref("cli-job-ref-provenance")?;
     let effect_ref = test_ref("cli-job-ref-effect")?;
-    let executable_arg = manifest_arg(&chunks, "job-executable", b"echo", "elf-executable")?;
-    let input_arg = manifest_arg(&chunks, "job-input", b"cli-output", "bytes")?;
+    let executable_arg = manifest_arg(&chunks, ManifestBlob {
+        name: "job-executable",
+        bytes: b"echo",
+        kind: "elf-executable",
+    })?;
+    let input_arg = manifest_arg(&chunks, ManifestBlob {
+        name: "job-input",
+        bytes: b"cli-output",
+        kind: "bytes",
+    })?;
 
     let submit = molten_cmd()
         .args(["test", "job", "ref-submit", "--job-id", "cli-job-ref", "--operation-id"])

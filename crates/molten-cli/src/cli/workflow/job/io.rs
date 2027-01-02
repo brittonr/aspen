@@ -47,7 +47,18 @@ pub(crate) fn write_optional_output(out: Option<&FsPathBuf>, contents: &str) -> 
     Ok(())
 }
 
-pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::ArtifactContentRef, Failure> {
+pub(crate) struct ContentArgLabel<'a>(pub(crate) &'a str);
+
+pub(crate) struct SyntheticRefSpec<'a> {
+    pub(crate) kind: &'a str,
+    pub(crate) label: &'a str,
+}
+
+pub(crate) fn content_arg(
+    value: &str,
+    label: ContentArgLabel<'_>,
+) -> Result<molten::workload::ArtifactContentRef, Failure> {
+    let label = label.0;
     let parts = value.split('@').collect::<Vec<_>>();
     if parts.len() < 3 || parts.len() > 4 {
         return Err(Failure::invalid_harness(format!(
@@ -70,9 +81,9 @@ pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::
     })
 }
 
-pub(crate) fn synthetic_ref(kind: &str, label: &str) -> Result<String, Failure> {
+pub(crate) fn synthetic_ref(spec: SyntheticRefSpec<'_>) -> Result<String, Failure> {
     molten::codec::canonical_hash(&molten::codec::record("job-cli-ref", vec![
-        molten::codec::string(kind),
-        molten::codec::string(label),
+        molten::codec::string(spec.kind),
+        molten::codec::string(spec.label),
     ]))
 }

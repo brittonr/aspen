@@ -89,6 +89,9 @@ pub struct ChaosControlChainObservation {
     pub application_receipt_ref: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProfileRef<'a>(pub &'a str);
+
 // r[impl molten.consensus.chaoscontrol_chain_observation]
 #[derive(Debug, Clone)]
 pub struct ChaosControlChainProjector {
@@ -107,7 +110,7 @@ impl ChaosControlChainProjector {
     pub fn bind(profile: ChaosControlConformanceProfile, initial_state_ref: &str) -> crate::failures::Result<Self> {
         profile.validate()?;
         crate::codec::validate_content_ref(initial_state_ref)?;
-        let genesis_digest = chain_genesis(&profile.chaoscontrol_profile_ref, initial_state_ref);
+        let genesis_digest = chain_genesis(ProfileRef(&profile.chaoscontrol_profile_ref), initial_state_ref);
         Ok(Self {
             profile,
             initial_state_ref: initial_state_ref.to_string(),
@@ -164,7 +167,7 @@ impl ChaosControlChainProjector {
             return Err(crate::failures::Failure::invalid_harness("ChaosControl projection bound exceeded"));
         }
         let next_digest = chain_transition(
-            &self.profile.chaoscontrol_profile_ref,
+            ProfileRef(&self.profile.chaoscontrol_profile_ref),
             apply.command_index,
             &self.prior_digest,
             &apply.command_bytes,
@@ -221,13 +224,13 @@ impl ChaosControlChainProjector {
     }
 }
 
-pub fn chain_genesis(profile_ref: &str, initial_state_ref: &str) -> String {
-    domain_hash(CHAOSCONTROL_SMR_GENESIS_DOMAIN, &[profile_ref.as_bytes(), initial_state_ref.as_bytes()])
+pub fn chain_genesis(profile_ref: ProfileRef<'_>, initial_state_ref: &str) -> String {
+    domain_hash(CHAOSCONTROL_SMR_GENESIS_DOMAIN, &[profile_ref.0.as_bytes(), initial_state_ref.as_bytes()])
 }
 
-pub fn chain_transition(profile_ref: &str, command_index: u64, prior_digest: &str, command: &[u8]) -> String {
+pub fn chain_transition(profile_ref: ProfileRef<'_>, command_index: u64, prior_digest: &str, command: &[u8]) -> String {
     domain_hash(CHAOSCONTROL_SMR_TRANSITION_DOMAIN, &[
-        profile_ref.as_bytes(),
+        profile_ref.0.as_bytes(),
         &command_index.to_be_bytes(),
         prior_digest.as_bytes(),
         &(command.len() as u64).to_be_bytes(),

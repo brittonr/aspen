@@ -8,7 +8,7 @@ fn resigned_or_expired_election_admits_a_successor_and_non_holder_resignation_is
     set_clock(&mut runtime, 10);
     let first = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, key, "leader-a", 1, None),
+        &request(Service(SERVICE_ELECTION), Op(OP_ELECT), key, Session("leader-a"), 1, None),
         COORDINATION_DECISION_PASS,
     );
     let first_token = first.token.expect("leader token").token;
@@ -18,36 +18,27 @@ fn resigned_or_expired_election_admits_a_successor_and_non_holder_resignation_is
     );
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, key, "leader-b", 2, None),
+        &request(Service(SERVICE_ELECTION), Op(OP_ELECT), key, Session("leader-b"), 2, None),
         "already led by leader-a",
     );
+    let resign = |sess: Session<'_>, seq: u64, token: u64| {
+        request(Service(SERVICE_ELECTION), Op(OP_RESIGN), key, sess, seq, Some(token_payload(token)))
+    };
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_ELECTION, OP_RESIGN, key, "leader-b", 3, Some(token_payload(first_token))),
+        &resign(Session("leader-b"), 3, first_token),
         "resignation by non-leader leader-b",
     );
-    apply_generated_denial(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_RESIGN, key, "leader-a", 4, Some(token_payload(first_token + 1))),
-        "stale fencing token",
-    );
-    apply_generated_request(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_RESIGN, key, "leader-a", 5, Some(token_payload(first_token))),
-        COORDINATION_DECISION_PASS,
-    );
+    apply_generated_denial(&mut runtime, &resign(Session("leader-a"), 4, first_token + 1), "stale fencing token");
+    apply_generated_request(&mut runtime, &resign(Session("leader-a"), 5, first_token), COORDINATION_DECISION_PASS);
     assert!(!runtime.state.elections.contains_key(key));
-    apply_generated_denial(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_RESIGN, key, "leader-a", 6, Some(token_payload(first_token))),
-        "has no leader",
-    );
+    apply_generated_denial(&mut runtime, &resign(Session("leader-a"), 6, first_token), "has no leader");
 
     set_clock(&mut runtime, 20);
     let candidacy = record("candidate", vec![string("leader-b"), lease(10)]);
     let successor = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, key, "operator", 7, Some(candidacy)),
+        &request(Service(SERVICE_ELECTION), Op(OP_ELECT), key, Session("operator"), 7, Some(candidacy)),
         COORDINATION_DECISION_PASS,
     );
     let successor_token = successor.token.expect("successor token");
@@ -69,13 +60,13 @@ fn mismatched_basis_or_regressing_clock_sample_is_denied() {
     set_clock(&mut runtime, 50);
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:basis", "holder", 1, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:basis", Session("holder"), 1, None),
         COORDINATION_DECISION_PASS,
     );
     set_clock(&mut runtime, 49);
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:regress", "holder", 2, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:regress", Session("holder"), 2, None),
         "regresses below committed time 50",
     );
     let other_basis = fixture_ref("other-coordination-clock");
@@ -90,13 +81,13 @@ fn mismatched_basis_or_regressing_clock_sample_is_denied() {
     runtime.install_clock_for_test(other_clock);
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:other-basis", "holder", 3, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:other-basis", Session("holder"), 3, None),
         "does not match committed time basis",
     );
     set_clock(&mut runtime, 60);
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:other-basis", "holder", 4, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:other-basis", Session("holder"), 4, None),
         COORDINATION_DECISION_PASS,
     );
     assert_eq!(runtime.state.time_ticks, 60);
@@ -109,7 +100,7 @@ fn transient_clock_failure_is_unrecorded_and_a_retry_with_the_same_operation_id_
     runtime.install_clock_for_test(
         CoordinationClock::new(control_fixture_time_basis_ref(), Box::new(FailingClockAdapter)).expect("failing clock"),
     );
-    let acquire = request(SERVICE_LOCK, OP_ACQUIRE, "resource:retry", "holder", 1, None);
+    let acquire = request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:retry", Session("holder"), 1, None);
     let operation_id = parse_coordination_request(&acquire).expect("request").operation_id_ref;
     let before_state = runtime.state.clone();
     let before_receipts = runtime.receipts.len();
@@ -127,12 +118,17 @@ fn transient_clock_failure_is_unrecorded_and_a_retry_with_the_same_operation_id_
     assert_eq!(runtime.state.time_ticks, 10);
 }
 
+pub(in super::super) struct BasisOrigins {
+    pub(in super::super) retiring: u64,
+    pub(in super::super) next: u64,
+}
+
 /// Both bases' ticks at one modelled node-monotonic instant, for clocks whose origins sit on that
 /// source.
-pub(in super::super) fn shared_reading(instant: u64, retiring_origin: u64, next_origin: u64) -> SharedClockReading {
+pub(in super::super) fn shared_reading(instant: u64, origins: BasisOrigins) -> SharedClockReading {
     SharedClockReading {
-        retiring_ticks: instant - retiring_origin,
-        next_ticks: instant - next_origin,
+        retiring_ticks: instant - origins.retiring,
+        next_ticks: instant - origins.next,
     }
 }
 
@@ -149,18 +145,18 @@ fn clock_transition_translates_through_one_shared_reading_and_never_extends_leas
     set_clock(&mut runtime, 100);
     let expiring = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:expiring", "crashed", 1, Some(lease(50))),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:expiring", Session("crashed"), 1, Some(lease(50))),
         COORDINATION_DECISION_PASS,
     );
     let expiring_token = expiring.token.expect("expiring token");
     set_clock(&mut runtime, 120);
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:held", "holder", 2, Some(lease(200))),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:held", Session("holder"), 2, Some(lease(200))),
         COORDINATION_DECISION_PASS,
     );
     set_clock(&mut runtime, 145);
-    commit_unrelated(&mut runtime, 1_000, 1);
+    commit_unrelated(&mut runtime, 1_000..1_001);
     let fencing_before = runtime.state.next_fencing_token;
     let before_state = runtime.state.clone();
 
@@ -171,21 +167,23 @@ fn clock_transition_translates_through_one_shared_reading_and_never_extends_leas
         |ticks| CoordinationClock::fixture_on_basis(restarted.clone(), ticks).expect("restarted clock");
     let reading_spy = |_: &CoordinationClock, _: &ControlState, _: &CoordinationClock| -> Result<SharedClockReading> {
         read.set(true);
-        Ok(shared_reading(146, 0, 140))
+        Ok(shared_reading(146, BasisOrigins { retiring: 0, next: 140 }))
     };
     assert!(commit_clock_transition(&mut runtime, CoordinationClock::fixture(146), &auth, reading_spy).is_err());
     assert!(commit_clock_transition(&mut runtime, restarted_clock(6), &[], reading_spy).is_err());
     assert!(!read.get());
-    let regressing =
-        commit_clock_transition(&mut runtime, restarted_clock(6), &auth, |_, _, _| Ok(shared_reading(144, 0, 140)));
+    let regressing = commit_clock_transition(&mut runtime, restarted_clock(6), &auth, |_, _, _| {
+        Ok(shared_reading(144, BasisOrigins { retiring: 0, next: 140 }))
+    });
     assert!(regressing.expect_err("regressing reading").to_string().contains("regresses below committed time"));
     assert_eq!(runtime.state, before_state);
 
     // Time passes while the transition validates: the old lease expired at 150 and the shared reading
     // is taken at 155. The new basis was opened at 150, so the same instant reads 5 on it.
-    let transition =
-        commit_clock_transition(&mut runtime, restarted_clock(5), &auth, |_, _, _| Ok(shared_reading(155, 0, 150)))
-            .expect("clock transition");
+    let transition = commit_clock_transition(&mut runtime, restarted_clock(5), &auth, |_, _, _| {
+        Ok(shared_reading(155, BasisOrigins { retiring: 0, next: 150 }))
+    })
+    .expect("clock transition");
     assert_eq!(transition.from, ControlTimeSample {
         time_basis_ref: control_fixture_time_basis_ref(),
         ticks: 155
@@ -197,7 +195,10 @@ fn clock_transition_translates_through_one_shared_reading_and_never_extends_leas
     assert_eq!(runtime.state.time_basis_ref, restarted);
     assert_eq!(runtime.state.time_ticks, 5);
     assert_eq!(transition.after_state_ref, state_ref(&runtime));
-    assert_eq!(registry_target_ref(&runtime, "clock", "time-basis"), Some(transition.transition_ref.clone()));
+    assert_eq!(
+        registry_target_ref(&runtime, Service("clock"), "time-basis"),
+        Some(transition.transition_ref.clone())
+    );
     assert_eq!(runtime.state.next_fencing_token, fencing_before);
     let expired = runtime.state.locks.get("resource:expiring").expect("expired lock still recorded");
     assert_eq!(expired.token_ref, expiring_token.token_ref);
@@ -225,7 +226,10 @@ pub(in super::super) fn recreate_clock_three_times_without_extending_leases(
         let next_clock =
             CoordinationClock::fixture_on_basis(fixture_ref(&format!("recreated-{round}")), 2).expect("next clock");
         commit_clock_transition(runtime, next_clock, fabricated_authority, |_, _, _| {
-            Ok(shared_reading(instant, retiring_origin, next_origin))
+            Ok(shared_reading(instant, BasisOrigins {
+                retiring: retiring_origin,
+                next: next_origin,
+            }))
         })
         .expect("repeated transition");
         let after_remaining =
@@ -250,23 +254,23 @@ pub(in super::super) fn expired_lease_is_expirable_on_the_final_basis(
     set_clock(runtime, 400);
     apply_generated_denial(
         runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, "resource:expiring", "contender", 3, None),
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), "resource:expiring", Session("contender"), 3, None),
         "does not match committed time basis",
     );
     set_clock_on(runtime, &basis, 2);
     apply_generated_request(
         runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, "resource:expiring", "contender", 4, None),
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), "resource:expiring", Session("contender"), 4, None),
         COORDINATION_DECISION_PASS,
     );
     apply_generated_denial(
         runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, "resource:held", "contender", 5, None),
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), "resource:held", Session("contender"), 5, None),
         "is unexpired",
     );
     let successor = apply_generated_request(
         runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:expiring", "contender", 6, Some(lease(5))),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:expiring", Session("contender"), 6, Some(lease(5))),
         COORDINATION_DECISION_PASS,
     );
     assert!(successor.token.expect("successor token").token > expiring_token.token);

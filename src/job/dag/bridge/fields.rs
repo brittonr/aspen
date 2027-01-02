@@ -50,7 +50,21 @@ pub(in super::super) fn required_u64_value(value: &super::super::IoValue, field:
     crate::codec::required_u64_field(value, field)
 }
 
-pub(in super::super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> super::super::Result<()> {
+#[derive(Clone, Copy)]
+pub(in super::super) struct CountLimit(pub(in super::super) usize);
+
+#[derive(Clone, Copy)]
+pub(in super::super) struct CountAddends {
+    pub(in super::super) left: usize,
+    pub(in super::super) right: usize,
+}
+
+pub(in super::super) fn ensure_count_at_most(
+    actual: usize,
+    limit: CountLimit,
+    label: &str,
+) -> super::super::Result<()> {
+    let maximum = limit.0;
     if actual <= maximum {
         return Ok(());
     }
@@ -58,15 +72,15 @@ pub(in super::super) fn ensure_count_at_most(actual: usize, maximum: usize, labe
 }
 
 pub(in super::super) fn checked_count_sum(
-    left: usize,
-    right: usize,
-    maximum: usize,
+    addends: CountAddends,
+    limit: CountLimit,
     label: &str,
 ) -> super::super::Result<usize> {
-    let total = left
-        .checked_add(right)
+    let total = addends
+        .left
+        .checked_add(addends.right)
         .ok_or_else(|| super::super::Failure::invalid_harness(format!("{label} count overflow")))?;
-    ensure_count_at_most(total, maximum, label)?;
+    ensure_count_at_most(total, limit, label)?;
     Ok(total)
 }
 
@@ -76,7 +90,14 @@ pub(in super::super) fn push_bounded<T>(
     maximum: usize,
     label: &str,
 ) -> super::super::Result<()> {
-    checked_count_sum(values.item_count(), 1, maximum, label)?;
+    checked_count_sum(
+        CountAddends {
+            left: values.item_count(),
+            right: 1,
+        },
+        CountLimit(maximum),
+        label,
+    )?;
     values.push_item(value);
     Ok(())
 }
@@ -87,7 +108,14 @@ pub(in super::super) fn extend_cloned_bounded<T: Clone>(
     maximum: usize,
     label: &str,
 ) -> super::super::Result<()> {
-    let final_count = checked_count_sum(values.item_count(), incoming.len(), maximum, label)?;
+    let final_count = checked_count_sum(
+        CountAddends {
+            left: values.item_count(),
+            right: incoming.len(),
+        },
+        CountLimit(maximum),
+        label,
+    )?;
     values.reserve_items(final_count.saturating_sub(values.item_count()));
     values.extend_cloned_items(incoming);
     Ok(())
@@ -104,7 +132,7 @@ pub(in super::super) fn sequence_items(
     label: &str,
 ) -> super::super::Result<Vec<super::super::IoValue>> {
     let items = required_sequence(value, label)?;
-    ensure_count_at_most(items.len(), MAX_JOB_STAGE_VALUES, label)?;
+    ensure_count_at_most(items.len(), CountLimit(MAX_JOB_STAGE_VALUES), label)?;
     let mut values = Vec::with_capacity(items.len());
     for item in items.iter() {
         push_bounded(&mut values, crate::codec::value_to_iovalue(item), MAX_JOB_STAGE_VALUES, label)?;
@@ -120,7 +148,7 @@ pub(in super::super) fn record_sequence_values(
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let items = required_sequence(&record[0], label)?;
-    ensure_count_at_most(items.len(), MAX_JOB_REFS, label)?;
+    ensure_count_at_most(items.len(), CountLimit(MAX_JOB_REFS), label)?;
     let mut values = Vec::with_capacity(items.len());
     for item in items.iter() {
         push_bounded(&mut values, crate::codec::value_to_iovalue(item), MAX_JOB_REFS, label)?;
@@ -136,8 +164,8 @@ pub(in super::super) fn validate_node_id(id: &str) -> super::super::Result<()> {
     molten_job_dag_core::graph::validate_node_id(id).map_err(super::super::bridge::convert::denied)
 }
 
-pub(in super::super) fn validate_ref(value_ref: &str, field: &str) -> super::super::Result<()> {
-    molten_job_dag_core::intake::validate_ref(value_ref, molten_preserves_core::view::FieldLabel(field))
+pub(in super::super) fn validate_ref(value_ref: &str, field: crate::codec::FieldLabel<'_>) -> super::super::Result<()> {
+    molten_job_dag_core::intake::validate_ref(value_ref, molten_preserves_core::view::FieldLabel(field.0))
         .map_err(super::super::bridge::convert::denied)
 }
 
@@ -192,6 +220,6 @@ pub(in super::super) fn sorted_unique(refs: &[String]) -> Vec<String> {
 }
 
 /// A deterministic local placeholder ref for `kind` and `label`.
-pub(in super::super) fn local_ref(kind: &str, label: &str) -> String {
-    molten_job_dag_core::graph::local_ref(kind, molten_preserves_core::view::FieldLabel(label))
+pub(in super::super) fn local_ref(kind: &str, label: crate::codec::FieldLabel<'_>) -> String {
+    molten_job_dag_core::graph::local_ref(kind, molten_preserves_core::view::FieldLabel(label.0))
 }

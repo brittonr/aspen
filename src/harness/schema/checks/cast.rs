@@ -12,13 +12,18 @@ pub fn validate_actor_registry_evidence(
     let actor_ids = suite.actors.iter().map(|actor| actor.id.as_str()).collect::<std::collections::BTreeSet<_>>();
     for step in &suite.steps {
         for actor in actor_ids_for_step(step) {
-            require_declared_actor(&actor_ids, actor, "suite step", None)?;
+            require_declared_actor(&actor_ids, actor, crate::codec::FieldLabel("suite step"), None)?;
         }
     }
     for (position, observation) in observations.iter().enumerate() {
         for event in &observation.events {
             for actor in actor_ids_for_event(event)? {
-                require_declared_actor(&actor_ids, &actor, "observation event", Some(position))?;
+                require_declared_actor(
+                    &actor_ids,
+                    &actor,
+                    crate::codec::FieldLabel("observation event"),
+                    Some(position),
+                )?;
             }
         }
     }
@@ -172,7 +177,7 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<
         return Ok(Some(vec![super::super::model::fields::required_record_string(
             &output[1],
             "actor",
-            "actor output actor",
+            crate::codec::FieldLabel("actor output actor"),
         )?]));
     }
     Ok(None)
@@ -183,14 +188,14 @@ fn receipt_participants(event: &preserves::IOValue) -> crate::failures::Result<O
         return Ok(Some(vec![super::super::model::fields::required_record_string(
             &receipt[1],
             "actor",
-            "Steel execution actor",
+            crate::codec::FieldLabel("Steel execution actor"),
         )?]));
     }
     if let Some(receipt) = event.collect_simple_record("wasm-execution-receipt-v1", None) {
         return Ok(Some(vec![super::super::model::fields::required_record_string(
             &receipt[1],
             "actor",
-            "Wasm execution actor",
+            crate::codec::FieldLabel("Wasm execution actor"),
         )?]));
     }
     Ok(None)
@@ -199,7 +204,7 @@ fn receipt_participants(event: &preserves::IOValue) -> crate::failures::Result<O
 fn require_declared_actor(
     actor_ids: &std::collections::BTreeSet<&str>,
     actor: &str,
-    context: &str,
+    context: crate::codec::FieldLabel<'_>,
     observation: Option<usize>,
 ) -> crate::failures::Result<()> {
     if actor_ids.contains(actor) {
@@ -207,7 +212,8 @@ fn require_declared_actor(
     }
     let location = observation.map_or_else(String::new, |position| format!(" at observation {position}"));
     Err(crate::failures::Failure::invalid_harness(format!(
-        "actor {actor} in {context}{location} is not declared in explicit actor registry"
+        "actor {actor} in {}{location} is not declared in explicit actor registry",
+        context.0
     )))
 }
 

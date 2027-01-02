@@ -19,7 +19,15 @@ pub(super) fn submit<A: super::AuthorityPort, R: super::RuntimePort>(
     if !is_current_instance || !is_admissible {
         return Err(super::invalid("work is stale, duplicate, or member is fenced"));
     }
-    host.admit("submit", member, &submission_ref(&presentation, &payload)?, logical_tick)?;
+    let input_ref = submission_ref(&presentation, &payload)?;
+    host.admit(
+        super::OperationSpec {
+            operation: "submit",
+            subject: member,
+            input_ref: &input_ref,
+        },
+        logical_tick,
+    )?;
     let mut next = host.state.clone();
     next.work.insert(presentation.work_ref.clone(), super::Work {
         member: member.to_string(),
@@ -36,10 +44,10 @@ pub(super) fn submit<A: super::AuthorityPort, R: super::RuntimePort>(
 
 pub(super) fn readmit<A: super::AuthorityPort, R: super::RuntimePort>(
     host: &mut super::Host<A, R>,
-    member: &str,
-    work_ref: &str,
+    work_spec: super::MemberWork<'_>,
     logical_tick: u64,
 ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
+    let super::MemberWork { member, work_ref } = work_spec;
     let group_id = host.member_group(member)?;
     host.available_group(&group_id, logical_tick)?;
     let instance = host.state.members.get(member).ok_or_else(|| super::invalid("unknown work member"))?;
@@ -54,8 +62,19 @@ pub(super) fn readmit<A: super::AuthorityPort, R: super::RuntimePort>(
             "work cannot be readmitted: wrong owner/class/generation, fenced, or uncertain/complete",
         ));
     }
-    let receipt = host.admit("readmit", member, work_ref, logical_tick)?;
-    let claim = claim_for(&host.state, member, work_ref, &receipt)?;
+    let receipt = host.admit(
+        super::OperationSpec {
+            operation: "readmit",
+            subject: member,
+            input_ref: work_ref,
+        },
+        logical_tick,
+    )?;
+    let claim = claim_for(&host.state, ClaimSpec {
+        member,
+        work_ref,
+        receipt: &receipt,
+    })?;
     let mut next = host.state.clone();
     let work = next.work.get_mut(work_ref).ok_or_else(|| super::invalid("durable work disappeared"))?;
     work.claim = Some(claim.clone());
@@ -90,7 +109,14 @@ pub(super) fn deliver<A: super::AuthorityPort, R: super::RuntimePort>(
     crate::system_extension::admit_work_delivery(&instance.lifecycle, &input.presentation, work.claim.as_ref())
         .map_err(|issues| super::invalid(format!("work delivery denied: {issues:?}")))?;
     let input_ref = ingress_ref(input)?;
-    host.admit("deliver", &input.member, &input_ref, input.logical_tick)?;
+    host.admit(
+        super::OperationSpec {
+            operation: "deliver",
+            subject: &input.member,
+            input_ref: &input_ref,
+        },
+        input.logical_tick,
+    )?;
     let mut next = host.state.clone();
     next.work
         .get_mut(&input.presentation.work_ref)
@@ -157,20 +183,24 @@ pub(super) fn ingress_ref(input: &super::DeliveryInput) -> crate::failures::Resu
     ]))
 }
 
+pub(super) struct ClaimSpec<'a> {
+    pub(super) member: &'a str,
+    pub(super) work_ref: &'a str,
+    pub(super) receipt: &'a str,
+}
+
 pub(super) fn claim_for(
     state: &super::State,
-    member: &str,
-    work_ref: &str,
-    receipt: &str,
+    spec: ClaimSpec<'_>,
 ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
-    let lifecycle = &state.members.get(member).ok_or_else(|| super::invalid("unknown claim member"))?.lifecycle;
+    let lifecycle = &state.members.get(spec.member).ok_or_else(|| super::invalid("unknown claim member"))?.lifecycle;
     let claim_ref = crate::codec::canonical_hash(&crate::codec::record("host-current-claim-v1", vec![
-        crate::codec::string(work_ref),
-        crate::codec::string(member),
+        crate::codec::string(spec.work_ref),
+        crate::codec::string(spec.member),
         crate::codec::u64_value(lifecycle.generation.get()),
         crate::codec::u64_value(lifecycle.incarnation.get()),
         crate::codec::u64_value(state.revision),
-        crate::codec::string(receipt),
+        crate::codec::string(spec.receipt),
     ]))?;
     Ok(crate::system_extension::DeliveryClaim {
         claim_ref,

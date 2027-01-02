@@ -18,10 +18,10 @@ pub fn completion(
         if !success {
             return Err(format!("status denied at tick {at}: {output}").into());
         }
-        if let Some(receipt) = completed(&output, work_ref)? {
+        if let Some(receipt) = completed(&output, WorkRef(work_ref))? {
             return Ok(receipt);
         }
-        last = state_of(&output, work_ref)?;
+        last = state_of(&output, WorkRef(work_ref))?;
         std::thread::sleep(std::time::Duration::from_millis(STATUS_PAUSE_MS));
     }
     let last = last.as_deref().unwrap_or("absent");
@@ -33,9 +33,13 @@ pub fn completion(
     .into())
 }
 
+#[derive(Clone, Copy)]
+pub struct WorkRef<'a>(pub &'a str);
+
 /// The observed work state for the exact item, so a timeout names what it saw.
-fn state_of(output: &str, work_ref: &str) -> crate::producer::Result<Option<String>> {
-    let receipt = molten::codec::parse_text(super::flow::value(output, "node-service-host-receipt-v1")?)?;
+fn state_of(output: &str, work_ref: WorkRef<'_>) -> crate::producer::Result<Option<String>> {
+    let receipt =
+        molten::codec::parse_text(super::flow::value(output, super::flow::RecordTag("node-service-host-receipt-v1"))?)?;
     let fields = molten::codec::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
     let status = molten::codec::value_to_iovalue(&fields[4]);
     let status = molten::codec::simple_record_fields(&status, "node-service-host-status-v1", 4)?;
@@ -43,7 +47,7 @@ fn state_of(output: &str, work_ref: &str) -> crate::producer::Result<Option<Stri
     for item in work.iter() {
         let record = molten::codec::value_to_iovalue(item);
         let entry = molten::codec::simple_record_fields(&record, "host-work-status-v1", 10)?;
-        if molten::codec::required_string_field(&entry[1], "work ref")? == work_ref {
+        if molten::codec::required_string_field(&entry[1], "work ref")? == work_ref.0 {
             return Ok(Some(molten::codec::required_string_field(&entry[2], "work state")?));
         }
     }
@@ -51,8 +55,9 @@ fn state_of(output: &str, work_ref: &str) -> crate::producer::Result<Option<Stri
 }
 
 /// The completion receipt for the exact work item, read from a status receipt.
-pub fn completed(output: &str, work_ref: &str) -> crate::producer::Result<Option<String>> {
-    let receipt = molten::codec::parse_text(super::flow::value(output, "node-service-host-receipt-v1")?)?;
+pub fn completed(output: &str, work_ref: WorkRef<'_>) -> crate::producer::Result<Option<String>> {
+    let receipt =
+        molten::codec::parse_text(super::flow::value(output, super::flow::RecordTag("node-service-host-receipt-v1"))?)?;
     let fields = molten::codec::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
     let status = molten::codec::value_to_iovalue(&fields[4]);
     let status = molten::codec::simple_record_fields(&status, "node-service-host-status-v1", 4)?;
@@ -60,7 +65,7 @@ pub fn completed(output: &str, work_ref: &str) -> crate::producer::Result<Option
     for item in work.iter() {
         let record = molten::codec::value_to_iovalue(item);
         let entry = molten::codec::simple_record_fields(&record, "host-work-status-v1", 10)?;
-        if molten::codec::required_string_field(&entry[1], "work ref")? != work_ref {
+        if molten::codec::required_string_field(&entry[1], "work ref")? != work_ref.0 {
             continue;
         }
         if molten::codec::required_string_field(&entry[2], "work state")? != "completed" {
@@ -77,7 +82,8 @@ pub fn completed(output: &str, work_ref: &str) -> crate::producer::Result<Option
 
 /// Reject acknowledged-but-unrouted or effect-free delivery as evidence for the one commit effect.
 pub fn routed_completion(output: &str) -> crate::producer::Result<String> {
-    let receipt = molten::codec::parse_text(super::flow::value(output, "node-service-host-receipt-v1")?)?;
+    let receipt =
+        molten::codec::parse_text(super::flow::value(output, super::flow::RecordTag("node-service-host-receipt-v1"))?)?;
     let fields = molten::codec::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
     let delivered = molten::codec::value_to_iovalue(&fields[4]);
     let delivered = molten::codec::simple_record_fields(&delivered, "node-service-host-delivered-v1", 2)?;
@@ -117,7 +123,10 @@ pub fn membership(
         if !success {
             return Err(format!("status denied at tick {at}: {output}").into());
         }
-        let receipt = molten::codec::parse_text(super::flow::value(&output, "node-service-host-receipt-v1")?)?;
+        let receipt = molten::codec::parse_text(super::flow::value(
+            &output,
+            super::flow::RecordTag("node-service-host-receipt-v1"),
+        )?)?;
         if let Some(member) = member(&receipt, at)? {
             return Ok((member, receipt));
         }
@@ -151,13 +160,13 @@ pub(super) fn observed_commit(
     completion: &str,
 ) -> crate::producer::Result<preserves::IOValue> {
     let native = latest_instance(fixture)?;
-    let readiness = molten::system_extension::service_readiness(
-        &native.manifest_ref,
-        &native.extension_id,
-        &native.service_id,
-        &native.lifecycle,
-        completion,
-    )?;
+    let readiness = molten::system_extension::service_readiness(molten::system_extension::ServiceReadinessInput {
+        manifest_ref: &native.manifest_ref,
+        extension_id: &native.extension_id,
+        service_id: &native.service_id,
+        state: &native.lifecycle,
+        boundary_ref: completion,
+    })?;
     let has_unresolved_effect = native
         .unresolved
         .iter()

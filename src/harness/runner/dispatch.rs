@@ -46,30 +46,32 @@ pub(super) fn boundary_events(
     events
 }
 
-pub(super) fn check_event_budget(
-    step_index: u64,
-    total_events: u64,
-    budget: &super::super::schema::Budget,
-) -> Result<()> {
-    if total_events > budget.max_events {
+#[derive(Clone, Copy)]
+pub(super) struct BudgetCheck {
+    pub(super) step_index: u64,
+    pub(super) count: u64,
+}
+
+pub(super) fn check_event_budget(check: BudgetCheck, budget: &super::super::schema::Budget) -> Result<()> {
+    if check.count > budget.max_events {
         return Err(divergence(
             "resource",
-            Some(step_index),
+            Some(check.step_index),
             budget.max_events.to_string(),
-            total_events.to_string(),
+            check.count.to_string(),
             "event count exceeds budget",
         ));
     }
     Ok(())
 }
 
-pub(super) fn check_effect_budget(step_index: u64, effects: u64, budget: &super::super::schema::Budget) -> Result<()> {
-    if effects > budget.max_effects {
+pub(super) fn check_effect_budget(check: BudgetCheck, budget: &super::super::schema::Budget) -> Result<()> {
+    if check.count > budget.max_effects {
         return Err(divergence(
             "resource",
-            Some(step_index),
+            Some(check.step_index),
             budget.max_effects.to_string(),
-            effects.to_string(),
+            check.count.to_string(),
             "effect count exceeds budget",
         ));
     }

@@ -13,7 +13,10 @@ pub(super) fn publish(
     let credential = node.issuer.scope_credential(
         &intent.prepared.request,
         window,
-        nonce(node.index, intent.observation.currentness.logical_now)?,
+        nonce(NonceInput {
+            index: node.index,
+            marker: intent.observation.currentness.logical_now,
+        })?,
     )?;
     crate::authority::scope::write_credential(&fixture.root, effect_ref, &intent.observation.read, &credential)?;
     Ok(())
@@ -101,7 +104,10 @@ fn observe(
     if !success {
         return Ok(Err(output));
     }
-    let receipt = molten::codec::parse_text(super::flow::value(&output, "node-service-host-receipt-v1")?)?;
+    let receipt = molten::codec::parse_text(super::flow::value(
+        &output,
+        super::flow::RecordTag("node-service-host-receipt-v1"),
+    )?)?;
     let receipt = molten::codec::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
     let is_op_and_bundle_match = super::operations::wire::text(&receipt[0])? == "scope-observe"
         && super::operations::wire::text(&receipt[1])? == fixture.bundle_ref;
@@ -153,12 +159,17 @@ pub(super) fn publish_command(
     Ok(())
 }
 
-fn nonce(index: u64, marker: u64) -> crate::producer::Result<[u8; 32]> {
+struct NonceInput {
+    index: u64,
+    marker: u64,
+}
+
+fn nonce(input: NonceInput) -> crate::producer::Result<[u8; 32]> {
     // Each published trust attempt carries its own holder nonce; a repeated nonce would make the
     // credential bytes identical and a real quorum read could refuse it as replay.
     let mut nonce = [0u8; 32];
-    nonce[..8].copy_from_slice(&marker.to_le_bytes());
-    nonce[31] = u8::try_from(index).map_err(|_| "cohort position exceeds one byte")?;
+    nonce[..8].copy_from_slice(&input.marker.to_le_bytes());
+    nonce[31] = u8::try_from(input.index).map_err(|_| "cohort position exceeds one byte")?;
     Ok(nonce)
 }
 

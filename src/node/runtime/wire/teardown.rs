@@ -77,14 +77,18 @@ pub(in super::super) fn push_adapter_findings(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<()> {
     ensure_count_at_most(
-        input.adapter_receipts.len(),
-        MAX_SHUTDOWN_ADMISSION_ADAPTERS,
+        crate::bounded::CountBound {
+            count: input.adapter_receipts.len(),
+            maximum: MAX_SHUTDOWN_ADMISSION_ADAPTERS,
+        },
         "node shutdown admission adapters",
     )?;
     if input.adapter_receipts.is_empty() {
         push_diagnostic(diagnostics, "node shutdown admission requires startup adapter evidence".to_string())?;
     }
-    if let Err(error) = validate_ref(input.startup_receipt_ref, "node shutdown admission startup receipt ref") {
+    if let Err(error) =
+        validate_ref(input.startup_receipt_ref, crate::codec::FieldLabel("node shutdown admission startup receipt ref"))
+    {
         push_diagnostic(diagnostics, format!("node shutdown admission startup receipt ref invalid: {error}"))?;
     }
     for adapter in input.adapter_receipts {
@@ -103,7 +107,9 @@ pub(in super::super) fn push_adapter_finding(
             format!("node shutdown admission adapter {} binding invalid: {error}", adapter.name),
         )?;
     }
-    if let Err(error) = validate_ref(&adapter.receipt_ref, "node shutdown admission adapter receipt ref") {
+    if let Err(error) =
+        validate_ref(&adapter.receipt_ref, crate::codec::FieldLabel("node shutdown admission adapter receipt ref"))
+    {
         push_diagnostic(
             diagnostics,
             format!("node shutdown admission adapter {} receipt ref invalid: {error}", adapter.name),

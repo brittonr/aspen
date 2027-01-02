@@ -63,21 +63,9 @@ mod setup_ops {
 
     pub fn start_protocol_session(
         install: &super::super::InstallReceipt,
-        role: &str,
-        session_id: &str,
-        authority_refs: Vec<String>,
-        resource_refs: Vec<String>,
+        input: super::super::StartDialogInput<'_>,
     ) -> Result<super::super::DialogState> {
-        molten_protocol_session_core::conversation::start_dialog(
-            install,
-            molten_protocol_session_core::conversation::StartDialogInput {
-                role,
-                session_id,
-                authority_refs,
-                resource_refs,
-            },
-        )
-        .map_err(failure)
+        molten_protocol_session_core::conversation::start_dialog(install, input).map_err(failure)
     }
 }
 

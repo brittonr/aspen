@@ -43,8 +43,11 @@ impl super::EngineAdapter {
             .slicing
             .as_ref()
             .ok_or_else(|| early_denial(resource_denial("missing slicing profile")))?;
-        let ledger = super::super::super::slicing::SliceLedger::new(slicing.quantum_fuel, slicing.total_budget_fuel)
-            .map_err(|issue| early_denial(resource_denial(format!("slice ledger denied: {issue:?}"))))?;
+        let ledger = super::super::super::slicing::SliceLedger::new(super::super::super::slicing::SliceBudget {
+            quantum_fuel: slicing.quantum_fuel,
+            total_budget_fuel: slicing.total_budget_fuel,
+        })
+        .map_err(|issue| early_denial(resource_denial(format!("slice ledger denied: {issue:?}"))))?;
         let inspection =
             super::stage(request, &admitted, super::super::super::evidence::receipt::Stage::Inspection, Vec::new())
                 .map_err(early_denial)?;

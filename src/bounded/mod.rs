@@ -7,17 +7,25 @@
 use molten_preserves_core::bounded::Count;
 pub(crate) use molten_preserves_core::bounded::VecSink;
 
-pub(crate) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> crate::failures::Result<()> {
-    Ok(molten_preserves_core::bounded::ensure_count_at_most(count, maximum, label)?)
+#[derive(Clone, Copy)]
+pub(crate) struct CountBound {
+    pub(crate) count: usize,
+    pub(crate) maximum: usize,
 }
 
-pub(crate) fn checked_count_sum(
-    left: usize,
-    right: usize,
-    maximum: usize,
-    label: &str,
-) -> crate::failures::Result<usize> {
-    let total = molten_preserves_core::bounded::checked_count_sum(left, right, maximum, label)?;
+#[derive(Clone, Copy)]
+pub(crate) struct CountSumBound {
+    pub(crate) left: usize,
+    pub(crate) right: usize,
+    pub(crate) maximum: usize,
+}
+
+pub(crate) fn ensure_count_at_most(bound: CountBound, label: &str) -> crate::failures::Result<()> {
+    Ok(molten_preserves_core::bounded::ensure_count_at_most(bound.count, bound.maximum, label)?)
+}
+
+pub(crate) fn checked_count_sum(bound: CountSumBound, label: &str) -> crate::failures::Result<usize> {
+    let total = molten_preserves_core::bounded::checked_count_sum(bound.left, bound.right, bound.maximum, label)?;
     Ok(total.to_usize(label)?)
 }
 
@@ -67,7 +75,15 @@ mod tests {
         assert_eq!(error, crate::failures::Failure::invalid_harness("test values count 3 exceeds maximum 2"));
         assert_eq!(values, ["first", "second"]);
 
-        let overflow = super::checked_count_sum(usize::MAX, 1, usize::MAX, "overflow values").expect_err("overflow");
+        let overflow = super::checked_count_sum(
+            super::CountSumBound {
+                left: usize::MAX,
+                right: 1,
+                maximum: usize::MAX,
+            },
+            "overflow values",
+        )
+        .expect_err("overflow");
         assert_eq!(overflow, crate::failures::Failure::invalid_harness("overflow values count overflow"));
     }
 
@@ -76,6 +92,15 @@ mod tests {
         let mut values = vec![1_u8];
         super::push(&mut values, 2, TEST_LIMIT, "values").expect("within limit");
         assert!(super::extend(&mut values, &[3], TEST_LIMIT, "values").is_err());
-        assert_eq!(super::ensure_count_at_most(TEST_LIMIT, TEST_LIMIT, "values"), Ok(()));
+        assert_eq!(
+            super::ensure_count_at_most(
+                super::CountBound {
+                    count: TEST_LIMIT,
+                    maximum: TEST_LIMIT,
+                },
+                "values",
+            ),
+            Ok(())
+        );
     }
 }

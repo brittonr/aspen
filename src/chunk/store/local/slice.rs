@@ -1,11 +1,16 @@
 //! Byte-range reads that verify only the chunks a range touches.
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChunkByteRange {
+    pub offset_bytes: u64,
+    pub length_bytes: u64,
+}
+
 struct SpanInput<'a> {
     root: &'a crate::blocks::CapabilityChunkRoot,
     manifest: &'a crate::blocks::ChunkManifest,
     refs: &'a [String],
-    offset_bytes: u64,
-    length_bytes: u64,
+    range: ChunkByteRange,
 }
 
 struct SpanWindow {
@@ -22,11 +27,7 @@ struct SpanData {
     refs: Vec<String>,
 }
 
-fn span_window(
-    manifest: &crate::blocks::ChunkManifest,
-    offset_bytes: u64,
-    length_bytes: u64,
-) -> crate::failures::Result<SpanWindow> {
+fn span_window(manifest: &crate::blocks::ChunkManifest, range: ChunkByteRange) -> crate::failures::Result<SpanWindow> {
     let chunk_size_bytes = usize::try_from(manifest.chunk_size_bytes).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!(
             "manifest chunk size is unsupported on this platform: {error}"
@@ -35,19 +36,22 @@ fn span_window(
     if chunk_size_bytes == 0 {
         return Err(crate::failures::Failure::invalid_harness("manifest chunk size must be greater than zero"));
     }
-    let offset_idx_bytes = usize::try_from(offset_bytes).map_err(|error| {
+    let offset_idx_bytes = usize::try_from(range.offset_bytes).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("range offset is unsupported on this platform: {error}"))
     })?;
-    let length_idx_bytes = usize::try_from(length_bytes).map_err(|error| {
+    let length_idx_bytes = usize::try_from(range.length_bytes).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("range length is unsupported on this platform: {error}"))
     })?;
     crate::bounded::ensure_count_at_most(
-        length_idx_bytes,
-        crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+        crate::bounded::CountBound {
+            count: length_idx_bytes,
+            maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+        },
         "chunk store range bytes",
     )?;
-    let end = offset_bytes
-        .checked_add(length_bytes)
+    let end = range
+        .offset_bytes
+        .checked_add(range.length_bytes)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("range offset and length overflow"))?;
     let end_usize = usize::try_from(end).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("range end is unsupported on this platform: {error}"))
@@ -83,8 +87,8 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
     let mut bytes = Vec::new();
     let mut refs = Vec::new();
     let mut expected_len = 0usize;
-    if input.length_bytes > 0 {
-        let window = span_window(input.manifest, input.offset_bytes, input.length_bytes)?;
+    if input.range.length_bytes > 0 {
+        let window = span_window(input.manifest, input.range)?;
         expected_len = window.expected_len;
         for index in window.first..window.last_exclusive {
             let chunk = input.manifest.chunks.get(index).ok_or_else(|| {
@@ -116,7 +120,7 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
     }
     if bytes.len() != expected_len {
         let message =
-            format!("range reconstruction length mismatch: got {}, expected {}", bytes.len(), input.length_bytes);
+            format!("range reconstruction length mismatch: got {}, expected {}", bytes.len(), input.range.length_bytes);
         let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
             "range-read",
             Some(&input.manifest.manifest_ref),
@@ -136,27 +140,28 @@ fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
 pub fn range_read(
     root: &std::path::Path,
     manifest_ref: &str,
-    offset_bytes: u64,
-    length_bytes: u64,
+    range: ChunkByteRange,
 ) -> crate::failures::Result<crate::blocks::ChunkRangeRead> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
-    range_read_with_root(&root, manifest_ref, offset_bytes, length_bytes)
+    range_read_with_root(&root, manifest_ref, range)
 }
 
 pub fn range_read_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
-    offset_bytes: u64,
-    length_bytes: u64,
+    range: ChunkByteRange,
 ) -> crate::failures::Result<crate::blocks::ChunkRangeRead> {
-    let manifest = crate::blocks::tree::local::readout::read_admitted_manifest(root, "range-read", manifest_ref)?;
+    let manifest = crate::blocks::tree::local::readout::read_admitted_manifest(
+        root,
+        crate::blocks::tree::local::readout::AdmittedManifestRead {
+            operation: "range-read",
+            manifest_ref,
+        },
+    )?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
-    if offset_bytes > manifest.total_len || offset_bytes.saturating_add(length_bytes) > manifest.total_len {
-        let message = format!(
-            "range {offset_bytes}..{} outside object length {}",
-            offset_bytes.saturating_add(length_bytes),
-            manifest.total_len
-        );
+    let end = range.offset_bytes.saturating_add(range.length_bytes);
+    if range.offset_bytes > manifest.total_len || end > manifest.total_len {
+        let message = format!("range {}..{end} outside object length {}", range.offset_bytes, manifest.total_len);
         let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
             "range-read",
             Some(&manifest.manifest_ref),
@@ -172,8 +177,7 @@ pub fn range_read_with_root(
         root,
         manifest: &manifest,
         refs: &chunk_refs,
-        offset_bytes,
-        length_bytes,
+        range,
     })?;
     let receipt_value =
         crate::blocks::tree::wire::outcome::receipt_value(crate::blocks::tree::wire::outcome::ChunkReceiptValueInput {
@@ -188,15 +192,15 @@ pub fn range_read_with_root(
                 ("redb-index-availability", "pass"),
             ],
             details: vec![
-                crate::codec::record("offset", vec![crate::codec::u64_value(offset_bytes)]),
-                crate::codec::record("length", vec![crate::codec::u64_value(length_bytes)]),
+                crate::codec::record("offset", vec![crate::codec::u64_value(range.offset_bytes)]),
+                crate::codec::record("length", vec![crate::codec::u64_value(range.length_bytes)]),
             ],
         });
     crate::blocks::tree::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
     Ok(crate::blocks::ChunkRangeRead {
         manifest_ref: manifest.manifest_ref,
-        offset_bytes,
-        length_bytes,
+        offset_bytes: range.offset_bytes,
+        length_bytes: range.length_bytes,
         bytes: span.bytes,
         receipt_value,
     })

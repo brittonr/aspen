@@ -242,7 +242,16 @@ fn lifecycle_and_canonical_nonclaims_fail_closed() {
         inventory: Inventory {
             replicas: vec![source_replica(&manifest)],
         },
-        peers: vec![peer("peer-a", "zone-a"), peer("peer-b", "zone-b")],
+        peers: vec![
+            peer(PeerSpec {
+                id: "peer-a",
+                domain: "zone-a",
+            }),
+            peer(PeerSpec {
+                id: "peer-b",
+                domain: "zone-b",
+            }),
+        ],
         history: Vec::new(),
         observed_tick: 1,
     })

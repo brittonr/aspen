@@ -109,10 +109,12 @@ fn copy_incoming(input: IncomingInput<'_>) -> crate::failures::Result<Vec<String
         )?;
         crate::blocks::tree::registry::update::index_set_partial_fetch(
             input.dest_root,
-            &input.manifest.manifest_ref,
-            "in-progress",
-            input.missing_before,
-            &fetched_chunks,
+            crate::blocks::tree::registry::update::PartialFetchChange {
+                manifest_ref: &input.manifest.manifest_ref,
+                status: "in-progress",
+                missing_before: input.missing_before,
+                fetched: &fetched_chunks,
+            },
         )?;
     }
     Ok(fetched_chunks)
@@ -168,10 +170,12 @@ fn finish_incoming(input: FinishIncoming<'_>) -> crate::failures::Result<crate::
     )?;
     crate::blocks::tree::registry::update::index_set_partial_fetch(
         input.dest_root,
-        &input.manifest.manifest_ref,
-        "complete",
-        &input.missing_before,
-        &input.fetched_chunks,
+        crate::blocks::tree::registry::update::PartialFetchChange {
+            manifest_ref: &input.manifest.manifest_ref,
+            status: "complete",
+            missing_before: &input.missing_before,
+            fetched: &input.fetched_chunks,
+        },
     )?;
     Ok(crate::blocks::ChunkIrohFetch {
         ticket: input.ticket_text.to_string(),
@@ -183,29 +187,35 @@ fn finish_incoming(input: FinishIncoming<'_>) -> crate::failures::Result<crate::
     })
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct IrohFetchRequest<'a> {
+    pub ticket: &'a str,
+    pub expected_manifest_ref: Option<&'a str>,
+    pub peer: &'a str,
+}
+
 pub fn fetch_iroh_blobs(
     iroh_root: &std::path::Path,
     dest_root: &std::path::Path,
-    ticket: &str,
-    expected_manifest_ref: Option<&str>,
-    peer: &str,
+    request: IrohFetchRequest<'_>,
 ) -> crate::failures::Result<crate::blocks::ChunkIrohFetch> {
     let iroh_root = crate::blocks::open_capability_chunk_root(iroh_root)?;
     let dest_root = crate::blocks::open_capability_chunk_root(dest_root)?;
-    fetch_iroh_blobs_with_roots(&iroh_root, &dest_root, ticket, expected_manifest_ref, peer)
+    fetch_iroh_blobs_with_roots(&iroh_root, &dest_root, request)
 }
 
 pub fn fetch_iroh_blobs_with_roots(
     iroh_root: &crate::blocks::CapabilityChunkRoot,
     dest_root: &crate::blocks::CapabilityChunkRoot,
-    ticket: &str,
-    expected_manifest_ref: Option<&str>,
-    peer: &str,
+    request: IrohFetchRequest<'_>,
 ) -> crate::failures::Result<crate::blocks::ChunkIrohFetch> {
     crate::blocks::tree::layout::ensure_dirs(dest_root)?;
     crate::blocks::tree::layout::ensure_iroh_dirs(iroh_root)?;
-    let advertised_manifest_ref =
-        crate::blocks::tree::exchange::intake::claim_manifest(dest_root, ticket, expected_manifest_ref)?;
+    let advertised_manifest_ref = crate::blocks::tree::exchange::intake::claim_manifest(
+        dest_root,
+        request.ticket,
+        request.expected_manifest_ref,
+    )?;
     let parsed_ticket =
         crate::blocks::tree::exchange::intake::loaded_ticket(iroh_root, dest_root, &advertised_manifest_ref)?;
     let manifest = crate::blocks::tree::exchange::intake::received_manifest(iroh_root, dest_root, &parsed_ticket)?;
@@ -224,10 +234,12 @@ pub fn fetch_iroh_blobs_with_roots(
     )?;
     crate::blocks::tree::registry::update::index_set_partial_fetch(
         dest_root,
-        &manifest.manifest_ref,
-        "in-progress",
-        &scan.missing_before,
-        &[],
+        crate::blocks::tree::registry::update::PartialFetchChange {
+            manifest_ref: &manifest.manifest_ref,
+            status: "in-progress",
+            missing_before: &scan.missing_before,
+            fetched: &[],
+        },
     )?;
     crate::blocks::tree::registry::update::index_set_manifest_chunk_availability(
         dest_root,
@@ -249,8 +261,8 @@ pub fn fetch_iroh_blobs_with_roots(
 
     finish_incoming(FinishIncoming {
         dest_root,
-        ticket_text: ticket,
-        peer,
+        ticket_text: request.ticket,
+        peer: request.peer,
         manifest,
         parsed_ticket,
         missing_before: scan.missing_before,

@@ -45,22 +45,29 @@ pub struct SliceReplayMismatch {
     pub recomputed_fuel: u64,
 }
 
+/// Independent scheduling quantum and total fuel budget for one sliced callback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SliceBudget {
+    pub quantum_fuel: u64,
+    pub total_budget_fuel: u64,
+}
+
 // r[impl molten.wasm_component.yield_continuation]
 impl SliceLedger {
     /// The ledger for one sliced callback.
-    pub fn new(quantum_fuel: u64, total_budget_fuel: u64) -> Result<Self, SliceIssue> {
-        if quantum_fuel == 0 {
+    pub fn new(budget: SliceBudget) -> Result<Self, SliceIssue> {
+        if budget.quantum_fuel == 0 {
             return Err(SliceIssue::ZeroQuantum);
         }
-        if total_budget_fuel == 0 {
+        if budget.total_budget_fuel == 0 {
             return Err(SliceIssue::ZeroBudget);
         }
-        if total_budget_fuel < quantum_fuel {
+        if budget.total_budget_fuel < budget.quantum_fuel {
             return Err(SliceIssue::BudgetBelowQuantum);
         }
         Ok(Self {
-            quantum_fuel,
-            total_budget_fuel,
+            quantum_fuel: budget.quantum_fuel,
+            total_budget_fuel: budget.total_budget_fuel,
             boundaries: Vec::new(),
             consumed_fuel: 0,
             next_boundary_index: 0,

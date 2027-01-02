@@ -165,7 +165,7 @@ pub fn verify(bundle: &Digested, declaration: &Declaration, read: &mut Reader<'_
 /// The validated, digested and canonically ordered bundle. No artifact's bytes outlive its digest.
 fn digested(input: &Input, read: &mut Reader<'_>) -> Result<Digested, Issue> {
     validate_header(input)?;
-    bounded_count(input.entries.len(), MAX_ENTRIES, Issue::Entries)?;
+    bounded_count(input.entries.len(), 1..=MAX_ENTRIES, Issue::Entries)?;
     let mut entries = Vec::with_capacity(input.entries.len());
     for entry in &input.entries {
         entries.push(digest::entry(input, entry, read)?);
@@ -268,8 +268,8 @@ fn name_admitted(name: &str) -> bool {
     (1..=MAX_NAME_BYTES).contains(&name.len()) && is_charset
 }
 
-fn bounded_count(count: usize, max: usize, issue: Issue) -> Result<(), Issue> {
-    if (1..=max).contains(&count) { Ok(()) } else { Err(issue) }
+fn bounded_count(count: usize, bounds: core::ops::RangeInclusive<usize>, issue: Issue) -> Result<(), Issue> {
+    if bounds.contains(&count) { Ok(()) } else { Err(issue) }
 }
 
 /// Strictly increasing keys: an equal neighbour is a duplicate, a decreasing one is out of order.

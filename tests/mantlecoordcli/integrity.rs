@@ -1,4 +1,15 @@
-fn verify_stale_fence_rejection(state_str: &str, plan_1: &str, plan_2: &str) -> super::TestResult {
+struct PlanPair<'a> {
+    first: &'a str,
+    second: &'a str,
+}
+
+struct PlanDigest<'a>(&'a str);
+
+fn verify_stale_fence_rejection(state_str: &str, plans: PlanPair<'_>) -> super::TestResult {
+    let PlanPair {
+        first: plan_1,
+        second: plan_2,
+    } = plans;
     for (digest, now_ms) in [(plan_1, "1000"), (plan_2, "2000")] {
         let _ = super::run_molten_json(
             &[
@@ -52,7 +63,12 @@ fn verify_stale_fence_rejection(state_str: &str, plan_1: &str, plan_2: &str) -> 
     Ok(())
 }
 
-fn verify_mutated_lease_rejection(state_root: &std::path::Path, state_str: &str, plan_2: &str) -> super::TestResult {
+fn verify_mutated_lease_rejection(
+    state_root: &std::path::Path,
+    state_str: &str,
+    plan_2: PlanDigest<'_>,
+) -> super::TestResult {
+    let plan_2 = plan_2.0;
     let _ = super::run_molten_json(
         &[
             "mantle-coord",
@@ -151,7 +167,10 @@ fn cli_mantle_coord_fails_closed_on_stale_fence_mutated_payload_and_legacy_json(
     let plan_1 = super::hex_digest("plan-v2-1");
     let plan_2 = super::hex_digest("plan-v2-2");
 
-    verify_stale_fence_rejection(state_str, &plan_1, &plan_2)?;
-    verify_mutated_lease_rejection(&state_root, state_str, &plan_2)?;
+    verify_stale_fence_rejection(state_str, PlanPair {
+        first: &plan_1,
+        second: &plan_2,
+    })?;
+    verify_mutated_lease_rejection(&state_root, state_str, PlanDigest(&plan_2))?;
     verify_trailing_replay_rejection(&state_root, state_str)
 }

@@ -34,7 +34,19 @@ fn verify_lease_pin(state_root: &std::path::Path, state_str: &str) -> super::Tes
     Ok(())
 }
 
-fn verify_active_lease_denial(state_root: &std::path::Path, state_str: &str, plan_digest_1: &str) -> super::TestResult {
+struct PlanDigest<'a>(&'a str);
+
+struct ClaimPlans<'a> {
+    first: &'a str,
+    second: &'a str,
+}
+
+fn verify_active_lease_denial(
+    state_root: &std::path::Path,
+    state_str: &str,
+    plan_digest_1: PlanDigest<'_>,
+) -> super::TestResult {
+    let plan_digest_1 = plan_digest_1.0;
     let blocked_json = super::run_molten_denied_json(
         &[
             "mantle-coord",
@@ -67,7 +79,8 @@ fn verify_active_lease_denial(state_root: &std::path::Path, state_str: &str, pla
     Ok(())
 }
 
-fn verify_candidate_and_tcb_denials(state_str: &str, plan_digest_1: &str) -> super::TestResult {
+fn verify_candidate_and_tcb_denials(state_str: &str, plan_digest_1: PlanDigest<'_>) -> super::TestResult {
+    let plan_digest_1 = plan_digest_1.0;
     let cand_json = super::run_molten_denied_json(
         &[
             "mantle-coord",
@@ -118,7 +131,11 @@ fn verify_candidate_and_tcb_denials(state_str: &str, plan_digest_1: &str) -> sup
     Ok(())
 }
 
-fn verify_gc_claims(state_str: &str, plan_digest_1: &str, plan_digest_2: &str) -> super::TestResult {
+fn verify_gc_claims(state_str: &str, plans: ClaimPlans<'_>) -> super::TestResult {
+    let ClaimPlans {
+        first: plan_digest_1,
+        second: plan_digest_2,
+    } = plans;
     let allow_1_json = super::run_molten_json(
         &[
             "mantle-coord",
@@ -185,9 +202,12 @@ fn end_to_end_lease_pin_gc_plan_check_claim_and_replay_roundtrip() -> super::Tes
     let plan_digest_2 = super::hex_digest("mantle-gc-plan-2");
 
     verify_lease_pin(&state_root, state_str)?;
-    verify_active_lease_denial(&state_root, state_str, &plan_digest_1)?;
-    verify_candidate_and_tcb_denials(state_str, &plan_digest_1)?;
-    verify_gc_claims(state_str, &plan_digest_1, &plan_digest_2)?;
+    verify_active_lease_denial(&state_root, state_str, PlanDigest(&plan_digest_1))?;
+    verify_candidate_and_tcb_denials(state_str, PlanDigest(&plan_digest_1))?;
+    verify_gc_claims(state_str, ClaimPlans {
+        first: &plan_digest_1,
+        second: &plan_digest_2,
+    })?;
     super::replay::verify_recording(state_str)?;
     super::replay::verify_filters(state_str)
 }

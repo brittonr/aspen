@@ -32,16 +32,24 @@ impl crate::fabric_time::TimerClockAdapter for FailingClockAdapter {
     }
 }
 
-/// Commits `count` unrelated registry updates, the hostile stream a non-holder can produce.
-pub(in super::super) fn commit_unrelated(runtime: &mut CoordinationRuntime, first_sequence: u64, count: u64) {
+/// Commits `sequences.len()` unrelated registry updates, the hostile stream a non-holder can
+/// produce.
+pub(in super::super) fn commit_unrelated(runtime: &mut CoordinationRuntime, sequences: std::ops::Range<u64>) {
     let endpoint = record("endpoint", vec![
         string(fixture_ref("clock-endpoint")),
         string(fixture_ref("clock-evidence")),
     ]);
-    for sequence in first_sequence..first_sequence + count {
+    for sequence in sequences {
         apply_generated_request(
             runtime,
-            &request(SERVICE_REGISTRY, OP_REGISTER, "svc:clock", "hostile", sequence, Some(endpoint.clone())),
+            &request(
+                Service(SERVICE_REGISTRY),
+                Op(OP_REGISTER),
+                "svc:clock",
+                Session("hostile"),
+                sequence,
+                Some(endpoint.clone()),
+            ),
             COORDINATION_DECISION_PASS,
         );
     }
@@ -59,12 +67,16 @@ pub(in super::super) fn commit_intent(result: &ControlApplyResult) -> &PackedVal
         .expect("commit intent evidence")
 }
 
-pub(in super::super) fn registry_target_ref(runtime: &CoordinationRuntime, service: &str, key: &str) -> Option<String> {
+pub(in super::super) fn registry_target_ref(
+    runtime: &CoordinationRuntime,
+    service: Service,
+    key: &str,
+) -> Option<String> {
     let (auth, resources, _policies) = refs();
     crate::quorum::read_control_registry(&crate::quorum::ControlRegistryReadInput {
         runtime: &runtime.raft,
         read_consistency_mode: READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
-        namespace: control_namespace(service),
+        namespace: control_namespace(service.0),
         name: key.to_string(),
         authority_refs: auth,
         resource_refs: resources,
@@ -80,21 +92,25 @@ pub(super) fn assert_crashed_leader_expires_on_clock_and_admits_third(
 ) {
     apply_generated_denial(
         runtime,
-        &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 8, Some(presented_time(30))),
+        &request(Service(SERVICE_ELECTION), Op(OP_EXPIRE), key, Session("leader-c"), 8, Some(presented_time(30))),
         "takes no payload",
     );
-    commit_unrelated(runtime, 1_000, 100);
+    commit_unrelated(runtime, 1_000..1_100);
     set_clock(runtime, 29);
-    apply_generated_denial(runtime, &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 9, None), "is unexpired");
+    apply_generated_denial(
+        runtime,
+        &request(Service(SERVICE_ELECTION), Op(OP_EXPIRE), key, Session("leader-c"), 9, None),
+        "is unexpired",
+    );
     set_clock(runtime, 30);
     apply_generated_request(
         runtime,
-        &request(SERVICE_ELECTION, OP_EXPIRE, key, "leader-c", 10, None),
+        &request(Service(SERVICE_ELECTION), Op(OP_EXPIRE), key, Session("leader-c"), 10, None),
         COORDINATION_DECISION_PASS,
     );
     let third = apply_generated_request(
         runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, key, "leader-c", 11, Some(lease(10))),
+        &request(Service(SERVICE_ELECTION), Op(OP_ELECT), key, Session("leader-c"), 11, Some(lease(10))),
         COORDINATION_DECISION_PASS,
     );
     assert!(third.token.expect("third token").token > successor_token);

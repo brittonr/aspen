@@ -179,7 +179,7 @@ pub(super) fn start_nodes(
         let index = u64::try_from(position).map_err(|_| "cohort position exceeds the admitted bound")?;
         let issuer = crate::authority::Issuer::new(super::operations::seed(index)?)?;
         eprintln!("driver: setup node {index}");
-        super::setup::prepare(&cohort.signed_main, node, &issuer, index, 1)?;
+        super::setup::prepare(&cohort.signed_main, node, &issuer, super::setup::NodePosition { index, tick: 1 })?;
         eprintln!("driver: setup node {index} complete");
         if unconfigured == Some(position) {
             node.root.remove_regular_file(&molten::node_state::RelativePath::parse(crate::producer::EFFECTS)?)?;

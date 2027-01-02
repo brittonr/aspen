@@ -36,10 +36,10 @@ pub struct NodeRunShutdownObservationValueInput<'a> {
 
 // r[impl molten.audit_f14.current_binding]
 pub fn node_run_binding_value(input: &NodeRunBindingValueInput<'_>) -> Result<IoValue> {
-    validate_ref(input.state_root_ref, "node run state root ref")?;
-    validate_ref(input.startup_receipt_ref, "node run startup receipt ref")?;
+    validate_ref(input.state_root_ref, crate::codec::FieldLabel("node run state root ref"))?;
+    validate_ref(input.startup_receipt_ref, crate::codec::FieldLabel("node run startup receipt ref"))?;
     if let Some(previous_run_ref) = input.previous_run_ref {
-        validate_ref(previous_run_ref, "node run previous run ref")?;
+        validate_ref(previous_run_ref, crate::codec::FieldLabel("node run previous run ref"))?;
     }
     Ok(record("node-control-run-v1", vec![
         string(crate::codec::NODE_CONTROL_RUN_SCHEMA),
@@ -69,10 +69,10 @@ pub fn parse_node_run_binding(value: &IoValue) -> Result<NodeRunBinding> {
 
 // r[impl molten.audit_f14.current_binding]
 pub fn node_run_shutdown_observation_value(input: &NodeRunShutdownObservationValueInput<'_>) -> Result<IoValue> {
-    validate_ref(input.run_ref, "node run shutdown run ref")?;
-    validate_ref(input.startup_receipt_ref, "node run shutdown startup receipt ref")?;
-    validate_ref(input.shutdown_receipt_ref, "node run shutdown shutdown receipt ref")?;
-    validate_ref(input.control_receipt_ref, "node run shutdown control receipt ref")?;
+    validate_ref(input.run_ref, crate::codec::FieldLabel("node run shutdown run ref"))?;
+    validate_ref(input.startup_receipt_ref, crate::codec::FieldLabel("node run shutdown startup receipt ref"))?;
+    validate_ref(input.shutdown_receipt_ref, crate::codec::FieldLabel("node run shutdown shutdown receipt ref"))?;
+    validate_ref(input.control_receipt_ref, crate::codec::FieldLabel("node run shutdown control receipt ref"))?;
     Ok(record("node-control-run-shutdown-v1", vec![
         string(crate::codec::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA),
         record("run", vec![string(input.run_ref)]),

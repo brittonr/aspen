@@ -16,9 +16,18 @@ pub(super) fn identity(command: super::Command) -> molten::failures::Result<()> 
         schema_ref,
         shape,
         brand_ref,
-        metadata_refs: vec![super::io::local_ref("metadata", "identity")?],
-        policy_refs: vec![super::io::local_ref("policy", "identity")?],
-        evidence_refs: vec![super::io::local_ref("evidence", "identity")?],
+        metadata_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "metadata",
+            label: "identity",
+        })?],
+        policy_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "policy",
+            label: "identity",
+        })?],
+        evidence_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "evidence",
+            label: "identity",
+        })?],
     })?;
     let identity = molten::descriptor::parse_identity(&value)?;
     let receipt = molten::descriptor::admission_receipt_value(
@@ -60,8 +69,14 @@ pub(super) fn alias(command: super::Command) -> molten::failures::Result<()> {
         from_schema_ref: from_ref,
         to_schema_ref: to_ref,
         scope,
-        policy_refs: vec![super::io::local_ref("policy", "alias")?],
-        evidence_refs: vec![super::io::local_ref("evidence", "alias")?],
+        policy_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "policy",
+            label: "alias",
+        })?],
+        evidence_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "evidence",
+            label: "alias",
+        })?],
     })?;
     let alias = molten::descriptor::parse_alias(&value)?;
     let expected = local_unique_schema_identity(&alias.to_schema_ref)?;
@@ -114,8 +129,14 @@ pub(super) fn compat(command: super::Command) -> molten::failures::Result<()> {
         actual,
         alias,
         migration_ref,
-        policy_refs: vec![super::io::local_ref("policy", "compat")?],
-        evidence_refs: vec![super::io::local_ref("evidence", "compat")?],
+        policy_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "policy",
+            label: "compat",
+        })?],
+        evidence_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "evidence",
+            label: "compat",
+        })?],
         deny_by_policy: false,
     })?;
     let parsed = molten::descriptor::parse_admission(&compatibility)?;
@@ -147,9 +168,18 @@ fn local_unique_schema_identity(schema_ref: &str) -> molten::failures::Result<mo
         schema_ref: schema_ref.to_string(),
         shape,
         brand_ref: None,
-        metadata_refs: vec![super::io::local_ref("metadata", schema_ref)?],
-        policy_refs: vec![super::io::local_ref("policy", schema_ref)?],
-        evidence_refs: vec![super::io::local_ref("evidence", schema_ref)?],
+        metadata_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "metadata",
+            label: schema_ref,
+        })?],
+        policy_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "policy",
+            label: schema_ref,
+        })?],
+        evidence_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "evidence",
+            label: schema_ref,
+        })?],
     })?;
     molten::descriptor::parse_identity(&value)
 }

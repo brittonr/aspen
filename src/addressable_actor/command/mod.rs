@@ -74,8 +74,13 @@ pub fn run(command: Subcommand) -> crate::failures::Result<()> {
     let bytes = root.read(&crate::node_state::RelativePath::parse("admission.preserves")?, 16_777_216)?;
     let bundle_ref = crate::codec::content_ref_from_bytes(&bytes);
     if args.preview {
-        let request =
-            crate::node_service_host::command::load_request(&bundle_ref, gate.validation_ref(), args.logical_tick)?;
+        let request = crate::node_service_host::command::load_request(
+            crate::node_service_host::command::LoadRequestInput {
+                bundle_ref: &bundle_ref,
+                source_validation_ref: gate.validation_ref(),
+            },
+            args.logical_tick,
+        )?;
         println!("SIGN {}", crate::codec::to_text(&crate::node_service_host::command::request_value(&request))?);
         return Ok(());
     }

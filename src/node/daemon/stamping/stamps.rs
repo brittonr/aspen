@@ -97,19 +97,43 @@ fn live_workflow_check_sequence(input: &LiveWorkflowReceiptValueInput<'_>) -> pr
         ),
         receipt_check_value("send-ticket-bound", pass_if(input.send.receiver_ticket_ref == input.ticket.ticket_ref)),
         receipt_check_value("receive-before-service", fail_if(input.receive_receipt_refs.is_empty())),
-        receipt_check_value("transport-is-not-authority", "pass"),
-        receipt_check_value("durable-inbox-boundary", "pass"),
+        receipt_check_value("transport-is-not-authority", CheckOutcome::Pass),
+        receipt_check_value("durable-inbox-boundary", CheckOutcome::Pass),
     ])
 }
 
-pub(in super::super) fn pass_if(condition: bool) -> &'static str {
-    if condition { "pass" } else { "fail" }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub(in super::super) enum CheckOutcome {
+    Pass,
+    Fail,
 }
 
-pub(in super::super) fn fail_if(condition: bool) -> &'static str {
-    if condition { "fail" } else { "pass" }
+impl CheckOutcome {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Fail => "fail",
+        }
+    }
 }
 
-pub(in super::super) fn receipt_check_value(name: &str, status: &str) -> preserves::IOValue {
-    crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string(status)])
+pub(in super::super) fn pass_if(condition: bool) -> CheckOutcome {
+    if condition {
+        CheckOutcome::Pass
+    } else {
+        CheckOutcome::Fail
+    }
+}
+
+pub(in super::super) fn fail_if(condition: bool) -> CheckOutcome {
+    if condition {
+        CheckOutcome::Fail
+    } else {
+        CheckOutcome::Pass
+    }
+}
+
+pub(in super::super) fn receipt_check_value(name: &str, status: CheckOutcome) -> preserves::IOValue {
+    crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string(status.as_str())])
 }

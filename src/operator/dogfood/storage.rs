@@ -6,19 +6,19 @@ pub(super) fn release_bundle_mismatch_diagnostics(
 ) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     for diagnostic in [
-        mismatch_diagnostic("output-path-ref", &bundle.output_path_ref, &observed.output_path_ref),
-        mismatch_diagnostic("report-ref", &bundle.report_ref, &observed.report_ref),
-        mismatch_diagnostic("release-gate-ref", &bundle.release_gate_ref, &observed.release_gate_ref),
-        mismatch_diagnostic("replay-verify-ref", &bundle.replay_verify_ref, &observed.replay_verify_ref),
-        mismatch_diagnostic("replay-index-ref", &bundle.replay_index_ref, &observed.replay_index_ref),
-        mismatch_diagnostic("nix-evidence-ref", &bundle.nix_evidence_ref, &observed.nix_evidence_ref),
-        mismatch_diagnostic("nix-verify-ref", &bundle.nix_verify_ref, &observed.nix_verify_ref),
-        mismatch_diagnostic("summary-ref", &bundle.summary_ref, &observed.summary_ref),
-        mismatch_diagnostic("nextest-marker-ref", &bundle.nextest_marker_ref, &observed.nextest_marker_ref),
-        mismatch_diagnostic("nextest-check-path", &bundle.nextest_check_path, &observed.nextest_check_path),
+        ("output-path-ref", &bundle.output_path_ref, &observed.output_path_ref),
+        ("report-ref", &bundle.report_ref, &observed.report_ref),
+        ("release-gate-ref", &bundle.release_gate_ref, &observed.release_gate_ref),
+        ("replay-verify-ref", &bundle.replay_verify_ref, &observed.replay_verify_ref),
+        ("replay-index-ref", &bundle.replay_index_ref, &observed.replay_index_ref),
+        ("nix-evidence-ref", &bundle.nix_evidence_ref, &observed.nix_evidence_ref),
+        ("nix-verify-ref", &bundle.nix_verify_ref, &observed.nix_verify_ref),
+        ("summary-ref", &bundle.summary_ref, &observed.summary_ref),
+        ("nextest-marker-ref", &bundle.nextest_marker_ref, &observed.nextest_marker_ref),
+        ("nextest-check-path", &bundle.nextest_check_path, &observed.nextest_check_path),
     ]
     .into_iter()
-    .flatten()
+    .filter_map(|(label, expected, actual)| mismatch_diagnostic(label, ValueComparison { expected, actual }))
     {
         diagnostics.push_limited_value(
             diagnostic,
@@ -154,7 +154,7 @@ pub(super) fn verify_release_bundle_signed_member(
 }
 
 pub fn release_export_file_ref(name: &str, bytes: &[u8]) -> String {
-    raw_bytes_ref("molten.operator.release-export.file.v1", name, bytes)
+    raw_bytes_ref(HashDomain("molten.operator.release-export.file.v1"), name, bytes)
 }
 
 pub fn release_export_member_names() -> &'static [&'static str] {
@@ -240,18 +240,27 @@ pub(super) fn release_materialization_policy() -> Result<crate::materialization:
     )
 }
 
-pub(super) fn raw_text_ref(domain: &str, text: &str) -> String {
-    let mut bytes = Vec::with_capacity(domain.len().saturating_add(text.len()).saturating_add(1));
-    bytes.extend_from_slice(domain.as_bytes());
+#[derive(Clone, Copy)]
+pub(super) struct HashDomain<'a>(pub(super) &'a str);
+
+#[derive(Clone, Copy)]
+pub(super) struct ValueComparison<'a> {
+    pub(super) expected: &'a str,
+    pub(super) actual: &'a str,
+}
+
+pub(super) fn raw_text_ref(domain: HashDomain<'_>, text: &str) -> String {
+    let mut bytes = Vec::with_capacity(domain.0.len().saturating_add(text.len()).saturating_add(1));
+    bytes.extend_from_slice(domain.0.as_bytes());
     bytes.push(0);
     bytes.extend_from_slice(text.as_bytes());
     crate::codec::content_ref_from_bytes(&bytes)
 }
 
-pub(super) fn raw_bytes_ref(domain: &str, name: &str, payload: &[u8]) -> String {
+pub(super) fn raw_bytes_ref(domain: HashDomain<'_>, name: &str, payload: &[u8]) -> String {
     let mut bytes =
-        Vec::with_capacity(domain.len().saturating_add(name.len()).saturating_add(payload.len()).saturating_add(2));
-    bytes.extend_from_slice(domain.as_bytes());
+        Vec::with_capacity(domain.0.len().saturating_add(name.len()).saturating_add(payload.len()).saturating_add(2));
+    bytes.extend_from_slice(domain.0.as_bytes());
     bytes.push(0);
     bytes.extend_from_slice(name.as_bytes());
     bytes.push(0);
@@ -259,10 +268,10 @@ pub(super) fn raw_bytes_ref(domain: &str, name: &str, payload: &[u8]) -> String 
     crate::codec::content_ref_from_bytes(&bytes)
 }
 
-pub(super) fn mismatch_diagnostic(label: &str, expected: &str, actual: &str) -> Option<String> {
-    if expected == actual {
+pub(super) fn mismatch_diagnostic(label: &str, comparison: ValueComparison<'_>) -> Option<String> {
+    if comparison.expected == comparison.actual {
         None
     } else {
-        Some(format!("{label} mismatch: evidence={expected} observed={actual}"))
+        Some(format!("{label} mismatch: evidence={} observed={}", comparison.expected, comparison.actual))
     }
 }

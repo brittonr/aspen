@@ -38,18 +38,26 @@ fn build_source_gate_trust_schemas()
     });
     schemas.insert(
         String::from("mantle_trust"),
-        super::json_env_schema(molten::daemon_core::MANTLE_TRUST_SCHEMA, &mantle_trust, "pinned-tcb-trust-root")?,
+        super::json_env_schema(
+            molten::daemon_core::MANTLE_TRUST_SCHEMA,
+            &mantle_trust,
+            super::Boundary("pinned-tcb-trust-root"),
+        )?,
     );
     schemas.insert(
         String::from("fleet_tcb_pins"),
-        super::json_env_schema(molten::daemon_core::FLEET_TCB_PINS_SCHEMA, &fleet_pins, "pinned-tcb-manifest")?,
+        super::json_env_schema(
+            molten::daemon_core::FLEET_TCB_PINS_SCHEMA,
+            &fleet_pins,
+            super::Boundary("pinned-tcb-manifest"),
+        )?,
     );
     schemas.insert(
         String::from("trusted_source_gate_pubkeys"),
         super::json_env_schema(
             molten::daemon_core::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA,
             &pubkeys,
-            "pinned-tcb-trust-root",
+            super::Boundary("pinned-tcb-trust-root"),
         )?,
     );
     Ok(schemas)

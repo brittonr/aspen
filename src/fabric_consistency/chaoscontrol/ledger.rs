@@ -127,7 +127,7 @@ impl ChaosControlObservation {
                 ChaosControlSafetyViolationClass::ReplicaHistoryConflict,
                 &observation.replica_ref,
                 observation.command_index,
-                "replica changed an observed chain digest or state ref",
+                ViolationDetail("replica changed an observed chain digest or state ref"),
             );
             return Ok(ChaosControlIngestStatus::ViolationRecorded);
         }
@@ -149,7 +149,7 @@ impl ChaosControlObservation {
                 ChaosControlSafetyViolationClass::ChainLinkConflict,
                 &observation.replica_ref,
                 observation.command_index,
-                "observation does not link to its observed neighbor digests",
+                ViolationDetail("observation does not link to its observed neighbor digests"),
             );
             return Ok(ChaosControlIngestStatus::ViolationRecorded);
         }
@@ -200,13 +200,15 @@ impl ChaosControlObservation {
         class: ChaosControlSafetyViolationClass,
         replica_ref: &str,
         command_index: u64,
-        detail: &str,
+        detail: ViolationDetail<'_>,
     ) {
         self.violations.push(ChaosControlSafetyViolation {
             class,
             replica_ref: replica_ref.to_string(),
             command_index,
-            detail: detail.to_string(),
+            detail: detail.0.to_string(),
         });
     }
 }
+
+struct ViolationDetail<'a>(&'a str);

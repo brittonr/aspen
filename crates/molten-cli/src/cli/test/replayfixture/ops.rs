@@ -1,15 +1,35 @@
+struct TamperInput<'a> {
+    fixture: std::path::PathBuf,
+    kind: &'a str,
+    out: std::path::PathBuf,
+}
+
+struct CompareInput {
+    expected: std::path::PathBuf,
+    actual: std::path::PathBuf,
+    receipt_out: Option<std::path::PathBuf>,
+}
+
 pub(super) fn run(command: super::command::Top) -> molten::failures::Result<()> {
     match command {
         super::command::Top::Record { out } => record(out),
         super::command::Top::Verify { fixture, receipt_out } => verify(fixture, receipt_out),
-        super::command::Top::Tamper { fixture, kind, out } => tamper(fixture, &kind, out),
+        super::command::Top::Tamper { fixture, kind, out } => tamper(TamperInput {
+            fixture,
+            kind: &kind,
+            out,
+        }),
         super::command::Top::Rollup { receipts, out } => rollup(receipts, out),
         super::command::Top::Index { receipts, rollups, out } => index(receipts, rollups, out),
         super::command::Top::Compare {
             expected,
             actual,
             receipt_out,
-        } => compare(expected, actual, receipt_out),
+        } => compare(CompareInput {
+            expected,
+            actual,
+            receipt_out,
+        }),
         super::command::Top::Explain { receipt, out } => explain(receipt, out),
         super::command::Top::Show { report } => show(report),
     }
@@ -44,7 +64,8 @@ fn verify(fixture: std::path::PathBuf, receipt_out: Option<std::path::PathBuf>) 
     Ok(())
 }
 
-fn tamper(fixture: std::path::PathBuf, kind: &str, out: std::path::PathBuf) -> molten::failures::Result<()> {
+fn tamper(input: TamperInput<'_>) -> molten::failures::Result<()> {
+    let TamperInput { fixture, kind, out } = input;
     super::io::read_preserves_file(&fixture)?;
     let variant = replay_fixture_variant_from_kind(kind)?;
     let tampered = molten::playback::tampered_fixture_record_value(variant)?;
@@ -118,11 +139,12 @@ fn index(
     Ok(())
 }
 
-fn compare(
-    expected: std::path::PathBuf,
-    actual: std::path::PathBuf,
-    receipt_out: Option<std::path::PathBuf>,
-) -> molten::failures::Result<()> {
+fn compare(input: CompareInput) -> molten::failures::Result<()> {
+    let CompareInput {
+        expected,
+        actual,
+        receipt_out,
+    } = input;
     let expected_value = super::io::read_preserves_file(&expected)?;
     let actual_value = super::io::read_preserves_file(&actual)?;
     let receipt = molten::playback::compare_replay_fixture_values(expected_value, actual_value)?;

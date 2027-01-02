@@ -13,17 +13,21 @@ type Put = super::super::codec::script::Put;
 type States = std::collections::BTreeMap<&'static str, super::super::codec::state::NodeSnapshot>;
 
 fn workload() -> [Put; 3] {
-    [Put::new("equivalence-a", "k1"), Put::new("equivalence-b", "k2"), Put::new("equivalence-a2", "k1")]
+    [
+        Put::new("equivalence-a", PutKey("k1")),
+        Put::new("equivalence-b", PutKey("k2")),
+        Put::new("equivalence-a2", PutKey("k1")),
+    ]
 }
 
 /// Every running node's state once it reached the leader's commit index.
 fn synced(cluster: &super::super::cluster::Ensemble, leader: &'static str) -> States {
-    let leading = cluster.wait(leader, "the leader's state", |_| true);
+    let leading = cluster.wait(leader, WaitGoal("the leader's state"), |_| true);
     cluster
         .live()
         .into_iter()
         .map(|node_id| {
-            let state = cluster.wait(node_id, "the leader's commit index", |state| {
+            let state = cluster.wait(node_id, WaitGoal("the leader's commit index"), |state| {
                 state.commit_index == leading.commit_index
             });
             (node_id, state)

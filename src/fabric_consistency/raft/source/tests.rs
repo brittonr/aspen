@@ -113,8 +113,14 @@ fn pinned_receipt_reverifies_and_is_the_only_admission_consumers_accept() {
     let substituted = crate::codec::content_ref_from_bytes(b"substituted-production-decision");
     assert!(!pinned.admits(admitted, &substituted).expect("rebound claim"));
     let upgraded = upgraded_startup_binding();
-    let rebound = pin_on(policy_files(&registration_for(&declaration_ref(), &upgraded)), &upgraded)
-        .expect("a policy re-authored for the upgraded runtime");
+    let rebound = pin_on(
+        policy_files(&registration_for(RegistrationRefs {
+            failure_model_ref: &declaration_ref(),
+            source_binding_ref: &upgraded,
+        })),
+        &upgraded,
+    )
+    .expect("a policy re-authored for the upgraded runtime");
     assert_ne!(rebound.decision().receipt_ref, receipt, "each runtime's admission is its own receipt");
     assert!(!rebound.admits(admitted, &receipt).expect("the older runtime's receipt"));
 
@@ -145,7 +151,10 @@ fn policy_export_lowers_only_the_named_environment_policy_with_its_binding() {
     unbound["environment_policies"][0].as_object_mut().expect("policy").remove("source_binding_ref");
     let error = super::production_policy_value(&unbound, ENVIRONMENT).expect_err("a policy without a binding");
     assert!(error.to_string().contains("source_binding_ref"), "{error}");
-    let malformed = registration_for(&declaration_ref(), "binding.json");
+    let malformed = registration_for(RegistrationRefs {
+        failure_model_ref: &declaration_ref(),
+        source_binding_ref: "binding.json",
+    });
     assert!(super::production_policy_value(&malformed, ENVIRONMENT).is_err());
     let mut windowed = registration;
     windowed["environment_policies"][0]["approval_window_seconds"] = serde_json::json!(2_592_000);

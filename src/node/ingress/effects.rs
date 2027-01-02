@@ -44,7 +44,7 @@ fn observe_queue(
     let path = super::super::store::paths::queue_receipt_path(&request.request_ref)?;
     let location_ref = super::super::store::storage::local_ref(
         "node-control-inbox-path",
-        &super::super::store::paths::control_inbox_path(&request.request_ref)?.display(),
+        crate::codec::FieldLabel(&super::super::store::paths::control_inbox_path(&request.request_ref)?.display()),
     )?;
     let prior = observations::read_optional(root, &path)?;
     if let Some(value) = &prior {

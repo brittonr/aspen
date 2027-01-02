@@ -1,8 +1,11 @@
 //! Live flow grant forgery and malformed input assertions.
 
 pub(in super::super) fn assert_flow_wrong_grant(case: &super::super::flows::seeding::FlowCase) {
-    let wrong_grant_ref = super::super::super::store::storage::local_ref("authority-grant", "wrong-live-bundle")
-        .expect("wrong grant ref");
+    let wrong_grant_ref = super::super::super::store::storage::local_ref(
+        "authority-grant",
+        crate::codec::FieldLabel("wrong-live-bundle"),
+    )
+    .expect("wrong grant ref");
     let wrong_bundle = crate::codec::record("node-control-live-workflow-bundle-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA),
         crate::codec::record("ticket", vec![case.exported.bundle.ticket_value.clone()]),
@@ -87,10 +90,10 @@ pub(in super::super) fn assert_flow_receipts_not_grants(
 }
 
 pub(in super::super) fn assert_flow_malformed(case: &super::super::flows::seeding::FlowCase) {
-    let root = super::super::flows::seeding::init_flow_root(
-        "node-control-live-workflow-bundle-malformed",
-        "node:live-bundle-malformed",
-    );
+    let root = super::super::flows::seeding::init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-malformed",
+        node_id: "node:live-bundle-malformed",
+    });
     let malformed = crate::codec::record("node-control-live-workflow-bundle-v1", vec![crate::codec::string(
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
     )]);

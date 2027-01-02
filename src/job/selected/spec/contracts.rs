@@ -79,7 +79,14 @@ fn effect_requirements_and_duplicate_publications_deny_before_stages() {
 
 #[test]
 fn conflicting_port_schema_metadata_denies() {
-    let node = stage_node_value("source", "source-u64", values(&[1])).expect("source");
+    let node = stage_node_value(
+        StageNodeIdentity {
+            id: "source",
+            operation: "source-u64",
+        },
+        values(&[1]),
+    )
+    .expect("source");
     let fields = simple_record(&node, "job-node-v1", 11).expect("node fields");
     let mut fields: Vec<_> = fields.fields_iter().map(crate::codec::value_to_iovalue).collect();
     fields[5] = crate::codec::record("outputs", vec![crate::codec::sequence(vec![

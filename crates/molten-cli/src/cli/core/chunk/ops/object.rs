@@ -75,7 +75,10 @@ pub(super) fn range(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("range");
     };
-    let read = molten::blocks::range_read(&store, &manifest_ref, offset_bytes, length_bytes)?;
+    let read = molten::blocks::range_read(&store, &manifest_ref, molten::blocks::ChunkByteRange {
+        offset_bytes,
+        length_bytes,
+    })?;
     crate::app::shared::io::write_bytes(&out, &read.bytes)?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
     println!(
@@ -120,7 +123,10 @@ pub(super) fn iroh_publish(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("iroh publish");
     };
-    let published = molten::blocks::publish_iroh_blobs(&store, &iroh_store, &manifest_ref, &node)?;
+    let published = molten::blocks::publish_iroh_blobs(&store, &iroh_store, molten::blocks::IrohPublishRequest {
+        manifest_ref: &manifest_ref,
+        node: &node,
+    })?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &published.receipt_value)?;
     println!(
         "chunk iroh-publish ok manifest={} chunks={} ticket={} iroh_store={}",
@@ -144,8 +150,11 @@ pub(super) fn iroh_fetch(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("iroh fetch");
     };
-    let fetched =
-        molten::blocks::fetch_iroh_blobs(&iroh_store, &store, &ticket, expected_manifest_ref.as_deref(), &peer)?;
+    let fetched = molten::blocks::fetch_iroh_blobs(&iroh_store, &store, molten::blocks::IrohFetchRequest {
+        ticket: &ticket,
+        expected_manifest_ref: expected_manifest_ref.as_deref(),
+        peer: &peer,
+    })?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &fetched.receipt_value)?;
     println!(
         "chunk iroh-fetch ok manifest={} missing_before={} fetched={} store={}",

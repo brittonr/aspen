@@ -189,12 +189,20 @@ pub(super) fn observe_vm_state_tree(root: &cap_std::fs::Dir, block: &mut [u8]) -
 /// `expected_bin_blake3` in constant time.
 // r[impl molten.trust.noble_admit_core_and_pinned_trust_root]
 // r[impl molten.preserves.kamacite_envelope_canonical_v2]
+pub(crate) struct ExpectedTrustTarget<'a> {
+    pub(crate) target_node: &'a str,
+    pub(crate) expected_bin_blake3: &'a str,
+}
+
 pub(crate) fn verify_observed_source_gate_trust_v2(
     root: &cap_std::fs::Dir,
-    target_node: &str,
-    expected_bin_blake3: &str,
+    expected: ExpectedTrustTarget<'_>,
     pinned_roots: &molten::delegation::noble_admit::PinnedTrustRootSet,
 ) -> Outcome<molten::delegation::noble_admit::AdmittedSourceGateTrust> {
+    let ExpectedTrustTarget {
+        target_node,
+        expected_bin_blake3,
+    } = expected;
     let expected_bin = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(expected_bin_blake3)
         .map_err(|error| {
             molten::failures::Failure::invalid_harness(format!("invalid observed binary hash: {error}"))
@@ -239,7 +247,14 @@ fn observation_source(
         block,
     )?;
     let bin_hex = digest.to_hex().to_string();
-    let _admitted = verify_observed_source_gate_trust_v2(root, target_node, &bin_hex, pinned_roots)?;
+    let _admitted = verify_observed_source_gate_trust_v2(
+        root,
+        ExpectedTrustTarget {
+            target_node,
+            expected_bin_blake3: &bin_hex,
+        },
+        pinned_roots,
+    )?;
     let binding = read_observed_member(package, "binding.json")?;
     let binding_ref = molten::codec::content_ref_from_bytes(&binding);
     let config = fs::read_observed_preserves(root, "config.preserves")?;

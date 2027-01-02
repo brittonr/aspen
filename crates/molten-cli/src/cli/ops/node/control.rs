@@ -63,7 +63,11 @@ pub(crate) fn deny(input: super::command::control::Deny) -> molten::failures::Re
     } = input;
     let request_value = crate::app::shared::io::read_preserves_file(&request)?;
     let request = molten::kernel::parse_control_request(&request_value)?;
-    let receipt = molten::kernel::control_deny_receipt_value(&request, &startup, &diagnostic)?;
+    let receipt = molten::kernel::control_deny_receipt_value(molten::kernel::ControlDenyInput {
+        request: &request,
+        startup_receipt_ref: &startup,
+        diagnostic: &diagnostic,
+    })?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "node control receipt", &receipt)?;
     println!("node control deny receipt={}", molten::codec::canonical_hash(&receipt)?);
     Ok(())

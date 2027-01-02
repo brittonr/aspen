@@ -34,21 +34,21 @@ fn copy_artifacts(source: &FilePath) -> CopyArtifacts {
         "schema",
         crate::codec::record("schema", vec![crate::codec::string("base")]),
         Vec::new(),
-        "install base",
+        crate::codec::FieldLabel("install base"),
     );
     let source_stage = install_case_artifact(
         source,
         "stage",
         builtin_stage_operation_value("source").expect("source stage op"),
         Vec::new(),
-        "install source stage",
+        crate::codec::FieldLabel("install source stage"),
     );
     let stage = install_case_artifact(
         source,
         "stage",
         builtin_stage_operation_value("identity").expect("stage op"),
         vec![base.artifact_ref.clone()],
-        "install stage",
+        crate::codec::FieldLabel("install stage"),
     );
     CopyArtifacts {
         base,
@@ -92,7 +92,11 @@ pub(crate) fn copy_case() -> CopyCase {
         evidence_refs: &[],
     })
     .expect("map node");
-    let edge = stream_edge_value("source", "map").expect("edge");
+    let edge = stream_edge_value(StreamEdge {
+        from_node: "source",
+        to_node: "map",
+    })
+    .expect("edge");
     let dag_value = test_dag_value(vec![source_node, map], vec![edge], &["map".to_string()]).expect("dag value");
     let installed_job = install_job_dag(&source, &dag_value).expect("install job");
     let request = job_sync_request_value(SyncRequestValueInput {

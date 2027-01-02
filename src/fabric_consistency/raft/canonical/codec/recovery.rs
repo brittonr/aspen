@@ -6,23 +6,20 @@ pub(crate) fn entry_identity_ref(entry: &ReplicatedEntry) -> crate::failures::Re
 
 /// Identifies the stable recovery corpus, independently of retry and rejoin state.
 pub(crate) fn recovery_corpus_ref(
-    term: u64,
-    commit_index: u64,
-    log: &[ReplicatedEntry],
-    snapshot: Option<&ReplicaSnapshot>,
+    corpus: &molten_raft_core::identity::RecoveryCorpus<'_>,
 ) -> crate::failures::Result<String> {
-    if log.len() > MAX_REPLICA_LOG_ENTRIES {
+    if corpus.log.len() > MAX_REPLICA_LOG_ENTRIES {
         return Err(crate::failures::Failure::invalid_harness("recovery observation log exceeds the bound"));
     }
-    let snapshot = snapshot.map_or_else(
+    let snapshot = corpus.snapshot.map_or_else(
         || crate::codec::record("none", Vec::new()),
         |snapshot| crate::codec::record("some", vec![crate::codec::string(&snapshot.snapshot_ref)]),
     );
     crate::codec::canonical_hash(&crate::codec::record("raft-recovery-observation-v1", vec![
-        crate::codec::u64_value(term),
-        crate::codec::u64_value(commit_index),
+        crate::codec::u64_value(corpus.term),
+        crate::codec::u64_value(corpus.commit_index),
         snapshot,
-        crate::codec::sequence(log.iter().map(entry_value).collect()),
+        crate::codec::sequence(corpus.log.iter().map(entry_value).collect()),
     ]))
 }
 

@@ -49,7 +49,14 @@ async fn concrete_port_assembly_denies_substitution_then_executes_bound_startup(
     let root = crate::test_support::process_workspace("assembled-live-raft-redb").expect("workspace");
     let durability = assembly_durability_port(&root, &refs);
     let (event_sender, event_receiver) = tokio::sync::mpsc::channel(ASSEMBLY_EVENT_CAPACITY);
-    let time = assembly_time_port(canonical_time, &group.service_id, &refs.entropy_profile_ref, event_sender);
+    let time = assembly_time_port(
+        canonical_time,
+        TimePortRefs {
+            service_id: &group.service_id,
+            entropy_binding_ref: &refs.entropy_profile_ref,
+        },
+        event_sender,
+    );
     let application = assembly_application_port(&group);
     let (control_sender, _control_receiver) = tokio::sync::mpsc::channel(ASSEMBLY_CONTROL_CAPACITY);
     let control = ChannelReplicaPort::new(
@@ -103,8 +110,11 @@ fn assembly_durability_port(root: &std::path::Path, refs: &AssemblyRefs) -> Redb
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("assembled Redb adapter");
-    RedbReplicaPort::new(redb, refs.durable_log_ref.clone(), refs.snapshot_store_ref.clone())
-        .expect("assembled durability port")
+    RedbReplicaPort::new(redb, ReplicaStorageRefs {
+        durable_log_ref: refs.durable_log_ref.clone(),
+        snapshot_store_ref: refs.snapshot_store_ref.clone(),
+    })
+    .expect("assembled durability port")
 }
 
 /// The protocol, durable log, snapshot store, timer, entropy, and supervision refs the assembled
@@ -165,19 +175,23 @@ impl AssemblyRefs {
     }
 }
 
+struct TimePortRefs<'a> {
+    service_id: &'a str,
+    entropy_binding_ref: &'a str,
+}
+
 fn assembly_time_port(
     profile: crate::fabric_time::AdmittedTimeProfile,
-    service_id: &str,
-    entropy_binding_ref: &str,
+    refs: TimePortRefs<'_>,
     event_sender: tokio::sync::mpsc::Sender<ReplicaEvent>,
 ) -> TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource> {
     TokioReplicaPort::new_operating_system(
         TokioReplicaConfig {
             profile,
             generation: ASSEMBLY_GENERATION,
-            service_id: service_id.to_string(),
+            service_id: refs.service_id.to_string(),
             capability_ref: super::tests::test_ref("assembled-time-capability"),
-            entropy_binding_ref: entropy_binding_ref.to_string(),
+            entropy_binding_ref: refs.entropy_binding_ref.to_string(),
             tick_duration: std::time::Duration::from_millis(ASSEMBLY_TICK_MILLISECONDS),
             heartbeat_ticks: ASSEMBLY_HEARTBEAT_TICKS,
             election_min_ticks: ASSEMBLY_ELECTION_MIN_TICKS,

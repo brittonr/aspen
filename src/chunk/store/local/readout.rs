@@ -17,19 +17,23 @@ pub fn read_manifest_with_root(
     crate::blocks::parse_manifest_value(&value, Some(manifest_ref))
 }
 
+pub(in crate::blocks) struct AdmittedManifestRead<'a> {
+    pub(in crate::blocks) operation: &'a str,
+    pub(in crate::blocks) manifest_ref: &'a str,
+}
+
 /// Reads `manifest_ref` for `operation`, recording a denial receipt when the manifest is missing or
 /// invalid.
 pub(in crate::blocks) fn read_admitted_manifest(
     root: &crate::blocks::CapabilityChunkRoot,
-    operation: &str,
-    manifest_ref: &str,
+    read: AdmittedManifestRead<'_>,
 ) -> crate::failures::Result<crate::blocks::ChunkManifest> {
-    match read_manifest_with_root(root, manifest_ref) {
+    match read_manifest_with_root(root, read.manifest_ref) {
         Ok(manifest) => Ok(manifest),
         Err(error) => {
             let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
-                operation,
-                Some(manifest_ref),
+                read.operation,
+                Some(read.manifest_ref),
                 &[],
                 error.to_string(),
                 vec![
@@ -55,7 +59,10 @@ pub fn verify_manifest_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
 ) -> crate::failures::Result<crate::blocks::ChunkVerify> {
-    let manifest = read_admitted_manifest(root, "chunk-verify", manifest_ref)?;
+    let manifest = read_admitted_manifest(root, AdmittedManifestRead {
+        operation: "chunk-verify",
+        manifest_ref,
+    })?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     crate::blocks::tree::registry::deny_unsupported_transform(root, "chunk-verify", &manifest, &chunk_refs)?;
     if let Err(error) = crate::blocks::tree::integrity::verify_manifest_chunks(root, &manifest) {
@@ -104,7 +111,10 @@ pub fn read_object_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
 ) -> crate::failures::Result<crate::blocks::ChunkRead> {
-    let manifest = read_admitted_manifest(root, "fetch", manifest_ref)?;
+    let manifest = read_admitted_manifest(root, AdmittedManifestRead {
+        operation: "fetch",
+        manifest_ref,
+    })?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     crate::blocks::tree::registry::deny_unsupported_transform(root, "fetch", &manifest, &chunk_refs)?;
     let bytes = match crate::blocks::tree::integrity::reconstruct_object(root, &manifest) {

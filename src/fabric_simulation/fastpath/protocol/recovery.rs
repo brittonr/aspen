@@ -62,7 +62,7 @@ fn agree_catchup(
     world.evidence.agreed.insert(view, ordered.clone());
     world.count("recovery-agreed");
     for operation in ordered {
-        world.propose(node, operation);
+        world.propose(node, super::super::model::cluster::OperationIndex(operation));
     }
     if world.has_defect(super::super::model::config::FastPathDefect::ResumeBeforeMarker) {
         if let Some(coordinator) = world.nodes[node].coordinator.as_mut() {
@@ -97,7 +97,7 @@ fn install_everywhere(
         view,
         recovered: recovered.to_vec(),
     });
-    world.install_view(node, node, view, recovered);
+    world.install_view(node, super::super::model::cluster::LeaderIndex(node), view, recovered);
 }
 
 /// Apply one committed entry at `node`: the application ledger, the acceptance log's in-flight
@@ -108,19 +108,25 @@ pub(in super::super) fn apply_committed(
     entry: &molten_raft_core::model::ReplicatedEntry,
 ) {
     match world.catalog.role(entry) {
-        super::super::model::membership::EntryRole::Command(operation) => apply_command(world, node, operation),
+        super::super::model::membership::EntryRole::Command(operation) => {
+            apply_command(world, node, super::super::model::cluster::OperationIndex(operation))
+        }
         super::super::model::membership::EntryRole::Marker { view } => commit_marker(world, node, view),
         super::super::model::membership::EntryRole::Other => {}
     }
 }
 
-fn apply_command(world: &mut super::super::model::cluster::FastPathWorld, node: usize, operation: usize) {
-    let identity = world.workload[operation].identity.clone();
+fn apply_command(
+    world: &mut super::super::model::cluster::FastPathWorld,
+    node: usize,
+    operation: super::super::model::cluster::OperationIndex,
+) {
+    let identity = world.workload[operation.0].identity.clone();
     let replica = &mut world.nodes[node];
     let applied = replica.application.converge(&identity);
     replica.log.observe_committed(&identity);
     if applied.is_ok_and(|outcome| outcome.is_applied) {
-        replica.applied.push(operation);
+        replica.applied.push(operation.0);
     }
     let gate = replica.coordinator.as_mut().map(|coordinator| coordinator.gate.observe_base_commit(&identity));
     if let Some(Err(issue)) = gate {

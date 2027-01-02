@@ -30,7 +30,10 @@ fn raft_effect(
 ) {
     match effect {
         molten_raft_core::model::ReplicaEffect::Send { envelope } => match world.node_index(&envelope.to) {
-            Some(to) => world.send(node, to, super::super::model::wire::Payload::Raft(Box::new(envelope))),
+            Some(to) => world.send(
+                super::super::model::cluster::FrameRoute { from: node, to },
+                super::super::model::wire::Payload::Raft(Box::new(envelope)),
+            ),
             None => world.count("raft-send-unknown-peer"),
         },
         molten_raft_core::model::ReplicaEffect::ApplyCommitted { entries } => {

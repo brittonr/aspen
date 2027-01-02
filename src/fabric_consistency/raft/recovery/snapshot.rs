@@ -93,13 +93,13 @@ pub(super) fn finish_recovered_state(
         state.voted_for = Some(state.node_id.clone());
     }
     state.election_timer_sequence = INITIAL_ELECTION_TIMER_SEQUENCE;
-    state.active_election_timer_ref = election_timer_ref(
-        &state.profile.group_binding_ref,
-        &state.node_id,
-        state.profile.service_generation,
-        state.current_term,
-        state.election_timer_sequence,
-    )?;
+    state.active_election_timer_ref = election_timer_ref(&molten_raft_core::identity::ElectionTimer {
+        group_binding_ref: &state.profile.group_binding_ref,
+        node_id: &state.node_id,
+        service_generation: state.profile.service_generation,
+        term: state.current_term,
+        sequence: state.election_timer_sequence,
+    })?;
     // A rebuild re-derives the floor and catches up from a leader, so it outranks local suspicion.
     if is_recovery_required && !matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
         state.rejoin = ReplicaRejoin::Recovering(RecoveryRound {

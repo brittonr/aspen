@@ -18,11 +18,11 @@ fn three_processes_fence_stale_term_stale_epoch_foreign_and_non_leader_fast_fram
         super::super::cluster::Ensemble::start("fastpath-live-fencing", THREE_STATIC_VOTERS, super::super::codec::script::Shell::Admitted);
     cluster.elect(a);
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);
-    let first = Put::new("fencing-first", "k1");
+    let first = Put::new("fencing-first", PutKey("k1"));
     assert!(cluster.put(a, &first).is_before_base_commit, "the first term commits fast");
     cluster.settle(a);
     let term = cluster.elect(b).term;
-    let before = cluster.wait(c, "the new view installed", |state| state.shell.view == term);
+    let before = cluster.wait(c, WaitGoal("the new view installed"), |state| state.shell.view == term);
     assert!(before.shell.accepted.is_empty(), "the new view starts with an empty acceptance order");
 
     cluster.apply(a, &super::super::codec::script::Command::Replay { to: c.to_owned() });
@@ -34,12 +34,14 @@ fn three_processes_fence_stale_term_stale_epoch_foreign_and_non_leader_fast_fram
         });
     }
     let refused = before.shell.counters.frames_rejected + u64::try_from(forgeries.len() + 1).expect("frame count");
-    let fenced = cluster.wait(c, "every fenced frame refused", |state| state.shell.counters.frames_rejected >= refused);
+    let fenced = cluster.wait(c, WaitGoal("every fenced frame refused"), |state| {
+        state.shell.counters.frames_rejected >= refused
+    });
     assert!(fenced.shell.accepted.is_empty(), "no fenced frame was accepted: {:?}", fenced.shell.accepted);
     assert_eq!(fenced.shell.view, term, "fenced frames left the view alone");
 
     cluster.set(b, super::super::codec::script::Switch::FastFirst, true);
-    let current = Put::new("fencing-current", "k2");
+    let current = Put::new("fencing-current", PutKey("k2"));
     assert!(cluster.put(b, &current).is_before_base_commit, "the current leader's Accept commits fast");
     let settled = cluster.settle(b);
     assert_eq!(settled[c].shell.accepted, vec![current.request_ref()], "C accepted only the current Accept");

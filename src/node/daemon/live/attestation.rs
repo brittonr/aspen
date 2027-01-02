@@ -182,7 +182,7 @@ fn service_run_receipt_ref(value: &preserves::IOValue) -> crate::failures::Resul
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA,
-        "node control service run receipt",
+        crate::codec::FieldLabel("node control service run receipt"),
     )?;
     crate::codec::canonical_hash(value)
 }
@@ -197,7 +197,7 @@ fn live_transport_receipt_ref(value: &preserves::IOValue) -> crate::failures::Re
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA,
-        "node control live transport receipt",
+        crate::codec::FieldLabel("node control live transport receipt"),
     )?;
     Ok((
         crate::codec::canonical_hash(value)?,
@@ -216,7 +216,7 @@ fn live_listener_receipt_refs(value: &preserves::IOValue) -> crate::failures::Re
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
-        "node control live listener receipt",
+        crate::codec::FieldLabel("node control live listener receipt"),
     )?;
     Ok((
         crate::codec::canonical_hash(value)?,

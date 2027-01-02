@@ -1,8 +1,11 @@
 fn emit_base_v2_receipt(
     state_root: &std::path::Path,
-    state_str: &str,
-    candidate_gen: &str,
+    ctx: super::CandidateContext<'_>,
 ) -> super::TestResult<(String, std::path::PathBuf, Vec<u8>)> {
+    let super::CandidateContext {
+        state_str,
+        candidate_gen,
+    } = ctx;
     let emit_json = super::run_molten_json(
         &[
             "rising-tide",
@@ -40,12 +43,20 @@ fn emit_base_v2_receipt(
     Ok((signer_pubkey, receipt_path, original_bytes))
 }
 
-fn verify_corrupt_and_legacy_envelopes(
-    state_root: &std::path::Path,
-    state_str: &str,
-    signer_pubkey: &str,
-    receipt_path: &std::path::Path,
-) -> super::TestResult {
+struct EnvelopeCheck<'a> {
+    state_root: &'a std::path::Path,
+    state_str: &'a str,
+    signer_pubkey: &'a str,
+    receipt_path: &'a std::path::Path,
+}
+
+fn verify_corrupt_and_legacy_envelopes(check: EnvelopeCheck<'_>) -> super::TestResult {
+    let EnvelopeCheck {
+        state_root,
+        state_str,
+        signer_pubkey,
+        receipt_path,
+    } = check;
     let original_bytes = std::fs::read(receipt_path)?;
     let mut bit_flipped = original_bytes.clone();
     let idx = bit_flipped.len() / 2;
@@ -84,7 +95,10 @@ fn cli_rising_tide_fails_closed_on_trailing_bytes_corrupt_v2_envelope_and_legacy
     let state_str = super::utf8_str(&state_root)?;
     let candidate_gen = super::gen_hex("gen-v2-fail-closed");
 
-    let (signer_pubkey, receipt_path, original_bytes) = emit_base_v2_receipt(&state_root, state_str, &candidate_gen)?;
+    let (signer_pubkey, receipt_path, original_bytes) = emit_base_v2_receipt(&state_root, super::CandidateContext {
+        state_str,
+        candidate_gen: &candidate_gen,
+    })?;
 
     let mut with_trailing = original_bytes.clone();
     with_trailing.push(0x00);
@@ -109,5 +123,10 @@ fn cli_rising_tide_fails_closed_on_trailing_bytes_corrupt_v2_envelope_and_legacy
     )?;
 
     std::fs::write(&receipt_path, &original_bytes)?;
-    verify_corrupt_and_legacy_envelopes(&state_root, state_str, &signer_pubkey, &receipt_path)
+    verify_corrupt_and_legacy_envelopes(EnvelopeCheck {
+        state_root: &state_root,
+        state_str,
+        signer_pubkey: &signer_pubkey,
+        receipt_path: &receipt_path,
+    })
 }

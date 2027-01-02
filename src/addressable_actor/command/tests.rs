@@ -7,10 +7,16 @@ fn reference(label: &str) -> String {
 #[test]
 fn signing_dialogue_requires_exact_current_request_and_one_bounded_frame() {
     let current = reference("current");
-    assert!(signing::exact_ready(&format!("READY {current}\n"), &current).is_ok());
-    assert!(signing::exact_ready(&format!("READY {}\n", reference("stale")), &current).is_err());
-    assert!(signing::exact_ready(&format!("READY {current}\nREADY {current}\n"), &current).is_err());
-    assert!(signing::exact_ready(&format!("READY {current}"), &current).is_err());
+    assert!(signing::exact_ready(&format!("READY {current}\n"), signing::ExpectedRequestRef(&current)).is_ok());
+    assert!(
+        signing::exact_ready(&format!("READY {}\n", reference("stale")), signing::ExpectedRequestRef(&current))
+            .is_err()
+    );
+    assert!(
+        signing::exact_ready(&format!("READY {current}\nREADY {current}\n"), signing::ExpectedRequestRef(&current))
+            .is_err()
+    );
+    assert!(signing::exact_ready(&format!("READY {current}"), signing::ExpectedRequestRef(&current)).is_err());
 }
 
 #[test]

@@ -7,16 +7,15 @@ where
 {
     pub(crate) fn actor_delivery_acknowledge<C: crate::fabric_time::TimerClockAdapter>(
         &mut self,
-        delivery_member: &str,
-        actor_member: &str,
+        members: DeliveryMembers<'_>,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DispatchCall,
         commit: &crate::addressable_actor::delivery::Commit,
     ) -> crate::failures::Result<crate::addressable_actor::delivery::Acknowledgement> {
         bridge.acknowledge(
             &mut self.authority,
-            self.runtime.service(delivery_member)?.host(),
-            self.runtime.service(actor_member)?.host(),
+            self.runtime.service(members.delivery_member)?.host(),
+            self.runtime.service(members.actor_member)?.host(),
             request,
             commit,
         )
@@ -24,43 +23,53 @@ where
 
     pub(crate) fn actor_delivery_native_commit_preview(
         &self,
-        member: &str,
-        ingress_request_ref: &str,
+        target: IngressRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
-        crate::codec::ContentRef::parse(ingress_request_ref)?;
-        let current = self.actor_current(member, logical_tick)?;
+        crate::codec::ContentRef::parse(target.ingress_request_ref)?;
+        let current = self.actor_current(target.member, logical_tick)?;
         let input_ref =
             crate::codec::canonical_hash(&crate::codec::record("host-native-actor-commit-input-v1", vec![
                 crate::system_extension::canonical_instance_record(&current)?.value,
-                crate::codec::string(ingress_request_ref),
+                crate::codec::string(target.ingress_request_ref),
             ]))?;
-        self.request("actor-native-commit", member, &input_ref, logical_tick)
+        self.request(
+            crate::node_service_hosting::OperationSpec {
+                operation: "actor-native-commit",
+                subject: target.member,
+                input_ref: &input_ref,
+            },
+            logical_tick,
+        )
     }
 
     pub(crate) fn actor_delivery_native_commit(
         &mut self,
-        member: &str,
-        ingress_request_ref: &str,
+        target: IngressRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::addressable_actor::delivery::Commit> {
-        self.actor_delivery_native_commit_optional(member, ingress_request_ref, logical_tick)?
-            .ok_or_else(|| {
-                crate::failures::Failure::invalid_harness("native actor ingress has no completed durable operation")
-            })
+        self.actor_delivery_native_commit_optional(target, logical_tick)?.ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("native actor ingress has no completed durable operation")
+        })
     }
 
     pub(crate) fn actor_delivery_native_commit_optional(
         &mut self,
-        member: &str,
-        ingress_request_ref: &str,
+        target: IngressRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<Option<crate::addressable_actor::delivery::Commit>> {
-        let request = self.actor_delivery_native_commit_preview(member, ingress_request_ref, logical_tick)?;
-        self.admit(&request.operation, member, &request.input_ref, logical_tick)?;
+        let request = self.actor_delivery_native_commit_preview(target, logical_tick)?;
+        self.admit(
+            crate::node_service_hosting::OperationSpec {
+                operation: &request.operation,
+                subject: target.member,
+                input_ref: &request.input_ref,
+            },
+            logical_tick,
+        )?;
         crate::addressable_actor::delivery::Commit::observe_optional(
-            self.runtime.service(member)?.host(),
-            ingress_request_ref,
+            self.runtime.service(target.member)?.host(),
+            target.ingress_request_ref,
         )
     }
 }

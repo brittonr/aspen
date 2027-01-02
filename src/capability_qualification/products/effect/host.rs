@@ -33,7 +33,14 @@ pub(super) fn deliver_work(
         super::INSTALL_TICK,
     )?;
     host.submit(super::SERVICE_ID, presentation(), payload(), super::SUBMIT_TICK)?;
-    let claim = host.readmit(super::SERVICE_ID, &work_ref(), super::CLAIM_TICK)?;
+    let work_ref = work_ref();
+    let claim = host.readmit(
+        crate::node_service_hosting::MemberWork {
+            member: super::SERVICE_ID,
+            work_ref: &work_ref,
+        },
+        super::CLAIM_TICK,
+    )?;
     Ok(host.deliver(&delivery_input(Some(claim.claim_ref))).map(|_| ()))
 }
 
@@ -233,7 +240,10 @@ impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
         Err(super::super::super::invalid("qualification effect did not reach its post-start boundary"))
     }
 
-    fn migration(&mut self, _member: &str, _migration_ref: &str) -> crate::failures::Result<preserves::IOValue> {
+    fn migration(
+        &mut self,
+        _query: crate::node_service_hosting::MigrationQuery<'_>,
+    ) -> crate::failures::Result<preserves::IOValue> {
         Err(super::super::super::invalid("qualification effect runtime has no migrations"))
     }
 }

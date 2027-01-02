@@ -46,11 +46,17 @@ fn hegel_chunk_store_determinism_range_resumable_and_no_dangling(tc: hegel::Test
     let offset_bytes = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(bytes.len()));
     let max_len = bytes.len().saturating_sub(offset_bytes);
     let length_bytes = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(max_len));
-    let range = crate::blocks::range_read(&root, &first.manifest_ref, offset_bytes as u64, length_bytes as u64)
-        .expect("range read");
+    let range = crate::blocks::range_read(&root, &first.manifest_ref, crate::blocks::ChunkByteRange {
+        offset_bytes: offset_bytes as u64,
+        length_bytes: length_bytes as u64,
+    })
+    .expect("range read");
     assert_eq!(range.bytes, bytes[offset_bytes..offset_bytes + length_bytes]);
-    let spanning = crate::blocks::range_read(&root, &first.manifest_ref, (chunk_size_bytes - 1) as u64, 2)
-        .expect("boundary range");
+    let spanning = crate::blocks::range_read(&root, &first.manifest_ref, crate::blocks::ChunkByteRange {
+        offset_bytes: (chunk_size_bytes - 1) as u64,
+        length_bytes: 2,
+    })
+    .expect("boundary range");
     assert_eq!(spanning.bytes, bytes[chunk_size_bytes - 1..chunk_size_bytes + 1]);
 
     let sync = crate::blocks::sync_missing_chunks(&root, &sync_dest, &first.manifest_ref).expect("sync missing");
@@ -88,7 +94,11 @@ fn chunks_deduplicate_across_objects_and_verify_ranges() {
     assert_eq!(crate::blocks::list_chunk_refs(&root).expect("list chunks").len(), 4);
     let read = crate::blocks::read_object(&root, &first.manifest_ref).expect("read object");
     assert_eq!(read.bytes, b"aaaabbbbcccc");
-    let range = crate::blocks::range_read(&root, &first.manifest_ref, 2, 8).expect("range read");
+    let range = crate::blocks::range_read(&root, &first.manifest_ref, crate::blocks::ChunkByteRange {
+        offset_bytes: 2,
+        length_bytes: 8,
+    })
+    .expect("range read");
     assert_eq!(range.bytes, b"aabbbbcc");
     crate::blocks::verify_manifest(&root, &first.manifest_ref).expect("verify first");
     crate::blocks::verify_manifest(&root, &second.manifest_ref).expect("verify second");

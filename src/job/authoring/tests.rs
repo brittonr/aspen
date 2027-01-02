@@ -8,11 +8,14 @@ fn exported_fixture() -> serde_json::Value {
 // r[verify molten.job_dag.captured_authoring]
 fn captured_dto_lowering_is_normal_admission_and_preserves_sharing() {
     let fixture = exported_fixture();
+    let fixture_text = fixture.to_string();
     let lowered = super::super::lowered::lower_job_graph_export(
-        &fixture.to_string(),
-        "captured",
-        "evaluator",
-        "limiter",
+        super::super::lowered::LoweringSources {
+            export: &fixture_text,
+            source: "captured",
+            evaluator_ref: "evaluator",
+            limiter_ref: "limiter",
+        },
         &OrderedMap::new(),
     )
     .expect("lower");
@@ -22,11 +25,14 @@ fn captured_dto_lowering_is_normal_admission_and_preserves_sharing() {
     let mut reordered = fixture.clone();
     reordered["instances"].as_array_mut().expect("instances").reverse();
     reordered["connections"].as_array_mut().expect("connections").reverse();
+    let reordered_text = reordered.to_string();
     let reordered = super::super::lowered::lower_job_graph_export(
-        &reordered.to_string(),
-        "captured",
-        "evaluator",
-        "limiter",
+        super::super::lowered::LoweringSources {
+            export: &reordered_text,
+            source: "captured",
+            evaluator_ref: "evaluator",
+            limiter_ref: "limiter",
+        },
         &OrderedMap::new(),
     )
     .expect("reordered");
@@ -61,13 +67,16 @@ fn captured_rejects_unsupported_values_origins_cycles_and_expansion() {
                 fixture["origins"] = serde_json::json!([{ "instance": "source", "template": "source", "module": "main", "port":"unknown" }])
             }
         }
+        let fixture_text = fixture.to_string();
         assert!(
             super::super::lowered::lower_job_graph_export(
-                &fixture.to_string(),
-                "captured",
-                "evaluator",
-                "limiter",
-                &OrderedMap::new()
+                super::super::lowered::LoweringSources {
+                    export: &fixture_text,
+                    source: "captured",
+                    evaluator_ref: "evaluator",
+                    limiter_ref: "limiter",
+                },
+                &OrderedMap::new(),
             )
             .is_err(),
             "mutation {change}"
@@ -95,27 +104,34 @@ fn captured_origins_and_provenance_bind_exact_inputs_without_granting_authority(
     let mut fixture = exported_fixture();
     fixture["origins"] =
         serde_json::json!([{ "instance":"source", "template":"inline", "module":"main", "port":"out" }]);
+    let fixture_text = fixture.to_string();
     let first = super::super::lowered::lower_job_graph_export(
-        &fixture.to_string(),
-        "source-a",
-        "evaluator-a",
-        "limiter",
+        super::super::lowered::LoweringSources {
+            export: &fixture_text,
+            source: "source-a",
+            evaluator_ref: "evaluator-a",
+            limiter_ref: "limiter",
+        },
         &OrderedMap::new(),
     )
     .expect("origin");
     let second = super::super::lowered::lower_job_graph_export(
-        &fixture.to_string(),
-        "source-b",
-        "evaluator-a",
-        "limiter",
+        super::super::lowered::LoweringSources {
+            export: &fixture_text,
+            source: "source-b",
+            evaluator_ref: "evaluator-a",
+            limiter_ref: "limiter",
+        },
         &OrderedMap::new(),
     )
     .expect("source changed");
     let third = super::super::lowered::lower_job_graph_export(
-        &fixture.to_string(),
-        "source-a",
-        "evaluator-b",
-        "limiter",
+        super::super::lowered::LoweringSources {
+            export: &fixture_text,
+            source: "source-a",
+            evaluator_ref: "evaluator-b",
+            limiter_ref: "limiter",
+        },
         &OrderedMap::new(),
     )
     .expect("evaluator changed");

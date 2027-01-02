@@ -65,7 +65,11 @@ fn rewrite_c(
 fn accept_frame(term: u64) -> Frame {
     let operation = super::super::operation("session-a", 1);
     let command = super::super::put(&operation, "k1");
-    super::super::solo::frame(super::super::solo::A, super::super::solo::B, term, Message::Accept {
+    let route = super::super::solo::FrameRoute {
+        from: super::super::solo::A,
+        to: super::super::solo::B,
+    };
+    super::super::solo::frame(route, term, Message::Accept {
         operation: Box::new(operation),
         command,
     })

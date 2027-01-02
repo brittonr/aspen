@@ -43,7 +43,13 @@ pub fn membership_source_profile() -> molten::fabric_membership::MembershipSourc
     }
 }
 
-fn node_descriptor(node_id: &str, zone: &str) -> molten::fabric_membership::NodeDescriptor {
+struct NodePlacement<'a> {
+    node_id: &'a str,
+    zone: &'a str,
+}
+
+fn node_descriptor(placement: NodePlacement<'_>) -> molten::fabric_membership::NodeDescriptor {
+    let NodePlacement { node_id, zone } = placement;
     molten::fabric_membership::NodeDescriptor {
         schema: molten::fabric_membership::NODE_DESCRIPTOR_SCHEMA.to_string(),
         node_id: node_id.to_string(),
@@ -65,7 +71,16 @@ fn node_descriptor(node_id: &str, zone: &str) -> molten::fabric_membership::Node
 }
 
 pub fn node_descriptors() -> Vec<molten::fabric_membership::NodeDescriptor> {
-    vec![node_descriptor("node-a", "zone-a"), node_descriptor("node-b", "zone-b")]
+    vec![
+        node_descriptor(NodePlacement {
+            node_id: "node-a",
+            zone: "zone-a",
+        }),
+        node_descriptor(NodePlacement {
+            node_id: "node-b",
+            zone: "zone-b",
+        }),
+    ]
 }
 
 pub fn membership_view(

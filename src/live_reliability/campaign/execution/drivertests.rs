@@ -151,15 +151,23 @@ fn residual_fault_table_or_inactive_unit_refuses_the_run_before_any_effect() {
             10_000,
         )));
     let residual: super::super::simulated::Hook = Box::new(|_, action| {
-        (*action == super::super::actions::Action::Residual)
-            .then(|| super::super::simulated::output(1, "", "table exists"))
+        (*action == super::super::actions::Action::Residual).then(|| {
+            super::super::simulated::output(1, super::super::simulated::CommandStreams {
+                stdout: "",
+                stderr: "table exists",
+            })
+        })
     });
     let (outcome, effects) = drive(&admitted, Some(residual));
     assert_eq!(outcome.err(), Some(super::super::Denial::new("preflight-residual-fault-table")));
     assert!(!effects.contains("SIGKILL"), "{effects}");
     let inactive: super::super::simulated::Hook = Box::new(|_, action| {
-        (*action == super::super::actions::Action::ActivePid)
-            .then(|| super::super::simulated::output(3, "", "inactive"))
+        (*action == super::super::actions::Action::ActivePid).then(|| {
+            super::super::simulated::output(3, super::super::simulated::CommandStreams {
+                stdout: "",
+                stderr: "inactive",
+            })
+        })
     });
     assert_eq!(drive(&admitted, Some(inactive)).0.err(), Some(super::super::Denial::new("preflight-unit-inactive")));
 }
@@ -179,7 +187,12 @@ fn unobserved_fault_or_missing_readiness_is_stated_and_refused_at_intake() {
         )));
     let readiness = super::super::admission::testsupport::readiness_hook();
     let survives: super::super::simulated::Hook = Box::new(move |host, action| match action {
-        super::super::actions::Action::Vanished { .. } => Some(super::super::simulated::output(1, "", "still running")),
+        super::super::actions::Action::Vanished { .. } => {
+            Some(super::super::simulated::output(1, super::super::simulated::CommandStreams {
+                stdout: "",
+                stderr: "still running",
+            }))
+        }
         _ => readiness(host, action),
     });
     let outcome = drive(&admitted, Some(survives)).0.expect("driver completes");

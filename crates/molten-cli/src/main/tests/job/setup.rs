@@ -119,19 +119,36 @@ fn materialize_job_node(stage_ref: &str) -> preserves::IOValue {
     .expect("materialize node")
 }
 
+struct EdgeSpec<'a> {
+    from_node: &'a str,
+    from_port: &'a str,
+    to_node: &'a str,
+    to_port: &'a str,
+}
+
 fn job_edges() -> Vec<preserves::IOValue> {
     vec![
-        job_edge("source", "out", "sum", "in"),
-        job_edge("sum", "out", "out", "in"),
+        job_edge(EdgeSpec {
+            from_node: "source",
+            from_port: "out",
+            to_node: "sum",
+            to_port: "in",
+        }),
+        job_edge(EdgeSpec {
+            from_node: "sum",
+            from_port: "out",
+            to_node: "out",
+            to_port: "in",
+        }),
     ]
 }
 
-fn job_edge(from_node: &str, from_port: &str, to_node: &str, to_port: &str) -> preserves::IOValue {
+fn job_edge(spec: EdgeSpec<'_>) -> preserves::IOValue {
     molten::workload::job_edge_value(molten::workload::EdgeValueInput {
-        from_node,
-        from_port,
-        to_node,
-        to_port,
+        from_node: spec.from_node,
+        from_port: spec.from_port,
+        to_node: spec.to_node,
+        to_port: spec.to_port,
         schema_ref: None,
         partitioning: "single",
         materialization: "stream",

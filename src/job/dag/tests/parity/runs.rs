@@ -42,11 +42,17 @@ fn local_run_and_memo_hit_refs_match_base_capture() {
     pin_group(RUN_ROWS, runs.iter().flat_map(|(label, run)| run_rows(label, run)));
 }
 
-fn key_rows(label: &str, dag: &JobDag, node: &str, inputs: &[IoValue]) -> [(String, String); 4] {
+struct KeyTarget<'a> {
+    label: &'a str,
+    node: &'a str,
+}
+
+fn key_rows(target: KeyTarget<'_>, dag: &JobDag, inputs: &[IoValue]) -> [(String, String); 4] {
     let request = default_output_request(dag).expect("default request");
-    let node = dag.nodes.iter().find(|candidate| candidate.id == node).expect("keyed node");
+    let node = dag.nodes.iter().find(|candidate| candidate.id == target.node).expect("keyed node");
     let key = stage_cache_key_input(dag, &request, node, inputs).expect("stage key input");
     let parsed = crate::memo::parse_key(&crate::memo::key_value(&key).expect("key value")).expect("key");
+    let label = target.label;
     [
         row(&format!("memo_key.{label}.input_ref"), key.input_ref.as_str()),
         row(&format!("memo_key.{label}.dependency_closure_hash"), key.dependency_closure_hash.as_str()),
@@ -60,10 +66,38 @@ fn stage_memo_keys_and_tool_ref_match_base_capture() {
     let (v1, selected) = (v1_dag(), selected_dag());
     let source_out = [1_u64, 2, 3].map(crate::codec::u64_value);
     let keys = [
-        key_rows("v1.source", &v1, "source", &[]),
-        key_rows("v1.map", &v1, "map", &source_out),
-        key_rows("selected.source", &selected, "source", &[]),
-        key_rows("selected.ident", &selected, "ident", &source_out),
+        key_rows(
+            KeyTarget {
+                label: "v1.source",
+                node: "source",
+            },
+            &v1,
+            &[],
+        ),
+        key_rows(
+            KeyTarget {
+                label: "v1.map",
+                node: "map",
+            },
+            &v1,
+            &source_out,
+        ),
+        key_rows(
+            KeyTarget {
+                label: "selected.source",
+                node: "source",
+            },
+            &selected,
+            &[],
+        ),
+        key_rows(
+            KeyTarget {
+                label: "selected.ident",
+                node: "ident",
+            },
+            &selected,
+            &source_out,
+        ),
     ];
     let tool = [
         row("job_tool_ref", job_tool_ref().expect("tool ref")),

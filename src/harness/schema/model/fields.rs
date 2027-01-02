@@ -11,7 +11,7 @@ pub(in super::super) fn sequence_strings(
 pub(in super::super) fn required_record_iovalue(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    _field: &str,
+    _field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
@@ -21,87 +21,87 @@ pub(in super::super) fn required_record_iovalue(
 pub(in super::super) fn required_record_string(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<String> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    required_string(&record[0], field)
+    required_string(&record[0], field.0)
 }
 
 pub(in super::super) fn required_record_hash(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<String> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    required_hash(&record[0], field)
+    required_hash(&record[0], field.0)
 }
 
 pub(in super::super) fn required_record_bool(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<bool> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    required_bool(&record[0], field)
+    required_bool(&record[0], field.0)
 }
 
 pub(in super::super) fn required_record_u64(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<u64> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    required_u64(&record[0], field)
+    required_u64(&record[0], field.0)
 }
 
 pub(in super::super) fn required_record_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<Vec<preserves::Value<preserves::IOValue>>> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let owned = crate::codec::value_to_iovalue(&record[0]);
     Ok(owned
         .collect_sequence()
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected sequence for {field}")))?
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected sequence for {}", field.0)))?
         .into_owned())
 }
 
 pub(in super::super) fn required_record_hash_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<Vec<String>> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    let values = required_sequence(&record[0], field)?;
-    values.iter().map(|value| required_hash(value, field)).collect()
+    let values = required_sequence(&record[0], field.0)?;
+    values.iter().map(|value| required_hash(value, field.0)).collect()
 }
 
 pub(in super::super) fn required_record_string_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<Vec<String>> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    let values = required_sequence(&record[0], field)?;
-    values.iter().map(|value| required_string(value, field)).collect()
+    let values = required_sequence(&record[0], field.0)?;
+    values.iter().map(|value| required_string(value, field.0)).collect()
 }
 
 pub(in super::super) fn required_record_iovalue_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<Vec<preserves::IOValue>> {
     let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    let values = required_sequence(&record[0], field)?;
+    let values = required_sequence(&record[0], field.0)?;
     Ok(values.iter().map(crate::codec::value_to_iovalue).collect())
 }
 

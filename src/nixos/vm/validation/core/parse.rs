@@ -37,15 +37,16 @@ pub(in super::super) fn fault_diagnostics(
 
 pub(in super::super) fn parse_topology(value: &IoValue) -> Result<ParsedTopology> {
     let topology = simple_record(value, "nixos-vm-topology-v1", TOPOLOGY_ARITY)?;
-    require_schema(&topology[TOPOLOGY_SCHEMA_INDEX], crate::codec::NIXOS_VM_TOPOLOGY_SCHEMA, "topology")?;
+    require_schema(&topology[TOPOLOGY_SCHEMA_INDEX], crate::codec::NIXOS_VM_TOPOLOGY_SCHEMA, FieldCtx("topology"))?;
     let nodes = node_names(&topology[TOPOLOGY_NODES_INDEX])?;
-    let package = simple_field_record(&topology[TOPOLOGY_PACKAGE_INDEX], "package", "topology package")?;
+    let package = simple_field_record(&topology[TOPOLOGY_PACKAGE_INDEX], "package", FieldCtx("topology package"))?;
     let package_record = value_to_iovalue(&package[0]);
     let molten_package = simple_record(&package_record, "molten-package", 2)?;
-    let package_ref = required_record_string(&molten_package[0], "ref", "topology package ref")?;
-    let package_path = required_record_string(&molten_package[1], "path", "topology package path")?;
-    let network = required_record_string(&topology[TOPOLOGY_NETWORK_INDEX], "network", "topology network")?;
-    let caveats = required_string_sequence_record(&topology[TOPOLOGY_CAVEATS_INDEX], "caveats", "topology caveats")?;
+    let package_ref = required_record_string(&molten_package[0], "ref", FieldCtx("topology package ref"))?;
+    let package_path = required_record_string(&molten_package[1], "path", FieldCtx("topology package path"))?;
+    let network = required_record_string(&topology[TOPOLOGY_NETWORK_INDEX], "network", FieldCtx("topology network"))?;
+    let caveats =
+        required_string_sequence_record(&topology[TOPOLOGY_CAVEATS_INDEX], "caveats", FieldCtx("topology caveats"))?;
     Ok(ParsedTopology {
         nodes,
         package_ref,
@@ -71,20 +72,28 @@ pub(in super::super) fn parse_node_evidence_values(values: &[IoValue]) -> Result
 
 pub(in super::super) fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence> {
     let node = simple_record(value, "nixos-vm-node-evidence-v1", NODE_EVIDENCE_ARITY)?;
-    require_schema(&node[NODE_SCHEMA_INDEX], crate::codec::NIXOS_VM_NODE_EVIDENCE_SCHEMA, "node evidence")?;
+    require_schema(&node[NODE_SCHEMA_INDEX], crate::codec::NIXOS_VM_NODE_EVIDENCE_SCHEMA, FieldCtx("node evidence"))?;
     Ok(ParsedNodeEvidence {
-        node: required_record_string(&node[NODE_NAME_INDEX], "node", "node evidence node")?,
-        state_root: required_record_string(&node[NODE_STATE_ROOT_INDEX], "state-root", "node evidence state root")?,
-        identity_ref: optional_record_ref(&node[NODE_IDENTITY_INDEX], "identity-receipt", "node identity")?,
-        startup_ref: required_record_ref(&node[NODE_STARTUP_INDEX], "startup-receipt", "node startup")?,
-        health_ref: required_record_ref(&node[NODE_HEALTH_INDEX], "health-receipt", "node health")?,
+        node: required_record_string(&node[NODE_NAME_INDEX], "node", FieldCtx("node evidence node"))?,
+        state_root: required_record_string(
+            &node[NODE_STATE_ROOT_INDEX],
+            "state-root",
+            FieldCtx("node evidence state root"),
+        )?,
+        identity_ref: optional_record_ref(&node[NODE_IDENTITY_INDEX], "identity-receipt", FieldCtx("node identity"))?,
+        startup_ref: required_record_ref(&node[NODE_STARTUP_INDEX], "startup-receipt", FieldCtx("node startup"))?,
+        health_ref: required_record_ref(&node[NODE_HEALTH_INDEX], "health-receipt", FieldCtx("node health"))?,
         control_loop_ref: required_record_ref(
             &node[NODE_CONTROL_LOOP_INDEX],
             "control-loop-receipt",
-            "node control loop",
+            FieldCtx("node control loop"),
         )?,
-        heartbeat_ref: required_record_ref(&node[NODE_HEARTBEAT_INDEX], "heartbeat-receipt", "node heartbeat")?,
-        log_refs: required_ref_sequence_record(&node[NODE_LOGS_INDEX], "logs", "node logs")?,
+        heartbeat_ref: required_record_ref(
+            &node[NODE_HEARTBEAT_INDEX],
+            "heartbeat-receipt",
+            FieldCtx("node heartbeat"),
+        )?,
+        log_refs: required_ref_sequence_record(&node[NODE_LOGS_INDEX], "logs", FieldCtx("node logs"))?,
     })
 }
 
@@ -92,7 +101,7 @@ pub(in super::super) fn parse_node_evidence(value: &IoValue) -> Result<ParsedNod
 pub(in super::super) fn optional_record_ref(
     value: &Value<IoValue>,
     label: &str,
-    context: &str,
+    context: FieldCtx<'_>,
 ) -> Result<Option<String>> {
     let record = simple_field_record(value, label, context)?;
     let inner = value_to_iovalue(&record[0]);
@@ -106,23 +115,31 @@ pub(in super::super) fn optional_record_ref(
 
 pub(in super::super) fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {
     let run = simple_record(value, "nixos-vm-test-run-v1", TEST_RUN_ARITY)?;
-    require_schema(&run[TEST_RUN_SCHEMA_INDEX], crate::codec::NIXOS_VM_TEST_RUN_SCHEMA, "test run")?;
+    require_schema(&run[TEST_RUN_SCHEMA_INDEX], crate::codec::NIXOS_VM_TEST_RUN_SCHEMA, FieldCtx("test run"))?;
     Ok(ParsedTestRun {
-        decision: required_record_string(&run[TEST_RUN_DECISION_INDEX], "decision", "test run decision")?,
-        topology_ref: required_record_ref(&run[TEST_RUN_TOPOLOGY_INDEX], "topology", "test run topology")?,
+        decision: required_record_string(&run[TEST_RUN_DECISION_INDEX], "decision", FieldCtx("test run decision"))?,
+        topology_ref: required_record_ref(&run[TEST_RUN_TOPOLOGY_INDEX], "topology", FieldCtx("test run topology"))?,
         node_evidence_refs: required_ref_sequence_record(
             &run[TEST_RUN_NODE_EVIDENCE_INDEX],
             "node-evidence",
-            "test run nodes",
+            FieldCtx("test run nodes"),
         )?,
         child_refs: required_ref_sequence_record(
             &run[TEST_RUN_CHILDREN_INDEX],
             "child-workflows",
-            "test run children",
+            FieldCtx("test run children"),
         )?,
-        replay_status: required_record_string(&run[TEST_RUN_REPLAY_INDEX], "replay-status", "test run replay status")?,
-        log_refs: required_ref_sequence_record(&run[TEST_RUN_LOGS_INDEX], "logs", "test run logs")?,
-        caveats: required_string_sequence_record(&run[TEST_RUN_CAVEATS_INDEX], "caveats", "test run caveats")?,
+        replay_status: required_record_string(
+            &run[TEST_RUN_REPLAY_INDEX],
+            "replay-status",
+            FieldCtx("test run replay status"),
+        )?,
+        log_refs: required_ref_sequence_record(&run[TEST_RUN_LOGS_INDEX], "logs", FieldCtx("test run logs"))?,
+        caveats: required_string_sequence_record(
+            &run[TEST_RUN_CAVEATS_INDEX],
+            "caveats",
+            FieldCtx("test run caveats"),
+        )?,
     })
 }
 
@@ -170,24 +187,39 @@ pub(in super::super) fn child_receipt_class(value: &IoValue) -> &'static str {
 
 pub(in super::super) fn child_receipt_decision(value: &IoValue) -> Option<String> {
     if let Ok(run) = simple_record(value, "nixos-vm-test-run-v1", TEST_RUN_ARITY) {
-        return required_record_string(&run[TEST_RUN_DECISION_INDEX], "decision", "test run decision").ok();
+        return required_record_string(&run[TEST_RUN_DECISION_INDEX], "decision", FieldCtx("test run decision")).ok();
     }
     if let Ok(receipt) = simple_record(value, "nixos-vm-fault-receipt-v1", FAULT_RECEIPT_ARITY) {
-        return required_record_string(&receipt[FAULT_RECEIPT_DECISION_INDEX], "decision", "fault receipt decision")
-            .ok();
+        return required_record_string(
+            &receipt[FAULT_RECEIPT_DECISION_INDEX],
+            "decision",
+            FieldCtx("fault receipt decision"),
+        )
+        .ok();
     }
     if let Ok(shard) = simple_record(value, "nixos-vm-shard-run-v1", SHARD_RUN_ARITY) {
-        return required_record_string(&shard[SHARD_RUN_DECISION_INDEX], "decision", "shard run decision").ok();
+        return required_record_string(&shard[SHARD_RUN_DECISION_INDEX], "decision", FieldCtx("shard run decision"))
+            .ok();
     }
     if let Ok(aggregate) = simple_record(value, "nixos-vm-multinode-aggregate-v1", AGGREGATE_ARITY) {
-        return required_record_string(&aggregate[AGGREGATE_DECISION_INDEX], "decision", "aggregate decision").ok();
+        return required_record_string(
+            &aggregate[AGGREGATE_DECISION_INDEX],
+            "decision",
+            FieldCtx("aggregate decision"),
+        )
+        .ok();
     }
     None
 }
 
 pub(in super::super) fn child_receipt_operation_id(value: &IoValue) -> Option<String> {
     if let Ok(receipt) = simple_record(value, "nixos-vm-fault-receipt-v1", FAULT_RECEIPT_ARITY) {
-        return required_record_string(&receipt[FAULT_RECEIPT_DESCRIPTOR_INDEX], "descriptor", "fault descriptor").ok();
+        return required_record_string(
+            &receipt[FAULT_RECEIPT_DESCRIPTOR_INDEX],
+            "descriptor",
+            FieldCtx("fault descriptor"),
+        )
+        .ok();
     }
     None
 }
@@ -208,39 +240,47 @@ pub(in super::super) fn parse_fault_descriptors(values: &[IoValue]) -> Result<Ve
 
 pub(in super::super) fn parse_fault_descriptor(value: &IoValue) -> Result<ParsedFaultDescriptor> {
     let descriptor = simple_record(value, "nixos-vm-fault-descriptor-v1", FAULT_DESCRIPTOR_ARITY)?;
-    require_schema(&descriptor[FAULT_DESCRIPTOR_SCHEMA_INDEX], VM_FAULT_DESCRIPTOR_SCHEMA, "fault descriptor")?;
+    require_schema(
+        &descriptor[FAULT_DESCRIPTOR_SCHEMA_INDEX],
+        VM_FAULT_DESCRIPTOR_SCHEMA,
+        FieldCtx("fault descriptor"),
+    )?;
     Ok(ParsedFaultDescriptor {
-        id: required_record_string(&descriptor[FAULT_DESCRIPTOR_ID_INDEX], "id", "fault descriptor id")?,
+        id: required_record_string(&descriptor[FAULT_DESCRIPTOR_ID_INDEX], "id", FieldCtx("fault descriptor id"))?,
         topology_ref: required_record_ref(
             &descriptor[FAULT_DESCRIPTOR_TOPOLOGY_INDEX],
             "topology",
-            "fault descriptor topology",
+            FieldCtx("fault descriptor topology"),
         )?,
         target_node: required_record_string(
             &descriptor[FAULT_DESCRIPTOR_TARGET_NODE_INDEX],
             "target-node",
-            "fault descriptor target node",
+            FieldCtx("fault descriptor target node"),
         )?,
         fault_kind: required_record_string(
             &descriptor[FAULT_DESCRIPTOR_KIND_INDEX],
             "fault-kind",
-            "fault descriptor kind",
+            FieldCtx("fault descriptor kind"),
         )?,
-        command_profile: required_record_string(&descriptor[6], "command-profile", "fault descriptor command profile")?,
+        command_profile: required_record_string(
+            &descriptor[6],
+            "command-profile",
+            FieldCtx("fault descriptor command profile"),
+        )?,
         expected_outcome: required_record_string(
             &descriptor[FAULT_DESCRIPTOR_EXPECTED_INDEX],
             "expected-outcome",
-            "fault descriptor expected outcome",
+            FieldCtx("fault descriptor expected outcome"),
         )?,
         duration_millis: required_record_u64(
             &descriptor[FAULT_DESCRIPTOR_DURATION_INDEX],
             "duration-millis",
-            "fault descriptor duration",
+            FieldCtx("fault descriptor duration"),
         )?,
         caveats: required_string_sequence_record(
             &descriptor[FAULT_DESCRIPTOR_CAVEATS_INDEX],
             "caveats",
-            "fault descriptor caveats",
+            FieldCtx("fault descriptor caveats"),
         )?,
     })
 }

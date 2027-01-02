@@ -28,11 +28,23 @@ pub(super) fn fresh_phase(
         peers.push(launcher.spawn(&format!("{}{}{node_id}", super::ROLE_PREFIX, super::FRESH_ROLE), directory)?);
     }
     for node_id in super::fixture::NODES {
-        super::super::peer::wait_value(&super::receipt::node_file(directory, node_id, "ready"), super::PHASE_TIMEOUT)?;
+        super::super::peer::wait_value(
+            &super::receipt::node_file(directory, super::receipt::NodePhase {
+                node_id,
+                phase: "ready",
+            }),
+            super::PHASE_TIMEOUT,
+        )?;
     }
-    signal(directory, super::receipt::START_FILE, "start")?;
+    signal(directory, SignalFile {
+        file: super::receipt::START_FILE,
+        label: "start",
+    })?;
     super::super::peer::wait_value(&directory.join(super::receipt::LEADER_DONE_FILE), super::PHASE_TIMEOUT)?;
-    signal(directory, super::receipt::CHECKPOINT_FILE, "checkpoint")?;
+    signal(directory, SignalFile {
+        file: super::receipt::CHECKPOINT_FILE,
+        label: "checkpoint",
+    })?;
     let replicas = read_replicas(directory, "checkpoint")?;
     let process_ids = peers.iter().filter_map(super::super::peer::Process::id).map(u64::from).collect();
     Ok(Fresh {
@@ -65,9 +77,18 @@ pub(super) fn crash_and_recover(
     }
     let started = read_replicas(directory, "recovered")?;
     for node_id in super::fixture::NODES {
-        super::super::peer::wait_value(&super::receipt::node_file(directory, node_id, "ready"), super::PHASE_TIMEOUT)?;
+        super::super::peer::wait_value(
+            &super::receipt::node_file(directory, super::receipt::NodePhase {
+                node_id,
+                phase: "ready",
+            }),
+            super::PHASE_TIMEOUT,
+        )?;
     }
-    signal(directory, super::receipt::RESTART_FILE, "restart")?;
+    signal(directory, SignalFile {
+        file: super::receipt::RESTART_FILE,
+        label: "restart",
+    })?;
     let mut probes = Vec::with_capacity(super::receipt::Probe::ALL.len());
     for probe in super::receipt::Probe::ALL {
         probes.push(super::receipt::ProbeOutcome::parse(&super::super::peer::wait_value(
@@ -82,7 +103,10 @@ pub(super) fn crash_and_recover(
             super::PHASE_TIMEOUT,
         )?)?);
     }
-    signal(directory, super::receipt::STOP_FILE, "stop")?;
+    signal(directory, SignalFile {
+        file: super::receipt::STOP_FILE,
+        label: "stop",
+    })?;
     let terminal = read_replicas(directory, "terminal")?;
     let process_ids = peers.iter().filter_map(super::super::peer::Process::id).map(u64::from).collect();
     for peer in &mut peers {
@@ -102,7 +126,7 @@ fn read_replicas(directory: &std::path::Path, phase: &str) -> crate::failures::R
         .iter()
         .map(|node_id| {
             let replica = super::receipt::Replica::parse(&super::super::peer::wait_value(
-                &super::receipt::node_file(directory, node_id, phase),
+                &super::receipt::node_file(directory, super::receipt::NodePhase { node_id, phase }),
                 super::PHASE_TIMEOUT,
             )?)?;
             if replica.node_id != *node_id {
@@ -113,8 +137,13 @@ fn read_replicas(directory: &std::path::Path, phase: &str) -> crate::failures::R
         .collect()
 }
 
-fn signal(directory: &std::path::Path, file: &str, label: &str) -> crate::failures::Result<()> {
-    super::super::peer::write_value(&directory.join(file), &super::receipt::signal(label))
+struct SignalFile<'a> {
+    file: &'a str,
+    label: &'a str,
+}
+
+fn signal(directory: &std::path::Path, spec: SignalFile<'_>) -> crate::failures::Result<()> {
+    super::super::peer::write_value(&directory.join(spec.file), &super::receipt::signal(spec.label))
 }
 
 /// Remove the crashed generation's signals and endpoints so the recovered
@@ -128,7 +157,7 @@ fn clear_fresh_signals(directory: &std::path::Path) -> crate::failures::Result<(
     ];
     for node_id in super::fixture::NODES {
         for phase in ["endpoint", "ready", "admitted", "checkpoint"] {
-            paths.push(super::receipt::node_file(directory, node_id, phase));
+            paths.push(super::receipt::node_file(directory, super::receipt::NodePhase { node_id, phase }));
         }
     }
     for path in paths {

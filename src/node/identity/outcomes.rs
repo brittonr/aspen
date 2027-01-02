@@ -29,19 +29,25 @@ pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> 
     })
 }
 
-pub fn startup_evidence_value(identity_ref: &str, receipt_ref: &str) -> Result<IoValue> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StartupEvidenceRefs<'a> {
+    pub identity_ref: &'a str,
+    pub receipt_ref: &'a str,
+}
+
+pub fn startup_evidence_value(refs: StartupEvidenceRefs<'_>) -> Result<IoValue> {
     crate::codec::require_content_ref_field(
-        identity_ref,
+        refs.identity_ref,
         crate::codec::FieldLabel("node identity startup identity ref"),
     )?;
     crate::codec::require_content_ref_field(
-        receipt_ref,
+        refs.receipt_ref,
         crate::codec::FieldLabel("node identity startup receipt ref"),
     )?;
     Ok(record("node-identity-startup-v1", vec![
         string(crate::codec::NODE_IDENTITY_STARTUP_SCHEMA),
-        record("identity", vec![string(identity_ref)]),
-        record("receipt", vec![string(receipt_ref)]),
+        record("identity", vec![string(refs.identity_ref)]),
+        record("receipt", vec![string(refs.receipt_ref)]),
         record("checks", vec![crate::codec::sequence(vec![
             record("check", vec![string("replay-ref-only"), string("pass")]),
             record("check", vec![string("private-key-not-required"), string("pass")]),
@@ -49,10 +55,14 @@ pub fn startup_evidence_value(identity_ref: &str, receipt_ref: &str) -> Result<I
     ]))
 }
 
+pub(super) struct SourceDenialRefs<'a> {
+    pub(super) backend_ref: &'a str,
+    pub(super) source_metadata_ref: &'a str,
+}
+
 pub(super) fn source_denial(
     config: &Config,
-    backend_ref: &str,
-    source_metadata_ref: &str,
+    refs: SourceDenialRefs<'_>,
     source_decision: &IrohSecretSourceDecision,
 ) -> Result<Resolution> {
     let checks = source_denial_checks(source_decision.key_source_class);
@@ -65,8 +75,8 @@ pub(super) fn source_denial(
         previous_endpoint_id: None,
         rotation_receipt_ref: None,
         key_source_class: source_decision.key_source_class,
-        backend_ref,
-        source_metadata_ref: Some(source_metadata_ref),
+        backend_ref: refs.backend_ref,
+        source_metadata_ref: Some(refs.source_metadata_ref),
         permission_status: source_decision.permission_status,
         policy_refs: &config.policy_refs,
         diagnostic: source_decision.diagnostic,
@@ -124,7 +134,13 @@ pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution
         .as_deref()
         .filter(|prior_endpoint_id| *prior_endpoint_id != input.material.endpoint_id.as_str())
         .map(|prior_endpoint_id| {
-            admitted_rotation_receipt_ref(prior_endpoint_id, &input.material.endpoint_id, &input.config.policy_refs)
+            admitted_rotation_receipt_ref(
+                EndpointRotation {
+                    previous_endpoint_id: prior_endpoint_id,
+                    next_endpoint_id: &input.material.endpoint_id,
+                },
+                &input.config.policy_refs,
+            )
         })
         .transpose()?;
     let observation = admit_iroh_endpoint_observation(&IrohEndpointObservationFacts {
@@ -145,8 +161,10 @@ pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution
     let identity_value = identity_value(
         input.config,
         input.material,
-        input.operation,
-        input.backend_ref,
+        KeySourceBinding {
+            key_source_class: input.operation,
+            backend_ref: input.backend_ref,
+        },
         std::slice::from_ref(&pre_receipt_ref),
     );
     let identity = parse_identity(&identity_value)?;

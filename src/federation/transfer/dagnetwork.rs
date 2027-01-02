@@ -102,10 +102,12 @@ impl NetworkDagPort<'_> {
         {
             crate::mesh::envelope::boundary::observe(
                 self.diagnostics,
-                crate::mesh::envelope::boundary::FailureClass::CorrelationRejected,
-                self.session_ref,
-                self.client.protocol.generation,
-                &response.transport().request_ref,
+                crate::mesh::envelope::boundary::ObserveInput {
+                    class: crate::mesh::envelope::boundary::FailureClass::CorrelationRejected,
+                    session_ref: self.session_ref,
+                    generation: self.client.protocol.generation,
+                    wire_ref: &response.transport().request_ref,
+                },
             )?;
             return Err(invalid("unsolicited or miscorrelated federation object response"));
         }

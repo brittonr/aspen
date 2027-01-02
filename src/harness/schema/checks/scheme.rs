@@ -62,52 +62,33 @@ fn validate_steel_execution_receipt(
         )));
     }
     let receipt = &receipt_value;
-    let schema = super::super::model::fields::required_string(&receipt[0], "Steel execution receipt schema")?;
-    if schema != crate::codec::RUNTIME_STEEL_EXECUTION_RECEIPT_SCHEMA {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported Steel execution receipt schema {schema}; expected {}",
-            crate::codec::RUNTIME_STEEL_EXECUTION_RECEIPT_SCHEMA
-        )));
-    }
-    let actor_id = super::super::model::fields::required_record_string(&receipt[1], "actor", "Steel execution actor")?;
-    if actor_id != actor.id {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "Steel execution actor mismatch at observation {position}: got {actor_id}, expected {}",
-            actor.id
-        )));
-    }
-    let config = steel_config(actor)?;
-    let source_ref =
-        super::super::model::fields::required_record_hash(&receipt[2], "source-ref", "Steel execution source ref")?;
-    if source_ref != super::super::executors::sources::steel_source_ref(config)? {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "Steel execution source ref mismatch for actor {} at observation {position}",
-            actor.id
-        )));
-    }
-    let callable =
-        super::super::model::fields::required_record_string(&receipt[3], "callable", "Steel execution callable")?;
-    if callable != config.callable {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "Steel execution callable mismatch for actor {} at observation {position}",
-            actor.id
-        )));
-    }
+    validate_steel_receipt_identity(actor, receipt, position)?;
     let operation = crate::testbed::nucleus::GateRequest::from_step(step).action.as_str().to_string();
-    let receipt_operation =
-        super::super::model::fields::required_record_string(&receipt[4], "operation", "Steel execution operation")?;
+    let receipt_operation = super::super::model::fields::required_record_string(
+        &receipt[4],
+        "operation",
+        crate::codec::FieldLabel("Steel execution operation"),
+    )?;
     if receipt_operation != operation {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Steel execution operation mismatch for actor {} at observation {position}",
             actor.id
         )));
     }
-    super::super::model::fields::required_record_hash(&receipt[5], "input-ref", "Steel execution input ref")?;
-    super::super::model::fields::required_record_hash(&receipt[6], "output-ref", "Steel execution output ref")?;
+    super::super::model::fields::required_record_hash(
+        &receipt[5],
+        "input-ref",
+        crate::codec::FieldLabel("Steel execution input ref"),
+    )?;
+    super::super::model::fields::required_record_hash(
+        &receipt[6],
+        "output-ref",
+        crate::codec::FieldLabel("Steel execution output ref"),
+    )?;
     let hostcalls = super::super::model::fields::required_record_string_sequence(
         &receipt[7],
         "hostcalls",
-        "Steel execution hostcalls",
+        crate::codec::FieldLabel("Steel execution hostcalls"),
     )?;
     if hostcalls != vec![operation] {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -118,6 +99,55 @@ fn validate_steel_execution_receipt(
     let checks_index = steel_execution_checks_index(receipt, arity)?;
     let checks = super::super::vetting::clearance::parse_executor_preflight_checks(&receipt[checks_index])?;
     require_steel_execution_checks(&checks, arity)
+}
+
+fn validate_steel_receipt_identity(
+    actor: &super::super::model::ActorDecl,
+    receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
+    position: usize,
+) -> crate::failures::Result<()> {
+    let schema = super::super::model::fields::required_string(&receipt[0], "Steel execution receipt schema")?;
+    if schema != crate::codec::RUNTIME_STEEL_EXECUTION_RECEIPT_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "unsupported Steel execution receipt schema {schema}; expected {}",
+            crate::codec::RUNTIME_STEEL_EXECUTION_RECEIPT_SCHEMA
+        )));
+    }
+    let actor_id = super::super::model::fields::required_record_string(
+        &receipt[1],
+        "actor",
+        crate::codec::FieldLabel("Steel execution actor"),
+    )?;
+    if actor_id != actor.id {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "Steel execution actor mismatch at observation {position}: got {actor_id}, expected {}",
+            actor.id
+        )));
+    }
+    let config = steel_config(actor)?;
+    let source_ref = super::super::model::fields::required_record_hash(
+        &receipt[2],
+        "source-ref",
+        crate::codec::FieldLabel("Steel execution source ref"),
+    )?;
+    if source_ref != super::super::executors::sources::steel_source_ref(config)? {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "Steel execution source ref mismatch for actor {} at observation {position}",
+            actor.id
+        )));
+    }
+    let callable = super::super::model::fields::required_record_string(
+        &receipt[3],
+        "callable",
+        crate::codec::FieldLabel("Steel execution callable"),
+    )?;
+    if callable != config.callable {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "Steel execution callable mismatch for actor {} at observation {position}",
+            actor.id
+        )));
+    }
+    Ok(())
 }
 
 fn steel_execution_checks_index(
@@ -145,13 +175,17 @@ fn validate_steel_execution_resources(value: &preserves::Value<preserves::IOValu
     super::super::model::fields::required_record_u64(
         &resources[1],
         "source-bytes",
-        "Steel execution source byte count",
+        crate::codec::FieldLabel("Steel execution source byte count"),
     )?;
-    super::super::model::fields::required_record_u64(&resources[2], "input-bytes", "Steel execution input byte count")?;
+    super::super::model::fields::required_record_u64(
+        &resources[2],
+        "input-bytes",
+        crate::codec::FieldLabel("Steel execution input byte count"),
+    )?;
     super::super::model::fields::required_record_u64(
         &resources[3],
         "output-bytes",
-        "Steel execution output byte count",
+        crate::codec::FieldLabel("Steel execution output byte count"),
     )?;
     let hostcalls_value = crate::codec::value_to_iovalue(&resources[4]);
     let hostcalls_record = super::super::model::fields::simple_record(&hostcalls_value, "hostcalls", 2)?;

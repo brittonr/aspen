@@ -158,7 +158,10 @@ fn load_receipts(
     Ok((receipts, tampered))
 }
 
-fn parse_single_kv_pair(item: &str, flag_name: &str) -> molten::failures::Result<(String, String)> {
+struct FlagName<'a>(&'a str);
+
+fn parse_single_kv_pair(item: &str, flag: FlagName<'_>) -> molten::failures::Result<(String, String)> {
+    let flag_name = flag.0;
     let Some((key, value)) = item.split_once('=') else {
         return Err(crate::app::shared::safefs::invalid(format!("invalid --{flag_name} `{item}`: expected KEY=VALUE")));
     };
@@ -182,7 +185,7 @@ fn parse_kv_pairs(
                 "--{flag_name} exceeds {MAX_CLI_KV_PAIRS} pair bound"
             )));
         }
-        let (key, value) = parse_single_kv_pair(item, flag_name)?;
+        let (key, value) = parse_single_kv_pair(item, FlagName(flag_name))?;
         map.insert(key, value);
     }
     Ok(map)

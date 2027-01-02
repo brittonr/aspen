@@ -34,7 +34,7 @@ fn forged_execution_value(input: &ForgedExecutionInput<'_>) -> preserves::IOValu
         crate::codec::record("mode", vec![crate::codec::string("execute-gate")]),
         crate::codec::record("subsystem", vec![crate::codec::string(input.subsystem)]),
         crate::codec::record("action", vec![crate::codec::string(input.action)]),
-        object_record(input.object_ref, input.object_kind),
+        object_record(input.object_ref, ObjectKind(input.object_kind)),
         crate::codec::record("class", vec![crate::codec::string(input.retention_class)]),
         crate::codec::record("apply", vec![optional_ref_record(input.apply_ref)]),
         crate::codec::record("plan", vec![optional_ref_record(input.plan_ref)]),

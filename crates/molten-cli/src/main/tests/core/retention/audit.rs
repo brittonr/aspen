@@ -13,7 +13,10 @@ pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
     };
     let retention_args = retention_args_for_object(audit_object);
     let audit_apply_ref = retention_apply_ref(audit_object, "ledger-gc", &retention_args);
-    let audit_execution = store_audit_execution(root, &audit_object_ref, &audit_apply_ref);
+    let audit_execution = store_audit_execution(root, AuditExecutionRefs {
+        object_ref: &audit_object_ref,
+        apply_ref: &audit_apply_ref,
+    });
     let audit_out = dir.join("gc-audit.preserves");
     run_retention_command(RetentionCommand::GcAudit(cli_retention::command::ops::GcAudit {
         root: root.to_path_buf(),
@@ -25,15 +28,20 @@ pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
     show_retention_artifact(audit_out, "show retention gc audit");
 }
 
-fn store_audit_execution(root: &Path, object_ref: &str, apply_ref: &str) -> molten::custody::GcExecutionGate {
+struct AuditExecutionRefs<'a> {
+    object_ref: &'a str,
+    apply_ref: &'a str,
+}
+
+fn store_audit_execution(root: &Path, refs: AuditExecutionRefs<'_>) -> molten::custody::GcExecutionGate {
     let audit_execution = molten::custody::store_gc_execution_gate(molten::custody::GcExecutionGateInput {
         root,
         subsystem: "ledger-gc",
         action: molten::custody::ACTION_DELETE,
-        object_ref,
+        object_ref: refs.object_ref,
         object_kind: "encrypted-ref",
         retention_class: molten::custody::CLASS_PRIVATE_SECRET_REF,
-        apply_ref: Some(apply_ref),
+        apply_ref: Some(refs.apply_ref),
     })
     .expect("store audit execution gate");
     assert_eq!(audit_execution.decision, "pass");

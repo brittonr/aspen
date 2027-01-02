@@ -17,12 +17,18 @@ pub(in super::super) fn parse_sealed_report_repro_bundle(
     let redaction = parse_sealed_redaction(bundle, &body, arity)?;
     let seal = super::super::bundles::sealing::parse_repro_seal(
         &bundle[redaction.seal_index],
-        &body.report_ref,
-        &body.suite_ref,
-        &body.profile,
-        &body.replay_status,
+        super::super::bundles::sealing::BundleExpectation {
+            report_ref: &body.report_ref,
+            suite_ref: &body.suite_ref,
+            profile: &body.profile,
+            replay_status: &body.replay_status,
+        },
     )?;
-    super::super::bundles::manifest::require_artifact_ref(&body.artifact_refs, "gate-receipt", &seal.gate_receipt_ref)?;
+    super::super::bundles::manifest::require_artifact_ref(
+        &body.artifact_refs,
+        crate::codec::FieldLabel("gate-receipt"),
+        &seal.gate_receipt_ref,
+    )?;
     let receipt_value = embedded_gate_receipt(bundle, redaction.receipt_index, &seal.gate_receipt_ref)?;
     let seal_checks = crate::codec::parse_pass_checks(
         &bundle[redaction.checks_index],
@@ -58,10 +64,14 @@ fn parse_sealed_redaction(
     )?;
     super::super::bundles::manifest::require_artifact_ref(
         &body.artifact_refs,
-        "redaction-policy",
+        crate::codec::FieldLabel("redaction-policy"),
         &redaction_policy_ref,
     )?;
-    super::super::bundles::manifest::require_artifact_ref(&body.artifact_refs, "redaction-gate", &redaction_gate_ref)?;
+    super::super::bundles::manifest::require_artifact_ref(
+        &body.artifact_refs,
+        crate::codec::FieldLabel("redaction-gate"),
+        &redaction_gate_ref,
+    )?;
     Ok(SealedRedaction {
         redaction_policy_ref: Some(redaction_policy_ref),
         redaction_gate_ref: Some(redaction_gate_ref),

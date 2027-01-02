@@ -65,8 +65,14 @@ impl Signers {
         } else {
             ability
         };
-        let token = self.issue(&resource, grant)?;
-        let (nonce, signature) = self.sign(&token, &request.reference, &resource, ability)?;
+        let token = self.issue(CapabilityGrant {
+            resource: &resource,
+            ability: grant,
+        })?;
+        let (nonce, signature) = self.sign(&token, &request.reference, CapabilityGrant {
+            resource: &resource,
+            ability,
+        })?;
         let bad_signature = basalt::ucan::SignerSignature::from_bytes([0; 64]);
         let signature = if matches!(case.fault, Some(TokenFault::Signature)) {
             &bad_signature
@@ -128,16 +134,19 @@ impl Signers {
             .map_err(|_| denied(Denial::Domain))?,
             reference: RequestRef::new(reference("pending-request")).map_err(|_| denied(Denial::Domain))?,
             before: application.state_ref().clone(),
-            actor: subject_ref(&self.issuer_ref(), self.audience.as_str())?,
+            actor: subject_ref(SubjectIdentity {
+                issuer: &self.issuer_ref(),
+                holder: self.audience.as_str(),
+            })?,
             currentness: current.currentness.clone(),
             mutation,
         };
         request.reference = mutation_request_ref(&request)?;
         Ok(request)
     }
-    fn issue(&self, resource: &str, ability: &str) -> crate::failures::Result<basalt::ucan::CompactToken> {
+    fn issue(&self, grant: CapabilityGrant<'_>) -> crate::failures::Result<basalt::ucan::CompactToken> {
         let capabilities = basalt::ucan::CapabilitySet::new(vec![
-            basalt::ucan::CapabilityDocument::new(resource.to_string(), ability.to_string())
+            basalt::ucan::CapabilityDocument::new(grant.resource.to_string(), grant.ability.to_string())
                 .map_err(|_| denied(Denial::Authority))?,
         ])
         .map_err(|_| denied(Denial::Authority))?;
@@ -154,8 +163,7 @@ impl Signers {
         &self,
         token: &basalt::ucan::CompactToken,
         request: &RequestRef,
-        resource: &str,
-        ability: &str,
+        grant: CapabilityGrant<'_>,
     ) -> crate::failures::Result<(basalt::ucan::HolderInvocationNonce, basalt::ucan::SignerSignature)> {
         let nonce =
             basalt::ucan::HolderInvocationNonce::from_bytes(*blake3::hash(request.as_str().as_bytes()).as_bytes());
@@ -163,8 +171,8 @@ impl Signers {
             &basalt::ucan::HolderInvocationSigningRequest::new(
                 token.as_str(),
                 &self.audience,
-                resource,
-                ability,
+                grant.resource,
+                grant.ability,
                 operation_binding(request)?,
                 nonce,
             ),
@@ -175,4 +183,9 @@ impl Signers {
         .map_err(|_| denied(Denial::Authority))?;
         Ok((nonce, signature))
     }
+}
+
+struct CapabilityGrant<'a> {
+    resource: &'a str,
+    ability: &'a str,
 }

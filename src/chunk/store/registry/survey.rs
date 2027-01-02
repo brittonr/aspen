@@ -216,12 +216,18 @@ fn write_pin_entries(
         .open_table(crate::blocks::tree::registry::INDEX_PINS)
         .map_err(crate::blocks::tree::registry::index_error)?;
     for manifest_ref in pinned_manifests {
-        pins.insert(crate::blocks::tree::registry::pin_key("manifest", manifest_ref).as_str(), "manifest")
-            .map_err(crate::blocks::tree::registry::index_error)?;
+        let key = crate::blocks::tree::registry::pin_key(crate::blocks::tree::registry::PinTarget {
+            kind: "manifest",
+            reference: manifest_ref,
+        });
+        pins.insert(key.as_str(), "manifest").map_err(crate::blocks::tree::registry::index_error)?;
     }
     for chunk_ref in pinned_chunks {
-        pins.insert(crate::blocks::tree::registry::pin_key("chunk", chunk_ref).as_str(), "chunk")
-            .map_err(crate::blocks::tree::registry::index_error)?;
+        let key = crate::blocks::tree::registry::pin_key(crate::blocks::tree::registry::PinTarget {
+            kind: "chunk",
+            reference: chunk_ref,
+        });
+        pins.insert(key.as_str(), "chunk").map_err(crate::blocks::tree::registry::index_error)?;
     }
     Ok(())
 }

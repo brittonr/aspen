@@ -202,7 +202,7 @@ fn construction_modules<'a>(
     input: &ConstructedNickelJobInput<'a>,
     parameters: &'a str,
 ) -> Result<Vec<nickel_eval::captured::Module<'a>>> {
-    ensure_count_at_most(input.modules.len(), JOB_CONSTRUCTION_MAX_AUTHOR_MODULES, "construction modules")?;
+    ensure_count_at_most(input.modules.len(), CountLimit(JOB_CONSTRUCTION_MAX_AUTHOR_MODULES), "construction modules")?;
     let library_module = choregraph_nickel::construction::model::profile::LIBRARY_MODULE;
     let contracts_module = choregraph_nickel::construction::model::profile::CONTRACTS_MODULE;
     let shipped = [library_module, contracts_module, JOB_CONSTRUCTION_PARAMETERS_MODULE];
@@ -213,9 +213,11 @@ fn construction_modules<'a>(
             return Err(Failure::invalid_harness("construction module reuses a shipped logical identity"));
         }
         author_bytes = checked_count_sum(
-            author_bytes,
-            module.source.len(),
-            super::authoring_inputs::MAX_JOB_AUTHORING_BYTES,
+            CountAddends {
+                left: author_bytes,
+                right: module.source.len(),
+            },
+            CountLimit(super::authoring_inputs::MAX_JOB_AUTHORING_BYTES),
             "construction source closure",
         )?;
         modules.push(nickel_eval::captured::Module {

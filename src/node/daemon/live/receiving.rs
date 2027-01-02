@@ -1,31 +1,35 @@
 //! Live ingress receipt from gossip events and raw bytes.
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LiveIngressTarget<'a> {
+    pub topic: &'a str,
+    pub receiver_node: &'a str,
+}
+
 pub fn receive_control_live_ingress_event(
     state_root: &std::path::Path,
     event: &iroh_gossip::api::Event,
-    topic: &str,
-    receiver_node: &str,
+    target: LiveIngressTarget<'_>,
 ) -> crate::failures::Result<Option<super::super::vocabulary::transits::ControlLiveIngressReceive>> {
     let state_root = crate::node_state::DirectoryRoot::open(state_root)?;
-    receive_control_live_ingress_event_with_root(&state_root, event, topic, receiver_node)
+    receive_control_live_ingress_event_with_root(&state_root, event, target)
 }
 
 pub(in super::super) fn receive_control_live_ingress_event_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     event: &iroh_gossip::api::Event,
-    topic: &str,
-    receiver_node: &str,
+    target: LiveIngressTarget<'_>,
 ) -> crate::failures::Result<Option<super::super::vocabulary::transits::ControlLiveIngressReceive>> {
     let iroh_gossip::api::Event::Received(message) = event else {
         return Ok(None);
     };
-    receive_control_live_ingress_bytes_with_root(
-        state_root,
-        topic,
-        receiver_node,
-        &format!("iroh:{}", message.delivered_from),
-        message.content.as_ref(),
-    )
+    let delivered_from = format!("iroh:{}", message.delivered_from);
+    receive_control_live_ingress_bytes_with_root(state_root, IncomingLiveBytes {
+        topic: target.topic,
+        receiver_node: target.receiver_node,
+        delivered_from: &delivered_from,
+        bytes: message.content.as_ref(),
+    })
     .map(Some)
 }
 
@@ -35,20 +39,18 @@ pub(in super::super) fn receive_control_live_ingress_event_with_root(
 pub(in super::super) fn try_receive_admitted_live_ingress_event(
     state_root: &crate::node_state::DirectoryRoot,
     event: &iroh_gossip::api::Event,
-    topic: &str,
-    receiver_node: &str,
+    target: LiveIngressTarget<'_>,
 ) -> crate::failures::Result<Option<super::super::vocabulary::transits::ControlLiveIngressReceive>> {
     let iroh_gossip::api::Event::Received(message) = event else {
         return Ok(None);
     };
     let delivered_from = format!("iroh:{}", message.delivered_from);
-    match receive_control_live_ingress_bytes_with_root(
-        state_root,
-        topic,
-        receiver_node,
-        &delivered_from,
-        message.content.as_ref(),
-    ) {
+    match receive_control_live_ingress_bytes_with_root(state_root, IncomingLiveBytes {
+        topic: target.topic,
+        receiver_node: target.receiver_node,
+        delivered_from: &delivered_from,
+        bytes: message.content.as_ref(),
+    }) {
         Ok(received) => {
             let decision = super::super::ops::draining::ingress_receipt_decision(&received.ingress_receipt_value)?;
             if decision == "pass" {
@@ -66,13 +68,12 @@ pub fn receive_control_live_ingress_bytes(
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::super::store::storage::validate_state_root(input.state_root)?;
-    receive_control_live_ingress_bytes_with_root(
-        &state_root,
-        input.topic,
-        input.receiver_node,
-        input.delivered_from,
-        input.bytes,
-    )
+    receive_control_live_ingress_bytes_with_root(&state_root, IncomingLiveBytes {
+        topic: input.topic,
+        receiver_node: input.receiver_node,
+        delivered_from: input.delivered_from,
+        bytes: input.bytes,
+    })
 }
 
 struct IncomingLiveBytes<'a> {
@@ -96,8 +97,10 @@ fn authenticate_live_ingress_bytes(
     let value = crate::codec::parse_canonical_bytes(incoming.bytes)?;
     let envelope = super::super::checks::delivery::parse_control_ingress_envelope(&value)?;
     let mut diagnostics = super::super::online::inbound::live_receive_diagnostics(
-        incoming.topic,
-        incoming.receiver_node,
+        LiveIngressTarget {
+            topic: incoming.topic,
+            receiver_node: incoming.receiver_node,
+        },
         incoming.delivered_from,
         &envelope,
     );
@@ -151,8 +154,10 @@ fn persist_and_deliver_live_ingress(
     super::super::store::storage::import_artifact(state_root, value)?;
     let delivered = super::super::checks::delivery::deliver_control_ingress_with_root(
         state_root,
-        incoming.topic,
-        &envelope.envelope_ref,
+        super::super::checks::delivery::IngressEnvelopeTarget {
+            topic: incoming.topic,
+            envelope_ref: &envelope.envelope_ref,
+        },
         Some(incoming.delivered_from),
     )?;
     let ingress_decision = super::super::ops::draining::ingress_receipt_decision(&delivered.ingress_receipt_value)?;
@@ -178,7 +183,10 @@ fn persist_and_deliver_live_ingress(
     let transport_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::super::store::storage::write_preserves(
         state_root,
-        &super::super::store::paths::control_live_transport_receipt_path(&envelope.envelope_ref, "receive")?,
+        &super::super::store::paths::control_live_transport_receipt_path(
+            &envelope.envelope_ref,
+            super::super::store::paths::LiveTransportReceiptOp::Receive,
+        )?,
         &receipt_value,
     )?;
     super::super::store::storage::import_artifact(state_root, &receipt_value)?;
@@ -194,17 +202,8 @@ fn persist_and_deliver_live_ingress(
 
 fn receive_control_live_ingress_bytes_with_root(
     state_root: &crate::node_state::DirectoryRoot,
-    topic: &str,
-    receiver_node: &str,
-    delivered_from: &str,
-    bytes: &[u8],
+    incoming: IncomingLiveBytes<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
-    let incoming = IncomingLiveBytes {
-        topic,
-        receiver_node,
-        delivered_from,
-        bytes,
-    };
     let (value, envelope) = authenticate_live_ingress_bytes(state_root, &incoming)?;
     persist_and_deliver_live_ingress(state_root, &incoming, &value, envelope)
 }

@@ -101,7 +101,13 @@ fn runtime_start_orders_adapters_and_binds_index_and_resource_receipts() {
 
 #[test]
 fn runtime_start_denies_missing_index_resource_or_required_adapters() {
-    let adapters = vec![node_adapter_binding("ledger", &test_ref("ledger-profile")).expect("ledger")];
+    let adapters = vec![
+        node_adapter_binding(NodeAdapterBindingInput {
+            name: "ledger",
+            profile_ref: &test_ref("ledger-profile"),
+        })
+        .expect("ledger"),
+    ];
     let config_value = test_node_config_value(&adapters);
     let started = start_node_runtime(&NodeRuntimeStartInput {
         config_value,

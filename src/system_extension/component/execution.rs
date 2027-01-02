@@ -75,8 +75,15 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
         let inputs = self.materialize_inputs(invocation, maximum)?;
         let envelope = crate::system_extension::canonical_callback_envelope(&self.context, invocation, &inputs)
             .map_err(|error| format!("component callback input: {error}"))?;
-        crate::system_extension::decode_callback_envelope(&envelope.bytes, maximum, maximum, MAX_CALLBACK_VALUES)
-            .map_err(|error| format!("component callback envelope admission: {error}"))?;
+        crate::system_extension::decode_callback_envelope(
+            &envelope.bytes,
+            crate::system_extension::CallbackFrameBounds {
+                maximum_bytes: maximum,
+                maximum_value_bytes: maximum,
+                maximum_items: MAX_CALLBACK_VALUES,
+            },
+        )
+        .map_err(|error| format!("component callback envelope admission: {error}"))?;
         let binding = self
             .hosts
             .create(&self.context, invocation)
@@ -151,7 +158,12 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
         let bytes = crate::codec::canonical_bytes(output)
             .map_err(|error| format!("component callback output bytes: {error}"))?;
         let maximum = self.installation.profile.resources.max_result_bytes;
-        let outcome = crate::system_extension::decode_callback_outcome(&bytes, maximum, maximum, MAX_CALLBACK_VALUES)
+        let outcome =
+            crate::system_extension::decode_callback_outcome(&bytes, crate::system_extension::CallbackFrameBounds {
+                maximum_bytes: maximum,
+                maximum_value_bytes: maximum,
+                maximum_items: MAX_CALLBACK_VALUES,
+            })
             .map_err(|error| format!("component callback output admission: {error}"))?;
         let projected = outcome.project();
         observation.materialized_outcome = Some(outcome.clone());

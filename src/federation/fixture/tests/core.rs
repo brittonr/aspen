@@ -19,7 +19,11 @@ fn signed_announcement_binds_resource_and_rejects_wrong_key() {
     })
     .expect("announce");
     assert_eq!(announcement.resource, resource);
-    let error = parse_announcement(&announcement.value, "root", "wrong-key").expect_err("wrong key rejected");
+    let error = parse_announcement(&announcement.value, TrustKey {
+        trust_root: "root",
+        key: "wrong-key",
+    })
+    .expect_err("wrong key rejected");
     assert!(error.to_string().contains("signature verification failed"));
 }
 
@@ -29,7 +33,7 @@ fn signed_inventory_pull_imports_missing_ledger_artifacts_after_verification() {
     let destination = temp_dir("federation-destination");
     let artifact = record("federation-test-artifact", vec![string("hello")]);
     let imported = ledger::import_artifact(&source, &artifact).expect("source import");
-    let inventory = inventory_ledger(&source, "peer:source", "peer:source", "root", "key").expect("inventory");
+    let inventory = inventory_ledger(&source, &source_inventory_spec()).expect("inventory");
     assert_eq!(inventory.resources.len(), 1);
     let pull = pull_ledger_inventory(&PullLedgerInventoryInput {
         source_root: &source,
@@ -51,7 +55,7 @@ fn tampered_inventory_signature_rejects_before_import() {
     let destination = temp_dir("federation-tamper-destination");
     let artifact = record("federation-test-artifact", vec![string("hello")]);
     let imported = ledger::import_artifact(&source, &artifact).expect("source import");
-    let inventory = inventory_ledger(&source, "peer:source", "peer:source", "root", "key").expect("inventory");
+    let inventory = inventory_ledger(&source, &source_inventory_spec()).expect("inventory");
     let tampered_resource =
         Resource::new("artifact", imported.artifact_ref, "molten.ledger.artifact.v1", "ledger-tampered", "peer:source");
     let tampered_payload = inventory_payload_value("peer:source", &[tampered_resource], &[]);
@@ -88,8 +92,15 @@ fn delegate_capability_is_required_when_policy_demands_it() {
         "ledger-local",
         "peer:source",
     );
-    let delegate = delegate_resource(&resource, "pull", "delegate:source", "delegate-root", "delegate-key")
-        .expect("delegate resource");
+    let delegate = delegate_resource(&resource, &DelegateSignSpec {
+        capability: "pull",
+        signer: "delegate:source",
+        trust: TrustKey {
+            trust_root: "delegate-root",
+            key: "delegate-key",
+        },
+    })
+    .expect("delegate resource");
     let inventory = inventory_for_resources_with_delegates(&InventoryWithDelegatesInput {
         peer: "peer:source",
         resources: std::slice::from_ref(&resource),
@@ -116,8 +127,8 @@ fn delegate_capability_is_required_when_policy_demands_it() {
     .expect("delegate pull");
     assert_eq!(pull.imported_refs, vec![imported.artifact_ref.clone()]);
 
-    let no_delegate_inventory = inventory_for_resources("peer:source", &[resource], "peer:source", "root", "key")
-        .expect("inventory without delegate");
+    let no_delegate_inventory =
+        inventory_for_resources(&[resource], &source_inventory_spec()).expect("inventory without delegate");
     let denied_destination = temp_dir("federation-delegate-denied-destination");
     let denied = pull_ledger_inventory_with_policy(&PullLedgerInventoryPolicyInput {
         source_root: &source,
@@ -140,7 +151,7 @@ fn rate_limit_denies_inventory_before_fetch() {
         .expect("first import");
     let second = ledger::import_artifact(&source, &record("federation-test-artifact", vec![string("two")]))
         .expect("second import");
-    let inventory = inventory_ledger(&source, "peer:source", "peer:source", "root", "key").expect("inventory");
+    let inventory = inventory_ledger(&source, &source_inventory_spec()).expect("inventory");
     let policy = PullPolicy {
         max_resources: 1,
         ..PullPolicy::allow_all()
@@ -199,8 +210,13 @@ fn chunk_manifest_announcement_pulls_through_verified_chunk_store() {
     let destination = temp_dir("federation-chunk-destination");
     let iroh = temp_dir("federation-chunk-iroh");
     let put = chunk_store::put_bytes(&source, "artifact", b"abcdef", 2).expect("put chunks");
-    let published =
-        chunk_store::publish_iroh_blobs(&source, &iroh, &put.manifest_ref, "peer:source").expect("publish chunks");
+    let published = chunk_store::publish_iroh_blobs(&chunk_store::IrohPublishSpec {
+        store_root: &source,
+        iroh_root: &iroh,
+        manifest_ref: &put.manifest_ref,
+        node: "peer:source",
+    })
+    .expect("publish chunks");
     let resource = Resource::new(
         RESOURCE_CHUNK_MANIFEST,
         put.manifest_ref.clone(),
@@ -242,7 +258,7 @@ fn hegel_receiver_driven_sync_no_push_and_verify_before_import(tc: hegel::TestCa
         let value = record("federation-hegel-artifact", vec![string(format!("{salt}-{index}"))]);
         refs.push(ledger::import_artifact(&source, &value).expect("source import").artifact_ref);
     }
-    let inventory = inventory_ledger(&source, "peer:source", "peer:source", "root", "key").expect("inventory");
+    let inventory = inventory_ledger(&source, &source_inventory_spec()).expect("inventory");
     assert!(ledger::list_artifacts(&destination).expect("destination before pull").is_empty());
     let wrong_key = pull_ledger_inventory(&PullLedgerInventoryInput {
         source_root: &source,

@@ -14,7 +14,7 @@ pub fn parse_control_live_workflow_bundle_apply_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
-        "node control live workflow bundle apply receipt",
+        crate::codec::FieldLabel("node control live workflow bundle apply receipt"),
     )?;
     let gate_receipt_ref = super::super::records::fields::record_optional_ref_string(&fields[4], "gate-receipt")?;
     let import_receipt_ref = super::super::records::fields::record_optional_ref_string(&fields[6], "import-receipt")?;
@@ -57,7 +57,7 @@ pub fn parse_control_live_workflow_bundle_reconcile_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
-        "node control live workflow bundle reconcile receipt",
+        crate::codec::FieldLabel("node control live workflow bundle reconcile receipt"),
     )?;
     let send_receipt_ref = super::super::records::fields::record_optional_ref_string(&fields[4], "send-receipt")?;
     let ingress_receipt_ref = super::super::records::fields::record_optional_ref_string(&fields[5], "ingress-receipt")?;
@@ -94,7 +94,7 @@ pub fn parse_control_ingress_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
-        "node control ingress receipt",
+        crate::codec::FieldLabel("node control ingress receipt"),
     )?;
     let idempotency_receipt_ref =
         super::super::records::fields::record_optional_ref_string(&fields[11], "idempotency")?;
@@ -129,7 +129,7 @@ pub fn parse_control_queue_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_QUEUE_RECEIPT_SCHEMA,
-        "node control queue receipt",
+        crate::codec::FieldLabel("node control queue receipt"),
     )?;
     let _checks = super::super::records::fields::record_sequence_len(&fields[8], "checks")?;
     let decision = super::super::records::fields::record_string(&fields[1], "decision")?;
@@ -155,12 +155,15 @@ pub fn parse_control_live_send_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA,
-        "node control live send receipt",
+        crate::codec::FieldLabel("node control live send receipt"),
     )?;
     let transport_receipt_ref =
         super::super::records::fields::record_optional_string(&fields[10], "transport-receipt")?;
     if let Some(reference) = transport_receipt_ref.as_ref() {
-        super::super::records::guards::validate_ingress_ref(reference, "node control live send transport receipt ref")?;
+        super::super::records::guards::validate_ingress_ref(
+            reference,
+            crate::codec::FieldLabel("node control live send transport receipt ref"),
+        )?;
     }
     Ok(super::super::vocabulary::transits::ControlLiveSendReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,

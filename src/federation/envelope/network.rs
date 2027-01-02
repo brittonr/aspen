@@ -40,26 +40,24 @@ pub async fn receive_record(
             let record = match super::wire::decode(bytes, &input.verification, input.maximum_bytes) {
                 Ok(record) => record,
                 Err(error) => {
-                    super::boundary::observe(
-                        input.diagnostics,
-                        super::boundary::FailureClass::RecordRejected,
-                        input.session_ref,
+                    super::boundary::observe(input.diagnostics, super::boundary::ObserveInput {
+                        class: super::boundary::FailureClass::RecordRejected,
+                        session_ref: input.session_ref,
                         generation,
-                        &request_ref,
-                    )?;
+                        wire_ref: &request_ref,
+                    })?;
                     return Err(error);
                 }
             };
             let verification = match super::signatures::verify_record(adapter, &record, &input.verification) {
                 Ok(verification) => verification,
                 Err(error) => {
-                    super::boundary::observe(
-                        input.diagnostics,
-                        super::boundary::FailureClass::SignatureRejected,
-                        input.session_ref,
+                    super::boundary::observe(input.diagnostics, super::boundary::ObserveInput {
+                        class: super::boundary::FailureClass::SignatureRejected,
+                        session_ref: input.session_ref,
                         generation,
-                        &request_ref,
-                    )?;
+                        wire_ref: &request_ref,
+                    })?;
                     return Err(error);
                 }
             };

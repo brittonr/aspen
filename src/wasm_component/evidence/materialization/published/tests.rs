@@ -6,9 +6,7 @@ use super::*;
 fn measure_for_test(
     root: &cap_std::fs::Dir,
     members: &[RequiredMember],
-    component: &str,
-    wit: &str,
-    profile: &crate::wasm_component::RuntimeProfile,
+    selection: measurement::Selection<'_>,
 ) -> Result<measurement::MeasuredMembers> {
     let raw = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -27,23 +25,15 @@ fn measure_for_test(
     let bytes = serde_json::to_vec(&value).expect("measurement fixture DTO");
     let bundle = decode_bundle(&bytes, mantle_wasm_consumer_verifier::verify_consumer_bundle).expect("producer DTO");
     staging::with_private_stage(root, "private-stage", |stage| {
-        measurement::measure_members(
-            root,
-            stage,
-            members,
-            measurement::Selection {
-                component_path: component,
-                wit_path: wit,
-                profile,
-            },
-            &bundle,
-        )
+        measurement::measure_members(root, stage, members, selection, &bundle)
     })
 }
 
-fn member(role: &'static str, path: &str, bytes: &[u8]) -> RequiredMember {
+struct Role(&'static str);
+
+fn member(role: Role, path: &str, bytes: &[u8]) -> RequiredMember {
     RequiredMember {
-        role,
+        role: role.0,
         logical_path: path.to_string(),
         digest: blake3::hash(bytes).to_hex().to_string(),
         size_bytes: bytes.len() as u64,
@@ -67,13 +57,17 @@ fn every_role_is_measured_and_executable_snapshot_is_retained() {
     let mut members = Vec::with_capacity(roles.len() + 1);
     for role in roles {
         root.dir().write(format!("members/{role}"), role.as_bytes()).expect("member bytes");
-        members.push(member(role, &format!("/members/{role}"), role.as_bytes()));
+        members.push(member(Role(role), &format!("/members/{role}"), role.as_bytes()));
     }
     // The same path may support multiple roles only when both facts agree.
-    members.push(member("stage-artifact", "/members/final-portable", b"final-portable"));
+    members.push(member(Role("stage-artifact"), "/members/final-portable", b"final-portable"));
     let profile = crate::wasm_component::supported().expect("profile");
-    let measured = measure_for_test(root.dir(), &members, "/members/final-portable", "/members/wit-input", &profile)
-        .expect("all required bytes match");
+    let selection = measurement::Selection {
+        component_path: "/members/final-portable",
+        wit_path: "/members/wit-input",
+        profile: &profile,
+    };
+    let measured = measure_for_test(root.dir(), &members, selection).expect("all required bytes match");
     assert_eq!(measured.component_bytes, b"final-portable");
     assert_eq!(measured.wit_bytes, b"wit-input");
     let observed: Vec<_> = measured
@@ -111,21 +105,26 @@ fn missing_or_drifted_non_executable_member_denies_the_whole_source() {
     root.dir().write("component", b"component").expect("component");
     root.dir().write("wit", b"wit").expect("WIT");
     let members = [
-        member("final-portable", "/component", b"component"),
-        member("wit-input", "/wit", b"wit"),
-        member("package-object", "/package", b"package"),
+        member(Role("final-portable"), "/component", b"component"),
+        member(Role("wit-input"), "/wit", b"wit"),
+        member(Role("package-object"), "/package", b"package"),
     ];
     let profile = crate::wasm_component::supported().expect("profile");
-    assert!(measure_for_test(root.dir(), &members, "/component", "/wit", &profile).is_err());
+    let selection = measurement::Selection {
+        component_path: "/component",
+        wit_path: "/wit",
+        profile: &profile,
+    };
+    assert!(measure_for_test(root.dir(), &members, selection).is_err());
     root.dir().write("package", b"changed").expect("drifted package");
-    assert!(measure_for_test(root.dir(), &members, "/component", "/wit", &profile).is_err());
+    assert!(measure_for_test(root.dir(), &members, selection).is_err());
     root.dir().write("package", b"package").expect("restore package");
-    let mut conflict = member("stage-artifact", "/package", b"package");
+    let mut conflict = member(Role("stage-artifact"), "/package", b"package");
     conflict.size_bytes += 1;
     let mut conflicting = Vec::with_capacity(members.len() + 1);
     conflicting.extend(members);
     conflicting.push(conflict);
-    assert!(measure_for_test(root.dir(), &conflicting, "/component", "/wit", &profile).is_err());
+    assert!(measure_for_test(root.dir(), &conflicting, selection).is_err());
 }
 
 #[test]
@@ -170,14 +169,26 @@ fn profile_byte_bound_precedes_member_read() {
     root.dir().write("component", b"component").expect("component");
     root.dir().write("wit", b"wit").expect("WIT");
     let members = [
-        member("final-portable", "/component", b"component"),
-        member("wit-input", "/wit", b"wit"),
+        member(Role("final-portable"), "/component", b"component"),
+        member(Role("wit-input"), "/wit", b"wit"),
     ];
     let mut profile = crate::wasm_component::supported().expect("profile");
     profile.resources.max_component_bytes = 8;
-    assert!(measure_for_test(root.dir(), &members, "/component", "/wit", &profile).is_err());
+    assert!(
+        measure_for_test(root.dir(), &members, measurement::Selection {
+            component_path: "/component",
+            wit_path: "/wit",
+            profile: &profile
+        },)
+        .is_err()
+    );
     profile.resources.max_component_bytes = 9;
-    let measured = measure_for_test(root.dir(), &members, "/component", "/wit", &profile).expect("exact bound");
+    let measured = measure_for_test(root.dir(), &members, measurement::Selection {
+        component_path: "/component",
+        wit_path: "/wit",
+        profile: &profile,
+    })
+    .expect("exact bound");
     assert_eq!(measured.component_bytes, b"component");
 }
 

@@ -75,13 +75,7 @@ fn compact_after_snapshot(port: &mut RedbReplicaPort, ctx: &CompactionContext<'_
     // Only one entry is encoded at a time: neither an append nor its temporary canonical
     // value grows with the retained suffix. The footer is the completion boundary.
     let commit_index = retained_commit_index(&port.adapter.state().durable_log, ctx.snapshot.last_included_index)?;
-    let base = super::super::recovery::compaction_base_value(
-        ctx.snapshot,
-        ctx.retained.term,
-        ctx.retained.voted_for,
-        ctx.retained.entries,
-        commit_index,
-    );
+    let base = super::super::recovery::compaction_base_value(ctx.snapshot, ctx.retained, commit_index);
     let mut base_ref = port.append_value(base, crate::fabric_durability::DurabilityLevel::MachineLoss)?;
     let base_value_ref = port
         .adapter

@@ -131,7 +131,10 @@ fn write_adapter_shutdown_receipts(
 ) -> crate::failures::Result<Vec<crate::kernel::NodeAdapterReceiptRef>> {
     let mut shutdown_adapters = Vec::with_capacity(plan.adapter_receipts.len());
     for adapter in plan.adapter_receipts.iter() {
-        let binding = crate::kernel::node_adapter_binding(&adapter.name, &adapter.receipt_ref)?;
+        let binding = crate::kernel::node_adapter_binding(crate::kernel::NodeAdapterBindingInput {
+            name: &adapter.name,
+            profile_ref: &adapter.receipt_ref,
+        })?;
         let value =
             crate::kernel::node_adapter_lifecycle_receipt_value(&crate::kernel::AdapterLifecycleReceiptInput {
                 operation: "shutdown",
@@ -142,10 +145,10 @@ fn write_adapter_shutdown_receipts(
                 diagnostics: &[],
             })?;
         let receipt_ref = crate::codec::canonical_hash(&value)?;
-        let path = super::super::store::paths::node_leaf_path(
-            "receipts",
-            &format!("adapter-shutdown-{}.preserves", adapter.name),
-        )?;
+        let path = super::super::store::paths::node_leaf_path(super::super::store::paths::NodeLeaf {
+            base: "receipts",
+            leaf: &format!("adapter-shutdown-{}.preserves", adapter.name),
+        })?;
         super::super::store::storage::write_preserves(root, &path, &value)?;
         super::super::store::storage::import_artifact(root, &value)?;
         shutdown_adapters.push(crate::kernel::NodeAdapterReceiptRef {

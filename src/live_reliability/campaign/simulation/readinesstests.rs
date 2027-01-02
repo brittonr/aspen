@@ -35,7 +35,10 @@ fn reissuing_hook(node: String, edit: fn(&mut ProbeState)) -> super::super::simu
             }
             _ => serde_json::to_value(&verified).expect("verified"),
         };
-        Some(super::super::simulated::output(0, &document.to_string(), ""))
+        Some(super::super::simulated::output(0, super::super::simulated::CommandStreams {
+            stdout: &document.to_string(),
+            stderr: "",
+        }))
     })
 }
 

@@ -8,7 +8,16 @@ fn observed() -> ReconcileInput {
             replicas: vec![source_replica(&manifest)],
         },
         manifest,
-        peers: vec![peer("peer-a", "zone-a"), peer("peer-b", "zone-b")],
+        peers: vec![
+            peer(PeerSpec {
+                id: "peer-a",
+                domain: "zone-a",
+            }),
+            peer(PeerSpec {
+                id: "peer-b",
+                domain: "zone-b",
+            }),
+        ],
         history: Vec::new(),
         observed_tick: 1,
     }
@@ -132,9 +141,18 @@ fn recorded_cleanup_success_cannot_bypass_current_deletion_admission() {
         replica.cleanup_clearance_ref = Some(digest('d'));
     }
     observed.peers = vec![
-        peer("peer-a", "zone-a"),
-        peer("peer-b", "zone-a"),
-        peer("peer-c", "zone-b"),
+        peer(PeerSpec {
+            id: "peer-a",
+            domain: "zone-a",
+        }),
+        peer(PeerSpec {
+            id: "peer-b",
+            domain: "zone-a",
+        }),
+        peer(PeerSpec {
+            id: "peer-c",
+            domain: "zone-b",
+        }),
     ];
     let plan = molten_core::content_replication::plan(&observed).expect("safe cleanup plan");
     assert_eq!(plan.actions[0].kind, ActionKind::Cleanup);

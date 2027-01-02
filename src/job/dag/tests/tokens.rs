@@ -31,14 +31,17 @@ fn harness_message(error: Failure) -> String {
 }
 
 fn built_refusal(config: IoValue) -> String {
-    let built = test_node_value("bad", "map", &["in".to_string()], &["out".to_string()], config);
+    let built =
+        test_node_value(TestNodeHeader { id: "bad", kind: "map" }, &["in".to_string()], &["out".to_string()], config);
     harness_message(built.expect_err("ambient config"))
 }
 
 /// A built node with its config field replaced by `config`, so only the parser sees the tokens.
 fn parsed_refusal(config: IoValue) -> String {
     let clean = crate::codec::record("op", vec![IoValue::symbol("identity")]);
-    let clean = test_node_value("bad", "map", &["in".to_string()], &["out".to_string()], clean).expect("clean");
+    let clean =
+        test_node_value(TestNodeHeader { id: "bad", kind: "map" }, &["in".to_string()], &["out".to_string()], clean)
+            .expect("clean");
     let mut fields = clean.iter().map(IoValue::from).collect::<Vec<_>>();
     fields[6] = crate::codec::record("config", vec![config]);
     let tampered = crate::codec::record("job-node-v1", fields);

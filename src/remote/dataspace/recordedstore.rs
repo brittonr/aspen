@@ -50,12 +50,16 @@ impl RecordedSessionStore {
         topic: &str,
     ) -> Result<RecordedSessionCommit> {
         use redb::ReadableTable;
-        validate_name(topic, "recorded session topic")?;
+        validate_name(topic, FieldTag("recorded session topic"))?;
         if recorded_identity(&self.receiver_root)?.identity_ref != self.receiver_identity {
             return Err(recorded_error("receiver identity changed; reopen owner before readmission"));
         }
         let sender = recorded_identity(sender_root)?;
-        let key = recorded_key(&sender.node_id, &self.receiver, topic)?;
+        let key = recorded_key(KeyParts {
+            sender: &sender.node_id,
+            receiver: &self.receiver,
+            topic,
+        })?;
         let mut write = self.database.begin_write().map_err(recorded_error)?;
         write.set_durability(redb::Durability::Immediate).map_err(recorded_error)?;
         let result;
@@ -71,8 +75,11 @@ impl RecordedSessionStore {
             {
                 return Err(recorded_error("session count bound exceeded"));
             }
-            let generation =
-                validate_prior_session(previous.as_ref(), &key, &sender.identity_ref, &self.receiver_identity)?;
+            let generation = validate_prior_session(previous.as_ref(), PriorIdentities {
+                key: &key,
+                sender_identity: &sender.identity_ref,
+                receiver_identity: &self.receiver_identity,
+            })?;
             let prior_head = previous
                 .as_ref()
                 .and_then(|prior| prior.observations.last())
@@ -120,7 +127,11 @@ impl RecordedSessionStore {
         let sender = recorded_identity(sender_root)?;
         let view = SenderSessionView {
             store: self,
-            key: recorded_key(&sender.node_id, &self.receiver, topic)?,
+            key: recorded_key(KeyParts {
+                sender: &sender.node_id,
+                receiver: &self.receiver,
+                topic,
+            })?,
             generation,
             sender_root: sender_root.clone(),
         };
@@ -131,27 +142,23 @@ impl RecordedSessionStore {
     /// observation atomically. No imported receipt can introduce an assertion.
     pub fn commit(
         &self,
-        sender: &str,
-        topic: &str,
-        generation: u64,
+        session: SessionKey<'_>,
         operation: Operation,
         payload: &IoValue,
     ) -> Result<RecordedSessionCommit> {
-        require_recorded_commit(self.commit_with_evidence(sender, topic, generation, operation, payload)?)
+        require_recorded_commit(self.commit_with_evidence(session, operation, payload)?)
     }
 
     pub fn commit_with_evidence(
         &self,
-        sender: &str,
-        topic: &str,
-        generation: u64,
+        session: SessionKey<'_>,
         operation: Operation,
         payload: &IoValue,
     ) -> Result<RecordedSessionOutcome> {
         self.transition(RecordedTransitionInput {
-            sender,
-            topic,
-            generation,
+            sender: session.sender,
+            topic: session.topic,
+            generation: session.generation,
             operation: operation.as_str(),
             payload,
             content_refs: &[],
@@ -159,11 +166,11 @@ impl RecordedSessionStore {
         })
     }
 
-    pub fn close(&self, sender: &str, topic: &str, generation: u64) -> Result<RecordedSessionCommit> {
+    pub fn close(&self, session: SessionKey<'_>) -> Result<RecordedSessionCommit> {
         require_recorded_commit(self.transition(RecordedTransitionInput {
-            sender,
-            topic,
-            generation,
+            sender: session.sender,
+            topic: session.topic,
+            generation: session.generation,
             operation: "close",
             payload: &record("session-close-v1", vec![]),
             content_refs: &[],
@@ -241,7 +248,11 @@ impl RecordedSessionStore {
             payload,
             source_envelope_ref,
         };
-        let key = recorded_key(sender, &self.receiver, topic)?;
+        let key = recorded_key(KeyParts {
+            sender,
+            receiver: &self.receiver,
+            topic,
+        })?;
         let mut write = self.database.begin_write().map_err(recorded_error)?;
         write.set_durability(redb::Durability::Immediate).map_err(recorded_error)?;
         let result;
@@ -256,7 +267,7 @@ impl RecordedSessionStore {
                     Err(error) => return recorded_denial(&denial, error.to_string()),
                 }
             };
-            if recorded_key(&data.sender, &data.receiver, &data.topic)? != key {
+            if data_key(&data)? != key {
                 return recorded_denial(&denial, "recorded key binding mismatch".to_owned());
             }
             if recorded_identity(&self.receiver_root)?.identity_ref != self.receiver_identity {
@@ -278,23 +289,4 @@ impl RecordedSessionStore {
         write.commit().map_err(recorded_error)?;
         Ok(RecordedSessionOutcome::Committed(result))
     }
-}
-
-fn validate_prior_session(
-    previous: Option<&RecordedSessionData>,
-    key: &str,
-    sender_identity: &str,
-    receiver_identity: &str,
-) -> Result<u64> {
-    let Some(prior) = previous else {
-        return Ok(1);
-    };
-    if recorded_key(&prior.sender, &prior.receiver, &prior.topic)? != key {
-        return Err(recorded_error("recorded key binding mismatch"));
-    }
-    replay_recorded(prior)?;
-    if !prior.closed && prior.sender_identity == sender_identity && prior.receiver_identity == receiver_identity {
-        return Err(recorded_error("close the current generation before readmission"));
-    }
-    prior.generation.checked_add(1).ok_or_else(|| recorded_error("generation exhausted"))
 }

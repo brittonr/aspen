@@ -27,7 +27,7 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
     validate_strings("VM aggregate required shard", input.required_shard_ids)?;
     validate_strings("VM aggregate caveat", input.caveats)?;
     crate::codec::validate_content_ref(input.topology_ref)?;
-    validate_text("VM aggregate package", input.package_ref)?;
+    validate_text(FieldCtx("VM aggregate package"), input.package_ref)?;
     crate::codec::validate_content_ref(input.manifest_ref)?;
     if input.shard_values.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(Failure::invalid_harness("VM aggregate shard count exceeds bound"));
@@ -43,7 +43,7 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
     aggregate_diagnostics(input, &shards, &mut diagnostics)?;
     diagnostics.sort();
     diagnostics.dedup();
-    let decision = status(diagnostics.is_empty()).to_string();
+    let decision = status(diagnostics.is_empty()).0.to_string();
     let is_executable = !shards.is_empty()
         && shards.len() == input.shard_values.len()
         && shards.iter().all(|shard| shard.evidence_scope == super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM);
@@ -65,7 +65,7 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
             check_value("child-shard-derivations-verified", status(shards.len() == input.shard_values.len())),
             check_value("child-scope-preserved", status(is_executable)),
             check_value("unavailable-not-promoted", status(shards.iter().all(|shard| !shard.unavailable))),
-            check_value("logs-diagnostic-only", "pass"),
+            check_value("logs-diagnostic-only", CheckState("pass")),
         ])]),
     ]);
     Ok(NixosVmAggregateReceipt {

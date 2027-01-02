@@ -2,7 +2,7 @@ use super::super::*;
 
 pub fn artifact_closure_key_input(input: &ArtifactClosureKeyInput<'_>) -> Result<KeyInput> {
     validate_refs(input.root_refs, "artifact closure root ref")?;
-    validate_ref(input.closure_hash, "artifact closure hash")?;
+    validate_ref(input.closure_hash, crate::codec::FieldLabel("artifact closure hash"))?;
     validate_refs(input.dependency_refs, "artifact closure dependency ref")?;
     Ok(KeyInput {
         operation: "artifact-closure".to_string(),

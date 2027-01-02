@@ -100,6 +100,7 @@ mod core_facade {
         pub use super::super::slicing::ContinuationKey;
         pub use super::super::slicing::PendingTurn;
         pub use super::super::slicing::SliceBoundary;
+        pub use super::super::slicing::SliceBudget;
         pub use super::super::slicing::SliceIssue;
         pub use super::super::slicing::SliceLedger;
         pub use super::super::slicing::SliceReplayMismatch;
@@ -176,6 +177,7 @@ mod evidence_facade {
     }
 
     mod imports_extra {
+        pub use super::super::imports::ArtifactSurfaceTarget;
         pub use super::super::imports::validate_non_claims;
     }
 

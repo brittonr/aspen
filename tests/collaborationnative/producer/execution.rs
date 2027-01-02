@@ -25,7 +25,10 @@ pub(super) fn build(
         &workspace_ref,
         "template-not-observed-execution",
     ])?;
-    let request = request(source, profiles, &workspace_ref, &operation_ref);
+    let request = request(source, profiles, JobRefs {
+        workspace_ref: &workspace_ref,
+        operation_ref: &operation_ref,
+    });
     let authority = authority(source, profiles, &workspace_ref, operation_ref);
     let resolved = context_paths(source, workspace_ref);
     let context = callback(source, profiles, admitted);
@@ -109,12 +112,20 @@ fn callback(
     }
 }
 
+struct JobRefs<'a> {
+    workspace_ref: &'a str,
+    operation_ref: &'a str,
+}
+
 fn request(
     source: &super::Source,
     profiles: &super::mechanisms::Profiles,
-    workspace_ref: &str,
-    operation_ref: &str,
+    refs: JobRefs<'_>,
 ) -> molten::fabric_execution::RunnerJob {
+    let JobRefs {
+        workspace_ref,
+        operation_ref,
+    } = refs;
     molten::fabric_execution::RunnerJob {
         schema: molten::fabric_execution::EXECUTION_REQUEST_SCHEMA.into(),
         operation_ref: operation_ref.into(),

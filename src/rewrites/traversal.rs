@@ -40,6 +40,11 @@ enum TextFrame {
     },
 }
 
+struct FinishScope {
+    child_count: usize,
+    changed_count_before: usize,
+}
+
 struct TextTraversalInput<'a> {
     value: &'a IoValue,
     from: &'a str,
@@ -81,12 +86,18 @@ impl<'a> TextTraversal<'a> {
                     label,
                     child_count,
                     changed_count_before,
-                } => self.finish_record(original, label, child_count, changed_count_before)?,
+                } => self.finish_record(original, label, FinishScope {
+                    child_count,
+                    changed_count_before,
+                })?,
                 TextFrame::FinishSequence {
                     original,
                     child_count,
                     changed_count_before,
-                } => self.finish_sequence(original, child_count, changed_count_before)?,
+                } => self.finish_sequence(original, FinishScope {
+                    child_count,
+                    changed_count_before,
+                })?,
             }
         }
         Ok(())
@@ -163,15 +174,9 @@ impl<'a> TextTraversal<'a> {
         self.push_children(children)
     }
 
-    fn finish_record(
-        &mut self,
-        original: IoValue,
-        label: IoValue,
-        child_count: usize,
-        changed_count_before: usize,
-    ) -> Result<()> {
-        let fields = self.take_child_outputs(child_count, "rewrite record output count underflow")?;
-        let rewritten = if self.changed_paths.len() == changed_count_before {
+    fn finish_record(&mut self, original: IoValue, label: IoValue, scope: FinishScope) -> Result<()> {
+        let fields = self.take_child_outputs(scope.child_count, "rewrite record output count underflow")?;
+        let rewritten = if self.changed_paths.len() == scope.changed_count_before {
             original
         } else {
             IoValue::record(label, fields)
@@ -179,9 +184,9 @@ impl<'a> TextTraversal<'a> {
         self.push_output(rewritten)
     }
 
-    fn finish_sequence(&mut self, original: IoValue, child_count: usize, changed_count_before: usize) -> Result<()> {
-        let items = self.take_child_outputs(child_count, "rewrite sequence output count underflow")?;
-        let rewritten = if self.changed_paths.len() == changed_count_before {
+    fn finish_sequence(&mut self, original: IoValue, scope: FinishScope) -> Result<()> {
+        let items = self.take_child_outputs(scope.child_count, "rewrite sequence output count underflow")?;
+        let rewritten = if self.changed_paths.len() == scope.changed_count_before {
             original
         } else {
             sequence(items)

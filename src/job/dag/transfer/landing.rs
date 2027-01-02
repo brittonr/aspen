@@ -127,7 +127,7 @@ fn install_candidate(
     let capability_refs = if request.capability_refs.is_empty() {
         vec![super::super::bridge::fields::local_ref(
             "job-sync-capability",
-            &request.request_ref,
+            crate::codec::FieldLabel(&request.request_ref),
         )]
     } else {
         request.capability_refs.clone()
@@ -140,7 +140,10 @@ fn install_candidate(
         effect_manifest_ref: source.effect_manifest_ref,
         policy_refs: source.policy_refs,
         evidence_refs: source.evidence_refs,
-        installer_ref: super::super::bridge::fields::local_ref("job-sync-installer", &request.request_ref),
+        installer_ref: super::super::bridge::fields::local_ref(
+            "job-sync-installer",
+            crate::codec::FieldLabel(&request.request_ref),
+        ),
         capability_refs,
     })?;
     if installed.decision != "pass" || installed.artifact_ref != artifact_ref {

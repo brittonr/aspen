@@ -46,15 +46,18 @@ pub(in super::super) fn check_report(
         return Err(Failure::invalid_harness("gate replay final state does not match validation final state"));
     }
     let refs = evidence_refs(&report)?;
-    let deterministic_replay_verify_value =
-        harness_replay_verify_value(&replay.expected_report_ref, &replay.actual_report_ref, &replay.final_state_hash);
+    let deterministic_replay_verify_value = harness_replay_verify_value(ReplayComparisonRefs {
+        expected_report_ref: &replay.expected_report_ref,
+        actual_report_ref: &replay.actual_report_ref,
+        final_state_hash: &replay.final_state_hash,
+    });
     let deterministic_replay_verify_ref = canonical_hash(&deterministic_replay_verify_value)?;
-    let chain_evidence = build_gate_chain_evidence(
-        &validation.report_ref,
-        &validation.suite_ref,
-        &report.final_state_hash,
-        &report.profile,
-    )?;
+    let chain_evidence = build_gate_chain_evidence(PassEvidenceRefs {
+        report_ref: &validation.report_ref,
+        suite_ref: &validation.suite_ref,
+        final_state_hash: &report.final_state_hash,
+        profile: &report.profile,
+    })?;
     let turn_journals = build_turn_journals(&report)?;
     Ok(Check {
         artifact_kind,
@@ -237,17 +240,20 @@ pub(in super::super) fn validation_value(check: &Check) -> IoValue {
     ])
 }
 
-pub(in super::super) fn harness_replay_verify_value(
-    expected_report_ref: &str,
-    actual_report_ref: &str,
-    final_state_hash: &str,
-) -> IoValue {
+#[derive(Clone, Copy)]
+pub(in super::super) struct ReplayComparisonRefs<'a> {
+    pub(in super::super) expected_report_ref: &'a str,
+    pub(in super::super) actual_report_ref: &'a str,
+    pub(in super::super) final_state_hash: &'a str,
+}
+
+pub(in super::super) fn harness_replay_verify_value(refs: ReplayComparisonRefs<'_>) -> IoValue {
     record("deterministic-replay-verify-v1", vec![
         string(DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
         string("pass"),
-        record("expected-report-ref", vec![string(expected_report_ref)]),
-        record("actual-report-ref", vec![string(actual_report_ref)]),
-        record("final-state-ref", vec![string(final_state_hash)]),
+        record("expected-report-ref", vec![string(refs.expected_report_ref)]),
+        record("actual-report-ref", vec![string(refs.actual_report_ref)]),
+        record("final-state-ref", vec![string(refs.final_state_hash)]),
         record("divergence", vec![string("none")]),
         record("checks", vec![sequence(vec![
             record("check", vec![string("report-replayed"), string("pass")]),

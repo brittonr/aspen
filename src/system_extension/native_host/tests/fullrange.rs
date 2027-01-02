@@ -87,7 +87,12 @@ fn full_width_envelope_keeps_raw_u64_bytes_and_ref() {
     ]);
     assert_eq!(envelope.bytes, crate::codec::canonical_bytes(&raw_envelope).unwrap());
     assert_eq!(envelope.envelope_ref, crate::codec::canonical_hash(&raw_envelope).unwrap());
-    let decoded = decode_callback_envelope(&envelope.bytes, CALLBACK_BYTES, CALLBACK_BYTES, MAX_ITEMS).unwrap();
+    let decoded = decode_callback_envelope(&envelope.bytes, CallbackFrameBounds {
+        maximum_bytes: CALLBACK_BYTES,
+        maximum_value_bytes: CALLBACK_BYTES,
+        maximum_items: MAX_ITEMS,
+    })
+    .unwrap();
     assert_eq!(decoded.invocation, high_invocation);
 }
 
@@ -161,7 +166,15 @@ fn full_width_effect_keeps_raw_u64_outcome_bytes_and_ref() {
         health: HealthState::Healthy,
     };
     let bytes = encode_callback_outcome(&outcome).expect("full-width effect wire bytes");
-    assert_eq!(decode_callback_outcome(&bytes, CALLBACK_BYTES, CALLBACK_BYTES, MAX_ITEMS).unwrap(), outcome);
+    assert_eq!(
+        decode_callback_outcome(&bytes, CallbackFrameBounds {
+            maximum_bytes: CALLBACK_BYTES,
+            maximum_value_bytes: CALLBACK_BYTES,
+            maximum_items: MAX_ITEMS,
+        })
+        .unwrap(),
+        outcome
+    );
     let string = |value: &str| crate::codec::string(value);
     let number = crate::codec::u64_value;
     let effect = &outcome.effects[0];

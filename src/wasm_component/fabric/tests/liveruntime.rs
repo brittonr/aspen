@@ -44,7 +44,7 @@ async fn live_compiled_six_interface_guest_replays_offline_and_pinpoints_tampere
     };
     let limits = molten_wasm_policy_core::fabric::budget::Tier::ActorTurn.limits();
     let (session, log) = build_live_session(fence, limits, "actor:reference-counter");
-    let input_bytes = super::support::canonical_record("counter-turn", "delta:5");
+    let input_bytes = super::support::canonical_record(crate::codec::FieldLabel("counter-turn"), "delta:5");
     let live_out = runtime
         .execute_live(super::super::runtime::LiveTurnInput {
             source: fixture.source(),
@@ -100,7 +100,8 @@ async fn assert_offline_replay_and_divergence(ctx: ReplayCheckCtx<'_>) {
     assert_eq!(replay_out.output_ref, ctx.live_out.output_ref);
 
     let mut tampered = ctx.records;
-    tampered[3].response_bytes = Some(super::support::canonical_record("tampered-blob", "forged"));
+    tampered[3].response_bytes =
+        Some(super::support::canonical_record(crate::codec::FieldLabel("tampered-blob"), "forged"));
     let tampered_replay = super::super::replay::OfflineSession::new(ctx.fence, ctx.limits, tampered).expect("tampered");
     let divergence = ctx
         .runtime
@@ -115,13 +116,13 @@ async fn assert_offline_replay_and_divergence(ctx: ReplayCheckCtx<'_>) {
     assert_eq!(divergence.class, molten_wasm_policy_core::fabric::DenialClass::ReplayDivergence);
     assert!(divergence.detail.contains("first divergence at sequence 3"), "detail: {}", divergence.detail);
 
-    let receipt = super::livefixtures::LiveVerificationReceipt::record(
-        "c4-six-interface-live-and-offline-replay",
-        format!("component={} records=6", ctx.live_out.component_ref),
-        "tampered-effect-seq-3",
-        "bit-identical-offline-replay-and-exact-first-divergence-at-seq-3",
-        true,
-    );
+    let receipt = super::livefixtures::LiveVerificationReceipt::record(super::livefixtures::LiveVerificationInput {
+        scenario: "c4-six-interface-live-and-offline-replay",
+        initial_state: format!("component={} records=6", ctx.live_out.component_ref),
+        planted_fault: "tampered-effect-seq-3",
+        pass_predicate: "bit-identical-offline-replay-and-exact-first-divergence-at-seq-3",
+        is_passed: true,
+    });
     assert!(receipt.is_passed);
     assert!(receipt.retained_receipt_ref.starts_with("blake3:"));
 }
@@ -136,7 +137,7 @@ async fn live_planted_negatives_fuel_exhaustion_hostcall_cap_wasi_and_loose_byte
     };
     let micro_limits = molten_wasm_policy_core::fabric::budget::Tier::MicroCallback.limits();
     let (session, _) = build_live_session(fence, micro_limits, "actor:spin");
-    let input = super::support::canonical_record("spin", "loop");
+    let input = super::support::canonical_record(crate::codec::FieldLabel("spin"), "loop");
     let fuel_err = runtime
         .execute_live(super::super::runtime::LiveTurnInput {
             source: burn_fixture.source(),
@@ -158,23 +159,23 @@ async fn assert_hostcall_cap_and_admission_denials(
 ) {
     tight_limits.max_hostcalls_per_turn = 1;
     let (mut capped_session, tight_log) = build_live_session(fence, tight_limits, "actor:capped");
-    let req0 = super::support::make_request(
+    let req0 = super::support::make_request(super::support::RequestSpec {
         fence,
-        0,
-        molten_wasm_policy_core::fabric::Operation::StatePut,
-        "molten://state/k0",
-        input,
-        100,
-    );
+        sequence: 0,
+        operation: molten_wasm_policy_core::fabric::Operation::StatePut,
+        resource: "molten://state/k0",
+        payload: input,
+        timeout_ms: 100,
+    });
     assert!(capped_session.invoke(&req0).await.is_ok());
-    let req1 = super::support::make_request(
+    let req1 = super::support::make_request(super::support::RequestSpec {
         fence,
-        1,
-        molten_wasm_policy_core::fabric::Operation::StatePut,
-        "molten://state/k1",
-        input,
-        100,
-    );
+        sequence: 1,
+        operation: molten_wasm_policy_core::fabric::Operation::StatePut,
+        resource: "molten://state/k1",
+        payload: input,
+        timeout_ms: 100,
+    });
     assert_eq!(
         capped_session.invoke(&req1).await.expect_err("2nd hostcall exceeds cap").class,
         molten_wasm_policy_core::fabric::DenialClass::HostcallCountExceeded
@@ -198,13 +199,13 @@ async fn assert_hostcall_cap_and_admission_denials(
         .class,
         molten_wasm_policy_core::fabric::DenialClass::InvalidEvidenceRef
     );
-    let receipt = super::livefixtures::LiveVerificationReceipt::record(
-        "c4-fuel-cap-wasi-loose-denials",
-        "tier=micro-callback max_hostcalls_per_turn=1".to_string(),
-        "infinite-loop-hostcall-cap-wasi-loose-bytes",
-        "all-planted-negatives-denied-fail-closed",
-        true,
-    );
+    let receipt = super::livefixtures::LiveVerificationReceipt::record(super::livefixtures::LiveVerificationInput {
+        scenario: "c4-fuel-cap-wasi-loose-denials",
+        initial_state: "tier=micro-callback max_hostcalls_per_turn=1".to_string(),
+        planted_fault: "infinite-loop-hostcall-cap-wasi-loose-bytes",
+        pass_predicate: "all-planted-negatives-denied-fail-closed",
+        is_passed: true,
+    });
     assert!(receipt.is_passed);
     assert!(receipt.retained_receipt_ref.starts_with("blake3:"));
 }

@@ -33,12 +33,12 @@ pub(in super::super) async fn recover(
         };
         let mut probe = request.clone();
         probe.deadline_ms = deadline_ms;
-        probe.operation = Some(sample_operation(
+        probe.operation = Some(sample_operation(SampleTarget {
             round,
             sample,
-            &host.admission.profile.clients[0],
-            host.replica.ports().application.handler().object_key(),
-        ));
+            process: &host.admission.profile.clients[0],
+            object_key: host.replica.ports().application.handler().object_key(),
+        }));
         let response = host.perform(&probe, false).await;
         if response.outcome != super::super::super::protocol::Outcome::Ok {
             return super::super::super::protocol::uncertain(request, "recovery-quorum-currentness-unavailable".into());
@@ -64,15 +64,19 @@ pub(in super::super) async fn recover(
     )
 }
 
-/// The quorum read of sample `sample` of recovery `round`, as `process` on `object_key`.
-pub(in super::super) fn sample_operation(
-    round: u64,
-    sample: u32,
-    process: &str,
-    object_key: &str,
-) -> serde_json::Value {
+#[derive(Clone, Copy)]
+pub(in super::super) struct SampleTarget<'a> {
+    pub(in super::super) round: u64,
+    pub(in super::super) sample: u32,
+    pub(in super::super) process: &'a str,
+    pub(in super::super) object_key: &'a str,
+}
+
+/// The quorum read of sample `target.sample` of recovery `target.round`, as `target.process` on
+/// `target.object_key`.
+pub(in super::super) fn sample_operation(target: SampleTarget<'_>) -> serde_json::Value {
     serde_json::json!({
-        "id":format!("recovery-{round}-sample-{sample}"), "process":process,
-        "function":"read", "object_key":object_key,
+        "id":format!("recovery-{}-sample-{}", target.round, target.sample), "process":target.process,
+        "function":"read", "object_key":target.object_key,
     })
 }

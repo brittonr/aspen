@@ -21,7 +21,9 @@ pub(super) fn register_metering_primitives(
     allowed_hostcalls: &[String],
 ) {
     let tick = meter.clone();
-    engine.register_fn(FUEL_TICK, move || -> SteelResult<bool> { tick.charge(1, 0).map(|()| true) });
+    engine.register_fn(FUEL_TICK, move || -> SteelResult<bool> {
+        tick.charge(ResourceCharge { fuel: 1, bytes: 0 }).map(|()| true)
+    });
 
     let closure = meter.clone();
     engine.register_fn(CLOSURE, move |bytes: isize, value: SteelValue| -> SteelResult<SteelValue> {

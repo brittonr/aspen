@@ -82,14 +82,15 @@ pub(super) fn lineage_record_value(
 
 pub(super) fn require_lineage_context(
     context_refs: &[crate::lineage::ChainContextRef],
-    label: &str,
+    label: crate::codec::FieldLabel<'_>,
     expected: &str,
 ) -> crate::failures::Result<()> {
-    if context_refs.iter().any(|context| context.label == label && context.artifact_ref == expected) {
+    if context_refs.iter().any(|context| context.label == label.0 && context.artifact_ref == expected) {
         Ok(())
     } else {
         Err(crate::failures::Failure::invalid_harness(format!(
-            "chunk lineage link missing {label} context ref {expected}"
+            "chunk lineage link missing {} context ref {expected}",
+            label.0
         )))
     }
 }

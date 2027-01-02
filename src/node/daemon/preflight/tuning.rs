@@ -64,10 +64,15 @@ pub(in super::super) fn live_profile_ref_records(
     ])
 }
 
-pub(in super::super) fn live_effective_transport_record(max_attempts: u64, join_timeout_ms: u64) -> preserves::IOValue {
+pub(in super::super) struct EffectiveTransportTiming {
+    pub(in super::super) max_attempts: u64,
+    pub(in super::super) join_timeout_ms: u64,
+}
+
+pub(in super::super) fn live_effective_transport_record(timing: EffectiveTransportTiming) -> preserves::IOValue {
     crate::codec::record("effective-transport", vec![
-        crate::codec::record("max-attempts", vec![crate::codec::string(max_attempts.to_string())]),
-        crate::codec::record("join-timeout-ms", vec![crate::codec::string(join_timeout_ms.to_string())]),
+        crate::codec::record("max-attempts", vec![crate::codec::string(timing.max_attempts.to_string())]),
+        crate::codec::record("join-timeout-ms", vec![crate::codec::string(timing.join_timeout_ms.to_string())]),
     ])
 }
 

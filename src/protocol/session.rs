@@ -43,6 +43,7 @@ mod lifecycle_exports {
     pub use molten_protocol_session_core::conversation::RequestResponseLifecycle;
     pub use molten_protocol_session_core::conversation::RoleProjection;
     pub use molten_protocol_session_core::conversation::SendStepInput;
+    pub use molten_protocol_session_core::conversation::StartDialogInput;
     pub use molten_protocol_session_core::conversation::facade_dependency_boundary_diagnostics;
     pub use molten_protocol_session_core::conversation::install_endpoint_refs;
 }

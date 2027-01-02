@@ -67,8 +67,10 @@ pub(super) fn io_value_of(value: &molten_preserves_core::model::PackedValue) -> 
     crate::codec::iovalue_from_packed(value).expect("artifact iovalue")
 }
 
-pub(super) fn object_record(object_ref: &str, object_kind: &str) -> preserves::IOValue {
-    crate::codec::record("object", vec![crate::codec::string(object_ref), crate::codec::string(object_kind)])
+pub(super) struct ObjectKind<'a>(pub(super) &'a str);
+
+pub(super) fn object_record(object_ref: &str, object_kind: ObjectKind<'_>) -> preserves::IOValue {
+    crate::codec::record("object", vec![crate::codec::string(object_ref), crate::codec::string(object_kind.0)])
 }
 
 pub(super) fn optional_ref_record(reference: Option<&str>) -> preserves::IOValue {
@@ -229,29 +231,31 @@ pub(super) fn seed_ref(input: SeedInput<'_>) -> String {
     })
 }
 
+pub(super) struct SeedSetInput<'a> {
+    pub(super) root: &'a std::path::Path,
+    pub(super) label: &'a str,
+    pub(super) requester_ref: &'a str,
+    pub(super) object_ref: &'a str,
+    pub(super) remote_refs: &'a [String],
+}
+
 /// Policy, authority, support, reference-index and remote-GC admissions labelled `{label}-{kind}`.
-pub(super) fn seed_set(
-    root: &std::path::Path,
-    label: &str,
-    requester_ref: &str,
-    object_ref: &str,
-    remote_refs: &[String],
-) -> [String; 5] {
+pub(super) fn seed_set(input: SeedSetInput<'_>) -> [String; 5] {
     let empty_refs: &[String] = &[];
     [
         (ADMISSION_KIND_POLICY, "policy", empty_refs),
         (ADMISSION_KIND_AUTHORITY, "authority", empty_refs),
         (ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", empty_refs),
         (ADMISSION_KIND_REFERENCE_INDEX, "index", empty_refs),
-        (ADMISSION_KIND_REMOTE_GC, "remote-gc", remote_refs),
+        (ADMISSION_KIND_REMOTE_GC, "remote-gc", input.remote_refs),
     ]
     .map(|(kind, suffix, remote_refs)| {
         seed_ref(SeedInput {
-            root,
+            root: input.root,
             kind,
-            label: format!("{label}-{suffix}"),
-            requester_ref,
-            object_ref,
+            label: format!("{}-{suffix}", input.label),
+            requester_ref: input.requester_ref,
+            object_ref: input.object_ref,
             remote_refs,
         })
     })

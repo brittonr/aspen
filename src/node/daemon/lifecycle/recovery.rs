@@ -200,7 +200,7 @@ fn parse_service_lock(value: &preserves::IOValue) -> crate::failures::Result<(St
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SERVICE_LOCK_SCHEMA,
-        "node control service lock",
+        crate::codec::FieldLabel("node control service lock"),
     )?;
     let startup_ref = super::super::records::fields::record_string(&fields[2], "startup")?;
     let has_hosting_record = value.collect_simple_record("node-control-service-lock-v1", Some(11)).is_some();

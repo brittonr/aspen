@@ -51,7 +51,10 @@ pub(super) fn load(root: &cap_std::fs::Dir) -> molten::failures::Result<molten::
         rail_receipt: member(root, "live-receipt.json", MAX_FILE_BYTES)?,
         teardown: member(root, "teardown.json", MAX_FILE_BYTES)?,
         // Together at most the primary and reference reports the import reads.
-        reports: listed(root, "report-", document_bytes, u64::saturating_mul(2, document_bytes))?,
+        reports: listed(root, "report-", ListBounds {
+            per_file_bytes: document_bytes,
+            total_bytes: u64::saturating_mul(2, document_bytes),
+        })?,
         effects: subdirectory(root, "effects")?,
         readiness: subdirectory(root, "readiness")?,
     })
@@ -83,7 +86,10 @@ fn subdirectory(
     }
     let directory = root.open_dir_nofollow(name).map_err(molten::failures::Failure::from)?;
     // `MAX_LISTED_FILES` regular files of `MAX_FILE_BYTES` each bound the total.
-    listed(&directory, "", MAX_FILE_BYTES, u64::MAX)
+    listed(&directory, "", ListBounds {
+        per_file_bytes: MAX_FILE_BYTES,
+        total_bytes: u64::MAX,
+    })
 }
 
 fn read_listed_entry(
@@ -103,20 +109,28 @@ fn read_listed_entry(
     Ok(Some((key.to_owned(), bytes)))
 }
 
+struct ListBounds {
+    per_file_bytes: u64,
+    total_bytes: u64,
+}
+
 /// `<prefix><key>.json` regular files of one directory keyed by `<key>`, each at most
-/// `limit_bytes` bytes and together at most `total`.
+/// `bounds.per_file_bytes` bytes and together at most `bounds.total_bytes`.
 fn listed(
     directory: &cap_std::fs::Dir,
     prefix: &str,
-    limit_bytes: u64,
-    total: u64,
+    bounds: ListBounds,
 ) -> molten::failures::Result<std::collections::BTreeMap<String, Vec<u8>>> {
     let mut files = std::collections::BTreeMap::new();
     let mut kept = 0_u64;
     for entry in directory.entries().map_err(molten::failures::Failure::from)? {
         let entry = entry.map_err(molten::failures::Failure::from)?;
-        let Some((key, bytes)) =
-            read_listed_entry(directory, &entry, prefix, limit_bytes.min(total.saturating_sub(kept)))?
+        let Some((key, bytes)) = read_listed_entry(
+            directory,
+            &entry,
+            prefix,
+            bounds.per_file_bytes.min(bounds.total_bytes.saturating_sub(kept)),
+        )?
         else {
             continue;
         };

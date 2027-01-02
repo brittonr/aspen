@@ -10,8 +10,8 @@ pub fn apply_with_upgrade_plan(
     input: &RewritePlanInput,
     upgrade: &RewriteUpgradePlanInput<'_>,
 ) -> Result<(RewriteApply, IoValue)> {
-    validate_non_empty(upgrade.session_id, "rewrite upgrade session id")?;
-    validate_ref(upgrade.initiator_ref, "rewrite upgrade initiator ref")?;
+    validate_non_empty(upgrade.session_id, crate::codec::FieldLabel("rewrite upgrade session id"))?;
+    validate_ref(upgrade.initiator_ref, crate::codec::FieldLabel("rewrite upgrade initiator ref"))?;
     require_refs(upgrade.capability_refs, "rewrite upgrade capability ref")?;
     require_refs(upgrade.policy_refs, "rewrite upgrade policy ref")?;
     let validation = crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
@@ -43,7 +43,10 @@ fn upgrade_plan_from_apply(rewrite: &RewriteApply, input: &RewriteUpgradePlanInp
     } = *input;
     let apply_receipt_ref = canonical_hash(&rewrite.receipt_value)?;
     let preview_receipt_ref = canonical_hash(&rewrite.preview.receipt_value)?;
-    let tasks = rewrite_upgrade_tasks(rewrite, &preview_receipt_ref, &apply_receipt_ref)?;
+    let tasks = rewrite_upgrade_tasks(rewrite, ReceiptRefs {
+        preview_receipt_ref: &preview_receipt_ref,
+        apply_receipt_ref: &apply_receipt_ref,
+    })?;
     let affected_refs = rewrite
         .installed
         .iter()
@@ -77,16 +80,28 @@ fn upgrade_plan_from_apply(rewrite: &RewriteApply, input: &RewriteUpgradePlanInp
     })
 }
 
+struct ReceiptRefs<'a> {
+    preview_receipt_ref: &'a str,
+    apply_receipt_ref: &'a str,
+}
+
+struct InstallTaskContext<'a> {
+    plan_ref: &'a str,
+    preview_receipt_ref: &'a str,
+}
+
 fn rewrite_upgrade_tasks(
     rewrite: &RewriteApply,
-    preview_receipt_ref: &str,
-    apply_receipt_ref: &str,
+    receipts: ReceiptRefs<'_>,
 ) -> Result<Vec<crate::migrations::UpgradeTaskInput>> {
     let mut tasks = Vec::new();
     for (index, installed) in rewrite.installed.iter().enumerate() {
         push_bounded(
             &mut tasks,
-            install_upgrade_task(index, installed, &rewrite.preview.plan_ref, preview_receipt_ref),
+            install_upgrade_task(index, installed, InstallTaskContext {
+                plan_ref: &rewrite.preview.plan_ref,
+                preview_receipt_ref: receipts.preview_receipt_ref,
+            }),
             MAX_REWRITE_ITEMS,
             "rewrite upgrade tasks",
         )?;
@@ -100,8 +115,8 @@ fn rewrite_upgrade_tasks(
                 subject: rewrite.preview.plan_ref.clone(),
                 from_ref: None,
                 to_ref: None,
-                precondition_refs: vec![preview_receipt_ref.to_string()],
-                postcondition_refs: vec![apply_receipt_ref.to_string()],
+                precondition_refs: vec![receipts.preview_receipt_ref.to_string()],
+                postcondition_refs: vec![receipts.apply_receipt_ref.to_string()],
                 reversible: true,
             },
             MAX_REWRITE_ITEMS,
@@ -114,8 +129,7 @@ fn rewrite_upgrade_tasks(
 fn install_upgrade_task(
     index: usize,
     installed: &RewriteInstalledArtifact,
-    plan_ref: &str,
-    preview_receipt_ref: &str,
+    context: InstallTaskContext<'_>,
 ) -> crate::migrations::UpgradeTaskInput {
     crate::migrations::UpgradeTaskInput {
         task_id: format!("rewrite-install-{index}"),
@@ -123,7 +137,7 @@ fn install_upgrade_task(
         subject: installed.old_artifact_ref.clone(),
         from_ref: Some(installed.old_artifact_ref.clone()),
         to_ref: Some(installed.new_artifact_ref.clone()),
-        precondition_refs: vec![plan_ref.to_string(), preview_receipt_ref.to_string()],
+        precondition_refs: vec![context.plan_ref.to_string(), context.preview_receipt_ref.to_string()],
         postcondition_refs: vec![installed.install_receipt_ref.clone()],
         reversible: true,
     }

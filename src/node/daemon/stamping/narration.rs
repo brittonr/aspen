@@ -8,6 +8,8 @@ enum FieldSpec {
     Ratio(usize, &'static str, usize, &'static str),
 }
 
+struct Prefix(&'static str);
+
 struct SummarySpec {
     label: &'static str,
     arities: &'static [usize],
@@ -20,14 +22,14 @@ const fn schema_spec(
     label: &'static str,
     arities: &'static [usize],
     schema: (&'static str, &'static str),
-    prefix: &'static str,
+    prefix: Prefix,
     fields: &'static [(&'static str, FieldSpec)],
 ) -> SummarySpec {
     SummarySpec {
         label,
         arities,
         schema: Some(schema),
-        prefix,
+        prefix: prefix.0,
         fields,
     }
 }
@@ -35,14 +37,14 @@ const fn schema_spec(
 const fn plain_spec(
     label: &'static str,
     arities: &'static [usize],
-    prefix: &'static str,
+    prefix: Prefix,
     fields: &'static [(&'static str, FieldSpec)],
 ) -> SummarySpec {
     SummarySpec {
         label,
         arities,
         schema: None,
-        prefix,
+        prefix: prefix.0,
         fields,
     }
 }
@@ -52,7 +54,7 @@ const BUNDLE_SPECS: &[SummarySpec] = &[
         "node-control-live-workflow-bundle-v1",
         &[10],
         (crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA, "node control live workflow bundle"),
-        "node control live workflow bundle",
+        Prefix("node control live workflow bundle"),
         &[
             ("ticket", FieldSpec::Str(5, "ticket-ref")),
             ("admission", FieldSpec::Str(6, "peer-admission-ref")),
@@ -67,7 +69,7 @@ const BUNDLE_SPECS: &[SummarySpec] = &[
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_EXPORT_RECEIPT_SCHEMA,
             "node control live workflow bundle export receipt",
         ),
-        "node control live workflow bundle export",
+        Prefix("node control live workflow bundle export"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("bundle", FieldSpec::Str(2, "bundle")),
@@ -81,7 +83,7 @@ const BUNDLE_SPECS: &[SummarySpec] = &[
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA,
             "node control live workflow bundle import receipt",
         ),
-        "node control live workflow bundle import",
+        Prefix("node control live workflow bundle import"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("bundle", FieldSpec::Str(3, "bundle")),
@@ -98,7 +100,7 @@ const GATE_SPECS: &[SummarySpec] = &[
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
             "node control live workflow bundle verify receipt",
         ),
-        "node control live workflow bundle verify",
+        Prefix("node control live workflow bundle verify"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("bundle", FieldSpec::Str(2, "bundle")),
@@ -112,7 +114,7 @@ const GATE_SPECS: &[SummarySpec] = &[
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
             "node control live workflow bundle gate receipt",
         ),
-        "node control live workflow bundle gate",
+        Prefix("node control live workflow bundle gate"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("bundle", FieldSpec::Str(2, "bundle")),
@@ -129,7 +131,7 @@ const APPLY_SPECS: &[SummarySpec] = &[
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
             "node control live workflow bundle apply receipt",
         ),
-        "node control live workflow bundle apply",
+        Prefix("node control live workflow bundle apply"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("bundle", FieldSpec::Str(3, "bundle")),
@@ -144,7 +146,7 @@ const APPLY_SPECS: &[SummarySpec] = &[
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
             "node control live workflow bundle reconcile receipt",
         ),
-        "node control live workflow bundle reconcile",
+        Prefix("node control live workflow bundle reconcile"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("bundle", FieldSpec::Str(3, "bundle")),
@@ -159,7 +161,7 @@ const SEND_SPECS: &[SummarySpec] = &[
         "node-control-live-send-retry-receipt-v1",
         &[14],
         (crate::codec::NODE_CONTROL_LIVE_SEND_RETRY_RECEIPT_SCHEMA, "node control live send retry receipt"),
-        "node control live send retry",
+        Prefix("node control live send retry"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("attempt", FieldSpec::Ratio(2, "attempt", 3, "max-attempts")),
@@ -173,7 +175,7 @@ const SEND_SPECS: &[SummarySpec] = &[
             crate::codec::NODE_CONTROL_LIVE_SEND_DUPLICATE_RECEIPT_SCHEMA,
             "node control live send duplicate receipt",
         ),
-        "node control live send duplicate",
+        Prefix("node control live send duplicate"),
         &[
             ("operation", FieldSpec::Str(9, "operation")),
             ("prior", FieldSpec::Str(10, "prior-send-receipt")),
@@ -183,7 +185,7 @@ const SEND_SPECS: &[SummarySpec] = &[
         "node-control-live-send-receipt-v1",
         &[15, 13],
         (crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA, "node control live send receipt"),
-        "node control live send",
+        Prefix("node control live send"),
         &[
             ("decision", FieldSpec::Str(1, "decision")),
             ("from", FieldSpec::Str(4, "from-peer")),
@@ -196,7 +198,7 @@ const SEND_SPECS: &[SummarySpec] = &[
         "node-control-live-transport-receipt-v1",
         &[13, 11],
         (crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA, "node control live transport receipt"),
-        "node control live transport",
+        Prefix("node control live transport"),
         &[
             ("operation", FieldSpec::Str(1, "operation")),
             ("decision", FieldSpec::Str(2, "decision")),
@@ -207,16 +209,16 @@ const SEND_SPECS: &[SummarySpec] = &[
 ];
 
 const STATE_RECORD_SPECS: &[SummarySpec] = &[
-    plain_spec("node-control-lock-v1", &[6], "node control lock", &[
+    plain_spec("node-control-lock-v1", &[6], Prefix("node control lock"), &[
         ("startup", FieldSpec::Str(2, "startup")),
         ("owner", FieldSpec::Str(3, "owner")),
     ]),
-    plain_spec("node-control-service-lock-v1", &[11, 10], "node control service lock", &[
+    plain_spec("node-control-service-lock-v1", &[11, 10], Prefix("node control service lock"), &[
         ("startup", FieldSpec::Str(2, "startup")),
         ("topic", FieldSpec::Str(4, "topic")),
         ("max_ticks", FieldSpec::Str(5, "max-ticks")),
     ]),
-    plain_spec("node-control-service-heartbeat-receipt-v1", &[10, 9], "node control service heartbeat", &[
+    plain_spec("node-control-service-heartbeat-receipt-v1", &[10, 9], Prefix("node control service heartbeat"), &[
         ("decision", FieldSpec::Str(1, "decision")),
         ("startup", FieldSpec::Str(2, "startup")),
         ("tick", FieldSpec::Str(4, "tick")),
@@ -266,7 +268,7 @@ fn summarize_specs(value: &preserves::IOValue, specs: &[SummarySpec]) -> crate::
             continue;
         };
         if let Some((schema, schema_label)) = spec.schema {
-            super::super::records::guards::require_schema(&fields[0], schema, schema_label)?;
+            super::super::records::guards::require_schema(&fields[0], schema, crate::codec::FieldLabel(schema_label))?;
         }
         let pairs = spec
             .fields
@@ -282,19 +284,13 @@ fn extract_field(
     fields: &preserves::Record<preserves::Value<preserves::IOValue>>,
     spec: &FieldSpec,
 ) -> crate::failures::Result<String> {
+    let str_field = super::super::records::fields::record_string;
     match *spec {
-        FieldSpec::Str(index, label) => super::super::records::fields::record_string(&fields[index], label),
-        FieldSpec::OptStr(index, label) => {
-            Ok(super::super::records::fields::record_optional_string(&fields[index], label)?
-                .unwrap_or_else(|| "none".to_string()))
+        FieldSpec::Str(i, l) => str_field(&fields[i], l),
+        FieldSpec::OptStr(i, l) => {
+            Ok(super::super::records::fields::record_optional_string(&fields[i], l)?.unwrap_or_else(|| "none".into()))
         }
-        FieldSpec::SeqLen(index, label) => {
-            Ok(super::super::records::fields::record_sequence_len(&fields[index], label)?.to_string())
-        }
-        FieldSpec::Ratio(num_idx, num_label, den_idx, den_label) => Ok(format!(
-            "{}/{}",
-            super::super::records::fields::record_string(&fields[num_idx], num_label)?,
-            super::super::records::fields::record_string(&fields[den_idx], den_label)?
-        )),
+        FieldSpec::SeqLen(i, l) => Ok(super::super::records::fields::record_sequence_len(&fields[i], l)?.to_string()),
+        FieldSpec::Ratio(n, nl, d, dl) => Ok(format!("{}/{}", str_field(&fields[n], nl)?, str_field(&fields[d], dl)?)),
     }
 }

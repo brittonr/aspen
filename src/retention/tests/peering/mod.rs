@@ -9,24 +9,35 @@ mod transit;
 
 use super::support::*;
 
-fn fake_live_transport_receipt(
-    operation: &str,
-    node_id: &str,
-    envelope_label: &str,
-    ingress_ref: &str,
-) -> preserves::IOValue {
+struct FakeTransportSpec<'a> {
+    operation: &'a str,
+    node_id: &'a str,
+    envelope_label: &'a str,
+    ingress_ref: &'a str,
+}
+
+struct FakeSendSpec<'a> {
+    from_peer: &'a str,
+    to_node: &'a str,
+    envelope_label: &'a str,
+    transport_ref: &'a str,
+    ticket_label: &'a str,
+}
+
+fn fake_live_transport_receipt(spec: FakeTransportSpec<'_>) -> preserves::IOValue {
     crate::codec::record("node-control-live-transport-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
-        crate::codec::record("operation", vec![crate::codec::string(operation)]),
+        crate::codec::record("operation", vec![crate::codec::string(spec.operation)]),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
         crate::codec::record("transport", vec![crate::codec::string("iroh-gossip")]),
         crate::codec::record("topic", vec![crate::codec::string(crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]),
-        crate::codec::record("node", vec![crate::codec::string(node_id)]),
+        crate::codec::record("node", vec![crate::codec::string(spec.node_id)]),
         crate::codec::record("delivered-from", vec![optional_ref_record(Some(&fake_ref(&format!(
-            "{envelope_label}-peer"
+            "{}-peer",
+            spec.envelope_label
         ))))]),
-        crate::codec::record("envelope", vec![crate::codec::string(fake_ref(envelope_label))]),
-        crate::codec::record("ingress-receipt", vec![optional_ref_record(Some(ingress_ref))]),
+        crate::codec::record("envelope", vec![crate::codec::string(fake_ref(spec.envelope_label))]),
+        crate::codec::record("ingress-receipt", vec![optional_ref_record(Some(spec.ingress_ref))]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(Vec::new())]),
         checks_record(&[
             ("canonical-envelope-ref", "pass"),
@@ -38,27 +49,21 @@ fn fake_live_transport_receipt(
     ])
 }
 
-fn fake_live_send_receipt(
-    from_peer: &str,
-    to_node: &str,
-    envelope_label: &str,
-    transport_ref: &str,
-    ticket_label: &str,
-) -> preserves::IOValue {
+fn fake_live_send_receipt(spec: FakeSendSpec<'_>) -> preserves::IOValue {
     crate::codec::record("node-control-live-send-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
         crate::codec::record("transport", vec![crate::codec::string("iroh-gossip")]),
         crate::codec::record("topic", vec![crate::codec::string(crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]),
-        crate::codec::record("from-peer", vec![crate::codec::string(from_peer)]),
-        crate::codec::record("to-node", vec![crate::codec::string(to_node)]),
-        crate::codec::record("receiver-ticket", vec![crate::codec::string(fake_ref(ticket_label))]),
-        crate::codec::record("receiver-endpoint", vec![crate::codec::string(to_node)]),
+        crate::codec::record("from-peer", vec![crate::codec::string(spec.from_peer)]),
+        crate::codec::record("to-node", vec![crate::codec::string(spec.to_node)]),
+        crate::codec::record("receiver-ticket", vec![crate::codec::string(fake_ref(spec.ticket_label))]),
+        crate::codec::record("receiver-endpoint", vec![crate::codec::string(spec.to_node)]),
         crate::codec::record("receiver-addresses", vec![crate::codec::sequence(vec![crate::codec::string(fake_ref(
-            &format!("{ticket_label}-address"),
+            &format!("{}-address", spec.ticket_label),
         ))])]),
-        crate::codec::record("envelope", vec![crate::codec::string(fake_ref(envelope_label))]),
-        crate::codec::record("transport-receipt", vec![optional_ref_record(Some(transport_ref))]),
+        crate::codec::record("envelope", vec![crate::codec::string(fake_ref(spec.envelope_label))]),
+        crate::codec::record("transport-receipt", vec![optional_ref_record(Some(spec.transport_ref))]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(Vec::new())]),
         checks_record(&[
             ("receiver-ticket-bound", "pass"),

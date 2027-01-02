@@ -151,7 +151,10 @@ struct GuardRefs<'a> {
 fn resolve_tool_ref(tool_ref: Option<String>, operation: &str) -> CacheResult<String> {
     match tool_ref {
         Some(tool_ref) => Ok(tool_ref),
-        None => super::super::io::local_ref("tool", operation),
+        None => super::super::io::local_ref(super::super::io::LocalRefInput {
+            kind: "tool",
+            label: operation,
+        }),
     }
 }
 

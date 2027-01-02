@@ -55,7 +55,15 @@ pub fn run_world_merge_command(command: WorldMergeCommand) -> molten::failures::
             left,
             right,
             out,
-        } => diff(&state_root, &base, &left, &right, out.as_deref()),
+        } => diff(
+            &state_root,
+            ThreeWayRefs {
+                base: &base,
+                left: &left,
+                right: &right,
+            },
+            out.as_deref(),
+        ),
         WorldMergeCommand::MergePlan {
             state_root,
             base,
@@ -78,14 +86,18 @@ pub fn run_world_merge_command(command: WorldMergeCommand) -> molten::failures::
     }
 }
 
+struct ThreeWayRefs<'a> {
+    base: &'a str,
+    left: &'a str,
+    right: &'a str,
+}
+
 fn diff(
     state_root: &std::path::Path,
-    base: &str,
-    left: &str,
-    right: &str,
+    refs: ThreeWayRefs<'_>,
     out: Option<&std::path::Path>,
 ) -> molten::failures::Result<()> {
-    let (_, request) = load_request(state_root, base, left, right, default_profile()?)?;
+    let (_, request) = load_request(state_root, refs, default_profile()?)?;
     let report = molten_core::world_merge::delta_join_roots(&request)
         .map_err(|issues| molten::failures::Failure::invalid_harness(format!("world diff denied: {issues:?}")))?;
     let canonical = molten::world_merge::canonical_join_diff(&report)?;
@@ -110,8 +122,16 @@ struct PlanInput {
 }
 
 fn plan(input: PlanInput) -> molten::failures::Result<()> {
-    let profile = conservative_profile(&input.profile_ref, &input.policy_ref)?;
-    let (_, request) = load_request(&input.state_root, &input.base, &input.left, &input.right, profile)?;
+    let profile = conservative_profile(ProfileRefs {
+        profile_ref: &input.profile_ref,
+        policy_ref: &input.policy_ref,
+    })?;
+    let refs = ThreeWayRefs {
+        base: &input.base,
+        left: &input.left,
+        right: &input.right,
+    };
+    let (_, request) = load_request(&input.state_root, refs, profile)?;
     let plan = molten_core::world_merge::plan_join(request, Vec::new(), None).map_err(|issues| {
         molten::failures::Failure::invalid_harness(format!("world merge planning denied: {issues:?}"))
     })?;
@@ -146,14 +166,12 @@ fn publish(state_root: &std::path::Path, plan: &std::path::Path) -> molten::fail
 
 fn load_request(
     state_root: &std::path::Path,
-    base: &str,
-    left: &str,
-    right: &str,
+    refs: ThreeWayRefs<'_>,
     profile: molten_core::world_merge::JoinProfile,
 ) -> molten::failures::Result<(molten::world_commit::LocalRevisionArchive, molten_core::world_merge::JoinRequest)> {
-    let base_ref = parse_commit_ref(base)?;
-    let left_ref = parse_commit_ref(left)?;
-    let right_ref = parse_commit_ref(right)?;
+    let base_ref = parse_commit_ref(refs.base)?;
+    let left_ref = parse_commit_ref(refs.left)?;
+    let right_ref = parse_commit_ref(refs.right)?;
     let root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
     let store = molten::world_commit::LocalRevisionArchive::open(&storage)?;
@@ -274,5 +292,8 @@ fn merge_value(
 }
 
 fn default_profile() -> molten::failures::Result<molten_core::world_merge::JoinProfile> {
-    conservative_profile(&reference("diff-profile"), &reference("diff-policy"))
+    conservative_profile(ProfileRefs {
+        profile_ref: &reference("diff-profile"),
+        policy_ref: &reference("diff-policy"),
+    })
 }

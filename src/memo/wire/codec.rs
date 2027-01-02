@@ -24,20 +24,28 @@ pub(in super::super) fn parse_checks(value: &PreservesValue<IoValue>) -> Result<
     Ok(parsed)
 }
 
-pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
+pub(in super::super) fn require_check(
+    checks: &[String],
+    expected: &str,
+    context: crate::codec::FieldLabel<'_>,
+) -> Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{} missing {expected} check", context.0)))
     }
 }
 
-pub(in super::super) fn require_schema(value: &PreservesValue<IoValue>, expected: &str, context: &str) -> Result<()> {
-    let actual = required_string(value, context)?;
+pub(in super::super) fn require_schema(
+    value: &PreservesValue<IoValue>,
+    expected: &str,
+    context: crate::codec::FieldLabel<'_>,
+) -> Result<()> {
+    let actual = required_string(value, context.0)?;
     if actual == expected {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
+        Err(Failure::invalid_harness(format!("unsupported {} schema {actual}; expected {expected}", context.0)))
     }
 }
 
@@ -73,7 +81,7 @@ pub(in super::super) fn required_string(value: &PreservesValue<IoValue>, field: 
 
 pub(in super::super) fn required_ref(value: &PreservesValue<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
-    validate_ref(&value, field)?;
+    validate_ref(&value, crate::codec::FieldLabel(field))?;
     Ok(value)
 }
 
@@ -105,10 +113,10 @@ pub(in super::super) fn push_bounded<T>(
     Ok(())
 }
 
-pub(in super::super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_ref(value_ref: &str, field: crate::codec::FieldLabel<'_>) -> Result<()> {
     validate_non_empty(value_ref, field)?;
     validate_content_ref(value_ref).map_err(|error| {
-        Failure::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
+        Failure::invalid_harness(format!("{} must be a canonical content ref, got {value_ref}: {error}", field.0))
     })
 }
 
@@ -148,14 +156,14 @@ pub(in super::super) fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) ->
 
 pub(in super::super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     for value_ref in refs {
-        validate_ref(value_ref, field)?;
+        validate_ref(value_ref, crate::codec::FieldLabel(field))?;
     }
     Ok(())
 }
 
-pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_non_empty(value: &str, field: crate::codec::FieldLabel<'_>) -> Result<()> {
     if value.is_empty() {
-        Err(Failure::invalid_harness(format!("{field} cannot be empty")))
+        Err(Failure::invalid_harness(format!("{} cannot be empty", field.0)))
     } else {
         Ok(())
     }

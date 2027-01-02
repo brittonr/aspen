@@ -206,8 +206,10 @@ pub fn execute_verified_range(
     let range = command
         .range
         .ok_or_else(|| crate::failures::Failure::invalid_harness("local range command lacks range"))?;
-    let read =
-        crate::blocks::range_read_with_root(root, &manifest.manifest_ref, range.offset_bytes, range.length_bytes)?;
+    let read = crate::blocks::range_read_with_root(root, &manifest.manifest_ref, crate::blocks::ChunkByteRange {
+        offset_bytes: range.offset_bytes,
+        length_bytes: range.length_bytes,
+    })?;
     if u64::try_from(read.bytes.len()).ok() != Some(range.length_bytes) {
         return Err(crate::failures::Failure::invalid_harness("verified range adapter returned unexpected length"));
     }

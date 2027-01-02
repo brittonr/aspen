@@ -22,8 +22,11 @@ pub(in super::super) fn redb_replica_port_pages_a_catch_up_batch_over_one_durabl
     let initial = super::super::tests::started_state(&group, super::super::tests::NODE_A);
     let log_ref = super::super::tests::test_ref("paged-durable-log");
     let store_ref = super::super::tests::test_ref("paged-snapshot-store");
-    let mut port =
-        RedbReplicaPort::new(paged_adapter(&root), log_ref.clone(), store_ref.clone()).expect("Redb replica port");
+    let refs = ReplicaStorageRefs {
+        durable_log_ref: log_ref,
+        snapshot_store_ref: store_ref,
+    };
+    let mut port = RedbReplicaPort::new(paged_adapter(&root), refs.clone()).expect("Redb replica port");
     port.persist_hard_state(TERM, None, HardStateRecovery::NotRequired).expect("hard state");
     let first = entry(ENTRY_INDEX, "paged-first");
     port.persist_entries(None, &[first.clone(), entry(SECOND_ENTRY_INDEX, "paged-stale")])
@@ -39,7 +42,7 @@ pub(in super::super) fn redb_replica_port_pages_a_catch_up_batch_over_one_durabl
     port.flush_log(7).expect("paged flush");
     drop(port);
 
-    let reopened = RedbReplicaPort::new(paged_adapter(&root), log_ref, store_ref).expect("reopened replica port");
+    let reopened = RedbReplicaPort::new(paged_adapter(&root), refs).expect("reopened replica port");
     let recovery = reopened.plan_recovery(recovery_start_plan(&group, initial)).expect("paged recovery");
     let expected = std::iter::once(first).chain(catch_up).collect::<Vec<_>>();
     assert_eq!(recovery.start_plan.state.log, expected, "pages replay as the one truncating mutation");
@@ -49,11 +52,10 @@ pub(in super::super) fn redb_replica_port_pages_a_catch_up_batch_over_one_durabl
 #[test]
 pub(in super::super) fn redb_replica_port_denies_paged_entries_over_the_namespace_bounds_without_mutation() {
     let root = crate::test_support::process_workspace("live-raft-redb-over-bound").expect("workspace");
-    let mut port = RedbReplicaPort::new(
-        paged_adapter(&root),
-        super::super::tests::test_ref("Redb-negative-durable-log"),
-        super::super::tests::test_ref("Redb-negative-snapshot-store"),
-    )
+    let mut port = RedbReplicaPort::new(paged_adapter(&root), ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref("Redb-negative-durable-log"),
+        snapshot_store_ref: super::super::tests::test_ref("Redb-negative-snapshot-store"),
+    })
     .expect("Redb replica durability port");
     let entries = (1..=u64::try_from(MAX_REPLICA_MESSAGE_ENTRIES).expect("bounded batch"))
         .map(|index| entry(index, &format!("over-bound-entry-{index}")))

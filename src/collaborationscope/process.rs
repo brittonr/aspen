@@ -31,7 +31,10 @@ fn participant() {
     assert!(matches!(phase.as_str(), "fresh" | "recover"));
     tokio::runtime::Runtime::new()
         .expect("runtime")
-        .block_on(child::run(std::path::Path::new(&root), &node, &phase))
+        .block_on(child::run(std::path::Path::new(&root), child::ParticipantSpec {
+            node_id: &node,
+            phase: &phase,
+        }))
         .expect("actual participant");
 }
 // r[verify molten.collaboration_scope.validation]
@@ -40,12 +43,22 @@ fn three_participant_conflict_partition_restart_snapshot_and_currentness_recover
     let workspace = crate::test_support::process_workspace("collaboration-three-process").expect("workspace");
     let root: &std::path::Path = &workspace;
     let mut fresh = spawn(root, "fresh");
-    wait_nodes(root, "fresh", "ready");
+    wait_nodes(root, PhaseKind {
+        phase: "fresh",
+        kind: "ready",
+    });
     signal(&root.join("fresh-start.preserves"));
-    wait_nodes(root, "fresh", "done");
+    wait_nodes(root, PhaseKind {
+        phase: "fresh",
+        kind: "done",
+    });
     let pids: std::collections::BTreeSet<_> = fresh.iter().map(|child| child.0.id()).collect();
     assert_eq!(pids.len(), 3);
-    check_states(root, "fresh", 3, 1, FRESH_REMOVAL_INDEX);
+    check_states(root, "fresh", ExpectedState {
+        epoch: 3,
+        count: 1,
+        index: FRESH_REMOVAL_INDEX,
+    });
     for child in &mut fresh {
         child.0.kill().expect("crash");
         child.0.wait().expect("reap");
@@ -54,30 +67,52 @@ fn three_participant_conflict_partition_restart_snapshot_and_currentness_recover
     let new_pids: std::collections::BTreeSet<_> = recovered.iter().map(|child| child.0.id()).collect();
     assert_eq!(new_pids.len(), 3);
     assert!(pids.is_disjoint(&new_pids));
-    wait_nodes(root, "recover", "ready");
+    wait_nodes(root, PhaseKind {
+        phase: "recover",
+        kind: "ready",
+    });
     signal(&root.join("recover-start.preserves"));
-    wait_nodes(root, "recover", "done");
-    check_states(root, "recover", 4, 2, RECOVERED_MEMBER_INDEX);
+    wait_nodes(root, PhaseKind {
+        phase: "recover",
+        kind: "done",
+    });
+    check_states(root, "recover", ExpectedState {
+        epoch: 4,
+        count: 2,
+        index: RECOVERED_MEMBER_INDEX,
+    });
     signal(&root.join("recover-stop.preserves"));
     for child in &mut recovered {
         child.wait();
     }
 }
-fn check_states(root: &std::path::Path, phase: &str, epoch: u64, count: usize, index: u64) {
+struct ExpectedState {
+    epoch: u64,
+    count: usize,
+    index: u64,
+}
+fn check_states(root: &std::path::Path, phase: &str, expected: ExpectedState) {
     let states: Vec<_> = NODES
         .iter()
         .map(|node| {
-            crate::collaboration_scope::parse_state(&read(&file(root, phase, node, "state")).expect("bytes"))
-                .expect("state")
+            crate::collaboration_scope::parse_state(
+                &read(&file(root, NodeFile {
+                    phase,
+                    node,
+                    kind: "state",
+                }))
+                .expect("bytes"),
+            )
+            .expect("state")
         })
         .collect();
     let first = crate::collaboration_scope::validated_state_ref(&states[0]).expect("identity");
     for state in &states {
         assert_eq!(crate::collaboration_scope::validated_state_ref(state).expect("identity"), first);
         let scope = &state.scopes[&crate::collaboration_scope::fixtures::space_ref()];
-        assert_eq!(scope.membership_epoch, epoch);
-        assert_eq!(scope.members.len(), count);
-        assert_eq!(state.currentness.committed_index, index);
+        assert_eq!(scope.membership_epoch, expected.epoch);
+        assert_eq!(scope.members.len(), expected.count);
+        assert_eq!(state.currentness.committed_index, expected.index);
         assert!(
             !scope.members.contains_key(
                 &crate::collaboration_scope::SubjectRef::new(crate::collaboration_scope::fixtures::reference(
@@ -127,17 +162,33 @@ fn spawn(root: &std::path::Path, phase: &str) -> Vec<Child> {
         })
         .collect()
 }
-fn file(root: &std::path::Path, phase: &str, node: &str, kind: &str) -> std::path::PathBuf {
-    root.join(format!("{phase}-{node}-{kind}.preserves"))
+struct NodeFile<'a> {
+    phase: &'a str,
+    node: &'a str,
+    kind: &'a str,
 }
-fn wait_nodes(root: &std::path::Path, phase: &str, kind: &str) {
+struct PhaseKind<'a> {
+    phase: &'a str,
+    kind: &'a str,
+}
+fn file(root: &std::path::Path, target: NodeFile<'_>) -> std::path::PathBuf {
+    root.join(format!("{}-{}-{}.preserves", target.phase, target.node, target.kind))
+}
+fn wait_nodes(root: &std::path::Path, target: PhaseKind<'_>) {
     for _ in 0..POLLS {
-        if NODES.iter().all(|node| file(root, phase, node, kind).is_file()) {
+        if NODES.iter().all(|node| {
+            file(root, NodeFile {
+                phase: target.phase,
+                node,
+                kind: target.kind,
+            })
+            .is_file()
+        }) {
             return;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    panic!("scope barrier {phase}/{kind}");
+    panic!("scope barrier {}/{}", target.phase, target.kind);
 }
 fn signal(path: &std::path::Path) {
     write(path, &crate::codec::record("scope-process-signal-v1", Vec::new())).expect("signal");

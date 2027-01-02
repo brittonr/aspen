@@ -19,6 +19,7 @@ pub(super) struct MeasuredMembers {
     pub(super) observations: Vec<mantle_wasm_consumer_verifier::ConsumerMemberObservation>,
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Selection<'a> {
     pub(super) component_path: &'a str,
     pub(super) wit_path: &'a str,

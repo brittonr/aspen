@@ -83,15 +83,18 @@ pub(in super::super) fn parse_live_receive(value: &IoValue) -> Result<Option<Liv
         return Ok(None);
     }
     let schema = required_string(&fields[0], "live transport schema").ok();
-    let operation = required_record_string(&fields[LIVE_TRANSPORT_OPERATION_INDEX], "operation", "live operation").ok();
+    let operation =
+        required_record_string(&fields[LIVE_TRANSPORT_OPERATION_INDEX], "operation", FieldCtx("live operation")).ok();
     let is_receive = schema.as_deref() == Some(crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA)
         && operation.as_deref() == Some("receive");
     if !is_receive {
         return Ok(None);
     }
-    let decision = required_record_string(&fields[LIVE_TRANSPORT_DECISION_INDEX], "decision", "live decision").ok();
-    let node_id = required_record_string(&fields[LIVE_TRANSPORT_NODE_INDEX], "node", "live receiver").ok();
-    let envelope_ref = required_record_ref(&fields[LIVE_TRANSPORT_ENVELOPE_INDEX], "envelope", "live envelope").ok();
+    let decision =
+        required_record_string(&fields[LIVE_TRANSPORT_DECISION_INDEX], "decision", FieldCtx("live decision")).ok();
+    let node_id = required_record_string(&fields[LIVE_TRANSPORT_NODE_INDEX], "node", FieldCtx("live receiver")).ok();
+    let envelope_ref =
+        required_record_ref(&fields[LIVE_TRANSPORT_ENVELOPE_INDEX], "envelope", FieldCtx("live envelope")).ok();
     let (Some(decision), Some(node_id), Some(envelope_ref)) = (decision, node_id, envelope_ref) else {
         return Ok(None);
     };
@@ -147,5 +150,5 @@ pub(in super::super) fn child_decision(child: &ParsedChildReceipt, value: &IoVal
     fields
         .fields_iter()
         .take(CHILD_DECISION_SEARCH_FIELDS)
-        .find_map(|field| required_record_string(field, "decision", "child decision").ok())
+        .find_map(|field| required_record_string(field, "decision", FieldCtx("child decision")).ok())
 }

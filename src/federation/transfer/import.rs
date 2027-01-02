@@ -144,11 +144,11 @@ pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::failures::
     )
     .map_err(session_error)?;
     let intent = phase_record("federation-import-intent-v1", input, &admitted.evidence_refs);
-    persist(ports.durable, input.head_ref, "intent", &intent)?;
+    persist(ports.durable, input.head_ref, PhaseTag("intent"), &intent)?;
     crate::journal::import_artifact_with_root(ports.registry, &artifact).map_err(|error| {
         invalid(&format!("federation import effect failed after durable intent; outcome requires readback: {error}"))
     })?;
-    persist(ports.durable, input.head_ref, "complete", &receipt).map_err(|error| {
+    persist(ports.durable, input.head_ref, PhaseTag("complete"), &receipt).map_err(|error| {
         invalid(&format!("federation import committed but completion persistence is uncertain: {error}"))
     })?;
     Ok(Outcome {
@@ -195,14 +195,15 @@ fn phase_record(label: &'static str, input: &Input<'_>, evidence: &[String]) -> 
         crate::codec::sequence(evidence.iter().map(crate::codec::string).collect()),
     ])
 }
+struct PhaseTag<'a>(&'a str);
 fn persist(
     scope: &crate::node_state::Scope,
     head: &str,
-    phase: &str,
+    phase: PhaseTag<'_>,
     value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
     crate::codec::validate_content_ref(head)?;
-    let path = crate::node_state::RelativePath::parse(&format!("federation-{}-{phase}.preserves", &head[7..]))?;
+    let path = crate::node_state::RelativePath::parse(&format!("federation-{}-{}.preserves", &head[7..], phase.0))?;
     scope.write(&path, &crate::codec::canonical_bytes(value)?)
 }
 fn session_error(issue: molten_core::federation::SessionIssue) -> crate::failures::Failure {

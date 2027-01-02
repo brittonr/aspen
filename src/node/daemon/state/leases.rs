@@ -16,7 +16,10 @@ pub(in super::super) fn write_active_lock(
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<()> {
     let binding = super::super::store::tracking::begin_node_run_binding(root, startup_receipt_ref)?;
-    let lock_value = active_lock_value(root, startup_receipt_ref, &binding.run_ref)?;
+    let lock_value = active_lock_value(root, ActiveLockRefs {
+        startup_receipt_ref,
+        run_ref: &binding.run_ref,
+    })?;
     super::super::store::storage::publish_preserves(
         root,
         &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
@@ -37,13 +40,17 @@ pub(in super::super) fn require_active_lock(
     let lock_value = super::super::store::storage::read_preserves(root, &lock_path)?;
     let binding = super::super::store::tracking::current_node_run_binding(root)?;
     let startup = current_startup_receipt(root)?;
-    super::super::records::guards::validate_member_ref(
-        &binding.startup_receipt_ref,
-        &startup.receipt_ref,
-        "current node run startup",
-    )?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &binding.startup_receipt_ref,
+        expected: &startup.receipt_ref,
+        label: "current node run startup",
+    })?;
     let run_ref = super::super::store::tracking::active_lock_run_ref(&lock_value, &binding)?;
-    super::super::records::guards::validate_member_ref(&run_ref, &binding.run_ref, "node lock current run")?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &run_ref,
+        expected: &binding.run_ref,
+        label: "node lock current run",
+    })?;
     Ok(binding)
 }
 
@@ -55,20 +62,25 @@ pub(in super::super) fn remove_active_lock(root: &crate::node_state::DirectoryRo
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct ActiveLockRefs<'a> {
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) run_ref: &'a str,
+}
+
 pub(in super::super) fn active_lock_value(
     root: &crate::node_state::DirectoryRoot,
-    startup_receipt_ref: &str,
-    run_ref: &str,
+    refs: ActiveLockRefs<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("node-control-lock-v2", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2),
         crate::codec::record("state-root", vec![crate::codec::string(
             &super::super::store::storage::state_root_profile_ref(root)?,
         )]),
-        crate::codec::record("startup", vec![crate::codec::string(startup_receipt_ref)]),
+        crate::codec::record("startup", vec![crate::codec::string(refs.startup_receipt_ref)]),
         crate::codec::record("owner", vec![crate::codec::string(&super::super::store::storage::local_ref(
             "node-control-owner",
-            run_ref,
+            crate::codec::FieldLabel(refs.run_ref),
         )?)]),
         crate::codec::record("profile", vec![crate::codec::string("local-preserves-control-file-v2")]),
         crate::codec::record("checks", vec![crate::codec::sequence(vec![
@@ -82,7 +94,7 @@ pub(in super::super) fn active_lock_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-        crate::codec::record("run", vec![crate::codec::string(run_ref)]),
+        crate::codec::record("run", vec![crate::codec::string(refs.run_ref)]),
     ]))
 }
 

@@ -154,13 +154,19 @@ pub(in super::super) fn execute_workload_step(
         history_material,
         trace,
     } = context;
-    router.set_dispatching(&step.node_id, &step.request_ref);
+    router.set_dispatching(DispatchTarget {
+        node_id: &step.node_id,
+        request_ref: &step.request_ref,
+    });
     let host = prepared
         .hosts
         .get_mut(&step.node_id)
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("missing reference host {}", step.node_id)))?;
     let (receipt, outcome) =
-        match host.dispatch_request(&step.request_ref, REFERENCE_REQUEST_BYTES, transition.next.virtual_tick)? {
+        match host.dispatch_request(&step.request_ref, crate::system_extension::DispatchBudget {
+            accounted_bytes: REFERENCE_REQUEST_BYTES,
+            logical_tick: transition.next.virtual_tick,
+        })? {
             crate::system_extension::DispatchResult::Executed { receipt, outcome, .. } => (receipt, outcome),
             other => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
@@ -219,7 +225,10 @@ pub(in super::super) fn rebuild_hosts_from_image(
         let Some(admitted) = prepared.admissions.get(&node_id).cloned() else {
             continue;
         };
-        let kind = service_kind_for_service_id(&admitted.manifest().service_id, &node_id)?;
+        let kind = service_kind_for_service_id(NodeServiceRef {
+            service_id: &admitted.manifest().service_id,
+            node_id: &node_id,
+        })?;
         let mut state = initial_reference_state(kind);
         let mut applied = 0_u64;
         for entry in image.entries() {

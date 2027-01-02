@@ -33,7 +33,14 @@ pub(super) fn stage_preview<A: AuthorityPort, R: RuntimePort>(
         crate::system_extension::canonical_instance_record(&current)?.value,
         crate::codec::string(submission),
     ]))?;
-    host.request("actor-submit-dormant", member, &input_ref, logical_tick)
+    host.request(
+        crate::node_service_hosting::OperationSpec {
+            operation: "actor-submit-dormant",
+            subject: member,
+            input_ref: &input_ref,
+        },
+        logical_tick,
+    )
 }
 
 /// Persist durable work in the same Host store under exact current authority, without a
@@ -48,7 +55,14 @@ pub(super) fn stage_submit<A: AuthorityPort, R: RuntimePort>(
     logical_tick: u64,
 ) -> crate::failures::Result<()> {
     let request = stage_preview(host, member, &presentation, &payload, logical_tick)?;
-    host.admit(&request.operation, member, &request.input_ref, logical_tick)?;
+    host.admit(
+        crate::node_service_hosting::OperationSpec {
+            operation: &request.operation,
+            subject: member,
+            input_ref: &request.input_ref,
+        },
+        logical_tick,
+    )?;
     let group_id = host.member_group(member)?;
     let mut next = host.state.clone();
     next.work.insert(presentation.work_ref.clone(), crate::node_service_hosting::Work {

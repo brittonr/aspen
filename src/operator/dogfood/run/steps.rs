@@ -80,7 +80,7 @@ pub(in super::super) fn archive_verify_diagnostics(
 pub fn evaluate_release_evidence_only_boundary(
     input: &ReleaseEvidenceBoundaryInput<'_>,
 ) -> Result<ReleaseEvidenceBoundaryDecision> {
-    validate_non_empty(input.operation, "release evidence boundary operation")?;
+    validate_non_empty(input.operation, Context("release evidence boundary operation"))?;
     validate_refs(input.release_receipt_refs, "release evidence receipt ref")?;
     validate_refs(input.authority_refs, "release evidence boundary authority ref")?;
     validate_refs(input.policy_refs, "release evidence boundary policy ref")?;
@@ -96,18 +96,18 @@ pub fn evaluate_release_evidence_only_boundary(
     if input.release_receipt_refs.is_empty() {
         diagnostics.push(format!("release evidence receipt missing for operation {}", input.operation));
     }
-    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.authority_refs, "authority");
-    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.policy_refs, "policy");
-    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.provenance_refs, "provenance");
-    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.source_gate_refs, "source-gate");
-    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.retention_refs, "retention");
-    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.resource_refs, "resource");
-    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.transport_refs, "transport");
+    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.authority_refs, Context("authority"));
+    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.policy_refs, Context("policy"));
+    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.provenance_refs, Context("provenance"));
+    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.source_gate_refs, Context("source-gate"));
+    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.retention_refs, Context("retention"));
+    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.resource_refs, Context("resource"));
+    push_release_boundary_diagnostic(&mut diagnostics, input.operation, input.transport_refs, Context("transport"));
     push_release_boundary_diagnostic(
         &mut diagnostics,
         input.operation,
         input.destructive_operation_refs,
-        "destructive-operation",
+        Context("destructive-operation"),
     );
     diagnostics.sort();
     diagnostics.dedup();
@@ -119,11 +119,12 @@ pub(in super::super) fn push_release_boundary_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     operation: &str,
     refs: &[String],
-    gate: &str,
+    gate: Context<'_>,
 ) {
     if refs.is_empty() {
         diagnostics.push_item(format!(
-            "release evidence for operation {operation} remains evidence-only and does not grant {gate} trust"
+            "release evidence for operation {operation} remains evidence-only and does not grant {} trust",
+            gate.0
         ));
     }
 }

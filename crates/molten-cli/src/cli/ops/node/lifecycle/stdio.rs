@@ -141,7 +141,11 @@ pub(super) async fn serve(
                         }
                     }
                     Some(Input::Error(detail)) => {
-                        let response = emit(&super::hosting::control::error("invalid", 0, detail));
+                        let response = emit(&super::hosting::control::error(super::hosting::control::ErrorFrame {
+                            command: "invalid",
+                            tick: 0,
+                            detail,
+                        }));
                         shutdown.notify_one();
                         let closed = listener.await;
                         break response.and(closed).and_then(|_| Err(

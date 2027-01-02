@@ -90,7 +90,10 @@ fn validate_live_send_request(
     super::super::records::guards::validate_live_send_timeout(input.join_timeout_ms)?;
     super::super::records::guards::validate_live_send_attempts(input.max_attempts)?;
     if let Some(operation_ref) = input.expected_operation_ref {
-        super::super::records::guards::validate_ingress_ref(operation_ref, "node control live send operation id")?;
+        super::super::records::guards::validate_ingress_ref(
+            operation_ref,
+            crate::codec::FieldLabel("node control live send operation id"),
+        )?;
     }
     if let Some(node) = input.expected_receiver_node {
         super::super::store::storage::validate_node_id(node)?;
@@ -118,7 +121,10 @@ pub(in super::super) fn validate_send_input(
     super::super::records::guards::validate_live_send_timeout(input.join_timeout_ms)?;
     super::super::records::guards::validate_live_send_attempts(input.max_attempts)?;
     if let Some(operation_ref) = input.expected_operation_ref {
-        super::super::records::guards::validate_ingress_ref(operation_ref, "node control live send operation id")?;
+        super::super::records::guards::validate_ingress_ref(
+            operation_ref,
+            crate::codec::FieldLabel("node control live send operation id"),
+        )?;
     }
     if let Some(node) = input.expected_receiver_node {
         super::super::store::storage::validate_node_id(node)?;

@@ -26,7 +26,14 @@ async fn a_quiescent_shutdown_stops_on_its_next_tick_and_cancels_later_work() {
     supervisor.drain();
     assert!(matches!(supervisor.phase(), Phase::Draining { .. }));
     assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Stopped);
-    let late = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), "session-a", 1, "k1"));
+    let late = super::rig::pend(
+        &supervisor,
+        super::rig::submission(cluster.leader.state(), super::rig::PutSpec {
+            session: "session-a",
+            sequence: 1,
+            key: "k1",
+        }),
+    );
     assert_eq!(late.await.expect("late task"), Outcome::Cancelled);
     assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Stopped);
     let status = supervisor.status().expect("status");
@@ -43,11 +50,25 @@ async fn a_graceful_stop_refuses_new_work_and_halts_once_pending_work_settles() 
     let (storage, wire) = (super::super::cluster::Storage::new(), super::super::cluster::ports::Recording::default());
     let descriptor = base_only_descriptor();
     let mut supervisor = super::rig::supervise(&Decision::BaseOnly, &descriptor, &cluster, (&storage, &wire));
-    let pending = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), "session-a", 1, "k1"));
+    let pending = super::rig::pend(
+        &supervisor,
+        super::rig::submission(cluster.leader.state(), super::rig::PutSpec {
+            session: "session-a",
+            sequence: 1,
+            key: "k1",
+        }),
+    );
     tokio::task::yield_now().await;
     assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running);
     supervisor.drain();
-    let refused = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), "session-b", 1, "k2"));
+    let refused = super::rig::pend(
+        &supervisor,
+        super::rig::submission(cluster.leader.state(), super::rig::PutSpec {
+            session: "session-b",
+            sequence: 1,
+            key: "k2",
+        }),
+    );
     tokio::task::yield_now().await;
     assert!(matches!(supervisor.tick(&mut cluster.leader).await, Phase::Draining { .. }), "work still pending");
     assert_eq!(refused.await.expect("refused task"), Outcome::Retryable);
@@ -129,7 +150,7 @@ molten_fastpath_core::with_loopback_harness! {
         let decision = super::rig::admit_descriptor(&descriptor, cluster.leader.state());
         let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running);
-        let held = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), "session-a", 1, "k1"));
+        let held = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), super::rig::PutSpec { session: "session-a", sequence: 1, key: "k1" }));
         tokio::task::yield_now().await;
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running);
         supervisor.drain();

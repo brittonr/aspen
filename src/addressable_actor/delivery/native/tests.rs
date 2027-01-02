@@ -140,13 +140,23 @@ fn completed_operations(proof: &Commit) -> Vec<crate::system_extension::GuestOpe
             reference("execution-receipt"),
         ),
         operation(
-            publication_ref(&callback_ref, "state", &proof.state.value_ref, 1),
+            publication_ref(PublicationSpec {
+                parent_ref: &callback_ref,
+                role: "state",
+                value_ref: &proof.state.value_ref,
+                generation: 1,
+            }),
             callback_ref,
             crate::system_extension::GuestOperationKind::ValuePublication,
             reference("state-publication"),
         ),
         operation(
-            publication_ref(&proof.ingress_request_ref, "ingress-callback-receipt", &proof.callback_receipt_ref, 1),
+            publication_ref(PublicationSpec {
+                parent_ref: &proof.ingress_request_ref,
+                role: "ingress-callback-receipt",
+                value_ref: &proof.callback_receipt_ref,
+                generation: 1,
+            }),
             proof.ingress_request_ref.clone(),
             crate::system_extension::GuestOperationKind::ValuePublication,
             reference("receipt-publication"),

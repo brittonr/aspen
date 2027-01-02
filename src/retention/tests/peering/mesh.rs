@@ -219,10 +219,12 @@ fn install_live_direction_evidence(input: &LiveDirectionEvidenceInput<'_>) -> Li
     }
 }
 
+pub(super) struct ReceiverNode<'a>(pub(super) &'a str);
+
 pub(super) async fn receive_one_live_ingress(
     state_root: &std::path::Path,
     topic: &str,
-    receiver_node: &str,
+    receiver_node: ReceiverNode<'_>,
     receiver: &mut iroh_gossip::api::GossipTopic,
 ) -> crate::daemon_core::ControlLiveIngressReceive {
     for _ in 0..16 {
@@ -231,9 +233,15 @@ pub(super) async fn receive_one_live_ingress(
             .expect("live receive event timeout")
             .expect("live receive stream ended")
             .expect("live receive event");
-        if let Some(received) =
-            crate::daemon_core::receive_control_live_ingress_event(state_root, &event, topic, receiver_node)
-                .expect("receive live ingress")
+        if let Some(received) = crate::daemon_core::receive_control_live_ingress_event(
+            state_root,
+            &event,
+            crate::daemon_core::LiveIngressTarget {
+                topic,
+                receiver_node: receiver_node.0,
+            },
+        )
+        .expect("receive live ingress")
         {
             return received;
         }

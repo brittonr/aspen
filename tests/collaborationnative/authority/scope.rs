@@ -73,7 +73,13 @@ impl super::Issuer {
             molten::collaboration_scope::mutation_resource(&request.mutation)?.as_str()
         );
         let ability = request.mutation.ability().as_str();
-        let token = self.token(&resource, ability, window)?;
+        let token = self.token(
+            super::CapabilitySpec {
+                resource: &resource,
+                ability,
+            },
+            window,
+        )?;
         let invocation = basalt::ucan::HolderInvocationSigningRequest::new(
             token.as_str(),
             &self.audience,

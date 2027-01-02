@@ -36,7 +36,12 @@ fn the_service_ready_consumer_keeps_matching_a_record_with_an_extra_field() {
     })
     .expect("envelope");
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
-    let delivered = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
+    let delivered = deliver_local_gossip(&root, LocalGossipDelivery {
+        topic: "services",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: "peer:b",
+    })
+    .expect("deliver");
     let applied = admit_and_apply_delivered_envelope(&mut peer_b, &delivered, &evidence_fixture())
         .expect("apply delivered envelope");
     assert!(
@@ -59,15 +64,34 @@ fn wrong_topic_wrong_peer_and_tampered_envelope_are_rejected() {
     })
     .expect("envelope");
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
-    let wrong_topic = deliver_local_gossip(&root, "other", &envelope.envelope_ref, "peer:b")
-        .expect_err("wrong topic has no stored envelope");
+    let wrong_topic = deliver_local_gossip(&root, LocalGossipDelivery {
+        topic: "other",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: "peer:b",
+    })
+    .expect_err("wrong topic has no stored envelope");
     assert!(wrong_topic.to_string().contains("does not exist"), "{wrong_topic}");
-    let wrong_peer =
-        deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:c").expect_err("wrong peer rejects");
+    let wrong_peer = deliver_local_gossip(&root, LocalGossipDelivery {
+        topic: "services",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: "peer:c",
+    })
+    .expect_err("wrong peer rejects");
     assert!(wrong_peer.to_string().contains("target"));
-    std::fs::write(envelope_path(&root, "services", &envelope.envelope_ref).expect("envelope path"), b"not-preserves")
-        .expect("tamper envelope bytes");
-    let tampered = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b")
-        .expect_err("tampered envelope rejects");
+    std::fs::write(
+        envelope_path(&root, EnvelopeKey {
+            topic: "services",
+            envelope_ref: &envelope.envelope_ref,
+        })
+        .expect("envelope path"),
+        b"not-preserves",
+    )
+    .expect("tamper envelope bytes");
+    let tampered = deliver_local_gossip(&root, LocalGossipDelivery {
+        topic: "services",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: "peer:b",
+    })
+    .expect_err("tampered envelope rejects");
     assert!(tampered.to_string().contains("preserves"));
 }

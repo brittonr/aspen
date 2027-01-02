@@ -1,5 +1,22 @@
 use super::*;
 
+pub(super) const FIXTURE_METADATA_FILE: &str = "fixture-metadata.preserves";
+pub(super) const COMMAND_PLAN_FILE: &str = "command-plan.preserves";
+pub(super) const LOCAL_PLAN_FILE: &str = "derived-plan.preserves";
+pub(super) const LOCAL_EXECUTABLE_RUN_FILE: &str = "local-executable-run.preserves";
+pub(super) const LIFECYCLE_FILE: &str = "cluster-lifecycle-receipt.preserves";
+pub(super) const DRIFT_SUMMARY_FILE: &str = "drift-summary.preserves";
+pub(super) const CLEANUP_FILE: &str = "cleanup-receipt.preserves";
+pub(super) const PARENT_RUN_FILE: &str = "cluster-run-receipt.preserves";
+pub(super) const TEXT_ARTIFACT_DOMAIN: &str = "molten.testing.cluster-harness-text-artifact.v1";
+pub(super) const FIXTURE_DOMAIN: &str = "molten.testing.cluster-harness-fixture.v1";
+pub(super) const COMMAND_PROFILE_DOMAIN: &str = "molten.testing.cluster-harness-command-profile.v1";
+pub(super) const EXPECTED_ARTIFACT_DOMAIN: &str = "molten.testing.cluster-harness-expected-artifact.v1";
+pub(super) const CLEANUP_POLICY: &str = "cleanup-required";
+pub(super) const TICKET_STATUS_CURRENT: &str = "current";
+pub(super) const WORKFLOW_ID: &str = "receipt-first-cluster-harness";
+pub(super) const WORKFLOW_MAX_REQUESTS: &str = "1";
+
 pub(super) fn collect_run_files(root: &std::path::Path) -> crate::failures::Result<Vec<String>> {
     let mut files = Vec::new();
     collect_run_files_from(root, root, &mut files)?;
@@ -42,21 +59,25 @@ pub(super) fn allowed_unindexed_file(relative_path: &str) -> bool {
     )
 }
 
+pub(super) struct CompanionDiagnostic<'a> {
+    pub(super) diagnostic: &'a str,
+    pub(super) observed: &'a str,
+}
+
 pub(super) fn add_verification_companion_diagnostic(
     assessment: &mut molten_core::cluster_harness::RunDirectoryAssessment,
-    diagnostic: &str,
-    observed: &str,
+    finding: CompanionDiagnostic<'_>,
 ) {
     assessment.decision = molten_core::cluster_harness::RUN_DIRECTORY_DENY.to_string();
-    assessment.diagnostics.push(diagnostic.to_string());
+    assessment.diagnostics.push(finding.diagnostic.to_string());
     assessment.diagnostics.sort();
     assessment.diagnostics.dedup();
     assessment.first_divergence = Some(molten_core::cluster_harness::FirstDivergence {
         relative_path: VERIFICATION_FILE.to_string(),
         artifact_kind: VERIFICATION_KIND.to_string(),
         expected: "matching-verification-receipt".to_string(),
-        observed: observed.to_string(),
-        reason: diagnostic.to_string(),
+        observed: finding.observed.to_string(),
+        reason: finding.diagnostic.to_string(),
         diagnostic_only: true,
     });
 }

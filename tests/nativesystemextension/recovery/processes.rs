@@ -20,7 +20,7 @@ impl Child {
         let mut deadline = molten::fabric_time::SupervisionDeadline::after(COMMAND_BUDGET)?;
         loop {
             let output = self.owned.output();
-            if let Ok(value) = super::twin::value(&output, tag) {
+            if let Ok(value) = super::twin::value(&output, super::twin::RecordTag(tag)) {
                 return Ok(value);
             }
             if self.owned.poll().is_some() || self.owned.is_overflowed() || deadline.is_expired()? {

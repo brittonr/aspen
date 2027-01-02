@@ -29,13 +29,19 @@ pub struct DecisionInput<'a> {
     pub policies: &'a [PolicyInput<'a>],
 }
 
-pub fn subject_ref(issuer: &str, holder: &str) -> crate::failures::Result<SubjectRef> {
-    if issuer.len() > 1024 || holder.len() > 1024 {
+#[derive(Clone, Copy)]
+pub struct SubjectIdentity<'a> {
+    pub issuer: &'a str,
+    pub holder: &'a str,
+}
+
+pub fn subject_ref(identity: SubjectIdentity<'_>) -> crate::failures::Result<SubjectRef> {
+    if identity.issuer.len() > 1024 || identity.holder.len() > 1024 {
         return Err(denied(Denial::Bound));
     }
     let value = crate::codec::record("collaboration-subject-v1", vec![
-        crate::codec::string(issuer),
-        crate::codec::string(holder),
+        crate::codec::string(identity.issuer),
+        crate::codec::string(identity.holder),
     ]);
     SubjectRef::new(crate::codec::canonical_hash(&value)?).map_err(|_| denied(Denial::Domain))
 }
@@ -88,8 +94,11 @@ pub fn verify_decisions(
     services: &basalt::ucan_enforcement::UcanEnforcementBoundaries<'_>,
 ) -> crate::failures::Result<Vec<AuthorityDecision>> {
     let is_invalid_policy_count = input.policies.is_empty() || input.policies.len() > 6;
-    let is_invalid_credential =
-        credential.token.len() > 65536 || subject_ref(credential.issuer, credential.holder)? != *input.subject;
+    let is_invalid_credential = credential.token.len() > 65536
+        || subject_ref(SubjectIdentity {
+            issuer: credential.issuer,
+            holder: credential.holder,
+        })? != *input.subject;
     if is_invalid_policy_count || is_invalid_credential {
         return Err(denied(Denial::Authority));
     }

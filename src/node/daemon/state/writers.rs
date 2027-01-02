@@ -20,7 +20,12 @@ pub(in super::super) fn write_ingress_envelope_and_verify(
     topic: &str,
     envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<()> {
-    let path = super::super::store::paths::control_ingress_envelope_path(topic, &envelope.envelope_ref)?;
+    let path = super::super::store::paths::control_ingress_envelope_path(
+        super::super::checks::delivery::IngressEnvelopeTarget {
+            topic,
+            envelope_ref: &envelope.envelope_ref,
+        },
+    )?;
     super::super::store::storage::publish_preserves(root, &path, &envelope.value)?;
     let read_value = super::super::store::storage::read_preserves(root, &path)?;
     let read_envelope = super::super::checks::delivery::parse_control_ingress_envelope(&read_value)?;

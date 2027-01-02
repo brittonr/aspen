@@ -10,7 +10,7 @@ pub fn parse_node_health_receipt(value: &IoValue) -> Result<NodeHealthReceipt> {
         crate::codec::FieldLabel("node health receipt"),
     )?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "canonical-receipt", "node health receipt")?;
+    require_check(&checks, "canonical-receipt", crate::codec::FieldLabel("node health receipt"))?;
     Ok(NodeHealthReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
@@ -66,7 +66,7 @@ pub fn parse_node_startup_receipt(value: &IoValue) -> Result<NodeStartupReceipt>
         crate::codec::FieldLabel("node startup receipt"),
     )?;
     let checks = parse_checks(&fields[13])?;
-    require_check(&checks, "canonical-receipt", "node startup receipt")?;
+    require_check(&checks, "canonical-receipt", crate::codec::FieldLabel("node startup receipt"))?;
     Ok(NodeStartupReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
@@ -128,15 +128,21 @@ pub(in super::super) fn parse_adapter_bindings(value: &Value<IoValue>) -> Result
     let value = value_to_iovalue(value);
     let record = simple_record(&value, "adapters", 1)?;
     let items = required_sequence(&record[0], "node adapters")?;
-    ensure_count_at_most(items.len(), MAX_NODE_ADAPTERS, "node adapters")?;
+    ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: items.len(),
+            maximum: MAX_NODE_ADAPTERS,
+        },
+        "node adapters",
+    )?;
     let mut adapters = Vec::with_capacity(items.len());
     for item in items.iter() {
         let item = value_to_iovalue(item);
         let fields = simple_record(&item, "adapter", 2)?;
-        adapters.push(node_adapter_binding(
-            &required_string(&fields[0], "adapter name")?,
-            &required_ref(&fields[1], "adapter profile")?,
-        )?);
+        adapters.push(node_adapter_binding(NodeAdapterBindingInput {
+            name: &required_string(&fields[0], "adapter name")?,
+            profile_ref: &required_ref(&fields[1], "adapter profile")?,
+        })?);
     }
     ensure_unique_adapter_names(&adapters)?;
     Ok(adapters)
@@ -146,7 +152,13 @@ pub(in super::super) fn parse_adapter_receipt_refs(value: &Value<IoValue>) -> Re
     let value = value_to_iovalue(value);
     let record = simple_record(&value, "adapters", 1)?;
     let items = required_sequence(&record[0], "node adapter receipt refs")?;
-    ensure_count_at_most(items.len(), MAX_NODE_ADAPTERS, "node adapter receipt refs")?;
+    ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: items.len(),
+            maximum: MAX_NODE_ADAPTERS,
+        },
+        "node adapter receipt refs",
+    )?;
     let mut adapters = Vec::with_capacity(items.len());
     for item in items.iter() {
         let item = value_to_iovalue(item);
@@ -219,7 +231,7 @@ pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> 
 
 pub(in super::super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
-    validate_ref(&value, field)?;
+    validate_ref(&value, crate::codec::FieldLabel(field))?;
     Ok(value)
 }
 
@@ -249,8 +261,12 @@ pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<Strin
     crate::codec::parse_status_checks(value, &["pass", "fail"], None, "node runtime")
 }
 
-pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel(context))
+pub(in super::super) fn require_check(
+    checks: &[String],
+    expected: &str,
+    context: crate::codec::FieldLabel<'_>,
+) -> Result<()> {
+    crate::codec::require_check_name(checks, expected, context)
 }
 
 pub(in super::super) fn validate_adapter_name(name: &str) -> Result<()> {

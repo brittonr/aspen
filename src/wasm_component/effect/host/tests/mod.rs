@@ -22,7 +22,11 @@ fn signed_request_reads_actual_bytes_and_replays_exactly() {
         .materialize(&outcome.record.value_ref, crate::wasm_component::HOST_PAYLOAD_BYTES)
         .expect("completion was actually stored");
     assert_eq!(stored, outcome.record);
-    let mut replay = super::Replay::new(fixture.scope.clone(), 3, 5).expect("replay");
+    let mut replay = super::Replay::new(fixture.scope.clone(), super::LifecycleFence {
+        generation: 3,
+        incarnation: 5,
+    })
+    .expect("replay");
     let replayed = replay
         .consume(super::ReplayInput {
             request_bytes: &bytes,
@@ -157,11 +161,10 @@ fn replay_stops_on_scope_identity_and_materialized_response_divergence() {
             "boundary" => scope.boundary_ref = changed,
             _ => {}
         }
-        let mut replay = super::Replay::new(
-            scope,
-            if mode == "generation" { 4 } else { 3 },
-            if mode == "incarnation" { 6 } else { 5 },
-        )
+        let mut replay = super::Replay::new(scope, super::LifecycleFence {
+            generation: if mode == "generation" { 4 } else { 3 },
+            incarnation: if mode == "incarnation" { 6 } else { 5 },
+        })
         .expect("replay");
         let alternate = fixture.request(1);
         let response = if mode == "response" {

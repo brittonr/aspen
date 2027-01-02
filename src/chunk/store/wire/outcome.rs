@@ -59,7 +59,7 @@ pub fn parse_receipt_value(
     crate::blocks::tree::wire::fields::require_schema(
         &fields[0],
         crate::codec::CHUNK_STORE_RECEIPT_SCHEMA,
-        "chunk store receipt",
+        crate::codec::FieldLabel("chunk store receipt"),
     )?;
     let operation = crate::blocks::tree::wire::fields::record_string(&fields[1], "operation")?;
     let decision = crate::blocks::tree::wire::fields::record_string(&fields[2], "decision")?;

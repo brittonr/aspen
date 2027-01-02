@@ -14,10 +14,10 @@ const SNAPSHOT_INDEX: u64 = 1;
 const SUFFIX_INDEX: u64 = 2;
 const COMMITTED_TAIL_INDEX: u64 = 3;
 
-fn entry(index: u64, term: u64, label: &str) -> ReplicatedEntry {
+fn entry(position: molten_raft_core::model::LogPosition, label: &str) -> ReplicatedEntry {
     ReplicatedEntry {
-        index,
-        term,
+        index: position.index,
+        term: position.term,
         request_ref: tests::test_ref(&format!("{label}-request")),
         command_ref: tests::test_ref(&format!("{label}-command")),
         command_schema_ref: tests::test_ref("recovery-schema"),
@@ -50,16 +50,17 @@ impl CommittedTail {
             )]),
         };
         snapshot.snapshot_ref = snapshot_ref(&snapshot).expect("peer snapshot identity");
-        let tail = entry(COMMITTED_TAIL_INDEX, RECOVERY_TERM, "committed-tail");
+        let pos = |index, term| molten_raft_core::model::LogPosition { index, term };
+        let tail = entry(pos(COMMITTED_TAIL_INDEX, RECOVERY_TERM), "committed-tail");
         Self {
             local: vec![
-                entry(SNAPSHOT_INDEX, OLDER_TERM, "faulty-first"),
-                entry(SUFFIX_INDEX, OLDER_TERM, "faulty-second"),
+                entry(pos(SNAPSHOT_INDEX, OLDER_TERM), "faulty-first"),
+                entry(pos(SUFFIX_INDEX, OLDER_TERM), "faulty-second"),
                 tail.clone(),
             ],
             committed: vec![
-                entry(SNAPSHOT_INDEX, RECOVERY_TERM, "recovery-committed"),
-                entry(SUFFIX_INDEX, RECOVERY_TERM, "committed-second"),
+                entry(pos(SNAPSHOT_INDEX, RECOVERY_TERM), "recovery-committed"),
+                entry(pos(SUFFIX_INDEX, RECOVERY_TERM), "committed-second"),
                 tail,
             ],
             snapshot,
@@ -80,7 +81,13 @@ impl CommittedTail {
     }
 
     fn snapshot_observation_ref(&self) -> String {
-        canonical::recovery_corpus_ref(RECOVERY_TERM, SNAPSHOT_INDEX, &[], Some(&self.snapshot)).expect("A corpus")
+        canonical::recovery_corpus_ref(&molten_raft_core::identity::RecoveryCorpus {
+            term: RECOVERY_TERM,
+            commit_index: SNAPSHOT_INDEX,
+            log: &[],
+            snapshot: Some(&self.snapshot),
+        })
+        .expect("A corpus")
     }
 }
 
@@ -91,13 +98,13 @@ fn recovering(
 ) -> ReplicaState {
     let mut state = tests::started_state(&tests::active_group(), tests::NODE_B);
     state.current_term = RECOVERY_TERM;
-    state.active_election_timer_ref = election_timer_ref(
-        &state.profile.group_binding_ref,
-        &state.node_id,
-        state.profile.service_generation,
-        state.current_term,
-        state.election_timer_sequence,
-    )
+    state.active_election_timer_ref = election_timer_ref(&molten_raft_core::identity::ElectionTimer {
+        group_binding_ref: &state.profile.group_binding_ref,
+        node_id: &state.node_id,
+        service_generation: state.profile.service_generation,
+        term: state.current_term,
+        sequence: state.election_timer_sequence,
+    })
     .expect("recovery timer ref");
     state.log = log;
     state.rejoin = ReplicaRejoin::Recovering(RecoveryRound {
@@ -156,8 +163,13 @@ fn a_crash_between_the_repair_and_the_snapshot_then_peer_loss_keeps_the_committe
         std::collections::BTreeMap::from([(tests::NODE_A.to_string(), scenario.snapshot_observation())]),
     );
     let c_corpus = RecoveryObservation {
-        observation_ref: canonical::recovery_corpus_ref(RECOVERY_TERM, COMMITTED_TAIL_INDEX, &scenario.committed, None)
-            .expect("C corpus"),
+        observation_ref: canonical::recovery_corpus_ref(&molten_raft_core::identity::RecoveryCorpus {
+            term: RECOVERY_TERM,
+            commit_index: COMMITTED_TAIL_INDEX,
+            log: &scenario.committed,
+            snapshot: None,
+        })
+        .expect("C corpus"),
         current_term: RECOVERY_TERM,
         commit_index: COMMITTED_TAIL_INDEX,
         last_log_index: COMMITTED_TAIL_INDEX,
@@ -194,7 +206,11 @@ fn replay_after_crash(scenario: &CommittedTail, repaired: &ReplicaTransition) ->
             crate::fabric_durability::tests::descriptor(),
         )
         .expect("Redb adapter");
-        RedbReplicaPort::new(adapter, log_ref.clone(), store_ref.clone()).expect("durability port")
+        RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+            durable_log_ref: log_ref.clone(),
+            snapshot_store_ref: store_ref.clone(),
+        })
+        .expect("durability port")
     };
     let mut port = open();
     port.persist_hard_state(RECOVERY_TERM, None, HardStateRecovery::Required).expect("recovery marker");

@@ -16,7 +16,10 @@ pub(super) fn build(source: &super::super::source::Prepared) -> molten::failures
             molten::codec::string(molten::system_extension::NATIVE_FRAMING),
             molten::codec::string("local-callback-standard-input-output-not-network-availability"),
         ])?;
-    let native_ref = native_declaration(source, &admitted.profile_ref, &transport_ref)?;
+    let native_ref = native_declaration(source, NativeRefs {
+        execution: &admitted.profile_ref,
+        transport: &transport_ref,
+    })?;
     let native = molten::system_extension::GuestDaemonProfile {
         schema: molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA.to_string(),
         profile_id: "native-host-local-pilot-v2".to_string(),
@@ -133,11 +136,16 @@ fn execution_declaration(source: &super::super::source::Prepared) -> molten::fai
     ])
 }
 
+struct NativeRefs<'a> {
+    execution: &'a str,
+    transport: &'a str,
+}
+
 fn native_declaration(
     source: &super::super::source::Prepared,
-    execution: &str,
-    transport: &str,
+    refs: NativeRefs<'_>,
 ) -> molten::failures::Result<String> {
+    let NativeRefs { execution, transport } = refs;
     super::super::source::record(&source.root, "experimental-native-host-profile-v1", vec![
         molten::codec::string(molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA),
         molten::codec::string("native-host-local-pilot-v2"),

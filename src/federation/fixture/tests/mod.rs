@@ -15,6 +15,17 @@ fn remove_dir_all(path: &std::path::Path) -> std::io::Result<()> {
     std::fs::remove_dir_all(path)
 }
 
+fn source_inventory_spec() -> InventorySignSpec<'static> {
+    InventorySignSpec {
+        peer: "peer:source",
+        signer: "peer:source",
+        trust: TrustKey {
+            trust_root: "root",
+            key: "key",
+        },
+    }
+}
+
 fn ref_for(label: &str) -> String {
     canonical_hash(&record("federation-test-ref", vec![string(label)])).expect("test ref")
 }

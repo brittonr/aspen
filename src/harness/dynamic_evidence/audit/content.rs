@@ -133,7 +133,10 @@ pub fn check_dynamic_run(
     {
         return Err(super::super::issue::DynamicIssue::SoakGapOrFailure);
     }
-    check_rail_and_backend(declaration, &summary.execution_rail, &summary.network_backend)?;
+    check_rail_and_backend(declaration, TransportIdentity {
+        rail: &summary.execution_rail,
+        backend: &summary.network_backend,
+    })?;
 
     let selection_bytes = artifacts.file(SELECTION_FILE)?.ok_or(super::super::issue::DynamicIssue::Selection)?;
     if crate::live_reliability::campaign::digest(&selection_bytes) != summary.selection_ref {
@@ -185,21 +188,28 @@ pub fn check_dynamic_run(
     Ok(summary.run_kind)
 }
 
+#[derive(Clone, Copy)]
+pub struct TransportIdentity<'a> {
+    pub rail: &'a str,
+    pub backend: &'a str,
+}
+
 pub fn check_rail_and_backend(
     declaration: &super::super::declaration::DynamicEnvironmentDeclaration,
-    rail: &str,
-    backend: &str,
+    identity: TransportIdentity<'_>,
 ) -> Result<(), super::super::issue::DynamicIssue> {
-    if backend == "loopback" {
+    if identity.backend == "loopback" {
         return Err(super::super::issue::DynamicIssue::LoopbackPathDenied);
     }
-    if super::super::classes::is_rejected_simulated_backend(backend) {
+    if super::super::classes::is_rejected_simulated_backend(identity.backend) {
         return Err(super::super::issue::DynamicIssue::SimulatedBackendDenied);
     }
-    if rail == "bare-metal" && declaration.execution_rail == super::super::declaration::ExecutionRail::HermeticNixosVm {
+    if identity.rail == "bare-metal"
+        && declaration.execution_rail == super::super::declaration::ExecutionRail::HermeticNixosVm
+    {
         return Err(super::super::issue::DynamicIssue::BareMetalForVmDenied);
     }
-    if rail != declaration.execution_rail.as_str() {
+    if identity.rail != declaration.execution_rail.as_str() {
         return Err(super::super::issue::DynamicIssue::FamilyEnvironmentMismatch);
     }
     Ok(())

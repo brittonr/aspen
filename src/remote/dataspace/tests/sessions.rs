@@ -8,6 +8,14 @@ pub(super) fn session_fixture_topic() -> &'static str {
     "services"
 }
 
+fn fixture_scope(generation: u64) -> SessionScope<'static> {
+    SessionScope {
+        receiver_peer: session_fixture_peer(),
+        topic: session_fixture_topic(),
+        generation,
+    }
+}
+
 fn session_assert_delivery(root: &Path, payload: IoValue) -> Delivery {
     let envelope = assert_envelope(AssertEnvelopeInput {
         from_peer: "peer:a",
@@ -20,8 +28,12 @@ fn session_assert_delivery(root: &Path, payload: IoValue) -> Delivery {
     })
     .expect("session envelope");
     publish_local_gossip(root, &envelope, "peer:a", None).expect("publish session envelope");
-    deliver_local_gossip(root, session_fixture_topic(), &envelope.envelope_ref, session_fixture_peer())
-        .expect("deliver session envelope")
+    deliver_local_gossip(root, LocalGossipDelivery {
+        topic: session_fixture_topic(),
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: session_fixture_peer(),
+    })
+    .expect("deliver session envelope")
 }
 
 pub(super) fn session_admit(
@@ -46,11 +58,11 @@ fn remote_assertion_is_session_owned_and_owner_is_readable_from_evidence() {
     let payload = record("service-ready", vec![string("db")]);
     let delivery = session_assert_delivery(&root, payload);
     let mut sessions = RemoteSessionRegistry::new();
-    let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
+    let session = sessions.open_session(fixture_scope(1)).expect("open session");
     crate::codec::validate_content_ref(&session.session_ref).expect("session ref is canonical");
     let mut state = RuntimeState::new(1);
     let applied = session_admit(&mut state, &sessions, &session.session_ref, &delivery);
-    assert_eq!(applied.owner, remote_session_owner(session_fixture_peer(), session_fixture_topic(), 1));
+    assert_eq!(applied.owner, remote_session_owner(fixture_scope(1)));
     let asserted_value =
         crate::engine::runtime_value(&record("service-ready", vec![string("db")])).expect("runtime value");
     assert!(applied.events.iter().any(|event| matches!(event, RuntimeEvent::AssertionCommitted { actor, value }
@@ -78,7 +90,7 @@ fn session_close_retracts_peer_facts_and_notifies_observers() {
     let pattern = crate::engine::runtime_value(&payload).expect("observer pattern");
     let delivery = session_assert_delivery(&root, payload);
     let mut sessions = RemoteSessionRegistry::new();
-    let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
+    let session = sessions.open_session(fixture_scope(1)).expect("open session");
     let mut state = RuntimeState::new(1);
     state.apply_step(&RuntimeStep::Observe {
         actor: "consumer".to_owned(),
@@ -111,7 +123,7 @@ fn late_delivery_to_closed_session_denies_before_staging() {
     // r[verify molten.runtime_spine.remote_assertion_ownership]
     let root = temp_dir("remote-dataspace-session-late");
     let mut sessions = RemoteSessionRegistry::new();
-    let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
+    let session = sessions.open_session(fixture_scope(1)).expect("open session");
     let mut state = RuntimeState::new(1);
     let first = session_assert_delivery(&root, record("service-ready", vec![string("db")]));
     session_admit(&mut state, &sessions, &session.session_ref, &first);
@@ -181,15 +193,23 @@ fn unknown_declared_owner_denies_before_staging() {
 fn session_identity_cannot_be_reused_after_close() {
     // r[verify molten.runtime_spine.remote_assertion_ownership]
     let mut sessions = RemoteSessionRegistry::new();
-    let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
+    let session = sessions.open_session(fixture_scope(1)).expect("open session");
     let mut state = RuntimeState::new(1);
     close_remote_session_for_disconnect(&mut state, &mut sessions, &session.session_ref).expect("close session");
     let reused = sessions
-        .open_session(session_fixture_peer(), session_fixture_topic(), 1)
+        .open_session(SessionScope {
+            receiver_peer: session_fixture_peer(),
+            topic: session_fixture_topic(),
+            generation: 1,
+        })
         .expect_err("closed session identity cannot be reused");
     assert!(reused.to_string().contains("cannot be reused"));
     let reopened = sessions
-        .open_session(session_fixture_peer(), session_fixture_topic(), 2)
+        .open_session(SessionScope {
+            receiver_peer: session_fixture_peer(),
+            topic: session_fixture_topic(),
+            generation: 2,
+        })
         .expect("reconnect opens a fresh session identity");
     assert_ne!(reopened.session_ref, session.session_ref);
     assert_ne!(reopened.owner, session.owner);
@@ -201,7 +221,7 @@ fn replay_for_closed_session_stays_diagnostic_and_requires_reassertion() {
     let root = temp_dir("remote-dataspace-session-replay");
     let delivery = session_assert_delivery(&root, record("service-ready", vec![string("db")]));
     let mut sessions = RemoteSessionRegistry::new();
-    let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
+    let session = sessions.open_session(fixture_scope(1)).expect("open session");
     let mut state = RuntimeState::new(1);
     session_admit(&mut state, &sessions, &session.session_ref, &delivery);
     let log = delivery_log(std::slice::from_ref(&delivery), Replayability::Replayable).expect("delivery log");
@@ -219,7 +239,11 @@ fn replay_for_closed_session_stays_diagnostic_and_requires_reassertion() {
     assert_eq!(state.snapshot().snapshot_ref(), after_close_ref);
 
     let reconnect = sessions
-        .open_session(session_fixture_peer(), session_fixture_topic(), 2)
+        .open_session(SessionScope {
+            receiver_peer: session_fixture_peer(),
+            topic: session_fixture_topic(),
+            generation: 2,
+        })
         .expect("reconnect session");
     let fresh = session_assert_delivery(&root, record("service-ready", vec![string("db")]));
     let applied = session_admit(&mut state, &sessions, &reconnect.session_ref, &fresh);
@@ -236,7 +260,7 @@ fn open_session_replay_matches_observed_session_apply() {
     let root = temp_dir("remote-dataspace-session-replay-equivalence");
     let delivery = session_assert_delivery(&root, record("service-ready", vec![string("db")]));
     let mut sessions = RemoteSessionRegistry::new();
-    let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
+    let session = sessions.open_session(fixture_scope(1)).expect("open session");
     let mut observed_state = RuntimeState::new(REPLAY_SEED);
     let observed = session_admit(&mut observed_state, &sessions, &session.session_ref, &delivery);
     let observed_state_ref = observed_state.snapshot().snapshot_ref();

@@ -23,7 +23,11 @@ pub(super) fn topology() -> IoValue {
     .expect("topology value")
 }
 
-pub(super) fn node_evidence(node: &str, label: &str) -> IoValue {
+pub(super) struct FixtureTag<'a>(pub(super) &'a str);
+pub(super) struct RunDecision<'a>(pub(super) &'a str);
+
+pub(super) fn node_evidence(node: &str, label: FixtureTag<'_>) -> IoValue {
+    let label = label.0;
     crate::machine::node_evidence_value(&crate::machine::NixosVmNodeEvidenceInput {
         node,
         state_root: STATE_ROOT,
@@ -38,9 +42,14 @@ pub(super) fn node_evidence(node: &str, label: &str) -> IoValue {
     .expect("node evidence value")
 }
 
-pub(super) fn test_run(topology_ref: &str, node_refs: &[String], child_refs: &[String], decision: &str) -> IoValue {
+pub(super) fn test_run(
+    topology_ref: &str,
+    node_refs: &[String],
+    child_refs: &[String],
+    decision: RunDecision<'_>,
+) -> IoValue {
     crate::machine::test_run_value(&crate::machine::NixosVmTestRunInput {
-        decision,
+        decision: decision.0,
         topology_ref,
         scenario: SCENARIO,
         fault_profile: "none",
@@ -57,10 +66,13 @@ pub(super) fn test_run(topology_ref: &str, node_refs: &[String], child_refs: &[S
 pub(super) fn fixture(decision: &str) -> (IoValue, Vec<IoValue>, IoValue, Vec<String>) {
     let topology = topology();
     let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
-    let nodes = vec![node_evidence(NODE_A, "a"), node_evidence(NODE_B, "b")];
+    let nodes = vec![
+        node_evidence(NODE_A, FixtureTag("a")),
+        node_evidence(NODE_B, FixtureTag("b")),
+    ];
     let node_refs = canonical_refs(&nodes).expect("node refs");
     let child_refs = vec![local_ref("protocol"), local_ref("job"), local_ref("coordination")];
-    let run = test_run(&topology_ref, &node_refs, &child_refs, decision);
+    let run = test_run(&topology_ref, &node_refs, &child_refs, RunDecision(decision));
     (topology, nodes, run, child_refs)
 }
 
@@ -88,7 +100,7 @@ pub(super) fn marker_only_or_wrong_topology_evidence_denies() {
     let (topology, nodes, _, child_refs) = fixture("pass");
     let wrong_topology_ref = local_ref("wrong-topology");
     let node_refs = canonical_refs(&nodes).expect("node refs");
-    let run = test_run(&wrong_topology_ref, &node_refs, &child_refs, "pass");
+    let run = test_run(&wrong_topology_ref, &node_refs, &child_refs, RunDecision("pass"));
     let validation = validate_nixos_vm_evidence(&NixosVmEvidenceInput {
         topology_value: &topology,
         node_evidence_values: &nodes,
@@ -131,7 +143,7 @@ pub(super) struct ChildArtifact {
 
 /// A decision-bearing child receipt: an inner VM test run over the same topology and nodes.
 pub(super) fn child_artifact(topology_ref: &str, node_refs: &[String]) -> ChildArtifact {
-    let value = test_run(topology_ref, node_refs, &[local_ref("operation-receipt")], "pass");
+    let value = test_run(topology_ref, node_refs, &[local_ref("operation-receipt")], RunDecision("pass"));
     ChildArtifact {
         child_ref: crate::codec::canonical_hash(&value).expect("child ref"),
         value,
@@ -145,7 +157,7 @@ pub(super) fn expected_child_receipt_binding_passes_for_declared_artifact() {
     let node_refs = canonical_refs(&nodes).expect("node refs");
     let child = child_artifact(&topology_ref, &node_refs);
     let child_refs = vec![child.child_ref.clone()];
-    let run = test_run(&topology_ref, &node_refs, &child_refs, "pass");
+    let run = test_run(&topology_ref, &node_refs, &child_refs, RunDecision("pass"));
     let expected_child_receipts = vec![NixosVmExpectedChildReceipt {
         child_ref: child.child_ref.clone(),
         receipt_class: "nixos-vm-test-run-v1".to_string(),
@@ -178,7 +190,7 @@ pub(super) fn duplicate_or_undeclared_child_refs_deny_vm() {
     let child = child_artifact(&topology_ref, &node_refs);
     let child_refs = vec![child.child_ref.clone(), child.child_ref.clone()];
     let expected_child_refs = vec![local_ref("different-child")];
-    let run = test_run(&topology_ref, &node_refs, &child_refs, "pass");
+    let run = test_run(&topology_ref, &node_refs, &child_refs, RunDecision("pass"));
     let validation = validate_nixos_vm_evidence(&NixosVmEvidenceInput {
         topology_value: &topology,
         node_evidence_values: &nodes,
@@ -204,7 +216,7 @@ pub(super) fn mismatched_child_receipt_semantics_deny_vm() {
     let node_refs = canonical_refs(&nodes).expect("node refs");
     let child = child_artifact(&topology_ref, &node_refs);
     let child_refs = vec![child.child_ref.clone()];
-    let run = test_run(&topology_ref, &node_refs, &child_refs, "pass");
+    let run = test_run(&topology_ref, &node_refs, &child_refs, RunDecision("pass"));
     let expected_child_receipts = vec![NixosVmExpectedChildReceipt {
         child_ref: child.child_ref.clone(),
         receipt_class: "nixos-vm-fault-receipt-v1".to_string(),

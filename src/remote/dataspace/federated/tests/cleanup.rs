@@ -35,13 +35,31 @@ fn assert_pattern_sync_and_disconnect(mesh: &mut FederatedMeshHarness, now: std:
         .nodes
         .get_mut("node-b")
         .expect("node-b")
-        .assert_and_broadcast(make_assertion("node-b", "facet-db", 1, 100, service_value("db", "ready")), now)
+        .assert_and_broadcast(
+            make_assertion(AssertionSpec {
+                node: "node-b",
+                facet: "facet-db",
+                generation: 1,
+                expires_tick: 100,
+                value: service_value("db", ServiceState("ready")),
+            }),
+            now,
+        )
         .expect("assert db");
     let (_, cache_actions) = mesh
         .nodes
         .get_mut("node-b")
         .expect("node-b")
-        .assert_and_broadcast(make_assertion("node-b", "facet-cache", 1, 100, service_value("cache", "ready")), now)
+        .assert_and_broadcast(
+            make_assertion(AssertionSpec {
+                node: "node-b",
+                facet: "facet-cache",
+                generation: 1,
+                expires_tick: 100,
+                value: service_value("cache", ServiceState("ready")),
+            }),
+            now,
+        )
         .expect("assert cache");
     let mut queue = std::collections::VecDeque::new();
     for act in db_actions.into_iter().chain(cache_actions) {
@@ -68,13 +86,13 @@ fn assert_pattern_sync_and_disconnect(mesh: &mut FederatedMeshHarness, now: std:
 }
 
 fn assert_stale_fenced_and_reconnect_handoff(mesh: &mut FederatedMeshHarness, now: std::time::Instant) {
-    let stale_frame = FederatedGossipFrame::Assert(WireAssertion::from_core(&make_assertion(
-        "node-b",
-        "facet-db",
-        1,
-        150,
-        service_value("db", "ready"),
-    )));
+    let stale_frame = FederatedGossipFrame::Assert(WireAssertion::from_core(&make_assertion(AssertionSpec {
+        node: "node-b",
+        facet: "facet-db",
+        generation: 1,
+        expires_tick: 150,
+        value: service_value("db", ServiceState("ready")),
+    })));
     let err = mesh
         .nodes
         .get_mut("node-a")
@@ -95,16 +113,18 @@ fn assert_stale_fenced_and_reconnect_handoff(mesh: &mut FederatedMeshHarness, no
         .get_mut("node-c")
         .expect("node-c")
         .reconnect_facet_before_expiry(
-            "node-b",
-            "facet-db",
+            molten_dataspace_core::federated::FederatedFacetRef {
+                origin_node: "node-b",
+                facet_id: "facet-db",
+            },
             2,
-            vec![make_assertion(
-                "node-b",
-                "facet-db",
-                2,
-                200,
-                service_value("db", "reconnected"),
-            )],
+            vec![make_assertion(AssertionSpec {
+                node: "node-b",
+                facet: "facet-db",
+                generation: 2,
+                expires_tick: 200,
+                value: service_value("db", ServiceState("reconnected")),
+            })],
             now,
         )
         .expect("reconnect before expiry");
@@ -122,7 +142,7 @@ fn assert_stale_fenced_and_reconnect_handoff(mesh: &mut FederatedMeshHarness, no
             .state()
             .assertions()
             .values()
-            .any(|a| a.value == service_value("db", "reconnected") && a.lease_epoch == 2)
+            .any(|a| a.value == service_value("db", ServiceState("reconnected")) && a.lease_epoch == 2)
     );
 }
 
@@ -139,13 +159,13 @@ fn unauthorized_namespace_or_over_bound_pattern_denied_fail_closed_with_zero_mut
         molten_dataspace_core::datum::RuntimeValue::new(molten_preserves_core::build::record("secrets", vec![
             molten_preserves_core::build::string("master"),
         ]));
-    let bad_frame = FederatedGossipFrame::Assert(WireAssertion::from_core(&make_assertion(
-        "node-b",
-        "evil",
-        1,
-        100,
-        unauthorized_val,
-    )));
+    let bad_frame = FederatedGossipFrame::Assert(WireAssertion::from_core(&make_assertion(AssertionSpec {
+        node: "node-b",
+        facet: "evil",
+        generation: 1,
+        expires_tick: 100,
+        value: unauthorized_val,
+    })));
     let err = mesh
         .nodes
         .get_mut("node-a")

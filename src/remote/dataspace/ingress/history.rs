@@ -4,7 +4,7 @@ pub fn parse_delivery_log(value: &IoValue) -> Result<DeliveryLog> {
     let fields = value
         .collect_simple_record("remote-dataspace-delivery-log-v1", Some(4))
         .ok_or_else(|| Failure::invalid_harness("expected <remote-dataspace-delivery-log-v1 ...>"))?;
-    require_schema(&fields[0], DELIVERY_LOG_SCHEMA, "remote dataspace delivery log schema")?;
+    require_schema(&fields[0], DELIVERY_LOG_SCHEMA, FieldTag("remote dataspace delivery log schema"))?;
     let is_replayable = record_bool(&fields[1], "replayable")?;
     let entry_values = field_sequence(&fields[2], "entries")?;
     let entries = entry_values.iter().map(parse_delivery_log_entry).collect::<Result<Vec<_>>>()?;
@@ -93,7 +93,7 @@ pub fn replay_delivery_log(state: &mut RuntimeState, log: &DeliveryLog) -> Resul
             "remote dataspace delivery log is non-replayable and cannot satisfy deterministic replay",
         ));
     }
-    ensure_count_at_most(log.entries.len(), MAX_REPLAY_EVENTS, "remote replay deliveries")?;
+    ensure_count_at_most(log.entries.len(), MaxCount(MAX_REPLAY_EVENTS), "remote replay deliveries")?;
     let mut events = Vec::with_capacity(log.entries.len());
     for delivery in &log.entries {
         let delivered = apply_delivered_envelope(state, &delivery.envelope)?;
@@ -155,7 +155,11 @@ pub fn two_peer_service_ready_harness(root: &Path, evidence: DeliveryEvidence) -
         evidence_refs: Vec::new(),
     })?;
     publish_local_gossip(root, &envelope, "peer:a", None)?;
-    let delivery = deliver_local_gossip(root, "services", &envelope.envelope_ref, "peer:b")?;
+    let delivery = deliver_local_gossip(root, LocalGossipDelivery {
+        topic: "services",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: "peer:b",
+    })?;
     let applied = admit_and_apply_delivered_envelope(&mut peer_b, &delivery, &evidence)?;
     let delivery_log = delivery_log(std::slice::from_ref(&delivery), Replayability::Replayable)?;
     let mut replay_peer_b = RuntimeState::new(1);
@@ -193,10 +197,12 @@ pub fn turn_journal_context_ref(delivery: &Delivery) -> Result<String> {
     canonical_hash(&context)
 }
 
+pub(in super::super) struct ActorName<'a>(pub(in super::super) &'a str);
+
 pub fn remote_actor_id(envelope: &Envelope) -> String {
-    remote_actor_id_parts(&envelope.from_peer, &envelope.from_actor)
+    remote_actor_id_parts(&envelope.from_peer, ActorName(&envelope.from_actor))
 }
 
-pub(in super::super) fn remote_actor_id_parts(peer: &str, actor: &str) -> String {
-    format!("{peer}/{actor}")
+pub(in super::super) fn remote_actor_id_parts(peer: &str, actor: ActorName<'_>) -> String {
+    format!("{peer}/{}", actor.0)
 }

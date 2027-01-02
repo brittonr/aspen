@@ -1,9 +1,16 @@
 use super::*;
 
+#[derive(Clone, Copy)]
+pub(super) struct ProgramSpec<'a> {
+    pub(super) source: &'a str,
+    pub(super) callable: &'a str,
+}
+
 /// Admits `source` against the closed sandbox language and renders the instrumented program text,
 /// plus the private global name of `callable`. The callable is validated as an identifier and
 /// resolved as a top-level definition; it is never spliced into program text.
-pub(super) fn compile_program(source: &str, callable: &str) -> std::result::Result<(String, String), String> {
+pub(super) fn compile_program(spec: ProgramSpec<'_>) -> std::result::Result<(String, String), String> {
+    let ProgramSpec { source, callable } = spec;
     validate_identifier(callable).map_err(|issue| format!("callable {issue}"))?;
     validate_bracket_depth(source)?;
     let forms = Engine::emit_ast(source).map_err(|error| format!("source does not parse: {error}"))?;

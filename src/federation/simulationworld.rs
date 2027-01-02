@@ -118,11 +118,11 @@ fn extension_profile(
 ) -> crate::failures::Result<molten_core::fabric_simulation::InstalledExtensionProfile> {
     let handler = artifact(source(
         "federation-invariant-evaluator-v1",
-        concat!(
+        SourceBytes(concat!(
             include_str!("simulation.rs"),
             include_str!("simulation/adversarial.rs"),
             include_str!("simulationworld.rs")
-        ),
+        )),
     )?)?;
     let invariants = [
         "receiver-owned-no-push",
@@ -136,7 +136,7 @@ fn extension_profile(
     .into_iter()
     .map(|name| {
         Ok(molten_core::fabric_simulation::InstalledInvariant {
-            invariant_ref: artifact(source("federation-owned-invariant-v1", name)?)?,
+            invariant_ref: artifact(source("federation-owned-invariant-v1", SourceBytes(name))?)?,
             handler_ref: handler.clone(),
         })
     })
@@ -196,37 +196,44 @@ fn identity(manifest_ref: &str) -> crate::failures::Result<molten_core::fabric_s
     Ok(molten_core::fabric_simulation::ExtensionEngineIdentity {
         implementation_ref: source(
             "federation-implementation-v1",
-            concat!(include_str!("lifecycle/mod.rs"), include_str!("transfer/execution.rs")),
+            SourceBytes(concat!(include_str!("lifecycle/mod.rs"), include_str!("transfer/execution.rs"))),
         )?,
         manifest_ref: manifest_ref.to_string(),
-        callback_dispatcher_ref: source("federation-dispatcher-v1", include_str!("lifecycle/extension.rs"))?,
+        callback_dispatcher_ref: source(
+            "federation-dispatcher-v1",
+            SourceBytes(include_str!("lifecycle/extension.rs")),
+        )?,
         protocol_core_ref: source(
             "federation-protocol-v1",
-            concat!(
+            SourceBytes(concat!(
                 include_str!("envelope/records.rs"),
                 include_str!("envelope/signatures.rs"),
                 include_str!("envelope/wire.rs")
-            ),
+            )),
         )?,
         state_machine_ref: source(
             "federation-state-machine-v1",
-            concat!(
+            SourceBytes(concat!(
                 include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/molten-core/src/federation/planner.rs")),
                 include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/molten-core/src/federation/lifecycle.rs"))
-            ),
+            )),
         )?,
         schema_set_ref: source(
             "federation-schema-v1",
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/molten-core/src/federation/model.rs")),
+            SourceBytes(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/crates/molten-core/src/federation/model.rs"
+            ))),
         )?,
         port_contract_set_ref: source(
             "federation-port-contracts-v1",
-            concat!(include_str!("envelope/network.rs"), include_str!("transfer/import.rs")),
+            SourceBytes(concat!(include_str!("envelope/network.rs"), include_str!("transfer/import.rs"))),
         )?,
     })
 }
-fn source(label: &'static str, bytes: &str) -> crate::failures::Result<String> {
-    crate::codec::canonical_hash(&crate::codec::record(label, vec![crate::codec::string(bytes)]))
+struct SourceBytes<'a>(&'a str);
+fn source(label: &'static str, bytes: SourceBytes<'_>) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record(label, vec![crate::codec::string(bytes.0)]))
 }
 fn artifact(reference: String) -> crate::failures::Result<molten_core::nominal::ArtifactRef> {
     molten_core::nominal::ArtifactRef::new(reference).map_err(|_| invalid("installed artifact identity is malformed"))

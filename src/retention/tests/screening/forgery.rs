@@ -63,10 +63,11 @@ fn destructive_admission_rejects_stale_and_revoked_refs() {
         requester_ref: &requester_ref,
         object_ref: &object_ref,
     };
-    let stale_authority = scope.admit(ADMISSION_KIND_AUTHORITY, "stale-authority", false, &[fake_ref("revocation")]);
-    let policy = scope.admit(ADMISSION_KIND_POLICY, "policy", true, &[]);
-    let support = scope.admit(ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", true, &[]);
-    let index = scope.admit(ADMISSION_KIND_REFERENCE_INDEX, "index", true, &[]);
+    let stale_authority =
+        scope.admit(ADMISSION_KIND_AUTHORITY, Label("stale-authority"), false, &[fake_ref("revocation")]);
+    let policy = scope.admit(ADMISSION_KIND_POLICY, Label("policy"), true, &[]);
+    let support = scope.admit(ADMISSION_KIND_SUPPORTING_EVIDENCE, Label("support"), true, &[]);
+    let index = scope.admit(ADMISSION_KIND_REFERENCE_INDEX, Label("index"), true, &[]);
     let evidence = DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs: vec![policy],
@@ -136,13 +137,15 @@ struct Scope<'a> {
     object_ref: &'a str,
 }
 
+struct Label<'a>(&'a str);
+
 impl Scope<'_> {
     /// An `artifact` / public-artifact / delete admission with the given freshness.
-    fn admit(&self, kind: &str, label: &str, is_current: bool, revoked_refs: &[String]) -> String {
+    fn admit(&self, kind: &str, label: Label<'_>, is_current: bool, revoked_refs: &[String]) -> String {
         store_admission_fixture(AdmissionFixtureInput {
             root: self.root,
             kind,
-            label,
+            label: label.0,
             requester_ref: self.requester_ref,
             object_ref: self.object_ref,
             object_kind: "artifact",

@@ -204,58 +204,70 @@ pub(super) fn raw_file_ref(path: &std::path::Path) -> Outcome<String> {
     Ok(molten::codec::content_ref_from_bytes(&bytes))
 }
 
+#[derive(Clone, Copy)]
+struct AttrName<'a>(&'a str);
+
+struct JunitCountParts {
+    total: u64,
+    failed: u64,
+    skipped: u64,
+}
+
 pub(super) fn parse_junit_counts(text: &str) -> Outcome<molten::hardening_core::CiTestCounts> {
-    let total = junit_attribute(text, JUNIT_TESTS_ATTRIBUTE)?;
-    let failures = junit_optional_attribute(text, JUNIT_FAILURES_ATTRIBUTE)?;
-    let errors = junit_optional_attribute(text, JUNIT_ERRORS_ATTRIBUTE)?;
-    let skipped = junit_optional_attribute(text, JUNIT_SKIPPED_ATTRIBUTE)?;
+    let total = junit_attribute(text, AttrName(JUNIT_TESTS_ATTRIBUTE))?;
+    let failures = junit_optional_attribute(text, AttrName(JUNIT_FAILURES_ATTRIBUTE))?;
+    let errors = junit_optional_attribute(text, AttrName(JUNIT_ERRORS_ATTRIBUTE))?;
+    let skipped = junit_optional_attribute(text, AttrName(JUNIT_SKIPPED_ATTRIBUTE))?;
     let failed = failures
         .checked_add(errors)
         .ok_or_else(|| molten::failures::Failure::invalid_harness("JUnit failure/error count overflow"))?;
     Ok(molten::hardening_core::CiTestCounts {
         total,
-        passed: junit_passed_count(total, failed, skipped)?,
+        passed: junit_passed_count(JunitCountParts { total, failed, skipped })?,
         failed,
         skipped,
     })
 }
 
-fn junit_passed_count(total: u64, failed: u64, skipped: u64) -> Outcome<u64> {
-    total
-        .checked_sub(failed)
-        .and_then(|count| count.checked_sub(skipped))
+fn junit_passed_count(counts: JunitCountParts) -> Outcome<u64> {
+    counts
+        .total
+        .checked_sub(counts.failed)
+        .and_then(|count| count.checked_sub(counts.skipped))
         .ok_or_else(|| molten::failures::Failure::invalid_harness("JUnit passed count underflow"))
 }
 
-fn junit_optional_attribute(text: &str, name: &str) -> Outcome<u64> {
+fn junit_optional_attribute(text: &str, name: AttrName<'_>) -> Outcome<u64> {
     match junit_attribute_value(text, name)? {
         Some(value) => parse_junit_attribute_value(value, name),
         None => Ok(0),
     }
 }
 
-fn junit_attribute(text: &str, name: &str) -> Outcome<u64> {
+fn junit_attribute(text: &str, name: AttrName<'_>) -> Outcome<u64> {
     let Some(value) = junit_attribute_value(text, name)? else {
-        return Err(molten::failures::Failure::invalid_harness(format!("JUnit missing {name} attribute")));
+        return Err(molten::failures::Failure::invalid_harness(format!("JUnit missing {} attribute", name.0)));
     };
     parse_junit_attribute_value(value, name)
 }
 
-fn junit_attribute_value<'a>(text: &'a str, name: &str) -> Outcome<Option<&'a str>> {
-    let prefix = format!("{name}=\" ");
+fn junit_attribute_value<'a>(text: &'a str, name: AttrName<'_>) -> Outcome<Option<&'a str>> {
+    let attr = name.0;
+    let prefix = format!("{attr}=\" ");
     let compact_prefix = prefix.trim_end();
     let Some(start_index) = text.find(compact_prefix).map(|index| index.saturating_add(compact_prefix.len())) else {
         return Ok(None);
     };
     let rest = &text[start_index..];
     let Some(end_index) = rest.find(JUNIT_QUOTE) else {
-        return Err(molten::failures::Failure::invalid_harness(format!("JUnit unterminated {name} attribute")));
+        return Err(molten::failures::Failure::invalid_harness(format!("JUnit unterminated {attr} attribute")));
     };
     Ok(Some(&rest[..end_index]))
 }
 
-fn parse_junit_attribute_value(value: &str, name: &str) -> Outcome<u64> {
+fn parse_junit_attribute_value(value: &str, name: AttrName<'_>) -> Outcome<u64> {
+    let attr = name.0;
     value
         .parse::<u64>()
-        .map_err(|error| molten::failures::Failure::invalid_harness(format!("JUnit invalid {name} count: {error}")))
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("JUnit invalid {attr} count: {error}")))
 }

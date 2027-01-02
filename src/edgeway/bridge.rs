@@ -157,9 +157,12 @@ pub(super) fn http3_adapter_receipt_value(
         record("gateway-receipt", vec![optional_str(gateway_receipt_ref.as_deref())]),
         record("diagnostics", vec![string_sequence(diagnostics)]),
         record("checks", vec![sequence(vec![
-            check_record("delegated-to-canonical-gateway", if gateway_receipt_ref.is_some() { "pass" } else { "fail" }),
-            check_record("http-transport-is-not-authority", "pass"),
-            check_record("preserves-identity-boundary", "pass"),
+            check_record(
+                "delegated-to-canonical-gateway",
+                CheckStatus(if gateway_receipt_ref.is_some() { "pass" } else { "fail" }),
+            ),
+            check_record("http-transport-is-not-authority", CheckStatus("pass")),
+            check_record("preserves-identity-boundary", CheckStatus("pass")),
         ])]),
     ]))
 }
@@ -172,6 +175,8 @@ pub(super) fn string_sequence(values: &[String]) -> IoValue {
     sequence(values.iter().map(string).collect())
 }
 
-pub(super) fn check_record(name: &str, status: &str) -> IoValue {
-    record("check", vec![string(name), string(status)])
+pub(super) struct CheckStatus<'a>(pub(super) &'a str);
+
+pub(super) fn check_record(name: &str, status: CheckStatus<'_>) -> IoValue {
+    record("check", vec![string(name), string(status.0)])
 }

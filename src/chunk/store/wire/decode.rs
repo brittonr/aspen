@@ -14,7 +14,7 @@ pub fn parse_manifest_value(
     crate::blocks::tree::wire::fields::require_schema(
         &fields[0],
         crate::codec::CHUNK_MANIFEST_SCHEMA,
-        "chunk manifest",
+        crate::codec::FieldLabel("chunk manifest"),
     )?;
     let object_kind = crate::blocks::tree::wire::fields::record_string(&fields[1], "object-kind")?;
     let total_len = crate::blocks::tree::wire::fields::record_u64(&fields[2], "total-len")?;
@@ -45,18 +45,15 @@ pub fn parse_manifest_value(
         root_ref: &root_ref,
         evidence_refs: &evidence_refs,
     })?;
-    let manifest_ref = codec_checked_manifest_ref(value)?;
-    if let Some(expected) = expected_manifest_ref
-        && manifest_ref != expected
-    {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "chunk manifest hash mismatch: got {manifest_ref}, expected {expected}"
-        )));
-    }
+    let manifest_ref = checked_manifest_ref(value, expected_manifest_ref)?;
     validate_chunker_shape(&chunker, chunk_size_bytes)?;
     crate::blocks::tree::wire::policy::validate_transform_shape(&transforms)?;
     let chunks = refs_from_values(&chunk_values, chunk_size_bytes, &transforms)?;
-    crate::blocks::tree::wire::policy::validate_fixed_chunk_lengths(total_len, chunk_size_bytes, &chunks)?;
+    let layout = crate::blocks::tree::wire::policy::FixedChunkLayout {
+        total_len,
+        chunk_size_bytes,
+    };
+    crate::blocks::tree::wire::policy::validate_fixed_chunk_lengths(layout, &chunks)?;
     ensure_distinct_commitments(&chunks)?;
     require_root(&chunks, &root_ref)?;
     Ok(crate::blocks::ChunkManifest {
@@ -75,6 +72,21 @@ pub fn parse_manifest_value(
     })
 }
 
+fn checked_manifest_ref(
+    value: &preserves::IOValue,
+    expected_manifest_ref: Option<&str>,
+) -> crate::failures::Result<String> {
+    let manifest_ref = codec_checked_manifest_ref(value)?;
+    if let Some(expected) = expected_manifest_ref
+        && manifest_ref != expected
+    {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "chunk manifest hash mismatch: got {manifest_ref}, expected {expected}"
+        )));
+    }
+    Ok(manifest_ref)
+}
+
 struct ManifestRefs<'a> {
     metadata_ref: &'a str,
     policy_refs: &'a [String],
@@ -87,23 +99,29 @@ struct ManifestRefs<'a> {
 /// order.
 fn validate_manifest_refs(refs: &ManifestRefs<'_>) -> crate::failures::Result<()> {
     crate::bounded::ensure_count_at_most(
-        refs.policy_refs.len(),
-        crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS,
+        crate::bounded::CountBound {
+            count: refs.policy_refs.len(),
+            maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS,
+        },
         "chunk manifest policy refs",
     )?;
     crate::bounded::ensure_count_at_most(
-        refs.chunk_count,
-        crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
+        crate::bounded::CountBound {
+            count: refs.chunk_count,
+            maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
+        },
         "chunk manifest chunks",
     )?;
     crate::bounded::ensure_count_at_most(
-        refs.evidence_refs.len(),
-        crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS,
+        crate::bounded::CountBound {
+            count: refs.evidence_refs.len(),
+            maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_REFS,
+        },
         "chunk manifest evidence refs",
     )?;
-    validate_content_ref_field(refs.metadata_ref, "chunk manifest metadata-ref")?;
+    validate_content_ref_field(refs.metadata_ref, crate::codec::FieldLabel("chunk manifest metadata-ref"))?;
     validate_content_ref_sequence(refs.policy_refs, "chunk manifest policy-ref")?;
-    validate_content_ref_field(refs.root_ref, "chunk manifest root-ref")?;
+    validate_content_ref_field(refs.root_ref, crate::codec::FieldLabel("chunk manifest root-ref"))?;
     validate_content_ref_sequence(refs.evidence_refs, "chunk manifest evidence-ref")
 }
 
@@ -152,14 +170,17 @@ fn refs_from_values(
     Ok(chunks)
 }
 
-pub(super) fn validate_content_ref_field(value: &str, label: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_content_ref_field(
+    value: &str,
+    label: crate::codec::FieldLabel<'_>,
+) -> crate::failures::Result<()> {
     crate::codec::validate_content_ref(value)
-        .map_err(|error| crate::failures::Failure::invalid_harness(format!("{label} is invalid: {error}")))
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("{} is invalid: {error}", label.0)))
 }
 
 fn validate_content_ref_sequence(values: &[String], label: &str) -> crate::failures::Result<()> {
     for value in values {
-        validate_content_ref_field(value, label)?;
+        validate_content_ref_field(value, crate::codec::FieldLabel(label))?;
     }
     Ok(())
 }
@@ -187,7 +208,11 @@ pub fn parse_chunk_ref_value(
             "expected <chunk-ref-v1 ...> with arity 7 or 8, got {arity}"
         )));
     }
-    crate::blocks::tree::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_REF_SCHEMA, "chunk ref")?;
+    crate::blocks::tree::wire::fields::require_schema(
+        &fields[0],
+        crate::codec::CHUNK_REF_SCHEMA,
+        crate::codec::FieldLabel("chunk ref"),
+    )?;
     let chunk_ref = crate::blocks::tree::wire::fields::record_string(&fields[1], "hash")?;
     let length_bytes = crate::blocks::tree::wire::fields::record_u64(&fields[2], "length")?;
     let domain = crate::blocks::tree::wire::fields::record_string(&fields[3], "domain")?;
@@ -203,7 +228,7 @@ pub fn parse_chunk_ref_value(
         &fields[location_index.saturating_add(1)],
         "evidence-refs",
     )?;
-    validate_content_ref_field(&chunk_ref, "chunk ref hash")?;
+    validate_content_ref_field(&chunk_ref, crate::codec::FieldLabel("chunk ref hash"))?;
     validate_content_ref_sequence(&evidence_refs, "chunk ref evidence-ref")?;
     if chunker != crate::blocks::FIXED_V1_CHUNKER {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported chunk ref chunker {chunker}")));

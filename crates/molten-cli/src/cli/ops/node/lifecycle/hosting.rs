@@ -41,10 +41,20 @@ impl Session {
     pub(super) fn respond(&mut self, frame: &[u8]) -> preserves::IOValue {
         let request = match control::Request::decode(frame) {
             Ok(request) => request,
-            Err(detail) => return control::error("invalid", 0, detail),
+            Err(detail) => {
+                return control::error(control::ErrorFrame {
+                    command: "invalid",
+                    tick: 0,
+                    detail,
+                });
+            }
         };
         let Some(host) = self.host.as_mut() else {
-            return control::error(request.command, request.tick, "native service hosting is not selected");
+            return control::error(control::ErrorFrame {
+                command: request.command,
+                tick: request.tick,
+                detail: "native service hosting is not selected",
+            });
         };
         let value = match (request.mode, request.operation) {
             ("preview", control::Action::Host(operation)) => host
@@ -63,7 +73,11 @@ impl Session {
                 molten::codec::u64_value(request.tick),
                 value,
             ]),
-            Err(error) => control::error(request.command, request.tick, control::failure_detail(&error)),
+            Err(error) => control::error(control::ErrorFrame {
+                command: request.command,
+                tick: request.tick,
+                detail: control::failure_detail(&error),
+            }),
         }
     }
 }

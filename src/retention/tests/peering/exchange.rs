@@ -93,7 +93,15 @@ fn remote_clearance_live_workflow_denies_retained_wrong_peer_and_tampered_respon
     let live_refs = super::fake_live_refs("retained");
 
     assert_retained(&root, &request, &remote_ref, &live_refs);
-    assert_tampered(&root, &request, &peer_ref, &remote_ref, &live_refs);
+    assert_tampered(
+        &root,
+        &request,
+        TamperedPeer {
+            peer_ref: &peer_ref,
+            remote_ref: &remote_ref,
+        },
+        &live_refs,
+    );
 }
 
 fn assert_retained(root: &std::path::Path, request: &RemoteGcClearanceRequest, remote_ref: &str, live_refs: &[String]) {
@@ -142,11 +150,15 @@ fn assert_retained(root: &std::path::Path, request: &RemoteGcClearanceRequest, r
     );
 }
 
+struct TamperedPeer<'a> {
+    peer_ref: &'a str,
+    remote_ref: &'a str,
+}
+
 fn assert_tampered(
     root: &std::path::Path,
     request: &RemoteGcClearanceRequest,
-    peer_ref: &str,
-    remote_ref: &str,
+    peer: TamperedPeer<'_>,
     live_refs: &[String],
 ) {
     let tampered_response =
@@ -155,8 +167,8 @@ fn assert_tampered(
         root,
         request_value: &request.value,
         response_value: &tampered_response,
-        expected_peer_ref: Some(peer_ref),
-        expected_remote_ref: Some(remote_ref),
+        expected_peer_ref: Some(peer.peer_ref),
+        expected_remote_ref: Some(peer.remote_ref),
     })
     .expect("tampered import");
     let tampered_workflow = remote_gc_clearance_live_workflow_value(&RemoteGcClearanceLiveWorkflowValueInput {

@@ -1,7 +1,10 @@
 //! Receipted recovery of a run that ended without a clean shutdown receipt.
 
 pub(in super::super) fn interrupted_root(label: &str) -> std::path::PathBuf {
-    let root = super::super::stages::mailbox::initialized_control_root(label, "node:unclean");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: label,
+        node_id: "node:unclean",
+    });
     assert!(root.join(super::super::super::vocabulary::settings::STARTUP_FILE).exists());
     assert!(root.join(super::super::super::vocabulary::settings::CONTROL_LOCK_FILE).exists());
     assert!(!root.join(super::super::super::vocabulary::settings::SHUTDOWN_FILE).exists());
@@ -50,7 +53,8 @@ pub(in super::super) fn write_killed_service_lock(
     let state_root = crate::node_state::DirectoryRoot::open(root).expect("node state root");
     let startup = super::super::super::store::leases::current_startup_receipt(&state_root).expect("startup");
     let service_run_ref =
-        super::super::super::store::storage::local_ref("node-control-service-run", "killed").expect("run ref");
+        super::super::super::store::storage::local_ref("node-control-service-run", crate::codec::FieldLabel("killed"))
+            .expect("run ref");
     let lock_value = super::super::super::stamping::services::service_lock_value(
         &super::super::super::stamping::services::ServiceLockValueInput {
             startup_receipt_ref: startup_ref.unwrap_or(&startup.receipt_ref),
@@ -126,11 +130,10 @@ fn classify_retires_the_lock_of_a_killed_serve_run() {
     assert!(!root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_LOCK_FILE).exists());
 
     let served = super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(
-            &root,
-            1,
-            super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
-        ),
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 1,
+            tick_interval_ms: super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        }),
         &super::super::support::clock::ManualWait::new(),
     )
     .expect("serve after recovery");

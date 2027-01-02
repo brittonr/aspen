@@ -44,15 +44,54 @@ pub fn parse_policy_gate(
             crate::codec::HARNESS_POLICY_GATE_SCHEMA
         )));
     }
-    let decision = super::super::model::fields::required_record_string(&gate[1], "decision", "policy gate decision")?;
+    let decision = super::super::model::fields::required_record_string(
+        &gate[1],
+        "decision",
+        crate::codec::FieldLabel("policy gate decision"),
+    )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported policy gate decision {decision}")));
     }
-    let policy_ref =
-        super::super::model::fields::required_record_hash(&gate[2], "policy-ref", "policy gate policy ref")?;
+    let policy_ref = super::super::model::fields::required_record_hash(
+        &gate[2],
+        "policy-ref",
+        crate::codec::FieldLabel("policy gate policy ref"),
+    )?;
     let nickel_source = super::super::gates::covenant::parse_nickel_source_evidence(&gate[3])?;
     let nickel_contract = super::super::gates::covenant::parse_nickel_contract_evidence(&gate[4])?;
     let basalt_preflight = super::super::gates::covenant::parse_basalt_policy_preflight_evidence(&gate[5])?;
+    verify_policy_gate_refs(&policy_ref, &nickel_source, &nickel_contract, &basalt_preflight)?;
+    let steel_predicates = super::super::model::fields::required_record_sequence(
+        &gate[6],
+        "steel-predicates",
+        crate::codec::FieldLabel("policy gate Steel predicates"),
+    )?;
+    if !steel_predicates.is_empty() {
+        return Err(crate::failures::Failure::invalid_harness(
+            "Steel predicates require reviewed callable receipts and are disabled in local harness policy gates",
+        ));
+    }
+    let ctx = crate::codec::FieldLabel("policy gate");
+    let checks = crate::codec::parse_pass_checks(&gate[7], "checks", ctx)?;
+    for check in REQUIRED_POLICY_GATE_CHECKS {
+        crate::codec::require_check_name(&checks, check, ctx)?;
+    }
+    Ok(super::super::model::observed::PolicyGateEvidence {
+        value: value.clone(),
+        policy_ref,
+        nickel_source_ref: nickel_source.source_ref,
+        nickel_export_ref: nickel_source.export_ref,
+        basalt_preflight_ref: basalt_preflight.receipt_ref,
+        checks,
+    })
+}
+
+fn verify_policy_gate_refs(
+    policy_ref: &str,
+    nickel_source: &super::super::gates::covenant::NickelSourceEvidence,
+    nickel_contract: &super::super::gates::covenant::NickelContractEvidence,
+    basalt_preflight: &super::super::gates::covenant::BasaltPolicyPreflightEvidence,
+) -> crate::failures::Result<()> {
     if nickel_source.policy_ref != policy_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "Nickel source policy ref does not match policy gate ref",
@@ -78,29 +117,7 @@ pub fn parse_policy_gate(
             "Basalt policy preflight source ref does not match Nickel source evidence",
         ));
     }
-    let steel_predicates = super::super::model::fields::required_record_sequence(
-        &gate[6],
-        "steel-predicates",
-        "policy gate Steel predicates",
-    )?;
-    if !steel_predicates.is_empty() {
-        return Err(crate::failures::Failure::invalid_harness(
-            "Steel predicates require reviewed callable receipts and are disabled in local harness policy gates",
-        ));
-    }
-    let ctx = crate::codec::FieldLabel("policy gate");
-    let checks = crate::codec::parse_pass_checks(&gate[7], "checks", ctx)?;
-    for check in REQUIRED_POLICY_GATE_CHECKS {
-        crate::codec::require_check_name(&checks, check, ctx)?;
-    }
-    Ok(super::super::model::observed::PolicyGateEvidence {
-        value: value.clone(),
-        policy_ref,
-        nickel_source_ref: nickel_source.source_ref,
-        nickel_export_ref: nickel_source.export_ref,
-        basalt_preflight_ref: basalt_preflight.receipt_ref,
-        checks,
-    })
+    Ok(())
 }
 
 pub fn validate_policy_gate_evidence(

@@ -202,8 +202,7 @@ impl FederatedDataspaceShell {
     /// old-generation frames and broadcasting replacement assertions.
     pub fn reconnect_facet_before_expiry(
         &mut self,
-        origin_node: &str,
-        facet_id: &str,
+        facet: molten_dataspace_core::federated::FederatedFacetRef<'_>,
         new_generation: u64,
         replacements: Vec<molten_dataspace_core::federated::FederatedAssertion>,
         now: std::time::Instant,
@@ -211,9 +210,9 @@ impl FederatedDataspaceShell {
     {
         let grant = self
             .grants
-            .get(origin_node)
+            .get(facet.origin_node)
             .ok_or_else(|| FederatedShellError::MissingPeerGrant {
-                peer_node: origin_node.to_owned(),
+                peer_node: facet.origin_node.to_owned(),
             })?
             .clone();
         for candidate in &replacements {
@@ -224,11 +223,7 @@ impl FederatedDataspaceShell {
             )?;
         }
         let wire_items: Vec<WireAssertion> = replacements.iter().map(WireAssertion::from_core).collect();
-        let report = self.state.handoff_facet_session(
-            molten_dataspace_core::federated::FederatedFacetRef { origin_node, facet_id },
-            new_generation,
-            replacements,
-        )?;
+        let report = self.state.handoff_facet_session(facet, new_generation, replacements)?;
         const MAX_GOSSIP_BATCH_ACTIONS: usize = 4_096;
         let mut gossip_actions = Vec::with_capacity(wire_items.len());
         for wire in wire_items {

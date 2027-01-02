@@ -146,10 +146,10 @@ pub(in super::super) fn start_service_run(
     // r[impl molten.node.control_service_pacing]
     let service_run_id = super::super::store::storage::local_ref(
         "node-control-service-run",
-        &format!(
+        crate::codec::FieldLabel(&format!(
             "{}:{}:{}:{}:{}",
             startup.receipt_ref, input.topic, input.max_ticks, input.tick_interval_ms, input.max_requests_per_tick
-        ),
+        )),
     )?;
     let lock_value = super::super::stamping::services::service_lock_value(
         &super::super::stamping::services::ServiceLockValueInput {

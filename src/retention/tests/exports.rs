@@ -134,7 +134,10 @@ fn candidate_bundle_profiles_deny_or_redact_sensitive_handoff() {
     let root = temp_dir("retention-bundle-profile");
     let object_ref = fake_ref("bundle-profile-object");
     let plan_ref = fake_ref("bundle-profile-plan");
-    let explain_value = sensitive_explain_value(&object_ref, &plan_ref);
+    let explain_value = sensitive_explain_value(SensitiveExplainRefs {
+        object_ref: &object_ref,
+        plan_ref: &plan_ref,
+    });
     let public_dir = root.join("public");
     let public_bundle = export_candidate_bundle(CandidateBundleExportInput {
         root: &root,
@@ -185,10 +188,15 @@ fn candidate_bundle_profiles_deny_or_redact_sensitive_handoff() {
     assert_eq!(verify.decision, "deny");
 }
 
-fn sensitive_explain_value(object_ref: &str, plan_ref: &str) -> preserves::IOValue {
-    let plan_refs = vec![plan_ref.to_string()];
+struct SensitiveExplainRefs<'a> {
+    object_ref: &'a str,
+    plan_ref: &'a str,
+}
+
+fn sensitive_explain_value(refs: SensitiveExplainRefs<'_>) -> preserves::IOValue {
+    let plan_refs = vec![refs.plan_ref.to_string()];
     explain_fixture_value(&ExplainFixtureInput {
-        object_ref,
+        object_ref: refs.object_ref,
         object_kind: Some("encrypted-ref"),
         retention_class: Some(CLASS_PRIVATE_SECRET_REF),
         action: Some(ACTION_DELETE),

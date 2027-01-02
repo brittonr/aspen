@@ -2,22 +2,34 @@ use std::fmt::Write;
 
 use super::*;
 
-fn memory_fixture(consumer: Consumer, memory_pages: u32, memory_count: u32) -> super::super::support::Fixture {
+struct MemoryLayout {
+    memory_pages: u32,
+    memory_count: u32,
+}
+
+fn memory_fixture(consumer: Consumer, layout: MemoryLayout) -> super::super::support::Fixture {
     let mut fixture = super::super::support::Fixture::new(consumer);
     let mut other_components = String::new();
-    for index in 1..memory_count {
+    for index in 1..layout.memory_count {
         write!(
             other_components,
-            "(core module $memory-{index} (memory {memory_pages} {memory_pages}))\n\
-             (core instance $instance-{index} (instantiate $memory-{index}))\n"
+            "(core module $memory-{index} (memory {} {}))\n\
+             (core instance $instance-{index} (instantiate $memory-{index}))\n",
+            layout.memory_pages, layout.memory_pages
         )
         .expect("memory fixture component text");
     }
-    fixture.replace_component_bytes(fixtures::encode(memory_pages, "", fixtures::ECHO, &other_components, ""));
-    fixture.facts.memory.initial = u64::from(memory_pages) * 65_536;
+    fixture.replace_component_bytes(fixtures::encode(fixtures::ModuleTemplate {
+        memory_pages: layout.memory_pages,
+        core_items: "",
+        invoke_body: fixtures::ECHO,
+        other_components: &other_components,
+        lift_options: "",
+    }));
+    fixture.facts.memory.initial = u64::from(layout.memory_pages) * 65_536;
     fixture.facts.memory.maximum = Some(fixture.facts.memory.initial);
-    fixture.facts.memories = u64::from(memory_count);
-    fixture.facts.instances = u64::from(memory_count);
+    fixture.facts.memories = u64::from(layout.memory_count);
+    fixture.facts.instances = u64::from(layout.memory_count);
     fixture
 }
 
@@ -41,8 +53,14 @@ fn actual_per_memory_ceiling_preserves_admission() {
     // r[verify molten.wasm_component_adoption.parity]
     // r[verify molten.wasm_component.resources]
     for consumer in [Consumer::Actor, Consumer::SystemExtension] {
-        for (pages, is_admitted) in [(256, true), (257, false)] {
-            assert_resource_admission(&memory_fixture(consumer, pages, 1), is_admitted);
+        for (memory_pages, is_admitted) in [(256, true), (257, false)] {
+            assert_resource_admission(
+                &memory_fixture(consumer, MemoryLayout {
+                    memory_pages,
+                    memory_count: 1,
+                }),
+                is_admitted,
+            );
         }
     }
 }
@@ -52,8 +70,14 @@ fn actual_memory_count_ceiling_preserves_admission() {
     // r[verify molten.wasm_component_adoption.parity]
     // r[verify molten.wasm_component.resources]
     for consumer in [Consumer::Actor, Consumer::SystemExtension] {
-        for (count, is_admitted) in [(4, true), (5, false)] {
-            assert_resource_admission(&memory_fixture(consumer, 1, count), is_admitted);
+        for (memory_count, is_admitted) in [(4, true), (5, false)] {
+            assert_resource_admission(
+                &memory_fixture(consumer, MemoryLayout {
+                    memory_pages: 1,
+                    memory_count,
+                }),
+                is_admitted,
+            );
         }
     }
 }

@@ -1,12 +1,7 @@
 use super::*;
 
-#[test]
-fn local_gossip_roundtrip_preserves_envelope_identity() {
-    // r[verify molten.chunk_store.cap_std_conversion_validation]
-    let root_path = temp_dir("remote-dataspace-roundtrip");
-    let root = CapabilityDataspaceRoot::open(&root_path).expect("open dataspace capability root");
-    let payload = record("service-ready", vec![string("db")]);
-    let envelope = assert_envelope(AssertEnvelopeInput {
+fn service_envelope(payload: IoValue) -> Envelope {
+    assert_envelope(AssertEnvelopeInput {
         from_peer: "peer:a",
         from_actor: "producer",
         to_peer: "peer:b",
@@ -15,11 +10,26 @@ fn local_gossip_roundtrip_preserves_envelope_identity() {
         capability_refs: Vec::new(),
         evidence_refs: Vec::new(),
     })
-    .expect("envelope");
+    .expect("envelope")
+}
+
+fn service_delivery(envelope: &Envelope) -> LocalGossipDelivery<'_> {
+    LocalGossipDelivery {
+        topic: "services",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: "peer:b",
+    }
+}
+
+#[test]
+fn local_gossip_roundtrip_preserves_envelope_identity() {
+    // r[verify molten.chunk_store.cap_std_conversion_validation]
+    let root_path = temp_dir("remote-dataspace-roundtrip");
+    let root = CapabilityDataspaceRoot::open(&root_path).expect("open dataspace capability root");
+    let envelope = service_envelope(record("service-ready", vec![string("db")]));
     let published = publish_local_gossip_with_root(&root, &envelope, "peer:a", None).expect("publish");
     assert_eq!(published.envelope_ref, envelope.envelope_ref);
-    let delivered =
-        deliver_local_gossip_with_root(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
+    let delivered = deliver_local_gossip_with_root(&root, service_delivery(&envelope)).expect("deliver");
     assert_eq!(delivered.envelope.envelope_ref, envelope.envelope_ref);
     assert_eq!(delivered.envelope.topic, "services");
     let receipt_ref = crate::codec::canonical_hash(&delivered.receipt_value).expect("receipt ref");
@@ -36,18 +46,9 @@ fn remote_assertion_applies_through_local_observer_semantics() {
         actor: "consumer".to_owned(),
         pattern: pattern.clone(),
     });
-    let envelope = assert_envelope(AssertEnvelopeInput {
-        from_peer: "peer:a",
-        from_actor: "producer",
-        to_peer: "peer:b",
-        topic: "services",
-        payload: payload_value,
-        capability_refs: Vec::new(),
-        evidence_refs: Vec::new(),
-    })
-    .expect("envelope");
+    let envelope = service_envelope(payload_value);
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
-    let delivered = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
+    let delivered = deliver_local_gossip(&root, service_delivery(&envelope)).expect("deliver");
     let events = apply_delivered_envelope(&mut peer_b, &delivered.envelope).expect("apply delivered envelope");
     assert!(events.iter().any(|event| matches!(event, RuntimeEvent::AssertionCommitted { actor, value }
             if actor == "peer:a/producer" && value == &pattern)));
@@ -76,8 +77,8 @@ fn missing_or_tampered_content_ref_is_rejected_before_delivery() {
     .expect("envelope");
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish with valid content");
     std::fs::write(blob_path(&root, &content_ref).expect("blob path"), b"tampered").expect("tamper blob");
-    let error = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b")
-        .expect_err("tampered content rejects delivery");
+    let error =
+        deliver_local_gossip(&root, service_delivery(&envelope)).expect_err("tampered content rejects delivery");
     assert!(error.to_string().contains("content ref"));
 }
 
@@ -88,7 +89,8 @@ fn refs_reject_malformed_content_refs() {
         "blake3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         "blake3:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
     ] {
-        let error = validate_ref(reference, "remote regression ref").expect_err("malformed ref must fail closed");
+        let error =
+            validate_ref(reference, FieldTag("remote regression ref")).expect_err("malformed ref must fail closed");
         assert!(error.to_string().contains("canonical content ref"));
     }
 }
@@ -96,19 +98,9 @@ fn refs_reject_malformed_content_refs() {
 #[test]
 fn admitted_remote_delivery_binds_bootstrap_capability_resource_policy_and_turn_context() {
     let root = temp_dir("remote-dataspace-admission");
-    let payload = record("service-ready", vec![string("db")]);
-    let envelope = assert_envelope(AssertEnvelopeInput {
-        from_peer: "peer:a",
-        from_actor: "producer",
-        to_peer: "peer:b",
-        topic: "services",
-        payload,
-        capability_refs: Vec::new(),
-        evidence_refs: Vec::new(),
-    })
-    .expect("envelope");
+    let envelope = service_envelope(record("service-ready", vec![string("db")]));
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
-    let delivery = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
+    let delivery = deliver_local_gossip(&root, service_delivery(&envelope)).expect("deliver");
     let evidence = evidence_fixture();
     let mut state = RuntimeState::new(1);
     let applied = admit_and_apply_delivered_envelope(&mut state, &delivery, &evidence).expect("admit and apply");
@@ -129,19 +121,9 @@ fn admitted_remote_delivery_binds_bootstrap_capability_resource_policy_and_turn_
 #[test]
 fn idempotent_apply_handles_repeat_and_conflict() {
     let root = temp_dir("remote-dataspace-idempotency");
-    let payload = record("service-ready", vec![string("db")]);
-    let envelope = assert_envelope(AssertEnvelopeInput {
-        from_peer: "peer:a",
-        from_actor: "producer",
-        to_peer: "peer:b",
-        topic: "services",
-        payload,
-        capability_refs: Vec::new(),
-        evidence_refs: Vec::new(),
-    })
-    .expect("envelope");
+    let envelope = service_envelope(record("service-ready", vec![string("db")]));
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
-    let delivery = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
+    let delivery = deliver_local_gossip(&root, service_delivery(&envelope)).expect("deliver");
     let evidence = evidence_fixture();
     let mut state = RuntimeState::new(1);
     let first = admit_and_apply_delivered_envelope_idempotent(
@@ -176,19 +158,9 @@ fn idempotent_apply_handles_repeat_and_conflict() {
 }
 
 fn assert_conflict_case(root: &Path, state: &mut RuntimeState, evidence: &DeliveryEvidence) {
-    let changed = assert_envelope(AssertEnvelopeInput {
-        from_peer: "peer:a",
-        from_actor: "producer",
-        to_peer: "peer:b",
-        topic: "services",
-        payload: record("service-ready", vec![string("api")]),
-        capability_refs: Vec::new(),
-        evidence_refs: Vec::new(),
-    })
-    .expect("changed envelope");
+    let changed = service_envelope(record("service-ready", vec![string("api")]));
     publish_local_gossip(root, &changed, "peer:a", None).expect("publish changed");
-    let changed_delivery =
-        deliver_local_gossip(root, "services", &changed.envelope_ref, "peer:b").expect("deliver changed");
+    let changed_delivery = deliver_local_gossip(root, service_delivery(&changed)).expect("deliver changed");
     let conflict = admit_and_apply_delivered_envelope_idempotent(
         root,
         state,
@@ -210,19 +182,9 @@ fn recorded_delivery_log_replays_without_live_transport() {
     // r[verify molten.delivery_state_machine_proof.replay_log_equivalence]
     const REPLAY_SEED: u64 = 1;
     let root = temp_dir("remote-dataspace-delivery-log");
-    let payload = record("service-ready", vec![string("db")]);
-    let envelope = assert_envelope(AssertEnvelopeInput {
-        from_peer: "peer:a",
-        from_actor: "producer",
-        to_peer: "peer:b",
-        topic: "services",
-        payload,
-        capability_refs: Vec::new(),
-        evidence_refs: Vec::new(),
-    })
-    .expect("envelope");
+    let envelope = service_envelope(record("service-ready", vec![string("db")]));
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
-    let delivery = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
+    let delivery = deliver_local_gossip(&root, service_delivery(&envelope)).expect("deliver");
     let log = delivery_log(std::slice::from_ref(&delivery), Replayability::Replayable).expect("delivery log");
     assert_eq!(crate::journal::artifact_kind(&log.value), "remote-dataspace-delivery-log");
     std::fs::remove_dir_all(root.join("gossip")).expect("remove live transport bytes");
@@ -279,8 +241,12 @@ fn live_gossip_bytes_use_same_receipt_boundary() {
     })
     .expect("envelope");
     let bytes = canonical_bytes(&envelope.value).expect("envelope bytes");
-    let delivered =
-        deliver_live_gossip_bytes(&root, &bytes, "services", "peer:b", "endpoint:a").expect("deliver live bytes");
+    let delivered = deliver_live_gossip_bytes(&root, &bytes, LiveGossipInbound {
+        topic: "services",
+        receiver_peer: "peer:b",
+        delivered_from: "endpoint:a",
+    })
+    .expect("deliver live bytes");
     assert_eq!(delivered.envelope.envelope_ref, envelope.envelope_ref);
     assert_eq!(crate::journal::artifact_kind(&delivered.receipt_value), "remote-dataspace-transport-receipt");
 }

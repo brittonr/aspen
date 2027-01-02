@@ -25,13 +25,13 @@ impl ReplicaLedger {
         };
         ledger.record(
             ReplicaKind::GroupAdmission,
-            plan.state.current_term,
+            TermNumber(plan.state.current_term),
             INITIAL_COMMIT_INDEX,
             plan.state.profile.group_binding_ref.clone(),
         )?;
         ledger.record(
             ReplicaKind::Configuration,
-            plan.state.profile.fencing_epoch,
+            TermNumber(plan.state.profile.fencing_epoch),
             plan.state.membership.config_epoch,
             plan.state.membership.membership_ref.clone(),
         )?;
@@ -43,7 +43,12 @@ impl ReplicaLedger {
                 .snapshot
                 .as_ref()
                 .map_or_else(|| plan.state.profile.group_binding_ref.clone(), |snapshot| snapshot.snapshot_ref.clone());
-            ledger.record(ReplicaKind::Recovery, plan.state.current_term, plan.state.commit_index, source_ref)?;
+            ledger.record(
+                ReplicaKind::Recovery,
+                TermNumber(plan.state.current_term),
+                plan.state.commit_index,
+                source_ref,
+            )?;
         }
         Ok(ledger)
     }
@@ -77,11 +82,11 @@ impl ReplicaLedger {
                 self.observe_applied(before, event, executed)?;
             }
             ReplicaExecutionOutcome::Denied { diagnostic, .. } => {
-                self.record_failure(before, "denied", diagnostic)?;
+                self.record_failure(before, FailureClass("denied"), diagnostic)?;
             }
             ReplicaExecutionOutcome::Failed(failed) => {
                 self.observe_transport(before, &failed.completed, &failed.transport_failures)?;
-                self.record_failure(before, failed.failed_kind.as_str(), &failed.diagnostic)?;
+                self.record_failure(before, FailureClass(failed.failed_kind.as_str()), &failed.diagnostic)?;
             }
         }
         if matches!(event, ReplicaEvent::HeartbeatTimeout) && self.records.len() == records_before {
@@ -117,7 +122,8 @@ impl ReplicaLedger {
             self.transport_diagnostic = None;
         }
         for failure in failures {
-            self.record_failure(state, &format!("send:{}", failure.sequence), &failure.diagnostic)?;
+            let class = format!("send:{}", failure.sequence);
+            self.record_failure(state, FailureClass(&class), &failure.diagnostic)?;
         }
         Ok(())
     }
@@ -133,7 +139,7 @@ impl ReplicaLedger {
             let quorum = commit_quorum(&executed.next, source_ref.clone())?;
             self.record_with_quorum(
                 ReplicaKind::Commit,
-                executed.next.current_term,
+                TermNumber(executed.next.current_term),
                 executed.next.commit_index,
                 source_ref,
                 Some(quorum),
@@ -150,7 +156,12 @@ impl ReplicaLedger {
                 })?
                 .snapshot_ref
                 .clone();
-            self.record(ReplicaKind::Snapshot, executed.next.current_term, executed.next.last_applied, source_ref)?;
+            self.record(
+                ReplicaKind::Snapshot,
+                TermNumber(executed.next.current_term),
+                executed.next.last_applied,
+                source_ref,
+            )?;
         }
         Ok(())
     }
@@ -169,29 +180,40 @@ impl ReplicaLedger {
         };
         self.record_with_quorum(
             ReplicaKind::ReadCurrentness,
-            executed.next.current_term,
+            TermNumber(executed.next.current_term),
             read_index,
             source_ref,
             Some(quorum),
         )
     }
 
-    fn record_failure(&mut self, state: &ReplicaState, class: &str, diagnostic: &str) -> crate::failures::Result<()> {
+    fn record_failure(
+        &mut self,
+        state: &ReplicaState,
+        class: FailureClass<'_>,
+        diagnostic: &str,
+    ) -> crate::failures::Result<()> {
         let source_ref = crate::codec::canonical_hash(&crate::codec::record("raft-failure-source-v1", vec![
-            crate::codec::string(class),
+            crate::codec::string(class.0),
             crate::codec::string(diagnostic),
         ]))?;
-        self.record(ReplicaKind::Failure, state.current_term, state.commit_index, source_ref)
+        self.record(ReplicaKind::Failure, TermNumber(state.current_term), state.commit_index, source_ref)
     }
 
-    fn record(&mut self, kind: ReplicaKind, term: u64, index: u64, source_ref: String) -> crate::failures::Result<()> {
+    fn record(
+        &mut self,
+        kind: ReplicaKind,
+        term: TermNumber,
+        index: u64,
+        source_ref: String,
+    ) -> crate::failures::Result<()> {
         self.record_with_quorum(kind, term, index, source_ref, None)
     }
 
     fn record_with_quorum(
         &mut self,
         kind: ReplicaKind,
-        term: u64,
+        term: TermNumber,
         index: u64,
         source_ref: String,
         quorum: Option<ValidatedReplicaQuorum>,
@@ -214,7 +236,7 @@ impl ReplicaLedger {
             crate::codec::string(&self.node_id),
             crate::codec::u64_value(sequence),
             crate::codec::string(kind.as_str()),
-            crate::codec::u64_value(term),
+            crate::codec::u64_value(term.0),
             crate::codec::u64_value(index),
             crate::codec::string(&source_ref),
             quorum_value,
@@ -223,7 +245,7 @@ impl ReplicaLedger {
         self.records.push(ReplicaRecord {
             sequence,
             kind,
-            term,
+            term: term.0,
             index,
             source_ref,
             quorum_evidence_ref,
@@ -238,6 +260,9 @@ impl ReplicaLedger {
     }
 }
 
+struct FailureClass<'a>(&'a str);
+struct TermNumber(u64);
+
 pub(super) fn observation_ref(observations: &[ReplicaEffectObservation], kind: ReplicaEffectKind) -> Option<String> {
     observations
         .iter()
@@ -251,32 +276,5 @@ pub(super) fn required_observation_ref(
 ) -> crate::failures::Result<String> {
     observation_ref(observations, kind).ok_or_else(|| {
         crate::failures::Failure::invalid_harness("live Raft selected evidence lacks its effect observation")
-    })
-}
-
-pub(super) fn commit_quorum(
-    state: &ReplicaState,
-    source_ref: String,
-) -> crate::failures::Result<ValidatedReplicaQuorum> {
-    let acknowledgement_members = state
-        .membership
-        .voters
-        .iter()
-        .filter(|voter| {
-            voter.as_str() == state.node_id
-                || state.match_index.get(voter.as_str()).copied().unwrap_or(INITIAL_COMMIT_INDEX) >= state.commit_index
-        })
-        .cloned()
-        .collect();
-    validate_replica_quorum(&ReplicaQuorum {
-        boundary: ReplicaQuorumBoundary::Commit,
-        group_binding_ref: state.profile.group_binding_ref.clone(),
-        membership_ref: state.membership.membership_ref.clone(),
-        config_epoch: state.membership.config_epoch,
-        term: state.current_term,
-        index: state.commit_index,
-        admitted_voters: state.membership.voters.clone(),
-        acknowledgement_members,
-        source_ref,
     })
 }

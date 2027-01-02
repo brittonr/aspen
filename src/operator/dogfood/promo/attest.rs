@@ -57,7 +57,7 @@ pub struct ReleasePromotionCandidate<'a> {
 pub(in super::super) fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, message: String) -> Result<()> {
     ensure_count_at_most(
         diagnostics.item_count().saturating_add(1),
-        MAX_OPERATOR_DIAGNOSTICS,
+        CountCap(MAX_OPERATOR_DIAGNOSTICS),
         PROMOTION_RECEIPT_DIAGNOSTICS,
     )?;
     diagnostics.push_item(message);

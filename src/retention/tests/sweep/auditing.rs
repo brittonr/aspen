@@ -65,7 +65,7 @@ fn gc_audit_rejects_tombstone_bound_to_pending_receipt() {
 fn pending_tombstone_value(fixture: &PlanFixture, pending_receipt_ref: &str) -> preserves::IOValue {
     crate::codec::record("retention-tombstone-v1", vec![
         crate::codec::string(crate::codec::RETENTION_TOMBSTONE_SCHEMA),
-        object_record(&fixture.object_ref, "chunk"),
+        object_record(&fixture.object_ref, ObjectKind("chunk")),
         crate::codec::record("class", vec![crate::codec::string(CLASS_DURABLE_VALUE)]),
         crate::codec::record("action", vec![crate::codec::string(ACTION_DELETE)]),
         crate::codec::record("receipt", vec![crate::codec::string(pending_receipt_ref)]),

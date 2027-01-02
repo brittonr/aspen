@@ -115,11 +115,21 @@ pub(super) fn shard_test_run(
     .expect("test run")
 }
 
+pub(super) struct Peer<'a>(pub(super) &'a str);
+pub(super) struct Envelope<'a>(pub(super) &'a str);
+pub(super) struct Verdict<'a>(pub(super) &'a str);
+
 /// Live send receipt shape (`node-control-live-send-receipt-v1`, 13 fields) from `from` to `to`.
-pub(super) fn live_send_receipt(from: &str, to: &str, envelope_ref: &str, decision: &str) -> IoValue {
+pub(super) fn live_send_receipt(
+    from: &str,
+    to: Peer<'_>,
+    envelope_ref: Envelope<'_>,
+    decision: Verdict<'_>,
+) -> IoValue {
+    let to = to.0;
     record("node-control-live-send-receipt-v1", vec![
         string(NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA),
-        record("decision", vec![string(decision)]),
+        record("decision", vec![string(decision.0)]),
         record("transport", vec![string("iroh-gossip")]),
         record("topic", vec![string("molten.control.ingress")]),
         record("from-peer", vec![string(from)]),
@@ -127,30 +137,28 @@ pub(super) fn live_send_receipt(from: &str, to: &str, envelope_ref: &str, decisi
         record("receiver-ticket", vec![string(local_ref(&format!("{to}-ticket")))]),
         record("receiver-endpoint", vec![string(format!("{to}-endpoint"))]),
         record("receiver-addresses", vec![sequence(Vec::new())]),
-        record("envelope", vec![string(envelope_ref)]),
+        record("envelope", vec![string(envelope_ref.0)]),
         record("transport-receipt", vec![record("none", Vec::new())]),
         record("diagnostics", vec![sequence(Vec::new())]),
         record("checks", vec![sequence(Vec::new())]),
     ])
 }
-
 /// Live receive transport receipt shape (`node-control-live-transport-receipt-v1`, 11 fields).
-pub(super) fn live_receive_receipt(node: &str, envelope_ref: &str, decision: &str) -> IoValue {
+pub(super) fn live_receive_receipt(node: &str, envelope_ref: Envelope<'_>, decision: Verdict<'_>) -> IoValue {
     record("node-control-live-transport-receipt-v1", vec![
         string(NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
         record("operation", vec![string("receive")]),
-        record("decision", vec![string(decision)]),
+        record("decision", vec![string(decision.0)]),
         record("transport", vec![string("iroh-gossip")]),
         record("topic", vec![string("molten.control.ingress")]),
         record("node", vec![string(node)]),
         record("delivered-from", vec![record("none", Vec::new())]),
-        record("envelope", vec![string(envelope_ref)]),
+        record("envelope", vec![string(envelope_ref.0)]),
         record("ingress-receipt", vec![record("none", Vec::new())]),
         record("diagnostics", vec![sequence(Vec::new())]),
         record("checks", vec![sequence(Vec::new())]),
     ])
 }
-
 pub(super) struct ShardCase {
     pub(super) nodes: Vec<ObservedNode>,
     pub(super) topology: IoValue,
@@ -160,7 +168,6 @@ pub(super) struct ShardCase {
     pub(super) children: Vec<IoValue>,
     pub(super) test_run: IoValue,
 }
-
 pub(super) fn observed_shard_case() -> ShardCase {
     let nodes = SHARD_NODES.map(observed_node).into_iter().collect::<Vec<_>>();
     let topology = shard_topology();
@@ -168,8 +175,8 @@ pub(super) fn observed_shard_case() -> ShardCase {
     let node_receipts = nodes.iter().flat_map(|node| node.receipts.clone()).collect::<Vec<_>>();
     let envelope = local_ref("cross-node-envelope");
     let transport = vec![
-        live_send_receipt(&nodes[0].node_id, &nodes[1].node_id, &envelope, "pass"),
-        live_receive_receipt(&nodes[1].node_id, &envelope, "pass"),
+        live_send_receipt(&nodes[0].node_id, Peer(&nodes[1].node_id), Envelope(&envelope), Verdict("pass")),
+        live_receive_receipt(&nodes[1].node_id, Envelope(&envelope), Verdict("pass")),
     ];
     let children = vec![nodes[0].loop_receipt.clone()];
     let child_refs = vec![canonical_hash(&children[0]).expect("child ref")];
@@ -275,20 +282,10 @@ pub(super) fn vm_shard_run_denies_one_node_counted_as_two() {
     let (logs, caveats) = (shard_logs(), shard_caveats());
     let node_a = &case.nodes[0];
     let identity = canonical_hash(&node_a.receipts[0]).expect("identity ref");
-    let lifecycle = [
-        &node_a.receipts[1],
-        &node_a.receipts[2],
-        &node_a.receipts[3],
-        &node_a.receipts[4],
-    ];
-    case.node_evidence[1] = observed_evidence("node_b", Some(&identity), &lifecycle);
+    case.node_evidence[1] = observed_evidence("node_b", Some(&identity), &lifecycle(node_a));
     case.node_receipts = node_a.receipts.clone();
-    case.test_run = shard_test_run(
-        &case.topology,
-        &case.node_evidence,
-        &[canonical_hash(&case.children[0]).expect("child")],
-        "pass",
-    );
+    let child_ref = canonical_hash(&case.children[0]).expect("child");
+    case.test_run = shard_test_run(&case.topology, &case.node_evidence, &[child_ref], "pass");
     let shard = evaluate_vm_shard_run(&shard_input(&case, &logs, &caveats)).expect("VM shard");
     assert_eq!(shard.decision, "deny", "one node's receipts under two names must not pass");
     assert_eq!(shard.evidence_scope, NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY);

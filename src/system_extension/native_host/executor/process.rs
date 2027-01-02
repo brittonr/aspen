@@ -86,12 +86,11 @@ where
         let envelope = canonical_callback_envelope(&context, invocation, &inputs)
             .map_err(|error| CallbackFailure::Wire(error.to_string()))?;
         let maximum_values = self.maximum_materialized_values()?;
-        if let Err(error) = decode_callback_envelope(
-            &envelope.bytes,
-            self.template.host_profile.profile.max_callback_input_bytes,
-            self.template.host_profile.profile.max_materialized_value_bytes,
-            maximum_values,
-        ) {
+        if let Err(error) = decode_callback_envelope(&envelope.bytes, CallbackFrameBounds {
+            maximum_bytes: self.template.host_profile.profile.max_callback_input_bytes,
+            maximum_value_bytes: self.template.host_profile.profile.max_materialized_value_bytes,
+            maximum_items: maximum_values,
+        }) {
             self.complete_callback(CallbackCompletionInput {
                 operation_ref: &operation_ref,
                 envelope_ref: &envelope.envelope_ref,
@@ -117,10 +116,13 @@ where
     // r[impl molten.system_extension.native_host.value_publication]
     pub fn publish_external_value(
         &mut self,
-        parent_ref: &str,
-        role: &str,
-        value: &GuestCallbackValue,
+        publication: ExternalValuePublication<'_>,
     ) -> Result<ValuePublicationReceipt, CallbackFailure> {
+        let ExternalValuePublication {
+            parent_ref,
+            role,
+            value,
+        } = publication;
         admit_callback_value(value, self.template.host_profile.profile.max_materialized_value_bytes)
             .map_err(CallbackFailure::Value)?;
         let generation = self.instance.lock().map_err(|_| CallbackFailure::StatePoisoned)?.lifecycle.generation;

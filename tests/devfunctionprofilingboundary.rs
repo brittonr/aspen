@@ -2,7 +2,13 @@ const FLUX_REVISION: &str = "2a1916465ae6649aebef3758233cfea98e5d33db";
 const PROFILER_TOKENS: &[&str] = &["flux_profiler", "flux-profiler", "#[timed", "enable_profiler"];
 const MAX_CORE_SOURCE_FILES: usize = 4_096;
 
-fn dependency_issues(cargo_manifest: &str, flake: &str) -> Vec<&'static str> {
+struct DependencySources<'a> {
+    cargo_manifest: &'a str,
+    flake: &'a str,
+}
+
+fn dependency_issues(sources: DependencySources<'_>) -> Vec<&'static str> {
+    let DependencySources { cargo_manifest, flake } = sources;
     let required_cargo_fragments = [
         "git = \"https://github.com/gattaca-com/flux\"",
         "optional = true",
@@ -76,7 +82,13 @@ fn repository_uses_one_pinned_profiler_revision() -> std::io::Result<()> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let cargo_manifest = std::fs::read_to_string(root.join("Cargo.toml"))?;
     let flake = std::fs::read_to_string(root.join("flake.nix"))?;
-    assert_eq!(dependency_issues(&cargo_manifest, &flake), Vec::<&str>::new());
+    assert_eq!(
+        dependency_issues(DependencySources {
+            cargo_manifest: &cargo_manifest,
+            flake: &flake
+        }),
+        Vec::<&str>::new()
+    );
     Ok(())
 }
 
@@ -86,7 +98,13 @@ fn repository_uses_one_pinned_profiler_revision() -> std::io::Result<()> {
 fn unpinned_or_mismatched_dependency_is_denied() {
     let unpinned = "flux-profiler = { git = \"https://github.com/gattaca-com/flux\", branch = \"main\" }";
     let mismatched_flake = "flux-src.url = \"github:gattaca-com/flux/other-revision\";";
-    assert!(!dependency_issues(unpinned, mismatched_flake).is_empty());
+    assert!(
+        !dependency_issues(DependencySources {
+            cargo_manifest: unpinned,
+            flake: mismatched_flake
+        })
+        .is_empty()
+    );
 }
 
 // r[verify dev_profiling.placement]

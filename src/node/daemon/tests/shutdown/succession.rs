@@ -128,11 +128,19 @@ fn damage_current_run(
                 .expect("non-file observation")
         }
         "conflicting-lock" => {
-            let other = super::super::super::store::storage::local_ref("different-node-run", "conflicting")
-                .expect("other run ref");
-            let value =
-                super::super::super::store::leases::active_lock_value(root, &binding.startup_receipt_ref, &other)
-                    .expect("conflicting lock");
+            let other = super::super::super::store::storage::local_ref(
+                "different-node-run",
+                crate::codec::FieldLabel("conflicting"),
+            )
+            .expect("other run ref");
+            let value = super::super::super::store::leases::active_lock_value(
+                root,
+                super::super::super::store::leases::ActiveLockRefs {
+                    startup_receipt_ref: &binding.startup_receipt_ref,
+                    run_ref: &other,
+                },
+            )
+            .expect("conflicting lock");
             super::super::super::store::storage::write_preserves(
                 root,
                 &super::super::super::store::storage::fixed_node_path(
@@ -144,8 +152,11 @@ fn damage_current_run(
             .expect("replace lock");
         }
         "conflicting-completion" => {
-            let other = super::super::super::store::storage::local_ref("different-node-run", "conflicting")
-                .expect("other run ref");
+            let other = super::super::super::store::storage::local_ref(
+                "different-node-run",
+                crate::codec::FieldLabel("conflicting"),
+            )
+            .expect("other run ref");
             let value = crate::kernel::node_run_shutdown_observation_value(
                 &crate::kernel::NodeRunShutdownObservationValueInput {
                     run_ref: &other,

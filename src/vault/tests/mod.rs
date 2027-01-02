@@ -27,8 +27,21 @@ fn fixture_ref(label: &str) -> String {
     crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
+struct MarkerParts<'a> {
+    reason: &'a str,
+    commitment: &'a str,
+    path: &'a str,
+    receipt: &'a str,
+}
+
 /// The text form of a redaction marker with the default redaction policy.
-fn marker_text(reason: &str, commitment: &str, path: &str, receipt: &str) -> String {
+fn marker_text(parts: MarkerParts<'_>) -> String {
+    let MarkerParts {
+        reason,
+        commitment,
+        path,
+        receipt,
+    } = parts;
     let checks = "<checks [<check \"safe-commitment-bound\" \"pass\">, <check \"receipt-bound\" \"pass\">, \
                   <check \"plaintext-omitted\" \"pass\">]>";
     format!(
@@ -70,14 +83,28 @@ fn facade_redaction_matches_the_pre_extraction_text_and_bytes() {
         let redacted = redacted_value(&value, profile.as_deref()).expect("redacted value");
         assert_eq!(crate::codec::canonical_hash(&redacted).expect("hash"), output_ref, "{source}");
         let rendered = redacted_text(&value, profile.as_deref()).expect("redacted text");
-        assert_eq!(rendered, marker_text(reason, commitment, path, receipt), "{source}");
+        assert_eq!(
+            rendered,
+            marker_text(MarkerParts {
+                reason,
+                commitment,
+                path,
+                receipt,
+            }),
+            "{source}"
+        );
     }
     let credential_profile =
         redacted_text(&text("<credential \"do-not-render\">"), Some(&fixture_ref("parity-redaction-profile")));
     let receipt = "blake3:a53bb2b560ac98f12da0bdfb03131352a73f354fa9578abfcd6c4edfa0c4bed4";
     assert_eq!(
         credential_profile.expect("profile text"),
-        marker_text("credential", REDACTED[0].2[2], REDACTED[0].2[3], receipt)
+        marker_text(MarkerParts {
+            reason: "credential",
+            commitment: REDACTED[0].2[2],
+            path: REDACTED[0].2[3],
+            receipt,
+        })
     );
 }
 

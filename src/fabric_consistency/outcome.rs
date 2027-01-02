@@ -93,10 +93,16 @@ pub fn normalize(binding: &super::Group, plan: &super::PortPlan, input: Input) -
 }
 
 fn validate_input(input: &Input) -> crate::failures::Result<()> {
-    super::binding::validate_content_ref(&input.request_ref, "consistency outcome request ref")?;
-    super::binding::validate_content_ref(&input.binding_ref, "consistency outcome binding ref")?;
+    super::binding::validate_content_ref(
+        &input.request_ref,
+        crate::codec::FieldLabel("consistency outcome request ref"),
+    )?;
+    super::binding::validate_content_ref(
+        &input.binding_ref,
+        crate::codec::FieldLabel("consistency outcome binding ref"),
+    )?;
     if let Some(result_ref) = &input.result_ref {
-        super::binding::validate_content_ref(result_ref, "consistency outcome result ref")?;
+        super::binding::validate_content_ref(result_ref, crate::codec::FieldLabel("consistency outcome result ref"))?;
     }
     super::binding::validate_content_refs(
         &input.evidence_refs,
@@ -110,7 +116,7 @@ fn validate_input(input: &Input) -> crate::failures::Result<()> {
         ));
     }
     for diagnostic in &input.diagnostics {
-        super::binding::validate_identifier(diagnostic, "consistency outcome diagnostic")?;
+        super::binding::validate_identifier(diagnostic, crate::codec::FieldLabel("consistency outcome diagnostic"))?;
     }
     Ok(())
 }

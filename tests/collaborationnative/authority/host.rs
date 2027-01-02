@@ -29,7 +29,14 @@ impl super::Issuer {
         window: super::Window,
         nonce: [u8; 32],
     ) -> super::Result<molten::node_service_host::authority::wire::Credential> {
-        let token = self.token(&molten::node_service_host::authority::resource(bundle), &request.operation, window)?;
+        let resource = molten::node_service_host::authority::resource(bundle);
+        let token = self.token(
+            super::CapabilitySpec {
+                resource: &resource,
+                ability: &request.operation,
+            },
+            window,
+        )?;
         Ok(molten::node_service_host::authority::sign_credential(
             molten::node_service_host::authority::SigningInput {
                 bundle_root: bundle,
@@ -59,17 +66,24 @@ impl super::Issuer {
     }
 }
 
+pub struct InstallEffectsRefs<'a> {
+    pub bundle: &'a str,
+    pub source_validation: &'a str,
+}
+
 /// Call this exact producer before signing `install-effects`; source provenance is not a grant.
 pub fn install_effects_request(
-    bundle: &str,
+    refs: InstallEffectsRefs<'_>,
     configuration: &molten::node_service_host::effects::config::Configuration,
-    source_validation: &str,
     tick: u64,
 ) -> super::Result<molten::node_service_hosting::OperationRequest> {
+    let config_ref = molten::node_service_host::effects::config::reference(configuration)?;
     Ok(molten::node_service_host::effects::authority::install_request(
-        bundle,
-        &molten::node_service_host::effects::config::reference(configuration)?,
-        source_validation,
+        molten::node_service_host::effects::authority::InstallRefs {
+            bundle_ref: refs.bundle,
+            config_ref: &config_ref,
+            source_ref: refs.source_validation,
+        },
         tick,
     )?)
 }
@@ -81,9 +95,12 @@ pub fn route_effect_request(
     input: molten::node_service_host::effects::authority::RouteInput<'_>,
     tick: u64,
 ) -> super::Result<molten::node_service_hosting::OperationRequest> {
+    let config_ref = molten::node_service_host::effects::config::reference(configuration)?;
     Ok(molten::node_service_host::effects::authority::route_request(
-        bundle,
-        &molten::node_service_host::effects::config::reference(configuration)?,
+        molten::node_service_host::effects::authority::GateRefs {
+            bundle_ref: bundle,
+            config_ref: &config_ref,
+        },
         input,
         tick,
     )?)

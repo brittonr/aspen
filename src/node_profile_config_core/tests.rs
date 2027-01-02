@@ -37,7 +37,11 @@ fn required_adapters() -> Vec<crate::kernel::NodeAdapterBinding> {
     crate::kernel::REQUIRED_RUNTIME_ADAPTERS
         .iter()
         .map(|adapter| {
-            crate::kernel::node_adapter_binding(adapter, &local_ref(&format!("adapter-{adapter}"))).expect("adapter")
+            crate::kernel::node_adapter_binding(crate::kernel::NodeAdapterBindingInput {
+                name: adapter,
+                profile_ref: &local_ref(&format!("adapter-{adapter}")),
+            })
+            .expect("adapter")
         })
         .collect()
 }

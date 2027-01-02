@@ -121,7 +121,7 @@ fn hegel_stale_fence_non_monotone_sequence_and_poison_lock_session(tc: hegel::Te
         ledger,
         super::support::full_capability_matrix(),
     );
-    let payload = super::support::canonical_record("hegel-op", "v1");
+    let payload = super::support::canonical_record(crate::codec::FieldLabel("hegel-op"), "v1");
     let payload_ref = molten_preserves_core::identity::ContentRef::of_bytes(&payload).into_string();
 
     let req = molten_wasm_policy_core::fabric::session::AdmissionRequest {
@@ -173,7 +173,7 @@ fn hegel_stale_fence_non_monotone_sequence_and_poison_lock_session(tc: hegel::Te
             molten_wasm_policy_core::fabric::DenialClass::SessionPoisoned
         );
     } else {
-        let response = super::support::canonical_record("state-ok", "done");
+        let response = super::support::canonical_record(crate::codec::FieldLabel("state-ok"), "done");
         let entry = policy.record_terminal_response(token, &response).expect("terminal response commits");
         assert!(matches!(entry.outcome, molten_wasm_policy_core::fabric::session::HostcallOutcome::Completed { .. }));
         assert!(!policy.is_poisoned());

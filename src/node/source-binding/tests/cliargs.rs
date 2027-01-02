@@ -16,12 +16,17 @@ fn parse_raw_echoed_lines(stdout: &[u8]) -> Vec<String> {
     stripped.split('\n').map(str::to_owned).collect()
 }
 
-fn expected_nix_args<'a>(features: &'a str, store: &'a str, tail: &[&'a str]) -> Vec<&'a str> {
+struct NixInvocation<'a> {
+    features: &'a str,
+    store: &'a str,
+}
+
+fn expected_nix_args<'a>(invocation: NixInvocation<'a>, tail: &[&'a str]) -> Vec<&'a str> {
     let mut args = vec![
         "--extra-experimental-features",
-        features,
+        invocation.features,
         "--store",
-        store,
+        invocation.store,
         "--offline",
         "--option",
         "trusted-public-keys",
@@ -64,7 +69,13 @@ fn store_mode_auto_uses_daemon_when_socket_exists_and_read_only_local_when_absen
         parse_raw_echoed_lines(&with_socket.run(&["path-info", "--json"], &output).expect("auto with socket runs"));
     assert_eq!(
         daemon_args,
-        expected_nix_args("nix-command blake3-hashes", "daemon", &["path-info", "--json", output_str])
+        expected_nix_args(
+            NixInvocation {
+                features: "nix-command blake3-hashes",
+                store: "daemon"
+            },
+            &["path-info", "--json", output_str],
+        )
     );
 
     let without_socket = super::super::process::Verifier {
@@ -80,13 +91,13 @@ fn store_mode_auto_uses_daemon_when_socket_exists_and_read_only_local_when_absen
     );
     assert_eq!(
         local_args,
-        expected_nix_args("nix-command blake3-hashes read-only-local-store", "local?read-only=true", &[
-            "store",
-            "verify",
-            "--sigs-needed",
-            "1",
-            output_str
-        ],)
+        expected_nix_args(
+            NixInvocation {
+                features: "nix-command blake3-hashes read-only-local-store",
+                store: "local?read-only=true",
+            },
+            &["store", "verify", "--sigs-needed", "1", output_str],
+        )
     );
 }
 

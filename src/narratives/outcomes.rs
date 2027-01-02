@@ -16,7 +16,10 @@ pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Res
                 key,
                 schema_ref,
                 value,
-                producer_ref: local_ref("transcript-storage-producer", "put")?,
+                producer_ref: local_ref(LocalRefSpec {
+                    kind: "transcript-storage-producer",
+                    label: "put",
+                })?,
                 policy_refs: vec![admission.policy_ref.clone()],
                 evidence_refs: admission.evidence_refs.clone(),
                 admission,
@@ -28,7 +31,13 @@ pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Res
             let key = option_value(args, "--key").unwrap_or("value");
             let schema_ref = option_value(args, "--schema-ref");
             let admission = crate::cells::Admission::local_fixture(&format!("transcript:{namespace}:{key}"));
-            let get = crate::cells::get_value(&state.storage, namespace, key, schema_ref, &admission)?;
+            let get = crate::cells::get_value(crate::cells::GetValueInput {
+                root: &state.storage,
+                namespace,
+                key,
+                expected_schema_ref: schema_ref,
+                admission: &admission,
+            })?;
             Ok(Some(get.value))
         }
         Some(other) => Err(Failure::invalid_harness(format!("unsupported transcript storage command {other}"))),
@@ -152,7 +161,7 @@ fn execute_state_expectation(state: &RunnerState, expectation: IoValue) -> Resul
 }
 
 fn expect_value_ref(state: &RunnerState, expected_ref: &str) -> Result<()> {
-    validate_ref(expected_ref, "expected value ref")?;
+    validate_ref(expected_ref, crate::codec::FieldLabel("expected value ref"))?;
     let actual = state
         .last_output
         .as_ref()
@@ -207,7 +216,7 @@ fn expect_failure_class(state: &RunnerState, expected: &str) -> Result<()> {
 }
 
 fn expect_trace_marker(state: &RunnerState, expected_ref: &str) -> Result<()> {
-    validate_ref(expected_ref, "expected trace marker")?;
+    validate_ref(expected_ref, crate::codec::FieldLabel("expected trace marker"))?;
     let actual = state
         .last_output
         .as_ref()
@@ -272,12 +281,18 @@ pub(super) fn stanza_outcome(
 
 pub(super) fn denial_outcome(index: u64, kind: &str, diagnostic: String) -> Result<StanzaOutcome> {
     let stanza = TranscriptStanza {
-        stanza_ref: local_ref("transcript-denial-stanza", &format!("{index}:{kind}"))?,
+        stanza_ref: local_ref(LocalRefSpec {
+            kind: "transcript-denial-stanza",
+            label: &format!("{index}:{kind}"),
+        })?,
         index,
         kind: kind.to_string(),
         modifiers: Vec::new(),
         content: diagnostic.clone(),
-        content_ref: local_ref("transcript-denial-content", &diagnostic)?,
+        content_ref: local_ref(LocalRefSpec {
+            kind: "transcript-denial-content",
+            label: &diagnostic,
+        })?,
         declared_refs: Vec::new(),
         value: record("transcript-denial-placeholder", vec![string(&diagnostic)]),
     };

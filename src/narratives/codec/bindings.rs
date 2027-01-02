@@ -1,7 +1,7 @@
 use super::super::*;
 
 pub(in crate::narratives) fn run_receipt_value(input: &RunReceiptValueInput<'_>) -> Result<IoValue> {
-    validate_ref(&input.transcript.transcript_ref, "transcript ref")?;
+    validate_ref(&input.transcript.transcript_ref, crate::codec::FieldLabel("transcript ref"))?;
     validate_decision(input.decision)?;
     let output_ref = input.output.map(canonical_hash).transpose()?;
     let bindings = transcript_run_bindings_value(input.transcript)?;
@@ -165,7 +165,10 @@ pub(in crate::narratives) fn has_bound_ref(
     !transcript_refs.is_empty()
         || stanza.modifiers.iter().any(|candidate| {
             candidate.name == modifier
-                && candidate.value.as_ref().is_some_and(|value| validate_ref(value, modifier).is_ok())
+                && candidate
+                    .value
+                    .as_ref()
+                    .is_some_and(|value| validate_ref(value, crate::codec::FieldLabel(modifier)).is_ok())
         })
 }
 
@@ -201,16 +204,27 @@ pub(in crate::narratives) fn effective_ref_bindings(
     Ok(sorted_unique(&refs))
 }
 
-pub(in crate::narratives) fn ref_binding_or_default(refs: &[String], kind: &str, label: &str) -> Result<Vec<String>> {
+pub(in crate::narratives) struct LocalRefSpec<'a> {
+    pub(in crate::narratives) kind: &'a str,
+    pub(in crate::narratives) label: &'a str,
+}
+
+pub(in crate::narratives) fn ref_binding_or_default(
+    refs: &[String],
+    default_ref: LocalRefSpec<'_>,
+) -> Result<Vec<String>> {
     if refs.is_empty() {
-        Ok(vec![local_ref(kind, label)?])
+        Ok(vec![local_ref(default_ref)?])
     } else {
         Ok(refs.to_vec())
     }
 }
 
 pub(in crate::narratives) fn install_evidence_refs(admission: &StanzaAdmissionRefs, kind: &str) -> Result<Vec<String>> {
-    let mut refs = vec![local_ref("transcript-artifact-evidence", kind)?];
+    let mut refs = vec![local_ref(LocalRefSpec {
+        kind: "transcript-artifact-evidence",
+        label: kind,
+    })?];
     extend_cloned_refs(&mut refs, &admission.resource_refs, "transcript resource ref")?;
     Ok(sorted_unique(&refs))
 }
@@ -224,10 +238,10 @@ pub(in crate::narratives) fn validate_parse_input(input: &TranscriptParseInput) 
     validate_refs(&input.artifact_refs, "transcript artifact ref")?;
     validate_refs(&input.schema_refs, "transcript schema ref")?;
     if let Some(hash) = input.dependency_closure_hash.as_ref() {
-        validate_ref(hash, "transcript dependency closure hash")?;
+        validate_ref(hash, crate::codec::FieldLabel("transcript dependency closure hash"))?;
     }
     if let Some(handler) = input.handler_profile_ref.as_ref() {
-        validate_ref(handler, "transcript handler profile ref")?;
+        validate_ref(handler, crate::codec::FieldLabel("transcript handler profile ref"))?;
     }
     validate_refs(&input.policy_refs, "transcript policy ref")?;
     validate_refs(&input.capability_refs, "transcript capability ref")?;
@@ -235,7 +249,7 @@ pub(in crate::narratives) fn validate_parse_input(input: &TranscriptParseInput) 
     validate_refs(&input.effect_manifest_refs, "transcript effect manifest ref")?;
     validate_refs(&input.revocation_refs, "transcript revocation ref")?;
     if let Some(seed) = input.seed_ref.as_ref() {
-        validate_ref(seed, "transcript seed ref")?;
+        validate_ref(seed, crate::codec::FieldLabel("transcript seed ref"))?;
     }
     validate_refs(&input.expected_refs, "transcript expected ref")?;
     validate_refs(&input.resolution_refs, "transcript resolution ref")
@@ -275,8 +289,8 @@ pub(in crate::narratives) fn option_value<'a>(args: &'a [&str], name: &str) -> O
     args.windows(2).find_map(|window| (window[0] == name).then_some(window[1]))
 }
 
-pub(in crate::narratives) fn local_ref(kind: &str, label: &str) -> Result<String> {
-    canonical_hash(&record("transcript-local-ref", vec![string(kind), string(label)]))
+pub(in crate::narratives) fn local_ref(spec: LocalRefSpec<'_>) -> Result<String> {
+    canonical_hash(&record("transcript-local-ref", vec![string(spec.kind), string(spec.label)]))
 }
 
 pub(in crate::narratives) fn optional_ref_value(value: Option<&str>) -> IoValue {

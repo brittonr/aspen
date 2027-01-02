@@ -259,9 +259,15 @@ pub(crate) struct ArtifactExportPlan {
     pub(super) destination: WorkspacePath,
 }
 
+pub(crate) struct ArtifactExportSpec<'a> {
+    pub(crate) artifact_label: &'a str,
+    pub(crate) source: &'a str,
+    pub(crate) destination: &'a str,
+}
+
 impl ArtifactExportPlan {
-    pub(crate) fn new(artifact_label: &str, source: &str, destination: &str) -> FixtureResult<Self> {
-        plan_artifact_export(artifact_label, source, destination)
+    pub(crate) fn new(spec: ArtifactExportSpec<'_>) -> FixtureResult<Self> {
+        plan_artifact_export(spec)
     }
 }
 

@@ -114,7 +114,20 @@ impl PruneFixture {
         let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let manifest = manifest();
         let mut facts = FactPorts::admitted(&events);
-        facts.membership.peers = vec![peer(PEER_A, ZONE_A), peer(PEER_B, ZONE_A), peer(PEER_C, ZONE_B)];
+        facts.membership.peers = vec![
+            peer(PeerSpec {
+                id: PEER_A,
+                domain: ZONE_A,
+            }),
+            peer(PeerSpec {
+                id: PEER_B,
+                domain: ZONE_A,
+            }),
+            peer(PeerSpec {
+                id: PEER_C,
+                domain: ZONE_B,
+            }),
+        ];
         let instance = active(manifest.clone(), &mut facts);
         let mut effects = EffectPorts::admitted(&manifest, &events);
         effects.durable.history.push(PriorOperation {

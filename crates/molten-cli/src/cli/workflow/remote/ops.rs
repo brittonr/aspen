@@ -4,6 +4,19 @@ type FilePath = std::path::PathBuf;
 type FilePathRef = std::path::Path;
 type Outcome<T> = molten::failures::Result<T>;
 
+struct PublishLocalInput {
+    transport_root: FilePath,
+    envelope: FilePath,
+    node: String,
+    receipt_out: Option<FilePath>,
+    source: super::session::SourceArgs,
+}
+
+struct TwoPeerPaths {
+    transport_root: FilePath,
+    out: FilePath,
+}
+
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
         Command::Envelope { command } => run_remote_envelope_command(command),
@@ -14,9 +27,15 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             node,
             receipt_out,
             source,
-        } => publish_local(transport_root, envelope, node, receipt_out, source),
+        } => publish_local(PublishLocalInput {
+            transport_root,
+            envelope,
+            node,
+            receipt_out,
+            source,
+        }),
         command @ Command::DeliverLocal { .. } => deliver_local(command),
-        Command::RunTwoPeer { transport_root, out } => run_two_peer(transport_root, out),
+        Command::RunTwoPeer { transport_root, out } => run_two_peer(TwoPeerPaths { transport_root, out }),
         Command::Gate {
             delivery_log,
             admission_receipts,
@@ -26,13 +45,14 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn publish_local(
-    transport_root: FilePath,
-    envelope: FilePath,
-    node: String,
-    receipt_out: Option<FilePath>,
-    source: super::session::SourceArgs,
-) -> Outcome<()> {
+fn publish_local(input: PublishLocalInput) -> Outcome<()> {
+    let PublishLocalInput {
+        transport_root,
+        envelope,
+        node,
+        receipt_out,
+        source,
+    } = input;
     let envelope_value = crate::app::shared::io::read_preserves_file(&envelope)?;
     let envelope = molten::meshspace::parse_envelope(&envelope_value)?;
     let source = super::session::source(&source)?;
@@ -70,7 +90,11 @@ fn deliver_local(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("deliver-local"));
     };
-    let delivered = molten::meshspace::deliver_local_gossip(&transport_root, &topic, &envelope_ref, &receiver_peer)?;
+    let delivered = molten::meshspace::deliver_local_gossip(&transport_root, molten::meshspace::LocalGossipDelivery {
+        topic: &topic,
+        envelope_ref: &envelope_ref,
+        receiver_peer: &receiver_peer,
+    })?;
     if let Some(out) = out {
         crate::app::shared::io::write_file(&out, &molten::codec::to_text(&delivered.envelope.value)?)?;
         println!("remote delivered envelope {} written to {}", delivered.envelope.envelope_ref, out.display());
@@ -87,7 +111,8 @@ fn deliver_local(command: Command) -> Outcome<()> {
     Ok(())
 }
 
-fn run_two_peer(transport_root: FilePath, out: FilePath) -> Outcome<()> {
+fn run_two_peer(paths: TwoPeerPaths) -> Outcome<()> {
+    let TwoPeerPaths { transport_root, out } = paths;
     let harness = molten::meshspace::two_peer_service_ready_harness(&transport_root, remote_evidence_fixture()?)?;
     std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
     write_two_peer_outputs(&out, &harness)?;

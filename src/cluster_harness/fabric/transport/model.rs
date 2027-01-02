@@ -231,8 +231,10 @@ pub fn execute_distinct_process_run(input: &DistinctProcessRunInput) -> crate::f
     match run_prepared_distinct_process(input) {
         Ok(run) => Ok(run),
         Err(error) => {
-            let failure =
-                failure_value(&text_ref("molten.fabric.transport.distinct-process-error.v1", &error.to_string()));
+            let failure = failure_value(&text_ref(
+                HashDomain("molten.fabric.transport.distinct-process-error.v1"),
+                &error.to_string(),
+            ));
             let _failure_write = write_preserves(&input.run_directory.join(FAILURE_FILE), &failure);
             Err(error)
         }

@@ -114,7 +114,7 @@ fn ledger_catalog_and_mcp_classify_coordination_artifacts() {
     let mut runtime = new_coordination_simulation_runtime(&manifest, CoordinationClock::fixture(0)).expect("runtime");
     let result = apply_coordination_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:classify", "session", 1, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:classify", Session("session"), 1, None),
     )
     .expect("lock");
     assert_eq!(artifact_kind(&manifest), "coordination-service-manifest");
@@ -165,7 +165,14 @@ fn hegel_fencing_fifo_semaphore_and_no_actor_traffic_invariants(tc: TestCase) {
     let key = format!("resource:{salt}");
     let acquire = apply_coordination_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, &key, "owner", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_LOCK),
+            Op(OP_ACQUIRE),
+            &key,
+            Session("owner"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
     )
     .expect("acquire");
     assert_eq!(acquire.receipt.decision, COORDINATION_DECISION_PASS);
@@ -175,10 +182,10 @@ fn hegel_fencing_fifo_semaphore_and_no_actor_traffic_invariants(tc: TestCase) {
     apply_coordination_request(
         &mut runtime,
         &request(
-            SERVICE_QUEUE,
-            OP_ENQUEUE,
+            Service(SERVICE_QUEUE),
+            Op(OP_ENQUEUE),
             &queue_key,
-            "p",
+            Session("p"),
             next_trace_sequence(&mut sequence),
             Some(record("item", vec![string(COORDINATION_TRACE_FIRST_ITEM)])),
         ),
@@ -187,10 +194,10 @@ fn hegel_fencing_fifo_semaphore_and_no_actor_traffic_invariants(tc: TestCase) {
     apply_coordination_request(
         &mut runtime,
         &request(
-            SERVICE_QUEUE,
-            OP_ENQUEUE,
+            Service(SERVICE_QUEUE),
+            Op(OP_ENQUEUE),
             &queue_key,
-            "p",
+            Session("p"),
             next_trace_sequence(&mut sequence),
             Some(record("item", vec![string(COORDINATION_TRACE_SECOND_ITEM)])),
         ),
@@ -203,7 +210,14 @@ fn hegel_fencing_fifo_semaphore_and_no_actor_traffic_invariants(tc: TestCase) {
     let sem_key = format!("sem:{salt}");
     apply_coordination_request(
         &mut runtime,
-        &request(SERVICE_SEMAPHORE, OP_ACQUIRE, &sem_key, "a", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_SEMAPHORE),
+            Op(OP_ACQUIRE),
+            &sem_key,
+            Session("a"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
     )
     .expect("sem a");
     assert!(

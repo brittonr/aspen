@@ -29,7 +29,14 @@ pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::failures::Result<Loc
     // The ledger imports coordination reports as `IOValue` artifacts.
     let report_value = molten::codec::iovalue_from_packed(&report_value)?;
     let refs = schedule_refs(&evidence_refs, input.worker);
-    let receipt_value = receipt_value(&input, decision, &report_ref, &refs)?;
+    let receipt_value = receipt_value(
+        &input,
+        ReceiptOutcome {
+            decision,
+            report_ref: &report_ref,
+        },
+        &refs,
+    )?;
     let receipt_ref = molten::codec::canonical_hash(&receipt_value)?;
     write_outputs(&input, input.evidence_values.as_slice(), &report_value, &receipt_value)?;
     if let Some(ledger_root) = input.input.ledger_root {
@@ -53,10 +60,14 @@ fn schedule_refs(evidence_refs: &[String], worker: Option<&molten::workload::Job
     refs
 }
 
+struct ReceiptOutcome<'a> {
+    decision: &'a str,
+    report_ref: &'a str,
+}
+
 fn receipt_value(
     input: &FinalizeInput<'_>,
-    decision: &str,
-    report_ref: &str,
+    outcome: ReceiptOutcome<'_>,
     refs: &[String],
 ) -> molten::failures::Result<preserves::IOValue> {
     let worker_receipt_ref = input.worker.map(|worker| worker.receipt_ref.as_str());
@@ -64,13 +75,13 @@ fn receipt_value(
     let token_ref = input.lease.and_then(|lease| lease.token.as_ref()).map(|token| token.token_ref.as_str());
     molten::workload::job_worker_schedule_receipt_value(molten::workload::WorkerScheduleReceiptValueInput {
         operation: "worker-schedule-local",
-        decision,
+        decision: outcome.decision,
         job_ref: &input.request.job_ref,
         request_ref: &input.request.request_ref,
         queue_key: input.input.queue_key,
         lease_key: input.lease_key,
         worker_session: input.input.worker_session,
-        coordination_report_ref: report_ref,
+        coordination_report_ref: outcome.report_ref,
         enqueue_receipt_ref: input.enqueue.map(|result| result.receipt.receipt_ref.as_str()),
         enqueue_duplicate_receipt_ref: input.enqueue_duplicate.map(|result| result.receipt.receipt_ref.as_str()),
         dequeue_receipt_ref: input.dequeue.map(|result| result.receipt.receipt_ref.as_str()),

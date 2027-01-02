@@ -19,16 +19,21 @@ pub(crate) const JOB_DECISION_DENY: &str = "deny";
 /// The shell's fixed-v1 chunk size for test content.
 pub(crate) const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
 
+#[derive(Clone, Copy)]
+pub(crate) struct TestNodeHeader<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) kind: &'a str,
+}
+
 pub(crate) fn test_node_value(
-    id: &str,
-    kind: &str,
+    header: TestNodeHeader<'_>,
     input_ports: &[String],
     output_ports: &[String],
     config: IoValue,
 ) -> Result<IoValue> {
     job_node_value(NodeValueInput {
-        id,
-        kind,
+        id: header.id,
+        kind: header.kind,
         stage_artifact_ref: None,
         input_ports,
         output_ports,
@@ -39,11 +44,17 @@ pub(crate) fn test_node_value(
     })
 }
 
-pub(crate) fn stream_edge_value(from_node: &str, to_node: &str) -> Result<IoValue> {
+#[derive(Clone, Copy)]
+pub(crate) struct StreamEdge<'a> {
+    pub(crate) from_node: &'a str,
+    pub(crate) to_node: &'a str,
+}
+
+pub(crate) fn stream_edge_value(edge: StreamEdge<'_>) -> Result<IoValue> {
     job_edge_value(EdgeValueInput {
-        from_node,
+        from_node: edge.from_node,
         from_port: "out",
-        to_node,
+        to_node: edge.to_node,
         to_port: "in",
         schema_ref: None,
         partitioning: "single",
@@ -65,8 +76,10 @@ pub(crate) fn test_dag_value(nodes: Vec<IoValue>, edges: Vec<IoValue>, output_ro
 
 pub(crate) fn pipeline_value() -> Result<IoValue> {
     let source = test_node_value(
-        "source",
-        "source",
+        TestNodeHeader {
+            id: "source",
+            kind: "source",
+        },
         &[],
         &["out".to_string()],
         crate::codec::record("source", vec![crate::codec::record("values", vec![crate::codec::sequence(vec![
@@ -76,36 +89,50 @@ pub(crate) fn pipeline_value() -> Result<IoValue> {
         ])])]),
     )?;
     let filter = test_node_value(
-        "filter",
-        "filter",
+        TestNodeHeader {
+            id: "filter",
+            kind: "filter",
+        },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string("match-record"), crate::codec::string("keep")]),
     )?;
     let map = test_node_value(
-        "map",
-        "map",
+        TestNodeHeader { id: "map", kind: "map" },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string("wrap"), crate::codec::string("item")]),
     )?;
     let materialize = test_node_value(
-        "out",
-        "materialize",
+        TestNodeHeader {
+            id: "out",
+            kind: "materialize",
+        },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("materialize", vec![crate::codec::string("inline")]),
     )?;
-    let e1 = stream_edge_value("source", "filter")?;
-    let e2 = stream_edge_value("filter", "map")?;
-    let e3 = stream_edge_value("map", "out")?;
+    let e1 = stream_edge_value(StreamEdge {
+        from_node: "source",
+        to_node: "filter",
+    })?;
+    let e2 = stream_edge_value(StreamEdge {
+        from_node: "filter",
+        to_node: "map",
+    })?;
+    let e3 = stream_edge_value(StreamEdge {
+        from_node: "map",
+        to_node: "out",
+    })?;
     test_dag_value(vec![source, filter, map, materialize], vec![e1, e2, e3], &["out".to_string()])
 }
 
 pub(crate) fn fixture_value(operation: &str) -> IoValue {
     let source = test_node_value(
-        "source",
-        "source",
+        TestNodeHeader {
+            id: "source",
+            kind: "source",
+        },
         &[],
         &["out".to_string()],
         crate::codec::record("source", vec![crate::codec::record("values", vec![crate::codec::sequence(vec![
@@ -116,14 +143,20 @@ pub(crate) fn fixture_value(operation: &str) -> IoValue {
     .expect("source");
     let stage_kind = if operation == "count" { "reduce" } else { "map" };
     let stage = test_node_value(
-        "stage",
-        stage_kind,
+        TestNodeHeader {
+            id: "stage",
+            kind: stage_kind,
+        },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string(operation)]),
     )
     .expect("stage");
-    let edge = stream_edge_value("source", "stage").expect("edge");
+    let edge = stream_edge_value(StreamEdge {
+        from_node: "source",
+        to_node: "stage",
+    })
+    .expect("edge");
     test_dag_value(vec![source, stage], vec![edge], &["stage".to_string()]).expect("dag")
 }
 
@@ -168,26 +201,30 @@ pub(crate) fn parse_job_node_value(value: &IoValue) -> Result<JobNode> {
     node.map_values(&mut crate::workload::tree::bridge::convert::shell)
 }
 
+pub(crate) struct InlineTokenSubmission<'a> {
+    pub(crate) salt: u64,
+    pub(crate) token: &'static str,
+    pub(crate) operation_id: &'a str,
+    pub(crate) authority_ref: &'a str,
+}
+
 /// A blob-ref job submission whose executable is the inline `token` record instead of a content
 /// ref.
-pub(crate) fn inline_token_submission_value(
-    salt: u64,
-    token: &'static str,
-    operation_id: &str,
-    authority_ref: &str,
-) -> IoValue {
+pub(crate) fn inline_token_submission_value(input: InlineTokenSubmission<'_>) -> IoValue {
     crate::codec::record("job-ref-submission-v1", vec![
         crate::codec::string(crate::codec::JOB_REF_SUBMISSION_SCHEMA),
-        crate::codec::record("job-id", vec![crate::codec::string(format!("job-ref-hegel-{salt}"))]),
-        crate::codec::record("operation-id", vec![crate::codec::string(operation_id)]),
-        crate::codec::record("executable", vec![crate::codec::record(token, vec![crate::codec::string("bytes")])]),
+        crate::codec::record("job-id", vec![crate::codec::string(format!("job-ref-hegel-{}", input.salt))]),
+        crate::codec::record("operation-id", vec![crate::codec::string(input.operation_id)]),
+        crate::codec::record("executable", vec![crate::codec::record(input.token, vec![crate::codec::string(
+            "bytes",
+        )])]),
         crate::codec::record("inputs", vec![crate::codec::sequence(vec![])]),
         crate::codec::record("output-mode", vec![crate::codec::string("chunk-manifest")]),
         crate::codec::record("input-schemas", vec![refs_sequence(&[])]),
         crate::codec::record("output-schemas", vec![refs_sequence(&[])]),
         crate::codec::record("effects", vec![refs_sequence(&[])]),
         crate::codec::record("handler-profile", vec![crate::codec::string("local-echo-v1")]),
-        crate::codec::record("authority", vec![crate::codec::string(authority_ref)]),
+        crate::codec::record("authority", vec![crate::codec::string(input.authority_ref)]),
         crate::codec::record("policy", vec![refs_sequence(&[])]),
         crate::codec::record("provenance", vec![refs_sequence(&[])]),
         crate::codec::record("evidence", vec![refs_sequence(&[])]),

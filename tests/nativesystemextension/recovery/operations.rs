@@ -1,5 +1,18 @@
 use crate::support::*;
 
+pub(super) struct SubmitWork<'a> {
+    pub(super) member: &'a str,
+    pub(super) class: molten::system_extension::WorkClass,
+    pub(super) tick: u64,
+    pub(super) label: &'a str,
+}
+
+pub(super) struct ReadmitWork<'a> {
+    pub(super) member: &'a str,
+    pub(super) work_ref: &'a str,
+    pub(super) tick: u64,
+}
+
 impl super::twin::Live {
     pub(super) fn install_groups(&mut self) -> TestResult<()> {
         self.initialize_node()?;
@@ -27,11 +40,14 @@ impl super::twin::Live {
 
     pub(super) fn submit_work(
         &mut self,
-        member: &str,
-        class: molten::system_extension::WorkClass,
-        tick: u64,
-        label: &str,
+        request: SubmitWork<'_>,
     ) -> TestResult<(molten::system_extension::WorkPresentation, molten::system_extension::GuestCallbackValue)> {
+        let SubmitWork {
+            member,
+            class,
+            tick,
+            label,
+        } = request;
         let snapshot = self.status(tick)?;
         let active = snapshot.members.get(member).or_fail("active work member")?;
         let bytes = molten::codec::canonical_bytes(&molten::codec::record("public-node-twin-payload-v1", vec![
@@ -65,7 +81,8 @@ impl super::twin::Live {
         Ok((work, payload))
     }
 
-    pub(super) fn readmit_work(&mut self, member: &str, work_ref: &str, tick: u64) -> TestResult<String> {
+    pub(super) fn readmit_work(&mut self, request: ReadmitWork<'_>) -> TestResult<String> {
+        let ReadmitWork { member, work_ref, tick } = request;
         let result = self.require(
             "readmit",
             super::wire::operation("readmit", vec![molten::codec::string(member), molten::codec::string(work_ref)]),
@@ -143,12 +160,13 @@ impl super::twin::Live {
     pub(super) fn progress_sibling(&mut self, tick: u64) -> TestResult<bool> {
         let sibling = self.definitions.sibling_facade.service_id.clone();
         let before = self.status(tick)?.members.get(&sibling).or_fail("sibling before work")?.sequence;
-        let (work, payload) = self.submit_work(
-            &sibling,
-            molten::system_extension::WorkClass::RuntimeLocal,
+        let label = format!("progress-{tick}");
+        let (work, payload) = self.submit_work(SubmitWork {
+            member: &sibling,
+            class: molten::system_extension::WorkClass::RuntimeLocal,
             tick,
-            &format!("progress-{tick}"),
-        )?;
+            label: &label,
+        })?;
         let was_accepted = self.deliver_work(&work, &payload, None, tick)?;
         let after = self.status(tick)?;
         Ok(was_accepted

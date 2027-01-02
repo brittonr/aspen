@@ -13,12 +13,16 @@ pub struct ClosedRemoteSession {
     pub after_state_ref: String,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct SessionCloseCause<'a>(pub &'a str);
+
 pub fn close_remote_session(
     state: &mut RuntimeState,
     sessions: &mut RemoteSessionRegistry,
     session_ref: &str,
-    cause: &str,
+    cause: SessionCloseCause<'_>,
 ) -> Result<ClosedRemoteSession> {
+    let cause = cause.0;
     let session = sessions
         .session(session_ref)
         .ok_or_else(|| Failure::invalid_harness(format!("unknown remote dataspace session {session_ref}")))?
@@ -31,7 +35,7 @@ pub fn close_remote_session(
     if session.state == RemoteSessionState::Open {
         let owned: Vec<crate::engine::RuntimeAssertion> =
             before.assertions.iter().filter(|assertion| assertion.actor == owner).cloned().collect();
-        ensure_count_at_most(owned.len(), MAX_SESSION_RETRACTIONS, "session retraction values")?;
+        ensure_count_at_most(owned.len(), MaxCount(MAX_SESSION_RETRACTIONS), "session retraction values")?;
         retracted_assertion_refs = owned.iter().map(crate::engine::RuntimeAssertion::assertion_ref).collect::<Vec<_>>();
         for assertion in owned {
             extend_bounded(
@@ -83,7 +87,7 @@ pub fn close_remote_session_for_disconnect(
     sessions: &mut RemoteSessionRegistry,
     session_ref: &str,
 ) -> Result<ClosedRemoteSession> {
-    close_remote_session(state, sessions, session_ref, SESSION_CLOSE_CAUSE_DISCONNECT)
+    close_remote_session(state, sessions, session_ref, SessionCloseCause(SESSION_CLOSE_CAUSE_DISCONNECT))
 }
 
 pub fn close_remote_session_for_stop(
@@ -91,7 +95,7 @@ pub fn close_remote_session_for_stop(
     sessions: &mut RemoteSessionRegistry,
     session_ref: &str,
 ) -> Result<ClosedRemoteSession> {
-    close_remote_session(state, sessions, session_ref, SESSION_CLOSE_CAUSE_STOP)
+    close_remote_session(state, sessions, session_ref, SessionCloseCause(SESSION_CLOSE_CAUSE_STOP))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

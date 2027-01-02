@@ -121,9 +121,9 @@ pub struct NixosVmNetworkControlProbeInput<'a> {
 
 pub fn topology_value(input: &NixosVmTopologyInput<'_>) -> Result<IoValue> {
     validate_nodes(input.nodes)?;
-    validate_text_field("package ref", input.package_ref)?;
-    validate_text_field("package path", input.package_path)?;
-    validate_text_field("network", input.network)?;
+    validate_text_field(FieldName("package ref"), input.package_ref)?;
+    validate_text_field(FieldName("package path"), input.package_path)?;
+    validate_text_field(FieldName("network"), input.network)?;
     Ok(record("nixos-vm-topology-v1", vec![
         string(NIXOS_VM_TOPOLOGY_SCHEMA),
         record("nodes", vec![sequence(node_values(input.nodes)?)]),
@@ -139,16 +139,16 @@ pub fn topology_value(input: &NixosVmTopologyInput<'_>) -> Result<IoValue> {
             MAX_VM_TEXT_FIELDS,
         )?)]),
         record("checks", vec![sequence(vec![
-            check_value("headless-topology", "pass"),
-            check_value("explicit-state-roots", "pass"),
-            check_value("no-undeclared-host-state", "pass"),
+            check_value("headless-topology", CheckState("pass")),
+            check_value("explicit-state-roots", CheckState("pass")),
+            check_value("no-undeclared-host-state", CheckState("pass")),
         ])]),
     ]))
 }
 
 pub fn node_evidence_value(input: &NixosVmNodeEvidenceInput<'_>) -> Result<IoValue> {
-    validate_text_field("node", input.node)?;
-    validate_text_field("state root", input.state_root)?;
+    validate_text_field(FieldName("node"), input.node)?;
+    validate_text_field(FieldName("state root"), input.state_root)?;
     validate_optional_ref("identity receipt", input.identity_receipt_ref)?;
     validate_content_ref(input.startup_receipt_ref)?;
     validate_content_ref(input.health_receipt_ref)?;
@@ -168,10 +168,10 @@ pub fn node_evidence_value(input: &NixosVmNodeEvidenceInput<'_>) -> Result<IoVal
         record("shutdown-receipt", vec![optional_ref_value(input.shutdown_receipt_ref)]),
         record("logs", vec![sequence(ref_values(input.log_refs)?)]),
         record("checks", vec![sequence(vec![
-            check_value("startup-receipt-bound", "pass"),
-            check_value("health-receipt-bound", "pass"),
-            check_value("control-loop-under-systemd", "pass"),
-            check_value("logs-diagnostic-only", "pass"),
+            check_value("startup-receipt-bound", CheckState("pass")),
+            check_value("health-receipt-bound", CheckState("pass")),
+            check_value("control-loop-under-systemd", CheckState("pass")),
+            check_value("logs-diagnostic-only", CheckState("pass")),
         ])]),
     ]))
 }
@@ -179,11 +179,11 @@ pub fn node_evidence_value(input: &NixosVmNodeEvidenceInput<'_>) -> Result<IoVal
 pub fn test_run_value(input: &NixosVmTestRunInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
     validate_content_ref(input.topology_ref)?;
-    validate_text_field("scenario", input.scenario)?;
-    validate_text_field("fault profile", input.fault_profile)?;
+    validate_text_field(FieldName("scenario"), input.scenario)?;
+    validate_text_field(FieldName("fault profile"), input.fault_profile)?;
     validate_ref_slice("node evidence", input.node_evidence_refs)?;
     validate_ref_slice("child workflow", input.child_workflow_refs)?;
-    validate_text_field("replay status", input.replay_status)?;
+    validate_text_field(FieldName("replay status"), input.replay_status)?;
     validate_ref_slice("log", input.log_refs)?;
     Ok(record("nixos-vm-test-run-v1", vec![
         string(NIXOS_VM_TEST_RUN_SCHEMA),
@@ -206,25 +206,25 @@ pub fn test_run_value(input: &NixosVmTestRunInput<'_>) -> Result<IoValue> {
             MAX_VM_TEXT_FIELDS,
         )?)]),
         record("checks", vec![sequence(vec![
-            check_value("terminal-output-diagnostic-only", "pass"),
-            check_value("vm-evidence-does-not-grant-authority", "pass"),
-            check_value("skip-is-not-pass-evidence", "pass"),
+            check_value("terminal-output-diagnostic-only", CheckState("pass")),
+            check_value("vm-evidence-does-not-grant-authority", CheckState("pass")),
+            check_value("skip-is-not-pass-evidence", CheckState("pass")),
         ])]),
     ]))
 }
 
 pub fn vm_fault_descriptor_value(input: &NixosVmFaultDescriptorInput<'_>) -> Result<IoValue> {
-    validate_text_field("fault id", input.fault_id)?;
+    validate_text_field(FieldName("fault id"), input.fault_id)?;
     validate_content_ref(input.topology_ref)?;
-    validate_text_field("fault target node", input.target_node)?;
+    validate_text_field(FieldName("fault target node"), input.target_node)?;
     validate_optional_text("fault target link", input.target_link)?;
     validate_fault_kind(input.fault_kind)?;
-    validate_text_field("fault command profile", input.command_profile)?;
-    validate_text_field("fault expected outcome", input.expected_outcome)?;
+    validate_text_field(FieldName("fault command profile"), input.command_profile)?;
+    validate_text_field(FieldName("fault expected outcome"), input.expected_outcome)?;
     if input.duration_millis < NIXOS_VM_FAULT_DESCRIPTOR_MIN_DURATION_MILLIS {
         return Err(Failure::invalid_harness("nixos VM fault duration must be positive"));
     }
-    validate_text_field("fault trigger", input.trigger)?;
+    validate_text_field(FieldName("fault trigger"), input.trigger)?;
     validate_ref_slice("fault preflight", input.preflight_refs)?;
     Ok(record("nixos-vm-fault-descriptor-v1", vec![
         string(NIXOS_VM_FAULT_DESCRIPTOR_SCHEMA),
@@ -244,9 +244,9 @@ pub fn vm_fault_descriptor_value(input: &NixosVmFaultDescriptorInput<'_>) -> Res
             MAX_VM_TEXT_FIELDS,
         )?)]),
         record("checks", vec![sequence(vec![
-            check_value("fault-target-explicit", "pass"),
-            check_value("duration-bounded", "pass"),
-            check_value("fault-receipt-evidence-only", "pass"),
+            check_value("fault-target-explicit", CheckState("pass")),
+            check_value("duration-bounded", CheckState("pass")),
+            check_value("fault-receipt-evidence-only", CheckState("pass")),
         ])]),
     ]))
 }

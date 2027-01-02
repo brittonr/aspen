@@ -30,13 +30,16 @@ fn op_case() -> OpCase {
     OpCase {
         root,
         authority_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-authority", "ops").expect("authority ref"),
+            super::super::super::store::storage::local_ref("node-control-authority", crate::codec::FieldLabel("ops"))
+                .expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-policy", "ops").expect("policy ref"),
+            super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("ops"))
+                .expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-resource", "ops").expect("resource ref"),
+            super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel("ops"))
+                .expect("resource ref"),
         ],
     }
 }
@@ -92,7 +95,8 @@ fn assert_gate(case: &OpCase) {
     let gate_value = crate::quality::synthetic_clean_lint_receipt_for_tests().expect("gate receipt");
     let gate_ref = super::super::super::store::storage::import_artifact(&case.root, &gate_value).expect("import gate");
     let gate_target =
-        super::super::super::store::storage::local_ref("node-control-gate-target", "ops").expect("gate target");
+        super::super::super::store::storage::local_ref("node-control-gate-target", crate::codec::FieldLabel("ops"))
+            .expect("gate target");
     let gate_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "gate",
         target_ref: Some(&gate_target),

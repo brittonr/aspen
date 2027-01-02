@@ -79,13 +79,13 @@ pub(in super::super) struct GcFinishInput {
 pub(in super::super) fn store_gc_fixture(
     seed: GcSeed<'_>,
     kind: &str,
-    label: &str,
+    label: Context<'_>,
     remote_refs: &[String],
 ) -> Result<crate::custody::EvidenceAdmission> {
     store_retention_admission_fixture(RetentionAdmissionFixtureInput {
         root: seed.root,
         kind,
-        label,
+        label: label.0,
         requester_ref: seed.requester_ref,
         object_ref: seed.object_ref,
         object_kind: seed.object_kind,

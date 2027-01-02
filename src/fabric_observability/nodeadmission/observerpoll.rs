@@ -23,13 +23,19 @@ pub struct ObserverReadiness {
     until_ns: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ObserverReadinessClock {
+    pub unix_seconds: u64,
+    pub monotonic_ns: u64,
+}
+
 impl ObserverReadiness {
     // r[impl linux_ebpf_observability.failure]
-    pub fn validate(&self, unix_seconds: u64, monotonic_ns: u64) -> crate::failures::Result<()> {
-        if !(self.from_ns..=self.until_ns).contains(&monotonic_ns) {
+    pub fn validate(&self, clock: ObserverReadinessClock) -> crate::failures::Result<()> {
+        if !(self.from_ns..=self.until_ns).contains(&clock.monotonic_ns) {
             return Err(crate::failures::Failure::invalid_harness("required Linux observation is not current"));
         }
-        self.authority.validate_current(unix_seconds)
+        self.authority.validate_current(clock.unix_seconds)
     }
 }
 

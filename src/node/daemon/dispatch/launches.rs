@@ -137,7 +137,10 @@ fn complete_run(
     )?;
     super::super::store::storage::write_preserves(
         input.state_root,
-        &super::super::store::paths::control_operation_subreceipt_path(&input.request.request_ref, "job-execution")?,
+        &super::super::store::paths::control_operation_subreceipt_path(
+            &input.request.request_ref,
+            crate::codec::FieldLabel("job-execution"),
+        )?,
         &execution.receipt_value,
     )?;
     super::super::store::storage::import_artifact(input.state_root, &execution.receipt_value)?;
@@ -148,7 +151,10 @@ fn complete_run(
         let run_ref = crate::codec::canonical_hash(&run.receipt_value)?;
         super::super::store::storage::write_preserves(
             input.state_root,
-            &super::super::store::paths::control_operation_subreceipt_path(&input.request.request_ref, "job-run")?,
+            &super::super::store::paths::control_operation_subreceipt_path(
+                &input.request.request_ref,
+                crate::codec::FieldLabel("job-run"),
+            )?,
             &run.receipt_value,
         )?;
         super::super::store::storage::import_artifact(input.state_root, &run.receipt_value)?;

@@ -46,9 +46,11 @@ pub(in super::super) fn check_live_authority_delegation(
                     if let Some(diagnostic) =
                         super::super::trust::newcomers::transport_evidence_not_authority_diagnostic(
                             &value,
-                            authority_ref,
-                            "node control authority ref",
-                            "authority",
+                            super::super::trust::newcomers::TransportEvidenceDiagnostic {
+                                reference: authority_ref,
+                                reference_label: "node control authority ref",
+                                authority_label: "authority",
+                            },
                         )
                     {
                         diagnostics.push(diagnostic);

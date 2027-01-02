@@ -197,10 +197,14 @@ pub(in super::super) fn wasm_wit_ref(
 }
 
 pub fn wasm_module_bytes(config: &super::super::model::WasmExecutorConfig) -> crate::failures::Result<Vec<u8>> {
-    decode_hex_bytes(&config.module_hex, "Wasm executor module hex")
+    decode_hex_bytes(&config.module_hex, crate::codec::FieldLabel("Wasm executor module hex"))
 }
 
-pub(in super::super) fn normalize_hex(input: &str, field: &str) -> crate::failures::Result<String> {
+pub(in super::super) fn normalize_hex(
+    input: &str,
+    field: crate::codec::FieldLabel<'_>,
+) -> crate::failures::Result<String> {
+    let field = field.0;
     let mut normalized = String::new();
     for character in input.chars() {
         if character.is_ascii_whitespace() || character == '_' {
@@ -224,13 +228,14 @@ pub(in super::super) fn normalize_hex(input: &str, field: &str) -> crate::failur
     Ok(normalized)
 }
 
-fn decode_hex_bytes(input: &str, field: &str) -> crate::failures::Result<Vec<u8>> {
+fn decode_hex_bytes(input: &str, field: crate::codec::FieldLabel<'_>) -> crate::failures::Result<Vec<u8>> {
     let normalized = normalize_hex(input, field)?;
     let mut bytes = Vec::with_capacity(normalized.len() / 2);
     for index in (0..normalized.len()).step_by(2) {
         let byte = u8::from_str_radix(&normalized[index..index.saturating_add(2)], 16).map_err(|error| {
             crate::failures::Failure::invalid_harness(format!(
-                "{field} contains invalid byte at offset {index}: {error}"
+                "{} contains invalid byte at offset {index}: {error}",
+                field.0
             ))
         })?;
         bytes.push(byte);

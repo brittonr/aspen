@@ -84,8 +84,11 @@ pub fn validate_hostcall_effect_binding_request(
     let request = hostcall_request.collect_simple_record("hostcall-request-v1", Some(15)).ok_or_else(|| {
         crate::failures::Failure::invalid_harness("executor hostcall gate requires bound effect request evidence")
     })?;
-    let request_operation =
-        super::super::model::fields::required_record_string(&request[3], "operation", "hostcall request operation")?;
+    let request_operation = super::super::model::fields::required_record_string(
+        &request[3],
+        "operation",
+        crate::codec::FieldLabel("hostcall request operation"),
+    )?;
     if request_operation != operation {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor hostcall gate operation mismatch: got {request_operation}, expected {operation}"
@@ -97,7 +100,8 @@ pub fn validate_hostcall_effect_binding_request(
         (&request[13], "effect-request-ref"),
         (&request[14], "effect-binding-receipt-ref"),
     ] {
-        let content_ref = super::super::model::fields::required_record_string(field, label, label)?;
+        let content_ref =
+            super::super::model::fields::required_record_string(field, label, crate::codec::FieldLabel(label))?;
         crate::codec::validate_content_ref(&content_ref)?;
     }
     Ok(())

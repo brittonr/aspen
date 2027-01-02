@@ -95,35 +95,38 @@ pub(super) fn validated_quorum_member_sets(
             "Raft quorum evidence does not bind the exact static voter count",
         ));
     }
-    let admitted = unique_quorum_members(
-        &evidence.admitted_voters,
-        "admitted voter",
-        "Raft quorum evidence contains duplicate admitted voters",
-    )?;
-    let acknowledgements = unique_quorum_members(
-        &evidence.acknowledgement_members,
-        "acknowledgement member",
-        "Raft quorum evidence contains duplicate acknowledgements",
-    )?;
+    let admitted = unique_quorum_members(&evidence.admitted_voters, MemberCheck {
+        label: "admitted voter",
+        duplicate_diagnostic: "Raft quorum evidence contains duplicate admitted voters",
+    })?;
+    let acknowledgements = unique_quorum_members(&evidence.acknowledgement_members, MemberCheck {
+        label: "acknowledgement member",
+        duplicate_diagnostic: "Raft quorum evidence contains duplicate acknowledgements",
+    })?;
     require_admitted_majority(&admitted, &acknowledgements)?;
     Ok((admitted, acknowledgements.into_iter().collect()))
 }
 
+pub(super) struct MemberCheck<'a> {
+    pub(super) label: &'a str,
+    pub(super) duplicate_diagnostic: &'a str,
+}
+
 pub(super) fn unique_quorum_members(
     members: &[String],
-    label: &str,
-    duplicate_diagnostic: &str,
+    check: MemberCheck<'_>,
 ) -> crate::failures::Result<std::collections::BTreeSet<String>> {
     for member in members {
         if member.is_empty() || member.len() > MAX_QUORUM_MEMBER_IDENTIFIER_BYTES {
             return Err(crate::failures::Failure::invalid_harness(format!(
-                "Raft quorum evidence {label} is empty or exceeds its byte bound"
+                "Raft quorum evidence {} is empty or exceeds its byte bound",
+                check.label
             )));
         }
     }
     let unique = members.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     if unique.len() != members.len() {
-        return Err(crate::failures::Failure::invalid_harness(duplicate_diagnostic));
+        return Err(crate::failures::Failure::invalid_harness(check.duplicate_diagnostic));
     }
     Ok(unique)
 }
@@ -186,4 +189,32 @@ pub struct ReplicaLedger {
     pub(super) saturated: bool,
     pub(super) diagnostic: Option<String>,
     pub(super) transport_diagnostic: Option<String>,
+}
+
+pub(super) fn commit_quorum(
+    state: &super::ReplicaState,
+    source_ref: String,
+) -> crate::failures::Result<ValidatedReplicaQuorum> {
+    let acknowledgement_members = state
+        .membership
+        .voters
+        .iter()
+        .filter(|voter| {
+            voter.as_str() == state.node_id
+                || state.match_index.get(voter.as_str()).copied().unwrap_or(super::INITIAL_COMMIT_INDEX)
+                    >= state.commit_index
+        })
+        .cloned()
+        .collect();
+    validate_replica_quorum(&ReplicaQuorum {
+        boundary: ReplicaQuorumBoundary::Commit,
+        group_binding_ref: state.profile.group_binding_ref.clone(),
+        membership_ref: state.membership.membership_ref.clone(),
+        config_epoch: state.membership.config_epoch,
+        term: state.current_term,
+        index: state.commit_index,
+        admitted_voters: state.membership.voters.clone(),
+        acknowledgement_members,
+        source_ref,
+    })
 }

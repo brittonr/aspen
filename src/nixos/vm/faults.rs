@@ -8,7 +8,7 @@ pub fn vm_fault_receipt_value(input: &NixosVmFaultReceiptInput<'_>) -> Result<Io
     validate_ref_slice("fault injection", input.injection_refs)?;
     validate_ref_slice("fault child", input.child_refs)?;
     validate_ref_slice("fault post", input.post_fault_refs)?;
-    validate_text_field("fault replay status", input.replay_status)?;
+    validate_text_field(FieldName("fault replay status"), input.replay_status)?;
     validate_ref_slice("fault log", input.log_refs)?;
     Ok(record("nixos-vm-fault-receipt-v1", vec![
         string(NIXOS_VM_FAULT_RECEIPT_SCHEMA),
@@ -32,20 +32,20 @@ pub fn vm_fault_receipt_value(input: &NixosVmFaultReceiptInput<'_>) -> Result<Io
             MAX_VM_TEXT_FIELDS,
         )?)]),
         record("checks", vec![sequence(vec![
-            check_value("canonical-fault-descriptor-bound", "pass"),
-            check_value("unsupported-is-not-pass-evidence", "pass"),
-            check_value("logs-diagnostic-only", "pass"),
-            check_value("vm-fault-does-not-grant-authority", "pass"),
+            check_value("canonical-fault-descriptor-bound", CheckState("pass")),
+            check_value("unsupported-is-not-pass-evidence", CheckState("pass")),
+            check_value("logs-diagnostic-only", CheckState("pass")),
+            check_value("vm-fault-does-not-grant-authority", CheckState("pass")),
         ])]),
     ]))
 }
 
 pub fn network_control_probe_value(input: &NixosVmNetworkControlProbeInput<'_>) -> Result<IoValue> {
-    validate_text_field("network-control backend", input.backend)?;
-    validate_text_field("network-control target link", input.target_link)?;
+    validate_text_field(FieldName("network-control backend"), input.backend)?;
+    validate_text_field(FieldName("network-control target link"), input.target_link)?;
     validate_content_ref(input.topology_ref)?;
     validate_host_support(input.host_support)?;
-    validate_text_field("network-control cleanup strategy", input.cleanup_strategy)?;
+    validate_text_field(FieldName("network-control cleanup strategy"), input.cleanup_strategy)?;
     Ok(record("nixos-vm-network-control-probe-v1", vec![
         string(NIXOS_VM_NETWORK_CONTROL_PROBE_SCHEMA),
         record("backend", vec![string(input.backend)]),
@@ -64,9 +64,9 @@ pub fn network_control_probe_value(input: &NixosVmNetworkControlProbeInput<'_>) 
             MAX_VM_TEXT_FIELDS,
         )?)]),
         record("checks", vec![sequence(vec![
-            check_value("backend-explicit", "pass"),
-            check_value("cleanup-strategy-explicit", "pass"),
-            check_value("unavailable-is-not-pass-evidence", "pass"),
+            check_value("backend-explicit", CheckState("pass")),
+            check_value("cleanup-strategy-explicit", CheckState("pass")),
+            check_value("unavailable-is-not-pass-evidence", CheckState("pass")),
         ])]),
     ]))
 }
@@ -83,7 +83,7 @@ pub(super) fn validate_nodes(nodes: &[String]) -> Result<()> {
     }
     let mut seen = std::collections::BTreeSet::new();
     for node in nodes {
-        validate_text_field("node", node)?;
+        validate_text_field(FieldName("node"), node)?;
         if !seen.insert(node.as_str()) {
             return Err(Failure::invalid_harness(format!("duplicate nixos VM node {node}")));
         }
@@ -91,16 +91,18 @@ pub(super) fn validate_nodes(nodes: &[String]) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn validate_text_field(label: &str, value: &str) -> Result<()> {
+pub(super) struct FieldName<'a>(pub(super) &'a str);
+
+pub(super) fn validate_text_field(label: FieldName<'_>, value: &str) -> Result<()> {
     if value.trim().is_empty() {
-        return Err(Failure::invalid_harness(format!("nixos VM {label} must not be empty")));
+        return Err(Failure::invalid_harness(format!("nixos VM {} must not be empty", label.0)));
     }
     Ok(())
 }
 
 pub(super) fn validate_optional_text(label: &str, value: Option<&str>) -> Result<()> {
     if let Some(value) = value {
-        validate_text_field(label, value)?;
+        validate_text_field(FieldName(label), value)?;
     }
     Ok(())
 }

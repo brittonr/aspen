@@ -64,7 +64,12 @@ pub(crate) fn evidence() -> std::collections::BTreeMap<String, String> {
         .collect()
 }
 
-pub(crate) fn registration_for(failure_model_ref: &str, source_binding_ref: &str) -> serde_json::Value {
+pub(crate) struct RegistrationRefs<'a> {
+    pub(crate) failure_model_ref: &'a str,
+    pub(crate) source_binding_ref: &'a str,
+}
+
+pub(crate) fn registration_for(refs: RegistrationRefs<'_>) -> serde_json::Value {
     serde_json::json!({
         "environment_policies": [{
             "schema": "molten.consensus.engine-production-policy.v2",
@@ -73,8 +78,8 @@ pub(crate) fn registration_for(failure_model_ref: &str, source_binding_ref: &str
             "profile_version": "live-raft-static-v1",
             "implementation_id": "live-raft-static-v1",
             "environment": ENVIRONMENT,
-            "failure_model_ref": failure_model_ref,
-            "source_binding_ref": source_binding_ref,
+            "failure_model_ref": refs.failure_model_ref,
+            "source_binding_ref": refs.source_binding_ref,
             "evidence": evidence(),
             "rollback_posture": "rollback-supported",
         }],
@@ -82,7 +87,10 @@ pub(crate) fn registration_for(failure_model_ref: &str, source_binding_ref: &str
 }
 
 pub(crate) fn registration(failure_model_ref: &str) -> serde_json::Value {
-    registration_for(failure_model_ref, &startup_binding())
+    registration_for(RegistrationRefs {
+        failure_model_ref,
+        source_binding_ref: &startup_binding(),
+    })
 }
 
 pub(crate) fn policy_bytes() -> Vec<u8> {
@@ -91,7 +99,10 @@ pub(crate) fn policy_bytes() -> Vec<u8> {
 
 fn policy_bytes_bound_to(source_binding_ref: &str) -> Vec<u8> {
     let declaration = super::super::parse_declaration(&declaration()).expect("synthetic declaration");
-    let registration = registration_for(&declaration.declaration_ref, source_binding_ref);
+    let registration = registration_for(RegistrationRefs {
+        failure_model_ref: &declaration.declaration_ref,
+        source_binding_ref,
+    });
     let value = super::super::production_policy_value(&registration, ENVIRONMENT).expect("synthetic policy");
     molten_preserves_core::writer::encode_canonical(&value)
 }

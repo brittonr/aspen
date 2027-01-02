@@ -7,24 +7,38 @@ pub(super) type RuntimeAssertion = crate::engine::RuntimeAssertion;
 pub(super) type Value<T> = preserves::Value<T>;
 
 pub(super) mod chunk_store {
-    pub(in super::super) fn fetch_iroh_blobs(
-        iroh_root: &super::Path,
-        dest_root: &super::Path,
-        ticket: &str,
-        expected_manifest_ref: Option<&str>,
-        peer: &str,
-    ) -> super::Result<crate::blocks::ChunkIrohFetch> {
-        crate::blocks::fetch_iroh_blobs(iroh_root, dest_root, ticket, expected_manifest_ref, peer)
+    pub(in super::super) struct IrohFetchSpec<'a> {
+        pub(in super::super) iroh_root: &'a super::Path,
+        pub(in super::super) dest_root: &'a super::Path,
+        pub(in super::super) ticket: &'a str,
+        pub(in super::super) expected_manifest_ref: Option<&'a str>,
+        pub(in super::super) peer: &'a str,
+    }
+
+    #[cfg(test)]
+    pub(in super::super) struct IrohPublishSpec<'a> {
+        pub(in super::super) store_root: &'a super::Path,
+        pub(in super::super) iroh_root: &'a super::Path,
+        pub(in super::super) manifest_ref: &'a str,
+        pub(in super::super) node: &'a str,
+    }
+
+    pub(in super::super) fn fetch_iroh_blobs(spec: &IrohFetchSpec<'_>) -> super::Result<crate::blocks::ChunkIrohFetch> {
+        crate::blocks::fetch_iroh_blobs(spec.iroh_root, spec.dest_root, crate::blocks::IrohFetchRequest {
+            ticket: spec.ticket,
+            expected_manifest_ref: spec.expected_manifest_ref,
+            peer: spec.peer,
+        })
     }
 
     #[cfg(test)]
     pub(in super::super) fn publish_iroh_blobs(
-        store_root: &super::Path,
-        iroh_root: &super::Path,
-        manifest_ref: &str,
-        node: &str,
+        spec: &IrohPublishSpec<'_>,
     ) -> super::Result<crate::blocks::ChunkIrohPublish> {
-        crate::blocks::publish_iroh_blobs(store_root, iroh_root, manifest_ref, node)
+        crate::blocks::publish_iroh_blobs(spec.store_root, spec.iroh_root, crate::blocks::IrohPublishRequest {
+            manifest_ref: spec.manifest_ref,
+            node: spec.node,
+        })
     }
 
     #[cfg(test)]

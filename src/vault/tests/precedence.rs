@@ -101,7 +101,12 @@ fn multi_marker_redaction_matches_the_pre_extraction_value_order() {
         let value = text(case.source);
         for (index, profile_ref) in [None, Some(profile.as_str())].into_iter().enumerate() {
             let view = redacted_view(&value, profile_ref).expect("redaction");
-            let expected = text(&marker_text("credential", case.commitment, case.path, case.receipts[index]));
+            let expected = text(&marker_text(MarkerParts {
+                reason: "credential",
+                commitment: case.commitment,
+                path: case.path,
+                receipt: case.receipts[index],
+            }));
             let bytes = molten_preserves_core::writer::encode_canonical(&view.value);
             assert_eq!(bytes, crate::codec::canonical_bytes(&expected).expect("bytes"), "{}", case.source);
             let (marker, transform) = (view.marker.expect("marker"), view.transform_receipt.expect("transform"));

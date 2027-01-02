@@ -84,10 +84,15 @@ fn manifest() -> TestResult<Manifest> {
     })
 }
 
-fn peer(id: &str, domain: &str) -> Peer {
+struct PeerIdentity<'a> {
+    id: &'a str,
+    domain: &'a str,
+}
+
+fn peer(identity: PeerIdentity<'_>) -> Peer {
     Peer {
-        peer_id: id.to_string(),
-        fault_domain: domain.to_string(),
+        peer_id: identity.id.to_string(),
+        fault_domain: identity.domain.to_string(),
         membership_epoch: MEMBERSHIP_EPOCH,
         placement_epoch: PLACEMENT_EPOCH,
         available: true,
@@ -95,11 +100,11 @@ fn peer(id: &str, domain: &str) -> Peer {
     }
 }
 
-fn replica(manifest: &Manifest, peer_id: &str, domain: &str, verified: bool) -> Replica {
+fn replica(manifest: &Manifest, identity: PeerIdentity<'_>, verified: bool) -> Replica {
     Replica {
         content_ref: manifest.contents[0].content_ref.clone(),
-        peer_id: peer_id.to_string(),
-        fault_domain: domain.to_string(),
+        peer_id: identity.id.to_string(),
+        fault_domain: identity.domain.to_string(),
         generation: GENERATION,
         membership_epoch: MEMBERSHIP_EPOCH,
         placement_epoch: PLACEMENT_EPOCH,
@@ -113,14 +118,37 @@ fn replica(manifest: &Manifest, peer_id: &str, domain: &str, verified: bool) -> 
 }
 
 fn action(manifest: &Manifest, corrupt_target: bool) -> TestResult<Action> {
-    let mut replicas = vec![replica(manifest, "peer-a", "zone-a", true)];
+    let mut replicas = vec![replica(
+        manifest,
+        PeerIdentity {
+            id: "peer-a",
+            domain: "zone-a",
+        },
+        true,
+    )];
     if corrupt_target {
-        replicas.push(replica(manifest, "peer-b", "zone-b", false));
+        replicas.push(replica(
+            manifest,
+            PeerIdentity {
+                id: "peer-b",
+                domain: "zone-b",
+            },
+            false,
+        ));
     }
     let plan = molten_core::content_replication::plan(&ReconcileInput {
         manifest: manifest.clone(),
         inventory: Inventory { replicas },
-        peers: vec![peer("peer-a", "zone-a"), peer("peer-b", "zone-b")],
+        peers: vec![
+            peer(PeerIdentity {
+                id: "peer-a",
+                domain: "zone-a",
+            }),
+            peer(PeerIdentity {
+                id: "peer-b",
+                domain: "zone-b",
+            }),
+        ],
         history: Vec::new(),
         observed_tick: 1,
     })
@@ -136,8 +164,10 @@ fn run_action(label: &str, manifest: &Manifest, action: &Action) -> TestResult<T
     let run_root = workspace.join("run");
     let mut adapter = DistinctProcessTransferAdapter::open(
         manifest,
-        run_root.clone(),
-        std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten")),
+        molten::content_replication::ProcessPaths {
+            run_root: run_root.clone(),
+            process_binary: std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten")),
+        },
         molten::cluster_harness::DEFAULT_DISTINCT_PROCESS_TIMEOUT_MS,
         std::collections::BTreeMap::from([(manifest.contents[0].content_ref.clone(), PAYLOAD.to_vec())]),
     )
@@ -191,8 +221,10 @@ fn multiprocess_adapter_rejects_wrong_payload_before_child_processes() -> TestRe
         test_support::process_workspace("content_replication_wrong_payload").or_fail("process workspace")?;
     let result = DistinctProcessTransferAdapter::open(
         &manifest,
-        workspace.join("run"),
-        std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten")),
+        molten::content_replication::ProcessPaths {
+            run_root: workspace.join("run"),
+            process_binary: std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten")),
+        },
         molten::cluster_harness::DEFAULT_DISTINCT_PROCESS_TIMEOUT_MS,
         std::collections::BTreeMap::from([(manifest.contents[0].content_ref.clone(), b"wrong".to_vec())]),
     );

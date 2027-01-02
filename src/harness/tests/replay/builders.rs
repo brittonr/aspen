@@ -2,7 +2,18 @@ use super::super::*;
 
 // Wasm harness determinism: NaN canonicalization and the synchronous single-call limit.
 
-pub(in super::super) fn single_assert_wasm_suite(name: &str, module_hex: &str, allowed: &str) -> preserves::IOValue {
+pub(in super::super) struct WasmSuiteSpec<'a> {
+    pub(in super::super) name: &'a str,
+    pub(in super::super) module_hex: &'a str,
+    pub(in super::super) allowed: &'a str,
+}
+
+pub(in super::super) fn single_assert_wasm_suite(spec: WasmSuiteSpec<'_>) -> preserves::IOValue {
+    let WasmSuiteSpec {
+        name,
+        module_hex,
+        allowed,
+    } = spec;
     parse_text(&format!(
         r#"<harness-suite-v1 "molten.harness.suite.v1" "{name}" 5
           <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
@@ -62,12 +73,21 @@ call $assert
         ("wasm-abi-other-call", other, r#""assert" "send""#, "hostcall send was denied before dispatch"),
         ("wasm-core-second-call", core_twice, r#""assert""#, "hostcall assert was denied before dispatch"),
     ] {
-        let suite = single_assert_wasm_suite(name, &module_hex, allowed);
+        let suite = single_assert_wasm_suite(WasmSuiteSpec {
+            name,
+            module_hex: &module_hex,
+            allowed,
+        });
         let error = run_suite_value(&suite).expect_err("an extra hostcall fails closed");
         assert!(error.to_string().contains(denied), "{name}: {error}");
     }
 
-    let once = single_assert_wasm_suite("wasm-abi-single-call", &wasm_abi_module_hex(&["assert"]), r#""assert""#);
+    let once_hex = wasm_abi_module_hex(&["assert"]);
+    let once = single_assert_wasm_suite(WasmSuiteSpec {
+        name: "wasm-abi-single-call",
+        module_hex: &once_hex,
+        allowed: r#""assert""#,
+    });
     run_suite_value(&once).expect("exactly one hostcall is admitted");
 }
 
@@ -111,7 +131,11 @@ i32.and
   (else i64.const {other_descriptor}))))"#
     );
     let module_hex = bytes_to_hex(&wat::parse_str(wat).expect("compile nan wat"));
-    let suite = single_assert_wasm_suite("wasm-nan-canonical", &module_hex, r#""assert""#);
+    let suite = single_assert_wasm_suite(WasmSuiteSpec {
+        name: "wasm-nan-canonical",
+        module_hex: &module_hex,
+        allowed: r#""assert""#,
+    });
     let first = run_suite_value(&suite).expect("canonical NaN bits select the valid output");
     let second = run_suite_value(&suite).expect("replayed run");
     assert_eq!(first.report_value, second.report_value);

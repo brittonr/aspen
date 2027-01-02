@@ -178,12 +178,17 @@ pub(in super::super) fn stage_operation(config: &super::super::IoValue) -> super
     Ok(StageOperation { name, argument: None })
 }
 
+struct LabelErrors<'a> {
+    missing: &'a str,
+    not_string: &'a str,
+}
+
 /// The operation's string label argument, refused with `missing` or `not_string`.
-fn label_argument(op: &StageOperation, missing: &str, not_string: &str) -> super::super::Result<String> {
+fn label_argument(op: &StageOperation, errors: LabelErrors<'_>) -> super::super::Result<String> {
     op.argument
         .as_ref()
-        .ok_or_else(|| super::super::Failure::invalid_harness(missing))?
+        .ok_or_else(|| super::super::Failure::invalid_harness(errors.missing))?
         .as_string()
         .map(|value| value.into_owned())
-        .ok_or_else(|| super::super::Failure::invalid_harness(not_string))
+        .ok_or_else(|| super::super::Failure::invalid_harness(errors.not_string))
 }

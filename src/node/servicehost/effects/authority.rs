@@ -13,35 +13,58 @@ pub struct Gate {
     config_ref: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GateRefs<'a> {
+    pub bundle_ref: &'a str,
+    pub config_ref: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstallRefs<'a> {
+    pub bundle_ref: &'a str,
+    pub config_ref: &'a str,
+    pub source_ref: &'a str,
+}
+
 // r[impl molten.system_extension.native_effect_authority]
 impl Gate {
     /// Opens only independently provisioned operator trust, without creating effect resources.
-    pub fn open(
-        root: &crate::node_state::DirectoryRoot,
-        bundle_ref: &str,
-        config_ref: &str,
-    ) -> crate::failures::Result<Self> {
-        crate::codec::ContentRef::parse(config_ref)?;
+    pub fn open(root: &crate::node_state::DirectoryRoot, refs: GateRefs<'_>) -> crate::failures::Result<Self> {
+        crate::codec::ContentRef::parse(refs.config_ref)?;
         Ok(Self {
             current: crate::node_service_host::authority::Current::open(
                 root,
-                bundle_ref,
+                refs.bundle_ref,
                 crate::world_witness::live_clock()?,
             )?,
-            bundle_ref: bundle_ref.to_owned(),
-            config_ref: config_ref.to_owned(),
+            bundle_ref: refs.bundle_ref.to_owned(),
+            config_ref: refs.config_ref.to_owned(),
         })
     }
 
     pub fn admit_install(&mut self, source_ref: &str, tick: u64) -> crate::failures::Result<String> {
-        let request = install_request(&self.bundle_ref, &self.config_ref, source_ref, tick)?;
+        let request = install_request(
+            InstallRefs {
+                bundle_ref: &self.bundle_ref,
+                config_ref: &self.config_ref,
+                source_ref,
+            },
+            tick,
+        )?;
         self.admit(&request)
     }
 
     /// Rechecks current signed authority on every route, immediately before the caller queues it.
     /// This receipt is admission only: it is neither queue acceptance nor a committed effect.
     pub fn admit_route(&mut self, input: RouteInput<'_>, tick: u64) -> crate::failures::Result<String> {
-        let request = route_request(&self.bundle_ref, &self.config_ref, input, tick)?;
+        let request = route_request(
+            GateRefs {
+                bundle_ref: &self.bundle_ref,
+                config_ref: &self.config_ref,
+            },
+            input,
+            tick,
+        )?;
         self.admit(&request)
     }
 
@@ -59,25 +82,23 @@ impl Gate {
 /// Exact request for independent signing through `authority::sign_credential`.
 /// The source validation reference is provenance, not an effect capability.
 pub fn install_request(
-    bundle_ref: &str,
-    config_ref: &str,
-    source_ref: &str,
+    refs: InstallRefs<'_>,
     tick: u64,
 ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
-    for reference in [bundle_ref, config_ref, source_ref] {
+    for reference in [refs.bundle_ref, refs.config_ref, refs.source_ref] {
         crate::codec::ContentRef::parse(reference)?;
     }
     let input_ref = crate::codec::canonical_hash(&crate::codec::record("node-service-host-install-effects-v1", vec![
-        crate::codec::string(bundle_ref),
-        crate::codec::string(config_ref),
-        crate::codec::string(source_ref),
+        crate::codec::string(refs.bundle_ref),
+        crate::codec::string(refs.config_ref),
+        crate::codec::string(refs.source_ref),
         crate::codec::u64_value(tick),
     ]))?;
     Ok(crate::node_service_hosting::OperationRequest {
         operation: "install-effects".to_owned(),
-        subject: config_ref.to_owned(),
+        subject: refs.config_ref.to_owned(),
         logical_tick: tick,
-        state_ref: config_ref.to_owned(),
+        state_ref: refs.config_ref.to_owned(),
         input_ref,
     })
 }
@@ -85,20 +106,19 @@ pub fn install_request(
 /// Pure exact route projection, usable before delivery by an independent grant producer.
 /// The binding hash includes service/manifest, scope, policy, resource and installation.
 pub fn route_request(
-    bundle_ref: &str,
-    config_ref: &str,
+    refs: GateRefs<'_>,
     input: RouteInput<'_>,
     tick: u64,
 ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
-    for reference in [bundle_ref, config_ref, &input.effect.request_ref] {
+    for reference in [refs.bundle_ref, refs.config_ref, &input.effect.request_ref] {
         crate::codec::ContentRef::parse(reference)?;
     }
     validate_route(&input)?;
     let binding_ref = super::config::binding_ref(input.binding)?;
     let effect = input.effect;
     let input_ref = crate::codec::canonical_hash(&crate::codec::record("node-service-host-route-effect-v1", vec![
-        crate::codec::string(bundle_ref),
-        crate::codec::string(config_ref),
+        crate::codec::string(refs.bundle_ref),
+        crate::codec::string(refs.config_ref),
         crate::codec::string(binding_ref),
         crate::codec::string(&input.actual_binding.binding_ref),
         crate::codec::string(&input.binding.service_id),
@@ -115,7 +135,7 @@ pub fn route_request(
         operation: "route-effect".to_owned(),
         subject: input.binding.service_id.clone(),
         logical_tick: tick,
-        state_ref: config_ref.to_owned(),
+        state_ref: refs.config_ref.to_owned(),
         input_ref,
     })
 }

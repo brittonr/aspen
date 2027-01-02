@@ -4,15 +4,17 @@
 
 use crate::lineage_meta::*;
 
-fn synthetic_ref(kind: &str, label: &str) -> crate::failures::Result<String> {
-    Ok(molten_evidence_proof_core::origin::synthetic_ref(
-        molten_evidence_proof_core::origin::SyntheticRefSpec { kind, label },
-    ))
+fn synthetic_ref(spec: molten_evidence_proof_core::origin::SyntheticRefSpec<'_>) -> crate::failures::Result<String> {
+    Ok(molten_evidence_proof_core::origin::synthetic_ref(spec))
 }
 
 #[test]
 fn reviewed_provenance_passes_node_control_and_wrong_artifact_denies() {
-    let artifact_ref = synthetic_ref("artifact", "reviewed").expect("artifact ref");
+    let artifact_ref = synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+        kind: "artifact",
+        label: "reviewed",
+    })
+    .expect("artifact ref");
     let record = synthetic_reviewed_record(&artifact_ref).expect("record");
     let pass = evaluate(&EvaluationInput {
         operation: "install",
@@ -25,7 +27,11 @@ fn reviewed_provenance_passes_node_control_and_wrong_artifact_denies() {
     .expect("evaluate pass");
     assert_eq!(pass.decision, "pass");
     assert_eq!(crate::journal::artifact_kind(&pass.receipt_value), "provenance-receipt");
-    let wrong_ref = synthetic_ref("artifact", "wrong").expect("wrong ref");
+    let wrong_ref = synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+        kind: "artifact",
+        label: "wrong",
+    })
+    .expect("wrong ref");
     let denied = evaluate(&EvaluationInput {
         operation: "install",
         profile: "node-control",
@@ -41,15 +47,61 @@ fn reviewed_provenance_passes_node_control_and_wrong_artifact_denies() {
 
 #[test]
 fn build_record_verification_passes_and_mismatch_denies() {
-    let expected_ref = synthetic_ref("artifact", "expected-build").expect("expected ref");
-    let actual_ref = synthetic_ref("artifact", "actual-build").expect("actual ref");
-    let source_refs = vec![synthetic_ref("source", "build").expect("source ref")];
-    let toolchain_refs = vec![synthetic_ref("toolchain", "rust").expect("toolchain ref")];
-    let dependency_ref = synthetic_ref("deps", "build").expect("deps ref");
-    let builder_ref = synthetic_ref("builder", "nix").expect("builder ref");
-    let nix_refs = vec![synthetic_ref("nix-derivation", "build").expect("nix ref")];
-    let policy_refs = vec![synthetic_ref("policy", "build").expect("policy ref")];
-    let evidence_refs = vec![synthetic_ref("octet", "build").expect("evidence ref")];
+    let expected_ref = synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+        kind: "artifact",
+        label: "expected-build",
+    })
+    .expect("expected ref");
+    let actual_ref = synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+        kind: "artifact",
+        label: "actual-build",
+    })
+    .expect("actual ref");
+    let source_refs = vec![
+        synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+            kind: "source",
+            label: "build",
+        })
+        .expect("source ref"),
+    ];
+    let toolchain_refs = vec![
+        synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+            kind: "toolchain",
+            label: "rust",
+        })
+        .expect("toolchain ref"),
+    ];
+    let dependency_ref = synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+        kind: "deps",
+        label: "build",
+    })
+    .expect("deps ref");
+    let builder_ref = synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+        kind: "builder",
+        label: "nix",
+    })
+    .expect("builder ref");
+    let nix_refs = vec![
+        synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+            kind: "nix-derivation",
+            label: "build",
+        })
+        .expect("nix ref"),
+    ];
+    let policy_refs = vec![
+        synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+            kind: "policy",
+            label: "build",
+        })
+        .expect("policy ref"),
+    ];
+    let evidence_refs = vec![
+        synthetic_ref(molten_evidence_proof_core::origin::SyntheticRefSpec {
+            kind: "octet",
+            label: "build",
+        })
+        .expect("evidence ref"),
+    ];
     let params = vec![
         BuildParam {
             key: "target".to_string(),

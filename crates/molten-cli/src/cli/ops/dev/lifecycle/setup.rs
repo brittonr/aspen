@@ -90,13 +90,24 @@ pub(super) fn mint_dev_anchor_and_session(
     })
 }
 
-fn provision_single_dev_node(
-    state_dir: &std::path::Path,
+struct SingleNodeSpec<'a> {
+    state_dir: &'a std::path::Path,
     idx: usize,
-    node_id: &str,
-    listener_addr: &str,
-    anchor: &molten::delegation::isolation::DevTrustAnchor,
+    node_id: &'a str,
+    listener_addr: &'a str,
+    anchor: &'a molten::delegation::isolation::DevTrustAnchor,
+}
+
+fn provision_single_dev_node(
+    spec: SingleNodeSpec<'_>,
 ) -> molten::failures::Result<super::super::receipts::DevNodeStartupRecord> {
+    let SingleNodeSpec {
+        state_dir,
+        idx,
+        node_id,
+        listener_addr,
+        anchor,
+    } = spec;
     let node_root = state_dir.join("nodes").join(node_id);
     let receipts_dir = node_root.join("receipts");
     std::fs::create_dir_all(&receipts_dir).map_err(molten::failures::Failure::from)?;
@@ -138,7 +149,13 @@ pub(super) fn provision_dev_nodes(
 ) -> molten::failures::Result<Vec<super::super::receipts::DevNodeStartupRecord>> {
     let mut nodes = Vec::with_capacity(node_ids.len());
     for (idx, node_id) in node_ids.iter().enumerate() {
-        nodes.push(provision_single_dev_node(state_dir, idx, node_id, listener_addr, anchor)?);
+        nodes.push(provision_single_dev_node(SingleNodeSpec {
+            state_dir,
+            idx,
+            node_id,
+            listener_addr,
+            anchor,
+        })?);
     }
     Ok(nodes)
 }

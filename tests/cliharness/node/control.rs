@@ -59,8 +59,18 @@ fn cli_node_control_ingress_build_publish_deliver_work() -> CliResult<()> {
     let resource_ref = test_ref("ingress-resource")?;
     let bootstrap_ref = test_ref("ingress-bootstrap")?;
 
-    start_state(trust.as_deref(), &state_root, "node:cli-ingress", "node ingress init", "node ingress run")?;
-    write_status_request(&request, &authority_ref, &policy_ref, &resource_ref, "node ingress request")?;
+    start_state(trust.as_deref(), &state_root, StartStateSpec {
+        node_id: "node:cli-ingress",
+        init_label: "node ingress init",
+        run_label: "node ingress run",
+    })?;
+    write_status_request(StatusRequestArgs {
+        path: &request,
+        authority_ref: &authority_ref,
+        policy_ref: &policy_ref,
+        resource_ref: &resource_ref,
+        label: "node ingress request",
+    })?;
     let envelope_ref = write_envelope(EnvelopeArgs {
         path: &envelope,
         request: &request,
@@ -71,7 +81,7 @@ fn cli_node_control_ingress_build_publish_deliver_work() -> CliResult<()> {
         label: "node ingress build",
     })?;
     publish_envelope(&state_root, &envelope, &publish_receipt, "node ingress publish")?;
-    deliver_envelope(&state_root, &envelope_ref, &deliver_receipt, "node ingress deliver")?;
+    deliver_envelope(&state_root, &envelope_ref, &deliver_receipt, DeliverLabel("node ingress deliver"))?;
     let loop_out = run_once(trust.as_deref(), &state_root, &loop_receipt, "node ingress loop")?;
     assert!(stdout(&loop_out).contains("processed=1"));
     Ok(())
@@ -92,7 +102,11 @@ fn cli_node_live_ingress_loopback_enqueues_request() -> CliResult<()> {
     let policy_ref = test_ref("live-policy")?;
     let resource_ref = test_ref("live-resource")?;
 
-    start_state(trust.as_deref(), &state_root, "node:cli-live", "node live init", "node live run")?;
+    start_state(trust.as_deref(), &state_root, StartStateSpec {
+        node_id: "node:cli-live",
+        init_label: "node live init",
+        run_label: "node live run",
+    })?;
     let authority_ref = grant_fixture(GrantArgs {
         root: &state_root,
         grant: &authority_grant,
@@ -101,7 +115,7 @@ fn cli_node_live_ingress_loopback_enqueues_request() -> CliResult<()> {
         policy_ref: &policy_ref,
         label: "node live authority grant",
     })?;
-    ticket_export(&state_root, &live_ticket, &policy_ref, "node live ticket export")?;
+    ticket_export(&state_root, &live_ticket, &policy_ref, ExportLabel("node live ticket export"))?;
     let bootstrap_ref = peer_admit(AdmitArgs {
         root: &state_root,
         receipt: &peer_admission,
@@ -110,7 +124,13 @@ fn cli_node_live_ingress_loopback_enqueues_request() -> CliResult<()> {
         ticket: &live_ticket,
         label: "node live peer admit",
     })?;
-    write_status_request(&request, &authority_ref, &policy_ref, &resource_ref, "node live status request")?;
+    write_status_request(StatusRequestArgs {
+        path: &request,
+        authority_ref: &authority_ref,
+        policy_ref: &policy_ref,
+        resource_ref: &resource_ref,
+        label: "node live status request",
+    })?;
     run_loopback(LoopbackArgs {
         root: &state_root,
         request: &request,

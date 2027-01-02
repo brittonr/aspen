@@ -36,7 +36,7 @@ fn build_plan_request(spec: &PlanSpec<'_>) -> molten_wasm_policy_core::witrpc::m
     };
     let mut callee = super::support::callee_bundle(&super::support::callee_bytes());
     callee.is_mantle_materialized = spec.is_mantle_materialized;
-    let payload = super::support::canonical_payload("hegel-rpc", "body");
+    let payload = super::support::canonical_payload(crate::codec::FieldLabel("hegel-rpc"), "body");
     let request_identity =
         super::super::framing::measure_dual_identity(b"wit-wire:body", &payload, 65_536).expect("dual identity");
     molten_wasm_policy_core::witrpc::model::PlanRequest {

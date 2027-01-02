@@ -15,7 +15,11 @@ pub(super) fn put(command: super::Command) -> molten::failures::Result<()> {
     let value = crate::app::shared::io::read_preserves_file(&value)?;
     let producer_ref = match producer_ref {
         Some(producer_ref) => producer_ref,
-        None => super::io::local_ref("producer", &namespace, &key)?,
+        None => super::io::local_ref(super::io::LocalRefInput {
+            kind: "producer",
+            namespace: &namespace,
+            key: &key,
+        })?,
     };
     let admission = molten::cells::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
     let put = molten::cells::put_value(&store, &molten::cells::PutInput {
@@ -72,7 +76,13 @@ pub(super) fn get(command: super::Command) -> molten::failures::Result<()> {
             admission: &admission,
         })?
     } else {
-        molten::cells::get_value(&store, &namespace, &key, schema_ref.as_deref(), &admission)?
+        molten::cells::get_value(molten::cells::GetValueInput {
+            root: &store,
+            namespace: &namespace,
+            key: &key,
+            expected_schema_ref: schema_ref.as_deref(),
+            admission: &admission,
+        })?
     };
     let text = molten::codec::to_text(&get.value)?;
     if let Some(path) = out.as_ref() {
@@ -110,8 +120,16 @@ pub(super) fn recipe(command: super::Command) -> molten::failures::Result<()> {
         transformer_ref,
         transformer_kind,
         mode,
-        policy_refs: vec![super::io::local_ref("migration-policy", "recipe", "policy")?],
-        evidence_refs: vec![super::io::local_ref("migration-evidence", "recipe", "evidence")?],
+        policy_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "migration-policy",
+            namespace: "recipe",
+            key: "policy",
+        })?],
+        evidence_refs: vec![super::io::local_ref(super::io::LocalRefInput {
+            kind: "migration-evidence",
+            namespace: "recipe",
+            key: "evidence",
+        })?],
     })?;
     crate::app::shared::io::write_file(&out, &molten::codec::to_text(&recipe)?)?;
     println!("storage recipe ok recipe_ref={} out={}", molten::codec::canonical_hash(&recipe)?, out.display());
@@ -132,7 +150,13 @@ pub(super) fn migrate(command: super::Command) -> molten::failures::Result<()> {
     };
     let recipe = crate::app::shared::io::read_preserves_file(&recipe)?;
     let admission = molten::cells::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
-    let migrated = molten::cells::migrate_value(&store, &namespace, &key, &recipe, &admission)?;
+    let migrated = molten::cells::migrate_value(molten::cells::MigrateValueInput {
+        root: &store,
+        namespace: &namespace,
+        key: &key,
+        migration_recipe_value: &recipe,
+        admission: &admission,
+    })?;
     if let Some(path) = ref_out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&migrated.typed_ref_value)?)?;
     }

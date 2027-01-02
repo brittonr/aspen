@@ -132,8 +132,34 @@ pub(super) fn recorded_identity(root: &crate::node_state::DirectoryRoot) -> Resu
     crate::credential::parse_identity(&crate::codec::parse_text(&text)?)
 }
 
-pub(super) fn recorded_key(sender: &str, receiver: &str, topic: &str) -> Result<String> {
-    canonical_hash(&record("remote-recorded-session-key-v1", vec![string(sender), string(receiver), string(topic)]))
+/// Session addressing key for recorded session store commits and closes.
+#[derive(Debug, Clone, Copy)]
+pub struct SessionKey<'a> {
+    pub sender: &'a str,
+    pub topic: &'a str,
+    pub generation: u64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct KeyParts<'a> {
+    pub(super) sender: &'a str,
+    pub(super) receiver: &'a str,
+    pub(super) topic: &'a str,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PriorIdentities<'a> {
+    pub(super) key: &'a str,
+    pub(super) sender_identity: &'a str,
+    pub(super) receiver_identity: &'a str,
+}
+
+pub(super) fn recorded_key(parts: KeyParts<'_>) -> Result<String> {
+    canonical_hash(&record("remote-recorded-session-key-v1", vec![
+        string(parts.sender),
+        string(parts.receiver),
+        string(parts.topic),
+    ]))
 }
 
 pub(super) fn observation_value(data: &RecordedSessionData, observation: &RecordedObservation) -> Result<IoValue> {
@@ -167,7 +193,7 @@ impl SenderSessionView<'_> {
         if receiver.identity_ref != data.receiver_identity || sender.identity_ref != data.sender_identity {
             return Err(recorded_error("initialized node identity changed; readmission required"));
         }
-        if recorded_key(&data.sender, &data.receiver, &data.topic)? != self.key {
+        if data_key(&data)? != self.key {
             return Err(recorded_error("recorded key binding mismatch"));
         }
         if data.generation != self.generation || data.closed || data.receiver_identity != self.store.receiver_identity {
@@ -176,9 +202,9 @@ impl SenderSessionView<'_> {
         Ok(data)
     }
 
-    pub(super) fn introduced_for(&self, from_peer: &str, to_peer: &str, topic: &str) -> Result<IntroducedReferences> {
+    pub(super) fn introduced_for(&self, parts: KeyParts<'_>) -> Result<IntroducedReferences> {
         let data = self.read_current()?;
-        if from_peer != data.sender || to_peer != data.receiver || topic != data.topic {
+        if parts.sender != data.sender || parts.receiver != data.receiver || parts.topic != data.topic {
             return Err(recorded_error("envelope peer/topic binding mismatch"));
         }
         replay_recorded(&data)
@@ -190,4 +216,32 @@ impl SenderSessionView<'_> {
         let data = self.read_current()?;
         Ok(journal::replay_recorded_state(&data)?.snapshot())
     }
+}
+
+pub(super) fn data_key(data: &RecordedSessionData) -> Result<String> {
+    recorded_key(KeyParts {
+        sender: &data.sender,
+        receiver: &data.receiver,
+        topic: &data.topic,
+    })
+}
+
+pub(super) fn validate_prior_session(
+    previous: Option<&RecordedSessionData>,
+    expected: PriorIdentities<'_>,
+) -> Result<u64> {
+    let Some(prior) = previous else {
+        return Ok(1);
+    };
+    if data_key(prior)? != expected.key {
+        return Err(recorded_error("recorded key binding mismatch"));
+    }
+    replay_recorded(prior)?;
+    if !prior.closed
+        && prior.sender_identity == expected.sender_identity
+        && prior.receiver_identity == expected.receiver_identity
+    {
+        return Err(recorded_error("close the current generation before readmission"));
+    }
+    prior.generation.checked_add(1).ok_or_else(|| recorded_error("generation exhausted"))
 }

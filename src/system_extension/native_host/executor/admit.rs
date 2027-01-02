@@ -44,12 +44,11 @@ where
             return Err(CallbackFailure::ProcessObservation(CALLBACK_DIAGNOSTIC_CODE));
         }
         let maximum_values = self.maximum_materialized_values()?;
-        let materialized = match decode_callback_outcome(
-            &receipt.process.stdout.retained_bytes,
-            self.template.host_profile.profile.max_callback_output_bytes,
-            self.template.host_profile.profile.max_materialized_value_bytes,
-            maximum_values,
-        ) {
+        let materialized = match decode_callback_outcome(&receipt.process.stdout.retained_bytes, CallbackFrameBounds {
+            maximum_bytes: self.template.host_profile.profile.max_callback_output_bytes,
+            maximum_value_bytes: self.template.host_profile.profile.max_materialized_value_bytes,
+            maximum_items: maximum_values,
+        }) {
             Ok(outcome) => outcome,
             Err(error) => {
                 self.finish_receipt(
@@ -134,7 +133,11 @@ where
             insert_publication_value(&mut values, "checkpoint".to_string(), checkpoint)?;
         }
         for (_value_ref, (role, value)) in values {
-            self.publish_external_value(callback_operation_ref, &role, value)?;
+            self.publish_external_value(ExternalValuePublication {
+                parent_ref: callback_operation_ref,
+                role: &role,
+                value,
+            })?;
         }
         Ok(())
     }

@@ -30,22 +30,22 @@ pub(in crate::tests) fn retention_args_for_object(input: RetentionTestObject<'_>
     let requester_ref = test_ref(&format!("retention-requester-{}", input.label));
     let policy_refs = vec![store_admission(
         input,
-        molten::custody::ADMISSION_KIND_POLICY,
+        AdmissionKind(molten::custody::ADMISSION_KIND_POLICY),
         &requester_ref,
     )];
     let authority_refs = vec![store_admission(
         input,
-        molten::custody::ADMISSION_KIND_AUTHORITY,
+        AdmissionKind(molten::custody::ADMISSION_KIND_AUTHORITY),
         &requester_ref,
     )];
     let evidence_refs = vec![store_admission(
         input,
-        molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+        AdmissionKind(molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE),
         &requester_ref,
     )];
     let reference_index_refs = vec![store_admission(
         input,
-        molten::custody::ADMISSION_KIND_REFERENCE_INDEX,
+        AdmissionKind(molten::custody::ADMISSION_KIND_REFERENCE_INDEX),
         &requester_ref,
     )];
     RetentionEvidenceArgs {
@@ -87,7 +87,14 @@ pub(in crate::tests) fn retention_apply_ref(
     .apply_ref
 }
 
-pub(in crate::tests) fn store_admission(input: RetentionTestObject<'_>, kind: &str, requester_ref: &str) -> String {
+pub(in crate::tests) struct AdmissionKind<'a>(pub(in crate::tests) &'a str);
+
+pub(in crate::tests) fn store_admission(
+    input: RetentionTestObject<'_>,
+    kind: AdmissionKind<'_>,
+    requester_ref: &str,
+) -> String {
+    let kind = kind.0;
     molten::custody::store_evidence_admission(input.root, &molten::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
@@ -231,16 +238,20 @@ pub(super) fn c5_dev_up_args(
     }
 }
 
+pub(super) struct RawToken<'a>(pub(super) &'a str);
+pub(super) struct TopologyFile(pub(super) std::path::PathBuf);
+pub(super) struct NonceRef<'a>(pub(super) &'a str);
+
 pub(super) fn c5_join_args(
     root: &Path,
-    raw: &str,
+    raw: RawToken<'_>,
     node: &str,
     now: u64,
     promote_voter: bool,
 ) -> crate::cli_cluster::ops::enroll::BoundClusterJoinInput {
     crate::cli_cluster::ops::enroll::BoundClusterJoinInput {
         state_root: root.to_path_buf(),
-        raw_token: String::from(raw),
+        raw_token: String::from(raw.0),
         node_id: String::from(node),
         audience: String::from("aspen-prod"),
         target_endpoint: String::from("127.0.0.1:9443"),
@@ -253,12 +264,12 @@ pub(super) fn c5_join_args(
 }
 
 pub(super) fn c5_topo_args(
-    topology: std::path::PathBuf,
+    topology: TopologyFile,
     state_root: std::path::PathBuf,
     max_topology_bytes: u64,
 ) -> crate::cli_cluster::ops::args::Init {
     crate::cli_cluster::ops::args::Init {
-        topology: Some(topology),
+        topology: Some(topology.0),
         state_root: Some(state_root),
         nodes: Vec::new(),
         max_topology_bytes,
@@ -267,7 +278,7 @@ pub(super) fn c5_topo_args(
     }
 }
 
-pub(super) fn c5_issue_test_token(token_id: &str, nonce: &str) -> String {
+pub(super) fn c5_issue_test_token(token_id: &str, nonce: NonceRef<'_>) -> String {
     crate::cli_cluster::ops::enroll::issue_bound_join_token_wire(
         &molten::delegation::nonce_store::BoundJoinTokenIssueInput {
             token_id,
@@ -276,7 +287,7 @@ pub(super) fn c5_issue_test_token(token_id: &str, nonce: &str) -> String {
             role: molten::delegation::nonce_store::BootstrapJoinRole::Learner,
             config_epoch: 3,
             expires_at_epoch: 5_000,
-            nonce_blake3: nonce,
+            nonce_blake3: nonce.0,
             issuer_ref: C5_REF_B,
             wire_domain: molten::delegation::isolation::PRODUCTION_TRUST_WIRE_DOMAIN,
             cluster_secret_ref: C5_REF_A,

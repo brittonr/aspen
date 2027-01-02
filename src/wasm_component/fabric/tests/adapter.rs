@@ -28,15 +28,15 @@ async fn never_ready_host_future_cancelled_within_independent_host_deadline() {
         host_port: port,
         cancellation: super::super::adapter::CancellationOwner::new(),
     });
-    let payload = super::support::canonical_record("actor-call", "never-ready");
-    let req = super::support::make_request(
+    let payload = super::support::canonical_record(crate::codec::FieldLabel("actor-call"), "never-ready");
+    let req = super::support::make_request(super::support::RequestSpec {
         fence,
-        0,
-        molten_wasm_policy_core::fabric::Operation::ActorCall,
-        "molten://actor/stalled-peer",
-        &payload,
-        40,
-    );
+        sequence: 0,
+        operation: molten_wasm_policy_core::fabric::Operation::ActorCall,
+        resource: "molten://actor/stalled-peer",
+        payload: &payload,
+        timeout_ms: 40,
+    });
     let outcome = tokio::time::timeout(std::time::Duration::from_secs(2), session.invoke(&req))
         .await
         .expect("independent host deadline must cancel never-ready future well before outer guard")
@@ -56,14 +56,14 @@ async fn never_ready_host_future_cancelled_within_independent_host_deadline() {
             },
         },
     });
-    let retry = super::support::make_request(
+    let retry = super::support::make_request(super::support::RequestSpec {
         fence,
-        1,
-        molten_wasm_policy_core::fabric::Operation::ActorCall,
-        "molten://actor/stalled-peer",
-        &payload,
-        40,
-    );
+        sequence: 1,
+        operation: molten_wasm_policy_core::fabric::Operation::ActorCall,
+        resource: "molten://actor/stalled-peer",
+        payload: &payload,
+        timeout_ms: 40,
+    });
     let retry_err = session.invoke(&retry).await.expect_err("poisoned session blocks retry");
     assert_eq!(retry_err.class, molten_wasm_policy_core::fabric::DenialClass::SessionPoisoned);
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1, "zero silent retry after deadline");
@@ -92,15 +92,15 @@ async fn lost_result_after_submission_poisons_session_and_projects_uncertain() {
         host_port: port,
         cancellation: super::super::adapter::CancellationOwner::new(),
     });
-    let payload = super::support::canonical_record("actor-send", "ping");
-    let req = super::support::make_request(
+    let payload = super::support::canonical_record(crate::codec::FieldLabel("actor-send"), "ping");
+    let req = super::support::make_request(super::support::RequestSpec {
         fence,
-        0,
-        molten_wasm_policy_core::fabric::Operation::ActorSend,
-        "molten://actor/peer-b",
-        &payload,
-        200,
-    );
+        sequence: 0,
+        operation: molten_wasm_policy_core::fabric::Operation::ActorSend,
+        resource: "molten://actor/peer-b",
+        payload: &payload,
+        timeout_ms: 200,
+    });
     let outcome = session.invoke(&req).await.expect("uncertain projected");
     assert!(matches!(outcome, super::super::adapter::HostcallOutcome::Uncertain {
         entry: molten_wasm_policy_core::fabric::session::RecordedEffectEntry {
@@ -113,14 +113,14 @@ async fn lost_result_after_submission_poisons_session_and_projects_uncertain() {
     assert!(session.is_poisoned());
     assert_eq!(log.reservations().len(), 1);
     assert_eq!(log.records().len(), 1);
-    let retry = super::support::make_request(
+    let retry = super::support::make_request(super::support::RequestSpec {
         fence,
-        1,
-        molten_wasm_policy_core::fabric::Operation::ActorSend,
-        "molten://actor/peer-b",
-        &payload,
-        200,
-    );
+        sequence: 1,
+        operation: molten_wasm_policy_core::fabric::Operation::ActorSend,
+        resource: "molten://actor/peer-b",
+        payload: &payload,
+        timeout_ms: 200,
+    });
     assert_eq!(
         session.invoke(&retry).await.expect_err("no silent retry").class,
         molten_wasm_policy_core::fabric::DenialClass::SessionPoisoned
@@ -174,27 +174,27 @@ async fn ungranted_revoked_and_stale_generation_calls_deny_before_any_effect() {
         host_port: host,
         cancellation: super::super::adapter::CancellationOwner::new(),
     });
-    let payload = super::support::canonical_record("state-put", "k1");
-    let stale_req = super::support::make_request(
-        fence_g,
-        0,
-        molten_wasm_policy_core::fabric::Operation::StatePut,
-        "molten://state/k1",
-        &payload,
-        100,
-    );
+    let payload = super::support::canonical_record(crate::codec::FieldLabel("state-put"), "k1");
+    let stale_req = super::support::make_request(super::support::RequestSpec {
+        fence: fence_g,
+        sequence: 0,
+        operation: molten_wasm_policy_core::fabric::Operation::StatePut,
+        resource: "molten://state/k1",
+        payload: &payload,
+        timeout_ms: 100,
+    });
     assert_eq!(
         session.invoke(&stale_req).await.expect_err("stale generation fenced out").class,
         molten_wasm_policy_core::fabric::DenialClass::StaleFence
     );
-    let revoked_req = super::support::make_request(
-        fence_g_plus_1,
-        0,
-        molten_wasm_policy_core::fabric::Operation::BlobPut,
-        "molten://blob/item-1",
-        &payload,
-        100,
-    );
+    let revoked_req = super::support::make_request(super::support::RequestSpec {
+        fence: fence_g_plus_1,
+        sequence: 0,
+        operation: molten_wasm_policy_core::fabric::Operation::BlobPut,
+        resource: "molten://blob/item-1",
+        payload: &payload,
+        timeout_ms: 100,
+    });
     assert_eq!(
         session.invoke(&revoked_req).await.expect_err("revoked grant denied").class,
         molten_wasm_policy_core::fabric::DenialClass::GrantRevoked

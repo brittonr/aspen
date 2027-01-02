@@ -76,8 +76,10 @@ fn build_c3_router_config(
 #[tokio::test]
 async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemented_alpns() {
     // r[verify molten.node_runtime.event_driven_daemon_and_wal_recovery]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-continuous-router", "node:continuous-router");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-continuous-router",
+        node_id: "node:continuous-router",
+    });
     let state_root = crate::node_state::DirectoryRoot::open_existing(&root).expect("state root");
 
     let mut bad_config = super::super::super::listen::mux::ContinuousRouterConfig::new();
@@ -139,8 +141,10 @@ async fn shared_router_admits_enabled_alpns_and_refuses_unenabled_and_unimplemen
 #[test]
 fn continuous_daemon_idle_cycles_meet_low_io_write_budget_past_legacy_tick_window() {
     // r[verify molten.node_runtime.event_driven_daemon_and_wal_recovery]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-continuous-idle-io", "node:continuous-idle");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-continuous-idle-io",
+        node_id: "node:continuous-idle",
+    });
     let state_root = crate::node_state::DirectoryRoot::open_existing(&root).expect("state root");
     let clock = super::super::support::clock::ManualWait::new();
 
@@ -215,7 +219,10 @@ fn spawn_outbox_shutdown_trigger(outbox_dir: std::path::PathBuf) -> tokio::sync:
 #[tokio::test]
 async fn continuous_live_daemon_processes_work_and_shuts_down_cleanly() {
     // r[verify molten.node_runtime.event_driven_daemon_and_wal_recovery]
-    let root = super::super::stages::mailbox::initialized_control_root("node-continuous-live", "node:continuous-live");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-continuous-live",
+        node_id: "node:continuous-live",
+    });
     let status = super::super::super::lifecycle::running::status_request().expect("status request");
     super::super::super::lifecycle::submission::submit_control_request(
         &super::super::super::vocabulary::requests::ControlSubmitInput {
@@ -254,17 +261,15 @@ async fn continuous_live_daemon_processes_work_and_shuts_down_cleanly() {
             router_config,
         },
         wakeup,
-        async move {
-            shutdown_rx.await.expect("shutdown trigger task sent signal");
-        },
+        async move { shutdown_rx.await.expect("shutdown trigger task sent signal") },
     )
     .await
     .expect("serve continuous live");
-
-    assert_eq!(outcome.decision, "pass");
+    assert_eq!(
+        (outcome.decision.as_str(), outcome.active_work_turns, outcome.processed_request_refs.len()),
+        ("pass", 1, 1)
+    );
     assert!(outcome.has_stopped);
-    assert_eq!(outcome.active_work_turns, 1);
-    assert_eq!(outcome.processed_request_refs.len(), 1);
     assert!(outcome.liveness_cycles >= 2);
     assert!(outcome.gossip_plaintext_peer_data_suppressed);
     assert_eq!(outcome.mounted_alpns.len(), 2);
@@ -274,15 +279,19 @@ async fn continuous_live_daemon_processes_work_and_shuts_down_cleanly() {
 #[test]
 fn bounded_max_ticks_mode_preserves_legacy_tick_and_pacing_contract() {
     // r[verify molten.node_runtime.event_driven_daemon_and_wal_recovery]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-bounded-preserved", "node:bounded-preserved");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-bounded-preserved",
+        node_id: "node:bounded-preserved",
+    });
     let clock = super::super::support::clock::ManualWait::new();
-    let served =
-        super::super::support::clock::serve_paced(&super::super::support::clock::serve_input(&root, 3, 1_000), &clock)
-            .expect("bounded serve");
-    assert_eq!(served.decision, "pass");
-    assert_eq!(served.ticks, 3);
-    assert_eq!(clock.slept(), 2_000);
-    assert_eq!(served.heartbeat_receipt_refs.len(), 3);
+    let input = super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+        max_ticks: 3,
+        tick_interval_ms: 1_000,
+    });
+    let served = super::super::support::clock::serve_paced(&input, &clock).expect("bounded serve");
+    assert_eq!(
+        (served.decision.as_str(), served.ticks, clock.slept(), served.heartbeat_receipt_refs.len()),
+        ("pass", 3, 2_000, 3)
+    );
     assert!(!served.has_stopped);
 }

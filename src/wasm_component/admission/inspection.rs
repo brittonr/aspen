@@ -78,10 +78,16 @@ fn inspect_resources(bytes: &[u8]) -> super::super::model::Result<ObservedResour
                 }
             }
             wasmparser::Payload::InstanceSection(section) => {
-                observed.instances = checked_add("core instance", observed.instances, u64::from(section.count()))?;
+                observed.instances = checked_add("core instance", CountAdd {
+                    current: observed.instances,
+                    delta: u64::from(section.count()),
+                })?;
             }
             wasmparser::Payload::ComponentInstanceSection(section) => {
-                observed.instances = checked_add("component instance", observed.instances, u64::from(section.count()))?;
+                observed.instances = checked_add("component instance", CountAdd {
+                    current: observed.instances,
+                    delta: u64::from(section.count()),
+                })?;
             }
             other => drop(other),
         }
@@ -118,7 +124,10 @@ fn observe_memory(memory: wasmparser::MemoryType, observed: &mut ObservedResourc
         .ok_or_else(|| super::super::model::Denial::new("component memory byte bound overflowed"))?;
     observed.memory.initial = observed.memory.initial.max(initial);
     observed.memory.maximum = Some(observed.memory.initial);
-    observed.memories = checked_add("memory", observed.memories, 1)?;
+    observed.memories = checked_add("memory", CountAdd {
+        current: observed.memories,
+        delta: 1,
+    })?;
     Ok(())
 }
 
@@ -133,12 +142,21 @@ fn observe_table(table: wasmparser::TableType, observed: &mut ObservedResources)
     }
     observed.table.initial = observed.table.initial.max(table.initial);
     observed.table.maximum = Some(observed.table.initial);
-    observed.tables = checked_add("table", observed.tables, 1)?;
+    observed.tables = checked_add("table", CountAdd {
+        current: observed.tables,
+        delta: 1,
+    })?;
     Ok(())
 }
 
-fn checked_add(label: &str, left: u64, right: u64) -> super::super::model::Result<u64> {
-    left.checked_add(right)
+struct CountAdd {
+    current: u64,
+    delta: u64,
+}
+
+fn checked_add(label: &str, add: CountAdd) -> super::super::model::Result<u64> {
+    add.current
+        .checked_add(add.delta)
         .ok_or_else(|| super::super::model::Denial::new(format!("component {label} count overflowed")))
 }
 

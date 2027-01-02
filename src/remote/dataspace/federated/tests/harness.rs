@@ -66,14 +66,14 @@ impl FederatedMeshHarness {
         self.pump_gossip(pending);
     }
 
-    pub(super) fn partition_pair(&mut self, a: &str, b: &str) {
-        self.blocked_links.insert((a.to_owned(), b.to_owned()));
-        self.blocked_links.insert((b.to_owned(), a.to_owned()));
+    pub(super) fn partition_pair(&mut self, pair: PeerPair<'_>) {
+        self.blocked_links.insert((pair.a.to_owned(), pair.b.to_owned()));
+        self.blocked_links.insert((pair.b.to_owned(), pair.a.to_owned()));
     }
 
-    pub(super) fn heal_pair(&mut self, a: &str, b: &str) {
-        self.blocked_links.remove(&(a.to_owned(), b.to_owned()));
-        self.blocked_links.remove(&(b.to_owned(), a.to_owned()));
+    pub(super) fn heal_pair(&mut self, pair: PeerPair<'_>) {
+        self.blocked_links.remove(&(pair.a.to_owned(), pair.b.to_owned()));
+        self.blocked_links.remove(&(pair.b.to_owned(), pair.a.to_owned()));
     }
 
     pub(super) fn pump_gossip(&mut self, mut queue: std::collections::VecDeque<(String, GossipOutboundAction)>) {
@@ -125,7 +125,8 @@ impl FederatedMeshHarness {
 
     /// Runs signed-digest + range-bisection anti-entropy frames directly between two reachable
     /// peers.
-    pub(super) fn run_anti_entropy_pair(&mut self, initiator: &str, responder: &str) {
+    pub(super) fn run_anti_entropy_pair(&mut self, pair: PeerPair<'_>) {
+        let (initiator, responder) = (pair.a, pair.b);
         let mut queue: std::collections::VecDeque<(String, FederatedGossipFrame)> = std::collections::VecDeque::new();
         let digest_a = self.nodes.get(initiator).expect("initiator").signed_digest_frame();
         let digest_b = self.nodes.get(responder).expect("responder").signed_digest_frame();
@@ -152,10 +153,25 @@ impl FederatedMeshHarness {
     }
 }
 
-pub(super) fn service_value(name: &str, state: &str) -> molten_dataspace_core::datum::RuntimeValue {
+pub(super) struct PeerPair<'a> {
+    pub(super) a: &'a str,
+    pub(super) b: &'a str,
+}
+
+pub(super) struct ServiceState<'a>(pub(super) &'a str);
+
+pub(super) struct AssertionSpec<'a> {
+    pub(super) node: &'a str,
+    pub(super) facet: &'a str,
+    pub(super) generation: u64,
+    pub(super) expires_tick: u64,
+    pub(super) value: molten_dataspace_core::datum::RuntimeValue,
+}
+
+pub(super) fn service_value(name: &str, state: ServiceState<'_>) -> molten_dataspace_core::datum::RuntimeValue {
     molten_dataspace_core::datum::RuntimeValue::new(molten_preserves_core::build::record("service", vec![
         molten_preserves_core::build::string(name),
-        molten_preserves_core::build::string(state),
+        molten_preserves_core::build::string(state.0),
     ]))
 }
 
@@ -175,19 +191,13 @@ pub(super) fn service_pattern(name: &str) -> molten_dataspace_core::datum::Runti
     molten_dataspace_core::datum::RuntimeValue::new(pattern.to_value())
 }
 
-pub(super) fn make_assertion(
-    node: &str,
-    facet: &str,
-    generation: u64,
-    expires_tick: u64,
-    value: molten_dataspace_core::datum::RuntimeValue,
-) -> molten_dataspace_core::federated::FederatedAssertion {
+pub(super) fn make_assertion(spec: AssertionSpec<'_>) -> molten_dataspace_core::federated::FederatedAssertion {
     molten_dataspace_core::federated::FederatedAssertion {
-        origin_node: node.to_owned(),
-        facet_id: facet.to_owned(),
-        lease_epoch: generation,
-        lease_expires_tick: expires_tick,
-        capability_id: Some(format!("cap:{node}:service")),
-        value,
+        origin_node: spec.node.to_owned(),
+        facet_id: spec.facet.to_owned(),
+        lease_epoch: spec.generation,
+        lease_expires_tick: spec.expires_tick,
+        capability_id: Some(format!("cap:{}:service", spec.node)),
+        value: spec.value,
     }
 }

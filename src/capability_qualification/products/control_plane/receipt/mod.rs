@@ -49,8 +49,14 @@ impl Probe {
     }
 }
 
-pub(super) fn node_file(run_directory: &std::path::Path, node_id: &str, phase: &str) -> std::path::PathBuf {
-    run_directory.join(format!("{node_id}-{phase}.preserves"))
+#[derive(Clone, Copy)]
+pub(super) struct NodePhase<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) phase: &'a str,
+}
+
+pub(super) fn node_file(run_directory: &std::path::Path, target: NodePhase<'_>) -> std::path::PathBuf {
+    run_directory.join(format!("{}-{}.preserves", target.node_id, target.phase))
 }
 
 pub(super) fn probe_file(run_directory: &std::path::Path, probe: Probe) -> std::path::PathBuf {

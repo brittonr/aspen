@@ -21,8 +21,13 @@ fn scratch(name: &str) -> std::path::PathBuf {
     dir
 }
 
-fn stored_text(root: &std::path::Path, directory: &str, reference: &str) -> String {
-    let file = root.join("retention").join(directory).join(format!("{}.preserves", reference.replace(':', "_")));
+#[derive(Clone, Copy)]
+struct StoreDir<'a>(&'a str);
+#[derive(Clone, Copy)]
+pub(super) struct EntryLabel<'a>(&'a str);
+
+fn stored_text(root: &std::path::Path, directory: StoreDir<'_>, reference: &str) -> String {
+    let file = root.join("retention").join(directory.0).join(format!("{}.preserves", reference.replace(':', "_")));
     std::fs::read_to_string(&file).unwrap_or_else(|error| panic!("read stored artifact {}: {error}", file.display()))
 }
 
@@ -40,28 +45,28 @@ struct Ledger {
 }
 
 impl Ledger {
-    fn note(&mut self, label: &str, reference: &str) {
-        self.entries.push(format!("{label}={reference}"));
+    fn note(&mut self, label: EntryLabel<'_>, reference: &str) {
+        self.entries.push(format!("{}={reference}", label.0));
     }
 
-    fn note_stored(&mut self, root: &std::path::Path, label: &str, directory: &str, reference: &str) {
+    fn note_stored(&mut self, root: &std::path::Path, label: EntryLabel<'_>, directory: StoreDir<'_>, reference: &str) {
         let text = stored_text(root, directory, reference);
         self.note(label, reference);
-        self.note(&format!("{label}-text"), &text_ref(&text));
-        self.note(&format!("{label}-summary"), &summary_ref(&text));
+        self.note(EntryLabel(&format!("{}-text", label.0)), &text_ref(&text));
+        self.note(EntryLabel(&format!("{}-summary", label.0)), &summary_ref(&text));
     }
 }
 
 fn holds(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) {
     let class = flow::class_value();
-    ledger.note("class", &crate::codec::canonical_hash(&class).expect("class ref"));
-    ledger.note("class-summary", &text_ref(&summary(&class).expect("class summary")));
+    ledger.note(EntryLabel("class"), &crate::codec::canonical_hash(&class).expect("class ref"));
+    ledger.note(EntryLabel("class-summary"), &text_ref(&summary(&class).expect("class summary")));
     let pinned = flow::pin(root, seed, "chunk");
-    ledger.note_stored(root, "pin", "pins", &pinned.pin.pin_ref);
-    ledger.note_stored(root, "pin-receipt", "receipts", &pinned.receipt.receipt_ref);
+    ledger.note_stored(root, EntryLabel("pin"), StoreDir("pins"), &pinned.pin.pin_ref);
+    ledger.note_stored(root, EntryLabel("pin-receipt"), StoreDir("receipts"), &pinned.receipt.receipt_ref);
     let denied = flow::evaluation(root, seed, ACTION_DELETE);
-    ledger.note_stored(root, "denied-receipt", "receipts", &denied.receipt.receipt_ref);
-    ledger.note("denied-index", &denied.index.index_ref);
+    ledger.note_stored(root, EntryLabel("denied-receipt"), StoreDir("receipts"), &denied.receipt.receipt_ref);
+    ledger.note(EntryLabel("denied-index"), &denied.index.index_ref);
     let unpinned = unpin_object(UnpinObjectInput {
         root,
         pin_ref: &pinned.pin.pin_ref,
@@ -71,7 +76,7 @@ fn holds(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) {
         has_authority: true,
     })
     .expect("unpin parity object");
-    ledger.note_stored(root, "unpin-receipt", "receipts", &unpinned.receipt_ref);
+    ledger.note_stored(root, EntryLabel("unpin-receipt"), StoreDir("receipts"), &unpinned.receipt_ref);
     let missing = unpin_object(UnpinObjectInput {
         root,
         pin_ref: &flow::token("missing-pin"),
@@ -81,12 +86,12 @@ fn holds(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) {
         has_authority: false,
     })
     .expect("unpin missing pin");
-    ledger.note("missing-unpin-receipt", &missing.receipt_ref);
+    ledger.note(EntryLabel("missing-unpin-receipt"), &missing.receipt_ref);
 }
 
 fn peer(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) -> String {
     let request = store_remote_gc_clearance_request(root, &flow::request_value(seed)).expect("store request");
-    ledger.note_stored(root, "request", "remote-clearance-requests", &request.request_ref);
+    ledger.note_stored(root, EntryLabel("request"), StoreDir("remote-clearance-requests"), &request.request_ref);
     let response = store_remote_gc_clearance_response(RemoteGcClearanceResponseInput {
         root,
         request_value: &request.value,
@@ -97,7 +102,7 @@ fn peer(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) -> Strin
         diagnostics: &[],
     })
     .expect("store response");
-    ledger.note_stored(root, "response", "remote-clearance-responses", &response.response_ref);
+    ledger.note_stored(root, EntryLabel("response"), StoreDir("remote-clearance-responses"), &response.response_ref);
     let import = import_remote_gc_clearance_response(RemoteGcClearanceImportInput {
         root,
         request_value: &request.value,
@@ -106,8 +111,8 @@ fn peer(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) -> Strin
         expected_remote_ref: Some(&seed.remote),
     })
     .expect("import response");
-    ledger.note_stored(root, "import", "remote-clearance-imports", &import.import_ref);
-    ledger.note_stored(root, "clearance", "remote-clearances", &response.clearance_ref);
+    ledger.note_stored(root, EntryLabel("import"), StoreDir("remote-clearance-imports"), &import.import_ref);
+    ledger.note_stored(root, EntryLabel("clearance"), StoreDir("remote-clearances"), &response.clearance_ref);
     let tampered = import_remote_gc_clearance_response(RemoteGcClearanceImportInput {
         root,
         request_value: &request.value,
@@ -116,7 +121,7 @@ fn peer(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) -> Strin
         expected_remote_ref: Some(&flow::token("other-remote")),
     })
     .expect("import tampered response");
-    ledger.note_stored(root, "tampered-import", "remote-clearance-imports", &tampered.import_ref);
+    ledger.note_stored(root, EntryLabel("tampered-import"), StoreDir("remote-clearance-imports"), &tampered.import_ref);
     let workflow = remote_gc_clearance_live_workflow_value(&RemoteGcClearanceLiveWorkflowValueInput {
         request_value: &request.value,
         response_value: &response.value,
@@ -133,47 +138,60 @@ fn peer(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) -> Strin
     })
     .expect("live workflow value");
     let stored = store_remote_gc_clearance_live_workflow(root, &workflow).expect("store live workflow");
-    ledger.note_stored(root, "live-workflow", "remote-clearance-live-workflows", &stored.workflow_ref);
+    ledger.note_stored(
+        root,
+        EntryLabel("live-workflow"),
+        StoreDir("remote-clearance-live-workflows"),
+        &stored.workflow_ref,
+    );
     import.clearance_ref.expect("imported clearance")
 }
 
 fn sweep(root: &std::path::Path, seed: &flow::Seed, clearance_ref: String, ledger: &mut Ledger) {
     let evidence = flow::evidence(seed, vec![clearance_ref]);
     let summary_value = destructive_evidence_value(&evidence).expect("evidence summary");
-    ledger.note("evidence-summary", &crate::codec::canonical_hash(&summary_value).expect("summary ref"));
+    ledger.note(EntryLabel("evidence-summary"), &crate::codec::canonical_hash(&summary_value).expect("summary ref"));
     let plan = flow::plan(root, seed, &evidence);
-    ledger.note_stored(root, "plan", "gc-plans", &plan.plan_ref);
+    ledger.note_stored(root, EntryLabel("plan"), StoreDir("gc-plans"), &plan.plan_ref);
     let apply = apply_gc_plan(GcApplyFromPlanInput {
         root,
         plan_ref: &plan.plan_ref,
     })
     .expect("apply parity plan");
-    ledger.note_stored(root, "apply", "gc-applies", &apply.apply_ref);
+    ledger.note_stored(root, EntryLabel("apply"), StoreDir("gc-applies"), &apply.apply_ref);
     let receipt_ref = apply.retention_receipt_ref.clone().expect("apply receipt");
-    ledger.note_stored(root, "apply-receipt", "receipts", &receipt_ref);
+    ledger.note_stored(root, EntryLabel("apply-receipt"), StoreDir("receipts"), &receipt_ref);
     let tombstone_ref = apply.tombstone_ref.clone().expect("apply tombstone");
-    ledger.note_stored(root, "apply-tombstone", "tombstones", &tombstone_ref);
+    ledger.note_stored(root, EntryLabel("apply-tombstone"), StoreDir("tombstones"), &tombstone_ref);
     let execution = flow::execution(root, seed, Some(&apply.apply_ref));
-    ledger.note_stored(root, "execution", "gc-executes", &execution.execution_ref);
+    ledger.note_stored(root, EntryLabel("execution"), StoreDir("gc-executes"), &execution.execution_ref);
     let missing_execution = flow::execution(root, seed, None);
-    ledger.note_stored(root, "missing-execution", "gc-executes", &missing_execution.execution_ref);
+    ledger.note_stored(
+        root,
+        EntryLabel("missing-execution"),
+        StoreDir("gc-executes"),
+        &missing_execution.execution_ref,
+    );
     let audit = audit_gc_execution(GcAuditInput {
         root,
         execution_ref: &execution.execution_ref,
     })
     .expect("audit parity execution");
-    ledger.note_stored(root, "audit", "gc-audits", &audit.audit_ref);
+    ledger.note_stored(root, EntryLabel("audit"), StoreDir("gc-audits"), &audit.audit_ref);
     let lifecycle = evaluate_gc_lifecycle(RetentionGcLifecycleInput {
         plan: Some(&plan),
         apply: Some(&apply),
         execution: Some(&missing_execution),
         audit: Some(&audit),
     });
-    ledger.note("lifecycle", &text_ref(&format!("{}:{}", lifecycle.decision, lifecycle.diagnostics.join(","))));
+    ledger.note(
+        EntryLabel("lifecycle"),
+        &text_ref(&format!("{}:{}", lifecycle.decision, lifecycle.diagnostics.join(","))),
+    );
     let mut weak = flow::evidence(seed, Vec::new());
     weak.authority_refs.clear();
     let denied = flow::plan(root, seed, &weak);
-    ledger.note_stored(root, "denied-plan", "gc-plans", &denied.plan_ref);
+    ledger.note_stored(root, EntryLabel("denied-plan"), StoreDir("gc-plans"), &denied.plan_ref);
 }
 
 #[test]

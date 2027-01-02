@@ -18,22 +18,20 @@ impl super::Owner {
     /// Bind the actor effect input to exact current Host state for an independent signer.
     pub fn actor_admission_preview(
         &self,
-        member: &str,
-        input_ref: &str,
+        target: crate::node_service_hosting::native::actor::InputRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
-        self.host.actor_admission_preview(member, input_ref, logical_tick)
+        self.host.actor_admission_preview(target, logical_tick)
     }
 
     /// Require the current actor-effect credential. This is not a lifecycle callback or a placement
     /// grant.
     pub fn actor_authorize(
         &mut self,
-        member: &str,
-        input_ref: &str,
+        target: crate::node_service_hosting::native::actor::InputRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<String> {
-        self.host.actor_authorize(member, input_ref, logical_tick)
+        self.host.actor_authorize(target, logical_tick)
     }
 
     /// Observe the actual durable native instance after current exact-operation admission.
@@ -131,11 +129,10 @@ impl super::Owner {
     /// }, logical_tick)`.
     pub fn actor_readmit(
         &mut self,
-        member: &str,
-        work_ref: &str,
+        work: crate::node_service_hosting::MemberWork<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
-        self.host.readmit(member, work_ref, logical_tick)
+        self.host.readmit(work, logical_tick)
     }
 
     /// Sign the existing retained-work delivery request, without delivering it.
@@ -179,43 +176,39 @@ impl super::Owner {
     /// Acknowledge only the durable native commit proved by the delivery bridge.
     pub fn delivery_acknowledge<C: crate::fabric_time::TimerClockAdapter>(
         &mut self,
-        delivery_member: &str,
-        actor_member: &str,
+        members: crate::node_service_hosting::native::actor::DeliveryMembers<'_>,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DispatchCall,
         commit: &crate::addressable_actor::delivery::Commit,
     ) -> crate::failures::Result<crate::addressable_actor::delivery::Acknowledgement> {
-        self.host.actor_delivery_acknowledge(delivery_member, actor_member, bridge, request, commit)
+        self.host.actor_delivery_acknowledge(members, bridge, request, commit)
     }
 
     /// Describe the exact protected native commit/state read for an independent current signer.
     pub fn delivery_native_commit_preview(
         &self,
-        member: &str,
-        ingress_request_ref: &str,
+        target: crate::node_service_hosting::native::actor::IngressRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
-        self.host.actor_delivery_native_commit_preview(member, ingress_request_ref, logical_tick)
+        self.host.actor_delivery_native_commit_preview(target, logical_tick)
     }
 
     /// Derive proof from actual native durable ingress/callback history, never caller-supplied
     /// success flags.
     pub fn delivery_native_commit(
         &mut self,
-        member: &str,
-        ingress_request_ref: &str,
+        target: crate::node_service_hosting::native::actor::IngressRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::addressable_actor::delivery::Commit> {
-        self.host.actor_delivery_native_commit(member, ingress_request_ref, logical_tick)
+        self.host.actor_delivery_native_commit(target, logical_tick)
     }
 
     /// Observe pending native work as absence, preserving authority, storage and corruption errors.
     pub fn delivery_native_commit_optional(
         &mut self,
-        member: &str,
-        ingress_request_ref: &str,
+        target: crate::node_service_hosting::native::actor::IngressRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<Option<crate::addressable_actor::delivery::Commit>> {
-        self.host.actor_delivery_native_commit_optional(member, ingress_request_ref, logical_tick)
+        self.host.actor_delivery_native_commit_optional(target, logical_tick)
     }
 }

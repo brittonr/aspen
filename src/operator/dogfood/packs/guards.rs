@@ -19,16 +19,19 @@ pub(in super::super) fn workflow_check_pass(checks: &[(String, String)], expecte
     checks.iter().any(|(name, status)| name == expected && status == "pass")
 }
 
-pub(in super::super) fn require_check(checks: &[(String, String)], expected: &str, context: &str) -> Result<()> {
+#[derive(Clone, Copy)]
+pub(in super::super) struct Context<'a>(pub(in super::super) &'a str);
+
+pub(in super::super) fn require_check(checks: &[(String, String)], expected: &str, context: Context<'_>) -> Result<()> {
     if checks.iter().any(|(name, _)| name == expected) {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{} missing {expected} check", context.0)))
     }
 }
 
-pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, crate::codec::FieldLabel(context))
+pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: Context<'_>) -> Result<()> {
+    crate::codec::require_schema_field(value, expected, crate::codec::FieldLabel(context.0))
 }
 
 pub(in super::super) fn simple_record<'a>(
@@ -99,7 +102,7 @@ pub(in super::super) fn record_iovalue_sequence(value: &Value<IoValue>, label: &
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     let items = required_sequence(&fields[0], label)?;
-    ensure_count_at_most(items.len(), MAX_OPERATOR_REFS, label)?;
+    ensure_count_at_most(items.len(), CountCap(MAX_OPERATOR_REFS), label)?;
     let mut values = Vec::new();
     for item in items.iter() {
         values.push_limited_value(crate::codec::value_to_iovalue(item), MAX_OPERATOR_REFS, label)?;
@@ -154,7 +157,7 @@ pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> 
 
 pub(in super::super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
-    validate_ref(&value, field)?;
+    validate_ref(&value, Context(field))?;
     Ok(value)
 }
 

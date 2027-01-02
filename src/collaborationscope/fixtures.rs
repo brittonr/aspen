@@ -70,7 +70,11 @@ fn application(mut store: Database, values_root: &std::path::Path) -> crate::fai
 
 pub(crate) fn initial_state() -> crate::failures::Result<State> {
     let authority = Signers::new();
-    let owner = subject_ref(&authority.issuer_ref(), authority.audience.as_str())?;
+    let issuer = authority.issuer_ref();
+    let owner = subject_ref(SubjectIdentity {
+        issuer: &issuer,
+        holder: authority.audience.as_str(),
+    })?;
     let decision = DecisionRef::new(reference("declared-initial-membership")).map_err(|_| denied(Denial::Domain))?;
     let operation =
         molten_core::nominal::OperationRef::new("initial-membership").map_err(|_| denied(Denial::Domain))?;

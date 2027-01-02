@@ -123,7 +123,7 @@ fn readiness(
         let bytes = replica.root.read(&molten::node_state::RelativePath::parse(name)?, 16 * 1024 * 1024)?;
         ready.push(molten::codec::parse_text(crate::driver::flow::value(
             std::str::from_utf8(&bytes)?,
-            crate::driver::READY,
+            crate::driver::flow::RecordTag(crate::driver::READY),
         )?)?);
     }
     Ok(ready)

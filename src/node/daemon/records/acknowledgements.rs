@@ -71,16 +71,16 @@ fn validate_ack_members(parts: &AckParts) -> crate::failures::Result<()> {
     if let Some(value) = parts.control_receipt_value.as_ref() {
         crate::kernel::parse_control_receipt(value)?;
     }
-    super::super::records::guards::validate_member_ref(
-        &apply.receipt_ref,
-        &parts.apply_receipt_ref,
-        "ack apply receipt",
-    )?;
-    super::super::records::guards::validate_member_ref(
-        &reconcile.receipt_ref,
-        &parts.reconcile_receipt_ref,
-        "ack reconcile receipt",
-    )?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &apply.receipt_ref,
+        expected: &parts.apply_receipt_ref,
+        label: "ack apply receipt",
+    })?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &reconcile.receipt_ref,
+        expected: &parts.reconcile_receipt_ref,
+        label: "ack reconcile receipt",
+    })?;
     super::super::records::guards::validate_optional_member_ref(
         parts.send_receipt_value.as_ref(),
         parts.send_receipt_ref.as_deref(),
@@ -176,7 +176,7 @@ pub fn parse_control_live_workflow_bundle_ack(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_SCHEMA,
-        "node control live workflow bundle ack",
+        crate::codec::FieldLabel("node control live workflow bundle ack"),
     )?;
     let receiver_decision = super::super::records::fields::record_string(&fields[17], "receiver-decision")?;
     super::super::records::guards::validate_decision(&receiver_decision)?;

@@ -25,7 +25,7 @@ fn insert_rising_tide_receipt_schema(
         super::kamacite_v2_env_schema(
             molten::rising_tide::RISING_TIDE_RECEIPT_SCHEMA,
             &receipt,
-            "signed-provenance-receipt",
+            super::Boundary("signed-provenance-receipt"),
         )?,
     );
     Ok(())
@@ -65,7 +65,7 @@ fn insert_rising_tide_schedule_schemas(
         super::json_env_schema(
             molten::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA,
             &schedule,
-            "generation-fenced-schedule",
+            super::Boundary("generation-fenced-schedule"),
         )?,
     );
     schemas.insert(
@@ -73,17 +73,10 @@ fn insert_rising_tide_schedule_schemas(
         super::json_env_schema(
             molten::rising_tide::RISING_TIDE_DURABLE_SCHEDULE_SCHEMA,
             &durable,
-            "generation-fenced-schedule",
+            super::Boundary("generation-fenced-schedule"),
         )?,
     );
     Ok(())
-}
-
-fn insert_rising_tide_receipt_and_schedule_schemas(
-    schemas: &mut std::collections::BTreeMap<String, super::super::model::EnvelopeSchemaSpec>,
-) -> molten::failures::Result<()> {
-    insert_rising_tide_receipt_schema(schemas)?;
-    insert_rising_tide_schedule_schemas(schemas)
 }
 
 fn insert_rising_tide_eval_schemas(
@@ -129,7 +122,7 @@ fn insert_rising_tide_eval_schemas(
         super::json_env_schema(
             molten::rising_tide::RISING_TIDE_MATRIX_SCHEMA,
             &matrix,
-            "read-only-capability-projection",
+            super::Boundary("read-only-capability-projection"),
         )?,
     );
     schemas.insert(
@@ -137,7 +130,7 @@ fn insert_rising_tide_eval_schemas(
         super::json_env_schema(
             molten::rising_tide::RISING_TIDE_PROMOTION_VERDICT_SCHEMA,
             &verdict,
-            "fail-closed-promotion-gate",
+            super::Boundary("fail-closed-promotion-gate"),
         )?,
     );
     schemas.insert(
@@ -145,7 +138,7 @@ fn insert_rising_tide_eval_schemas(
         super::json_env_schema(
             molten::rising_tide::RISING_TIDE_BREAK_GLASS_SCHEMA,
             &break_glass,
-            "hardware-attested-break-glass",
+            super::Boundary("hardware-attested-break-glass"),
         )?,
     );
     Ok(())
@@ -153,7 +146,8 @@ fn insert_rising_tide_eval_schemas(
 
 pub(super) fn build_rising_tide_surface() -> molten::failures::Result<super::super::model::SurfaceContract> {
     let mut schemas = std::collections::BTreeMap::new();
-    insert_rising_tide_receipt_and_schedule_schemas(&mut schemas)?;
+    insert_rising_tide_receipt_schema(&mut schemas)?;
+    insert_rising_tide_schedule_schemas(&mut schemas)?;
     insert_rising_tide_eval_schemas(&mut schemas)?;
     Ok(super::super::model::SurfaceContract {
         cli_roots: vec![String::from("molten rising-tide")],
@@ -209,18 +203,26 @@ fn insert_mantle_coord_gc_schemas(
     };
     schemas.insert(
         String::from("gc_lease"),
-        super::kamacite_v2_env_schema(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA, &lease, "gc-lease-pin")?,
+        super::kamacite_v2_env_schema(
+            molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA,
+            &lease,
+            super::Boundary("gc-lease-pin"),
+        )?,
     );
     schemas.insert(
         String::from("gc_plan"),
-        super::kamacite_v2_env_schema(molten::mantle_coord::MANTLE_GC_PLAN_SCHEMA, &plan, "gc-plan-input")?,
+        super::kamacite_v2_env_schema(
+            molten::mantle_coord::MANTLE_GC_PLAN_SCHEMA,
+            &plan,
+            super::Boundary("gc-plan-input"),
+        )?,
     );
     schemas.insert(
         String::from("gc_decision"),
         super::kamacite_v2_env_schema(
             molten::mantle_coord::MANTLE_GC_DECISION_SCHEMA,
             &decision,
-            "fail-closed-gc-safety-decision",
+            super::Boundary("fail-closed-gc-safety-decision"),
         )?,
     );
     Ok(())
@@ -255,7 +257,7 @@ fn insert_mantle_coord_fence_and_replay_schemas(
         super::kamacite_v2_env_schema(
             crate::cli_mantle_coord::input::HOST_GC_FENCE_SCHEMA,
             &host_fence,
-            "monotonic-generation-fence",
+            super::Boundary("monotonic-generation-fence"),
         )?,
     );
     schemas.insert(
@@ -263,7 +265,7 @@ fn insert_mantle_coord_fence_and_replay_schemas(
         super::kamacite_v2_env_schema(
             molten::mantle_coord::FLAKE_REPLAY_V1_SCHEMA,
             &replay_record,
-            "content-addressed-replay-index",
+            super::Boundary("content-addressed-replay-index"),
         )?,
     );
     schemas.insert(
@@ -271,7 +273,7 @@ fn insert_mantle_coord_fence_and_replay_schemas(
         super::kamacite_v2_env_schema(
             molten::mantle_coord::FLAKE_REPLAY_INDEX_SCHEMA,
             &replay_index,
-            "read-only-replay-index",
+            super::Boundary("read-only-replay-index"),
         )?,
     );
     Ok(())
@@ -283,12 +285,10 @@ pub(super) fn build_mantle_coord_surface() -> molten::failures::Result<super::su
     insert_mantle_coord_fence_and_replay_schemas(&mut schemas)?;
     Ok(super::super::model::SurfaceContract {
         cli_roots: vec![String::from("molten mantle-coord")],
-        subcommands: vec![
-            String::from("gc-plan-check"),
-            String::from("lease-pin"),
-            String::from("replay-list"),
-            String::from("replay-record"),
-        ],
+        subcommands: ["gc-plan-check", "lease-pin", "replay-list", "replay-record"]
+            .into_iter()
+            .map(String::from)
+            .collect(),
         envelope_encoding: String::from(super::super::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         non_claims: vec![String::from(
             "Persisted mantle-coord GC leases, host fences, GC decision receipts, and Flake-Replay entries use \

@@ -128,7 +128,12 @@ fn request_value(input: RequestInput<'_>) -> Result<IoValue, Failure> {
     };
     let authority_refs = select_refs(input.authority_refs.clone(), admission.authority_receipt_refs.clone());
     let resource_refs = select_refs(input.resource_refs.clone(), execution_request.resource_refs.clone());
-    let evidence_refs = evidence_refs(&input, &sync_ref, &admission_ref, &execution_request_ref)?;
+    let stage_refs = StageRefs {
+        sync: &sync_ref,
+        admission: &admission_ref,
+        execution_request: &execution_request_ref,
+    };
+    let evidence_refs = evidence_refs(&input, stage_refs)?;
     molten::workload::job_worker_request_value(molten::workload::WorkerRequestValueInput {
         job_ref: &admission.job_ref,
         target_peer: input.target_peer,
@@ -148,19 +153,20 @@ fn select_refs(input: Vec<String>, fallback: Vec<String>) -> Vec<String> {
     if input.is_empty() { fallback } else { input }
 }
 
-fn evidence_refs(
-    input: &RequestInput<'_>,
-    sync_ref: &str,
-    admission_ref: &str,
-    execution_request_ref: &str,
-) -> Result<Vec<String>, Failure> {
+struct StageRefs<'a> {
+    sync: &'a str,
+    admission: &'a str,
+    execution_request: &'a str,
+}
+
+fn evidence_refs(input: &RequestInput<'_>, stage_refs: StageRefs<'_>) -> Result<Vec<String>, Failure> {
     let mut refs = super::core::Items::new(super::JOB_WORKER_CLI_REF_LIMIT, "job worker evidence refs");
     for reference in &input.evidence_refs {
         refs.push_unique(reference.clone())?;
     }
-    refs.push_unique(sync_ref.to_string())?;
-    refs.push_unique(admission_ref.to_string())?;
-    refs.push_unique(execution_request_ref.to_string())?;
+    refs.push_unique(stage_refs.sync.to_string())?;
+    refs.push_unique(stage_refs.admission.to_string())?;
+    refs.push_unique(stage_refs.execution_request.to_string())?;
     for reference in &input.peer_bootstrap_refs {
         refs.push_unique(reference.clone())?;
     }
@@ -201,12 +207,12 @@ pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecut
             return introduction::refuse_sender(input.out, &receipt_value);
         }
     };
-    let delivery = molten::meshspace::deliver_local_gossip(
-        input.transport_root,
-        input.topic,
-        &envelope.envelope_ref,
-        &request.target_peer,
-    )?;
+    let delivery =
+        molten::meshspace::deliver_local_gossip(input.transport_root, molten::meshspace::LocalGossipDelivery {
+            topic: input.topic,
+            envelope_ref: &envelope.envelope_ref,
+            receiver_peer: &request.target_peer,
+        })?;
     if let Some(source) = source.as_ref() {
         introduction::receive(input.out, source, &delivery.envelope)?;
     }

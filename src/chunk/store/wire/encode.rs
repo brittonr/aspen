@@ -97,6 +97,11 @@ pub(in crate::blocks) fn string_sequence(values: &[String]) -> preserves::IOValu
     crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
-pub(in crate::blocks) fn check_record(name: &str, status: &str) -> preserves::IOValue {
-    crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string(status)])
+pub(in crate::blocks) struct CheckEntry<'a> {
+    pub(in crate::blocks) name: &'a str,
+    pub(in crate::blocks) status: &'a str,
+}
+
+pub(in crate::blocks) fn check_record(entry: CheckEntry<'_>) -> preserves::IOValue {
+    crate::codec::record("check", vec![crate::codec::string(entry.name), crate::codec::string(entry.status)])
 }

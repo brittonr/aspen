@@ -5,6 +5,7 @@ mod context;
 mod recording;
 
 pub use context::CurrentInput;
+pub use context::LifecycleFence;
 pub use context::Limits;
 pub use context::Scope;
 pub use context::limits_ref;
@@ -29,12 +30,12 @@ pub struct Outcome {
 }
 
 impl Session {
-    pub fn new(scope: Scope, generation: u64, incarnation: u64) -> Result<Self> {
+    pub fn new(scope: Scope, fence: LifecycleFence) -> Result<Self> {
         context::validate_scope(&scope)?;
         Ok(Self {
             scope,
-            generation,
-            incarnation,
+            generation: fence.generation,
+            incarnation: fence.incarnation,
             next_sequence: 0,
             is_poisoned: false,
         })
@@ -132,7 +133,10 @@ impl Session {
             bytes: response_bytes,
         };
         publish(values, &response)?;
-        let record = recording::completion(self, request, &response_ref, &intent.value_ref)?;
+        let record = recording::completion(self, request, recording::CompletionRefs {
+            response_ref: &response_ref,
+            intent_ref: &intent.value_ref,
+        })?;
         let record = publish_value(values, &record)?;
         let entry = recording::entry(&self.scope, request, response_ref);
         Ok(Outcome {

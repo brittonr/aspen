@@ -13,6 +13,7 @@ type Kind = molten_fastpath_core::acceleration::helm::TelemetryKind;
 pub(in super::super) type Missing = molten_fastpath_core::acceleration::helm::course::MissingTelemetryPolicy;
 type Router = crate::fabric_consistency::fastpath::shell::HelmRouter;
 type Path = crate::fabric_consistency::fastpath::shell::PathObservation;
+type Load = crate::fabric_consistency::fastpath::shell::InflightLoad;
 
 const CAPACITY: u32 = 256;
 /// Every observation window spans 100 ms of the time port.
@@ -111,21 +112,20 @@ fn fast(outcome: Outcome) -> crate::fabric_consistency::fastpath::shell::PathOut
     }
 }
 
-fn both_available() -> molten_fastpath_core::acceleration::compose::PathAvailability {
-    molten_fastpath_core::acceleration::compose::PathAvailability {
+fn route(router: &mut Router) -> molten_fastpath_core::acceleration::helm::RouteDecision {
+    let both = molten_fastpath_core::acceleration::compose::PathAvailability {
         base_available: true,
         fast_available: true,
-    }
-}
-
-fn route(router: &mut Router) -> molten_fastpath_core::acceleration::helm::RouteDecision {
-    crate::fabric_consistency::fastpath::shell::FastPathRouter::route(router, both_available())
+    };
+    crate::fabric_consistency::fastpath::shell::FastPathRouter::route(router, both)
 }
 
 /// Feed `router` whatever `telemetry` samples now, plus `measured`, at the time port's tick.
 fn feed(router: &mut Router, telemetry: &mut Telemetry, inflight: u32, measured: &[Observation]) {
-    let mut observations =
-        telemetry.sample(crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy, inflight, INFLIGHT_BOUND);
+    let mut observations = telemetry.sample(crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy, Load {
+        inflight,
+        bound: INFLIGHT_BOUND,
+    });
     observations.extend_from_slice(measured);
     crate::fabric_consistency::fastpath::shell::FastPathRouter::observe(router, telemetry.tick(), &observations);
 }
@@ -221,16 +221,18 @@ fn health_and_resources_are_sampled_at_most_once_per_interval() {
     let mut telemetry = telemetry();
     let healthy = crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy;
     let degraded = crate::fabric_consistency::fastpath::shell::SampleHealth::Degraded;
-    assert_eq!(telemetry.sample(healthy, 2, INFLIGHT_BOUND), vec![
-        Observation::FastHealth { healthy: true },
-        Observation::Resource {
-            inflight_fast_attempts: 2,
-            fast_resource_permille: 500,
-        },
-    ]);
-    assert!(telemetry.sample(healthy, 2, INFLIGHT_BOUND).is_empty(), "not due within the interval");
+    let half = Load {
+        inflight: 2,
+        bound: INFLIGHT_BOUND,
+    };
+    let expected = vec![Observation::FastHealth { healthy: true }, Observation::Resource {
+        inflight_fast_attempts: 2,
+        fast_resource_permille: 500,
+    }];
+    assert_eq!(telemetry.sample(healthy, half), expected);
+    assert!(telemetry.sample(healthy, half).is_empty(), "not due within the interval");
     super::rig::advance(MILLI);
-    assert_eq!(telemetry.sample(degraded, 0, 0).len(), 2, "due again after one interval");
+    assert_eq!(telemetry.sample(degraded, Load { inflight: 0, bound: 0 }).len(), 2, "due again after one interval");
 }
 
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
@@ -240,10 +242,8 @@ fn missing_telemetry_routes_original_only_or_denies_per_policy() {
         (Missing::OriginalOnly, Choice::OriginalOnly),
         (Missing::Deny, Choice::Deny),
     ] {
-        let mut router = router(on_missing);
-        let decision = route(&mut router);
-        assert_eq!(decision.choice, choice);
-        assert_eq!(decision.reason, Reason::MissingTelemetry(Kind::Health));
+        let decision = route(&mut router(on_missing));
+        assert_eq!((decision.choice, decision.reason), (choice, Reason::MissingTelemetry(Kind::Health)));
     }
 }
 
@@ -261,8 +261,11 @@ fn measured_telemetry_admits_a_probe_until_it_goes_stale() {
         feed(&mut router, &mut telemetry, 0, &[]);
     }
     let stale = route(&mut router);
-    assert_eq!(stale.choice, Choice::OriginalOnly);
-    assert_eq!(stale.reason, Reason::MissingTelemetry(Kind::BaseLatency), "fresh health, stale base latency");
+    assert_eq!(
+        (stale.choice, stale.reason),
+        (Choice::OriginalOnly, Reason::MissingTelemetry(Kind::BaseLatency)),
+        "fresh health, stale base latency"
+    );
 }
 
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
@@ -286,10 +289,8 @@ fn saturation_routes_original_only_and_then_backs_off() {
     super::rig::advance(std::time::Duration::from_micros(SPAN_MICROS));
     measure_base(&mut router, &mut telemetry, 2 * MILLI);
     let backing_off = route(&mut router);
-    assert_eq!(backing_off.choice, Choice::OriginalOnly);
-    assert_eq!(backing_off.reason, Reason::BackingOff {
-        until_tick: saturated_at + BACKOFF_MICROS,
-    });
+    let until_tick = saturated_at + BACKOFF_MICROS;
+    assert_eq!((backing_off.choice, backing_off.reason), (Choice::OriginalOnly, Reason::BackingOff { until_tick }));
     super::rig::advance(std::time::Duration::from_micros(BACKOFF_MICROS));
     measure_base(&mut router, &mut telemetry, 2 * MILLI);
     assert_eq!(route(&mut router).choice, Choice::FastAttempt, "the backoff has passed");

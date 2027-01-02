@@ -89,19 +89,19 @@ fn validate_live_workflow_bundle_reconcile_input(
     if let Some(reference) = input.expected_envelope_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
-            "node control live workflow bundle reconcile expected envelope ref",
+            crate::codec::FieldLabel("node control live workflow bundle reconcile expected envelope ref"),
         )?;
     }
     if let Some(reference) = input.expected_operation_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
-            "node control live workflow bundle reconcile expected operation ref",
+            crate::codec::FieldLabel("node control live workflow bundle reconcile expected operation ref"),
         )?;
     }
     if let Some(reference) = input.expected_request_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
-            "node control live workflow bundle reconcile expected request ref",
+            crate::codec::FieldLabel("node control live workflow bundle reconcile expected request ref"),
         )?;
     }
     Ok(())

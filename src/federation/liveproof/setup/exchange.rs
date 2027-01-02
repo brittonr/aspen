@@ -61,19 +61,26 @@ pub fn handoff(scope: &crate::node_state::Scope, role: &str) -> crate::failures:
             .ok_or_else(|| super::super::invalid("invalid role process"))?,
     })
 }
-pub fn context(
-    provider: &Handoff,
-    receiver_key: &str,
-    receiver_ref: &str,
-    receiver_generation: u64,
-) -> super::super::receipt::PublicContext {
+pub struct ReceiverIdentity<'a> {
+    pub key: &'a str,
+    pub signer_ref: &'a str,
+    pub generation: u64,
+}
+
+#[derive(Clone, Copy)]
+pub struct SignaturePolicy<'a> {
+    pub context: &'a str,
+    pub policy: &'a str,
+}
+
+pub fn context(provider: &Handoff, receiver: ReceiverIdentity<'_>) -> super::super::receipt::PublicContext {
     super::super::receipt::PublicContext {
         provider_key: provider.public_key.clone(),
         provider_ref: provider.signer_ref.clone(),
-        receiver_key: receiver_key.to_string(),
-        receiver_ref: receiver_ref.to_string(),
+        receiver_key: receiver.key.to_string(),
+        receiver_ref: receiver.signer_ref.to_string(),
         provider_generation: provider.generation,
-        receiver_generation,
+        receiver_generation: receiver.generation,
         service_generation: 1,
         context_ref: super::transport::reference("federation-live-signature-context"),
         policy_ref: super::transport::reference("federation-live-signature-policy"),
@@ -85,8 +92,7 @@ pub fn verification<'a>(
     adapter: &'a crate::fabric_crypto_identity::IrohEd25519<'_>,
     peer: &'a Handoff,
     purpose: molten_core::federation::RecordPurpose,
-    context: &'a str,
-    policy: &'a str,
+    scope: SignaturePolicy<'a>,
 ) -> crate::mesh::envelope::signatures::VerificationInput<'a> {
     crate::mesh::envelope::signatures::VerificationInput {
         profile: adapter.profile(),
@@ -94,8 +100,8 @@ pub fn verification<'a>(
         signer_ref: &peer.signer_ref,
         generation: peer.generation,
         currentness: crate::fabric_crypto_identity::KeyCurrentness::Current,
-        context_ref: context,
-        policy_ref: policy,
+        context_ref: scope.context,
+        policy_ref: scope.policy,
         purpose,
         now: super::transport::NOW,
         max_age: 100,
@@ -105,14 +111,13 @@ pub fn signing<'a>(
     adapter: &'a crate::fabric_crypto_identity::IrohEd25519<'_>,
     handle: &'a crate::fabric_crypto_identity::OpaqueKeyHandle,
     purpose: molten_core::federation::RecordPurpose,
-    context: &'a str,
-    policy: &'a str,
+    scope: SignaturePolicy<'a>,
 ) -> crate::mesh::envelope::signatures::SigningInput<'a> {
     crate::mesh::envelope::signatures::SigningInput {
         profile: adapter.profile(),
         handle,
-        context_ref: context,
-        policy_ref: policy,
+        context_ref: scope.context,
+        policy_ref: scope.policy,
         purpose,
         issued_at: super::transport::NOW,
         expires_at: super::transport::UNTIL,

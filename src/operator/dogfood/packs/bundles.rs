@@ -1,11 +1,12 @@
 use super::super::*;
 
 pub(in super::super) fn gc_admissions(seed: GcSeed<'_>) -> Result<GcAdmissions> {
-    let policy = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_POLICY, "policy", &[])?;
-    let authority = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_AUTHORITY, "authority", &[])?;
-    let support = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", &[])?;
-    let index = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_REFERENCE_INDEX, "index", &[])?;
-    let remote_gc = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_REMOTE_GC, "remote-gc", seed.remote_refs)?;
+    let policy = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_POLICY, Context("policy"), &[])?;
+    let authority = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_AUTHORITY, Context("authority"), &[])?;
+    let support = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, Context("support"), &[])?;
+    let index = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_REFERENCE_INDEX, Context("index"), &[])?;
+    let remote_gc =
+        store_gc_fixture(seed, crate::custody::ADMISSION_KIND_REMOTE_GC, Context("remote-gc"), seed.remote_refs)?;
     let clearance_evidence = vec![support.admission_ref.clone()];
     let clearance = crate::custody::store_remote_gc_clearance(seed.root, &crate::custody::RemoteGcClearanceInput {
         decision: "pass",

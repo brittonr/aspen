@@ -7,8 +7,10 @@ fn artifact(label: &str) -> molten_core::nominal::ArtifactRef {
     molten_core::nominal::ArtifactRef::new(crate::codec::canonical_hash(&value).expect("canonical artifact"))
         .expect("bounded artifact")
 }
-fn source_ref(label: &'static str, source: &str) -> crate::failures::Result<String> {
-    crate::codec::canonical_hash(&crate::codec::record(label, vec![crate::codec::string(source)]))
+struct RecordLabel(&'static str);
+
+fn source_ref(label: RecordLabel, source: &str) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record(label.0, vec![crate::codec::string(source)]))
 }
 pub(super) fn inputs(
     initial: &StateRef,
@@ -69,11 +71,11 @@ pub(super) fn inputs(
 fn core_identity()
 -> crate::failures::Result<(crate::fabric_simulation::ExtensionEngineIdentity, molten_core::nominal::ArtifactRef)> {
     let implementation = source_ref(
-        "collaboration-implementation-source-v1",
+        RecordLabel("collaboration-implementation-source-v1"),
         concat!(include_str!("../application/runtime.rs"), include_str!("../application/commit.rs")),
     )?;
     let core = source_ref(
-        "collaboration-state-machine-source-v1",
+        RecordLabel("collaboration-state-machine-source-v1"),
         concat!(
             include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
@@ -86,19 +88,22 @@ fn core_identity()
         ),
     )?;
     let handler = molten_core::nominal::ArtifactRef::new(source_ref(
-        "collaboration-invariant-handler-source-v1",
+        RecordLabel("collaboration-invariant-handler-source-v1"),
         concat!(include_str!("../simulation.rs"), include_str!("dispatch.rs")),
     )?)
     .map_err(|_| denied(Denial::Domain))?;
     let identity = crate::fabric_simulation::ExtensionEngineIdentity {
         implementation_ref: implementation.clone(),
-        manifest_ref: source_ref("collaboration-schema-profile-v1", SCHEMA)?,
+        manifest_ref: source_ref(RecordLabel("collaboration-schema-profile-v1"), SCHEMA)?,
         callback_dispatcher_ref: implementation,
         protocol_core_ref: core.clone(),
         state_machine_ref: core,
-        schema_set_ref: source_ref("collaboration-wire-schema-source-v1", include_str!("../codec/canonical.rs"))?,
+        schema_set_ref: source_ref(
+            RecordLabel("collaboration-wire-schema-source-v1"),
+            include_str!("../codec/canonical.rs"),
+        )?,
         port_contract_set_ref: source_ref(
-            "collaboration-port-contract-source-v1",
+            RecordLabel("collaboration-port-contract-source-v1"),
             include_str!("../admission/manifest.rs"),
         )?,
     };
@@ -135,17 +140,19 @@ fn bind_mechanisms(
 ) -> crate::failures::Result<()> {
     mechanisms.runtime_ref = identity.implementation_ref.clone();
     mechanisms.initial_durable_state_ref = initial.as_str().to_string();
-    mechanisms.entropy_input_ref = source_ref("collaboration-simulation-seed-v1", &seed.to_string())?;
+    mechanisms.entropy_input_ref = source_ref(RecordLabel("collaboration-simulation-seed-v1"), &seed.to_string())?;
     mechanisms.policy_ref = policy_ref(fixtures::POLICY)?.as_str().to_string();
     mechanisms.authority_ref =
-        source_ref("collaboration-authority-source-v1", include_str!("../fixtures/authority.rs"))?;
+        source_ref(RecordLabel("collaboration-authority-source-v1"), include_str!("../fixtures/authority.rs"))?;
     mechanisms.scheduler_input_ref =
-        source_ref("collaboration-scheduler-input-source-v1", include_str!("../simulation.rs"))?;
-    mechanisms.workload_ref = source_ref("collaboration-workload-source-v1", include_str!("../simulation.rs"))?;
-    mechanisms.fault_plan_ref = source_ref("collaboration-fault-plan-source-v1", include_str!("world.rs"))?;
+        source_ref(RecordLabel("collaboration-scheduler-input-source-v1"), include_str!("../simulation.rs"))?;
+    mechanisms.workload_ref =
+        source_ref(RecordLabel("collaboration-workload-source-v1"), include_str!("../simulation.rs"))?;
+    mechanisms.fault_plan_ref =
+        source_ref(RecordLabel("collaboration-fault-plan-source-v1"), include_str!("world.rs"))?;
     mechanisms.invariant_set_ref = handler.as_str().to_string();
     mechanisms.resource_profile_ref =
-        source_ref("collaboration-resource-profile-source-v1", include_str!("../simulation.rs"))?;
+        source_ref(RecordLabel("collaboration-resource-profile-source-v1"), include_str!("../simulation.rs"))?;
     mechanisms.workload.clear();
     mechanisms.invariants = crate::fabric_simulation::REQUIRED_UNIVERSAL_INVARIANTS
         .iter()

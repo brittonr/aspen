@@ -136,7 +136,7 @@ pub fn parse_control_live_peer_admission(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_PEER_ADMISSION_SCHEMA,
-        "node control live peer admission",
+        crate::codec::FieldLabel("node control live peer admission"),
     )?;
     let peer_endpoint_id = if has_peer_endpoint {
         let ep = super::super::records::fields::record_string(&fields[12], "peer-endpoint")?;

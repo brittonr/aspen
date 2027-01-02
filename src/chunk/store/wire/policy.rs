@@ -13,7 +13,7 @@ pub(super) fn parse_transforms_field(
     crate::blocks::tree::wire::fields::require_schema(
         &transform_record[0],
         crate::blocks::tree::wire::CHUNK_TRANSFORMS_SCHEMA,
-        "chunk transforms",
+        crate::codec::FieldLabel("chunk transforms"),
     )?;
     let compression = crate::blocks::tree::wire::fields::record_string(&transform_record[1], "compression")?;
     let encryption = crate::blocks::tree::wire::fields::record_string(&transform_record[2], "encryption")?;
@@ -75,7 +75,7 @@ pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransfor
         };
         crate::blocks::tree::wire::decode::validate_content_ref_field(
             commitment_ref,
-            "confidential chunk protected commitment ref",
+            crate::codec::FieldLabel("confidential chunk protected commitment ref"),
         )?;
         if transforms.encryption != "protected-commitment" {
             return Err(crate::failures::Failure::invalid_harness(
@@ -131,18 +131,23 @@ pub(in crate::blocks) fn unsupported_transform_message(manifest: &crate::blocks:
     None
 }
 
+pub(super) struct FixedChunkLayout {
+    pub(super) total_len: u64,
+    pub(super) chunk_size_bytes: u64,
+}
+
 pub(super) fn validate_fixed_chunk_lengths(
-    total_len: u64,
-    chunk_size_bytes: u64,
+    layout: FixedChunkLayout,
     chunks: &[crate::blocks::ChunkRef],
 ) -> crate::failures::Result<()> {
     let reconstructed = chunks.iter().map(|chunk| chunk.length_bytes).sum::<u64>();
-    if reconstructed != total_len {
+    if reconstructed != layout.total_len {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "chunk manifest total length mismatch: refs sum to {reconstructed}, expected {total_len}"
+            "chunk manifest total length mismatch: refs sum to {reconstructed}, expected {}",
+            layout.total_len
         )));
     }
-    if total_len == 0 {
+    if layout.total_len == 0 {
         if !chunks.is_empty() {
             return Err(crate::failures::Failure::invalid_harness("empty object manifest must not contain chunks"));
         }
@@ -150,16 +155,16 @@ pub(super) fn validate_fixed_chunk_lengths(
     }
     for (index, chunk) in chunks.iter().enumerate() {
         let is_last = index.saturating_add(1) == chunks.len();
-        if !is_last && chunk.length_bytes != chunk_size_bytes {
+        if !is_last && chunk.length_bytes != layout.chunk_size_bytes {
             return Err(crate::failures::Failure::invalid_harness(format!(
-                "non-final fixed_v1 chunk {index} has length {}, expected {chunk_size_bytes}",
-                chunk.length_bytes
+                "non-final fixed_v1 chunk {index} has length {}, expected {}",
+                chunk.length_bytes, layout.chunk_size_bytes
             )));
         }
-        if is_last && (chunk.length_bytes == 0 || chunk.length_bytes > chunk_size_bytes) {
+        if is_last && (chunk.length_bytes == 0 || chunk.length_bytes > layout.chunk_size_bytes) {
             return Err(crate::failures::Failure::invalid_harness(format!(
-                "final fixed_v1 chunk {index} has invalid length {} for chunk size {chunk_size_bytes}",
-                chunk.length_bytes
+                "final fixed_v1 chunk {index} has invalid length {} for chunk size {}",
+                chunk.length_bytes, layout.chunk_size_bytes
             )));
         }
     }

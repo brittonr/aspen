@@ -162,6 +162,12 @@ mod facade {
         pub use super::super::wire::outcome::parse_receipt_value;
     }
 
+    mod request_types {
+        pub use super::super::exchange::announce::IrohPublishRequest;
+        pub use super::super::exchange::landing::IrohFetchRequest;
+        pub use super::super::local::slice::ChunkByteRange;
+    }
+
     pub use self::depot_exchange::*;
     pub use self::history_census::*;
     pub use self::hold_ops::*;
@@ -171,6 +177,7 @@ mod facade {
     pub use self::model_records::*;
     pub use self::planner_ops::*;
     pub use self::registry_wire::*;
+    pub use self::request_types::*;
 }
 
 pub use self::facade::*;

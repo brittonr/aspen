@@ -213,9 +213,11 @@ fn assert_target_mismatch(fixture: &WorkerFixture) {
     .expect("publish mismatch");
     let delivery = crate::meshspace::deliver_local_gossip(
         &fixture.root.join("target-mismatch-transport"),
-        "molten.job.worker",
-        &envelope.envelope_ref,
-        "peer:c",
+        crate::meshspace::LocalGossipDelivery {
+            topic: "molten.job.worker",
+            envelope_ref: &envelope.envelope_ref,
+            receiver_peer: "peer:c",
+        },
     )
     .expect("deliver mismatch");
     let log =

@@ -19,7 +19,10 @@ pub fn init_local_with_root(
     super::super::store::storage::ensure_state_layout(root).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("node init layout creation failed: {error}"))
     })?;
-    let policy_refs = vec![super::super::store::storage::local_ref("node-policy", input.node_id)?];
+    let policy_refs = vec![super::super::store::storage::local_ref(
+        "node-policy",
+        crate::codec::FieldLabel(input.node_id),
+    )?];
     let mut identity_config = crate::credential::Config::new(input.node_id, std::path::PathBuf::from("identity"));
     identity_config.policy_refs = policy_refs.clone();
     let identity_root = root.identity().map_err(|error| {
@@ -36,9 +39,12 @@ pub fn init_local_with_root(
         crate::failures::Failure::invalid_harness(format!("node init adapter binding failed: {error}"))
     })?;
     let local_ref = super::super::store::storage::local_ref;
-    let capability_refs = vec![local_ref("node-capability", input.node_id)?];
-    let resource_refs = vec![local_ref("node-resource", input.node_id)?];
-    let effect_profile_refs = vec![local_ref("node-effect-profile", input.node_id)?];
+    let capability_refs = vec![local_ref("node-capability", crate::codec::FieldLabel(input.node_id))?];
+    let resource_refs = vec![local_ref("node-resource", crate::codec::FieldLabel(input.node_id))?];
+    let effect_profile_refs = vec![local_ref(
+        "node-effect-profile",
+        crate::codec::FieldLabel(input.node_id),
+    )?];
     let state_root_ref = super::super::store::storage::state_root_profile_ref(root)?;
     let profile_resolution =
         crate::node_profile_config_core::resolve_local_default(&crate::node_profile_config_core::LocalDefaultInput {
@@ -87,7 +93,10 @@ pub fn init_with_profile_and_root(
     super::super::store::storage::validate_node_id(input.node_id)?;
     verify_init_state(root)?;
     super::super::store::storage::ensure_state_layout(root)?;
-    let policy_refs = vec![super::super::store::storage::local_ref("node-policy", input.node_id)?];
+    let policy_refs = vec![super::super::store::storage::local_ref(
+        "node-policy",
+        crate::codec::FieldLabel(input.node_id),
+    )?];
     let mut identity_config = crate::credential::Config::new(input.node_id, std::path::PathBuf::from("identity"));
     identity_config.policy_refs = policy_refs;
     let identity_root = root.identity()?;
@@ -155,9 +164,15 @@ fn default_adapter_bindings(
     for name in crate::kernel::REQUIRED_RUNTIME_ADAPTERS {
         let profile_ref = super::super::store::storage::local_ref(
             "node-adapter-profile",
-            &format!("{}:{name}", super::super::store::storage::state_root_profile_ref(root)?),
+            crate::codec::FieldLabel(&format!(
+                "{}:{name}",
+                super::super::store::storage::state_root_profile_ref(root)?
+            )),
         )?;
-        adapters.push(crate::kernel::node_adapter_binding(name, &profile_ref)?);
+        adapters.push(crate::kernel::node_adapter_binding(crate::kernel::NodeAdapterBindingInput {
+            name,
+            profile_ref: &profile_ref,
+        })?);
     }
     Ok(adapters)
 }

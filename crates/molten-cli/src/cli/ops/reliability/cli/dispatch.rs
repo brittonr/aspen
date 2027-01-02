@@ -18,24 +18,8 @@ pub fn run(command: super::Command) -> molten::failures::Result<()> {
         super::Command::Campaign { .. }
         | super::Command::EvidenceBundle { .. }
         | super::Command::VerifyEvidenceBundle { .. }
-        | super::Command::VerifyPolicyEvidence { .. } => run_campaign_and_evidence(command),
+        | super::Command::VerifyPolicyEvidence { .. } => super::run_campaign_and_evidence(command),
     }
-}
-
-fn run_check(
-    checker: std::path::PathBuf,
-    history: std::path::PathBuf,
-    work_root: std::path::PathBuf,
-    report: std::path::PathBuf,
-) -> molten::failures::Result<()> {
-    let checker: molten::live_reliability::checker::Admitted = super::read(&checker)?;
-    if !checker.is_admissible() {
-        return Err(molten::failures::Failure::invalid_harness("checker-admission"));
-    }
-    // r[impl molten.testing.live_reliability_import_bounds]
-    let limit_bytes = molten::live_reliability::evidence::max_document_bytes(checker.max_bytes as u64);
-    let (checked, _) = super::checked(&checker, None, &super::read_bounded(&history, limit_bytes)?, &work_root)?;
-    super::write(&report, checked.report())
 }
 
 fn run_verification(command: super::Command) -> molten::failures::Result<()> {
@@ -45,18 +29,32 @@ fn run_verification(command: super::Command) -> molten::failures::Result<()> {
             response,
             authority_root,
             client_key,
-        } => super::authenticated::run(request, response, authority_root, client_key),
+        } => super::authenticated::run(super::authenticated::Paths {
+            request,
+            response,
+            authority_root,
+            client_key,
+        }),
         super::Command::Generate {
             profile,
             plan,
             metadata,
-        } => super::generated(profile, plan, metadata),
+        } => super::generated(super::GeneratedPaths {
+            profile,
+            plan,
+            metadata,
+        }),
         super::Command::Check {
             checker,
             history,
             work_root,
             report,
-        } => run_check(checker, history, work_root, report),
+        } => super::run_check(super::CheckPaths {
+            checker,
+            history,
+            work_root,
+            report,
+        }),
         super::Command::Compare { profiles, report } => {
             let profiles: Vec<molten::live_reliability::comparison::ProfileEvidence> = super::read(&profiles)?;
             let comparison = molten::live_reliability::comparison::compare(&profiles)
@@ -149,7 +147,13 @@ fn run_provision_and_readiness(command: super::Command) -> molten::failures::Res
             policy,
             grant,
             probe_key,
-        } => super::provisioning::run(state_root, operator_key, policy, grant, probe_key),
+        } => super::provisioning::run(super::provisioning::Paths {
+            state_root,
+            operator_key,
+            policy,
+            grant,
+            probe_key,
+        }),
         super::Command::VerifyReadiness {
             state_root,
             node_id,
@@ -216,7 +220,9 @@ fn run_service_and_deploy(command: super::Command) -> molten::failures::Result<(
             controller,
             out,
         }),
-        super::Command::TransportKey { state_root, key } => super::deploying::transport_key(state_root, key),
+        super::Command::TransportKey { state_root, key } => {
+            super::deploying::transport_key(super::deploying::TransportKeyPaths { state_root, key })
+        }
         super::Command::ProductionPolicyExport {
             registration,
             environment,
@@ -246,48 +252,6 @@ fn run_service_and_deploy(command: super::Command) -> molten::failures::Result<(
         | super::Command::VerifyEvidenceBundle { .. }
         | super::Command::VerifyPolicyEvidence { .. } => {
             Err(molten::failures::Failure::invalid_harness("unexpected reliability service command"))
-        }
-    }
-}
-
-fn run_campaign_and_evidence(command: super::Command) -> molten::failures::Result<()> {
-    match command {
-        super::Command::Campaign { config, out, dry_run } => {
-            super::campaigns::campaigning::run(super::campaigns::campaigning::Paths { config, out, dry_run })
-        }
-        super::Command::EvidenceBundle {
-            input,
-            environment_declaration,
-            root,
-            out,
-        } => super::campaigns::bundling::assemble(input, environment_declaration, root, out),
-        super::Command::VerifyEvidenceBundle {
-            bundle,
-            environment_declaration,
-            root,
-        } => super::campaigns::bundling::verify(bundle, environment_declaration, root),
-        super::Command::VerifyPolicyEvidence {
-            policy,
-            environment_declaration,
-            bundles,
-            root,
-        } => super::campaigns::bundling::verify_policy_evidence(policy, environment_declaration, bundles, root),
-        super::Command::Adapter { .. }
-        | super::Command::Generate { .. }
-        | super::Command::Check { .. }
-        | super::Command::Compare { .. }
-        | super::Command::Import { .. }
-        | super::Command::Intake { .. }
-        | super::Command::Provision { .. }
-        | super::Command::VerifyReadiness { .. }
-        | super::Command::Service { .. }
-        | super::Command::MechanismProfile { .. }
-        | super::Command::ExperimentalConfig { .. }
-        | super::Command::LiveAuthority { .. }
-        | super::Command::TransportKey { .. }
-        | super::Command::ProductionPolicyExport { .. }
-        | super::Command::VerifyProductionPolicy { .. } => {
-            Err(molten::failures::Failure::invalid_harness("unexpected reliability campaign command"))
         }
     }
 }

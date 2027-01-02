@@ -67,10 +67,26 @@ fn protocol(group: &crate::fabric_consistency::Group) -> crate::fabric_transport
     }
 }
 
+#[derive(Clone, Copy)]
+#[octet::sealed_enum]
+enum SecretPurpose {
+    Listener,
+    Client,
+}
+
+impl SecretPurpose {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Listener => "listener",
+            Self::Client => "client",
+        }
+    }
+}
+
 /// A fixed endpoint secret per replica and purpose: listener identities are
 /// stable across the crash and recovered restart.
-fn secret(node_id: &str, purpose: &str) -> [u8; crate::fabric_transport::IROH_SECRET_KEY_BYTES] {
-    *blake3::hash(format!("aspen-qualification-live-raft/{purpose}-secret/{node_id}").as_bytes()).as_bytes()
+fn secret(node_id: &str, purpose: SecretPurpose) -> [u8; crate::fabric_transport::IROH_SECRET_KEY_BYTES] {
+    *blake3::hash(format!("aspen-qualification-live-raft/{}-secret/{node_id}", purpose.as_str()).as_bytes()).as_bytes()
 }
 
 fn listener_identity_ref(node_id: &str) -> String {
@@ -85,7 +101,7 @@ pub(crate) fn listener_input(
         profile: transport_profile()?,
         protocol: protocol(group),
         capability: crate::fabric_transport::EndpointCapability::from_secret_bytes(
-            secret(node_id, "listener"),
+            secret(node_id, SecretPurpose::Listener),
             super::reference(&format!("{node_id}/listener-capability")),
         )?,
         bind_addr: loopback(),
@@ -114,7 +130,7 @@ fn admitted_peers(
         .filter(|peer_id| *peer_id != node_id)
         .map(|peer_id| {
             let client = crate::fabric_transport::EndpointCapability::from_secret_bytes(
-                secret(peer_id, "client"),
+                secret(peer_id, SecretPurpose::Client),
                 super::reference(&format!("{peer_id}/client-capability")),
             )?;
             Ok((peer_id.to_string(), crate::fabric_transport::AdmittedPeer {
@@ -125,13 +141,17 @@ fn admitted_peers(
         .collect()
 }
 
-/// The admitted client of `node_id` towards one peer's published endpoint.
+pub(crate) struct PeerEndpointLink<'a> {
+    pub(crate) node_id: &'a str,
+    pub(crate) peer_id: &'a str,
+}
+
+/// The admitted client of `link.node_id` towards one peer's published endpoint.
 /// Everything but the peer's public identity and descriptor profile ref is
 /// bound from the fixed declarations, so a substituted listener is refused.
 pub(crate) fn client_input(
     group: &crate::fabric_consistency::Group,
-    node_id: &str,
-    peer_id: &str,
+    link: PeerEndpointLink<'_>,
     endpoint: crate::fabric_transport::Endpoint,
 ) -> crate::failures::Result<crate::fabric_transport::ClientInput> {
     let protocol = protocol(group);
@@ -145,7 +165,7 @@ pub(crate) fn client_input(
         service_id: protocol.service_id.clone(),
         generation: protocol.generation,
         public_endpoint_identity: endpoint.descriptor.public_endpoint_identity.clone(),
-        listener_identity_ref: listener_identity_ref(peer_id),
+        listener_identity_ref: listener_identity_ref(link.peer_id),
         peer_context_ref: super::reference("peer-context"),
         observed_tick: OBSERVED_TICK,
     };
@@ -153,8 +173,8 @@ pub(crate) fn client_input(
         profile: transport_profile()?,
         protocol,
         capability: crate::fabric_transport::EndpointCapability::from_secret_bytes(
-            secret(node_id, "client"),
-            super::reference(&format!("{node_id}/client-capability")),
+            secret(link.node_id, SecretPurpose::Client),
+            super::reference(&format!("{}/client-capability", link.node_id)),
         )?,
         bind_addr: loopback(),
         endpoint,

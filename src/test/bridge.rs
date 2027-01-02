@@ -160,16 +160,12 @@ pub(crate) fn validate_portable_evidence(fields: &[&str], diagnostic_paths: &[&s
     Ok(())
 }
 
-pub(super) fn plan_artifact_export(
-    artifact_label: &str,
-    source: &str,
-    destination: &str,
-) -> FixtureResult<ArtifactExportPlan> {
-    validate_logical_label(artifact_label)?;
+pub(super) fn plan_artifact_export(spec: ArtifactExportSpec<'_>) -> FixtureResult<ArtifactExportPlan> {
+    validate_logical_label(spec.artifact_label)?;
     Ok(ArtifactExportPlan {
-        artifact_label: artifact_label.to_string(),
-        source: WorkspacePath::parse(source)?,
-        destination: WorkspacePath::parse(destination)?,
+        artifact_label: spec.artifact_label.to_string(),
+        source: WorkspacePath::parse(spec.source)?,
+        destination: WorkspacePath::parse(spec.destination)?,
     })
 }
 

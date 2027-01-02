@@ -64,7 +64,15 @@ fn assert_protocol_builder_requires_introduced_fields(
         "schema identity must not be diagnosed as an unknown capability"
     );
     store
-        .commit("node:recorded-sender", "recorded-services", generation, Operation::Assert, &protocol)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: generation,
+            },
+            Operation::Assert,
+            &protocol,
+        )
         .expect("receiver commits typed introducing assertion");
     assert!(matches!(
         crate::conversation::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(view))
@@ -116,7 +124,15 @@ fn assert_job_builder_requires_introduced_fields(
     assert!(!diagnostics.iter().any(|diagnostic| diagnostic.contains(&sync_ref)));
     assert!(!diagnostics.iter().any(|diagnostic| diagnostic.contains(&admission_ref)));
     store
-        .commit("node:recorded-sender", "recorded-services", generation, Operation::Assert, &request)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: generation,
+            },
+            Operation::Assert,
+            &request,
+        )
         .expect("receiver commits worker introduction");
     assert!(matches!(
         crate::workload::job_worker_envelope_with_evidence(worker_input(), Some(view))
@@ -140,7 +156,12 @@ fn full_live_history_can_close_and_readmit() {
     let receiver = init(&receiver_space, "node:recorded-receiver");
     let store = RecordedSessionStore::open(&receiver).expect("store");
     let opened = store.admit_local(&sender, "recorded-services").expect("admission");
-    let key = recorded_key("node:recorded-sender", "node:recorded-receiver", "recorded-services").expect("key");
+    let key = recorded_key(KeyParts {
+        sender: "node:recorded-sender",
+        receiver: "node:recorded-receiver",
+        topic: "recorded-services",
+    })
+    .expect("key");
     // Install a valid near-bound history directly to keep setup linear;
     // public mutation/replay/retirement remain the behavior under test.
     let write = store.database.begin_write().expect("setup transaction");
@@ -171,9 +192,11 @@ fn full_live_history_can_close_and_readmit() {
     write.commit().expect("commit setup");
     match store
         .commit_with_evidence(
-            "node:recorded-sender",
-            "recorded-services",
-            opened.generation,
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: opened.generation,
+            },
             Operation::Assert,
             &record("new", vec![]),
         )
@@ -185,7 +208,11 @@ fn full_live_history_can_close_and_readmit() {
         RecordedSessionOutcome::Committed(_) => panic!("terminal slot must remain available"),
     }
     store
-        .close("node:recorded-sender", "recorded-services", opened.generation)
+        .close(SessionKey {
+            sender: "node:recorded-sender",
+            topic: "recorded-services",
+            generation: opened.generation,
+        })
         .expect("close at capacity");
     let next = store.admit_local(&sender, "recorded-services").expect("readmit after capacity close");
     assert_eq!(next.generation, opened.generation + 1);

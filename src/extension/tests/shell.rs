@@ -151,7 +151,10 @@ fn ledger_catalog_and_mcp_classify_plugin_artifacts() {
     let mcp = crate::inventory_api::call(&registry, Some(&ledger_root), &request).expect("MCP list plugin manifest");
     assert_eq!(mcp.decision, extension::PLUGIN_DECISION_PASS);
     assert!(crate::codec::to_text(&mcp.response_value).expect("render MCP").contains("plugin-manifest"));
-    let contract = storage_contract(extension::PLUGIN_PROFILE_PRODUCTION, "1.0.0");
+    let contract = storage_contract(StorageContractSpec {
+        profile: extension::PLUGIN_PROFILE_PRODUCTION,
+        version: "1.0.0",
+    });
     assert_eq!(crate::journal::artifact_kind(&io(&contract.value)), "plugin-extension-contract");
     let receipt = io(&grant_hostcall_value(
         &manifest_value_with_refs(core::slice::from_ref(&contract.contract_ref)),

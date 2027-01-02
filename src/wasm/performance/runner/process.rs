@@ -113,19 +113,19 @@ fn open_admitted_files(
         invocation.program,
         &invocation.suite.runner_artifact_ref,
         invocation.profile.comparison.max_sightglass_runner_bytes,
-        "runner",
+        super::metrics::ProcessFileLabel("runner"),
     )?;
     let engine_file = super::metrics::open_admitted_process_file(
         invocation.engine,
         &invocation.suite.engine_artifact_ref,
         invocation.profile.comparison.max_sightglass_engine_bytes,
-        "engine",
+        super::metrics::ProcessFileLabel("engine"),
     )?;
     let benchmark_file = super::metrics::open_admitted_process_file(
         invocation.benchmark,
         invocation.benchmark_ref,
         invocation.profile.comparison.max_sightglass_benchmark_bytes,
-        "benchmark",
+        super::metrics::ProcessFileLabel("benchmark"),
     )?;
     Ok([runner_file, engine_file, benchmark_file])
 }

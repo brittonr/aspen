@@ -53,13 +53,15 @@ async fn run_async(command: super::def::VaultCommand) -> core::result::Result<()
             .await
         }
         super::def::VaultCommand::List { server, json } => list_secrets(&server, json).await,
-        super::def::VaultCommand::Rotate { id, file, server } => rotate_secret(&id, &file, &server).await,
+        super::def::VaultCommand::Rotate { id, file, server } => rotate_secret(&id, &file, ServerUrl(&server)).await,
         super::def::VaultCommand::RevokeMachine {
             machine,
             reason,
             server,
-        } => revoke_machine(&machine, reason.as_deref(), &server).await,
-        super::def::VaultCommand::RestoreMachine { machine, server } => restore_machine(&machine, &server).await,
+        } => revoke_machine(&machine, reason.as_deref(), ServerUrl(&server)).await,
+        super::def::VaultCommand::RestoreMachine { machine, server } => {
+            restore_machine(&machine, ServerUrl(&server)).await
+        }
         super::def::VaultCommand::Audit { limit, server, json } => audit_log(limit, &server, json).await,
     }
 }
@@ -151,7 +153,13 @@ async fn put_secret(args: PutArgs) -> core::result::Result<(), String> {
     Ok(())
 }
 
-async fn rotate_secret(raw_id: &str, file: &std::path::Path, server: &str) -> core::result::Result<(), String> {
+struct ServerUrl<'a>(&'a str);
+
+async fn rotate_secret(
+    raw_id: &str,
+    file: &std::path::Path,
+    server: ServerUrl<'_>,
+) -> core::result::Result<(), String> {
     let id = molten_vault_core::SecretId::parse(raw_id).map_err(|err| format!("invalid --id `{raw_id}`: {err}"))?;
     let mut plaintext_b64 = read_secret_file_b64(file)?;
     let body = serde_json::json!({
@@ -160,7 +168,7 @@ async fn rotate_secret(raw_id: &str, file: &std::path::Path, server: &str) -> co
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
 
-    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server.0)?;
     let reply = client.post_json("/v1/secrets/rotate", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -187,21 +195,25 @@ async fn list_secrets(server: &str, is_json: bool) -> core::result::Result<(), S
     Ok(())
 }
 
-async fn revoke_machine(machine: &str, reason: Option<&str>, server: &str) -> core::result::Result<(), String> {
+async fn revoke_machine(
+    machine: &str,
+    reason: Option<&str>,
+    server: ServerUrl<'_>,
+) -> core::result::Result<(), String> {
     let body = serde_json::json!({
         "machine": machine,
         "reason": reason.unwrap_or("operator revoked"),
     });
-    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server.0)?;
     let reply = client.post_json("/v1/secrets/revoke-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
     Ok(())
 }
 
-async fn restore_machine(machine: &str, server: &str) -> core::result::Result<(), String> {
+async fn restore_machine(machine: &str, server: ServerUrl<'_>) -> core::result::Result<(), String> {
     let body = serde_json::json!({ "machine": machine });
-    let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
+    let client = molten::vault_authority::AuthorityHttpClient::new(server.0)?;
     let reply = client.post_json("/v1/secrets/restore-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);

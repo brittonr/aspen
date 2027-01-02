@@ -1,12 +1,14 @@
 use super::runner::*;
 
-pub(crate) fn write_status_request(
-    path: &std::path::Path,
-    authority_ref: &str,
-    policy_ref: &str,
-    resource_ref: &str,
-    label: &str,
-) -> CliResult<()> {
+pub(crate) struct StatusRequestArgs<'a> {
+    pub(crate) path: &'a std::path::Path,
+    pub(crate) authority_ref: &'a str,
+    pub(crate) policy_ref: &'a str,
+    pub(crate) resource_ref: &'a str,
+    pub(crate) label: &'a str,
+}
+
+pub(crate) fn write_status_request(args: StatusRequestArgs<'_>) -> CliResult<()> {
     assert_success(
         &molten_cmd()
             .args([
@@ -17,15 +19,15 @@ pub(crate) fn write_status_request(
                 "status",
                 "--authority",
             ])
-            .arg(authority_ref)
+            .arg(args.authority_ref)
             .args(["--policy"])
-            .arg(policy_ref)
+            .arg(args.policy_ref)
             .args(["--resource"])
-            .arg(resource_ref)
+            .arg(args.resource_ref)
             .args(["--out"])
-            .arg(path)
+            .arg(args.path)
             .output()?,
-        label,
+        args.label,
     );
     Ok(())
 }
@@ -62,11 +64,13 @@ pub(crate) fn grant_fixture(args: GrantArgs<'_>) -> CliResult<String> {
     Ok(molten::codec::canonical_hash(&read_preserves(args.grant)?)?)
 }
 
+pub(crate) struct ExportLabel<'a>(pub(crate) &'a str);
+
 pub(crate) fn ticket_export(
     root: &std::path::Path,
     ticket: &std::path::Path,
     policy_ref: &str,
-    label: &str,
+    label: ExportLabel<'_>,
 ) -> CliResult<()> {
     assert_success(
         &molten_cmd()
@@ -77,7 +81,7 @@ pub(crate) fn ticket_export(
             .args(["--out"])
             .arg(ticket)
             .output()?,
-        label,
+        label.0,
     );
     Ok(())
 }

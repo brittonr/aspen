@@ -33,7 +33,7 @@ pub fn node_state_permission_attempt_value(input: &NodeStateAttemptInput<'_>) ->
         input.groups,
         input.cap_eff,
     ] {
-        validate_text("node state attempt", value)?;
+        validate_text(FieldCtx("node state attempt"), value)?;
     }
     if input.target != "health-receipt.preserves" || input.errno != 13 {
         return Err(Failure::invalid_harness(
@@ -91,7 +91,7 @@ pub fn vm_state_observation_value(input: &VmStateObservationInput<'_>) -> Result
         crate::codec::validate_content_ref(reference)?;
     }
     for value in [input.target_node, input.state_root, input.target, input.package_path] {
-        validate_text("VM state observation", value)?;
+        validate_text(FieldCtx("VM state observation"), value)?;
     }
     Ok(record("nixos-vm-state-observation-v1", vec![
         string("molten.testing.nixos-vm.state-observation.v1"),
@@ -130,14 +130,15 @@ pub(in super::super) struct ParsedStateAttempt {
 
 pub(in super::super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedStateAttempt> {
     let fields = simple_record(value, "node-state-operation-attempt-v1", 16)?;
-    require_schema(&fields[0], "molten.node.state-operation-attempt.v1", "node state attempt")?;
-    if required_record_string(&fields[1], "operation", "attempt operation")? != "node-status-health-write"
-        || required_record_string(&fields[2], "decision", "attempt decision")? != "deny"
-        || required_record_string(&fields[15], "phase", "attempt phase")? != "open-before-write"
+    require_schema(&fields[0], "molten.node.state-operation-attempt.v1", FieldCtx("node state attempt"))?;
+    if required_record_string(&fields[1], "operation", FieldCtx("attempt operation"))? != "node-status-health-write"
+        || required_record_string(&fields[2], "decision", FieldCtx("attempt decision"))? != "deny"
+        || required_record_string(&fields[15], "phase", FieldCtx("attempt phase"))? != "open-before-write"
     {
         return Err(Failure::invalid_harness("node state attempt is not a denied status health open"));
     }
-    let number = |index, label, context| -> Result<String> { required_record_string(&fields[index], label, context) };
+    let number =
+        |index, label, context| -> Result<String> { required_record_string(&fields[index], label, FieldCtx(context)) };
     let groups_text = number(12, "groups", "attempt groups")?;
     let groups = if groups_text == "-" {
         Vec::new()
@@ -156,11 +157,11 @@ pub(in super::super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedSta
     Ok(ParsedStateAttempt {
         state_root: number(3, "state-root", "attempt state root")?,
         target: number(4, "target", "attempt target")?,
-        startup_ref: required_record_ref(&fields[5], "startup-ref", "attempt startup")?,
-        config_ref: required_record_ref(&fields[6], "config-ref", "attempt config")?,
-        binding_ref: required_record_ref(&fields[7], "binding-ref", "attempt binding")?,
+        startup_ref: required_record_ref(&fields[5], "startup-ref", FieldCtx("attempt startup"))?,
+        config_ref: required_record_ref(&fields[6], "config-ref", FieldCtx("attempt config"))?,
+        binding_ref: required_record_ref(&fields[7], "binding-ref", FieldCtx("attempt binding"))?,
         executable_path: number(8, "executable-path", "attempt executable path")?,
-        executable_ref: required_record_ref(&fields[9], "executable-ref", "attempt executable")?,
+        executable_ref: required_record_ref(&fields[9], "executable-ref", FieldCtx("attempt executable"))?,
         uid: number(10, "effective-uid", "attempt uid")?
             .parse()
             .map_err(|_| Failure::invalid_harness("invalid effective uid"))?,
@@ -195,14 +196,15 @@ pub(in super::super) struct ParsedStateObservation {
 
 pub(in super::super) fn parse_state_observation(value: &IoValue) -> Result<ParsedStateObservation> {
     let fields = simple_record(value, "nixos-vm-state-observation-v1", 15)?;
-    require_schema(&fields[0], "molten.testing.nixos-vm.state-observation.v1", "VM state observation")?;
-    let field = |index, label, context| -> Result<String> { required_record_string(&fields[index], label, context) };
+    require_schema(&fields[0], "molten.testing.nixos-vm.state-observation.v1", FieldCtx("VM state observation"))?;
+    let field =
+        |index, label, context| -> Result<String> { required_record_string(&fields[index], label, FieldCtx(context)) };
     Ok(ParsedStateObservation {
         phase: field(1, "phase", "observation phase")?,
         target_node: field(2, "target-node", "observation target node")?,
         state_root: field(3, "state-root", "observation root")?,
         target: field(4, "target", "observation target")?,
-        tree_ref: required_record_ref(&fields[5], "tree-ref", "observation tree")?,
+        tree_ref: required_record_ref(&fields[5], "tree-ref", FieldCtx("observation tree"))?,
         root_uid: field(6, "root-uid", "observation root uid")?
             .parse()
             .map_err(|_| Failure::invalid_harness("invalid observation uid"))?,
@@ -218,10 +220,10 @@ pub(in super::super) fn parse_state_observation(value: &IoValue) -> Result<Parse
             _ => return Err(Failure::invalid_harness("invalid observation target absence")),
         },
         package_path: field(10, "package-path", "observation package")?,
-        executable_ref: required_record_ref(&fields[11], "executable-ref", "observation executable")?,
-        startup_ref: required_record_ref(&fields[12], "startup-ref", "observation startup")?,
-        config_ref: required_record_ref(&fields[13], "config-ref", "observation config")?,
-        binding_ref: required_record_ref(&fields[14], "binding-ref", "observation binding")?,
+        executable_ref: required_record_ref(&fields[11], "executable-ref", FieldCtx("observation executable"))?,
+        startup_ref: required_record_ref(&fields[12], "startup-ref", FieldCtx("observation startup"))?,
+        config_ref: required_record_ref(&fields[13], "config-ref", FieldCtx("observation config"))?,
+        binding_ref: required_record_ref(&fields[14], "binding-ref", FieldCtx("observation binding"))?,
     })
 }
 

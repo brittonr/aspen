@@ -87,6 +87,7 @@ mod schema_config_facade {
 }
 
 mod schema_values_facade {
+    pub use super::schema::GoldenTraceUpdateInput;
     pub use super::schema::deterministic_multipeer_receipt_value;
     pub use super::schema::executor_preflights_value;
     pub use super::schema::failure_repro_bundle_value;

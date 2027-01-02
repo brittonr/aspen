@@ -13,10 +13,11 @@ pub(super) fn observe(
     let before_native = super::admission::readback::native(fixture)?;
     let before = inventory(cohort)?;
     let issuer = crate::authority::Issuer::new(crate::driver::operations::seed(index)?)?;
-    let install = crate::driver::setup::authorize_replacement(&cohort.signed_main, fixture, &issuer, index, tick)?;
+    let position = crate::driver::setup::NodePosition { index, tick };
+    let install = crate::driver::setup::authorize_replacement(&cohort.signed_main, fixture, &issuer, position)?;
     let mut node = crate::driver::start(&cohort.signed_main, fixture, index, issuer)?;
     let serving = startup(&mut node, fixture, tick, &observed.work_ref)?;
-    let admission = install_admission(fixture, &node.issuer, index, tick, &install)?;
+    let admission = install_admission(fixture, &node.issuer, position, &install)?;
     let output = crate::driver::process::reopened_status(&node, fixture, reopen_tick)?;
     let reopened = super::admission::readback::receipt(&output)?;
     super::admission::readback::require_unknown(&reopened, &observed.work_ref)?;
@@ -104,7 +105,10 @@ fn startup(
     let status_tick = tick.checked_add(2).ok_or("replacement tick overflow")?;
     Ok(match crate::driver::await_ready(node) {
         Ok(output) => {
-            let ready = molten::codec::parse_text(crate::driver::flow::value(&output, crate::driver::READY)?)?;
+            let ready = molten::codec::parse_text(crate::driver::flow::value(
+                &output,
+                crate::driver::flow::RecordTag(crate::driver::READY),
+            )?)?;
             let fields = molten::codec::simple_record_fields(&ready, crate::driver::READY, 4)?;
             if crate::driver::operations::wire::text(&fields[0])? != fixture.bundle_ref
                 || crate::driver::operations::wire::number(&fields[2])? != tick
@@ -179,10 +183,10 @@ fn fenced_preview(
 fn install_admission(
     fixture: &crate::producer::Node,
     issuer: &crate::authority::Issuer,
-    index: u64,
-    tick: u64,
+    position: crate::driver::setup::NodePosition,
     install: &molten::node_service_hosting::OperationRequest,
 ) -> crate::producer::Result<preserves::IOValue> {
+    let crate::driver::setup::NodePosition { index, tick } = position;
     let configuration = molten::node_service_host::effects::config::reference(&fixture.effects)?;
     let reference = molten::node_service_host::authority::request_ref(&fixture.bundle_ref, install)?;
     let is_op_and_tick_match = install.operation == "install-effects" && install.logical_tick == tick;
@@ -190,15 +194,16 @@ fn install_admission(
     if !is_op_and_tick_match || !is_config_match {
         return Err("replacement install request is not bound to the exact current effects configuration".into());
     }
+    let nonce = crate::driver::process::nonce(crate::driver::process::NonceKey { index, tick, role: 3 })?;
     let key = molten::codec::canonical_hash(&molten::codec::record("node-service-host-replay-key-v1", vec![
         molten::codec::string(issuer.holder_did()),
-        preserves::IOValue::bytes(crate::driver::process::nonce(index, tick, 3)?),
+        preserves::IOValue::bytes(nonce.clone()),
     ]))?;
     // The credential path is the exact producer request digest, so its file binds this request.
     let credential = molten::node_service_host::authority::wire::decode_credential(
         &fixture.root.read(&molten::node_service_host::authority::credential_path(&reference)?, 1_048_576)?,
     )?;
-    if credential.nonce != crate::driver::process::nonce(index, tick, 3)? || credential.token.is_empty() {
+    if credential.nonce != nonce || credential.token.is_empty() {
         return Err("actual replacement install credential does not bind the exact invocation nonce".into());
     }
     let bytes = fixture.root.read(

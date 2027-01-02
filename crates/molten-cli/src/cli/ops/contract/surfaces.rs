@@ -24,29 +24,31 @@ pub(super) fn build_surface_contracts()
     Ok(surfaces)
 }
 
+struct Boundary<'a>(&'a str);
+
 fn json_env_schema<T: serde::Serialize>(
     schema_id: &str,
     sample: &T,
-    trust_boundary: &str,
+    trust_boundary: Boundary<'_>,
 ) -> molten::failures::Result<super::model::EnvelopeSchemaSpec> {
     Ok(super::model::EnvelopeSchemaSpec {
         schema_id: String::from(schema_id),
         format: String::from(super::model::CURRENT_JSON_ENVELOPE_ENCODING),
         required_fields: super::model::derive_serialized_object_keys(sample)?,
-        trust_boundary: String::from(trust_boundary),
+        trust_boundary: String::from(trust_boundary.0),
     })
 }
 
 fn kamacite_v2_env_schema<T: serde::Serialize>(
     schema_id: &str,
     sample: &T,
-    trust_boundary: &str,
+    trust_boundary: Boundary<'_>,
 ) -> molten::failures::Result<super::model::EnvelopeSchemaSpec> {
     Ok(super::model::EnvelopeSchemaSpec {
         schema_id: String::from(schema_id),
         format: String::from(super::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
         required_fields: super::model::derive_serialized_object_keys(sample)?,
-        trust_boundary: String::from(trust_boundary),
+        trust_boundary: String::from(trust_boundary.0),
     })
 }
 

@@ -67,13 +67,19 @@ pub fn validate_harness_run_receipt(
             crate::codec::HARNESS_RUN_RECEIPT_SCHEMA
         )));
     }
-    if super::super::model::fields::required_record_string(&receipt[1], "decision", "harness run receipt decision")?
-        != "pass"
+    if super::super::model::fields::required_record_string(
+        &receipt[1],
+        "decision",
+        crate::codec::FieldLabel("harness run receipt decision"),
+    )? != "pass"
     {
         return Err(crate::failures::Failure::invalid_harness("harness run receipt decision must be pass"));
     }
-    if super::super::model::fields::required_record_string(&receipt[8], "final-status", "harness run final status")?
-        != "pass"
+    if super::super::model::fields::required_record_string(
+        &receipt[8],
+        "final-status",
+        crate::codec::FieldLabel("harness run final status"),
+    )? != "pass"
     {
         return Err(crate::failures::Failure::invalid_harness("harness run final status must be pass"));
     }
@@ -178,13 +184,16 @@ pub fn validate_deterministic_multipeer_receipt(
     if super::super::model::fields::required_record_string(
         &receipt[1],
         "decision",
-        "deterministic multi-peer decision",
+        crate::codec::FieldLabel("deterministic multi-peer decision"),
     )? != "pass"
     {
         return Err(crate::failures::Failure::invalid_harness("deterministic multi-peer decision must be pass"));
     }
-    if super::super::model::fields::required_record_string(&receipt[2], "replay", "deterministic multi-peer replay")?
-        != "stable"
+    if super::super::model::fields::required_record_string(
+        &receipt[2],
+        "replay",
+        crate::codec::FieldLabel("deterministic multi-peer replay"),
+    )? != "stable"
     {
         return Err(crate::failures::Failure::invalid_harness("deterministic multi-peer replay must be stable"));
     }

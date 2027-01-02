@@ -133,8 +133,13 @@ fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> crate::failures::Resul
         .collect()
 }
 
-fn pin_key(kind: &str, reference: &str) -> String {
-    format!("{kind}:{reference}")
+pub(super) struct PinTarget<'a> {
+    pub(super) kind: &'a str,
+    pub(super) reference: &'a str,
+}
+
+fn pin_key(target: PinTarget<'_>) -> String {
+    format!("{}:{}", target.kind, target.reference)
 }
 
 pub(super) fn index_error(error: impl std::fmt::Display) -> crate::failures::Failure {

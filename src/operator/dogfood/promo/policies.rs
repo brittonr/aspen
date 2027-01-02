@@ -107,7 +107,7 @@ pub(in super::super) fn decode_cairn_binding(
 
 pub(in super::super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBinding> {
     let fields = simple_record(value, RELEASE_CAIRN_VALIDATION_LABEL, RELEASE_CAIRN_VALIDATION_ARITY)?;
-    require_schema(&fields[0], RELEASE_CAIRN_VALIDATION_SCHEMA, "release Cairn validation")?;
+    require_schema(&fields[0], RELEASE_CAIRN_VALIDATION_SCHEMA, Context("release Cairn validation"))?;
     let documents_value = crate::codec::value_to_iovalue(&fields[4]);
     let entries = simple_record(&documents_value, "documents", 1)?[0]
         .collect_sequence()

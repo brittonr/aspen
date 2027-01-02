@@ -64,11 +64,36 @@ fn checked(
     .map_err(molten::failures::Failure::invalid_harness)
 }
 
-fn generated(
+struct CheckPaths {
+    checker: std::path::PathBuf,
+    history: std::path::PathBuf,
+    work_root: std::path::PathBuf,
+    report: std::path::PathBuf,
+}
+
+fn run_check(paths: CheckPaths) -> molten::failures::Result<()> {
+    let checker: molten::live_reliability::checker::Admitted = read(&paths.checker)?;
+    if !checker.is_admissible() {
+        return Err(molten::failures::Failure::invalid_harness("checker-admission"));
+    }
+    // r[impl molten.testing.live_reliability_import_bounds]
+    let limit_bytes = molten::live_reliability::evidence::max_document_bytes(checker.max_bytes as u64);
+    let (checked, _) = checked(&checker, None, &read_bounded(&paths.history, limit_bytes)?, &paths.work_root)?;
+    write(&paths.report, checked.report())
+}
+
+struct GeneratedPaths {
     profile: std::path::PathBuf,
     plan: std::path::PathBuf,
     metadata: Option<std::path::PathBuf>,
-) -> molten::failures::Result<()> {
+}
+
+fn generated(paths: GeneratedPaths) -> molten::failures::Result<()> {
+    let GeneratedPaths {
+        profile,
+        plan,
+        metadata,
+    } = paths;
     let profile = read::<molten::live_reliability::profile::Register>(&profile)?;
     let admitted = molten::live_reliability::profile::admit(&profile)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("profile-denied:{error:?}")))?;
@@ -92,4 +117,60 @@ fn service(operation: &str, state_root: std::path::PathBuf) -> molten::failures:
             .map_err(|error| molten::failures::Failure::invalid_harness(error.to_string()))?
     );
     Ok(())
+}
+
+fn run_campaign_and_evidence(command: Command) -> molten::failures::Result<()> {
+    match command {
+        Command::Campaign { config, out, dry_run } => {
+            campaigns::campaigning::run(campaigns::campaigning::Paths { config, out, dry_run })
+        }
+        Command::EvidenceBundle {
+            input,
+            environment_declaration,
+            root,
+            out,
+        } => campaigns::bundling::assemble(campaigns::bundling::AssemblePaths {
+            input,
+            declaration: environment_declaration,
+            root,
+            out,
+        }),
+        Command::VerifyEvidenceBundle {
+            bundle,
+            environment_declaration,
+            root,
+        } => campaigns::bundling::verify(campaigns::bundling::VerifyPaths {
+            path: bundle,
+            declaration: environment_declaration,
+            root,
+        }),
+        Command::VerifyPolicyEvidence {
+            policy,
+            environment_declaration,
+            bundles,
+            root,
+        } => campaigns::bundling::verify_policy_evidence(campaigns::bundling::PolicyEvidencePaths {
+            policy,
+            declaration: environment_declaration,
+            bundles,
+            root,
+        }),
+        Command::Adapter { .. }
+        | Command::Generate { .. }
+        | Command::Check { .. }
+        | Command::Compare { .. }
+        | Command::Import { .. }
+        | Command::Intake { .. }
+        | Command::Provision { .. }
+        | Command::VerifyReadiness { .. }
+        | Command::Service { .. }
+        | Command::MechanismProfile { .. }
+        | Command::ExperimentalConfig { .. }
+        | Command::LiveAuthority { .. }
+        | Command::TransportKey { .. }
+        | Command::ProductionPolicyExport { .. }
+        | Command::VerifyProductionPolicy { .. } => {
+            Err(molten::failures::Failure::invalid_harness("unexpected reliability campaign command"))
+        }
+    }
 }

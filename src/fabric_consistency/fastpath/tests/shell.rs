@@ -98,15 +98,19 @@ fn resources() -> Envelope {
     }
 }
 
+struct NodeBinding<'a> {
+    node_id: &'a str,
+    group_binding_ref: &'a str,
+}
+
 fn node_config(
-    node_id: &str,
-    group_binding_ref: &str,
+    binding: NodeBinding<'_>,
     voters: &[&str],
 ) -> crate::fabric_consistency::fastpath::shell::FastPathConfig {
     let count = u32::try_from(voters.len()).expect("voter count");
     crate::fabric_consistency::fastpath::shell::FastPathConfig {
-        node_id: node_id.to_owned(),
-        group_binding_ref: group_binding_ref.to_owned(),
+        node_id: binding.node_id.to_owned(),
+        group_binding_ref: binding.group_binding_ref.to_owned(),
         voters: voters.iter().map(|voter| (*voter).to_owned()).collect(),
         quorums: molten_fastpath_core::envelope::derive_quorums(count).expect("derived quorums"),
         contract: contract(),

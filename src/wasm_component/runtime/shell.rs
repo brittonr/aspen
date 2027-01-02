@@ -160,8 +160,10 @@ fn admit_observed_import_surface(
 ) -> super::super::model::Result<()> {
     let world = super::super::imports::surface::declared_world(request.profile);
     let observation = super::super::imports::observation::observe_artifact_surface(
-        &request.facts.declared_world,
-        &materialization.component_ref,
+        super::super::imports::observation::ArtifactSurfaceTarget {
+            world: &request.facts.declared_world,
+            component_ref: &materialization.component_ref,
+        },
         request.source.component_bytes(),
     )?;
     let admission = super::super::imports::surface::admit_declared(request.import_manifest, &world, &observation)?;

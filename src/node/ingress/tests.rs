@@ -18,10 +18,21 @@ impl Case {
             node_id: "node:recovery",
         })
         .expect("initialize receiver");
-        let authority = [super::super::store::storage::local_ref("authority", "recovery").expect("authority")];
-        let policy = [super::super::store::storage::local_ref("policy", "recovery").expect("policy")];
-        let resource = [super::super::store::storage::local_ref("resource", "recovery").expect("resource")];
-        let bootstrap = [super::super::store::storage::local_ref("bootstrap", "recovery").expect("bootstrap")];
+        let authority = [
+            super::super::store::storage::local_ref("authority", crate::codec::FieldLabel("recovery"))
+                .expect("authority"),
+        ];
+        let policy = [
+            super::super::store::storage::local_ref("policy", crate::codec::FieldLabel("recovery")).expect("policy"),
+        ];
+        let resource = [
+            super::super::store::storage::local_ref("resource", crate::codec::FieldLabel("recovery"))
+                .expect("resource"),
+        ];
+        let bootstrap = [
+            super::super::store::storage::local_ref("bootstrap", crate::codec::FieldLabel("recovery"))
+                .expect("bootstrap"),
+        ];
         let request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
             operation: "status",
             target_ref: None,

@@ -1,7 +1,20 @@
 use super::*;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SinkEmission<'a> {
+    pub media_type: &'a str,
+    pub payload: &'a [u8],
+    pub payload_ref: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SimulationSinkConfig {
+    pub completion_tick: u64,
+    pub max_records: u64,
+}
+
 impl ObservationSink for DeterministicSimulationSink {
-    fn emit(&mut self, _media_type: &str, _payload: &[u8], payload_ref: &str) -> SinkCompletion {
+    fn emit(&mut self, emission: SinkEmission<'_>) -> SinkCompletion {
         if self.emitted_refs.len() >= self.max_records {
             return SinkCompletion {
                 completed_tick: self.completion_tick,
@@ -9,7 +22,7 @@ impl ObservationSink for DeterministicSimulationSink {
                 failure: None,
             };
         }
-        self.emitted_refs.push(payload_ref.to_string());
+        self.emitted_refs.push(emission.payload_ref.to_string());
         SinkCompletion {
             completed_tick: self.completion_tick,
             dropped_observations: 0,
@@ -29,11 +42,11 @@ impl TracingReferenceSink {
 }
 
 impl ObservationSink for TracingReferenceSink {
-    fn emit(&mut self, media_type: &str, _payload: &[u8], payload_ref: &str) -> SinkCompletion {
+    fn emit(&mut self, emission: SinkEmission<'_>) -> SinkCompletion {
         tracing::info!(
             target: "molten_fabric_observability",
-            media_type,
-            canonical_observation_ref = payload_ref,
+            media_type = emission.media_type,
+            canonical_observation_ref = emission.payload_ref,
             "canonical fabric observation exported"
         );
         SinkCompletion {

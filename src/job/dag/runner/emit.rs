@@ -71,7 +71,10 @@ fn typed_storage_output(
         key,
         schema_ref: None,
         value,
-        producer_ref: super::super::bridge::fields::local_ref("job-materialize-producer", &node.id),
+        producer_ref: super::super::bridge::fields::local_ref(
+            "job-materialize-producer",
+            crate::codec::FieldLabel(&node.id),
+        ),
         policy_refs: node.policy_refs.clone(),
         evidence_refs: node.evidence_refs.clone(),
         admission,

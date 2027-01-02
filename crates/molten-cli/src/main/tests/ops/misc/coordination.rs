@@ -5,7 +5,7 @@ fn coordination_commands_work() {
     let dir = temp_dir("coordination-cli");
     let manifest = coordination_manifest_file(&dir);
     let request = coordination_request_file(&dir);
-    coordination_apply_requests(&dir, manifest, request);
+    coordination_apply_requests(&dir, ApplyPaths { manifest, request });
 }
 
 fn coordination_manifest_file(dir: &Path) -> PathBuf {
@@ -85,7 +85,13 @@ fn coordination_request_file(dir: &Path) -> PathBuf {
     request
 }
 
-fn coordination_apply_requests(dir: &Path, manifest: PathBuf, request: PathBuf) {
+struct ApplyPaths {
+    manifest: PathBuf,
+    request: PathBuf,
+}
+
+fn coordination_apply_requests(dir: &Path, paths: ApplyPaths) {
+    let ApplyPaths { manifest, request } = paths;
     let apply_out = dir.join("coordination-apply");
     run_coordination_command(CoordinationCommand::Apply {
         manifest,

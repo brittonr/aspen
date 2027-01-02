@@ -1,17 +1,19 @@
-fn verify_signing_key_handling(
-    tmp_path: &std::path::Path,
-    state_root: &std::path::Path,
-    state_str: &str,
-    candidate_gen: &str,
-) -> super::TestResult {
-    let bad_key_path = tmp_path.join("bad.key");
+struct SigningKeyCheck<'a> {
+    tmp_path: &'a std::path::Path,
+    state_root: &'a std::path::Path,
+    state_str: &'a str,
+    candidate_gen: &'a str,
+}
+
+fn verify_signing_key_handling(check: SigningKeyCheck<'_>) -> super::TestResult {
+    let bad_key_path = check.tmp_path.join("bad.key");
     std::fs::write(&bad_key_path, b"too-short")?;
     super::assert_molten_denied(
         &[
             "rising-tide",
             "emit",
             "--state-root",
-            state_str,
+            check.state_str,
             "--repo",
             "Aspen",
             "--git-rev",
@@ -21,7 +23,7 @@ fn verify_signing_key_handling(
             "--arch",
             "x86_64-linux",
             "--generation-blake3",
-            candidate_gen,
+            check.candidate_gen,
             "--provenance",
             "fresh_physical_host",
             "--status",
@@ -33,19 +35,19 @@ fn verify_signing_key_handling(
         ],
         "corrupt signing key must fail closed",
     )?;
-    assert!(!state_root.join("rising-tide").join("receipts").exists());
+    assert!(!check.state_root.join("rising-tide").join("receipts").exists());
 
     let seed = [0x42u8; 32];
     let expected_key = ed25519_dalek::SigningKey::from_bytes(&seed);
     let expected_pubkey = molten::rising_tide::verifying_key_id(&expected_key.verifying_key());
-    let hex_key_path = tmp_path.join("explicit.hex.key");
+    let hex_key_path = check.tmp_path.join("explicit.hex.key");
     std::fs::write(&hex_key_path, format!("{}\n", hex::encode(seed)))?;
     let emit_json = super::run_molten_json(
         &[
             "rising-tide",
             "emit",
             "--state-root",
-            state_str,
+            check.state_str,
             "--repo",
             "Aspen",
             "--git-rev",
@@ -55,7 +57,7 @@ fn verify_signing_key_handling(
             "--arch",
             "x86_64-linux",
             "--generation-blake3",
-            candidate_gen,
+            check.candidate_gen,
             "--provenance",
             "fresh_physical_host",
             "--status",
@@ -139,6 +141,11 @@ fn cli_fail_closed_signing_key_schedule_traversal_and_dev_kvm_check() -> super::
     let state_str = super::utf8_str(&state_root)?;
     let candidate_gen = super::gen_hex("gen-fail-closed");
 
-    verify_signing_key_handling(tmp.path(), &state_root, state_str, &candidate_gen)?;
+    verify_signing_key_handling(SigningKeyCheck {
+        tmp_path: tmp.path(),
+        state_root: &state_root,
+        state_str,
+        candidate_gen: &candidate_gen,
+    })?;
     verify_schedule_traversal_and_dev_kvm(state_str)
 }

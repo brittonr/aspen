@@ -244,8 +244,8 @@ fn require_applied(outcome: crate::fabric_consistency::raft::ReplicaExecutionOut
     }
 }
 
-fn publish(run_directory: &std::path::Path, node_id: &str, phase: &'static str) -> crate::failures::Result<()> {
-    publish_file(&super::receipt::node_file(run_directory, node_id, phase), phase)
+fn publish(run_directory: &std::path::Path, target: super::receipt::NodePhase<'_>) -> crate::failures::Result<()> {
+    publish_file(&super::receipt::node_file(run_directory, target), target.phase)
 }
 
 fn publish_file(path: &std::path::Path, label: &str) -> crate::failures::Result<()> {

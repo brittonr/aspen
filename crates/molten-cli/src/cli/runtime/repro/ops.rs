@@ -13,6 +13,28 @@ struct FetchInput {
     failure_out: Option<FilePath>,
 }
 
+struct ExportInput {
+    report: FilePath,
+    out: FilePath,
+    profile: String,
+    failure_out: Option<FilePath>,
+}
+
+struct UnpackInput {
+    bundle: FilePath,
+    out: FilePath,
+    reveal_receipts: Vec<FilePath>,
+    failure_out: Option<FilePath>,
+}
+
+struct PublishInput {
+    bundle: FilePath,
+    store: FilePath,
+    node: String,
+    receipt_out: Option<FilePath>,
+    failure_out: Option<FilePath>,
+}
+
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
         Command::Export {
@@ -20,7 +42,12 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             out,
             profile,
             failure_out,
-        } => export(report, out, profile, failure_out),
+        } => export(ExportInput {
+            report,
+            out,
+            profile,
+            failure_out,
+        }),
         Command::Verify {
             bundle,
             failure_out,
@@ -31,14 +58,25 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             out,
             reveal_receipts,
             failure_out,
-        } => unpack(bundle, out, reveal_receipts, failure_out),
+        } => unpack(UnpackInput {
+            bundle,
+            out,
+            reveal_receipts,
+            failure_out,
+        }),
         Command::Publish {
             bundle,
             store,
             node,
             receipt_out,
             failure_out,
-        } => publish(bundle, store, node, receipt_out, failure_out),
+        } => publish(PublishInput {
+            bundle,
+            store,
+            node,
+            receipt_out,
+            failure_out,
+        }),
         Command::Fetch {
             ticket,
             store,
@@ -61,7 +99,13 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn export(report: FilePath, out: FilePath, profile: String, failure_out: Option<FilePath>) -> Outcome<()> {
+fn export(input: ExportInput) -> Outcome<()> {
+    let ExportInput {
+        report,
+        out,
+        profile,
+        failure_out,
+    } = input;
     let artifact_value =
         crate::app::shared::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "export")?;
     let export_profile = match molten::testbed::ReproExportProfile::parse(&profile) {
@@ -118,12 +162,13 @@ fn verify(bundle: FilePath, failure_out: Option<FilePath>, receipt_out: Option<F
     Ok(())
 }
 
-fn unpack(
-    bundle: FilePath,
-    out: FilePath,
-    reveal_receipts: Vec<FilePath>,
-    failure_out: Option<FilePath>,
-) -> Outcome<()> {
+fn unpack(input: UnpackInput) -> Outcome<()> {
+    let UnpackInput {
+        bundle,
+        out,
+        reveal_receipts,
+        failure_out,
+    } = input;
     let bundle_value =
         crate::app::shared::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "unpack")?;
     let reveal_receipt_values = reveal_receipts
@@ -133,13 +178,14 @@ fn unpack(
     super::bundle::unpack_report(&bundle_value, &out, &reveal_receipt_values, failure_out.as_ref())
 }
 
-fn publish(
-    bundle: FilePath,
-    store: FilePath,
-    node: String,
-    receipt_out: Option<FilePath>,
-    failure_out: Option<FilePath>,
-) -> Outcome<()> {
+fn publish(input: PublishInput) -> Outcome<()> {
+    let PublishInput {
+        bundle,
+        store,
+        node,
+        receipt_out,
+        failure_out,
+    } = input;
     let bundle_value =
         crate::app::shared::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "publish")?;
     let published = match molten::netlink::publish_bundle(&store, &bundle_value, &node) {

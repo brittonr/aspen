@@ -135,9 +135,11 @@ fn prepare_put(input: &CapabilityPutBytesWithTransformsInput<'_>) -> crate::fail
         ])?;
         return Err(error);
     }
-    if let Err(error) =
-        crate::blocks::tree::limits::validate_put_bounds(input.bytes.len(), chunk_size_bytes, input.policy_refs.len())
-    {
+    if let Err(error) = crate::blocks::tree::limits::validate_put_bounds(crate::blocks::tree::limits::PutBoundsInput {
+        byte_len: input.bytes.len(),
+        chunk_size_bytes,
+        policy_ref_count: input.policy_refs.len(),
+    }) {
         record_put_denial(input.root, error.to_string(), vec![
             ("resource-bounds", "fail"),
             ("denial-receipt", "pass"),

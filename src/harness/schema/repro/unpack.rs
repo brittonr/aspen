@@ -142,24 +142,40 @@ fn parse_report_repro_bundle(
 pub(in super::super) fn parse_report_body(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<ReportBundleBody> {
-    let kind = super::super::model::fields::required_record_string(&bundle[1], "bundle-kind", "repro bundle kind")?;
+    let kind = super::super::model::fields::required_record_string(
+        &bundle[1],
+        "bundle-kind",
+        crate::codec::FieldLabel("repro bundle kind"),
+    )?;
     if kind != "report" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "expected report repro bundle kind, got {kind}"
         )));
     }
     super::super::bundles::manifest::validate_tool_record(&bundle[2])?;
-    super::super::bundles::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
+    super::super::bundles::manifest::validate_sequence_record(
+        &bundle[3],
+        "command",
+        crate::codec::FieldLabel("repro bundle command"),
+    )?;
     super::super::bundles::manifest::validate_sequence_record(
         &bundle[4],
         "replay-instructions",
-        "repro bundle replay instructions",
+        crate::codec::FieldLabel("repro bundle replay instructions"),
     )?;
     let artifact_refs = super::super::bundles::manifest::parse_artifact_refs(&bundle[5])?;
     let report_ref = super::super::model::fields::required_string(&bundle[6], "repro bundle report ref")?;
     let suite_ref = super::super::model::fields::required_string(&bundle[7], "repro bundle suite ref")?;
-    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "report", &report_ref)?;
-    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "suite", &suite_ref)?;
+    super::super::bundles::manifest::require_artifact_ref(
+        &artifact_refs,
+        crate::codec::FieldLabel("report"),
+        &report_ref,
+    )?;
+    super::super::bundles::manifest::require_artifact_ref(
+        &artifact_refs,
+        crate::codec::FieldLabel("suite"),
+        &suite_ref,
+    )?;
     let initial_state_hash = super::super::model::fields::required_hash(&bundle[8], "repro bundle initial state hash")?;
     let final_state_hash = super::super::model::fields::required_hash(&bundle[9], "repro bundle final state hash")?;
     let replay_status = super::super::model::fields::required_string(&bundle[10], "repro bundle replay status")?;

@@ -125,9 +125,12 @@ pub fn artifact_decision(value: &IoValue, artifact_kind: &str) -> crate::failure
     Ok(Some(crate::codec::required_string_field(&decision[0], "cluster artifact decision")?))
 }
 
-pub fn content_ref_for_text(domain: &str, text: &str) -> String {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextDomain<'a>(pub &'a str);
+
+pub fn content_ref_for_text(domain: TextDomain<'_>, text: &str) -> String {
     let mut hasher = blake3::Hasher::new();
-    hasher.update(domain.as_bytes());
+    hasher.update(domain.0.as_bytes());
     hasher.update(&[0]);
     hasher.update(text.as_bytes());
     format!("blake3:{}", hasher.finalize().to_hex())

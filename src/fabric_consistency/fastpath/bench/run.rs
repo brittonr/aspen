@@ -24,8 +24,15 @@ pub(super) struct ArmSamples {
     pub(super) recovery_micros: Option<u64>,
 }
 
-fn put(arm: super::profile::Arm, phase: &str, number: u64, key: &str) -> Put {
-    Put::new(&format!("bench-{}-{phase}-{number}", arm.label()), key)
+struct PhaseTag<'a>(&'a str);
+
+struct PartitionRoles {
+    leader: &'static str,
+    isolated: &'static str,
+}
+
+fn put(arm: super::profile::Arm, phase: PhaseTag<'_>, number: u64, key: &str) -> Put {
+    Put::new(&format!("bench-{}-{}-{number}", arm.label(), phase.0), super::super::PutKey(key))
 }
 
 /// Put through the leader and require it committed.
@@ -42,14 +49,14 @@ pub(super) fn measure_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSam
     let (leader, isolated) = (VOTERS[0], VOTERS[profile.replicas - 1]);
     cluster.elect(leader);
     for number in 0..profile.warmup_operations {
-        commit(&mut cluster, leader, &put(arm, "warmup", number, &format!("w{number}")));
+        commit(&mut cluster, leader, &put(arm, PhaseTag("warmup"), number, &format!("w{number}")));
     }
     let network_before = super::probe::loopback_bytes().expect("loopback bytes before the measured phases");
     let measured = super::probe::now();
     let latencies = (0..profile.timed_operations)
         .map(|number| {
             let sent = super::probe::now();
-            commit(&mut cluster, leader, &put(arm, "latency", number, &format!("l{number}")));
+            commit(&mut cluster, leader, &put(arm, PhaseTag("latency"), number, &format!("l{number}")));
             super::probe::micros_since(sent)
         })
         .collect();
@@ -57,7 +64,7 @@ pub(super) fn measure_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSam
         .map(|number| {
             let is_hot = number.checked_rem(profile.hot_key_every) == Some(0);
             let key = if is_hot { "hot".to_owned() } else { format!("b{number}") };
-            put(arm, "batch", number, &key)
+            put(arm, PhaseTag("batch"), number, &key)
         })
         .collect();
     let sent = super::probe::now();
@@ -67,7 +74,9 @@ pub(super) fn measure_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSam
     }
     let batch_micros = super::probe::micros_since(sent);
     let recovery_micros = match profile.fault {
-        super::profile::FaultSchedule::MinorityPartition => Some(partition(&mut cluster, arm, leader, isolated)),
+        super::profile::FaultSchedule::MinorityPartition => {
+            Some(partition(&mut cluster, arm, PartitionRoles { leader, isolated }))
+        }
     };
     let settled = cluster.settle(leader);
     let elapsed_micros = super::probe::micros_since(measured);
@@ -92,16 +101,17 @@ pub(super) fn measure_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSam
 fn partition(
     cluster: &mut super::super::cluster::Ensemble,
     arm: super::profile::Arm,
-    leader: &'static str,
-    isolated: &'static str,
+    roles: PartitionRoles,
 ) -> u64 {
-    cluster.set(isolated, super::super::codec::script::Switch::Isolate, true);
-    let missed = put(arm, "partition", 0, "p0");
-    commit(cluster, leader, &missed);
-    cluster.set(isolated, super::super::codec::script::Switch::Isolate, false);
+    cluster.set(roles.isolated, super::super::codec::script::Switch::Isolate, true);
+    let missed = put(arm, PhaseTag("partition"), 0, "p0");
+    commit(cluster, roles.leader, &missed);
+    cluster.set(roles.isolated, super::super::codec::script::Switch::Isolate, false);
     let healed = super::probe::now();
     let request_ref = missed.request_ref();
-    cluster.wait(isolated, "the healed base log", |state| state.commands().contains(&request_ref));
+    cluster.wait(roles.isolated, super::super::WaitGoal("the healed base log"), |state| {
+        state.commands().contains(&request_ref)
+    });
     super::probe::micros_since(healed)
 }
 

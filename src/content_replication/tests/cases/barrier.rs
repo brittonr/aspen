@@ -45,7 +45,10 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
     assert_protected_form_rejections(&manifest, &envelope, &coordinator);
 
     // 5. Cluster-wide unpin/clearance plan covers every peer and tracks completion.
-    assert_cluster_unpin_clearance(&mut coordinator, scope_id, &content_ref);
+    assert_cluster_unpin_clearance(&mut coordinator, UnpinTarget {
+        scope_id,
+        content_ref: &content_ref,
+    });
 }
 
 fn run_guarded_reconcile(
@@ -105,7 +108,16 @@ fn assert_protected_form_rejections(
         inventory: Inventory {
             replicas: vec![source_replica(manifest)],
         },
-        peers: vec![peer("peer-a", "zone-a"), peer("peer-b", "zone-b")],
+        peers: vec![
+            peer(PeerSpec {
+                id: "peer-a",
+                domain: "zone-a",
+            }),
+            peer(PeerSpec {
+                id: "peer-b",
+                domain: "zone-b",
+            }),
+        ],
         history: Vec::new(),
         observed_tick: 1,
     })
@@ -173,17 +185,33 @@ fn assert_slot_and_generation_checks(
     assert!(verify_protected_form_with_barrier(action, &stripped_transfer, &valid_new, coordinator).is_err());
 }
 
+struct UnpinTarget<'a> {
+    scope_id: &'a str,
+    content_ref: &'a str,
+}
+
 fn assert_cluster_unpin_clearance(
     coordinator: &mut crate::custody::erasure_barrier::ErasureBarrierCoordinator,
-    scope_id: &str,
-    content_ref: &str,
+    target: UnpinTarget<'_>,
 ) {
     let peers = vec!["peer-a".to_string(), "peer-b".to_string(), "peer-c".to_string()];
-    let clearance_plan = coordinator.plan_cluster_unpin(scope_id, &peers, &digest('e')).expect("cluster unpin plan");
+    let authority_ref = digest('e');
+    let clearance_plan = coordinator
+        .plan_cluster_unpin(crate::custody::erasure_barrier::ClusterUnpinPlanInput {
+            scope_id: target.scope_id,
+            peers: &peers,
+            authority_ref: &authority_ref,
+        })
+        .expect("cluster unpin plan");
     assert_eq!(clearance_plan.unpin_targets.len(), 3);
     assert!(!coordinator.is_plan_cleared(&clearance_plan));
     for peer_id in &peers {
-        coordinator.record_peer_unpinned(peer_id, content_ref).expect("record unpin");
+        coordinator
+            .record_peer_unpinned(crate::custody::erasure_barrier::PeerUnpinRecord {
+                peer_id,
+                ciphertext_digest: target.content_ref,
+            })
+            .expect("record unpin");
     }
     assert!(coordinator.is_plan_cleared(&clearance_plan));
 }

@@ -48,7 +48,15 @@ fn refused_original_ack_is_not_satisfied_by_separately_authorized_terminal_row()
         .expect("clock");
     let bridge = Bridge::new(local, manifest, policy, profile, clock).expect("delivery bridge");
     let before = bridge.queue_state_ref("actor-queue").expect("queue evidence");
-    assert!(bridge.completed_delivery("actor-queue", &token.item_ref).expect("terminal payload row").is_some());
+    assert!(
+        bridge
+            .completed_delivery(QueueItemRef {
+                queue_id: "actor-queue",
+                item_ref: &token.item_ref,
+            })
+            .expect("terminal payload row")
+            .is_some()
+    );
     assert!(bridge.completed_acknowledgement(&original).expect("original acknowledgement read").is_none());
     assert!(bridge.completed_acknowledgement(&later).expect("separate acknowledgement read").is_some());
     let actor = crate::addressable_actor::Local::open(&storage, 1).expect("actual actor evidence owner");
@@ -70,7 +78,15 @@ fn refused_original_ack_is_not_satisfied_by_separately_authorized_terminal_row()
         assert!(observed.is_none(), "later terminal row cannot create an original successful actor receipt");
     }
     assert_eq!(bridge.queue_state_ref("actor-queue").expect("read-only queue evidence"), before);
-    assert!(actor.completion(&key, &ingress).expect("read-only actor evidence").is_none());
+    assert!(
+        actor
+            .completion(crate::addressable_actor::store::completion::Key {
+                actor_key_ref: &key,
+                ingress_ref: &ingress,
+            })
+            .expect("read-only actor evidence")
+            .is_none()
+    );
 }
 
 fn setup() -> (DispatchRule, crate::fabric_time::AdmittedTimeProfile, DispatchManifest) {

@@ -28,7 +28,11 @@ pub(in super::super) fn assert_snapshot_suffix_restart(
     let initial = super::super::tests::started_state(&group, super::super::tests::NODE_A);
     let log_ref = super::super::tests::test_ref(&format!("{label}-log"));
     let store_ref = super::super::tests::test_ref(&format!("{label}-store"));
-    let mut port = open_snapshot_suffix_port(&root, &log_ref, &store_ref);
+    let refs = ReplicaStorageRefs {
+        durable_log_ref: log_ref,
+        snapshot_store_ref: store_ref,
+    };
+    let mut port = open_snapshot_suffix_port(&root, refs.clone());
     port.persist_hard_state(2, None, HardStateRecovery::NotRequired)
         .expect("hard state without recovery marker");
     let boundary = entry(ENTRY_INDEX, &format!("{label}-boundary"));
@@ -58,7 +62,7 @@ pub(in super::super) fn assert_snapshot_suffix_restart(
         .expect("explicit snapshot suffix disposition");
     drop(port);
 
-    let reopened = open_snapshot_suffix_port(&root, &log_ref, &store_ref);
+    let reopened = open_snapshot_suffix_port(&root, refs);
     let recovered = reopened.plan_recovery(recovery_start_plan(&group, initial)).expect("clean snapshot restart");
     assert_eq!(recovered.start_plan.state.snapshot, Some(snapshot));
     assert_eq!(recovered.start_plan.state.rejoin, ReplicaRejoin::Voter);
@@ -85,16 +89,12 @@ pub(in super::super) fn assert_snapshot_suffix_restart(
     }
 }
 
-pub(in super::super) fn open_snapshot_suffix_port(
-    root: &std::path::Path,
-    log_ref: &str,
-    store_ref: &str,
-) -> RedbReplicaPort {
+pub(in super::super) fn open_snapshot_suffix_port(root: &std::path::Path, refs: ReplicaStorageRefs) -> RedbReplicaPort {
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(
         root,
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb),
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("real Redb suffix adapter");
-    RedbReplicaPort::new(adapter, log_ref.to_owned(), store_ref.to_owned()).expect("suffix durability port")
+    RedbReplicaPort::new(adapter, refs).expect("suffix durability port")
 }

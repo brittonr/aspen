@@ -95,12 +95,10 @@ async fn assert_lost_final_ack_reconciles_before_retry() {
     assert_eq!(lost_outcome.status.under_replicated, vec![lost_cluster.content_ref.clone()]);
     assert_eq!(lost_effects.durable.history[0].outcome, OperationOutcome::Uncertain);
     assert_eq!(lost_cluster.adapter.wire_transfer_attempts(), 1);
-    assert!(
-        lost_cluster
-            .adapter
-            .reconciliation()
-            .is_blocked_pending_reconciliation("peer-b", &lost_cluster.content_ref)
-    );
+    assert!(lost_cluster.adapter.reconciliation().is_blocked_pending_reconciliation(PeerObjectTarget {
+        target_peer: "peer-b",
+        content_ref: &lost_cluster.content_ref,
+    }));
     assert!(lost_cluster.provider_b.contains_verified_blob(&lost_cluster.content_ref).expect("B committed"));
 
     let pending_action = lost_outcome.plan.actions[0].clone();
@@ -109,10 +107,12 @@ async fn assert_lost_final_ack_reconciles_before_retry() {
     assert_eq!(lost_cluster.adapter.wire_transfer_attempts(), 1, "blind automatic retry must be blocked");
 
     let content_ref = lost_cluster.content_ref.clone();
-    let resolution = lost_cluster
-        .adapter
-        .reconcile_uncertain_receiver("peer-b", &content_ref)
-        .expect("reconcile durable receiver state");
+    let target = PeerObjectTarget {
+        target_peer: "peer-b",
+        content_ref: &content_ref,
+    };
+    let resolution =
+        lost_cluster.adapter.reconcile_uncertain_receiver(target).expect("reconcile durable receiver state");
     assert!(
         matches!(
             resolution,
@@ -121,7 +121,7 @@ async fn assert_lost_final_ack_reconciles_before_retry() {
         ),
         "expected AlreadyDurablyPresent, got {resolution:?}"
     );
-    assert!(!lost_cluster.adapter.reconciliation().is_blocked_pending_reconciliation("peer-b", &content_ref));
+    assert!(!lost_cluster.adapter.reconciliation().is_blocked_pending_reconciliation(target));
 
     let reconciled_outcome = lost_cluster.run_reconcile(&mut lost_facts, &mut lost_effects);
     assert_eq!(reconciled_outcome.receipt.decision, ReceiptDecision::Complete);

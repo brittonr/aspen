@@ -31,21 +31,30 @@ pub(super) fn rewrite_plan_value(
     ]))
 }
 
-pub(super) fn rewrite_match_value(
-    artifact_ref: &str,
-    kind: &str,
-    payload_ref: &str,
-    bindings: &[RewriteBinding],
-) -> Result<IoValue> {
-    validate_ref(artifact_ref, "rewrite match artifact ref")?;
-    validate_ref(payload_ref, "rewrite match payload ref")?;
-    validate_non_empty(kind, "rewrite match kind")?;
+pub(super) struct RewriteMatchValueInput<'a> {
+    pub(super) artifact_ref: &'a str,
+    pub(super) kind: &'a str,
+    pub(super) payload_ref: &'a str,
+    pub(super) bindings: &'a [RewriteBinding],
+}
+
+pub(super) fn rewrite_match_value(input: &RewriteMatchValueInput<'_>) -> Result<IoValue> {
+    validate_ref(input.artifact_ref, crate::codec::FieldLabel("rewrite match artifact ref"))?;
+    validate_ref(input.payload_ref, crate::codec::FieldLabel("rewrite match payload ref"))?;
+    validate_non_empty(input.kind, crate::codec::FieldLabel("rewrite match kind"))?;
     Ok(record("rewrite-match-v1", vec![
         string(crate::codec::REWRITE_MATCH_SCHEMA),
-        record("artifact", vec![string(artifact_ref), string(kind), string(payload_ref)]),
-        record("paths", vec![sequence(bindings.iter().map(|binding| string(&binding.path)).collect())]),
+        record("artifact", vec![
+            string(input.artifact_ref),
+            string(input.kind),
+            string(input.payload_ref),
+        ]),
+        record("paths", vec![sequence(
+            input.bindings.iter().map(|binding| string(&binding.path)).collect(),
+        )]),
         record("bindings", vec![sequence(
-            bindings
+            input
+                .bindings
                 .iter()
                 .map(|binding| {
                     record("binding", vec![
@@ -80,9 +89,9 @@ pub(super) struct RewriteReceiptValueInput<'a> {
 }
 
 pub(super) fn rewrite_diff_value(input: &RewriteDiffValueInput<'_>) -> Result<IoValue> {
-    validate_ref(input.artifact_ref, "rewrite diff artifact ref")?;
-    validate_ref(input.old_payload_ref, "rewrite diff old payload ref")?;
-    validate_ref(input.new_payload_ref, "rewrite diff new payload ref")?;
+    validate_ref(input.artifact_ref, crate::codec::FieldLabel("rewrite diff artifact ref"))?;
+    validate_ref(input.old_payload_ref, crate::codec::FieldLabel("rewrite diff old payload ref"))?;
+    validate_ref(input.new_payload_ref, crate::codec::FieldLabel("rewrite diff new payload ref"))?;
     Ok(record("rewrite-diff-v1", vec![
         string(crate::codec::REWRITE_DIFF_SCHEMA),
         record("artifact", vec![string(input.artifact_ref), string(input.kind)]),
@@ -114,7 +123,7 @@ pub(super) fn pattern_value(pattern: &RewritePattern) -> Result<IoValue> {
 fn replacement_value(replacement: &RewriteReplacement) -> Result<IoValue> {
     match replacement {
         RewriteReplacement::StringValue { from, to } => {
-            validate_non_empty(from, "rewrite replacement from string")?;
+            validate_non_empty(from, crate::codec::FieldLabel("rewrite replacement from string"))?;
             Ok(record("replacement", vec![
                 string("string-value"),
                 record("from", vec![string(from)]),
@@ -126,11 +135,11 @@ fn replacement_value(replacement: &RewriteReplacement) -> Result<IoValue> {
 }
 
 pub(super) fn rewrite_receipt_value(input: &RewriteReceiptValueInput<'_>) -> Result<IoValue> {
-    validate_non_empty(input.operation, "rewrite receipt operation")?;
+    validate_non_empty(input.operation, crate::codec::FieldLabel("rewrite receipt operation"))?;
     if !matches!(input.decision, "pass" | "deny") {
         return Err(Failure::invalid_harness(format!("unsupported rewrite decision {}", input.decision)));
     }
-    validate_ref(input.subject_ref, "rewrite receipt subject ref")?;
+    validate_ref(input.subject_ref, crate::codec::FieldLabel("rewrite receipt subject ref"))?;
     validate_refs(input.refs, "rewrite receipt ref")?;
     let mut all_checks = vec![("canonical-receipt", "pass")];
     all_checks.extend_from_slice(input.checks);

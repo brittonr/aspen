@@ -46,7 +46,10 @@ fn write_remote_clearance(dir: &Path, fixture: &RetentionFixture) -> ClearanceFi
     }))
     .expect("retention remote clearance");
     show_retention_artifact(clearance_out, "show retention remote clearance");
-    let request_out = write_clearance_request(dir, fixture, &remote_ref, &peer_ref);
+    let request_out = write_clearance_request(dir, fixture, RemotePeerRefs {
+        remote_ref: &remote_ref,
+        peer_ref: &peer_ref,
+    });
     ClearanceFixture {
         request_out,
         remote_ref,
@@ -54,17 +57,22 @@ fn write_remote_clearance(dir: &Path, fixture: &RetentionFixture) -> ClearanceFi
     }
 }
 
-fn write_clearance_request(dir: &Path, fixture: &RetentionFixture, remote_ref: &str, peer_ref: &str) -> PathBuf {
+struct RemotePeerRefs<'a> {
+    remote_ref: &'a str,
+    peer_ref: &'a str,
+}
+
+fn write_clearance_request(dir: &Path, fixture: &RetentionFixture, refs: RemotePeerRefs<'_>) -> PathBuf {
     let request_out = dir.join("remote-clearance-request.preserves");
     run_retention_command(RetentionCommand::ClearanceRequest(cli_retention::command::base::Request {
         root: fixture.root.clone(),
         requester_ref: fixture.owner_ref.clone(),
-        peer_ref: peer_ref.to_string(),
+        peer_ref: refs.peer_ref.to_string(),
         object_ref: fixture.object_ref.clone(),
         object_kind: "encrypted-ref".to_string(),
         retention_class: molten::custody::CLASS_PRIVATE_SECRET_REF.to_string(),
         action: molten::custody::ACTION_DELETE.to_string(),
-        remote_ref: remote_ref.to_string(),
+        remote_ref: refs.remote_ref.to_string(),
         policy_ref: fixture.policy_ref.clone(),
         authority_ref: fixture.authority_ref.clone(),
         evidence_refs: vec![fixture.evidence_ref.clone()],

@@ -103,14 +103,21 @@ pub(super) fn build_refs(root: &std::path::Path) -> CliResult<Refs> {
         remote_gc: String::new(),
         clearance: String::new(),
     };
-    refs.policy = admission(root, &refs, molten::custody::ADMISSION_KIND_POLICY, "retention-plan-policy", &[])?;
-    refs.authority =
-        admission(root, &refs, molten::custody::ADMISSION_KIND_AUTHORITY, "retention-plan-authority", &[])?;
-    refs.support =
-        admission(root, &refs, molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, "retention-plan-support", &[])?;
-    refs.index = admission(root, &refs, molten::custody::ADMISSION_KIND_REFERENCE_INDEX, "retention-plan-index", &[])?;
-    refs.remote_gc = admission(
+    refs.policy = admission(
         root,
+        &refs,
+        AdmissionSpec {
+            kind: molten::custody::ADMISSION_KIND_POLICY,
+            label: "retention-plan-policy",
+        },
+        &[],
+    )?;
+    let admit =
+        |refs: &Refs, kind, label, remote: &[String]| admission(root, refs, AdmissionSpec { kind, label }, remote);
+    refs.authority = admit(&refs, molten::custody::ADMISSION_KIND_AUTHORITY, "retention-plan-authority", &[])?;
+    refs.support = admit(&refs, molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, "retention-plan-support", &[])?;
+    refs.index = admit(&refs, molten::custody::ADMISSION_KIND_REFERENCE_INDEX, "retention-plan-index", &[])?;
+    refs.remote_gc = admit(
         &refs,
         molten::custody::ADMISSION_KIND_REMOTE_GC,
         "retention-plan-remote-gc",
@@ -120,22 +127,26 @@ pub(super) fn build_refs(root: &std::path::Path) -> CliResult<Refs> {
     Ok(refs)
 }
 
+pub(super) struct AdmissionSpec<'a> {
+    pub(super) kind: &'a str,
+    pub(super) label: &'a str,
+}
+
 pub(super) fn admission(
     root: &std::path::Path,
     refs: &Refs,
-    kind: &str,
-    label: &str,
+    spec: AdmissionSpec<'_>,
     remote_refs: &[String],
 ) -> CliResult<String> {
     Ok(molten::custody::store_evidence_admission(root, &molten::custody::EvidenceAdmissionInput {
-        kind,
+        kind: spec.kind,
         decision: "pass",
         requester_ref: &refs.requester,
         object_ref: &refs.object,
         object_kind: "chunk",
         retention_class: molten::custody::CLASS_DURABLE_VALUE,
         action: molten::custody::ACTION_DELETE,
-        bound_refs: &[test_ref(label)?],
+        bound_refs: &[test_ref(spec.label)?],
         retained_refs: &[],
         remote_refs,
         is_reference_index_complete: true,

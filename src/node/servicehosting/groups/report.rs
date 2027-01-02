@@ -3,7 +3,14 @@ pub(super) fn status<A: super::super::AuthorityPort, R: super::super::RuntimePor
     logical_tick: u64,
 ) -> crate::failures::Result<preserves::IOValue> {
     let input_ref = host.state_ref()?;
-    host.admit("status", "node-service-host", &input_ref, logical_tick)?;
+    host.admit(
+        super::super::OperationSpec {
+            operation: "status",
+            subject: "node-service-host",
+            input_ref: &input_ref,
+        },
+        logical_tick,
+    )?;
     let members = host
         .state
         .members

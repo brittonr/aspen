@@ -22,7 +22,7 @@ pub(super) fn phase(intent: &crate::dedupe::PublicationIntent) -> crate::failure
     super::super::records::guards::require_schema(
         &fields[0],
         "molten.node.ingress-publication.v1",
-        "node ingress publication state",
+        crate::codec::FieldLabel("node ingress publication state"),
     )?;
     match super::super::records::fields::record_string(&fields[1], "phase")?.as_str() {
         "reserved" => Ok(PublicationPhase::Reserved),

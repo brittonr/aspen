@@ -87,7 +87,10 @@ pub(super) fn admit_legacy_nix_trust(
     })
     .map_err(|issue| super::invalid(format!("source binding admission denied: {issue:?}")))?;
     let measured = runtime_closure(&output, &trust.output, profile, &output_closure)?;
-    let closure_key = super::closure_cache::key(&output, &trust, profile, &binding_ref, &executing_ref)?;
+    let closure_key = super::closure_cache::key(&output, &trust, profile, super::closure_cache::KeyRefs {
+        binding_ref: &binding_ref,
+        executing_ref: &executing_ref,
+    })?;
     if !super::closure_cache::is_valid(root, &closure_key) {
         super::closure::measure(&store, &measured)?;
         super::closure_cache::record(root, &closure_key);
@@ -96,7 +99,7 @@ pub(super) fn admit_legacy_nix_trust(
         .map_err(|error| super::invalid(format!("produced gate receipt is not UTF-8: {error}")))?;
     let gate_value = crate::codec::parse_text(gate_text)?;
     let gate_ref = crate::quality::verify_produced_lint_receipt(&gate_value)?;
-    accepted(&binding, binding_ref, gate_ref, gate_value, &executing_ref)
+    accepted(&binding, AcceptedRefs { binding_ref, gate_ref }, gate_value, &executing_ref)
 }
 
 /// Parses `binding.json`, selects the closure its producer profile declares, and checks the
@@ -181,29 +184,33 @@ fn measure_artifacts(
     Ok((artifacts, gate))
 }
 
+pub(super) struct AcceptedRefs {
+    pub(super) binding_ref: String,
+    pub(super) gate_ref: String,
+}
+
 /// The validation record names the producer profile and the attestation's `provenance_ref`, so
 /// evidence can tell which provenance a runtime admission rests on without dereferencing the
 /// binding.
 // r[impl molten.startup_binding.validation_record]
 pub(super) fn accepted(
     binding: &molten_core::startup_binding::Binding,
-    binding_ref: String,
-    gate_ref: String,
+    refs: AcceptedRefs,
     gate_value: preserves::IOValue,
     executing_ref: &str,
 ) -> crate::failures::Result<super::Accepted> {
     let validation_value = crate::codec::record("node-source-binding-validation-v2", vec![
         crate::codec::string(&binding.schema),
         crate::codec::string(&binding.producer_profile),
-        crate::codec::string(&binding_ref),
+        crate::codec::string(&refs.binding_ref),
         crate::codec::string(executing_ref),
-        crate::codec::string(&gate_ref),
+        crate::codec::string(&refs.gate_ref),
         crate::codec::string(&binding.provenance_ref),
     ]);
     let validation_ref = crate::codec::canonical_hash(&validation_value)?;
     Ok(super::Accepted {
-        binding_ref,
-        gate_ref,
+        binding_ref: refs.binding_ref,
+        gate_ref: refs.gate_ref,
         gate_value,
         validation_ref,
         validation_value,

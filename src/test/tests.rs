@@ -57,8 +57,12 @@ async fn async_workspace_survives_yield_and_exports_selected_artifact() {
     let source_path = WorkspacePath::parse("receipts/run.preserves").expect("source path");
     state.write(&source_path, b"receipt").expect("source write");
     tokio::task::yield_now().await;
-    let plan = ArtifactExportPlan::new("run_receipt", "receipts/run.preserves", "selected/run.preserves")
-        .expect("export plan");
+    let plan = ArtifactExportPlan::new(ArtifactExportSpec {
+        artifact_label: "run_receipt",
+        source: "receipts/run.preserves",
+        destination: "selected/run.preserves",
+    })
+    .expect("export plan");
     let receipt = source_workspace.export_selected(&state, &output, &plan).expect("selected export");
     assert_eq!(receipt.artifact_label, "run_receipt");
     assert!(receipt.content_ref.starts_with("blake3:"));
@@ -106,12 +110,24 @@ fn wrong_workspace_and_invalid_export_are_denied() {
     let first_output = first.output().expect("first output");
     let bridge_error = first.process_bridge().plan(&second_state).expect_err("cross-workspace bridge denied");
     assert_eq!(bridge_error.kind(), std::io::ErrorKind::PermissionDenied);
-    let plan = ArtifactExportPlan::new("missing", "missing.bin", "selected/missing.bin").expect("export plan");
+    let plan = ArtifactExportPlan::new(ArtifactExportSpec {
+        artifact_label: "missing",
+        source: "missing.bin",
+        destination: "selected/missing.bin",
+    })
+    .expect("export plan");
     let export_error = first
         .export_selected(&second_state, &first_output, &plan)
         .expect_err("cross-workspace export denied");
     assert_eq!(export_error.kind(), std::io::ErrorKind::PermissionDenied);
-    assert!(ArtifactExportPlan::new("escape", "../outside", "selected/outside").is_err());
+    assert!(
+        ArtifactExportPlan::new(ArtifactExportSpec {
+            artifact_label: "escape",
+            source: "../outside",
+            destination: "selected/outside",
+        })
+        .is_err()
+    );
 }
 
 #[cfg(unix)]

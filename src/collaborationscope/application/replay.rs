@@ -6,6 +6,12 @@ pub struct NonceLedger {
     store: std::sync::Mutex<Database>,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct LogEntry<'a> {
+    pub(crate) key_ref: &'a str,
+    pub(crate) digest: &'a str,
+}
+
 impl NonceLedger {
     pub fn new(store: Database) -> Self {
         Self {
@@ -13,11 +19,11 @@ impl NonceLedger {
         }
     }
 
-    pub(crate) fn reserve(&self, key_ref: &str, digest: &str) -> Result<(), basalt::ucan::HolderInvocationReplayError> {
+    pub(crate) fn reserve(&self, entry: LogEntry<'_>) -> Result<(), basalt::ucan::HolderInvocationReplayError> {
         self.store
             .lock()
             .map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?
-            .reserve_replay(key_ref, digest)
+            .reserve_replay(entry)
     }
 }
 
@@ -39,6 +45,9 @@ impl basalt::ucan::HolderInvocationReplayAdmission for NonceLedger {
         let key_ref =
             crate::codec::canonical_hash(&key).map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
         let digest = format!("blake3:{}", blake3::Hash::from(*candidate.request_digest().as_bytes()));
-        self.reserve(&key_ref, &digest)
+        self.reserve(LogEntry {
+            key_ref: &key_ref,
+            digest: &digest,
+        })
     }
 }

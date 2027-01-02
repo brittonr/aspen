@@ -34,11 +34,25 @@ pub(in crate::node_service_hosting) fn readmit_migrated<
             "logical work is not eligible for an adjacent admitted generation migration",
         ));
     }
-    let receipt = host.runtime.migration(member, &input.migration_ref)?;
+    let receipt = host.runtime.migration(super::super::MigrationQuery {
+        member,
+        migration_ref: &input.migration_ref,
+    })?;
     validate_receipt(&receipt, current)?;
     let input_ref = input_ref(input)?;
-    let admission_ref = host.admit("readmit-migrated", member, &input_ref, logical_tick)?;
-    let claim = super::claim_for(&host.state, member, &input.work_ref, &admission_ref)?;
+    let admission_ref = host.admit(
+        super::super::OperationSpec {
+            operation: "readmit-migrated",
+            subject: member,
+            input_ref: &input_ref,
+        },
+        logical_tick,
+    )?;
+    let claim = super::claim_for(&host.state, super::ClaimSpec {
+        member,
+        work_ref: &input.work_ref,
+        receipt: &admission_ref,
+    })?;
     let mut next = host.state.clone();
     let work = next
         .work

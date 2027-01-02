@@ -79,7 +79,13 @@ fn non_projectable_protocol_denies_install() {
 fn wrong_label_and_missing_authority_deny_before_message() {
     let manifest_value = request_response_manifest_value().expect("manifest");
     let install = install_protocol_manifest_value(&manifest_value).expect("install");
-    let client = start_protocol_session(&install, "client", "session:deny", auth(), resources()).expect("client");
+    let client = start_protocol_session(&install, StartDialogInput {
+        role: "client",
+        session_id: "session:deny",
+        authority_refs: auth(),
+        resource_refs: resources(),
+    })
+    .expect("client");
     let wrong = send_protocol_message(SendStepInput {
         state: client.value.clone(),
         to_role: "server".to_string(),

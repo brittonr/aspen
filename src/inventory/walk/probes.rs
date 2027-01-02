@@ -129,7 +129,11 @@ fn release_labels(value: &IoValue) -> Labels {
         return Ok(Some(gate_bound_labels(refs)));
     }
     if let Ok(receipt) = crate::pilot::parse_nix_dogfood_verify_receipt(value) {
-        return Ok(Some(decided_labels(&receipt.decision, &receipt.replay_verify_ref, &receipt.replay_index_ref)));
+        return Ok(Some(decided_labels(DecidedLabels {
+            decision: &receipt.decision,
+            verify: &receipt.replay_verify_ref,
+            index: &receipt.replay_index_ref,
+        })));
     }
     if let Ok(bundle) = crate::pilot::parse_release_evidence_bundle(value) {
         let refs = [
@@ -142,7 +146,11 @@ fn release_labels(value: &IoValue) -> Labels {
     let Ok(receipt) = crate::pilot::parse_release_evidence_bundle_verify_receipt(value) else {
         return Ok(None);
     };
-    Ok(Some(decided_labels(&receipt.decision, &receipt.replay_verify_ref, &receipt.replay_index_ref)))
+    Ok(Some(decided_labels(DecidedLabels {
+        decision: &receipt.decision,
+        verify: &receipt.replay_verify_ref,
+        index: &receipt.replay_index_ref,
+    })))
 }
 
 fn gate_bound_labels([verify, index, gate]: [&String; 3]) -> Vec<String> {
@@ -154,11 +162,17 @@ fn gate_bound_labels([verify, index, gate]: [&String; 3]) -> Vec<String> {
     ]
 }
 
-fn decided_labels(decision: &str, verify: &str, index: &str) -> Vec<String> {
+struct DecidedLabels<'a> {
+    decision: &'a str,
+    verify: &'a str,
+    index: &'a str,
+}
+
+fn decided_labels(labels: DecidedLabels<'_>) -> Vec<String> {
     vec![
         RELEASE_BINDING.to_string(),
-        format!("release-dogfood-decision:{decision}"),
-        format!("release-dogfood-replay-verify:{verify}"),
-        format!("release-dogfood-replay-index:{index}"),
+        format!("release-dogfood-decision:{}", labels.decision),
+        format!("release-dogfood-replay-verify:{}", labels.verify),
+        format!("release-dogfood-replay-index:{}", labels.index),
     ]
 }

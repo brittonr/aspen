@@ -31,23 +31,8 @@ pub fn put_value(root: &std::path::Path, input: &molten_cells::PutInput) -> crat
     molten_cells::put_value_with_chunk_store(root, input, &BlocksCellChunkStore)
 }
 
-pub fn get_value(
-    root: &std::path::Path,
-    namespace: &str,
-    key: &str,
-    expected_schema_ref: Option<&str>,
-    admission: &molten_cells::Admission,
-) -> crate::failures::Result<molten_cells::Get> {
-    molten_cells::get_value_with_chunk_store(
-        molten_cells::GetValueInput {
-            root,
-            namespace,
-            key,
-            expected_schema_ref,
-            admission,
-        },
-        &BlocksCellChunkStore,
-    )
+pub fn get_value(input: molten_cells::GetValueInput<'_>) -> crate::failures::Result<molten_cells::Get> {
+    molten_cells::get_value_with_chunk_store(input, &BlocksCellChunkStore)
 }
 
 pub fn get_value_with_schema_compatibility(
@@ -62,23 +47,8 @@ pub fn get_value_with_migration(
     molten_cells::get_value_with_migration_and_chunk_store(input, &BlocksCellChunkStore)
 }
 
-pub fn migrate_value(
-    root: &std::path::Path,
-    namespace: &str,
-    key: &str,
-    migration_recipe_value: &preserves::IOValue,
-    admission: &molten_cells::Admission,
-) -> crate::failures::Result<molten_cells::Migrate> {
-    molten_cells::migrate_value_with_chunk_store(
-        molten_cells::MigrateValueInput {
-            root,
-            namespace,
-            key,
-            migration_recipe_value,
-            admission,
-        },
-        &BlocksCellChunkStore,
-    )
+pub fn migrate_value(input: molten_cells::MigrateValueInput<'_>) -> crate::failures::Result<molten_cells::Migrate> {
+    molten_cells::migrate_value_with_chunk_store(input, &BlocksCellChunkStore)
 }
 
 pub fn verify_ref(
@@ -121,26 +91,26 @@ mod tests {
         let manifest =
             crate::blocks::read_manifest(&chunks_dir, manifest_ref).expect("read typed storage chunk manifest");
         assert_eq!(manifest.object_kind, "typed-storage-value");
-        let get = super::get_value(
-            root.path(),
-            "large",
-            "payload",
-            Some(&put.schema_ref),
-            &super::Admission::local_fixture("large-root"),
-        )
+        let get = super::get_value(super::GetValueInput {
+            root: root.path(),
+            namespace: "large",
+            key: "payload",
+            expected_schema_ref: Some(&put.schema_ref),
+            admission: &super::Admission::local_fixture("large-root"),
+        })
         .expect("get large");
         assert_eq!(get.value.as_string().expect("string").as_ref(), large);
 
         let chunk_hex = crate::codec::content_ref_hex(&manifest.chunks[0].chunk_ref).expect("chunk hex");
         std::fs::write(chunks_dir.join("chunks").join(format!("blake3_{chunk_hex}.bin")), b"tampered")
             .expect("tamper typed storage chunk");
-        let error = super::get_value(
-            root.path(),
-            "large",
-            "payload",
-            Some(&put.schema_ref),
-            &super::Admission::local_fixture("large-root"),
-        )
+        let error = super::get_value(super::GetValueInput {
+            root: root.path(),
+            namespace: "large",
+            key: "payload",
+            expected_schema_ref: Some(&put.schema_ref),
+            admission: &super::Admission::local_fixture("large-root"),
+        })
         .expect_err("tampered chunk denies before typed storage load");
         let message = error.to_string();
         let is_integrity_boundary_mentioned = message.contains("chunk") || message.contains("hash");

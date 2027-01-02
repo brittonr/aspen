@@ -4,13 +4,13 @@ pub fn parse_transcript_stanza(value: &IoValue) -> Result<TranscriptStanza> {
     let fields = value
         .collect_simple_record("transcript-stanza-v1", Some(TRANSCRIPT_STANZA_FIELD_COUNT))
         .ok_or_else(|| Failure::invalid_harness("expected <transcript-stanza-v1 ...>"))?;
-    require_schema(&fields[0], TRANSCRIPT_STANZA_SCHEMA, "transcript stanza")?;
+    require_schema(&fields[0], TRANSCRIPT_STANZA_SCHEMA, crate::codec::FieldLabel("transcript stanza"))?;
     let input = value_to_iovalue(&fields[4]);
     let input_fields = simple_record(&input, "input", 1)?;
     let inline = value_to_iovalue(&input_fields[0]);
     let inline_fields = simple_record(&inline, "inline", 2)?;
     let checks = parse_checks(&fields[6])?;
-    require_check(&checks, "bounded-stanza", "transcript stanza")?;
+    require_check(&checks, "bounded-stanza", crate::codec::FieldLabel("transcript stanza"))?;
     Ok(TranscriptStanza {
         stanza_ref: canonical_hash(value)?,
         index: record_u64(&fields[1], "index")?,
@@ -183,7 +183,7 @@ pub fn parse_transcript_run_receipt(value: &IoValue) -> Result<TranscriptRunRece
             "transcript run receipt field count {field_count} is unsupported"
         )));
     }
-    require_schema(&fields[0], TRANSCRIPT_RUN_RECEIPT_SCHEMA, "transcript run receipt")?;
+    require_schema(&fields[0], TRANSCRIPT_RUN_RECEIPT_SCHEMA, crate::codec::FieldLabel("transcript run receipt"))?;
     let outcomes = record_ref_sequence(&fields[5], "outcomes")?;
     let checks = parse_checks(&fields[field_count.saturating_sub(1)])?;
     if checks.is_empty() {

@@ -148,11 +148,10 @@ pub(in super::super) fn open_compacting_port(root: &std::path::Path) -> RedbRepl
     )
     .expect("Redb adapter");
     let authority = adapter.state().descriptor.retention_authority_ref.clone().expect("namespace retention authority");
-    RedbReplicaPort::new(
-        adapter,
-        super::super::tests::test_ref("compaction-log"),
-        super::super::tests::test_ref("compaction-snapshots"),
-    )
+    RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref("compaction-log"),
+        snapshot_store_ref: super::super::tests::test_ref("compaction-snapshots"),
+    })
     .expect("port")
     .with_retention_authority(authority)
     .expect("explicit retention authority")

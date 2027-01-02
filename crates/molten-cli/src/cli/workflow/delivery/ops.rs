@@ -2,6 +2,13 @@ type Command = super::DeliveryCommand;
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
 
+struct ScopeInput {
+    scope_profile: String,
+    scope_name: String,
+    retention_refs: Vec<String>,
+    out: Option<FilePath>,
+}
+
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
         Command::Scope {
@@ -9,7 +16,12 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             scope_name,
             retention_refs,
             out,
-        } => scope(scope_profile, scope_name, retention_refs, out),
+        } => scope(ScopeInput {
+            scope_profile,
+            scope_name,
+            retention_refs,
+            out,
+        }),
         command @ Command::OperationId { .. } => operation_id(command),
         command @ Command::Check { .. } => check(command),
         Command::ReceiptShow { receipt_ref, root } => receipt_show(receipt_ref, root),
@@ -17,7 +29,13 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn scope(scope_profile: String, scope_name: String, retention_refs: Vec<String>, out: Option<FilePath>) -> Outcome<()> {
+fn scope(input: ScopeInput) -> Outcome<()> {
+    let ScopeInput {
+        scope_profile,
+        scope_name,
+        retention_refs,
+        out,
+    } = input;
     let value = molten::dedupe::scope_profile_value(
         molten::dedupe::ScopeRefInput {
             profile: &scope_profile,

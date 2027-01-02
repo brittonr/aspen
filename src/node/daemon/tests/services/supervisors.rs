@@ -4,14 +4,17 @@
 fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
     type ServeIn<'a> = super::super::super::vocabulary::requests::ControlServeInput<'a>;
     let interval_ms = super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS;
-    let root = super::super::stages::mailbox::initialized_control_root(
-        "node-control-supervisor-policy",
-        "node:supervisor-policy",
-    );
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-control-supervisor-policy",
+        node_id: "node:supervisor-policy",
+    });
     write_active_service_lock(&root, "stale");
     let policy_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-supervisor-policy", "recover")
-            .expect("policy ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-supervisor-policy",
+            crate::codec::FieldLabel("recover"),
+        )
+        .expect("policy ref"),
     ];
     let recover_policy = recovering_policy(&policy_refs);
     let serve = |max_ticks: u64, policy: &preserves::IOValue| {
@@ -34,7 +37,11 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
     let restart_once = serve(1, &recover_policy).expect("allowed restart");
     assert_eq!(restart_once.decision, "pass");
     // r[verify molten.node.control_service_denied_run_pacing]
-    let mut restart_input = super::super::support::clock::serve_input(&root, 1, interval_ms);
+    let mut restart_input =
+        super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 1,
+            tick_interval_ms: interval_ms,
+        });
     restart_input.supervisor_policy_value = Some(&recover_policy);
     let restart_clock = super::super::support::clock::ManualWait::new();
     let restart_denied =
@@ -71,12 +78,16 @@ fn canonical_lock_identity_is_portable_across_host_state_paths() {
     let left = crate::node_state::DirectoryRoot::open(&left_path).expect("left root");
     let right = crate::node_state::DirectoryRoot::open(&right_path).expect("right root");
     let startup_ref =
-        super::super::super::store::storage::local_ref("node-startup", "portable-lock").expect("startup ref");
-    let run_ref = super::super::super::store::storage::local_ref("node-run", "portable-lock").expect("run ref");
-    let left_value =
-        super::super::super::store::leases::active_lock_value(&left, &startup_ref, &run_ref).expect("left lock");
-    let right_value =
-        super::super::super::store::leases::active_lock_value(&right, &startup_ref, &run_ref).expect("right lock");
+        super::super::super::store::storage::local_ref("node-startup", crate::codec::FieldLabel("portable-lock"))
+            .expect("startup ref");
+    let run_ref = super::super::super::store::storage::local_ref("node-run", crate::codec::FieldLabel("portable-lock"))
+        .expect("run ref");
+    let refs = super::super::super::store::leases::ActiveLockRefs {
+        startup_receipt_ref: &startup_ref,
+        run_ref: &run_ref,
+    };
+    let left_value = super::super::super::store::leases::active_lock_value(&left, refs).expect("left lock");
+    let right_value = super::super::super::store::leases::active_lock_value(&right, refs).expect("right lock");
 
     assert_eq!(left_value, right_value);
     let text = crate::codec::to_text(&left_value).expect("lock text");
@@ -96,8 +107,11 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
         .expect("identity"),
     )
     .expect("parse identity");
-    let service_run_ref = super::super::super::store::storage::local_ref("node-control-service-run", service_suffix)
-        .expect("service run ref");
+    let service_run_ref = super::super::super::store::storage::local_ref(
+        "node-control-service-run",
+        crate::codec::FieldLabel(service_suffix),
+    )
+    .expect("service run ref");
     let lock_value = super::super::super::stamping::services::service_lock_value(
         &super::super::super::stamping::services::ServiceLockValueInput {
             startup_receipt_ref: &startup.receipt_ref,
@@ -146,10 +160,17 @@ fn service_run_receipts(root: &std::path::Path) -> usize {
 #[test]
 fn a_cut_service_run_receipt_leaves_no_receipt_and_supervised_runs_continue() {
     // r[verify molten.node.restart_record_publication]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-cut-service-run-receipt", "node:cut-receipt");
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-supervisor-policy", "cut").expect("ref")];
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-cut-service-run-receipt",
+        node_id: "node:cut-receipt",
+    });
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref(
+            "node-control-supervisor-policy",
+            crate::codec::FieldLabel("cut"),
+        )
+        .expect("ref"),
+    ];
     let policy = recovering_policy(&policy_refs);
     molten_node_host::node_state::publication_seam::set_interrupt(|name| {
         name.ends_with(".service-run-receipt.preserves")
@@ -168,13 +189,20 @@ fn a_cut_service_run_receipt_leaves_no_receipt_and_supervised_runs_continue() {
 #[test]
 fn a_torn_service_run_receipt_is_named_when_it_denies_a_supervised_run() {
     // r[verify molten.node.restart_record_publication]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-torn-service-run-receipt", "node:torn-receipt");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-torn-service-run-receipt",
+        node_id: "node:torn-receipt",
+    });
     let leaf = "legacy.service-run-receipt.preserves";
     std::fs::write(root.join(super::super::super::vocabulary::settings::CONTROL_SERVICE_DIR).join(leaf), b"")
         .expect("tear a receipt");
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-supervisor-policy", "torn").expect("ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref(
+            "node-control-supervisor-policy",
+            crate::codec::FieldLabel("torn"),
+        )
+        .expect("ref"),
+    ];
     let error = serve_supervised(&root, &recovering_policy(&policy_refs)).expect_err("a torn receipt still denies");
     let torn = format!("torn node-state record control/service/{leaf}: empty (0 bytes)");
     assert!(error.to_string().contains(&torn), "{error}");
@@ -223,11 +251,10 @@ fn control_service_heartbeats_continue_and_shutdown_stops() {
     )
     .expect("run node");
     let idle = super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(
-            &root,
-            2,
-            super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
-        ),
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 2,
+            tick_interval_ms: super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        }),
         &super::super::support::clock::ManualWait::new(),
     )
     .expect("idle serve");

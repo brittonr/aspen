@@ -11,16 +11,20 @@ pub(in super::super) struct IngressReceiptValueInput<'a> {
     pub(in super::super) diagnostics: &'a [String],
 }
 
+pub(in super::super) struct TransportBinding<'a> {
+    pub(in super::super) transport: &'a str,
+    pub(in super::super) transport_check: &'a str,
+}
+
 pub(in super::super) fn ingress_envelope_value(
     input: &super::super::vocabulary::requests::ControlIngressEnvelopeInput<'_>,
     request: &crate::kernel::ControlRequest,
     operation_ref: &str,
-    transport: &str,
-    transport_check: &str,
+    binding: TransportBinding<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("node-control-ingress-envelope-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_INGRESS_ENVELOPE_SCHEMA),
-        crate::codec::record("transport", vec![crate::codec::string(transport)]),
+        crate::codec::record("transport", vec![crate::codec::string(binding.transport)]),
         crate::codec::record("topic", vec![crate::codec::string(input.topic)]),
         crate::codec::record("from-peer", vec![crate::codec::string(input.from_peer)]),
         crate::codec::record("to-node", vec![crate::codec::string(input.to_node)]),
@@ -52,7 +56,10 @@ pub(in super::super) fn ingress_envelope_value(
                 crate::codec::string("operation-id-bound"),
                 crate::codec::string("pass"),
             ]),
-            crate::codec::record("check", vec![crate::codec::string(transport_check), crate::codec::string("pass")]),
+            crate::codec::record("check", vec![
+                crate::codec::string(binding.transport_check),
+                crate::codec::string("pass"),
+            ]),
             crate::codec::record("check", vec![
                 crate::codec::string("transport-is-not-authority"),
                 crate::codec::string("pass"),
@@ -123,40 +130,40 @@ fn ingress_check_sequence(input: &IngressReceiptValueInput<'_>) -> preserves::IO
                 input.phase == "publish" || input.idempotency_receipt_ref.is_some() || input.decision == "deny",
             ),
         ),
-        super::super::stamping::stamps::receipt_check_value("durable-inbox-boundary", "pass"),
+        super::super::stamping::stamps::receipt_check_value(
+            "durable-inbox-boundary",
+            super::super::stamping::stamps::CheckOutcome::Pass,
+        ),
     ])
 }
 
 pub fn control_ingress_envelope(
     input: &super::super::vocabulary::requests::ControlIngressEnvelopeInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressEnvelope> {
-    control_ingress_envelope_for_transport(
-        input,
-        super::super::vocabulary::settings::LOCAL_CONTROL_INGRESS_TRANSPORT,
-        "iroh-local-ingress",
-    )
+    control_ingress_envelope_for_transport(input, TransportBinding {
+        transport: super::super::vocabulary::settings::LOCAL_CONTROL_INGRESS_TRANSPORT,
+        transport_check: "iroh-local-ingress",
+    })
 }
 
 pub fn control_live_ingress_envelope(
     input: &super::super::vocabulary::requests::ControlIngressEnvelopeInput<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressEnvelope> {
-    control_ingress_envelope_for_transport(
-        input,
-        super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
-        "live-iroh-gossip",
-    )
+    control_ingress_envelope_for_transport(input, TransportBinding {
+        transport: super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
+        transport_check: "live-iroh-gossip",
+    })
 }
 
 fn control_ingress_envelope_for_transport(
     input: &super::super::vocabulary::requests::ControlIngressEnvelopeInput<'_>,
-    transport: &str,
-    transport_check: &str,
+    binding: TransportBinding<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlIngressEnvelope> {
     let request = crate::kernel::parse_control_request(input.request_value)?;
     super::super::store::storage::validate_node_id(input.from_peer)?;
     super::super::store::storage::validate_node_id(input.to_node)?;
     super::super::store::storage::validate_node_id(input.topic)?;
-    super::super::store::storage::validate_node_id(transport)?;
+    super::super::store::storage::validate_node_id(binding.transport)?;
     super::super::records::guards::validate_ingress_refs(
         input.peer_bootstrap_refs,
         "node control ingress peer bootstrap ref",
@@ -178,12 +185,7 @@ fn control_ingress_envelope_for_transport(
         payload_ref: request.request_ref.clone(),
         policy_refs: input.policy_refs.to_vec(),
     })?;
-    let value = super::super::stamping::ingresses::ingress_envelope_value(
-        input,
-        &request,
-        &operation.operation_ref,
-        transport,
-        transport_check,
-    )?;
+    let value =
+        super::super::stamping::ingresses::ingress_envelope_value(input, &request, &operation.operation_ref, binding)?;
     super::super::checks::delivery::parse_control_ingress_envelope(&value)
 }

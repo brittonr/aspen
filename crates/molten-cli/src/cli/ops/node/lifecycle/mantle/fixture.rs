@@ -131,22 +131,23 @@ fn pad_to(bytes: &mut Vec<u8>, alignment: usize) {
     }
 }
 
-fn write_npkg_v3_proof_table_header(
-    bytes: &mut [u8],
-    proof_table_offset_bytes: u64,
-    proof_table_len: u64,
+struct ProofTableHeader<'a> {
+    offset_bytes: u64,
+    len_bytes: u64,
     entry_count: u32,
-    proof_table_blake3: &blake3::Hash,
-) -> blake3::Hash {
+    blake3_digest: &'a blake3::Hash,
+}
+
+fn write_npkg_v3_proof_table_header(bytes: &mut [u8], header: &ProofTableHeader<'_>) -> blake3::Hash {
     let nptb_entry_size_bytes =
         u32::try_from(molten::daemon_core::NPTB_ENTRY_SIZE).expect("NPTB_ENTRY_SIZE fits in u32");
-    bytes[512..520].copy_from_slice(&proof_table_offset_bytes.to_le_bytes());
-    bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
-    bytes[528..532].copy_from_slice(&entry_count.to_le_bytes());
+    bytes[512..520].copy_from_slice(&header.offset_bytes.to_le_bytes());
+    bytes[520..528].copy_from_slice(&header.len_bytes.to_le_bytes());
+    bytes[528..532].copy_from_slice(&header.entry_count.to_le_bytes());
     bytes[532..536].copy_from_slice(&nptb_entry_size_bytes.to_le_bytes());
     bytes[536..540].copy_from_slice(&molten::daemon_core::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
     bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
-    bytes[544..576].copy_from_slice(proof_table_blake3.as_bytes());
+    bytes[544..576].copy_from_slice(header.blake3_digest.as_bytes());
     let mut ext_hasher = blake3::Hasher::new();
     ext_hasher.update(molten::daemon_core::NPKG_V3_EXT_HDR_DOMAIN);
     ext_hasher.update(&bytes[512..576]);
@@ -180,13 +181,12 @@ fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
     let proof_table_blake3 = blake3::hash(&proof_table);
     bytes.extend_from_slice(&proof_table);
 
-    let ext_hdr_blake3 = write_npkg_v3_proof_table_header(
-        &mut bytes,
-        proof_table_offset_bytes,
-        proof_table_len,
+    let ext_hdr_blake3 = write_npkg_v3_proof_table_header(&mut bytes, &ProofTableHeader {
+        offset_bytes: proof_table_offset_bytes,
+        len_bytes: proof_table_len,
         entry_count,
-        &proof_table_blake3,
-    );
+        blake3_digest: &proof_table_blake3,
+    });
 
     let flags = molten::daemon_core::NPKG_FLAG_HAS_EXEC_TEXT
         | molten::daemon_core::NPKG_FLAG_ELF_EXEC

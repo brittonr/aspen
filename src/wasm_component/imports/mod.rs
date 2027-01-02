@@ -19,6 +19,7 @@ mod receipt_facade {
 }
 
 mod surface_facade {
+    pub use super::observation::ArtifactSurfaceTarget;
     pub use super::surface::DeclaredManifest;
     pub use super::surface::DeclaredObservation;
     pub use super::surface::DeclaredVerdict;

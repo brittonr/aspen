@@ -2,13 +2,22 @@ pub(super) const ECHO: &str = "i32.const 2048 i32.const 0 i32.store8
     i32.const 2052 local.get 0 i32.store
     i32.const 2056 local.get 1 i32.store i32.const 2048";
 
-pub(super) fn encode(
-    memory_pages: u32,
-    core_items: &str,
-    invoke_body: &str,
-    other_components: &str,
-    lift_options: &str,
-) -> Vec<u8> {
+pub(super) struct ModuleTemplate<'a> {
+    pub(super) memory_pages: u32,
+    pub(super) core_items: &'a str,
+    pub(super) invoke_body: &'a str,
+    pub(super) other_components: &'a str,
+    pub(super) lift_options: &'a str,
+}
+
+pub(super) fn encode(template: ModuleTemplate<'_>) -> Vec<u8> {
+    let ModuleTemplate {
+        memory_pages,
+        core_items,
+        invoke_body,
+        other_components,
+        lift_options,
+    } = template;
     wat::parse_str(format!(
         r#"(component
   (core module $guest
@@ -28,108 +37,133 @@ pub(super) fn encode(
 }
 
 pub(super) fn start_trap() -> Vec<u8> {
-    encode(1, "(func $start unreachable) (start $start)", ECHO, "", "")
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "(func $start unreachable) (start $start)",
+        invoke_body: ECHO,
+        other_components: "",
+        lift_options: "",
+    })
 }
 
 pub(super) fn invoke_trap() -> Vec<u8> {
-    encode(1, "", "unreachable", "", "")
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "",
+        invoke_body: "unreachable",
+        other_components: "",
+        lift_options: "",
+    })
 }
 
 pub(super) fn guest_denial() -> Vec<u8> {
-    encode(1, "", "i32.const 2048 i32.const 1 i32.store8 i32.const 2048", "", "")
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "",
+        invoke_body: "i32.const 2048 i32.const 1 i32.store8 i32.const 2048",
+        other_components: "",
+        lift_options: "",
+    })
 }
 
 pub(super) fn failed_growth() -> Vec<u8> {
-    encode(1, "", &format!("i32.const 1 memory.grow drop {ECHO}"), "", "")
+    let body = format!("i32.const 1 memory.grow drop {ECHO}");
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "",
+        invoke_body: &body,
+        other_components: "",
+        lift_options: "",
+    })
 }
 
 pub(super) fn cleanup() -> Vec<u8> {
-    encode(
-        1,
-        "(func (export \"post\") (param i32) i32.const 0 i32.const 7 i32.store)",
-        ECHO,
-        "",
-        "(post-return (core func $i \"post\"))",
-    )
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "(func (export \"post\") (param i32) i32.const 0 i32.const 7 i32.store)",
+        invoke_body: ECHO,
+        other_components: "",
+        lift_options: "(post-return (core func $i \"post\"))",
+    })
 }
 
 pub(super) fn cleanup_trap() -> Vec<u8> {
-    encode(
-        1,
-        "(func (export \"post\") (param i32) unreachable)",
-        ECHO,
-        "",
-        "(post-return (core func $i \"post\"))",
-    )
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "(func (export \"post\") (param i32) unreachable)",
+        invoke_body: ECHO,
+        other_components: "",
+        lift_options: "(post-return (core func $i \"post\"))",
+    })
 }
 
 pub(super) fn cleanup_exhaustion() -> Vec<u8> {
-    encode(
-        1,
-        "(func (export \"post\") (param i32) (loop $forever (br $forever)))",
-        ECHO,
-        "",
-        "(post-return (core func $i \"post\"))",
-    )
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "(func (export \"post\") (param i32) (loop $forever (br $forever)))",
+        invoke_body: ECHO,
+        other_components: "",
+        lift_options: "(post-return (core func $i \"post\"))",
+    })
 }
 
 pub(super) fn undeclared_import() -> Vec<u8> {
-    encode(
-        1,
-        "",
-        ECHO,
-        "(type $ambient (instance (export \"read\" (func))))
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "",
+        invoke_body: ECHO,
+        other_components: "(type $ambient (instance (export \"read\" (func))))
          (import \"wasi:cli/environment@0.2.6\" (instance (type $ambient)))",
-        "",
-    )
+        lift_options: "",
+    })
 }
 
 pub(super) fn expensive_start() -> Vec<u8> {
-    encode(
-        1,
-        r#"(func $start (local $remaining i32)
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: r#"(func $start (local $remaining i32)
     i32.const 3000 local.set $remaining
     (loop $work
       local.get $remaining i32.const 1 i32.sub local.tee $remaining br_if $work))
     (start $start)"#,
-        ECHO,
-        "",
-        "",
-    )
+        invoke_body: ECHO,
+        other_components: "",
+        lift_options: "",
+    })
 }
 
 pub(super) fn aggregate_memory() -> Vec<u8> {
-    encode(
-        129,
-        "",
-        ECHO,
-        r#"
+    encode(ModuleTemplate {
+        memory_pages: 129,
+        core_items: "",
+        invoke_body: ECHO,
+        other_components: r#"
           (core module $other (memory 129 129))
           (core instance $other-instance (instantiate $other))"#,
-        "",
-    )
+        lift_options: "",
+    })
 }
 
 pub(super) fn oversized_invalid_span() -> Vec<u8> {
-    encode(
-        1,
-        "",
-        "i32.const 2048 i32.const 0 i32.store8
+    encode(ModuleTemplate {
+        memory_pages: 1,
+        core_items: "",
+        invoke_body: "i32.const 2048 i32.const 0 i32.store8
     i32.const 2052 i32.const 0 i32.store
     i32.const 2056 i32.const 65537 i32.store i32.const 2048",
-        "",
-        "",
-    )
+        other_components: "",
+        lift_options: "",
+    })
 }
 
 pub(super) fn oversized_valid_span() -> Vec<u8> {
-    encode(
-        2,
-        "",
-        "i32.const 2048 i32.const 0 i32.store8
+    encode(ModuleTemplate {
+        memory_pages: 2,
+        core_items: "",
+        invoke_body: "i32.const 2048 i32.const 0 i32.store8
     i32.const 2052 i32.const 0 i32.store
     i32.const 2056 i32.const 65537 i32.store i32.const 2048",
-        "",
-        "",
-    )
+        other_components: "",
+        lift_options: "",
+    })
 }

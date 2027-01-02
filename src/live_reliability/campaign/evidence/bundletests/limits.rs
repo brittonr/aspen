@@ -17,7 +17,10 @@ fn plain_runs(input: &mut Input, files: &mut Files, count: usize) {
     input.entries = (0..count)
         .map(|index| {
             let run_id = format!("run-{index:03}");
-            let artifacts = plain(files, &run_id, 1).iter().map(|path| super::locator("data", path)).collect();
+            let artifacts = plain(files, &run_id, 1)
+                .iter()
+                .map(|path| super::locator(crate::codec::FieldLabel("data"), path))
+                .collect();
             Run { run_id, artifacts }
         })
         .collect();
@@ -43,7 +46,10 @@ fn run_ids_and_roles_are_bounded_names() {
     let unsummarized = |input: &mut Input, files: &mut Files| {
         input.entries = vec![Run {
             run_id: long.clone(),
-            artifacts: plain(files, &long, 1).iter().map(|path| super::locator("data", path)).collect(),
+            artifacts: plain(files, &long, 1)
+                .iter()
+                .map(|path| super::locator(crate::codec::FieldLabel("data"), path))
+                .collect(),
         }];
     };
     assert_eq!(super::denied(unsummarized), Issue::NoSummary);
@@ -58,8 +64,10 @@ fn artifacts_are_non_empty_bounded_and_unique_by_role_and_path() {
     let fill = |count: usize| {
         move |input: &mut Input, files: &mut Files| {
             let run_id = input.entries[1].run_id.clone();
-            input.entries[1].artifacts =
-                plain(files, &run_id, count).iter().map(|path| super::locator("data", path)).collect();
+            input.entries[1].artifacts = plain(files, &run_id, count)
+                .iter()
+                .map(|path| super::locator(crate::codec::FieldLabel("data"), path))
+                .collect();
         }
     };
     assert_eq!(super::denied(fill(super::super::super::bundle::MAX_ARTIFACTS)), Issue::NoSummary);
@@ -67,7 +75,7 @@ fn artifacts_are_non_empty_bounded_and_unique_by_role_and_path() {
     assert_eq!(super::denied(|input, _| input.entries[0].artifacts.clear()), Issue::Artifacts);
     let shared = |input: &mut Input, _: &mut Files| {
         let path = input.entries[0].artifacts[0].path.clone();
-        input.entries[0].artifacts.push(super::locator("copy", &path));
+        input.entries[0].artifacts.push(super::locator(crate::codec::FieldLabel("copy"), &path));
     };
     assert!(super::outcome(shared).is_ok());
     let repeated = |input: &mut Input, _: &mut Files| {

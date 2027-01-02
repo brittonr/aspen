@@ -31,7 +31,7 @@ fn preview_and_apply_create_new_artifact_without_mutating_old_payload() {
     let root = temp_dir("rewrite-apply");
     let payload = parse_text(r#"<doc "old" ["old" "keep"]>"#).expect("parse payload");
     let installed = install_fixture(&root, "doc", payload.clone(), &[]);
-    let input = plan_input(RewritePattern::StringEquals("old".to_string()), "old", "new");
+    let input = plan_input(RewritePattern::StringEquals("old".to_string()), StringEdit { from: "old", to: "new" });
     let previewed = preview(&root, &input).expect("preview rewrite");
     assert_eq!(previewed.diffs.len(), 1);
     assert!(previewed.diffs[0].paths.as_slice().iter().any(|path| path.contains("doc")));
@@ -49,7 +49,7 @@ fn rewrite_upgrade_fixture(name: &str) -> (PathBuf, RewritePlanInput) {
     let root = temp_dir(name);
     let payload = parse_text(r#"<doc "old">"#).expect("parse payload");
     install_fixture(&root, "doc", payload, &[]);
-    let input = plan_input(RewritePattern::StringEquals("old".to_string()), "old", "new");
+    let input = plan_input(RewritePattern::StringEquals("old".to_string()), StringEdit { from: "old", to: "new" });
     (root, input)
 }
 
@@ -58,7 +58,7 @@ fn unauthorized_or_empty_policy_is_denied_before_apply() {
     let root = temp_dir("rewrite-deny");
     let payload = parse_text(r#"<doc "old">"#).expect("parse payload");
     install_fixture(&root, "doc", payload, &[]);
-    let mut input = plan_input(RewritePattern::StringEquals("old".to_string()), "old", "new");
+    let mut input = plan_input(RewritePattern::StringEquals("old".to_string()), StringEdit { from: "old", to: "new" });
     input.capability_refs.clear();
     let error = preview(&root, &input).expect_err("missing capability denied");
     assert!(error.to_string().contains("capability"), "{error}");
@@ -81,7 +81,10 @@ fn hegel_preview_apply_consistency_and_path_stability(tc: hegel::TestCase) {
     let replacement = format!("new-{salt}");
     let payload = record("doc", vec![string(&needle), sequence(vec![string(&needle), string("stable")])]);
     let installed = install_fixture(&root, "doc", payload.clone(), &[]);
-    let input = plan_input(RewritePattern::StringEquals(needle.clone()), &needle, &replacement);
+    let input = plan_input(RewritePattern::StringEquals(needle.clone()), StringEdit {
+        from: &needle,
+        to: &replacement,
+    });
     let first = preview(&root, &input).expect("first preview");
     let second = preview(&root, &input).expect("second preview");
     assert_eq!(first.diffs[0].paths, second.diffs[0].paths);
@@ -103,12 +106,17 @@ fn query(pattern: RewritePattern) -> RewriteQueryInput {
     }
 }
 
-fn plan_input(pattern: RewritePattern, from: &str, to: &str) -> RewritePlanInput {
+struct StringEdit<'a> {
+    from: &'a str,
+    to: &'a str,
+}
+
+fn plan_input(pattern: RewritePattern, edit: StringEdit<'_>) -> RewritePlanInput {
     RewritePlanInput {
         query: query(pattern),
         replacement: RewriteReplacement::StringValue {
-            from: from.to_string(),
-            to: to.to_string(),
+            from: edit.from.to_string(),
+            to: edit.to.to_string(),
         },
         planner_ref: test_ref("planner"),
         policy_refs: vec![test_ref("plan-policy")],

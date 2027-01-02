@@ -83,15 +83,25 @@ pub(super) fn manifest_closure_denies_missing_wrong_or_log_only_artifacts() {
     assert!(manifest.diagnostics.iter().any(|diagnostic| diagnostic.starts_with("duplicate-semantic-artifact:")));
 }
 
-pub(super) fn fault_descriptor(topology_ref: &str, kind: &str, expected: &str, target_node: &str) -> IoValue {
+pub(super) struct KindTag<'a>(pub(super) &'a str);
+pub(super) struct ExpectedTag<'a>(pub(super) &'a str);
+pub(super) struct TargetTag<'a>(pub(super) &'a str);
+pub(super) struct SupportTag<'a>(pub(super) &'a str);
+
+pub(super) fn fault_descriptor(
+    topology_ref: &str,
+    kind: KindTag<'_>,
+    expected: ExpectedTag<'_>,
+    target_node: TargetTag<'_>,
+) -> IoValue {
     crate::machine::vm_fault_descriptor_value(&crate::machine::NixosVmFaultDescriptorInput {
         fault_id: "network-partition-node-a-node-b",
         topology_ref,
-        target_node,
+        target_node: target_node.0,
         target_link: Some("node_a->node_b"),
-        fault_kind: kind,
+        fault_kind: kind.0,
         command_profile: "nixos-test-driver",
-        expected_outcome: expected,
+        expected_outcome: expected.0,
         duration_millis: FAULT_DURATION_MILLIS,
         trigger: "during-live-workflow-send",
         preflight_refs: &[local_ref("preflight")],
@@ -102,15 +112,15 @@ pub(super) fn fault_descriptor(topology_ref: &str, kind: &str, expected: &str, t
 
 pub(super) fn fault_receipt(
     descriptor_ref: &str,
-    decision: &str,
-    host_support: &str,
+    decision: RunDecision<'_>,
+    host_support: SupportTag<'_>,
     child_refs: &[String],
     diagnostics: &[String],
 ) -> IoValue {
     crate::machine::vm_fault_receipt_value(&crate::machine::NixosVmFaultReceiptInput {
-        decision,
+        decision: decision.0,
         descriptor_ref,
-        host_support,
+        host_support: host_support.0,
         pre_fault_refs: &[local_ref("pre-state")],
         injection_refs: &[local_ref("tc-netem-command")],
         child_refs,
@@ -130,9 +140,20 @@ pub(super) fn vm_fault_evidence_validates_executable_partition_receipt() {
     // r[verify molten.testing.nixos_vm_fault_injection.fault_receipts]
     let topology = topology();
     let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
-    let descriptor = fault_descriptor(&topology_ref, "network-partition", "idempotent-recovery", NODE_A);
+    let descriptor = fault_descriptor(
+        &topology_ref,
+        KindTag("network-partition"),
+        ExpectedTag("idempotent-recovery"),
+        TargetTag(NODE_A),
+    );
     let descriptor_ref = crate::codec::canonical_hash(&descriptor).expect("descriptor ref");
-    let receipt = fault_receipt(&descriptor_ref, "pass", "supported", &[local_ref("workflow-child")], &[]);
+    let receipt = fault_receipt(
+        &descriptor_ref,
+        RunDecision("pass"),
+        SupportTag("supported"),
+        &[local_ref("workflow-child")],
+        &[],
+    );
 
     let validation = validate_nixos_vm_fault_evidence(&NixosVmFaultEvidenceInput {
         topology_value: &topology,
@@ -154,9 +175,12 @@ pub(super) fn vm_fault_rejects_unavailable_log_only_and_wrong_topology() {
     // r[verify molten.testing.nixos_vm_fault_injection.negative_fixtures]
     let topology = topology();
     let wrong_topology_ref = local_ref("wrong-topology");
-    let descriptor = fault_descriptor(&wrong_topology_ref, "log-only-pass", "unavailable", NODE_A);
+    let descriptor =
+        fault_descriptor(&wrong_topology_ref, KindTag("log-only-pass"), ExpectedTag("unavailable"), TargetTag(NODE_A));
     let descriptor_ref = crate::codec::canonical_hash(&descriptor).expect("descriptor ref");
-    let receipt = fault_receipt(&descriptor_ref, "pass", "unavailable", &[], &["host feature unavailable".to_string()]);
+    let receipt = fault_receipt(&descriptor_ref, RunDecision("pass"), SupportTag("unavailable"), &[], &[
+        "host feature unavailable".to_string(),
+    ]);
 
     let validation = validate_nixos_vm_fault_evidence(&NixosVmFaultEvidenceInput {
         topology_value: &topology,
@@ -185,12 +209,24 @@ pub(super) fn vm_fault_covers_restart_and_storage_denials() {
     // r[verify molten.testing.nixos_vm_fault_injection.storage_state_faults]
     let topology = topology();
     let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
-    let restart = fault_descriptor(&topology_ref, "duplicate-send-after-restart", "idempotent-recovery", NODE_A);
-    let storage = fault_descriptor(&topology_ref, "permission-denied-state-root", "unavailable", NODE_B);
+    let restart = fault_descriptor(
+        &topology_ref,
+        KindTag("duplicate-send-after-restart"),
+        ExpectedTag("idempotent-recovery"),
+        TargetTag(NODE_A),
+    );
+    let storage = fault_descriptor(
+        &topology_ref,
+        KindTag("permission-denied-state-root"),
+        ExpectedTag("unavailable"),
+        TargetTag(NODE_B),
+    );
     let restart_ref = crate::codec::canonical_hash(&restart).expect("restart ref");
     let storage_ref = crate::codec::canonical_hash(&storage).expect("storage ref");
-    let restart_receipt = fault_receipt(&restart_ref, "pass", "supported", &[local_ref("duplicate-replay")], &[]);
-    let storage_receipt = fault_receipt(&storage_ref, "unavailable", "unavailable", &[], &[
+    let restart_receipt =
+        fault_receipt(&restart_ref, RunDecision("pass"), SupportTag("supported"), &[local_ref("duplicate-replay")], &[
+        ]);
+    let storage_receipt = fault_receipt(&storage_ref, RunDecision("unavailable"), SupportTag("unavailable"), &[], &[
         "permission-denied state-root scenario not executed".to_string(),
     ]);
 
@@ -213,8 +249,12 @@ pub(super) fn vm_fault_observed_denial_without_operation_is_unverifiable() {
     // r[verify molten.testing.nixos_vm_fault_injection.storage_state_faults]
     let topology = topology();
     let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
-    let descriptor =
-        fault_descriptor(&topology_ref, "permission-denied-state-root", "deny-before-side-effects", NODE_B);
+    let descriptor = fault_descriptor(
+        &topology_ref,
+        KindTag("permission-denied-state-root"),
+        ExpectedTag("deny-before-side-effects"),
+        TargetTag(NODE_B),
+    );
     let descriptor_ref = crate::codec::canonical_hash(&descriptor).expect("descriptor ref");
     let receipt = crate::machine::vm_fault_receipt_value(&crate::machine::NixosVmFaultReceiptInput {
         decision: "deny",

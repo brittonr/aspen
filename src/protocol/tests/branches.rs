@@ -38,8 +38,13 @@ fn protocol_session_gate_denies_ambiguous_branch_replay() {
     })
     .expect("ambiguous choice manifest");
     let install = install_protocol_manifest_value(&manifest_value).expect("install ambiguous choice");
-    let client =
-        start_protocol_session(&install, "client", "session:ambiguous", auth(), resources()).expect("client state");
+    let client = start_protocol_session(&install, StartDialogInput {
+        role: "client",
+        session_id: "session:ambiguous",
+        authority_refs: auth(),
+        resource_refs: resources(),
+    })
+    .expect("client state");
     let branch = choose_protocol_branch(BranchOperationInput {
         state: client.value.clone(),
         label: "left".to_string(),
@@ -60,6 +65,19 @@ fn protocol_session_gate_denies_ambiguous_branch_replay() {
     assert!(gate.diagnostics.iter().any(|diagnostic| diagnostic.contains("ambiguous")));
 }
 
+fn start_pair(install: &InstallReceipt, session_id: &str) -> (DialogState, DialogState) {
+    let start = |role| {
+        start_protocol_session(install, StartDialogInput {
+            role,
+            session_id,
+            authority_refs: auth(),
+            resource_refs: resources(),
+        })
+        .expect(role)
+    };
+    (start("client"), start("server"))
+}
+
 /// The choice/offer endpoint encoding and its gate keep the refs the pre-extraction shell produced
 /// at `054b09732`.
 // r[verify molten.fabric_transport.no_std_protocol_session_kernel]
@@ -67,10 +85,7 @@ fn protocol_session_gate_denies_ambiguous_branch_replay() {
 fn protocol_session_gate_accepts_generated_branch_offer_trace() {
     let install = branch_gate_install();
     assert_eq!(install.receipt_ref, "blake3:629c6fceb46161bed51761f189d0f3d2c28d446c04e83067e292405136272f62");
-    let client =
-        start_protocol_session(&install, "client", "session:branch-gate", auth(), resources()).expect("client state");
-    let server =
-        start_protocol_session(&install, "server", "session:branch-gate", auth(), resources()).expect("server state");
+    let (client, server) = start_pair(&install, "session:branch-gate");
     let branch = choose_protocol_branch(BranchOperationInput {
         state: client.value.clone(),
         label: "left".to_string(),
@@ -223,27 +238,18 @@ fn bad_payload_tag_and_replay_deny() {
 
 #[test]
 fn branch_choice_and_offer_follow_projected_state() {
-    let left = BranchInput {
-        label: "left".to_string(),
+    let branch_input = |name: &str| BranchInput {
+        label: name.to_string(),
         steps: vec![CommInput {
             from_role: "client".to_string(),
             to_role: "server".to_string(),
-            label: "left".to_string(),
-            payload_tag: "left".to_string(),
-        }],
-    };
-    let right = BranchInput {
-        label: "right".to_string(),
-        steps: vec![CommInput {
-            from_role: "client".to_string(),
-            to_role: "server".to_string(),
-            label: "right".to_string(),
-            payload_tag: "right".to_string(),
+            label: name.to_string(),
+            payload_tag: name.to_string(),
         }],
     };
     let global = protocol_global_choice_value(&ChoiceInput {
         decider: "client".to_string(),
-        branches: vec![left, right],
+        branches: vec![branch_input("left"), branch_input("right")],
     })
     .expect("choice global");
     let manifest_value = protocol_manifest_value(&ExchangeManifestInput {
@@ -268,24 +274,14 @@ fn branch_choice_and_offer_follow_projected_state() {
     .expect("choice manifest");
     let install = install_protocol_manifest_value(&manifest_value).expect("install choice");
     assert_eq!(install.decision, "pass");
-    let client = start_protocol_session(&install, "client", "session:choice", auth(), resources()).expect("client");
-    let server = start_protocol_session(&install, "server", "session:choice", auth(), resources()).expect("server");
-    let branch = choose_protocol_branch(BranchOperationInput {
-        state: client.value,
+    let (client, server) = start_pair(&install, "session:choice");
+    let op = |state| BranchOperationInput {
+        state,
         label: "left".to_string(),
         authority_refs: auth(),
         resource_refs: resources(),
         carrier_refs: Vec::new(),
-    })
-    .expect("choose branch");
-    assert_eq!(branch.decision, "pass");
-    let offer = offer_protocol_branch(BranchOperationInput {
-        state: server.value,
-        label: "left".to_string(),
-        authority_refs: auth(),
-        resource_refs: resources(),
-        carrier_refs: Vec::new(),
-    })
-    .expect("offer branch");
-    assert_eq!(offer.decision, "pass");
+    };
+    assert_eq!(choose_protocol_branch(op(client.value)).expect("choose branch").decision, "pass");
+    assert_eq!(offer_protocol_branch(op(server.value)).expect("offer branch").decision, "pass");
 }

@@ -25,11 +25,15 @@ enum RedactionTraversalFrame {
     },
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct BoundCap(pub(in super::super) usize);
+
 pub(in super::super) fn ensure_redaction_bound(
     count: usize,
-    max_count: usize,
+    limit: BoundCap,
     context: &str,
 ) -> crate::failures::Result<()> {
+    let max_count = limit.0;
     if count > max_count {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "{context} exceeds redaction transform bound {max_count}"
@@ -52,7 +56,7 @@ impl RedactionFrameStack {
     fn push(&mut self, frame: RedactionTraversalFrame) -> crate::failures::Result<()> {
         ensure_redaction_bound(
             self.frames.len().saturating_add(1),
-            MAX_REDACTION_TRANSFORM_NODES,
+            BoundCap(MAX_REDACTION_TRANSFORM_NODES),
             "redaction traversal stack",
         )?;
         self.frames.push(frame);
@@ -66,7 +70,7 @@ impl RedactionFrameStack {
     fn push_children(&mut self, child_entries: Vec<(preserves::IOValue, String)>) -> crate::failures::Result<()> {
         ensure_redaction_bound(
             self.frames.len().saturating_add(child_entries.len()),
-            MAX_REDACTION_TRANSFORM_NODES,
+            BoundCap(MAX_REDACTION_TRANSFORM_NODES),
             "redaction traversal stack",
         )?;
         for (child_value, child_path) in child_entries.into_iter().rev() {
@@ -93,7 +97,7 @@ impl RedactionOutputStack {
     fn push(&mut self, value: preserves::IOValue) -> crate::failures::Result<()> {
         ensure_redaction_bound(
             self.values.len().saturating_add(1),
-            MAX_REDACTION_TRANSFORM_NODES,
+            BoundCap(MAX_REDACTION_TRANSFORM_NODES),
             "redaction traversal outputs",
         )?;
         self.values.push(value);
@@ -119,16 +123,16 @@ impl RedactionOutputStack {
 
 fn bounded_redaction_child_count(value: &preserves::IOValue, context: &str) -> crate::failures::Result<usize> {
     let count = value.iter().count();
-    ensure_redaction_bound(count, MAX_REDACTION_CONTAINER_ITEMS, context)?;
+    ensure_redaction_bound(count, BoundCap(MAX_REDACTION_CONTAINER_ITEMS), context)?;
     Ok(count)
 }
 
 fn redaction_child_entries(
     value: &preserves::IOValue,
     path: &str,
-    context: &str,
+    context: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<Vec<(preserves::IOValue, String)>> {
-    let child_count = bounded_redaction_child_count(value, context)?;
+    let child_count = bounded_redaction_child_count(value, context.0)?;
     let mut entries = Vec::with_capacity(child_count);
     for (index, child) in value.iter().enumerate() {
         entries.push((crate::codec::value_to_iovalue(&child), format!("{path}/{index}")));
@@ -163,7 +167,11 @@ impl<'a> RedactionTraversal<'a> {
         let mut visited_nodes = 0usize;
         while let Some(frame) = self.stack.pop() {
             visited_nodes = visited_nodes.saturating_add(1);
-            ensure_redaction_bound(visited_nodes, MAX_REDACTION_TRANSFORM_NODES, "redaction traversal visited nodes")?;
+            ensure_redaction_bound(
+                visited_nodes,
+                BoundCap(MAX_REDACTION_TRANSFORM_NODES),
+                "redaction traversal visited nodes",
+            )?;
             self.handle(frame)?;
         }
         self.outputs.finish()
@@ -185,8 +193,14 @@ impl<'a> RedactionTraversal<'a> {
         if let Some(label) = super::super::filters::masking::record_label_string(&value)
             && super::super::filters::disclosure::is_sensitive_record_label(&label)
         {
-            let redacted =
-                super::super::filters::masking::transform_sensitive_record(&value, &label, &path, self.state)?;
+            let redacted = super::super::filters::masking::transform_sensitive_record(
+                &value,
+                super::super::filters::masking::SensitiveLocation {
+                    label: &label,
+                    path: &path,
+                },
+                self.state,
+            )?;
             return self.outputs.push(redacted);
         }
         match value.value_class() {
@@ -200,7 +214,8 @@ impl<'a> RedactionTraversal<'a> {
 
     fn enter_record(&mut self, value: preserves::IOValue, path: String) -> crate::failures::Result<()> {
         let label = crate::codec::value_to_iovalue(&value.label());
-        let child_entries = redaction_child_entries(&value, &path, "redaction record fields")?;
+        let child_entries =
+            redaction_child_entries(&value, &path, crate::codec::FieldLabel("redaction record fields"))?;
         self.stack.push(RedactionTraversalFrame::ExitRecord {
             original: value,
             label,
@@ -210,7 +225,8 @@ impl<'a> RedactionTraversal<'a> {
     }
 
     fn enter_sequence(&mut self, value: preserves::IOValue, path: String) -> crate::failures::Result<()> {
-        let child_entries = redaction_child_entries(&value, &path, "redaction sequence items")?;
+        let child_entries =
+            redaction_child_entries(&value, &path, crate::codec::FieldLabel("redaction sequence items"))?;
         self.stack.push(RedactionTraversalFrame::ExitSequence {
             original: value,
             item_count: child_entries.len(),

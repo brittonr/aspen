@@ -1,14 +1,18 @@
+pub(super) struct ProfileRefs<'a> {
+    pub(super) profile_ref: &'a str,
+    pub(super) policy_ref: &'a str,
+}
+
 pub(super) fn conservative_profile(
-    profile_ref: &str,
-    policy_ref: &str,
+    refs: ProfileRefs<'_>,
 ) -> molten::failures::Result<molten_core::world_merge::JoinProfile> {
     Ok(molten_core::world_merge::JoinProfile {
-        profile_ref: molten_core::world_merge::WorldMergeProfileRef::new(profile_ref.to_string()).map_err(|error| {
-            molten::failures::Failure::invalid_harness(format!("invalid merge profile ref: {error}"))
-        })?,
-        policy_ref: molten_core::world_merge::WorldMergePolicyRef::new(policy_ref.to_string()).map_err(|error| {
-            molten::failures::Failure::invalid_harness(format!("invalid merge policy ref: {error}"))
-        })?,
+        profile_ref: molten_core::world_merge::WorldMergeProfileRef::new(refs.profile_ref.to_string()).map_err(
+            |error| molten::failures::Failure::invalid_harness(format!("invalid merge profile ref: {error}")),
+        )?,
+        policy_ref: molten_core::world_merge::WorldMergePolicyRef::new(refs.policy_ref.to_string()).map_err(
+            |error| molten::failures::Failure::invalid_harness(format!("invalid merge policy ref: {error}")),
+        )?,
         root_modes: std::collections::BTreeMap::from([
             (molten_core::world_commit::RootKind::Artifact, molten_core::world_merge::JoinMode::IdenticalOnly),
             (molten_core::world_commit::RootKind::Schema, molten_core::world_merge::JoinMode::IdenticalOnly),

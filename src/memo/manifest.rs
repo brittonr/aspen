@@ -74,7 +74,7 @@ pub struct RkyvArchiveAdmission {
 }
 
 pub fn rkyv_source_digest(source_ref: &str, canonical_source: &IoValue) -> Result<RkyvSourceDigest> {
-    validate_ref(source_ref, "rkyv source ref")?;
+    validate_ref(source_ref, crate::codec::FieldLabel("rkyv source ref"))?;
     Ok(RkyvSourceDigest {
         source_ref: source_ref.to_string(),
         blake3_digest: canonical_hash(canonical_source)?,
@@ -104,9 +104,9 @@ pub fn rkyv_derived_archive_manifest(input: &RkyvDerivedArchiveManifestInput) ->
 
 pub fn admit_rkyv_derived_archive(input: RkyvArchiveAdmissionInput<'_>) -> Result<RkyvArchiveAdmission> {
     validate_rkyv_sources(input.current_sources, "current rkyv source")?;
-    validate_ref(input.observed_archive_digest, "observed rkyv archive digest")?;
+    validate_ref(input.observed_archive_digest, crate::codec::FieldLabel("observed rkyv archive digest"))?;
     if let Some(receipt_ref) = input.observed_validation_receipt_ref {
-        validate_ref(receipt_ref, "observed rkyv validation receipt")?;
+        validate_ref(receipt_ref, crate::codec::FieldLabel("observed rkyv validation receipt"))?;
     }
     let mut diagnostics = Vec::new();
     collect_rkyv_admission_diagnostics(input, &mut diagnostics)?;

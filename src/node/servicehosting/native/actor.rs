@@ -13,6 +13,24 @@ mod records;
 use crate::node_service_hosting::AuthorityPort;
 use crate::node_service_hosting::RuntimePort;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InputRef<'a> {
+    pub member: &'a str,
+    pub input_ref: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeliveryMembers<'a> {
+    pub delivery_member: &'a str,
+    pub actor_member: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IngressRef<'a> {
+    pub member: &'a str,
+    pub ingress_request_ref: &'a str,
+}
+
 /// Exact actor operation projected for an independent current-operation signer.
 #[derive(Clone, Copy)]
 #[octet::sealed_enum]

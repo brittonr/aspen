@@ -81,10 +81,16 @@ pub(in super::super) fn redaction_transform_receipt_value(
     ]))
 }
 
-pub(in super::super) fn parse_redaction_transform_receipt(
-    value: &preserves::IOValue,
-) -> crate::failures::Result<RedactionTransformReceiptEvidence> {
-    let receipt = super::super::model::fields::simple_record(value, "redaction-transform-receipt-v1", 12)?;
+struct RedactionTransformHeader {
+    source_report_ref: String,
+    source_suite_ref: String,
+    policy_ref: String,
+    profile: super::super::model::ReproExportProfile,
+}
+
+fn parse_redaction_transform_header(
+    receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
+) -> crate::failures::Result<RedactionTransformHeader> {
     let schema = super::super::model::fields::required_string(&receipt[0], "redaction transform schema")?;
     if schema != crate::codec::HARNESS_REDACTION_TRANSFORM_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -92,55 +98,90 @@ pub(in super::super) fn parse_redaction_transform_receipt(
             crate::codec::HARNESS_REDACTION_TRANSFORM_RECEIPT_SCHEMA
         )));
     }
-    let decision =
-        super::super::model::fields::required_record_string(&receipt[1], "decision", "redaction transform decision")?;
+    let decision = super::super::model::fields::required_record_string(
+        &receipt[1],
+        "decision",
+        crate::codec::FieldLabel("redaction transform decision"),
+    )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction transform decision {decision}"
         )));
     }
-    let source_report_ref =
-        super::super::model::fields::required_record_hash(&receipt[2], "source-report", "redaction source report")?;
-    let source_suite_ref =
-        super::super::model::fields::required_record_hash(&receipt[3], "source-suite", "redaction source suite")?;
-    let policy_ref = super::super::model::fields::required_record_hash(&receipt[4], "policy", "redaction policy")?;
-    let profile_name =
-        super::super::model::fields::required_record_string(&receipt[5], "profile", "redaction profile")?;
+    let source_report_ref = super::super::model::fields::required_record_hash(
+        &receipt[2],
+        "source-report",
+        crate::codec::FieldLabel("redaction source report"),
+    )?;
+    let source_suite_ref = super::super::model::fields::required_record_hash(
+        &receipt[3],
+        "source-suite",
+        crate::codec::FieldLabel("redaction source suite"),
+    )?;
+    let policy_ref = super::super::model::fields::required_record_hash(
+        &receipt[4],
+        "policy",
+        crate::codec::FieldLabel("redaction policy"),
+    )?;
+    let profile_name = super::super::model::fields::required_record_string(
+        &receipt[5],
+        "profile",
+        crate::codec::FieldLabel("redaction profile"),
+    )?;
     let profile = super::super::model::ReproExportProfile::parse(&profile_name)?;
-    let manifest_ref = super::super::model::fields::required_record_hash(
-        &receipt[6],
-        "transform-manifest",
-        "redaction transform manifest",
-    )?;
-    let output_bundle_ref =
-        super::super::model::fields::required_record_hash(&receipt[7], "output-bundle", "redaction output bundle")?;
-    let loss_classification = super::super::model::fields::required_record_string(
-        &receipt[8],
-        "loss-classification",
-        "redaction loss classification",
-    )?;
-    if loss_classification != profile.loss_classification() {
-        return Err(crate::failures::Failure::invalid_harness(
-            "redaction transform loss classification is not canonical",
-        ));
-    }
-    let marker_refs =
-        super::super::model::fields::required_record_hash_sequence(&receipt[9], "markers", "redaction marker refs")?;
-    let encrypted_refs = super::super::model::fields::required_record_hash_sequence(
-        &receipt[10],
-        "encrypted-refs",
-        "redaction encrypted refs",
-    )?;
-    let checks = crate::codec::parse_pass_checks(&receipt[11], "checks", crate::codec::FieldLabel("redaction gate"))?;
-    for check in redaction_transform_check_names(profile) {
-        super::super::filters::disclosure::require_redaction_check(&checks, check)?;
-    }
-    Ok(RedactionTransformReceiptEvidence {
-        receipt_ref: crate::codec::canonical_hash(value)?,
+    Ok(RedactionTransformHeader {
         source_report_ref,
         source_suite_ref,
         policy_ref,
         profile,
+    })
+}
+
+pub(in super::super) fn parse_redaction_transform_receipt(
+    value: &preserves::IOValue,
+) -> crate::failures::Result<RedactionTransformReceiptEvidence> {
+    let receipt = super::super::model::fields::simple_record(value, "redaction-transform-receipt-v1", 12)?;
+    let header = parse_redaction_transform_header(&receipt)?;
+    let manifest_ref = super::super::model::fields::required_record_hash(
+        &receipt[6],
+        "transform-manifest",
+        crate::codec::FieldLabel("redaction transform manifest"),
+    )?;
+    let output_bundle_ref = super::super::model::fields::required_record_hash(
+        &receipt[7],
+        "output-bundle",
+        crate::codec::FieldLabel("redaction output bundle"),
+    )?;
+    let loss_classification = super::super::model::fields::required_record_string(
+        &receipt[8],
+        "loss-classification",
+        crate::codec::FieldLabel("redaction loss classification"),
+    )?;
+    if loss_classification != header.profile.loss_classification() {
+        return Err(crate::failures::Failure::invalid_harness(
+            "redaction transform loss classification is not canonical",
+        ));
+    }
+    let marker_refs = super::super::model::fields::required_record_hash_sequence(
+        &receipt[9],
+        "markers",
+        crate::codec::FieldLabel("redaction marker refs"),
+    )?;
+    let encrypted_refs = super::super::model::fields::required_record_hash_sequence(
+        &receipt[10],
+        "encrypted-refs",
+        crate::codec::FieldLabel("redaction encrypted refs"),
+    )?;
+    let checks = crate::codec::parse_pass_checks(&receipt[11], "checks", crate::codec::FieldLabel("redaction gate"))?;
+    for check in redaction_transform_check_names(header.profile) {
+        super::super::filters::disclosure::require_redaction_check(&checks, check)?;
+    }
+    Ok(RedactionTransformReceiptEvidence {
+        receipt_ref: crate::codec::canonical_hash(value)?,
+        source_report_ref: header.source_report_ref,
+        source_suite_ref: header.source_suite_ref,
+        policy_ref: header.policy_ref,
+        profile: header.profile,
         manifest_ref,
         output_bundle_ref,
         loss_classification,

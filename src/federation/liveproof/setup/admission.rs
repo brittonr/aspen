@@ -1,9 +1,11 @@
+pub struct DagConformanceRef<'a>(pub &'a str);
+
 pub fn manifest(
     policy: &crate::mesh::admission::rules::LocalPolicy,
     proofset: &crate::capabilities_core::GrantProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
-    dag_conformance_ref: &str,
+    dag_conformance_ref: DagConformanceRef<'_>,
 ) -> crate::failures::Result<crate::mesh::admission::Manifest> {
     crate::mesh::admission::admit_manifest(manifest_input(policy, proofset, signer, crypto, dag_conformance_ref)?)
 }
@@ -14,10 +16,10 @@ pub fn manifest_input(
     proofset: &crate::capabilities_core::GrantProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
-    dag_conformance_ref: &str,
+    dag_conformance_ref: DagConformanceRef<'_>,
 ) -> crate::failures::Result<crate::mesh::admission::ManifestInput> {
     let time = super::profiles::time()?;
-    let descriptors = descriptors(crypto, &time, dag_conformance_ref)?;
+    let descriptors = descriptors(crypto, &time, dag_conformance_ref.0)?;
     let policy_ref = crate::codec::canonical_hash(&crate::mesh::admission::rules::policy_value(policy)?)?;
     let peer_ref = super::transport::reference("federation-live-provider");
     let peers = vec![molten_core::federation::PeerHint {

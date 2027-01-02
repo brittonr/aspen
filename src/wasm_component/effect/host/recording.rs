@@ -12,9 +12,9 @@ pub struct ReplayInput<'a> {
 }
 
 impl Replay {
-    pub fn new(scope: super::Scope, generation: u64, incarnation: u64) -> super::Result<Self> {
+    pub fn new(scope: super::Scope, fence: super::LifecycleFence) -> super::Result<Self> {
         Ok(Self {
-            session: super::Session::new(scope, generation, incarnation)?,
+            session: super::Session::new(scope, fence)?,
         })
     }
 
@@ -55,7 +55,10 @@ impl Replay {
             return Err(super::super::invalid("component host replay response names another intent"));
         }
         let response_ref = crate::codec::content_ref_from_bytes(input.response_bytes);
-        let expected = completion(&self.session, &request, &response_ref, intent.as_str())?;
+        let expected = completion(&self.session, &request, CompletionRefs {
+            response_ref: &response_ref,
+            intent_ref: intent.as_str(),
+        })?;
         if crate::codec::canonical_hash(&expected).map_err(super::super::convert)? != input.expected_record_ref {
             return Err(super::super::invalid("component host replay scope, lifecycle, request or response diverged"));
         }
@@ -63,21 +66,29 @@ impl Replay {
     }
 }
 
+pub(super) struct CompletionRefs<'a> {
+    pub(super) response_ref: &'a str,
+    pub(super) intent_ref: &'a str,
+}
+
 pub(super) fn completion(
     session: &super::Session,
     request: &super::super::HostRequest,
-    response_ref: &str,
-    intent_ref: &str,
+    refs: CompletionRefs<'_>,
 ) -> super::Result<preserves::IOValue> {
+    let fence = super::LifecycleFence {
+        generation: session.generation,
+        incarnation: session.incarnation,
+    };
     Ok(crate::codec::record("component-host-completion-v1", vec![
         super::context::scope_value(&session.scope),
         crate::codec::u64_value(session.generation),
         crate::codec::u64_value(session.incarnation),
         crate::codec::u64_value(request.sequence()),
         crate::codec::string(request.request_ref()),
-        crate::codec::string(response_ref),
-        crate::codec::string(intent_ref),
-        crate::codec::string(super::context::recording_ref(&session.scope, session.generation, session.incarnation)?),
+        crate::codec::string(refs.response_ref),
+        crate::codec::string(refs.intent_ref),
+        crate::codec::string(super::context::recording_ref(&session.scope, fence)?),
     ]))
 }
 

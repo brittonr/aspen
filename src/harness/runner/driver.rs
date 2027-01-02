@@ -130,16 +130,28 @@ pub(super) fn collect_trace(
             replay_effect_index: &mut replay_effect_index,
         })?;
         total_events = total_events.saturating_add(outcome.events.len() as u64);
-        check_event_budget(index as u64, total_events, &material.budget)?;
+        check_event_budget(
+            BudgetCheck {
+                step_index: index as u64,
+                count: total_events,
+            },
+            &material.budget,
+        )?;
         super::super::schema::append_effect_entries_from_events(&outcome.events, &mut effect_log)?;
-        check_effect_budget(index as u64, effect_log.len() as u64, &material.budget)?;
-        observations.push(super::super::schema::observation_value(
-            index as u64,
-            outcome.step_ref,
-            outcome.before_state_hash,
-            outcome.after_state_hash,
-            outcome.events,
-        )?);
+        check_effect_budget(
+            BudgetCheck {
+                step_index: index as u64,
+                count: effect_log.len() as u64,
+            },
+            &material.budget,
+        )?;
+        observations.push(super::super::schema::observation_value(super::super::schema::ObservationValueInput {
+            index: index as u64,
+            step_ref: outcome.step_ref,
+            before_state_hash: outcome.before_state_hash,
+            after_state_hash: outcome.after_state_hash,
+            events: outcome.events,
+        })?);
     }
     check_replay_consumed(replay_effect_log, replay_effect_index)?;
     Ok(RunTrace {

@@ -119,8 +119,14 @@ fn require_post_effect_failure(
         return Err("exact terminal provider effect missing or duplicated".into());
     };
     let output_ref = effect.terminal_ref.as_deref().ok_or("provider result missing")?;
-    let completion =
-        crate::driver::status::commit::find_completion(fixture, native, &intent.prepared.effect_ref, output_ref)?;
+    let completion = crate::driver::status::commit::find_completion(
+        fixture,
+        native,
+        crate::driver::status::commit::EffectOutputRefs {
+            effect: &intent.prepared.effect_ref,
+            output: output_ref,
+        },
+    )?;
     let completion_fields =
         molten::codec::simple_record_fields(&completion, "system-extension-effect-completion-v2", 11)?;
     let committed =

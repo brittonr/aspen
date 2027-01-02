@@ -112,14 +112,20 @@ pub fn sign<T: serde::Serialize>(
     Ok(key.sign(&bytes).to_bytes().to_vec())
 }
 
+#[derive(Clone, Copy)]
+pub struct VerificationTarget<'a> {
+    pub purpose: &'a str,
+    pub public_key: &'a str,
+}
+
 pub fn verify<T: serde::Serialize>(
-    purpose: &str,
+    target: VerificationTarget<'_>,
     payload: &T,
-    key: &str,
     signature: &[u8],
 ) -> crate::failures::Result<()> {
-    let key: iroh::PublicKey = key.parse().map_err(|_| super::denied("invalid coordination public key"))?;
-    let statement = statement(purpose, payload, &key)?;
+    let key: iroh::PublicKey =
+        target.public_key.parse().map_err(|_| super::denied("invalid coordination public key"))?;
+    let statement = statement(target.purpose, payload, &key)?;
     if artifact_auth_ed25519::verify_statement(&statement, key.as_bytes(), signature)
         .failure_code
         .is_some()

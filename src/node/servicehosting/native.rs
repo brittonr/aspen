@@ -143,7 +143,8 @@ where
         self.deliver_routed(member, ingress, logical_tick)
     }
 
-    fn migration(&mut self, member: &str, migration_ref: &str) -> crate::failures::Result<preserves::IOValue> {
+    fn migration(&mut self, query: super::MigrationQuery<'_>) -> crate::failures::Result<preserves::IOValue> {
+        let super::MigrationQuery { member, migration_ref } = query;
         let current = self.instance(member)?;
         if !current.evidence_refs.iter().any(|reference| reference == migration_ref) {
             return Err(super::invalid("migration receipt is absent from the native durable instance"));

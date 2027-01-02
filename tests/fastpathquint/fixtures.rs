@@ -18,27 +18,31 @@ pub(super) fn operation(command: &str) -> molten::fabric_consistency::fastpath::
     }
 }
 
+pub(super) struct AttemptSpec {
+    pub(super) command: String,
+    pub(super) ack_mode: String,
+    pub(super) promise_mode: String,
+    pub(super) is_conflict_free: bool,
+}
+
 pub(super) fn attempt(
-    command: &str,
-    ack_mode: &str,
-    promise_mode: &str,
-    conflict_free: bool,
+    spec: &AttemptSpec,
     state: &molten::fabric_consistency::fastpath::RecoveryState,
 ) -> molten::fabric_consistency::fastpath::StableViewAttempt {
-    let operation = operation(command);
+    let operation = operation(&spec.command);
     let mut original_operation = operation.clone();
-    if ack_mode == "identity" {
+    if spec.ack_mode == "identity" {
         original_operation.engine_epoch = original_operation.engine_epoch.saturating_add(1);
     }
     // "short" leaves 3 of 5 acknowledgements, below the superquorum. "unacknowledged" omits the
     // admitted proposer r0, so the remaining replicas still form a 4-of-5 superquorum without it:
     // the `ConsensusFastPath.tla` missing-promise counterexample shape.
-    let first = if promise_mode == "unacknowledged" { 1 } else { 0 };
-    let end = if ack_mode == "short" { 3 } else { REPLICAS };
+    let first = if spec.promise_mode == "unacknowledged" { 1 } else { 0 };
+    let end = if spec.ack_mode == "short" { 3 } else { REPLICAS };
     let acknowledgements = (first..end)
         .map(|index| molten::fabric_consistency::fastpath::FastAcknowledgement {
             replica_id: format!("r{index}"),
-            acceleration_view: if ack_mode == "mixed" && index == 2 {
+            acceleration_view: if spec.ack_mode == "mixed" && index == 2 {
                 0
             } else {
                 state.acceleration_view
@@ -47,18 +51,18 @@ pub(super) fn attempt(
             operation: operation.clone(),
         })
         .collect();
-    let promises = if promise_mode == "missing" {
+    let promises = if spec.promise_mode == "missing" {
         Vec::new()
     } else {
         vec![molten::fabric_consistency::fastpath::ProposerPromise {
             proposer_id: PROPOSER.to_owned(),
-            acceleration_view: if promise_mode == "mixed" {
+            acceleration_view: if spec.promise_mode == "mixed" {
                 0
             } else {
                 state.acceleration_view
             },
             base_view: state.base_view,
-            proposal_order_preserved: promise_mode != "reorder",
+            proposal_order_preserved: spec.promise_mode != "reorder",
         }]
     };
     molten::fabric_consistency::fastpath::StableViewAttempt {
@@ -66,7 +70,7 @@ pub(super) fn attempt(
         original_operation,
         acceleration_view: state.acceleration_view,
         base_view: state.base_view,
-        conflict_free,
+        conflict_free: spec.is_conflict_free,
         replicas: (0..REPLICAS).map(|index| format!("r{index}")).collect(),
         acknowledgements,
         promises,

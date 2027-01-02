@@ -25,7 +25,10 @@ pub(super) fn queued(cohort: &crate::producer::Cohort) -> crate::producer::Resul
         fixture,
         session.work.submit_tick.saturating_add(15),
     )?;
-    let reopened = molten::codec::parse_text(crate::driver::flow::value(&reopened, "node-service-host-receipt-v1")?)?;
+    let reopened = molten::codec::parse_text(crate::driver::flow::value(
+        &reopened,
+        crate::driver::flow::RecordTag("node-service-host-receipt-v1"),
+    )?)?;
     super::admission::readback::require_unknown(&reopened, &session.work.presentation.work_ref)?;
     let after = persisted(cohort, &session.intent, actor)?;
     if before != after {

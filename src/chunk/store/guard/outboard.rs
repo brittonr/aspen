@@ -67,16 +67,24 @@ pub fn verify_remote_range_readback(
 ) -> crate::failures::Result<RemoteRangeReadbackReceipt> {
     crate::blocks::tree::planner::validate_chunk_manifest_identity(input.manifest)?;
     crate::bounded::ensure_count_at_most(
-        input.chunk_bytes.len(),
-        crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
+        crate::bounded::CountBound {
+            count: input.chunk_bytes.len(),
+            maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
+        },
         "remote byte-source supplied chunks",
     )?;
     let mut diagnostics = Vec::with_capacity(crate::blocks::tree::planner::CHUNK_SYNC_DIAGNOSTIC_CAPACITY);
     if input.hint.manifest_ref != input.manifest.manifest_ref {
         diagnostics.push("remote byte-source hint manifest does not match requested manifest".to_string());
     }
-    let required_chunks =
-        required_chunks_for_remote_range(input.manifest, input.offset_bytes, input.length_bytes, &mut diagnostics)?;
+    let required_chunks = required_chunks_for_remote_range(
+        input.manifest,
+        crate::blocks::ChunkByteRange {
+            offset_bytes: input.offset_bytes,
+            length_bytes: input.length_bytes,
+        },
+        &mut diagnostics,
+    )?;
     let mut bytes = verified_range_bytes(input, &required_chunks, &mut diagnostics)?;
     if !diagnostics.is_empty() {
         bytes.clear();
@@ -108,8 +116,10 @@ fn verified_range_bytes(
         match supplied.get(chunk_ref.as_str()) {
             Some(chunk_bytes) => {
                 crate::bounded::ensure_count_at_most(
-                    chunk_bytes.len(),
-                    crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+                    crate::bounded::CountBound {
+                        count: chunk_bytes.len(),
+                        maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+                    },
                     "remote byte-source chunk bytes",
                 )?;
                 let chunk_size_bytes = usize::try_from(input.manifest.chunk_size_bytes).map_err(|error| {
@@ -153,11 +163,14 @@ fn readback_receipt(
         )]),
         crate::codec::record("diagnostics", vec![crate::blocks::tree::wire::encode::string_sequence(diagnostics)]),
         crate::codec::record("checks", vec![crate::codec::sequence(vec![
-            crate::blocks::tree::wire::encode::check_record("source-hint-not-identity", "pass"),
-            crate::blocks::tree::wire::encode::check_record(
-                "range-verified-before-exposure",
-                if diagnostics.is_empty() { "pass" } else { "fail" },
-            ),
+            crate::blocks::tree::wire::encode::check_record(crate::blocks::tree::wire::encode::CheckEntry {
+                name: "source-hint-not-identity",
+                status: "pass",
+            }),
+            crate::blocks::tree::wire::encode::check_record(crate::blocks::tree::wire::encode::CheckEntry {
+                name: "range-verified-before-exposure",
+                status: if diagnostics.is_empty() { "pass" } else { "fail" },
+            }),
         ])]),
     ])
 }
@@ -173,14 +186,19 @@ fn validate_remote_location(location: &str) -> crate::failures::Result<()> {
     }
 }
 
+struct ByteSpan {
+    start: u64,
+    end: u64,
+}
+
 fn required_chunks_for_remote_range(
     manifest: &crate::blocks::ChunkManifest,
-    offset_bytes: u64,
-    length_bytes: u64,
+    range: crate::blocks::ChunkByteRange,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> crate::failures::Result<Vec<String>> {
-    let end = offset_bytes
-        .checked_add(length_bytes)
+    let end = range
+        .offset_bytes
+        .checked_add(range.length_bytes)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("remote byte-source range end overflow"))?;
     if end > manifest.total_len {
         diagnostics.push_item("remote byte-source range exceeds manifest length".to_string());
@@ -191,7 +209,16 @@ fn required_chunks_for_remote_range(
         let chunk_end = chunk_start
             .checked_add(chunk.length_bytes)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("remote byte-source chunk range overflow"))?;
-        if ranges_overlap(offset_bytes, end, chunk_start, chunk_end) {
+        if ranges_overlap(
+            ByteSpan {
+                start: range.offset_bytes,
+                end,
+            },
+            ByteSpan {
+                start: chunk_start,
+                end: chunk_end,
+            },
+        ) {
             refs.push(chunk.chunk_ref.clone());
         }
         chunk_start = chunk_end;
@@ -199,6 +226,6 @@ fn required_chunks_for_remote_range(
     Ok(refs)
 }
 
-const fn ranges_overlap(left_start: u64, left_end: u64, right_start: u64, right_end: u64) -> bool {
-    left_start < right_end && right_start < left_end
+const fn ranges_overlap(left: ByteSpan, right: ByteSpan) -> bool {
+    left.start < right.end && right.start < left.end
 }

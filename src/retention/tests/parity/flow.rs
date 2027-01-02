@@ -19,18 +19,25 @@ pub(super) fn token(label: &str) -> String {
         .expect("parity ref")
 }
 
-fn admission(root: &std::path::Path, kind: &str, requester: &str, object: &str, remote_refs: &[String]) -> String {
+struct AdmissionSpec<'a> {
+    kind: &'a str,
+    requester: &'a str,
+    object: &'a str,
+    remote_refs: &'a [String],
+}
+
+fn admission(root: &std::path::Path, spec: AdmissionSpec<'_>) -> String {
     store_evidence_admission(root, &EvidenceAdmissionInput {
-        kind,
+        kind: spec.kind,
         decision: "pass",
-        requester_ref: requester,
-        object_ref: object,
+        requester_ref: spec.requester,
+        object_ref: spec.object,
         object_kind: "chunk",
         retention_class: CLASS_DURABLE_VALUE,
         action: ACTION_DELETE,
-        bound_refs: &[token(kind)],
+        bound_refs: &[token(spec.kind)],
         retained_refs: &[],
-        remote_refs,
+        remote_refs: spec.remote_refs,
         is_reference_index_complete: true,
         is_current: true,
         revoked_refs: &[],
@@ -45,12 +52,20 @@ pub(super) fn seed(root: &std::path::Path) -> Seed {
     let object = token("object");
     let remote = token("remote");
     let remote_refs = std::slice::from_ref(&remote);
+    let admit = |kind, remotes| {
+        admission(root, AdmissionSpec {
+            kind,
+            requester: &requester,
+            object: &object,
+            remote_refs: remotes,
+        })
+    };
     Seed {
-        policy: admission(root, ADMISSION_KIND_POLICY, &requester, &object, &[]),
-        authority: admission(root, ADMISSION_KIND_AUTHORITY, &requester, &object, &[]),
-        support: admission(root, ADMISSION_KIND_SUPPORTING_EVIDENCE, &requester, &object, &[]),
-        index: admission(root, ADMISSION_KIND_REFERENCE_INDEX, &requester, &object, &[]),
-        remote_gc: admission(root, ADMISSION_KIND_REMOTE_GC, &requester, &object, remote_refs),
+        policy: admit(ADMISSION_KIND_POLICY, &[]),
+        authority: admit(ADMISSION_KIND_AUTHORITY, &[]),
+        support: admit(ADMISSION_KIND_SUPPORTING_EVIDENCE, &[]),
+        index: admit(ADMISSION_KIND_REFERENCE_INDEX, &[]),
+        remote_gc: admit(ADMISSION_KIND_REMOTE_GC, remote_refs),
         peer: token("peer"),
         requester,
         object,

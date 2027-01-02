@@ -5,8 +5,7 @@ use n0_future::StreamExt;
 pub(in super::super) async fn receive_first_live_ingress_event(
     state_root: &crate::node_state::DirectoryRoot,
     receiver: &mut iroh_gossip::api::GossipTopic,
-    topic: &str,
-    receiver_node: &str,
+    target: super::super::online::receiving::LiveIngressTarget<'_>,
 ) -> crate::failures::Result<super::super::vocabulary::transits::ControlLiveIngressReceive> {
     for _ in 0..super::super::vocabulary::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS {
         let Some(event) = receiver.next().await else {
@@ -16,12 +15,9 @@ pub(in super::super) async fn receive_first_live_ingress_event(
         };
         let event = event
             .map_err(|error| crate::failures::Failure::invalid_harness(format!("live Iroh receive failed: {error}")))?;
-        if let Some(received) = super::super::online::receiving::receive_control_live_ingress_event_with_root(
-            state_root,
-            &event,
-            topic,
-            receiver_node,
-        )? {
+        if let Some(received) =
+            super::super::online::receiving::receive_control_live_ingress_event_with_root(state_root, &event, target)?
+        {
             return Ok(received);
         }
     }
@@ -31,8 +27,7 @@ pub(in super::super) async fn receive_first_live_ingress_event(
 }
 
 pub(in super::super) fn live_receive_diagnostics(
-    topic: &str,
-    receiver_node: &str,
+    target: super::super::online::receiving::LiveIngressTarget<'_>,
     delivered_from: &str,
     envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> Vec<String> {
@@ -47,16 +42,16 @@ pub(in super::super) fn live_receive_diagnostics(
             LIVE_CONTROL_INGRESS_TRANSPORT = super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT
         ));
     }
-    if envelope.topic != topic {
+    if envelope.topic != target.topic {
         diagnostics.push(format!(
             "node control live receive topic {} does not match subscribed topic {}",
-            envelope.topic, topic
+            envelope.topic, target.topic
         ));
     }
-    if envelope.to_node != receiver_node {
+    if envelope.to_node != target.receiver_node {
         diagnostics.push(format!(
             "node control live receive target {} does not match receiver {}",
-            envelope.to_node, receiver_node
+            envelope.to_node, target.receiver_node
         ));
     }
     if envelope.peer_bootstrap_refs.is_empty() {

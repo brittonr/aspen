@@ -171,7 +171,12 @@ fn native_uncertain_work_not_readmitted(shell: &std::path::Path) -> crate::failu
     evidence.check("effect-delivery-reported-uncertain", host::is_uncertain(&delivered));
     evidence.check("process-effect-child-started-once", attempts.get() == 1);
 
-    let readmit = host.readmit(SERVICE_ID, &host::work_ref(), RETRY_TICK);
+    let work_ref = host::work_ref();
+    let work = crate::node_service_hosting::MemberWork {
+        member: SERVICE_ID,
+        work_ref: &work_ref,
+    };
+    let readmit = host.readmit(work, RETRY_TICK);
     evidence.check("uncertain-work-readmission-denied", readmit.is_err());
     let retry = host.deliver(&host::delivery_input(Some(reference("qualification replayed delivery claim"))));
     evidence.check("uncertain-work-redelivery-denied", retry.is_err());
@@ -179,10 +184,7 @@ fn native_uncertain_work_not_readmitted(shell: &std::path::Path) -> crate::failu
     drop(host);
 
     let mut reopened = host::open(&root, &attempts, shell)?;
-    evidence.check(
-        "reopened-uncertain-work-readmission-denied",
-        reopened.readmit(SERVICE_ID, &host::work_ref(), REOPEN_TICK).is_err(),
-    );
+    evidence.check("reopened-uncertain-work-readmission-denied", reopened.readmit(work, REOPEN_TICK).is_err());
     evidence.check("reopen-does-not-requeue-effect", attempts.get() == 1);
     let status = reopened.status(REOPEN_TICK)?;
     evidence.check("durable-work-unknown", host::work_state(&status)? == "unknown");

@@ -146,9 +146,18 @@ fn input(
         installation_ref: installation_ref.clone(),
         policy_ref: service.executable.policy_ref.clone(),
         resource_ref: service.executable.resource_ref.clone(),
-        raft_store: store(super::SERVICE, "collaboration-raft")?,
-        scope_store: store("collaboration-scope", "collaboration-scope")?,
-        replay_store: store("collaboration-replay", "collaboration-replay")?,
+        raft_store: store(StoreSpec {
+            profile: super::SERVICE,
+            storage: "collaboration-raft",
+        })?,
+        scope_store: store(StoreSpec {
+            profile: "collaboration-scope",
+            storage: "collaboration-scope",
+        })?,
+        replay_store: store(StoreSpec {
+            profile: "collaboration-replay",
+            storage: "collaboration-replay",
+        })?,
         callback_namespace: service.cache_namespace.clone(),
         transport: cohort.configuration(source, index)?,
         time,
@@ -195,12 +204,17 @@ fn group(
     }
 }
 
-fn store(profile: &str, storage: &str) -> super::Result<molten::live_reliability::service::Durability> {
-    let mechanisms = super::mechanisms::experimental(profile)?;
+struct StoreSpec<'a> {
+    profile: &'a str,
+    storage: &'a str,
+}
+
+fn store(spec: StoreSpec<'_>) -> super::Result<molten::live_reliability::service::Durability> {
+    let mechanisms = super::mechanisms::experimental(spec.profile)?;
     Ok(molten::live_reliability::service::Durability {
         profile: mechanisms.durable,
         namespace: mechanisms.namespace,
-        storage_namespace: storage.into(),
+        storage_namespace: spec.storage.into(),
     })
 }
 

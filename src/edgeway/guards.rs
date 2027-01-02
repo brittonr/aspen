@@ -1,10 +1,10 @@
 use super::*;
 
 pub(super) fn validate_member(member: &Member, diagnostics: &mut impl DiagnosticSink) -> Result<()> {
-    validate_text(&member.name, "member name", MAX_MEMBER_NAME_BYTES, diagnostics)?;
+    validate_text(&member.name, TextFieldLabel("member name"), MAX_MEMBER_NAME_BYTES, diagnostics)?;
     collect_ref_diagnostics(std::slice::from_ref(&member.object_ref), "member object", diagnostics)?;
     if let Some(mime) = &member.mime_hint {
-        validate_text(mime, "MIME hint", MAX_MIME_BYTES, diagnostics)?;
+        validate_text(mime, TextFieldLabel("MIME hint"), MAX_MIME_BYTES, diagnostics)?;
     }
     Ok(())
 }
@@ -32,7 +32,7 @@ pub(super) fn collect_ref_diagnostics(
     label: &str,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    validate_count(refs.len(), MAX_REFS, label)?;
+    validate_count(refs.len(), CountBound(MAX_REFS), label)?;
     for reference in refs {
         if let Err(error) = validate_content_ref(reference) {
             push_diagnostic(diagnostics, format!("invalid {label} ref: {error}"))?;
@@ -41,12 +41,17 @@ pub(super) fn collect_ref_diagnostics(
     Ok(())
 }
 
+pub(super) struct TextFieldLabel<'a>(pub(super) &'a str);
+
+pub(super) struct CountBound(pub(super) usize);
+
 pub(super) fn validate_text(
     value: &str,
-    label: &str,
+    label: TextFieldLabel<'_>,
     maximum: usize,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
+    let label = label.0;
     if value.trim().is_empty() {
         return push_diagnostic(diagnostics, format!("{label} must not be empty"));
     }
@@ -56,11 +61,11 @@ pub(super) fn validate_text(
     Ok(())
 }
 
-pub(super) fn validate_count(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    if actual <= maximum {
+pub(super) fn validate_count(actual: usize, maximum: CountBound, label: &str) -> Result<()> {
+    if actual <= maximum.0 {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
+        Err(Failure::invalid_harness(format!("{label} count {actual} exceeds bound {}", maximum.0)))
     }
 }
 
@@ -69,12 +74,12 @@ pub(super) fn push_diagnostic(diagnostics: &mut impl DiagnosticSink, diagnostic:
 }
 
 pub(super) fn refs_value(refs: &[String]) -> Result<IoValue> {
-    validate_count(refs.len(), MAX_REFS, "gateway ref")?;
+    validate_count(refs.len(), CountBound(MAX_REFS), "gateway ref")?;
     Ok(sequence(refs.iter().map(string).collect()))
 }
 
 pub(super) fn strings_value(values: &[String]) -> Result<IoValue> {
-    validate_count(values.len(), MAX_DIAGNOSTICS, "gateway string")?;
+    validate_count(values.len(), CountBound(MAX_DIAGNOSTICS), "gateway string")?;
     Ok(sequence(values.iter().map(string).collect()))
 }
 

@@ -24,8 +24,12 @@ fn endpoints() -> std::collections::BTreeSet<String> {
 /// Operator scripts exit with `exit` and print `text`; the model answers everything else.
 fn scripts(exit: i32, text: &'static str) -> super::super::simulated::Hook {
     Box::new(move |_, action| {
-        matches!(action, super::super::actions::Action::Script { .. })
-            .then(|| super::super::simulated::output(exit, "", text))
+        matches!(action, super::super::actions::Action::Script { .. }).then(|| {
+            super::super::simulated::output(exit, super::super::simulated::CommandStreams {
+                stdout: "",
+                stderr: text,
+            })
+        })
     })
 }
 
@@ -209,13 +213,14 @@ fn resource_soak_samples_every_guest_and_refuses_an_unbounded_unit() {
     assert_eq!(sampled.issue, None);
     assert!(sampled.report.is_some());
     assert!(sampled.samples.len() >= 9, "{}", sampled.samples.len());
-    let unbounded: super::super::simulated::Hook = Box::new(|_, action| {
-        matches!(action, super::super::actions::Action::Sample { .. }).then(|| {
+    let unbounded: super::super::simulated::Hook =
+        Box::new(|_, action| {
+            matches!(action, super::super::actions::Action::Sample { .. }).then(|| {
             let show = "MainPID=7\nNRestarts=0\nActiveState=active\nMemoryCurrent=1\nMemoryPeak=1\nMemoryMax=infinity\n\
                         TasksCurrent=1\nTasksMax=512\nCPUUsageNSec=1\nLimitNOFILE=4096\nFds=8\nRedbBytes=8\n";
-            super::super::simulated::output(0, show, "")
+            super::super::simulated::output(0, super::super::simulated::CommandStreams { stdout: show, stderr: "" })
         })
-    });
+        });
     let refused = session_run(&admitted, Some(unbounded), super::super::sampler::run).expect("soak phase");
     assert!(refused.report.is_none());
     assert!(refused.issue.is_some());

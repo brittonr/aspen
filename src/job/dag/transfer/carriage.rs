@@ -167,7 +167,7 @@ fn visit_install_order(
     visited: &mut super::super::OrderedSet<String>,
     order: &mut impl crate::bounded::VecSink<String>,
 ) -> super::super::Result<()> {
-    super::super::bridge::fields::validate_ref(artifact_ref, ARTIFACT_REF_FIELD)?;
+    super::super::bridge::fields::validate_ref(artifact_ref, crate::codec::FieldLabel(ARTIFACT_REF_FIELD))?;
     let mut pending = Vec::with_capacity(1);
     super::super::bridge::fields::push_bounded(
         &mut pending,
@@ -176,7 +176,7 @@ fn visit_install_order(
         INSTALL_FRAMES,
     )?;
     while let Some((current_ref, is_exit_frame)) = pending.pop() {
-        super::super::bridge::fields::validate_ref(&current_ref, ARTIFACT_REF_FIELD)?;
+        super::super::bridge::fields::validate_ref(&current_ref, crate::codec::FieldLabel(ARTIFACT_REF_FIELD))?;
         if is_exit_frame {
             super::super::bridge::fields::push_bounded(
                 order,

@@ -107,11 +107,10 @@ pub(in super::super) fn uncertainty_port(
         crate::fabric_durability::PublicationSource::Linux,
     )
     .expect("Redb over the fault medium");
-    RedbReplicaPort::new(
-        adapter,
-        super::super::tests::test_ref("uncertainty-log"),
-        super::super::tests::test_ref("uncertainty-snapshots"),
-    )
+    RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref("uncertainty-log"),
+        snapshot_store_ref: super::super::tests::test_ref("uncertainty-snapshots"),
+    })
     .expect("replica durability")
 }
 

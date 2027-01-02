@@ -73,7 +73,13 @@ impl Owner {
         let bundle = super::codec::decode(&bytes, &bundle_ref)?;
         let clock = crate::world_witness::live_clock()?;
         let mut authority = super::authority::Current::open(root, &bundle_ref, clock)?;
-        let load = super::command::load_request(&bundle_ref, gate.validation_ref(), logical_tick)?;
+        let load = super::command::load_request(
+            super::command::LoadRequestInput {
+                bundle_ref: &bundle_ref,
+                source_validation_ref: gate.validation_ref(),
+            },
+            logical_tick,
+        )?;
         if let Some(signing) = signing.as_deref_mut() {
             signing.prepare(&load)?;
         }
@@ -87,9 +93,11 @@ impl Owner {
                 let reference = crate::codec::content_ref_from_bytes(&bytes);
                 super::effects::config::decode(&bytes, &reference)?;
                 signing.prepare(&super::effects::authority::install_request(
-                    &bundle_ref,
-                    &reference,
-                    gate.validation_ref(),
+                    super::effects::authority::InstallRefs {
+                        bundle_ref: &bundle_ref,
+                        config_ref: &reference,
+                        source_ref: gate.validation_ref(),
+                    },
                     logical_tick,
                 )?)?;
             }
@@ -166,7 +174,14 @@ impl Owner {
                 crate::codec::u64_value(actual.lifecycle.incarnation.get()),
                 crate::codec::string(read.as_str()),
             ]))?;
-        self.host.request("scope-observe", service, &input_ref, logical_tick)
+        self.host.request(
+            crate::node_service_hosting::OperationSpec {
+                operation: "scope-observe",
+                subject: service,
+                input_ref: &input_ref,
+            },
+            logical_tick,
+        )
     }
 
     /// Observe the retained quorum without granting effect or CurrentState authority.
@@ -177,7 +192,14 @@ impl Owner {
         logical_tick: u64,
     ) -> crate::failures::Result<preserves::IOValue> {
         let request = self.preview_scope(service, read, logical_tick)?;
-        let admission = self.host.admit("scope-observe", service, &request.input_ref, logical_tick)?;
+        let admission = self.host.admit(
+            crate::node_service_hosting::OperationSpec {
+                operation: "scope-observe",
+                subject: service,
+                input_ref: &request.input_ref,
+            },
+            logical_tick,
+        )?;
         let observer = self.observers.get(service).ok_or_else(|| super::invalid("scope observer unavailable"))?;
         let observation = observer.client.observe(read.clone())?;
         let outcome = crate::codec::record("node-service-host-scope-observed-v1", vec![

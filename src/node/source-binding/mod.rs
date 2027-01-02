@@ -111,6 +111,7 @@ mod crown_facade {
     }
 
     mod verify_ops {
+        pub use super::super::crown::SigningMessageInput;
         pub use super::super::crown::parse_trusted_ed25519_public_keys_env;
         pub use super::super::crown::parse_trusted_ed25519_public_keys_json;
         pub use super::super::crown::random_staging_nonce;

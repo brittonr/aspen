@@ -107,13 +107,12 @@ async fn run_admitted_iroh_call(
     callee: molten_wasm_policy_core::witrpc::model::BundleBinding,
     idx: u32,
 ) {
-    let input = super::support::valid_call_input(
-        &callee,
-        &format!("iroh-op-{idx}"),
-        &format!("iroh-inv-{idx}"),
-        &format!("iroh-dedup-{idx}"),
-        &format!("iroh-payload-{idx}"),
-    );
+    let input = super::support::valid_call_input(&callee, super::support::CallSpec {
+        op_id: &format!("iroh-op-{idx}"),
+        inv_id: &format!("iroh-inv-{idx}"),
+        dedup_seed: &format!("iroh-dedup-{idx}"),
+        body: &format!("iroh-payload-{idx}"),
+    });
     let expected_preserves = input.preserves_bytes.clone();
     let frame = to_wire_frame(input);
     let resp = send_over_iroh_bi(&conn, &frame, molten_wasm_policy_core::witrpc::STREAM_DISCRIMINATOR).await;
@@ -173,7 +172,12 @@ async fn live_cross_node_iroh_concurrent_rpc_and_cross_alpn_denial() {
     }
 
     // Planted negative 2: substituted callee ref over live Iroh QUIC denied fail-closed.
-    let mut sub_input = super::support::valid_call_input(&callee, "iroh-sub", "inv-sub", "dedup-sub", "evil");
+    let mut sub_input = super::support::valid_call_input(&callee, super::support::CallSpec {
+        op_id: "iroh-sub",
+        inv_id: "inv-sub",
+        dedup_seed: "dedup-sub",
+        body: "evil",
+    });
     sub_input.callee.component_ref = super::support::cref("substituted-callee-over-iroh");
     let denied_resp =
         send_over_iroh_bi(&conn, &to_wire_frame(sub_input), molten_wasm_policy_core::witrpc::STREAM_DISCRIMINATOR)

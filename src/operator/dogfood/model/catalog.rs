@@ -103,8 +103,8 @@ pub fn operator_step_value(input: &OperatorStepInput<'_>) -> Result<IoValue> {
     validate_optional_ref(input.request_ref, "operator step request ref")?;
     validate_optional_ref(input.receipt_ref, "operator step receipt ref")?;
     validate_refs(input.artifact_refs, "operator step artifact ref")?;
-    ensure_count_at_most(input.artifact_refs.len(), MAX_OPERATOR_REFS, "operator step artifact refs")?;
-    ensure_count_at_most(input.diagnostics.len(), MAX_OPERATOR_DIAGNOSTICS, "operator step diagnostics")?;
+    ensure_count_at_most(input.artifact_refs.len(), CountCap(MAX_OPERATOR_REFS), "operator step artifact refs")?;
+    ensure_count_at_most(input.diagnostics.len(), CountCap(MAX_OPERATOR_DIAGNOSTICS), "operator step diagnostics")?;
     let has_receipt = input.receipt_ref.is_some();
     let mandatory_status = if input.mandatory { "pass" } else { "diagnostic" };
     Ok(crate::codec::record("operator-step-v1", vec![
@@ -133,10 +133,11 @@ pub fn parse_operator_step(value: &IoValue) -> Result<OperatorStep> {
     let fields = value
         .collect_simple_record("operator-step-v1", Some(10))
         .ok_or_else(|| Failure::invalid_harness("expected <operator-step-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_STEP_SCHEMA, "operator step")?;
+    let ctx = Context("operator step");
+    require_schema(&fields[0], crate::codec::OPERATOR_STEP_SCHEMA, ctx)?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "canonical-step", "operator step")?;
-    require_check(&checks, "no-text-oracle", "operator step")?;
+    require_check(&checks, "canonical-step", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     let name = record_string(&fields[1], "name")?;
     let request_ref = record_optional_ref(&fields[2], "request")?;
     let receipt_ref = record_optional_ref(&fields[3], "receipt")?;
@@ -165,11 +166,11 @@ pub fn parse_operator_step(value: &IoValue) -> Result<OperatorStep> {
 
 pub fn operator_checkpoint_value(input: &OperatorCheckpointInput<'_>) -> Result<IoValue> {
     validate_workflow_id(input.workflow_id)?;
-    validate_ref(input.step_ref, "operator checkpoint step ref")?;
+    validate_ref(input.step_ref, Context("operator checkpoint step ref"))?;
     validate_optional_ref(input.request_ref, "operator checkpoint request ref")?;
     validate_optional_ref(input.receipt_ref, "operator checkpoint receipt ref")?;
     validate_optional_ref(input.result_ref, "operator checkpoint result ref")?;
-    validate_ref(input.state_root_ref, "operator checkpoint state root ref")?;
+    validate_ref(input.state_root_ref, Context("operator checkpoint state root ref"))?;
     Ok(crate::codec::record("operator-checkpoint-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_CHECKPOINT_SCHEMA),
         crate::codec::record("workflow", vec![crate::codec::string(input.workflow_id)]),
@@ -191,10 +192,11 @@ pub fn parse_operator_checkpoint(value: &IoValue) -> Result<OperatorCheckpoint> 
     let fields = value
         .collect_simple_record("operator-checkpoint-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <operator-checkpoint-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_CHECKPOINT_SCHEMA, "operator checkpoint")?;
+    let ctx = Context("operator checkpoint");
+    require_schema(&fields[0], crate::codec::OPERATOR_CHECKPOINT_SCHEMA, ctx)?;
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "checkpoint-after-step", "operator checkpoint")?;
-    require_check(&checks, "explicit-state-root", "operator checkpoint")?;
+    require_check(&checks, "checkpoint-after-step", ctx)?;
+    require_check(&checks, "explicit-state-root", ctx)?;
     let workflow_id = record_string(&fields[1], "workflow")?;
     validate_workflow_id(&workflow_id)?;
     let sequence = record_u64(&fields[2], "sequence")?;
@@ -222,7 +224,7 @@ pub fn operator_workflow_value(input: &OperatorWorkflowInput<'_>) -> Result<IoVa
     validate_refs(input.policy_refs, "operator workflow policy ref")?;
     validate_refs(input.capability_refs, "operator workflow capability ref")?;
     validate_refs(input.resource_refs, "operator workflow resource ref")?;
-    ensure_count_at_most(input.steps.len(), MAX_OPERATOR_STEPS, "operator workflow steps")?;
+    ensure_count_at_most(input.steps.len(), CountCap(MAX_OPERATOR_STEPS), "operator workflow steps")?;
     let steps = input.steps.iter().map(parse_operator_step).collect::<Result<Vec<_>>>()?;
     let has_mandatory_step_authority = !input.capability_refs.is_empty() && !input.policy_refs.is_empty();
     let has_hidden_bypass = steps
@@ -249,13 +251,14 @@ pub fn parse_operator_workflow(value: &IoValue) -> Result<OperatorWorkflow> {
     let fields = value
         .collect_simple_record("operator-workflow-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <operator-workflow-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_WORKFLOW_SCHEMA, "operator workflow")?;
+    let ctx = Context("operator workflow");
+    require_schema(&fields[0], crate::codec::OPERATOR_WORKFLOW_SCHEMA, ctx)?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "canonical-workflow", "operator workflow")?;
-    require_check(&checks, "no-hidden-bypass", "operator workflow")?;
-    require_check(&checks, "no-text-oracle", "operator workflow")?;
+    require_check(&checks, "canonical-workflow", ctx)?;
+    require_check(&checks, "no-hidden-bypass", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     let step_values = record_iovalue_sequence(&fields[2], "steps")?;
-    ensure_count_at_most(step_values.len(), MAX_OPERATOR_STEPS, "operator workflow steps")?;
+    ensure_count_at_most(step_values.len(), CountCap(MAX_OPERATOR_STEPS), "operator workflow steps")?;
     let steps = step_values.iter().map(parse_operator_step).collect::<Result<Vec<_>>>()?;
     Ok(OperatorWorkflow {
         workflow_ref: crate::codec::canonical_hash(value)?,

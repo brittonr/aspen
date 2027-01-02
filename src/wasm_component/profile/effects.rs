@@ -4,5 +4,5 @@ pub fn hosted() -> super::super::model::Result<super::super::model::RuntimeProfi
         env!("CARGO_MANIFEST_DIR"),
         "/config/wasm-component-runtime/generated/effect-profile.json"
     ));
-    super::decode(source, "effect profile export is invalid")
+    super::decode(source, crate::codec::FieldLabel("effect profile export is invalid"))
 }

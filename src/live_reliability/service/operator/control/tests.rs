@@ -13,6 +13,12 @@ struct Fixture {
     instance_ref: String,
 }
 
+#[derive(Clone, Copy)]
+struct ActiveDoc<'a> {
+    instance_ref: &'a str,
+    state: &'a str,
+}
+
 impl Fixture {
     fn new(label: &str) -> Self {
         let (workspace, root) = super::super::super::recipe::cohorttests::provisioned_member(label);
@@ -27,22 +33,25 @@ impl Fixture {
         }
     }
 
-    /// A control document for `instance_ref` under the current grant.
-    fn document(&self, instance_ref: &str, state: &str) -> Vec<u8> {
+    /// A control document for `doc.instance_ref` under the current grant.
+    fn document(&self, doc: ActiveDoc<'_>) -> Vec<u8> {
         serde_json::to_vec(&super::Active {
             schema: "molten.coordination-active.v1".into(),
-            instance_ref: instance_ref.into(),
+            instance_ref: doc.instance_ref.into(),
             grant_ref: self.authorization.grant.grant_ref().into(),
             node_id: self.authorization.grant.node_id().into(),
             endpoint: self.authorization.grant.endpoint().into(),
-            state: state.into(),
+            state: doc.state.into(),
         })
         .expect("control document")
     }
 
     /// The complete stop request `control::stop` publishes for `instance_ref`.
     fn request(&self, instance_ref: &str) -> Vec<u8> {
-        self.document(instance_ref, "stop-requested")
+        self.document(ActiveDoc {
+            instance_ref,
+            state: "stop-requested",
+        })
     }
 
     /// A request for another process instance under the same grant.
@@ -76,7 +85,13 @@ impl Fixture {
 #[test]
 fn stop_publishes_its_request_without_rewriting_a_file_a_reader_holds() {
     let fixture = Fixture::new("control-stop-publish");
-    fixture.publish(super::ACTIVE, &fixture.document(&fixture.instance_ref, "running"));
+    fixture.publish(
+        super::ACTIVE,
+        &fixture.document(ActiveDoc {
+            instance_ref: &fixture.instance_ref,
+            state: "running",
+        }),
+    );
     let previous = fixture.other_request();
     fixture.publish(super::STOP, &previous);
     let held_path = AsRef::<std::path::Path>::as_ref(&fixture.workspace).join(super::STOP);
@@ -88,7 +103,13 @@ fn stop_publishes_its_request_without_rewriting_a_file_a_reader_holds() {
             assert!(!stopping.is_finished(), "stop ended before its request reached the host");
             std::thread::yield_now();
         }
-        fixture.publish(super::ACTIVE, &fixture.document(&fixture.instance_ref, "stopped"));
+        fixture.publish(
+            super::ACTIVE,
+            &fixture.document(ActiveDoc {
+                instance_ref: &fixture.instance_ref,
+                state: "stopped",
+            }),
+        );
         stopping.join().expect("stop thread")
     })
     .expect("stop observes the host stopped");

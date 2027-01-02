@@ -100,7 +100,10 @@ pub fn resolve_with_root(config: &Config, root: &crate::node_state::Scope) -> Re
         generation_allowed: config.allow_generate,
     });
     let backend_ref = selected_backend_ref(config, source_decision.key_source_class)?;
-    let source_metadata_ref = source_metadata_ref(source_decision.key_source_class, &backend_ref)?;
+    let source_metadata_ref = source_metadata_ref(KeySourceBinding {
+        key_source_class: source_decision.key_source_class,
+        backend_ref: &backend_ref,
+    })?;
     let (secret_record, permission_status, is_first_boot) =
         match source_decision.kind {
             IrohSecretSourceDecisionKind::LoadExplicit => {
@@ -126,7 +129,14 @@ pub fn resolve_with_root(config: &Config, root: &crate::node_state::Scope) -> Re
                 (secret_record, IrohSecretPermissionStatus::Restricted, true)
             }
             IrohSecretSourceDecisionKind::Deny => {
-                return source_denial(config, &backend_ref, &source_metadata_ref, &source_decision);
+                return source_denial(
+                    config,
+                    SourceDenialRefs {
+                        backend_ref: &backend_ref,
+                        source_metadata_ref: &source_metadata_ref,
+                    },
+                    &source_decision,
+                );
             }
         };
     let material = derive_endpoint_material(&secret_record, &backend_ref)?;
@@ -144,11 +154,16 @@ pub fn resolve_with_root(config: &Config, root: &crate::node_state::Scope) -> Re
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeySourceBinding<'a> {
+    pub key_source_class: &'a str,
+    pub backend_ref: &'a str,
+}
+
 pub fn identity_value(
     config: &Config,
     material: &EndpointMaterial,
-    key_source_class: &str,
-    backend_ref: &str,
+    key_source: KeySourceBinding<'_>,
     receipt_refs: &[String],
 ) -> IoValue {
     record("node-identity-v1", vec![
@@ -163,8 +178,8 @@ pub fn identity_value(
             record("algorithm", vec![string(KEY_ALGORITHM)]),
         ]),
         record("key-source", vec![
-            record("class", vec![string(key_source_class)]),
-            record("backend-ref", vec![string(backend_ref)]),
+            record("class", vec![string(key_source.key_source_class)]),
+            record("backend-ref", vec![string(key_source.backend_ref)]),
             record("secret-ref", vec![string(&material.secret_ref)]),
         ]),
         record("policy", vec![crate::codec::sequence(config.policy_refs.iter().map(string).collect())]),

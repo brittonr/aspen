@@ -1,13 +1,20 @@
 pub(super) fn upgrade<A: super::super::AuthorityPort, R: super::super::RuntimePort>(
     host: &mut super::super::Host<A, R>,
-    member: &str,
-    admission_ref: &str,
+    spec: super::super::MemberAdmission<'_>,
     logical_tick: u64,
 ) -> crate::failures::Result<()> {
+    let super::super::MemberAdmission { member, admission_ref } = spec;
     crate::codec::ContentRef::parse(admission_ref)?;
     let group_id = host.member_group(member)?;
     host.available_group(&group_id, logical_tick)?;
-    let receipt = host.admit("upgrade", member, admission_ref, logical_tick)?;
+    let receipt = host.admit(
+        super::super::OperationSpec {
+            operation: "upgrade",
+            subject: member,
+            input_ref: admission_ref,
+        },
+        logical_tick,
+    )?;
     let mut next = host.state.clone();
     let pending = vec![
         host.action(member, super::super::RuntimeAction::Drain)?,
@@ -36,7 +43,14 @@ pub(super) fn reconcile<A: super::super::AuthorityPort, R: super::super::Runtime
         return Err(super::super::invalid("hosting logical time regressed"));
     }
     let input_ref = host.state_ref()?;
-    host.admit("reconcile", group_id, &input_ref, logical_tick)?;
+    host.admit(
+        super::super::OperationSpec {
+            operation: "reconcile",
+            subject: group_id,
+            input_ref: &input_ref,
+        },
+        logical_tick,
+    )?;
     host.drive(group_id, logical_tick)
 }
 

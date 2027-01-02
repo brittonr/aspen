@@ -1,10 +1,17 @@
 //! Imperative CLI adapter; no operation or release admission semantics.
 
-pub(crate) fn run(
-    source_root: std::path::PathBuf,
-    scenario: String,
-    out: std::path::PathBuf,
-) -> molten::failures::Result<()> {
+pub(crate) struct RunInput {
+    pub(crate) source_root: std::path::PathBuf,
+    pub(crate) scenario: String,
+    pub(crate) out: std::path::PathBuf,
+}
+
+pub(crate) fn run(input: RunInput) -> molten::failures::Result<()> {
+    let RunInput {
+        source_root,
+        scenario,
+        out,
+    } = input;
     let root = molten::node_state::DirectoryRoot::open_existing(&source_root)?;
     if scenario == "describe" {
         if out != std::path::Path::new("-") {

@@ -197,12 +197,15 @@ pub(super) struct AdmittedProcessFile {
     pub(super) process_path: std::path::PathBuf,
 }
 
+pub(super) struct ProcessFileLabel<'a>(pub(super) &'a str);
+
 pub(super) fn open_admitted_process_file(
     path: &std::path::Path,
     expected_ref: &str,
     maximum_bytes: u64,
-    label: &str,
+    label: ProcessFileLabel<'_>,
 ) -> super::super::model::Result<AdmittedProcessFile> {
+    let label = label.0;
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())

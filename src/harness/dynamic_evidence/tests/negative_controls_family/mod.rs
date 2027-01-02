@@ -89,13 +89,12 @@ fn control_04_same_physical_host_or_guest_sig_only_denied_for_cross_host() {
         Err(Issue::PlacementSamePhysicalHost)
     );
 
-    let (input, mut run_files) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-partition-recovery",
-        "run-same-host",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
-        &binding,
-    );
+    let (input, mut run_files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-partition-recovery",
+        run_id: "run-same-host",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
+        binding: &binding,
+    });
     run_files.insert(
         format!("run-same-host/{}", crate::testbed::dynamic_evidence::content::PLACEMENT_FILE),
         serde_json::to_vec(&super::fixtures::same_host_placement(&decl)).expect("placement json"),
@@ -177,13 +176,12 @@ fn control_09_loopback_path_or_mismatched_binding_ref_is_denied() {
         verify_row(RowId::DurableRestartCrossHost, &valid_art, (&decl, &other_binding), &files),
         Err(Issue::BindingRef)
     );
-    let (input, run_files) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-partition-recovery",
-        "run-bind",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
-        &binding,
-    );
+    let (input, run_files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-partition-recovery",
+        run_id: "run-bind",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
+        binding: &binding,
+    });
     let mut rdr = super::fixtures::reader_for(&run_files);
     let mut bundle = crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr)
         .expect("assemble")

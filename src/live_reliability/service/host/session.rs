@@ -25,9 +25,11 @@ impl Context {
         }
         let actual = super::super::super::readiness::current::read_with_admitted_source(
             &self.authorization.root,
-            &self.health_path,
-            &self.source_gate,
-            &self.source_trust_ref,
+            super::super::super::readiness::current::SourceExpectation {
+                health_path: &self.health_path,
+                source: &self.source_gate,
+                expected_trust_ref: &self.source_trust_ref,
+            },
         )?;
         if actual.source_binding_ref != self.source_gate.binding_ref()
             || actual.run_ref != self.native_run_ref

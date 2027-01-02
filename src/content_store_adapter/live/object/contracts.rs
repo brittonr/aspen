@@ -197,10 +197,30 @@ async fn live_command_conformance_emits_canonical_receipt() {
         crate::codec::string(&put.state.artifact_ref),
         crate::codec::string(&get.state.artifact_ref),
         crate::codec::string(
-            bind_command(&profile, &publication.manifest, &put_command, 0, 0).expect("put digest").artifact_ref,
+            bind_command(
+                &profile,
+                &publication.manifest,
+                &put_command,
+                molten_core::content_store_adapter::ContentBacklog {
+                    active_operations: 0,
+                    queued_bytes: 0,
+                },
+            )
+            .expect("put digest")
+            .artifact_ref,
         ),
         crate::codec::string(
-            bind_command(&profile, &publication.manifest, &get_command, 0, 0).expect("get digest").artifact_ref,
+            bind_command(
+                &profile,
+                &publication.manifest,
+                &get_command,
+                molten_core::content_store_adapter::ContentBacklog {
+                    active_operations: 0,
+                    queued_bytes: 0,
+                },
+            )
+            .expect("get digest")
+            .artifact_ref,
         ),
         crate::codec::u64_value(summary.remote_count as u64),
         crate::codec::u64_value(summary.local_count as u64),

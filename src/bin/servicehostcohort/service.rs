@@ -27,12 +27,11 @@ impl<'a> Context<'a> {
             molten::codec::string(&profiles.native.profile_ref),
             molten::codec::string(&profiles.resource_ref),
         ])?;
-        let grant_ref = operator.grant(
-            &source.root,
-            &format!("molten://node-service-host/experimental-native/{scope_ref}"),
-            "execute",
-            &scope_ref,
-        )?;
+        let grant_ref = operator.grant(&source.root, super::operator::GrantSpec {
+            resource: &format!("molten://node-service-host/experimental-native/{scope_ref}"),
+            ability: "execute",
+            subject_ref: &scope_ref,
+        })?;
         let evidence_ref = super::source::record(&source.root, "experimental-native-evidence-profile-v1", vec![
             molten::codec::string(&source.validation.selected_output_validation_ref),
             molten::codec::string(&grant_ref),
@@ -77,19 +76,23 @@ pub(super) fn build(
     build_selected(context, manifest, manifest::tier(), descriptors, successor)
 }
 
+pub(super) struct CounterTarget<'a> {
+    pub(super) member: &'a str,
+    pub(super) delivery_policy_ref: &'a str,
+}
+
 pub(super) fn build_counter(
     context: &Context<'_>,
-    member: &str,
+    target: CounterTarget<'_>,
     group: &molten::system_extension::RecoveryGroupDeclaration,
     descriptors: Vec<molten::fabric::FabricPortDescriptor>,
-    delivery_policy_ref: &str,
 ) -> molten::failures::Result<molten::node_service_host::codec::ExtensionInput> {
-    let mut manifest = manifest::build(context, member, group, false);
+    let mut manifest = manifest::build(context, target.member, group, false);
     manifest.extension_id = super::counter::EXTENSION_ID.to_string();
     manifest.state_schema = super::counter::STATE_SCHEMA.to_string();
     manifest.compatible_state_schemas = vec![manifest.state_schema.clone()];
     manifest.required_ports = descriptors.iter().map(super::counter::requirement).collect();
-    manifest.policy_refs.push(delivery_policy_ref.to_string());
+    manifest.policy_refs.push(target.delivery_policy_ref.to_string());
     manifest.resources.max_timers = 128;
     manifest.resources.max_queued_events = 128;
     manifest.resources.max_effect_requests = 1;

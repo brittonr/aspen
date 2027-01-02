@@ -19,8 +19,14 @@ fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: Tes
     let barrier_key = format!("barrier:generated:{salt}");
     let mut expected_queue = Vec::<String>::new();
 
-    let lock_acquire =
-        request(SERVICE_LOCK, OP_ACQUIRE, &lock_key, "lock-owner", next_trace_sequence(&mut sequence), None);
+    let lock_acquire = request(
+        Service(SERVICE_LOCK),
+        Op(OP_ACQUIRE),
+        &lock_key,
+        Session("lock-owner"),
+        next_trace_sequence(&mut sequence),
+        None,
+    );
     let first_lock = apply_generated_request(&mut runtime, &lock_acquire, COORDINATION_DECISION_PASS);
     let lock_token = first_lock.token.as_ref().expect("lock token").token;
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
@@ -41,10 +47,10 @@ fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: Tes
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
     let stale_release = request(
-        SERVICE_LOCK,
-        OP_RELEASE,
+        Service(SERVICE_LOCK),
+        Op(OP_RELEASE),
         &lock_key,
-        "lock-owner",
+        Session("lock-owner"),
         next_trace_sequence(&mut sequence),
         Some(record("token", vec![u64_value(0)])),
     );
@@ -52,10 +58,10 @@ fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: Tes
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
     let release = request(
-        SERVICE_LOCK,
-        OP_RELEASE,
+        Service(SERVICE_LOCK),
+        Op(OP_RELEASE),
         &lock_key,
-        "lock-owner",
+        Session("lock-owner"),
         next_trace_sequence(&mut sequence),
         Some(record("token", vec![u64_value(lock_token)])),
     );
@@ -64,10 +70,10 @@ fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: Tes
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
     let enqueue_first = request(
-        SERVICE_QUEUE,
-        OP_ENQUEUE,
+        Service(SERVICE_QUEUE),
+        Op(OP_ENQUEUE),
         &queue_key,
-        "queue-producer",
+        Session("queue-producer"),
         next_trace_sequence(&mut sequence),
         Some(record("item", vec![string(COORDINATION_TRACE_FIRST_ITEM)])),
     );
@@ -76,10 +82,10 @@ fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: Tes
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
     let enqueue_second = request(
-        SERVICE_QUEUE,
-        OP_ENQUEUE,
+        Service(SERVICE_QUEUE),
+        Op(OP_ENQUEUE),
         &queue_key,
-        "queue-producer",
+        Session("queue-producer"),
         next_trace_sequence(&mut sequence),
         Some(record("item", vec![string(COORDINATION_TRACE_SECOND_ITEM)])),
     );
@@ -87,8 +93,14 @@ fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: Tes
     expected_queue.push(COORDINATION_TRACE_SECOND_ITEM.to_string());
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
-    let dequeue =
-        request(SERVICE_QUEUE, OP_DEQUEUE, &queue_key, "queue-consumer", next_trace_sequence(&mut sequence), None);
+    let dequeue = request(
+        Service(SERVICE_QUEUE),
+        Op(OP_DEQUEUE),
+        &queue_key,
+        Session("queue-consumer"),
+        next_trace_sequence(&mut sequence),
+        None,
+    );
     apply_generated_request(&mut runtime, &dequeue, COORDINATION_DECISION_PASS);
     let removed = expected_queue.remove(QUEUE_FRONT_INDEX);
     assert_eq!(removed, COORDINATION_TRACE_FIRST_ITEM);
@@ -96,53 +108,120 @@ fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: Tes
 
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_SEMAPHORE, OP_ACQUIRE, &semaphore_key, "sem-a", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_SEMAPHORE),
+            Op(OP_ACQUIRE),
+            &semaphore_key,
+            Session("sem-a"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
         COORDINATION_DECISION_PASS,
     );
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_SEMAPHORE, OP_ACQUIRE, &semaphore_key, "sem-b", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_SEMAPHORE),
+            Op(OP_ACQUIRE),
+            &semaphore_key,
+            Session("sem-b"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
         COORDINATION_DECISION_PASS,
     );
-    let semaphore_exhausted =
-        request(SERVICE_SEMAPHORE, OP_ACQUIRE, &semaphore_key, "sem-c", next_trace_sequence(&mut sequence), None);
+    let semaphore_exhausted = request(
+        Service(SERVICE_SEMAPHORE),
+        Op(OP_ACQUIRE),
+        &semaphore_key,
+        Session("sem-c"),
+        next_trace_sequence(&mut sequence),
+        None,
+    );
     apply_generated_denial(&mut runtime, &semaphore_exhausted, "semaphore exhausted");
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_RATE_LIMIT, OP_ACQUIRE, &rate_key, "rate-a", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_RATE_LIMIT),
+            Op(OP_ACQUIRE),
+            &rate_key,
+            Session("rate-a"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
         COORDINATION_DECISION_PASS,
     );
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_RATE_LIMIT, OP_ACQUIRE, &rate_key, "rate-b", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_RATE_LIMIT),
+            Op(OP_ACQUIRE),
+            &rate_key,
+            Session("rate-b"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
         COORDINATION_DECISION_PASS,
     );
-    let rate_exhausted =
-        request(SERVICE_RATE_LIMIT, OP_ACQUIRE, &rate_key, "rate-c", next_trace_sequence(&mut sequence), None);
+    let rate_exhausted = request(
+        Service(SERVICE_RATE_LIMIT),
+        Op(OP_ACQUIRE),
+        &rate_key,
+        Session("rate-c"),
+        next_trace_sequence(&mut sequence),
+        None,
+    );
     apply_generated_denial(&mut runtime, &rate_exhausted, "rate-limit quota exhausted");
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, &election_key, "leader-a", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_ELECTION),
+            Op(OP_ELECT),
+            &election_key,
+            Session("leader-a"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
         COORDINATION_DECISION_PASS,
     );
-    let second_leader =
-        request(SERVICE_ELECTION, OP_ELECT, &election_key, "leader-b", next_trace_sequence(&mut sequence), None);
+    let second_leader = request(
+        Service(SERVICE_ELECTION),
+        Op(OP_ELECT),
+        &election_key,
+        Session("leader-b"),
+        next_trace_sequence(&mut sequence),
+        None,
+    );
     apply_generated_denial(&mut runtime, &second_leader, "already led");
     assert_coordination_invariants(&runtime, &queue_key, &expected_queue);
 
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_BARRIER, OP_ARRIVE, &barrier_key, "barrier-a", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_BARRIER),
+            Op(OP_ARRIVE),
+            &barrier_key,
+            Session("barrier-a"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
         COORDINATION_DECISION_PASS,
     );
     assert!(!runtime.state.barriers.get(&barrier_key).expect("barrier").is_released);
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_BARRIER, OP_ARRIVE, &barrier_key, "barrier-b", next_trace_sequence(&mut sequence), None),
+        &request(
+            Service(SERVICE_BARRIER),
+            Op(OP_ARRIVE),
+            &barrier_key,
+            Session("barrier-b"),
+            next_trace_sequence(&mut sequence),
+            None,
+        ),
         COORDINATION_DECISION_PASS,
     );
     assert!(runtime.state.barriers.get(&barrier_key).expect("barrier").is_released);

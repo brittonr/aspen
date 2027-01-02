@@ -32,25 +32,26 @@ pub fn create_session(root: &UpgradeStore, plan_value: &IoValue) -> Result<Upgra
     Ok(UpgradeSessionCreated { plan, receipt })
 }
 
-pub fn set_name_pointer(root: &UpgradeStore, name: &str, artifact_ref: &str) -> Result<UpgradeReceipt> {
+pub type NamePointerTarget<'a> = molten_catalog_upgrades_core::migrations::NamePointerTarget<'a>;
+pub type PlanTaskKey<'a> = molten_catalog_upgrades_core::migrations::PlanTaskKey<'a>;
+
+pub fn set_name_pointer(root: &UpgradeStore, target: NamePointerTarget<'_>) -> Result<UpgradeReceipt> {
     shelf::ensure_dirs(root)?;
-    molten_catalog_upgrades_core::migrations::validate_name_pointer_target(
-        molten_catalog_upgrades_core::migrations::NamePointerTarget { name, artifact_ref },
-    )?;
-    let previous = read_name_pointer(root, name)?.map(|pointer| pointer.artifact_ref);
-    let receipt_value = molten_catalog_upgrades_core::migrations::name_pointer_receipt_value(artifact_ref)?;
+    molten_catalog_upgrades_core::migrations::validate_name_pointer_target(target)?;
+    let previous = read_name_pointer(root, target.name)?.map(|pointer| pointer.artifact_ref);
+    let receipt_value = molten_catalog_upgrades_core::migrations::name_pointer_receipt_value(target.artifact_ref)?;
     let receipt = values::issued_receipt(&receipt_value)?;
     let pointer = molten_catalog_upgrades_core::migrations::name_pointer_value(&NamePointerInput {
-        name,
+        name: target.name,
         pointer_kind: "name",
-        artifact_ref,
+        artifact_ref: target.artifact_ref,
         previous_ref: previous.as_deref(),
         receipt_ref: &receipt.receipt_ref,
     })?;
     // The receipt is published before the pointer it justifies, so a pointer never names a missing
     // receipt.
     shelf::store_receipt(root, &receipt.value)?;
-    shelf::publish_pointer(root, name, &values::io(&pointer)?)?;
+    shelf::publish_pointer(root, target.name, &values::io(&pointer)?)?;
     Ok(receipt)
 }
 
@@ -104,10 +105,10 @@ pub fn status(root: &UpgradeStore, plan_ref: &str) -> Result<UpgradeStatus> {
 }
 
 /// Rolls a reversible task's metadata back to its from ref; irreversible effects deny.
-pub fn rollback_task(root: &UpgradeStore, plan_ref: &str, task_id: &str) -> Result<UpgradeReceipt> {
+pub fn rollback_task(root: &UpgradeStore, task_key: PlanTaskKey<'_>) -> Result<UpgradeReceipt> {
     shelf::ensure_dirs(root)?;
-    let plan = read_plan(root, plan_ref)?;
-    let task = plan.task(task_id)?;
+    let plan = read_plan(root, task_key.plan_ref)?;
+    let task = plan.task(task_key.task_id)?;
     let reversal = molten_catalog_upgrades_core::migrations::rollback_decision(&plan.plan_ref, task)?;
     if let Some(pointer) = &reversal.pointer {
         shelf::publish_pointer(root, &task.subject, &values::io(pointer)?)?;

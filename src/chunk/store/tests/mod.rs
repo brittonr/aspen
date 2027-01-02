@@ -64,107 +64,78 @@ fn gc_apply_refs(
 }
 
 fn retention_evidence(root: &std::path::Path, label: &str) -> crate::custody::DestructiveEvidence {
-    let requester_ref = chunk_test_ref("requester", label);
-    let mut policy_refs = Vec::new();
-    let mut authority_refs = Vec::new();
-    let mut evidence_refs = Vec::new();
-    let mut reference_index_refs = Vec::new();
+    let requester_ref = chunk_test_ref("requester", crate::codec::FieldLabel(label));
+    let mut buckets = AdmissionBuckets::default();
     for manifest_ref in crate::blocks::list_manifest_refs(root).expect("list manifests for retention evidence") {
         push_admissions(
             root,
-            label,
-            &requester_ref,
-            &manifest_ref,
-            "chunk-manifest",
-            crate::custody::CLASS_PUBLIC_ARTIFACT,
-            &mut policy_refs,
-            &mut authority_refs,
-            &mut evidence_refs,
-            &mut reference_index_refs,
+            AdmissionTarget {
+                label,
+                requester_ref: &requester_ref,
+                object_ref: &manifest_ref,
+                object_kind: "chunk-manifest",
+                retention_class: crate::custody::CLASS_PUBLIC_ARTIFACT,
+            },
+            &mut buckets,
         );
     }
     for chunk_ref in crate::blocks::list_chunk_refs(root).expect("list chunks for retention evidence") {
         push_admissions(
             root,
-            label,
-            &requester_ref,
-            &chunk_ref,
-            "chunk",
-            crate::custody::CLASS_DURABLE_VALUE,
-            &mut policy_refs,
-            &mut authority_refs,
-            &mut evidence_refs,
-            &mut reference_index_refs,
+            AdmissionTarget {
+                label,
+                requester_ref: &requester_ref,
+                object_ref: &chunk_ref,
+                object_kind: "chunk",
+                retention_class: crate::custody::CLASS_DURABLE_VALUE,
+            },
+            &mut buckets,
         );
     }
     crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
-        policy_refs,
-        authority_refs,
-        evidence_refs,
+        policy_refs: buckets.policy_refs,
+        authority_refs: buckets.authority_refs,
+        evidence_refs: buckets.evidence_refs,
         retained_refs: Vec::new(),
         remote_peer_refs: Vec::new(),
         remote_refs: Vec::new(),
-        reference_index_refs,
+        reference_index_refs: buckets.reference_index_refs,
         remote_gc_refs: Vec::new(),
         remote_clearance_refs: Vec::new(),
         is_reference_index_complete: true,
     }
 }
 
-fn push_admissions(
-    root: &std::path::Path,
-    label: &str,
-    requester_ref: &str,
-    object_ref: &str,
-    object_kind: &str,
-    retention_class: &str,
-    policy_refs: &mut Vec<String>,
-    authority_refs: &mut Vec<String>,
-    evidence_refs: &mut Vec<String>,
-    reference_index_refs: &mut Vec<String>,
-) {
-    policy_refs.push(admission(
-        root,
-        crate::custody::ADMISSION_KIND_POLICY,
-        label,
-        requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        &[],
-        true,
-    ));
-    authority_refs.push(admission(
-        root,
-        crate::custody::ADMISSION_KIND_AUTHORITY,
-        label,
-        requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        &[],
-        true,
-    ));
-    evidence_refs.push(admission(
-        root,
-        crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
-        label,
-        requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        &[],
-        true,
-    ));
-    reference_index_refs.push(admission(
+#[derive(Default)]
+struct AdmissionBuckets {
+    policy_refs: Vec<String>,
+    authority_refs: Vec<String>,
+    evidence_refs: Vec<String>,
+    reference_index_refs: Vec<String>,
+}
+
+#[derive(Clone, Copy)]
+struct AdmissionTarget<'a> {
+    label: &'a str,
+    requester_ref: &'a str,
+    object_ref: &'a str,
+    object_kind: &'a str,
+    retention_class: &'a str,
+}
+
+fn push_admissions(root: &std::path::Path, target: AdmissionTarget<'_>, buckets: &mut AdmissionBuckets) {
+    buckets.policy_refs.push(admission(root, crate::custody::ADMISSION_KIND_POLICY, target, &[], true));
+    buckets
+        .authority_refs
+        .push(admission(root, crate::custody::ADMISSION_KIND_AUTHORITY, target, &[], true));
+    buckets
+        .evidence_refs
+        .push(admission(root, crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, target, &[], true));
+    buckets.reference_index_refs.push(admission(
         root,
         crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
-        label,
-        requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
+        target,
         &[],
         true,
     ));
@@ -173,23 +144,19 @@ fn push_admissions(
 fn admission(
     root: &std::path::Path,
     kind: &str,
-    label: &str,
-    requester_ref: &str,
-    object_ref: &str,
-    object_kind: &str,
-    retention_class: &str,
+    target: AdmissionTarget<'_>,
     remote_refs: &[String],
     is_reference_index_complete: bool,
 ) -> String {
     crate::custody::store_evidence_admission(root, &crate::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
-        requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
+        requester_ref: target.requester_ref,
+        object_ref: target.object_ref,
+        object_kind: target.object_kind,
+        retention_class: target.retention_class,
         action: crate::custody::ACTION_DELETE,
-        bound_refs: &[chunk_test_ref(kind, label)],
+        bound_refs: &[chunk_test_ref(kind, crate::codec::FieldLabel(target.label))],
         retained_refs: &[],
         remote_refs,
         is_reference_index_complete,
@@ -201,10 +168,10 @@ fn admission(
     .admission_ref
 }
 
-fn chunk_test_ref(kind: &str, label: &str) -> String {
+fn chunk_test_ref(kind: &str, label: crate::codec::FieldLabel<'_>) -> String {
     crate::codec::canonical_hash(&crate::codec::record("chunk-test-ref", vec![
         crate::codec::string(kind),
-        crate::codec::string(label),
+        crate::codec::string(label.0),
     ]))
     .expect("chunk test ref")
 }

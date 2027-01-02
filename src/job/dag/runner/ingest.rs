@@ -5,7 +5,7 @@ const TYPED_STORAGE_SOURCE_FIELD_COUNT: usize = 3;
 
 fn required_ref(value: &super::super::Value<super::super::IoValue>, field: &str) -> super::super::Result<String> {
     let value = super::super::bridge::fields::required_string(value, field)?;
-    super::super::bridge::fields::validate_ref(&value, field)?;
+    super::super::bridge::fields::validate_ref(&value, crate::codec::FieldLabel(field))?;
     Ok(value)
 }
 
@@ -54,7 +54,7 @@ fn chunk_values(
     };
     super::super::bridge::fields::ensure_count_at_most(
         items.len(),
-        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_STAGE_VALUES),
         "source chunk values",
     )?;
     let mut output = Vec::with_capacity(items.len());
@@ -78,7 +78,13 @@ fn typed_storage_values(
     let key = super::super::bridge::fields::required_string(&typed[1], "source typed storage key")?;
     let schema_ref = parse_optional_ref_value(&typed[2])?;
     let admission = crate::cells::Admission::local_fixture(&format!("job:{namespace}:{key}"));
-    let get = crate::cells::get_value(options.storage_root, &namespace, &key, schema_ref.as_deref(), &admission)?;
+    let get = crate::cells::get_value(crate::cells::GetValueInput {
+        root: options.storage_root,
+        namespace: &namespace,
+        key: &key,
+        expected_schema_ref: schema_ref.as_deref(),
+        admission: &admission,
+    })?;
     effects.push_item(crate::codec::canonical_hash(&get.receipt_value)?);
     Ok(vec![get.value])
 }

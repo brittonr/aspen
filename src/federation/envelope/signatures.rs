@@ -41,9 +41,22 @@ pub fn sign_record(
     if input.expires_at < input.issued_at {
         return Err(crate::failures::Failure::invalid_harness("federation signature freshness interval reversed"));
     }
-    let value =
-        signed_payload(input.purpose, input.handle.generation, input.issued_at, input.expires_at, input.payload);
-    let domain = payload_domain(input.profile, input.purpose, &value, &input.handle.public_key_ref, input.context_ref)?;
+    let value = signed_payload(
+        input.purpose,
+        SignedValidity {
+            generation: input.handle.generation,
+            issued_at: input.issued_at,
+            expires_at: input.expires_at,
+        },
+        input.payload,
+    );
+    let domain = payload_domain(
+        input.profile,
+        input.purpose,
+        &value,
+        &input.handle.public_key_ref,
+        DomainContext(input.context_ref),
+    )?;
     let signature =
         crate::fabric_crypto_identity::sign_federation_payload(adapter, input.handle, &domain, input.policy_ref)?;
     Ok(SignedRecord {
@@ -72,8 +85,17 @@ pub fn verify_record(
             "federation record purpose, generation or freshness denied",
         ));
     }
-    let value = signed_payload(record.purpose, record.generation, record.issued_at, record.expires_at, &record.payload);
-    let domain = payload_domain(input.profile, record.purpose, &value, input.signer_ref, input.context_ref)?;
+    let value = signed_payload(
+        record.purpose,
+        SignedValidity {
+            generation: record.generation,
+            issued_at: record.issued_at,
+            expires_at: record.expires_at,
+        },
+        &record.payload,
+    );
+    let domain =
+        payload_domain(input.profile, record.purpose, &value, input.signer_ref, DomainContext(input.context_ref))?;
     let outcome = adapter.verify(input.public_key, crate::fabric_crypto_identity::VerificationInput {
         expected_domain: &domain,
         signature: &record.signature,
@@ -94,18 +116,24 @@ fn production(profile: &crate::fabric_crypto_identity::Profile) -> crate::failur
     Ok(())
 }
 
+pub(super) struct SignedValidity {
+    pub(super) generation: u64,
+    pub(super) issued_at: u64,
+    pub(super) expires_at: u64,
+}
+
+pub(super) struct DomainContext<'a>(pub(super) &'a str);
+
 pub(super) fn signed_payload(
     purpose: molten_core::federation::RecordPurpose,
-    generation: u64,
-    issued_at: u64,
-    expires_at: u64,
+    validity: SignedValidity,
     payload: &preserves::IOValue,
 ) -> preserves::IOValue {
     crate::codec::record("federation-signed-record-v1", vec![
         crate::codec::string(purpose.domain()),
-        crate::codec::u64_value(generation),
-        crate::codec::u64_value(issued_at),
-        crate::codec::u64_value(expires_at),
+        crate::codec::u64_value(validity.generation),
+        crate::codec::u64_value(validity.issued_at),
+        crate::codec::u64_value(validity.expires_at),
         payload.clone(),
     ])
 }
@@ -115,7 +143,7 @@ pub(super) fn payload_domain(
     purpose: molten_core::federation::RecordPurpose,
     value: &preserves::IOValue,
     signer: &str,
-    context: &str,
+    context: DomainContext<'_>,
 ) -> crate::failures::Result<crate::fabric_crypto_identity::DomainEnvelope> {
     crate::fabric_crypto_identity::signature_domain(profile, &crate::fabric_crypto_identity::SignatureDomain {
         schema: crate::fabric_crypto_identity::SIGNATURE_DOMAIN_SCHEMA.to_string(),
@@ -125,6 +153,6 @@ pub(super) fn payload_domain(
         payload_schema: purpose.domain().to_string(),
         payload_ref: crate::codec::canonical_hash(value)?,
         signer_public_ref: signer.to_string(),
-        verifier_context_ref: context.to_string(),
+        verifier_context_ref: context.0.to_string(),
     })
 }

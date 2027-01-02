@@ -73,7 +73,11 @@ fn validate_wasm_receipt_identity(
             crate::codec::RUNTIME_WASM_EXECUTION_RECEIPT_SCHEMA
         )));
     }
-    let actor_id = super::super::model::fields::required_record_string(&receipt[1], "actor", "Wasm execution actor")?;
+    let actor_id = super::super::model::fields::required_record_string(
+        &receipt[1],
+        "actor",
+        crate::codec::FieldLabel("Wasm execution actor"),
+    )?;
     if actor_id != actor.id {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution actor mismatch at observation {position}: got {actor_id}, expected {}",
@@ -89,8 +93,11 @@ fn validate_wasm_receipt_identity(
             actor.id
         )));
     };
-    let module_ref =
-        super::super::model::fields::required_record_hash(&receipt[2], "module-ref", "Wasm execution module ref")?;
+    let module_ref = super::super::model::fields::required_record_hash(
+        &receipt[2],
+        "module-ref",
+        crate::codec::FieldLabel("Wasm execution module ref"),
+    )?;
     if module_ref != super::super::executors::introspect::wasm_module_ref(config)? {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution module ref mismatch for actor {} at observation {position}",
@@ -108,15 +115,22 @@ fn validate_wasm_receipt_operation(
 ) -> crate::failures::Result<()> {
     let operation = crate::testbed::nucleus::GateRequest::from_step(step).action.as_str().to_string();
     let expected_export = super::super::executors::introspect::wasm_executor_export_name(&operation);
-    let export = super::super::model::fields::required_record_string(&receipt[3], "export", "Wasm execution export")?;
+    let export = super::super::model::fields::required_record_string(
+        &receipt[3],
+        "export",
+        crate::codec::FieldLabel("Wasm execution export"),
+    )?;
     if export != expected_export {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution export mismatch for actor {} at observation {position}",
             actor.id
         )));
     }
-    let receipt_operation =
-        super::super::model::fields::required_record_string(&receipt[4], "operation", "Wasm execution operation")?;
+    let receipt_operation = super::super::model::fields::required_record_string(
+        &receipt[4],
+        "operation",
+        crate::codec::FieldLabel("Wasm execution operation"),
+    )?;
     if receipt_operation != operation {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Wasm execution operation mismatch for actor {} at observation {position}",
@@ -126,7 +140,7 @@ fn validate_wasm_receipt_operation(
     let hostcalls = super::super::model::fields::required_record_string_sequence(
         &receipt[5],
         "hostcalls",
-        "Wasm execution hostcalls",
+        crate::codec::FieldLabel("Wasm execution hostcalls"),
     )?;
     if hostcalls != vec![operation] {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -174,15 +188,22 @@ fn validate_wasm_abi_fields(
     actor_input: &preserves::IOValue,
     receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<()> {
-    let abi = super::super::model::fields::required_record_string(&receipt[8], "abi", "Wasm execution ABI schema")?;
+    let abi = super::super::model::fields::required_record_string(
+        &receipt[8],
+        "abi",
+        crate::codec::FieldLabel("Wasm execution ABI schema"),
+    )?;
     if abi != crate::codec::RUNTIME_WASM_ABI_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm execution ABI schema {abi}; expected {}",
             crate::codec::RUNTIME_WASM_ABI_SCHEMA
         )));
     }
-    let input_ref =
-        super::super::model::fields::required_record_hash(&receipt[9], "input-ref", "Wasm execution input ref")?;
+    let input_ref = super::super::model::fields::required_record_hash(
+        &receipt[9],
+        "input-ref",
+        crate::codec::FieldLabel("Wasm execution input ref"),
+    )?;
     let expected_input_ref = crate::codec::canonical_hash(actor_input)?;
     if input_ref != expected_input_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -190,11 +211,15 @@ fn validate_wasm_abi_fields(
             actor.id
         )));
     }
-    super::super::model::fields::required_record_hash(&receipt[10], "output-ref", "Wasm execution output ref")?;
+    super::super::model::fields::required_record_hash(
+        &receipt[10],
+        "output-ref",
+        crate::codec::FieldLabel("Wasm execution output ref"),
+    )?;
     let output_bytes = super::super::model::fields::required_record_u64(
         &receipt[11],
         "output-bytes",
-        "Wasm execution output byte count",
+        crate::codec::FieldLabel("Wasm execution output byte count"),
     )?;
     if output_bytes > WASM_ABI_MAX_OUTPUT_BYTES_FOR_VALIDATION {
         return Err(crate::failures::Failure::invalid_harness(format!(

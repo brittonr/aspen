@@ -92,7 +92,7 @@ fn finish_case(
         assert_native_output(&client_path)?;
         artifacts.client = Some(std::fs::read(&client_path)?);
     }
-    retain_evidence(workspace, case, evidence_dir, placement.claim())?;
+    retain_evidence(RetainSpec { root: workspace, case, output: evidence_dir, claim: placement.claim() })?;
     Ok(artifacts)
 }
 

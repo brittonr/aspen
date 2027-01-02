@@ -60,6 +60,12 @@ impl<T: SystemExtensionExecutor + ?Sized> SystemExtensionExecutor for Box<T> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DispatchBudget {
+    pub accounted_bytes: u64,
+    pub logical_tick: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]
 pub enum Evidence {

@@ -6,8 +6,8 @@ fn validate_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
     Ok(molten_retention_core::guard::validate_refs(refs, label)?)
 }
 
-fn validate_name(value: &str, label: &str) -> crate::failures::Result<()> {
-    Ok(molten_retention_core::guard::validate_name(value, molten_preserves_core::view::FieldLabel(label))?)
+fn validate_name(value: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> crate::failures::Result<()> {
+    Ok(molten_retention_core::guard::validate_name(value, label)?)
 }
 
 fn validate_request(
@@ -16,10 +16,19 @@ fn validate_request(
     Ok(molten_retention_core::peer::ask::validate_remote_gc_clearance_request_input(input)?)
 }
 
-fn validate_route(requester_node_id: &str, peer_node_id: &str, topic: &str) -> crate::failures::Result<()> {
-    validate_name(requester_node_id, "retention live requester node id")?;
-    validate_name(peer_node_id, "retention live peer node id")?;
-    validate_name(topic, "retention live topic")
+struct RouteSpec<'a> {
+    requester_node_id: &'a str,
+    peer_node_id: &'a str,
+    topic: &'a str,
+}
+
+fn validate_route(route: RouteSpec<'_>) -> crate::failures::Result<()> {
+    validate_name(
+        route.requester_node_id,
+        molten_preserves_core::view::FieldLabel("retention live requester node id"),
+    )?;
+    validate_name(route.peer_node_id, molten_preserves_core::view::FieldLabel("retention live peer node id"))?;
+    validate_name(route.topic, molten_preserves_core::view::FieldLabel("retention live topic"))
 }
 
 pub(super) fn validate_loopback<Root: ?Sized>(input: &Inputs<'_, Root>) -> crate::failures::Result<()> {
@@ -42,7 +51,11 @@ pub(super) fn validate_loopback<Root: ?Sized>(input: &Inputs<'_, Root>) -> crate
         input.response_diagnostics,
         "retention live response diagnostics",
     )?;
-    validate_route(input.requester_node_id, input.peer_node_id, input.topic)?;
+    validate_route(RouteSpec {
+        requester_node_id: input.requester_node_id,
+        peer_node_id: input.peer_node_id,
+        topic: input.topic,
+    })?;
     validate_refs(input.request_peer_bootstrap_refs, "retention live request peer bootstrap ref")?;
     validate_refs(input.request_authority_refs, "retention live request authority ref")?;
     validate_refs(input.request_policy_refs, "retention live request policy ref")?;
@@ -70,7 +83,11 @@ pub(super) fn validate_request_send<Root: ?Sized>(
         authority_ref: input.authority_ref,
         evidence_refs: input.retention_evidence_refs,
     })?;
-    validate_route(input.requester_node_id, input.peer_node_id, input.topic)?;
+    validate_route(RouteSpec {
+        requester_node_id: input.requester_node_id,
+        peer_node_id: input.peer_node_id,
+        topic: input.topic,
+    })?;
     validate_refs(input.peer_bootstrap_refs, "retention live peer bootstrap ref")?;
     validate_refs(input.authority_refs, "retention live authority ref")?;
     validate_refs(input.policy_refs, "retention live policy ref")?;
@@ -90,9 +107,12 @@ pub(super) fn validate_response_send<Root: ?Sized>(
         input.response_diagnostics,
         "retention live response diagnostics",
     )?;
-    validate_name(input.peer_node_id, "retention live peer node id")?;
-    validate_name(input.requester_node_id, "retention live requester node id")?;
-    validate_name(input.topic, "retention live topic")?;
+    validate_name(input.peer_node_id, molten_preserves_core::view::FieldLabel("retention live peer node id"))?;
+    validate_name(
+        input.requester_node_id,
+        molten_preserves_core::view::FieldLabel("retention live requester node id"),
+    )?;
+    validate_name(input.topic, molten_preserves_core::view::FieldLabel("retention live topic"))?;
     validate_refs(input.peer_bootstrap_refs, "retention live response peer bootstrap ref")?;
     validate_refs(input.authority_refs, "retention live response authority ref")?;
     validate_refs(input.policy_refs, "retention live response policy ref")?;

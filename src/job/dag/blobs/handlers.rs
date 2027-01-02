@@ -225,7 +225,14 @@ fn run_profile(
         return Err(super::super::Failure::invalid_harness(format!("unsupported job ref handler profile {profile}")));
     }
     let total_len = input_bytes.iter().try_fold(0usize, |sum, bytes| {
-        super::super::bridge::fields::checked_count_sum(sum, bytes.len(), MAX_OUTPUT_BYTES, "job ref output bytes")
+        super::super::bridge::fields::checked_count_sum(
+            super::super::bridge::fields::CountAddends {
+                left: sum,
+                right: bytes.len(),
+            },
+            super::super::bridge::fields::CountLimit(MAX_OUTPUT_BYTES),
+            "job ref output bytes",
+        )
     })?;
     let mut output = Vec::with_capacity(total_len);
     for bytes in input_bytes {

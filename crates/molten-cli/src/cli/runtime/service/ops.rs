@@ -2,11 +2,16 @@ type Command = super::ServiceCommand;
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
 
+struct SuitePaths {
+    suite: FilePath,
+    out: FilePath,
+}
+
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
-        Command::Run { suite, out } => run_runtime_suite(suite, out),
+        Command::Run { suite, out } => run_runtime_suite(SuitePaths { suite, out }),
         Command::RunTwoService { out } => run_two_service(out),
-        Command::Supervise { suite, out } => supervise_suite(suite, out),
+        Command::Supervise { suite, out } => supervise_suite(SuitePaths { suite, out }),
         Command::RunSupervisionFixture { out } => run_supervision_fixture(out),
         Command::Show { report } => show_runtime(report),
         Command::ShowSupervision { report } => show_supervision(report),
@@ -16,7 +21,8 @@ pub(super) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn run_runtime_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
+fn run_runtime_suite(paths: SuitePaths) -> Outcome<()> {
+    let SuitePaths { suite, out } = paths;
     let suite_value = crate::app::shared::io::read_preserves_file(&suite)?;
     let run = molten::worker_core::run_suite_value(&suite_value)?;
     super::io::write_service_runtime_run(&out, &suite_value, &run)?;
@@ -46,7 +52,8 @@ fn run_two_service(out: FilePath) -> Outcome<()> {
     Ok(())
 }
 
-fn supervise_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
+fn supervise_suite(paths: SuitePaths) -> Outcome<()> {
+    let SuitePaths { suite, out } = paths;
     let suite_value = crate::app::shared::io::read_preserves_file(&suite)?;
     let run = molten::watchdog::run_supervision_suite_value(&suite_value)?;
     super::io::write_service_supervision_run(&out, &suite_value, &run)?;

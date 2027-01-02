@@ -12,23 +12,24 @@ fn issue(expected: &super::super::Expected, evidence: &super::super::Observed) -
     super::super::import(expected, evidence).err()
 }
 
-/// The catch-up workload's run with one restart of its first endpoint (`down_ms` 5 s) whose
-/// apply-to-heal disruption lasts `disruption_ms`, declared with `heal_deadline_ms`.
-fn restart_run(
-    snapshot_catch_up: bool,
+#[derive(Clone, Copy)]
+struct RestartSpec {
+    is_snapshot_catch_up: bool,
     heal_deadline_ms: u64,
     disruption_ms: u64,
-) -> (super::super::Expected, super::super::Observed) {
-    restart_run_over(super::support::catch_up_profile(), snapshot_catch_up, heal_deadline_ms, disruption_ms)
+}
+
+/// The catch-up workload's run with one restart of its first endpoint (`down_ms` 5 s) whose
+/// apply-to-heal disruption lasts `spec.disruption_ms`, declared with `spec.heal_deadline_ms`.
+fn restart_run(spec: RestartSpec) -> (super::super::Expected, super::super::Observed) {
+    restart_run_over(super::support::catch_up_profile(), spec)
 }
 
 /// [`restart_run`] over `register`. The fault stages precede the shared run's operations, as in the
 /// partition regression.
 fn restart_run_over(
     register: crate::live_reliability::profile::Register,
-    snapshot_catch_up: bool,
-    heal_deadline_ms: u64,
-    disruption_ms: u64,
+    spec: RestartSpec,
 ) -> (super::super::Expected, super::super::Observed) {
     let (mut expected, mut evidence) = super::support::fixture_for(register);
     let effect = super::support::reference("effect");
@@ -39,7 +40,7 @@ fn restart_run_over(
     let mut events: Vec<serde_json::Value> = ["selected", "applied", "observed"].map(stage).into();
     events.extend(["heal", "recovery"].map(|phase| serde_json::json!({"kind":"lifecycle","phase":phase})));
     events.extend(evidence.history["events"].as_array().expect("events").iter().cloned());
-    let healed_ns = (1 + disruption_ms) * NS_PER_MS;
+    let healed_ns = (1 + spec.disruption_ms) * NS_PER_MS;
     for (index, event) in (0_u64..).zip(events.iter_mut()) {
         let nanos = match index {
             0..=2 => index * NS_PER_MS,
@@ -74,9 +75,9 @@ fn restart_run_over(
     expected.fault.profile.fault = crate::live_reliability::fault::Mechanism::ProcessRestart {
         endpoint: expected.admitted.profile().endpoints[0].clone(),
         down_ms: 5_000,
-        snapshot_catch_up,
+        snapshot_catch_up: spec.is_snapshot_catch_up,
     };
-    expected.fault.profile.heal_deadline_ms = heal_deadline_ms;
+    expected.fault.profile.heal_deadline_ms = spec.heal_deadline_ms;
     expected.fault.effect_ref = Some(effect);
     expected.checked = super::support::checked(&evidence);
     (expected, evidence)
@@ -86,7 +87,11 @@ fn restart_run_over(
 #[test]
 fn catch_up_restart_down_for_the_whole_fault_phase_imports() {
     for disruption_ms in [R5_DISRUPTION_MS, CATCH_UP_HEAL_DEADLINE_MS] {
-        let (expected, evidence) = restart_run(true, CATCH_UP_HEAL_DEADLINE_MS, disruption_ms);
+        let (expected, evidence) = restart_run(RestartSpec {
+            is_snapshot_catch_up: true,
+            heal_deadline_ms: CATCH_UP_HEAL_DEADLINE_MS,
+            disruption_ms,
+        });
         let receipt = super::super::import(&expected, &evidence).expect("catch-up restart imports");
         assert_eq!(receipt.status, "bounded-valid", "{disruption_ms}");
     }
@@ -96,11 +101,23 @@ fn catch_up_restart_down_for_the_whole_fault_phase_imports() {
 #[test]
 fn catch_up_disruption_beyond_its_declared_deadline_is_denied() {
     let fault = Some(super::super::Issue::Fault);
-    let (expected, evidence) = restart_run(true, CATCH_UP_HEAL_DEADLINE_MS, CATCH_UP_HEAL_DEADLINE_MS + 1);
+    let (expected, evidence) = restart_run(RestartSpec {
+        is_snapshot_catch_up: true,
+        heal_deadline_ms: CATCH_UP_HEAL_DEADLINE_MS,
+        disruption_ms: CATCH_UP_HEAL_DEADLINE_MS + 1,
+    });
     assert_eq!(issue(&expected, &evidence), fault);
-    let (expected, evidence) = restart_run(true, R5_DISRUPTION_MS - 1, R5_DISRUPTION_MS);
+    let (expected, evidence) = restart_run(RestartSpec {
+        is_snapshot_catch_up: true,
+        heal_deadline_ms: R5_DISRUPTION_MS - 1,
+        disruption_ms: R5_DISRUPTION_MS,
+    });
     assert_eq!(issue(&expected, &evidence), fault);
-    let (expected, evidence) = restart_run(true, CATCH_UP_HEAL_DEADLINE_MS + 1, R5_DISRUPTION_MS);
+    let (expected, evidence) = restart_run(RestartSpec {
+        is_snapshot_catch_up: true,
+        heal_deadline_ms: CATCH_UP_HEAL_DEADLINE_MS + 1,
+        disruption_ms: R5_DISRUPTION_MS,
+    });
     assert_eq!(issue(&expected, &evidence), fault);
 }
 
@@ -108,10 +125,15 @@ fn catch_up_disruption_beyond_its_declared_deadline_is_denied() {
 #[test]
 fn catch_up_restart_keeps_the_generic_recovery_and_hold_bounds() {
     let fault = Some(super::super::Issue::Fault);
-    let (mut expected, evidence) = restart_run(true, CATCH_UP_HEAL_DEADLINE_MS, R5_DISRUPTION_MS);
+    let spec = RestartSpec {
+        is_snapshot_catch_up: true,
+        heal_deadline_ms: CATCH_UP_HEAL_DEADLINE_MS,
+        disruption_ms: R5_DISRUPTION_MS,
+    };
+    let (mut expected, evidence) = restart_run(spec);
     expected.fault.profile.recovery_deadline_ms = 120_001;
     assert_eq!(issue(&expected, &evidence), fault);
-    let (mut expected, evidence) = restart_run(true, CATCH_UP_HEAL_DEADLINE_MS, R5_DISRUPTION_MS);
+    let (mut expected, evidence) = restart_run(spec);
     expected.fault.profile.fault = crate::live_reliability::fault::Mechanism::ProcessRestart {
         endpoint: expected.admitted.profile().endpoints[0].clone(),
         down_ms: 120_001,
@@ -126,9 +148,17 @@ fn catch_up_restart_over_a_plan_below_the_snapshot_threshold_is_denied() {
     let mut read_heavy = super::support::catch_up_profile();
     read_heavy.write_weight = 1;
     let generic = molten_reliability_model_core::fault::MAX_FAULT_BOUND_MS;
-    let (expected, evidence) = restart_run_over(read_heavy.clone(), false, generic, generic);
+    let (expected, evidence) = restart_run_over(read_heavy.clone(), RestartSpec {
+        is_snapshot_catch_up: false,
+        heal_deadline_ms: generic,
+        disruption_ms: generic,
+    });
     assert_eq!(super::super::import(&expected, &evidence).expect("plain restart").status, "bounded-valid");
-    let (expected, evidence) = restart_run_over(read_heavy, true, CATCH_UP_HEAL_DEADLINE_MS, R5_DISRUPTION_MS);
+    let (expected, evidence) = restart_run_over(read_heavy, RestartSpec {
+        is_snapshot_catch_up: true,
+        heal_deadline_ms: CATCH_UP_HEAL_DEADLINE_MS,
+        disruption_ms: R5_DISRUPTION_MS,
+    });
     assert_eq!(issue(&expected, &evidence), Some(super::super::Issue::Fault));
 }
 
@@ -136,12 +166,24 @@ fn catch_up_restart_over_a_plan_below_the_snapshot_threshold_is_denied() {
 #[test]
 fn plain_restart_keeps_the_generic_heal_deadline() {
     let generic = molten_reliability_model_core::fault::MAX_FAULT_BOUND_MS;
-    let (expected, evidence) = restart_run(false, generic, generic);
+    let (expected, evidence) = restart_run(RestartSpec {
+        is_snapshot_catch_up: false,
+        heal_deadline_ms: generic,
+        disruption_ms: generic,
+    });
     assert_eq!(super::super::import(&expected, &evidence).expect("plain restart").status, "bounded-valid");
     let fault = Some(super::super::Issue::Fault);
-    let (expected, evidence) = restart_run(false, generic, R5_DISRUPTION_MS);
+    let (expected, evidence) = restart_run(RestartSpec {
+        is_snapshot_catch_up: false,
+        heal_deadline_ms: generic,
+        disruption_ms: R5_DISRUPTION_MS,
+    });
     assert_eq!(issue(&expected, &evidence), fault);
-    let (expected, evidence) = restart_run(false, CATCH_UP_HEAL_DEADLINE_MS, R5_DISRUPTION_MS);
+    let (expected, evidence) = restart_run(RestartSpec {
+        is_snapshot_catch_up: false,
+        heal_deadline_ms: CATCH_UP_HEAL_DEADLINE_MS,
+        disruption_ms: R5_DISRUPTION_MS,
+    });
     assert_eq!(issue(&expected, &evidence), fault);
 }
 

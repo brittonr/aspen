@@ -1,3 +1,18 @@
+/// Inputs to [`super::ErasureBarrierCoordinator::plan_cluster_unpin`].
+#[derive(Debug, Clone, Copy)]
+pub struct ClusterUnpinPlanInput<'a> {
+    pub scope_id: &'a str,
+    pub peers: &'a [String],
+    pub authority_ref: &'a str,
+}
+
+/// Inputs to [`super::ErasureBarrierCoordinator::record_peer_unpinned`].
+#[derive(Debug, Clone, Copy)]
+pub struct PeerUnpinRecord<'a> {
+    pub peer_id: &'a str,
+    pub ciphertext_digest: &'a str,
+}
+
 impl super::ErasureBarrierCoordinator {
     /// Monotonically advance the cryptographic-erasure barrier for `scope_id`.
     ///
@@ -65,10 +80,13 @@ impl super::ErasureBarrierCoordinator {
     /// forgotten ciphertext digests recorded under `scope_id`.
     pub fn plan_cluster_unpin(
         &self,
-        scope_id: &str,
-        peers: &[String],
-        authority_ref: &str,
+        input: ClusterUnpinPlanInput<'_>,
     ) -> crate::failures::Result<super::ErasureClearancePlan> {
+        let ClusterUnpinPlanInput {
+            scope_id,
+            peers,
+            authority_ref,
+        } = input;
         super::validate_scope_id(scope_id)?;
         crate::codec::validate_content_ref(authority_ref)?;
         if peers.is_empty() {
@@ -81,7 +99,14 @@ impl super::ErasureBarrierCoordinator {
         })?;
         let sorted_peers = collect_sorted_peers(peers)?;
         let unpin_targets = build_unpin_targets(scope_id, barrier, &sorted_peers)?;
-        let value = encode_clearance_plan(scope_id, barrier, authority_ref, &unpin_targets);
+        let value = encode_clearance_plan(
+            ClearancePlanHeader {
+                scope_id,
+                authority_ref,
+            },
+            barrier,
+            &unpin_targets,
+        );
         let plan_ref = crate::codec::canonical_hash(&value)?;
 
         Ok(super::ErasureClearancePlan {
@@ -97,7 +122,11 @@ impl super::ErasureBarrierCoordinator {
 
     /// Record that `peer_id` has completed unpinning & physical deletion of
     /// `ciphertext_digest`.
-    pub fn record_peer_unpinned(&mut self, peer_id: &str, ciphertext_digest: &str) -> crate::failures::Result<()> {
+    pub fn record_peer_unpinned(&mut self, record: PeerUnpinRecord<'_>) -> crate::failures::Result<()> {
+        let PeerUnpinRecord {
+            peer_id,
+            ciphertext_digest,
+        } = record;
         if peer_id.trim().is_empty() {
             return Err(crate::failures::Failure::invalid_harness("peer id must be non-empty"));
         }
@@ -166,10 +195,14 @@ fn build_unpin_targets(
     Ok(unpin_targets)
 }
 
+struct ClearancePlanHeader<'a> {
+    scope_id: &'a str,
+    authority_ref: &'a str,
+}
+
 fn encode_clearance_plan(
-    scope_id: &str,
+    header: ClearancePlanHeader<'_>,
     barrier: &super::ErasureBarrierRecord,
-    authority_ref: &str,
     unpin_targets: &[super::ErasureUnpinTarget],
 ) -> preserves::IOValue {
     let target_values = unpin_targets
@@ -184,10 +217,10 @@ fn encode_clearance_plan(
         .collect();
     crate::codec::record("retention-erasure-clearance-plan-v1", vec![
         crate::codec::string(super::ERASURE_CLEARANCE_PLAN_SCHEMA),
-        crate::codec::record("scope", vec![crate::codec::string(scope_id)]),
+        crate::codec::record("scope", vec![crate::codec::string(header.scope_id)]),
         crate::codec::record("barrier-ref", vec![crate::codec::string(&barrier.barrier_ref)]),
         crate::codec::record("eligibility-generation", vec![crate::codec::u64_value(barrier.eligibility_generation)]),
-        crate::codec::record("authority-ref", vec![crate::codec::string(authority_ref)]),
+        crate::codec::record("authority-ref", vec![crate::codec::string(header.authority_ref)]),
         crate::codec::record("unpin-targets", vec![crate::codec::sequence(target_values)]),
     ])
 }

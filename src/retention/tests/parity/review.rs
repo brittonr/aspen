@@ -4,7 +4,7 @@ use crate::custody::*;
 
 fn note_file(ledger: &mut super::Ledger, label: &str, file: &std::path::Path) {
     let text = std::fs::read_to_string(file).expect("read bundle file");
-    ledger.note(label, &super::text_ref(&text));
+    ledger.note(super::EntryLabel(label), &super::text_ref(&text));
 }
 
 fn explain(root: &std::path::Path, seed: &super::flow::Seed, object_kind: Option<&str>) -> CandidateExplain {
@@ -41,23 +41,23 @@ fn verify(out: &std::path::Path) -> CandidateBundleVerify {
 
 pub(super) fn bundles(root: &std::path::Path, seed: &super::flow::Seed, ledger: &mut super::Ledger) {
     let scoped = explain(root, seed, None);
-    ledger.note("explain", &scoped.explain_ref);
+    ledger.note(super::EntryLabel("explain"), &scoped.explain_ref);
     let diagnostic_out = root.join("bundle-diagnostic");
     let bundle = export(root, &scoped, &diagnostic_out, CandidateBundleExportProfile::Diagnostic);
-    ledger.note("bundle", &bundle.bundle_ref);
+    ledger.note(super::EntryLabel("bundle"), &bundle.bundle_ref);
     note_file(ledger, "diagnostic-profile", &diagnostic_out.join("bundle-profile.preserves"));
     note_file(ledger, "redacted-bundle", &diagnostic_out.join("redacted/bundle.preserves"));
     note_file(ledger, "materialization", &diagnostic_out.join("materialization-receipt.preserves"));
-    ledger.note("verify", &verify(&diagnostic_out).verify_ref);
+    ledger.note(super::EntryLabel("verify"), &verify(&diagnostic_out).verify_ref);
     let sensitive = explain(root, seed, Some("encrypted-ref"));
-    ledger.note("sensitive-explain", &sensitive.explain_ref);
+    ledger.note(super::EntryLabel("sensitive-explain"), &sensitive.explain_ref);
     let public_out = root.join("bundle-public");
     let public = export(root, &sensitive, &public_out, CandidateBundleExportProfile::Public);
-    ledger.note("public-bundle", &public.bundle_ref);
+    ledger.note(super::EntryLabel("public-bundle"), &public.bundle_ref);
     note_file(ledger, "public-profile", &public_out.join("bundle-profile.preserves"));
     let stray = public_out.join("artifacts/gc-plans/stray.preserves");
     std::fs::write(stray, "\"stray\"").expect("write stray bundle file");
-    ledger.note("tampered-verify", &verify(&public_out).verify_ref);
+    ledger.note(super::EntryLabel("tampered-verify"), &verify(&public_out).verify_ref);
 }
 
 /// Captured from the root implementation before the kernel extraction (`054b09732`).

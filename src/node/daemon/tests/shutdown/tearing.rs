@@ -6,11 +6,10 @@ fn serve(
     ticks: u64,
 ) -> crate::failures::Result<super::super::super::vocabulary::outcomes::ControlServe> {
     super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(
-            root,
-            ticks,
-            super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
-        ),
+        &super::super::support::clock::serve_input(root, super::super::support::clock::ServeTiming {
+            max_ticks: ticks,
+            tick_interval_ms: super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        }),
         &super::super::support::clock::ManualWait::new(),
     )
 }
@@ -28,7 +27,10 @@ fn import_receipt(root: &std::path::Path, artifact_ref: &str) -> std::path::Path
 #[test]
 fn serve_repairs_a_heartbeat_ledger_member_torn_by_power_loss() {
     // r[verify molten.artifacts.local_evidence_ledger.torn_member_repair]
-    let root = super::super::stages::mailbox::initialized_control_root("node-torn-heartbeat", "node:torn");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-torn-heartbeat",
+        node_id: "node:torn",
+    });
     let first = serve(&root, 3).expect("serve before the power loss");
     assert_eq!(first.decision, "pass");
     let torn_ref = first.heartbeat_receipt_refs[1].clone();
@@ -52,7 +54,10 @@ fn serve_repairs_a_heartbeat_ledger_member_torn_by_power_loss() {
 #[test]
 fn serve_still_denies_a_heartbeat_member_holding_other_bytes() {
     // r[verify molten.artifacts.local_evidence_ledger.torn_member_repair]
-    let root = super::super::stages::mailbox::initialized_control_root("node-torn-foreign", "node:torn");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-torn-foreign",
+        node_id: "node:torn",
+    });
     let first = serve(&root, 2).expect("first serve");
     let member = ledger_member(&root, &first.heartbeat_receipt_refs[0]);
     let foreign = crate::codec::canonical_bytes(&crate::codec::string("foreign")).expect("bytes");

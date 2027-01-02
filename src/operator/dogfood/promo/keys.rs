@@ -4,11 +4,8 @@ pub fn parse_release_promotion_gate_receipt(value: &IoValue) -> Result<ReleasePr
     let fields = value
         .collect_simple_record("release-promotion-gate-receipt-v1", Some(7))
         .ok_or_else(|| Failure::invalid_harness("expected <release-promotion-gate-receipt-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::codec::OPERATOR_RELEASE_PROMOTION_GATE_RECEIPT_SCHEMA,
-        "release promotion gate receipt",
-    )?;
+    let ctx = Context("release promotion gate receipt");
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_PROMOTION_GATE_RECEIPT_SCHEMA, ctx)?;
     let bundle_value = crate::codec::value_to_iovalue(&fields[2]);
     let bundle_fields = simple_record(&bundle_value, "bundle-verify", 7)?;
     let keyring_value = crate::codec::value_to_iovalue(&fields[3]);
@@ -24,14 +21,14 @@ pub fn parse_release_promotion_gate_receipt(value: &IoValue) -> Result<ReleasePr
     let cairn_value = crate::codec::value_to_iovalue(&evidence_fields[2]);
     let cairn_fields = simple_record(&cairn_value, "cairn", 2)?;
     let checks = parse_checks(&fields[6])?;
-    require_check(&checks, "release-bundle-verify-pass", "release promotion gate receipt")?;
-    require_check(&checks, "promotion-output-path-bound", "release promotion gate receipt")?;
-    require_check(&checks, "signed-keyring-current", "release promotion gate receipt")?;
-    require_check(&checks, "source-evidence-bound", "release promotion gate receipt")?;
-    require_check(&checks, "octet-evidence-bound", "release promotion gate receipt")?;
-    require_check(&checks, "cairn-evidence-bound", "release promotion gate receipt")?;
-    require_check(&checks, "release-promotion-is-evidence-only", "release promotion gate receipt")?;
-    require_check(&checks, "no-subsystem-authority-granted", "release promotion gate receipt")?;
+    require_check(&checks, "release-bundle-verify-pass", ctx)?;
+    require_check(&checks, "promotion-output-path-bound", ctx)?;
+    require_check(&checks, "signed-keyring-current", ctx)?;
+    require_check(&checks, "source-evidence-bound", ctx)?;
+    require_check(&checks, "octet-evidence-bound", ctx)?;
+    require_check(&checks, "cairn-evidence-bound", ctx)?;
+    require_check(&checks, "release-promotion-is-evidence-only", ctx)?;
+    require_check(&checks, "no-subsystem-authority-granted", ctx)?;
     Ok(ReleasePromotionGateReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -85,10 +82,17 @@ pub(in super::super) struct SummaryRefs {
 
 pub fn release_promotion_summary_value(input: &ReleasePromotionSummaryInput<'_>) -> Result<ReleasePromotionSummary> {
     let output_path_string = input.output_path.display().to_string();
-    let output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
+    let output_path_ref = raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
     let facts = summary_facts(input, &output_path_ref)?;
     let refs = summary_refs(&facts)?;
-    let value = summary_record(&output_path_string, &output_path_ref, &facts, &refs);
+    let value = summary_record(
+        OutputLocation {
+            path: &output_path_string,
+            path_ref: &output_path_ref,
+        },
+        &facts,
+        &refs,
+    );
     parse_release_promotion_summary(&value)
 }
 

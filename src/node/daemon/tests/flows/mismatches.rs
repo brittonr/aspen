@@ -36,10 +36,10 @@ pub(in super::super) fn assert_flow_import_pass(case: &super::super::flows::seed
 pub(in super::super) fn assert_flow_wrong_topic(
     case: &super::super::flows::seeding::FlowCase,
 ) -> super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate {
-    let root = super::super::flows::seeding::init_flow_root(
-        "node-control-live-workflow-bundle-wrong-topic",
-        "node:live-bundle-wrong-topic",
-    );
+    let root = super::super::flows::seeding::init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-wrong-topic",
+        node_id: "node:live-bundle-wrong-topic",
+    });
     let wrong_topic = super::super::super::wire::intake::import_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
@@ -106,10 +106,10 @@ pub(in super::super) fn assert_flow_stale_gate(
     runtime: &tokio::runtime::Runtime,
     stale_gate: &super::super::super::vocabulary::artifacts::ControlLiveWorkflowBundleGate,
 ) {
-    let root = super::super::flows::seeding::init_flow_root(
-        "node-control-live-workflow-bundle-apply-stale-gate",
-        "node:live-bundle-apply-stale-gate",
-    );
+    let root = super::super::flows::seeding::init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-apply-stale-gate",
+        node_id: "node:live-bundle-apply-stale-gate",
+    });
     let receipt =
         super::super::flows::gatedenials::run_flow_apply(runtime, case, super::super::flows::seeding::FlowApplyInput {
             state_root: &root,
@@ -128,10 +128,10 @@ pub(in super::super) fn assert_flow_stale_gate(
 }
 
 pub(in super::super) fn assert_flow_wrong_peer(case: &super::super::flows::seeding::FlowCase) {
-    let root = super::super::flows::seeding::init_flow_root(
-        "node-control-live-workflow-bundle-wrong-peer",
-        "node:live-bundle-wrong-peer",
-    );
+    let root = super::super::flows::seeding::init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-wrong-peer",
+        node_id: "node:live-bundle-wrong-peer",
+    });
     let wrong_peer = super::super::super::wire::intake::import_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
@@ -171,10 +171,10 @@ pub(in super::super) fn assert_flow_wrong_peer(case: &super::super::flows::seedi
 }
 
 pub(in super::super) fn assert_flow_wrong_operation(case: &super::super::flows::seeding::FlowCase) {
-    let root = super::super::flows::seeding::init_flow_root(
-        "node-control-live-workflow-bundle-wrong-operation",
-        "node:live-bundle-wrong-operation",
-    );
+    let root = super::super::flows::seeding::init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-wrong-operation",
+        node_id: "node:live-bundle-wrong-operation",
+    });
     let wrong_operations = vec!["shutdown".to_string()];
     let wrong_operation = super::super::super::wire::intake::import_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleImportInput {

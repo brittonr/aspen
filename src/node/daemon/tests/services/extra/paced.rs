@@ -31,10 +31,16 @@ fn receipt_text(served: &super::super::super::vocabulary::outcomes::ControlServe
 #[test]
 fn idle_run_sleeps_one_interval_between_ticks_and_binds_it() {
     // r[verify molten.node.control_service_pacing]
-    let root = super::super::stages::mailbox::initialized_control_root("node-paced-idle", "node:paced-idle");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-idle",
+        node_id: "node:paced-idle",
+    });
     let clock = super::super::support::clock::ManualWait::new();
     let served = super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(&root, 4, INTERVAL_MS),
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 4,
+            tick_interval_ms: INTERVAL_MS,
+        }),
         &clock,
     )
     .expect("idle serve");
@@ -53,7 +59,10 @@ fn idle_run_sleeps_one_interval_between_ticks_and_binds_it() {
 #[test]
 fn tick_that_did_work_does_not_wait() {
     // r[verify molten.node.control_service_pacing]
-    let root = super::super::stages::mailbox::initialized_control_root("node-paced-busy", "node:paced-busy");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-busy",
+        node_id: "node:paced-busy",
+    });
     let status = super::super::super::lifecycle::running::status_request().expect("status request");
     super::super::super::lifecycle::submission::submit_control_request(
         &super::super::super::vocabulary::requests::ControlSubmitInput {
@@ -64,7 +73,10 @@ fn tick_that_did_work_does_not_wait() {
     .expect("submit status");
     let clock = super::super::support::clock::ManualWait::new();
     let served = super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(&root, 2, INTERVAL_MS),
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 2,
+            tick_interval_ms: INTERVAL_MS,
+        }),
         &clock,
     )
     .expect("busy serve");
@@ -76,14 +88,22 @@ fn tick_that_did_work_does_not_wait() {
 #[test]
 fn ingress_dropped_during_a_wait_is_delivered_on_the_next_tick() {
     // r[verify molten.node.control_service_pacing]
-    let root = super::super::stages::mailbox::initialized_control_root("node-paced-ingress", "node:service-ingress");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-ingress",
+        node_id: "node:service-ingress",
+    });
     let clock = super::super::support::clock::ManualWait::new();
     let drop_ms = 250;
     let ingress_root = root.clone();
     clock.at(drop_ms, move || super::super::services::loopbacks::publish_status_ingress(&ingress_root));
-    let served =
-        super::super::support::clock::serve_paced(&super::super::support::clock::serve_input(&root, 2, 5_000), &clock)
-            .expect("ingress serve");
+    let served = super::super::support::clock::serve_paced(
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 2,
+            tick_interval_ms: 5_000,
+        }),
+        &clock,
+    )
+    .expect("ingress serve");
     assert_eq!(served.ticks, 2);
     assert_eq!(served.ingress_receipt_refs.len(), 1);
     assert_eq!(served.processed_request_refs.len(), 1);
@@ -94,8 +114,10 @@ fn ingress_dropped_during_a_wait_is_delivered_on_the_next_tick() {
 #[test]
 fn undeliverable_ingress_does_not_wake_idle_waits() {
     // r[verify molten.node.control_service_pacing]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-paced-undeliverable", "node:service-ingress");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-undeliverable",
+        node_id: "node:service-ingress",
+    });
     super::super::services::loopbacks::publish_status_ingress(&root);
     // An envelope filed under a name other than its ref is listed as pending but cannot be delivered.
     let topic = root
@@ -105,7 +127,10 @@ fn undeliverable_ingress_does_not_wake_idle_waits() {
     std::fs::rename(envelope.path(), topic.join("misplaced.envelope.preserves")).expect("misfile envelope");
     let clock = super::super::support::clock::ManualWait::new();
     let served = super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(&root, 3, INTERVAL_MS),
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 3,
+            tick_interval_ms: INTERVAL_MS,
+        }),
         &clock,
     )
     .expect("serve with undeliverable ingress");
@@ -119,11 +144,17 @@ fn undeliverable_ingress_does_not_wake_idle_waits() {
 fn stop_marker_during_a_wait_ends_the_run_without_another_heartbeat() {
     // r[verify molten.node.control_service_pacing]
     // r[verify molten.node.nixos_service_lifecycle]
-    let root = super::super::stages::mailbox::initialized_control_root("node-paced-stop", "node:paced-stop");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-stop",
+        node_id: "node:paced-stop",
+    });
     let clock = super::super::support::clock::ManualWait::new();
     let marker_root = root.clone();
     clock.at(300, move || std::fs::write(marker_root.join("stop"), b"").expect("create stop marker"));
-    let mut input = super::super::support::clock::serve_input(&root, 5, INTERVAL_MS);
+    let mut input = super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+        max_ticks: 5,
+        tick_interval_ms: INTERVAL_MS,
+    });
     input.stop_marker = Some("stop");
     let served = super::super::support::clock::serve_paced(&input, &clock).expect("stopped serve");
     assert!(served.has_stopped);
@@ -144,23 +175,36 @@ fn stop_marker_during_a_wait_ends_the_run_without_another_heartbeat() {
 #[test]
 fn out_of_range_interval_or_bad_marker_is_refused_before_any_effect() {
     // r[verify molten.node.control_service_pacing]
-    let root = super::super::stages::mailbox::initialized_control_root("node-paced-refused", "node:paced-refused");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-refused",
+        node_id: "node:paced-refused",
+    });
     let before = super::super::support::snapshots::root_files(&root);
     for interval in [0, 60_001] {
         let error = super::super::super::ops::serving::serve_control(&super::super::support::clock::serve_input(
-            &root, 1, interval,
+            &root,
+            super::super::support::clock::ServeTiming {
+                max_ticks: 1,
+                tick_interval_ms: interval,
+            },
         ))
         .expect_err("interval refused");
         assert!(error.to_string().contains("tick interval"), "{error}");
     }
-    let mut input = super::super::support::clock::serve_input(&root, 1, INTERVAL_MS);
+    let mut input = super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+        max_ticks: 1,
+        tick_interval_ms: INTERVAL_MS,
+    });
     input.stop_marker = Some("../stop");
     super::super::super::ops::serving::serve_control(&input).expect_err("escaping marker refused");
     assert_eq!(super::super::support::snapshots::root_files(&root), before);
 
     for interval in [1, 60_000] {
         let served = super::super::support::clock::serve_paced(
-            &super::super::support::clock::serve_input(&root, 1, interval),
+            &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+                max_ticks: 1,
+                tick_interval_ms: interval,
+            }),
             &super::super::support::clock::ManualWait::new(),
         )
         .expect("bounds admitted");
@@ -171,10 +215,16 @@ fn out_of_range_interval_or_bad_marker_is_refused_before_any_effect() {
 #[test]
 fn runs_differing_only_in_interval_have_distinct_receipts() {
     // r[verify molten.node.control_service_pacing]
-    let root = super::super::stages::mailbox::initialized_control_root("node-paced-receipts", "node:paced-receipts");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-receipts",
+        node_id: "node:paced-receipts",
+    });
     let serve = |interval| {
         super::super::support::clock::serve_paced(
-            &super::super::support::clock::serve_input(&root, 1, interval),
+            &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+                max_ticks: 1,
+                tick_interval_ms: interval,
+            }),
             &super::super::support::clock::ManualWait::new(),
         )
         .expect("serve")
@@ -190,7 +240,10 @@ fn runs_differing_only_in_interval_have_distinct_receipts() {
 #[test]
 fn idle_ticks_write_a_bounded_volume() {
     // r[verify molten.node.control_service_pacing]
-    let root = super::super::stages::mailbox::initialized_control_root("node-paced-volume", "node:paced-volume");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-paced-volume",
+        node_id: "node:paced-volume",
+    });
     let ticks = 8;
     let clock = super::super::support::clock::ManualWait::new();
     let previous = std::rc::Rc::new(std::cell::RefCell::new(super::super::support::snapshots::root_files(&root)));
@@ -204,7 +257,10 @@ fn idle_ticks_write_a_bounded_volume() {
         *hook_previous.borrow_mut() = current;
     });
     super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(&root, ticks, INTERVAL_MS),
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: ticks,
+            tick_interval_ms: INTERVAL_MS,
+        }),
         &clock,
     )
     .expect("idle serve");

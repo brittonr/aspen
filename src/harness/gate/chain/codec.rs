@@ -105,21 +105,27 @@ pub(in super::super) fn turn_journal_value(journal: &TurnJournalChainEvidence) -
     ])
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct ReportSuiteRefs<'a> {
+    pub(in super::super) report_ref: &'a str,
+    pub(in super::super) suite_ref: &'a str,
+}
+
 pub(in super::super) fn parse_turn_journals(
     value: &Value<IoValue>,
-    report_ref: &str,
-    suite_ref: &str,
+    refs: ReportSuiteRefs<'_>,
 ) -> Result<TurnJournalEvidence> {
     let value = value_to_iovalue(value);
     let journals_record = simple_record(&value, "turn-journals", 3)?;
-    let profile = required_record_string(&journals_record[0], "profile", "turn journal profile")?;
+    let profile =
+        required_record_string(&journals_record[0], "profile", crate::codec::FieldLabel("turn journal profile"))?;
     if profile != "per-actor-local-turn-journal" {
         return Err(Failure::invalid_harness(format!("unsupported turn journal profile {profile}")));
     }
     let journal_values = required_record_values(&journals_record[1], "journals")?;
     let checks = parse_checks(&journals_record[2])?;
     require_turn_journal_checks(&checks)?;
-    let journals = parse_turn_journal_set(&journal_values, report_ref, suite_ref)?;
+    let journals = parse_turn_journal_set(&journal_values, refs)?;
     Ok(TurnJournalEvidence {
         aggregate_ref: canonical_hash(&value)?,
         journals,
@@ -137,13 +143,12 @@ pub(in super::super) fn require_turn_journal_checks(checks: &[String]) -> Result
 
 pub(in super::super) fn parse_turn_journal_set(
     journal_values: &[IoValue],
-    report_ref: &str,
-    suite_ref: &str,
+    refs: ReportSuiteRefs<'_>,
 ) -> Result<Vec<TurnJournalChainEvidence>> {
     let mut journals = Vec::with_capacity(journal_values.len());
     let mut actor_ids = OrderedMap::new();
     for journal_value in journal_values {
-        let journal = parse_turn_journal(journal_value, report_ref, suite_ref)?;
+        let journal = parse_turn_journal(journal_value, refs)?;
         if actor_ids.insert(journal.actor_id.clone(), ()).is_some() {
             return Err(Failure::invalid_harness(format!("duplicate turn journal for actor {}", journal.actor_id)));
         }
@@ -157,17 +162,16 @@ pub(in super::super) fn parse_turn_journal_set(
 
 pub(in super::super) fn parse_turn_journal(
     value: &IoValue,
-    report_ref: &str,
-    suite_ref: &str,
+    refs: ReportSuiteRefs<'_>,
 ) -> Result<TurnJournalChainEvidence> {
     let journal_record = simple_record(value, "turn-journal", 5)?;
-    let actor_id = required_record_string(&journal_record[0], "actor", "turn journal actor")?;
+    let actor_id = required_record_string(&journal_record[0], "actor", crate::codec::FieldLabel("turn journal actor"))?;
     let link_values = required_record_values(&journal_record[1], "links")?;
     let verify_receipt_value = required_record_value(&journal_record[2], "verify-receipt")?;
     let predicate_values = required_record_values(&journal_record[3], "predicates")?;
     let checks = parse_checks(&journal_record[4])?;
     require_turn_journal_checks(&checks)?;
-    let parsed_links = parse_turn_journal_links(&link_values, &actor_id, report_ref, suite_ref)?;
+    let parsed_links = parse_turn_journal_links(&link_values, &actor_id, refs)?;
     let predicate_receipts = parse_turn_journal_predicates(&predicate_values)?;
     let predicate_receipt_refs =
         predicate_receipts.iter().map(|receipt| receipt.receipt_ref.clone()).collect::<Vec<_>>();
@@ -199,8 +203,7 @@ pub(in super::super) struct ParsedTurnJournalLinks {
 pub(in super::super) fn parse_turn_journal_links(
     link_values: &[IoValue],
     actor_id: &str,
-    report_ref: &str,
-    suite_ref: &str,
+    refs: ReportSuiteRefs<'_>,
 ) -> Result<ParsedTurnJournalLinks> {
     if link_values.is_empty() {
         return Err(Failure::invalid_harness("turn journal must contain at least one link"));
@@ -215,8 +218,8 @@ pub(in super::super) fn parse_turn_journal_links(
             position,
             link_refs: &link_refs,
             actor_id,
-            report_ref,
-            suite_ref,
+            report_ref: refs.report_ref,
+            suite_ref: refs.suite_ref,
         })?;
         payload_refs.push(link.payload.artifact_ref.clone());
         link_refs.push(link.link_ref.clone());
@@ -249,8 +252,8 @@ pub(in super::super) fn validate_turn_journal_link(input: TurnJournalLinkValidat
         return Err(Failure::invalid_harness("turn journal link sequence is not contiguous"));
     }
     validate_turn_journal_previous_ref(input.link, input.position, input.link_refs)?;
-    require_context_ref(&input.link.context_refs, "report", input.report_ref)?;
-    require_context_ref(&input.link.context_refs, "suite", input.suite_ref)?;
+    require_context_ref(&input.link.context_refs, crate::codec::FieldLabel("report"), input.report_ref)?;
+    require_context_ref(&input.link.context_refs, crate::codec::FieldLabel("suite"), input.suite_ref)?;
     require_context_ref_kind(&input.link.context_refs, "step")?;
     require_context_ref_kind(&input.link.context_refs, "before-state")?;
     require_context_ref_kind(&input.link.context_refs, "after-state")?;

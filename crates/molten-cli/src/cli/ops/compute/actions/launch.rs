@@ -31,7 +31,13 @@ pub struct ComputeExecReceipt {
     pub stderr: Option<String>,
 }
 
-fn validate_env_pair(key: &str, value: &str) -> molten::failures::Result<()> {
+struct EnvEntry<'a> {
+    key: &'a str,
+    value: &'a str,
+}
+
+fn validate_env_pair(entry: EnvEntry<'_>) -> molten::failures::Result<()> {
+    let EnvEntry { key, value } = entry;
     let is_valid_key = !key.is_empty()
         && key.len() <= MAX_EXEC_ENV_BYTES
         && key.bytes().enumerate().all(|(idx, b)| {
@@ -66,23 +72,23 @@ fn resolve_exec_env(
         if merged.len() >= MAX_EXEC_ENV_VARS {
             return Err(molten::failures::Failure::invalid_harness("lease environment variables exceed maximum bound"));
         }
-        validate_env_pair(k, v)?;
+        validate_env_pair(EnvEntry { key: k, value: v })?;
         merged.insert(k.clone(), v.clone());
     }
     for (k, v) in planned {
         if merged.len() >= MAX_EXEC_ENV_VARS {
             return Err(molten::failures::Failure::invalid_harness("lease environment variables exceed maximum bound"));
         }
-        validate_env_pair(k, v)?;
+        validate_env_pair(EnvEntry { key: k, value: v })?;
         merged.insert(k.clone(), v.clone());
     }
     Ok(merged)
 }
 
 fn validate_exec_args(args: &super::super::input::ComputeExecArgs) -> molten::failures::Result<(&str, &[String])> {
-    super::super::input::validate_identifier(&args.lease, "--lease")?;
+    super::super::input::validate_identifier(&args.lease, super::super::input::FieldName("--lease"))?;
     if let Some(host_id) = args.host_id.as_deref() {
-        super::super::input::validate_identifier(host_id, "--host-id")?;
+        super::super::input::validate_identifier(host_id, super::super::input::FieldName("--host-id"))?;
     }
     let Some((program, cmd_args)) = args.command.split_first() else {
         return Err(molten::failures::Failure::invalid_harness("compute exec requires a command after '--'"));

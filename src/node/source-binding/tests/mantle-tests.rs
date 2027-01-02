@@ -49,8 +49,20 @@ struct MantleFixture {
     store_ca_dir: String,
 }
 
+struct StorePaths<'a> {
+    store_bin_path: &'a str,
+    store_ca_dir: &'a str,
+}
+
 impl MantleFixture {
-    fn new(label: &str, store_bin_path: &str, store_ca_dir: &str) -> Self {
+    fn new(label: &str) -> Self {
+        Self::with_paths(label, StorePaths {
+            store_bin_path: NIX_BIN_PATH,
+            store_ca_dir: NIX_CA_DIR,
+        })
+    }
+
+    fn with_paths(label: &str, paths: StorePaths<'_>) -> Self {
         let workspace = crate::test_support::process_workspace(label).expect("isolated mantle workspace");
         let root_path = workspace.join("state-root");
         let ca_dir = workspace.join("fleet-tcb-ca");
@@ -91,8 +103,8 @@ impl MantleFixture {
             ca_dir,
             pins_file,
             signing_key,
-            store_bin_path: store_bin_path.to_owned(),
-            store_ca_dir: store_ca_dir.to_owned(),
+            store_bin_path: paths.store_bin_path.to_owned(),
+            store_ca_dir: paths.store_ca_dir.to_owned(),
         }
     }
 

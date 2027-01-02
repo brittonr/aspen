@@ -214,11 +214,10 @@ impl Database {
 
     pub(crate) fn reserve_replay(
         &mut self,
-        key_ref: &str,
-        digest: &str,
+        entry: LogEntry<'_>,
     ) -> Result<(), basalt::ucan::HolderInvocationReplayError> {
         self.check_health().map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
-        let key = format!("collaboration/replay/{key_ref}").into_bytes();
+        let key = format!("collaboration/replay/{}", entry.key_ref).into_bytes();
         if self.adapter.state().ordered.contains_key(&key) {
             return Err(basalt::ucan::HolderInvocationReplayError::Duplicate);
         }
@@ -226,8 +225,8 @@ impl Database {
             return Err(basalt::ucan::HolderInvocationReplayError::Denied);
         }
         let value = crate::codec::record("collaboration-replay-admission-v1", vec![
-            crate::codec::string(key_ref),
-            crate::codec::string(digest),
+            crate::codec::string(entry.key_ref),
+            crate::codec::string(entry.digest),
         ]);
         self.put(key, &value, crate::fabric_durability::ValuePrecondition::Missing)
             .map(|_| ())

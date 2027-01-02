@@ -16,39 +16,59 @@ pub(in super::super) fn parse_fault_receipts(values: &[IoValue]) -> Result<Vec<P
 
 pub(in super::super) fn parse_fault_receipt(value: &IoValue) -> Result<ParsedFaultReceipt> {
     let receipt = simple_record(value, "nixos-vm-fault-receipt-v1", FAULT_RECEIPT_ARITY)?;
-    require_schema(&receipt[FAULT_RECEIPT_SCHEMA_INDEX], VM_FAULT_RECEIPT_SCHEMA, "fault receipt")?;
+    require_schema(&receipt[FAULT_RECEIPT_SCHEMA_INDEX], VM_FAULT_RECEIPT_SCHEMA, FieldCtx("fault receipt"))?;
     Ok(ParsedFaultReceipt {
-        decision: required_record_string(&receipt[FAULT_RECEIPT_DECISION_INDEX], "decision", "fault receipt decision")?,
+        decision: required_record_string(
+            &receipt[FAULT_RECEIPT_DECISION_INDEX],
+            "decision",
+            FieldCtx("fault receipt decision"),
+        )?,
         descriptor_ref: required_record_ref(
             &receipt[FAULT_RECEIPT_DESCRIPTOR_INDEX],
             "descriptor",
-            "fault descriptor",
+            FieldCtx("fault descriptor"),
         )?,
         host_support: required_record_string(
             &receipt[FAULT_RECEIPT_HOST_SUPPORT_INDEX],
             "host-support",
-            "fault host support",
+            FieldCtx("fault host support"),
         )?,
-        pre_fault_refs: required_ref_sequence_record(&receipt[FAULT_RECEIPT_PRE_INDEX], "pre-fault", "fault pre refs")?,
+        pre_fault_refs: required_ref_sequence_record(
+            &receipt[FAULT_RECEIPT_PRE_INDEX],
+            "pre-fault",
+            FieldCtx("fault pre refs"),
+        )?,
         injection_refs: required_ref_sequence_record(
             &receipt[FAULT_RECEIPT_INJECTION_INDEX],
             "injection",
-            "fault injection refs",
+            FieldCtx("fault injection refs"),
         )?,
-        child_refs: required_ref_sequence_record(&receipt[FAULT_RECEIPT_CHILDREN_INDEX], "children", "fault children")?,
+        child_refs: required_ref_sequence_record(
+            &receipt[FAULT_RECEIPT_CHILDREN_INDEX],
+            "children",
+            FieldCtx("fault children"),
+        )?,
         post_fault_refs: required_ref_sequence_record(
             &receipt[FAULT_RECEIPT_POST_INDEX],
             "post-fault",
-            "fault post refs",
+            FieldCtx("fault post refs"),
         )?,
-        replay_status: required_record_string(&receipt[FAULT_RECEIPT_REPLAY_INDEX], "replay-status", "fault replay")?,
+        replay_status: required_record_string(
+            &receipt[FAULT_RECEIPT_REPLAY_INDEX],
+            "replay-status",
+            FieldCtx("fault replay"),
+        )?,
         diagnostics: required_string_sequence_record(
             &receipt[FAULT_RECEIPT_DIAGNOSTICS_INDEX],
             "diagnostics",
-            "fault diagnostics",
+            FieldCtx("fault diagnostics"),
         )?,
-        log_refs: required_ref_sequence_record(&receipt[FAULT_RECEIPT_LOGS_INDEX], "logs", "fault logs")?,
-        caveats: required_string_sequence_record(&receipt[FAULT_RECEIPT_CAVEATS_INDEX], "caveats", "fault caveats")?,
+        log_refs: required_ref_sequence_record(&receipt[FAULT_RECEIPT_LOGS_INDEX], "logs", FieldCtx("fault logs"))?,
+        caveats: required_string_sequence_record(
+            &receipt[FAULT_RECEIPT_CAVEATS_INDEX],
+            "caveats",
+            FieldCtx("fault caveats"),
+        )?,
     })
 }
 
@@ -70,17 +90,25 @@ pub(in super::super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedPro
     let run = value
         .collect_simple_record("prod-soak-run-v1", None)
         .ok_or_else(|| Failure::invalid_harness("expected prod-soak-run-v1 receipt"))?;
-    require_schema(&run[0], crate::codec::PROD_SOAK_RUN_SCHEMA, "prod soak run")?;
+    require_schema(&run[0], crate::codec::PROD_SOAK_RUN_SCHEMA, FieldCtx("prod soak run"))?;
     Ok(ParsedProdSoakRun {
-        decision: required_record_string(&run[SOAK_RUN_DECISION_INDEX], "decision", "prod soak decision")?,
-        topology_ref: required_record_ref(&run[SOAK_RUN_TOPOLOGY_INDEX], "topology", "prod soak topology")?,
+        decision: required_record_string(&run[SOAK_RUN_DECISION_INDEX], "decision", FieldCtx("prod soak decision"))?,
+        topology_ref: required_record_ref(&run[SOAK_RUN_TOPOLOGY_INDEX], "topology", FieldCtx("prod soak topology"))?,
         node_evidence_refs: required_ref_sequence_record(
             &run[SOAK_RUN_NODE_EVIDENCE_INDEX],
             "node-evidence",
-            "prod soak nodes",
+            FieldCtx("prod soak nodes"),
         )?,
-        replay_status: required_record_string(&run[SOAK_RUN_REPLAY_INDEX], "replay-status", "prod soak replay status")?,
-        caveats: required_string_sequence_record(&run[SOAK_RUN_CAVEATS_INDEX], "caveats", "prod soak caveats")?,
+        replay_status: required_record_string(
+            &run[SOAK_RUN_REPLAY_INDEX],
+            "replay-status",
+            FieldCtx("prod soak replay status"),
+        )?,
+        caveats: required_string_sequence_record(
+            &run[SOAK_RUN_CAVEATS_INDEX],
+            "caveats",
+            FieldCtx("prod soak caveats"),
+        )?,
     })
 }
 
@@ -102,17 +130,19 @@ pub(in super::super) fn vm_evidence_value(input: ValueInput<'_>) -> Result<IoVal
         record("child-artifacts", vec![sequence(input.child_artifact_refs.iter().map(string).collect())]),
         record("diagnostics", vec![sequence(input.diagnostics.iter().map(string).collect())]),
         record("checks", vec![sequence(vec![
-            check_value("canonical-receipts-parsed", "pass"),
+            check_value("canonical-receipts-parsed", CheckState("pass")),
             check_value("topology-bound", status(input.decision == "pass")),
-            check_value("logs-diagnostic-only", "pass"),
-            check_value("evidence-does-not-grant-authority", "pass"),
+            check_value("logs-diagnostic-only", CheckState("pass")),
+            check_value("evidence-does-not-grant-authority", CheckState("pass")),
             check_value("child-receipts-bound", status(input.decision == "pass")),
         ])]),
     ]))
 }
 
+pub(in super::super) struct FaultDecision<'a>(pub(in super::super) &'a str);
+
 pub(in super::super) fn vm_fault_value(
-    decision: &str,
+    decision: FaultDecision<'_>,
     topology_ref: &str,
     descriptor_refs: &[String],
     receipt_refs: &[String],
@@ -124,7 +154,7 @@ pub(in super::super) fn vm_fault_value(
     validate_strings("fault validation diagnostic", diagnostics)?;
     Ok(record("nixos-vm-fault-validation-v1", vec![
         string(VM_FAULT_VALIDATION_SCHEMA),
-        record("decision", vec![string(decision)]),
+        record("decision", vec![string(decision.0)]),
         record("topology", vec![string(topology_ref)]),
         record("descriptors", vec![sequence(descriptor_refs.iter().map(string).collect())]),
         record("receipts", vec![sequence(receipt_refs.iter().map(string).collect())]),
@@ -135,8 +165,8 @@ pub(in super::super) fn vm_fault_value(
                 "unsupported-is-not-pass",
                 status(!diagnostics.iter().any(|item| item.contains("unavailable"))),
             ),
-            check_value("logs-diagnostic-only", "pass"),
-            check_value("canonical-fault-receipts-parsed", "pass"),
+            check_value("logs-diagnostic-only", CheckState("pass")),
+            check_value("canonical-fault-receipts-parsed", CheckState("pass")),
         ])]),
     ]))
 }
@@ -161,8 +191,8 @@ pub(in super::super) fn validate_manifest_entries(entries: &[VmEvidenceManifestE
     }
     let mut paths = OrderedSet::new();
     for entry in entries {
-        validate_text("manifest path", &entry.path)?;
-        validate_text("manifest kind", &entry.kind)?;
+        validate_text(FieldCtx("manifest path"), &entry.path)?;
+        validate_text(FieldCtx("manifest kind"), &entry.kind)?;
         crate::codec::validate_content_ref(&entry.content_ref)?;
         if !paths.insert(entry.path.as_str()) {
             return Err(Failure::invalid_harness(format!("duplicate VM evidence manifest path {}", entry.path)));
@@ -181,7 +211,7 @@ pub(in super::super) fn validate_required_artifacts(
         )));
     }
     for artifact in required_artifacts {
-        validate_text("required artifact kind", &artifact.kind)?;
+        validate_text(FieldCtx("required artifact kind"), &artifact.kind)?;
         crate::codec::validate_content_ref(&artifact.content_ref)?;
     }
     Ok(())
@@ -238,7 +268,7 @@ pub(in super::super) fn required_artifact_values(
 ) -> Result<Vec<IoValue>> {
     let mut values = Vec::with_capacity(required_artifacts.len());
     for artifact in required_artifacts {
-        validate_text("required artifact kind", &artifact.kind)?;
+        validate_text(FieldCtx("required artifact kind"), &artifact.kind)?;
         crate::codec::validate_content_ref(&artifact.content_ref)?;
         values.push(record("required-artifact", vec![
             record("kind", vec![string(&artifact.kind)]),

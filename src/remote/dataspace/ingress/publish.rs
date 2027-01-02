@@ -12,7 +12,7 @@ pub fn parse_envelope(value: &IoValue) -> Result<Envelope> {
                 false,
             )
         };
-    require_schema(&fields[0], ENVELOPE_SCHEMA, "remote dataspace envelope schema")?;
+    require_schema(&fields[0], ENVELOPE_SCHEMA, FieldTag("remote dataspace envelope schema"))?;
     let from_peer = record_string(&fields[1], "from-peer")?;
     let from_actor = record_string(&fields[2], "from-actor")?;
     let to_peer = record_string(&fields[3], "to-peer")?;
@@ -22,10 +22,10 @@ pub fn parse_envelope(value: &IoValue) -> Result<Envelope> {
     let content_refs = record_string_sequence(&fields[7], "content-refs")?;
     let capability_refs = record_string_sequence(&fields[8], "capability-refs")?;
     let evidence_refs = record_string_sequence(&fields[9], "evidence-refs")?;
-    validate_name(&from_peer, "from peer")?;
-    validate_name(&from_actor, "from actor")?;
-    validate_name(&to_peer, "to peer")?;
-    validate_name(&topic, "topic")?;
+    validate_name(&from_peer, FieldTag("from peer"))?;
+    validate_name(&from_actor, FieldTag("from actor"))?;
+    validate_name(&to_peer, FieldTag("to peer"))?;
+    validate_name(&topic, FieldTag("topic"))?;
     validate_refs(&content_refs, "content ref")?;
     validate_refs(&capability_refs, "capability ref")?;
     validate_refs(&evidence_refs, "evidence ref")?;
@@ -158,7 +158,7 @@ pub fn publish_local_gossip_with_evidence(
     node: &str,
     session: Option<&SenderSessionView<'_>>,
 ) -> Result<EnvelopePublication> {
-    validate_name(node, "publisher node")?;
+    validate_name(node, FieldTag("publisher node"))?;
     if let Some(receipt_value) = outbound_envelope_denial(envelope, session)? {
         return Ok(EnvelopePublication::Denied { receipt_value });
     }
@@ -181,7 +181,7 @@ pub fn publish_local_gossip_with_root_and_evidence(
     node: &str,
     session: Option<&SenderSessionView<'_>>,
 ) -> Result<EnvelopePublication> {
-    validate_name(node, "publisher node")?;
+    validate_name(node, FieldTag("publisher node"))?;
     if let Some(receipt_value) = outbound_envelope_denial(envelope, session)? {
         return Ok(EnvelopePublication::Denied { receipt_value });
     }
@@ -190,8 +190,13 @@ pub fn publish_local_gossip_with_root_and_evidence(
 
 fn publish_local_gossip_admitted(root: &CapabilityDataspaceRoot, envelope: &Envelope, node: &str) -> Result<Exchange> {
     validate_content_refs_available_with_root(root, &envelope.content_refs)?;
-    root.root()
-        .write(&envelope_store_path(&envelope.topic, &envelope.envelope_ref)?, &canonical_bytes(&envelope.value)?)?;
+    root.root().write(
+        &envelope_store_path(EnvelopeKey {
+            topic: &envelope.topic,
+            envelope_ref: &envelope.envelope_ref,
+        })?,
+        &canonical_bytes(&envelope.value)?,
+    )?;
     Ok(Exchange {
         envelope_ref: envelope.envelope_ref.clone(),
         receipt_value: transport_receipt_value_for_transport(TransportReceiptInput {
@@ -213,13 +218,21 @@ fn publish_local_gossip_admitted(root: &CapabilityDataspaceRoot, envelope: &Enve
 /// Untrusted incoming wire transport fixture, not sender admission evidence.
 #[cfg(test)]
 pub(crate) fn incoming_publish_fixture(root: &Path, envelope: &Envelope, node: &str) -> Result<Exchange> {
-    validate_name(node, "fixture publisher node")?;
+    validate_name(node, FieldTag("fixture publisher node"))?;
     validate_envelope_identity(envelope)?;
     let root = open_capability_dataspace_root(root)?;
     publish_local_gossip_admitted(&root, envelope, node)
 }
 
-pub fn deliver_local_gossip(root: &Path, topic: &str, envelope_ref: &str, receiver_peer: &str) -> Result<Delivery> {
+/// Addressing parameters for local gossip delivery.
+#[derive(Debug, Clone, Copy)]
+pub struct LocalGossipDelivery<'a> {
+    pub topic: &'a str,
+    pub envelope_ref: &'a str,
+    pub receiver_peer: &'a str,
+}
+
+pub fn deliver_local_gossip(root: &Path, delivery: LocalGossipDelivery<'_>) -> Result<Delivery> {
     let root = open_capability_dataspace_root(root)?;
-    deliver_local_gossip_with_root(&root, topic, envelope_ref, receiver_peer)
+    deliver_local_gossip_with_root(&root, delivery)
 }

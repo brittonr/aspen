@@ -1,4 +1,10 @@
 use super::*;
+
+pub(super) struct MessageClaimRefs<'a> {
+    pub(super) delivery_item_ref: &'a str,
+    pub(super) delivery_token_ref: &'a str,
+}
+
 impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C> {
     pub(super) fn validate_operation(
         &mut self,
@@ -14,7 +20,14 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
                         delivery_token_ref,
                     },
             } => {
-                self.validate_message_claim(delivery_item_ref, delivery_token_ref, work, acknowledgement)?;
+                self.validate_message_claim(
+                    MessageClaimRefs {
+                        delivery_item_ref,
+                        delivery_token_ref,
+                    },
+                    work,
+                    acknowledgement,
+                )?;
                 Ok(None)
             }
             EntityOperation::CompleteDelivery { .. } => {
@@ -41,8 +54,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
 
     pub(super) fn validate_message_claim(
         &self,
-        delivery_item_ref: &str,
-        delivery_token_ref: &str,
+        claim: MessageClaimRefs<'_>,
         work: Option<&crate::node_service_hosting::DeliveryInput>,
         acknowledgement: Option<&molten_core::coordination_delivery::DispatchCall>,
     ) -> crate::failures::Result<()> {
@@ -54,13 +66,21 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
             return Err(super::super::invalid("counter wake claim has no exact token"));
         };
         let is_work_match = work.member == key
-            && work.presentation.work_ref == delivery_item_ref
+            && work.presentation.work_ref == claim.delivery_item_ref
             && ack.queue_id == self.configuration.queue_id;
-        let is_token_match = token.item_ref == delivery_item_ref && token.token_ref == delivery_token_ref;
+        let is_token_match = token.item_ref == claim.delivery_item_ref && token.token_ref == claim.delivery_token_ref;
         if !is_work_match || !is_token_match {
             return Err(super::super::invalid("counter wake differs from actual current delivery/native claim"));
         }
-        if self.delivery.active_token(&ack.queue_id, delivery_item_ref)?.as_ref() != Some(token) {
+        if self
+            .delivery
+            .active_token(crate::addressable_actor::delivery::QueueItemRef {
+                queue_id: &ack.queue_id,
+                item_ref: claim.delivery_item_ref,
+            })?
+            .as_ref()
+            != Some(token)
+        {
             return Err(super::super::invalid("counter wake differs from actual current delivery/native claim"));
         }
         let input = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
@@ -92,12 +112,12 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::super::Consumer<'a, C>
         let molten_core::coordination_delivery::DispatchOperation::Acknowledge { token } = &ack.operation else {
             return Err(super::super::invalid("counter completion has no acknowledgement token"));
         };
-        self.signing.prepare(&self.owner.delivery_native_commit_preview(
-            &key,
-            &work.ingress.request_ref,
-            ack.logical_tick,
-        )?)?;
-        let proof = self.owner.delivery_native_commit(&key, &work.ingress.request_ref, ack.logical_tick)?;
+        let target = crate::node_service_hosting::native::actor::IngressRef {
+            member: &key,
+            ingress_request_ref: &work.ingress.request_ref,
+        };
+        self.signing.prepare(&self.owner.delivery_native_commit_preview(target, ack.logical_tick)?)?;
+        let proof = self.owner.delivery_native_commit(target, ack.logical_tick)?;
         let input = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
         let state = crate::addressable_actor::counter::State::decode(&proof.state().bytes)?;
         let is_actor_match = work.member == key && input.actor_key_ref == key && state.actor_key_ref == key;

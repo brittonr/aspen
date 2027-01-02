@@ -20,13 +20,17 @@ struct Entry {
     key: String,
 }
 
+pub(super) struct KeyRefs<'a> {
+    pub(super) binding_ref: &'a str,
+    pub(super) executing_ref: &'a str,
+}
+
 /// Bind the cache entry to every input whose change requires a new measurement.
 pub(super) fn key(
     output: &cap_std::fs::Dir,
     trust: &Trust,
     profile: &molten_core::startup_binding::closure::Profile,
-    binding_ref: &str,
-    executing_ref: &str,
+    refs: KeyRefs<'_>,
 ) -> crate::failures::Result<String> {
     let mut retained = Vec::with_capacity(profile.roles.len().saturating_add(1));
     retained.push(crate::codec::string(crate::codec::content_ref_from_bytes(&read(
@@ -45,8 +49,8 @@ pub(super) fn key(
         crate::codec::string(trust.output.to_string_lossy().as_ref()),
         crate::codec::string(&trust.public_key),
         crate::codec::string(profile.schema),
-        crate::codec::string(binding_ref),
-        crate::codec::string(executing_ref),
+        crate::codec::string(refs.binding_ref),
+        crate::codec::string(refs.executing_ref),
         crate::codec::sequence(retained),
     ]))
 }

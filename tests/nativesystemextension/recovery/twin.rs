@@ -75,7 +75,7 @@ impl Live {
         self.authorize(name, &input, tick)?;
         let (success, output) = self.invoke(name, tick, None)?;
         let result = if success {
-            Some(value(&output, "node-service-host-receipt-v1")?)
+            Some(value(&output, RecordTag("node-service-host-receipt-v1"))?)
         } else {
             None
         };
@@ -93,7 +93,7 @@ impl Live {
         if !success {
             return Err(format!("actual public node {name} denied: {output}").into());
         }
-        value(&output, "node-service-host-receipt-v1")
+        value(&output, RecordTag("node-service-host-receipt-v1"))
     }
 
     pub(super) fn authorize(&mut self, name: &str, input: &preserves::IOValue, tick: u64) -> TestResult<()> {
@@ -105,13 +105,13 @@ impl Live {
         if !success {
             return Err(format!("genuine source/bundle load preview denied: {output}").into());
         }
-        let load = request(&value(&output, "node-service-host-operation-request-v1")?)?;
+        let load = request(&value(&output, RecordTag("node-service-host-operation-request-v1"))?)?;
         self.operator.authorize(&self.root, &self.bundle_ref, &load)?;
         let (success, output) = self.invoke(name, tick, Some("--preview"))?;
         if !success {
             return Err(format!("load-authorized operation preview denied: {output}").into());
         }
-        let operation = request(&value(&output, "node-service-host-operation-request-v1")?)?;
+        let operation = request(&value(&output, RecordTag("node-service-host-operation-request-v1"))?)?;
         self.operator.authorize(&self.root, &self.bundle_ref, &operation)?;
         // The preview consumed its genuine load nonce; actual execution needs a fresh invocation.
         self.operator.authorize(&self.root, &self.bundle_ref, &load)
@@ -243,7 +243,10 @@ fn stream_hashed(input: &mut std::fs::File, output: &mut std::fs::File) -> TestR
     }
 }
 
-pub(super) fn value(output: &str, tag: &str) -> TestResult<preserves::IOValue> {
+pub(super) struct RecordTag<'a>(pub(super) &'a str);
+
+pub(super) fn value(output: &str, tag: RecordTag<'_>) -> TestResult<preserves::IOValue> {
+    let tag = tag.0;
     output
         .lines()
         .filter_map(|line| molten::codec::parse_text(line).ok())

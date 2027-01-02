@@ -21,7 +21,12 @@ fn stale_bootstrap_or_missing_capability_evidence_denies_before_side_effects() {
     )
     .expect("envelope");
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
-    let delivery = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
+    let delivery = deliver_local_gossip(&root, LocalGossipDelivery {
+        topic: "services",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: "peer:b",
+    })
+    .expect("deliver");
     let mut stale_bootstrap = evidence_fixture();
     stale_bootstrap.capability_refs = vec![capability_ref.clone()];
     let stale = admit_and_apply_delivered_envelope(&mut RuntimeState::new(1), &delivery, &stale_bootstrap)

@@ -16,13 +16,19 @@ pub enum ManifestSource<'a> {
     Missing,
 }
 
+/// Target world and measured component identity for surface extraction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArtifactSurfaceTarget<'a> {
+    pub world: &'a str,
+    pub component_ref: &'a str,
+}
+
 /// Extract the observed component import surface from exact artifact bytes.
 ///
 /// The extraction records the pinned tool and verifier identities and never
 /// compiles or instantiates the component.
 pub fn observe_artifact_surface(
-    world: &str,
-    component_ref: &str,
+    target: ArtifactSurfaceTarget<'_>,
     bytes: &[u8],
 ) -> super::super::model::Result<super::surface::DeclaredObservation> {
     wasmparser::Validator::new().validate_all(bytes).map_err(parse_denial)?;
@@ -47,7 +53,7 @@ pub fn observe_artifact_surface(
             wasmparser::Payload::ComponentImportSection(section) if depth == 1 => {
                 for import in section {
                     let import = import.map_err(parse_denial)?;
-                    if types.import(world, &import)? {
+                    if types.import(target.world, &import)? {
                         push_name(&mut imports, import.name.0)?;
                     }
                 }
@@ -67,8 +73,8 @@ pub fn observe_artifact_surface(
     Ok(super::surface::DeclaredObservation {
         extraction_tool: super::expected_extraction_tool(),
         verifier: super::ADMISSION_VERIFIER.to_string(),
-        component_ref: component_ref.to_string(),
-        world: world.to_string(),
+        component_ref: target.component_ref.to_string(),
+        world: target.world.to_string(),
         imports: super::super::model::sorted_unique(&imports),
         exports: super::super::model::sorted_unique(&exports),
     })
@@ -95,7 +101,13 @@ pub fn record_surface_admission(
         }
     };
     let world = super::surface::declared_world(profile);
-    let observation = observe_artifact_surface(&world.world, component_ref, component_bytes)?;
+    let observation = observe_artifact_surface(
+        ArtifactSurfaceTarget {
+            world: &world.world,
+            component_ref,
+        },
+        component_bytes,
+    )?;
     let admission = super::surface::admit_declared(manifest, &world, &observation)?;
     let receipt = super::receipt::build_admission_evidence(super::receipt::AdmissionInput {
         manifest_ref: admission.manifest_ref.clone(),

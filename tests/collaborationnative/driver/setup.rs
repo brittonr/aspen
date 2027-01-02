@@ -5,15 +5,21 @@ pub const STARTUP: &str = "service-host-startup";
 /// The admitted scope policy the operator authority publishes.
 pub const SCOPE_POLICY: &str = r#"{"backends":{},"contracts":{"collaboration-scope":{"abilities":["resource/read","resource/use","resource/share","resource/bind","resource/move","scope/create","scope/membership"],"description":"Native collaboration operator","id":"collaboration-scope","resource_prefixes":["molten://collaboration/"]}},"schema_version":"ucan-nickel-contracts.policy.v1"}"#;
 
+#[derive(Clone, Copy)]
+pub struct NodePosition {
+    pub index: u64,
+    pub tick: u64,
+}
+
 /// Prepare one node root for `node serve`: operator trusts, startup selection and the exact
 /// `load`/`install-effects` credentials the serving process will demand.
 pub fn prepare(
     signed_main: &std::path::Path,
     node: &crate::producer::Node,
     issuer: &crate::authority::Issuer,
-    index: u64,
-    tick: u64,
+    position: NodePosition,
 ) -> crate::producer::Result<()> {
+    let NodePosition { index, tick } = position;
     let window = crate::authority::Window::around_now()?;
     eprintln!("setup {index}: provision host");
     issuer.provision_host(&node.root, window)?;
@@ -52,8 +58,14 @@ pub fn prepare(
     let validation_ref = load.state_ref.clone();
     sign_host(node, issuer, &load, window, nonce(index, 0)?)?;
     eprintln!("setup {index}: sign install");
-    let install =
-        crate::authority::host::install_effects_request(&node.bundle_ref, &node.effects, &validation_ref, tick)?;
+    let install = crate::authority::host::install_effects_request(
+        crate::authority::host::InstallEffectsRefs {
+            bundle: &node.bundle_ref,
+            source_validation: &validation_ref,
+        },
+        &node.effects,
+        tick,
+    )?;
     sign_host(node, issuer, &install, window, nonce(index, 1)?)?;
     eprintln!("setup {index}: sign install complete");
     // `serve` admits its first live status operation at the declared startup tick, so the operator
@@ -85,9 +97,9 @@ pub(super) fn authorize_replacement(
     signed_main: &std::path::Path,
     node: &crate::producer::Node,
     issuer: &crate::authority::Issuer,
-    index: u64,
-    tick: u64,
+    position: NodePosition,
 ) -> crate::producer::Result<molten::node_service_hosting::OperationRequest> {
+    let NodePosition { index, tick } = position;
     let startup = molten::codec::record("node-service-host-startup-v1", vec![
         molten::codec::string(crate::producer::ADMISSION),
         molten::codec::u64_value(tick),
@@ -104,9 +116,15 @@ pub(super) fn authorize_replacement(
     eprintln!("setup {index}: preview load");
     let load = preview_load(signed_main, node, tick)?;
     eprintln!("setup {index}: preview load complete");
-    let install =
-        crate::authority::host::install_effects_request(&node.bundle_ref, &node.effects, &load.state_ref, tick)?;
-    super::process::sign(&host, node, &install, tick, 3)?;
+    let install = crate::authority::host::install_effects_request(
+        crate::authority::host::InstallEffectsRefs {
+            bundle: &node.bundle_ref,
+            source_validation: &load.state_ref,
+        },
+        &node.effects,
+        tick,
+    )?;
+    super::process::sign(&host, node, &install, super::process::SignAt { tick, role: 3 })?;
     let status = super::operations::wire::operation("status", Vec::new());
     super::flow::authorize(&host, node, &status, tick)?;
     Ok(install)

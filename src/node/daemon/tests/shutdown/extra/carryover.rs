@@ -72,12 +72,25 @@ fn service_preserves_completed_shutdown_when_pending_work_denies_the_loop() {
         &super::super::super::vocabulary::requests::RunInput { state_root: &workspace },
     )
     .expect("run node");
-    let policies = [super::super::super::store::storage::local_ref("node-control-policy", "shutdown").expect("policy")];
+    let policies =
+        [
+            super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("shutdown"))
+                .expect("policy"),
+        ];
     let resources =
-        [super::super::super::store::storage::local_ref("node-control-resource", "shutdown").expect("resource")];
+        [
+            super::super::super::store::storage::local_ref(
+                "node-control-resource",
+                crate::codec::FieldLabel("shutdown"),
+            )
+            .expect("resource"),
+        ];
     for suffix in ["first-pending", "second-pending"] {
-        let authority =
-            [super::super::super::store::storage::local_ref("node-control-authority", suffix).expect("authority")];
+        let authority = [super::super::super::store::storage::local_ref(
+            "node-control-authority",
+            crate::codec::FieldLabel(suffix),
+        )
+        .expect("authority")];
         let request = super::super::halt::halts::shutdown_request_with_refs(&authority, &policies, &resources);
         super::super::super::lifecycle::submission::submit_control_request(
             &super::super::super::vocabulary::requests::ControlSubmitInput {

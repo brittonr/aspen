@@ -15,7 +15,11 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             manifest,
             requests,
             out,
-        } => run_apply(manifest, requests, out),
+        } => run_apply(ApplyInput {
+            manifest,
+            requests,
+            out,
+        }),
         Command::RunFixture { out } => run_fixture(out),
         Command::Show { artifact } => show(artifact),
     }
@@ -129,13 +133,19 @@ fn show(artifact: FilePath) -> Outcome<()> {
     Ok(())
 }
 
-fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outcome<()> {
-    if requests.is_empty() {
+struct ApplyInput {
+    manifest: FilePath,
+    requests: Vec<FilePath>,
+    out: FilePath,
+}
+
+fn run_apply(input: ApplyInput) -> Outcome<()> {
+    if input.requests.is_empty() {
         return Err(molten::failures::Failure::invalid_harness(
             "coordination apply requires at least one --request file",
         ));
     }
-    let manifest_value = super::io::read_preserves_file(&manifest)?;
+    let manifest_value = super::io::read_preserves_file(&input.manifest)?;
     let mut runtime = molten::orchestration::new_coordination_runtime(
         &manifest_value,
         molten::orchestration::CoordinationClock::live()?,
@@ -149,7 +159,7 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
         super::limit::BoundedItems::new(COORDINATION_CLI_BATCH_REF_LIMIT, "coordination apply receipts");
     let mut assertion_refs =
         super::limit::BoundedItems::new(COORDINATION_CLI_BATCH_REF_LIMIT, "coordination apply assertions");
-    for request in requests {
+    for request in input.requests {
         let request_value = super::io::read_preserves_file(&request)?;
         let result = molten::orchestration::apply_coordination_request(&mut runtime, &request_value)?;
         if result.receipt.decision != "pass" {
@@ -179,12 +189,12 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
             assertion_refs: &assertion_refs,
             evidence_refs: &evidence_refs,
         })?;
-    std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
+    std::fs::create_dir_all(&input.out).map_err(molten::failures::Failure::from)?;
     crate::app::shared::io::write_file(
-        &out.join("report.preserves"),
+        &input.out.join("report.preserves"),
         &crate::app::shared::io::packed_text(&report_value)?,
     )?;
-    crate::app::shared::io::write_indexed_packed_values(&out, "evidence", &evidence_values)?;
+    crate::app::shared::io::write_indexed_packed_values(&input.out, "evidence", &evidence_values)?;
     println!(
         "coordination apply decision={} manifest={} state={} receipts={} assertions={} evidence={} out={}",
         decision,
@@ -193,7 +203,7 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
         receipt_refs.len(),
         assertion_refs.len(),
         evidence_refs.len(),
-        out.display()
+        input.out.display()
     );
     Ok(())
 }

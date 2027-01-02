@@ -17,7 +17,14 @@ pub(super) fn collect(
         if hidden.contains(&artifact.artifact_ref) {
             continue;
         }
-        crate::bounded::checked_count_sum(seen.len(), 1, MAX_CATALOG_ITEMS, "catalog summary refs")?;
+        crate::bounded::checked_count_sum(
+            crate::bounded::CountSumBound {
+                left: seen.len(),
+                right: 1,
+                maximum: MAX_CATALOG_ITEMS,
+            },
+            "catalog summary refs",
+        )?;
         seen.insert(artifact.artifact_ref.clone());
         let summary = registry_entry(registry_root, ledger_root, artifact, visibility)?;
         crate::bounded::push(&mut summaries, summary, MAX_CATALOG_ITEMS, "catalog summaries")?;

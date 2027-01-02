@@ -20,22 +20,6 @@ pub(super) const RUN_INDEX_FILE: &str = "artifact-index.tsv";
 pub(super) const VERIFICATION_FILE: &str = "verification.preserves";
 pub(super) const FAILURE_BUNDLE_FILE: &str = "failure-repro-bundle.preserves";
 pub(super) const FAILURE_BUNDLE_VERIFICATION_FILE: &str = "failure-repro-verification.preserves";
-pub(super) const FIXTURE_METADATA_FILE: &str = "fixture-metadata.preserves";
-pub(super) const COMMAND_PLAN_FILE: &str = "command-plan.preserves";
-pub(super) const LOCAL_PLAN_FILE: &str = "derived-plan.preserves";
-pub(super) const LOCAL_EXECUTABLE_RUN_FILE: &str = "local-executable-run.preserves";
-pub(super) const LIFECYCLE_FILE: &str = "cluster-lifecycle-receipt.preserves";
-pub(super) const DRIFT_SUMMARY_FILE: &str = "drift-summary.preserves";
-pub(super) const CLEANUP_FILE: &str = "cleanup-receipt.preserves";
-pub(super) const PARENT_RUN_FILE: &str = "cluster-run-receipt.preserves";
-pub(super) const TEXT_ARTIFACT_DOMAIN: &str = "molten.testing.cluster-harness-text-artifact.v1";
-pub(super) const FIXTURE_DOMAIN: &str = "molten.testing.cluster-harness-fixture.v1";
-pub(super) const COMMAND_PROFILE_DOMAIN: &str = "molten.testing.cluster-harness-command-profile.v1";
-pub(super) const EXPECTED_ARTIFACT_DOMAIN: &str = "molten.testing.cluster-harness-expected-artifact.v1";
-pub(super) const CLEANUP_POLICY: &str = "cleanup-required";
-pub(super) const TICKET_STATUS_CURRENT: &str = "current";
-pub(super) const WORKFLOW_ID: &str = "receipt-first-cluster-harness";
-pub(super) const WORKFLOW_MAX_REQUESTS: &str = "1";
 
 #[derive(Debug, Clone)]
 pub struct ExecutionInput {
@@ -135,19 +119,27 @@ pub(super) fn plan_run(input: &ExecutionInput) -> crate::failures::Result<Planne
     let node_names = crate::cluster::parse_manifest(&fixture_source)?;
     let plan = crate::cluster::plan(&input.state_root, &node_names)?;
     let node_ids = plan.nodes.iter().map(|node| node.node_id.clone()).collect::<Vec<_>>();
-    let fixture_ref = content_ref_for_text(FIXTURE_DOMAIN, &fixture_source);
+    let fixture_ref = content_ref_for_text(TextDomain(FIXTURE_DOMAIN), &fixture_source);
     let caveats = caveats();
     let expected_kinds = expected_artifact_kinds();
     let fixture_value = fixture_metadata_value(&fixture_ref, &node_ids, &caveats)?;
     let command_plan = command_plan_value(&fixture_ref, &node_ids, input.child_timeout_ms, &expected_kinds)?;
     let command_plan_ref = crate::codec::canonical_hash(&command_plan)?;
-    let local_plan_input = local_plan_input(&plan, &fixture_ref, &command_plan_ref, &expected_kinds, &caveats);
+    let refs = LocalPlanRefs {
+        fixture_ref: &fixture_ref,
+        command_plan_ref: &command_plan_ref,
+    };
+    let local_plan_input = local_plan_input(&plan, refs, &expected_kinds, &caveats);
     let local_plan = crate::multinode_core::build_local_multiprocess_plan(&local_plan_input)?;
-
     let mut artifacts = Vec::new();
-    push_artifact(&mut artifacts, FIXTURE_METADATA_FILE, FIXTURE_METADATA_KIND, fixture_value)?;
-    push_artifact(&mut artifacts, COMMAND_PLAN_FILE, COMMAND_PLAN_KIND, command_plan)?;
-    push_artifact(&mut artifacts, LOCAL_PLAN_FILE, LOCAL_PLAN_KIND, local_plan.value.clone())?;
+    let specs = [
+        (FIXTURE_METADATA_FILE, FIXTURE_METADATA_KIND, fixture_value),
+        (COMMAND_PLAN_FILE, COMMAND_PLAN_KIND, command_plan),
+        (LOCAL_PLAN_FILE, LOCAL_PLAN_KIND, local_plan.value.clone()),
+    ];
+    for (relative_path, kind, value) in specs {
+        push_artifact(&mut artifacts, ArtifactDescriptor { relative_path, kind }, value)?;
+    }
     Ok(PlannedRun {
         plan,
         node_ids,

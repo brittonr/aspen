@@ -1,10 +1,19 @@
-fn seal_host_envelope(host: &str, generation: u64, plan_hex: &str, dec_hex: &str) -> super::TestResult<Vec<u8>> {
+struct HostFenceSpec<'a> {
+    host: &'a str,
+    generation: u64,
+    plan_hex: &'a str,
+    dec_hex: &'a str,
+}
+
+struct PlanDigest<'a>(&'a str);
+
+fn seal_host_envelope(spec: HostFenceSpec<'_>) -> super::TestResult<Vec<u8>> {
     let payload = molten_preserves_core::model::PackedValue::symbol_record("mantle-gc-host-fence-v1", vec![
         molten_preserves_core::model::PackedValue::string("aspen.mantle.gc-host-fence.v1"),
-        molten_preserves_core::model::PackedValue::string(host),
-        molten_preserves_core::model::PackedValue::from(generation),
-        molten_preserves_core::model::PackedValue::string(plan_hex),
-        molten_preserves_core::model::PackedValue::string(dec_hex),
+        molten_preserves_core::model::PackedValue::string(spec.host),
+        molten_preserves_core::model::PackedValue::from(spec.generation),
+        molten_preserves_core::model::PackedValue::string(spec.plan_hex),
+        molten_preserves_core::model::PackedValue::string(spec.dec_hex),
         molten_preserves_core::model::PackedValue::from(1000_u64),
     ]);
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
@@ -17,7 +26,8 @@ fn seal_host_envelope(host: &str, generation: u64, plan_hex: &str, dec_hex: &str
     .to_canonical_bytes())
 }
 
-fn verify_b3_plan_digest(b3_str: &str, raw_plan_digest: &str) -> super::TestResult {
+fn verify_b3_plan_digest(b3_str: &str, raw_plan_digest: PlanDigest<'_>) -> super::TestResult {
+    let raw_plan_digest = raw_plan_digest.0;
     let b3_plan_digest = format!("b3:{raw_plan_digest}");
     let double_b3_plan_digest = format!("b3:b3:{raw_plan_digest}");
     let upper_b3_plan_digest = format!("b3:{}", raw_plan_digest.to_uppercase());
@@ -137,16 +147,44 @@ fn verify_host_validation(root: &std::path::Path, raw_plan_digest: &str) -> supe
         (
             "host-mismatch",
             "aspen1.preserves",
-            seal_host_envelope("other-host", 1, raw_plan_digest, &valid_decision)?,
+            seal_host_envelope(HostFenceSpec {
+                host: "other-host",
+                generation: 1,
+                plan_hex: raw_plan_digest,
+                dec_hex: &valid_decision,
+            })?,
         ),
         ("corrupt-bytes", "aspen1.preserves", b"{not valid preserves".to_vec()),
-        ("zero-fence", "aspen1.preserves", seal_host_envelope("aspen1", 0, raw_plan_digest, &valid_decision)?),
+        (
+            "zero-fence",
+            "aspen1.preserves",
+            seal_host_envelope(HostFenceSpec {
+                host: "aspen1",
+                generation: 0,
+                plan_hex: raw_plan_digest,
+                dec_hex: &valid_decision,
+            })?,
+        ),
         (
             "bad-plan-digest",
             "aspen1.preserves",
-            seal_host_envelope("aspen1", 2, "not-64-hex", &valid_decision)?,
+            seal_host_envelope(HostFenceSpec {
+                host: "aspen1",
+                generation: 2,
+                plan_hex: "not-64-hex",
+                dec_hex: &valid_decision,
+            })?,
         ),
-        ("bad-decision-digest", "aspen1.preserves", seal_host_envelope("aspen1", 2, raw_plan_digest, "DEAD")?),
+        (
+            "bad-decision-digest",
+            "aspen1.preserves",
+            seal_host_envelope(HostFenceSpec {
+                host: "aspen1",
+                generation: 2,
+                plan_hex: raw_plan_digest,
+                dec_hex: "DEAD",
+            })?,
+        ),
         ("legacy-json-fence", "aspen1.json", br#"{"schema":"aspen.mantle.gc-host-fence.v1"}"#.to_vec()),
     ];
 
@@ -239,7 +277,7 @@ fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() -> su
     let b3_root = tmp.path().join("b3-state");
     let b3_str = super::utf8_str(&b3_root)?;
 
-    verify_b3_plan_digest(b3_str, &raw_plan_digest)?;
+    verify_b3_plan_digest(b3_str, PlanDigest(&raw_plan_digest))?;
     verify_b3_replay_bundle(b3_str)?;
     verify_host_validation(tmp.path(), &raw_plan_digest)?;
     verify_receipt_before_commit(tmp.path(), &raw_plan_digest)

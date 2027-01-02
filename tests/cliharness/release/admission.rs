@@ -26,10 +26,14 @@ pub(super) const ADMISSION_CLASSES: [&str; 15] = [
     "operator-recovery",
 ];
 
-/// A registration whose one policy binds `evidence` on `source_binding_ref`.
+pub(super) struct RegistrationRefs<'a> {
+    pub(super) failure_model: &'a str,
+    pub(super) source_binding: &'a str,
+}
+
+/// A registration whose one policy binds `evidence` on `refs.source_binding`.
 pub(super) fn admission_registration(
-    failure_model_ref: &str,
-    source_binding_ref: &str,
+    refs: RegistrationRefs<'_>,
     evidence: serde_json::Map<String, serde_json::Value>,
 ) -> serde_json::Value {
     serde_json::json!({"environment_policies": [{
@@ -39,8 +43,8 @@ pub(super) fn admission_registration(
         "profile_version": "live-raft-static-v1",
         "implementation_id": "live-raft-static-v1",
         "environment": "cli-harness-lan",
-        "failure_model_ref": failure_model_ref,
-        "source_binding_ref": source_binding_ref,
+        "failure_model_ref": refs.failure_model,
+        "source_binding_ref": refs.source_binding,
         "evidence": evidence,
         "rollback_posture": "rollback-supported",
     }]})
@@ -80,7 +84,13 @@ pub(super) fn export_admission_policy(
 fn production_policy_export_writes_the_canonical_policy_and_the_binding_it_admits() -> CliResult<()> {
     let dir = temp_dir("production-policy-export")?;
     let binding = admission_ref("evidenced binding.json");
-    let registration = admission_registration(&admission_ref("failure-model"), &binding, every_class_evidence());
+    let registration = admission_registration(
+        RegistrationRefs {
+            failure_model: &admission_ref("failure-model"),
+            source_binding: &binding,
+        },
+        every_class_evidence(),
+    );
     let export = export_admission_policy(&dir, "policy", &registration)?;
     assert_success(&export, "production policy export");
     let printed: serde_json::Value = serde_json::from_str(stdout(&export).trim())?;
@@ -115,7 +125,13 @@ fn verify_production_policy_admits_only_the_startup_source_binding_it_names() ->
     let declaration_ref = molten::fabric_consistency::raft::source::parse_declaration(&declaration)?.declaration_ref;
     std::fs::write(dir.join("environment.json"), serde_json::to_vec(&declaration)?)?;
     let evidenced = admission_ref("evidenced binding.json");
-    let registration = admission_registration(&declaration_ref, &evidenced, every_class_evidence());
+    let registration = admission_registration(
+        RegistrationRefs {
+            failure_model: &declaration_ref,
+            source_binding: &evidenced,
+        },
+        every_class_evidence(),
+    );
     assert_success(&export_admission_policy(&dir, "policy", &registration)?, "production policy export");
     let verify = |binding: &str| {
         molten_cmd()
@@ -222,18 +238,17 @@ pub(super) fn check_policy_evidence(
     let evidence = serde_json::Map::from_iter([(class.to_owned(), evidence_ref.as_str().into())]);
     let failure_model =
         molten::fabric_consistency::raft::source::parse_declaration(&super::payload::admission_declaration()?)?;
-    let registration = admission_registration(&failure_model.declaration_ref, policy_binding, evidence);
+    let refs = RegistrationRefs {
+        failure_model: &failure_model.declaration_ref,
+        source_binding: policy_binding,
+    };
+    let registration = admission_registration(refs, evidence);
     assert_success(&export_admission_policy(dir, "evidence-policy", &registration)?, "production policy export");
-    let outcome = molten_cmd()
-        .args(["reliability", "verify-policy-evidence", "--policy"])
-        .arg(dir.join("evidence-policy.preserves"))
-        .arg("--environment-declaration")
-        .arg(super::payload::fixture_declaration())
-        .arg("--bundle")
-        .arg(bundle)
-        .arg("--root")
-        .arg(root)
-        .output()?;
+    let mut cmd = molten_cmd();
+    cmd.args(["reliability", "verify-policy-evidence", "--policy"])
+        .arg(dir.join("evidence-policy.preserves"));
+    cmd.arg("--environment-declaration").arg(super::payload::fixture_declaration());
+    let outcome = cmd.arg("--bundle").arg(bundle).arg("--root").arg(root).output()?;
     let printed = serde_json::from_str(stdout(&outcome).trim()).unwrap_or(serde_json::Value::Null);
     Ok((outcome, printed))
 }

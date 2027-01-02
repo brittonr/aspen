@@ -5,11 +5,23 @@ pub(super) fn crash_readmission(
 ) -> TestResult<molten::testbed::composition::ScenarioFacts> {
     twin.install_groups()?;
     let member = twin.definitions.group.members[0].member_id.clone();
-    let (local, local_payload) =
-        twin.submit_work(&member, molten::system_extension::WorkClass::RuntimeLocal, 3, "delayed-local")?;
-    let (durable, payload) =
-        twin.submit_work(&member, molten::system_extension::WorkClass::Durable, 4, "durable-restart")?;
-    let old_claim = twin.readmit_work(&member, &durable.work_ref, 5)?;
+    let (local, local_payload) = twin.submit_work(super::operations::SubmitWork {
+        member: &member,
+        class: molten::system_extension::WorkClass::RuntimeLocal,
+        tick: 3,
+        label: "delayed-local",
+    })?;
+    let (durable, payload) = twin.submit_work(super::operations::SubmitWork {
+        member: &member,
+        class: molten::system_extension::WorkClass::Durable,
+        tick: 4,
+        label: "durable-restart",
+    })?;
+    let old_claim = twin.readmit_work(super::operations::ReadmitWork {
+        member: &member,
+        work_ref: &durable.work_ref,
+        tick: 5,
+    })?;
     let before = twin.status(6)?;
     let has_sibling_progressed_before = twin.progress_sibling(7)?;
     let ready = twin.crash_serving_node(8)?;
@@ -34,7 +46,11 @@ pub(super) fn crash_readmission(
     assert!(fresh_incarnation > before.members.get(&member).or_fail("previous member")?.incarnation);
     let has_stale_acted = twin.deliver_work(&local, &local_payload, None, 11)?;
     let has_old_claim_acted = twin.deliver_work(&durable, &payload, Some(&old_claim), 12)?;
-    let fresh_claim = twin.readmit_work(&member, &durable.work_ref, 13)?;
+    let fresh_claim = twin.readmit_work(super::operations::ReadmitWork {
+        member: &member,
+        work_ref: &durable.work_ref,
+        tick: 13,
+    })?;
     let sequence = twin.status(13)?.members.get(&member).or_fail("before durable callback")?.sequence;
     let has_acted = twin.deliver_work(&durable, &payload, Some(&fresh_claim), 14)?;
     let after = twin.status(15)?;
@@ -95,10 +111,18 @@ pub(super) fn storm(twin: &mut super::twin::Live) -> TestResult<molten::testbed:
 pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbed::composition::ScenarioFacts> {
     twin.install_groups()?;
     let member = twin.definitions.group.members[0].member_id.clone();
-    let (old_local, local_payload) =
-        twin.submit_work(&member, molten::system_extension::WorkClass::RuntimeLocal, 3, "upgrade-local")?;
-    let (durable, source_payload) =
-        twin.submit_work(&member, molten::system_extension::WorkClass::Durable, 4, "upgrade-durable")?;
+    let (old_local, local_payload) = twin.submit_work(super::operations::SubmitWork {
+        member: &member,
+        class: molten::system_extension::WorkClass::RuntimeLocal,
+        tick: 3,
+        label: "upgrade-local",
+    })?;
+    let (durable, source_payload) = twin.submit_work(super::operations::SubmitWork {
+        member: &member,
+        class: molten::system_extension::WorkClass::Durable,
+        tick: 4,
+        label: "upgrade-durable",
+    })?;
     let before = twin.status(5)?;
     let prior = before.members.get(&member).or_fail("source generation")?;
     let replacement = twin
@@ -112,17 +136,7 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbe
     let has_sibling_progressed_before = crash_and_upgrade(twin, &member, &replacement)?;
     let after = twin.status(10)?;
     let active = after.members.get(&member).or_fail("actual replacement")?.clone();
-    let checkpoint =
-        twin.materialize(&replacement, active.checkpoint_ref.as_deref().or_fail("drained generation checkpoint")?)?;
-    let transformed =
-        twin.materialize(&replacement, active.state_ref.as_deref().or_fail("activated semantic state")?)?;
-    let expected = [
-        replacement.context.instance_id.as_bytes(),
-        &active.generation.to_le_bytes(),
-        &active.sequence.to_le_bytes(),
-        checkpoint.as_slice(),
-    ]
-    .concat();
+    let has_valid_state = verify_migrated_state(twin, &replacement, &active)?;
     let ready = twin.crash_serving_node(11)?;
     let ready_fields = molten::codec::simple_record_fields(&ready, "node-service-host-ready-v1", 4)?;
     let reopened = super::wire::Snapshot::parse(&molten::codec::value_to_iovalue(&ready_fields[3]))?;
@@ -138,7 +152,10 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbe
     )?;
     assert!(!ordinary_admitted, "ordinary readmission must not silently change work generation");
     let migration_ref = twin.migration_ref(&replacement, active.generation)?;
-    let was_readmitted = migrate_and_deliver(twin, &member, &durable, &source_payload, &migration_ref)?;
+    let was_readmitted = migrate_and_deliver(twin, &durable, &source_payload, MigrationTarget {
+        member: &member,
+        migration_ref: &migration_ref,
+    })?;
     let final_status = twin.status(15)?;
     let retained = final_status.work.get(&durable.work_ref).or_fail("migrated logical work")?;
     let mut facts = molten::testbed::composition::ScenarioFacts::empty();
@@ -146,7 +163,7 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbe
         && active.accepting
         && active.generation == prior.generation.saturating_add(1)
         && after.groups.get(&twin.definitions.group.group_id).or_fail("upgrade pending inventory")?.pending == 0
-        && transformed == expected
+        && has_valid_state
         && persisted.generation == active.generation
         && persisted.state_ref == active.state_ref
         && persisted.checkpoint_ref == active.checkpoint_ref;
@@ -157,6 +174,25 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbe
     facts.durable_work_lost = retained.receipt_ref.is_none();
     facts.sibling_progressed = has_sibling_progressed_before && twin.progress_sibling(16)?;
     Ok(facts)
+}
+
+fn verify_migrated_state(
+    twin: &super::twin::Live,
+    replacement: &molten::node_service_host::codec::ExtensionInput,
+    active: &super::wire::Member,
+) -> TestResult<bool> {
+    let checkpoint =
+        twin.materialize(replacement, active.checkpoint_ref.as_deref().or_fail("drained generation checkpoint")?)?;
+    let transformed =
+        twin.materialize(replacement, active.state_ref.as_deref().or_fail("activated semantic state")?)?;
+    let expected = [
+        replacement.context.instance_id.as_bytes(),
+        &active.generation.to_le_bytes(),
+        &active.sequence.to_le_bytes(),
+        checkpoint.as_slice(),
+    ]
+    .concat();
+    Ok(transformed == expected)
 }
 
 fn crash_and_upgrade(
@@ -179,13 +215,18 @@ fn crash_and_upgrade(
     Ok(has_sibling_progressed_before)
 }
 
+struct MigrationTarget<'a> {
+    member: &'a str,
+    migration_ref: &'a str,
+}
+
 fn migrate_and_deliver(
     twin: &mut super::twin::Live,
-    member: &str,
     source: &molten::system_extension::WorkPresentation,
     source_payload: &molten::system_extension::GuestCallbackValue,
-    migration_ref: &str,
+    target: MigrationTarget<'_>,
 ) -> TestResult<bool> {
+    let MigrationTarget { member, migration_ref } = target;
     let bytes = molten::codec::canonical_bytes(&molten::codec::record("explicit-migrated-work-v1", vec![
         molten::codec::string(&source.work_ref),
         molten::codec::string(&source_payload.value_ref),

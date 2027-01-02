@@ -79,7 +79,17 @@ async fn put_faults_use_shared_terminal_classifier() {
         let value = crate::codec::record("content-store-mock-put-parity-v1", vec![
             crate::codec::string(&fixture_ref),
             crate::codec::string(
-                bind_command(&profile, &publication.manifest, &command, 0, 0).expect("command digest").artifact_ref,
+                bind_command(
+                    &profile,
+                    &publication.manifest,
+                    &command,
+                    molten_core::content_store_adapter::ContentBacklog {
+                        active_operations: 0,
+                        queued_bytes: 0,
+                    },
+                )
+                .expect("command digest")
+                .artifact_ref,
             ),
             crate::codec::string(&result.state.artifact_ref),
             crate::codec::string(result.state.artifact.terminal.as_str()),
@@ -137,7 +147,17 @@ async fn put_timeout_remains_uncertain_without_local_growth() {
     let value = crate::codec::record("content-store-mock-put-timeout-v1", vec![
         crate::codec::string(&result.state.artifact_ref),
         crate::codec::string(
-            bind_command(&profile, &publication.manifest, &command, 0, 0).expect("command digest").artifact_ref,
+            bind_command(
+                &profile,
+                &publication.manifest,
+                &command,
+                molten_core::content_store_adapter::ContentBacklog {
+                    active_operations: 0,
+                    queued_bytes: 0,
+                },
+            )
+            .expect("command digest")
+            .artifact_ref,
         ),
         crate::codec::u64_value(20),
         crate::codec::string("timeout-uncertain-no-implicit-retry"),

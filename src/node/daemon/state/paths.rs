@@ -1,10 +1,46 @@
 //! Logical state-root paths for control receipts and envelopes.
 
+pub(in super::super) struct NodeLeaf<'a> {
+    pub(in super::super) base: &'a str,
+    pub(in super::super) leaf: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub(in super::super) enum IngressReceiptPhase {
+    Publish,
+    Deliver,
+}
+
+impl IngressReceiptPhase {
+    const fn suffix(self) -> &'static str {
+        match self {
+            Self::Publish => "publish.receipt",
+            Self::Deliver => "deliver.receipt",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub(in super::super) enum LiveTransportReceiptOp {
+    Send,
+    Receive,
+}
+
+impl LiveTransportReceiptOp {
+    const fn suffix(self) -> &'static str {
+        match self {
+            Self::Send => "live-send.receipt",
+            Self::Receive => "live-receive.receipt",
+        }
+    }
+}
+
 pub(in super::super) fn node_leaf_path(
-    base: &str,
-    leaf: &str,
+    target: NodeLeaf<'_>,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    super::super::store::storage::fixed_node_path(base)?.join_segment(leaf)
+    super::super::store::storage::fixed_node_path(target.base)?.join_segment(target.leaf)
 }
 
 pub(in super::super) fn control_inbox_entry_name(request_ref: &str) -> String {
@@ -14,147 +50,228 @@ pub(in super::super) fn control_inbox_entry_name(request_ref: &str) -> String {
 pub(in super::super) fn control_inbox_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(super::super::vocabulary::settings::CONTROL_INBOX_DIR, &control_inbox_entry_name(request_ref))
+    node_leaf_path(NodeLeaf {
+        base: super::super::vocabulary::settings::CONTROL_INBOX_DIR,
+        leaf: &control_inbox_entry_name(request_ref),
+    })
 }
 
 pub(in super::super) fn queue_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_INBOX_DIR, request_ref, "queue-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_INBOX_DIR,
+        value_ref: request_ref,
+        suffix: "queue-receipt",
+    })
 }
 
 pub(in super::super) fn dispatch_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_OUTBOX_DIR, request_ref, "dispatch-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_OUTBOX_DIR,
+        value_ref: request_ref,
+        suffix: "dispatch-receipt",
+    })
 }
 
 pub(in super::super) fn control_outbox_request_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_OUTBOX_DIR, request_ref, "request")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_OUTBOX_DIR,
+        value_ref: request_ref,
+        suffix: "request",
+    })
 }
 
 pub(in super::super) fn control_outbox_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_OUTBOX_DIR, request_ref, "control-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_OUTBOX_DIR,
+        value_ref: request_ref,
+        suffix: "control-receipt",
+    })
 }
 
 pub(in super::super) fn control_operation_receipt_path(
     request_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_OUTBOX_DIR, request_ref, "operation-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_OUTBOX_DIR,
+        value_ref: request_ref,
+        suffix: "operation-receipt",
+    })
 }
 
 pub(in super::super) fn control_operation_subreceipt_path(
     request_ref: &str,
-    label: &str,
+    label: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_OUTBOX_DIR, request_ref, label)
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_OUTBOX_DIR,
+        value_ref: request_ref,
+        suffix: label.as_str(),
+    })
 }
 
 pub(in super::super) fn control_heartbeat_receipt_path(
     heartbeat_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_OUTBOX_DIR, heartbeat_ref, "heartbeat-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_OUTBOX_DIR,
+        value_ref: heartbeat_ref,
+        suffix: "heartbeat-receipt",
+    })
 }
 
 pub(in super::super) fn control_loop_receipt_path(
     loop_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_OUTBOX_DIR, loop_ref, "loop-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_OUTBOX_DIR,
+        value_ref: loop_ref,
+        suffix: "loop-receipt",
+    })
 }
 
 pub(in super::super) fn control_service_heartbeat_path(
     heartbeat_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_SERVICE_DIR, heartbeat_ref, "service-heartbeat")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_SERVICE_DIR,
+        value_ref: heartbeat_ref,
+        suffix: "service-heartbeat",
+    })
 }
 
 pub(in super::super) fn control_service_run_receipt_path(
     service_run_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_SERVICE_DIR, service_run_ref, "service-run-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_SERVICE_DIR,
+        value_ref: service_run_ref,
+        suffix: "service-run-receipt",
+    })
 }
 
 pub(in super::super) fn control_supervisor_receipt_path(
     receipt_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_SERVICE_DIR, receipt_ref, "supervisor-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_SERVICE_DIR,
+        value_ref: receipt_ref,
+        suffix: "supervisor-receipt",
+    })
 }
 
 pub(in super::super) fn control_ingress_envelope_path(
-    topic: &str,
-    envelope_ref: &str,
+    target: super::super::checks::delivery::IngressEnvelopeTarget<'_>,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
     super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_INGRESS_DIR)?
-        .join_segment(topic)?
-        .join_segment(&format!("{}.envelope.preserves", ref_file_stem(envelope_ref)))
+        .join_segment(target.topic)?
+        .join_segment(&format!("{}.envelope.preserves", ref_file_stem(target.envelope_ref)))
 }
 
 pub(in super::super) fn control_ingress_receipt_path(
     envelope_ref: &str,
-    phase: &str,
+    phase: IngressReceiptPhase,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_ref_receipt_path(envelope_ref, &format!("{phase}.receipt"))
+    ingress_ref_receipt_path(IngressReceiptLeaf {
+        value_ref: envelope_ref,
+        suffix: phase.suffix(),
+    })
 }
 
 pub(in super::super) fn control_live_transport_receipt_path(
     envelope_ref: &str,
-    operation: &str,
+    operation: LiveTransportReceiptOp,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_ref_receipt_path(envelope_ref, &format!("live-{operation}.receipt"))
+    ingress_ref_receipt_path(IngressReceiptLeaf {
+        value_ref: envelope_ref,
+        suffix: operation.suffix(),
+    })
 }
 
 pub(in super::super) fn control_live_send_receipt_path(
     send_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_ref_receipt_path(send_ref, "live-send.receipt")
+    ingress_ref_receipt_path(IngressReceiptLeaf {
+        value_ref: send_ref,
+        suffix: "live-send.receipt",
+    })
 }
 
 pub(in super::super) fn control_live_send_retry_receipt_path(
     retry_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_ref_receipt_path(retry_ref, "live-send-retry.receipt")
+    ingress_ref_receipt_path(IngressReceiptLeaf {
+        value_ref: retry_ref,
+        suffix: "live-send-retry.receipt",
+    })
 }
 
 pub(in super::super) fn control_live_send_duplicate_receipt_path(
     duplicate_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_ref_receipt_path(duplicate_ref, "live-send-duplicate.receipt")
+    ingress_ref_receipt_path(IngressReceiptLeaf {
+        value_ref: duplicate_ref,
+        suffix: "live-send-duplicate.receipt",
+    })
 }
 
 pub(in super::super) fn control_live_workflow_receipt_path(
     workflow_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_ref_receipt_path(workflow_ref, "live-workflow.receipt")
+    ingress_ref_receipt_path(IngressReceiptLeaf {
+        value_ref: workflow_ref,
+        suffix: "live-workflow.receipt",
+    })
 }
 
 pub(in super::super) fn control_live_listener_receipt_path(
     listener_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ref_leaf_path(super::super::vocabulary::settings::CONTROL_SERVICE_DIR, listener_ref, "live-listener-receipt")
+    ref_leaf_path(RefLeaf {
+        base: super::super::vocabulary::settings::CONTROL_SERVICE_DIR,
+        value_ref: listener_ref,
+        suffix: "live-listener-receipt",
+    })
 }
 
 pub(in super::super) fn control_authority_receipt_path(
     envelope_ref: &str,
 ) -> crate::failures::Result<crate::node_state::RelativePath> {
-    ingress_ref_receipt_path(envelope_ref, "authority-receipt")
+    ingress_ref_receipt_path(IngressReceiptLeaf {
+        value_ref: envelope_ref,
+        suffix: "authority-receipt",
+    })
 }
 
-fn ref_leaf_path(
-    base: &str,
-    value_ref: &str,
-    suffix: &str,
-) -> crate::failures::Result<crate::node_state::RelativePath> {
-    node_leaf_path(base, &format!("{}.{suffix}.preserves", ref_file_stem(value_ref)))
+struct RefLeaf<'a> {
+    base: &'a str,
+    value_ref: &'a str,
+    suffix: &'a str,
 }
 
-fn ingress_ref_receipt_path(value_ref: &str, suffix: &str) -> crate::failures::Result<crate::node_state::RelativePath> {
+fn ref_leaf_path(leaf: RefLeaf<'_>) -> crate::failures::Result<crate::node_state::RelativePath> {
+    node_leaf_path(NodeLeaf {
+        base: leaf.base,
+        leaf: &format!("{}.{}.preserves", ref_file_stem(leaf.value_ref), leaf.suffix),
+    })
+}
+
+struct IngressReceiptLeaf<'a> {
+    value_ref: &'a str,
+    suffix: &'a str,
+}
+
+fn ingress_ref_receipt_path(leaf: IngressReceiptLeaf<'_>) -> crate::failures::Result<crate::node_state::RelativePath> {
     super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_INGRESS_DIR)?
         .join("receipts")?
-        .join_segment(&format!("{}.{suffix}.preserves", ref_file_stem(value_ref)))
+        .join_segment(&format!("{}.{}.preserves", ref_file_stem(leaf.value_ref), leaf.suffix))
 }
 
 pub(in super::super) fn ref_file_stem(value_ref: &str) -> String {

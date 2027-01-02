@@ -42,7 +42,7 @@ pub(super) fn validate_topology_record(
         )));
     }
     let cluster_id = expect_string(root, "cluster_id")?;
-    validate_slug("cluster_id", &cluster_id)?;
+    validate_slug(FieldLabel("cluster_id"), &cluster_id)?;
 
     let config_epoch = match root.get("config_epoch") {
         Some(super::syntax::NclValue::Int(epoch)) if *epoch >= 1 => *epoch,
@@ -153,7 +153,7 @@ fn parse_nodes(
     let mut out = Vec::with_capacity(items.len());
     for item in items {
         let spec = parse_single_node(item)?;
-        validate_slug("node.id", &spec.id)?;
+        validate_slug(FieldLabel("node.id"), &spec.id)?;
         if !seen.insert(spec.id.clone()) {
             return Err(molten::failures::Failure::invalid_harness(format!(
                 "duplicate topology node id `{}`",
@@ -224,7 +224,10 @@ fn expect_string(
     }
 }
 
-fn validate_slug(field: &str, value: &str) -> molten::failures::Result<()> {
+struct FieldLabel<'a>(&'a str);
+
+fn validate_slug(field: FieldLabel<'_>, value: &str) -> molten::failures::Result<()> {
+    let field = field.0;
     let has_valid_length = !value.is_empty() && value.len() <= 128;
     let has_path_hazard = value.starts_with('.') || value.contains("..");
     let has_valid_chars = value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));

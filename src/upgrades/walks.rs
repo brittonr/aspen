@@ -67,10 +67,10 @@ fn store_holders(root: &UpgradeStore, artifact_ref: &str, diagnostics: &mut impl
             push_holder(diagnostics, format!("name pointer {} retains {artifact_ref}", pointer.name))?;
         }
     }
-    if shelf::store_text_contains_ref(root, "plans", artifact_ref)? {
+    if shelf::store_text_contains_ref(root, shelf::StoreDir("plans"), artifact_ref)? {
         push_holder(diagnostics, format!("upgrade plan retains {artifact_ref}"))?;
     }
-    if shelf::store_text_contains_ref(root, "receipts", artifact_ref)? {
+    if shelf::store_text_contains_ref(root, shelf::StoreDir("receipts"), artifact_ref)? {
         push_holder(diagnostics, format!("upgrade receipt retains {artifact_ref}"))?;
     }
     Ok(())

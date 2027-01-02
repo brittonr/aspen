@@ -33,8 +33,11 @@ fn build_unpinned_envelope_bytes(
     policy_refs: &[String],
 ) -> Vec<u8> {
     let resource_refs = vec![
-        super::super::super::super::store::storage::local_ref("node-control-resource", "spoof-check")
-            .expect("resource ref"),
+        super::super::super::super::store::storage::local_ref(
+            "node-control-resource",
+            crate::codec::FieldLabel("spoof-check"),
+        )
+        .expect("resource ref"),
     ];
     let unpinned_admission = super::super::super::super::access::peering::admit_control_live_peer(
         &super::super::super::super::vocabulary::offers::ControlLivePeerAdmitInput {
@@ -49,9 +52,16 @@ fn build_unpinned_envelope_bytes(
         },
     )
     .expect("unpinned admission");
-    let unpinned_authority =
-        super::super::super::test_live_authority_refs(root, "peer:unpinned-logical", node_id, "status", policy_refs)
-            .expect("unpinned authority");
+    let unpinned_authority = super::super::super::test_live_authority_refs(
+        root,
+        super::super::super::LiveAuthoritySpec {
+            peer_id: "peer:unpinned-logical",
+            node_id: node_id,
+            operation: "status",
+        },
+        policy_refs,
+    )
+    .expect("unpinned authority");
     let unpinned_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
@@ -99,13 +109,19 @@ fn build_spoofed_envelope_bytes(node_id: &str, material: &super::SendMaterial, s
     crate::codec::canonical_bytes(&envelope.value).expect("spoofed bytes")
 }
 
-fn receive_bytes_err(root: &std::path::Path, receiver_node: &str, delivered_from: &str, bytes: &[u8]) -> String {
+#[derive(Clone, Copy)]
+struct ReceivePeer<'a> {
+    receiver_node: &'a str,
+    delivered_from: &'a str,
+}
+
+fn receive_bytes_err(root: &std::path::Path, peer: ReceivePeer<'_>, bytes: &[u8]) -> String {
     let err = super::super::super::super::online::receiving::receive_control_live_ingress_bytes(
         &super::super::super::super::vocabulary::requests::ControlLiveIngressReceiveBytesInput {
             state_root: root,
             topic: super::super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-            receiver_node,
-            delivered_from,
+            receiver_node: peer.receiver_node,
+            delivered_from: peer.delivered_from,
             bytes,
         },
     )
@@ -117,8 +133,11 @@ fn receive_bytes_err(root: &std::path::Path, receiver_node: &str, delivered_from
 fn spoofed_delivered_from_claiming_admitted_peer_rejected_in_memory_with_zero_disk_writes() {
     let (root, identity) = super::init_send_case();
     let policy_refs = vec![
-        super::super::super::super::store::storage::local_ref("node-control-policy", "spoof-check")
-            .expect("policy ref"),
+        super::super::super::super::store::storage::local_ref(
+            "node-control-policy",
+            crate::codec::FieldLabel("spoof-check"),
+        )
+        .expect("policy ref"),
     ];
     let ticket = super::super::super::super::access::issuance::export_control_live_ticket(
         &super::super::super::super::vocabulary::offers::ControlLiveTicketExportInput {
@@ -137,14 +156,17 @@ fn spoofed_delivered_from_claiming_admitted_peer_rejected_in_memory_with_zero_di
     let attacker_delivered_from = format!("iroh:{}", attacker_secret.public());
     let before = snapshot_tree(&root);
 
-    let spoof_msg = receive_bytes_err(&root, &identity.node_id, &attacker_delivered_from, &spoofed_bytes);
+    let peer = ReceivePeer {
+        receiver_node: &identity.node_id,
+        delivered_from: &attacker_delivered_from,
+    };
+    let spoof_msg = receive_bytes_err(&root, ReceivePeer { ..peer }, &spoofed_bytes);
     assert!(spoof_msg.contains("QUIC transport identity"), "{spoof_msg}");
 
-    let unpinned_msg = receive_bytes_err(&root, &identity.node_id, &attacker_delivered_from, &unpinned_bytes);
+    let unpinned_msg = receive_bytes_err(&root, ReceivePeer { ..peer }, &unpinned_bytes);
     assert!(unpinned_msg.contains("does not pin a QUIC iroh::EndpointId"), "{unpinned_msg}");
 
-    let _garbage_msg =
-        receive_bytes_err(&root, &identity.node_id, &attacker_delivered_from, b"not-valid-preserves-flood-payload");
+    let _garbage_msg = receive_bytes_err(&root, peer, b"not-valid-preserves-flood-payload");
 
     let after = snapshot_tree(&root);
     assert_eq!(before, after, "unauthenticated live packets MUST perform zero disk writes");

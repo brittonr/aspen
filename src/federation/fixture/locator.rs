@@ -52,7 +52,10 @@ pub struct LocatorEvidence {
 }
 
 pub fn locator_announcement(input: &LocatorAnnouncementInput<'_>) -> Result<LocatorEvidence> {
-    validate_locator_identity(input.peer_ref, input.subject_ref)?;
+    validate_locator_identity(SubjectIdentity {
+        peer_ref: input.peer_ref,
+        subject_ref: input.subject_ref,
+    })?;
     validate_peer(input.signer)?;
     validate_availability(input.availability)?;
     validate_freshness(input.freshness)?;
@@ -73,7 +76,7 @@ pub fn locator_announcement(input: &LocatorAnnouncementInput<'_>) -> Result<Loca
 pub fn admit_locator_import(input: &LocatorAdmissionInput<'_>) -> Result<LocatorEvidence> {
     validate_refs(input.locator_refs, "locator admission locator ref")?;
     if let Some(reference) = input.fetched_ref {
-        require_ref(reference, "locator admission fetched ref")?;
+        require_ref(reference, crate::codec::FieldLabel("locator admission fetched ref"))?;
     }
     validate_refs(input.verification_refs, "locator admission verification ref")?;
     validate_refs(input.admission_refs, "locator admission local admission ref")?;
@@ -111,11 +114,11 @@ pub fn admit_locator_import(input: &LocatorAdmissionInput<'_>) -> Result<Locator
 }
 
 pub fn pkarr_locator_result(input: &PkarrLocatorInput<'_>) -> Result<LocatorEvidence> {
-    require_ref(input.key_ref, "pkarr key ref")?;
+    require_ref(input.key_ref, crate::codec::FieldLabel("pkarr key ref"))?;
     validate_peer(input.signer)?;
-    require_ref(input.resolved_subject_ref, "pkarr resolved subject ref")?;
+    require_ref(input.resolved_subject_ref, crate::codec::FieldLabel("pkarr resolved subject ref"))?;
     validate_freshness(input.freshness)?;
-    require_ref(input.signature_ref, "pkarr signature ref")?;
+    require_ref(input.signature_ref, crate::codec::FieldLabel("pkarr signature ref"))?;
     let mut diagnostics = Vec::with_capacity(LOCATOR_DIAGNOSTIC_CAPACITY);
     if input.freshness == LOCATOR_STALE {
         diagnostics.push("pkarr locator pointer is stale and remains diagnostic only".to_string());
@@ -157,9 +160,14 @@ fn optional_str(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), string)
 }
 
-fn validate_locator_identity(peer_ref: &str, subject_ref: &str) -> Result<()> {
-    validate_peer(peer_ref)?;
-    require_ref(subject_ref, "locator subject ref")
+struct SubjectIdentity<'a> {
+    peer_ref: &'a str,
+    subject_ref: &'a str,
+}
+
+fn validate_locator_identity(identity: SubjectIdentity<'_>) -> Result<()> {
+    validate_peer(identity.peer_ref)?;
+    require_ref(identity.subject_ref, crate::codec::FieldLabel("locator subject ref"))
 }
 
 fn validate_availability(value: &str) -> Result<()> {

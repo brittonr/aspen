@@ -6,7 +6,8 @@ pub(in super::super) fn observed_nix_or_fallback(
     diagnostics: &mut impl PushLimited<String>,
 ) -> Result<NixObservation> {
     let output_path_string = output_path.display().to_string();
-    let fallback_output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
+    let fallback_output_path_ref =
+        raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
     match observe_nix_dogfood_output(output_path) {
         Ok(observed) => Ok(NixObservation {
             observed,
@@ -19,7 +20,13 @@ pub(in super::super) fn observed_nix_or_fallback(
                 "Nix dogfood verify diagnostics",
             )?;
             Ok(NixObservation {
-                observed: fallback_nix_output(output_path_string, fallback_output_path_ref, evidence),
+                observed: fallback_nix_output(
+                    OutputPathIdentity {
+                        path: output_path_string,
+                        path_ref: fallback_output_path_ref,
+                    },
+                    evidence,
+                ),
                 is_output_observed: false,
             })
         }
@@ -34,17 +41,17 @@ pub fn verify_nix_dogfood_evidence(input: &NixDogfoodVerifyInput<'_>) -> Result<
         is_output_observed,
     } = observed_nix_or_fallback(input.output_path, &evidence, &mut diagnostics)?;
     for diagnostic in [
-        mismatch_diagnostic("output-path-ref", &evidence.output_path_ref, &observed.output_path_ref),
-        mismatch_diagnostic("report-ref", &evidence.report_ref, &observed.report_ref),
-        mismatch_diagnostic("release-gate-ref", &evidence.release_gate_ref, &observed.release_gate_ref),
-        mismatch_diagnostic("replay-verify-ref", &evidence.replay_verify_ref, &observed.replay_verify_ref),
-        mismatch_diagnostic("replay-index-ref", &evidence.replay_index_ref, &observed.replay_index_ref),
-        mismatch_diagnostic("summary-ref", &evidence.summary_ref, &observed.summary_ref),
-        mismatch_diagnostic("nextest-marker-ref", &evidence.nextest_marker_ref, &observed.nextest_marker_ref),
-        mismatch_diagnostic("nextest-check-path", &evidence.nextest_check_path, &observed.nextest_check_path),
+        ("output-path-ref", &evidence.output_path_ref, &observed.output_path_ref),
+        ("report-ref", &evidence.report_ref, &observed.report_ref),
+        ("release-gate-ref", &evidence.release_gate_ref, &observed.release_gate_ref),
+        ("replay-verify-ref", &evidence.replay_verify_ref, &observed.replay_verify_ref),
+        ("replay-index-ref", &evidence.replay_index_ref, &observed.replay_index_ref),
+        ("summary-ref", &evidence.summary_ref, &observed.summary_ref),
+        ("nextest-marker-ref", &evidence.nextest_marker_ref, &observed.nextest_marker_ref),
+        ("nextest-check-path", &evidence.nextest_check_path, &observed.nextest_check_path),
     ]
     .into_iter()
-    .flatten()
+    .filter_map(|(label, expected, actual)| mismatch_diagnostic(label, ValueComparison { expected, actual }))
     {
         diagnostics.push_limited_value(diagnostic, MAX_OPERATOR_DIAGNOSTICS, "Nix dogfood verify diagnostics")?;
     }
@@ -84,15 +91,20 @@ pub fn parse_nix_dogfood_verify_receipt(value: &IoValue) -> Result<NixDogfoodVer
     let fields = value
         .collect_simple_record("nix-dogfood-release-verify-receipt-v1", Some(10))
         .ok_or_else(|| Failure::invalid_harness("expected <nix-dogfood-release-verify-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA, "Nix dogfood verify receipt")?;
+    require_schema(
+        &fields[0],
+        crate::codec::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA,
+        Context("Nix dogfood verify receipt"),
+    )?;
     let output_path = crate::codec::value_to_iovalue(&fields[3]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "replay-verify-ref-bound", "Nix dogfood verify receipt")?;
-    require_check(&checks, "replay-index-ref-bound", "Nix dogfood verify receipt")?;
-    require_check(&checks, "replay-index-is-evidence-only", "Nix dogfood verify receipt")?;
-    require_check(&checks, "release-evidence-only", "Nix dogfood verify receipt")?;
-    require_check(&checks, "no-text-oracle", "Nix dogfood verify receipt")?;
+    let ctx = Context("Nix dogfood verify receipt");
+    require_check(&checks, "replay-verify-ref-bound", ctx)?;
+    require_check(&checks, "replay-index-ref-bound", ctx)?;
+    require_check(&checks, "replay-index-is-evidence-only", ctx)?;
+    require_check(&checks, "release-evidence-only", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     Ok(NixDogfoodVerifyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -154,7 +166,8 @@ pub fn parse_release_evidence_bundle(value: &IoValue) -> Result<ReleaseEvidenceB
     let fields = value
         .collect_simple_record("release-evidence-bundle-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <release-evidence-bundle-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA, "release evidence bundle")?;
+    let ctx = Context("release evidence bundle");
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA, ctx)?;
     let output_path = crate::codec::value_to_iovalue(&fields[1]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
     let dogfood = crate::codec::value_to_iovalue(&fields[3]);
@@ -166,12 +179,12 @@ pub fn parse_release_evidence_bundle(value: &IoValue) -> Result<ReleaseEvidenceB
     let nextest = crate::codec::value_to_iovalue(&fields[6]);
     let nextest_fields = simple_record(&nextest, "nextest", 2)?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "bundle-members-bound", "release evidence bundle")?;
-    require_check(&checks, "replay-verify-bound", "release evidence bundle")?;
-    require_check(&checks, "replay-index-bound", "release evidence bundle")?;
-    require_check(&checks, "replay-index-is-evidence-only", "release evidence bundle")?;
-    require_check(&checks, "release-evidence-only", "release evidence bundle")?;
-    require_check(&checks, "no-text-oracle", "release evidence bundle")?;
+    require_check(&checks, "bundle-members-bound", ctx)?;
+    require_check(&checks, "replay-verify-bound", ctx)?;
+    require_check(&checks, "replay-index-bound", ctx)?;
+    require_check(&checks, "replay-index-is-evidence-only", ctx)?;
+    require_check(&checks, "release-evidence-only", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     Ok(ReleaseEvidenceBundle {
         bundle_ref: crate::codec::canonical_hash(value)?,
         schema_ref: schema_validation.schema_ref.into_string(),
@@ -197,14 +210,18 @@ pub(in super::super) struct BundleObservation {
     pub(in super::super) is_output_observed: bool,
 }
 
+pub(in super::super) struct OutputPathIdentity {
+    pub(in super::super) path: String,
+    pub(in super::super) path_ref: String,
+}
+
 pub(in super::super) fn fallback_output(
-    output_path: String,
-    output_path_ref: String,
+    output: OutputPathIdentity,
     bundle: &ReleaseEvidenceBundle,
 ) -> ObservedReleaseBundleOutput {
     ObservedReleaseBundleOutput {
-        output_path,
-        output_path_ref,
+        output_path: output.path,
+        output_path_ref: output.path_ref,
         report_ref: bundle.report_ref.clone(),
         release_gate_ref: bundle.release_gate_ref.clone(),
         replay_verify_ref: bundle.replay_verify_ref.clone(),
@@ -224,7 +241,8 @@ pub(in super::super) fn observed_or_fallback(
     diagnostics: &mut impl PushLimited<String>,
 ) -> Result<BundleObservation> {
     let output_path_string = output_path.display().to_string();
-    let fallback_output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
+    let fallback_output_path_ref =
+        raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
     match observe_release_bundle_output(output_path) {
         Ok(observed) => Ok(BundleObservation {
             observed,
@@ -237,7 +255,13 @@ pub(in super::super) fn observed_or_fallback(
                 "release evidence bundle verify diagnostics",
             )?;
             Ok(BundleObservation {
-                observed: fallback_output(output_path_string, fallback_output_path_ref, bundle),
+                observed: fallback_output(
+                    OutputPathIdentity {
+                        path: output_path_string,
+                        path_ref: fallback_output_path_ref,
+                    },
+                    bundle,
+                ),
                 is_output_observed: false,
             })
         }
@@ -245,13 +269,12 @@ pub(in super::super) fn observed_or_fallback(
 }
 
 pub(in super::super) fn fallback_nix_output(
-    output_path: String,
-    output_path_ref: String,
+    output: OutputPathIdentity,
     evidence: &NixDogfoodEvidence,
 ) -> ObservedNixDogfoodOutput {
     ObservedNixDogfoodOutput {
-        output_path,
-        output_path_ref,
+        output_path: output.path,
+        output_path_ref: output.path_ref,
         report_ref: evidence.report_ref.clone(),
         release_gate_ref: evidence.release_gate_ref.clone(),
         replay_verify_ref: evidence.replay_verify_ref.clone(),

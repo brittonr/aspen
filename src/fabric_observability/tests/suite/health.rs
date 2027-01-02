@@ -17,24 +17,34 @@ fn node_and_extension_health_project_to_scoped_canonical_readiness_and_operator_
     let node_source_ref = test_ref("node-a");
     let resource_ref = test_ref("health-resource");
     let extension = system_extension_health_input(
-        health_projection(
-            "extension-a",
-            &extension_source_ref,
-            &profile.profile_ref,
-            &resource_ref,
-            ClaimScope::SystemExtension,
-        ),
+        health_projection(HealthTarget {
+            source_id: "extension-a",
+            source_ref: &extension_source_ref,
+            profile_ref: &profile.profile_ref,
+            resource_ref: &resource_ref,
+            scope: ClaimScope::SystemExtension,
+        }),
         &extension_state,
     );
     health_input(&profile, &extension, OBSERVED_TICK).expect("extension health");
     let node = node_health_input(
-        health_projection("node-a", &node_source_ref, &profile.profile_ref, &resource_ref, ClaimScope::LocalComponent),
+        health_projection(HealthTarget {
+            source_id: "node-a",
+            source_ref: &node_source_ref,
+            profile_ref: &profile.profile_ref,
+            resource_ref: &resource_ref,
+            scope: ClaimScope::LocalComponent,
+        }),
         "pass",
     )
     .expect("node health");
     health_input(&profile, &node, OBSERVED_TICK).expect("node health canonical");
 
-    assert_failed_health_inputs(&profile, &extension_source_ref, &node_source_ref, &resource_ref);
+    assert_failed_health_inputs(&profile, HealthFixtureRefs {
+        extension_source_ref: &extension_source_ref,
+        node_source_ref: &node_source_ref,
+        resource_ref: &resource_ref,
+    });
 
     let policy = ReadinessPolicy {
         schema: READINESS_POLICY_SCHEMA.to_string(),
@@ -70,22 +80,31 @@ fn node_and_extension_health_project_to_scoped_canonical_readiness_and_operator_
     assert_eq!(observation_authority_decision(), AuthorityDecision::Deny);
 }
 
+struct HealthFixtureRefs<'a> {
+    extension_source_ref: &'a str,
+    node_source_ref: &'a str,
+    resource_ref: &'a str,
+}
+
+struct HealthTarget<'a> {
+    source_id: &'a str,
+    source_ref: &'a str,
+    profile_ref: &'a str,
+    resource_ref: &'a str,
+    scope: ClaimScope,
+}
+
 /// A failed extension projects as failed at its new generation, and ambient node health is
 /// rejected.
-fn assert_failed_health_inputs(
-    profile: &ObservationProfile,
-    extension_source_ref: &str,
-    node_source_ref: &str,
-    resource_ref: &str,
-) {
+fn assert_failed_health_inputs(profile: &ObservationProfile, refs: HealthFixtureRefs<'_>) {
     let failed_extension = system_extension_health_input(
-        health_projection(
-            "extension-a",
-            extension_source_ref,
-            &profile.profile_ref,
-            resource_ref,
-            ClaimScope::SystemExtension,
-        ),
+        health_projection(HealthTarget {
+            source_id: "extension-a",
+            source_ref: refs.extension_source_ref,
+            profile_ref: &profile.profile_ref,
+            resource_ref: refs.resource_ref,
+            scope: ClaimScope::SystemExtension,
+        }),
         &crate::system_extension::LifecycleState {
             generation: crate::system_extension::Generation::new(GENERATION_TWO),
             incarnation: crate::system_extension::Incarnation::new(0),
@@ -100,35 +119,29 @@ fn assert_failed_health_inputs(
     health_input(profile, &failed_extension, OBSERVED_TICK).expect("failed extension health");
     assert!(
         node_health_input(
-            health_projection(
-                "node-a",
-                node_source_ref,
-                &profile.profile_ref,
-                resource_ref,
-                ClaimScope::LocalComponent,
-            ),
+            health_projection(HealthTarget {
+                source_id: "node-a",
+                source_ref: refs.node_source_ref,
+                profile_ref: &profile.profile_ref,
+                resource_ref: refs.resource_ref,
+                scope: ClaimScope::LocalComponent,
+            }),
             "ambient-healthy",
         )
         .is_err()
     );
 }
 
-fn health_projection<'a>(
-    source_id: &'a str,
-    source_ref: &'a str,
-    profile_ref: &'a str,
-    resource_ref: &'a str,
-    scope: ClaimScope,
-) -> HealthProjectionInput<'a> {
+fn health_projection(target: HealthTarget<'_>) -> HealthProjectionInput<'_> {
     HealthProjectionInput {
-        source_id,
-        source_ref,
-        profile_ref,
-        scope,
+        source_id: target.source_id,
+        source_ref: target.source_ref,
+        profile_ref: target.profile_ref,
+        scope: target.scope,
         generation: GENERATION_ONE,
         observed_tick: OBSERVED_TICK,
         valid_until_tick: FRESH_UNTIL_TICK,
-        resource_ref,
+        resource_ref: target.resource_ref,
         evidence_refs: vec![test_ref("health-evidence")],
         diagnostic_refs: Vec::new(),
     }

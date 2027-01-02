@@ -16,8 +16,8 @@ fn ticks(duration: std::time::Duration) -> u64 {
     crate::fabric_consistency::fastpath::shell::ticks(duration)
 }
 
-fn permille(inflight: u32, bound: u32) -> u32 {
-    crate::fabric_consistency::fastpath::shell::resource_permille(inflight, bound)
+fn permille(load: crate::fabric_consistency::fastpath::shell::InflightLoad) -> u32 {
+    crate::fabric_consistency::fastpath::shell::resource_permille(load)
 }
 
 fn inflight(count: usize, bound: u32) -> u32 {
@@ -71,19 +71,65 @@ fn an_inflight_count_past_its_bound_clamps_at_the_bound() {
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn resource_use_scales_below_its_bound() {
-    assert_eq!(permille(0, BOUND), 0);
-    assert_eq!(permille(1, BOUND), 250);
-    assert_eq!(permille(3, BOUND), 750);
-    assert_eq!(permille(u32::MAX - 1, u32::MAX), FULL - 1, "just under the bound is just under full");
+    type Load = crate::fabric_consistency::fastpath::shell::InflightLoad;
+    assert_eq!(
+        permille(Load {
+            inflight: 0,
+            bound: BOUND
+        }),
+        0
+    );
+    assert_eq!(
+        permille(Load {
+            inflight: 1,
+            bound: BOUND
+        }),
+        250
+    );
+    assert_eq!(
+        permille(Load {
+            inflight: 3,
+            bound: BOUND
+        }),
+        750
+    );
+    assert_eq!(
+        permille(Load {
+            inflight: u32::MAX - 1,
+            bound: u32::MAX
+        }),
+        FULL - 1,
+        "just under the bound is just under full"
+    );
 }
 
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn resource_use_at_or_past_its_bound_clamps_at_full() {
-    assert_eq!(permille(BOUND, BOUND), FULL);
-    assert_eq!(permille(BOUND + 1, BOUND), FULL, "past the bound is full use, not more");
-    assert_eq!(permille(u32::MAX, 1), FULL);
-    assert_eq!(permille(0, 0), FULL, "a zero bound is always full");
+    type Load = crate::fabric_consistency::fastpath::shell::InflightLoad;
+    assert_eq!(
+        permille(Load {
+            inflight: BOUND,
+            bound: BOUND
+        }),
+        FULL
+    );
+    assert_eq!(
+        permille(Load {
+            inflight: BOUND + 1,
+            bound: BOUND
+        }),
+        FULL,
+        "past the bound is full use, not more"
+    );
+    assert_eq!(
+        permille(Load {
+            inflight: u32::MAX,
+            bound: 1
+        }),
+        FULL
+    );
+    assert_eq!(permille(Load { inflight: 0, bound: 0 }), FULL, "a zero bound is always full");
 }
 
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
@@ -91,11 +137,15 @@ fn resource_use_at_or_past_its_bound_clamps_at_full() {
 fn a_resource_sample_past_its_bound_reports_full_use() {
     let clock = Clock::new(super::super::supervised::rig::scripted_clock);
     let mut telemetry = Telemetry::new(clock, std::time::Duration::from_millis(1)).expect("telemetry");
-    assert_eq!(
-        telemetry.sample(crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy, BOUND + 1, BOUND),
-        vec![Observation::FastHealth { healthy: true }, Observation::Resource {
+    let load = crate::fabric_consistency::fastpath::shell::InflightLoad {
+        inflight: BOUND + 1,
+        bound: BOUND,
+    };
+    assert_eq!(telemetry.sample(crate::fabric_consistency::fastpath::shell::SampleHealth::Healthy, load), vec![
+        Observation::FastHealth { healthy: true },
+        Observation::Resource {
             inflight_fast_attempts: BOUND + 1,
             fast_resource_permille: FULL,
-        },]
-    );
+        },
+    ]);
 }

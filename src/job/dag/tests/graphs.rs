@@ -53,8 +53,10 @@ fn reduce_records_deterministic_output() {
     let cache = root.join("cache");
     let chunks = root.join("chunks");
     let source = test_node_value(
-        "source",
-        "source",
+        TestNodeHeader {
+            id: "source",
+            kind: "source",
+        },
         &[],
         &["out".to_string()],
         crate::codec::record("source", vec![crate::codec::record("values", vec![crate::codec::sequence(vec![
@@ -65,14 +67,16 @@ fn reduce_records_deterministic_output() {
     )
     .expect("source");
     let reduce = test_node_value(
-        "sum",
-        "reduce",
+        TestNodeHeader {
+            id: "sum",
+            kind: "reduce",
+        },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string("sum-u64")]),
     )
     .expect("reduce");
-    let edge = stream_edge_value("source", "sum").expect("edge");
+    let edge = edge_to("source", ToNode("sum")).expect("edge");
     let dag_value = test_dag_value(vec![source, reduce], vec![edge], &["sum".to_string()]).expect("dag");
     let dag = parse_job_dag_value(&dag_value).expect("parse dag");
     let options = JobRunOptions {
@@ -90,16 +94,14 @@ fn reduce_records_deterministic_output() {
 #[test]
 fn trellis_topology_orders_by_canonical_indices_and_rejects_cycles() {
     let a = test_node_value(
-        "a",
-        "map",
+        TestNodeHeader { id: "a", kind: "map" },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string("identity")]),
     )
     .expect("a");
     let b = test_node_value(
-        "b",
-        "map",
+        TestNodeHeader { id: "b", kind: "map" },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string("identity")]),
@@ -109,8 +111,8 @@ fn trellis_topology_orders_by_canonical_indices_and_rejects_cycles() {
     let b_node = parse_job_node_value(&b).expect("parse b");
     let ordered = execution_order(&[b_node, a_node], &[]).expect("independent order");
     assert_eq!(ordered, vec!["a".to_string(), "b".to_string()]);
-    let ab = stream_edge_value("a", "b").expect("ab");
-    let ba = stream_edge_value("b", "a").expect("ba");
+    let ab = edge_to("a", ToNode("b")).expect("ab");
+    let ba = edge_to("b", ToNode("a")).expect("ba");
     let cyclic = test_dag_value(vec![a, b], vec![ab, ba], &["b".to_string()]).expect("cyclic dag value");
     assert!(parse_job_dag_value(&cyclic).expect_err("cycle rejected").to_string().contains("trellis"));
 }
@@ -119,8 +121,10 @@ fn trellis_topology_orders_by_canonical_indices_and_rejects_cycles() {
 fn raw_closure_config_denies_before_execution() {
     // r[verify molten.preserves_value_inspection.ambient_token_denial]
     let source = test_node_value(
-        "source",
-        "source",
+        TestNodeHeader {
+            id: "source",
+            kind: "source",
+        },
         &[],
         &["out".to_string()],
         crate::codec::record("source", vec![crate::codec::record("values", vec![crate::codec::sequence(vec![
@@ -129,14 +133,13 @@ fn raw_closure_config_denies_before_execution() {
     )
     .expect("source");
     let bad = test_node_value(
-        "bad",
-        "map",
+        TestNodeHeader { id: "bad", kind: "map" },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("host-path", vec![crate::codec::string("/bin/echo")]),
     );
     assert!(bad.expect_err("bad config").to_string().contains("mobile/ambient"));
-    let edge = stream_edge_value("source", "bad").expect("edge");
+    let edge = edge_to("source", ToNode("bad")).expect("edge");
     let bad_node = crate::codec::record("job-node-v1", vec![
         crate::codec::string(crate::codec::JOB_DAG_NODE_SCHEMA),
         crate::codec::record("id", vec![crate::codec::string("bad")]),
@@ -159,8 +162,10 @@ fn raw_closure_config_denies_before_execution() {
 #[test]
 fn rendered_ambient_looking_string_is_not_a_structural_token() {
     let node = test_node_value(
-        "string-only",
-        "map",
+        TestNodeHeader {
+            id: "string-only",
+            kind: "map",
+        },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::string("<host-path \"diagnostic-looking\">"),
@@ -214,17 +219,28 @@ fn planning_profile_and_fusion_preview_are_canonical_and_conservative() {
     })
     .expect("left");
     let right = test_node_value(
-        "right",
-        "filter",
+        TestNodeHeader {
+            id: "right",
+            kind: "filter",
+        },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string("keep-all")]),
     )
     .expect("right");
-    let edge = stream_edge_value("left", "right").expect("edge");
+    let edge = edge_to("left", ToNode("right")).expect("edge");
     let boundary = test_dag_value(vec![left, right], vec![edge], &["right".to_string()]).expect("boundary dag");
     let boundary = parse_job_dag_value(&boundary).expect("boundary parse");
     assert!(fusion_preview_job_dag(&boundary, None).expect("boundary fusion").chains.is_empty());
+}
+
+struct ToNode<'a>(&'a str);
+
+fn edge_to(from_node: &str, to_node: ToNode<'_>) -> Result<IoValue> {
+    stream_edge_value(StreamEdge {
+        from_node,
+        to_node: to_node.0,
+    })
 }
 
 #[test]

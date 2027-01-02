@@ -153,8 +153,10 @@ pub(super) fn declared_sources(
 ) -> Result<DeclaredSources, super::ImportIssue> {
     let manifest = crate::fabric_simulation::bounded_client::verify_guest_closure(
         inputs.closure_manifest.as_bytes(),
-        inputs.closure_public_key.trim(),
-        inputs.closure_signature.trim(),
+        crate::fabric_simulation::bounded_client::GuestClosureSignature {
+            public_key_hex: inputs.closure_public_key.trim(),
+            signature_hex: inputs.closure_signature.trim(),
+        },
     )
     .map_err(|_| super::ImportIssue::Consumer)?;
     if raw_digest(inputs.closure_manifest.as_bytes()) != expected.closure.manifest_ref

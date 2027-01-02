@@ -45,6 +45,21 @@ pub struct Invalidation {
 }
 
 #[derive(Debug, Clone, Copy)]
+pub struct SchemaFingerprintKeyInput<'a> {
+    pub normalized_shape_ref: &'a str,
+    pub tool_ref: &'a str,
+    pub tool_version: &'a str,
+    pub policy_refs: &'a [String],
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct WasmInspectionKeyInput<'a> {
+    pub module_artifact_ref: &'a str,
+    pub inspector_ref: &'a str,
+    pub inspector_version: &'a str,
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct SchemaCompatibilityKeyInput<'a> {
     pub expected_identity_ref: &'a str,
     pub actual_identity_ref: &'a str,

@@ -159,18 +159,27 @@ fn finish_commit(
     let observation = super::status::observed_commit(&cohort.nodes[actor], intent, &effect)?;
     let reopened =
         super::process::reopened_status(&nodes[actor], &cohort.nodes[actor], work.submit_tick.saturating_add(15))?;
-    if super::status::completed(&reopened, &work.presentation.work_ref)?.as_deref() != Some(completed.as_str()) {
+    if super::status::completed(&reopened, super::status::WorkRef(&work.presentation.work_ref))?.as_deref()
+        != Some(completed.as_str())
+    {
         return Err("the exact work completion did not survive owner shutdown and source-admitted reopen".into());
     }
-    retain(cohort, nodes, observation, output, &reopened)
+    retain(cohort, nodes, observation, ObservedReceipts {
+        delivered: output,
+        reopened: &reopened,
+    })
+}
+
+struct ObservedReceipts<'a> {
+    delivered: &'a str,
+    reopened: &'a str,
 }
 
 fn retain(
     cohort: &crate::producer::Cohort,
     nodes: &[super::Node],
     observation: preserves::IOValue,
-    delivered: &str,
-    reopened: &str,
+    receipts: ObservedReceipts<'_>,
 ) -> crate::producer::Result<preserves::IOValue> {
     if nodes.len() != cohort.nodes.len() {
         return Err("serving owner set differs from the admitted cohort".into());
@@ -180,14 +189,20 @@ fn retain(
         let name = owner.log.file_name().and_then(|name| name.to_str()).ok_or("owned serving log name")?;
         let log = fixture.root.read(&molten::node_state::RelativePath::parse(name)?, 16 * 1024 * 1024)?;
         let text = std::str::from_utf8(&log)?;
-        ready.push(molten::codec::parse_text(super::flow::value(text, super::READY)?)?);
+        ready.push(molten::codec::parse_text(super::flow::value(text, super::flow::RecordTag(super::READY))?)?);
     }
     Ok(molten::codec::record("collaboration-native-consumer-observations-v1", vec![
         molten::codec::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
         molten::codec::sequence(ready),
         observation,
-        molten::codec::parse_text(super::flow::value(delivered, "node-service-host-receipt-v1")?)?,
-        molten::codec::parse_text(super::flow::value(reopened, "node-service-host-receipt-v1")?)?,
+        molten::codec::parse_text(super::flow::value(
+            receipts.delivered,
+            super::flow::RecordTag("node-service-host-receipt-v1"),
+        )?)?,
+        molten::codec::parse_text(super::flow::value(
+            receipts.reopened,
+            super::flow::RecordTag("node-service-host-receipt-v1"),
+        )?)?,
         molten::codec::string(
             "bounded-experimental-observations-not-authority-or-production-or-global-exactly-once-proof",
         ),

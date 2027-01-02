@@ -205,7 +205,13 @@ fn evidence_is_authenticated_against_the_declared_keys_of_the_policys_failure_mo
         ("modelled", modelled.declaration_ref),
     ];
     for (name, failure_model) in &policies {
-        let registration = admission_registration(failure_model, &fixture_binding(), evidence.clone());
+        let registration = admission_registration(
+            RegistrationRefs {
+                failure_model,
+                source_binding: &fixture_binding(),
+            },
+            evidence.clone(),
+        );
         assert_success(&export_admission_policy(&dir, name, &registration)?, "production policy export");
     }
     for (policy, declaration) in [

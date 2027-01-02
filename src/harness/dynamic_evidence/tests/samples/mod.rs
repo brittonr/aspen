@@ -17,18 +17,23 @@ fn backend_for(rail: crate::testbed::dynamic_evidence::declaration::ExecutionRai
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct RunRequest<'a> {
+    pub class: &'a str,
+    pub run_id: &'a str,
+    pub run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind,
+    pub binding: &'a str,
+}
+
 pub fn build_dynamic_run(
     decl: &crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration,
-    class: &str,
-    run_id: &str,
-    run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind,
-    binding: &str,
+    request: RunRequest<'_>,
 ) -> (crate::testbed::dynamic_evidence::bundle::DynamicInput, super::fixtures::Files) {
     let spec = RunSpec {
         decl,
-        run_id,
-        run_kind,
-        binding,
+        run_id: request.run_id,
+        run_kind: request.run_kind,
+        binding: request.binding,
         backend: backend_for(decl.execution_rail),
     };
     let mut files = super::fixtures::Files::new();
@@ -40,20 +45,20 @@ pub fn build_dynamic_run(
     let artifacts = files
         .keys()
         .map(|path| crate::live_reliability::campaign::bundle::Locator {
-            role: path.strip_prefix(&format!("{run_id}/")).unwrap_or(path).replace('/', ":"),
+            role: path.strip_prefix(&format!("{}/", request.run_id)).unwrap_or(path).replace('/', ":"),
             path: path.clone(),
         })
         .collect();
     let input = crate::testbed::dynamic_evidence::bundle::DynamicInput {
         schema: crate::testbed::dynamic_evidence::classes::DYNAMIC_BUNDLE_INPUT_SCHEMA.into(),
         profile_version: crate::testbed::dynamic_evidence::classes::DYNAMIC_PROFILE_VERSION.into(),
-        class: class.into(),
+        class: request.class.into(),
         environment: decl.environment.clone(),
         aspen_rev: super::fixtures::REV.into(),
-        binding_ref: binding.into(),
+        binding_ref: request.binding.into(),
         declaration_ref: decl.declaration_ref.clone(),
         entries: vec![crate::testbed::dynamic_evidence::bundle::DynamicRun {
-            run_id: run_id.into(),
+            run_id: request.run_id.into(),
             artifacts,
         }],
     };

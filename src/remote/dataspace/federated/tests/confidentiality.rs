@@ -70,7 +70,13 @@ fn seed_shared_catalog(mesh: &mut FederatedMeshHarness, now: std::time::Instant)
             .get_mut("node-c")
             .expect("node-c")
             .assert_and_broadcast(
-                make_assertion("node-c", "catalog", 1, 500, service_value(&format!("svc-{idx:02}"), "ready")),
+                make_assertion(AssertionSpec {
+                    node: "node-c",
+                    facet: "catalog",
+                    generation: 1,
+                    expires_tick: 500,
+                    value: service_value(&format!("svc-{idx:02}"), ServiceState("ready")),
+                }),
                 now,
             )
             .expect("seed assertion");
@@ -110,18 +116,39 @@ fn assert_rebind_hint_scoping(mesh: &mut FederatedMeshHarness) {
 }
 
 fn run_partition_and_revocation(mesh: &mut FederatedMeshHarness, now: std::time::Instant) {
-    mesh.partition_pair("node-a", "node-b");
+    mesh.partition_pair(PeerPair {
+        a: "node-a",
+        b: "node-b",
+    });
     let (_, b_actions) = mesh
         .nodes
         .get_mut("node-b")
         .expect("node-b")
-        .assert_and_broadcast(make_assertion("node-b", "db-live", 1, 500, service_value("db", "ready")), now)
+        .assert_and_broadcast(
+            make_assertion(AssertionSpec {
+                node: "node-b",
+                facet: "db-live",
+                generation: 1,
+                expires_tick: 500,
+                value: service_value("db", ServiceState("ready")),
+            }),
+            now,
+        )
         .expect("b asserts db");
     let (_, temp_actions) = mesh
         .nodes
         .get_mut("node-b")
         .expect("node-b")
-        .assert_and_broadcast(make_assertion("node-b", "ephemeral", 1, 500, service_value("temp-job", "running")), now)
+        .assert_and_broadcast(
+            make_assertion(AssertionSpec {
+                node: "node-b",
+                facet: "ephemeral",
+                generation: 1,
+                expires_tick: 500,
+                value: service_value("temp-job", ServiceState("running")),
+            }),
+            now,
+        )
         .expect("b asserts temp-job");
     let mut q = std::collections::VecDeque::new();
     for act in b_actions.into_iter().chain(temp_actions) {
@@ -167,19 +194,31 @@ fn assert_tampered_digest_rejected(mesh: &mut FederatedMeshHarness) {
 }
 
 fn assert_converged_and_zero_leak(mesh: &mut FederatedMeshHarness) {
-    mesh.heal_pair("node-a", "node-b");
-    mesh.run_anti_entropy_pair("node-a", "node-b");
-    mesh.run_anti_entropy_pair("node-a", "node-c");
-    mesh.run_anti_entropy_pair("node-b", "node-c");
+    mesh.heal_pair(PeerPair {
+        a: "node-a",
+        b: "node-b",
+    });
+    mesh.run_anti_entropy_pair(PeerPair {
+        a: "node-a",
+        b: "node-b",
+    });
+    mesh.run_anti_entropy_pair(PeerPair {
+        a: "node-a",
+        b: "node-c",
+    });
+    mesh.run_anti_entropy_pair(PeerPair {
+        a: "node-b",
+        b: "node-c",
+    });
 
     for node_id in ["node-a", "node-b", "node-c"] {
         let state = mesh.nodes[node_id].state();
         assert!(
-            state.assertions().values().any(|a| a.value == service_value("db", "ready")),
+            state.assertions().values().any(|a| a.value == service_value("db", ServiceState("ready"))),
             "{node_id} must converge on live <service \"db\" \"ready\">"
         );
         assert!(
-            !state.assertions().values().any(|a| a.value == service_value("temp-job", "running")),
+            !state.assertions().values().any(|a| a.value == service_value("temp-job", ServiceState("running"))),
             "{node_id} must NOT resurrect revoked <service \"temp-job\" \"running\">"
         );
     }

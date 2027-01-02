@@ -102,11 +102,11 @@ pub(in super::super) struct Put {
 }
 
 impl Put {
-    pub(in super::super) fn new(session: &str, key: &str) -> Self {
+    pub(in super::super) fn new(session: &str, key: PutKey<'_>) -> Self {
         Self {
             session: session.to_owned(),
             sequence: 1,
-            key: key.to_owned(),
+            key: key.0.to_owned(),
         }
     }
 

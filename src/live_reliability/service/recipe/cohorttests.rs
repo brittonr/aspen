@@ -127,17 +127,20 @@ pub(super) fn root(label: &str) -> (crate::test_support::ProcessWorkspace, crate
     (workspace, root)
 }
 
+#[derive(Clone, Copy)]
+struct MemberName<'a>(&'a str);
+
 fn provisioned(
     label: &str,
     lowered: &super::cohort::Lowered,
-    name: &str,
+    name: MemberName<'_>,
 ) -> (crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot) {
     let (workspace, root) = root(label);
     crate::live_reliability::authority::provision(&root, crate::live_reliability::authority::ProvisionInput {
         operator_secret: OPERATOR,
         policy: lowered.policy.clone(),
-        grant: lowered.grants[name].clone(),
-        probe: crate::live_reliability::authority::ProbeKey::Secret(probe(name)),
+        grant: lowered.grants[name.0].clone(),
+        probe: crate::live_reliability::authority::ProbeKey::Secret(probe(name.0)),
     })
     .unwrap();
     (workspace, root)
@@ -149,7 +152,7 @@ pub(in crate::live_reliability::service) fn provisioned_member(
     label: &str,
 ) -> (crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot) {
     let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
-    provisioned(label, &super::cohort::lower(&cohort(), &keys(), now).unwrap(), "node-a")
+    provisioned(label, &super::cohort::lower(&cohort(), &keys(), now).unwrap(), MemberName("node-a"))
 }
 
 // r[verify molten.testing.live_reliability_authority]
@@ -164,7 +167,7 @@ fn lowered_cohort_provisions_every_member_and_installs_one_transport_key() {
         let readiness = &lowered.readiness[name];
         assert_eq!(readiness.state.grant_ref, crate::live_reliability::authority::grant_identity(grant).unwrap());
         assert_eq!(readiness.probe_public_key, grant.probe_public_key);
-        let (_workspace, root) = provisioned(&format!("cohort-{name}"), &lowered, name);
+        let (_workspace, root) = provisioned(&format!("cohort-{name}"), &lowered, MemberName(name));
         super::super::install_transport_key(&root, transport(name)).unwrap();
         assert!(super::super::install_transport_key(&root, transport(name)).is_err(), "installed key was replaced");
     }
@@ -220,7 +223,7 @@ fn every_grant_and_the_policy_bind_the_runtime_binding_ref_and_never_a_store_pat
 fn lowered_grant_admits_every_lifecycle_command_and_status_only_as_a_probe() {
     let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
     let lowered = super::cohort::lower(&cohort(), &keys(), now).unwrap();
-    let (_workspace, root) = provisioned("cohort-lifecycle", &lowered, "node-a");
+    let (_workspace, root) = provisioned("cohort-lifecycle", &lowered, MemberName("node-a"));
     let authorization = super::super::Authorization::load(&root).unwrap();
     for operation in ["init", "serve", "status", "stop"] {
         authorization.require(super::super::operator::lifecycle::grant_operation(operation)).unwrap();
@@ -233,7 +236,7 @@ fn lowered_grant_admits_every_lifecycle_command_and_status_only_as_a_probe() {
 fn transport_key_reusing_a_signing_purpose_is_denied() {
     let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
     let lowered = super::cohort::lower(&cohort(), &keys(), now).unwrap();
-    let (_workspace, root) = provisioned("cohort-transport-purpose", &lowered, "node-a");
+    let (_workspace, root) = provisioned("cohort-transport-purpose", &lowered, MemberName("node-a"));
     for reused in [probe("node-a"), CLIENT, OPERATOR] {
         assert!(super::super::install_transport_key(&root, reused).is_err());
     }

@@ -89,7 +89,11 @@ async fn every_unsupported_capability_is_denied_at_start_on_both_group_sizes() {
         let (storage, wire) =
             (super::super::cluster::Storage::new(), super::super::cluster::ports::Recording::default());
         let mut service = super::super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
-        let operation = super::rig::submission(&state, "session-a", 1, "k1");
+        let operation = super::rig::submission(&state, super::rig::PutSpec {
+            session: "session-a",
+            sequence: 1,
+            key: "k1",
+        });
         let outcome = super::super::cluster::submit(&mut service, &mut cluster, operation).await;
         assert_eq!(outcome, Outcome::Committed, "a denied {size:?} service still serves the original path");
     }

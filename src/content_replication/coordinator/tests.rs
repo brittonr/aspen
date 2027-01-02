@@ -15,23 +15,31 @@ impl MockMultiPeerTransport {
         }
     }
 
-    fn insert_peer_chunk(&mut self, peer: &str, chunk_ref: &str, bytes: Vec<u8>) {
-        self.peer_chunks.entry(peer.to_owned()).or_default().insert(chunk_ref.to_owned(), bytes);
+    fn insert_peer_chunk(&mut self, target: PeerChunkRef<'_>, bytes: Vec<u8>) {
+        self.peer_chunks
+            .entry(target.peer_id.to_owned())
+            .or_default()
+            .insert(target.chunk_ref.to_owned(), bytes);
     }
 }
 
 impl ChunkPeerTransport for MockMultiPeerTransport {
-    fn pull_chunk(&mut self, peer_id: &str, chunk_ref: &str) -> crate::failures::Result<Vec<u8>> {
-        self.pull_calls.push((peer_id.to_owned(), chunk_ref.to_owned()));
+    fn pull_chunk(&mut self, target: PeerChunkRef<'_>) -> crate::failures::Result<Vec<u8>> {
+        self.pull_calls.push((target.peer_id.to_owned(), target.chunk_ref.to_owned()));
         self.peer_chunks
-            .get(peer_id)
-            .and_then(|chunks| chunks.get(chunk_ref))
+            .get(target.peer_id)
+            .and_then(|chunks| chunks.get(target.chunk_ref))
             .cloned()
-            .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("peer {peer_id} lacks chunk {chunk_ref}")))
+            .ok_or_else(|| {
+                crate::failures::Failure::invalid_harness(format!(
+                    "peer {} lacks chunk {}",
+                    target.peer_id, target.chunk_ref
+                ))
+            })
     }
 
-    fn push_chunk(&mut self, peer_id: &str, chunk_ref: &str, bytes: &[u8]) -> crate::failures::Result<()> {
-        self.pushed.push((peer_id.to_owned(), chunk_ref.to_owned(), bytes.to_vec()));
+    fn push_chunk(&mut self, target: PeerChunkRef<'_>, bytes: &[u8]) -> crate::failures::Result<()> {
+        self.pushed.push((target.peer_id.to_owned(), target.chunk_ref.to_owned(), bytes.to_vec()));
         Ok(())
     }
 }
@@ -62,11 +70,35 @@ fn multi_peer_pull_deduplicates_present_chunks_verifies_blake3_and_fails_over_fr
 
     let mut transport = MockMultiPeerTransport::new();
     // peer-a serves CORRUPTED bytes for d3 and valid bytes for d2.
-    transport.insert_peer_chunk("peer-a", &d2.chunk_ref, b2.clone());
-    transport.insert_peer_chunk("peer-a", &d3.chunk_ref, vec![0xFF; b3.len()]);
+    transport.insert_peer_chunk(
+        PeerChunkRef {
+            peer_id: "peer-a",
+            chunk_ref: &d2.chunk_ref,
+        },
+        b2.clone(),
+    );
+    transport.insert_peer_chunk(
+        PeerChunkRef {
+            peer_id: "peer-a",
+            chunk_ref: &d3.chunk_ref,
+        },
+        vec![0xFF; b3.len()],
+    );
     // peer-b serves valid bytes for d2 and d3.
-    transport.insert_peer_chunk("peer-b", &d2.chunk_ref, b2.clone());
-    transport.insert_peer_chunk("peer-b", &d3.chunk_ref, b3.clone());
+    transport.insert_peer_chunk(
+        PeerChunkRef {
+            peer_id: "peer-b",
+            chunk_ref: &d2.chunk_ref,
+        },
+        b2.clone(),
+    );
+    transport.insert_peer_chunk(
+        PeerChunkRef {
+            peer_id: "peer-b",
+            chunk_ref: &d3.chunk_ref,
+        },
+        b3.clone(),
+    );
 
     let inventories = vec![
         PeerChunkInventory {
@@ -105,7 +137,13 @@ fn multi_peer_pull_deduplicates_present_chunks_verifies_blake3_and_fails_over_fr
     // If ALL peers return corrupted bytes, pull must fail closed and leave store clean.
     let (d4, b4) = chunk(b"chunk-four-all-corrupt");
     let mut bad_transport = MockMultiPeerTransport::new();
-    bad_transport.insert_peer_chunk("peer-a", &d4.chunk_ref, vec![0x00; b4.len()]);
+    bad_transport.insert_peer_chunk(
+        PeerChunkRef {
+            peer_id: "peer-a",
+            chunk_ref: &d4.chunk_ref,
+        },
+        vec![0x00; b4.len()],
+    );
     let bad_inv = vec![PeerChunkInventory {
         peer_id: "peer-a".to_owned(),
         available_chunks: [d4.chunk_ref.clone()].into_iter().collect(),
@@ -164,7 +202,15 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
     .expect("rx plan");
 
     let mut ingest = |chunk_ref: &str, payload: &[u8]| {
-        runner.ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", chunk_ref, payload)
+        runner.ingest_pushed_chunk(
+            &mut rx_state,
+            &dst_store,
+            PeerChunkRef {
+                peer_id: "peer-src",
+                chunk_ref,
+            },
+            payload,
+        )
     };
 
     // 1. Reject unexpected chunk ref.
@@ -191,12 +237,10 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
         from_peer: "peer-src".to_owned(),
     });
     assert!(ingest(&d1.chunk_ref, &b1).is_err(), "duplicate push of already-committed chunk must fail closed");
-    assert_eq!(rx_state.rejections().len(), 5);
 
     // 6. Admit valid d2 -> transfer complete!
-    let _ = runner
-        .ingest_pushed_chunk(&mut rx_state, &dst_store, "peer-src", &d2.chunk_ref, &b2)
-        .expect("valid d2 commits");
+    let _ = ingest(&d2.chunk_ref, &b2).expect("valid d2 commits");
+    assert_eq!(rx_state.rejections().len(), 5);
     assert!(rx_state.is_complete());
     assert_eq!(dst_store.get_verified(&d1.chunk_ref, Some(d1.expected_bytes)).expect("dst d1"), b1);
     assert_eq!(dst_store.get_verified(&d2.chunk_ref, Some(d2.expected_bytes)).expect("dst d2"), b2);
@@ -206,11 +250,9 @@ fn push_deduplicates_remote_peers_and_receiver_rejects_corrupt_oversized_unexpec
 fn storage_write_failure_leaves_tracker_uncommitted_and_retryable() {
     let tiny_dir = tempfile::tempdir().expect("tiny tempdir");
     let ok_dir = tempfile::tempdir().expect("ok tempdir");
-    // Store rejects payloads > 8 bytes while the coordinator config admits up to 64 bytes.
     let tiny_store =
         crate::blocks::PersistentBlobStore::open_with_max_bytes(tiny_dir.path(), 8).expect("open tiny store");
     let ok_store = crate::blocks::PersistentBlobStore::open_with_max_bytes(ok_dir.path(), 64).expect("open ok store");
-
     let (d1, b1) = chunk(b"sixteen-byte-ok!");
     let cfg = TransferPlanConfig {
         max_chunk_bytes: 64,
@@ -224,20 +266,19 @@ fn storage_write_failure_leaves_tracker_uncommitted_and_retryable() {
         &[],
     )
     .expect("plan");
-
     let runner = VerifiedTransferExecutor;
+    let target = PeerChunkRef {
+        peer_id: "peer-src",
+        chunk_ref: &d1.chunk_ref,
+    };
     let err = runner
-        .ingest_pushed_chunk(&mut rx_state, &tiny_store, "peer-src", &d1.chunk_ref, &b1)
-        .expect_err("storage bound failure must return Err");
+        .ingest_pushed_chunk(&mut rx_state, &tiny_store, target, &b1)
+        .expect_err("storage bound failure");
     assert!(err.to_string().contains("exceeds bound"), "unexpected err: {err}");
     assert!(rx_state.committed().is_empty(), "failed persistence must NOT mark chunk committed");
     assert!(!rx_state.is_complete(), "coordinator must remain incomplete after storage failure");
     assert_eq!(rx_state.missing_chunks(), vec![d1.chunk_ref.clone()]);
-
-    // Retrying the exact same chunk against a healthy store succeeds cleanly!
-    let decision = runner
-        .ingest_pushed_chunk(&mut rx_state, &ok_store, "peer-src", &d1.chunk_ref, &b1)
-        .expect("retry after storage failure must succeed");
+    let decision = runner.ingest_pushed_chunk(&mut rx_state, &ok_store, target, &b1).expect("retry must succeed");
     assert_eq!(decision, TransferDecision::CommitChunk {
         chunk_ref: d1.chunk_ref.clone(),
         from_peer: "peer-src".to_owned(),

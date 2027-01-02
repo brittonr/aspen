@@ -34,14 +34,18 @@ pub(super) fn build(
     })?;
     super::super::source::retain(&source.root, &membership.value)?;
     let grant = |ability: &str| {
-        operator.grant(
-            &source.root,
-            &format!("molten://addressable-counter/{}", placement.service_id),
+        operator.grant(&source.root, super::super::operator::GrantSpec {
+            resource: &format!("molten://addressable-counter/{}", placement.service_id),
             ability,
-            &placement.authority_ref,
-        )
+            subject_ref: &placement.authority_ref,
+        })
     };
-    let policy = delivery_policy(grant("complete")?, grant("expire")?, grant("redrive")?, grant("retain")?);
+    let policy = delivery_policy(DeliveryAuthorities {
+        complete: grant("complete")?,
+        expire: grant("expire")?,
+        redrive: grant("redrive")?,
+        retain: grant("retain")?,
+    });
     molten::core_api::coordination_delivery::validate_dispatch_rule(&policy)
         .map_err(|issues| super::super::invalid(format!("counter delivery policy denied: {issues:?}")))?;
     let mut descriptors = delivery_descriptors(context);
@@ -89,11 +93,53 @@ pub(super) fn time_descriptor(reference: String) -> molten::fabric_time::TimePro
     }
 }
 
+pub(super) struct ServicePair<'a> {
+    pub(super) actor_member: &'a str,
+    pub(super) actor_group: &'a molten::system_extension::RecoveryGroupDeclaration,
+    pub(super) delivery_member: &'a str,
+    pub(super) delivery_group: &'a molten::system_extension::RecoveryGroupDeclaration,
+}
+
+pub(super) fn build_services(
+    context: &super::super::service::Context<'_>,
+    selected: &mut Selected,
+    delivery_policy_ref: &str,
+    pair: ServicePair<'_>,
+) -> molten::failures::Result<(
+    molten::node_service_host::codec::ExtensionInput,
+    molten::node_service_host::codec::ExtensionInput,
+)> {
+    let actor_descriptors = molten::fabric_membership::port_descriptors(&selected.membership);
+    let actor_service = super::super::service::build_counter(
+        context,
+        super::super::service::CounterTarget {
+            member: pair.actor_member,
+            delivery_policy_ref,
+        },
+        pair.actor_group,
+        actor_descriptors,
+    )?;
+    let delivery_service = super::super::service::build_counter(
+        context,
+        super::super::service::CounterTarget {
+            member: pair.delivery_member,
+            delivery_policy_ref,
+        },
+        pair.delivery_group,
+        std::mem::take(&mut selected.descriptors),
+    )?;
+    Ok((actor_service, delivery_service))
+}
+
+pub(super) struct DeliveryAuthorities {
+    pub(super) complete: String,
+    pub(super) expire: String,
+    pub(super) redrive: String,
+    pub(super) retain: String,
+}
+
 pub(super) fn delivery_policy(
-    complete: String,
-    expire: String,
-    redrive: String,
-    retain: String,
+    authorities: DeliveryAuthorities,
 ) -> molten::core_api::coordination_delivery::DispatchRule {
     molten::core_api::coordination_delivery::DispatchRule {
         schema: molten::core_api::coordination_delivery::DELIVERY_POLICY_SCHEMA.to_string(),
@@ -112,10 +158,10 @@ pub(super) fn delivery_policy(
         dead_letter_max_items: 128,
         metadata_limit_bytes: 1024,
         status_max_items: 128,
-        completion_authority_ref: complete,
-        expiry_authority_ref: expire,
-        redrive_authority_ref: redrive,
-        retention_authority_ref: retain,
+        completion_authority_ref: authorities.complete,
+        expiry_authority_ref: authorities.expire,
+        redrive_authority_ref: authorities.redrive,
+        retention_authority_ref: authorities.retain,
         retryable_failure_classes: ["transient".to_string()].into_iter().collect(),
         poison_failure_classes: ["poison".to_string()].into_iter().collect(),
         poison_item_handling: molten::core_api::coordination_delivery::PoisonItemHandling::DeadLetter,

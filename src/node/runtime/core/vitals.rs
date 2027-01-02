@@ -2,16 +2,16 @@ use super::super::*;
 
 pub fn node_health_receipt_value(input: &HealthReceiptValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_ref(input.startup_receipt_ref, "node health startup receipt ref")?;
+    validate_ref(input.startup_receipt_ref, crate::codec::FieldLabel("node health startup receipt ref"))?;
     if let Some(shutdown_receipt_ref) = input.shutdown_receipt_ref {
-        validate_ref(shutdown_receipt_ref, "node health shutdown receipt ref")?;
+        validate_ref(shutdown_receipt_ref, crate::codec::FieldLabel("node health shutdown receipt ref"))?;
     }
     validate_refs(input.index_receipt_refs, "node health index receipt ref")?;
     validate_refs(input.head_refs, "node health head ref")?;
     validate_refs(input.open_job_refs, "node health open job ref")?;
     for adapter in input.adapter_receipts {
         validate_adapter_name(&adapter.name)?;
-        validate_ref(&adapter.receipt_ref, "node health adapter receipt ref")?;
+        validate_ref(&adapter.receipt_ref, crate::codec::FieldLabel("node health adapter receipt ref"))?;
     }
     Ok(record("node-health-receipt-v1", vec![
         string(crate::codec::NODE_HEALTH_RECEIPT_SCHEMA),

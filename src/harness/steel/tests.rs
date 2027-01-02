@@ -2,20 +2,23 @@ use super::*;
 
 const OPERATION: &str = "assert";
 
-fn prepared(source: &str, callable: &str) -> std::result::Result<Prepared, String> {
-    prepare_run("fixture", source, callable, &crate::codec::string("service.ready")).map_err(|error| error.to_string())
+fn prepared(program: ProgramSpec<'_>) -> std::result::Result<Prepared, String> {
+    prepare_run("fixture", program, &crate::codec::string("service.ready")).map_err(|error| error.to_string())
 }
 
 fn run(source: &str) -> SteelRun {
-    let prepared = match prepared(source, "main") {
+    let prepared = match prepared(ProgramSpec {
+        source,
+        callable: "main",
+    }) {
         Ok(prepared) => prepared,
         Err(error) => panic!("reviewed Steel source must be admitted: {error}"),
     };
     run_vm(&prepared, OPERATION, &[OPERATION.to_string()])
 }
 
-fn rejection(source: &str, callable: &str) -> String {
-    match prepared(source, callable) {
+fn rejection(program: ProgramSpec<'_>) -> String {
+    match prepared(program) {
         Ok(prepared) => panic!("Steel source must be rejected before execution: {}", prepared.program),
         Err(error) => error,
     }
@@ -64,7 +67,10 @@ fn ambient_filesystem_process_and_environment_access_is_unavailable() {
         r#"(define (main input) (load-from-module! input "command"))"#,
         r#"(define (main input) (make-string 9000 #\a))"#,
     ] {
-        let error = rejection(source, "main");
+        let error = rejection(ProgramSpec {
+            source,
+            callable: "main",
+        });
         assert!(error.contains("outside the reviewed Steel sandbox"), "{source}: {error}");
     }
 }
@@ -81,7 +87,10 @@ fn macros_mutation_and_non_definition_forms_are_rejected() {
         "(main \"x\")",
         "(define main 1) (define main 2)",
     ] {
-        let error = rejection(source, "main");
+        let error = rejection(ProgramSpec {
+            source,
+            callable: "main",
+        });
         assert!(error.contains("outside the reviewed Steel sandbox"), "{source}: {error}");
     }
 }
@@ -90,7 +99,10 @@ fn macros_mutation_and_non_definition_forms_are_rejected() {
 #[test]
 fn shadowing_a_keyword_cannot_reach_the_compiler_namespace() {
     let source = r#"(define (main require-builtin) (require-builtin "steel/process"))"#;
-    match prepared(source, "main") {
+    match prepared(ProgramSpec {
+        source,
+        callable: "main",
+    }) {
         Err(error) => assert!(error.contains("outside the reviewed Steel sandbox"), "{error}"),
         Ok(prepared) => {
             assert!(!prepared.program.contains("(require-builtin"), "{}", prepared.program);
@@ -169,13 +181,20 @@ fn callable_injection_is_rejected_without_interpolation() {
         "",
         "1main",
     ] {
-        let error = rejection(source, callable);
+        let error = rejection(ProgramSpec { source, callable });
         assert!(error.contains("callable"), "{callable:?}: {error}");
     }
-    let error = rejection(source, "string-append");
+    let error = rejection(ProgramSpec {
+        source,
+        callable: "string-append",
+    });
     assert!(error.contains("is not a top-level definition"), "{error}");
 
-    let prepared = prepared(source, "main").expect("closed callable is admitted");
+    let prepared = prepared(ProgramSpec {
+        source,
+        callable: "main",
+    })
+    .expect("closed callable is admitted");
     assert!(!prepared.program.contains("service.ready"), "input is passed as a value, never as source text");
     assert!(run(source).outcome.is_ok());
 }
@@ -204,10 +223,16 @@ fn closure_creation_counts_against_the_memory_ceiling() {
     assert!(run.meter.fuel_remaining > 0, "memory, not fuel, must stop closure creation");
 
     let wide = (0..=STEEL_MAX_ARITY).map(|index| format!("p{index}")).collect::<Vec<_>>().join(" ");
-    let error = rejection(&format!("(define (main {wide}) input)"), "main");
+    let error = rejection(ProgramSpec {
+        source: &format!("(define (main {wide}) input)"),
+        callable: "main",
+    });
     assert!(error.contains("at most"), "{error}");
     let arguments = vec!["1"; STEEL_MAX_ARITY + 1].join(" ");
-    let error = rejection(&format!("(define (main input) (+ {arguments}))"), "main");
+    let error = rejection(ProgramSpec {
+        source: &format!("(define (main input) (+ {arguments}))"),
+        callable: "main",
+    });
     assert!(error.contains("at most"), "{error}");
 }
 
@@ -231,7 +256,15 @@ fn arithmetic_on_locals_reaches_the_metered_checked_primitives() {
         let error = overflow.outcome.expect_err("checked arithmetic must refuse overflow");
         assert!(error.contains("overflowed"), "{source}: {error}");
     }
-    assert!(!prepared("(define (main input) (+ input 1))", "main").expect("admitted").program.contains("(+ "));
+    assert!(
+        !prepared(ProgramSpec {
+            source: "(define (main input) (+ input 1))",
+            callable: "main",
+        })
+        .expect("admitted")
+        .program
+        .contains("(+ ")
+    );
 }
 
 // r[verify molten.bounded_execution.steel_sandbox_and_real_bounds]
@@ -242,7 +275,13 @@ fn deeply_nested_source_is_rejected_without_using_the_callers_stack() {
     assert!(nested.len() <= STEEL_MAX_SOURCE_BYTES);
     let error = std::thread::Builder::new()
         .stack_size(2 * 1024 * 1024)
-        .spawn(move || prepared(&nested, "main").err())
+        .spawn(move || {
+            prepared(ProgramSpec {
+                source: &nested,
+                callable: "main",
+            })
+            .err()
+        })
         .expect("spawn 2 MiB caller")
         .join()
         .expect("deep nesting must not overflow the caller's stack")

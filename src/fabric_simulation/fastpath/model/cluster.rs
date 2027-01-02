@@ -38,6 +38,18 @@ pub struct FastPathWorld {
     pub(in super::super) evidence: Evidence,
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct FrameRoute {
+    pub(in super::super) from: usize,
+    pub(in super::super) to: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(in super::super) struct OperationIndex(pub(in super::super) usize);
+
+#[derive(Clone, Copy)]
+pub(in super::super) struct LeaderIndex(pub(in super::super) usize);
+
 impl FastPathWorld {
     /// Admit the input, start the Raft group, and open every replica's acceptance log in view 0.
     pub fn new(input: super::super::model::config::FastPathWorldInput) -> crate::failures::Result<Self> {
@@ -104,8 +116,8 @@ impl FastPathWorld {
     }
 
     /// Queue a frame unless its receiver is down or draining; the oldest frame is lost on overflow.
-    pub(in super::super) fn send(&mut self, from: usize, to: usize, payload: super::super::model::wire::Payload) {
-        let is_receiving = self.nodes.get(to).is_some_and(|node| node.is_up && !node.is_draining);
+    pub(in super::super) fn send(&mut self, route: FrameRoute, payload: super::super::model::wire::Payload) {
+        let is_receiving = self.nodes.get(route.to).is_some_and(|node| node.is_up && !node.is_draining);
         if !is_receiving {
             self.count("frame-to-unavailable-replica");
             return;
@@ -114,14 +126,18 @@ impl FastPathWorld {
             self.frames.pop_first();
             self.count("frame-overflow");
         }
-        self.frames.insert(self.next_frame, super::super::model::wire::Frame { from, to, payload });
+        self.frames.insert(self.next_frame, super::super::model::wire::Frame {
+            from: route.from,
+            to: route.to,
+            payload,
+        });
         self.next_frame = self.next_frame.saturating_add(1);
     }
 
     /// Send to every other replica.
     pub(in super::super) fn broadcast(&mut self, from: usize, payload: &super::super::model::wire::Payload) {
         for to in (0..self.nodes.len()).filter(|to| *to != from) {
-            self.send(from, to, payload.clone());
+            self.send(FrameRoute { from, to }, payload.clone());
         }
     }
 

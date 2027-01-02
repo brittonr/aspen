@@ -4,6 +4,8 @@
 
 pub(crate) type Files = std::collections::BTreeMap<String, Vec<u8>>;
 type Scenario = crate::live_reliability::intake::fixture::Scenario;
+struct Label<'a>(&'a str);
+type TranscriptPair<'a> = (serde_json::Value, &'a serde_json::Value);
 
 pub(crate) const ENVIRONMENT: &str = "cli-harness-lan";
 pub(crate) const REV: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -49,7 +51,11 @@ pub(crate) fn committed() -> Vec<(&'static str, Files)> {
 
 /// A workload run of `scenario` as the cohort driver retains it, with the intake and import inputs.
 pub(crate) fn workload(scenario: Scenario, run_id: &str, site: &Site) -> Files {
-    let scenario = scenario.retained_as(run_id, &site.environment, &site.binding);
+    let scenario = scenario.retained_as(crate::live_reliability::intake::fixture::RetainedTarget {
+        run_id,
+        environment: &site.environment,
+        source_binding_ref: &site.binding,
+    });
     let campaign = scenario.campaign();
     let selected = serde_json::json!({"kind":"workload","fault":scenario.operator.fault});
     let mut files = common(run_id, site, ("workload", "valid"), selected);
@@ -64,12 +70,15 @@ pub(crate) fn workload(scenario: Scenario, run_id: &str, site: &Site) -> Files {
         ("live-receipt.json", campaign.rail_receipt),
         ("teardown.json", campaign.teardown),
     ];
-    let named = named.into_iter().map(|(name, bytes)| (name.to_owned(), bytes));
-    let reports = campaign.reports.into_iter().map(|(checker, bytes)| (format!("report-{checker}.json"), bytes));
-    let effects = campaign.effects.into_iter().map(|(id, bytes)| (format!("effects/{id}.json"), bytes));
-    let readiness = campaign.readiness.into_iter().map(|(node, bytes)| (format!("readiness/{node}.json"), bytes));
-    let tree = named.chain(reports).chain(effects).chain(readiness);
-    files.extend(tree.map(|(name, bytes)| (format!("live-reliability/{name}"), bytes)));
+    files.extend(
+        named
+            .into_iter()
+            .map(|(name, bytes)| (name.to_owned(), bytes))
+            .chain(campaign.reports.into_iter().map(|(c, b)| (format!("report-{c}.json"), b)))
+            .chain(campaign.effects.into_iter().map(|(id, b)| (format!("effects/{id}.json"), b)))
+            .chain(campaign.readiness.into_iter().map(|(n, b)| (format!("readiness/{n}.json"), b)))
+            .map(|(name, bytes)| (format!("live-reliability/{name}"), bytes)),
+    );
     files
 }
 
@@ -78,17 +87,17 @@ pub(crate) fn workload(scenario: Scenario, run_id: &str, site: &Site) -> Files {
 pub(crate) fn bundled(class: &str, site: &Site, runs: Vec<(&str, Files)>) -> (super::super::bundle::Input, Files) {
     let entries: Vec<_> = runs
         .iter()
-        .map(|(run_id, files)| {
-            let artifacts: Vec<_> = files
+        .map(|(r, fs)| {
+            let a: Vec<_> = fs
                 .keys()
-                .map(|path| serde_json::json!({"role":path.replace('/', "."),"path":format!("{run_id}/{path}")}))
+                .map(|p| serde_json::json!({"role":p.replace('/', "."),"path":format!("{r}/{p}")}))
                 .collect();
-            serde_json::json!({"run_id":run_id,"artifacts":artifacts})
+            serde_json::json!({"run_id":r,"artifacts":a})
         })
         .collect();
-    let all: Files = runs
+    let all = runs
         .into_iter()
-        .flat_map(|(run_id, files)| files.into_iter().map(move |(path, bytes)| (format!("{run_id}/{path}"), bytes)))
+        .flat_map(|(r, fs)| fs.into_iter().map(move |(p, b)| (format!("{r}/{p}"), b)))
         .collect();
     let input = serde_json::json!({"schema":super::super::bundle::INPUT_SCHEMA,"class":class,"environment":site.environment,
         "aspen_rev":REV,"binding_ref":site.binding,"entries":entries});
@@ -117,7 +126,7 @@ pub(crate) fn edit(files: &mut Files, path: &str, change: impl FnOnce(&mut serde
 /// A stale-epoch replay whose every resend was fenced and whose retries committed in later terms.
 pub(crate) fn replay(run_id: &str, site: &Site) -> Files {
     let [a, b, c] = endpoints();
-    let capture = request("replay:Capture:0", &a, (3, 1));
+    let capture = request(Label("replay:Capture:0"), &a, (3, 1));
     let step = |kind: &str, endpoint: &str, at: u64, sent: &serde_json::Value, denial: Option<&str>| {
         let answered = response(sent["endpoint"].as_str().unwrap_or_default(), &sent["operation"]["id"], denial);
         serde_json::json!({"kind":kind,"endpoint":endpoint,"at_ns":at,"request":sent,"response":answered,"exit":null})
@@ -128,12 +137,12 @@ pub(crate) fn replay(run_id: &str, site: &Site) -> Files {
         step("capture", &a, 10, &capture, None),
         step("same-term-replay", &a, 20, &capture, Some("signed invocation already applied")),
         stopped("failover-stop", 30),
-        step("failover-retry", &b, 40, &request("replay:FailoverRetry:0", &b, (4, 2)), None),
+        step("failover-retry", &b, 40, &request(Label("replay:FailoverRetry:0"), &b, (4, 2)), None),
         step("failover-replay", &b, 50, &capture, Some(fenced)),
         step("failover-replay", &c, 51, &capture, Some(fenced)),
         stopped("restart", 60),
         step("restart-replay", &a, 70, &capture, Some(fenced)),
-        step("resigned-retry", &a, 80, &request("replay:ResignedRetry:0", &a, (5, 3)), None),
+        step("resigned-retry", &a, 80, &request(Label("replay:ResignedRetry:0"), &a, (5, 3)), None),
     ];
     let transcript = serde_json::json!({"schema":crate::live_reliability::campaign::replay::SCHEMA,"run_id":run_id,
         "member":NODES[0],"steps":steps,"after":cohort(90)});
@@ -179,9 +188,8 @@ pub(crate) fn runbook(run_id: &str, site: &Site) -> Files {
     });
     let transcript = serde_json::json!({"schema":crate::live_reliability::campaign::runbook::SCHEMA,
         "run_id":run_id,"steps":steps.collect::<Vec<_>>()});
-    let planned = RUNBOOK_KINDS.map(
-        |kind| serde_json::json!({"id":kind,"kind":kind,"actions":[{"host":"all","script":format!("runbook {kind}")}]}),
-    );
+    let planned = RUNBOOK_KINDS
+        .map(|k| serde_json::json!({"id":k,"kind":k,"actions":[{"host":"all","script":format!("runbook {k}")}]}));
     let selected = serde_json::json!({"kind":"operator-recovery","steps":planned});
     transcribed(run_id, site, ("operator-recovery", "runbook-transcript.json"), (selected, &transcript))
 }
@@ -195,27 +203,27 @@ pub(crate) fn soak(run_id: &str, site: &Site) -> Files {
         max_gap_ms: 1_500,
         redb_max_bytes: 1_048_576,
     };
-    let samples: Vec<_> = (0..3_u64).flat_map(|round| (0..3_u64).map(move |member| sample(round, member))).collect();
+    let samples: Vec<_> = (0..3_u64).flat_map(|round| (0..3_usize).map(move |member| sample(round, member))).collect();
     let report = crate::live_reliability::campaign::soak::evaluate(&declared, &samples).expect("soak within bounds");
-    let soak = crate::live_reliability::campaign::sampler::Soak {
+    let value = serde_json::to_value(crate::live_reliability::campaign::sampler::Soak {
         schema: crate::live_reliability::campaign::sampler::SCHEMA.into(),
         run_id: run_id.into(),
         samples,
         failures: std::collections::BTreeMap::new(),
         report: Some(report),
         issue: None,
-    };
-    let value = serde_json::to_value(&soak).expect("soak json");
+    })
+    .expect("soak json");
     let selected = serde_json::json!({"kind":"resource-soak","declared":declared,
         "redb":"/var/lib/molten/ledger/coordination/fabric-durability.redb"});
     transcribed(run_id, site, ("resource-soak", "soak.json"), (selected, &value))
 }
 
-fn sample(round: u64, member: u64) -> crate::live_reliability::campaign::soak::Sample {
+fn sample(round: u64, member: usize) -> crate::live_reliability::campaign::soak::Sample {
     crate::live_reliability::campaign::soak::Sample {
-        host: NODES[usize::try_from(member).expect("member index")].into(),
-        at_ns: round * 1_000 * NS_PER_MS + member * NS_PER_MS,
-        main_pid: 900 + member,
+        host: NODES[member].into(),
+        at_ns: round * 1_000 * NS_PER_MS + (member as u64) * NS_PER_MS,
+        main_pid: 900 + member as u64,
         restarts: 0,
         active_state: "active".into(),
         memory_current: 8_388_608 + round * 4_096,
@@ -230,8 +238,7 @@ fn sample(round: u64, member: u64) -> crate::live_reliability::campaign::soak::S
     }
 }
 
-/// The summary, the selection it binds, the import inputs and the effect log every scenario
-/// retains.
+/// The summary, selection, import inputs, and effect log every scenario retains.
 fn common(run_id: &str, site: &Site, (scenario, verdict): (&str, &str), selected: serde_json::Value) -> Files {
     let operator = Scenario::restart().operator;
     let effects = format!("{{\"at_ns\":1,\"host\":\"{}\",\"command\":\"true\",\"exit\":0}}\n", NODES[0]).into_bytes();
@@ -250,14 +257,9 @@ fn common(run_id: &str, site: &Site, (scenario, verdict): (&str, &str), selected
     ])
 }
 
-fn transcribed(
-    run_id: &str,
-    site: &Site,
-    (scenario, name): (&str, &str),
-    (selected, transcript): (serde_json::Value, &serde_json::Value),
-) -> Files {
-    let mut files = common(run_id, site, (scenario, "not-applicable"), selected);
-    files.insert(name.into(), pretty(transcript));
+fn transcribed(run_id: &str, site: &Site, (scenario, name): (&str, &str), (sel, tr): TranscriptPair<'_>) -> Files {
+    let mut files = common(run_id, site, (scenario, "not-applicable"), sel);
+    files.insert(name.into(), pretty(tr));
     files
 }
 
@@ -267,15 +269,15 @@ fn endpoints() -> [String; 3] {
 
 /// One endpoint's read after a phase, alike on every member.
 fn cohort(at_ms: u64) -> serde_json::Value {
-    let reads = endpoints()
-        .map(|endpoint| serde_json::json!({"endpoint":endpoint,"outcome":"ok","value":{"type":"integer","value":1}}));
+    let reads =
+        endpoints().map(|e| serde_json::json!({"endpoint":e,"outcome":"ok","value":{"type":"integer","value":1}}));
     serde_json::json!({"at_ns":at_ms * NS_PER_MS,"units_active":true,"agreed_term":5,"reads":reads})
 }
 
 /// A write fenced to `term` with a nonce of `nonce` bytes, signed by the controller's client key.
-fn request(id: &str, endpoint: &str, (term, nonce): (u64, u8)) -> serde_json::Value {
+fn request(id: Label<'_>, endpoint: &str, (term, nonce): (u64, u8)) -> serde_json::Value {
     let unsigned = serde_json::json!({"schema":"onixos.live-client.v1","phase":"invoke",
-        "run_id":super::super::admission::contentselections::COHORT_RUN,"endpoint":endpoint,"operation":{"id":id,"process":"client-0",
+        "run_id":super::super::admission::contentselections::COHORT_RUN,"endpoint":endpoint,"operation":{"id":id.0,"process":"client-0",
         "object_key":"key","function":"write","value":{"type":"integer","value":1}},"deadline_ms":10_000});
     let mut request: crate::live_reliability::protocol::Request = serde_json::from_value(unsigned).expect("request");
     let scope = crate::live_reliability::intake::fixture::reference("client scope");

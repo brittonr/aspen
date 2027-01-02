@@ -1,5 +1,18 @@
-fn synthetic_ref(kind: &str, subject: &str) -> molten::failures::Result<String> {
-    crate::cli_job::fmt::synthetic_ref(kind, subject)
+struct RefKind<'a>(&'a str);
+
+fn synthetic_ref(kind: RefKind<'_>, subject: &str) -> molten::failures::Result<String> {
+    crate::cli_job::fmt::synthetic_ref(crate::cli_job::fmt::SyntheticRefSpec {
+        kind: kind.0,
+        label: subject,
+    })
+}
+
+pub(super) struct RequestInput<'a> {
+    pub(super) source_registry: &'a std::path::Path,
+    pub(super) job: &'a str,
+    pub(super) stages: &'a [String],
+    pub(super) target_peer: &'a str,
+    pub(super) extra_evidence_refs: &'a [String],
 }
 
 pub(super) struct AdmissionInput<'a> {
@@ -36,22 +49,16 @@ pub(super) struct ExecutionFromAdmissionInput<'a> {
     pub(super) resource_refs: Vec<String>,
 }
 
-pub(super) fn request(
-    source_registry: &std::path::Path,
-    job: &str,
-    stages: &[String],
-    target_peer: &str,
-    extra_evidence_refs: &[String],
-) -> molten::failures::Result<preserves::IOValue> {
-    let dag = molten::workload::read_job_dag_file_or_ref(source_registry, job)?;
-    let mut evidence_refs = vec![synthetic_ref("sync-evidence", &dag.job_ref)?];
-    evidence_refs.extend(extra_evidence_refs.iter().cloned());
+pub(super) fn request(spec: RequestInput<'_>) -> molten::failures::Result<preserves::IOValue> {
+    let dag = molten::workload::read_job_dag_file_or_ref(spec.source_registry, spec.job)?;
+    let mut evidence_refs = vec![synthetic_ref(RefKind("sync-evidence"), &dag.job_ref)?];
+    evidence_refs.extend(spec.extra_evidence_refs.iter().cloned());
     molten::workload::job_sync_request_value(molten::workload::SyncRequestValueInput {
         job_ref: &dag.job_ref,
-        stage_ids: stages,
-        target_peer,
-        policy_refs: &[synthetic_ref("sync-policy", &dag.job_ref)?],
-        capability_refs: &[synthetic_ref("sync-capability", &dag.job_ref)?],
+        stage_ids: spec.stages,
+        target_peer: spec.target_peer,
+        policy_refs: &[synthetic_ref(RefKind("sync-policy"), &dag.job_ref)?],
+        capability_refs: &[synthetic_ref(RefKind("sync-capability"), &dag.job_ref)?],
         evidence_refs: &evidence_refs,
     })
 }
@@ -64,19 +71,19 @@ pub(super) fn admission(input: AdmissionInput<'_>) -> molten::failures::Result<p
     let dag = molten::workload::read_job_dag_file_or_ref(input.target_registry, input.job)?;
     let sync_ref = match input.sync_ref {
         Some(value) => value.to_string(),
-        None => synthetic_ref("sync-evidence", &dag.job_ref)?,
+        None => synthetic_ref(RefKind("sync-evidence"), &dag.job_ref)?,
     };
     if policy_refs.is_empty() {
-        policy_refs.push(synthetic_ref("admission-policy", &dag.job_ref)?);
+        policy_refs.push(synthetic_ref(RefKind("admission-policy"), &dag.job_ref)?);
     }
     if capability_refs.is_empty() {
-        capability_refs.push(synthetic_ref("admission-capability", &dag.job_ref)?);
+        capability_refs.push(synthetic_ref(RefKind("admission-capability"), &dag.job_ref)?);
     }
     if !evidence_refs.iter().any(|reference| reference == &sync_ref) {
         evidence_refs.push(sync_ref.clone());
     }
     if !evidence_refs.iter().any(|reference| reference != &sync_ref) {
-        evidence_refs.push(synthetic_ref("strict-octet-gate", &dag.job_ref)?);
+        evidence_refs.push(synthetic_ref(RefKind("strict-octet-gate"), &dag.job_ref)?);
     }
     if resource_refs.is_empty() {
         let selected = if input.stages.is_empty() {
@@ -85,7 +92,7 @@ pub(super) fn admission(input: AdmissionInput<'_>) -> molten::failures::Result<p
             input.stages.len()
         };
         for index in 0..selected.max(1) {
-            resource_refs.push(synthetic_ref("admission-resource", &format!("{}:{index}", dag.job_ref))?);
+            resource_refs.push(synthetic_ref(RefKind("admission-resource"), &format!("{}:{index}", dag.job_ref))?);
         }
     }
     molten::workload::job_admission_request_value(molten::workload::AdmissionRequestValueInput {
@@ -129,11 +136,11 @@ pub(super) fn from_admission_ref(
     let dag = molten::workload::read_job_dag_file_or_ref(input.target_registry, input.job)?;
     let admission_ref = match input.admission_ref {
         Some(value) => value.to_string(),
-        None => synthetic_ref("missing-admission-receipt", &dag.job_ref)?,
+        None => synthetic_ref(RefKind("missing-admission-receipt"), &dag.job_ref)?,
     };
-    let storage_profile = synthetic_ref("target-storage-profile", &dag.job_ref)?;
-    let cache_profile = synthetic_ref("target-cache-profile", &dag.job_ref)?;
-    let chunk_profile = synthetic_ref("target-chunk-profile", &dag.job_ref)?;
+    let storage_profile = synthetic_ref(RefKind("target-storage-profile"), &dag.job_ref)?;
+    let cache_profile = synthetic_ref(RefKind("target-cache-profile"), &dag.job_ref)?;
+    let chunk_profile = synthetic_ref(RefKind("target-chunk-profile"), &dag.job_ref)?;
     molten::workload::job_execution_request_value(molten::workload::ExecutionRequestValueInput {
         job_ref: &dag.job_ref,
         admission_ref: &admission_ref,

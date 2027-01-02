@@ -110,8 +110,10 @@ struct FinishInput<'a> {
 
 fn finish_pass(input: FinishInput<'_>) -> crate::failures::Result<crate::blocks::ChunkIrohPublish> {
     let ticket_value = crate::blocks::tree::exchange::token::iroh_ticket_value(
-        &input.manifest.manifest_ref,
-        &input.manifest_blob_ref,
+        crate::blocks::tree::exchange::token::IrohTicketHead {
+            manifest_ref: &input.manifest.manifest_ref,
+            manifest_blob_ref: &input.manifest_blob_ref,
+        },
         &input.chunk_blobs,
     );
     let ticket_ref = crate::codec::canonical_hash(&ticket_value)?;
@@ -163,27 +165,36 @@ pub(super) fn manifest_refs(manifest: &crate::blocks::ChunkManifest) -> Vec<Stri
     manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect()
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct IrohPublishRequest<'a> {
+    pub manifest_ref: &'a str,
+    pub node: &'a str,
+}
+
 pub fn publish_iroh_blobs(
     store_root: &std::path::Path,
     iroh_root: &std::path::Path,
-    manifest_ref: &str,
-    node: &str,
+    request: IrohPublishRequest<'_>,
 ) -> crate::failures::Result<crate::blocks::ChunkIrohPublish> {
     let store_root = crate::blocks::open_capability_chunk_root(store_root)?;
     let iroh_root = crate::blocks::open_capability_chunk_root(iroh_root)?;
-    publish_iroh_blobs_with_roots(&store_root, &iroh_root, manifest_ref, node)
+    publish_iroh_blobs_with_roots(&store_root, &iroh_root, request)
 }
 
 pub fn publish_iroh_blobs_with_roots(
     store_root: &crate::blocks::CapabilityChunkRoot,
     iroh_root: &crate::blocks::CapabilityChunkRoot,
-    manifest_ref: &str,
-    node: &str,
+    request: IrohPublishRequest<'_>,
 ) -> crate::failures::Result<crate::blocks::ChunkIrohPublish> {
     crate::blocks::tree::layout::ensure_dirs(store_root)?;
     crate::blocks::tree::layout::ensure_iroh_dirs(iroh_root)?;
-    let manifest =
-        crate::blocks::tree::local::readout::read_admitted_manifest(store_root, "iroh-publish", manifest_ref)?;
+    let manifest = crate::blocks::tree::local::readout::read_admitted_manifest(
+        store_root,
+        crate::blocks::tree::local::readout::AdmittedManifestRead {
+            operation: "iroh-publish",
+            manifest_ref: request.manifest_ref,
+        },
+    )?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     crate::blocks::tree::registry::deny_unsupported_transform(store_root, "iroh-publish", &manifest, &chunk_refs)?;
 
@@ -207,7 +218,7 @@ pub fn publish_iroh_blobs_with_roots(
     finish_pass(FinishInput {
         store_root,
         iroh_root,
-        node,
+        node: request.node,
         manifest,
         manifest_blob_ref,
         chunk_blobs,

@@ -22,7 +22,7 @@ struct StageMemo<'a> {
 pub(in super::super) fn refs_for_values(values: &[super::super::IoValue]) -> super::super::Result<Vec<String>> {
     super::super::bridge::fields::ensure_count_at_most(
         values.len(),
-        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_STAGE_VALUES),
         "job values to hash",
     )?;
     let mut refs = Vec::with_capacity(values.len());
@@ -82,7 +82,7 @@ fn dependency_refs(
         .saturating_add(node.evidence_refs.len());
     super::super::bridge::fields::ensure_count_at_most(
         dependency_slots,
-        super::super::bridge::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_REFS),
         "job stage dependency refs",
     )?;
     let mut refs = Vec::with_capacity(dependency_slots);
@@ -126,7 +126,7 @@ fn assumption_refs(
         .saturating_add(1);
     super::super::bridge::fields::ensure_count_at_most(
         assumption_slots,
-        super::super::bridge::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_REFS),
         "job stage assumption refs",
     )?;
     let mut assumptions = Vec::with_capacity(assumption_slots);

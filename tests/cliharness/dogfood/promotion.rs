@@ -48,13 +48,22 @@ pub(super) fn sign_and_verify_promotion(
     Ok(())
 }
 
+pub(super) struct SummarySpec<'a> {
+    pub(super) name: &'a str,
+    pub(super) stdout_name: Option<&'a str>,
+    pub(super) expected_decision: &'a str,
+}
+
 pub(super) fn write_promotion_summary(
     dir: &std::path::Path,
     keys: &Keys,
-    name: &str,
-    stdout_name: Option<&str>,
-    expected_decision: &str,
+    spec: SummarySpec<'_>,
 ) -> CliResult<PromotionRefs> {
+    let SummarySpec {
+        name,
+        stdout_name,
+        expected_decision,
+    } = spec;
     let summary_path = dir.join(name);
     let summary = molten_cmd()
         .args(["dogfood", "release-promotion-summary", "--output-path"])
@@ -88,7 +97,11 @@ pub(super) fn missing_member_summary(dir: &std::path::Path, keys: &Keys) -> CliR
     let signed_path = dir.join("release-promotion-gate.signed.preserves");
     let missing_path = dir.join("release-promotion-gate.signed.missing");
     std::fs::rename(&signed_path, &missing_path)?;
-    let _refs = write_promotion_summary(dir, keys, "release-promotion-summary-missing-signed.preserves", None, "deny")?;
+    let _refs = write_promotion_summary(dir, keys, SummarySpec {
+        name: "release-promotion-summary-missing-signed.preserves",
+        stdout_name: None,
+        expected_decision: "deny",
+    })?;
     std::fs::rename(&missing_path, &signed_path)?;
     Ok(())
 }

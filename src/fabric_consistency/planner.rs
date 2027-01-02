@@ -42,8 +42,8 @@ pub(super) fn plan_operation(
 }
 
 fn validate_command_input(input: &super::PortCommandInput) -> crate::failures::Result<()> {
-    super::binding::validate_content_ref(&input.request_ref, "consistency request ref")?;
-    super::binding::validate_content_ref(&input.binding_ref, "consistency binding ref")?;
+    super::binding::validate_content_ref(&input.request_ref, crate::codec::FieldLabel("consistency request ref"))?;
+    super::binding::validate_content_ref(&input.binding_ref, crate::codec::FieldLabel("consistency binding ref"))?;
     for (value, label) in [
         (&input.group_id, "consistency command group id"),
         (&input.extension_id, "consistency command extension id"),
@@ -51,7 +51,7 @@ fn validate_command_input(input: &super::PortCommandInput) -> crate::failures::R
         (&input.engine_algorithm_profile, "consistency command algorithm profile"),
         (&input.engine_implementation_profile, "consistency command implementation profile"),
     ] {
-        super::binding::validate_identifier(value, label)?;
+        super::binding::validate_identifier(value, crate::codec::FieldLabel(label))?;
     }
     for (reference, label) in [
         (&input.application_manifest_ref, "application manifest ref"),
@@ -60,7 +60,7 @@ fn validate_command_input(input: &super::PortCommandInput) -> crate::failures::R
         (&input.fencing_ref, "fencing ref"),
         (&input.resource_profile_ref, "resource profile ref"),
     ] {
-        super::binding::validate_content_ref(reference, label)?;
+        super::binding::validate_content_ref(reference, crate::codec::FieldLabel(label))?;
     }
     super::binding::validate_content_refs(
         &input.policy_refs,
@@ -89,25 +89,29 @@ fn validate_operation(operation: &super::Request) -> crate::failures::Result<()>
             command_schema_ref,
             ..
         } => {
-            super::binding::validate_content_ref(command_ref, "consistency command ref")?;
-            super::binding::validate_content_ref(command_schema_ref, "consistency command schema ref")
+            super::binding::validate_content_ref(command_ref, crate::codec::FieldLabel("consistency command ref"))?;
+            super::binding::validate_content_ref(
+                command_schema_ref,
+                crate::codec::FieldLabel("consistency command schema ref"),
+            )
         }
         super::Request::Read { query_ref, .. } => {
-            super::binding::validate_content_ref(query_ref, "consistency query ref")
+            super::binding::validate_content_ref(query_ref, crate::codec::FieldLabel("consistency query ref"))
         }
         super::Request::Snapshot { snapshot_policy_ref } => {
-            super::binding::validate_content_ref(snapshot_policy_ref, "snapshot policy ref")
+            super::binding::validate_content_ref(snapshot_policy_ref, crate::codec::FieldLabel("snapshot policy ref"))
         }
         super::Request::Recover {
             snapshot_ref,
             durable_boundary_ref,
         } => {
-            super::binding::validate_content_ref(snapshot_ref, "snapshot ref")?;
-            super::binding::validate_content_ref(durable_boundary_ref, "durable boundary ref")
+            super::binding::validate_content_ref(snapshot_ref, crate::codec::FieldLabel("snapshot ref"))?;
+            super::binding::validate_content_ref(durable_boundary_ref, crate::codec::FieldLabel("durable boundary ref"))
         }
-        super::Request::Configure { transition } => {
-            super::binding::validate_content_ref(transition.next_membership_ref(), "next membership ref")
-        }
+        super::Request::Configure { transition } => super::binding::validate_content_ref(
+            transition.next_membership_ref(),
+            crate::codec::FieldLabel("next membership ref"),
+        ),
     }
 }
 

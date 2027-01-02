@@ -7,17 +7,18 @@ pub(in super::super) fn note_gate_part(
 ) {
     super::super::wire::transcript::note_receipt_decision(
         diagnostics,
-        "node control live workflow protocol gate",
-        &gate.receipt_ref,
-        &gate.decision,
-        &gate.diagnostics,
+        super::super::wire::transcript::ReceiptDecisionNote {
+            label: "node control live workflow protocol gate",
+            receipt_ref: &gate.receipt_ref,
+            decision: &gate.decision,
+            notes: &gate.diagnostics,
+        },
     );
-    super::super::wire::transcript::note_ref_mismatch(
-        diagnostics,
-        "node control live workflow protocol gate bundle",
-        &gate.bundle_ref,
-        refs.bundle,
-    );
+    super::super::wire::transcript::note_ref_mismatch(diagnostics, super::super::wire::transcript::RefComparison {
+        label: "node control live workflow protocol gate bundle",
+        observed: &gate.bundle_ref,
+        expected: refs.bundle,
+    });
 }
 
 pub(in super::super) fn note_apply_part(
@@ -27,22 +28,25 @@ pub(in super::super) fn note_apply_part(
 ) {
     super::super::wire::transcript::note_receipt_decision(
         diagnostics,
-        "node control live workflow protocol apply",
-        &apply.receipt_ref,
-        &apply.decision,
-        &apply.diagnostics,
+        super::super::wire::transcript::ReceiptDecisionNote {
+            label: "node control live workflow protocol apply",
+            receipt_ref: &apply.receipt_ref,
+            decision: &apply.decision,
+            notes: &apply.diagnostics,
+        },
     );
-    super::super::wire::transcript::note_ref_mismatch(
-        diagnostics,
-        "node control live workflow protocol apply bundle",
-        &apply.bundle_ref,
-        refs.bundle,
-    );
+    super::super::wire::transcript::note_ref_mismatch(diagnostics, super::super::wire::transcript::RefComparison {
+        label: "node control live workflow protocol apply bundle",
+        observed: &apply.bundle_ref,
+        expected: refs.bundle,
+    });
     super::super::wire::transcript::note_optional_ref_mismatch(
         diagnostics,
-        "node control live workflow protocol apply gate",
-        apply.gate_receipt_ref.as_deref(),
-        refs.gate,
+        super::super::wire::transcript::OptionalRefComparison {
+            label: "node control live workflow protocol apply gate",
+            observed: apply.gate_receipt_ref.as_deref(),
+            expected: refs.gate,
+        },
     );
 }
 
@@ -53,23 +57,23 @@ pub(in super::super) fn note_reconcile_part(
 ) {
     super::super::wire::transcript::note_receipt_decision(
         diagnostics,
-        "node control live workflow protocol reconcile",
-        &reconcile.receipt_ref,
-        &reconcile.decision,
-        &reconcile.diagnostics,
+        super::super::wire::transcript::ReceiptDecisionNote {
+            label: "node control live workflow protocol reconcile",
+            receipt_ref: &reconcile.receipt_ref,
+            decision: &reconcile.decision,
+            notes: &reconcile.diagnostics,
+        },
     );
-    super::super::wire::transcript::note_ref_mismatch(
-        diagnostics,
-        "node control live workflow protocol reconcile apply",
-        &reconcile.apply_receipt_ref,
-        refs.apply,
-    );
-    super::super::wire::transcript::note_ref_mismatch(
-        diagnostics,
-        "node control live workflow protocol reconcile bundle",
-        &reconcile.bundle_ref,
-        refs.bundle,
-    );
+    super::super::wire::transcript::note_ref_mismatch(diagnostics, super::super::wire::transcript::RefComparison {
+        label: "node control live workflow protocol reconcile apply",
+        observed: &reconcile.apply_receipt_ref,
+        expected: refs.apply,
+    });
+    super::super::wire::transcript::note_ref_mismatch(diagnostics, super::super::wire::transcript::RefComparison {
+        label: "node control live workflow protocol reconcile bundle",
+        observed: &reconcile.bundle_ref,
+        expected: refs.bundle,
+    });
 }
 
 pub(in super::super) fn note_ack_part(
@@ -86,24 +90,21 @@ pub(in super::super) fn note_ack_part(
     if !ack.diagnostics.is_empty() {
         diagnostics.extend_cloned_items(&ack.diagnostics);
     }
-    super::super::wire::transcript::note_ref_mismatch(
-        diagnostics,
-        "node control live workflow protocol ack apply",
-        &ack.apply_receipt_ref,
-        refs.apply,
-    );
-    super::super::wire::transcript::note_ref_mismatch(
-        diagnostics,
-        "node control live workflow protocol ack reconcile",
-        &ack.reconcile_receipt_ref,
-        refs.reconcile,
-    );
-    super::super::wire::transcript::note_ref_mismatch(
-        diagnostics,
-        "node control live workflow protocol ack bundle",
-        &ack.bundle_ref,
-        refs.bundle,
-    );
+    super::super::wire::transcript::note_ref_mismatch(diagnostics, super::super::wire::transcript::RefComparison {
+        label: "node control live workflow protocol ack apply",
+        observed: &ack.apply_receipt_ref,
+        expected: refs.apply,
+    });
+    super::super::wire::transcript::note_ref_mismatch(diagnostics, super::super::wire::transcript::RefComparison {
+        label: "node control live workflow protocol ack reconcile",
+        observed: &ack.reconcile_receipt_ref,
+        expected: refs.reconcile,
+    });
+    super::super::wire::transcript::note_ref_mismatch(diagnostics, super::super::wire::transcript::RefComparison {
+        label: "node control live workflow protocol ack bundle",
+        observed: &ack.bundle_ref,
+        expected: refs.bundle,
+    });
     super::super::wire::transcript::note_expected_ref(
         diagnostics,
         "node control live workflow protocol ack envelope",

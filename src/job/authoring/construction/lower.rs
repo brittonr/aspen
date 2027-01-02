@@ -13,14 +13,16 @@ pub(super) fn lower_construction_projection(
     if !projection.effects.is_empty() {
         return Err(Failure::invalid_harness("graph construction declared effects; selected-sequence-v2 is pure"));
     }
-    ensure_count_at_most(projection.nodes.len(), MAX_JOB_NODES, "constructed graph nodes")?;
+    ensure_count_at_most(projection.nodes.len(), CountLimit(MAX_JOB_NODES), "constructed graph nodes")?;
     checked_count_sum(
-        projection.edges.len(),
-        projection.control_edges.len(),
-        MAX_JOB_EDGES,
+        CountAddends {
+            left: projection.edges.len(),
+            right: projection.control_edges.len(),
+        },
+        CountLimit(MAX_JOB_EDGES),
         "constructed graph edges",
     )?;
-    ensure_count_at_most(outputs.len(), MAX_JOB_ROOTS, "constructed graph outputs")?;
+    ensure_count_at_most(outputs.len(), CountLimit(MAX_JOB_ROOTS), "constructed graph outputs")?;
     let mut node_ids = OrderedMap::new();
     let mut ports = OrderedMap::new();
     let mut nodes = Vec::with_capacity(projection.nodes.len());
@@ -28,7 +30,7 @@ pub(super) fn lower_construction_projection(
         let id = construction_node_name(node.id);
         let is_join = node.operation == JOB_CONSTRUCTION_SUM_JOIN;
         let operation = if is_join { "sum-u64" } else { node.operation.as_str() };
-        nodes.push(stage_node_value(&id, operation, construction_payload(node)?)?);
+        nodes.push(stage_node_value(StageNodeIdentity { id: &id, operation }, construction_payload(node)?)?);
         for port in &node.ports {
             let is_input = port.direction == choregraph_nickel::construction::model::interface::Direction::Input;
             let name = if is_join && is_input { "in" } else { port.name.as_str() };
@@ -101,7 +103,7 @@ fn construction_payload(node: &choregraph_nickel::construction::model::projectio
     else {
         return Err(Failure::invalid_harness("constructed source requires literal u64 values"));
     };
-    ensure_count_at_most(values.len(), MAX_JOB_STAGE_VALUES, "constructed source values")?;
+    ensure_count_at_most(values.len(), CountLimit(MAX_JOB_STAGE_VALUES), "constructed source values")?;
     let mut encoded = Vec::with_capacity(values.len());
     for value in values {
         let number = value

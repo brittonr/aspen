@@ -21,7 +21,10 @@ pub(super) fn file_ref_mismatch_diagnostics(
     for (expected_name, expected_ref) in expected {
         match observed.iter().find(|(observed_name, _)| observed_name == expected_name) {
             Some((_, observed_ref)) => {
-                if let Some(diagnostic) = mismatch_diagnostic(expected_name, expected_ref, observed_ref) {
+                if let Some(diagnostic) = mismatch_diagnostic(expected_name, ValueComparison {
+                    expected: expected_ref,
+                    actual: observed_ref,
+                }) {
                     diagnostics.push_limited_value(
                         diagnostic,
                         MAX_OPERATOR_DIAGNOSTICS,

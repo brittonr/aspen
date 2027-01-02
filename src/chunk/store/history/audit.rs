@@ -3,7 +3,11 @@
 
 pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::failures::Result<crate::blocks::ChunkLineage> {
     let fields = crate::blocks::tree::wire::fields::simple_record(value, "chunk-lineage-v1", 8)?;
-    crate::blocks::tree::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_LINEAGE_SCHEMA, "chunk lineage")?;
+    crate::blocks::tree::wire::fields::require_schema(
+        &fields[0],
+        crate::codec::CHUNK_LINEAGE_SCHEMA,
+        crate::codec::FieldLabel("chunk lineage"),
+    )?;
     let manifest_ref = crate::blocks::tree::wire::fields::record_string(&fields[1], "manifest")?;
     let root_ref = crate::blocks::tree::wire::fields::record_string(&fields[2], "root")?;
     crate::blocks::tree::layout::filename_for_ref(&manifest_ref)?;
@@ -199,10 +203,22 @@ fn checked_entry(input: LinkInput<'_>) -> crate::failures::Result<CheckedEntry> 
             "chunk lineage link payload does not bind embedded chunk-store receipt",
         ));
     }
-    crate::blocks::tree::history::binding::require_lineage_context(&link.context_refs, "manifest", input.manifest_ref)?;
-    crate::blocks::tree::history::binding::require_lineage_context(&link.context_refs, "chunk-root", input.root_ref)?;
+    crate::blocks::tree::history::binding::require_lineage_context(
+        &link.context_refs,
+        crate::codec::FieldLabel("manifest"),
+        input.manifest_ref,
+    )?;
+    crate::blocks::tree::history::binding::require_lineage_context(
+        &link.context_refs,
+        crate::codec::FieldLabel("chunk-root"),
+        input.root_ref,
+    )?;
     for chunk_ref in &input.receipt.chunk_refs {
-        crate::blocks::tree::history::binding::require_lineage_context(&link.context_refs, "chunk", chunk_ref)?;
+        crate::blocks::tree::history::binding::require_lineage_context(
+            &link.context_refs,
+            crate::codec::FieldLabel("chunk"),
+            chunk_ref,
+        )?;
     }
     Ok(CheckedEntry {
         chain: link.chain,

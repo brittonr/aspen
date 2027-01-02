@@ -43,40 +43,42 @@ pub(in super::super) fn parse_profiled_report_repro_bundle(
 fn parse_profiled_body(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<ProfiledBody> {
-    let kind = super::super::model::fields::required_record_string(&bundle[1], "bundle-kind", "repro bundle kind")?;
+    let kind = super::super::model::fields::required_record_string(
+        &bundle[1],
+        "bundle-kind",
+        crate::codec::FieldLabel("repro bundle kind"),
+    )?;
     if kind != "report" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "expected report repro bundle kind, got {kind}"
         )));
     }
     super::super::bundles::manifest::validate_tool_record(&bundle[2])?;
-    super::super::bundles::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
-    super::super::bundles::manifest::validate_sequence_record(
-        &bundle[4],
-        "replay-instructions",
-        "repro bundle replay instructions",
-    )?;
+    let val_seq = super::super::bundles::manifest::validate_sequence_record;
+    val_seq(&bundle[3], "command", crate::codec::FieldLabel("repro bundle command"))?;
+    val_seq(&bundle[4], "replay-instructions", crate::codec::FieldLabel("repro bundle replay instructions"))?;
     let artifact_refs = super::super::bundles::manifest::parse_artifact_refs(&bundle[5])?;
-    let source_report_ref = super::super::model::fields::required_hash(&bundle[6], "profiled repro source report ref")?;
-    let source_suite_ref = super::super::model::fields::required_hash(&bundle[7], "profiled repro source suite ref")?;
-    let output_report_ref = super::super::model::fields::required_hash(&bundle[8], "profiled repro output report ref")?;
-    let output_suite_ref = super::super::model::fields::required_hash(&bundle[9], "profiled repro output suite ref")?;
-    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "source-report", &source_report_ref)?;
-    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "source-suite", &source_suite_ref)?;
-    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "report", &output_report_ref)?;
-    super::super::bundles::manifest::require_artifact_ref(&artifact_refs, "suite", &output_suite_ref)?;
-    let initial_state_hash =
-        super::super::model::fields::required_hash(&bundle[10], "profiled repro initial state hash")?;
-    let final_state_hash = super::super::model::fields::required_hash(&bundle[11], "profiled repro final state hash")?;
-    let replay_status = super::super::model::fields::required_string(&bundle[12], "profiled repro replay status")?;
-    let run_profile = super::super::model::fields::required_string(&bundle[13], "profiled repro harness profile")?;
+    let req_hash = super::super::model::fields::required_hash;
+    let source_report_ref = req_hash(&bundle[6], "profiled repro source report ref")?;
+    let source_suite_ref = req_hash(&bundle[7], "profiled repro source suite ref")?;
+    let output_report_ref = req_hash(&bundle[8], "profiled repro output report ref")?;
+    let output_suite_ref = req_hash(&bundle[9], "profiled repro output suite ref")?;
     let export_profile_value = crate::codec::value_to_iovalue(&bundle[14]);
     let export_profile = super::super::filters::audience::parse_repro_export_profile(&export_profile_value)?;
-    super::super::bundles::manifest::require_artifact_ref(
-        &artifact_refs,
-        "export-profile",
-        &export_profile.profile_ref,
-    )?;
+    let req_ref = super::super::bundles::manifest::require_artifact_ref;
+    for (label, expected) in [
+        ("source-report", source_report_ref.as_str()),
+        ("source-suite", source_suite_ref.as_str()),
+        ("report", output_report_ref.as_str()),
+        ("suite", output_suite_ref.as_str()),
+        ("export-profile", export_profile.profile_ref.as_str()),
+    ] {
+        req_ref(&artifact_refs, crate::codec::FieldLabel(label), expected)?;
+    }
+    let initial_state_hash = req_hash(&bundle[10], "profiled repro initial state hash")?;
+    let final_state_hash = req_hash(&bundle[11], "profiled repro final state hash")?;
+    let replay_status = super::super::model::fields::required_string(&bundle[12], "profiled repro replay status")?;
+    let run_profile = super::super::model::fields::required_string(&bundle[13], "profiled repro harness profile")?;
     let actors = super::super::vetting::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[15]))?;
     let effect_log = super::super::trace::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[16]))?;
     let suite_value = crate::codec::value_to_iovalue(&bundle[17]);
@@ -115,45 +117,19 @@ fn parse_profiled_evidence(
     let policy_value = crate::codec::value_to_iovalue(&bundle[19]);
     super::super::filters::disclosure::parse_redaction_policy(&policy_value)?;
     let policy_ref = crate::codec::canonical_hash(&policy_value)?;
-    super::super::bundles::manifest::require_artifact_ref(&body.artifact_refs, "redaction-policy", &policy_ref)?;
     let manifest_value = crate::codec::value_to_iovalue(&bundle[20]);
     let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
-    super::super::bundles::manifest::require_artifact_ref(
-        &body.artifact_refs,
-        "redaction-transform-manifest",
-        &manifest_ref,
-    )?;
     let transform_receipt_value = crate::codec::value_to_iovalue(&bundle[21]);
     let transform_receipt =
         super::super::filters::ledgering::parse_redaction_transform_receipt(&transform_receipt_value)?;
-    super::super::bundles::manifest::require_artifact_ref(
-        &body.artifact_refs,
-        "redaction-transform",
-        &transform_receipt.receipt_ref,
-    )?;
-    require_transform_receipt_binding(body, &policy_ref, &manifest_ref, &transform_receipt)?;
-    super::super::filters::audience::validate_redaction_transform_manifest(
-        &manifest_value,
-        &body.source_report_ref,
-        &body.source_suite_ref,
-        &body.report,
-        body.export_profile.profile,
-    )?;
-    require_profiled_output_inventory(body, &transform_receipt)?;
-    Ok(ProfiledEvidence {
-        policy_ref,
-        manifest_ref,
-        manifest_value,
-        transform_receipt,
-    })
-}
-
-fn require_transform_receipt_binding(
-    body: &ProfiledBody,
-    policy_ref: &str,
-    manifest_ref: &str,
-    transform_receipt: &super::super::filters::ledgering::RedactionTransformReceiptEvidence,
-) -> crate::failures::Result<()> {
+    let req_ref = super::super::bundles::manifest::require_artifact_ref;
+    for (label, expected) in [
+        ("redaction-policy", policy_ref.as_str()),
+        ("redaction-transform-manifest", manifest_ref.as_str()),
+        ("redaction-transform", transform_receipt.receipt_ref.as_str()),
+    ] {
+        req_ref(&body.artifact_refs, crate::codec::FieldLabel(label), expected)?;
+    }
     let is_source_match = transform_receipt.source_report_ref == body.source_report_ref
         && transform_receipt.source_suite_ref == body.source_suite_ref
         && transform_receipt.policy_ref == policy_ref;
@@ -168,7 +144,22 @@ fn require_transform_receipt_binding(
             "redaction transform receipt binding does not match profiled repro bundle",
         ));
     }
-    Ok(())
+    super::super::filters::audience::validate_redaction_transform_manifest(
+        &manifest_value,
+        super::super::filters::audience::SourceBindingRefs {
+            report_ref: &body.source_report_ref,
+            suite_ref: &body.source_suite_ref,
+        },
+        &body.report,
+        body.export_profile.profile,
+    )?;
+    require_profiled_output_inventory(body, &transform_receipt)?;
+    Ok(ProfiledEvidence {
+        policy_ref,
+        manifest_ref,
+        manifest_value,
+        transform_receipt,
+    })
 }
 
 fn require_profiled_output_inventory(
@@ -213,7 +204,7 @@ fn parse_profiled_private(
     let private = crate::vault::parse_private_bundle_profile(&private_value)?;
     super::super::bundles::manifest::require_artifact_ref(
         &body.artifact_refs,
-        "private-bundle-profile",
+        crate::codec::FieldLabel("private-bundle-profile"),
         &crate::codec::canonical_hash(&private_value)?,
     )?;
     if body.export_profile.profile != super::super::model::ReproExportProfile::EncryptedPrivate {

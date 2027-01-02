@@ -48,7 +48,12 @@ pub fn cohort(session: &super::super::effects::Session<'_>, label: &str) -> Coho
         agreed_term = agreed(session);
         agreed_term.is_some()
     });
-    let reads = session.config().hosts.iter().map(|host| read(session, label, &host.endpoint)).collect();
+    let reads = session
+        .config()
+        .hosts
+        .iter()
+        .map(|host| read(session, crate::codec::FieldLabel(label), &host.endpoint))
+        .collect();
     Cohort {
         at_ns: session.now_ns(),
         units_active: has_active_units,
@@ -120,15 +125,23 @@ impl Streak {
         }
     }
 
-    /// At least `observations` rounds spanning at least `window_ns` by `at_ns`.
-    pub fn is_ready(&self, observations: u32, window_ns: u64, at_ns: u64) -> bool {
-        self.count >= observations && at_ns.saturating_sub(self.since_ns) >= window_ns
+    /// At least `threshold.observations` rounds spanning at least `threshold.window_ns` by
+    /// `threshold.at_ns`.
+    pub fn is_ready(&self, threshold: ReadinessThreshold) -> bool {
+        self.count >= threshold.observations && threshold.at_ns.saturating_sub(self.since_ns) >= threshold.window_ns
     }
 }
 
-fn read(session: &super::super::effects::Session<'_>, label: &str, endpoint: &str) -> Read {
+#[derive(Clone, Copy)]
+pub struct ReadinessThreshold {
+    pub observations: u32,
+    pub window_ns: u64,
+    pub at_ns: u64,
+}
+
+fn read(session: &super::super::effects::Session<'_>, label: crate::codec::FieldLabel<'_>, endpoint: &str) -> Read {
     let profile = &session.config().profile;
-    let body = serde_json::json!({"id":format!("{label}:read:{endpoint}"),"process":profile.clients[0],
+    let body = serde_json::json!({"id":format!("{}:read:{endpoint}", label.0),"process":profile.clients[0],
         "object_key":profile.keys[0],"function":"read"});
     let request = super::super::workload::unsigned(
         session,

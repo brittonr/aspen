@@ -75,7 +75,7 @@ pub(in super::super) fn assert_stale_head_diagnostic() {
 pub(in super::super) fn assert_missing_payload_diagnostic() {
     let root = temp_dir("chain-verify-missing-payload");
     let scope = ChainScope::new("evidence-ledger", "node-a", "epoch-1");
-    let value = chain_link_value(&sample_genesis_input(&scope.scope, &scope.id, &scope.epoch, "missing-payload"));
+    let value = chain_link_value(&sample_genesis_input(scope.clone(), "missing-payload"));
     let link = parse_chain_link(&value).expect("parse missing payload link");
     crate::journal::import_artifact(&root, &value).expect("raw import missing payload link");
     let verified = verify_chain_segment(&root, &scope, None, Some(&link.link_ref)).expect("verify missing payload");
@@ -98,10 +98,18 @@ fn signed_chain_receipts_can_be_link_payloads_without_changing_subject_hashes() 
     let append_subject_ref = canonical_hash(&append.receipt_value).expect("append receipt subject ref");
     assert_eq!(append_subject_ref, append.receipt_ref);
 
-    let signed_append =
-        sign_chain_receipt(&append.receipt_value, "node:local", "root", "key", &[]).expect("sign append receipt");
-    let verified_signed_append =
-        verify_signed_chain_receipt(&signed_append, "root", "key").expect("verify signed append receipt");
+    let signed_append = sign_chain_receipt(&append.receipt_value, &SignChainReceiptInput {
+        signer: "node:local",
+        trust_root: "root",
+        key: "key",
+        parents: &[],
+    })
+    .expect("sign append receipt");
+    let verified_signed_append = verify_signed_chain_receipt(&signed_append, &ChainReceiptVerificationKey {
+        trust_root: "root",
+        key: "key",
+    })
+    .expect("verify signed append receipt");
     assert_eq!(verified_signed_append.subject_ref, append.receipt_ref);
     assert_eq!(canonical_hash(&append.receipt_value).expect("append receipt ref after signing"), append.receipt_ref);
 
@@ -122,16 +130,18 @@ fn signed_chain_receipts_can_be_link_payloads_without_changing_subject_hashes() 
     let verified_segment = verify_chain_segment(&root, &signed_chain, None, Some(&linked.link_ref))
         .expect("verify signed receipt chain segment");
     assert_eq!(verified_segment.decision, "pass");
-    let signed_verify = sign_chain_receipt(
-        &verified_segment.receipt_value,
-        "node:local",
-        "root",
-        "key",
-        std::slice::from_ref(&signed_append_ref),
-    )
+    let signed_verify = sign_chain_receipt(&verified_segment.receipt_value, &SignChainReceiptInput {
+        signer: "node:local",
+        trust_root: "root",
+        key: "key",
+        parents: std::slice::from_ref(&signed_append_ref),
+    })
     .expect("sign verify receipt");
-    let verified_signed_verify =
-        verify_signed_chain_receipt(&signed_verify, "root", "key").expect("verify signed verify receipt");
+    let verified_signed_verify = verify_signed_chain_receipt(&signed_verify, &ChainReceiptVerificationKey {
+        trust_root: "root",
+        key: "key",
+    })
+    .expect("verify signed verify receipt");
     assert_eq!(verified_signed_verify.subject_ref, verified_segment.receipt_ref);
 }
 

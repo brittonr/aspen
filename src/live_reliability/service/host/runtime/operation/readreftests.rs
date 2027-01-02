@@ -7,7 +7,12 @@ fn sample_ref(round: u64, sample: u32) -> String {
         phase: crate::live_reliability::protocol::Phase::Recover,
         run_id: "readref-run".into(),
         endpoint: "127.0.0.1:7500".into(),
-        operation: Some(super::super::super::recovery::sample_operation(round, sample, "client", "registry")),
+        operation: Some(super::super::super::recovery::sample_operation(super::super::super::recovery::SampleTarget {
+            round,
+            sample,
+            process: "client",
+            object_key: "registry",
+        })),
         deadline_ms: 1_000,
         profile: None,
         authorization: None,

@@ -33,20 +33,27 @@ pub fn policy_ref(policy_json: &str) -> super::Result<String> {
     .map_err(super::super::convert)
 }
 
-pub fn credential_ref(compact_token: &str, trusted_issuer: &str, expected_holder: &str) -> super::Result<String> {
-    if u64::try_from(compact_token.len())
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CredentialIdentity<'a> {
+    pub compact_token: &'a str,
+    pub trusted_issuer: &'a str,
+    pub expected_holder: &'a str,
+}
+
+pub fn credential_ref(identity: CredentialIdentity<'_>) -> super::Result<String> {
+    if u64::try_from(identity.compact_token.len())
         .map_err(|_| super::super::invalid("component host token length is unrepresentable"))?
         > super::super::HOST_PAYLOAD_BYTES
-        || trusted_issuer.len() > 1_024
-        || expected_holder.len() > 1_024
+        || identity.trusted_issuer.len() > 1_024
+        || identity.expected_holder.len() > 1_024
     {
         return Err(super::super::invalid("component host credential or identity exceeds its ceiling"));
     }
     crate::codec::canonical_hash(&crate::codec::record("component-host-authority-v1", vec![
         crate::codec::string("onix-compact-ed25519-v1"),
-        crate::codec::string(trusted_issuer),
-        crate::codec::string(expected_holder),
-        crate::codec::string(compact_token),
+        crate::codec::string(identity.trusted_issuer),
+        crate::codec::string(identity.expected_holder),
+        crate::codec::string(identity.compact_token),
     ]))
     .map_err(super::super::convert)
 }
@@ -141,7 +148,11 @@ pub(super) fn admit(
         services.holder_limits,
     );
     let policy_ref = policy_ref(input.policy_json)?;
-    let authority_ref = credential_ref(input.credential.compact_token, input.trusted_issuer, input.expected_holder)?;
+    let authority_ref = credential_ref(CredentialIdentity {
+        compact_token: input.credential.compact_token,
+        trusted_issuer: input.trusted_issuer,
+        expected_holder: input.expected_holder,
+    })?;
     let authorized = basalt::ucan::verify_holder_signed_invocation(&invocation, &token_context, &policy_context)
         .map_err(|_| denied("component host holder signature or replay admission denied"))?;
     Ok(crate::codec::record("component-host-authorized-v1", vec![

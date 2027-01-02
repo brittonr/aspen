@@ -19,14 +19,20 @@ pub(in super::super) fn bound_job_parameters(value: &serde_json::Value, depth: u
         };
         match frame {
             ParameterFrame::Value(value, depth) => {
-                ensure_count_at_most(depth, 32, "captured parameter depth")?;
-                *used = checked_count_sum(*used, 1, MAX_JOB_AUTHORING_BYTES, "captured parameter work")?;
+                ensure_count_at_most(depth, CountLimit(32), "captured parameter depth")?;
+                *used = checked_count_sum(
+                    CountAddends { left: *used, right: 1 },
+                    CountLimit(MAX_JOB_AUTHORING_BYTES),
+                    "captured parameter work",
+                )?;
                 match value {
                     serde_json::Value::String(value) => {
                         *used = checked_count_sum(
-                            *used,
-                            value.len().saturating_mul(6),
-                            MAX_JOB_AUTHORING_BYTES,
+                            CountAddends {
+                                left: *used,
+                                right: value.len().saturating_mul(6),
+                            },
+                            CountLimit(MAX_JOB_AUTHORING_BYTES),
                             "captured string bytes",
                         )?;
                     }
@@ -37,7 +43,11 @@ pub(in super::super) fn bound_job_parameters(value: &serde_json::Value, depth: u
                         pending.push(ParameterFrame::Record(values.iter(), depth.saturating_add(1)))
                     }
                     serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::Number(_) => {
-                        *used = checked_count_sum(*used, 24, MAX_JOB_AUTHORING_BYTES, "captured scalar bytes")?;
+                        *used = checked_count_sum(
+                            CountAddends { left: *used, right: 24 },
+                            CountLimit(MAX_JOB_AUTHORING_BYTES),
+                            "captured scalar bytes",
+                        )?;
                     }
                 }
             }
@@ -50,9 +60,11 @@ pub(in super::super) fn bound_job_parameters(value: &serde_json::Value, depth: u
             ParameterFrame::Record(mut values, depth) => {
                 if let Some((key, value)) = values.next() {
                     *used = checked_count_sum(
-                        *used,
-                        key.len().saturating_mul(6),
-                        MAX_JOB_AUTHORING_BYTES,
+                        CountAddends {
+                            left: *used,
+                            right: key.len().saturating_mul(6),
+                        },
+                        CountLimit(MAX_JOB_AUTHORING_BYTES),
                         "captured key bytes",
                     )?;
                     pending.push(ParameterFrame::Record(values, depth));

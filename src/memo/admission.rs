@@ -118,18 +118,18 @@ pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
 }
 
 pub(super) fn validate_rkyv_manifest_input(input: &RkyvDerivedArchiveManifestInput) -> Result<()> {
-    validate_rkyv_name(&input.cache_purpose, "rkyv cache purpose")?;
-    validate_rkyv_name(&input.artifact_kind, "rkyv artifact kind")?;
+    validate_rkyv_name(&input.cache_purpose, crate::codec::FieldLabel("rkyv cache purpose"))?;
+    validate_rkyv_name(&input.artifact_kind, crate::codec::FieldLabel("rkyv artifact kind"))?;
     validate_rkyv_profile(&input.profile_version)?;
-    validate_ref(&input.producer_tool_ref, "rkyv producer tool ref")?;
-    validate_non_empty(&input.producer_version, "rkyv producer version")?;
+    validate_ref(&input.producer_tool_ref, crate::codec::FieldLabel("rkyv producer tool ref"))?;
+    validate_non_empty(&input.producer_version, crate::codec::FieldLabel("rkyv producer version"))?;
     validate_rkyv_sources(&input.source_digests, "rkyv source")?;
-    validate_ref(&input.archive_byte_digest, "rkyv archive byte digest")?;
+    validate_ref(&input.archive_byte_digest, crate::codec::FieldLabel("rkyv archive byte digest"))?;
     if let Some(receipt_ref) = input.validation_receipt_ref.as_ref() {
-        validate_ref(receipt_ref, "rkyv validation receipt")?;
+        validate_ref(receipt_ref, crate::codec::FieldLabel("rkyv validation receipt"))?;
     }
     if let Some(capability) = input.rebuild_capability.as_ref() {
-        validate_rkyv_name(capability, "rkyv rebuild capability")?;
+        validate_rkyv_name(capability, crate::codec::FieldLabel("rkyv rebuild capability"))?;
     }
     validate_rkyv_retention_class(&input.retention_class)?;
     validate_rkyv_identity_claim(&input.identity_claim)?;
@@ -148,8 +148,8 @@ pub(super) fn validate_rkyv_sources(sources: &[RkyvSourceDigest], label: &str) -
     }
     let mut seen = std::collections::BTreeSet::new();
     for source in sources {
-        validate_ref(&source.source_ref, label)?;
-        validate_ref(&source.blake3_digest, label)?;
+        validate_ref(&source.source_ref, crate::codec::FieldLabel(label))?;
+        validate_ref(&source.blake3_digest, crate::codec::FieldLabel(label))?;
         if !seen.insert(source.source_ref.clone()) {
             return Err(Failure::invalid_harness(format!("duplicate {label} ref {}", source.source_ref)));
         }
@@ -161,7 +161,7 @@ pub(super) fn validate_rkyv_profile(profile: &str) -> Result<()> {
     if profile.is_empty() {
         return Err(Failure::invalid_harness("rkyv profile cannot be empty"));
     }
-    validate_rkyv_name(profile, "rkyv profile")
+    validate_rkyv_name(profile, crate::codec::FieldLabel("rkyv profile"))
 }
 
 pub(super) fn validate_rkyv_retention_class(value: &str) -> Result<()> {
@@ -179,12 +179,12 @@ pub(super) fn validate_rkyv_identity_claim(value: &str) -> Result<()> {
     }
 }
 
-pub(super) fn validate_rkyv_name(value: &str, field: &str) -> Result<()> {
+pub(super) fn validate_rkyv_name(value: &str, field: crate::codec::FieldLabel<'_>) -> Result<()> {
     validate_non_empty(value, field)?;
     if value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{field} must be lowercase ascii token")))
+        Err(Failure::invalid_harness(format!("{} must be lowercase ascii token", field.0)))
     }
 }
 

@@ -8,10 +8,10 @@ fn local_stale_reads_are_labeled_and_cannot_authorize_mutations() {
     let endpoint = fixture_ref("endpoint-stale");
     let evidence = fixture_ref("evidence-stale");
     let register = request(
-        SERVICE_REGISTRY,
-        OP_REGISTER,
+        Service(SERVICE_REGISTRY),
+        Op(OP_REGISTER),
         "svc:stale",
-        "registrar",
+        Session("registrar"),
         LOCAL_STALE_REGISTER_SEQUENCE,
         Some(record("endpoint", vec![string(&endpoint), string(&evidence)])),
     );
@@ -65,21 +65,24 @@ pub(in super::super) fn receipt_check(receipt: &PackedValue, name: &str) -> Opti
         .find_map(|(check, status)| (check == name).then_some(status))
 }
 
+pub(in super::super) struct RequestLabel<'a>(pub(in super::super) &'a str);
+pub(in super::super) struct ReadMode<'a>(pub(in super::super) &'a str);
+
 pub(in super::super) fn mode_request(
-    service: &str,
-    operation: &str,
+    service: Service,
+    operation: Op,
     key: &str,
-    label: &str,
-    mode: &str,
+    label: RequestLabel<'_>,
+    mode: ReadMode<'_>,
 ) -> PackedValue {
     let (auth, resources, policies) = refs();
     coordination_request_value(&ControlRequestInput {
-        service: service.to_string(),
-        operation: operation.to_string(),
+        service: service.0.to_string(),
+        operation: operation.0.to_string(),
         key: key.to_string(),
-        client_session: format!("session:{label}"),
-        operation_id_ref: fixture_ref(label),
-        read_consistency_mode: mode.to_string(),
+        client_session: format!("session:{}", label.0),
+        operation_id_ref: fixture_ref(label.0),
+        read_consistency_mode: mode.0.to_string(),
         payload: None,
         authority_refs: auth,
         resource_refs: resources,
@@ -94,7 +97,13 @@ fn in_process_runtime_admits_local_committed_and_denies_linearizable() {
     // r[verify molten.coordination.local_stale_boundaries]
     const UNSUPPORTED: &str = crate::quorum::IN_PROCESS_REGISTRY_LINEARIZABLE_UNSUPPORTED;
     let mut runtime = runtime();
-    let committed = mode_request(SERVICE_LOCK, OP_ACQUIRE, "resource:committed", "committed-acquire", LOCAL_COMMITTED);
+    let committed = mode_request(
+        Service(SERVICE_LOCK),
+        Op(OP_ACQUIRE),
+        "resource:committed",
+        RequestLabel("committed-acquire"),
+        ReadMode(LOCAL_COMMITTED),
+    );
     let committed = apply_coordination_request(&mut runtime, &committed).expect("local-committed acquire");
     assert_eq!(committed.receipt.decision, "pass");
     assert!(committed.token.is_some());
@@ -105,7 +114,8 @@ fn in_process_runtime_admits_local_committed_and_denies_linearizable() {
         ("linearizable-acquire", READ_CONSISTENCY_LINEARIZABLE, UNSUPPORTED),
         ("stale-acquire", READ_CONSISTENCY_LOCAL_STALE, "local-stale"),
     ] {
-        let request = mode_request(SERVICE_LOCK, OP_ACQUIRE, "resource:other", label, mode);
+        let request =
+            mode_request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:other", RequestLabel(label), ReadMode(mode));
         let denied = apply_coordination_request(&mut runtime, &request).expect("protected acquire");
         assert_eq!(denied.receipt.decision, "deny", "{mode}");
         assert!(denied.token.is_none(), "{mode}");
@@ -114,23 +124,34 @@ fn in_process_runtime_admits_local_committed_and_denies_linearizable() {
     }
 
     let register = request(
-        SERVICE_REGISTRY,
-        OP_REGISTER,
+        Service(SERVICE_REGISTRY),
+        Op(OP_REGISTER),
         "svc:committed",
-        "registrar",
+        Session("registrar"),
         1,
         Some(record("endpoint", vec![string(fixture_ref("endpoint")), string(fixture_ref("evidence"))])),
     );
     assert_eq!(apply_coordination_request(&mut runtime, &register).expect("register").receipt.decision, "pass");
-    let read = mode_request(SERVICE_REGISTRY, OP_READ, "svc:committed", "committed-read", LOCAL_COMMITTED);
+    let read = mode_request(
+        Service(SERVICE_REGISTRY),
+        Op(OP_READ),
+        "svc:committed",
+        RequestLabel("committed-read"),
+        ReadMode(LOCAL_COMMITTED),
+    );
     let read = apply_coordination_request(&mut runtime, &read).expect("local-committed read");
     assert_eq!(read.receipt.decision, "pass");
     assert_eq!(receipt_check(&read.receipt.value, "committed-state-bound").as_deref(), Some("pass"));
     assert_eq!(read.raft_read_receipt.as_ref().expect("registry read").decision, "pass");
     assert_eq!(read.assertions[0].read_consistency_mode, LOCAL_COMMITTED);
 
-    let linearizable =
-        mode_request(SERVICE_REGISTRY, OP_READ, "svc:committed", "linearizable-read", READ_CONSISTENCY_LINEARIZABLE);
+    let linearizable = mode_request(
+        Service(SERVICE_REGISTRY),
+        Op(OP_READ),
+        "svc:committed",
+        RequestLabel("linearizable-read"),
+        ReadMode(READ_CONSISTENCY_LINEARIZABLE),
+    );
     let linearizable = apply_coordination_request(&mut runtime, &linearizable).expect("linearizable read");
     assert_eq!(linearizable.receipt.decision, "deny");
     assert!(linearizable.assertions.is_empty());
@@ -146,14 +167,15 @@ fn batch_envelopes_apply_deterministically_and_deny_invalid_batches() {
     let mut batch_runtime = runtime();
     let initial_state = snapshot_from_state(&batch_runtime.state).expect("initial snapshot");
     let enqueue = request(
-        SERVICE_QUEUE,
-        OP_ENQUEUE,
+        Service(SERVICE_QUEUE),
+        Op(OP_ENQUEUE),
         "queue:batch",
-        "producer",
+        Session("producer"),
         BATCH_ENQUEUE_SEQUENCE,
         Some(record("item", vec![string("batch-one")])),
     );
-    let read = request(SERVICE_QUEUE, OP_READ, "queue:batch", "reader", BATCH_READ_SEQUENCE, None);
+    let read =
+        request(Service(SERVICE_QUEUE), Op(OP_READ), "queue:batch", Session("reader"), BATCH_READ_SEQUENCE, None);
     let batch = coordination_batch_envelope_value(&ControlBatchEnvelopeInput {
         batch_id_ref: fixture_ref("batch-pass"),
         compare_state_ref: Some(initial_state.state_ref.clone()),
@@ -188,10 +210,10 @@ fn batch_envelopes_apply_deterministically_and_deny_invalid_batches() {
         batch_id_ref: fixture_ref("batch-stale-compare"),
         compare_state_ref: Some(fixture_ref("stale-state")),
         requests: vec![request(
-            SERVICE_QUEUE,
-            OP_ENQUEUE,
+            Service(SERVICE_QUEUE),
+            Op(OP_ENQUEUE),
             "queue:stale-compare",
-            "producer",
+            Session("producer"),
             STALE_COMPARE_SEQUENCE,
             Some(record("item", vec![string("stale")])),
         )],
@@ -209,46 +231,31 @@ fn semaphore_rate_election_barrier_and_registry_primitives_are_deterministic() {
     // r[verify molten.coordination_state_machine_proof.primitive_transition_cores]
     // r[verify molten.coordination_state_machine_proof.transition_matrix_tests]
     let mut runtime = runtime();
-    let first =
-        apply_coordination_request(&mut runtime, &request(SERVICE_SEMAPHORE, OP_ACQUIRE, "sem:test", "a", 1, None))
-            .expect("sem a");
-    let second =
-        apply_coordination_request(&mut runtime, &request(SERVICE_SEMAPHORE, OP_ACQUIRE, "sem:test", "b", 2, None))
-            .expect("sem b");
-    let exhausted =
-        apply_coordination_request(&mut runtime, &request(SERVICE_SEMAPHORE, OP_ACQUIRE, "sem:test", "c", 3, None))
-            .expect("sem deny");
-    assert_eq!(first.receipt.decision, "pass");
-    assert_eq!(second.receipt.decision, "pass");
+    let mut run = |svc: Service, op: Op, key: &str, sess: Session<'_>, seq: u64| {
+        apply_coordination_request(&mut runtime, &request(svc, op, key, sess, seq, None)).expect("primitive request")
+    };
+    let first = run(Service(SERVICE_SEMAPHORE), Op(OP_ACQUIRE), "sem:test", Session("a"), 1);
+    let second = run(Service(SERVICE_SEMAPHORE), Op(OP_ACQUIRE), "sem:test", Session("b"), 2);
+    let exhausted = run(Service(SERVICE_SEMAPHORE), Op(OP_ACQUIRE), "sem:test", Session("c"), 3);
+    assert_eq!((first.receipt.decision.as_str(), second.receipt.decision.as_str()), ("pass", "pass"));
     assert_eq!(exhausted.receipt.decision, "deny");
     assert!(exhausted.receipt.diagnostics.join(";").contains("semaphore exhausted"));
-    let rate_a =
-        apply_coordination_request(&mut runtime, &request(SERVICE_RATE_LIMIT, OP_ACQUIRE, "rate:test", "a", 4, None))
-            .expect("rate a");
-    let rate_b =
-        apply_coordination_request(&mut runtime, &request(SERVICE_RATE_LIMIT, OP_ACQUIRE, "rate:test", "b", 5, None))
-            .expect("rate b");
-    let rate_c =
-        apply_coordination_request(&mut runtime, &request(SERVICE_RATE_LIMIT, OP_ACQUIRE, "rate:test", "c", 6, None))
-            .expect("rate deny");
-    assert_eq!(rate_a.receipt.decision, "pass");
-    assert_eq!(rate_b.receipt.decision, "pass");
-    assert_eq!(rate_c.receipt.decision, "deny");
-    let elect = apply_coordination_request(
-        &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, "election:test", "leader", 7, None),
-    )
-    .expect("elect");
+    let rate_a = run(Service(SERVICE_RATE_LIMIT), Op(OP_ACQUIRE), "rate:test", Session("a"), 4);
+    let rate_b = run(Service(SERVICE_RATE_LIMIT), Op(OP_ACQUIRE), "rate:test", Session("b"), 5);
+    let rate_c = run(Service(SERVICE_RATE_LIMIT), Op(OP_ACQUIRE), "rate:test", Session("c"), 6);
+    assert_eq!(
+        (rate_a.receipt.decision.as_str(), rate_b.receipt.decision.as_str(), rate_c.receipt.decision.as_str()),
+        ("pass", "pass", "deny")
+    );
+    let elect = run(Service(SERVICE_ELECTION), Op(OP_ELECT), "election:test", Session("leader"), 7);
     assert_eq!(elect.receipt.decision, "pass");
     assert!(elect.token.is_some());
-    let barrier_wait =
-        apply_coordination_request(&mut runtime, &request(SERVICE_BARRIER, OP_ARRIVE, "barrier:test", "a", 8, None))
-            .expect("barrier wait");
-    let barrier_release =
-        apply_coordination_request(&mut runtime, &request(SERVICE_BARRIER, OP_ARRIVE, "barrier:test", "b", 9, None))
-            .expect("barrier release");
-    assert_eq!(barrier_wait.receipt.decision, "pass");
-    assert_eq!(barrier_release.receipt.decision, "pass");
+    let barrier_wait = run(Service(SERVICE_BARRIER), Op(OP_ARRIVE), "barrier:test", Session("a"), 8);
+    let barrier_release = run(Service(SERVICE_BARRIER), Op(OP_ARRIVE), "barrier:test", Session("b"), 9);
+    assert_eq!(
+        (barrier_wait.receipt.decision.as_str(), barrier_release.receipt.decision.as_str()),
+        ("pass", "pass")
+    );
     assert!(runtime.state.barriers.get("barrier:test").expect("barrier").is_released);
 }
 
@@ -259,8 +266,14 @@ fn rate_limit_is_a_per_key_quota_that_later_operations_do_not_reset() {
     let quota = runtime.manifest.max_rate_acquisitions;
     let mut sequence = 0;
     let mut acquire = |runtime: &mut CoordinationRuntime, key: &str, label: &str, decision: &str| {
-        let request_value =
-            request(SERVICE_RATE_LIMIT, OP_ACQUIRE, key, label, next_trace_sequence(&mut sequence), None);
+        let request_value = request(
+            Service(SERVICE_RATE_LIMIT),
+            Op(OP_ACQUIRE),
+            key,
+            Session(label),
+            next_trace_sequence(&mut sequence),
+            None,
+        );
         if decision == COORDINATION_DECISION_DENY {
             apply_generated_denial(runtime, &request_value, "rate-limit quota exhausted; it does not reset");
         } else {

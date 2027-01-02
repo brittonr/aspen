@@ -39,13 +39,21 @@ pub(in super::super) fn live_workflow_bundle_reconcile_send_diagnostics(
     diagnostics
 }
 
-fn receiver_ref_note(kind: &str, actual: &str, expected: Option<&str>, source: &str) -> Option<String> {
-    let expected = expected?;
-    if actual == expected {
+struct ReceiverRefCheck<'a> {
+    kind: &'a str,
+    actual: &'a str,
+    expected: Option<&'a str>,
+    source: &'a str,
+}
+
+fn receiver_ref_note(check: ReceiverRefCheck<'_>) -> Option<String> {
+    let expected = check.expected?;
+    if check.actual == expected {
         None
     } else {
         Some(format!(
-            "node control live workflow bundle reconcile receiver {kind} {actual} does not match {source} {expected}"
+            "node control live workflow bundle reconcile receiver {} {} does not match {} {expected}",
+            check.kind, check.actual, check.source
         ))
     }
 }
@@ -69,31 +77,48 @@ pub(in super::super) fn live_workflow_bundle_reconcile_ingress_diagnostics(
         ));
         diagnostics.extend(ingress.diagnostics.clone());
     }
-    if let Some(note) = receiver_ref_note("envelope", &ingress.envelope_ref, input.expected_envelope_ref, "expected") {
-        diagnostics.push(note);
-    }
-    if let Some(note) =
-        receiver_ref_note("envelope", &ingress.envelope_ref, artifacts.apply.envelope_ref.as_deref(), "apply")
-    {
-        diagnostics.push(note);
-    }
-    if let Some(send) = artifacts.send
-        && let Some(note) =
-            receiver_ref_note("envelope", &ingress.envelope_ref, Some(send.envelope_ref.as_str()), "send")
-    {
-        diagnostics.push(note);
-    }
-    if let Some(note) = receiver_ref_note("operation", &ingress.operation_ref, input.expected_operation_ref, "expected")
-    {
-        diagnostics.push(note);
-    }
-    if let Some(note) =
-        receiver_ref_note("operation", &ingress.operation_ref, artifacts.apply.operation_ref.as_deref(), "apply")
-    {
-        diagnostics.push(note);
-    }
-    if let Some(note) = receiver_ref_note("request", &ingress.request_ref, input.expected_request_ref, "expected") {
-        diagnostics.push(note);
+    let checks = [
+        ReceiverRefCheck {
+            kind: "envelope",
+            actual: &ingress.envelope_ref,
+            expected: input.expected_envelope_ref,
+            source: "expected",
+        },
+        ReceiverRefCheck {
+            kind: "envelope",
+            actual: &ingress.envelope_ref,
+            expected: artifacts.apply.envelope_ref.as_deref(),
+            source: "apply",
+        },
+        ReceiverRefCheck {
+            kind: "envelope",
+            actual: &ingress.envelope_ref,
+            expected: artifacts.send.map(|send| send.envelope_ref.as_str()),
+            source: "send",
+        },
+        ReceiverRefCheck {
+            kind: "operation",
+            actual: &ingress.operation_ref,
+            expected: input.expected_operation_ref,
+            source: "expected",
+        },
+        ReceiverRefCheck {
+            kind: "operation",
+            actual: &ingress.operation_ref,
+            expected: artifacts.apply.operation_ref.as_deref(),
+            source: "apply",
+        },
+        ReceiverRefCheck {
+            kind: "request",
+            actual: &ingress.request_ref,
+            expected: input.expected_request_ref,
+            source: "expected",
+        },
+    ];
+    for check in checks {
+        if let Some(note) = receiver_ref_note(check) {
+            diagnostics.push(note);
+        }
     }
     if ingress.decision == "pass" && ingress.queue_receipt_ref.is_none() {
         diagnostics.push(

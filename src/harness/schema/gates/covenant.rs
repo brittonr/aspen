@@ -28,9 +28,7 @@ pub struct BasaltPolicyPreflightEvidence {
 }
 
 const POLICY_CONTRACT_ID: &str = "molten.harness.admission-policy";
-
 const POLICY_CONTRACT_VERSION: &str = "v1";
-
 const POLICY_INPUT_ID: &str = "molten.runtime.admission-request.v1";
 
 pub(in super::super) fn policy_preflight_material(
@@ -42,7 +40,13 @@ pub(in super::super) fn policy_preflight_material(
     let source_ref = crate::codec::canonical_hash(&crate::codec::string(&source))?;
     let export_json = super::super::gates::evaluator::nickel_export_json(&source)?;
     let export_ref = crate::codec::canonical_hash(&crate::codec::string(&export_json))?;
-    let nickel_source_value = nickel_source_value(&source, &source_ref, &export_json, &export_ref, &policy_ref);
+    let nickel_source_value = nickel_source_value(PolicySourceFields {
+        source: &source,
+        source_ref: &source_ref,
+        export_json: &export_json,
+        export_ref: &export_ref,
+        policy_ref: &policy_ref,
+    });
 
     let envelope = basalt::ContractEnvelope::new(
         "nickel",
@@ -85,20 +89,22 @@ pub(in super::super) fn policy_preflight_material(
     })
 }
 
-fn nickel_source_value(
-    source: &str,
-    source_ref: &str,
-    export_json: &str,
-    export_ref: &str,
-    policy_ref: &str,
-) -> preserves::IOValue {
+struct PolicySourceFields<'a> {
+    source: &'a str,
+    source_ref: &'a str,
+    export_json: &'a str,
+    export_ref: &'a str,
+    policy_ref: &'a str,
+}
+
+fn nickel_source_value(fields: PolicySourceFields<'_>) -> preserves::IOValue {
     crate::codec::record("nickel-source", vec![
         crate::codec::string(crate::codec::HARNESS_POLICY_NICKEL_STATIC_SCHEMA),
-        crate::codec::record("source", vec![crate::codec::string(source)]),
-        crate::codec::record("source-ref", vec![crate::codec::string(source_ref)]),
-        crate::codec::record("export-json", vec![crate::codec::string(export_json)]),
-        crate::codec::record("export-ref", vec![crate::codec::string(export_ref)]),
-        crate::codec::record("policy-ref", vec![crate::codec::string(policy_ref)]),
+        crate::codec::record("source", vec![crate::codec::string(fields.source)]),
+        crate::codec::record("source-ref", vec![crate::codec::string(fields.source_ref)]),
+        crate::codec::record("export-json", vec![crate::codec::string(fields.export_json)]),
+        crate::codec::record("export-ref", vec![crate::codec::string(fields.export_ref)]),
+        crate::codec::record("policy-ref", vec![crate::codec::string(fields.policy_ref)]),
     ])
 }
 
@@ -126,20 +132,32 @@ pub(in super::super) fn parse_nickel_source_evidence(
             crate::codec::HARNESS_POLICY_NICKEL_STATIC_SCHEMA
         )));
     }
-    let source_text =
-        super::super::model::fields::required_record_string(&source[1], "source", "Nickel policy source")?;
-    let source_ref =
-        super::super::model::fields::required_record_hash(&source[2], "source-ref", "Nickel policy source ref")?;
+    let source_text = super::super::model::fields::required_record_string(
+        &source[1],
+        "source",
+        crate::codec::FieldLabel("Nickel policy source"),
+    )?;
+    let source_ref = super::super::model::fields::required_record_hash(
+        &source[2],
+        "source-ref",
+        crate::codec::FieldLabel("Nickel policy source ref"),
+    )?;
     let actual_source_ref = crate::codec::canonical_hash(&crate::codec::string(&source_text))?;
     if source_ref != actual_source_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Nickel policy source ref mismatch: evidence has {source_ref}, source hashes to {actual_source_ref}"
         )));
     }
-    let export_json =
-        super::super::model::fields::required_record_string(&source[3], "export-json", "Nickel policy export JSON")?;
-    let export_ref =
-        super::super::model::fields::required_record_hash(&source[4], "export-ref", "Nickel policy export ref")?;
+    let export_json = super::super::model::fields::required_record_string(
+        &source[3],
+        "export-json",
+        crate::codec::FieldLabel("Nickel policy export JSON"),
+    )?;
+    let export_ref = super::super::model::fields::required_record_hash(
+        &source[4],
+        "export-ref",
+        crate::codec::FieldLabel("Nickel policy export ref"),
+    )?;
     let actual_export_ref = crate::codec::canonical_hash(&crate::codec::string(&export_json))?;
     if export_ref != actual_export_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -152,8 +170,11 @@ pub(in super::super) fn parse_nickel_source_evidence(
             "Nickel policy export JSON does not match source normalization",
         ));
     }
-    let policy_ref =
-        super::super::model::fields::required_record_hash(&source[5], "policy-ref", "Nickel policy source policy ref")?;
+    let policy_ref = super::super::model::fields::required_record_hash(
+        &source[5],
+        "policy-ref",
+        crate::codec::FieldLabel("Nickel policy source policy ref"),
+    )?;
     Ok(NickelSourceEvidence {
         source_ref,
         export_ref,
@@ -174,11 +195,11 @@ pub(in super::super) fn parse_nickel_contract_evidence(
         )));
     }
     let envelope_value = crate::codec::value_to_iovalue(&contract[1]);
-    let envelope = parse_contract_envelope(&envelope_value)?;
+    let envelope = parse_expected_contract_envelope(&envelope_value, &POLICY_ENVELOPE_EXPECTATION)?;
     let envelope_ref = super::super::model::fields::required_record_hash(
         &contract[2],
         "envelope-ref",
-        "Nickel contract envelope ref",
+        crate::codec::FieldLabel("Nickel contract envelope ref"),
     )?;
     let actual_envelope_ref = crate::codec::canonical_hash(&envelope_value)?;
     if envelope_ref != actual_envelope_ref {
@@ -226,22 +247,25 @@ pub(in super::super) fn parse_expected_contract_envelope(
     expected: &ContractEnvelopeExpectation<'_>,
 ) -> crate::failures::Result<basalt::ContractEnvelope> {
     let envelope = super::super::model::fields::simple_record(value, "contract-envelope", 7)?;
-    let label = expected.label;
-    let backend = super::super::model::fields::required_string(&envelope[0], &format!("{label} backend"))?;
+    let label = crate::codec::FieldLabel(expected.label);
+    let backend = super::super::model::fields::required_string(&envelope[0], &format!("{} backend", label.0))?;
     if backend != "nickel" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "{} requires Nickel backend, got {backend}",
             expected.preflight_label
         )));
     }
-    let contract_id = expect_envelope_field(&envelope[1], label, "id", expected.contract_id)?;
-    let contract_version = expect_envelope_field(&envelope[2], label, "version", expected.contract_version)?;
+    let contract_id = expect_envelope_field(&envelope[1], label, "id", ExpectedValue(expected.contract_id))?;
+    let contract_version =
+        expect_envelope_field(&envelope[2], label, "version", ExpectedValue(expected.contract_version))?;
     let normalized_source_hash =
         super::super::model::fields::required_hash(&envelope[3], expected.normalized_ref_label)?;
-    let input_schema = expect_envelope_field(&envelope[4], label, "input schema", expected.input_schema)?;
-    let output_schema = expect_envelope_field(&envelope[5], label, "output schema", expected.output_schema)?;
+    let input_schema =
+        expect_envelope_field(&envelope[4], label, "input schema", ExpectedValue(expected.input_schema))?;
+    let output_schema =
+        expect_envelope_field(&envelope[5], label, "output schema", ExpectedValue(expected.output_schema))?;
     let receipt_schema_version =
-        expect_envelope_field(&envelope[6], label, "receipt schema", expected.receipt_schema_version)?;
+        expect_envelope_field(&envelope[6], label, "receipt schema", ExpectedValue(expected.receipt_schema_version))?;
     Ok(basalt::ContractEnvelope::new(
         backend,
         contract_id,
@@ -253,21 +277,21 @@ pub(in super::super) fn parse_expected_contract_envelope(
     ))
 }
 
+#[derive(Clone, Copy)]
+struct ExpectedValue<'a>(&'a str);
+
 fn expect_envelope_field(
     value: &preserves::Value<preserves::IOValue>,
-    label: &str,
+    label: crate::codec::FieldLabel<'_>,
     field: &str,
-    expected: &str,
+    expected: ExpectedValue<'_>,
 ) -> crate::failures::Result<String> {
-    let actual = super::super::model::fields::required_string(value, &format!("{label} {field}"))?;
-    if actual != expected {
+    let actual = super::super::model::fields::required_string(value, &format!("{} {field}", label.0))?;
+    if actual != expected.0 {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "unsupported {label} {field} {actual}; expected {expected}"
+            "unsupported {} {field} {actual}; expected {}",
+            label.0, expected.0
         )));
     }
     Ok(actual)
-}
-
-fn parse_contract_envelope(value: &preserves::IOValue) -> crate::failures::Result<basalt::ContractEnvelope> {
-    parse_expected_contract_envelope(value, &POLICY_ENVELOPE_EXPECTATION)
 }

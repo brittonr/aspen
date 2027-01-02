@@ -38,10 +38,10 @@ fn lifecycle_evidence(root: &std::path::Path) -> (Vec<u8>, bool, bool, usize) {
 fn shutdown_dispatch_without_authority_denies_before_effects() {
     // r[verify molten.audit_f01.preserve_state]
     // r[verify molten.audit_f01.validation]
-    let root = super::super::stages::mailbox::initialized_control_root(
-        "node-shutdown-denied-authority",
-        "node:shutdown-denied",
-    );
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-shutdown-denied-authority",
+        node_id: "node:shutdown-denied",
+    });
     let before = lifecycle_evidence(&root);
     assert!(before.1, "running node holds the active lock");
     assert!(!before.2, "running node has no shutdown receipt");
@@ -49,8 +49,15 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
 
     let request = shutdown_request_with_refs(
         &[],
-        &[super::super::super::store::storage::local_ref("node-control-policy", "shutdown").expect("policy ref")],
-        &[super::super::super::store::storage::local_ref("node-control-resource", "shutdown").expect("resource ref")],
+        &[
+            super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("shutdown"))
+                .expect("policy ref"),
+        ],
+        &[super::super::super::store::storage::local_ref(
+            "node-control-resource",
+            crate::codec::FieldLabel("shutdown"),
+        )
+        .expect("resource ref")],
     );
     let dispatch = super::super::stages::mailbox::submit_and_dispatch(&root, &request.value);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("deny receipt");
@@ -83,13 +90,19 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
 fn shutdown_denials_preserve_lifecycle_state_across_rejection_cases() {
     // r[verify molten.audit_f01.preserve_state]
     // r[verify molten.audit_f01.validation]
-    let root =
-        super::super::stages::mailbox::initialized_control_root("node-shutdown-denied-cases", "node:shutdown-cases");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-shutdown-denied-cases",
+        node_id: "node:shutdown-cases",
+    });
     let authority =
-        super::super::super::store::storage::local_ref("node-control-authority", "shutdown").expect("authority ref");
-    let policy = super::super::super::store::storage::local_ref("node-control-policy", "shutdown").expect("policy ref");
+        super::super::super::store::storage::local_ref("node-control-authority", crate::codec::FieldLabel("shutdown"))
+            .expect("authority ref");
+    let policy =
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("shutdown"))
+            .expect("policy ref");
     let resource =
-        super::super::super::store::storage::local_ref("node-control-resource", "shutdown").expect("resource ref");
+        super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel("shutdown"))
+            .expect("resource ref");
     struct DenialCase {
         expected_diagnostic: &'static str,
         authority_refs: Vec<String>,

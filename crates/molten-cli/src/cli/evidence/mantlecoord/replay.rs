@@ -11,7 +11,8 @@ pub(super) fn run_replay_record(args: super::input::ReplayRecordArgs) -> molten:
         args.non_claims
     };
 
-    let bundle_blake3 = super::io::parse_optional_b3_digest(&args.bundle_blake3, "bundle_blake3")?;
+    let bundle_blake3 =
+        super::io::parse_optional_b3_digest(&args.bundle_blake3, super::io::DigestField("bundle_blake3"))?;
     let record = molten::mantle_coord::FlakeReplayRecord {
         replay_id: args.replay_id,
         schema: args.schema,

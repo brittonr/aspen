@@ -57,7 +57,8 @@ pub(in super::super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmissio
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-shard-layout-invalid:{shard_ref}")));
     };
     let recomputed = shard_derivation_ref(&fields[..SHARD_RUN_DERIVATION_INDEX])?;
-    let declared = required_record_string(&raw[SHARD_RUN_DERIVATION_INDEX], "derivation", "VM shard derivation")?;
+    let declared =
+        required_record_string(&raw[SHARD_RUN_DERIVATION_INDEX], "derivation", FieldCtx("VM shard derivation"))?;
     if recomputed != declared {
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-shard-derivation-mismatch:{shard_ref}")));
     }
@@ -82,15 +83,23 @@ pub(in super::super) fn obsolete_field_label(field: &IoValue) -> Option<&'static
 
 pub(in super::super) fn parse_derived_shard(fields: &[Value<IoValue>], shard_ref: String) -> Result<ParsedShardRun> {
     let is_unavailable =
-        simple_field_record(&fields[SHARD_RUN_UNAVAILABLE_INDEX], "unavailable", "VM shard unavailable")?[0]
+        simple_field_record(&fields[SHARD_RUN_UNAVAILABLE_INDEX], "unavailable", FieldCtx("VM shard unavailable"))?[0]
             .as_boolean()
             .ok_or_else(|| Failure::invalid_harness("VM shard unavailable must be a boolean"))?;
     Ok(ParsedShardRun {
         shard_ref,
-        shard_id: required_record_string(&fields[SHARD_RUN_SHARD_INDEX], "shard", "VM shard id")?,
-        decision: required_record_string(&fields[SHARD_RUN_DECISION_INDEX], "decision", "VM shard decision")?,
-        topology_ref: required_record_ref(&fields[SHARD_RUN_TOPOLOGY_INDEX], "topology", "VM shard topology")?,
-        evidence_scope: required_record_string(&fields[SHARD_RUN_SCOPE_INDEX], "evidence-scope", "VM shard scope")?,
+        shard_id: required_record_string(&fields[SHARD_RUN_SHARD_INDEX], "shard", FieldCtx("VM shard id"))?,
+        decision: required_record_string(&fields[SHARD_RUN_DECISION_INDEX], "decision", FieldCtx("VM shard decision"))?,
+        topology_ref: required_record_ref(
+            &fields[SHARD_RUN_TOPOLOGY_INDEX],
+            "topology",
+            FieldCtx("VM shard topology"),
+        )?,
+        evidence_scope: required_record_string(
+            &fields[SHARD_RUN_SCOPE_INDEX],
+            "evidence-scope",
+            FieldCtx("VM shard scope"),
+        )?,
         unavailable: is_unavailable,
     })
 }
@@ -102,10 +111,15 @@ pub(in super::super) fn is_shard_consistent(
     fields: &[IoValue],
     shard: &ParsedShardRun,
 ) -> Result<bool> {
-    let observations = required_sequence_record(&raw[SHARD_RUN_OBSERVATIONS_INDEX], "node-observations", "shard")?;
-    let transport = required_ref_sequence_record(&raw[SHARD_RUN_TRANSPORT_INDEX], "transport", "shard transport")?;
-    let diagnostics =
-        required_string_sequence_record(&raw[SHARD_RUN_DIAGNOSTICS_INDEX], "diagnostics", "shard diagnostics")?;
+    let observations =
+        required_sequence_record(&raw[SHARD_RUN_OBSERVATIONS_INDEX], "node-observations", FieldCtx("shard"))?;
+    let transport =
+        required_ref_sequence_record(&raw[SHARD_RUN_TRANSPORT_INDEX], "transport", FieldCtx("shard transport"))?;
+    let diagnostics = required_string_sequence_record(
+        &raw[SHARD_RUN_DIAGNOSTICS_INDEX],
+        "diagnostics",
+        FieldCtx("shard diagnostics"),
+    )?;
     let checks = shard_checks_value(&ShardCheckFacts {
         evidence_scope: &shard.evidence_scope,
         unavailable: shard.unavailable,

@@ -1,10 +1,10 @@
 use super::super::*;
 
-pub(in crate::narratives) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    if actual <= maximum {
+pub(in crate::narratives) fn ensure_count_at_most(bound: crate::bounded::CountBound, label: &str) -> Result<()> {
+    if bound.count <= bound.maximum {
         return Ok(());
     }
-    Err(Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
+    Err(Failure::invalid_harness(format!("{label} count {} exceeds bound {}", bound.count, bound.maximum)))
 }
 
 pub(in crate::narratives) fn push_bounded<T>(
@@ -17,20 +17,20 @@ pub(in crate::narratives) fn push_bounded<T>(
         .item_count()
         .checked_add(1)
         .ok_or_else(|| Failure::invalid_harness(format!("{label} count overflow")))?;
-    ensure_count_at_most(total, maximum, label)?;
+    ensure_count_at_most(crate::bounded::CountBound { count: total, maximum }, label)?;
     values.push_item(value);
     Ok(())
 }
 
-pub(in crate::narratives) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
+pub(in crate::narratives) fn validate_ref(value_ref: &str, field: crate::codec::FieldLabel<'_>) -> Result<()> {
     validate_content_ref(value_ref).map_err(|error| {
-        Failure::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
+        Failure::invalid_harness(format!("{} must be a canonical content ref, got {value_ref}: {error}", field.0))
     })
 }
 
 pub(in crate::narratives) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     for value_ref in refs {
-        validate_ref(value_ref, field)?;
+        validate_ref(value_ref, crate::codec::FieldLabel(field))?;
     }
     Ok(())
 }

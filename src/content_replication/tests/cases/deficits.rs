@@ -279,7 +279,16 @@ fn a_publication_that_cannot_satisfy_the_profile_never_claims_the_artifact() {
     let mut fixture = EligibilityFixture::new(manifest);
     // Every admitted peer now lives in one fault domain, so the deployment
     // cannot satisfy the profile's spread requirement.
-    fixture.facts.membership.peers = vec![peer("peer-a", "zone-a"), peer("peer-b", "zone-a")];
+    fixture.facts.membership.peers = vec![
+        peer(PeerSpec {
+            id: "peer-a",
+            domain: "zone-a",
+        }),
+        peer(PeerSpec {
+            id: "peer-b",
+            domain: "zone-a",
+        }),
+    ];
     let outcome = fixture.run().expect("the publication reports the deficit instead of claiming the content");
     assert!(outcome.eligibility_receipts.is_empty(), "no receipt is issued for content the profile cannot admit");
     assert!(

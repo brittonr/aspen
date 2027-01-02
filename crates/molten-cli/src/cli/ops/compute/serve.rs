@@ -78,10 +78,10 @@ fn validate_serve_args(args: &ComputeServeArgs) -> molten::failures::Result<()> 
         }
     }
     if let Some(host_id) = args.host_id.as_deref() {
-        super::input::validate_identifier(host_id, "--host-id")?;
+        super::input::validate_identifier(host_id, super::input::FieldName("--host-id"))?;
     }
     if let Some(authority_id) = args.authority_id.as_deref() {
-        super::input::validate_identifier(authority_id, "--authority-id")?;
+        super::input::validate_identifier(authority_id, super::input::FieldName("--authority-id"))?;
     }
     if let Some(state_root) = args.state_root.as_deref() {
         let _root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;

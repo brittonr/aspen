@@ -61,46 +61,59 @@ fn protocol_drain_gate_with_terminal_state_refs(gate: &LifecycleGate, terminal_s
     ])
 }
 
-fn protocol_task(
-    task_id: &str,
-    kind: &str,
-    refs: (Option<&str>, Option<&str>),
-    precondition_refs: Vec<String>,
-) -> UpgradeTaskInput {
+struct ProtocolTaskSpec<'a> {
+    task_id: &'a str,
+    kind: &'a str,
+    from_ref: Option<&'a str>,
+    to_ref: Option<&'a str>,
+}
+
+struct ProtocolDrainPlanSpec<'a> {
+    gate_ref: &'a str,
+    old_protocol_ref: &'a str,
+    new_protocol_ref: &'a str,
+}
+
+fn protocol_task(spec: ProtocolTaskSpec<'_>, precondition_refs: Vec<String>) -> UpgradeTaskInput {
     UpgradeTaskInput {
-        task_id: task_id.to_string(),
-        kind: kind.to_string(),
+        task_id: spec.task_id.to_string(),
+        kind: spec.kind.to_string(),
         subject: "request-response-protocol".to_string(),
-        from_ref: refs.0.map(str::to_string),
-        to_ref: refs.1.map(str::to_string),
+        from_ref: spec.from_ref.map(str::to_string),
+        to_ref: spec.to_ref.map(str::to_string),
         precondition_refs,
         postcondition_refs: Vec::new(),
-        reversible: kind != "drain-sessions",
+        reversible: spec.kind != "drain-sessions",
     }
 }
 
-fn protocol_drain_plan_input(gate_ref: &str, old_protocol_ref: &str, new_protocol_ref: &str) -> UpgradePlanInput {
-    let refs = (Some(old_protocol_ref), Some(new_protocol_ref));
+fn protocol_drain_plan_input(spec: ProtocolDrainPlanSpec<'_>) -> UpgradePlanInput {
     UpgradePlanInput {
         session_id: "session-protocol-drain".to_string(),
         reason: "protocol drain".to_string(),
         summary: "drain protocol sessions before cutover".to_string(),
         initiator_ref: test_ref("initiator"),
         capability_refs: vec![test_ref("upgrade-capability")],
-        affected_refs: vec![old_protocol_ref.to_string(), new_protocol_ref.to_string()],
-        impact_refs: vec![old_protocol_ref.to_string()],
-        tasks: vec![protocol_task("drain-sessions", "drain-sessions", refs, vec![
-            gate_ref.to_string(),
-        ])],
+        affected_refs: vec![spec.old_protocol_ref.to_string(), spec.new_protocol_ref.to_string()],
+        impact_refs: vec![spec.old_protocol_ref.to_string()],
+        tasks: vec![protocol_task(
+            ProtocolTaskSpec {
+                task_id: "drain-sessions",
+                kind: "drain-sessions",
+                from_ref: Some(spec.old_protocol_ref),
+                to_ref: Some(spec.new_protocol_ref),
+            },
+            vec![spec.gate_ref.to_string()],
+        )],
         compatibility: UpgradeCompatibilityWindow {
-            old_refs: vec![old_protocol_ref.to_string()],
-            new_refs: vec![new_protocol_ref.to_string()],
+            old_refs: vec![spec.old_protocol_ref.to_string()],
+            new_refs: vec![spec.new_protocol_ref.to_string()],
             expires_at: Some(UPGRADE_TEST_COMPATIBILITY_EXPIRY),
             policy_refs: vec![test_ref("compat-policy")],
         },
-        rollback_refs: vec![old_protocol_ref.to_string()],
+        rollback_refs: vec![spec.old_protocol_ref.to_string()],
         policy_refs: vec![test_ref("upgrade-policy")],
-        evidence_refs: vec![gate_ref.to_string()],
+        evidence_refs: vec![spec.gate_ref.to_string()],
         source_gate_receipt_values: source_gate_values(),
     }
 }
@@ -109,7 +122,11 @@ fn protocol_drain_plan_input(gate_ref: &str, old_protocol_ref: &str, new_protoco
 fn run_drain(root: &Path, store_name: &str, input: &UpgradePlanInput) -> crate::migrations::UpgradeReceipt {
     let store = UpgradeStore::open(&root.join(store_name)).expect("upgrade store");
     let created = create_session(&store, &upgrade_plan_value(input).expect("drain plan")).expect("create session");
-    let executed = execute_task(&store, &root.join("ledger"), &created.plan.plan_ref, "drain-sessions").expect("drain");
+    let executed = execute_task(&store, &root.join("ledger"), PlanTaskKey {
+        plan_ref: &created.plan.plan_ref,
+        task_id: "drain-sessions",
+    })
+    .expect("drain");
     executed.receipt
 }
 
@@ -124,10 +141,18 @@ fn protocol_drain_task_requires_passing_protocol_gate_evidence() {
     let gate = protocol_drain_gate(Vec::new());
     let gate_ref = import_gate(&root, &crate::codec::iovalue_from_packed(&gate.value).expect("gate iovalue"));
     assert_eq!(gate_ref, gate.receipt_ref);
-    let input = protocol_drain_plan_input(&gate_ref, &gate.protocol_ref, &test_ref("protocol-v2"));
+    let new_protocol_ref = test_ref("protocol-v2");
+    let input = protocol_drain_plan_input(ProtocolDrainPlanSpec {
+        gate_ref: &gate_ref,
+        old_protocol_ref: &gate.protocol_ref,
+        new_protocol_ref: &new_protocol_ref,
+    });
     let created = create_session(&store, &upgrade_plan_value(&input).expect("plan")).expect("create session");
-    let executed = execute_task(&store, &root.join("ledger"), &created.plan.plan_ref, "drain-sessions")
-        .expect("execute drain task");
+    let executed = execute_task(&store, &root.join("ledger"), PlanTaskKey {
+        plan_ref: &created.plan.plan_ref,
+        task_id: "drain-sessions",
+    })
+    .expect("execute drain task");
     assert_eq!(executed.receipt.decision, "pass");
     assert!(text(&executed.receipt.value).contains("protocol-session-drain"));
     assert!(status(&store, &created.plan.plan_ref).expect("status").remaining_task_ids.is_empty());
@@ -143,27 +168,49 @@ fn protocol_drain_task_denies_missing_stale_or_mismatched_gate_evidence() {
         assert_eq!(receipt.decision, "deny", "{store_name}");
         assert!(text(&receipt.value).contains(expected), "{store_name}: {expected}");
     };
-    let missing = protocol_drain_plan_input(&test_ref("missing-protocol-gate"), &gate.protocol_ref, &new_protocol_ref);
+    let missing_ref = test_ref("missing-protocol-gate");
+    let missing = protocol_drain_plan_input(ProtocolDrainPlanSpec {
+        gate_ref: &missing_ref,
+        old_protocol_ref: &gate.protocol_ref,
+        new_protocol_ref: &new_protocol_ref,
+    });
     denied_for("missing-upgrades", &missing, "not readable from ledger");
 
     let denied_gate = protocol_drain_gate(vec!["stale protocol lifecycle evidence".to_string()]);
     let denied_ref = import_gate(&root, &crate::codec::iovalue_from_packed(&denied_gate.value).expect("iovalue"));
     denied_for(
         "denied-upgrades",
-        &protocol_drain_plan_input(&denied_ref, &gate.protocol_ref, &new_protocol_ref),
+        &protocol_drain_plan_input(ProtocolDrainPlanSpec {
+            gate_ref: &denied_ref,
+            old_protocol_ref: &gate.protocol_ref,
+            new_protocol_ref: &new_protocol_ref,
+        }),
         "denied with decision",
     );
 
     let gate_ref = import_gate(&root, &crate::codec::iovalue_from_packed(&gate.value).expect("gate iovalue"));
-    let mismatch = protocol_drain_plan_input(&gate_ref, &test_ref("wrong-protocol"), &new_protocol_ref);
+    let wrong_protocol = test_ref("wrong-protocol");
+    let mismatch = protocol_drain_plan_input(ProtocolDrainPlanSpec {
+        gate_ref: &gate_ref,
+        old_protocol_ref: &wrong_protocol,
+        new_protocol_ref: &new_protocol_ref,
+    });
     denied_for("mismatch-upgrades", &mismatch, "expected one of");
 
-    let mut stale = protocol_drain_plan_input(&gate_ref, &gate.protocol_ref, &new_protocol_ref);
+    let mut stale = protocol_drain_plan_input(ProtocolDrainPlanSpec {
+        gate_ref: &gate_ref,
+        old_protocol_ref: &gate.protocol_ref,
+        new_protocol_ref: &new_protocol_ref,
+    });
     stale.compatibility.old_refs = vec![test_ref("stale-protocol-v1")];
     denied_for("stale-compat-upgrades", &stale, "stale compatibility ref");
 
     let empty_terminal_ref = import_gate(&root, &protocol_drain_gate_with_terminal_state_refs(&gate, Vec::new()));
-    let empty_terminal = protocol_drain_plan_input(&empty_terminal_ref, &gate.protocol_ref, &new_protocol_ref);
+    let empty_terminal = protocol_drain_plan_input(ProtocolDrainPlanSpec {
+        gate_ref: &empty_terminal_ref,
+        old_protocol_ref: &gate.protocol_ref,
+        new_protocol_ref: &new_protocol_ref,
+    });
     denied_for("empty-terminal-upgrades", &empty_terminal, "does not bind terminal session state");
 }
 
@@ -175,21 +222,57 @@ fn denied_protocol_drain_and_cutover_preserve_pre_cutover_state() {
     let gate = protocol_drain_gate(Vec::new());
     let (old_ref, new_ref) = (gate.protocol_ref.as_str(), test_ref("protocol-v2"));
     let missing_gate_ref = test_ref("missing-protocol-gate");
-    let mut input = protocol_drain_plan_input(&missing_gate_ref, old_ref, &new_ref);
-    let refs = (Some(old_ref), Some(new_ref.as_str()));
+    let mut input = protocol_drain_plan_input(ProtocolDrainPlanSpec {
+        gate_ref: &missing_gate_ref,
+        old_protocol_ref: old_ref,
+        new_protocol_ref: &new_ref,
+    });
     input.tasks = vec![
-        protocol_task("transcript-gate", "transcript-rerun", (None, None), vec![missing_gate_ref.clone()]),
-        protocol_task("drain-sessions", "drain-sessions", refs, vec![missing_gate_ref.clone()]),
-        protocol_task("cutover", "cutover", refs, Vec::new()),
+        protocol_task(
+            ProtocolTaskSpec {
+                task_id: "transcript-gate",
+                kind: "transcript-rerun",
+                from_ref: None,
+                to_ref: None,
+            },
+            vec![missing_gate_ref.clone()],
+        ),
+        protocol_task(
+            ProtocolTaskSpec {
+                task_id: "drain-sessions",
+                kind: "drain-sessions",
+                from_ref: Some(old_ref),
+                to_ref: Some(new_ref.as_str()),
+            },
+            vec![missing_gate_ref.clone()],
+        ),
+        protocol_task(
+            ProtocolTaskSpec {
+                task_id: "cutover",
+                kind: "cutover",
+                from_ref: Some(old_ref),
+                to_ref: Some(new_ref.as_str()),
+            },
+            Vec::new(),
+        ),
     ];
     let created = create_session(&store, &upgrade_plan_value(&input).expect("cutover drain plan")).expect("session");
-    set_name_pointer(&store, "request-response-protocol", old_ref).expect("initial routing pointer");
+    set_name_pointer(&store, NamePointerTarget {
+        name: "request-response-protocol",
+        artifact_ref: old_ref,
+    })
+    .expect("initial routing pointer");
     let plan_ref = &created.plan.plan_ref;
-    let transcript = execute_task(&store, &ledger_root, plan_ref, "transcript-gate").expect("transcript pass");
+    let transcript = execute_task(&store, &ledger_root, PlanTaskKey {
+        plan_ref,
+        task_id: "transcript-gate",
+    })
+    .expect("transcript pass");
     assert_eq!(transcript.receipt.decision, "pass");
     for task_id in ["drain-sessions", "cutover"] {
         let before = crate::migrations::shelf::upgrade_state_snapshot_ref(&store).expect("before snapshot");
-        let denied = execute_task(&store, &ledger_root, plan_ref, task_id).expect("execute denied task");
+        let denied =
+            execute_task(&store, &ledger_root, PlanTaskKey { plan_ref, task_id }).expect("execute denied task");
         let after = crate::migrations::shelf::upgrade_state_snapshot_ref(&store).expect("after snapshot");
         assert_eq!((denied.receipt.decision.as_str(), before), ("deny", after), "{task_id}");
         assert!(text(&denied.receipt.value).contains("no-mutation-on-deny"), "{task_id}");

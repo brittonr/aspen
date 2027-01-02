@@ -28,8 +28,10 @@ fn verify_manifest_chunks_into(
         ))
     })?;
     crate::bounded::ensure_count_at_most(
-        total_len,
-        crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+        crate::bounded::CountBound {
+            count: total_len,
+            maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_OBJECT_BYTES,
+        },
         "chunk store object bytes",
     )?;
     let chunk_size_bytes =

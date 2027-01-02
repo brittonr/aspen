@@ -78,8 +78,16 @@ fn validation_record_names_the_producer_profile_and_provenance_ref() {
     let output = fixture.store.open(std::path::Path::new(super::split_fixture::RUNTIME)).expect("runtime output");
     let (binding, binding_ref, _) = super::admission::read_retained(&output).expect("binding");
     let gate = crate::codec::string("gate");
-    let accepted = super::admission::accepted(&binding, binding_ref, "gate-ref".into(), gate, "executing-ref")
-        .expect("validation record");
+    let accepted = super::admission::accepted(
+        &binding,
+        super::admission::AcceptedRefs {
+            binding_ref,
+            gate_ref: "gate-ref".into(),
+        },
+        gate,
+        "executing-ref",
+    )
+    .expect("validation record");
     let text = format!("{:?}", accepted.validation_value);
     for field in [
         "node-source-binding-validation-v2",

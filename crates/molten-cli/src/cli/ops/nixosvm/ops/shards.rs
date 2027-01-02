@@ -85,11 +85,12 @@ pub(super) fn parse_expected_child_receipts(
 ) -> Outcome<Vec<molten::machine::NixosVmExpectedChildReceipt>> {
     let mut receipts = Vec::with_capacity(items.len());
     for item in items {
-        let fields = parse_key_value_fields(item, "expected child receipt")?;
+        let label = ContextLabel("expected child receipt");
+        let fields = parse_key_value_fields(item, label)?;
         receipts.push(molten::machine::NixosVmExpectedChildReceipt {
-            child_ref: required_key(&fields, "ref", "expected child receipt")?,
-            receipt_class: required_any_key(&fields, &["class", "receipt-class"], "expected child receipt")?,
-            decision: required_key(&fields, "decision", "expected child receipt")?,
+            child_ref: required_key(&fields, "ref", label)?,
+            receipt_class: required_any_key(&fields, &["class", "receipt-class"], label.0)?,
+            decision: required_key(&fields, "decision", label)?,
             node_id: optional_key(&fields, "node"),
             peer_id: optional_key(&fields, "peer"),
             operation_id: required_any_key_optional(&fields, &["operation", "operation-id"]),
@@ -121,7 +122,11 @@ pub(super) fn parse_required_artifacts(
     Ok(artifacts)
 }
 
-fn parse_single_kv_field(pair: &str, label: &str) -> Outcome<(String, String)> {
+#[derive(Clone, Copy)]
+struct ContextLabel<'a>(&'a str);
+
+fn parse_single_kv_field(pair: &str, label: ContextLabel<'_>) -> Outcome<(String, String)> {
+    let label = label.0;
     let Some((key, value)) = pair.split_once('=') else {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "{label} must use comma-separated key=value fields"
@@ -133,25 +138,31 @@ fn parse_single_kv_field(pair: &str, label: &str) -> Outcome<(String, String)> {
     Ok((key.to_string(), value.to_string()))
 }
 
-fn parse_key_value_fields(item: &str, label: &str) -> Outcome<std::collections::BTreeMap<String, String>> {
+fn parse_key_value_fields(item: &str, label: ContextLabel<'_>) -> Outcome<std::collections::BTreeMap<String, String>> {
     const MAX_KV_FIELDS: usize = 64;
+    let label_text = label.0;
     let mut fields = std::collections::BTreeMap::new();
     for pair in item.split(',') {
         if fields.len() >= MAX_KV_FIELDS {
             return Err(molten::failures::Failure::invalid_harness(format!(
-                "{label} exceeds {MAX_KV_FIELDS} fields bound"
+                "{label_text} exceeds {MAX_KV_FIELDS} fields bound"
             )));
         }
         let (key, value) = parse_single_kv_field(pair, label)?;
         if fields.contains_key(&key) {
-            return Err(molten::failures::Failure::invalid_harness(format!("{label} duplicate key {key}")));
+            return Err(molten::failures::Failure::invalid_harness(format!("{label_text} duplicate key {key}")));
         }
         fields.insert(key, value);
     }
     Ok(fields)
 }
 
-fn required_key(fields: &std::collections::BTreeMap<String, String>, key: &str, label: &str) -> Outcome<String> {
+fn required_key(
+    fields: &std::collections::BTreeMap<String, String>,
+    key: &str,
+    label: ContextLabel<'_>,
+) -> Outcome<String> {
+    let label = label.0;
     fields
         .get(key)
         .cloned()

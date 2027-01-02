@@ -28,9 +28,9 @@ fn ledger_catalog_and_mcp_classify_raft_artifacts() {
     assert_eq!(crate::journal::artifact_kind(&io(&runtime.log_entries[0].value)), "raft-log-entry");
     let registry_receipt = io(&runtime.registry_receipts[0].value);
     assert_eq!(crate::journal::artifact_kind(&registry_receipt), "control-registry-receipt");
-    let ledger_root = crate::watchdog_tests::labeled_temp_dir("molten-raft-control", "ledger");
+    let ledger_root = crate::watchdog_tests::labeled_temp_dir("molten-raft-control-ledger");
     crate::journal::import_artifact(&ledger_root, &registry_receipt).expect("import registry receipt");
-    let registry = crate::watchdog_tests::labeled_temp_dir("molten-raft-control", "catalog");
+    let registry = crate::watchdog_tests::labeled_temp_dir("molten-raft-control-catalog");
     let listed = crate::inventory::list(&registry, Some(&ledger_root), &ListInput {
         kind: Some("control-registry-receipt".to_owned()),
         visibility: VisibilityInput::default(),

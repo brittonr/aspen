@@ -37,9 +37,11 @@ fn live_profile_send_case() -> (
 fn live_profiles_preflight_passes_and_receipt_binds_refs() {
     let (root, ticket, material) = live_profile_send_case();
     let topology_ref =
-        super::super::super::store::storage::local_ref("live-topology-profile", "send").expect("topology ref");
+        super::super::super::store::storage::local_ref("live-topology-profile", crate::codec::FieldLabel("send"))
+            .expect("topology ref");
     let transport_ref =
-        super::super::super::store::storage::local_ref("live-transport-profile", "send").expect("transport ref");
+        super::super::super::store::storage::local_ref("live-transport-profile", crate::codec::FieldLabel("send"))
+            .expect("transport ref");
     let admitted_ticket_refs = vec![ticket.ticket_ref.clone()];
     let admitted_peer_refs = vec![material.admission.admission_ref.clone()];
     let allowed_alpns = [super::super::super::vocabulary::settings::LIVE_CONTROL_INGRESS_TRANSPORT];
@@ -100,15 +102,22 @@ fn live_profiles_preflight_passes_and_receipt_binds_refs() {
     assert!(text.contains(&profiled_attempts.to_string()));
     assert!(text.contains(&profiled_timeout_ms.to_string()));
 
-    assert_transport_receipt_binds_profiles(&input, &envelope, &topology_ref, &transport_ref);
+    assert_transport_receipt_binds_profiles(&input, &envelope, ProfileRefs {
+        topology_ref: &topology_ref,
+        transport_ref: &transport_ref,
+    });
+}
+
+struct ProfileRefs<'a> {
+    topology_ref: &'a str,
+    transport_ref: &'a str,
 }
 
 /// The publish transport receipt carries the selected live topology and transport profile refs.
 fn assert_transport_receipt_binds_profiles(
     input: &super::super::super::vocabulary::offers::ControlLiveSendInput<'_>,
     envelope: &super::super::super::vocabulary::transits::ControlIngressEnvelope,
-    topology_ref: &str,
-    transport_ref: &str,
+    refs: ProfileRefs<'_>,
 ) {
     let transport_receipt = super::super::super::encoding::transports::live_transport_receipt_value(
         &super::super::super::encoding::transports::LiveTransportReceiptValueInput {
@@ -130,8 +139,8 @@ fn assert_transport_receipt_binds_profiles(
     .expect("transport receipt");
     let transport_text = crate::codec::to_text(&transport_receipt).expect("transport text");
     assert!(transport_text.contains("live-profiles"));
-    assert!(transport_text.contains(topology_ref));
-    assert!(transport_text.contains(transport_ref));
+    assert!(transport_text.contains(refs.topology_ref));
+    assert!(transport_text.contains(refs.transport_ref));
 }
 
 #[test]
@@ -164,9 +173,11 @@ fn live_profiles_no_profile_receipt_records_explicit_caveat() {
 fn live_profiles_preflight_denies_mismatched_caps_and_non_authority() {
     let (root, ticket, material) = live_profile_send_case();
     let topology_ref =
-        super::super::super::store::storage::local_ref("live-topology-profile", "wrong").expect("topology ref");
+        super::super::super::store::storage::local_ref("live-topology-profile", crate::codec::FieldLabel("wrong"))
+            .expect("topology ref");
     let transport_ref =
-        super::super::super::store::storage::local_ref("live-transport-profile", "over-cap").expect("transport ref");
+        super::super::super::store::storage::local_ref("live-transport-profile", crate::codec::FieldLabel("over-cap"))
+            .expect("transport ref");
     let admitted_ticket_refs = vec![ticket.ticket_ref.clone()];
     let admitted_peer_refs = vec![material.admission.admission_ref.clone()];
     let wrong_alpns = ["not-live-gossip"];

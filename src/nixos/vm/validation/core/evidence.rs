@@ -18,7 +18,7 @@ pub fn validate_nixos_vm_fault_evidence(input: &NixosVmFaultEvidenceInput<'_>) -
         input,
     )?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
-    let value = vm_fault_value(&decision, &topology_ref, &descriptor_refs, &receipt_refs, &diagnostics)?;
+    let value = vm_fault_value(FaultDecision(&decision), &topology_ref, &descriptor_refs, &receipt_refs, &diagnostics)?;
     let validation_ref = crate::codec::canonical_hash(&value)?;
     Ok(NixosVmFaultEvidence {
         decision,
@@ -76,7 +76,7 @@ pub(in super::super) fn vm_evidence_manifest_value_inner(
         record("checks", vec![sequence(vec![
             check_value("canonical-evidence-preserved", status(has_authoritative_entries(entries))),
             check_value("diagnostic-logs-marked", status(has_diagnostic_entries(entries))),
-            check_value("manifest-does-not-grant-authority", "pass"),
+            check_value("manifest-does-not-grant-authority", CheckState("pass")),
             check_value("required-artifact-closure", status(diagnostics.is_empty())),
         ])]),
     ]))
@@ -244,16 +244,16 @@ pub(in super::super) fn validate_child_expectations(
 
 pub(in super::super) fn validate_expected_child_receipt(expectation: &NixosVmExpectedChildReceipt) -> Result<()> {
     crate::codec::validate_content_ref(&expectation.child_ref)?;
-    validate_text("expected child receipt class", &expectation.receipt_class)?;
-    validate_text("expected child decision", &expectation.decision)?;
+    validate_text(FieldCtx("expected child receipt class"), &expectation.receipt_class)?;
+    validate_text(FieldCtx("expected child decision"), &expectation.decision)?;
     if let Some(node_id) = &expectation.node_id {
-        validate_text("expected child node", node_id)?;
+        validate_text(FieldCtx("expected child node"), node_id)?;
     }
     if let Some(peer_id) = &expectation.peer_id {
-        validate_text("expected child peer", peer_id)?;
+        validate_text(FieldCtx("expected child peer"), peer_id)?;
     }
     if let Some(operation_id) = &expectation.operation_id {
-        validate_text("expected child operation", operation_id)?;
+        validate_text(FieldCtx("expected child operation"), operation_id)?;
     }
     Ok(())
 }

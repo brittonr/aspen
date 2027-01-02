@@ -13,38 +13,41 @@ fn vm_shard_run_requires_live_cross_node_transport() {
     let envelope = local_ref("cross-node-envelope");
     let cases = [
         (Vec::new(), "vm-shard-cross-node-transport-unobserved"),
-        (vec![live_receive_receipt(&node_b, &envelope, "pass")], "vm-shard-cross-node-transport-unobserved"),
+        (
+            vec![live_receive_receipt(&node_b, Envelope(&envelope), Verdict("pass"))],
+            "vm-shard-cross-node-transport-unobserved",
+        ),
         (
             vec![
-                live_send_receipt(&node_b, &node_b, &envelope, "pass"),
-                live_receive_receipt(&node_b, &envelope, "pass"),
+                live_send_receipt(&node_b, Peer(&node_b), Envelope(&envelope), Verdict("pass")),
+                live_receive_receipt(&node_b, Envelope(&envelope), Verdict("pass")),
             ],
             "vm-shard-transport-loopback:node:node_b",
         ),
         (
             vec![
-                live_send_receipt(&node_a, &node_b, &envelope, "pass"),
-                live_receive_receipt(&node_b, &local_ref("other-envelope"), "pass"),
+                live_send_receipt(&node_a, Peer(&node_b), Envelope(&envelope), Verdict("pass")),
+                live_receive_receipt(&node_b, Envelope(&local_ref("other-envelope")), Verdict("pass")),
             ],
             "vm-shard-transport-envelope-mismatch",
         ),
         (
             vec![
-                live_send_receipt(&node_a, &node_b, &envelope, "deny"),
-                live_receive_receipt(&node_b, &envelope, "pass"),
+                live_send_receipt(&node_a, Peer(&node_b), Envelope(&envelope), Verdict("deny")),
+                live_receive_receipt(&node_b, Envelope(&envelope), Verdict("pass")),
             ],
             "vm-shard-transport-send-not-pass",
         ),
         (
             vec![
-                live_send_receipt("peer:external", &node_b, &envelope, "pass"),
-                live_receive_receipt(&node_b, &envelope, "pass"),
+                live_send_receipt("peer:external", Peer(&node_b), Envelope(&envelope), Verdict("pass")),
+                live_receive_receipt(&node_b, Envelope(&envelope), Verdict("pass")),
             ],
             "vm-shard-transport-sender-unobserved:peer:external",
         ),
         (
             vec![
-                live_send_receipt(&node_a, &node_b, &envelope, "pass"),
+                live_send_receipt(&node_a, Peer(&node_b), Envelope(&envelope), Verdict("pass")),
                 parse_text("<dry-run \"apply\">").expect("text"),
             ],
             "vm-shard-transport-receipt-not-canonical:",

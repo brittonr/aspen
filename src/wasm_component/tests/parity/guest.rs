@@ -32,7 +32,12 @@ fn values_interoperate_at_integer_and_hash_boundaries() {
             health: crate::system_extension::HealthState::Healthy,
         };
         let guest = codec::outcome(Some(&bytes), Some(&bytes), None);
-        let admitted = crate::system_extension::decode_callback_outcome(&guest, 65_536, 65_536, 2)
+        let admitted =
+            crate::system_extension::decode_callback_outcome(&guest, crate::system_extension::CallbackFrameBounds {
+                maximum_bytes: 65_536,
+                maximum_value_bytes: 65_536,
+                maximum_items: 2,
+            })
             .expect("actual guest output follows native value protocol");
         assert_eq!(admitted, expected);
 
@@ -101,10 +106,23 @@ fn packed_nesting_accepts_the_limit_and_rejects_excess_depth() {
 fn distinct_output_and_state_keep_their_own_identity() {
     // r[verify molten.wasm_component_adoption.consumers]
     let guest = codec::outcome(Some(b"output"), Some(b"state"), None);
-    let admitted = crate::system_extension::decode_callback_outcome(&guest, 65_536, 65_536, 2).expect("native outcome");
+    let admitted =
+        crate::system_extension::decode_callback_outcome(&guest, crate::system_extension::CallbackFrameBounds {
+            maximum_bytes: 65_536,
+            maximum_value_bytes: 65_536,
+            maximum_items: 2,
+        })
+        .expect("native outcome");
     assert_eq!(admitted.outputs[0].bytes, b"output");
     assert_eq!(admitted.state.expect("state").bytes, b"state");
-    assert!(crate::system_extension::decode_callback_outcome(&guest, 65_536, 65_536, 1).is_err());
+    assert!(
+        crate::system_extension::decode_callback_outcome(&guest, crate::system_extension::CallbackFrameBounds {
+            maximum_bytes: 65_536,
+            maximum_value_bytes: 65_536,
+            maximum_items: 1,
+        })
+        .is_err()
+    );
 }
 
 fn callback_envelope(callback: crate::system_extension::CallbackKind) -> Vec<u8> {

@@ -114,9 +114,7 @@ impl SystemExtensionExecutor for ServiceExecutor {
         let effects = transition
             .required_ports
             .iter()
-            .map(|class| {
-                self.effect_for(*class, payload_ref, invocation.generation.get(), invocation.incarnation.get())
-            })
+            .map(|class| self.effect_for(*class, payload_ref, invocation.generation, invocation.incarnation))
             .collect::<std::result::Result<Vec<_>, _>>()?;
         self.state = transition.next.clone();
         let state_ref = reference_state_ref(&transition.next);
@@ -152,16 +150,16 @@ impl ServiceExecutor {
         &self,
         class: crate::fabric::FabricPortClass,
         payload_ref: &str,
-        generation: u64,
-        incarnation: u64,
+        generation: molten_core::system_extension::Generation,
+        incarnation: molten_core::system_extension::Incarnation,
     ) -> std::result::Result<crate::system_extension::TypedEffectRequest, String> {
         let profile = self
             .port_profiles
             .get(&class)
             .ok_or_else(|| format!("reference service has no deterministic {} port profile", class.as_str()))?;
-        let request_material = format!("{payload_ref}:{}:{generation}", class.as_str());
+        let request_material = format!("{payload_ref}:{}:{}", class.as_str(), generation.get());
         Ok(crate::system_extension::TypedEffectRequest {
-            incarnation: molten_core::system_extension::Incarnation::new(incarnation),
+            incarnation,
             target: crate::system_extension::EffectTarget::FabricPort(crate::fabric::FabricPortKey {
                 port_id: profile.port_id.clone(),
                 version: profile.version.clone(),
@@ -170,7 +168,7 @@ impl ServiceExecutor {
             input_schema_ref: profile.command_schema_ref.clone(),
             output_schema_ref: profile.event_schema_ref.clone(),
             request_ref: blake3_ref(request_material.as_bytes()),
-            generation: molten_core::system_extension::Generation::new(generation),
+            generation,
             accounted_bytes: REFERENCE_EFFECT_BYTES,
         })
     }

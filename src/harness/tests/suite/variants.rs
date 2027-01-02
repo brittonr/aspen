@@ -91,8 +91,13 @@ fn golden_trace_update_receipt_binds_report_trace_state_and_reason() {
     let suite = parse_text(TWO_ACTOR_SUITE).expect("parse suite");
     let run = run_suite_value(&suite).expect("run suite");
     let reviewer_ref = canonical_hash(&parse_text("<reviewer \"alice\">").expect("reviewer")).expect("reviewer ref");
-    let receipt = golden_trace_update_receipt_value(None, &run.report_value, "bug-fix", &reviewer_ref)
-        .expect("golden update receipt");
+    let receipt = golden_trace_update_receipt_value(GoldenTraceUpdateInput {
+        previous_report_ref: None,
+        updated_report_value: &run.report_value,
+        reason: "bug-fix",
+        reviewer_ref: &reviewer_ref,
+    })
+    .expect("golden update receipt");
     let receipt_text = to_text(&receipt).expect("render golden receipt");
 
     assert!(receipt_text.contains("golden-trace-update-receipt-v1"));
@@ -206,8 +211,13 @@ fn golden_trace_update_receipt_rejects_unclassified_reason() {
     let suite = parse_text(TWO_ACTOR_SUITE).expect("parse suite");
     let run = run_suite_value(&suite).expect("run suite");
     let reviewer_ref = canonical_hash(&parse_text("<reviewer \"alice\">").expect("reviewer")).expect("reviewer ref");
-    let error = golden_trace_update_receipt_value(None, &run.report_value, "because", &reviewer_ref)
-        .expect_err("unclassified golden reason fails");
+    let error = golden_trace_update_receipt_value(GoldenTraceUpdateInput {
+        previous_report_ref: None,
+        updated_report_value: &run.report_value,
+        reason: "because",
+        reviewer_ref: &reviewer_ref,
+    })
+    .expect_err("unclassified golden reason fails");
     assert!(error.to_string().contains("unsupported golden trace update reason"), "{error}");
 }
 

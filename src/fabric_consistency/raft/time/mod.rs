@@ -100,7 +100,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
         abort(&mut self.heartbeat_handle);
     }
 
-    fn timer_evidence(&mut self, wait_ticks: u64, ordering_key: u64) -> crate::failures::Result<String> {
+    fn timer_evidence(&mut self, input: ScheduleSpec) -> crate::failures::Result<String> {
         let timer = crate::fabric_time::schedule_timer(
             &self.profile,
             molten_core::fabric_time::TimerScheduleContext {
@@ -115,9 +115,9 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
                     sequence: self.next_timer_sequence,
                 },
                 domain: crate::fabric_time::TimeDomain::Monotonic,
-                deadline_ticks: wait_ticks,
+                deadline_ticks: input.wait_ticks,
                 kind: crate::fabric_time::TimerKind::OneShot,
-                ordering_key,
+                ordering_key: input.ordering_key,
                 coalescing: crate::fabric_time::TimerCoalescingPolicy::CoalesceLatest,
                 lateness: crate::fabric_time::TimerLatenessPolicy::DeliverRegardless,
                 overload: crate::fabric_time::TimerOverloadPolicy::RejectAndRetain,
@@ -166,7 +166,10 @@ impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
     fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::failures::Result<String> {
         crate::codec::validate_content_ref(timer_ref)?;
         let (delay_ticks, entropy_evidence_ref) = self.election_delay_for(arm)?;
-        let timer_evidence_ref = self.timer_evidence(delay_ticks, self.next_timer_sequence)?;
+        let timer_evidence_ref = self.timer_evidence(ScheduleSpec {
+            wait_ticks: delay_ticks,
+            ordering_key: self.next_timer_sequence,
+        })?;
         let duration = self.duration(delay_ticks)?;
         abort(&mut self.heartbeat_handle);
         abort(&mut self.election_handle);
@@ -181,17 +184,20 @@ impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
                 .await
                 .err();
         }));
-        combined_timer_ref(
-            "election",
-            &timer_evidence_ref,
-            Some(timer_ref),
-            &self.entropy_binding_ref,
-            Some(&entropy_evidence_ref),
-        )
+        combined_timer_ref(ArmEvidence {
+            kind: "election",
+            plan_ref: &timer_evidence_ref,
+            protocol_ref: Some(timer_ref),
+            entropy_binding_ref: &self.entropy_binding_ref,
+            entropy_evidence_ref: Some(&entropy_evidence_ref),
+        })
     }
 
     fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
-        let timer_evidence_ref = self.timer_evidence(self.heartbeat_ticks, self.next_timer_sequence)?;
+        let timer_evidence_ref = self.timer_evidence(ScheduleSpec {
+            wait_ticks: self.heartbeat_ticks,
+            ordering_key: self.next_timer_sequence,
+        })?;
         let duration = self.duration(self.heartbeat_ticks)?;
         abort(&mut self.election_handle);
         abort(&mut self.heartbeat_handle);
@@ -200,7 +206,13 @@ impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
             tokio::time::sleep(duration).await;
             let _closed_event = sender.send(ReplicaEvent::HeartbeatTimeout).await.err();
         }));
-        combined_timer_ref("heartbeat", &timer_evidence_ref, None, &self.entropy_binding_ref, None)
+        combined_timer_ref(ArmEvidence {
+            kind: "heartbeat",
+            plan_ref: &timer_evidence_ref,
+            protocol_ref: None,
+            entropy_binding_ref: &self.entropy_binding_ref,
+            entropy_evidence_ref: None,
+        })
     }
 }
 
@@ -242,20 +254,27 @@ fn abort(handle: &mut Option<tokio::task::JoinHandle<()>>) {
     }
 }
 
-fn combined_timer_ref(
-    kind: &str,
-    time_plan_ref: &str,
-    protocol_timer_ref: Option<&str>,
-    entropy_binding_ref: &str,
-    entropy_evidence_ref: Option<&str>,
-) -> crate::failures::Result<String> {
-    let protocol_timer = optional_ref(protocol_timer_ref);
-    let entropy_evidence = optional_ref(entropy_evidence_ref);
+struct ScheduleSpec {
+    wait_ticks: u64,
+    ordering_key: u64,
+}
+
+struct ArmEvidence<'a> {
+    kind: &'a str,
+    plan_ref: &'a str,
+    protocol_ref: Option<&'a str>,
+    entropy_binding_ref: &'a str,
+    entropy_evidence_ref: Option<&'a str>,
+}
+
+fn combined_timer_ref(evidence: ArmEvidence<'_>) -> crate::failures::Result<String> {
+    let protocol_timer = optional_ref(evidence.protocol_ref);
+    let entropy_evidence = optional_ref(evidence.entropy_evidence_ref);
     crate::codec::canonical_hash(&crate::codec::record("raft-timer-arm-v1", vec![
-        crate::codec::string(kind),
-        crate::codec::string(time_plan_ref),
+        crate::codec::string(evidence.kind),
+        crate::codec::string(evidence.plan_ref),
         protocol_timer,
-        crate::codec::string(entropy_binding_ref),
+        crate::codec::string(evidence.entropy_binding_ref),
         entropy_evidence,
     ]))
 }

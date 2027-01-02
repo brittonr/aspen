@@ -101,8 +101,14 @@ fn spawn_all(
     mode: ChildMode,
 ) -> [process::ChildGuard; FIVE_STATIC_VOTERS] {
     VOTERS.map(|node_id| {
-        process::ChildGuard::spawn_entry(executable, run_directory, node_id, mode, FIVE_CHILD_TEST_FILTER)
-            .expect("five-voter child")
+        process::ChildGuard::spawn_entry(process::SpawnSpec {
+            executable,
+            run_directory,
+            node_id,
+            mode,
+            filter: FIVE_CHILD_TEST_FILTER,
+        })
+        .expect("five-voter child")
     })
 }
 

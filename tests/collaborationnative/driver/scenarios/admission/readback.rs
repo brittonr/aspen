@@ -1,7 +1,10 @@
 //! Fault-specific readback through actual public status and released durable journals.
 
 pub fn receipt(output: &str) -> crate::producer::Result<preserves::IOValue> {
-    Ok(molten::codec::parse_text(crate::driver::flow::value(output, "node-service-host-receipt-v1")?)?)
+    Ok(molten::codec::parse_text(crate::driver::flow::value(
+        output,
+        crate::driver::flow::RecordTag("node-service-host-receipt-v1"),
+    )?)?)
 }
 
 pub fn live_status(
@@ -17,7 +20,12 @@ pub fn live_status(
     )?;
     // Retained diagnostic status uses the otherwise unused load nonce role. The final delivery
     // keeps its own exact operation nonce, even when observed at the same logical tick.
-    crate::driver::process::sign(&crate::driver::process::host_of(node), fixture, &request, tick, 0)?;
+    crate::driver::process::sign(
+        &crate::driver::process::host_of(node),
+        fixture,
+        &request,
+        crate::driver::process::SignAt { tick, role: 0 },
+    )?;
     let (success, output) =
         crate::driver::process::invoke(&crate::driver::process::host_of(node), "status", tick, None)?;
     if !success {

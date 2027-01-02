@@ -82,7 +82,7 @@ pub(in super::super) fn run_state_summary(value: &preserves::IOValue) -> crate::
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2,
-            "node control lock",
+            crate::codec::FieldLabel("node control lock"),
         )?;
         return Ok(Some(format!(
             "node control lock startup={} owner={} run={}",

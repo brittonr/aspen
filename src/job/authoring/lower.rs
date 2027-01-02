@@ -1,13 +1,10 @@
 use super::*;
 
 pub(super) fn lower_job_graph_export(
-    export: &str,
-    source: &str,
-    evaluator_ref: &str,
-    limiter_ref: &str,
+    sources: LoweringSources<'_>,
     modules: &OrderedMap<String, String>,
 ) -> Result<LoweredNickelJob> {
-    let dto = super::authoring_model::parse_graph_export(export)?;
+    let dto = super::authoring_model::parse_graph_export(sources.export)?;
     let nodes = lower_graph_instances(&dto)?;
     let edges = lower_graph_connections(&dto)?;
     validate_graph_origins(&dto, modules)?;
@@ -21,16 +18,7 @@ pub(super) fn lower_job_graph_export(
         evidence_refs: &[],
     })?;
     let dag = parse_job_dag_value(&value)?;
-    let provenance = graph_lowering_provenance(
-        LoweringSources {
-            export,
-            source,
-            evaluator_ref,
-            limiter_ref,
-        },
-        &dag,
-        &dto.origins,
-    )?;
+    let provenance = graph_lowering_provenance(sources, &dag, &dto.origins)?;
     Ok(LoweredNickelJob {
         dag,
         provenance,
@@ -42,17 +30,19 @@ fn lower_graph_instances(dto: &super::authoring_model::JobGraphExport) -> Result
     let mut nodes = Vec::with_capacity(dto.instances.len());
     let mut instance_ids = OrderedSet::new();
     for instance in &dto.instances {
-        ensure_count_at_most(instance.id.len(), 128, "captured instance identifier")?;
+        ensure_count_at_most(instance.id.len(), CountLimit(128), "captured instance identifier")?;
         if !instance_ids.insert(instance.id.as_str()) {
             return Err(Failure::invalid_harness(format!("captured instance collision: {}", instance.id)));
         }
-        ensure_count_at_most(instance.values.len(), MAX_JOB_STAGE_VALUES, "expanded instance values")?;
+        ensure_count_at_most(instance.values.len(), CountLimit(MAX_JOB_STAGE_VALUES), "expanded instance values")?;
         if instance.operation != "source-u64" && !instance.values.is_empty() {
             return Err(Failure::invalid_harness("non-source captured instance has source values"));
         }
         nodes.push(stage_node_value(
-            &instance.id,
-            &instance.operation,
+            StageNodeIdentity {
+                id: &instance.id,
+                operation: &instance.operation,
+            },
             crate::codec::sequence(instance.values.iter().copied().map(crate::codec::u64_value).collect()),
         )?);
     }
@@ -68,7 +58,7 @@ fn lower_graph_connections(dto: &super::authoring_model::JobGraphExport) -> Resu
             &connection.to.instance,
             &connection.to.port,
         ] {
-            ensure_count_at_most(item.len(), 128, "captured handle identifier")?;
+            ensure_count_at_most(item.len(), CountLimit(128), "captured handle identifier")?;
         }
         let schema = if connection.from.port == "done" {
             control_schema()?
@@ -102,7 +92,7 @@ fn validate_graph_origins(
             return Err(Failure::invalid_harness("captured origin has repeated instance/port"));
         }
         for item in [&origin.instance, &origin.template, &origin.module] {
-            ensure_count_at_most(item.len(), 128, "captured origin identifier")?;
+            ensure_count_at_most(item.len(), CountLimit(128), "captured origin identifier")?;
             validate_node_id(item)?;
         }
         if origin.module != "main" && !modules.contains_key(&origin.module) {
@@ -118,11 +108,11 @@ fn validate_graph_origins(
     Ok(())
 }
 
-struct LoweringSources<'a> {
-    export: &'a str,
-    source: &'a str,
-    evaluator_ref: &'a str,
-    limiter_ref: &'a str,
+pub(super) struct LoweringSources<'a> {
+    pub(super) export: &'a str,
+    pub(super) source: &'a str,
+    pub(super) evaluator_ref: &'a str,
+    pub(super) limiter_ref: &'a str,
 }
 
 fn graph_lowering_provenance(

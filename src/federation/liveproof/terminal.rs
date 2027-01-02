@@ -23,7 +23,11 @@ pub fn compare(
     {
         return Err(invalid("actual import receipt does not correlate to independently verified DAG output"));
     }
-    let (prerequisites, now) = admission(gates, &session, generation, &head)?;
+    let (prerequisites, now) = admission(gates, SessionHead {
+        session: &session,
+        generation,
+        head: &head,
+    })?;
     let events = vec![
         molten_core::federation::SessionEvent::BeginFetch,
         molten_core::federation::SessionEvent::Verified {
@@ -57,12 +61,20 @@ pub fn compare(
     })?;
     super::setup::dagports::persist(durable, "terminal-parity.preserves", &proof).map(|_| ())
 }
+struct SessionHead<'a> {
+    session: &'a str,
+    generation: u64,
+    head: &'a str,
+}
 fn admission(
     gates: &[preserves::IOValue],
-    session: &str,
-    generation: u64,
-    head: &str,
+    target: SessionHead<'_>,
 ) -> crate::failures::Result<(molten_core::federation::ImportPrerequisites, u64)> {
+    let SessionHead {
+        session,
+        generation,
+        head,
+    } = target;
     if gates.len() != 7 {
         return Err(invalid("terminal parity requires seven actual local admission gates"));
     }

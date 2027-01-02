@@ -162,7 +162,7 @@ impl DiagnosticSink for Vec<String> {
             .len()
             .checked_add(1)
             .ok_or_else(|| Failure::invalid_harness("gateway diagnostic count overflow"))?;
-        validate_count(next, MAX_DIAGNOSTICS, "gateway diagnostic")?;
+        validate_count(next, CountBound(MAX_DIAGNOSTICS), "gateway diagnostic")?;
         self.push(diagnostic);
         Ok(())
     }

@@ -109,13 +109,28 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             let sender_id = identity(&sender)?;
             let payload = crate::app::shared::io::read_preserves_file(&payload)?;
             let operation = super::ops::parse_remote_operation(&operation)?;
-            let outcome = store.commit_with_evidence(&sender_id, &roots.topic, generation, operation, &payload)?;
+            let outcome = store.commit_with_evidence(
+                molten::meshspace::SessionKey {
+                    sender: &sender_id,
+                    topic: &roots.topic,
+                    generation,
+                },
+                operation,
+                &payload,
+            )?;
             emit_outcome(outcome, roots.receipt_out.as_ref())
         }
         Command::Close { roots, generation } => {
             let (sender, store) = open(&roots)?;
             let sender_id = identity(&sender)?;
-            emit_commit(store.close(&sender_id, &roots.topic, generation)?, roots.receipt_out.as_ref())
+            emit_commit(
+                store.close(molten::meshspace::SessionKey {
+                    sender: &sender_id,
+                    topic: &roots.topic,
+                    generation,
+                })?,
+                roots.receipt_out.as_ref(),
+            )
         }
         Command::Receive {
             receiver_state_root,

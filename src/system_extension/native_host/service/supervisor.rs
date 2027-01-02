@@ -120,11 +120,11 @@ where
         let with_intent =
             commit_guest_operation_intent(&self.profile, &current, operation).map_err(Failure::Admission)?;
         self.replace_instance(with_intent)?;
-        if let Err(error) =
-            self.host
-                .executor_mut()
-                .publish_external_value(&ingress.request_ref, "ingress-payload", &ingress.payload)
-        {
+        if let Err(error) = self.host.executor_mut().publish_external_value(ExternalValuePublication {
+            parent_ref: &ingress.request_ref,
+            role: "ingress-payload",
+            value: &ingress.payload,
+        }) {
             let state = match &error {
                 CallbackFailure::Value(failure) if failure.may_have_published() => GuestOperationState::Unknown,
                 _ => GuestOperationState::Terminal,
@@ -136,7 +136,10 @@ where
             self.replace_instance(next)?;
             return Err(Failure::Executor(error));
         }
-        let dispatch = self.host.dispatch_request(&ingress.payload.value_ref, ingress.accounted_bytes, logical_tick)?;
+        let dispatch = self.host.dispatch_request(&ingress.payload.value_ref, DispatchBudget {
+            accounted_bytes: ingress.accounted_bytes,
+            logical_tick,
+        })?;
         if let DispatchResult::Executed { receipt, .. } = &dispatch {
             let value = GuestCallbackValue {
                 value_ref: receipt.receipt_ref.clone(),
@@ -144,7 +147,11 @@ where
             };
             self.host
                 .executor_mut()
-                .publish_external_value(&ingress.request_ref, "ingress-callback-receipt", &value)
+                .publish_external_value(ExternalValuePublication {
+                    parent_ref: &ingress.request_ref,
+                    role: "ingress-callback-receipt",
+                    value: &value,
+                })
                 .map_err(Failure::Executor)?;
         }
         let terminal_ref = match &dispatch {
@@ -210,11 +217,18 @@ where
         };
         self.host
             .executor_mut()
-            .publish_external_value(&input.operation_ref, "effect-completion", &completion_value)
+            .publish_external_value(ExternalValuePublication {
+                parent_ref: &input.operation_ref,
+                role: "effect-completion",
+                value: &completion_value,
+            })
             .map_err(Failure::Executor)?;
         let completion_bytes = u64::try_from(completion_value.bytes.len())
             .map_err(|_| Failure::Host("effect completion byte count does not fit u64".to_string()))?;
-        let dispatch = self.host.dispatch_message(&plan.payload_ref, completion_bytes, logical_tick)?;
+        let dispatch = self.host.dispatch_message(&plan.payload_ref, DispatchBudget {
+            accounted_bytes: completion_bytes,
+            logical_tick,
+        })?;
         if matches!(dispatch, DispatchResult::Executed { .. }) {
             let consumed = consume_guest_effect_completion(&self.instance()?, &input).map_err(Failure::Admission)?;
             self.replace_instance(consumed)?;
@@ -263,27 +277,5 @@ where
         let result = self.host.restart(logical_tick);
         self.sync_instance(result.is_ok())?;
         result.map_err(Failure::from)
-    }
-
-    // r[impl molten.system_extension.native_host.operator]
-    pub fn drain(&mut self, logical_tick: u64) -> std::result::Result<LifecycleReceipt, Failure> {
-        self.set_ingress(false)?;
-        let receipt = self.host.drain(logical_tick)?;
-        self.sync_instance(false)?;
-        Ok(receipt)
-    }
-
-    pub fn stop(&mut self, logical_tick: u64) -> std::result::Result<LifecycleReceipt, Failure> {
-        self.set_ingress(false)?;
-        let receipt = self.host.shutdown(logical_tick)?;
-        self.sync_instance(false)?;
-        Ok(receipt)
-    }
-
-    pub fn remove(&mut self) -> std::result::Result<LifecycleReceipt, Failure> {
-        admit_guest_removal(&self.instance()?).map_err(Failure::Admission)?;
-        let receipt = self.host.remove()?;
-        self.sync_instance(false)?;
-        Ok(receipt)
     }
 }

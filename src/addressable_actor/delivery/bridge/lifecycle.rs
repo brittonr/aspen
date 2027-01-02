@@ -76,12 +76,12 @@ impl<C: TimerClockAdapter> Bridge<C> {
         &self.time_profile.profile_ref
     }
 
-    pub fn active_token(&self, queue_id: &str, item_ref: &str) -> crate::failures::Result<Option<DispatchToken>> {
+    pub fn active_token(&self, target: QueueItemRef<'_>) -> crate::failures::Result<Option<DispatchToken>> {
         Ok(self
             .local
-            .load(queue_id)
+            .load(target.queue_id)
             .map_err(problem)?
-            .and_then(|published| published.state.in_flight.get(item_ref).map(|active| active.token.clone())))
+            .and_then(|published| published.state.in_flight.get(target.item_ref).map(|active| active.token.clone())))
     }
 
     /// Observe exact ready work, not admission or permission to claim it. The current
@@ -163,16 +163,12 @@ impl<C: TimerClockAdapter> Bridge<C> {
     }
 
     /// Read the existing durable terminal row; this observation grants no authority.
-    pub fn completed_delivery(
-        &self,
-        queue_id: &str,
-        item_ref: &str,
-    ) -> crate::failures::Result<Option<CompletedDispatch>> {
+    pub fn completed_delivery(&self, target: QueueItemRef<'_>) -> crate::failures::Result<Option<CompletedDispatch>> {
         Ok(self
             .local
-            .load(queue_id)
+            .load(target.queue_id)
             .map_err(problem)?
-            .and_then(|published| published.state.completed.get(item_ref).cloned()))
+            .and_then(|published| published.state.completed.get(target.item_ref).cloned()))
     }
 
     /// Observe the exact original acknowledgement without applying it again.

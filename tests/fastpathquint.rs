@@ -85,24 +85,18 @@ impl FastPathDriver {
         }
     }
 
-    fn fast_commit(
-        &mut self,
-        command: String,
-        ack_mode: String,
-        promise_mode: String,
-        conflict_free: bool,
-    ) -> quint_connect::Result {
-        let attempt = fixtures::attempt(&command, &ack_mode, &promise_mode, conflict_free, &self.recovery);
+    fn fast_commit(&mut self, spec: fixtures::AttemptSpec) -> quint_connect::Result {
+        let attempt = fixtures::attempt(&spec, &self.recovery);
         // The derived five-replica quorums: superquorum 4, so a superquorum can omit the proposer.
         let quorums = molten::fabric_consistency::fastpath::derive_quorums(5)
             .ok_or_else(|| std::io::Error::other("five replicas must derive fast-path quorums"))?;
         let decision = molten::fabric_consistency::fastpath::evaluate_stable_view(&attempt, quorums);
-        self.conflict_free = conflict_free;
+        self.conflict_free = spec.is_conflict_free;
         self.decision = match decision {
             molten::fabric_consistency::fastpath::StableViewDecision::FastCommitted => {
-                self.recovery.accepted_commands.insert(command.clone());
-                if !self.committed.contains(&command) {
-                    self.committed.push(command);
+                self.recovery.accepted_commands.insert(spec.command.clone());
+                if !self.committed.contains(&spec.command) {
+                    self.committed.push(spec.command);
                 }
                 "FastCommitted".to_owned()
             }
@@ -181,12 +175,12 @@ impl Driver for FastPathDriver {
                     new_acceleration_view: pick(step, "new_view")?,
                 })
             }
-            "FastCommit" => self.fast_commit(
-                pick(step, "command")?,
-                pick(step, "ack_mode")?,
-                pick(step, "promise_mode")?,
-                pick(step, "conflict_free")?,
-            )?,
+            "FastCommit" => self.fast_commit(fixtures::AttemptSpec {
+                command: pick(step, "command")?,
+                ack_mode: pick(step, "ack_mode")?,
+                promise_mode: pick(step, "promise_mode")?,
+                is_conflict_free: pick(step, "conflict_free")?,
+            })?,
             "Converge" => self.converge(pick(step, "command")?)?,
             other => return Err(std::io::Error::other(format!("unknown Quint action {other}")).into()),
         }

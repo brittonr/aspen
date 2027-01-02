@@ -94,7 +94,15 @@ pub(in super::super) fn serve_control_with_root(
         supervisor_policy.as_ref(),
         existing_lock.supervisor_receipt_refs,
     )?;
-    let run = tick_service_run(state_root, input, &startup.receipt_ref, &start.service_lock_ref, wait)?;
+    let run = tick_service_run(
+        state_root,
+        input,
+        ServiceRunRefs {
+            startup_receipt_ref: &startup.receipt_ref,
+            service_lock_ref: &start.service_lock_ref,
+        },
+        wait,
+    )?;
     let shutdown = super::super::ops::draining::note_shutdown_drain(ShutdownDrainInput {
         state_root,
         topic: input.topic,
@@ -119,11 +127,15 @@ pub(in super::super) fn serve_control_with_root(
     })
 }
 
+struct ServiceRunRefs<'a> {
+    startup_receipt_ref: &'a str,
+    service_lock_ref: &'a str,
+}
+
 fn tick_service_run(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::super::vocabulary::requests::ControlServeInput<'_>,
-    startup_receipt_ref: &str,
-    service_lock_ref: &str,
+    refs: ServiceRunRefs<'_>,
     wait: &dyn super::super::ops::pacing::ServiceWaitPort,
 ) -> crate::failures::Result<ServiceRunParts> {
     let stop_marker = admit_pacing(input)?;
@@ -138,8 +150,8 @@ fn tick_service_run(
         max_requests_per_tick: input.max_requests_per_tick,
         tick_cap: max_ticks,
         event_cap: max_ticks.saturating_mul(max_requests_per_tick),
-        startup_receipt_ref,
-        service_lock_ref,
+        startup_receipt_ref: refs.startup_receipt_ref,
+        service_lock_ref: refs.service_lock_ref,
         stop_marker: stop_marker.as_ref(),
         wait,
     })

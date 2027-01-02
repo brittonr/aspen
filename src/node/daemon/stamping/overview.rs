@@ -78,7 +78,7 @@ fn runtime_summary(value: &preserves::IOValue) -> crate::failures::Result<Option
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
-            "node control ingress receipt",
+            crate::codec::FieldLabel("node control ingress receipt"),
         )?;
         return Ok(Some(format!(
             "node control ingress decision={} phase={} envelope={} request={}",
@@ -99,7 +99,7 @@ fn import_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LIVE_TICKET_IMPORT_RECEIPT_SCHEMA,
-            "node control live ticket import receipt",
+            crate::codec::FieldLabel("node control live ticket import receipt"),
         )?;
         return Ok(Some(format!(
             "node control live ticket import decision={} ticket={} imported={}",
@@ -112,7 +112,7 @@ fn import_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_AUTHORITY_GRANT_IMPORT_RECEIPT_SCHEMA,
-            "node control authority grant import receipt",
+            crate::codec::FieldLabel("node control authority grant import receipt"),
         )?;
         return Ok(Some(format!(
             "node control authority grant import decision={} grant={} imported={}",
@@ -150,7 +150,7 @@ fn access_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_AUTHORITY_RECEIPT_SCHEMA,
-            "node control authority receipt",
+            crate::codec::FieldLabel("node control authority receipt"),
         )?;
         return Ok(Some(format!(
             "node control authority decision={} envelope={} operation={} grant={}",
@@ -172,7 +172,7 @@ fn flow_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<St
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
-            "node control live listener receipt",
+            crate::codec::FieldLabel("node control live listener receipt"),
         )?;
         return Ok(Some(format!(
             "node control live listener decision={} topic={} events={} service={}",
@@ -186,7 +186,7 @@ fn flow_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<St
         super::super::records::guards::require_schema(
             &fields[0],
             crate::codec::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA,
-            "node control live workflow receipt",
+            crate::codec::FieldLabel("node control live workflow receipt"),
         )?;
         return Ok(Some(format!(
             "node control live workflow decision={} peer={} node={} send={} service={}",

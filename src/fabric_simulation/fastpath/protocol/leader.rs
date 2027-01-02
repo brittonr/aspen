@@ -141,7 +141,11 @@ impl super::super::model::cluster::FastPathWorld {
     }
 
     /// Propose `operation` when `node` is the proposer of its normal view.
-    pub(in super::super) fn propose_if_proposer(&mut self, node: usize, operation: usize) {
+    pub(in super::super) fn propose_if_proposer(
+        &mut self,
+        node: usize,
+        operation: super::super::model::cluster::OperationIndex,
+    ) {
         let replica = &self.nodes[node];
         let is_proposer = replica.raft.role == molten_raft_core::model::ReplicaRole::Leader
             && replica.raft.current_term == replica.log.scope().acceleration_view
@@ -160,8 +164,8 @@ impl super::super::model::cluster::FastPathWorld {
     }
 
     /// Hand `operation` to Raft; the leader must append it at the next log index.
-    pub(in super::super) fn propose(&mut self, node: usize, operation: usize) {
-        let workload = &self.workload[operation];
+    pub(in super::super) fn propose(&mut self, node: usize, operation: super::super::model::cluster::OperationIndex) {
+        let workload = &self.workload[operation.0];
         let event = molten_raft_core::model::ReplicaEvent::Propose {
             request_ref: workload.request_ref.clone(),
             command_ref: workload.command_content_ref.clone(),
@@ -210,7 +214,12 @@ impl super::super::model::cluster::FastPathWorld {
             self.count("acknowledgement-without-coordinator");
             return;
         };
-        let scope = super::convergence::attempt_scope(self, node, operation, view);
+        let scope = super::convergence::attempt_scope(
+            self,
+            node,
+            super::super::model::cluster::OperationIndex(operation),
+            view,
+        );
         let quorums = self.quorums;
         let Some(coordinator) = self.nodes[node].coordinator.as_mut() else {
             return;

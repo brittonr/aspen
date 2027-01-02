@@ -182,7 +182,11 @@ impl Fixture {
     }
 
     pub fn session(&self) -> super::super::Session {
-        super::super::Session::new(self.scope.clone(), 3, 5).expect("session")
+        super::super::Session::new(self.scope.clone(), super::super::LifecycleFence {
+            generation: 3,
+            incarnation: 5,
+        })
+        .expect("session")
     }
 }
 
@@ -226,8 +230,12 @@ fn contract(keys: &Keys, token: &basalt::ucan::CompactToken, policy_json: &str) 
         max_output_bytes: 4_096,
     };
     let policy = super::super::authority::policy_ref(policy_json).expect("policy ref");
-    let authority = super::super::authority::credential_ref(token.as_str(), &keys.issuer, keys.audience.as_str())
-        .expect("authority ref");
+    let authority = super::super::authority::credential_ref(super::super::authority::CredentialIdentity {
+        compact_token: token.as_str(),
+        trusted_issuer: &keys.issuer,
+        expected_holder: keys.audience.as_str(),
+    })
+    .expect("authority ref");
     let resources = super::super::limits_ref(limits).expect("limits ref");
     let profile = crate::actions::handler_profile_value(&crate::actions::HandlerProfileInput {
         profile: "production".to_string(),
@@ -268,7 +276,11 @@ fn contract(keys: &Keys, token: &basalt::ucan::CompactToken, policy_json: &str) 
         policy_ref: policy,
         authority_ref: authority,
         resource_ref: resources,
-        recorded_effect_ref: super::super::recording_ref(&scope, 3, 5).expect("recording ref"),
+        recorded_effect_ref: super::super::recording_ref(&scope, super::super::LifecycleFence {
+            generation: 3,
+            incarnation: 5,
+        })
+        .expect("recording ref"),
     };
     (
         Contract {

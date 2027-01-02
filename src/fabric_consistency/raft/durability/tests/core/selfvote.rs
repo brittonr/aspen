@@ -1,14 +1,22 @@
 use super::super::*;
 
-fn open_admission_port(root: &std::path::Path, log_label: &str, snap_label: &str) -> RedbReplicaPort {
+struct PortLabels<'a> {
+    log: &'a str,
+    snap: &'a str,
+}
+
+fn open_admission_port(root: &std::path::Path, labels: PortLabels<'_>) -> RedbReplicaPort {
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(
         root,
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb),
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    RedbReplicaPort::new(adapter, super::super::tests::test_ref(log_label), super::super::tests::test_ref(snap_label))
-        .expect("durability port")
+    RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref(labels.log),
+        snapshot_store_ref: super::super::tests::test_ref(labels.snap),
+    })
+    .expect("durability port")
 }
 
 fn run_recovery_peer_exchange(
@@ -74,7 +82,14 @@ pub(in super::super) fn peer_admission_durably_clears_the_recovery_marker_and_re
     let group = super::super::tests::active_group();
     let startup =
         || recovery_start_plan(&group, super::super::tests::started_state(&group, super::super::tests::NODE_A));
-    let mut port = open_admission_port(&root, "admission-restart-log", "admission-restart-snapshots");
+    let labels = PortLabels {
+        log: "admission-restart-log",
+        snap: "admission-restart-snapshots",
+    };
+    let mut port = open_admission_port(&root, PortLabels {
+        log: labels.log,
+        snap: labels.snap,
+    });
     port.persist_hard_state(TERM, None, HardStateRecovery::Required).expect("durable recovery marker");
     let recovery = port.plan_recovery(startup()).expect("recover marked empty log");
     persist_recovery_effects(&mut port, &recovery.start_plan.initial_effects);
@@ -83,7 +98,7 @@ pub(in super::super) fn peer_admission_durably_clears_the_recovery_marker_and_re
     assert!(state.current_term > TERM, "admission must cross the durable higher-term barrier");
     assert_eq!(state.voted_for.as_deref(), Some(super::super::tests::NODE_A));
     drop(port);
-    let port = open_admission_port(&root, "admission-restart-log", "admission-restart-snapshots");
+    let port = open_admission_port(&root, labels);
     let reopened = port.plan_recovery(startup()).expect("admitted restart").start_plan.state;
     assert_eq!(reopened.rejoin, ReplicaRejoin::Voter);
     assert_eq!(reopened.current_term, state.current_term);
@@ -116,11 +131,10 @@ pub(in super::super) fn legacy_hard_state_history_remains_readable_before_v2_rec
         durability: crate::fabric_durability::DurabilityLevel::MachineLoss,
     };
     adapter.append(&request).expect("legacy durable history");
-    let mut port = RedbReplicaPort::new(
-        adapter,
-        super::super::tests::test_ref("legacy-hard-state-log"),
-        super::super::tests::test_ref("legacy-hard-state-snapshots"),
-    )
+    let mut port = RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref("legacy-hard-state-log"),
+        snapshot_store_ref: super::super::tests::test_ref("legacy-hard-state-snapshots"),
+    })
     .expect("durability port");
     let group = super::super::tests::active_group();
     let startup =

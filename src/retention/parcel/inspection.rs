@@ -152,7 +152,7 @@ fn verify_artifact_groups(
     ];
     for (directory, refs) in groups {
         for reference in refs {
-            verify_listed_file(root, directory, reference, diagnostics)?;
+            verify_listed_file(root, super::layout::ArtifactDir(directory), reference, diagnostics)?;
         }
     }
     Ok(())
@@ -160,11 +160,12 @@ fn verify_artifact_groups(
 
 fn verify_listed_file(
     root: &crate::local_store::ArtifactStoreRoot,
-    directory: &str,
+    directory: super::layout::ArtifactDir<'_>,
     reference: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> crate::failures::Result<()> {
     let path = super::layout::artifact_path(directory, reference)?;
+    let directory = directory.0;
     if !root.root().try_exists(&path)? {
         return note(diagnostics, format!("retention-bundle-missing-file:{directory}:{reference}"));
     }

@@ -41,6 +41,13 @@ impl From<bool> for SampleHealth {
     }
 }
 
+/// In-flight fast-attempt count paired with its configured bound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InflightLoad {
+    pub inflight: u32,
+    pub bound: u32,
+}
+
 /// Outcome counts of one telemetry window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WindowCounts {
@@ -185,7 +192,7 @@ impl FastPathMeter {
 
     /// The health and resource samples due now: none until a sample interval has passed.
     // r[impl molten.consensus.fast_path_acceleration.adaptive_policy]
-    pub fn sample(&mut self, health: SampleHealth, inflight: u32, inflight_bound: u32) -> Vec<Observation> {
+    pub fn sample(&mut self, health: SampleHealth, load: InflightLoad) -> Vec<Observation> {
         let now = self.tick();
         if self.last_sample.is_some_and(|last| now.saturating_sub(last) < self.sample_cadence_ticks) {
             return Vec::new();
@@ -196,8 +203,8 @@ impl FastPathMeter {
                 healthy: health.is_healthy(),
             },
             Observation::Resource {
-                inflight_fast_attempts: inflight,
-                fast_resource_permille: resource_permille(inflight, inflight_bound),
+                inflight_fast_attempts: load.inflight,
+                fast_resource_permille: resource_permille(load),
             },
         ]
     }
@@ -247,17 +254,17 @@ pub(crate) fn capped_inflight(inflight: usize, bound: u32) -> u32 {
     u32::try_from(inflight).map_or(bound, |inflight| inflight.min(bound))
 }
 
-/// Fast-path resource use of `inflight` attempts in permille of `bound`, capped at
+/// Fast-path resource use of `load.inflight` attempts in permille of `load.bound`, capped at
 /// [`FULL_RESOURCE_PERMILLE`]: a count at or past its bound, or any count against a zero bound, is
 /// full use, which backs the routing port off.
-pub fn resource_permille(inflight: u32, bound: u32) -> u32 {
-    if inflight >= bound {
+pub fn resource_permille(load: InflightLoad) -> u32 {
+    if load.inflight >= load.bound {
         return FULL_RESOURCE_PERMILLE;
     }
-    let scaled = u64::from(inflight).saturating_mul(u64::from(FULL_RESOURCE_PERMILLE));
+    let scaled = u64::from(load.inflight).saturating_mul(u64::from(FULL_RESOURCE_PERMILLE));
     // Below a non-zero bound the use stays under full use, so it always fits `u32`.
     scaled
-        .checked_div(u64::from(bound))
+        .checked_div(u64::from(load.bound))
         .and_then(|permille| u32::try_from(permille).ok())
         .map_or(FULL_RESOURCE_PERMILLE, |permille| permille.min(FULL_RESOURCE_PERMILLE))
 }

@@ -68,12 +68,17 @@ impl Issuer {
     }
 
     pub fn subject(&self) -> Result<molten::collaboration_scope::SubjectRef> {
-        Ok(molten::collaboration_scope::subject_ref(&self.issuer_did()?, self.holder_did())?)
+        let issuer = self.issuer_did()?;
+        Ok(molten::collaboration_scope::subject_ref(molten::collaboration_scope::SubjectIdentity {
+            issuer: &issuer,
+            holder: self.holder_did(),
+        })?)
     }
 
-    fn token(&self, resource: &str, ability: &str, window: Window) -> Result<basalt::ucan::CompactToken> {
-        let capability = basalt::ucan::CapabilityDocument::new(resource.to_owned(), ability.to_owned())
-            .map_err(|error| format!("{error:?}"))?;
+    fn token(&self, capability: CapabilitySpec<'_>, window: Window) -> Result<basalt::ucan::CompactToken> {
+        let capability =
+            basalt::ucan::CapabilityDocument::new(capability.resource.to_owned(), capability.ability.to_owned())
+                .map_err(|error| format!("{error:?}"))?;
         let capabilities = basalt::ucan::CapabilitySet::new(vec![capability]).map_err(|error| format!("{error:?}"))?;
         let time = basalt::ucan::TokenTimeBounds::new(window.not_before, window.expires)
             .map_err(|error| format!("{error:?}"))?;
@@ -86,6 +91,11 @@ impl Issuer {
         )
         .map_err(|error| format!("{error:?}"))?)
     }
+}
+
+struct CapabilitySpec<'a> {
+    resource: &'a str,
+    ability: &'a str,
 }
 
 fn hex(bytes: &[u8]) -> String {

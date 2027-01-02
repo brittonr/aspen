@@ -94,13 +94,22 @@ fn refs(values: &[String]) -> preserves::IOValue {
     crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct DenialInput<'a> {
+    pub subject: &'a str,
+    pub generation: u64,
+    pub reason: &'a str,
+    pub now: u64,
+}
+
 /// Closed diagnostic vocabulary: never persist adapter errors, payload bytes, endpoints or secrets.
-pub fn terminal_denial(
-    subject: &str,
-    generation: u64,
-    reason: &str,
-    now: u64,
-) -> crate::failures::Result<preserves::IOValue> {
+pub fn terminal_denial(input: DenialInput<'_>) -> crate::failures::Result<preserves::IOValue> {
+    let DenialInput {
+        subject,
+        generation,
+        reason,
+        now,
+    } = input;
     crate::codec::validate_content_ref(subject)?;
     if !matches!(
         reason,

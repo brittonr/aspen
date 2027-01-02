@@ -237,12 +237,11 @@ pub(in super::super) fn put(operation: &Operation, key: &str) -> Command {
     }
 }
 
-/// The client submission of a put of `key` as operation `sequence` of `session`, under the
-/// replica's current fencing epoch.
-pub(in super::super) fn submission(state: &State, session: &str, sequence: u64, key: &str) -> Submission {
-    let operation = operation(session, sequence);
+/// The client submission of a put under the replica's current fencing epoch.
+pub(in super::super) fn submission(state: &State, spec: &super::super::codec::script::Put) -> Submission {
+    let operation = operation(&spec.session, spec.sequence);
     Submission {
-        command: put(&operation, key),
+        command: put(&operation, &spec.key),
         operation,
         fencing_epoch: state.profile.fencing_epoch,
     }

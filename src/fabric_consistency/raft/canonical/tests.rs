@@ -145,7 +145,7 @@ fn assert_roundtrip(envelope: &ReplicaMessageEnvelope) {
 
 #[test]
 fn recovery_queries_and_paged_reports_roundtrip_including_term_zero() {
-    let mut envelope = recovery_report(0, 0);
+    let mut envelope = recovery_report(molten_raft_core::model::LogPosition { term: 0, index: 0 });
     assert_roundtrip(&envelope);
     envelope.message = Message::RecoveryQuery {
         term: 0,
@@ -162,8 +162,8 @@ fn recovery_queries_and_paged_reports_roundtrip_including_term_zero() {
         *is_barrier = true;
     }
     assert_roundtrip(&envelope);
-    assert_roundtrip(&recovery_report(1, 128));
-    let mut tail = recovery_report(1, 129);
+    assert_roundtrip(&recovery_report(molten_raft_core::model::LogPosition { term: 1, index: 128 }));
+    let mut tail = recovery_report(molten_raft_core::model::LogPosition { term: 1, index: 129 });
     if let Message::RecoveryReport {
         from_index, entries, ..
     } = &mut tail.message
@@ -184,7 +184,10 @@ fn recovery_snapshot_reports_roundtrip_and_reject_inconsistent_boundaries() {
     .expect("snapshot transition");
     let state = transition.next;
     let snapshot = state.snapshot.expect("created snapshot");
-    let mut compacted = recovery_report(state.current_term, 0);
+    let mut compacted = recovery_report(molten_raft_core::model::LogPosition {
+        term: state.current_term,
+        index: 0,
+    });
     compacted.group_binding_ref = snapshot.group_binding_ref.clone();
     if let Message::RecoveryReport {
         last_log_index,
@@ -227,7 +230,7 @@ fn recovery_snapshot_reports_roundtrip_and_reject_inconsistent_boundaries() {
 
 #[test]
 fn recovery_rejects_malformed_pages_on_encode_and_decode() {
-    let valid = recovery_report(1, 2);
+    let valid = recovery_report(molten_raft_core::model::LogPosition { term: 1, index: 2 });
     const MUTATED_PAGE_CASES: usize = 10;
     let mut cases = Vec::with_capacity(MUTATED_PAGE_CASES + 1);
     for kind in 0..MUTATED_PAGE_CASES {
@@ -261,7 +264,7 @@ fn recovery_rejects_malformed_pages_on_encode_and_decode() {
         }
         cases.push(malformed);
     }
-    let mut oversized = recovery_report(1, 129);
+    let mut oversized = recovery_report(molten_raft_core::model::LogPosition { term: 1, index: 129 });
     if let Message::RecoveryReport { entries, .. } = &mut oversized.message {
         entries.push(recovery_entry(129));
     }

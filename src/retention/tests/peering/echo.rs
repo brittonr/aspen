@@ -22,8 +22,8 @@ fn remote_clearance_live_loopback_imports_peer_clearance_for_destructive_admissi
         node_id: peer_node_id,
     })
     .expect("init peer node");
-    let request_live = live_direction_refs(&peer_node_root, requester_node_id, "request");
-    let response_live = live_direction_refs(&requester_node_root, peer_node_id, "response");
+    let request_live = live_direction_refs(&peer_node_root, requester_node_id, DirectionLabel("request"));
+    let response_live = live_direction_refs(&requester_node_root, peer_node_id, DirectionLabel("response"));
     let case = live_case(&root, "live");
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("runtime");
     let live = runtime
@@ -77,9 +77,12 @@ struct LiveDirectionRefs {
     evidence_refs: Vec<String>,
 }
 
+struct DirectionLabel<'a>(&'a str);
+
 /// Exports `root`'s live ticket, admits `peer_id` against it, and grants `peer_id` the `gate`
 /// operation.
-fn live_direction_refs(root: &std::path::Path, peer_id: &str, label: &str) -> LiveDirectionRefs {
+fn live_direction_refs(root: &std::path::Path, peer_id: &str, label: DirectionLabel<'_>) -> LiveDirectionRefs {
+    let label = label.0;
     let policy_refs = vec![fake_ref(&format!("{label}-node-policy"))];
     let resource_refs = vec![fake_ref(&format!("{label}-node-resource"))];
     let evidence_refs = vec![fake_ref(&format!("{label}-node-evidence"))];

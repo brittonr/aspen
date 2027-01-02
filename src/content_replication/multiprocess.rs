@@ -23,14 +23,22 @@ pub struct DistinctProcessTransferAdapter {
     call_count: u64,
 }
 
+pub struct ProcessPaths {
+    pub run_root: std::path::PathBuf,
+    pub process_binary: std::path::PathBuf,
+}
+
 impl DistinctProcessTransferAdapter {
     pub fn open(
         manifest: &Manifest,
-        run_root: std::path::PathBuf,
-        process_binary: std::path::PathBuf,
+        paths: ProcessPaths,
         child_timeout_ms: u64,
         payloads: std::collections::BTreeMap<String, Vec<u8>>,
     ) -> crate::failures::Result<Self> {
+        let ProcessPaths {
+            run_root,
+            process_binary,
+        } = paths;
         if run_root.as_os_str().is_empty() || process_binary.as_os_str().is_empty() {
             return Err(crate::failures::Failure::invalid_harness(
                 "multiprocess replication requires explicit run root and process binary",

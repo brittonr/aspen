@@ -6,6 +6,7 @@ mod packet;
 
 use self::codec::*;
 pub use self::packet::CallbackContext;
+pub use self::packet::CallbackFrameBounds;
 pub use self::packet::CallbackInputs;
 pub use self::packet::CanonicalCallbackEnvelope;
 pub use self::packet::DecodedCallbackEnvelope;

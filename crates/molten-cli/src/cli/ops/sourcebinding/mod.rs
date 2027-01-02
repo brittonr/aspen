@@ -72,20 +72,26 @@ mod tests {
         <Harness as clap::Parser>::try_parse_from(argv).map(|harness| harness.command)
     }
 
-    fn arguments<'a>(nix: &'a str, runtime: &'a str, out: &'a str) -> Vec<&'a str> {
+    struct AttestArgs<'a> {
+        nix: &'a str,
+        runtime: &'a str,
+        out: &'a str,
+    }
+
+    fn arguments<'a>(spec: AttestArgs<'a>) -> Vec<&'a str> {
         vec![
             "verify-attestation",
             "--nix",
-            nix,
+            spec.nix,
             "--public-key",
             "operator:key",
             "--runtime",
-            runtime,
+            spec.runtime,
             "--attestation",
             "/nix/store/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr-molten-node-source-binding-v2-attestation",
             "--rebuild",
             "--out",
-            out,
+            spec.out,
         ]
     }
 
@@ -98,14 +104,28 @@ mod tests {
         let runtime = workspace.join("runtime");
         std::fs::create_dir(&runtime).expect("non-store runtime directory");
         let runtime = runtime.to_str().expect("UTF-8 path");
-        let command = parse(&arguments("/run/current-system/sw/bin/nix", runtime, out)).expect("command parses");
+        let command = parse(&arguments(AttestArgs {
+            nix: "/run/current-system/sw/bin/nix",
+            runtime,
+            out,
+        }))
+        .expect("command parses");
         let denial = format!("{:?}", super::run(command).expect_err("a non-store runtime output is refused"));
         assert!(denial.contains("exact immutable store output"), "{denial}");
-        let relative = parse(&arguments("nix", runtime, out)).expect("command parses");
+        let relative = parse(&arguments(AttestArgs {
+            nix: "nix",
+            runtime,
+            out,
+        }))
+        .expect("command parses");
         let denial = format!("{:?}", super::run(relative).expect_err("an ambient verifier is refused"));
         assert!(denial.contains("absolute Nix executable"), "{denial}");
         assert!(!std::path::Path::new(out).exists(), "a denied verification writes no record");
-        let mut missing = arguments("/run/current-system/sw/bin/nix", runtime, out);
+        let mut missing = arguments(AttestArgs {
+            nix: "/run/current-system/sw/bin/nix",
+            runtime,
+            out,
+        });
         missing.retain(|argument| !argument.ends_with("-attestation") && *argument != "--attestation");
         assert!(parse(&missing).is_err(), "the attestation output is required");
     }

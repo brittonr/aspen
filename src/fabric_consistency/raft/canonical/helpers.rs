@@ -12,7 +12,7 @@ pub(super) fn recovery_entry(index: u64) -> ReplicatedEntry {
     }
 }
 
-pub(super) fn recovery_report(term: u64, last: u64) -> ReplicaMessageEnvelope {
+pub(super) fn recovery_report(position: molten_raft_core::model::LogPosition) -> ReplicaMessageEnvelope {
     let group = super::tests::active_group();
     let state = super::tests::started_state(&group, super::tests::NODE_A);
     ReplicaMessageEnvelope {
@@ -21,14 +21,14 @@ pub(super) fn recovery_report(term: u64, last: u64) -> ReplicaMessageEnvelope {
         from: super::tests::NODE_A.to_string(),
         to: NODE_B.to_string(),
         message: Message::RecoveryReport {
-            term,
+            term: position.term,
             peer_id: super::tests::NODE_A.to_string(),
             round_ref: super::tests::test_ref("recovery-round"),
             observation_ref: super::tests::test_ref("recovery-observation"),
             from_index: 1,
-            last_log_index: last,
-            commit_index: last,
-            entries: (1..=last.min(MAX_REPLICA_MESSAGE_ENTRIES as u64)).map(recovery_entry).collect(),
+            last_log_index: position.index,
+            commit_index: position.index,
+            entries: (1..=position.index.min(MAX_REPLICA_MESSAGE_ENTRIES as u64)).map(recovery_entry).collect(),
             snapshot: None,
             config_epoch: state.membership.config_epoch,
             fencing_epoch: state.profile.fencing_epoch,
@@ -96,7 +96,7 @@ pub(super) fn unchecked_recovery_report_bytes(envelope: &ReplicaMessageEnvelope)
 
 #[test]
 pub(super) fn recovery_query_decoder_requires_boolean_barrier_flag_and_exact_arity() {
-    let envelope = recovery_report(0, 0);
+    let envelope = recovery_report(molten_raft_core::model::LogPosition { term: 0, index: 0 });
     for malformed_flag in [
         Some(crate::codec::u64_value(1)),
         Some(crate::codec::string("true")),
@@ -127,7 +127,7 @@ pub(super) fn recovery_query_decoder_requires_boolean_barrier_flag_and_exact_ari
 
 #[test]
 pub(super) fn recovery_barrier_rejects_zero_term_on_encode_and_decode() {
-    let mut envelope = recovery_report(0, 0);
+    let mut envelope = recovery_report(molten_raft_core::model::LogPosition { term: 0, index: 0 });
     let round_ref = super::tests::test_ref("zero-term-barrier-round");
     envelope.message = Message::RecoveryQuery {
         term: 0,
@@ -162,7 +162,7 @@ pub(super) fn recovery_barrier_rejects_zero_term_on_encode_and_decode() {
 // r[verify molten.consensus.disk_loss_rebuild_entry]
 #[test]
 pub(super) fn a_rebuild_notice_round_trips_and_one_naming_no_entry_is_refused() {
-    let mut envelope = recovery_report(2, 0);
+    let mut envelope = recovery_report(molten_raft_core::model::LogPosition { term: 2, index: 0 });
     let notice = |acknowledged_index, acknowledged_term| Message::RebuildRequired {
         term: 2,
         leader_id: super::tests::NODE_A.to_string(),

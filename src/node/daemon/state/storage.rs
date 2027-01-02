@@ -26,10 +26,10 @@ pub(in super::super) fn import_artifact<Root: NodeStateAuthority + ?Sized>(
     let root = source.acquire_node_state_root()?;
     let ledger = root.ledger_store()?;
     let imported = crate::journal::import_artifact_with_root(&ledger, value)?;
-    let receipt_path = super::super::store::paths::node_leaf_path(
-        "receipts",
-        &format!("ledger-import-{}.preserves", super::super::store::paths::ref_file_stem(&imported.artifact_ref)),
-    )?;
+    let receipt_path = super::super::store::paths::node_leaf_path(super::super::store::paths::NodeLeaf {
+        base: "receipts",
+        leaf: &format!("ledger-import-{}.preserves", super::super::store::paths::ref_file_stem(&imported.artifact_ref)),
+    })?;
     write_preserves(&root, &receipt_path, &imported.receipt_value)?;
     Ok(imported.artifact_ref)
 }
@@ -38,7 +38,7 @@ pub(in super::super) fn index_receipt_refs<Root: ?Sized>(root: &Root) -> crate::
     let root_ref = state_root_profile_ref(root)?;
     let mut refs = Vec::with_capacity(crate::kernel::REQUIRED_RUNTIME_ADAPTERS.len());
     for name in crate::kernel::REQUIRED_RUNTIME_ADAPTERS {
-        refs.push(local_ref("node-index-verify", &format!("{root_ref}:{name}"))?);
+        refs.push(local_ref("node-index-verify", crate::codec::FieldLabel(&format!("{root_ref}:{name}")))?);
     }
     Ok(refs)
 }
@@ -46,13 +46,19 @@ pub(in super::super) fn index_receipt_refs<Root: ?Sized>(root: &Root) -> crate::
 pub(in super::super) fn resource_receipt_refs(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<Vec<String>> {
-    Ok(vec![local_ref("node-resource-profile", &state_root_profile_ref(root)?)?])
+    Ok(vec![local_ref(
+        "node-resource-profile",
+        crate::codec::FieldLabel(&state_root_profile_ref(root)?),
+    )?])
 }
 
 pub(in super::super) fn capability_receipt_refs(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<Vec<String>> {
-    Ok(vec![local_ref("node-authority-profile", &state_root_profile_ref(root)?)?])
+    Ok(vec![local_ref(
+        "node-authority-profile",
+        crate::codec::FieldLabel(&state_root_profile_ref(root)?),
+    )?])
 }
 
 pub(in super::super) fn profile_metadata_refs(
@@ -60,7 +66,11 @@ pub(in super::super) fn profile_metadata_refs(
 ) -> crate::failures::Result<Vec<String>> {
     let mut refs = vec![local_ref(
         "node-production-profile-metadata",
-        &format!("{}:{}", crate::codec::PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA, state_root_profile_ref(root)?),
+        crate::codec::FieldLabel(&format!(
+            "{}:{}",
+            crate::codec::PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA,
+            state_root_profile_ref(root)?
+        )),
     )?];
     let profile_resolution = fixed_node_path(super::super::vocabulary::settings::PROFILE_RESOLUTION_FILE)?;
     if root.try_exists(&profile_resolution)? {
@@ -79,13 +89,13 @@ fn profile_resolution_metadata_refs(value: &preserves::IOValue) -> crate::failur
 }
 
 pub(in super::super) fn state_root_profile_ref<Root: ?Sized>(_root: &Root) -> crate::failures::Result<String> {
-    local_ref("node-state-root-profile", "operator-selected-node-state-v1")
+    local_ref("node-state-root-profile", crate::codec::FieldLabel("operator-selected-node-state-v1"))
 }
 
-pub(in super::super) fn local_ref(kind: &str, label: &str) -> crate::failures::Result<String> {
+pub(in super::super) fn local_ref(kind: &str, label: crate::codec::FieldLabel<'_>) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("node-daemon-local-ref-v1", vec![
         crate::codec::string(kind),
-        crate::codec::string(label),
+        crate::codec::string(label.as_str()),
     ]))
 }
 

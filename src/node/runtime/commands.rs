@@ -2,7 +2,7 @@ use super::*;
 
 pub fn node_startup_receipt_value(input: &StartupReceiptValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_ref(input.identity_receipt_ref, "node startup identity receipt ref")?;
+    validate_ref(input.identity_receipt_ref, crate::codec::FieldLabel("node startup identity receipt ref"))?;
     validate_refs(input.source_gate_receipt_refs, "node startup source gate receipt ref")?;
     validate_refs(input.source_gate_validation_refs, "node startup source gate validation ref")?;
     validate_refs(input.profile_metadata_refs, "node startup profile metadata ref")?;
@@ -11,7 +11,7 @@ pub fn node_startup_receipt_value(input: &StartupReceiptValueInput<'_>) -> Resul
     validate_refs(input.version_refs, "node startup version ref")?;
     for receipt in input.adapter_receipts {
         validate_adapter_name(&receipt.name)?;
-        validate_ref(&receipt.receipt_ref, "node startup adapter receipt ref")?;
+        validate_ref(&receipt.receipt_ref, crate::codec::FieldLabel("node startup adapter receipt ref"))?;
     }
     let adapter_names = input.adapter_receipts.iter().map(|receipt| receipt.name.clone()).collect::<Vec<_>>();
     let has_deterministic_adapter_order = adapter_names == deterministic_adapter_order(&input.config.adapters);
@@ -56,10 +56,10 @@ pub fn node_startup_receipt_value(input: &StartupReceiptValueInput<'_>) -> Resul
 pub fn control_request_value(input: &ControlRequestValueInput<'_>) -> Result<IoValue> {
     validate_control_operation(input.operation)?;
     if let Some(target_ref) = input.target_ref {
-        validate_ref(target_ref, "node control target ref")?;
+        validate_ref(target_ref, crate::codec::FieldLabel("node control target ref"))?;
     }
     if let Some(payload_ref) = input.payload_ref {
-        validate_ref(payload_ref, "node control payload ref")?;
+        validate_ref(payload_ref, crate::codec::FieldLabel("node control payload ref"))?;
     }
     validate_refs(input.authority_refs, "node control authority ref")?;
     validate_refs(input.policy_refs, "node control policy ref")?;
@@ -88,10 +88,10 @@ pub fn control_request_value(input: &ControlRequestValueInput<'_>) -> Result<IoV
 pub fn legacy_node_control_request_value(input: &ControlRequestValueInput<'_>) -> Result<IoValue> {
     validate_control_operation(input.operation)?;
     if let Some(target_ref) = input.target_ref {
-        validate_ref(target_ref, "node control target ref")?;
+        validate_ref(target_ref, crate::codec::FieldLabel("node control target ref"))?;
     }
     if let Some(payload_ref) = input.payload_ref {
-        validate_ref(payload_ref, "node control payload ref")?;
+        validate_ref(payload_ref, crate::codec::FieldLabel("node control payload ref"))?;
     }
     validate_refs(input.authority_refs, "node control authority ref")?;
     validate_refs(input.policy_refs, "node control policy ref")?;
@@ -160,7 +160,7 @@ pub fn parse_control_request(value: &IoValue) -> Result<ControlRequest> {
 
 pub fn control_receipt_value(input: &ControlReceiptValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_ref(input.startup_receipt_ref, "node control startup receipt ref")?;
+    validate_ref(input.startup_receipt_ref, crate::codec::FieldLabel("node control startup receipt ref"))?;
     validate_refs(input.authority_receipt_refs, "node control authority receipt ref")?;
     validate_refs(input.resource_receipt_refs, "node control resource receipt ref")?;
     validate_refs(input.subreceipt_refs, "node control subreceipt ref")?;
@@ -197,7 +197,7 @@ pub fn parse_control_receipt(value: &IoValue) -> Result<ControlReceipt> {
         crate::codec::FieldLabel("node control receipt"),
     )?;
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "canonical-receipt", "node control receipt")?;
+    require_check(&checks, "canonical-receipt", crate::codec::FieldLabel("node control receipt"))?;
     Ok(ControlReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
@@ -212,16 +212,18 @@ pub fn parse_control_receipt(value: &IoValue) -> Result<ControlReceipt> {
     })
 }
 
-pub fn control_deny_receipt_value(
-    request: &ControlRequest,
-    startup_receipt_ref: &str,
-    diagnostic: &str,
-) -> Result<IoValue> {
-    let diagnostics = [diagnostic.to_string()];
+pub struct ControlDenyInput<'a> {
+    pub request: &'a ControlRequest,
+    pub startup_receipt_ref: &'a str,
+    pub diagnostic: &'a str,
+}
+
+pub fn control_deny_receipt_value(input: ControlDenyInput<'_>) -> Result<IoValue> {
+    let diagnostics = [input.diagnostic.to_string()];
     control_receipt_value(&ControlReceiptValueInput {
         decision: "deny",
-        request,
-        startup_receipt_ref,
+        request: input.request,
+        startup_receipt_ref: input.startup_receipt_ref,
         authority_receipt_refs: &[],
         resource_receipt_refs: &[],
         subreceipt_refs: &[],
@@ -231,12 +233,12 @@ pub fn control_deny_receipt_value(
 
 pub fn node_shutdown_receipt_value(input: &ShutdownReceiptValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_ref(input.startup_receipt_ref, "node shutdown startup receipt ref")?;
+    validate_ref(input.startup_receipt_ref, crate::codec::FieldLabel("node shutdown startup receipt ref"))?;
     validate_refs(input.drained_job_refs, "node shutdown drained job ref")?;
     validate_refs(input.index_receipt_refs, "node shutdown index receipt ref")?;
     for adapter in input.adapter_receipts {
         validate_adapter_name(&adapter.name)?;
-        validate_ref(&adapter.receipt_ref, "node shutdown adapter receipt ref")?;
+        validate_ref(&adapter.receipt_ref, crate::codec::FieldLabel("node shutdown adapter receipt ref"))?;
     }
     let is_graceful_shutdown =
         input.diagnostics.is_empty() && !input.adapter_receipts.is_empty() && !input.index_receipt_refs.is_empty();
@@ -271,7 +273,7 @@ pub fn parse_node_shutdown_receipt(value: &IoValue) -> Result<NodeShutdownReceip
         crate::codec::FieldLabel("node shutdown receipt"),
     )?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "canonical-receipt", "node shutdown receipt")?;
+    require_check(&checks, "canonical-receipt", crate::codec::FieldLabel("node shutdown receipt"))?;
     Ok(NodeShutdownReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,

@@ -90,6 +90,13 @@ impl RedbReplicaPort {
     }
 }
 
+/// Canonical refs identifying a replica's durable log and snapshot store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplicaStorageRefs {
+    pub durable_log_ref: String,
+    pub snapshot_store_ref: String,
+}
+
 /// How a live replica starts over its Raft namespace.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[octet::sealed_enum]

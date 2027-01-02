@@ -2,9 +2,12 @@ use super::*;
 
 /// An active group whose engine is the five-voter live Raft profile.
 pub(crate) fn five_voter_group() -> crate::fabric_consistency::Group {
+    let manifest = test_ref("application-manifest");
     active_group_bound(
-        "extension-live-raft",
-        &test_ref("application-manifest"),
+        GroupBindingSpec {
+            extension_id: "extension-live-raft",
+            manifest_ref: &manifest,
+        },
         LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_PROFILE,
     )
 }
@@ -79,7 +82,14 @@ pub(super) fn start_admission_denies_four_six_and_mixed_voter_counts() {
         let text = error.to_string();
         assert!(text.contains(&format!("requires exactly {required} voters")), "{} voters: {text}", voters.len());
     }
-    let unknown = active_group_bound("extension-live-raft", &test_ref("application-manifest"), "live-raft-static-4-v1");
+    let manifest = test_ref("application-manifest");
+    let unknown = active_group_bound(
+        GroupBindingSpec {
+            extension_id: "extension-live-raft",
+            manifest_ref: &manifest,
+        },
+        "live-raft-static-4-v1",
+    );
     let error = start_with(&unknown, &four_voters).expect_err("an unregistered voter profile must deny");
     assert!(error.to_string().contains("exact admitted algorithm and implementation profile"));
 }

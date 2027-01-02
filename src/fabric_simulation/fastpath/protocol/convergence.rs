@@ -13,7 +13,7 @@ pub(in super::super) fn original_committed(
     let Some(view) = world.nodes[node].coordinator.as_ref().map(|coordinator| coordinator.view) else {
         return;
     };
-    let scope = attempt_scope(world, node, operation, view);
+    let scope = attempt_scope(world, node, super::super::model::cluster::OperationIndex(operation), view);
     let bound = scope.original.operation.clone();
     let result = molten_fastpath_core::acceleration::tether::PathResult {
         submission: scope.original,
@@ -45,14 +45,14 @@ pub(in super::super) fn reply_for_committed(
 pub(in super::super) fn attempt_scope(
     world: &super::super::model::cluster::FastPathWorld,
     node: usize,
-    operation: usize,
+    operation: super::super::model::cluster::OperationIndex,
     view: u64,
 ) -> molten_fastpath_core::acceleration::muster::AttemptScope {
     let proposer = world.nodes[node].id.clone();
     let submission = |path| molten_fastpath_core::acceleration::tether::PathSubmission {
         path,
         operation: molten_fastpath_core::acceleration::tether::CanonicalOperation {
-            identity: world.workload[operation].identity.clone(),
+            identity: world.workload[operation.0].identity.clone(),
             fencing_epoch: super::super::model::membership::GROUP_EPOCH,
         },
         proposer_id: proposer.clone(),

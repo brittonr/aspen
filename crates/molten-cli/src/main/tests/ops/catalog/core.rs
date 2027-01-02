@@ -23,8 +23,24 @@ fn catalog_install_fixture(dir: &Path) -> CatalogFixture {
     write_file(&dir.join("catalog-base.preserves"), r#"<schema "catalog-base">"#).expect("write catalog base payload");
     write_file(&dir.join("catalog-dependent.preserves"), r#"<doc "catalog-text" ["searchable"]>"#)
         .expect("write catalog dep payload");
-    let base = install_catalog_artifact(dir, &registry, "catalog-base", "schema", Vec::new());
-    let dep = install_catalog_artifact(dir, &registry, "catalog-dependent", "doc", vec![base.artifact_ref.clone()]);
+    let base = install_catalog_artifact(
+        dir,
+        &registry,
+        ArtifactSpec {
+            name: "catalog-base",
+            kind: "schema",
+        },
+        Vec::new(),
+    );
+    let dep = install_catalog_artifact(
+        dir,
+        &registry,
+        ArtifactSpec {
+            name: "catalog-dependent",
+            kind: "doc",
+        },
+        vec![base.artifact_ref.clone()],
+    );
     molten::journal::import_artifact(&ledger_root, &dep.value).expect("import dep artifact to ledger");
     CatalogFixture {
         registry,
@@ -36,13 +52,18 @@ fn catalog_install_fixture(dir: &Path) -> CatalogFixture {
     }
 }
 
+struct ArtifactSpec<'a> {
+    name: &'a str,
+    kind: &'a str,
+}
+
 fn install_catalog_artifact(
     dir: &Path,
     registry: &Path,
-    name: &str,
-    kind: &str,
+    spec: ArtifactSpec<'_>,
     dependencies: Vec<String>,
 ) -> molten::objects::ArtifactRecord {
+    let ArtifactSpec { name, kind } = spec;
     let artifact_out = dir.join(format!("{name}-artifact.preserves"));
     crate::cli_artifact::run(crate::cli_artifact::Command::Install {
         payload: dir.join(format!("{name}.preserves")),

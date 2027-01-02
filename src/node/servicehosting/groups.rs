@@ -25,7 +25,14 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
             return Err(super::invalid("invalid or already installed recovery group"));
         }
         let input_ref = super::codec::declaration_ref(&declaration)?;
-        let admission_ref = self.admit("install", &declaration.group_id, &input_ref, logical_tick)?;
+        let admission_ref = self.admit(
+            super::OperationSpec {
+                operation: "install",
+                subject: &declaration.group_id,
+                input_ref: &input_ref,
+            },
+            logical_tick,
+        )?;
         let mut next = self.state.clone();
         let mut pending = Vec::with_capacity(declaration.members.len().saturating_mul(2));
         for member in &declaration.members {
@@ -78,7 +85,14 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         })
         .map_err(|issues| super::invalid(format!("group recovery denied: {issues:?}")))?;
         let input_ref = exit_ref(exit)?;
-        let admission_ref = self.admit("supervise", group_id, &input_ref, logical_tick)?;
+        let admission_ref = self.admit(
+            super::OperationSpec {
+                operation: "supervise",
+                subject: group_id,
+                input_ref: &input_ref,
+            },
+            logical_tick,
+        )?;
         let mut next = self.state.clone();
         let mut actions = Vec::with_capacity(plan.actions.len());
         let mut is_terminal = false;
@@ -125,12 +139,10 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
 
     pub(crate) fn admit(
         &mut self,
-        operation: &str,
-        subject: &str,
-        input_ref: &str,
+        spec: super::OperationSpec<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<String> {
-        let request = self.request(operation, subject, input_ref, logical_tick)?;
+        let request = self.request(spec, logical_tick)?;
         let receipt = self.authority.admit(&request)?;
         crate::codec::ContentRef::parse(&receipt)?;
         Ok(receipt)
@@ -165,8 +177,8 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
             .ok_or_else(|| super::invalid("unknown hosted member"))
     }
 
-    pub fn upgrade(&mut self, member: &str, admission_ref: &str, logical_tick: u64) -> crate::failures::Result<()> {
-        lifecycle::upgrade(self, member, admission_ref, logical_tick)
+    pub fn upgrade(&mut self, spec: super::MemberAdmission<'_>, logical_tick: u64) -> crate::failures::Result<()> {
+        lifecycle::upgrade(self, spec, logical_tick)
     }
 
     /// Reconcile an interrupted intent against actual persisted native state; never rerun it.
@@ -198,11 +210,10 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
 
     pub fn readmit(
         &mut self,
-        member: &str,
-        work_ref: &str,
+        work: super::MemberWork<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
-        super::work::readmit(self, member, work_ref, logical_tick)
+        super::work::readmit(self, work, logical_tick)
     }
 
     pub fn deliver(&mut self, input: &super::DeliveryInput) -> crate::failures::Result<super::RuntimeDelivery> {
@@ -229,12 +240,10 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
 
     pub(crate) fn request(
         &self,
-        operation: &str,
-        subject: &str,
-        input_ref: &str,
+        spec: super::OperationSpec<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<super::OperationRequest> {
-        super::preview::request(self, operation, subject, input_ref, logical_tick)
+        super::preview::request(self, spec, logical_tick)
     }
 
     /// Observe the actual durable native record without opening another owner.

@@ -124,6 +124,7 @@ mod origin_facade {
     }
 
     mod verify_ops {
+        pub use super::super::origin::SigningMessageInput;
         pub use super::super::origin::validate_npkg_v3_bytes;
         pub use super::super::origin::verify_selected_node_output_with_root;
         pub use super::super::origin::verify_source_evidence;

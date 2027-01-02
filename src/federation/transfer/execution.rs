@@ -50,11 +50,11 @@ where
     service.host.executor_mut().pending = Some(input.effect);
     let (callback, _) = service
         .host
-        .dispatch_request(
-            &canonical.record_ref,
-            u64::try_from(canonical.bytes.len()).map_err(|_| invalid("DAG request byte count overflow"))?,
-            input.now,
-        )?
+        .dispatch_request(&canonical.record_ref, crate::system_extension::DispatchBudget {
+            accounted_bytes: u64::try_from(canonical.bytes.len())
+                .map_err(|_| invalid("DAG request byte count overflow"))?,
+            logical_tick: input.now,
+        })?
         .require_executed("federation pull")?;
     service.retain_status(&session, ports.durable)?;
     service.active.insert(session.session_ref.clone(), session.clone());

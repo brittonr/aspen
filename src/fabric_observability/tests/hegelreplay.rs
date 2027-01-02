@@ -58,24 +58,28 @@ fn build_hegel_turns(
     turns
 }
 
-fn build_hegel_capsule(
-    tc: &hegel::TestCase,
+struct HegelCapsuleSpec {
     turn_count: u64,
     kind: molten_core::fabric_observability::CapsuleKind,
     evicted: u64,
+}
+
+fn build_hegel_capsule(
+    tc: &hegel::TestCase,
+    spec: HegelCapsuleSpec,
 ) -> molten_core::fabric_observability::FlightCapsule {
     let start_root = digest_of("hegel-start-root");
-    let turns = build_hegel_turns(tc, turn_count, &start_root);
+    let turns = build_hegel_turns(tc, spec.turn_count, &start_root);
     let mut start_entries = std::collections::BTreeMap::new();
     start_entries.insert("counter".to_string(), b"0".to_vec());
     molten_core::fabric_observability::FlightCapsule {
         schema: molten_core::fabric_observability::FLIGHT_CAPSULE_SCHEMA.to_string(),
         capsule_id: "cap-hegel-1".to_string(),
-        kind,
+        kind: spec.kind,
         capture_grant_generation: 1,
         eviction_watermark: molten_core::fabric_observability::EvictionWatermark {
-            evicted_turn_count: evicted,
-            earliest_retained_turn_index: evicted,
+            evicted_turn_count: spec.evicted,
+            earliest_retained_turn_index: spec.evicted,
         },
         closure: molten_core::fabric_observability::CapsuleClosure {
             starting_state_root: start_root,
@@ -99,7 +103,11 @@ fn hegel_redacted_or_evicted_capsules_refuse_exact_replay_and_scope_fencing_hold
     } else {
         molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted
     };
-    let mut capsule = build_hegel_capsule(&tc, 2, kind, evicted);
+    let mut capsule = build_hegel_capsule(&tc, HegelCapsuleSpec {
+        turn_count: 2,
+        kind,
+        evicted,
+    });
     capsule.closure.is_closure_complete = is_closure_complete;
 
     let opened = molten_core::fabric_observability::TimeTravelSession::open_exact_replay(capsule);
@@ -132,8 +140,11 @@ fn hegel_redacted_or_evicted_capsules_refuse_exact_replay_and_scope_fencing_hold
 #[hegel::test(test_cases = 100, derandomize = true, database = None)]
 fn hegel_time_travel_session_step_backstep_diff_and_first_divergence_are_deterministic(tc: hegel::TestCase) {
     let turn_count = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(8));
-    let capsule =
-        build_hegel_capsule(&tc, turn_count, molten_core::fabric_observability::CapsuleKind::ReplayComplete, 0);
+    let capsule = build_hegel_capsule(&tc, HegelCapsuleSpec {
+        turn_count,
+        kind: molten_core::fabric_observability::CapsuleKind::ReplayComplete,
+        evicted: 0,
+    });
     let mut session = molten_core::fabric_observability::TimeTravelSession::open_exact_replay(capsule.clone())
         .expect("open exact replay");
     assert!(session.is_network_disabled());

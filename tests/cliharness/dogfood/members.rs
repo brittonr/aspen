@@ -272,13 +272,11 @@ pub(super) fn promotion_summary(
         molten::pilot::parse_release_promotion_gate_receipt(&read_preserves(&promotion_receipt_path)?)?;
     assert_eq!(promotion_receipt.decision, "pass");
     sign_and_verify_promotion(dir, keys, &promotion_receipt_path, &promotion_receipt.receipt_ref)?;
-    let refs = write_promotion_summary(
-        dir,
-        keys,
-        "release-promotion-summary.preserves",
-        Some("release-promotion-summary.txt"),
-        "pass",
-    )?;
+    let refs = write_promotion_summary(dir, keys, SummarySpec {
+        name: "release-promotion-summary.preserves",
+        stdout_name: Some("release-promotion-summary.txt"),
+        expected_decision: "pass",
+    })?;
     assert_eq!(refs.promotion_ref, promotion_receipt.receipt_ref);
     Ok(PromotionSummary {
         summary_ref: refs.summary_ref,

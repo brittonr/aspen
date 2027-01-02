@@ -136,35 +136,46 @@ fn two_host_role_reads_only_its_own_matching_private_secret() -> TestResult {
     Ok(())
 }
 
-fn observation(endpoint_id: &str, machine: &str, hostname: &str, binary: &str) -> twohost::identity::HostObservation {
+fn listener_observation() -> twohost::identity::HostObservation {
     twohost::identity::HostObservation {
-        endpoint_id: endpoint_id.to_owned(),
-        hostname: hostname.to_owned(),
+        endpoint_id: "listener-key".to_owned(),
+        hostname: "desktop".to_owned(),
         kernel: "6.18.60".to_owned(),
-        machine_ref: machine.to_owned(),
-        binary_ref: binary.to_owned(),
+        machine_ref: "machine-a".to_owned(),
+        binary_ref: "binary".to_owned(),
+    }
+}
+
+fn client_observation() -> twohost::identity::HostObservation {
+    twohost::identity::HostObservation {
+        endpoint_id: "client-key".to_owned(),
+        hostname: "aspen3".to_owned(),
+        kernel: "6.18.60".to_owned(),
+        machine_ref: "machine-b".to_owned(),
+        binary_ref: "binary".to_owned(),
     }
 }
 
 #[test]
 fn two_host_observations_require_distinct_machines_keys_and_one_binary() {
-    let listener = observation("listener-key", "machine-a", "desktop", "binary");
-    let client = observation("client-key", "machine-b", "aspen3", "binary");
-    assert_eq!(twohost::identity::require_distinct(&listener, &client), Ok(()));
-    let denials = [
-        (observation("listener-key", "machine-b", "aspen3", "binary"), "two-host-keys-not-independent"),
-        (observation("client-key", "machine-a", "aspen3", "binary"), "two-host-same-machine"),
-        (observation("client-key", "machine-b", "desktop", "binary"), "two-host-same-hostname"),
-        (observation("client-key", "machine-b", "aspen3", "other"), "two-host-binary-mismatch"),
+    let listener = listener_observation();
+    assert_eq!(twohost::identity::require_distinct(&listener, &client_observation()), Ok(()));
+    let denials: [(fn(&mut twohost::identity::HostObservation), &str); 4] = [
+        (|c| c.endpoint_id = "listener-key".to_owned(), "two-host-keys-not-independent"),
+        (|c| c.machine_ref = "machine-a".to_owned(), "two-host-same-machine"),
+        (|c| c.hostname = "desktop".to_owned(), "two-host-same-hostname"),
+        (|c| c.binary_ref = "other".to_owned(), "two-host-binary-mismatch"),
     ];
-    for (client, issue) in denials {
+    for (mutate, issue) in denials {
+        let mut client = client_observation();
+        mutate(&mut client);
         assert_eq!(twohost::identity::require_distinct(&listener, &client), Err(issue));
     }
 }
 
 #[test]
 fn two_host_observation_round_trips_canonically() -> TestResult {
-    let observed = observation("listener-key", "machine-a", "desktop", "binary");
+    let observed = listener_observation();
     let bytes = molten::codec::canonical_bytes(&observed.value())?;
     assert_eq!(twohost::identity::HostObservation::parse(&bytes)?, observed);
     let other = molten::codec::canonical_bytes(&molten::codec::record("other", vec![]))?;
@@ -172,13 +183,19 @@ fn two_host_observation_round_trips_canonically() -> TestResult {
     Ok(())
 }
 
-fn evidence(peer: &str, delivery: &str, path: &str) -> TestResult<Vec<u8>> {
+struct EvidenceSpec<'a> {
+    peer: &'a str,
+    delivery: &'a str,
+    path: &'a str,
+}
+
+fn evidence(spec: EvidenceSpec<'_>) -> TestResult<Vec<u8>> {
     let mut fields: Vec<preserves::IOValue> =
         (0..31).map(|index| molten::codec::string(format!("field-{index}"))).collect();
-    fields[6] = molten::codec::string(peer);
-    fields[12] = molten::codec::string(delivery);
+    fields[6] = molten::codec::string(spec.peer);
+    fields[12] = molten::codec::string(spec.delivery);
     fields[13] = molten::codec::string("clean");
-    fields[14] = molten::codec::string(path);
+    fields[14] = molten::codec::string(spec.path);
     for index in [10, 15, 16, 17, 18, 19, 20, 21, 22] {
         fields[index] = molten::codec::u64_value(index as u64);
     }
@@ -207,8 +224,16 @@ fn observe(
 #[test]
 fn two_host_manifest_binds_hosts_path_bytes_and_case_results() -> TestResult {
     let passed = observe(
-        evidence("client-key", "delivered", "direct-ip"),
-        Some(evidence("listener-key", "delivered", "direct-ip")),
+        evidence(EvidenceSpec {
+            peer: "client-key",
+            delivery: "delivered",
+            path: "direct-ip",
+        }),
+        Some(evidence(EvidenceSpec {
+            peer: "listener-key",
+            delivery: "delivered",
+            path: "direct-ip",
+        })),
     )?;
     assert!(passed.is_passed());
     let redactions = [("/srv/two-host/runs".to_owned(), "<client-root>")];
@@ -216,8 +241,8 @@ fn two_host_manifest_binds_hosts_path_bytes_and_case_results() -> TestResult {
     let failed = twohost::manifest::CaseRecord::observe("slow", Err(error), 0, &identities(), &redactions);
     assert_eq!(failed.failure.as_deref(), Some("role failed in <client-root>/slow"));
     let settings = sample();
-    let listener = observation("listener-key", "machine-a", "desktop", "binary");
-    let client = observation("client-key", "machine-b", "aspen3", "binary");
+    let listener = listener_observation();
+    let client = client_observation();
     let cases = [passed, failed];
     let value = twohost::manifest::value(&twohost::manifest::Run {
         settings: &settings,
@@ -273,11 +298,32 @@ fn two_host_address_classes_name_scope_without_the_address() {
 
 #[test]
 fn two_host_manifest_rejects_foreign_peer_or_non_direct_delivery() -> TestResult {
-    let foreign = observe(evidence("intruder-key", "delivered", "direct-ip"), None)?;
+    let foreign = observe(
+        evidence(EvidenceSpec {
+            peer: "intruder-key",
+            delivery: "delivered",
+            path: "direct-ip",
+        }),
+        None,
+    )?;
     assert!(foreign.failure.as_deref().is_some_and(|failure| failure.contains("other host")));
-    let loopback = observe(evidence("client-key", "delivered", "direct-loopback"), None)?;
+    let loopback = observe(
+        evidence(EvidenceSpec {
+            peer: "client-key",
+            delivery: "delivered",
+            path: "direct-loopback",
+        }),
+        None,
+    )?;
     assert!(loopback.failure.as_deref().is_some_and(|failure| failure.contains("direct-ip")));
-    let denied = observe(evidence("not-authenticated", "not-delivered", "unavailable"), None)?;
+    let denied = observe(
+        evidence(EvidenceSpec {
+            peer: "not-authenticated",
+            delivery: "not-delivered",
+            path: "unavailable",
+        }),
+        None,
+    )?;
     assert!(denied.is_passed());
     let not_evidence = molten::codec::canonical_bytes(&molten::codec::record("other", vec![]))?;
     assert!(twohost::manifest::summarize(&not_evidence).is_err());

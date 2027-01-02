@@ -25,13 +25,16 @@ fn embedded_config_exports_decode_into_admitted_cohorts() {
     let hosted = hosted().expect("embedded effect profile");
     assert_eq!(hosted.profile_id, HOST_PROFILE_ID);
     assert_eq!(hosted.allowed_imports, vec![HOST_REQUEST_IMPORT.to_string()]);
-    let malformed = super::super::profile::decode("{\"schema_id\":", "component profile export is invalid")
-        .expect_err("malformed export");
+    let malformed = super::super::profile::decode(
+        "{\"schema_id\":",
+        crate::codec::FieldLabel("component profile export is invalid"),
+    )
+    .expect_err("malformed export");
     assert_eq!(malformed.canonical_class(), DenialClass::ProfileDenial.as_str());
     let stale = super::super::profile::decode(
         &include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/config/wasm-component-runtime/generated/profile.json"))
             .replace("49.0.5", "44.0.0"),
-        "component profile export is invalid",
+        crate::codec::FieldLabel("component profile export is invalid"),
     )
     .expect_err("stale embedded toolchain");
     assert!(stale.blockers.iter().any(|blocker| blocker.contains("wasmtime")));

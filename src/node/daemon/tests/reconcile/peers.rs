@@ -13,13 +13,20 @@ fn control_ingress_denies_missing_authority_before_enqueue() {
     )
     .expect("run node");
     let request = super::super::super::lifecycle::running::status_request().expect("status request");
-    let peer_bootstrap_refs =
-        vec![super::super::super::store::storage::local_ref("peer-bootstrap", "peer:operator").expect("bootstrap ref")];
+    let peer_bootstrap_refs = vec![
+        super::super::super::store::storage::local_ref("peer-bootstrap", crate::codec::FieldLabel("peer:operator"))
+            .expect("bootstrap ref"),
+    ];
     let policy_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-policy", "ingress-deny").expect("policy ref"),
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("ingress-deny"))
+            .expect("policy ref"),
     ];
     let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", "ingress-deny").expect("resource ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-resource",
+            crate::codec::FieldLabel("ingress-deny"),
+        )
+        .expect("resource ref"),
     ];
     let envelope = super::super::super::stamping::ingresses::control_ingress_envelope(
         &super::super::super::vocabulary::requests::ControlIngressEnvelopeInput {
@@ -124,21 +131,36 @@ fn control_live_peer_ticket_admission_gates_bootstrap() {
         &super::super::super::vocabulary::requests::RunInput { state_root: &root },
     )
     .expect("run node");
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-ticket").expect("policy ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("live-ticket"))
+            .expect("policy ref"),
+    ];
     let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", "live-ticket").expect("resource ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-resource",
+            crate::codec::FieldLabel("live-ticket"),
+        )
+        .expect("resource ref"),
     ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,
-        "peer:ticket",
-        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::LivePeerSpec {
+            peer_id: "peer:ticket",
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        },
         &policy_refs,
     )
     .expect("peer admission ref");
-    let authority_refs =
-        super::super::test_live_authority_refs(&root, "peer:ticket", "node:live-ticket", "status", &policy_refs)
-            .expect("authority grant ref");
+    let authority_refs = super::super::test_live_authority_refs(
+        &root,
+        super::super::LiveAuthoritySpec {
+            peer_id: "peer:ticket",
+            node_id: "node:live-ticket",
+            operation: "status",
+        },
+        &policy_refs,
+    )
+    .expect("authority grant ref");
     let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,

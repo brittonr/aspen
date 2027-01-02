@@ -137,12 +137,22 @@ pub fn persist(
     scope.write(&crate::node_state::RelativePath::parse(leaf)?, &crate::codec::canonical_bytes(value)?)?;
     crate::codec::canonical_hash(value)
 }
+pub struct RequestSpec<'a> {
+    pub head: &'a str,
+    pub session: &'a str,
+    pub schema: &'a str,
+    pub encoded_bytes: u64,
+}
+
 pub fn request(
-    head: &str,
-    session: &str,
-    schema: &str,
-    encoded_bytes: u64,
+    spec: RequestSpec<'_>,
 ) -> crate::failures::Result<(molten_core::dag_sync::PullGraph, molten_core::dag_sync::GraphPullRequest)> {
+    let RequestSpec {
+        head,
+        session,
+        schema,
+        encoded_bytes,
+    } = spec;
     let node = molten_core::dag_sync::DagNodeRef::new(head).map_err(|_| super::super::invalid("invalid node ref"))?;
     let schema =
         molten_core::dag_sync::DagSchemaRef::new(schema).map_err(|_| super::super::invalid("invalid schema ref"))?;

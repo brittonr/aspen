@@ -179,8 +179,12 @@ pub(super) fn vm_fault_arbitrary_child_ref_cannot_qualify_observed_storage_denia
     // r[verify molten.testing.nixos_vm_fault_injection.storage_state_faults]
     let topology = topology();
     let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
-    let descriptor =
-        fault_descriptor(&topology_ref, "permission-denied-state-root", "deny-before-side-effects", NODE_B);
+    let descriptor = fault_descriptor(
+        &topology_ref,
+        KindTag("permission-denied-state-root"),
+        ExpectedTag("deny-before-side-effects"),
+        TargetTag(NODE_B),
+    );
     let descriptor_ref = crate::codec::canonical_hash(&descriptor).expect("descriptor ref");
     let receipt = crate::machine::vm_fault_receipt_value(&crate::machine::NixosVmFaultReceiptInput {
         decision: "deny",

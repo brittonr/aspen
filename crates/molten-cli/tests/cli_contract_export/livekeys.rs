@@ -20,10 +20,16 @@ fn sample_rising_tide_receipt(hex: &str) -> molten::rising_tide::RisingTideRecei
     }
 }
 
-fn contract_required_fields(doc: &serde_json::Value, surface: &str, schema_key: &str) -> Result<Vec<String>, String> {
-    let entries = doc["payload"]["surfaces"][surface]["envelope_schemas"][schema_key]["required_fields"]
-        .as_array()
-        .ok_or("contract schema required_fields")?;
+struct SchemaSelector<'a> {
+    surface: &'a str,
+    schema_key: &'a str,
+}
+
+fn contract_required_fields(doc: &serde_json::Value, selector: SchemaSelector<'_>) -> Result<Vec<String>, String> {
+    let entries =
+        doc["payload"]["surfaces"][selector.surface]["envelope_schemas"][selector.schema_key]["required_fields"]
+            .as_array()
+            .ok_or("contract schema required_fields")?;
     entries
         .iter()
         .map(|value| value.as_str().map(String::from).ok_or_else(|| String::from("field str")))
@@ -88,7 +94,11 @@ fn envelope_required_fields_track_live_serialized_structs_and_catch_field_rename
     let hex = "0000000000000000000000000000000000000000000000000000000000000000";
     let live_receipt_keys = molten_cli::manifest::derive_serialized_object_keys(&sample_rising_tide_receipt(hex))
         .expect("derive live keys");
-    let contract_receipt_keys = contract_required_fields(&checked_in, "rising-tide", "receipt").expect("receipt keys");
+    let contract_receipt_keys = contract_required_fields(&checked_in, SchemaSelector {
+        surface: "rising-tide",
+        schema_key: "receipt",
+    })
+    .expect("receipt keys");
     assert_eq!(contract_receipt_keys, live_receipt_keys);
 
     let real_trust = molten::daemon_core::MantleTrust {
@@ -102,8 +112,11 @@ fn envelope_required_fields_track_live_serialized_structs_and_catch_field_rename
         signature_hex: String::from(hex),
     };
     let live_trust_keys = molten_cli::manifest::derive_serialized_object_keys(&real_trust).expect("derive trust keys");
-    let contract_trust_keys =
-        contract_required_fields(&checked_in, "source-gate-trust", "mantle_trust").expect("trust keys");
+    let contract_trust_keys = contract_required_fields(&checked_in, SchemaSelector {
+        surface: "source-gate-trust",
+        schema_key: "mantle_trust",
+    })
+    .expect("trust keys");
     assert_eq!(contract_trust_keys, live_trust_keys);
 
     assert_renamed_mantle_trust_fails_closed(checked_in, &contract_trust_keys, hex)

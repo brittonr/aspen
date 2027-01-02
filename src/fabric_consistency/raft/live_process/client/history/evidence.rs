@@ -1,19 +1,29 @@
 use super::*;
 
+pub(super) struct CheckpointBinding<'a> {
+    pub(super) input_ref: &'a str,
+    pub(super) participant: &'a str,
+    pub(super) receipt_ref: &'a str,
+    pub(super) sample_request: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ParticipantQuery<'a> {
+    pub(super) participant: &'a str,
+    pub(super) input_ref: &'a str,
+}
+
 pub(super) fn is_checkpoint_bound(
     fields: &preserves::Record<preserves::Value<preserves::IOValue>>,
-    input_ref: &str,
-    participant: &str,
-    receipt_ref: &str,
-    sample_request: &str,
+    binding: CheckpointBinding<'_>,
     active: &Observation,
 ) -> crate::failures::Result<bool> {
     let request = crate::fabric_consistency::raft::tests::test_ref(REQUEST_LABEL);
-    let is_bound = canonical::required_string(&fields[0], "sample input")? == input_ref
-        && canonical::required_string(&fields[1], "sample participant")? == participant
-        && canonical::required_string(&fields[4], "owner receipt")? == receipt_ref
-        && sample_request == request
-        && active.node_id == participant
+    let is_bound = canonical::required_string(&fields[0], "sample input")? == binding.input_ref
+        && canonical::required_string(&fields[1], "sample participant")? == binding.participant
+        && canonical::required_string(&fields[4], "owner receipt")? == binding.receipt_ref
+        && binding.sample_request == request
+        && active.node_id == binding.participant
         && active
             .admitted_voters
             .iter()
@@ -24,7 +34,7 @@ pub(super) fn is_checkpoint_bound(
         && active.quorum_loss_request_uncommitted;
     // Validate canonical quorum evidence and distinct admitted membership,
     // never a service-supplied boolean claiming a quorum was observed.
-    let is_quorum_bound = participant != crate::fabric_simulation::bounded_client::CLIENT_PARTICIPANTS[0]
+    let is_quorum_bound = binding.participant != crate::fabric_simulation::bounded_client::CLIENT_PARTICIPANTS[0]
         || validate_commit_quorum(active).is_ok();
     Ok(is_bound && is_quorum_bound)
 }
@@ -42,21 +52,20 @@ pub(super) fn is_terminal_bound(terminal: &Observation, active: &Observation, pa
 
 pub(super) fn local_recovery(
     directory: &std::path::Path,
-    participant: &str,
-    input_ref: &str,
+    query: ParticipantQuery<'_>,
 ) -> crate::failures::Result<(crate::fabric_simulation::bounded_client::RecoverySource, u64)> {
-    let sample = read_value(&directory.join(format!("{participant}-client-reopen.preserves")))?;
+    let sample = read_value(&directory.join(format!("{}-client-reopen.preserves", query.participant)))?;
     let fields = crate::codec::simple_record_fields(&sample, "molten-client-native-sample-v1", 10)?;
-    let owner = read_value(&directory.join(format!("{participant}-client-reopen-owner.preserves")))?;
+    let owner = read_value(&directory.join(format!("{}-client-reopen-owner.preserves", query.participant)))?;
     let observed = parse(&owner)?;
     let reference = crate::codec::canonical_hash(&owner)?;
-    if canonical::required_string(&fields[0], "reopen input")? != input_ref
-        || canonical::required_string(&fields[1], "reopen participant")? != participant
+    if canonical::required_string(&fields[0], "reopen input")? != query.input_ref
+        || canonical::required_string(&fields[1], "reopen participant")? != query.participant
         || canonical::required_string(&fields[4], "reopen owner")? != reference
     {
         return Err(crate::failures::Failure::invalid_harness("reopen receipt lineage mismatch"));
     }
-    if observed.node_id != participant
+    if observed.node_id != query.participant
         || canonical::required_string(&fields[9], "recovery lineage")? != observed.recovery_ref
     {
         return Err(crate::failures::Failure::invalid_harness("reopen receipt lineage mismatch"));
@@ -119,20 +128,19 @@ pub(super) fn parse_health(
 
 pub(super) fn terminal_health(
     directory: &std::path::Path,
-    participant: &str,
-    input_ref: &str,
+    query: ParticipantQuery<'_>,
     terminal: &Observation,
     previous: crate::fabric_durability::AdapterHealth,
 ) -> crate::failures::Result<crate::fabric_durability::AdapterHealth> {
-    let sample = read_value(&directory.join(format!("{participant}-client-terminal.preserves")))?;
+    let sample = read_value(&directory.join(format!("{}-client-terminal.preserves", query.participant)))?;
     let fields = crate::codec::simple_record_fields(&sample, "molten-client-native-sample-v1", 10)?;
-    let owner = read_value(&directory.join(format!("{participant}-client-terminal-owner.preserves")))?;
+    let owner = read_value(&directory.join(format!("{}-client-terminal-owner.preserves", query.participant)))?;
     let mut expected = terminal.clone();
     expected.clean_shutdown = false;
-    if parse(&owner)? != expected || canonical::required_string(&fields[0], "terminal input")? != input_ref {
+    if parse(&owner)? != expected || canonical::required_string(&fields[0], "terminal input")? != query.input_ref {
         return Err(crate::failures::Failure::invalid_harness("terminal health receipt mismatch"));
     }
-    if canonical::required_string(&fields[1], "terminal participant")? != participant
+    if canonical::required_string(&fields[1], "terminal participant")? != query.participant
         || canonical::required_string(&fields[4], "terminal owner")? != crate::codec::canonical_hash(&owner)?
     {
         return Err(crate::failures::Failure::invalid_harness("terminal health receipt mismatch"));

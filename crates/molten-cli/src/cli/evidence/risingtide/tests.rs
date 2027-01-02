@@ -15,7 +15,8 @@ fn run_harness(argv: &[&str]) -> molten::failures::Result<()> {
     super::run_rising_tide_command(parsed.command)
 }
 
-fn emit_vm_receipt_and_read_pubkey(state_root: &std::path::Path, state_root_str: &str, candidate_gen: &str) -> String {
+fn emit_vm_receipt_and_read_pubkey(state_root: &std::path::Path, candidate_gen: &str) -> String {
+    let state_root_str = state_root.to_str().expect("utf8 state root");
     run_harness(&[
         "rising-tide",
         "emit",
@@ -57,7 +58,8 @@ fn emit_vm_receipt_and_read_pubkey(state_root: &std::path::Path, state_root_str:
     molten::rising_tide::verifying_key_id(&signing_key.verifying_key())
 }
 
-fn emit_physical_receipt(state_root_str: &str, candidate_gen: &str) {
+fn emit_physical_receipt(state_root: &std::path::Path, candidate_gen: &str) {
+    let state_root_str = state_root.to_str().expect("utf8 state root");
     run_harness(&[
         "rising-tide",
         "emit",
@@ -90,9 +92,9 @@ fn emit_physical_receipt(state_root_str: &str, candidate_gen: &str) {
     .expect("emit physical receipt");
 }
 
-fn emit_vm_and_physical_receipts(state_root: &std::path::Path, state_root_str: &str, candidate_gen: &str) -> String {
-    let trusted_pubkey = emit_vm_receipt_and_read_pubkey(state_root, state_root_str, candidate_gen);
-    emit_physical_receipt(state_root_str, candidate_gen);
+fn emit_vm_and_physical_receipts(state_root: &std::path::Path, candidate_gen: &str) -> String {
+    let trusted_pubkey = emit_vm_receipt_and_read_pubkey(state_root, candidate_gen);
+    emit_physical_receipt(state_root, candidate_gen);
     trusted_pubkey
 }
 
@@ -161,7 +163,18 @@ fn exercise_schedule_claim_flow(state_root: &std::path::Path, state_root_str: &s
     assert_eq!(after_kvm.last_claimed_by.as_deref(), Some("britton-desktop"));
 }
 
-fn exercise_matrix_and_promote_flow(state_root_str: &str, candidate_gen: &str, trusted_pubkey: &str) {
+struct MatrixPromoteInput<'a> {
+    state_root_str: &'a str,
+    candidate_gen: &'a str,
+    trusted_pubkey: &'a str,
+}
+
+fn exercise_matrix_and_promote_flow(input: MatrixPromoteInput<'_>) {
+    let MatrixPromoteInput {
+        state_root_str,
+        candidate_gen,
+        trusted_pubkey,
+    } = input;
     run_harness(&[
         "rising-tide",
         "matrix",
@@ -227,7 +240,11 @@ fn clap_parses_all_rising_tide_subcommands_and_end_to_end_flows() {
     let state_root_str = state_root.to_str().expect("utf8 state root");
     let candidate_gen = gen_hex("world-gen-v1");
 
-    let trusted_pubkey = emit_vm_and_physical_receipts(&state_root, state_root_str, &candidate_gen);
+    let trusted_pubkey = emit_vm_and_physical_receipts(&state_root, &candidate_gen);
     exercise_schedule_claim_flow(&state_root, state_root_str);
-    exercise_matrix_and_promote_flow(state_root_str, &candidate_gen, &trusted_pubkey);
+    exercise_matrix_and_promote_flow(MatrixPromoteInput {
+        state_root_str,
+        candidate_gen: &candidate_gen,
+        trusted_pubkey: &trusted_pubkey,
+    });
 }

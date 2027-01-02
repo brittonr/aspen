@@ -31,7 +31,10 @@ pub(crate) fn sample_descriptors(
 pub(super) fn fail_and_recover(
     host: &mut super::Dispatcher<EchoExecutor>,
 ) -> crate::failures::Result<super::OperatorStatusRecord> {
-    match host.dispatch_request(HASH_C, REQUEST_BYTES, FAILURE_TICK)? {
+    match host.dispatch_request(HASH_C, super::DispatchBudget {
+        accounted_bytes: REQUEST_BYTES,
+        logical_tick: FAILURE_TICK,
+    })? {
         super::DispatchResult::Failed { .. } => {}
         other => {
             return Err(crate::failures::Failure::invalid_harness(format!(
@@ -47,8 +50,11 @@ pub(super) fn fail_and_recover(
     if recovered_status.status.phase != super::LifecyclePhase::Running {
         return Err(crate::failures::Failure::invalid_harness("fixture recovery did not return to running phase"));
     }
-    host.dispatch_request(HASH_C, REQUEST_BYTES, POST_RECOVERY_TICK)?
-        .require_executed("post-recovery request")?;
+    host.dispatch_request(HASH_C, super::DispatchBudget {
+        accounted_bytes: REQUEST_BYTES,
+        logical_tick: POST_RECOVERY_TICK,
+    })?
+    .require_executed("post-recovery request")?;
     Ok(recovered_status)
 }
 

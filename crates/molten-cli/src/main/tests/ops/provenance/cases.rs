@@ -29,7 +29,12 @@ fn reviewed_provenance_passes(dir: &Path, artifact_ref: &str) {
     })
     .expect("show provenance fixture");
     let pass_receipt = dir.join("provenance-pass.preserves");
-    evaluate_provenance_record("install", artifact_ref, fixture_out, pass_receipt.clone());
+    evaluate_provenance_record(EvalRecordInput {
+        operation: "install",
+        artifact_ref,
+        provenance_path: fixture_out,
+        receipt_out: pass_receipt.clone(),
+    });
     assert_provenance_summary(&pass_receipt, "decision=pass");
 }
 
@@ -52,7 +57,12 @@ fn sandbox_provenance_denies(dir: &Path) {
     })
     .expect("write sandbox provenance record");
     let deny_receipt = dir.join("provenance-deny.preserves");
-    evaluate_provenance_record("run", &sandbox_ref, sandbox_out, deny_receipt.clone());
+    evaluate_provenance_record(EvalRecordInput {
+        operation: "run",
+        artifact_ref: &sandbox_ref,
+        provenance_path: sandbox_out,
+        receipt_out: deny_receipt.clone(),
+    });
     assert_provenance_summary(&deny_receipt, "decision=deny");
 }
 
@@ -105,13 +115,13 @@ fn reproducible_provenance_passes(dir: &Path, artifact_ref: &str, build: &Proven
     })
     .expect("write reproducible provenance record");
     let receipt = dir.join("provenance-reproducible-pass.preserves");
-    evaluate_provenance_with_build(
-        "install",
+    evaluate_provenance_with_build(EvalBuildInput {
+        operation: "install",
         artifact_ref,
-        reproducible_record,
-        build.build_pass.clone(),
-        receipt.clone(),
-    );
+        provenance_path: reproducible_record,
+        build_verification_path: build.build_pass.clone(),
+        receipt_out: receipt.clone(),
+    });
     assert_provenance_summary(&receipt, "decision=pass");
 }
 
@@ -121,41 +131,58 @@ fn build_mismatch_denies(build: ProvenanceBuildFixture) {
     assert_provenance_summary(&build_deny, "decision=deny");
 }
 
-fn evaluate_provenance_record(operation: &str, artifact_ref: &str, provenance_path: PathBuf, receipt_out: PathBuf) {
-    evaluate_provenance_paths(operation, artifact_ref, vec![provenance_path], Vec::new(), receipt_out);
+struct EvalRecordInput<'a> {
+    operation: &'a str,
+    artifact_ref: &'a str,
+    provenance_path: PathBuf,
+    receipt_out: PathBuf,
 }
 
-fn evaluate_provenance_with_build(
-    operation: &str,
-    artifact_ref: &str,
+struct EvalBuildInput<'a> {
+    operation: &'a str,
+    artifact_ref: &'a str,
     provenance_path: PathBuf,
     build_verification_path: PathBuf,
     receipt_out: PathBuf,
-) {
-    evaluate_provenance_paths(
-        operation,
-        artifact_ref,
-        vec![provenance_path],
-        vec![build_verification_path],
-        receipt_out,
-    );
 }
 
-fn evaluate_provenance_paths(
-    operation: &str,
-    artifact_ref: &str,
+struct EvalPathsInput<'a> {
+    operation: &'a str,
+    artifact_ref: &'a str,
     provenance_paths: Vec<PathBuf>,
     build_verification_paths: Vec<PathBuf>,
     receipt_out: PathBuf,
-) {
+}
+
+fn evaluate_provenance_record(input: EvalRecordInput<'_>) {
+    evaluate_provenance_paths(EvalPathsInput {
+        operation: input.operation,
+        artifact_ref: input.artifact_ref,
+        provenance_paths: vec![input.provenance_path],
+        build_verification_paths: Vec::new(),
+        receipt_out: input.receipt_out,
+    });
+}
+
+fn evaluate_provenance_with_build(input: EvalBuildInput<'_>) {
+    evaluate_provenance_paths(EvalPathsInput {
+        operation: input.operation,
+        artifact_ref: input.artifact_ref,
+        provenance_paths: vec![input.provenance_path],
+        build_verification_paths: vec![input.build_verification_path],
+        receipt_out: input.receipt_out,
+    });
+}
+
+fn evaluate_provenance_paths(input: EvalPathsInput<'_>) {
     run_provenance_command(ProvenanceCommand::Evaluate {
-        operation: operation.to_string(),
+        operation: input.operation.to_string(),
         profile: "node-control".to_string(),
-        artifact_ref: artifact_ref.to_string(),
-        provenance_paths,
-        build_verification_paths,
+        artifact_ref: input.artifact_ref.to_string(),
+        provenance_paths: input.provenance_paths,
+        build_verification_paths: input.build_verification_paths,
         prior_diagnostics: Vec::new(),
-        receipt_out: Some(receipt_out),
+        receipt_out: Some(input.receipt_out),
     })
     .expect("evaluate provenance");
 }

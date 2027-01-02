@@ -14,13 +14,19 @@ struct Values {
     index: IoValue,
 }
 
-fn verify_value(expected_report_ref: &str, actual_report_ref: &str, final_state_ref: &str) -> IoValue {
+struct ReplayRefs<'a> {
+    expected_report_ref: &'a str,
+    actual_report_ref: &'a str,
+    final_state_ref: &'a str,
+}
+
+fn verify_value(refs: &ReplayRefs<'_>) -> IoValue {
     record("deterministic-replay-verify-v1", vec![
         string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
         string("pass"),
-        record("expected-report-ref", vec![string(expected_report_ref)]),
-        record("actual-report-ref", vec![string(actual_report_ref)]),
-        record("final-state-ref", vec![string(final_state_ref)]),
+        record("expected-report-ref", vec![string(refs.expected_report_ref)]),
+        record("actual-report-ref", vec![string(refs.actual_report_ref)]),
+        record("final-state-ref", vec![string(refs.final_state_ref)]),
         record("divergence", vec![string("none")]),
         checks_value(&["report-replayed", "final-state-bound", "no-divergence"]),
     ])
@@ -40,8 +46,8 @@ fn divergence_value() -> IoValue {
     ])
 }
 
-fn seed_values(expected_report_ref: &str, actual_report_ref: &str, final_state_ref: &str) -> Values {
-    let verify = verify_value(expected_report_ref, actual_report_ref, final_state_ref);
+fn seed_values(refs: &ReplayRefs<'_>) -> Values {
+    let verify = verify_value(refs);
     let verify_ref = canonical_hash(&verify);
     let rollup = crate::playback::rollup_replay_receipts(&[crate::playback::ReplayRollupInput {
         expected_ref: Some(verify_ref.clone()),
@@ -103,7 +109,14 @@ fn classifies_generic_replay_receipts_and_divergence() {
     let (registry, ledger_root) = (dir.join("registry"), dir.join("ledger"));
     let (expected_report_ref, actual_report_ref) = (test_ref("expected-report"), test_ref("actual-report"));
     let final_state_ref = test_ref("final-state");
-    import_values(&ledger_root, &seed_values(&expected_report_ref, &actual_report_ref, &final_state_ref));
+    import_values(
+        &ledger_root,
+        &seed_values(&ReplayRefs {
+            expected_report_ref: &expected_report_ref,
+            actual_report_ref: &actual_report_ref,
+            final_state_ref: &final_state_ref,
+        }),
+    );
     let verify_filters = vec![
         Filter::LedgerKind("deterministic-replay-verify-receipt".to_string()),
         Filter::ReceiptDecision("pass".to_string()),
@@ -161,7 +174,10 @@ fn classifies_provenance_records_receipts_and_build_evidence() {
 fn gc_chain_artifacts_are_catalog_searchable() {
     let dir = temp_dir("catalog-retention-gc");
     let (registry, ledger_root) = (dir.join("registry"), dir.join("ledger"));
-    let fixture = gc_case(&dir.join("retention"), "catalog-retention-gc", "ledger-gc");
+    let fixture = gc_case(&dir.join("retention"), GcCaseSpec {
+        label: "catalog-retention-gc",
+        subsystem: "ledger-gc",
+    });
     for value in [
         &fixture.plan.value,
         &fixture.apply.value,

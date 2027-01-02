@@ -19,9 +19,11 @@ pub(super) fn runtime_failure(
 
 /// The kernel's canonical ref check for the shell's test-only clock constructors.
 #[cfg(any(test, feature = "test-fixtures"))]
-pub(super) fn validate_coordination_ref(value: &str, label: &str) -> crate::failures::Result<()> {
-    molten_coordination_core::refcheck::validate_ref(value, molten_coordination_core::refcheck::FieldLabel(label))
-        .map_err(coordination_failure)
+pub(super) fn validate_coordination_ref(
+    value: &str,
+    label: molten_coordination_core::refcheck::FieldLabel<'_>,
+) -> crate::failures::Result<()> {
+    molten_coordination_core::refcheck::validate_ref(value, label).map_err(coordination_failure)
 }
 
 mod record_codecs {
@@ -52,20 +54,9 @@ mod record_codecs {
     }
 
     pub fn fencing_token_value(
-        key: &str,
-        owner: &str,
-        token: u64,
-        lease_epoch: u64,
-        commit_receipt_ref: &str,
+        input: molten_coordination_core::tokens::FencingValueInput<'_>,
     ) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
-        molten_coordination_core::tokens::fencing_token_value(molten_coordination_core::tokens::FencingValueInput {
-            key,
-            owner,
-            token,
-            lease_epoch,
-            commit_receipt_ref,
-        })
-        .map_err(coordination_failure)
+        molten_coordination_core::tokens::fencing_token_value(input).map_err(coordination_failure)
     }
 
     pub fn parse_fencing_token(

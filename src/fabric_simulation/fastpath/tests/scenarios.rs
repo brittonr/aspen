@@ -3,11 +3,16 @@
 use super::schedules::*;
 use super::*;
 
-fn fast(view: u64, position: usize, operation: usize) -> crate::fabric_simulation::fastpath::FastDecision {
+struct FastSlot {
+    position: usize,
+    operation: usize,
+}
+
+fn fast(view: u64, slot: FastSlot) -> crate::fabric_simulation::fastpath::FastDecision {
     crate::fabric_simulation::fastpath::FastDecision {
         view,
-        position,
-        operation,
+        position: slot.position,
+        operation: slot.operation,
     }
 }
 
@@ -27,7 +32,21 @@ fn safe_run(
 fn independent_operations_fast_commit_where_the_original_path_commits_them() {
     for voters in molten_raft_core::model::StaticVoterCount::ALL {
         let run = safe_run(voters, 2, &non_conflicting_fast_commit());
-        assert_eq!(run.fast_decisions, vec![fast(1, 1, 0), fast(1, 2, 1)], "{voters:?}: {}", describe(&run));
+        assert_eq!(
+            run.fast_decisions,
+            vec![
+                fast(1, FastSlot {
+                    position: 1,
+                    operation: 0
+                }),
+                fast(1, FastSlot {
+                    position: 2,
+                    operation: 1
+                }),
+            ],
+            "{voters:?}: {}",
+            describe(&run),
+        );
         assert!(run.committed.iter().all(|log| *log == [0, 1]), "{voters:?}: {}", describe(&run));
     }
 }
@@ -37,7 +56,15 @@ fn independent_operations_fast_commit_where_the_original_path_commits_them() {
 fn a_conflicting_operation_is_withheld_and_commits_only_on_the_original_path() {
     for voters in molten_raft_core::model::StaticVoterCount::ALL {
         let run = safe_run(voters, 4, &conflict_fallback());
-        assert_eq!(run.fast_decisions, vec![fast(1, 1, 0)], "{voters:?}: {}", describe(&run));
+        assert_eq!(
+            run.fast_decisions,
+            vec![fast(1, FastSlot {
+                position: 1,
+                operation: 0
+            })],
+            "{voters:?}: {}",
+            describe(&run),
+        );
         assert!(run.counter("withheld:Conflict") > 0, "{voters:?}: {}", describe(&run));
         assert_eq!(run.committed[0], vec![0, 3], "{voters:?}: {}", describe(&run));
     }
@@ -56,7 +83,15 @@ fn a_crashed_replica_of_three_leaves_only_the_original_path() {
 #[test]
 fn late_acknowledgements_to_a_partitioned_leader_decide_what_recovery_already_kept() {
     let run = safe_run(molten_raft_core::model::StaticVoterCount::Five, 1, &partitioned_leader());
-    assert_eq!(run.fast_decisions, vec![fast(1, 1, 0)], "{}", describe(&run));
+    assert_eq!(
+        run.fast_decisions,
+        vec![fast(1, FastSlot {
+            position: 1,
+            operation: 0
+        })],
+        "{}",
+        describe(&run)
+    );
     assert_eq!(run.committed[1], vec![0], "{}", describe(&run));
 }
 
@@ -64,7 +99,15 @@ fn late_acknowledgements_to_a_partitioned_leader_decide_what_recovery_already_ke
 #[test]
 fn an_interrupted_recovery_is_carried_forward_by_the_next_view() {
     let run = safe_run(molten_raft_core::model::StaticVoterCount::Five, 1, &interrupted_recovery());
-    assert_eq!(run.fast_decisions, vec![fast(1, 1, 0)], "{}", describe(&run));
+    assert_eq!(
+        run.fast_decisions,
+        vec![fast(1, FastSlot {
+            position: 1,
+            operation: 0
+        })],
+        "{}",
+        describe(&run)
+    );
     assert_eq!(run.committed[2], vec![0], "{}", describe(&run));
     assert!(run.counter("recovery-marker-committed") >= 2, "{}", describe(&run));
 }
@@ -73,7 +116,21 @@ fn an_interrupted_recovery_is_carried_forward_by_the_next_view() {
 #[test]
 fn cascading_recoveries_keep_each_view_s_fast_commits_in_order() {
     let run = safe_run(molten_raft_core::model::StaticVoterCount::Five, 2, &cascading_recovery());
-    assert_eq!(run.fast_decisions, vec![fast(1, 1, 0), fast(2, 2, 1)], "{}", describe(&run));
+    assert_eq!(
+        run.fast_decisions,
+        vec![
+            fast(1, FastSlot {
+                position: 1,
+                operation: 0
+            }),
+            fast(2, FastSlot {
+                position: 2,
+                operation: 1
+            }),
+        ],
+        "{}",
+        describe(&run),
+    );
     assert_eq!(run.committed[2], vec![0, 1], "{}", describe(&run));
 }
 
@@ -119,9 +176,25 @@ fn a_cancelled_request_commits_once_on_the_original_path_or_not_at_all() {
 #[test]
 fn draining_a_follower_or_the_leader_keeps_the_group_safe() {
     let follower = safe_run(molten_raft_core::model::StaticVoterCount::Five, 1, &drain(4));
-    assert_eq!(follower.fast_decisions, vec![fast(1, 1, 0)], "{}", describe(&follower));
+    assert_eq!(
+        follower.fast_decisions,
+        vec![fast(1, FastSlot {
+            position: 1,
+            operation: 0
+        })],
+        "{}",
+        describe(&follower)
+    );
     let leader = safe_run(molten_raft_core::model::StaticVoterCount::Five, 1, &drain(0));
-    assert_eq!(leader.fast_decisions, vec![fast(2, 1, 0)], "{}", describe(&leader));
+    assert_eq!(
+        leader.fast_decisions,
+        vec![fast(2, FastSlot {
+            position: 1,
+            operation: 0
+        })],
+        "{}",
+        describe(&leader)
+    );
     safe_run(molten_raft_core::model::StaticVoterCount::Three, 1, &drain(2));
 }
 

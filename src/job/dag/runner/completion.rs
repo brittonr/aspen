@@ -105,9 +105,11 @@ fn collect_run_evidence_refs(
     let label = "job receipt evidence refs";
     let maximum = super::super::bridge::fields::MAX_JOB_REFS;
     let evidence_count = super::super::bridge::fields::checked_count_sum(
-        dag.evidence_refs.len(),
-        stage_receipt_refs.len(),
-        maximum,
+        super::super::bridge::fields::CountAddends {
+            left: dag.evidence_refs.len(),
+            right: stage_receipt_refs.len(),
+        },
+        super::super::bridge::fields::CountLimit(maximum),
         label,
     )?;
     let mut evidence_refs = Vec::with_capacity(evidence_count);

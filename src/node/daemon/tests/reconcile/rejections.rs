@@ -71,8 +71,11 @@ pub(in super::super) fn assert_reconcile_denials(
     let delivery = &case.delivery;
     let missing_receiver = assert_missing_receiver_denied(case);
 
-    let wrong_envelope = super::super::super::store::storage::local_ref("node-control-envelope", "wrong-reconcile")
-        .expect("wrong envelope");
+    let wrong_envelope = super::super::super::store::storage::local_ref(
+        "node-control-envelope",
+        crate::codec::FieldLabel("wrong-reconcile"),
+    )
+    .expect("wrong envelope");
     let wrong_reconcile = super::super::super::flows::reconciling::reconcile_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &case.apply_receipt_value,
@@ -89,11 +92,14 @@ pub(in super::super) fn assert_reconcile_denials(
     assert_eq!(wrong_reconcile.decision, "deny");
     assert!(wrong_reconcile.diagnostics.iter().any(|diagnostic| diagnostic.contains("does not match expected")));
 
-    let denied_control = crate::kernel::control_deny_receipt_value(
-        &delivery.request,
-        &super::super::super::store::storage::local_ref("node-startup", "reconcile-deny").expect("startup ref"),
-        "receiver denial propagated",
-    )
+    let startup_ref =
+        super::super::super::store::storage::local_ref("node-startup", crate::codec::FieldLabel("reconcile-deny"))
+            .expect("startup ref");
+    let denied_control = crate::kernel::control_deny_receipt_value(crate::kernel::ControlDenyInput {
+        request: &delivery.request,
+        startup_receipt_ref: &startup_ref,
+        diagnostic: "receiver denial propagated",
+    })
     .expect("denied control");
     let denied_reconcile = super::super::super::flows::reconciling::reconcile_control_live_workflow_bundle(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowBundleReconcileInput {

@@ -14,7 +14,7 @@ pub(super) fn entry(
     if !super::name_admitted(&entry.run_id) {
         return Err(Issue::RunId);
     }
-    super::bounded_count(entry.artifacts.len(), super::MAX_ARTIFACTS, Issue::Artifacts)?;
+    super::bounded_count(entry.artifacts.len(), 1..=super::MAX_ARTIFACTS, Issue::Artifacts)?;
     let mut artifacts = entry
         .artifacts
         .iter()

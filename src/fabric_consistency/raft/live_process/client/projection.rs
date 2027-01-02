@@ -11,12 +11,15 @@ pub(super) fn input(
     crate::fabric_simulation::bounded_client::decode_input(&bytes).map(Some)
 }
 
+pub(super) struct SamplePhase<'a>(pub(super) &'a str);
+
 pub(super) fn sample(
     directory: &std::path::Path,
     node: &crate::fabric_consistency::raft::live_cluster::Node,
     endpoint: &str,
-    phase: &str,
+    phase: SamplePhase<'_>,
 ) -> crate::failures::Result<()> {
+    let phase = phase.0;
     let Some(input) = input(directory)? else {
         return Ok(());
     };
@@ -24,7 +27,7 @@ pub(super) fn sample(
     let handler = node.service.ports().application.handler();
     let request = super::super::tests::test_ref(REQUEST_LABEL);
     let count = handler.applied_request_refs.iter().filter(|reference| **reference == request).count();
-    let observation = from_node(&state.node_id, endpoint, node)?;
+    let observation = from_node(&state.node_id, EndpointIdRef(endpoint), node)?;
     let owner_ref = crate::codec::canonical_hash(&value(&observation))?;
     write_value(&directory.join(format!("{}-client-{phase}-owner.preserves", state.node_id)), &value(&observation))?;
     let health = node.service.ports().durability.adapter().health();
@@ -122,6 +125,11 @@ pub(super) struct RecoveryHorizon {
     is_complete: bool,
 }
 
+pub(super) struct HorizonTick {
+    pub(super) step: u64,
+    pub(super) term: u64,
+}
+
 impl RecoveryHorizon {
     pub(super) fn new(start_term: u64) -> Self {
         Self {
@@ -135,21 +143,20 @@ impl RecoveryHorizon {
         &mut self,
         directory: &std::path::Path,
         node_id: &str,
-        step: u64,
-        term: u64,
+        tick: HorizonTick,
         input: &crate::fabric_simulation::bounded_client::Input,
     ) -> crate::failures::Result<()> {
         if self.is_complete {
             return Ok(());
         }
-        if term <= self.start_term || directory.join(PARTITION_FILE).is_file() {
+        if tick.term <= self.start_term || directory.join(PARTITION_FILE).is_file() {
             self.interval_start = None;
             return Ok(());
         }
         // The first advanced, fault-off observation starts the interval; only
         // subsequent iterations count toward the requested recovery duration.
-        let (first_step, first_term) = *self.interval_start.get_or_insert((step, term));
-        if step - first_step != input.recovery_ticks {
+        let (first_step, first_term) = *self.interval_start.get_or_insert((tick.step, tick.term));
+        if tick.step - first_step != input.recovery_ticks {
             return Ok(());
         }
         let path = directory.join(format!("{node_id}-client-horizon.preserves"));
@@ -160,9 +167,9 @@ impl RecoveryHorizon {
                 crate::codec::string(node_id),
                 crate::codec::u64_value(self.start_term),
                 crate::codec::u64_value(first_step),
-                crate::codec::u64_value(step),
+                crate::codec::u64_value(tick.step),
                 crate::codec::u64_value(first_term),
-                crate::codec::u64_value(term),
+                crate::codec::u64_value(tick.term),
                 crate::codec::true_value(),
             ]),
         )?;

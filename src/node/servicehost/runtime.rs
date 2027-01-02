@@ -146,7 +146,15 @@ fn prepare(
     let mut resolved = input.resolved;
     resolved.workspace_path = workspace.process_path()?;
     output.directories.push(workspace);
-    bind_executable(root, &input.artifact_path, &input.executable.executable_bytes_ref, &mut resolved, output)?;
+    bind_executable(
+        root,
+        ExecutableSpec {
+            path: &input.artifact_path,
+            expected: &input.executable.executable_bytes_ref,
+        },
+        &mut resolved,
+        output,
+    )?;
     let journal = if open_journal {
         let ledger = root.ledger_store()?;
         let durable_root = crate::local_store::DurableStoreRoot::from_ledger(
@@ -183,17 +191,21 @@ fn prepare(
     })
 }
 
+struct ExecutableSpec<'a> {
+    path: &'a str,
+    expected: &'a str,
+}
+
 fn bind_executable(
     root: &crate::node_state::DirectoryRoot,
-    path: &str,
-    expected: &str,
+    spec: ExecutableSpec<'_>,
     resolved: &mut crate::fabric_execution::ResolvedContext,
     output: &mut Materialized,
 ) -> crate::failures::Result<()> {
-    let path = crate::node_state::RelativePath::parse(path)?;
+    let path = crate::node_state::RelativePath::parse(spec.path)?;
     let file = root.open_executable(&path)?;
     let bytes = file.read_bounded(crate::node_state::MAX_EXECUTABLE_BYTES)?;
-    if crate::codec::content_ref_from_bytes(&bytes) != expected {
+    if crate::codec::content_ref_from_bytes(&bytes) != spec.expected {
         return Err(super::invalid("materialized executable byte identity differs from admitted evidence"));
     }
     resolved.executable_path = file.process_path()?;
@@ -274,27 +286,13 @@ mod capability_tests {
         let workspace =
             crate::test_support::ProcessWorkspace::new("native-optional-namespace").expect("owned workspace");
         let root = crate::node_state::DirectoryRoot::open_existing(&workspace).expect("owned root");
-        assert!(
-            root.existing_namespace(crate::node_state::NamespaceKind::Registry)
-                .expect("observe optional namespace")
-                .is_none()
-        );
-        assert!(
-            !root
-                .try_exists(&crate::node_state::RelativePath::parse("registry").expect("namespace locator"))
-                .expect("observe unchanged root")
-        );
+        let reg_path = crate::node_state::RelativePath::parse("registry").expect("namespace locator");
+        let opt_path = crate::node_state::RelativePath::parse("optional").expect("child locator");
+        let child_path = crate::node_state::RelativePath::parse("ledger/optional").expect("child root locator");
+        assert!(root.existing_namespace(crate::node_state::NamespaceKind::Registry).expect("observe").is_none());
+        assert!(!root.try_exists(&reg_path).expect("observe unchanged root"));
         let ledger = root.ledger().expect("explicitly prepare authorized ledger");
-        assert!(
-            ledger
-                .existing_subdir(&crate::node_state::RelativePath::parse("optional").expect("child locator"))
-                .expect("observe optional child")
-                .is_none()
-        );
-        assert!(
-            !root
-                .try_exists(&crate::node_state::RelativePath::parse("ledger/optional").expect("child root locator"))
-                .expect("observe unchanged ledger")
-        );
+        assert!(ledger.existing_subdir(&opt_path).expect("observe optional child").is_none());
+        assert!(!root.try_exists(&child_path).expect("observe unchanged ledger"));
     }
 }

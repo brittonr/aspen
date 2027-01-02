@@ -111,14 +111,25 @@ fn observations_read_the_existing_redb_head_across_reopening() {
     assert_eq!(bridge.queue_state_ref("actor-queue").expect("persisted state ref"), Some(expected_ref));
     assert_eq!(
         bridge
-            .completed_delivery("actor-queue", &reference("completed"))
+            .completed_delivery(QueueItemRef {
+                queue_id: "actor-queue",
+                item_ref: &reference("completed"),
+            })
             .expect("terminal row")
             .expect("completed item")
             .delivery_id,
         reference("terminal-delivery")
     );
     assert_eq!(bridge.pending_items("absent-queue").expect("absent queue"), 0);
-    assert!(bridge.completed_delivery("actor-queue", &reference("absent-item")).expect("absent item").is_none());
+    assert!(
+        bridge
+            .completed_delivery(QueueItemRef {
+                queue_id: "actor-queue",
+                item_ref: &reference("absent-item"),
+            })
+            .expect("absent item")
+            .is_none()
+    );
 }
 
 #[test]
@@ -169,7 +180,23 @@ fn fifo_claim_preview_does_not_claim_older_work_for_new_request() {
     let bridge = Bridge::new(local, manifest, policy, profile, clock).expect("delivery bridge");
     assert_eq!(bridge.claimable_item(&claim).expect("pure claim preview"), Some(older.clone()));
     assert_eq!(bridge.queue_state_ref("actor-queue").expect("read-only queue"), Some(before));
-    assert!(bridge.active_token("actor-queue", &older).expect("older token").is_none());
-    assert!(bridge.active_token("actor-queue", &newer).expect("newer token").is_none());
+    assert!(
+        bridge
+            .active_token(QueueItemRef {
+                queue_id: "actor-queue",
+                item_ref: &older
+            })
+            .expect("older token")
+            .is_none()
+    );
+    assert!(
+        bridge
+            .active_token(QueueItemRef {
+                queue_id: "actor-queue",
+                item_ref: &newer
+            })
+            .expect("newer token")
+            .is_none()
+    );
     assert_eq!(bridge.pending_items("actor-queue").expect("unchanged runnable work"), 2);
 }

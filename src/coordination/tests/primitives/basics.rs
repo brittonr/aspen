@@ -26,25 +26,29 @@ pub(in super::super) fn temp_root(label: &str) -> std::path::PathBuf {
     root
 }
 
+pub(in super::super) struct Service(pub(in super::super) &'static str);
+pub(in super::super) struct Op(pub(in super::super) &'static str);
+pub(in super::super) struct Session<'a>(pub(in super::super) &'a str);
+
 pub(in super::super) fn request(
-    service: &str,
-    operation: &str,
+    service: Service,
+    operation: Op,
     key: &str,
-    session: &str,
+    session: Session<'_>,
     sequence: u64,
     payload: Option<PackedValue>,
 ) -> PackedValue {
-    let (auth, resources, policies) = refs();
+    let (a, r, p) = refs();
     let fixture_refs = ControlRefSlices {
-        authority_refs: &auth,
-        resource_refs: &resources,
-        policy_refs: &policies,
+        authority_refs: &a,
+        resource_refs: &r,
+        policy_refs: &p,
     };
     fixture_request(FixtureRequestInput {
-        service,
-        operation,
+        service: service.0,
+        operation: operation.0,
         key,
-        client_session: session,
+        client_session: session.0,
         sequence,
         payload,
         refs: &fixture_refs,
@@ -99,7 +103,7 @@ fn lock_acquire_release_stale_fencing_and_duplicate_are_receipted() {
     // r[verify molten.coordination_state_machine_proof.replay_transition_kind]
     // r[verify molten.coordination_state_machine_proof.transition_receipt_binding]
     let mut runtime = runtime();
-    let acquire = request(SERVICE_LOCK, OP_ACQUIRE, "resource:test", "session-a", 1, None);
+    let acquire = request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:test", Session("session-a"), 1, None);
     let first = apply_coordination_request(&mut runtime, &acquire).expect("acquire");
     assert_eq!(first.receipt.decision, "pass");
     assert_eq!(first.receipt.transition_kind, TRANSITION_KIND_ADVANCE);
@@ -132,16 +136,22 @@ fn lock_acquire_release_stale_fencing_and_duplicate_are_receipted() {
     assert_eq!(conflict.receipt.decision, "deny");
     assert_eq!(conflict.receipt.transition_kind, TRANSITION_KIND_CONFLICTING_DUPLICATE);
     assert_eq!(snapshot_from_state(&runtime.state).expect("after conflict").state_ref, before_conflict);
-    let stale =
-        request(SERVICE_LOCK, OP_RELEASE, "resource:test", "session-a", 2, Some(record("token", vec![u64_value(0)])));
+    let stale = request(
+        Service(SERVICE_LOCK),
+        Op(OP_RELEASE),
+        "resource:test",
+        Session("session-a"),
+        2,
+        Some(record("token", vec![u64_value(0)])),
+    );
     let stale = apply_coordination_request(&mut runtime, &stale).expect("stale deny");
     assert_eq!(stale.receipt.decision, "deny");
     assert!(stale.receipt.diagnostics.join(";").contains("stale fencing token"));
     let release = request(
-        SERVICE_LOCK,
-        OP_RELEASE,
+        Service(SERVICE_LOCK),
+        Op(OP_RELEASE),
         "resource:test",
-        "session-a",
+        Session("session-a"),
         3,
         Some(record("token", vec![u64_value(token)])),
     );
@@ -155,32 +165,25 @@ fn queue_fifo_duplicate_overflow_and_resource_denial_are_receipted() {
     // r[verify molten.coordination_state_machine_proof.replay_transition_kind]
     // r[verify molten.coordination_state_machine_proof.transition_matrix_tests]
     let mut coord_runtime = runtime();
-    let one =
-        request(SERVICE_QUEUE, OP_ENQUEUE, "queue:test", "producer", 1, Some(record("item", vec![string("one")])));
-    let two =
-        request(SERVICE_QUEUE, OP_ENQUEUE, "queue:test", "producer", 2, Some(record("item", vec![string("two")])));
+    let enq = |k: &str, s: &str, seq: u64, v: &str| {
+        request(Service(SERVICE_QUEUE), Op(OP_ENQUEUE), k, Session(s), seq, Some(record("item", vec![string(v)])))
+    };
+    let one = enq("queue:test", "producer", 1, "one");
+    let two = enq("queue:test", "producer", 2, "two");
     let first = apply_coordination_request(&mut coord_runtime, &one).expect("enqueue one");
     let duplicate = apply_coordination_request(&mut coord_runtime, &one).expect("duplicate one");
     assert_eq!(duplicate.receipt.transition_kind, TRANSITION_KIND_DUPLICATE_REPLAY);
     assert_eq!(duplicate.receipt.prior_receipt_ref.as_deref(), Some(first.receipt.receipt_ref.as_str()));
     apply_coordination_request(&mut coord_runtime, &two).expect("enqueue two");
-    let dequeue = request(SERVICE_QUEUE, OP_DEQUEUE, "queue:test", "consumer", 3, None);
+    let dequeue = request(Service(SERVICE_QUEUE), Op(OP_DEQUEUE), "queue:test", Session("consumer"), 3, None);
     let dequeue = apply_coordination_request(&mut coord_runtime, &dequeue).expect("dequeue");
     assert_eq!(dequeue.receipt.decision, "pass");
     assert_eq!(coord_runtime.state.queues.get("queue:test").expect("queue")[0], "two");
 
     let mut small = runtime();
     small.manifest.max_queue_items = 1;
-    apply_coordination_request(
-        &mut small,
-        &request(SERVICE_QUEUE, OP_ENQUEUE, "queue:small", "p", 1, Some(record("item", vec![string("a")]))),
-    )
-    .expect("first");
-    let overflow = apply_coordination_request(
-        &mut small,
-        &request(SERVICE_QUEUE, OP_ENQUEUE, "queue:small", "p", 2, Some(record("item", vec![string("b")]))),
-    )
-    .expect("overflow");
+    apply_coordination_request(&mut small, &enq("queue:small", "p", 1, "a")).expect("first");
+    let overflow = apply_coordination_request(&mut small, &enq("queue:small", "p", 2, "b")).expect("overflow");
     assert_eq!(overflow.receipt.decision, "deny");
     assert!(overflow.receipt.diagnostics.join(";").contains("queue overflow"));
 
@@ -212,17 +215,17 @@ fn service_registry_updates_and_local_committed_reads_are_control_plane_bound() 
     let endpoint = fixture_ref("endpoint");
     let evidence = fixture_ref("evidence");
     let register = request(
-        SERVICE_REGISTRY,
-        OP_REGISTER,
+        Service(SERVICE_REGISTRY),
+        Op(OP_REGISTER),
         "svc:coord",
-        "registrar",
+        Session("registrar"),
         1,
         Some(record("endpoint", vec![string(&endpoint), string(&evidence)])),
     );
     let register = apply_coordination_request(&mut runtime, &register).expect("register");
     assert_eq!(register.receipt.decision, "pass");
     assert!(register.receipt.raft_receipt_ref.is_some());
-    let read = request(SERVICE_REGISTRY, OP_READ, "svc:coord", "reader", 2, None);
+    let read = request(Service(SERVICE_REGISTRY), Op(OP_READ), "svc:coord", Session("reader"), 2, None);
     let read = apply_coordination_request(&mut runtime, &read).expect("read");
     assert_eq!(read.receipt.decision, "pass");
     assert!(read.raft_read_receipt.is_some());

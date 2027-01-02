@@ -25,12 +25,14 @@ impl crate::addressable_actor::native::SigningPort for Dialogue {
         }
         let mut answer = String::new();
         std::io::stdin().lock().take(4098).read_line(&mut answer).map_err(crate::failures::Failure::from)?;
-        exact_ready(&answer, &reference)
+        exact_ready(&answer, ExpectedRequestRef(&reference))
     }
 }
 
-pub(super) fn exact_ready(answer: &str, reference: &str) -> crate::failures::Result<()> {
-    if answer != format!("READY {reference}\n") {
+pub(super) struct ExpectedRequestRef<'a>(pub(super) &'a str);
+
+pub(super) fn exact_ready(answer: &str, reference: ExpectedRequestRef<'_>) -> crate::failures::Result<()> {
+    if answer != format!("READY {}\n", reference.0) {
         return Err(super::invalid("independent signing handshake does not bind exact current request"));
     }
     // This handshake grants nothing. Current subsequently reads and verifies the rooted credential.

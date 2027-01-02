@@ -26,14 +26,9 @@ pub fn bind_command(
     profile: &ContentAdapterProfile,
     manifest: &ContentManifestDescriptor,
     command: &ContentCommand,
-    active_operations: u64,
-    queued_bytes: u64,
+    backlog: molten_core::content_store_adapter::ContentBacklog,
 ) -> crate::failures::Result<Artifact<ContentCommand>> {
-    let preflight =
-        preflight_content_operation(profile, manifest, command, molten_core::content_store_adapter::ContentBacklog {
-            active_operations,
-            queued_bytes,
-        });
+    let preflight = preflight_content_operation(profile, manifest, command, backlog);
     require_valid("content command", &preflight.issues)?;
     artifact(command.clone(), command_value(command))
 }

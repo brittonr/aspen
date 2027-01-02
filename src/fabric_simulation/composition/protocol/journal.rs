@@ -170,19 +170,36 @@ impl ProtocolTrace {
     pub(in super::super) fn record_work(&mut self, work: &WorkObservation) {
         let generation = self.tracks.values().map(|track| track.generation).fold(0, u64::max);
         self.counters.extend([
-            counter_observation("transitions", generation, self.next_run_sequence),
-            counter_observation("port-events", generation, work.port_events),
-            counter_observation("storage-operations", generation, work.storage_submissions),
-            counter_observation("copied-bytes", generation, self.projected_bytes),
+            counter_observation("transitions", CounterReading {
+                generation,
+                value: self.next_run_sequence,
+            }),
+            counter_observation("port-events", CounterReading {
+                generation,
+                value: work.port_events,
+            }),
+            counter_observation("storage-operations", CounterReading {
+                generation,
+                value: work.storage_submissions,
+            }),
+            counter_observation("copied-bytes", CounterReading {
+                generation,
+                value: self.projected_bytes,
+            }),
         ]);
     }
 }
 
-fn counter_observation(name: &str, generation: u64, value: u64) -> molten_core::protocol_oracle::CounterObservation {
+struct CounterReading {
+    generation: u64,
+    value: u64,
+}
+
+fn counter_observation(name: &str, reading: CounterReading) -> molten_core::protocol_oracle::CounterObservation {
     molten_core::protocol_oracle::CounterObservation {
         name: name.to_string(),
-        generation,
-        value,
+        generation: reading.generation,
+        value: reading.value,
     }
 }
 

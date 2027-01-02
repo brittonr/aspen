@@ -57,13 +57,17 @@ pub(super) fn validate_bundle_filename(filename: &str) -> crate::failures::Resul
     Ok(())
 }
 
-pub(super) fn validate_non_dev_lms_pubkey_blake3(value: &str, field: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_non_dev_lms_pubkey_blake3(
+    value: &str,
+    field: crate::codec::FieldLabel<'_>,
+) -> crate::failures::Result<()> {
+    let field_name = field.as_str();
     if value.to_ascii_lowercase().contains("dev") {
-        return Err(super::super::invalid(format!("mantle source trust {field} rejects dev LMS public key")));
+        return Err(super::super::invalid(format!("mantle source trust {field_name} rejects dev LMS public key")));
     }
     if value.eq_ignore_ascii_case(super::types::DEV_CI_LMS_PUBKEY_BLAKE3_HEX) {
         return Err(super::super::invalid(format!(
-            "mantle source trust {field} rejects known CI dev LMS public key digest"
+            "mantle source trust {field_name} rejects known CI dev LMS public key digest"
         )));
     }
     let decoded = decode_lower_hex::<32>(value, field)?;
@@ -73,7 +77,7 @@ pub(super) fn validate_non_dev_lms_pubkey_blake3(value: &str, field: &str) -> cr
     let is_placeholder = decoded == empty_hash || decoded == dev_hash;
     if is_trivial || is_placeholder {
         return Err(super::super::invalid(format!(
-            "mantle source trust {field} must be a non-dev, non-placeholder LMS public key BLAKE3 digest"
+            "mantle source trust {field_name} must be a non-dev, non-placeholder LMS public key BLAKE3 digest"
         )));
     }
     Ok(())
@@ -81,11 +85,11 @@ pub(super) fn validate_non_dev_lms_pubkey_blake3(value: &str, field: &str) -> cr
 
 pub(super) fn decode_ed25519_verifying_key(
     value: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<ed25519_dalek::VerifyingKey> {
     let bytes = decode_lower_hex::<32>(value, field)?;
     ed25519_dalek::VerifyingKey::from_bytes(&bytes)
-        .map_err(|_| super::super::invalid(format!("mantle source trust has invalid {field}")))
+        .map_err(|_| super::super::invalid(format!("mantle source trust has invalid {}", field.as_str())))
 }
 
 pub(super) fn validate_host(host: &str) -> crate::failures::Result<()> {
@@ -116,41 +120,54 @@ pub(super) fn validate_clean_absolute_file_path(path: &std::path::Path, field: &
             std::path::Component::RootDir | std::path::Component::Normal(_) | std::path::Component::Prefix(_) => {}
         }
     }
-    validate_absolute_clean_path(raw, field)
+    validate_absolute_clean_path(raw, crate::codec::FieldLabel(field))
 }
 
-pub(super) fn validate_absolute_clean_path(raw: &str, field: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_absolute_clean_path(
+    raw: &str,
+    field: crate::codec::FieldLabel<'_>,
+) -> crate::failures::Result<()> {
+    let field_name = field.as_str();
     let is_rooted = !raw.is_empty() && raw.starts_with('/');
     let is_clean = !raw.contains('\0') && !raw.ends_with('/');
     if !is_rooted || !is_clean {
-        return Err(super::super::invalid(format!("mantle source trust {field} must be a canonical absolute path")));
+        return Err(super::super::invalid(format!(
+            "mantle source trust {field_name} must be a canonical absolute path"
+        )));
     }
     for segment in raw.split('/').skip(1) {
         if segment.is_empty() || segment == "." || segment == ".." {
-            return Err(super::super::invalid(format!("mantle source trust {field} must not contain path traversal")));
+            return Err(super::super::invalid(format!(
+                "mantle source trust {field_name} must not contain path traversal"
+            )));
         }
     }
     Ok(())
 }
 
-pub(super) fn validate_store_path(raw: &str, field: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_store_path(raw: &str, field: crate::codec::FieldLabel<'_>) -> crate::failures::Result<()> {
     validate_absolute_clean_path(raw, field)?;
     molten_core::store_path::validate_canonical_store_subpath(raw).map_err(|reason| {
-        super::super::invalid(format!("mantle source trust {field} invalid immutable store path: {reason}"))
+        super::super::invalid(format!("mantle source trust {} invalid immutable store path: {reason}", field.as_str()))
     })?;
     Ok(())
 }
 
-pub(super) fn decode_lower_hex<const N: usize>(value: &str, field: &str) -> crate::failures::Result<[u8; N]> {
+pub(super) fn decode_lower_hex<const N: usize>(
+    value: &str,
+    field: crate::codec::FieldLabel<'_>,
+) -> crate::failures::Result<[u8; N]> {
+    let field_name = field.as_str();
     if value.len() != N.saturating_mul(2) || !value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
         return Err(super::super::invalid(format!(
-            "mantle source trust {field} must be {} lowercase hex characters",
+            "mantle source trust {field_name} must be {} lowercase hex characters",
             N.saturating_mul(2)
         )));
     }
     let mut out = [0u8; N];
-    hex::decode_to_slice(value, &mut out)
-        .map_err(|error| super::super::invalid(format!("mantle source trust {field} hex decode failed: {error}")))?;
+    hex::decode_to_slice(value, &mut out).map_err(|error| {
+        super::super::invalid(format!("mantle source trust {field_name} hex decode failed: {error}"))
+    })?;
     Ok(out)
 }
 

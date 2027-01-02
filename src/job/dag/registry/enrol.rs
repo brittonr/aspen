@@ -11,10 +11,18 @@ pub struct JobInstall {
     pub artifact_receipt_value: super::super::IoValue,
 }
 
+struct PlaceholderRefSpec<'a> {
+    kind: &'a str,
+    job_ref: &'a str,
+}
+
 /// `refs`, or a single local placeholder ref of `kind` for the job when there are none.
-fn refs_or_placeholder(refs: &[String], kind: &str, job_ref: &str) -> Vec<String> {
+fn refs_or_placeholder(refs: &[String], spec: PlaceholderRefSpec<'_>) -> Vec<String> {
     if refs.is_empty() {
-        return vec![super::super::bridge::fields::local_ref(kind, job_ref)];
+        return vec![super::super::bridge::fields::local_ref(
+            spec.kind,
+            crate::codec::FieldLabel(spec.job_ref),
+        )];
     }
     refs.to_vec()
 }
@@ -26,12 +34,18 @@ fn artifact_input(dag: &super::super::JobDag, stage_deps: &[String]) -> crate::o
         schema_refs: dag.schema_refs.clone(),
         dependency_refs: super::super::bridge::fields::sorted_unique(stage_deps),
         effect_manifest_ref: None,
-        policy_refs: refs_or_placeholder(&dag.policy_refs, "job-install-policy", &dag.job_ref),
-        evidence_refs: refs_or_placeholder(&dag.evidence_refs, "job-install-evidence", &dag.job_ref),
-        installer_ref: super::super::bridge::fields::local_ref("job-installer", &dag.job_ref),
+        policy_refs: refs_or_placeholder(&dag.policy_refs, PlaceholderRefSpec {
+            kind: "job-install-policy",
+            job_ref: &dag.job_ref,
+        }),
+        evidence_refs: refs_or_placeholder(&dag.evidence_refs, PlaceholderRefSpec {
+            kind: "job-install-evidence",
+            job_ref: &dag.job_ref,
+        }),
+        installer_ref: super::super::bridge::fields::local_ref("job-installer", crate::codec::FieldLabel(&dag.job_ref)),
         capability_refs: vec![super::super::bridge::fields::local_ref(
             "job-install-capability",
-            &dag.job_ref,
+            crate::codec::FieldLabel(&dag.job_ref),
         )],
     }
 }

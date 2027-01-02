@@ -47,29 +47,52 @@ fn build_material(root: &std::path::Path) -> BuildMaterial {
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("reproducible-provenance")]);
     BuildMaterial {
         authority_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-authority", "reproducible")
-                .expect("authority ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-authority",
+                crate::codec::FieldLabel("reproducible"),
+            )
+            .expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-policy", "reproducible").expect("policy ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-policy",
+                crate::codec::FieldLabel("reproducible"),
+            )
+            .expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-resource", "reproducible")
-                .expect("resource ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-resource",
+                crate::codec::FieldLabel("reproducible"),
+            )
+            .expect("resource ref"),
         ],
         payload_ref: super::super::super::store::storage::import_artifact(root, &payload_value)
             .expect("import payload"),
         source_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-source", "reproducible").expect("source ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-source",
+                crate::codec::FieldLabel("reproducible"),
+            )
+            .expect("source ref"),
         ],
         toolchain_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-toolchain", "reproducible")
-                .expect("toolchain ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-toolchain",
+                crate::codec::FieldLabel("reproducible"),
+            )
+            .expect("toolchain ref"),
         ],
-        dependency_ref: super::super::super::store::storage::local_ref("node-control-deps", "reproducible")
-            .expect("deps ref"),
-        builder_ref: super::super::super::store::storage::local_ref("node-control-builder", "reproducible")
-            .expect("builder ref"),
+        dependency_ref: super::super::super::store::storage::local_ref(
+            "node-control-deps",
+            crate::codec::FieldLabel("reproducible"),
+        )
+        .expect("deps ref"),
+        builder_ref: super::super::super::store::storage::local_ref(
+            "node-control-builder",
+            crate::codec::FieldLabel("reproducible"),
+        )
+        .expect("builder ref"),
     }
 }
 

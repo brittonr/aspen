@@ -118,10 +118,13 @@ fn assert_unsupported_transform_denials(root: &std::path::Path, transformed_mani
             .contains("unsupported chunk-store transform")
     );
     assert!(
-        crate::blocks::range_read(root, transformed_manifest_ref, 0, 1)
-            .expect_err("range rejects unsupported transform")
-            .to_string()
-            .contains("unsupported chunk-store transform")
+        crate::blocks::range_read(root, transformed_manifest_ref, crate::blocks::ChunkByteRange {
+            offset_bytes: 0,
+            length_bytes: 1,
+        })
+        .expect_err("range rejects unsupported transform")
+        .to_string()
+        .contains("unsupported chunk-store transform")
     );
     let transform_denials = crate::blocks::list_receipt_refs(root)
         .expect("list transform receipts")

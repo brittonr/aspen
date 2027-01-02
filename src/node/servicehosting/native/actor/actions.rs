@@ -13,7 +13,14 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
             crate::codec::string(operation),
             crate::system_extension::canonical_instance_record(&instance)?.value,
         ]))?;
-        self.request(operation, member, &input_ref, logical_tick)
+        self.request(
+            crate::node_service_hosting::OperationSpec {
+                operation,
+                subject: member,
+                input_ref: &input_ref,
+            },
+            logical_tick,
+        )
     }
 
     /// Observe the journal-backed instance only after exact current authorization.
@@ -170,7 +177,14 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
 
     pub(super) fn actor_admit(&mut self, input: Input<'_>, logical_tick: u64) -> crate::failures::Result<()> {
         let request = self.actor_preview(input, logical_tick)?;
-        self.admit(&request.operation, &request.subject, &request.input_ref, logical_tick)?;
+        self.admit(
+            crate::node_service_hosting::OperationSpec {
+                operation: &request.operation,
+                subject: &request.subject,
+                input_ref: &request.input_ref,
+            },
+            logical_tick,
+        )?;
         Ok(())
     }
 
@@ -182,7 +196,14 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
     ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
         let (operation, member) = input.parts();
         let request = self.actor_preview(input, logical_tick)?;
-        let admission = self.admit(operation, member, &request.input_ref, logical_tick)?;
+        let admission = self.admit(
+            crate::node_service_hosting::OperationSpec {
+                operation,
+                subject: member,
+                input_ref: &request.input_ref,
+            },
+            logical_tick,
+        )?;
         let group_id = self.member_group(member)?;
         let pending = actions
             .iter()

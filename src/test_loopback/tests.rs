@@ -77,7 +77,11 @@ fn claim_and_release() {
     drop(claims);
     // No reservation can be handed an isolated port between the drop and the claim below.
     let isolated = isolated(&range);
-    let (ports, claims) = reserve_among(LOCALHOST, &isolated, next_start(isolated.len()), CLUSTER).expect("ports");
+    let (ports, claims) = reserve_among(LOCALHOST, &isolated, ScanWindow {
+        start: next_start(isolated.len()),
+        count: CLUSTER,
+    })
+    .expect("ports");
     let first = *sorted(&ports).first().expect("a port");
     assert!(claim(LOCALHOST, first).expect("claim attempt").is_none(), "a held port cannot be claimed");
     drop(claims);
@@ -88,9 +92,13 @@ fn claim_and_release() {
 #[test]
 fn a_reservation_is_never_handed_a_port_another_cluster_holds() {
     let isolated = isolated(&ephemeral_range());
-    let (held, _claims) = reserve_among(LOCALHOST, &isolated, next_start(isolated.len()), CLUSTER).expect("ports");
+    let (held, _claims) = reserve_among(LOCALHOST, &isolated, ScanWindow {
+        start: next_start(isolated.len()),
+        count: CLUSTER,
+    })
+    .expect("ports");
     for start in 0..held.len() {
-        let denied = reserve_among(LOCALHOST, &held, start, 1);
+        let denied = reserve_among(LOCALHOST, &held, ScanWindow { start, count: 1 });
         assert!(denied.is_err(), "every candidate is held; scan from {start}");
     }
 }
@@ -132,7 +140,10 @@ fn a_closed_address_refuses_every_connection_and_cannot_be_taken() {
     }
     assert!(std::net::TcpListener::bind(closed.address).is_err(), "no other socket can listen there");
     let port = closed.address.port();
-    assert!(reserve_among(LOCALHOST, &[port], 0, 1).is_err(), "no reservation is handed it");
+    assert!(
+        reserve_among(LOCALHOST, &[port], ScanWindow { start: 0, count: 1 }).is_err(),
+        "no reservation is handed it"
+    );
 }
 
 // r[verify molten.testing.claimed_loopback_addresses]
@@ -147,9 +158,16 @@ fn second_host() {
     let (address, _claim) = claim_address(EXPLICIT).expect("explicit address");
     assert_eq!(address.ip(), std::net::IpAddr::V4(EXPLICIT));
     assert!(std::net::UdpSocket::bind(address).is_ok(), "the claimed address is free to bind");
-    assert!(reserve_among(LOCALHOST, &[address.port()], 0, 1).is_err(), "claimed for every loopback host");
+    assert!(
+        reserve_among(LOCALHOST, &[address.port()], ScanWindow { start: 0, count: 1 }).is_err(),
+        "claimed for every loopback host"
+    );
     let isolated = isolated(&ephemeral_range());
-    let (ports, claims) = reserve_among(EXPLICIT, &isolated, next_start(isolated.len()), 1).expect("isolated port");
+    let (ports, claims) = reserve_among(EXPLICIT, &isolated, ScanWindow {
+        start: next_start(isolated.len()),
+        count: 1,
+    })
+    .expect("isolated port");
     let port = *ports.first().expect("a port");
     drop(claims);
     let held = std::net::UdpSocket::bind((EXPLICIT, port)).expect("hold UDP on 127.0.0.2");

@@ -67,26 +67,37 @@ pub(super) fn number_field(value: &preserves::Value<preserves::IOValue>, label: 
         .map_err(super::super::problem)
 }
 
-pub(super) fn publication_ref(parent_ref: &str, role: &str, value_ref: &str, generation: u64) -> String {
+pub(super) struct PublicationSpec<'a> {
+    pub(super) parent_ref: &'a str,
+    pub(super) role: &'a str,
+    pub(super) value_ref: &'a str,
+    pub(super) generation: u64,
+}
+
+pub(super) struct PublicationCheck<'a> {
+    pub(super) operation_ref: &'a str,
+    pub(super) parent_ref: &'a str,
+    pub(super) generation: u64,
+}
+
+pub(super) fn publication_ref(spec: PublicationSpec<'_>) -> String {
     crate::system_extension::guest_identity_ref(&[
         "native-value-publication-operation-v2",
-        parent_ref,
-        role,
-        value_ref,
-        &generation.to_string(),
+        spec.parent_ref,
+        spec.role,
+        spec.value_ref,
+        &spec.generation.to_string(),
     ])
 }
 
 pub(super) fn publication_completed(
     record: &crate::system_extension::GuestInstanceRecord,
-    operation_ref: &str,
-    parent_ref: &str,
-    generation: u64,
+    check: PublicationCheck<'_>,
 ) -> bool {
     record.completed_operations.iter().any(|operation| {
-        completed(operation, crate::system_extension::GuestOperationKind::ValuePublication, generation)
-            && operation.operation_ref == operation_ref
-            && operation.parent_ref == parent_ref
+        completed(operation, crate::system_extension::GuestOperationKind::ValuePublication, check.generation)
+            && operation.operation_ref == check.operation_ref
+            && operation.parent_ref == check.parent_ref
     })
 }
 

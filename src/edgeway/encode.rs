@@ -5,7 +5,7 @@ pub fn decide_index(input: &IndexInput) -> Result<IndexDecision> {
     collect_ref_diagnostics(std::slice::from_ref(&input.bundle_ref), "bundle", &mut diagnostics)?;
     collect_ref_diagnostics(std::slice::from_ref(&input.requester_ref), "requester", &mut diagnostics)?;
     collect_visibility_diagnostics(&input.visibility, &mut diagnostics)?;
-    validate_count(input.members.len(), MAX_MEMBERS, "gateway index member")?;
+    validate_count(input.members.len(), CountBound(MAX_MEMBERS), "gateway index member")?;
     let hidden = input.visibility.hidden_refs.iter().collect::<Set<_>>();
     let entry_cap = input.members.len().min(MAX_MEMBERS);
     let redacted_name = "redacted".to_string();

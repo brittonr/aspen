@@ -81,12 +81,12 @@ pub(in super::super) fn node_identity_diagnostics(
         push_diagnostic(diagnostics, format!("vm-shard-node-identity-{kind}:{name}"))?;
         return Ok(UNOBSERVED_NODE_IDENTITY.to_string());
     };
-    push_if_named(diagnostics, identity.decision != "pass", "vm-shard-node-identity-not-pass", name)?;
+    push_if_named(diagnostics, identity.decision != "pass", "vm-shard-node-identity-not-pass", NodeName(name))?;
     let startup = receipts
         .get(&node.startup_ref)
         .and_then(|value| crate::kernel::parse_node_startup_receipt(value).ok());
     let is_bound = startup.is_some_and(|startup| startup.identity_receipt_ref == *identity_ref);
-    push_if_named(diagnostics, !is_bound, "vm-shard-node-identity-startup-mismatch", name)?;
+    push_if_named(diagnostics, !is_bound, "vm-shard-node-identity-startup-mismatch", NodeName(name))?;
     Ok(identity.node_id)
 }
 
@@ -97,11 +97,15 @@ pub(in super::super) struct ParsedIdentity {
 
 pub(in super::super) fn parse_identity_receipt(value: &IoValue) -> Option<ParsedIdentity> {
     let fields = simple_record(value, NODE_IDENTITY_LABEL, NODE_IDENTITY_ARITY).ok()?;
-    require_schema(&fields[0], crate::codec::NODE_IDENTITY_RECEIPT_SCHEMA, "node identity receipt").ok()?;
+    require_schema(&fields[0], crate::codec::NODE_IDENTITY_RECEIPT_SCHEMA, FieldCtx("node identity receipt")).ok()?;
     Some(ParsedIdentity {
-        decision: required_record_string(&fields[NODE_IDENTITY_DECISION_INDEX], "decision", "identity decision")
-            .ok()?,
-        node_id: required_record_string(&fields[NODE_IDENTITY_NODE_INDEX], "node", "identity node").ok()?,
+        decision: required_record_string(
+            &fields[NODE_IDENTITY_DECISION_INDEX],
+            "decision",
+            FieldCtx("identity decision"),
+        )
+        .ok()?,
+        node_id: required_record_string(&fields[NODE_IDENTITY_NODE_INDEX], "node", FieldCtx("identity node")).ok()?,
     })
 }
 
@@ -115,19 +119,24 @@ pub(in super::super) fn node_startup_diagnostics(
         None => push_diagnostic(diagnostics, format!("vm-shard-node-startup-unobserved:{name}"))?,
         Some(Err(_)) => push_diagnostic(diagnostics, format!("vm-shard-node-startup-not-canonical:{name}"))?,
         Some(Ok(startup)) => {
-            push_if_named(diagnostics, startup.decision != "pass", "vm-shard-node-startup-not-pass", name)?;
+            push_if_named(diagnostics, startup.decision != "pass", "vm-shard-node-startup-not-pass", NodeName(name))?;
             let is_source_admitted =
                 !startup.source_gate_receipt_refs.is_empty() && !startup.source_gate_validation_refs.is_empty();
-            push_if_named(diagnostics, !is_source_admitted, "vm-shard-node-startup-without-source-gate", name)?;
+            push_if_named(
+                diagnostics,
+                !is_source_admitted,
+                "vm-shard-node-startup-without-source-gate",
+                NodeName(name),
+            )?;
         }
     }
     match receipts.get(&node.health_ref).map(|value| crate::kernel::parse_node_health_receipt(value)) {
         None => push_diagnostic(diagnostics, format!("vm-shard-node-health-unobserved:{name}"))?,
         Some(Err(_)) => push_diagnostic(diagnostics, format!("vm-shard-node-health-not-canonical:{name}"))?,
         Some(Ok(health)) => {
-            push_if_named(diagnostics, health.decision != "pass", "vm-shard-node-health-not-pass", name)?;
+            push_if_named(diagnostics, health.decision != "pass", "vm-shard-node-health-not-pass", NodeName(name))?;
             let is_mismatched = health.startup_receipt_ref != node.startup_ref;
-            push_if_named(diagnostics, is_mismatched, "vm-shard-node-health-startup-mismatch", name)?;
+            push_if_named(diagnostics, is_mismatched, "vm-shard-node-health-startup-mismatch", NodeName(name))?;
         }
     }
     Ok(())
@@ -150,8 +159,8 @@ pub(in super::super) fn node_control_diagnostics(
             push_diagnostic(diagnostics, format!("vm-shard-node-{kind}-not-canonical:{}", node.node))?;
             continue;
         };
-        let decision = required_record_string(&fields[1], "decision", "node control receipt decision")?;
-        let startup = required_record_string(&fields[2], "startup", "node control receipt startup")?;
+        let decision = required_record_string(&fields[1], "decision", FieldCtx("node control receipt decision"))?;
+        let startup = required_record_string(&fields[2], "startup", FieldCtx("node control receipt startup"))?;
         if decision != "pass" {
             push_diagnostic(diagnostics, format!("vm-shard-node-{kind}-not-pass:{}", node.node))?;
         }
@@ -204,14 +213,16 @@ pub(in super::super) fn observation_receipts(observation: &NodeObservation) -> [
     ]
 }
 
+pub(in super::super) struct NodeName<'a>(pub(in super::super) &'a str);
+
 pub(in super::super) fn push_if_named(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     condition: bool,
     diagnostic: &str,
-    node: &str,
+    node: NodeName<'_>,
 ) -> Result<()> {
     if condition {
-        push_diagnostic(diagnostics, format!("{diagnostic}:{node}"))?;
+        push_diagnostic(diagnostics, format!("{diagnostic}:{}", node.0))?;
     }
     Ok(())
 }

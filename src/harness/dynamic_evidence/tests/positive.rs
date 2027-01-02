@@ -80,7 +80,12 @@ fn valid_dynamic_reconfig_and_disk_loss_bundles_pass_and_enforce_128mib_budget()
             crate::testbed::dynamic_evidence::classes::DynamicRunKind::VmReboot,
         ),
     ] {
-        let (input, files) = super::samples::build_dynamic_run(&decl, class, run_id, kind, &binding);
+        let (input, files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+            class,
+            run_id,
+            run_kind: kind,
+            binding: &binding,
+        });
         let mut rdr = super::fixtures::reader_for(&files);
         let assembled = crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr)
             .expect("assemble valid dynamic bundle");
@@ -95,13 +100,12 @@ fn valid_dynamic_reconfig_and_disk_loss_bundles_pass_and_enforce_128mib_budget()
     }
 
     // Verify bounded <=128 MiB re-read budget fails closed when exceeded.
-    let (input, files) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-single-member-disk-loss",
-        "run-budget",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::SingleMemberDiskLoss,
-        &binding,
-    );
+    let (input, files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-single-member-disk-loss",
+        run_id: "run-budget",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::SingleMemberDiskLoss,
+        binding: &binding,
+    });
     let mut rdr = super::fixtures::reader_for(&files);
     assert_eq!(
         crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle_within(&input, &decl, &mut rdr, 64),

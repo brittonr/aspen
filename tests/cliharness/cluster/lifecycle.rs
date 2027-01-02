@@ -106,10 +106,22 @@ fn cli_cluster_two_node_lifecycle_roundtrip_writes_canonical_receipts() -> CliRe
     let manifest = std::fs::read_to_string(&manifest_path)?;
     let manifest_nodes = molten::cluster::parse_manifest(&manifest)?;
     assert_eq!(manifest_nodes, vec!["node:node-a".to_string(), "node:node-b".to_string()]);
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE, CLUSTER_CONFIG_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE, CLUSTER_IDENTITY_RECEIPT_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE_B, CLUSTER_CONFIG_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE_B, CLUSTER_IDENTITY_RECEIPT_FILE)?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE,
+        name: CLUSTER_CONFIG_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE,
+        name: CLUSTER_IDENTITY_RECEIPT_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE_B,
+        name: CLUSTER_CONFIG_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE_B,
+        name: CLUSTER_IDENTITY_RECEIPT_FILE,
+    })?;
 
     let nodes = [root.join(CLUSTER_TEST_NODE), root.join(CLUSTER_TEST_NODE_B)];
     let node_roots = [nodes[0].as_path(), nodes[1].as_path()];
@@ -118,8 +130,14 @@ fn cli_cluster_two_node_lifecycle_roundtrip_writes_canonical_receipts() -> CliRe
         .arg(&root)
         .output()?;
     assert_success(&start, "cluster start roundtrip");
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE, CLUSTER_STARTUP_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE_B, CLUSTER_STARTUP_FILE)?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE,
+        name: CLUSTER_STARTUP_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE_B,
+        name: CLUSTER_STARTUP_FILE,
+    })?;
     let node_a_startup = std::fs::read(root.join(CLUSTER_TEST_NODE).join(CLUSTER_STARTUP_FILE))?;
     let node_b_startup = std::fs::read(root.join(CLUSTER_TEST_NODE_B).join(CLUSTER_STARTUP_FILE))?;
 
@@ -133,17 +151,41 @@ fn cli_cluster_two_node_lifecycle_roundtrip_writes_canonical_receipts() -> CliRe
 
     let status = molten_cmd().args(["cluster", "status", "--state-root"]).arg(&root).output()?;
     assert_success(&status, "cluster status roundtrip");
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE, CLUSTER_HEALTH_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE, CLUSTER_STATUS_CONTROL_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE_B, CLUSTER_HEALTH_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE_B, CLUSTER_STATUS_CONTROL_FILE)?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE,
+        name: CLUSTER_HEALTH_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE,
+        name: CLUSTER_STATUS_CONTROL_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE_B,
+        name: CLUSTER_HEALTH_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE_B,
+        name: CLUSTER_STATUS_CONTROL_FILE,
+    })?;
 
     let stop = molten_cmd().args(["cluster", "stop", "--state-root"]).arg(&root).output()?;
     assert_success(&stop, "cluster stop roundtrip");
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE, CLUSTER_SHUTDOWN_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE, CLUSTER_STOP_CONTROL_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE_B, CLUSTER_SHUTDOWN_FILE)?;
-    assert_cluster_file_is_canonical(&root, CLUSTER_TEST_NODE_B, CLUSTER_STOP_CONTROL_FILE)?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE,
+        name: CLUSTER_SHUTDOWN_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE,
+        name: CLUSTER_STOP_CONTROL_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE_B,
+        name: CLUSTER_SHUTDOWN_FILE,
+    })?;
+    assert_cluster_file_is_canonical(&root, ClusterFile {
+        node: CLUSTER_TEST_NODE_B,
+        name: CLUSTER_STOP_CONTROL_FILE,
+    })?;
     let stop_stdout = stdout(&stop);
     let node_b_index = stop_stdout.find("node=node:node-b").ok_or("node-b stop output is missing")?;
     let node_a_index = stop_stdout.find("node=node:node-a").ok_or("node-a stop output is missing")?;
@@ -151,8 +193,13 @@ fn cli_cluster_two_node_lifecycle_roundtrip_writes_canonical_receipts() -> CliRe
     Ok(())
 }
 
-fn assert_cluster_file_is_canonical(root: &std::path::Path, node: &str, name: &str) -> CliResult<()> {
-    let value = read_preserves(&root.join(node).join(name))?;
+struct ClusterFile<'a> {
+    node: &'a str,
+    name: &'a str,
+}
+
+fn assert_cluster_file_is_canonical(root: &std::path::Path, file: ClusterFile<'_>) -> CliResult<()> {
+    let value = read_preserves(&root.join(file.node).join(file.name))?;
     let reference = molten::codec::canonical_hash(&value)?;
     molten::codec::validate_content_ref(&reference)?;
     Ok(())

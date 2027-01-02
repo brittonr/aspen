@@ -6,7 +6,10 @@ fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_record
         ("mantle-v2-nix-store", super::NIX_BIN_PATH, super::NIX_CA_DIR),
         ("mantle-v2-mantle-store", super::MANTLE_BIN_PATH, super::MANTLE_CA_DIR),
     ] {
-        let fixture = super::MantleFixture::new(label, bin_path, ca_dir);
+        let fixture = super::MantleFixture::with_paths(label, super::StorePaths {
+            store_bin_path: bin_path,
+            store_ca_dir: ca_dir,
+        });
         let trust = fixture.seal_for_selected();
         let trust_bytes = serde_json::to_vec_pretty(&trust).expect("serialize trust");
         let trusted_keys = fixture.trusted_pubkeys();
@@ -38,7 +41,7 @@ fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_record
         assert!(gate_text.contains("<lms_signature_verified #f>"), "{gate_text}");
     }
 
-    let fixture = super::MantleFixture::new("mantle-v2-current-proc", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-current-proc");
     let trust = fixture.seal_for_current_process();
     let trust_bytes = serde_json::to_vec_pretty(&trust).expect("serialize current-process trust");
     let trusted_keys = fixture.trusted_pubkeys();
@@ -56,7 +59,7 @@ fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_record
 
 #[test]
 fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels_fallback() {
-    let fixture = super::MantleFixture::new("mantle-v2-manifest-aliases", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-manifest-aliases");
     let b1 = super::pkgbuild::build_valid_npkg_v3(b"alias-bundle-1", 32);
     let b2 = super::pkgbuild::build_valid_npkg_v3(b"alias-bundle-2", 32);
     std::fs::write(fixture.ca_dir.join("bundle-a.npkg"), &b1).expect("write bundle-a");
@@ -105,7 +108,7 @@ fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels
 
 #[test]
 fn mantle_v2_rejects_self_signed_untrusted_keypair_and_empty_allowlist() {
-    let fixture = super::MantleFixture::new("mantle-v2-self-signed", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-self-signed");
     let pinned_keys = fixture.trusted_pubkeys();
 
     let attacker_seed = super::super::crown::generate_ed25519_seed().expect("fresh attacker seed");
@@ -161,7 +164,7 @@ fn mantle_v2_rejects_self_signed_untrusted_keypair_and_empty_allowlist() {
 
 #[test]
 fn mantle_v2_passes_node_init_run_and_live_serve_startup_with_zero_nix() {
-    let fixture = super::MantleFixture::new("mantle-v2-node-serve", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-node-serve");
     super::super::super::init_local(&super::super::super::InitInput {
         state_root: &fixture.root_path,
         node_id: "node:mantle-zero-nix",

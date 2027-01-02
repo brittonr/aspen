@@ -171,11 +171,17 @@ pub(in super::super) fn admit_descriptor(descriptor: &Descriptor, state: &State)
     admit(&service_profile(descriptor, state), descriptor, state)
 }
 
-/// One client put of `key` under the replica's current fencing epoch.
-pub(in super::super) fn submission(state: &State, session: &str, sequence: u64, key: &str) -> Operation {
-    let operation = super::super::operation(session, sequence);
+pub(in super::super) struct PutSpec<'a> {
+    pub(in super::super) session: &'a str,
+    pub(in super::super) sequence: u64,
+    pub(in super::super) key: &'a str,
+}
+
+/// One client put of `spec.key` under the replica's current fencing epoch.
+pub(in super::super) fn submission(state: &State, spec: PutSpec<'_>) -> Operation {
+    let operation = super::super::operation(spec.session, spec.sequence);
     Operation {
-        command: super::super::put(&operation, key),
+        command: super::super::put(&operation, spec.key),
         operation,
         fencing_epoch: state.profile.fencing_epoch,
     }

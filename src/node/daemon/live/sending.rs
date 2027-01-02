@@ -126,7 +126,10 @@ fn finish_send(
         super::super::store::storage::import_artifact(state_root, &input.envelope.value)?;
         super::super::store::storage::write_preserves(
             state_root,
-            &super::super::store::paths::control_live_transport_receipt_path(&input.envelope.envelope_ref, "send")?,
+            &super::super::store::paths::control_live_transport_receipt_path(
+                &input.envelope.envelope_ref,
+                super::super::store::paths::LiveTransportReceiptOp::Send,
+            )?,
             &input.published.transport_receipt_value,
         )?;
         super::super::store::storage::import_artifact(state_root, &input.published.transport_receipt_value)?;

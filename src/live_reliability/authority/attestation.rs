@@ -68,7 +68,14 @@ pub fn verify_peer_probe(
     if challenge.nonce == [0; 32] || &signed.challenge != challenge {
         return Err(super::denied("peer probe challenge replay or identity mismatch"));
     }
-    super::canonical::verify("live-readiness-probe", &(challenge, &signed.state), public_key, &signed.signature)?;
+    super::canonical::verify(
+        super::canonical::VerificationTarget {
+            purpose: "live-readiness-probe",
+            public_key,
+        },
+        &(challenge, &signed.state),
+        &signed.signature,
+    )?;
     Ok(signed.state.clone())
 }
 

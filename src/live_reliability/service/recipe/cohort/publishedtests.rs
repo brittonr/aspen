@@ -38,18 +38,23 @@ fn public_probe(name: &str) -> crate::live_reliability::authority::ProbeKeyFile 
     crate::live_reliability::authority::ProbeKeyFile::Public(document)
 }
 
+#[derive(Clone, Copy)]
+struct ClientRootSpec<'a> {
+    label: &'a str,
+    grant_of: &'a str,
+}
+
 fn client_root(
-    label: &str,
-    grant_of: &str,
+    spec: ClientRootSpec<'_>,
     probe: crate::live_reliability::authority::ProbeKey,
 ) -> crate::failures::Result<(crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot)> {
     let now = crate::live_reliability::authority::wall_clock_ms()?;
     let lowered = super::lower(&super::super::cohorttests::cohort(), &super::super::cohorttests::keys(), now)?;
-    let (workspace, root) = super::super::cohorttests::root(label);
+    let (workspace, root) = super::super::cohorttests::root(spec.label);
     crate::live_reliability::authority::provision(&root, crate::live_reliability::authority::ProvisionInput {
         operator_secret: super::super::cohorttests::OPERATOR,
         policy: lowered.policy.clone(),
-        grant: lowered.grants[grant_of].clone(),
+        grant: lowered.grants[spec.grant_of].clone(),
         probe,
     })?;
     Ok((workspace, root))
@@ -95,7 +100,14 @@ fn malformed_manifests_and_foreign_secrets_are_denied() {
 #[test]
 fn client_root_provisions_from_the_probe_public_key_without_its_secret() {
     let input = crate::live_reliability::authority::ProbeKey::admit(public_probe("node-a")).unwrap();
-    let (_workspace, root) = client_root("published-client-root", "node-a", input).unwrap();
+    let (_workspace, root) = client_root(
+        ClientRootSpec {
+            label: "published-client-root",
+            grant_of: "node-a",
+        },
+        input,
+    )
+    .unwrap();
     let grant = crate::live_reliability::authority::load(&root).unwrap();
     assert_eq!(grant.probe_public_key(), probe_public("node-a"));
     // A client root verifies probes but holds nothing that could sign one.
@@ -105,7 +117,16 @@ fn client_root_provisions_from_the_probe_public_key_without_its_secret() {
 #[test]
 fn client_root_probe_input_is_fail_closed() {
     let foreign = crate::live_reliability::authority::ProbeKey::admit(public_probe("node-b")).unwrap();
-    assert!(client_root("published-foreign-probe", "node-a", foreign).is_err());
+    assert!(
+        client_root(
+            ClientRootSpec {
+                label: "published-foreign-probe",
+                grant_of: "node-a"
+            },
+            foreign
+        )
+        .is_err()
+    );
     let mut schema = crate::live_reliability::authority::PublicProbeKey::new(&probe_public("node-a"));
     schema.schema = "molten.live-probe-public-key.v0".into();
     let mut malformed = crate::live_reliability::authority::PublicProbeKey::new(&probe_public("node-a"));

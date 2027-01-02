@@ -191,26 +191,27 @@ fn native_recovery_horizon_counts_only_after_advancement_and_fault_off() {
     .expect("input");
     let mut horizon = client_projection::RecoveryHorizon::new(1);
     let marker = workspace.join("node-a-client-horizon.preserves");
+    let tick = |step, term| client_projection::HorizonTick { step, term };
     for step in 0..=input.recovery_ticks {
-        horizon.observe(&workspace, "node-a", step, 1, &input).expect("not advanced");
+        horizon.observe(&workspace, "node-a", tick(step, 1), &input).expect("not advanced");
     }
     assert!(!marker.is_file());
     assert_eq!(
         history::observed_horizon(&workspace, "node-a", &input, Some(1), Some(2)).expect("missing interval"),
         (0, 1, None, false)
     );
-    horizon.observe(&workspace, "node-a", 5, 2, &input).expect("advanced");
+    horizon.observe(&workspace, "node-a", tick(5, 2), &input).expect("advanced");
     write_signal(&workspace.join(PARTITION_FILE), "partition").expect("activate disruptive fault");
     for step in 6..=10 {
-        horizon.observe(&workspace, "node-a", step, 2, &input).expect("fault active");
+        horizon.observe(&workspace, "node-a", tick(step, 2), &input).expect("fault active");
     }
     assert!(!marker.is_file());
     std::fs::remove_file(workspace.join(PARTITION_FILE)).expect("fault off");
     for step in 11..15 {
-        horizon.observe(&workspace, "node-a", step, 2, &input).expect("fault-off interval");
+        horizon.observe(&workspace, "node-a", tick(step, 2), &input).expect("fault-off interval");
         assert!(!marker.is_file());
     }
-    horizon.observe(&workspace, "node-a", 15, 2, &input).expect("complete interval");
+    horizon.observe(&workspace, "node-a", tick(15, 2), &input).expect("complete interval");
     assert_eq!(
         history::observed_horizon(&workspace, "node-a", &input, Some(1), Some(3)).expect("bound interval"),
         (4, 1, Some(2), true)

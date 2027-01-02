@@ -7,6 +7,19 @@ mod wire;
 
 pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
+#[derive(Clone, Copy)]
+pub(super) struct CandidateContext<'a> {
+    pub(super) state_str: &'a str,
+    pub(super) candidate_gen: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct SignedContext<'a> {
+    pub(super) state_str: &'a str,
+    pub(super) candidate_gen: &'a str,
+    pub(super) signer_pubkey: &'a str,
+}
+
 pub(super) fn molten_bin() -> &'static str {
     env!("CARGO_BIN_EXE_molten")
 }

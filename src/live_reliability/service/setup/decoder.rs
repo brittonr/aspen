@@ -106,8 +106,10 @@ impl Configuration {
         let is_recovery = !adapter.state().durable_log.is_empty() || !adapter.state().snapshots.is_empty();
         let durability = crate::fabric_consistency::raft::RedbReplicaPort::new(
             adapter,
-            self.replica.durable_log_ref.clone(),
-            self.replica.snapshot_store_ref.clone(),
+            crate::fabric_consistency::raft::ReplicaStorageRefs {
+                durable_log_ref: self.replica.durable_log_ref.clone(),
+                snapshot_store_ref: self.replica.snapshot_store_ref.clone(),
+            },
         )?;
         // r[impl molten.consensus.durable_log_compaction]
         let durability = match retention_authority_ref {

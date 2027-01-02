@@ -10,11 +10,14 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
     for source in [vec![], vec![0], vec![1, 2, 3, 4], vec![7, 8, 9]] {
         export["instances"][0]["values"] = serde_json::json!(source);
         let expected = self::interpreter::interpret(&export).expect("oracle");
+        let export_text = export.to_string();
         let actual = super::super::lowered::lower_job_graph_export(
-            &export.to_string(),
-            "captured",
-            "evaluator",
-            "limiter",
+            super::super::lowered::LoweringSources {
+                export: &export_text,
+                source: "captured",
+                evaluator_ref: "evaluator",
+                limiter_ref: "limiter",
+            },
             &OrderedMap::new(),
         )
         .expect("lower");
@@ -22,8 +25,10 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
         let result_values = result.output_value.collect_sequence().expect("result");
         let observed = super::super::steer::selected_output_values(
             &crate::codec::value_to_iovalue(&result_values[0]),
-            "join",
-            "out",
+            super::super::steer::PortHandle {
+                node: "join",
+                port: "out",
+            },
         )
         .expect("routed");
         let expected: Vec<_> =
@@ -46,13 +51,16 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
             }
         }
         assert!(self::interpreter::interpret(&bad).is_err(), "oracle {change}");
+        let bad_text = bad.to_string();
         assert!(
             super::super::lowered::lower_job_graph_export(
-                &bad.to_string(),
-                "captured",
-                "evaluator",
-                "limiter",
-                &OrderedMap::new()
+                super::super::lowered::LoweringSources {
+                    export: &bad_text,
+                    source: "captured",
+                    evaluator_ref: "evaluator",
+                    limiter_ref: "limiter",
+                },
+                &OrderedMap::new(),
             )
             .is_err(),
             "native {change}"
@@ -68,11 +76,14 @@ fn reference_and_runtime_agree_on_overflow_failure() {
         "connections":[{"from":{"instance":"source","port":"out"},"to":{"instance":"sum","port":"in"}}],
         "outputs":["sum"],"origins":[]});
     assert_eq!(self::interpreter::interpret(&dto).expect_err("oracle overflow"), "overflow");
+    let dto_text = dto.to_string();
     let graph = super::super::lowered::lower_job_graph_export(
-        &dto.to_string(),
-        "source",
-        "evaluator",
-        "limiter",
+        super::super::lowered::LoweringSources {
+            export: &dto_text,
+            source: "source",
+            evaluator_ref: "evaluator",
+            limiter_ref: "limiter",
+        },
         &OrderedMap::new(),
     )
     .expect("admitted");

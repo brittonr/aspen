@@ -130,6 +130,7 @@ mod trace_receipts_facade {
         pub use super::super::receipts::attestation::run_receipt_value;
         pub use super::super::receipts::attestation::validate_deterministic_multipeer_receipt;
         pub use super::super::receipts::attestation::validate_harness_run_receipt;
+        pub use super::super::receipts::blessing::GoldenTraceUpdateInput;
         pub use super::super::receipts::blessing::golden_trace_update_receipt_value;
         pub use super::super::receipts::blessing::validate_golden_trace_update_receipt;
         pub use super::super::receipts::migration::upgrade_replay_receipt_value;
@@ -143,6 +144,7 @@ mod trace_receipts_facade {
         pub use super::super::trace::calls::hostcall_decision_value;
         pub use super::super::trace::calls::hostcall_request_value;
         pub use super::super::trace::calls::validate_hostcall_effect_binding_request;
+        pub use super::super::trace::events::ObservationValueInput;
         pub use super::super::trace::events::admission_decision_event_value_with_authority;
         pub use super::super::trace::events::event_value;
         pub use super::super::trace::events::observation_value;

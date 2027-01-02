@@ -1,8 +1,15 @@
 use super::*;
 
-pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> crate::failures::Result<()> {
+#[derive(Clone, Copy)]
+pub(super) struct ParticipantSpec<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) phase: &'a str,
+}
+
+pub(super) async fn run(root: &std::path::Path, spec: ParticipantSpec<'_>) -> crate::failures::Result<()> {
+    let ParticipantSpec { node_id, phase } = spec;
     let storage = root.join(node_id);
-    let mut node = start_node(root, node_id, phase, &storage).await?;
+    let mut node = start_node(root, spec, &storage).await?;
     let listener = node.listener.take().ok_or_else(|| invalid("participant listener missing"))?;
     let mut ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
@@ -11,7 +18,11 @@ pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> c
         delivery_cap: 2048,
         delivery_window: std::time::Duration::from_secs(1),
     })?;
-    signal(&file(root, phase, node_id, "ready"));
+    signal(&file(root, NodeFile {
+        phase,
+        node: node_id,
+        kind: "ready",
+    }));
     wait_signal(&root.join(format!("{phase}-start.preserves"))).await?;
     let is_fresh_leader = phase == "fresh" && node_id == "node-a";
     let is_recovering_node = phase == "recover" && matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_));
@@ -29,7 +40,7 @@ pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> c
             progress.tick(&mut node, root).await?;
         }
         if !has_reported && completed(&node, root, phase, &progress) {
-            checkpoint(&mut node, root, phase, node_id).await?;
+            checkpoint(&mut node, root, spec).await?;
             has_reported = true;
         }
         if phase == "recover" && root.join("recover-stop.preserves").is_file() {
@@ -60,30 +71,47 @@ pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> c
 }
 async fn start_node(
     root: &std::path::Path,
-    node_id: &str,
-    phase: &str,
+    spec: ParticipantSpec<'_>,
     storage: &std::path::Path,
 ) -> crate::failures::Result<live_cluster::Node> {
+    let ParticipantSpec { node_id, phase } = spec;
     let secret = match node_id {
         "node-a" => 101,
         "node-b" => 103,
         _ => 107,
     };
     let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(secret).await?;
-    write(&file(root, phase, node_id, "endpoint"), &listener.handoff().value)?;
-    wait_nodes(root, phase, "endpoint");
+    write(
+        &file(root, NodeFile {
+            phase,
+            node: node_id,
+            kind: "endpoint",
+        }),
+        &listener.handoff().value,
+    )?;
+    wait_nodes(root, PhaseKind {
+        phase,
+        kind: "endpoint",
+    });
     let endpoints = NODES
         .iter()
         .map(|node| {
             Ok((
                 node.to_string(),
-                crate::fabric_transport::parse_endpoint(&read(&file(root, phase, node, "endpoint"))?)?,
+                crate::fabric_transport::parse_endpoint(&read(&file(root, NodeFile {
+                    phase,
+                    node,
+                    kind: "endpoint",
+                }))?)?,
             ))
         })
         .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
+    let manifest_ref = crate::collaboration_scope::fixtures::reference("collaboration-process-manifest");
     let group = crate::fabric_consistency::raft::tests::active_group_for(
-        crate::collaboration_scope::EXTENSION_ID,
-        &crate::collaboration_scope::fixtures::reference("collaboration-process-manifest"),
+        crate::fabric_consistency::raft::tests::GroupBindingSpec {
+            extension_id: crate::collaboration_scope::EXTENSION_ID,
+            manifest_ref: &manifest_ref,
+        },
     );
     if phase == "fresh" {
         live_cluster::setup::build_node_at_root(&group, node_id, listener, &endpoints, storage).await
@@ -121,11 +149,22 @@ async fn recover(
     mut has_campaigned: bool,
 ) -> crate::failures::Result<bool> {
     if !matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_)) {
-        signal(&file(root, "recover", node_id, "reconciled"));
+        signal(&file(root, NodeFile {
+            phase: "recover",
+            node: node_id,
+            kind: "reconciled",
+        }));
     }
     if node_id == "node-b"
         && !has_campaigned
-        && NODES.iter().all(|node| file(root, "recover", node, "reconciled").is_file())
+        && NODES.iter().all(|node| {
+            file(root, NodeFile {
+                phase: "recover",
+                node,
+                kind: "reconciled",
+            })
+            .is_file()
+        })
     {
         election(node).await?;
         has_campaigned = true;
@@ -148,9 +187,9 @@ fn completed(node: &live_cluster::Node, root: &std::path::Path, phase: &str, pro
 async fn checkpoint(
     node: &mut live_cluster::Node,
     root: &std::path::Path,
-    phase: &str,
-    node_id: &str,
+    spec: ParticipantSpec<'_>,
 ) -> crate::failures::Result<()> {
+    let ParticipantSpec { node_id, phase } = spec;
     let application = node
         .service
         .ports()
@@ -179,7 +218,14 @@ async fn checkpoint(
     )? {
         return Err(invalid("experimental service was production promoted"));
     }
-    write(&file(root, phase, node_id, "state"), &state)?;
+    write(
+        &file(root, NodeFile {
+            phase,
+            node: node_id,
+            kind: "state",
+        }),
+        &state,
+    )?;
     let evidence = crate::codec::record("collaboration-process-evidence-v1", vec![
         crate::codec::u64_value(u64::from(std::process::id())),
         crate::codec::string(node_id),
@@ -188,7 +234,18 @@ async fn checkpoint(
         crate::codec::u64_value(node.service.state().last_applied),
         crate::codec::string("actual-iroh-redb-not-production-admission"),
     ]);
-    write(&file(root, phase, node_id, "evidence"), &evidence)?;
-    signal(&file(root, phase, node_id, "done"));
+    write(
+        &file(root, NodeFile {
+            phase,
+            node: node_id,
+            kind: "evidence",
+        }),
+        &evidence,
+    )?;
+    signal(&file(root, NodeFile {
+        phase,
+        node: node_id,
+        kind: "done",
+    }));
     Ok(())
 }

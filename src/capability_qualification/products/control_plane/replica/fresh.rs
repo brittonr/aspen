@@ -10,7 +10,10 @@ pub(super) async fn leader(
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
 ) -> crate::failures::Result<()> {
-    super::publish(run_directory, &node.node_id, "ready")?;
+    super::publish(run_directory, super::super::receipt::NodePhase {
+        node_id: &node.node_id,
+        phase: "ready",
+    })?;
     complete_rebuild(node, run_directory, deadline).await?;
     super::election_timeout(node).await?;
     let mut is_proposed = false;
@@ -73,7 +76,10 @@ pub(super) async fn follower(
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
 ) -> crate::failures::Result<()> {
-    super::publish(run_directory, &node.node_id, "ready")?;
+    super::publish(run_directory, super::super::receipt::NodePhase {
+        node_id: &node.node_id,
+        phase: "ready",
+    })?;
     complete_rebuild(node, run_directory, deadline).await?;
     let is_lagging = node.node_id == super::super::fixture::NODE_C;
     for _turn in 0..super::PHASE_TURNS {
@@ -101,7 +107,10 @@ fn advances_commit(event: &crate::fabric_consistency::raft::ReplicaEvent) -> boo
 }
 
 fn checkpoint_if_requested(node: &super::Node, run_directory: &std::path::Path) -> crate::failures::Result<()> {
-    let output = super::super::receipt::node_file(run_directory, &node.node_id, "checkpoint");
+    let output = super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
+        node_id: &node.node_id,
+        phase: "checkpoint",
+    });
     let state = node.service.state();
     let is_requested = run_directory.join(super::super::receipt::CHECKPOINT_FILE).is_file() && !output.is_file();
     let is_applied = state.commit_index >= super::REQUEST_INDEX && state.last_applied >= super::REQUEST_INDEX;
@@ -125,11 +134,18 @@ async fn complete_rebuild(
     for _turn in 0..super::PHASE_TURNS {
         deadline.require_before()?;
         if !matches!(node.service.state().rejoin, crate::fabric_consistency::raft::ReplicaRejoin::Rebuilding(_)) {
-            super::publish(run_directory, &node.node_id, ADMITTED)?;
+            super::publish(run_directory, super::super::receipt::NodePhase {
+                node_id: &node.node_id,
+                phase: ADMITTED,
+            })?;
         }
-        let is_cohort_admitted = super::super::fixture::NODES
-            .iter()
-            .all(|peer| super::super::receipt::node_file(run_directory, peer, ADMITTED).is_file());
+        let is_cohort_admitted = super::super::fixture::NODES.iter().all(|peer| {
+            super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
+                node_id: peer,
+                phase: ADMITTED,
+            })
+            .is_file()
+        });
         if is_cohort_admitted {
             return Ok(());
         }

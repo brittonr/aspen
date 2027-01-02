@@ -35,22 +35,34 @@ where
 
     pub(crate) fn actor_admission_preview(
         &self,
-        member: &str,
-        input_ref: &str,
+        target: InputRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
-        self.actor_current(member, logical_tick)?;
-        self.request("actor-effect", member, input_ref, logical_tick)
+        self.actor_current(target.member, logical_tick)?;
+        self.request(
+            crate::node_service_hosting::OperationSpec {
+                operation: "actor-effect",
+                subject: target.member,
+                input_ref: target.input_ref,
+            },
+            logical_tick,
+        )
     }
 
     pub(crate) fn actor_authorize(
         &mut self,
-        member: &str,
-        input_ref: &str,
+        target: InputRef<'_>,
         logical_tick: u64,
     ) -> crate::failures::Result<String> {
-        self.actor_admission_preview(member, input_ref, logical_tick)?;
-        self.admit("actor-effect", member, input_ref, logical_tick)
+        self.actor_admission_preview(target, logical_tick)?;
+        self.admit(
+            crate::node_service_hosting::OperationSpec {
+                operation: "actor-effect",
+                subject: target.member,
+                input_ref: target.input_ref,
+            },
+            logical_tick,
+        )
     }
 
     pub(crate) fn actor_delivery_preview<C: crate::fabric_time::TimerClockAdapter>(

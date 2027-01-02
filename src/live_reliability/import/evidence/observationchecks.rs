@@ -36,8 +36,16 @@ pub(super) fn validate_faults(
         return Err(super::Issue::Fault);
     }
     validate_fault_stages(fault, events)?;
-    let disruption = interval_ns(events, fault.applied, fault.healed).ok_or(super::Issue::Fault)?;
-    let recovery = interval_ns(events, fault.healed, fault.recovered).ok_or(super::Issue::Fault)?;
+    let disruption = interval_ns(events, EventSpan {
+        start: fault.applied,
+        end: fault.healed,
+    })
+    .ok_or(super::Issue::Fault)?;
+    let recovery = interval_ns(events, EventSpan {
+        start: fault.healed,
+        end: fault.recovered,
+    })
+    .ok_or(super::Issue::Fault)?;
     if !(duration_ms.saturating_mul(NS_PER_MS)..=profile.heal_deadline_ms.saturating_mul(NS_PER_MS))
         .contains(&disruption)
         || recovery > profile.recovery_deadline_ms.saturating_mul(NS_PER_MS)
@@ -122,8 +130,14 @@ fn validate_fault_stages(fault: &super::FaultObservation, events: &[serde_json::
 
 const NS_PER_MS: u64 = 1_000_000;
 
-fn interval_ns(events: &[serde_json::Value], start: u64, end: u64) -> Option<u64> {
-    elapsed_ns(event_at(events, start)?, event_at(events, end)?)
+#[derive(Clone, Copy)]
+struct EventSpan {
+    start: u64,
+    end: u64,
+}
+
+fn interval_ns(events: &[serde_json::Value], span: EventSpan) -> Option<u64> {
+    elapsed_ns(event_at(events, span.start)?, event_at(events, span.end)?)
 }
 
 fn elapsed_ns(start: &serde_json::Value, end: &serde_json::Value) -> Option<u64> {

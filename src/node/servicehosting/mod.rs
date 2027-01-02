@@ -67,6 +67,24 @@ mod ports {
         pub effects: NativeEffectDisposition,
     }
 
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct MigrationQuery<'a> {
+        pub member: &'a str,
+        pub migration_ref: &'a str,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct MemberAdmission<'a> {
+        pub member: &'a str,
+        pub admission_ref: &'a str,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct MemberWork<'a> {
+        pub member: &'a str,
+        pub work_ref: &'a str,
+    }
+
     pub trait RuntimePort {
         fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
         fn apply(
@@ -81,8 +99,14 @@ mod ports {
             ingress: &crate::system_extension::GuestIngressEnvelope,
             logical_tick: u64,
         ) -> crate::failures::Result<RuntimeDelivery>;
-        fn migration(&mut self, member: &str, migration_ref: &str) -> crate::failures::Result<preserves::IOValue>;
+        fn migration(&mut self, query: MigrationQuery<'_>) -> crate::failures::Result<preserves::IOValue>;
     }
+}
+
+pub(crate) struct OperationSpec<'a> {
+    pub(crate) operation: &'a str,
+    pub(crate) subject: &'a str,
+    pub(crate) input_ref: &'a str,
 }
 
 pub use self::limits::*;

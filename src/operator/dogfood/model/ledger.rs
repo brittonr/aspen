@@ -4,9 +4,9 @@ impl ReportParts {
     fn collect(input: &DogfoodReportInput<'_>, workflow: &OperatorWorkflow) -> Result<Self> {
         let checkpoint_refs =
             input.checkpoint_values.iter().map(crate::codec::canonical_hash).collect::<Result<Vec<_>>>()?;
-        ensure_count_at_most(checkpoint_refs.len(), MAX_OPERATOR_STEPS, "dogfood checkpoints")?;
+        ensure_count_at_most(checkpoint_refs.len(), CountCap(MAX_OPERATOR_STEPS), "dogfood checkpoints")?;
         let diagnostics = input.diagnostics.to_vec();
-        ensure_count_at_most(diagnostics.len(), MAX_OPERATOR_DIAGNOSTICS, "dogfood report diagnostics")?;
+        ensure_count_at_most(diagnostics.len(), CountCap(MAX_OPERATOR_DIAGNOSTICS), "dogfood report diagnostics")?;
         let mut parts = Self {
             checkpoint_refs,
             step_receipts: Vec::new(),
@@ -78,7 +78,7 @@ pub fn dogfood_report_value(input: &DogfoodReportInput<'_>) -> Result<IoValue> {
     let workflow = parse_operator_workflow(input.workflow_value)?;
     validate_refs(input.gate_receipt_refs, "dogfood gate receipt ref")?;
     validate_refs(input.repro_bundle_refs, "dogfood repro bundle ref")?;
-    validate_ref(input.final_state_ref, "dogfood final state ref")?;
+    validate_ref(input.final_state_ref, Context("dogfood final state ref"))?;
     let parts = ReportParts::collect(input, &workflow)?;
     let decision = if parts.diagnostics.is_empty() { "pass" } else { "deny" };
     Ok(crate::codec::record("dogfood-report-v1", vec![
@@ -114,11 +114,12 @@ pub fn parse_dogfood_report(value: &IoValue) -> Result<DogfoodReport> {
     let fields = value
         .collect_simple_record("dogfood-report-v1", Some(10))
         .ok_or_else(|| Failure::invalid_harness("expected <dogfood-report-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_DOGFOOD_REPORT_SCHEMA, "dogfood report")?;
+    let ctx = Context("dogfood report");
+    require_schema(&fields[0], crate::codec::OPERATOR_DOGFOOD_REPORT_SCHEMA, ctx)?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "canonical-report", "dogfood report")?;
-    require_check(&checks, "final-state-bound", "dogfood report")?;
-    require_check(&checks, "no-text-oracle", "dogfood report")?;
+    require_check(&checks, "canonical-report", ctx)?;
+    require_check(&checks, "final-state-bound", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     Ok(DogfoodReport {
         report_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -142,8 +143,8 @@ pub fn release_gate_receipt_value(input: &ReleaseGateInput<'_>) -> Result<IoValu
             report.report_ref, report.decision
         )));
     }
-    validate_ref(input.node_startup_ref, "dogfood release gate startup ref")?;
-    validate_ref(input.node_shutdown_ref, "dogfood release gate shutdown ref")?;
+    validate_ref(input.node_startup_ref, Context("dogfood release gate startup ref"))?;
+    validate_ref(input.node_shutdown_ref, Context("dogfood release gate shutdown ref"))?;
     require_non_empty_refs(input.harness_gate_refs, "dogfood release harness gate ref")?;
     require_non_empty_refs(input.catalog_query_refs, "dogfood release catalog query ref")?;
     require_non_empty_refs(input.repro_verify_refs, "dogfood release repro verify ref")?;
@@ -184,12 +185,13 @@ pub fn parse_release_gate_receipt(value: &IoValue) -> Result<ReleaseGateReceipt>
     let fields = value
         .collect_simple_record("release-gate-receipt-v1", Some(11))
         .ok_or_else(|| Failure::invalid_harness("expected <release-gate-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_GATE_RECEIPT_SCHEMA, "operator release gate")?;
+    let ctx = Context("operator release gate");
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_GATE_RECEIPT_SCHEMA, ctx)?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "dogfood-report-pass", "operator release gate")?;
-    require_check(&checks, "replay-evidence-index-bound", "operator release gate")?;
-    require_check(&checks, "replay-index-is-evidence-only", "operator release gate")?;
-    require_check(&checks, "no-text-oracle", "operator release gate")?;
+    require_check(&checks, "dogfood-report-pass", ctx)?;
+    require_check(&checks, "replay-evidence-index-bound", ctx)?;
+    require_check(&checks, "replay-index-is-evidence-only", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     let node = crate::codec::value_to_iovalue(&fields[3]);
     let node_fields = simple_record(&node, "node", 2)?;
     Ok(ReleaseGateReceipt {
@@ -245,17 +247,18 @@ pub fn parse_nix_dogfood_evidence(value: &IoValue) -> Result<NixDogfoodEvidence>
     let fields = value
         .collect_simple_record("nix-dogfood-release-evidence-v1", Some(10))
         .ok_or_else(|| Failure::invalid_harness("expected <nix-dogfood-release-evidence-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_NIX_DOGFOOD_EVIDENCE_SCHEMA, "Nix dogfood evidence")?;
+    let ctx = Context("Nix dogfood evidence");
+    require_schema(&fields[0], crate::codec::OPERATOR_NIX_DOGFOOD_EVIDENCE_SCHEMA, ctx)?;
     let output_path = crate::codec::value_to_iovalue(&fields[1]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
     let nextest = crate::codec::value_to_iovalue(&fields[7]);
     let nextest_fields = simple_record(&nextest, "nextest", 2)?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "replay-verify-ref-bound", "Nix dogfood evidence")?;
-    require_check(&checks, "replay-index-ref-bound", "Nix dogfood evidence")?;
-    require_check(&checks, "replay-index-is-evidence-only", "Nix dogfood evidence")?;
-    require_check(&checks, "release-evidence-only", "Nix dogfood evidence")?;
-    require_check(&checks, "no-text-oracle", "Nix dogfood evidence")?;
+    require_check(&checks, "replay-verify-ref-bound", ctx)?;
+    require_check(&checks, "replay-index-ref-bound", ctx)?;
+    require_check(&checks, "replay-index-is-evidence-only", ctx)?;
+    require_check(&checks, "release-evidence-only", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     Ok(NixDogfoodEvidence {
         evidence_ref: crate::codec::canonical_hash(value)?,
         output_path: required_string(&output_fields[0], "Nix dogfood output path")?,

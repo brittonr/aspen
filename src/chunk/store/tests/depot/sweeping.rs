@@ -93,7 +93,10 @@ fn chunk_gc_denies_incomplete_reference_index_and_remote_uncertainty() {
     let root = super::super::temp_dir("chunk-retention-incomplete-remote");
     let put = crate::blocks::put_bytes(&root, "artifact", b"remote", 3).expect("put remote-retained");
     let mut retention_evidence = super::super::retention_evidence(&root, "incomplete-remote");
-    retention_evidence.remote_refs = vec![super::super::chunk_test_ref("remote", "incomplete-remote")];
+    retention_evidence.remote_refs = vec![super::super::chunk_test_ref(
+        "remote",
+        crate::codec::FieldLabel("incomplete-remote"),
+    )];
     retention_evidence.is_reference_index_complete = false;
     let gc = crate::blocks::gc(&root, crate::blocks::ChunkGcInput {
         dry_run: false,

@@ -18,12 +18,18 @@ pub(super) async fn open(
         crate::fabric_transport::Listener::bind(super::super::fixture::iroh::listener_input(&group, node_id)?).await?;
     let endpoint_identity = listener.handoff().descriptor.public_endpoint_identity.clone();
     super::super::super::peer::write_value(
-        &super::super::receipt::node_file(run_directory, node_id, "endpoint"),
+        &super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
+            node_id,
+            phase: "endpoint",
+        }),
         &listener.handoff().value,
     )?;
     let peers = peer_clients(&group, node_id, run_directory, deadline).await?;
     let time = super::super::fixture::time_profile()?;
-    let plan = super::super::fixture::start_plan(&group, node_id, &time.profile.profile_ref)?;
+    let plan = super::super::fixture::start_plan(&group, super::super::fixture::ReplicaStartSpec {
+        node_id,
+        timer_profile_ref: &time.profile.profile_ref,
+    })?;
     let mut durability = durability_port(run_directory, node_id, &plan)?;
     let (plan, recovery) = recover(mode, &mut durability, plan)?;
     let queue_slots = usize::try_from(time.profile.max_scheduler_queue_depth)
@@ -88,11 +94,23 @@ async fn peer_clients(
         .collect();
     let mut peers = Vec::with_capacity(peer_ids.len());
     for peer_id in peer_ids {
-        let value =
-            super::await_value(&super::super::receipt::node_file(run_directory, &peer_id, "endpoint"), deadline)
-                .await?;
+        let value = super::await_value(
+            &super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
+                node_id: &peer_id,
+                phase: "endpoint",
+            }),
+            deadline,
+        )
+        .await?;
         let endpoint = crate::fabric_transport::parse_endpoint(&value)?;
-        let input = super::super::fixture::iroh::client_input(group, node_id, &peer_id, endpoint)?;
+        let input = super::super::fixture::iroh::client_input(
+            group,
+            super::super::fixture::iroh::PeerEndpointLink {
+                node_id,
+                peer_id: &peer_id,
+            },
+            endpoint,
+        )?;
         peers.push((peer_id, input));
     }
     Ok(peers.into_iter().collect())
@@ -114,8 +132,10 @@ fn durability_port(
     )?;
     crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
-        plan.state.profile.durable_log_ref.clone(),
-        plan.state.profile.snapshot_store_ref.clone(),
+        crate::fabric_consistency::raft::ReplicaStorageRefs {
+            durable_log_ref: plan.state.profile.durable_log_ref.clone(),
+            snapshot_store_ref: plan.state.profile.snapshot_store_ref.clone(),
+        },
     )?
     .reconcile_repaired_storage()
 }

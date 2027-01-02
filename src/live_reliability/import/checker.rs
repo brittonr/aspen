@@ -100,24 +100,28 @@ pub fn run(checker: &Admitted, files: &Files<'_>) -> Result<CheckedReport, Strin
     }
     // Caller supplies a dedicated admitted directory; no ambient path reconstruction.
     files.root.write("history.json", bytes).map_err(|e| e.to_string())?;
-    match files.root.remove_file("report.json") {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(e.to_string()),
+    if let Err(e) = files.root.remove_file("report.json")
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err(e.to_string());
     }
     let process = std::process::id();
     let binary = format!("/proc/{process}/fd/{}", executable.as_raw_fd());
     let directory = format!("/proc/{process}/fd/{}", files.root.as_raw_fd());
     for action in ["check", "validate"] {
-        execute(&binary, action, &directory, checker.timeout_ms)?;
+        execute(
+            CommandTarget {
+                binary: &binary,
+                action,
+                directory: &directory,
+            },
+            checker.timeout_ms,
+        )?;
     }
     let file = files.root.open("report.json").map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(
-        &mut std::io::Read::take(file, (checker.max_bytes as u64).saturating_add(1)),
-        &mut bytes,
-    )
-    .map_err(|e| e.to_string())?;
+    let limit_bytes = (checker.max_bytes as u64).saturating_add(1);
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit_bytes), &mut bytes).map_err(|e| e.to_string())?;
     if bytes.len() > checker.max_bytes {
         return Err("report-bound".into());
     }
@@ -137,11 +141,18 @@ pub fn run(_: &Admitted, _: &Files<'_>) -> Result<CheckedReport, String> {
 }
 
 #[cfg(target_os = "linux")]
-fn execute(binary: &str, action: &str, directory: &str, timeout_ms: u64) -> Result<(), String> {
-    let mut child = std::process::Command::new(binary)
-        .arg(action)
-        .arg(format!("{directory}/history.json"))
-        .arg(format!("{directory}/report.json"))
+struct CommandTarget<'a> {
+    binary: &'a str,
+    action: &'a str,
+    directory: &'a str,
+}
+
+#[cfg(target_os = "linux")]
+fn execute(target: CommandTarget<'_>, timeout_ms: u64) -> Result<(), String> {
+    let mut child = std::process::Command::new(target.binary)
+        .arg(target.action)
+        .arg(format!("{}/history.json", target.directory))
+        .arg(format!("{}/report.json", target.directory))
         .env_clear()
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -151,19 +162,19 @@ fn execute(binary: &str, action: &str, directory: &str, timeout_ms: u64) -> Resu
     let timeout = std::time::Duration::from_millis(timeout_ms);
     let mut deadline = match crate::fabric_time::SupervisionDeadline::after(timeout) {
         Ok(deadline) => deadline,
-        Err(e) => return Err(terminate(&mut child, e.to_string())),
+        Err(e) => return Err(terminate(&mut child, e)),
     };
     loop {
         match child.try_wait() {
             Ok(Some(status)) if status.success() => return Ok(()),
-            Ok(Some(_)) => return Err(format!("checker-{action}-failed")),
-            Err(e) => return Err(terminate(&mut child, e.to_string())),
+            Ok(Some(_)) => return Err(format!("checker-{}-failed", target.action)),
+            Err(e) => return Err(terminate(&mut child, e)),
             Ok(None) => {}
         }
         match deadline.is_expired() {
+            Ok(true) => return Err(terminate(&mut child, "checker-time-bound")),
             Ok(false) => {}
-            Ok(true) => return Err(terminate(&mut child, "checker-time-bound".into())),
-            Err(e) => return Err(terminate(&mut child, e.to_string())),
+            Err(e) => return Err(terminate(&mut child, e)),
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -172,9 +183,9 @@ fn execute(binary: &str, action: &str, directory: &str, timeout_ms: u64) -> Resu
 /// Stops and reaps the checker; a failed stop is reported with the original diagnostic, never
 /// hidden.
 #[cfg(target_os = "linux")]
-fn terminate(child: &mut std::process::Child, diagnostic: String) -> String {
+fn terminate(child: &mut std::process::Child, diagnostic: impl std::fmt::Display) -> String {
     match child.kill().and_then(|()| child.wait()) {
-        Ok(_) => diagnostic,
+        Ok(_) => diagnostic.to_string(),
         Err(e) => format!("{diagnostic};checker-termination-uncertain:{e}"),
     }
 }
@@ -221,26 +232,20 @@ fn project(root: &serde_json::Value, depth: usize, remaining: &mut u64) -> Resul
         match step {
             ProjectStep::Visit(value, depth) => project_visit(value, depth, remaining, &mut work, &mut out)?,
             ProjectStep::Array(count) => {
-                let start = out.len().saturating_sub(count);
-                let items = out.split_off(start);
+                let items = out.split_off(out.len().saturating_sub(count));
                 out.push(crate::codec::sequence(items));
             }
-            ProjectStep::Entry(key) => {
-                let item = out.pop().ok_or_else(canonical_bound_error)?;
-                out.push(crate::codec::record("entry", vec![crate::codec::string(key), item]));
-            }
+            ProjectStep::Entry(key) => match out.pop() {
+                Some(item) => out.push(crate::codec::record("entry", vec![crate::codec::string(key), item])),
+                None => break,
+            },
             ProjectStep::Map(count) => {
-                let start = out.len().saturating_sub(count);
-                let fields = out.split_off(start);
+                let fields = out.split_off(out.len().saturating_sub(count));
                 out.push(crate::codec::record("map", fields));
             }
         }
     }
-    out.pop().ok_or_else(canonical_bound_error)
-}
-
-fn canonical_bound_error() -> String {
-    "canonical-value-bound".to_owned()
+    out.pop().ok_or_else(|| "canonical-value-bound".to_owned())
 }
 
 fn project_visit<'a>(

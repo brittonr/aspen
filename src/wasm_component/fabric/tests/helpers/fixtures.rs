@@ -12,29 +12,31 @@ pub(in super::super) struct LiveVerificationReceipt {
     pub(in super::super) is_passed: bool,
 }
 
+pub(in super::super) struct LiveVerificationInput {
+    pub(in super::super) scenario: &'static str,
+    pub(in super::super) initial_state: String,
+    pub(in super::super) planted_fault: &'static str,
+    pub(in super::super) pass_predicate: &'static str,
+    pub(in super::super) is_passed: bool,
+}
+
 impl LiveVerificationReceipt {
-    pub(in super::super) fn record(
-        scenario: &'static str,
-        initial_state: String,
-        planted_fault: &'static str,
-        pass_predicate: &'static str,
-        is_passed: bool,
-    ) -> Self {
+    pub(in super::super) fn record(input: LiveVerificationInput) -> Self {
         let canonical = molten_preserves_core::build::record("c4-live-verification-receipt-v1", vec![
-            molten_preserves_core::build::string(scenario),
-            molten_preserves_core::build::string(&initial_state),
-            molten_preserves_core::build::string(planted_fault),
-            molten_preserves_core::build::string(pass_predicate),
-            molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(is_passed)),
+            molten_preserves_core::build::string(input.scenario),
+            molten_preserves_core::build::string(&input.initial_state),
+            molten_preserves_core::build::string(input.planted_fault),
+            molten_preserves_core::build::string(input.pass_predicate),
+            molten_preserves_core::build::bool_value(molten_preserves_core::build::BooleanAtom::from(input.is_passed)),
         ]);
         let retained_receipt_ref = molten_preserves_core::identity::ContentRef::of_value(&canonical).into_string();
         Self {
-            scenario,
-            initial_state,
-            planted_fault,
+            scenario: input.scenario,
+            initial_state: input.initial_state,
+            planted_fault: input.planted_fault,
             retained_receipt_ref,
-            pass_predicate,
-            is_passed,
+            pass_predicate: input.pass_predicate,
+            is_passed: input.is_passed,
         }
     }
 }

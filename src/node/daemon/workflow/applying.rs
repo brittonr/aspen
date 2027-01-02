@@ -104,7 +104,7 @@ fn validate_live_workflow_bundle_apply_input(
     if let Some(operation_ref) = input.expected_operation_ref {
         super::super::records::guards::validate_ingress_ref(
             operation_ref,
-            "node control live workflow bundle apply operation id",
+            crate::codec::FieldLabel("node control live workflow bundle apply operation id"),
         )?;
     }
     super::super::records::guards::validate_ingress_refs(

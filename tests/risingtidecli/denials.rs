@@ -1,4 +1,8 @@
-fn emit_supersede_verified(supersede_str: &str, candidate_gen: &str) -> super::TestResult<String> {
+fn emit_supersede_verified(ctx: super::CandidateContext<'_>) -> super::TestResult<String> {
+    let super::CandidateContext {
+        state_str: supersede_str,
+        candidate_gen,
+    } = ctx;
     let old_ok_json = super::run_molten_json(
         &[
             "rising-tide",
@@ -55,8 +59,12 @@ fn emit_supersede_verified(supersede_str: &str, candidate_gen: &str) -> super::T
     Ok(supersede_pubkey)
 }
 
-fn verify_superseding_failure(supersede_str: &str, candidate_gen: &str) -> super::TestResult {
-    let supersede_pubkey = emit_supersede_verified(supersede_str, candidate_gen)?;
+fn verify_superseding_failure(ctx: super::CandidateContext<'_>) -> super::TestResult {
+    let super::CandidateContext {
+        state_str: supersede_str,
+        candidate_gen,
+    } = ctx;
+    let supersede_pubkey = emit_supersede_verified(ctx)?;
     let _ = super::run_molten_json(
         &[
             "rising-tide",
@@ -115,14 +123,13 @@ fn verify_superseding_failure(supersede_str: &str, candidate_gen: &str) -> super
 
 fn verify_future_break_glass_and_schedule_stem(
     root: &std::path::Path,
-    supersede_str: &str,
-    candidate_gen: &str,
+    ctx: super::CandidateContext<'_>,
 ) -> super::TestResult {
     let bg_key = ed25519_dalek::SigningKey::from_bytes(&[88u8; 32]);
     let bg_pubkey = molten::rising_tide::verifying_key_id(&bg_key.verifying_key());
     let mut future_bg = molten::rising_tide::HardwareBreakGlass {
         schema: String::from(molten::rising_tide::RISING_TIDE_BREAK_GLASS_SCHEMA),
-        candidate_generation_blake3: candidate_gen.to_owned(),
+        candidate_generation_blake3: ctx.candidate_gen.to_owned(),
         approver_kind: String::from("iphone-secure-enclave-faceid"),
         reason: String::from("future-dated approval"),
         non_claims: vec![String::from("not yet active")],
@@ -139,9 +146,9 @@ fn verify_future_break_glass_and_schedule_stem(
             "rising-tide",
             "promote-check",
             "--state-root",
-            supersede_str,
+            ctx.state_str,
             "--candidate-gen",
-            candidate_gen,
+            ctx.candidate_gen,
             "--require",
             "fresh_physical_host",
             "--trusted-pubkey",
@@ -197,8 +204,12 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
     let supersede_root = tmp.path().join("supersede-state");
     let supersede_str = super::utf8_str(&supersede_root)?;
 
-    verify_superseding_failure(supersede_str, &candidate_gen)?;
-    verify_future_break_glass_and_schedule_stem(tmp.path(), supersede_str, &candidate_gen)?;
+    let ctx = super::CandidateContext {
+        state_str: supersede_str,
+        candidate_gen: &candidate_gen,
+    };
+    verify_superseding_failure(ctx)?;
+    verify_future_break_glass_and_schedule_stem(tmp.path(), ctx)?;
     super::paths::verify_directory_and_key_symlinks(tmp.path(), &candidate_gen)?;
     super::paths::verify_lock_symlink_and_state_traversal(tmp.path(), &candidate_gen)
 }

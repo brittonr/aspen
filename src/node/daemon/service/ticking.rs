@@ -151,8 +151,10 @@ fn deliver_service_ingress(
     for envelope_ref in envelope_refs {
         let delivered = match super::super::checks::delivery::deliver_control_ingress_with_root(
             input.state_root,
-            input.topic,
-            &envelope_ref,
+            super::super::checks::delivery::IngressEnvelopeTarget {
+                topic: input.topic,
+                envelope_ref: &envelope_ref,
+            },
             None,
         ) {
             Ok(delivered) => delivered,
@@ -238,9 +240,10 @@ fn pending_ingress_envelope_refs(
             bytes,
         )?;
         let envelope = super::super::checks::delivery::parse_control_ingress_envelope(&value)?;
-        if !state_root
-            .try_exists(&super::super::store::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?)?
-        {
+        if !state_root.try_exists(&super::super::store::paths::control_ingress_receipt_path(
+            &envelope.envelope_ref,
+            super::super::store::paths::IngressReceiptPhase::Deliver,
+        )?)? {
             envelope_refs.push(envelope.envelope_ref);
         }
     }

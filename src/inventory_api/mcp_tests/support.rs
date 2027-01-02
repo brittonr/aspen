@@ -11,8 +11,10 @@ pub(super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::codec::string(value)
 }
 
-pub(super) fn arg(label: &'static str, value: &str) -> IoValue {
-    record(label, vec![string(value)])
+pub(super) struct ArgLabel(pub &'static str);
+
+pub(super) fn arg(label: ArgLabel, value: &str) -> IoValue {
+    record(label.0, vec![string(value)])
 }
 
 pub(super) fn checks_value(names: &[&str]) -> IoValue {
@@ -89,21 +91,21 @@ fn replay_records(fixture: &ReplayCase) -> (IoValue, IoValue) {
     let verify = record("deterministic-replay-verify-v1", vec![
         string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
         string("deny"),
-        arg("expected-report-ref", &fixture.expected_report_ref),
-        arg("actual-report-ref", &test_ref("replay-actual-report")),
-        arg("final-state-ref", &fixture.final_state_ref),
-        arg("divergence", "effect-response"),
+        arg(ArgLabel("expected-report-ref"), &fixture.expected_report_ref),
+        arg(ArgLabel("actual-report-ref"), &test_ref("replay-actual-report")),
+        arg(ArgLabel("final-state-ref"), &fixture.final_state_ref),
+        arg(ArgLabel("divergence"), "effect-response"),
         checks_value(&["evidence-only", "no-authority-grant"]),
     ]);
     let divergence = record("deterministic-first-divergence-v1", vec![
         string(crate::codec::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA),
-        arg("kind", "effect-response"),
-        arg("turn-id", "turn:0001"),
-        arg("actor-id", "actor:helper"),
-        arg("log-position", "0"),
-        arg("handler-profile-ref", &fixture.handler_profile_ref),
-        arg("expected-ref", &test_ref("replay-expected-effect")),
-        arg("actual-ref", &fixture.actual_ref),
+        arg(ArgLabel("kind"), "effect-response"),
+        arg(ArgLabel("turn-id"), "turn:0001"),
+        arg(ArgLabel("actor-id"), "actor:helper"),
+        arg(ArgLabel("log-position"), "0"),
+        arg(ArgLabel("handler-profile-ref"), &fixture.handler_profile_ref),
+        arg(ArgLabel("expected-ref"), &test_ref("replay-expected-effect")),
+        arg(ArgLabel("actual-ref"), &fixture.actual_ref),
         checks_value(&["evidence-only", "first-divergence"]),
     ]);
     (verify, divergence)

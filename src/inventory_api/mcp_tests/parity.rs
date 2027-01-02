@@ -17,17 +17,17 @@ fn empty_registry_calls_match_capture() {
     let registry = crate::inventory::tests::support::temp_dir("catalog-mcp-parity-empty");
     let big = crate::codec::parse_text("<min-length 18446744073709551616>").expect("big integer");
     let cases = [
-        (request("catalog.install", vec![arg("kind", "doc")]), [
+        (request("catalog.install", vec![arg(ArgLabel("kind"), "doc")]), [
             "f7a287f3645e3746db3edae6b4797b3be0afdfa7ad1d8810f78f323a3cc90753",
             "59a552cb97166d320e6610edfc47e409d569f7cdf56006628bc60daa4772ec22",
             "5654f8b731c176e2e684cb075dc1a328e55ae198fb08f31a2846945f55336488",
         ]),
-        (request("catalog.list", vec![arg("kind", "doc")]), [
+        (request("catalog.list", vec![arg(ArgLabel("kind"), "doc")]), [
             "5f3ff08e35010c7a7a4ec4df8508f71167ed7009e3de422a676287ed170814ba",
             "5f1b5f524323c5e5ae4aac13d824377f22fc9a7e1ed984a3474fe9d459c7d4b3",
             "6d8c5f6cd59aae00518d68a65e7af49662e469090786c52933296530eaa9ab6e",
         ]),
-        (request("catalog.short_id", vec![arg("prefix", "0123"), big]), [
+        (request("catalog.short_id", vec![arg(ArgLabel("prefix"), "0123"), big]), [
             "1632a14a06623887c6d9edf7cd72343776a8adfc7fb810f7fc88002c9d2ba644",
             "b68619b5ec82657770adc9b747453608aa9e9a04987c8f0556e889ed5121e1e4",
             "b945e92a6463cb2f6935c3a62783321da2b026774acc4b91f5af4051256b431f",
@@ -51,7 +51,7 @@ fn redacted_view_and_chunk_store_calls_match_capture() {
     let payload = crate::inventory::tests::support::parse_text("<doc <secret \"do-not-render\">>");
     let secret = crate::inventory::tests::support::install_fixture(&registry, "doc", payload, &[], &[]);
     let include_payload = record("payload", vec![crate::codec::true_value()]);
-    let view = request("catalog.view", vec![arg("reference", &secret.artifact_ref), include_payload]);
+    let view = request("catalog.view", vec![arg(ArgLabel("reference"), &secret.artifact_ref), include_payload]);
     let viewed = super::support::call(&registry, None, &view);
     assert_eq!(
         observed(&view, &viewed),

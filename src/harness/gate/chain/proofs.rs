@@ -192,7 +192,11 @@ pub(in super::super) fn parse_chain_evidence(value: &Value<IoValue>) -> Result<C
     }
 
     let predicates = parsed_predicates(&parts.predicate_values)?;
-    require_predicates(&predicates, &checkpoint.range_predicate_ref, &link_ref, &link.payload.artifact_ref)?;
+    require_predicates(&predicates, RangePredicateTarget {
+        range_ref: &checkpoint.range_predicate_ref,
+        link_ref: &link_ref,
+        payload_ref: &link.payload.artifact_ref,
+    })?;
     validate_gate_chain_verify_receipt(
         &parts.verify_receipt_value,
         &link,
@@ -218,7 +222,7 @@ pub(in super::super) fn parse_chain_evidence(value: &Value<IoValue>) -> Result<C
 pub(in super::super) fn evidence_parts(value: &Value<IoValue>) -> Result<EvidenceParts> {
     let value = value_to_iovalue(value);
     let evidence = simple_record(&value, "chain-evidence", 7)?;
-    let profile = required_record_string(&evidence[0], "profile", "chain evidence profile")?;
+    let profile = required_record_string(&evidence[0], "profile", crate::codec::FieldLabel("chain evidence profile"))?;
     if profile != "local-pass-evidence-chain" {
         return Err(Failure::invalid_harness(format!("unsupported gate chain evidence profile {profile}")));
     }
@@ -247,22 +251,29 @@ pub(in super::super) fn parsed_predicates(values: &[IoValue]) -> Result<ParsedPr
     Ok(ParsedPredicates { receipts, refs })
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct RangePredicateTarget<'a> {
+    pub(in super::super) range_ref: &'a str,
+    pub(in super::super) link_ref: &'a str,
+    pub(in super::super) payload_ref: &'a str,
+}
+
 pub(in super::super) fn require_predicates(
     predicates: &ParsedPredicates,
-    range_ref: &str,
-    link_ref: &str,
-    payload_ref: &str,
+    target: RangePredicateTarget<'_>,
 ) -> Result<()> {
-    let range_predicate =
-        require_chain_predicate(&predicates.receipts, range_ref, crate::lineage::CHECKPOINT_COVERS_RANGE_PREDICATE)?;
+    let range_predicate = require_chain_predicate(&predicates.receipts, PredicateExpectation {
+        expected_ref: target.range_ref,
+        expected_kind: crate::lineage::CHECKPOINT_COVERS_RANGE_PREDICATE,
+    })?;
     require_chain_predicate_kind(&predicates.receipts, crate::lineage::GENESIS_VALID_PREDICATE)?;
     require_chain_predicate_kind(&predicates.receipts, crate::lineage::SEGMENT_NO_GAP_PREDICATE)?;
     require_chain_predicate_kind(&predicates.receipts, crate::lineage::SEGMENT_NO_FORK_PREDICATE)?;
     require_chain_predicate_kind(&predicates.receipts, crate::lineage::DESCENDS_FROM_ANCHOR_PREDICATE)?;
-    if range_predicate.subject_refs != vec![link_ref.to_string()] {
+    if range_predicate.subject_refs != vec![target.link_ref.to_string()] {
         return Err(Failure::invalid_harness("gate chain range predicate subjects do not match anchored link"));
     }
-    if range_predicate.input_refs != vec![payload_ref.to_string()] {
+    if range_predicate.input_refs != vec![target.payload_ref.to_string()] {
         return Err(Failure::invalid_harness("gate chain range predicate inputs do not match report payload ref"));
     }
     Ok(())

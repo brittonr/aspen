@@ -133,7 +133,10 @@ pub(crate) struct ComputeTopArgs {
     pub(crate) json: bool,
 }
 
-pub(super) fn validate_identifier(value: &str, field: &str) -> molten::failures::Result<()> {
+pub(super) struct FieldName<'a>(pub(super) &'a str);
+
+pub(super) fn validate_identifier(value: &str, field: FieldName<'_>) -> molten::failures::Result<()> {
+    let field = field.0;
     if value.is_empty()
         || value.len() > molten::compute_capacity::MAX_TEXT
         || value.bytes().any(|b| b.is_ascii_control())

@@ -104,21 +104,26 @@ fn transform_sensitive_value(
     super::super::filters::scrub::RedactionTraversal::new(state).run(value, path)
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct SensitiveLocation<'a> {
+    pub(in super::super) label: &'a str,
+    pub(in super::super) path: &'a str,
+}
+
 pub(in super::super) fn transform_sensitive_record(
     value: &preserves::IOValue,
-    label: &str,
-    path: &str,
+    location: SensitiveLocation<'_>,
     state: &mut RedactionTransformState,
 ) -> crate::failures::Result<preserves::IOValue> {
-    if label == "encrypted-ref" {
+    if location.label == "encrypted-ref" {
         return Err(crate::failures::Failure::invalid_harness(
             "malformed encrypted-ref marker cannot be accepted into a repro export profile",
         ));
     }
-    if label == "encrypted-ref-v1" {
+    if location.label == "encrypted-ref-v1" {
         let encrypted = crate::vault::parse_encrypted_ref(value)?;
         if state.profile != super::super::model::ReproExportProfile::EncryptedPrivate {
-            return redaction_marker_for_value(value, label, path, state);
+            return redaction_marker_for_value(value, location, state);
         }
         state.encrypted_refs.push(encrypted.encrypted_ref);
         return Ok(value.clone());
@@ -126,22 +131,23 @@ pub(in super::super) fn transform_sensitive_record(
     match state.profile {
         super::super::model::ReproExportProfile::DenySensitive => {
             Err(crate::failures::Failure::invalid_harness(format!(
-                "redaction preflight found sensitive marker {label}; sealed pass repro bundles require explicit redaction before export"
+                "redaction preflight found sensitive marker {}; sealed pass repro bundles require explicit redaction before export",
+                location.label
             )))
         }
         super::super::model::ReproExportProfile::RedactedDiagnostic => {
-            redaction_marker_for_value(value, label, path, state)
+            redaction_marker_for_value(value, location, state)
         }
-        super::super::model::ReproExportProfile::EncryptedPrivate => encrypted_ref_for_value(value, label, path, state),
+        super::super::model::ReproExportProfile::EncryptedPrivate => encrypted_ref_for_value(value, location, state),
     }
 }
 
 fn redaction_marker_for_value(
     value: &preserves::IOValue,
-    label: &str,
-    path: &str,
+    location: SensitiveLocation<'_>,
     state: &mut RedactionTransformState,
 ) -> crate::failures::Result<preserves::IOValue> {
+    let (label, path) = (location.label, location.path);
     let commitment_ref = crate::codec::canonical_hash(value)?;
     let path_ref = crate::codec::canonical_hash(&crate::codec::string(path))?;
     let receipt_ref = crate::codec::canonical_hash(&crate::codec::record("redaction-marker-seed", vec![
@@ -171,10 +177,10 @@ fn redaction_marker_for_value(
 
 fn encrypted_ref_for_value(
     value: &preserves::IOValue,
-    label: &str,
-    path: &str,
+    location: SensitiveLocation<'_>,
     state: &mut RedactionTransformState,
 ) -> crate::failures::Result<preserves::IOValue> {
+    let (label, path) = (location.label, location.path);
     let commitment_ref = crate::codec::canonical_hash(value)?;
     let ciphertext_ref = crate::codec::canonical_hash(&crate::codec::record("encrypted-redaction-ciphertext", vec![
         crate::codec::string(&commitment_ref),

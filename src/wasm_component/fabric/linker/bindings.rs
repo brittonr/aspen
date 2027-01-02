@@ -51,7 +51,7 @@ fn bind_state_interface(
             let result = super::dispatch_store_call(store.data_mut(), super::DispatchCallInput {
                 operation: molten_wasm_policy_core::fabric::Operation::StateGet,
                 resource: format!("molten://state/{key}"),
-                request_bytes: canonical_string_payload("state-get", &key),
+                request_bytes: canonical_string_payload(crate::codec::FieldLabel("state-get"), &key),
                 timeout_override_ms: None,
             })
             .await;
@@ -88,7 +88,7 @@ fn bind_actor_interface(
             let result = super::dispatch_store_call(store.data_mut(), super::DispatchCallInput {
                 operation: molten_wasm_policy_core::fabric::Operation::ActorSelfId,
                 resource: "molten://actor/self".to_string(),
-                request_bytes: canonical_string_payload("actor-self-id", "self"),
+                request_bytes: canonical_string_payload(crate::codec::FieldLabel("actor-self-id"), "self"),
                 timeout_override_ms: None,
             })
             .await;
@@ -108,7 +108,7 @@ fn bind_time_interface(
             let result = super::dispatch_store_call(store.data_mut(), super::DispatchCallInput {
                 operation: molten_wasm_policy_core::fabric::Operation::TimeLogicalNow,
                 resource: "molten://time/clock".to_string(),
-                request_bytes: canonical_string_payload("time-logical-now", "now"),
+                request_bytes: canonical_string_payload(crate::codec::FieldLabel("time-logical-now"), "now"),
                 timeout_override_ms: None,
             })
             .await
@@ -137,7 +137,7 @@ fn bind_blob_interface(
                 let result = super::dispatch_store_call(store.data_mut(), super::DispatchCallInput {
                     operation: molten_wasm_policy_core::fabric::Operation::BlobHas,
                     resource: format!("molten://blob/{object_ref}"),
-                    request_bytes: canonical_string_payload("blob-has", &object_ref),
+                    request_bytes: canonical_string_payload(crate::codec::FieldLabel("blob-has"), &object_ref),
                     timeout_override_ms: None,
                 })
                 .await;
@@ -195,8 +195,9 @@ fn bind_telemetry_interface(
     Ok(())
 }
 
-fn canonical_string_payload(label: &str, value: &str) -> Vec<u8> {
-    let record = molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(value)]);
+fn canonical_string_payload(label: crate::codec::FieldLabel<'_>, value: &str) -> Vec<u8> {
+    let record =
+        molten_preserves_core::build::record(label.as_str(), vec![molten_preserves_core::build::string(value)]);
     molten_preserves_core::writer::encode_canonical(&record)
 }
 

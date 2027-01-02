@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) async fn run(
     node_id: String,
-    endpoint_identity: String,
+    endpoint_identity: EndpointId,
     mut node: crate::fabric_consistency::raft::live_cluster::Node,
     run_directory: &std::path::Path,
 ) -> crate::failures::Result<()> {
@@ -65,7 +65,11 @@ pub(super) async fn run(
             }
         }
         if let Some(input) = &client_input {
-            client_horizon.observe(run_directory, &node_id, step as u64, node.service.state().current_term, input)?;
+            let tick = super::client_projection::HorizonTick {
+                step: step as u64,
+                term: node.service.state().current_term,
+            };
+            client_horizon.observe(run_directory, &node_id, tick, input)?;
         }
     }
     Err(crate::failures::Failure::invalid_harness("recovered replica exhausted its bounded event loop"))

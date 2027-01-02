@@ -51,7 +51,11 @@ pub(super) fn export_groups(
                 molten_retention_core::guard::push_note(&mut diagnostics, note, "retention bundle diagnostics")?;
                 continue;
             };
-            super::layout::write_value(bundle_root, &super::layout::artifact_path(directory, reference)?, &value)?;
+            super::layout::write_value(
+                bundle_root,
+                &super::layout::artifact_path(super::layout::ArtifactDir(directory), reference)?,
+                &value,
+            )?;
             let maximum = molten_retention_core::vocab::MAX_REFS;
             molten_retention_core::guard::push_bounded(
                 &mut artifact_refs,

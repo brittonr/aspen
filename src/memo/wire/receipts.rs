@@ -1,16 +1,17 @@
 use super::super::*;
 
-pub(in super::super) fn denied_trace_only(
-    root: &Path,
-    key_ref: &str,
-    value_ref: &str,
-    refs: &[String],
-) -> Result<Failure> {
+#[derive(Clone, Copy)]
+pub(in super::super) struct CacheEntryRefs<'a> {
+    pub(in super::super) key_ref: &'a str,
+    pub(in super::super) value_ref: &'a str,
+}
+
+pub(in super::super) fn denied_trace_only(root: &Path, entry: CacheEntryRefs<'_>, refs: &[String]) -> Result<Failure> {
     let receipt = store_and_return_receipt(root, &ReceiptValueInput {
         operation: "trace-only",
         decision: "deny",
-        key_ref: Some(key_ref),
-        value_ref: Some(value_ref),
+        key_ref: Some(entry.key_ref),
+        value_ref: Some(entry.value_ref),
         refs,
         diagnostics: &["production trace-only cache value cannot be returned as semantic output".to_string()],
         checks: &[("trace-only-not-semantic", "pass")],
@@ -21,12 +22,12 @@ pub(in super::super) fn denied_trace_only(
     )))
 }
 
-pub(in super::super) fn denied_stale(root: &Path, key_ref: &str, value_ref: &str, refs: &[String]) -> Result<Failure> {
+pub(in super::super) fn denied_stale(root: &Path, entry: CacheEntryRefs<'_>, refs: &[String]) -> Result<Failure> {
     let receipt = store_and_return_receipt(root, &ReceiptValueInput {
         operation: "stale-deny",
         decision: "deny",
-        key_ref: Some(key_ref),
-        value_ref: Some(value_ref),
+        key_ref: Some(entry.key_ref),
+        value_ref: Some(entry.value_ref),
         refs,
         diagnostics: &["policy-current refs do not match current request refs".to_string()],
         checks: &[("policy-current-revalidation", "fail"), ("stale-deny", "pass")],
@@ -39,16 +40,15 @@ pub(in super::super) fn denied_stale(root: &Path, key_ref: &str, value_ref: &str
 
 pub(in super::super) fn denied_invalid_hit(
     root: &Path,
-    key_ref: &str,
-    value_ref: &str,
+    entry: CacheEntryRefs<'_>,
     refs: &[String],
     diagnostics: &[String],
 ) -> Result<Failure> {
     let receipt = store_and_return_receipt(root, &ReceiptValueInput {
         operation: "invalid-hit-deny",
         decision: "deny",
-        key_ref: Some(key_ref),
-        value_ref: Some(value_ref),
+        key_ref: Some(entry.key_ref),
+        value_ref: Some(entry.value_ref),
         refs,
         diagnostics,
         checks: &[("cache-hit-validity", "fail"), ("stale-deny", "pass")],
@@ -59,12 +59,12 @@ pub(in super::super) fn denied_invalid_hit(
     )))
 }
 
-pub(in super::super) fn hit_receipt(root: &Path, key_ref: &str, value_ref: &str, refs: &[String]) -> Result<IoValue> {
+pub(in super::super) fn hit_receipt(root: &Path, entry: CacheEntryRefs<'_>, refs: &[String]) -> Result<IoValue> {
     store_and_return_receipt(root, &ReceiptValueInput {
         operation: "hit",
         decision: "pass",
-        key_ref: Some(key_ref),
-        value_ref: Some(value_ref),
+        key_ref: Some(entry.key_ref),
+        value_ref: Some(entry.value_ref),
         refs,
         diagnostics: &[],
         checks: &[("cache-hit", "pass"), ("output-integrity", "pass")],

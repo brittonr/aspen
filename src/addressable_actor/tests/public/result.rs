@@ -230,22 +230,18 @@ fn original_completion_receipt_and_exact_acknowledgement_survive_reopen() {
     let storage = root.namespace(crate::node_state::NamespaceKind::Storage).expect("actor storage");
     let (outcome, evidence) = completion_with_acknowledgement(false);
     assert_eq!(public_outcome(&outcome), PublicOutcome::Applied);
+    let lookup = crate::addressable_actor::store::completion::Key {
+        actor_key_ref: &evidence.actor_key_ref,
+        ingress_ref: &evidence.ingress_ref,
+    };
     {
         let mut owner = Local::open(&storage, ENGINE_EPOCH).expect("actor owner");
-        assert!(
-            owner
-                .completion(&evidence.actor_key_ref, &evidence.ingress_ref)
-                .expect("pending observation")
-                .is_none()
-        );
+        assert!(owner.completion(lookup).expect("pending observation").is_none());
         owner.retain_completion(&evidence).expect("retain original successful canonical receipt");
         owner.retain_completion(&evidence).expect("exact evidence duplicate is immutable");
     }
     let owner = Local::open(&storage, ENGINE_EPOCH).expect("reopened actor owner");
-    let original = owner
-        .completion(&evidence.actor_key_ref, &evidence.ingress_ref)
-        .expect("read original evidence")
-        .expect("successful actor completion");
+    let original = owner.completion(lookup).expect("read original evidence").expect("successful actor completion");
     assert_eq!(original.receipt_bytes, outcome.receipt.bytes);
     assert_eq!(original.receipt_ref, outcome.receipt.receipt_ref);
     assert!(original.matches_original(None));
@@ -254,11 +250,7 @@ fn original_completion_receipt_and_exact_acknowledgement_survive_reopen() {
     later.operation_id = "separately-authorized-acknowledgement".to_string();
     assert!(!original.matches_original(Some(&later)));
     assert_eq!(
-        owner
-            .completion(&evidence.actor_key_ref, &evidence.ingress_ref)
-            .expect("readback again")
-            .expect("original result remains")
-            .receipt_bytes,
+        owner.completion(lookup).expect("readback again").expect("original result remains").receipt_bytes,
         outcome.receipt.bytes
     );
 }
@@ -277,7 +269,10 @@ fn refused_receipt_cannot_supply_successful_original_evidence() {
     assert!(owner.retain_completion(&evidence).is_err(), "a canonical refusal is not completion evidence");
     assert!(
         owner
-            .completion(&evidence.actor_key_ref, &evidence.ingress_ref)
+            .completion(crate::addressable_actor::store::completion::Key {
+                actor_key_ref: &evidence.actor_key_ref,
+                ingress_ref: &evidence.ingress_ref,
+            })
             .expect("read refused original")
             .is_none()
     );

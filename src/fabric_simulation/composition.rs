@@ -4,6 +4,7 @@ mod realm;
 mod wire;
 
 use self::realm::execution::*;
+use self::realm::router::*;
 pub use self::realm::runner::*;
 pub use self::realm::topology::*;
 pub use self::realm::types::*;

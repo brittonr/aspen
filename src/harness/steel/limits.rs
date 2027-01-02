@@ -8,6 +8,12 @@ pub(super) struct MeterState {
     pub(super) exhaustion: Option<Exhaustion>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ResourceCharge {
+    pub(super) fuel: u64,
+    pub(super) bytes: u64,
+}
+
 /// The deterministic resource meter shared by every primitive of one run.
 #[derive(Clone)]
 pub(super) struct Meter {
@@ -25,8 +31,8 @@ impl Meter {
         sandbox_error(format!("Steel sandbox {} limit exhausted", exhaustion.as_str()))
     }
 
-    pub(super) fn charge(&self, fuel: u64, bytes: u64) -> SteelResult<()> {
-        self.charge_allocation(fuel, Some(bytes))
+    pub(super) fn charge(&self, charge: ResourceCharge) -> SteelResult<()> {
+        self.charge_allocation(charge.fuel, Some(charge.bytes))
     }
 
     /// Charges `fuel` and an allocation of `bytes`. `None` is an allocation too large to represent
@@ -77,7 +83,10 @@ impl Meter {
     }
 
     pub(super) fn charge_scalar(&self) -> SteelResult<()> {
-        self.charge(1, STEEL_SCALAR_BYTES)
+        self.charge(ResourceCharge {
+            fuel: 1,
+            bytes: STEEL_SCALAR_BYTES,
+        })
     }
 }
 
@@ -139,7 +148,10 @@ pub(super) fn run_vm_on_current_thread(
     };
     register_sandbox(&mut engine, &meter, expected_operation, allowed_hostcalls);
     let outcome = meter
-        .charge(0, prepared.input_text.len() as u64)
+        .charge(ResourceCharge {
+            fuel: 0,
+            bytes: prepared.input_text.len() as u64,
+        })
         .and_then(|()| engine.run(prepared.program.clone()))
         .and_then(|_| prepared.input_text.clone().into_steelval())
         .and_then(|input| engine.call_function_by_name_with_args(&prepared.entry, vec![input]))

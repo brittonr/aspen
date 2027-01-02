@@ -30,7 +30,7 @@ impl crate::coordination_delivery::store::CommitAdapter for Adapter {
 
     fn validate_key(key: &str) -> PortResult<()> {
         if !valid_reference(key) {
-            return Err(port_error("actor-key-ref", "addressable actor key reference is invalid"));
+            return Err(port_error(ErrorCode("actor-key-ref"), "addressable actor key reference is invalid"));
         }
         Ok(())
     }
@@ -42,7 +42,7 @@ impl crate::coordination_delivery::store::CommitAdapter for Adapter {
             && published.revision == published.state.revision;
         if !is_valid_state || !is_identity_match {
             return Err(port_error(
-                "actor-state-identity",
+                ErrorCode("actor-state-identity"),
                 "addressable actor state identity or revision does not match",
             ));
         }
@@ -60,7 +60,7 @@ impl crate::coordination_delivery::store::CommitAdapter for Adapter {
     fn decode_state(bytes: &[u8]) -> PortResult<PublishedState> {
         let state = serde_json::from_slice::<EntityLedger>(bytes).map_err(codec_error)?;
         if !validate_entity_state(&state).is_empty() {
-            return Err(port_error("actor-state-validation", "stored addressable actor state is invalid"));
+            return Err(port_error(ErrorCode("actor-state-validation"), "stored addressable actor state is invalid"));
         }
         Ok(PublishedState::from_state(state))
     }
@@ -129,6 +129,8 @@ fn codec_error(error: impl std::fmt::Display) -> PortError {
     PortError::new("actor-state-codec", error.to_string(), OutcomeCertainty::Known)
 }
 
-fn port_error(code: &'static str, detail: &'static str) -> PortError {
-    PortError::new(code, detail, OutcomeCertainty::Known)
+struct ErrorCode(&'static str);
+
+fn port_error(code: ErrorCode, detail: &'static str) -> PortError {
+    PortError::new(code.0, detail, OutcomeCertainty::Known)
 }

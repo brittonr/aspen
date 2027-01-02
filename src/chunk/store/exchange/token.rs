@@ -16,16 +16,17 @@ pub(super) struct IrohChunkTicket {
     pub(super) chunks: Vec<IrohChunkBlob>,
 }
 
-pub(super) fn iroh_ticket_value(
-    manifest_ref: &str,
-    manifest_blob_ref: &str,
-    chunks: &[IrohChunkBlob],
-) -> preserves::IOValue {
+pub(super) struct IrohTicketHead<'a> {
+    pub(super) manifest_ref: &'a str,
+    pub(super) manifest_blob_ref: &'a str,
+}
+
+pub(super) fn iroh_ticket_value(head: IrohTicketHead<'_>, chunks: &[IrohChunkBlob]) -> preserves::IOValue {
     crate::codec::record("chunk-store-iroh-ticket-v1", vec![
         crate::codec::string(CHUNK_IROH_TICKET_SCHEMA),
         crate::codec::record("adapter", vec![crate::codec::string("iroh-local")]),
-        crate::codec::record("manifest-ref", vec![crate::codec::string(manifest_ref)]),
-        crate::codec::record("manifest-blob-ref", vec![crate::codec::string(manifest_blob_ref)]),
+        crate::codec::record("manifest-ref", vec![crate::codec::string(head.manifest_ref)]),
+        crate::codec::record("manifest-blob-ref", vec![crate::codec::string(head.manifest_blob_ref)]),
         crate::codec::record("chunks", vec![crate::codec::sequence(
             chunks
                 .iter()
@@ -43,7 +44,11 @@ pub(super) fn iroh_ticket_value(
 
 pub(super) fn parse_iroh_ticket_value(value: &preserves::IOValue) -> crate::failures::Result<IrohChunkTicket> {
     let fields = crate::blocks::tree::wire::fields::simple_record(value, "chunk-store-iroh-ticket-v1", 5)?;
-    crate::blocks::tree::wire::fields::require_schema(&fields[0], CHUNK_IROH_TICKET_SCHEMA, "chunk-store Iroh ticket")?;
+    crate::blocks::tree::wire::fields::require_schema(
+        &fields[0],
+        CHUNK_IROH_TICKET_SCHEMA,
+        crate::codec::FieldLabel("chunk-store Iroh ticket"),
+    )?;
     let adapter = crate::blocks::tree::wire::fields::record_string(&fields[1], "adapter")?;
     if adapter != "iroh-local" {
         return Err(crate::failures::Failure::invalid_harness(format!(

@@ -41,6 +41,13 @@ pub struct DurableReconciliationLedger {
     holds: std::collections::BTreeMap<(String, String), UncertainDeficitHold>,
 }
 
+/// Target peer and content reference for reconciliation queries and operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PeerObjectTarget<'a> {
+    pub target_peer: &'a str,
+    pub content_ref: &'a str,
+}
+
 impl DurableReconciliationLedger {
     /// Record an unresolved `Uncertain` deficit hold, blocking blind retries until reconciled.
     pub fn record_uncertain(&mut self, hold: UncertainDeficitHold) {
@@ -48,16 +55,16 @@ impl DurableReconciliationLedger {
         self.holds.insert(key, hold);
     }
 
-    /// Whether `(target_peer, content_ref)` currently has an unreconciled `Uncertain` hold.
+    /// Whether `target` currently has an unreconciled `Uncertain` hold.
     #[must_use]
-    pub fn is_blocked_pending_reconciliation(&self, target_peer: &str, content_ref: &str) -> bool {
-        self.holds.contains_key(&(target_peer.to_owned(), content_ref.to_owned()))
+    pub fn is_blocked_pending_reconciliation(&self, target: PeerObjectTarget<'_>) -> bool {
+        self.holds.contains_key(&(target.target_peer.to_owned(), target.content_ref.to_owned()))
     }
 
     /// Inspect an active `Uncertain` hold, if any.
     #[must_use]
-    pub fn get_hold(&self, target_peer: &str, content_ref: &str) -> Option<&UncertainDeficitHold> {
-        self.holds.get(&(target_peer.to_owned(), content_ref.to_owned()))
+    pub fn get_hold(&self, target: PeerObjectTarget<'_>) -> Option<&UncertainDeficitHold> {
+        self.holds.get(&(target.target_peer.to_owned(), target.content_ref.to_owned()))
     }
 
     /// All currently unreconciled `Uncertain` deficit holds.
@@ -70,46 +77,46 @@ impl DurableReconciliationLedger {
     /// through its capability-rooted directory handle.
     pub fn reconcile_against_store(
         &mut self,
-        target_peer: &str,
-        content_ref: &str,
+        target: PeerObjectTarget<'_>,
         receiver_store: &crate::blocks::PersistentBlobStore,
     ) -> crate::failures::Result<DurableReconciliationOutcome> {
-        let key = (target_peer.to_owned(), content_ref.to_owned());
+        let key = (target.target_peer.to_owned(), target.content_ref.to_owned());
         let hold = self.holds.get(&key).cloned().ok_or_else(|| {
             crate::failures::Failure::invalid_harness(format!(
-                "no pending uncertain hold for peer {target_peer} and content {content_ref}"
+                "no pending uncertain hold for peer {} and content {}",
+                target.target_peer, target.content_ref
             ))
         })?;
-        if receiver_store.contains_verified(content_ref)? {
-            let verified = receiver_store.get_verified(content_ref, Some(hold.expected_bytes))?;
+        if receiver_store.contains_verified(target.content_ref)? {
+            let verified = receiver_store.get_verified(target.content_ref, Some(hold.expected_bytes))?;
             let verified_bytes = u64::try_from(verified.len()).map_err(|_| {
                 crate::failures::Failure::invalid_harness("reconciled durable blob length does not fit u64")
             })?;
-            let reconciliation_ref = reconciliation_evidence_ref(target_peer, content_ref, "present", verified_bytes);
+            let reconciliation_ref = reconciliation_evidence_ref(target, "present", verified_bytes);
             self.holds.remove(&key);
             return Ok(DurableReconciliationOutcome::AlreadyDurablyPresent {
-                content_ref: content_ref.to_owned(),
-                target_peer: target_peer.to_owned(),
+                content_ref: target.content_ref.to_owned(),
+                target_peer: target.target_peer.to_owned(),
                 verified_bytes,
                 reconciliation_ref,
             });
         }
-        let reconciliation_ref = reconciliation_evidence_ref(target_peer, content_ref, "absent", 0);
+        let reconciliation_ref = reconciliation_evidence_ref(target, "absent", 0);
         self.holds.remove(&key);
         Ok(DurableReconciliationOutcome::ConfirmedAbsentRetryAdmitted {
-            content_ref: content_ref.to_owned(),
-            target_peer: target_peer.to_owned(),
+            content_ref: target.content_ref.to_owned(),
+            target_peer: target.target_peer.to_owned(),
             reconciliation_ref,
         })
     }
 }
 
-fn reconciliation_evidence_ref(target_peer: &str, content_ref: &str, state: &str, bytes: u64) -> String {
+fn reconciliation_evidence_ref(target: PeerObjectTarget<'_>, state: &str, bytes: u64) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"onixresearch.molten.content-replication.durable-reconciliation.v1\0");
-    hasher.update(target_peer.as_bytes());
+    hasher.update(target.target_peer.as_bytes());
     hasher.update(b"\0");
-    hasher.update(content_ref.as_bytes());
+    hasher.update(target.content_ref.as_bytes());
     hasher.update(b"\0");
     hasher.update(state.as_bytes());
     hasher.update(&bytes.to_le_bytes());

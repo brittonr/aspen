@@ -73,7 +73,11 @@ fn a_time_sliced_request_under_a_synchronous_profile_is_denied() {
 #[test]
 fn the_slice_ledger_records_quantum_boundaries_and_stops_at_the_budget() {
     // r[verify molten.wasm_component.execution_quantum]
-    let mut ledger = SliceLedger::new(QUANTUM_FUEL, TOTAL_BUDGET_FUEL).expect("the ledger binds the budget");
+    let budget = SliceBudget {
+        quantum_fuel: QUANTUM_FUEL,
+        total_budget_fuel: TOTAL_BUDGET_FUEL,
+    };
+    let mut ledger = SliceLedger::new(budget).expect("the ledger binds the budget");
     let first = ledger.record_boundary(QUANTUM_FUEL).expect("the first boundary is recorded");
     assert_eq!(first.index, 0);
     let second = ledger.record_boundary(QUANTUM_FUEL).expect("the second boundary is recorded");
@@ -81,9 +85,19 @@ fn the_slice_ledger_records_quantum_boundaries_and_stops_at_the_budget() {
     assert_eq!(ledger.boundaries.len(), 2);
     assert!(!ledger.is_budget_exhausted());
     assert_eq!(ledger.record_boundary(TOTAL_BUDGET_FUEL), Err(SliceIssue::BudgetExceeded));
-    assert_eq!(SliceLedger::new(0, TOTAL_BUDGET_FUEL), Err(SliceIssue::ZeroQuantum), "a zero quantum is denied");
     assert_eq!(
-        SliceLedger::new(QUANTUM_FUEL, QUANTUM_FUEL - 1),
+        SliceLedger::new(SliceBudget {
+            quantum_fuel: 0,
+            total_budget_fuel: TOTAL_BUDGET_FUEL
+        }),
+        Err(SliceIssue::ZeroQuantum),
+        "a zero quantum is denied"
+    );
+    assert_eq!(
+        SliceLedger::new(SliceBudget {
+            quantum_fuel: QUANTUM_FUEL,
+            total_budget_fuel: QUANTUM_FUEL - 1
+        }),
         Err(SliceIssue::BudgetBelowQuantum),
         "a budget below one quantum is denied"
     );
@@ -92,11 +106,15 @@ fn the_slice_ledger_records_quantum_boundaries_and_stops_at_the_budget() {
 #[test]
 fn a_replay_divergence_names_the_boundary() {
     // r[verify molten.wasm_component.yield_continuation]
-    let mut recorded = SliceLedger::new(QUANTUM_FUEL, TOTAL_BUDGET_FUEL).expect("the ledger binds the budget");
+    let budget = SliceBudget {
+        quantum_fuel: QUANTUM_FUEL,
+        total_budget_fuel: TOTAL_BUDGET_FUEL,
+    };
+    let mut recorded = SliceLedger::new(budget).expect("the ledger binds the budget");
     recorded.record_boundary(QUANTUM_FUEL).expect("the first boundary is recorded");
     recorded.record_boundary(QUANTUM_FUEL).expect("the second boundary is recorded");
 
-    let mut recomputed = SliceLedger::new(QUANTUM_FUEL, TOTAL_BUDGET_FUEL).expect("the ledger binds the budget");
+    let mut recomputed = SliceLedger::new(budget).expect("the ledger binds the budget");
     recomputed.record_boundary(QUANTUM_FUEL).expect("the first boundary is recorded");
     recomputed.record_boundary(QUANTUM_FUEL + 1).expect("the second boundary is recorded");
 
@@ -105,8 +123,7 @@ fn a_replay_divergence_names_the_boundary() {
     assert_eq!(mismatch.recorded_fuel, QUANTUM_FUEL);
     assert_eq!(mismatch.recomputed_fuel, QUANTUM_FUEL + 1);
 
-    let matching = SliceLedger::new(QUANTUM_FUEL, TOTAL_BUDGET_FUEL).expect("the ledger binds the budget");
-    let mut matching = matching;
+    let mut matching = SliceLedger::new(budget).expect("the ledger binds the budget");
     matching.record_boundary(QUANTUM_FUEL).expect("the first boundary is recorded");
     matching.record_boundary(QUANTUM_FUEL).expect("the second boundary is recorded");
     matching.compare_replay(&recorded).expect("the recorded slicing replays");

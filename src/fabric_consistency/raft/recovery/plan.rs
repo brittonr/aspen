@@ -14,21 +14,19 @@ pub(super) const COMPACTION_BASE_ARITY: usize = 6;
 // r[impl molten.consensus.durable_log_compaction]
 pub(in super::super) fn compaction_base_value(
     snapshot: &ReplicaSnapshot,
-    term: u64,
-    voted_for: Option<&str>,
-    entries: &[ReplicatedEntry],
+    retained: &ReplicaRetainedState<'_>,
     commit_index: u64,
 ) -> preserves::IOValue {
-    let vote = voted_for.map_or_else(
+    let vote = retained.voted_for.map_or_else(
         || crate::codec::record("none", Vec::new()),
         |voter| crate::codec::record("some", vec![crate::codec::string(voter)]),
     );
     crate::codec::record(COMPACTION_BASE_RECORD, vec![
         crate::codec::string(&snapshot.snapshot_ref),
         crate::codec::u64_value(snapshot.last_included_index),
-        crate::codec::u64_value(term),
+        crate::codec::u64_value(retained.term),
         vote,
-        crate::codec::u64_value(entries.len() as u64),
+        crate::codec::u64_value(retained.entries.len() as u64),
         crate::codec::u64_value(commit_index),
     ])
 }

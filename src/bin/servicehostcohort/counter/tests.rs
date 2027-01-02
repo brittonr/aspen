@@ -69,12 +69,12 @@ fn live_time_selection_roundtrips_and_rejects_mutated_contract() {
 
 #[test]
 fn delivery_policy_is_valid_bounded_and_cannot_mix_retry_and_poison_classes() {
-    let mut policy = super::profiles::delivery_policy(
-        reference("complete"),
-        reference("expire"),
-        reference("redrive"),
-        reference("retain"),
-    );
+    let mut policy = super::profiles::delivery_policy(super::profiles::DeliveryAuthorities {
+        complete: reference("complete"),
+        expire: reference("expire"),
+        redrive: reference("redrive"),
+        retain: reference("retain"),
+    });
     assert!(molten::core_api::coordination_delivery::validate_dispatch_rule(&policy).is_ok());
     assert_eq!(policy.ready_max_items, 128);
     policy.poison_failure_classes.insert("transient".to_string());

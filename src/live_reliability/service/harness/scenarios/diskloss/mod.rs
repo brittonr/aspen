@@ -50,8 +50,10 @@ fn raft_port(
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open_root(store, profile, descriptor)?;
     crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
-        configuration.replica.durable_log_ref,
-        configuration.replica.snapshot_store_ref,
+        crate::fabric_consistency::raft::ReplicaStorageRefs {
+            durable_log_ref: configuration.replica.durable_log_ref,
+            snapshot_store_ref: configuration.replica.snapshot_store_ref,
+        },
     )
 }
 
@@ -101,23 +103,34 @@ fn facts(cluster: &super::super::support::hosts::Cluster, node_id: &str) -> Vec<
         .collect()
 }
 
+#[derive(Clone, Copy)]
+struct RebuildTarget<'a> {
+    node_id: &'a str,
+    cause: &'a str,
+}
+
 /// Where `facts` (one host's whole record log since its namespace was created) cleared its rebuild
 /// marker, if it did; asserts it voted on nothing before clearing it (on nothing at all without a
 /// marker), set it as its very first durable record, and never moved its term or commit back.
-fn rebuild_prefix(node_id: &str, facts: &[Fact], cause: &str) -> Option<usize> {
+fn rebuild_prefix(target: RebuildTarget<'_>, facts: &[Fact]) -> Option<usize> {
+    let node_id = target.node_id;
     let admitted = facts.iter().position(|fact| *fact == Fact::Marker(None));
     let has_voted = facts[..admitted.unwrap_or(facts.len())]
         .iter()
         .any(|fact| matches!(fact, Fact::HardState { has_vote: true, .. }));
     assert!(!has_voted, "{node_id} voted before its admission: {facts:?}");
-    assert_eq!(facts.first(), Some(&Fact::Marker(Some(cause.to_owned()))), "{node_id} rebuilds first: {facts:?}");
+    assert_eq!(
+        facts.first(),
+        Some(&Fact::Marker(Some(target.cause.to_owned()))),
+        "{node_id} rebuilds first: {facts:?}"
+    );
     assert_monotone(node_id, facts);
     admitted
 }
 
 /// [`rebuild_prefix`] of a host that must have been admitted.
-fn admission(node_id: &str, facts: &[Fact], cause: &str) -> usize {
-    rebuild_prefix(node_id, facts, cause).unwrap_or_else(|| panic!("{node_id} was admitted: {facts:?}"))
+fn admission(target: RebuildTarget<'_>, facts: &[Fact]) -> usize {
+    rebuild_prefix(target, facts).unwrap_or_else(|| panic!("{} was admitted: {facts:?}", target.node_id))
 }
 
 fn assert_monotone(node_id: &str, facts: &[Fact]) {
@@ -202,7 +215,13 @@ fn a_host_whose_raft_namespace_was_lost_rebuilds_on_start_and_votes_again_only_a
     }
 
     let rebuilt = facts(&cluster, wiped);
-    let admitted = admission(wiped, &rebuilt, "empty-start");
+    let admitted = admission(
+        RebuildTarget {
+            node_id: wiped,
+            cause: "empty-start",
+        },
+        &rebuilt,
+    );
     let is_fenced = rebuilt[..admitted]
         .iter()
         .any(|fact| matches!(fact, Fact::HardState { term, has_vote: false } if *term > missed_term));
@@ -236,7 +255,16 @@ fn a_cohort_whose_hosts_all_start_empty_elects_even_when_one_starts_first_and_al
     // every host still voted on nothing before its admission, and a quorum was admitted.
     let admitted = super::super::support::cohort::NODES
         .into_iter()
-        .filter(|node_id| rebuild_prefix(node_id, &facts(&cluster, node_id), "empty-start").is_some())
+        .filter(|node_id| {
+            rebuild_prefix(
+                RebuildTarget {
+                    node_id,
+                    cause: "empty-start",
+                },
+                &facts(&cluster, node_id),
+            )
+            .is_some()
+        })
         .count();
     assert!(admitted >= 2, "a quorum of the fresh cohort was admitted: {admitted}");
 }

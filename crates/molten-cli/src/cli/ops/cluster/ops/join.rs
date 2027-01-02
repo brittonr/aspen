@@ -159,14 +159,11 @@ fn load_raw_join_token(
 
 fn load_legacy_join_ledger(
     ledger_path: &std::path::Path,
-    cluster_id: &str,
-    cluster_secret_ref: &str,
+    config: molten::delegation::JoinTokenLedgerConfig<'_>,
 ) -> molten::failures::Result<molten::delegation::JoinTokenLedger> {
-    let mut ledger = molten::delegation::JoinTokenLedger::new(molten::delegation::JoinTokenLedgerConfig {
-        cluster_id,
-        cluster_secret_ref,
-    })
-    .map_err(molten::delegation::authority_kernel_failure)?;
+    let cluster_id = config.cluster_id;
+    let mut ledger =
+        molten::delegation::JoinTokenLedger::new(config).map_err(molten::delegation::authority_kernel_failure)?;
     match std::fs::symlink_metadata(ledger_path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() {
@@ -250,7 +247,10 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
     std::fs::create_dir_all(&input.state_root).map_err(molten::failures::Failure::from)?;
     let _ledger_lock = super::book::JoinLedgerLock::acquire(&input.state_root)?;
     let ledger_path = input.state_root.join("join-ledger.json");
-    let mut ledger = load_legacy_join_ledger(&ledger_path, &input.cluster_id, &input.cluster_secret_ref)?;
+    let mut ledger = load_legacy_join_ledger(&ledger_path, molten::delegation::JoinTokenLedgerConfig {
+        cluster_id: &input.cluster_id,
+        cluster_secret_ref: &input.cluster_secret_ref,
+    })?;
     let now_epoch = match input.now_epoch {
         Some(epoch) => epoch,
         None => super::book::current_unix_epoch_secs()?,

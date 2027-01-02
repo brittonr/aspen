@@ -34,17 +34,21 @@ pub(super) fn collect_ticket_paths(
     Ok(())
 }
 
+pub(super) struct ArtifactDescriptor<'a> {
+    pub(super) relative_path: &'a str,
+    pub(super) kind: &'a str,
+}
+
 pub(super) fn push_artifact(
     artifacts: &mut impl crate::bounded::VecSink<PreparedArtifact>,
-    relative_path: &str,
-    kind: &str,
+    descriptor: ArtifactDescriptor<'_>,
     value: IoValue,
 ) -> crate::failures::Result<()> {
     let expected_ref = crate::codec::canonical_hash(&value)?;
     artifacts.push_item(PreparedArtifact {
         entry: molten_core::cluster_harness::RunArtifactIndexEntry {
-            relative_path: relative_path.to_string(),
-            artifact_kind: kind.to_string(),
+            relative_path: descriptor.relative_path.to_string(),
+            artifact_kind: descriptor.kind.to_string(),
             expected_ref,
             format: molten_core::cluster_harness::ARTIFACT_FORMAT_PRESERVES.to_string(),
         },
@@ -70,7 +74,7 @@ pub(super) fn append_log_entries(
 ) -> crate::failures::Result<Vec<molten_core::cluster_harness::RunArtifactIndexEntry>> {
     for phase in ["init", "start", "workflow", "status", "stop"] {
         for node in &plan.nodes {
-            if let Some(entry) = read_log_entry(output_directory, phase, &node.path_component)? {
+            if let Some(entry) = read_log_entry(output_directory, phase, node)? {
                 entries.push(entry);
             }
         }
@@ -82,9 +86,9 @@ pub(super) fn append_log_entries(
 fn read_log_entry(
     output_directory: &std::path::Path,
     phase: &str,
-    path_component: &str,
+    node: &crate::cluster::NodePlan,
 ) -> crate::failures::Result<Option<molten_core::cluster_harness::RunArtifactIndexEntry>> {
-    let relative_path = format!("logs/{phase}-{path_component}.log");
+    let relative_path = format!("logs/{phase}-{}.log", node.path_component);
     let path = output_directory.join(&relative_path);
     if !path.exists() {
         return Ok(None);
@@ -93,7 +97,7 @@ fn read_log_entry(
     Ok(Some(molten_core::cluster_harness::RunArtifactIndexEntry {
         relative_path,
         artifact_kind: DIAGNOSTIC_LOG_KIND.to_string(),
-        expected_ref: content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text),
+        expected_ref: content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text),
         format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
     }))
 }
@@ -113,7 +117,7 @@ pub(super) fn child_log_ref(
         })?;
     let text = std::fs::read_to_string(output_directory.join(format!("logs/{}-{component}.log", child.phase)))
         .map_err(crate::failures::Failure::from)?;
-    Ok(content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text))
+    Ok(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text))
 }
 
 pub(super) fn render_run_index(entries: &[molten_core::cluster_harness::RunArtifactIndexEntry]) -> String {
@@ -246,7 +250,7 @@ pub(super) fn observe_text_artifact(path: &std::path::Path, entry: &IndexEntry) 
         Ok(text) => ArtifactObservation {
             relative_path: entry.relative_path.clone(),
             artifact_kind: entry.artifact_kind.clone(),
-            observed_ref: Some(content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text)),
+            observed_ref: Some(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text)),
             format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
             canonical: true,
             pass_eligible: true,
@@ -284,7 +288,7 @@ pub(super) fn observe_unexpected_artifact(run_directory: &std::path::Path, relat
     molten_core::cluster_harness::RunArtifactObservation {
         relative_path: relative_path.to_string(),
         artifact_kind: "unexpected".to_string(),
-        observed_ref: Some(content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text)),
+        observed_ref: Some(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text)),
         format: molten_core::cluster_harness::ARTIFACT_FORMAT_TEXT.to_string(),
         canonical: true,
         pass_eligible: false,

@@ -79,21 +79,16 @@ pub(in super::super) fn assert_wrong_kind(case: &MismatchCase<'_>) {
     assert!(wrong_predicate.to_string().contains("range predicate"));
 }
 
-pub(in super::super) fn sample_genesis(scope: &str, id: &str, epoch: &str, payload_label: &str) -> ChainLink {
-    let input = sample_genesis_input(scope, id, epoch, payload_label);
+pub(in super::super) fn sample_genesis(chain: ChainScope, payload_label: &str) -> ChainLink {
+    let input = sample_genesis_input(chain, payload_label);
     let link = parse_chain_link(&chain_link_value(&input)).expect("parse genesis");
     validate_genesis(&link).expect("validate genesis");
     link
 }
 
-pub(in super::super) fn sample_genesis_input(
-    scope: &str,
-    id: &str,
-    epoch: &str,
-    payload_label: &str,
-) -> ChainLinkInput {
+pub(in super::super) fn sample_genesis_input(chain: ChainScope, payload_label: &str) -> ChainLinkInput {
     ChainLinkInput::genesis(
-        ChainScope::new(scope, id, epoch),
+        chain,
         sample_payload(payload_label),
         vec![ChainContextRef::new("policy", ref_for("policy"))],
         sample_producer(),

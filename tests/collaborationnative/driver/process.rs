@@ -60,18 +60,12 @@ impl Control {
         }
     }
 
-    fn invoke(
-        &self,
-        command: &str,
-        tick: u64,
-        mode: &str,
-        operation: preserves::IOValue,
-    ) -> crate::producer::Result<(bool, String)> {
+    fn invoke(&self, call: ControlCall<'_>, operation: preserves::IOValue) -> crate::producer::Result<(bool, String)> {
         use std::io::Write;
         let request = molten::codec::record("node-service-host-control-v1", vec![
-            molten::codec::string(mode),
-            molten::codec::string(command),
-            molten::codec::u64_value(tick),
+            molten::codec::string(call.mode),
+            molten::codec::string(call.command),
+            molten::codec::u64_value(call.tick),
             operation,
         ]);
         let text = molten::codec::to_text(&request)?;
@@ -92,26 +86,34 @@ impl Control {
             .responses
             .recv_timeout(std::time::Duration::from_secs(CONTROL_TIMEOUT_SECONDS))?
             .map_err(|error| format!("retained control reader: {error}"))?;
-        let outcome = response_value(&response, command, tick, mode)?;
+        let outcome = response_value(&response, call)?;
         session.is_failed = false;
         Ok(outcome)
     }
 }
 
-fn response_value(response: &str, command: &str, tick: u64, mode: &str) -> crate::producer::Result<(bool, String)> {
+#[derive(Clone, Copy)]
+struct ControlCall<'a> {
+    command: &'a str,
+    tick: u64,
+    mode: &'a str,
+}
+
+fn response_value(response: &str, call: ControlCall<'_>) -> crate::producer::Result<(bool, String)> {
     let parsed = molten::codec::parse_text(response)?;
     if response.trim_start().starts_with("<node-service-host-control-error-v1") {
         let fields = molten::codec::simple_record_fields(&parsed, "node-service-host-control-error-v1", 3)?;
-        if super::operations::wire::text(&fields[0])? != command || super::operations::wire::number(&fields[1])? != tick
+        if super::operations::wire::text(&fields[0])? != call.command
+            || super::operations::wire::number(&fields[1])? != call.tick
         {
             return Err("retained control error identity mismatch".into());
         }
         return Ok((false, super::operations::wire::text(&fields[2])?));
     }
     let fields = molten::codec::simple_record_fields(&parsed, "node-service-host-control-result-v1", 4)?;
-    if super::operations::wire::text(&fields[0])? != mode
-        || super::operations::wire::text(&fields[1])? != command
-        || super::operations::wire::number(&fields[2])? != tick
+    if super::operations::wire::text(&fields[0])? != call.mode
+        || super::operations::wire::text(&fields[1])? != call.command
+        || super::operations::wire::number(&fields[2])? != call.tick
     {
         return Err("retained control result identity mismatch".into());
     }
@@ -200,7 +202,7 @@ pub(super) fn invoke(
             return Err("packed operation exceeds 1 MiB".into());
         }
         let operation = molten::codec::parse_canonical_bytes(&bytes)?;
-        return control.invoke(command, tick, mode, operation);
+        return control.invoke(ControlCall { command, tick, mode }, operation);
     }
     let mut process = std::process::Command::new(host.signed_main);
     process
@@ -220,26 +222,47 @@ pub fn rendered(output: &std::process::Output) -> String {
     format!("{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr))
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct SignAt {
+    pub(super) tick: u64,
+    pub(super) role: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct NonceKey {
+    pub(super) index: u64,
+    pub(super) tick: u64,
+    pub(super) role: u64,
+}
+
 pub(super) fn sign(
     host: &Host<'_>,
     fixture: &crate::producer::Node,
     request: &molten::node_service_hosting::OperationRequest,
-    tick: u64,
-    role: u64,
+    at: SignAt,
 ) -> crate::producer::Result<()> {
     let window = crate::authority::Window::around_now()?;
-    let credential =
-        host.issuer.host_credential(&fixture.bundle_ref, request, window, nonce(host.index, tick, role)?)?;
+    let credential = host.issuer.host_credential(
+        &fixture.bundle_ref,
+        request,
+        window,
+        nonce(NonceKey {
+            index: host.index,
+            tick: at.tick,
+            role: at.role,
+        })?,
+    )?;
     host.issuer.write_host_credential(&fixture.root, &fixture.bundle_ref, request, &credential)?;
     Ok(())
 }
 
 /// The exact existing per-node, tick and role nonce used by actual host credentials.
-pub(super) fn nonce(index: u64, tick: u64, role: u64) -> crate::producer::Result<[u8; 32]> {
+pub(super) fn nonce(key: NonceKey) -> crate::producer::Result<[u8; 32]> {
     let mut nonce = [0u8; 32];
-    nonce[..8]
-        .copy_from_slice(&u64::saturating_add(NONCE_START, tick.saturating_mul(4)).saturating_add(role).to_le_bytes());
-    nonce[31] = u8::try_from(index).map_err(|_| "cohort position exceeds one byte")?;
+    nonce[..8].copy_from_slice(
+        &u64::saturating_add(NONCE_START, key.tick.saturating_mul(4)).saturating_add(key.role).to_le_bytes(),
+    );
+    nonce[31] = u8::try_from(key.index).map_err(|_| "cohort position exceeds one byte")?;
     Ok(nonce)
 }
 

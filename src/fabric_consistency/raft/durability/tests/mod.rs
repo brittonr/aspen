@@ -31,11 +31,10 @@ fn redb_replica_port_makes_hard_state_and_flushed_entries_durable() {
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    let mut port = RedbReplicaPort::new(
-        adapter,
-        super::tests::test_ref("Redb-durable-log"),
-        super::tests::test_ref("Redb-snapshot-store"),
-    )
+    let mut port = RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::tests::test_ref("Redb-durable-log"),
+        snapshot_store_ref: super::tests::test_ref("Redb-snapshot-store"),
+    })
     .expect("Redb replica durability port");
 
     let hard_state = port.persist_hard_state(TERM, Some("node-a"), HardStateRecovery::NotRequired).expect("hard state");
@@ -83,8 +82,11 @@ fn durable_installed_snapshot_establishes_its_recovery_commit_boundary() {
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    let mut port = RedbReplicaPort::new(adapter, durable_log_ref.clone(), snapshot_store_ref.clone())
-        .expect("Redb replica durability port");
+    let mut port = RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: durable_log_ref.clone(),
+        snapshot_store_ref: snapshot_store_ref.clone(),
+    })
+    .expect("Redb replica durability port");
     port.persist_hard_state(TERM, None, HardStateRecovery::NotRequired).expect("snapshot hard state");
     let mut snapshot = ReplicaSnapshot {
         snapshot_ref: String::new(),
@@ -108,8 +110,11 @@ fn durable_installed_snapshot_establishes_its_recovery_commit_boundary() {
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("reopened Redb adapter");
-    let reopened =
-        RedbReplicaPort::new(reopened, durable_log_ref, snapshot_store_ref).expect("reopened replica durability port");
+    let reopened = RedbReplicaPort::new(reopened, ReplicaStorageRefs {
+        durable_log_ref,
+        snapshot_store_ref,
+    })
+    .expect("reopened replica durability port");
     let recovery = reopened.plan_recovery(recovery_start_plan(&group, initial)).expect("snapshot-only recovery");
     assert_eq!(recovery.durable_commit_index, ENTRY_INDEX);
     assert_eq!(recovery.start_plan.state.commit_index, ENTRY_INDEX);
@@ -132,8 +137,11 @@ fn redb_recovery_restores_snapshot_and_replays_only_committed_suffix() {
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    let mut port = RedbReplicaPort::new(adapter, durable_log_ref.clone(), snapshot_store_ref.clone())
-        .expect("Redb replica durability port");
+    let mut port = RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: durable_log_ref.clone(),
+        snapshot_store_ref: snapshot_store_ref.clone(),
+    })
+    .expect("Redb replica durability port");
     port.persist_hard_state(TERM, Some(super::tests::NODE_A), HardStateRecovery::NotRequired)
         .expect("hard state");
     let entries = vec![
@@ -164,8 +172,11 @@ fn redb_recovery_restores_snapshot_and_replays_only_committed_suffix() {
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("reopened Redb adapter");
-    let reopened =
-        RedbReplicaPort::new(reopened, durable_log_ref, snapshot_store_ref).expect("reopened replica durability port");
+    let reopened = RedbReplicaPort::new(reopened, ReplicaStorageRefs {
+        durable_log_ref,
+        snapshot_store_ref,
+    })
+    .expect("reopened replica durability port");
     let recovery = reopened.plan_recovery(recovery_start_plan(&group, initial)).expect("recovery plan");
 
     assert!(recovery.recovery_ref.starts_with("blake3:"));
@@ -197,11 +208,10 @@ fn redb_recovery_denies_commit_boundary_beyond_durable_log() {
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    let mut port = RedbReplicaPort::new(
-        adapter,
-        super::tests::test_ref("invalid-recovery-durable-log"),
-        super::tests::test_ref("invalid-recovery-snapshot-store"),
-    )
+    let mut port = RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::tests::test_ref("invalid-recovery-durable-log"),
+        snapshot_store_ref: super::tests::test_ref("invalid-recovery-snapshot-store"),
+    })
     .expect("Redb replica durability port");
     port.persist_hard_state(TERM, Some(super::tests::NODE_A), HardStateRecovery::NotRequired)
         .expect("hard state");

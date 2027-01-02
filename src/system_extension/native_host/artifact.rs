@@ -75,25 +75,32 @@ pub fn build_index(
     let state = canonical_instance_record(instance)?;
     let estimated = estimated_member_count(instance, observations, callback_receipts, effect_completions)?;
     let mut members = Vec::with_capacity(estimated);
-    members.push(member(Role::Executable, &instance.executable_ref, &instance.manifest_ref));
-    members.push(member(Role::InstanceState, &state.record_ref, &instance.manifest_ref));
+    let manifest = ParentRef(&instance.manifest_ref);
+    let state_parent = ParentRef(&state.record_ref);
+    push_member(&mut members, Role::Executable, &instance.executable_ref, manifest);
+    push_member(&mut members, Role::InstanceState, &state.record_ref, manifest);
     if let Some(state_ref) = &instance.state_ref {
-        members.push(member(Role::SemanticState, state_ref, &state.record_ref));
+        push_member(&mut members, Role::SemanticState, state_ref, state_parent);
     }
     if let Some(checkpoint_ref) = &instance.checkpoint_ref {
-        members.push(member(Role::Checkpoint, checkpoint_ref, &state.record_ref));
+        push_member(&mut members, Role::Checkpoint, checkpoint_ref, state_parent);
     }
     for observation in observations {
-        members.push(member(Role::CallbackEnvelope, &observation.envelope_ref, &instance.manifest_ref));
+        push_member(&mut members, Role::CallbackEnvelope, &observation.envelope_ref, manifest);
         if let Some(receipt_ref) = &observation.execution_receipt_ref {
-            members.push(member(Role::ExecutionReceipt, receipt_ref, &observation.envelope_ref));
+            push_member(&mut members, Role::ExecutionReceipt, receipt_ref, ParentRef(&observation.envelope_ref));
         }
     }
     for receipt in callback_receipts {
-        members.push(member(Role::CallbackReceipt, &receipt.receipt_ref, &instance.manifest_ref));
+        push_member(&mut members, Role::CallbackReceipt, &receipt.receipt_ref, manifest);
     }
     for completion in effect_completions {
-        members.push(member(Role::Effect, &completion.completion_ref, &completion.callback_receipt_ref));
+        push_member(
+            &mut members,
+            Role::Effect,
+            &completion.completion_ref,
+            ParentRef(&completion.callback_receipt_ref),
+        );
     }
     for operation in &instance.unresolved {
         let role = match operation.kind {
@@ -102,25 +109,21 @@ pub fn build_index(
             GuestOperationKind::Callback | GuestOperationKind::Ingress => None,
         };
         if let Some(role) = role {
-            members.push(Member {
-                role,
-                artifact_ref: operation.operation_ref.clone(),
-                parent_ref: state.record_ref.clone(),
-            });
+            push_member(&mut members, role, &operation.operation_ref, state_parent);
         }
     }
     for operation in &instance.completed_operations {
         if operation.kind == GuestOperationKind::ValuePublication
             && let Some(terminal_ref) = &operation.terminal_ref
         {
-            members.push(member(Role::ValuePublication, terminal_ref, &state.record_ref));
+            push_member(&mut members, Role::ValuePublication, terminal_ref, state_parent);
         }
     }
     let mut represented_refs =
         members.iter().map(|member| member.artifact_ref.clone()).collect::<std::collections::BTreeSet<_>>();
     for evidence_ref in &instance.evidence_refs {
         if represented_refs.insert(evidence_ref.clone()) {
-            members.push(member(Role::LifecycleEvidence, evidence_ref, &state.record_ref));
+            push_member(&mut members, Role::LifecycleEvidence, evidence_ref, state_parent);
         }
     }
     members.sort_by(|left, right| (left.role, &left.artifact_ref).cmp(&(right.role, &right.artifact_ref)));
@@ -139,12 +142,15 @@ pub fn build_index(
     Ok(index)
 }
 
-fn member(role: Role, artifact_ref: &str, parent_ref: &str) -> Member {
-    Member {
+#[derive(Clone, Copy)]
+struct ParentRef<'a>(&'a str);
+
+fn push_member(members: &mut Vec<Member>, role: Role, artifact_ref: &str, parent: ParentRef<'_>) {
+    members.push(Member {
         role,
         artifact_ref: artifact_ref.to_string(),
-        parent_ref: parent_ref.to_string(),
-    }
+        parent_ref: parent.0.to_string(),
+    });
 }
 
 /// An upper bound on index members: two per invocation, one per receipt, completion, operation, and
@@ -184,10 +190,10 @@ pub fn verify_index(index: &CanonicalIndex) -> std::result::Result<(), Vec<Index
             issues.push(IndexIssue::DuplicateMember(member.artifact_ref.clone()));
         }
         refs.insert(member.artifact_ref.clone());
-        validate_ref("artifact-ref", &member.artifact_ref, &mut issues);
-        validate_ref("parent-ref", &member.parent_ref, &mut issues);
+        validate_ref(crate::codec::FieldLabel("artifact-ref"), &member.artifact_ref, &mut issues);
+        validate_ref(crate::codec::FieldLabel("parent-ref"), &member.parent_ref, &mut issues);
     }
-    validate_ref("manifest-ref", &index.manifest_ref, &mut issues);
+    validate_ref(crate::codec::FieldLabel("manifest-ref"), &index.manifest_ref, &mut issues);
     issues.extend(
         [Role::Executable, Role::InstanceState]
             .into_iter()
@@ -239,10 +245,14 @@ fn index_value(manifest_ref: &str, members: &[Member], non_claims: &[GuestDaemon
     ])
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut impl crate::bounded::VecSink<IndexIssue>) {
+fn validate_ref(
+    field: crate::codec::FieldLabel<'static>,
+    value: &str,
+    issues: &mut impl crate::bounded::VecSink<IndexIssue>,
+) {
     if crate::codec::ContentRef::parse(value).is_err() {
         issues.push_item(IndexIssue::MalformedRef {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }

@@ -1,8 +1,11 @@
 fn seed_vm_and_decode(
     state_root: &std::path::Path,
-    state_str: &str,
-    candidate_gen: &str,
+    ctx: super::super::CandidateContext<'_>,
 ) -> super::super::TestResult<(String, std::path::PathBuf)> {
+    let super::super::CandidateContext {
+        state_str,
+        candidate_gen,
+    } = ctx;
     let vm_json = super::super::run_molten_json(
         &[
             "rising-tide",
@@ -52,7 +55,11 @@ fn seed_vm_and_decode(
     Ok((signer_pubkey, vm_receipt_file))
 }
 
-fn seed_non_qualifying(state_str: &str, candidate_gen: &str) -> super::super::TestResult {
+fn seed_non_qualifying(ctx: super::super::CandidateContext<'_>) -> super::super::TestResult {
+    let super::super::CandidateContext {
+        state_str,
+        candidate_gen,
+    } = ctx;
     let _ = super::super::run_molten_json(
         &[
             "rising-tide",
@@ -118,10 +125,9 @@ fn seed_non_qualifying(state_str: &str, candidate_gen: &str) -> super::super::Te
 
 pub(super) fn seed_initial(
     state_root: &std::path::Path,
-    state_str: &str,
-    candidate_gen: &str,
+    ctx: super::super::CandidateContext<'_>,
 ) -> super::super::TestResult<(String, std::path::PathBuf)> {
-    let result = seed_vm_and_decode(state_root, state_str, candidate_gen)?;
-    seed_non_qualifying(state_str, candidate_gen)?;
+    let result = seed_vm_and_decode(state_root, ctx)?;
+    seed_non_qualifying(ctx)?;
     Ok(result)
 }

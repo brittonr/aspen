@@ -17,7 +17,11 @@ fn cleanup_passes_only_without_active_references() {
         .artifact_ref;
     let pass = cleanup_admission(&store, &ledger_root, &artifact).expect("cleanup pass");
     assert_eq!(pass.decision, "pass");
-    set_name_pointer(&store, "unused", &artifact).expect("pin by name");
+    set_name_pointer(&store, NamePointerTarget {
+        name: "unused",
+        artifact_ref: &artifact,
+    })
+    .expect("pin by name");
     let deny = cleanup_admission(&store, &ledger_root, &artifact).expect("cleanup deny");
     assert_eq!(deny.decision, "deny");
 }
@@ -66,8 +70,16 @@ fn pointer_replacement_is_whole_and_leaves_no_stage() {
     let root = temp_dir("upgrade-pointer-replacement");
     let store_dir = root.join("upgrades");
     let store = UpgradeStore::open(&store_dir).expect("upgrade store");
-    set_name_pointer(&store, "app/main", &test_ref("first")).expect("first pointer");
-    set_name_pointer(&store, "app/main", &test_ref("second")).expect("second pointer");
+    set_name_pointer(&store, NamePointerTarget {
+        name: "app/main",
+        artifact_ref: &test_ref("first"),
+    })
+    .expect("first pointer");
+    set_name_pointer(&store, NamePointerTarget {
+        name: "app/main",
+        artifact_ref: &test_ref("second"),
+    })
+    .expect("second pointer");
     let pointer = read_name_pointer(&store, "app/main").expect("read pointer").expect("pointer exists");
     assert_eq!(pointer.artifact_ref, test_ref("second"));
     assert_eq!(pointer.previous_ref.as_deref(), Some(test_ref("first").as_str()));
@@ -104,11 +116,22 @@ fn links_inside_the_store_are_refused_for_reads_scans_and_writes() {
     std::fs::create_dir_all(&outside).expect("outside directory");
     let store_dir = root.join("upgrades");
     let store = UpgradeStore::open(&store_dir).expect("upgrade store");
-    set_name_pointer(&store, "app/main", &test_ref("first")).expect("first pointer");
+    set_name_pointer(&store, NamePointerTarget {
+        name: "app/main",
+        artifact_ref: &test_ref("first"),
+    })
+    .expect("first pointer");
     let leaf = store_dir.join(shelf::name_pointer_path("app/main").expect("pointer path").as_path());
     std::fs::remove_file(&leaf).expect("remove pointer leaf");
     std::os::unix::fs::symlink(outside.join("pointer.preserves"), &leaf).expect("plant leaf link");
-    assert!(set_name_pointer(&store, "app/main", &test_ref("second")).is_err(), "a linked leaf is not replaced");
+    assert!(
+        set_name_pointer(&store, NamePointerTarget {
+            name: "app/main",
+            artifact_ref: &test_ref("second"),
+        })
+        .is_err(),
+        "a linked leaf is not replaced"
+    );
     assert!(!outside.join("pointer.preserves").exists(), "nothing is written through the link");
     assert!(read_name_pointer(&store, "app/main").is_err(), "a linked leaf is not read");
     assert!(shelf::read_name_pointers(&store).is_err(), "a scan refuses the link");
@@ -119,7 +142,11 @@ fn links_inside_the_store_are_refused_for_reads_scans_and_writes() {
     std::fs::remove_dir_all(store_dir.join("status")).expect("remove status directory");
     std::os::unix::fs::symlink(&outside, store_dir.join("status")).expect("plant directory link");
     assert!(
-        execute_task(&store, &ledger_root, &created.plan.plan_ref, "compatibility-alias").is_err(),
+        execute_task(&store, &ledger_root, PlanTaskKey {
+            plan_ref: &created.plan.plan_ref,
+            task_id: "compatibility-alias",
+        })
+        .is_err(),
         "status is not published through a linked directory"
     );
     assert!(std::fs::read_dir(&outside).expect("outside entries").next().is_none(), "outside stays empty");
@@ -130,8 +157,13 @@ fn links_inside_the_store_are_refused_for_reads_scans_and_writes() {
 fn a_denied_task_receipt_with_every_label_passing_never_completes_the_task() {
     let root = temp_dir("upgrade-labels-do-not-override-denial");
     let store = UpgradeStore::open(&root.join("upgrades")).expect("upgrade store");
-    let plan_value =
-        cutover_plan_value(&test_ref("old"), &test_ref("new"), vec![transcript_task_input("transcript", true)]);
+    let plan_value = cutover_plan_value(
+        RefTransition {
+            old: &test_ref("old"),
+            new: &test_ref("new"),
+        },
+        vec![transcript_task_input("transcript", true)],
+    );
     let created = create_session(&store, &plan_value).expect("create session");
     let denied = molten_catalog_upgrades_core::migrations::upgrade_receipt_value(&UpgradeReceiptValueInput {
         operation: "task-complete",
@@ -147,7 +179,11 @@ fn a_denied_task_receipt_with_every_label_passing_never_completes_the_task() {
     let denied = crate::codec::iovalue_from_packed(&denied).expect("receipt iovalue");
     let receipt = parse_upgrade_receipt(&denied).expect("labels satisfy the receipt shape");
     shelf::store_receipt(&store, &denied).expect("store denied receipt");
-    let status_locator = shelf::status_path(&created.plan.session_id, "transcript").expect("status path");
+    let status_locator = shelf::status_path(molten_catalog_upgrades_core::migrations::StatusMemberKey {
+        session_id: &created.plan.session_id,
+        task_id: "transcript",
+    })
+    .expect("status path");
     store
         .root()
         .publish(&status_locator, receipt.receipt_ref.as_bytes())
@@ -157,6 +193,10 @@ fn a_denied_task_receipt_with_every_label_passing_never_completes_the_task() {
         status.tasks.iter().any(|task| task.task_id == "transcript" && !task.done),
         "denial wins over labels"
     );
-    let cutover = execute_task(&store, &root.join("ledger"), &created.plan.plan_ref, "cutover").expect("cutover");
+    let cutover = execute_task(&store, &root.join("ledger"), PlanTaskKey {
+        plan_ref: &created.plan.plan_ref,
+        task_id: "cutover",
+    })
+    .expect("cutover");
     assert_eq!(cutover.receipt.decision, "deny");
 }

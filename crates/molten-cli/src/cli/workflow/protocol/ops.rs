@@ -1,16 +1,22 @@
 type Command = super::ProtocolCommand;
 type Outcome<T> = molten::failures::Result<T>;
 
+struct InstallPaths {
+    manifest: std::path::PathBuf,
+    out: std::path::PathBuf,
+}
+
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
-        Command::Install { manifest, out } => run_install(manifest, out),
+        Command::Install { manifest, out } => run_install(InstallPaths { manifest, out }),
         Command::RunRequestResponse { out } => run_request_response(out),
         Command::GateLifecycle { dir, receipt_out } => run_gate_lifecycle(dir, receipt_out),
         Command::Show { receipt } => run_show(receipt),
     }
 }
 
-fn run_install(manifest: std::path::PathBuf, out: std::path::PathBuf) -> Outcome<()> {
+fn run_install(paths: InstallPaths) -> Outcome<()> {
+    let InstallPaths { manifest, out } = paths;
     let manifest_value = crate::app::shared::io::read_preserves_file(&manifest)?;
     let install =
         molten::conversation::install_protocol_manifest_value(&molten::codec::packed_from_iovalue(&manifest_value)?)?;

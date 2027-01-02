@@ -90,20 +90,18 @@ fn start_pair(
     resource_refs: &[String],
 ) -> crate::failures::Result<RolePair> {
     Ok(RolePair {
-        sender: crate::conversation::start_protocol_session(
-            install,
-            "sender",
+        sender: crate::conversation::start_protocol_session(install, crate::conversation::StartDialogInput {
+            role: "sender",
             session_id,
-            authority_refs.to_vec(),
-            resource_refs.to_vec(),
-        )?,
-        receiver: crate::conversation::start_protocol_session(
-            install,
-            "receiver",
+            authority_refs: authority_refs.to_vec(),
+            resource_refs: resource_refs.to_vec(),
+        })?,
+        receiver: crate::conversation::start_protocol_session(install, crate::conversation::StartDialogInput {
+            role: "receiver",
             session_id,
-            authority_refs.to_vec(),
-            resource_refs.to_vec(),
-        )?,
+            authority_refs: authority_refs.to_vec(),
+            resource_refs: resource_refs.to_vec(),
+        })?,
     })
 }
 

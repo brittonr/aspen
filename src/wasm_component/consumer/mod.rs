@@ -54,8 +54,10 @@ impl Actor {
         let admission = super::verify(&input.profile, super::EvidenceScope::Production, source)?;
         super::admission::inspection::verify_artifact_facts(source.component_bytes(), &input.facts)?;
         let observation = super::observe_artifact_surface(
-            &input.facts.declared_world,
-            &admission.component_ref,
+            super::ArtifactSurfaceTarget {
+                world: &input.facts.declared_world,
+                component_ref: &admission.component_ref,
+            },
             source.component_bytes(),
         )?;
         let verdict =
@@ -105,13 +107,7 @@ impl Actor {
         C: host::CurrentContext + 'static,
         V: crate::system_extension::NativeCallbackValuePort + 'static,
     {
-        let (effect_host, host_recording) = host::Live::new(
-            live_input.scope,
-            live_input.generation,
-            live_input.incarnation,
-            live_input.current,
-            live_input.values,
-        )?;
+        let (effect_host, host_recording) = host::Live::new(live_input)?;
         Ok(ActorInvocation {
             outcome: self.engine.execute_hosted(&self.request(&input), effect_host),
             host_recording,
@@ -124,11 +120,10 @@ impl Actor {
         &self,
         input: ActorInvocationInput<'_>,
         scope: super::host::Scope,
-        generation: u64,
-        incarnation: u64,
+        fence: super::host::LifecycleFence,
         effects: Vec<host::RecordedEffect>,
     ) -> super::Result<ActorInvocation> {
-        let (effect_host, host_recording) = host::Replay::new(scope, generation, incarnation, effects)?;
+        let (effect_host, host_recording) = host::Replay::new(scope, fence, effects)?;
         let request = self.request(&input);
         let mut outcome = self.engine.execute_hosted(&request, effect_host);
         if outcome.is_pass()

@@ -95,7 +95,7 @@ pub(in super::super) fn parse_authority_contract_evidence(
     let envelope_ref = super::super::model::fields::required_record_hash(
         &contract[2],
         "envelope-ref",
-        "authority contract envelope ref",
+        crate::codec::FieldLabel("authority contract envelope ref"),
     )?;
     let actual_envelope_ref = crate::codec::canonical_hash(&envelope_value)?;
     if envelope_ref != actual_envelope_ref {
@@ -146,33 +146,37 @@ pub(in super::super) fn parse_basalt_authority_preflight_evidence(
             crate::codec::HARNESS_BASALT_AUTHORITY_PREFLIGHT_SCHEMA
         )));
     }
-    let decision = req_str(&receipt[1], "decision", "Basalt authority preflight decision")?;
+    let decision = req_str(&receipt[1], "decision", crate::codec::FieldLabel("Basalt authority preflight decision"))?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Basalt authority preflight decision {decision}"
         )));
     }
-    let backend = req_str(&receipt[2], "backend", "Basalt authority preflight backend")?;
+    let backend = req_str(&receipt[2], "backend", crate::codec::FieldLabel("Basalt authority preflight backend"))?;
     if backend != "nickel" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "Basalt authority preflight requires Nickel backend, got {backend}"
         )));
     }
-    let contract_id = req_str(&receipt[3], "contract-id", "Basalt authority preflight contract id")?;
+    let contract_id =
+        req_str(&receipt[3], "contract-id", crate::codec::FieldLabel("Basalt authority preflight contract id"))?;
     if contract_id != CAPABILITY_CONTRACT_ID {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Basalt authority preflight contract id {contract_id}; expected {CAPABILITY_CONTRACT_ID}"
         )));
     }
-    let envelope_ref = req_hash(&receipt[4], "envelope-ref", "Basalt authority preflight envelope ref")?;
-    let capability_ref = req_hash(&receipt[5], "capability-ref", "Basalt authority preflight capability ref")?;
-    let proofset_ref = req_hash(&receipt[6], "proofset-ref", "Basalt authority preflight proofset ref")?;
+    let envelope_ref =
+        req_hash(&receipt[4], "envelope-ref", crate::codec::FieldLabel("Basalt authority preflight envelope ref"))?;
+    let capability_ref =
+        req_hash(&receipt[5], "capability-ref", crate::codec::FieldLabel("Basalt authority preflight capability ref"))?;
+    let proofset_ref =
+        req_hash(&receipt[6], "proofset-ref", crate::codec::FieldLabel("Basalt authority preflight proofset ref"))?;
     let grant_refs = super::super::model::fields::required_record_hash_sequence(
         &receipt[7],
         "grant-refs",
-        "Basalt authority preflight grant refs",
+        crate::codec::FieldLabel("Basalt authority preflight grant refs"),
     )?;
-    let reason = req_str(&receipt[8], "reason", "Basalt authority preflight reason")?;
+    let reason = req_str(&receipt[8], "reason", crate::codec::FieldLabel("Basalt authority preflight reason"))?;
     if reason != "accepted" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Basalt authority preflight reason {reason}"

@@ -121,26 +121,30 @@ pub(crate) fn expect_stop_loop(
     Ok(())
 }
 
+pub(crate) struct StartStateSpec<'a> {
+    pub(crate) node_id: &'a str,
+    pub(crate) init_label: &'a str,
+    pub(crate) run_label: &'a str,
+}
+
 pub(crate) fn start_state(
     source_trust: Option<&std::ffi::OsStr>,
     root: &std::path::Path,
-    node_id: &str,
-    init_label: &str,
-    run_label: &str,
+    spec: StartStateSpec<'_>,
 ) -> CliResult<()> {
     assert_success(
         &molten_cmd()
             .args(["test", "node", "init", "--state-root"])
             .arg(root)
-            .args(["--node-id", node_id])
+            .args(["--node-id", spec.node_id])
             .output()?,
-        init_label,
+        spec.init_label,
     );
     let run = source_gated_node_command(source_trust, root)?
         .args(["test", "node", "run", "--state-root"])
         .arg(root)
         .output()?;
-    assert_success(&run, run_label);
+    assert_success(&run, spec.run_label);
     Ok(())
 }
 
@@ -164,11 +168,13 @@ pub(crate) fn publish_envelope(
     Ok(())
 }
 
+pub(crate) struct DeliverLabel<'a>(pub(crate) &'a str);
+
 pub(crate) fn deliver_envelope(
     root: &std::path::Path,
     envelope_ref: &str,
     receipt: &std::path::Path,
-    label: &str,
+    label: DeliverLabel<'_>,
 ) -> CliResult<()> {
     assert_success(
         &molten_cmd()
@@ -178,7 +184,7 @@ pub(crate) fn deliver_envelope(
             .args(["--receipt-out"])
             .arg(receipt)
             .output()?,
-        label,
+        label.0,
     );
     assert_eq!(molten::journal::artifact_kind(&read_preserves(receipt)?), "node-control-ingress-receipt");
     Ok(())

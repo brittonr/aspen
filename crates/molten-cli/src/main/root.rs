@@ -86,7 +86,11 @@ pub(crate) fn run() -> molten::failures::Result<()> {
                 source_root,
                 scenario,
                 out,
-            } => crate::cli_qualification::run(source_root, scenario, out),
+            } => crate::cli_qualification::run(crate::cli_qualification::RunInput {
+                source_root,
+                scenario,
+                out,
+            }),
             command::Evidence::QualifyPeer { role, run_directory } => {
                 crate::cli_qualification::run_peer(role, run_directory)
             }

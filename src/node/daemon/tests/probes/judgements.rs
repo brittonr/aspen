@@ -4,14 +4,20 @@ fn denied_case_refs(
     root: &std::path::Path,
     case: &super::super::probes::denycases::DenyCase<'_>,
 ) -> super::super::probes::denycases::DenyCaseRefs {
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-policy", case.name).expect("policy ref")];
-    let resource_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-resource", case.name).expect("resource ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel(case.name))
+            .expect("policy ref"),
+    ];
+    let resource_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel(case.name))
+            .expect("resource ref"),
+    ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         root,
-        "peer:case",
-        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::LivePeerSpec {
+            peer_id: "peer:case",
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        },
         &policy_refs,
     )
     .expect("peer admission ref");
@@ -19,8 +25,11 @@ fn denied_case_refs(
         let operations = case.grant_operations.iter().map(|operation| (*operation).to_string()).collect::<Vec<_>>();
         let revocation_refs = if case.is_revoked {
             vec![
-                super::super::super::store::storage::local_ref("node-control-revocation", case.name)
-                    .expect("revocation ref"),
+                super::super::super::store::storage::local_ref(
+                    "node-control-revocation",
+                    crate::codec::FieldLabel(case.name),
+                )
+                .expect("revocation ref"),
             ]
         } else {
             Vec::new()
@@ -47,7 +56,11 @@ fn denied_case_refs(
         ]
     } else {
         vec![
-            super::super::super::store::storage::local_ref("node-control-authority", case.name).expect("authority ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-authority",
+                crate::codec::FieldLabel(case.name),
+            )
+            .expect("authority ref"),
         ]
     };
     super::super::probes::denycases::DenyCaseRefs {
@@ -140,15 +153,29 @@ fn control_live_transport_receipts_do_not_bootstrap_or_authorize() {
     )
     .expect("run node");
     let policy_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-policy", "transport-proof").expect("policy ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-policy",
+            crate::codec::FieldLabel("transport-proof"),
+        )
+        .expect("policy ref"),
     ];
     let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", "transport-proof")
-            .expect("resource ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-resource",
+            crate::codec::FieldLabel("transport-proof"),
+        )
+        .expect("resource ref"),
     ];
-    let valid_authority_refs =
-        super::super::test_live_authority_refs(&root, "peer:transport", "node:transport-proof", "status", &policy_refs)
-            .expect("authority grant ref");
+    let valid_authority_refs = super::super::test_live_authority_refs(
+        &root,
+        super::super::LiveAuthoritySpec {
+            peer_id: "peer:transport",
+            node_id: "node:transport-proof",
+            operation: "status",
+        },
+        &policy_refs,
+    )
+    .expect("authority grant ref");
     let transport_ref =
         super::super::probes::transport_receipt_ref(&root, &policy_refs, &resource_refs, &valid_authority_refs);
 

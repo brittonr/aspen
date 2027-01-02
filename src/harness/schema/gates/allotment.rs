@@ -36,7 +36,13 @@ pub(in super::super) fn budget_preflight_material(
     let source_ref = crate::codec::canonical_hash(&crate::codec::string(&source))?;
     let export_json = super::super::gates::evaluator::nickel_export_json(&source)?;
     let export_ref = crate::codec::canonical_hash(&crate::codec::string(&export_json))?;
-    let nickel_source_value = budget_nickel_source_value(&source, &source_ref, &export_json, &export_ref, &budget_ref);
+    let nickel_source_value = budget_nickel_source_value(BudgetSourceFields {
+        source: &source,
+        source_ref: &source_ref,
+        export_json: &export_json,
+        export_ref: &export_ref,
+        budget_ref: &budget_ref,
+    });
     let envelope = basalt::ContractEnvelope::new(
         "nickel",
         BUDGET_CONTRACT_ID,
@@ -78,20 +84,22 @@ pub(in super::super) fn budget_preflight_material(
     })
 }
 
-fn budget_nickel_source_value(
-    source: &str,
-    source_ref: &str,
-    export_json: &str,
-    export_ref: &str,
-    budget_ref: &str,
-) -> preserves::IOValue {
+struct BudgetSourceFields<'a> {
+    source: &'a str,
+    source_ref: &'a str,
+    export_json: &'a str,
+    export_ref: &'a str,
+    budget_ref: &'a str,
+}
+
+fn budget_nickel_source_value(fields: BudgetSourceFields<'_>) -> preserves::IOValue {
     crate::codec::record("budget-source", vec![
         crate::codec::string(crate::codec::HARNESS_BUDGET_NICKEL_STATIC_SCHEMA),
-        crate::codec::record("source", vec![crate::codec::string(source)]),
-        crate::codec::record("source-ref", vec![crate::codec::string(source_ref)]),
-        crate::codec::record("export-json", vec![crate::codec::string(export_json)]),
-        crate::codec::record("export-ref", vec![crate::codec::string(export_ref)]),
-        crate::codec::record("budget-ref", vec![crate::codec::string(budget_ref)]),
+        crate::codec::record("source", vec![crate::codec::string(fields.source)]),
+        crate::codec::record("source-ref", vec![crate::codec::string(fields.source_ref)]),
+        crate::codec::record("export-json", vec![crate::codec::string(fields.export_json)]),
+        crate::codec::record("export-ref", vec![crate::codec::string(fields.export_ref)]),
+        crate::codec::record("budget-ref", vec![crate::codec::string(fields.budget_ref)]),
     ])
 }
 
@@ -107,12 +115,15 @@ pub(in super::super) fn parse_budget_nickel_source_evidence(
             crate::codec::HARNESS_BUDGET_NICKEL_STATIC_SCHEMA
         )));
     }
-    let source_text =
-        super::super::model::fields::required_record_string(&source[1], "source", "Nickel resource policy source")?;
+    let source_text = super::super::model::fields::required_record_string(
+        &source[1],
+        "source",
+        crate::codec::FieldLabel("Nickel resource policy source"),
+    )?;
     let source_ref = super::super::model::fields::required_record_hash(
         &source[2],
         "source-ref",
-        "Nickel resource policy source ref",
+        crate::codec::FieldLabel("Nickel resource policy source ref"),
     )?;
     let actual_source_ref = crate::codec::canonical_hash(&crate::codec::string(&source_text))?;
     if source_ref != actual_source_ref {
@@ -123,12 +134,12 @@ pub(in super::super) fn parse_budget_nickel_source_evidence(
     let export_json = super::super::model::fields::required_record_string(
         &source[3],
         "export-json",
-        "Nickel resource policy export JSON",
+        crate::codec::FieldLabel("Nickel resource policy export JSON"),
     )?;
     let export_ref = super::super::model::fields::required_record_hash(
         &source[4],
         "export-ref",
-        "Nickel resource policy export ref",
+        crate::codec::FieldLabel("Nickel resource policy export ref"),
     )?;
     let actual_export_ref = crate::codec::canonical_hash(&crate::codec::string(&export_json))?;
     if export_ref != actual_export_ref {
@@ -145,7 +156,7 @@ pub(in super::super) fn parse_budget_nickel_source_evidence(
     let budget_ref = super::super::model::fields::required_record_hash(
         &source[5],
         "budget-ref",
-        "Nickel resource policy budget ref",
+        crate::codec::FieldLabel("Nickel resource policy budget ref"),
     )?;
     Ok(BudgetNickelSourceEvidence {
         source_ref,
@@ -171,7 +182,7 @@ pub(in super::super) fn parse_resource_contract_evidence(
     let envelope_ref = super::super::model::fields::required_record_hash(
         &contract[2],
         "envelope-ref",
-        "resource contract envelope ref",
+        crate::codec::FieldLabel("resource contract envelope ref"),
     )?;
     let actual_envelope_ref = crate::codec::canonical_hash(&envelope_value)?;
     if envelope_ref != actual_envelope_ref {
@@ -223,7 +234,7 @@ pub(in super::super) fn parse_basalt_resource_preflight_evidence(
     let decision = super::super::model::fields::required_record_string(
         &receipt[1],
         "decision",
-        "Basalt resource preflight decision",
+        crate::codec::FieldLabel("Basalt resource preflight decision"),
     )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -233,7 +244,7 @@ pub(in super::super) fn parse_basalt_resource_preflight_evidence(
     let backend = super::super::model::fields::required_record_string(
         &receipt[2],
         "backend",
-        "Basalt resource preflight backend",
+        crate::codec::FieldLabel("Basalt resource preflight backend"),
     )?;
     if backend != "nickel" {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -243,7 +254,7 @@ pub(in super::super) fn parse_basalt_resource_preflight_evidence(
     let contract_id = super::super::model::fields::required_record_string(
         &receipt[3],
         "contract-id",
-        "Basalt resource preflight contract id",
+        crate::codec::FieldLabel("Basalt resource preflight contract id"),
     )?;
     if contract_id != BUDGET_CONTRACT_ID {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -253,20 +264,23 @@ pub(in super::super) fn parse_basalt_resource_preflight_evidence(
     let envelope_ref = super::super::model::fields::required_record_hash(
         &receipt[4],
         "envelope-ref",
-        "Basalt resource preflight envelope ref",
+        crate::codec::FieldLabel("Basalt resource preflight envelope ref"),
     )?;
     let budget_ref = super::super::model::fields::required_record_hash(
         &receipt[5],
         "budget-ref",
-        "Basalt resource preflight budget ref",
+        crate::codec::FieldLabel("Basalt resource preflight budget ref"),
     )?;
     let normalized_source_ref = super::super::model::fields::required_record_hash(
         &receipt[6],
         "normalized-source-ref",
-        "Basalt resource preflight source ref",
+        crate::codec::FieldLabel("Basalt resource preflight source ref"),
     )?;
-    let reason =
-        super::super::model::fields::required_record_string(&receipt[7], "reason", "Basalt resource preflight reason")?;
+    let reason = super::super::model::fields::required_record_string(
+        &receipt[7],
+        "reason",
+        crate::codec::FieldLabel("Basalt resource preflight reason"),
+    )?;
     if reason != "accepted" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Basalt resource preflight reason {reason}"

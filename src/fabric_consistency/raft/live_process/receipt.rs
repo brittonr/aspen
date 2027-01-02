@@ -114,9 +114,12 @@ fn parse_role(value: &preserves::Value<preserves::IOValue>) -> crate::failures::
     }
 }
 
+pub(super) struct EndpointId(pub(super) String);
+pub(super) struct EndpointIdRef<'a>(pub(super) &'a str);
+
 pub(super) fn from_node(
     node_id: &str,
-    endpoint_identity: &str,
+    endpoint_identity: EndpointIdRef<'_>,
     node: &crate::fabric_consistency::raft::live_cluster::Node,
 ) -> crate::failures::Result<Observation> {
     let state = node.service.state();
@@ -136,7 +139,7 @@ pub(super) fn from_node(
     Ok(Observation {
         node_id: node_id.to_string(),
         process_id: u64::from(std::process::id()),
-        endpoint_identity: endpoint_identity.to_string(),
+        endpoint_identity: endpoint_identity.0.to_string(),
         role: state.role,
         term: state.current_term,
         commit_index: state.commit_index,

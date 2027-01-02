@@ -43,11 +43,15 @@ pub(super) fn selected_key(args: &super::Arguments) -> molten::failures::Result<
     Ok(Some(Selection { key, placement }))
 }
 
+pub(super) struct CreateRefs<'a> {
+    pub(super) policy: &'a str,
+    pub(super) elapsed: &'a str,
+}
+
 pub(super) fn create(
     source: &super::source::Prepared,
     operator: &mut super::operator::Authority,
-    policy_ref: &str,
-    elapsed_ref: &str,
+    refs: CreateRefs<'_>,
     selection: Selection,
 ) -> molten::failures::Result<()> {
     let actor = molten::core_api::addressable_actor::identify_entity_key(&selection.key);
@@ -56,21 +60,26 @@ pub(super) fn create(
         molten::codec::string(&source.artifact_ref),
         molten::codec::string("always-running-existing-coordination-delivery-owner-not-another-actor-key"),
     ])?;
-    let context = super::service::Context::new(source, operator, policy_ref)?;
+    let context = super::service::Context::new(source, operator, refs.policy)?;
     let mut selected = profiles::build(&context, operator, &selection.placement)?;
     let delivery_policy_ref = molten::core_api::coordination_delivery::identify_dispatch_policy(&selected.policy);
-    let actor_group = group("molten.counter.actor", &actor, elapsed_ref);
-    let delivery_group = group("molten.counter.delivery", &delivery_member, elapsed_ref);
-    let actor_descriptors = molten::fabric_membership::port_descriptors(&selected.membership);
-    let actor_service =
-        super::service::build_counter(&context, &actor, &actor_group, actor_descriptors, &delivery_policy_ref)?;
-    let delivery_service = super::service::build_counter(
-        &context,
-        &delivery_member,
-        &delivery_group,
-        std::mem::take(&mut selected.descriptors),
-        &delivery_policy_ref,
-    )?;
+    let actor_group = group(GroupSpec {
+        id: "molten.counter.actor",
+        member: &actor,
+        elapsed: refs.elapsed,
+    });
+    let delivery_group = group(GroupSpec {
+        id: "molten.counter.delivery",
+        member: &delivery_member,
+        elapsed: refs.elapsed,
+    });
+    let (actor_service, delivery_service) =
+        profiles::build_services(&context, &mut selected, &delivery_policy_ref, profiles::ServicePair {
+            actor_member: &actor,
+            actor_group: &actor_group,
+            delivery_member: &delivery_member,
+            delivery_group: &delivery_group,
+        })?;
     let admitted = admit(&delivery_service)?;
     let delivery_manifest = delivery_manifest(&admitted, &selected)?;
     let profile = actor_profile(
@@ -147,11 +156,17 @@ fn publish_receipt(
     Ok(())
 }
 
-fn group(id: &str, member: &str, elapsed: &str) -> molten::system_extension::RecoveryGroupDeclaration {
+struct GroupSpec<'a> {
+    id: &'a str,
+    member: &'a str,
+    elapsed: &'a str,
+}
+
+fn group(spec: GroupSpec<'_>) -> molten::system_extension::RecoveryGroupDeclaration {
     molten::system_extension::RecoveryGroupDeclaration {
-        group_id: id.to_string(),
+        group_id: spec.id.to_string(),
         members: vec![molten::system_extension::RecoveryGroupMember {
-            member_id: member.to_string(),
+            member_id: spec.member.to_string(),
             restart_class: molten::system_extension::RestartClass::Permanent,
             after: Vec::new(),
         }],
@@ -159,7 +174,7 @@ fn group(id: &str, member: &str, elapsed: &str) -> molten::system_extension::Rec
         backoff_ticks: 5,
         max_restarts_per_member: 4,
         max_restarts_per_group: 3,
-        elapsed_source_ref: elapsed.to_string(),
+        elapsed_source_ref: spec.elapsed.to_string(),
     }
 }
 

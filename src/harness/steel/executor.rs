@@ -156,7 +156,14 @@ pub fn execute_steel_actor_step(
         )));
     };
 
-    let prepared = prepare_run(actor_id, &config.source, &config.callable, actor_input)?;
+    let prepared = prepare_run(
+        actor_id,
+        ProgramSpec {
+            source: &config.source,
+            callable: &config.callable,
+        },
+        actor_input,
+    )?;
     let operation = Request::from_step(step).action.as_str().to_string();
     validate_bound_request(hostcall_request, &operation)?;
     let execution = run_vm(&prepared, &operation, &config.allowed_hostcalls).into_result(actor_id)?;
@@ -246,8 +253,8 @@ struct FinishInput<'a> {
     execution: &'a Execution,
 }
 
-fn prepare_run(actor_id: &str, source: &str, callable: &str, actor_input: &PreservesValue) -> Result<Prepared> {
-    if source.len() > STEEL_MAX_SOURCE_BYTES {
+fn prepare_run(actor_id: &str, program: ProgramSpec<'_>, actor_input: &PreservesValue) -> Result<Prepared> {
+    if program.source.len() > STEEL_MAX_SOURCE_BYTES {
         return Err(Failure::invalid_harness(format!(
             "Steel executor source for actor {actor_id} exceeds deterministic resource limit"
         )));
@@ -259,14 +266,11 @@ fn prepare_run(actor_id: &str, source: &str, callable: &str, actor_input: &Prese
         )));
     }
     // Parsing and rendering recurse over the source, so they run on the sandbox thread as well.
-    let compiled =
-        on_sandbox_thread(|| compile_program(source, callable))
-            .and_then(|compiled| compiled)
-            .map_err(|issue| {
-                Failure::invalid_harness(format!(
-                    "Steel executor source for actor {actor_id} is outside the reviewed Steel sandbox: {issue}"
-                ))
-            })?;
+    let compiled = on_sandbox_thread(|| compile_program(program)).and_then(|compiled| compiled).map_err(|issue| {
+        Failure::invalid_harness(format!(
+            "Steel executor source for actor {actor_id} is outside the reviewed Steel sandbox: {issue}"
+        ))
+    })?;
     let (program, entry) = compiled;
     Ok(Prepared {
         input_text,

@@ -77,8 +77,10 @@ fn announce(role: &Role<'_>, head: &str, length_bytes: usize) -> crate::failures
         role.adapter,
         &role.key.handle.handle,
         molten_core::federation::RecordPurpose::Inventory,
-        role.context,
-        role.policy,
+        super::setup::exchange::SignaturePolicy {
+            context: role.context,
+            policy: role.policy,
+        },
     );
     let signed = crate::mesh::envelope::signatures::sign_record(
         role.adapter,
@@ -117,8 +119,10 @@ fn fetch(
                     role.adapter,
                     role.receiver,
                     molten_core::federation::RecordPurpose::Request,
-                    role.context,
-                    role.policy,
+                    super::setup::exchange::SignaturePolicy {
+                        context: role.context,
+                        policy: role.policy,
+                    },
                 ),
                 maximum_bytes: super::setup::transport::LIMIT,
                 timeout: super::setup::transport::TIMEOUT,
@@ -129,8 +133,10 @@ fn fetch(
                 role.adapter,
                 &role.key.handle.handle,
                 molten_core::federation::RecordPurpose::Response,
-                role.context,
-                role.policy,
+                super::setup::exchange::SignaturePolicy {
+                    context: role.context,
+                    policy: role.policy,
+                },
             ),
             root: chunks,
             content_profile: &content,

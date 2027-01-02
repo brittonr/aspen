@@ -36,7 +36,7 @@ fn insert_dev_runtime_schemas(
         super::json_env_schema(
             molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA,
             &dev_startup,
-            "dev-ephemeral-non-production",
+            super::Boundary("dev-ephemeral-non-production"),
         )?,
     );
     schemas.insert(
@@ -44,7 +44,7 @@ fn insert_dev_runtime_schemas(
         super::json_env_schema(
             crate::cli_dev::receipts::DEV_MANTLE_BUILD_RECEIPT_SCHEMA,
             &dev_build,
-            "dev-ephemeral-non-production",
+            super::Boundary("dev-ephemeral-non-production"),
         )?,
     );
     Ok(())
@@ -78,7 +78,7 @@ fn insert_dev_deploy_and_shutdown_schemas(
         super::json_env_schema(
             crate::cli_dev::receipts::DEV_DEPLOY_RECEIPT_SCHEMA,
             &dev_deploy,
-            "dev-ephemeral-non-production",
+            super::Boundary("dev-ephemeral-non-production"),
         )?,
     );
     schemas.insert(
@@ -86,7 +86,7 @@ fn insert_dev_deploy_and_shutdown_schemas(
         super::json_env_schema(
             crate::cli_dev::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA,
             &dev_shutdown,
-            "dev-ephemeral-non-production",
+            super::Boundary("dev-ephemeral-non-production"),
         )?,
     );
     Ok(())
@@ -133,7 +133,7 @@ fn insert_cluster_and_status_schemas(
         super::json_env_schema(
             crate::cli_cluster::ops::graph::CLUSTER_TOPOLOGY_RECEIPT_SCHEMA,
             &topo_init,
-            "bounded-nickel-topology-init",
+            super::Boundary("bounded-nickel-topology-init"),
         )?,
     );
     schemas.insert(
@@ -141,12 +141,16 @@ fn insert_cluster_and_status_schemas(
         super::json_env_schema(
             crate::cli_cluster::ops::enroll::LEARNER_ONBOARDING_RECEIPT_SCHEMA,
             &learner_join,
-            "single-use-durable-nonce-learner-join",
+            super::Boundary("single-use-durable-nonce-learner-join"),
         )?,
     );
     schemas.insert(
         String::from("readonly_node_status"),
-        super::json_env_schema("aspen.readonly-node-status.v1", &readonly_status, "read-only-node-state-view")?,
+        super::json_env_schema(
+            "aspen.readonly-node-status.v1",
+            &readonly_status,
+            super::Boundary("read-only-node-state-view"),
+        )?,
     );
     Ok(())
 }

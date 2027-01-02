@@ -145,7 +145,10 @@ pub(in super::super) fn readiness_hook() -> super::super::simulated::Hook {
             super::super::actions::Action::VerifyReadiness { .. } => serde_json::to_value(&verified).expect("verified"),
             _ => return None,
         };
-        Some(super::super::simulated::output(0, &document.to_string(), ""))
+        Some(super::super::simulated::output(0, super::super::simulated::CommandStreams {
+            stdout: &document.to_string(),
+            stderr: "",
+        }))
     })
 }
 

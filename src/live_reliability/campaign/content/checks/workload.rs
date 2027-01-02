@@ -46,7 +46,9 @@ struct Authority {
 
 /// The files intake and import read; nothing else of a workload run is re-read.
 pub(super) fn is_judged(path: &str) -> bool {
-    let in_tree = |name: &str| NAMED.contains(&name) || LISTED.iter().any(|prefix| listed_key(name, prefix).is_some());
+    let in_tree = |name: &str| {
+        NAMED.contains(&name) || LISTED.iter().any(|prefix| listed_key(PrefixedName { name, prefix }).is_some())
+    };
     IMPORT_INPUTS.contains(&path) || path.strip_prefix(TREE).is_some_and(in_tree)
 }
 
@@ -145,9 +147,14 @@ fn tree(retained: &mut Retained) -> Result<crate::live_reliability::intake::Camp
     })
 }
 
+struct PrefixedName<'a> {
+    name: &'a str,
+    prefix: &'a str,
+}
+
 /// The `<key>` of `name` when it is `<prefix><key>.json` with no further directory.
-fn listed_key<'a>(name: &'a str, prefix: &str) -> Option<&'a str> {
-    name.strip_prefix(prefix)?.strip_suffix(".json").filter(|key| !key.contains('/'))
+fn listed_key<'a>(input: PrefixedName<'a>) -> Option<&'a str> {
+    input.name.strip_prefix(input.prefix)?.strip_suffix(".json").filter(|key| !key.contains('/'))
 }
 
 /// Every `<prefix><key>.json` directly under `prefix`, keyed by `<key>`.
@@ -156,13 +163,13 @@ fn listed(retained: &mut Retained, prefix: &str) -> std::collections::BTreeMap<S
         .range(prefix.to_owned()..)
         .map(|(name, _)| name)
         .take_while(|name| name.starts_with(prefix))
-        .filter(|name| listed_key(name, prefix).is_some())
+        .filter(|name| listed_key(PrefixedName { name, prefix }).is_some())
         .cloned()
         .collect();
     names
         .into_iter()
         .filter_map(|name| {
-            let key = listed_key(&name, prefix)?.to_owned();
+            let key = listed_key(PrefixedName { name: &name, prefix })?.to_owned();
             retained.remove(&name).map(|bytes| (key, bytes))
         })
         .collect()

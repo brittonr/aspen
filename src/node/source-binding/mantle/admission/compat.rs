@@ -98,13 +98,13 @@ pub(in super::super::super) fn admit_measured_with_fs(
     let parsed = parse_and_validate_mantle_trust(trust_bytes)?;
     let allowlist = super::super::signers::PinnedEd25519Allowlist::from_hex_keys(trusted_ed25519_public_keys)?;
     let pinned_verifying_key = allowlist.lookup(&parsed.trust.ed25519_public_key)?;
-    let message = super::super::signers::canonical_signing_message(
-        &parsed.trust.host,
-        &parsed.trust.molten_bin_path,
-        &parsed.trust.molten_bin_blake3,
-        &parsed.trust.fleet_tcb_ca_dir,
-        &parsed.trust.fleet_tcb_pins_blake3,
-    );
+    let message = super::super::signers::canonical_signing_message(super::SigningMessageInput {
+        host: &parsed.trust.host,
+        molten_bin_path: &parsed.trust.molten_bin_path,
+        molten_bin_blake3: &parsed.trust.molten_bin_blake3,
+        fleet_tcb_ca_dir: &parsed.trust.fleet_tcb_ca_dir,
+        fleet_tcb_pins_blake3: &parsed.trust.fleet_tcb_pins_blake3,
+    });
     pinned_verifying_key
         .verify_strict(message.as_bytes(), &parsed.signature)
         .map_err(|_| super::super::super::invalid("mantle source trust Ed25519 signature verification failed"))?;
@@ -143,16 +143,23 @@ pub(super) fn parse_and_validate_mantle_trust(
         return Err(super::super::super::invalid("unsupported mantle source trust schema"));
     }
     super::super::verify::validate_host(&trust.host)?;
-    super::super::verify::validate_store_path(&trust.molten_bin_path, "molten_bin_path")?;
-    super::super::verify::validate_store_path(&trust.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    super::super::verify::validate_store_path(&trust.molten_bin_path, crate::codec::FieldLabel("molten_bin_path"))?;
+    super::super::verify::validate_store_path(&trust.fleet_tcb_ca_dir, crate::codec::FieldLabel("fleet_tcb_ca_dir"))?;
 
-    let expected_bin_bytes =
-        super::super::verify::decode_lower_hex::<32>(&trust.molten_bin_blake3, "molten_bin_blake3")?;
-    let expected_pins_bytes =
-        super::super::verify::decode_lower_hex::<32>(&trust.fleet_tcb_pins_blake3, "fleet_tcb_pins_blake3")?;
-    let _parsed_key =
-        super::super::verify::decode_ed25519_verifying_key(&trust.ed25519_public_key, "ed25519_public_key")?;
-    let signature_bytes = super::super::verify::decode_lower_hex::<64>(&trust.signature_hex, "signature_hex")?;
+    let expected_bin_bytes = super::super::verify::decode_lower_hex::<32>(
+        &trust.molten_bin_blake3,
+        crate::codec::FieldLabel("molten_bin_blake3"),
+    )?;
+    let expected_pins_bytes = super::super::verify::decode_lower_hex::<32>(
+        &trust.fleet_tcb_pins_blake3,
+        crate::codec::FieldLabel("fleet_tcb_pins_blake3"),
+    )?;
+    let _parsed_key = super::super::verify::decode_ed25519_verifying_key(
+        &trust.ed25519_public_key,
+        crate::codec::FieldLabel("ed25519_public_key"),
+    )?;
+    let signature_bytes =
+        super::super::verify::decode_lower_hex::<64>(&trust.signature_hex, crate::codec::FieldLabel("signature_hex"))?;
 
     Ok(super::super::types::ParsedMantleTrust {
         trust,

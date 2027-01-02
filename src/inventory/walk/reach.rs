@@ -9,7 +9,14 @@ type Set<T> = std::collections::BTreeSet<T>;
 
 pub(super) fn insert_bounded<T: Ord>(values: &mut Set<T>, value: T, maximum: usize, label: &str) -> Result<()> {
     if !values.contains(&value) {
-        crate::bounded::checked_count_sum(values.len(), 1, maximum, label)?;
+        crate::bounded::checked_count_sum(
+            crate::bounded::CountSumBound {
+                left: values.len(),
+                right: 1,
+                maximum,
+            },
+            label,
+        )?;
         values.insert(value);
     }
     Ok(())
@@ -40,7 +47,13 @@ pub(super) struct TraversalEdges {
 pub(super) fn scoped_refs(registry_root: &Path, root_refs: &[String], edges: TraversalEdges) -> Result<Set<String>> {
     molten_catalog_upgrades_core::inventory::validate_refs(root_refs, "catalog scope ref")?;
     let mut scoped = Set::new();
-    crate::bounded::ensure_count_at_most(root_refs.len(), MAX_CATALOG_REFS, "catalog scope roots")?;
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: root_refs.len(),
+            maximum: MAX_CATALOG_REFS,
+        },
+        "catalog scope roots",
+    )?;
     let mut frontier = root_refs.to_vec();
     while let Some(current) = frontier.pop() {
         if scoped.contains(&current) {

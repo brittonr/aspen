@@ -140,7 +140,8 @@ fn parse_adapter_profiles(values: &[String]) -> molten::failures::Result<Vec<mol
         let (name, profile_ref) = value.split_once('=').ok_or_else(|| {
             molten::failures::Failure::invalid_harness("--adapter-profile must use name=blake3:<hash>")
         })?;
-        adapters.push(molten::kernel::node_adapter_binding(name, profile_ref)?);
+        adapters
+            .push(molten::kernel::node_adapter_binding(molten::kernel::NodeAdapterBindingInput { name, profile_ref })?);
     }
     Ok(adapters)
 }

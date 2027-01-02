@@ -47,20 +47,20 @@ impl Ensemble {
 
     fn spawn_all(&mut self, mode: ChildMode) {
         for voter in self.config.voters() {
-            let child = process::ChildGuard::spawn_entry(
-                &self.executable,
-                &self.run_directory,
-                voter,
+            let child = process::ChildGuard::spawn_entry(process::SpawnSpec {
+                executable: &self.executable,
+                run_directory: &self.run_directory,
+                node_id: voter,
                 mode,
-                REPLICA_CHILD_TEST_FILTER,
-            )
+                filter: REPLICA_CHILD_TEST_FILTER,
+            })
             .expect("fast-path live child");
             assert!(self.process_ids.insert(child.id()), "{voter} runs in a process of its own");
             self.children.insert(voter, child);
             self.issued.insert(voter, 0);
         }
         for voter in self.config.voters() {
-            self.wait(voter, "first published state", |_| true);
+            self.wait(voter, WaitGoal("first published state"), |_| true);
         }
     }
 
@@ -80,16 +80,18 @@ impl Ensemble {
     /// Send `command` and wait until `node_id` applied it.
     pub(super) fn apply(&mut self, node_id: &'static str, command: &super::codec::script::Command) -> super::codec::state::NodeSnapshot {
         let number = self.send(node_id, command);
-        self.wait(node_id, &format!("command {number} applied"), |state| state.commands_done >= number)
+        let goal = format!("command {number} applied");
+        self.wait(node_id, WaitGoal(&goal), |state| state.commands_done >= number)
     }
 
     /// The first published state of `node_id` that satisfies `predicate`.
     pub(super) fn wait(
         &self,
         node_id: &str,
-        what: &str,
+        what: WaitGoal<'_>,
         predicate: impl Fn(&super::codec::state::NodeSnapshot) -> bool,
     ) -> super::codec::state::NodeSnapshot {
+        let what = what.0;
         let path = super::node_file(&self.run_directory, node_id, super::NodeFileKind::Snapshot);
         let mut last = None;
         for _poll in 0..PHASE_POLL_LIMIT {

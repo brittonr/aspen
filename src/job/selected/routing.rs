@@ -1,17 +1,23 @@
 use super::*;
 
-pub(super) fn selected_port_output(node: &str, port: &str, values: Vec<IoValue>) -> IoValue {
+#[derive(Clone, Copy)]
+pub(super) struct PortHandle<'a> {
+    pub(super) node: &'a str,
+    pub(super) port: &'a str,
+}
+
+pub(super) fn selected_port_output(handle: PortHandle<'_>, values: Vec<IoValue>) -> IoValue {
     crate::codec::record("job-port-output-v2", vec![
-        crate::codec::string(node),
-        crate::codec::string(port),
+        crate::codec::string(handle.node),
+        crate::codec::string(handle.port),
         crate::codec::sequence(values),
     ])
 }
 
-pub(super) fn selected_output_values(value: &IoValue, node: &str, port: &str) -> Result<Vec<IoValue>> {
+pub(super) fn selected_output_values(value: &IoValue, handle: PortHandle<'_>) -> Result<Vec<IoValue>> {
     let fields = simple_record(value, "job-port-output-v2", 3)?;
-    if required_string(&fields[0], "selected output instance")? != node
-        || required_string(&fields[1], "selected output port")? != port
+    if required_string(&fields[0], "selected output instance")? != handle.node
+        || required_string(&fields[1], "selected output port")? != handle.port
     {
         return Err(Failure::invalid_harness("selected output handle mismatch"));
     }
@@ -28,8 +34,15 @@ pub(super) fn validate_selected_outputs(node: &JobNode, values: &[IoValue]) -> R
     }
     let mut count = 0;
     for (port, value) in node.output_ports.iter().zip(values) {
-        let items = selected_output_values(value, &node.id, port)?;
-        count = checked_count_sum(count, items.len(), MAX_JOB_STAGE_VALUES, "selected total output values")?;
+        let items = selected_output_values(value, PortHandle { node: &node.id, port })?;
+        count = checked_count_sum(
+            CountAddends {
+                left: count,
+                right: items.len(),
+            },
+            CountLimit(MAX_JOB_STAGE_VALUES),
+            "selected total output values",
+        )?;
         if port == "done" && !items.is_empty() {
             return Err(Failure::invalid_harness("selected control output must be Unit"));
         }
@@ -37,9 +50,13 @@ pub(super) fn validate_selected_outputs(node: &JobNode, values: &[IoValue]) -> R
     Ok(())
 }
 
+fn port_output(node: &JobNode, port: &str, values: Vec<IoValue>) -> IoValue {
+    selected_port_output(PortHandle { node: &node.id, port }, values)
+}
+
 pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Result<Vec<IoValue>> {
     let (operation, payload) = super::selected_registry::stage_operation(node)?;
-    ensure_count_at_most(inputs.len(), MAX_JOB_STAGE_VALUES, "selected stage inputs")?;
+    ensure_count_at_most(inputs.len(), CountLimit(MAX_JOB_STAGE_VALUES), "selected stage inputs")?;
     let mut integers = Vec::with_capacity(inputs.len());
     for input in inputs {
         integers.push(required_u64_value(input, "selected input u64")?);
@@ -54,10 +71,10 @@ pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Resu
             for value in fields.iter() {
                 values.push(crate::codec::value_to_iovalue(value));
             }
-            outputs.push(selected_port_output(&node.id, "out", values));
+            outputs.push(port_output(node, "out", values));
         }
-        "identity-u64" | "concat-u64" => outputs.push(selected_port_output(&node.id, "out", inputs.to_vec())),
-        "drop-u64" => outputs.push(selected_port_output(&node.id, "out", Vec::new())),
+        "identity-u64" | "concat-u64" => outputs.push(port_output(node, "out", inputs.to_vec())),
+        "drop-u64" => outputs.push(port_output(node, "out", Vec::new())),
         "partition-even-u64" => {
             let left_count = integers.iter().filter(|value| *value % 2 == 0).count();
             let mut left = Vec::with_capacity(left_count);
@@ -69,19 +86,19 @@ pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Resu
                     right.push(input.clone());
                 }
             }
-            outputs.push(selected_port_output(&node.id, "left", left));
-            outputs.push(selected_port_output(&node.id, "right", right));
+            outputs.push(port_output(node, "left", left));
+            outputs.push(port_output(node, "right", right));
         }
         "sum-u64" => {
             let mut sum = 0u64;
             for value in integers {
                 sum = sum.checked_add(value).ok_or_else(|| Failure::invalid_harness("selected sum overflow"))?;
             }
-            outputs.push(selected_port_output(&node.id, "out", vec![crate::codec::u64_value(sum)]));
+            outputs.push(port_output(node, "out", vec![crate::codec::u64_value(sum)]));
         }
         _ => return Err(Failure::invalid_harness("unsupported selected implementation")),
     }
-    outputs.push(selected_port_output(&node.id, "done", Vec::new()));
+    outputs.push(port_output(node, "done", Vec::new()));
     validate_selected_outputs(node, &outputs)?;
     Ok(outputs)
 }
@@ -106,7 +123,10 @@ pub(super) fn gather_selected_inputs(
                 if selected.is_some() {
                     return Err(Failure::invalid_harness("duplicate routed output"));
                 }
-                selected = Some(selected_output_values(output, &edge.from_node, &edge.from_port)?);
+                selected = Some(selected_output_values(output, PortHandle {
+                    node: &edge.from_node,
+                    port: &edge.from_port,
+                })?);
             }
         }
         let selected = selected.ok_or_else(|| Failure::invalid_harness("selected output is unavailable"))?;
@@ -138,7 +158,14 @@ pub(super) fn count_selected_final_values(dag: &JobDag, values: &[IoValue], coun
         for value in values {
             let fields = simple_record(value, "job-port-output-v2", 3)?;
             let items = required_sequence(&fields[2], "selected final output")?;
-            *count = checked_count_sum(*count, items.len(), MAX_JOB_STAGE_VALUES, "selected final values")?;
+            *count = checked_count_sum(
+                CountAddends {
+                    left: *count,
+                    right: items.len(),
+                },
+                CountLimit(MAX_JOB_STAGE_VALUES),
+                "selected final values",
+            )?;
         }
     }
     Ok(())

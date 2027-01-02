@@ -55,7 +55,12 @@ pub(crate) fn run_command(command: Command) -> Outcome<()> {
             left,
             right,
             out,
-        } => run_compare(workflow, left, right, out),
+        } => run_compare(CompareInput {
+            workflow,
+            left,
+            right,
+            out,
+        }),
         Command::CompareSummary {
             workflow,
             left_refs,
@@ -113,7 +118,20 @@ struct CompareSummaryInput {
     out: Option<FilePath>,
 }
 
-fn run_compare(workflow: String, left: FilePath, right: FilePath, out: Option<FilePath>) -> Outcome<()> {
+struct CompareInput {
+    workflow: String,
+    left: FilePath,
+    right: FilePath,
+    out: Option<FilePath>,
+}
+
+fn run_compare(input: CompareInput) -> Outcome<()> {
+    let CompareInput {
+        workflow,
+        left,
+        right,
+        out,
+    } = input;
     let left_value = crate::app::shared::io::read_preserves_file(&left)?;
     let right_value = crate::app::shared::io::read_preserves_file(&right)?;
     let comparison = molten::drift_core::compare(&molten::drift_core::ComparisonInput {
@@ -142,11 +160,16 @@ fn run_compare_summary(input: CompareSummaryInput) -> Outcome<()> {
 fn run_rerun(input: RerunInput) -> Outcome<()> {
     ensure_fresh_root(&input.left_root)?;
     ensure_fresh_root(&input.right_root)?;
-    run_workflow(&input.command, &input.args, &input.left_root, "left")?;
-    run_workflow(&input.command, &input.args, &input.right_root, "right")?;
+    run_workflow(&input.command, &input.args, &input.left_root, SideLabel("left"))?;
+    run_workflow(&input.command, &input.args, &input.right_root, SideLabel("right"))?;
     let left_artifact = input.left_root.join(&input.artifact);
     let right_artifact = input.right_root.join(&input.artifact);
-    run_compare(input.workflow, left_artifact, right_artifact, input.out)
+    run_compare(CompareInput {
+        workflow: input.workflow,
+        left: left_artifact,
+        right: right_artifact,
+        out: input.out,
+    })
 }
 
 fn finish_comparison(comparison: molten::drift_core::Comparison, out: Option<FilePath>) -> Outcome<()> {
@@ -185,7 +208,10 @@ fn ensure_fresh_root(root: &std::path::Path) -> Outcome<()> {
     std::fs::create_dir_all(root).map_err(molten::failures::Failure::from)
 }
 
-fn run_workflow(command: &str, args: &[String], root: &std::path::Path, label: &str) -> Outcome<()> {
+struct SideLabel<'a>(&'a str);
+
+fn run_workflow(command: &str, args: &[String], root: &std::path::Path, label: SideLabel<'_>) -> Outcome<()> {
+    let label = label.0;
     let root_text = root.display().to_string();
     let resolved_args = args.iter().map(|arg| arg.replace("{root}", &root_text)).collect::<Vec<_>>();
     let output = std::process::Command::new(command)
@@ -206,7 +232,7 @@ fn run_workflow(command: &str, args: &[String], root: &std::path::Path, label: &
 fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::drift_core::ReceiptField>> {
     let mut output = Vec::with_capacity(refs.len().saturating_add(fields.len()));
     for pair in refs {
-        let (path, value) = split_pair(&pair, "left/right ref")?;
+        let (path, value) = split_pair(&pair, PairLabel("left/right ref"))?;
         output.push(molten::drift_core::ReceiptField {
             path,
             value,
@@ -214,7 +240,7 @@ fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::d
         });
     }
     for pair in fields {
-        let (path, value) = split_pair(&pair, "left/right field")?;
+        let (path, value) = split_pair(&pair, PairLabel("left/right field"))?;
         output.push(molten::drift_core::ReceiptField {
             path,
             value,
@@ -227,13 +253,16 @@ fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::d
 fn parse_variances(items: Vec<String>) -> Outcome<Vec<molten::drift_core::AllowedVariance>> {
     let mut output = Vec::with_capacity(items.len());
     for item in items {
-        let (path, reason) = split_pair(&item, "variance")?;
+        let (path, reason) = split_pair(&item, PairLabel("variance"))?;
         output.push(molten::drift_core::AllowedVariance { path, reason });
     }
     Ok(output)
 }
 
-fn split_pair(pair: &str, label: &str) -> Outcome<(String, String)> {
+struct PairLabel<'a>(&'a str);
+
+fn split_pair(pair: &str, label: PairLabel<'_>) -> Outcome<(String, String)> {
+    let label = label.0;
     let Some((key, value)) = pair.split_once('=') else {
         return Err(molten::failures::Failure::invalid_harness(format!("{label} must use path=value syntax")));
     };

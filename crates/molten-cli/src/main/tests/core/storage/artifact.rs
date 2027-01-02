@@ -6,7 +6,7 @@ fn artifact_registry_commands_work() {
     let registry = dir.join("registry");
     let (base_ref, dep_ref) = install_artifact_pair(&dir, &registry);
     show_artifact_surfaces(&registry, &dep_ref);
-    exercise_artifact_name_and_graph(&dir, registry, base_ref, dep_ref);
+    exercise_artifact_name_and_graph(&dir, registry, GraphRefs { base_ref, dep_ref });
 }
 
 fn install_artifact_pair(dir: &Path, registry: &Path) -> (String, String) {
@@ -65,7 +65,13 @@ fn show_artifact_surfaces(registry: &Path, dep_ref: &str) {
     .expect("artifact view payload");
 }
 
-fn exercise_artifact_name_and_graph(dir: &Path, registry: PathBuf, base_ref: String, dep_ref: String) {
+struct GraphRefs {
+    base_ref: String,
+    dep_ref: String,
+}
+
+fn exercise_artifact_name_and_graph(dir: &Path, registry: PathBuf, refs: GraphRefs) {
+    let GraphRefs { base_ref, dep_ref } = refs;
     crate::cli_artifact::run(crate::cli_artifact::Command::NameSet {
         registry: registry.clone(),
         kind: "name".to_string(),

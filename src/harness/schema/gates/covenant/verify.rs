@@ -7,22 +7,22 @@ pub(in super::super::super) fn parse_basalt_policy_preflight_evidence(
     let envelope_ref = super::super::super::model::fields::required_record_hash(
         &receipt[4],
         "envelope-ref",
-        "Basalt policy preflight envelope ref",
+        crate::codec::FieldLabel("Basalt policy preflight envelope ref"),
     )?;
     let policy_ref = super::super::super::model::fields::required_record_hash(
         &receipt[5],
         "policy-ref",
-        "Basalt policy preflight policy ref",
+        crate::codec::FieldLabel("Basalt policy preflight policy ref"),
     )?;
     let normalized_source_ref = super::super::super::model::fields::required_record_hash(
         &receipt[6],
         "normalized-source-ref",
-        "Basalt policy preflight source ref",
+        crate::codec::FieldLabel("Basalt policy preflight source ref"),
     )?;
     let reason = super::super::super::model::fields::required_record_string(
         &receipt[7],
         "reason",
-        "Basalt policy preflight reason",
+        crate::codec::FieldLabel("Basalt policy preflight reason"),
     )?;
     if reason != "accepted" {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -50,7 +50,7 @@ fn check_basalt_policy_header(
     let decision = super::super::super::model::fields::required_record_string(
         &receipt[1],
         "decision",
-        "Basalt policy preflight decision",
+        crate::codec::FieldLabel("Basalt policy preflight decision"),
     )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -60,7 +60,7 @@ fn check_basalt_policy_header(
     let backend = super::super::super::model::fields::required_record_string(
         &receipt[2],
         "backend",
-        "Basalt policy preflight backend",
+        crate::codec::FieldLabel("Basalt policy preflight backend"),
     )?;
     if backend != "nickel" {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -70,7 +70,7 @@ fn check_basalt_policy_header(
     let contract_id = super::super::super::model::fields::required_record_string(
         &receipt[3],
         "contract-id",
-        "Basalt policy preflight contract id",
+        crate::codec::FieldLabel("Basalt policy preflight contract id"),
     )?;
     if contract_id != super::POLICY_CONTRACT_ID {
         return Err(crate::failures::Failure::invalid_harness(format!(

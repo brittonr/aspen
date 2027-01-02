@@ -90,13 +90,25 @@ impl Evidence {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Key<'a> {
+    pub(crate) actor_key_ref: &'a str,
+    pub(crate) ingress_ref: &'a str,
+}
+
 impl Local {
     pub(crate) fn retain_completion(&mut self, evidence: &Evidence) -> PortResult<()> {
         evidence.validate().map_err(codec_error)?;
-        let key = key(&evidence.actor_key_ref, &evidence.ingress_ref);
+        let key = key(Key {
+            actor_key_ref: &evidence.actor_key_ref,
+            ingress_ref: &evidence.ingress_ref,
+        });
         let bytes = serde_json::to_vec(evidence).map_err(codec_error)?;
         if bytes.len() > MAX_ACTOR_STATE_BYTES {
-            return Err(port_error("actor-completion-bound", "actor completion evidence exceeds its byte bound"));
+            return Err(port_error(
+                ErrorCode("actor-completion-bound"),
+                "actor completion evidence exceeds its byte bound",
+            ));
         }
         let write = self.database().begin_write().map_err(redb_error)?;
         {
@@ -104,7 +116,7 @@ impl Local {
             if let Some(prior) = table.get(key.as_str()).map_err(redb_error)? {
                 if prior.value() != bytes.as_slice() {
                     return Err(port_error(
-                        "actor-completion-conflict",
+                        ErrorCode("actor-completion-conflict"),
                         "original actor completion evidence cannot be replaced",
                     ));
                 }
@@ -115,23 +127,23 @@ impl Local {
         write.commit().map_err(redb_error)
     }
 
-    pub(crate) fn completion(&self, actor_key_ref: &str, ingress_ref: &str) -> PortResult<Option<Evidence>> {
+    pub(crate) fn completion(&self, target: Key<'_>) -> PortResult<Option<Evidence>> {
         let read = self.database().begin_read().map_err(redb_error)?;
         let table = read.open_table(COMPLETION_TABLE).map_err(redb_error)?;
-        let Some(bytes) = table.get(key(actor_key_ref, ingress_ref).as_str()).map_err(redb_error)? else {
+        let Some(bytes) = table.get(key(target).as_str()).map_err(redb_error)? else {
             return Ok(None);
         };
         if bytes.value().len() > MAX_ACTOR_STATE_BYTES {
             return Err(port_error(
-                "actor-completion-bound",
+                ErrorCode("actor-completion-bound"),
                 "stored actor completion evidence exceeds its byte bound",
             ));
         }
         let evidence: Evidence = serde_json::from_slice(bytes.value()).map_err(codec_error)?;
         evidence.validate().map_err(codec_error)?;
-        if evidence.actor_key_ref != actor_key_ref || evidence.ingress_ref != ingress_ref {
+        if evidence.actor_key_ref != target.actor_key_ref || evidence.ingress_ref != target.ingress_ref {
             return Err(port_error(
-                "actor-completion-binding",
+                ErrorCode("actor-completion-binding"),
                 "stored actor completion evidence belongs to another request",
             ));
         }
@@ -139,6 +151,6 @@ impl Local {
     }
 }
 
-fn key(actor_key_ref: &str, ingress_ref: &str) -> String {
-    format!("{actor_key_ref}/{ingress_ref}")
+fn key(target: Key<'_>) -> String {
+    format!("{}/{}", target.actor_key_ref, target.ingress_ref)
 }

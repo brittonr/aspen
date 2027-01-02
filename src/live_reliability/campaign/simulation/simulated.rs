@@ -160,7 +160,10 @@ impl super::super::ports::Remote for Cohort {
             state.node_where(|member| member.ssh == host.ssh)
         };
         let Some(node) = node.filter(|node| action.is_on_vm_host() || state.is_reachable(node)) else {
-            return output(255, "", "ssh: connect to host: no route to host");
+            return output(255, CommandStreams {
+                stdout: "",
+                stderr: "ssh: connect to host: no route to host",
+            });
         };
         let output =
             remote::act(&mut state, &node, action, now_ns.saturating_add(REBOOT_MS * super::super::effects::NS_PER_MS));
@@ -169,11 +172,17 @@ impl super::super::ports::Remote for Cohort {
     }
 }
 
-pub(in super::super) fn output(exit: i32, stdout: &str, stderr: &str) -> super::super::ports::Output {
+#[derive(Clone, Copy)]
+pub(in super::super) struct CommandStreams<'a> {
+    pub(in super::super) stdout: &'a str,
+    pub(in super::super) stderr: &'a str,
+}
+
+pub(in super::super) fn output(exit: i32, streams: CommandStreams<'_>) -> super::super::ports::Output {
     super::super::ports::Output {
         exit,
-        stdout: stdout.as_bytes().to_vec(),
-        stderr: stderr.as_bytes().to_vec(),
+        stdout: streams.stdout.as_bytes().to_vec(),
+        stderr: streams.stderr.as_bytes().to_vec(),
     }
 }
 

@@ -42,39 +42,40 @@ fn parse_executor_preflight(
             crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA
         )));
     }
-    let actor_id =
-        super::super::model::fields::required_record_string(&preflight[1], "actor", "executor preflight actor")?;
-    let kind = super::super::vetting::roster::parse_actor_kind(&super::super::model::fields::required_record_string(
+    let req_str = super::super::model::fields::required_record_string;
+    let actor_id = req_str(&preflight[1], "actor", crate::codec::FieldLabel("executor preflight actor"))?;
+    let kind = super::super::vetting::roster::parse_actor_kind(&req_str(
         &preflight[2],
         "kind",
-        "executor preflight kind",
+        crate::codec::FieldLabel("executor preflight kind"),
     )?)?;
-    let artifact_ref = optional_executor_hash(&preflight[3], "artifact-ref", "executor artifact ref")?;
-    let sandbox_ref =
-        super::super::model::fields::required_record_hash(&preflight[4], "sandbox-ref", "executor sandbox ref")?;
+    let artifact_ref =
+        optional_executor_hash(&preflight[3], "artifact-ref", crate::codec::FieldLabel("executor artifact ref"))?;
+    let sandbox_ref = super::super::model::fields::required_record_hash(
+        &preflight[4],
+        "sandbox-ref",
+        crate::codec::FieldLabel("executor sandbox ref"),
+    )?;
     let allowed_hostcalls = super::super::model::fields::required_record_string_sequence(
         &preflight[5],
         "allowed-hostcalls",
-        "executor allowed hostcalls",
+        crate::codec::FieldLabel("executor allowed hostcalls"),
     )?;
     let conformance_refs = super::super::model::fields::required_record_hash_sequence(
         &preflight[6],
         "conformance-suites",
-        "executor conformance suites",
+        crate::codec::FieldLabel("executor conformance suites"),
     )?;
-    let (executor_receipts, checks_index) = if arity == 9 {
-        let receipts = super::super::model::fields::required_record_iovalue_sequence(
+    let executor_receipts = if arity == 9 {
+        super::super::model::fields::required_record_iovalue_sequence(
             &preflight[7],
             "executor-receipts",
-            "executor receipts",
-        )?;
-        (receipts, 8)
+            crate::codec::FieldLabel("executor receipts"),
+        )?
     } else {
-        (Vec::new(), 7)
+        Vec::new()
     };
-    let steel_review = parse_optional_steel_review_receipt(&executor_receipts)?;
-    let wasm_inspection = parse_optional_wasm_inspection_receipt(&executor_receipts)?;
-    let checks = parse_executor_preflight_checks(&preflight[checks_index])?;
+    let checks = parse_executor_preflight_checks(&preflight[arity.saturating_sub(1)])?;
     require_executor_preflight_check(&checks, "actor-kind-binding")?;
     require_executor_preflight_check(&checks, "allowed-hostcall-binding")?;
     require_executor_preflight_check(&checks, "no-ambient-executor-io")?;
@@ -86,9 +87,9 @@ fn parse_executor_preflight(
         sandbox_ref,
         allowed_hostcalls,
         conformance_refs,
+        steel_review: parse_optional_steel_review_receipt(&executor_receipts)?,
+        wasm_inspection: parse_optional_wasm_inspection_receipt(&executor_receipts)?,
         executor_receipts,
-        steel_review,
-        wasm_inspection,
         checks,
     })
 }
@@ -121,8 +122,11 @@ fn parse_steel_review_receipt(
             crate::codec::RUNTIME_STEEL_REVIEW_RECEIPT_SCHEMA
         )));
     }
-    let decision =
-        super::super::model::fields::required_record_string(&receipt[1], "decision", "Steel review receipt decision")?;
+    let decision = super::super::model::fields::required_record_string(
+        &receipt[1],
+        "decision",
+        crate::codec::FieldLabel("Steel review receipt decision"),
+    )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Steel review receipt decision {decision}"
@@ -131,14 +135,17 @@ fn parse_steel_review_receipt(
     let source_ref = super::super::model::fields::required_record_hash(
         &receipt[2],
         "source-ref",
-        "Steel review receipt source ref",
+        crate::codec::FieldLabel("Steel review receipt source ref"),
     )?;
-    let callable =
-        super::super::model::fields::required_record_string(&receipt[3], "callable", "Steel review receipt callable")?;
+    let callable = super::super::model::fields::required_record_string(
+        &receipt[3],
+        "callable",
+        crate::codec::FieldLabel("Steel review receipt callable"),
+    )?;
     let allowed_hostcalls = super::super::model::fields::required_record_string_sequence(
         &receipt[4],
         "allowed-hostcalls",
-        "Steel review receipt allowed hostcalls",
+        crate::codec::FieldLabel("Steel review receipt allowed hostcalls"),
     )?;
     let checks = parse_executor_preflight_checks(&receipt[5])?;
     require_executor_preflight_check(&checks, "source-ref-binding")?;
@@ -185,7 +192,7 @@ fn parse_wasm_inspection_receipt(
     let decision = super::super::model::fields::required_record_string(
         &receipt[1],
         "decision",
-        "Wasm inspection receipt decision",
+        crate::codec::FieldLabel("Wasm inspection receipt decision"),
     )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -195,29 +202,36 @@ fn parse_wasm_inspection_receipt(
     let module_ref = super::super::model::fields::required_record_hash(
         &receipt[2],
         "module-ref",
-        "Wasm inspection receipt module ref",
+        crate::codec::FieldLabel("Wasm inspection receipt module ref"),
     )?;
     let module_kind = super::super::model::fields::required_record_string(
         &receipt[3],
         "module-kind",
-        "Wasm inspection receipt module kind",
+        crate::codec::FieldLabel("Wasm inspection receipt module kind"),
     )?;
     if !matches!(module_kind.as_str(), "core-module" | "component") {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm inspection module kind {module_kind}"
         )));
     }
-    let import_values =
-        super::super::model::fields::required_record_sequence(&receipt[4], "imports", "Wasm inspection imports")?;
+    let import_values = super::super::model::fields::required_record_sequence(
+        &receipt[4],
+        "imports",
+        crate::codec::FieldLabel("Wasm inspection imports"),
+    )?;
     let mut imports = Vec::with_capacity(import_values.len());
     for import_value in import_values {
         imports.push(parse_wasm_import(&crate::codec::value_to_iovalue(&import_value))?);
     }
-    let wit_ref = super::super::model::fields::required_record_hash(&receipt[5], "wit-ref", "Wasm inspection WIT ref")?;
+    let wit_ref = super::super::model::fields::required_record_hash(
+        &receipt[5],
+        "wit-ref",
+        crate::codec::FieldLabel("Wasm inspection WIT ref"),
+    )?;
     let allowed_hostcalls = super::super::model::fields::required_record_string_sequence(
         &receipt[6],
         "allowed-hostcalls",
-        "Wasm inspection allowed hostcalls",
+        crate::codec::FieldLabel("Wasm inspection allowed hostcalls"),
     )?;
     let checks = parse_executor_preflight_checks(&receipt[7])?;
     require_executor_preflight_check(&checks, "module-ref-binding")?;
@@ -250,13 +264,13 @@ fn parse_wasm_import(
 fn optional_executor_hash(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<Option<String>> {
     let value = crate::codec::value_to_iovalue(value);
     let record = super::super::model::fields::simple_record(&value, label, 1)?;
-    let parsed = super::super::model::fields::optional_request_string(&record[0], field)?;
+    let parsed = super::super::model::fields::optional_request_string(&record[0], field.0)?;
     if let Some(hash) = parsed.as_deref() {
-        super::super::model::fields::required_hash(&crate::codec::string(hash), field)?;
+        super::super::model::fields::required_hash(&crate::codec::string(hash), field.0)?;
     }
     Ok(parsed)
 }

@@ -50,7 +50,10 @@ pub(in super::super) fn worker_outputs(
     let mut resource_receipt_refs = request.resource_refs.clone();
     super::super::bridge::fields::push_bounded(
         &mut resource_receipt_refs,
-        super::super::bridge::fields::local_ref("job-worker-resource-accounting", &request.request_ref),
+        super::super::bridge::fields::local_ref(
+            "job-worker-resource-accounting",
+            crate::codec::FieldLabel(&request.request_ref),
+        ),
         super::super::bridge::fields::MAX_JOB_REFS,
         "job worker resource receipt refs",
     )?;

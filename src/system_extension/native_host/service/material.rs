@@ -100,10 +100,15 @@ where
         executor: &mut Process<P, J>,
     ) -> std::result::Result<(), Failure> {
         let bytes = crate::codec::canonical_bytes(&migration.value)?;
+        let value = GuestCallbackValue {
+            value_ref: migration.receipt_ref.clone(),
+            bytes,
+        };
         executor
-            .publish_external_value(&migration.receipt_ref, "generation-migration-receipt", &GuestCallbackValue {
-                value_ref: migration.receipt_ref.clone(),
-                bytes,
+            .publish_external_value(ExternalValuePublication {
+                parent_ref: &migration.receipt_ref,
+                role: "generation-migration-receipt",
+                value: &value,
             })
             .map_err(Failure::Executor)?;
         let mut current = self.instance()?;
@@ -171,5 +176,27 @@ where
         next.lifecycle = planned;
         next.is_accepting_ingress = false;
         self.replace_instance(next)
+    }
+
+    // r[impl molten.system_extension.native_host.operator]
+    pub fn drain(&mut self, logical_tick: u64) -> std::result::Result<LifecycleReceipt, Failure> {
+        self.set_ingress(false)?;
+        let receipt = self.host.drain(logical_tick)?;
+        self.sync_instance(false)?;
+        Ok(receipt)
+    }
+
+    pub fn stop(&mut self, logical_tick: u64) -> std::result::Result<LifecycleReceipt, Failure> {
+        self.set_ingress(false)?;
+        let receipt = self.host.shutdown(logical_tick)?;
+        self.sync_instance(false)?;
+        Ok(receipt)
+    }
+
+    pub fn remove(&mut self) -> std::result::Result<LifecycleReceipt, Failure> {
+        admit_guest_removal(&self.instance()?).map_err(Failure::Admission)?;
+        let receipt = self.host.remove()?;
+        self.sync_instance(false)?;
+        Ok(receipt)
     }
 }

@@ -19,11 +19,10 @@ pub(in super::super::super) fn open_large_suffix_port(root: &std::path::Path) ->
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(root, profile, namespace)
         .expect("bounded suffix adapter");
     let authority = adapter.state().descriptor.retention_authority_ref.clone().expect("retention authority");
-    RedbReplicaPort::new(
-        adapter,
-        super::tests::test_ref("large-suffix-log"),
-        super::tests::test_ref("large-suffix-store"),
-    )
+    RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::tests::test_ref("large-suffix-log"),
+        snapshot_store_ref: super::tests::test_ref("large-suffix-store"),
+    })
     .expect("large suffix port")
     .with_retention_authority(authority)
     .expect("authorized compaction")

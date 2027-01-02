@@ -26,8 +26,10 @@ macro_rules! impl_transport_effect_port {
             ) -> crate::fabric::BoundaryResult<crate::system_extension::PortEffectOutput> {
                 let output = self.route_effect(binding, effect)?;
                 Ok(crate::fabric_durability::unmaterialized_port_output(
-                    output.output_schema_ref,
-                    output.output_ref,
+                    crate::fabric_durability::PortOutputRefs {
+                        output_schema_ref: output.output_schema_ref,
+                        output_ref: output.output_ref,
+                    },
                 ))
             }
         }

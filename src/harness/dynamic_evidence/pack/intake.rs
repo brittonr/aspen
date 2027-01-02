@@ -5,7 +5,7 @@ pub(super) fn digest_input(
     validate_header(input)?;
     bounded_count(
         input.entries.len(),
-        crate::live_reliability::campaign::bundle::MAX_ENTRIES,
+        1..=crate::live_reliability::campaign::bundle::MAX_ENTRIES,
         super::DynamicIssue::Entries,
     )?;
     let mut entries = Vec::with_capacity(input.entries.len());
@@ -27,7 +27,7 @@ fn digest_entry(
     }
     bounded_count(
         entry.artifacts.len(),
-        crate::live_reliability::campaign::bundle::MAX_ARTIFACTS,
+        1..=crate::live_reliability::campaign::bundle::MAX_ARTIFACTS,
         super::DynamicIssue::Artifacts,
     )?;
     let mut artifacts = Vec::with_capacity(entry.artifacts.len());
@@ -136,8 +136,12 @@ fn name_admitted(name: &str) -> bool {
     (1..=crate::live_reliability::campaign::bundle::MAX_NAME_BYTES).contains(&name.len()) && is_charset
 }
 
-fn bounded_count(count: usize, max: usize, issue: super::DynamicIssue) -> Result<(), super::DynamicIssue> {
-    if (1..=max).contains(&count) { Ok(()) } else { Err(issue) }
+fn bounded_count(
+    count: usize,
+    bounds: core::ops::RangeInclusive<usize>,
+    issue: super::DynamicIssue,
+) -> Result<(), super::DynamicIssue> {
+    if bounds.contains(&count) { Ok(()) } else { Err(issue) }
 }
 
 pub(super) fn strictly_ordered<T: Ord>(

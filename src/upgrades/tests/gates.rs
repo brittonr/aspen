@@ -7,11 +7,17 @@ use super::*;
 type TestCase = hegel::TestCase;
 type UpgradeStore = crate::local_store::UpgradeStoreRoot;
 
-fn transcript_plan_input(session_id: &str, reason: &str, summary: &str) -> UpgradePlanInput {
+struct TranscriptPlanSpec<'a> {
+    session_id: &'a str,
+    reason: &'a str,
+    summary: &'a str,
+}
+
+fn transcript_plan_input(spec: TranscriptPlanSpec<'_>) -> UpgradePlanInput {
     UpgradePlanInput {
-        session_id: session_id.to_string(),
-        reason: reason.to_string(),
-        summary: summary.to_string(),
+        session_id: spec.session_id.to_string(),
+        reason: spec.reason.to_string(),
+        summary: spec.summary.to_string(),
         initiator_ref: test_ref("initiator"),
         capability_refs: vec![test_ref("upgrade-capability")],
         affected_refs: vec![test_ref("affected")],
@@ -47,7 +53,11 @@ fn cleanup_task_requires_retention_and_dependency_impact_evidence() {
     let artifact = crate::journal::import_artifact(&ledger_root, &parse_text("<old-artifact>").expect("artifact"))
         .expect("import artifact")
         .artifact_ref;
-    let mut input = transcript_plan_input("session-cleanup", "cleanup", "cleanup needs retention evidence");
+    let mut input = transcript_plan_input(TranscriptPlanSpec {
+        session_id: "session-cleanup",
+        reason: "cleanup",
+        summary: "cleanup needs retention evidence",
+    });
     input.affected_refs = vec![artifact.clone()];
     input.impact_refs = vec![artifact.clone()];
     input.tasks = vec![UpgradeTaskInput {
@@ -66,14 +76,24 @@ fn cleanup_task_requires_retention_and_dependency_impact_evidence() {
     input.evidence_refs = vec![test_ref("review-evidence")];
     let created =
         create_session(&store, &upgrade_plan_value(&input).expect("cleanup plan")).expect("create cleanup plan");
-    let cleanup = execute_task(&store, &ledger_root, &created.plan.plan_ref, "cleanup").expect("cleanup denied");
+    let cleanup = execute_task(&store, &ledger_root, PlanTaskKey {
+        plan_ref: &created.plan.plan_ref,
+        task_id: "cleanup",
+    })
+    .expect("cleanup denied");
     assert_eq!(cleanup.receipt.decision, "deny");
     assert!(text(&cleanup.receipt.value).contains("retention"));
 }
 
 #[test]
 fn upgrade_plan_requires_valid_source_gate_receipt_content() {
-    let base_input = || transcript_plan_input("session-source-gate", "source gate", "validate strict source gate");
+    let base_input = || {
+        transcript_plan_input(TranscriptPlanSpec {
+            session_id: "session-source-gate",
+            reason: "source gate",
+            summary: "validate strict source gate",
+        })
+    };
     let pass = upgrade_plan_value(&base_input()).expect("passing source gate plan");
     let plan = parse_upgrade_plan(&pass).expect("parse pass plan");
     assert!(plan.evidence_refs.len() > 1);
@@ -101,7 +121,11 @@ fn upgrade_plan_requires_valid_source_gate_receipt_content() {
 /// the shell neither validates another subject nor reports the requirement ref in its place.
 #[test]
 fn plan_evidence_binds_the_source_gate_validation_for_its_subject() {
-    let input = transcript_plan_input("session-gate-binding", "source gate", "bind the gate validation");
+    let input = transcript_plan_input(TranscriptPlanSpec {
+        session_id: "session-gate-binding",
+        reason: "source gate",
+        summary: "bind the gate validation",
+    });
     let gate = source_gate_values().remove(0);
     let validate = |subject_ref: String| {
         crate::quality::verify_tree_lint_check(&crate::quality::SourceCheckValidationInput {
@@ -129,7 +153,11 @@ fn plan_evidence_binds_the_source_gate_validation_for_its_subject() {
 /// A plan that claims to replace source control or human review is denied.
 #[test]
 fn source_control_replacement_claims_are_denied() {
-    let input = transcript_plan_input("session-bad-claim", "compatible with UCM", "replace git and human review");
+    let input = transcript_plan_input(TranscriptPlanSpec {
+        session_id: "session-bad-claim",
+        reason: "compatible with UCM",
+        summary: "replace git and human review",
+    });
     let denied = upgrade_plan_value(&input).expect_err("UCM/source-control replacement claim denied");
     assert!(denied.to_string().contains("UCM compatibility"), "{denied}");
 }

@@ -48,6 +48,10 @@ pub(super) fn validate_nptb_and_nld1_entries(
 
     let entry_count_usize =
         usize::try_from(ext.proof_entry_count).map_err(|_| super::invalid("proof_entry_count cast overflow"))?;
+    let bounds = ProofTableBounds {
+        dir_end,
+        proof_table_len: ext.proof_table_len,
+    };
     let mut nld1_ranges = Vec::with_capacity(entry_count_usize);
     for idx in 0..entry_count_usize {
         let entry_offset_bytes = super::super::types::NPTB_HEADER_SIZE
@@ -62,25 +66,25 @@ pub(super) fn validate_nptb_and_nld1_entries(
         let entry = nptb_slice
             .get(entry_offset_bytes..entry_end)
             .ok_or_else(|| super::invalid("npkg v3 NPTB entry out of bounds"))?;
-        let range = validate_single_nld1_entry(nptb_slice, entry, dir_end, ext.proof_table_len)?;
-        nld1_ranges.push(range);
+        nld1_ranges.push(validate_single_nld1_entry(nptb_slice, entry, bounds)?);
     }
     nld1_ranges.sort_unstable_by_key(|&(start, _)| start);
-    for pair in nld1_ranges.windows(2) {
-        if let [prev, curr] = pair
-            && prev.1 > curr.0
-        {
-            return Err(super::invalid("npkg v3 contains overlapping NLD1 proof blobs"));
-        }
+    if nld1_ranges.windows(2).any(|pair| pair[0].1 > pair[1].0) {
+        return Err(super::invalid("npkg v3 contains overlapping NLD1 proof blobs"));
     }
     Ok(entry_count_usize)
+}
+
+#[derive(Clone, Copy)]
+struct ProofTableBounds {
+    dir_end: u64,
+    proof_table_len: u64,
 }
 
 fn validate_single_nld1_entry(
     proof_table_slice: &[u8],
     entry: &[u8],
-    dir_end: u64,
-    proof_table_len: u64,
+    bounds: ProofTableBounds,
 ) -> crate::failures::Result<(u64, u64)> {
     let expected_proof_blake3 = super::super::verify::read_bytes32(entry, 128, "npkg v3 nld1_b3")?;
     let nld1_off = super::super::verify::read_u64_le(entry, 160, "npkg v3 nld1_off")?;
@@ -97,9 +101,10 @@ fn validate_single_nld1_entry(
         return Err(super::invalid(format!("npkg v3 entry_reserved must be 0, got {entry_reserved}")));
     }
 
-    if nld1_off < dir_end || !nld1_off.is_multiple_of(8) {
+    if nld1_off < bounds.dir_end || !nld1_off.is_multiple_of(8) {
         return Err(super::invalid(format!(
-            "npkg v3 proof-table-relative nld1_off {nld1_off} must be >= {dir_end} and 8-byte aligned"
+            "npkg v3 proof-table-relative nld1_off {nld1_off} must be >= {} and 8-byte aligned",
+            bounds.dir_end
         )));
     }
     if nld1_len < super::super::types::NLD1_MIN_LEN {
@@ -109,7 +114,7 @@ fn validate_single_nld1_entry(
         )));
     }
     let nld1_end = nld1_off.checked_add(nld1_len).ok_or_else(|| super::invalid("npkg v3 nld1 range overflow"))?;
-    if nld1_end > proof_table_len {
+    if nld1_end > bounds.proof_table_len {
         return Err(super::invalid("npkg v3 NLD1 proof blob extends past end of proof_table"));
     }
     let start_usize = usize::try_from(nld1_off).map_err(|_| super::invalid("nld1_off cast"))?;

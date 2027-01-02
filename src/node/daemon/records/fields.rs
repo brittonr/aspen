@@ -84,7 +84,7 @@ pub(in super::super) fn record_optional_ref_string(
 ) -> crate::failures::Result<Option<String>> {
     let reference = record_optional_string(value, tag)?;
     if let Some(reference) = reference.as_ref() {
-        super::super::records::guards::validate_ingress_ref(reference, tag)?;
+        super::super::records::guards::validate_ingress_ref(reference, crate::codec::FieldLabel(tag))?;
     }
     Ok(reference)
 }
@@ -161,7 +161,7 @@ pub(in super::super) fn record_ref_string(
     tag: &str,
 ) -> crate::failures::Result<String> {
     let reference = record_string(value, tag)?;
-    super::super::records::guards::validate_ingress_ref(&reference, tag)?;
+    super::super::records::guards::validate_ingress_ref(&reference, crate::codec::FieldLabel(tag))?;
     Ok(reference)
 }
 
@@ -182,7 +182,7 @@ pub(in super::super) fn record_ref_strings(
             .as_string()
             .map(|value| value.into_owned())
             .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{tag} entries must be strings")))?;
-        super::super::records::guards::validate_ingress_ref(&reference, tag)?;
+        super::super::records::guards::validate_ingress_ref(&reference, crate::codec::FieldLabel(tag))?;
         refs.push(reference);
     }
     Ok(refs)

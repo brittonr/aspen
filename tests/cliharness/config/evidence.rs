@@ -93,15 +93,23 @@ fn cli_ci_run_receipt_binds_nextest_metadata_and_junit_view() -> CliResult<()> {
         .collect::<CliResult<Vec<_>>>()?;
     artifact_refs.sort();
     assert_evidence_matrix_row(
-        "cargo test --test cliharness cli_ci_run_receipt_binds_nextest_metadata_and_junit_view",
+        MatrixRow {
+            command: "cargo test --test cliharness cli_ci_run_receipt_binds_nextest_metadata_and_junit_view",
+            receipt_ref: &receipt_ref,
+        },
         &artifact_refs,
-        &receipt_ref,
     );
     Ok(())
 }
 
-/// The row of `tests/evidence-matrix.ncl` whose command is `command` (one field per line).
-fn assert_evidence_matrix_row(command: &str, artifact_refs: &[String], receipt_ref: &str) {
+struct MatrixRow<'a> {
+    command: &'a str,
+    receipt_ref: &'a str,
+}
+
+/// The row of `tests/evidence-matrix.ncl` whose command is `row.command` (one field per line).
+fn assert_evidence_matrix_row(row: MatrixRow<'_>, artifact_refs: &[String]) {
+    let MatrixRow { command, receipt_ref } = row;
     let matrix = include_str!("../../evidence-matrix.ncl");
     let lines: Vec<_> = matrix.lines().map(str::trim).collect();
     let marker = format!("command = \"{command}\",");

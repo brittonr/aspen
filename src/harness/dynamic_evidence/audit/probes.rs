@@ -22,7 +22,10 @@ pub(super) fn check_selection(
     if selection.aspen_rev != input.aspen_rev || selection.run_kind != summary.run_kind {
         return Err(super::super::issue::DynamicIssue::Selection);
     }
-    super::content::check_rail_and_backend(declaration, &selection.execution_rail, &selection.network_backend)?;
+    super::content::check_rail_and_backend(declaration, super::content::TransportIdentity {
+        rail: &selection.execution_rail,
+        backend: &selection.network_backend,
+    })?;
     if let Some(ref supplied_key) = selection.controller_client_public_key
         && supplied_key != &declaration.topology.controller_client_public_key
     {

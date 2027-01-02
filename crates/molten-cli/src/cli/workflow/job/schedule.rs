@@ -148,7 +148,10 @@ fn coordination_refs(input: &LocalInput<'_>, request: &Request, request_ref: &st
         authority_refs: select(input.coordination_authority_refs.clone(), request.authority_refs.clone()),
         resource_refs: select(input.coordination_resource_refs.clone(), request.resource_refs.clone()),
         policy_refs: if input.coordination_policy_refs.is_empty() {
-            vec![super::fmt::synthetic_ref("worker-schedule-policy", request_ref)?]
+            vec![super::fmt::synthetic_ref(super::fmt::SyntheticRefSpec {
+                kind: "worker-schedule-policy",
+                label: request_ref,
+            })?]
         } else {
             input.coordination_policy_refs.clone()
         },
@@ -165,7 +168,10 @@ fn coordination_request(input: RequestInput<'_>) -> Result<Packed> {
         operation: input.operation.to_string(),
         key: input.key.to_string(),
         client_session: input.client_session.to_string(),
-        operation_id_ref: super::fmt::synthetic_ref(input.operation_label, input.request_ref)?,
+        operation_id_ref: super::fmt::synthetic_ref(super::fmt::SyntheticRefSpec {
+            kind: input.operation_label,
+            label: input.request_ref,
+        })?,
         read_consistency_mode: molten::orchestration::READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
         payload: input.payload,
         authority_refs: input.refs.authority_refs.clone(),

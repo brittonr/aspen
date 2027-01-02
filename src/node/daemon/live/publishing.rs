@@ -148,8 +148,10 @@ pub async fn control_live_iroh_loopback(
         super::super::online::inbound::receive_first_live_ingress_event(
             &state_root,
             &mut pair.receiver_topic,
-            input.topic,
-            input.to_node,
+            super::super::online::receiving::LiveIngressTarget {
+                topic: input.topic,
+                receiver_node: input.to_node,
+            },
         ),
     )
     .await

@@ -24,7 +24,7 @@ fn reboot_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> (
     }
     assert!(cluster.put(a, fast).is_before_base_commit, "committed on the fast path alone");
     for follower in [b, c] {
-        cluster.wait(follower, "the fast acceptance", |state| state.shell.accepted.contains(&fast.request_ref()));
+        cluster.wait(follower, WaitGoal("the fast acceptance"), |state| state.shell.accepted.contains(&fast.request_ref()));
     }
     cluster.crash_all();
     if is_table_lost {
@@ -38,7 +38,7 @@ fn reboot_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> (
     let restored: States = cluster
         .live()
         .into_iter()
-        .map(|node_id| (node_id, cluster.wait(node_id, "reconciled admission", |state| !state.is_recovering)))
+        .map(|node_id| (node_id, cluster.wait(node_id, WaitGoal("reconciled admission"), |state| !state.is_recovering)))
         .collect();
     cluster.elect(b);
     let settled = cluster.settle(b);
@@ -51,7 +51,7 @@ fn reboot_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> (
 // r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_children_restore_the_fast_acceptance_table_across_a_full_reboot() {
-    let fast = Put::new("restart-fast", "k1");
+    let fast = Put::new("restart-fast", PutKey("k1"));
     let (restored, settled) = reboot_after_a_fast_commit("fastpath-live-restart", &fast, false);
     for node_id in [VOTERS[1], VOTERS[2]] {
         assert!(restored[node_id].shell.has_table, "{node_id} reopened its table");
@@ -66,7 +66,7 @@ fn three_children_restore_the_fast_acceptance_table_across_a_full_reboot() {
 // r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_children_without_their_tables_lose_a_fast_commit_across_a_full_reboot() {
-    let fast = Put::new("restart-lost", "k1");
+    let fast = Put::new("restart-lost", PutKey("k1"));
     let (restored, settled) = reboot_after_a_fast_commit("fastpath-live-restart-lost", &fast, true);
     for node_id in [VOTERS[1], VOTERS[2]] {
         assert!(restored[node_id].shell.accepted.is_empty(), "{node_id} restored nothing without its table");

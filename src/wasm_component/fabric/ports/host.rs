@@ -107,7 +107,7 @@ fn execute_messaging_and_dataspace(
             Ok(u64_record("dataspace-query-ok", count))
         }
         molten_wasm_policy_core::fabric::Operation::ActorSend => {
-            Ok(string_record("actor-send-ok", &dispatch.request_ref))
+            Ok(string_record(crate::codec::FieldLabel("actor-send-ok"), &dispatch.request_ref))
         }
         molten_wasm_policy_core::fabric::Operation::ActorCall => {
             Ok(molten_preserves_core::build::record("actor-call-ok", vec![
@@ -116,7 +116,7 @@ fn execute_messaging_and_dataspace(
             ]))
         }
         molten_wasm_policy_core::fabric::Operation::ActorSelfId => {
-            Ok(string_record("actor-self-id-ok", &guard.actor_id))
+            Ok(string_record(crate::codec::FieldLabel("actor-self-id-ok"), &guard.actor_id))
         }
         molten_wasm_policy_core::fabric::Operation::TelemetryEmit => {
             guard.telemetry_count = guard.telemetry_count.saturating_add(1);
@@ -210,7 +210,7 @@ fn insert_bounded(
         });
     }
     map.insert(spec.key.to_string(), spec.payload.to_vec());
-    Ok(string_record(spec.response_label, spec.key))
+    Ok(string_record(crate::codec::FieldLabel(spec.response_label), spec.key))
 }
 
 fn checkpoint_root_record(
@@ -220,11 +220,11 @@ fn checkpoint_root_record(
     let root_value = molten_preserves_core::build::refs_sequence(&keys);
     let root_ref =
         molten_preserves_core::identity::domain_value_ref("molten.fabric.state-root.v1", &root_value).into_string();
-    string_record("state-checkpoint-root-ok", &root_ref)
+    string_record(crate::codec::FieldLabel("state-checkpoint-root-ok"), &root_ref)
 }
 
-fn string_record(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
-    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(value)])
+fn string_record(label: crate::codec::FieldLabel<'_>, value: &str) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record(label.as_str(), vec![molten_preserves_core::build::string(value)])
 }
 
 fn bool_record(label: &str, is_true: bool) -> molten_preserves_core::model::PackedValue {

@@ -1,4 +1,9 @@
-fn verify_env_trust_roots(state_str: &str, candidate_gen: &str, signer_pubkey: &str) -> super::super::TestResult {
+fn verify_env_trust_roots(ctx: super::super::SignedContext<'_>) -> super::super::TestResult {
+    let super::super::SignedContext {
+        state_str,
+        candidate_gen,
+        signer_pubkey,
+    } = ctx;
     let args = [
         "rising-tide",
         "promote-check",
@@ -29,7 +34,12 @@ fn verify_env_trust_roots(state_str: &str, candidate_gen: &str, signer_pubkey: &
     Ok(())
 }
 
-fn verify_table_and_untrusted(state_str: &str, candidate_gen: &str, signer_pubkey: &str) -> super::super::TestResult {
+fn verify_table_and_untrusted(ctx: super::super::SignedContext<'_>) -> super::super::TestResult {
+    let super::super::SignedContext {
+        state_str,
+        candidate_gen,
+        signer_pubkey,
+    } = ctx;
     let table_json = super::super::run_molten_json(
         &[
             "rising-tide",
@@ -71,11 +81,7 @@ fn verify_table_and_untrusted(state_str: &str, candidate_gen: &str, signer_pubke
     Ok(())
 }
 
-pub(super) fn verify_env_trust_and_table(
-    state_str: &str,
-    candidate_gen: &str,
-    signer_pubkey: &str,
-) -> super::super::TestResult {
-    verify_env_trust_roots(state_str, candidate_gen, signer_pubkey)?;
-    verify_table_and_untrusted(state_str, candidate_gen, signer_pubkey)
+pub(super) fn verify_env_trust_and_table(ctx: super::super::SignedContext<'_>) -> super::super::TestResult {
+    verify_env_trust_roots(ctx)?;
+    verify_table_and_untrusted(ctx)
 }

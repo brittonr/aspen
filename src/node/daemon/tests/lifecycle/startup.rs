@@ -4,13 +4,13 @@
 fn ingress_ref_parser_rejects_short_fixture_refs() {
     let error = super::super::super::records::guards::validate_ingress_ref(
         "blake3:fixture",
-        "node control ingress payload ref",
+        crate::codec::FieldLabel("node control ingress payload ref"),
     )
     .expect_err("short fixture ref denied");
     assert!(error.to_string().contains("canonical blake3 content ref"));
     super::super::super::records::guards::validate_ingress_ref(
         "blake3:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        "node control ingress payload ref",
+        crate::codec::FieldLabel("node control ingress payload ref"),
     )
     .expect("valid canonical ref");
 }

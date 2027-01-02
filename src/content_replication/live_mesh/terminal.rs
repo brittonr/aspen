@@ -4,14 +4,19 @@
 
 use super::classification::*;
 
+#[derive(Clone, Copy)]
+pub(super) struct SubmissionCoord {
+    pub(super) stream_id_raw: u64,
+    pub(super) sequence_raw: u64,
+}
+
 pub(super) fn make_pending_submission(
-    stream_id_raw: u64,
-    sequence_raw: u64,
+    coord: SubmissionCoord,
     content_ref: &str,
 ) -> crate::failures::Result<molten_core::fabric_transport::PendingFrameSubmission> {
-    let stream_id = molten_core::fabric_transport::MeshStreamId::new(stream_id_raw)
+    let stream_id = molten_core::fabric_transport::MeshStreamId::new(coord.stream_id_raw)
         .map_err(|issue| crate::failures::Failure::invalid_harness(format!("invalid mesh stream id: {issue:?}")))?;
-    let sequence = molten_core::fabric_transport::MeshFrameSequence::new(sequence_raw);
+    let sequence = molten_core::fabric_transport::MeshFrameSequence::new(coord.sequence_raw);
     let payload_blake3 = molten_core::fabric_transport::AckDigest::from_blake3_ref(content_ref)
         .map_err(|issue| crate::failures::Failure::invalid_harness(format!("invalid content_ref digest: {issue:?}")))?;
     Ok(molten_core::fabric_transport::PendingFrameSubmission {

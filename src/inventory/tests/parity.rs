@@ -11,8 +11,13 @@ fn refs(outcome: Outcome) -> (String, String) {
     (result.result_ref, canonical_hash(&result.receipt_value))
 }
 
-fn pinned(result: &str, receipt: &str) -> (String, String) {
-    (format!("blake3:{result}"), format!("blake3:{receipt}"))
+struct PinnedRefs<'a> {
+    result: &'a str,
+    receipt: &'a str,
+}
+
+fn pinned(refs: PinnedRefs<'_>) -> (String, String) {
+    (format!("blake3:{}", refs.result), format!("blake3:{}", refs.receipt))
 }
 
 fn denial(outcome: Outcome) -> String {
@@ -55,10 +60,10 @@ fn empty_registry_results_and_denials_match_capture() {
         kind: None,
         visibility: VisibilityInput::default(),
     });
-    let expected = pinned(
-        "f3359e20f37edc9f0ca540b7fea74d8f466869e646cb2ca4999b8c44d6a31225",
-        "51852654130385f32a57a3f2a7e2dc22afe8b8e183365e60bba909b2a53c3491",
-    );
+    let expected = pinned(PinnedRefs {
+        result: "f3359e20f37edc9f0ca540b7fea74d8f466869e646cb2ca4999b8c44d6a31225",
+        receipt: "51852654130385f32a57a3f2a7e2dc22afe8b8e183365e60bba909b2a53c3491",
+    });
     assert_eq!(refs(list), expected);
     let missing = denial(crate::inventory::view(
         &registry,
@@ -216,7 +221,7 @@ fn assert_registry_queries(fixture: &Populated) {
         ),
     ];
     for (outcome, (result, receipt)) in cases {
-        assert_eq!(refs(outcome), pinned(result, receipt));
+        assert_eq!(refs(outcome), pinned(PinnedRefs { result, receipt }));
     }
 }
 
@@ -243,7 +248,7 @@ fn assert_chunk_and_short_ids(fixture: &Populated) {
     ];
     for (visibility, (result, receipt)) in cases {
         let outcome = crate::inventory::chunk_store(&fixture.chunks, &ChunkStoreInput { visibility });
-        assert_eq!(refs(outcome), pinned(result, receipt));
+        assert_eq!(refs(outcome), pinned(PinnedRefs { result, receipt }));
     }
     let resolution = crate::inventory::resolve_short_id(&fixture.registry, Some(&fixture.ledger), &ShortIdInput {
         prefix: fixture.doc[7..19].to_string(),
@@ -253,10 +258,10 @@ fn assert_chunk_and_short_ids(fixture: &Populated) {
     .expect("short id");
     assert_eq!(
         (canonical_hash(&resolution.value), canonical_hash(&resolution.receipt_value)),
-        pinned(
-            "cf67c2b6cdf9737512ff2ca76a18eedde827183cc9840f04e12eb4e2b57d1fc8",
-            "4a5f943eafd8705bbf88c7ffd7d41a6f222b6090e21736d71480650c9048c76d",
-        )
+        pinned(PinnedRefs {
+            result: "cf67c2b6cdf9737512ff2ca76a18eedde827183cc9840f04e12eb4e2b57d1fc8",
+            receipt: "4a5f943eafd8705bbf88c7ffd7d41a6f222b6090e21736d71480650c9048c76d",
+        })
     );
 }
 

@@ -24,8 +24,15 @@ pub(in super::super) fn storage() -> (cap_tempfile::TempDir, molten_node_host::n
 fn redb_node(storage: &molten_node_host::node_state::Scope) -> RedbNode {
     let durability = Redb::open(storage).expect("fast-acceptance table");
     let (view, records) = durability.restore().expect("restore");
+    let binding_ref = super::super::solo::group_ref();
     crate::fabric_consistency::fastpath::shell::FastPathReplica::open(
-        super::super::node_config(super::super::solo::B, &super::super::solo::group_ref(), &super::super::solo::VOTERS),
+        super::super::node_config(
+            super::super::NodeBinding {
+                node_id: super::super::solo::B,
+                group_binding_ref: &binding_ref,
+            },
+            &super::super::solo::VOTERS,
+        ),
         (durability, super::super::Fifo::default(), super::super::FixedRoute::fast()),
         crate::fabric_consistency::fastpath::shell::FastPathOrigin {
             view,
@@ -85,18 +92,18 @@ fn operations() -> Vec<super::super::Operation> {
 /// `super::super::solo::B` joins normal view one and accepts `operations` from leader
 /// `super::super::solo::A`.
 fn accept_in_view_one(node: &mut RedbNode, operations: &[super::super::Operation]) -> Vec<Ack> {
+    let route = super::super::solo::FrameRoute {
+        from: super::super::solo::A,
+        to: super::super::solo::B,
+    };
     node.observe_origin(&led_by_a(1)).expect("observe term one");
-    node.on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 1, Message::Install {
-        view: 1,
-    }))
-    .expect("install");
+    node.on_frame(super::super::solo::frame(route, 1, Message::Install { view: 1 })).expect("install");
     for (operation, key) in operations.iter().zip(["k1", "k2", "k3"]) {
         let accept = Message::Accept {
             operation: Box::new(operation.clone()),
             command: super::super::put(operation, key),
         };
-        node.on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 1, accept))
-            .expect("accept");
+        node.on_frame(super::super::solo::frame(route, 1, accept)).expect("accept");
     }
     acknowledgements(&node.drain_effects())
 }
@@ -123,8 +130,12 @@ fn acknowledgements_name_only_persisted_redb_records_and_survive_a_restart() {
     assert_eq!(restarted.acceleration_view(), 1);
     assert_eq!(restarted.accepted(), operations, "the restart restores the durable acceptance order");
     restarted.observe_origin(&led_by_a(2)).expect("observe term two");
+    let route = super::super::solo::FrameRoute {
+        from: super::super::solo::A,
+        to: super::super::solo::B,
+    };
     restarted
-        .on_frame(super::super::solo::frame(super::super::solo::A, super::super::solo::B, 2, Message::RequestReports))
+        .on_frame(super::super::solo::frame(route, 2, Message::RequestReports))
         .expect("report request");
     let reported = restarted.drain_effects().into_iter().find_map(report_of);
     let report = reported.expect("the restarted replica reports to the new leader");

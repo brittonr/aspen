@@ -19,11 +19,11 @@ fn blob_ref_job_submission_worker_verifies_and_outputs_manifest() {
         .expect("put executable");
     let input =
         crate::blocks::put_bytes(&chunks, "job-input", b"hello", DEFAULT_FIXED_V1_CHUNK_SIZE).expect("put input");
-    let operation_id = local_ref("job-ref-operation", "one");
-    let policy_ref = local_ref("job-ref-policy", "one");
-    let provenance_ref = local_ref("job-ref-provenance", "one");
-    let effect_ref = local_ref("job-ref-effect", "one");
-    let authority_ref = local_ref("job-ref-authority", "one");
+    let operation_id = local_ref("job-ref-operation", crate::codec::FieldLabel("one"));
+    let policy_ref = local_ref("job-ref-policy", crate::codec::FieldLabel("one"));
+    let provenance_ref = local_ref("job-ref-provenance", crate::codec::FieldLabel("one"));
+    let effect_ref = local_ref("job-ref-effect", crate::codec::FieldLabel("one"));
+    let authority_ref = local_ref("job-ref-authority", crate::codec::FieldLabel("one"));
     let submission_value = job_ref_submission_value(BlobRefSubmissionValueInput {
         job_id: "job-ref-worker",
         operation_id: &operation_id,
@@ -79,12 +79,12 @@ fn blob_ref_job_submission_denies_missing_ref_before_run() {
     let chunks = root.join("chunks");
     let executable = crate::blocks::put_bytes(&chunks, "job-executable", b"echo", DEFAULT_FIXED_V1_CHUNK_SIZE)
         .expect("put executable");
-    let operation_id = local_ref("job-ref-operation", "missing");
-    let policy_ref = local_ref("job-ref-policy", "missing");
-    let provenance_ref = local_ref("job-ref-provenance", "missing");
-    let effect_ref = local_ref("job-ref-effect", "missing");
-    let authority_ref = local_ref("job-ref-authority", "missing");
-    let missing_ref = local_ref("job-ref-missing-input", "missing");
+    let operation_id = local_ref("job-ref-operation", crate::codec::FieldLabel("missing"));
+    let policy_ref = local_ref("job-ref-policy", crate::codec::FieldLabel("missing"));
+    let provenance_ref = local_ref("job-ref-provenance", crate::codec::FieldLabel("missing"));
+    let effect_ref = local_ref("job-ref-effect", crate::codec::FieldLabel("missing"));
+    let authority_ref = local_ref("job-ref-authority", crate::codec::FieldLabel("missing"));
+    let missing_ref = local_ref("job-ref-missing-input", crate::codec::FieldLabel("missing"));
     let submission_value = job_ref_submission_value(BlobRefSubmissionValueInput {
         job_id: "job-ref-missing",
         operation_id: &operation_id,
@@ -126,8 +126,8 @@ fn blob_ref_job_submission_denies_missing_ref_before_run() {
 
 #[test]
 fn blob_ref_job_submission_rejects_malformed_content_refs() {
-    let operation_id = local_ref("job-ref-operation", "malformed");
-    let authority_ref = local_ref("job-ref-authority", "malformed");
+    let operation_id = local_ref("job-ref-operation", crate::codec::FieldLabel("malformed"));
+    let authority_ref = local_ref("job-ref-authority", crate::codec::FieldLabel("malformed"));
     for invalid in [
         "blake3:fixture",
         "blake3:0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -161,8 +161,8 @@ fn blob_ref_job_submission_rejects_malformed_content_refs() {
 #[test]
 // r[verify molten.blob_ref_jobs.no_inline_large_bytes]
 fn blob_ref_job_submission_rejects_inline_large_bytes() {
-    let operation_id = local_ref("job-ref-operation", "inline");
-    let authority_ref = local_ref("job-ref-authority", "inline");
+    let operation_id = local_ref("job-ref-operation", crate::codec::FieldLabel("inline"));
+    let authority_ref = local_ref("job-ref-authority", crate::codec::FieldLabel("inline"));
     let value = crate::codec::record("job-ref-submission-v1", vec![
         crate::codec::string(crate::codec::JOB_REF_SUBMISSION_SCHEMA),
         crate::codec::record("job-id", vec![crate::codec::string("job-ref-inline")]),
@@ -207,7 +207,12 @@ fn hegel_blob_ref_submission_rejects_inline_tokens_and_records_pin_lifecycle(tc:
     let operation_id = test_ref(&format!("job-ref-hegel-operation-{salt}"));
     let authority_ref = test_ref(&format!("job-ref-hegel-authority-{salt}"));
     for token in ["inline-bytes", "inline-executable", "inline-dataset"] {
-        let inline_value = inline_token_submission_value(salt, token, &operation_id, &authority_ref);
+        let inline_value = inline_token_submission_value(InlineTokenSubmission {
+            salt,
+            token,
+            operation_id: &operation_id,
+            authority_ref: &authority_ref,
+        });
         let error = parse_job_ref_submission_value(&inline_value).expect_err("inline token must be rejected");
         assert!(error.to_string().contains(&format!("found inline token {token}")), "{error}");
     }

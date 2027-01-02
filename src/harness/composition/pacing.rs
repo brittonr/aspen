@@ -26,8 +26,11 @@ impl ModeledSaturation {
         let slicing = profile
             .slicing
             .ok_or_else(|| crate::failures::Failure::invalid_harness("the time-sliced profile binds no slicing"))?;
-        let ledger = crate::wasm_component::SliceLedger::new(slicing.quantum_fuel, slicing.total_budget_fuel)
-            .map_err(|issue| crate::failures::Failure::invalid_harness(format!("slice ledger: {issue:?}")))?;
+        let ledger = crate::wasm_component::SliceLedger::new(crate::wasm_component::SliceBudget {
+            quantum_fuel: slicing.quantum_fuel,
+            total_budget_fuel: slicing.total_budget_fuel,
+        })
+        .map_err(|issue| crate::failures::Failure::invalid_harness(format!("slice ledger: {issue:?}")))?;
         let required_fuel = slicing
             .quantum_fuel
             .checked_mul(quanta)

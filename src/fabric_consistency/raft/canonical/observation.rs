@@ -2,7 +2,12 @@ use super::*;
 
 /// The recovery corpus identity a replica reports for its own state.
 pub(super) fn observation_ref(state: &ReplicaState) -> crate::failures::Result<String> {
-    canonical::recovery_corpus_ref(state.current_term, state.commit_index, &state.log, state.snapshot.as_ref())
+    canonical::recovery_corpus_ref(&molten_raft_core::identity::RecoveryCorpus {
+        term: state.current_term,
+        commit_index: state.commit_index,
+        log: &state.log,
+        snapshot: state.snapshot.as_ref(),
+    })
 }
 
 #[test]

@@ -63,6 +63,12 @@ mod spec_types {
         pub bindings: Vec<RewriteBinding>,
         pub value: IoValue,
     }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct LocalRefTarget<'a> {
+        pub kind: &'a str,
+        pub label: &'a str,
+    }
 }
 pub use self::spec_types::*;
 
@@ -122,8 +128,8 @@ pub struct RewriteReceipt {
     pub value: IoValue,
 }
 
-pub fn default_local_ref(kind: &str, label: &str) -> Result<String> {
-    canonical_hash(&record("rewrite-local-ref", vec![string(kind), string(label)]))
+pub fn default_local_ref(spec: LocalRefTarget<'_>) -> Result<String> {
+    canonical_hash(&record("rewrite-local-ref", vec![string(spec.kind), string(spec.label)]))
 }
 
 pub fn find(root: &Path, input: &RewriteQueryInput) -> Result<RewriteQuery> {
@@ -226,7 +232,12 @@ fn found_items(root: &Path, input: &RewriteQueryInput) -> Result<Vec<RewriteMatc
                 push_bounded(&mut bindings, root_rewrite_binding(&payload)?, MAX_REWRITE_ITEMS, "rewrite bindings")?;
             }
             let payload_ref = canonical_hash(&payload)?;
-            let value = rewrite_match_value(&artifact.artifact_ref, &artifact.kind, &payload_ref, &bindings)?;
+            let value = rewrite_match_value(&RewriteMatchValueInput {
+                artifact_ref: &artifact.artifact_ref,
+                kind: &artifact.kind,
+                payload_ref: &payload_ref,
+                bindings: &bindings,
+            })?;
             push_bounded(
                 &mut matches,
                 RewriteMatch {

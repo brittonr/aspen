@@ -125,9 +125,9 @@ fn constructed_sequence_executes_like_the_direct_graph() -> TestResult {
     assert_eq!(job.projection.control_edges.len(), 2, "sequence carries exit/entry barriers");
     let direct = direct_dag(
         vec![
-            molten::workload::stage_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
-            molten::workload::stage_node_value(&copy, "identity-u64", values(&[]))?,
-            molten::workload::stage_node_value(&total, "sum-u64", values(&[]))?,
+            stage_node(&emit, StageOp("source-u64"), values(&[1, 2, 3, 4]))?,
+            stage_node(&copy, StageOp("identity-u64"), values(&[]))?,
+            stage_node(&total, StageOp("sum-u64"), values(&[]))?,
         ],
         vec![
             data_edge(&emit, "out", &copy, "in")?,
@@ -154,10 +154,10 @@ fn shared_diamond_runs_one_producer_and_joins_both_arms() -> TestResult {
     assert_eq!(job.dag.nodes.len(), 4, "the reused output handle retains one producer");
     let direct = direct_dag(
         vec![
-            molten::workload::stage_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
-            molten::workload::stage_node_value(&left, "identity-u64", values(&[]))?,
-            molten::workload::stage_node_value(&right, "identity-u64", values(&[]))?,
-            molten::workload::stage_node_value(&join, "sum-u64", values(&[]))?,
+            stage_node(&emit, StageOp("source-u64"), values(&[1, 2, 3, 4]))?,
+            stage_node(&left, StageOp("identity-u64"), values(&[]))?,
+            stage_node(&right, StageOp("identity-u64"), values(&[]))?,
+            stage_node(&join, StageOp("sum-u64"), values(&[]))?,
         ],
         vec![
             data_edge(&emit, "out", &left, "in")?,
@@ -195,9 +195,9 @@ fn reusable_module_template_instances_stay_distinct() -> TestResult {
     assert_eq!(job.dag.nodes.len(), 3);
     let direct = direct_dag(
         vec![
-            molten::workload::stage_node_value(&first, "source-u64", values(&[1, 2]))?,
-            molten::workload::stage_node_value(&second, "source-u64", values(&[3, 4]))?,
-            molten::workload::stage_node_value(&join, "sum-u64", values(&[]))?,
+            stage_node(&first, StageOp("source-u64"), values(&[1, 2]))?,
+            stage_node(&second, StageOp("source-u64"), values(&[3, 4]))?,
+            stage_node(&join, StageOp("sum-u64"), values(&[]))?,
         ],
         vec![
             data_edge(&first, "out", &join, "in")?,
@@ -256,4 +256,13 @@ fn bindings_follow_parameters_modules_and_selected_outputs() -> TestResult {
     let other_output = lower(&inline(SEQUENCE, parameters, &[&["pipeline", "root", "steps", "copy"]]))?;
     assert_ne!(base.dag.job_ref, other_output.dag.job_ref, "selected outputs are graph identity");
     Ok(())
+}
+
+struct StageOp<'a>(&'a str);
+
+fn stage_node(id: &str, op: StageOp<'_>, payload: preserves::IOValue) -> TestResult<preserves::IOValue> {
+    Ok(molten::workload::stage_node_value(
+        molten::workload::StageNodeIdentity { id, operation: op.0 },
+        payload,
+    )?)
 }

@@ -157,21 +157,24 @@ pub fn evaluate_pooled_transfer(input: &TransferTerminalInput) -> TransferVerdic
     }
 }
 
+/// Operation, content, and target peer bound into a live transfer verdict evidence ref.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VerdictSubject<'a> {
+    pub operation_id: &'a str,
+    pub content_ref: &'a str,
+    pub target_peer: &'a str,
+}
+
 /// Deterministic canonical evidence reference binding one live transfer classification.
 #[must_use]
-pub fn verdict_evidence_ref(
-    operation_id: &str,
-    content_ref: &str,
-    target_peer: &str,
-    classification: &TransferVerdict,
-) -> String {
+pub fn verdict_evidence_ref(subject: VerdictSubject<'_>, classification: &TransferVerdict) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"onixresearch.molten.content-replication.live-mesh-verdict.v1\0");
-    hasher.update(operation_id.as_bytes());
+    hasher.update(subject.operation_id.as_bytes());
     hasher.update(b"\0");
-    hasher.update(content_ref.as_bytes());
+    hasher.update(subject.content_ref.as_bytes());
     hasher.update(b"\0");
-    hasher.update(target_peer.as_bytes());
+    hasher.update(subject.target_peer.as_bytes());
     hasher.update(b"\0");
     hasher.update(classification.diagnostic.as_bytes());
     crate::codec::content_ref_from_blake3_hash(hasher.finalize())

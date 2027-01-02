@@ -77,11 +77,18 @@ fn rail_outcome(spec: &Rail, value: &PackedValue) -> Result<(), String> {
 }
 
 fn contract_value() -> PackedValue {
-    super::fixtures::storage_contract(extension::PLUGIN_PROFILE_PRODUCTION, "1.0.0").value
+    super::fixtures::storage_contract(super::fixtures::StorageContractSpec {
+        profile: extension::PLUGIN_PROFILE_PRODUCTION,
+        version: "1.0.0",
+    })
+    .value
 }
 
 fn receipt_value() -> PackedValue {
-    let contract = super::fixtures::storage_contract(extension::PLUGIN_PROFILE_PRODUCTION, "1.0.0");
+    let contract = super::fixtures::storage_contract(super::fixtures::StorageContractSpec {
+        profile: extension::PLUGIN_PROFILE_PRODUCTION,
+        version: "1.0.0",
+    });
     let manifest_value = super::fixtures::manifest_value_with_refs(core::slice::from_ref(&contract.contract_ref));
     super::fixtures::grant_hostcall_value(&manifest_value, &contract)
 }

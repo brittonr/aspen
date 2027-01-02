@@ -8,10 +8,15 @@ pub(super) struct LifecycleFixture {
     pub(super) observation: NodeRunShutdownObservation,
 }
 
-pub(super) fn lifecycle_shutdown(startup_ref: &str, decision: &str) -> NodeShutdownReceipt {
+pub(super) struct LifecycleDecision<'a> {
+    pub(super) startup_ref: &'a str,
+    pub(super) decision: &'a str,
+}
+
+pub(super) fn lifecycle_shutdown(spec: LifecycleDecision<'_>) -> NodeShutdownReceipt {
     let value = node_shutdown_receipt_value(&ShutdownReceiptValueInput {
-        decision,
-        startup_receipt_ref: startup_ref,
+        decision: spec.decision,
+        startup_receipt_ref: spec.startup_ref,
         adapter_receipts: &admission_adapters(),
         drained_job_refs: &[],
         index_receipt_refs: &[test_ref("shutdown-index")],
@@ -21,13 +26,13 @@ pub(super) fn lifecycle_shutdown(startup_ref: &str, decision: &str) -> NodeShutd
     parse_node_shutdown_receipt(&value).expect("parsed shutdown receipt")
 }
 
-pub(super) fn lifecycle_control(startup_ref: &str, decision: &str, subreceipts: &[String]) -> ControlReceipt {
+pub(super) fn lifecycle_control(spec: LifecycleDecision<'_>, subreceipts: &[String]) -> ControlReceipt {
     let request =
         admission_request("shutdown", &[test_ref("authority")], &[test_ref("policy")], &[test_ref("resource")]);
     let value = control_receipt_value(&ControlReceiptValueInput {
-        decision,
+        decision: spec.decision,
         request: &request,
-        startup_receipt_ref: startup_ref,
+        startup_receipt_ref: spec.startup_ref,
         authority_receipt_refs: &[test_ref("authority-receipt")],
         resource_receipt_refs: &[test_ref("resource-receipt")],
         subreceipt_refs: subreceipts,
@@ -37,19 +42,8 @@ pub(super) fn lifecycle_control(startup_ref: &str, decision: &str, subreceipts: 
     parse_control_receipt(&value).expect("parsed control receipt")
 }
 
-pub(super) fn lifecycle_observation(
-    run_ref: &str,
-    startup_ref: &str,
-    shutdown_ref: &str,
-    control_ref: &str,
-) -> NodeRunShutdownObservation {
-    let value = node_run_shutdown_observation_value(&NodeRunShutdownObservationValueInput {
-        run_ref,
-        startup_receipt_ref: startup_ref,
-        shutdown_receipt_ref: shutdown_ref,
-        control_receipt_ref: control_ref,
-    })
-    .expect("shutdown observation");
+pub(super) fn lifecycle_observation(input: NodeRunShutdownObservationValueInput<'_>) -> NodeRunShutdownObservation {
+    let value = node_run_shutdown_observation_value(&input).expect("shutdown observation");
     parse_node_run_shutdown_observation(&value).expect("parsed shutdown observation")
 }
 
@@ -66,9 +60,23 @@ pub(super) fn lifecycle_run(startup_ref: &str, previous_run_ref: Option<&str>) -
 pub(super) fn lifecycle_fixture() -> LifecycleFixture {
     let startup_ref = test_ref("lifecycle-startup");
     let run_ref = lifecycle_run(&startup_ref, None).run_ref;
-    let shutdown = lifecycle_shutdown(&startup_ref, "pass");
-    let control = lifecycle_control(&startup_ref, "pass", std::slice::from_ref(&shutdown.receipt_ref));
-    let observation = lifecycle_observation(&run_ref, &startup_ref, &shutdown.receipt_ref, &control.receipt_ref);
+    let shutdown = lifecycle_shutdown(LifecycleDecision {
+        startup_ref: &startup_ref,
+        decision: "pass",
+    });
+    let control = lifecycle_control(
+        LifecycleDecision {
+            startup_ref: &startup_ref,
+            decision: "pass",
+        },
+        std::slice::from_ref(&shutdown.receipt_ref),
+    );
+    let observation = lifecycle_observation(NodeRunShutdownObservationValueInput {
+        run_ref: &run_ref,
+        startup_receipt_ref: &startup_ref,
+        shutdown_receipt_ref: &shutdown.receipt_ref,
+        control_receipt_ref: &control.receipt_ref,
+    });
     LifecycleFixture {
         run_ref,
         startup_ref,
@@ -184,24 +192,24 @@ fn lifecycle_conflicting_completion_bindings_are_unresolved() {
     let fixture = lifecycle_fixture();
     let wrong_ref = test_ref("conflicting-completion");
     for field in ["run", "startup", "shutdown", "control"] {
-        let observation = lifecycle_observation(
-            if field == "run" { &wrong_ref } else { &fixture.run_ref },
-            if field == "startup" {
+        let observation = lifecycle_observation(NodeRunShutdownObservationValueInput {
+            run_ref: if field == "run" { &wrong_ref } else { &fixture.run_ref },
+            startup_receipt_ref: if field == "startup" {
                 &wrong_ref
             } else {
                 &fixture.startup_ref
             },
-            if field == "shutdown" {
+            shutdown_receipt_ref: if field == "shutdown" {
                 &wrong_ref
             } else {
                 &fixture.shutdown.receipt_ref
             },
-            if field == "control" {
+            control_receipt_ref: if field == "control" {
                 &wrong_ref
             } else {
                 &fixture.control.receipt_ref
             },
-        );
+        });
         let outcome = classify_node_run_lifecycle(&NodeRunLifecycleInput {
             shutdown_observation: Some(&observation),
             ..fixture.input()

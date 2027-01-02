@@ -90,7 +90,17 @@ pub(super) fn stage_durable_work(
             .is_err(),
         "the same retained work must not be staged twice"
     );
-    assert!(host.readmit(member, &presentation.work_ref, 5).is_err(), "dormancy cannot mint a delivery claim");
+    assert!(
+        host.readmit(
+            molten::node_service_hosting::MemberWork {
+                member,
+                work_ref: &presentation.work_ref
+            },
+            5
+        )
+        .is_err(),
+        "dormancy cannot mint a delivery claim"
+    );
     let delivery = molten::node_service_hosting::DeliveryInput {
         member: member.to_string(),
         presentation: presentation.clone(),
@@ -134,10 +144,14 @@ pub(super) fn assert_rewake_readmission(
         "old-incarnation durable work requires actual readmission after wake"
     );
     assert!(host.actor_ingress(&delivery).is_err(), "waking cannot synthesize a delivery claim");
+    let work = molten::node_service_hosting::MemberWork {
+        member,
+        work_ref: &presentation.work_ref,
+    };
     gate.denied.set(true);
-    assert!(host.readmit(member, &presentation.work_ref, 7).is_err());
+    assert!(host.readmit(work, 7).is_err());
     gate.denied.set(false);
-    let claim = host.readmit(member, &presentation.work_ref, 7)?;
+    let claim = host.readmit(work, 7)?;
     assert_eq!(claim.incarnation, running.lifecycle.incarnation);
     assert_eq!(claim.generation, running.lifecycle.generation);
     molten::system_extension::admit_work_delivery(&running.lifecycle, presentation, Some(&claim))

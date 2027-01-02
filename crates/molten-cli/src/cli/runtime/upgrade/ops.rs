@@ -2,6 +2,47 @@ type Command = super::UpgradeCommand;
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
 
+struct CreateInput {
+    plan: FilePath,
+    store: FilePath,
+    receipt_out: Option<FilePath>,
+}
+
+struct SetNameInput {
+    store: FilePath,
+    name: String,
+    artifact_ref: String,
+    receipt_out: Option<FilePath>,
+}
+
+struct RunTaskInput {
+    store: FilePath,
+    ledger: FilePath,
+    plan_ref: String,
+    task_id: String,
+    receipt_out: Option<FilePath>,
+}
+
+struct RollbackInput {
+    store: FilePath,
+    plan_ref: String,
+    task_id: String,
+    receipt_out: Option<FilePath>,
+}
+
+struct CleanupCheckInput {
+    store: FilePath,
+    ledger: FilePath,
+    registry: Option<FilePath>,
+    artifact_ref: String,
+    receipt_out: Option<FilePath>,
+}
+
+struct RefSpec<'a> {
+    kind: &'a str,
+    label: &'a str,
+}
+
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
         command @ Command::PlanNameMove { .. } => plan_name_move(command),
@@ -9,26 +50,46 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             plan,
             store,
             receipt_out,
-        } => create(plan, store, receipt_out),
+        } => create(CreateInput {
+            plan,
+            store,
+            receipt_out,
+        }),
         Command::SetName {
             store,
             name,
             artifact_ref,
             receipt_out,
-        } => set_name(store, name, artifact_ref, receipt_out),
+        } => set_name(SetNameInput {
+            store,
+            name,
+            artifact_ref,
+            receipt_out,
+        }),
         Command::RunTask {
             store,
             ledger,
             plan_ref,
             task_id,
             receipt_out,
-        } => run_task(store, ledger, plan_ref, task_id, receipt_out),
+        } => run_task(RunTaskInput {
+            store,
+            ledger,
+            plan_ref,
+            task_id,
+            receipt_out,
+        }),
         Command::Rollback {
             store,
             plan_ref,
             task_id,
             receipt_out,
-        } => rollback(store, plan_ref, task_id, receipt_out),
+        } => rollback(RollbackInput {
+            store,
+            plan_ref,
+            task_id,
+            receipt_out,
+        }),
         Command::Status { store, plan_ref } => status(store, plan_ref),
         Command::CleanupCheck {
             store,
@@ -36,7 +97,13 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             registry,
             artifact_ref,
             receipt_out,
-        } => cleanup_check(store, ledger, registry, artifact_ref, receipt_out),
+        } => cleanup_check(CleanupCheckInput {
+            store,
+            ledger,
+            registry,
+            artifact_ref,
+            receipt_out,
+        }),
     }
 }
 
@@ -71,10 +138,22 @@ fn plan_name_move(command: Command) -> Outcome<()> {
             name: name.clone(),
             from_ref,
             to_ref,
-            initiator_ref: build_upgrade_ref("initiator", &name)?,
-            capability_refs: vec![build_upgrade_ref("capability", &name)?],
-            policy_refs: vec![build_upgrade_ref("policy", &name)?],
-            evidence_refs: vec![build_upgrade_ref("transcript", &name)?],
+            initiator_ref: build_upgrade_ref(RefSpec {
+                kind: "initiator",
+                label: &name,
+            })?,
+            capability_refs: vec![build_upgrade_ref(RefSpec {
+                kind: "capability",
+                label: &name,
+            })?],
+            policy_refs: vec![build_upgrade_ref(RefSpec {
+                kind: "policy",
+                label: &name,
+            })?],
+            evidence_refs: vec![build_upgrade_ref(RefSpec {
+                kind: "transcript",
+                label: &name,
+            })?],
             source_gate_receipt_values,
         },
     )?;
@@ -84,7 +163,12 @@ fn plan_name_move(command: Command) -> Outcome<()> {
     Ok(())
 }
 
-fn create(plan: FilePath, store: FilePath, receipt_out: Option<FilePath>) -> Outcome<()> {
+fn create(input: CreateInput) -> Outcome<()> {
+    let CreateInput {
+        plan,
+        store,
+        receipt_out,
+    } = input;
     let plan_value = crate::app::shared::io::read_preserves_file(&plan)?;
     let created =
         molten::migrations::create_session(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_value)?;
@@ -99,29 +183,40 @@ fn create(plan: FilePath, store: FilePath, receipt_out: Option<FilePath>) -> Out
     Ok(())
 }
 
-fn set_name(store: FilePath, name: String, artifact_ref: String, receipt_out: Option<FilePath>) -> Outcome<()> {
+fn set_name(input: SetNameInput) -> Outcome<()> {
+    let SetNameInput {
+        store,
+        name,
+        artifact_ref,
+        receipt_out,
+    } = input;
     let receipt = molten::migrations::set_name_pointer(
         &molten::local_store::UpgradeStoreRoot::open(&store)?,
-        &name,
-        &artifact_ref,
+        molten::migrations::NamePointerTarget {
+            name: &name,
+            artifact_ref: &artifact_ref,
+        },
     )?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!("upgrade set-name ok name={} artifact={} store={}", name, artifact_ref, store.display());
     Ok(())
 }
 
-fn run_task(
-    store: FilePath,
-    ledger: FilePath,
-    plan_ref: String,
-    task_id: String,
-    receipt_out: Option<FilePath>,
-) -> Outcome<()> {
+fn run_task(input: RunTaskInput) -> Outcome<()> {
+    let RunTaskInput {
+        store,
+        ledger,
+        plan_ref,
+        task_id,
+        receipt_out,
+    } = input;
     let executed = molten::migrations::execute_task(
         &molten::local_store::UpgradeStoreRoot::open(&store)?,
         &ledger,
-        &plan_ref,
-        &task_id,
+        molten::migrations::PlanTaskKey {
+            plan_ref: &plan_ref,
+            task_id: &task_id,
+        },
     )?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &executed.receipt.value)?;
     println!(
@@ -131,13 +226,18 @@ fn run_task(
     Ok(())
 }
 
-fn rollback(store: FilePath, plan_ref: String, task_id: String, receipt_out: Option<FilePath>) -> Outcome<()> {
-    let receipt =
-        molten::migrations::rollback_task(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_ref, &task_id)?;
-    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
+fn rollback(input: RollbackInput) -> Outcome<()> {
+    let receipt = molten::migrations::rollback_task(
+        &molten::local_store::UpgradeStoreRoot::open(&input.store)?,
+        molten::migrations::PlanTaskKey {
+            plan_ref: &input.plan_ref,
+            task_id: &input.task_id,
+        },
+    )?;
+    crate::app::shared::io::emit_named_receipt(input.receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!(
         "upgrade rollback {} plan={} task={} receipt={}",
-        receipt.decision, plan_ref, task_id, receipt.receipt_ref
+        receipt.decision, input.plan_ref, input.task_id, receipt.receipt_ref
     );
     Ok(())
 }
@@ -162,13 +262,14 @@ fn status(store: FilePath, plan_ref: String) -> Outcome<()> {
     Ok(())
 }
 
-fn cleanup_check(
-    store: FilePath,
-    ledger: FilePath,
-    registry: Option<FilePath>,
-    artifact_ref: String,
-    receipt_out: Option<FilePath>,
-) -> Outcome<()> {
+fn cleanup_check(input: CleanupCheckInput) -> Outcome<()> {
+    let CleanupCheckInput {
+        store,
+        ledger,
+        registry,
+        artifact_ref,
+        receipt_out,
+    } = input;
     let receipt = molten::migrations::cleanup_admission_with_registry(
         &molten::local_store::UpgradeStoreRoot::open(&store)?,
         &ledger,
@@ -183,10 +284,10 @@ fn cleanup_check(
     Ok(())
 }
 
-fn build_upgrade_ref(kind: &str, label: &str) -> Outcome<String> {
+fn build_upgrade_ref(spec: RefSpec<'_>) -> Outcome<String> {
     molten::codec::canonical_hash(&molten::codec::record("upgrade-cli-ref", vec![
-        molten::codec::string(kind),
-        molten::codec::string(label),
+        molten::codec::string(spec.kind),
+        molten::codec::string(spec.label),
     ]))
 }
 

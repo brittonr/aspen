@@ -36,10 +36,15 @@ fn build_single_turn_recorder(
     recorder
 }
 
-fn make_observe_grant(grant_id: &str, scope: &str) -> molten_node_host::observability::ObserveGrant {
+struct GrantSpec<'a> {
+    grant_id: &'a str,
+    scope: &'a str,
+}
+
+fn make_observe_grant(spec: GrantSpec<'_>) -> molten_node_host::observability::ObserveGrant {
     molten_node_host::observability::ObserveGrant {
-        grant_id: String::from(grant_id),
-        scope: String::from(scope),
+        grant_id: String::from(spec.grant_id),
+        scope: String::from(spec.scope),
         generation: 1,
         expires_at_ms: 50_000,
     }
@@ -93,7 +98,10 @@ fn assert_diagnostic_scope_denials(
     work_dir: &std::path::Path,
     empty_root: &std::path::Path,
 ) {
-    let diag_grant = make_observe_grant("g-diag", molten_node_host::observability::SCOPE_TRACE_CAPTURE_DIAGNOSTIC);
+    let diag_grant = make_observe_grant(GrantSpec {
+        grant_id: "g-diag",
+        scope: molten_node_host::observability::SCOPE_TRACE_CAPTURE_DIAGNOSTIC,
+    });
     let denied_path = work_dir.join("denied.capsule");
     let denied_req =
         capture_request("cap-denied", molten_core::fabric_observability::CapsuleKind::ReplayComplete, &diag_grant);
@@ -125,8 +133,10 @@ fn trace_capture_and_debug_enforce_scope_empty_root_and_first_divergence() {
     let recorder = build_single_turn_recorder(closure.clone(), b"v1", b3(12));
     assert_diagnostic_scope_denials(&recorder, &fence, work.path(), empty_root.path());
 
-    let replay_grant =
-        make_observe_grant("g-replay", molten_node_host::observability::SCOPE_TRACE_CAPTURE_REPLAY_COMPLETE);
+    let replay_grant = make_observe_grant(GrantSpec {
+        grant_id: "g-replay",
+        scope: molten_node_host::observability::SCOPE_TRACE_CAPTURE_REPLAY_COMPLETE,
+    });
     let replay_path = work.path().join("replay.capsule");
     let replay_req =
         capture_request("cap-replay", molten_core::fabric_observability::CapsuleKind::ReplayComplete, &replay_grant);

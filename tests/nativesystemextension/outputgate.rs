@@ -171,19 +171,24 @@ fn native_executor_fails_closed_for_malformed_nonzero_timeout_flood_spawn_and_ca
         ("printf 'output-flood'", NORMAL_TIMEOUT_MS, SMALL_OUTPUT_BYTES),
     ] {
         let mut cohort = Cohort::new()?;
-        cohort.replace_program(shell.clone(), vec!["-c".to_string(), script.to_string()], timeout_ms, output_bytes);
+        cohort.replace_program(ProgramSpec {
+            path: shell.clone(),
+            arguments: vec!["-c".to_string(), script.to_string()],
+            timeout_ms,
+            stdout_max_bytes: output_bytes,
+        });
         let mut service = cohort.install()?;
         assert!(service.start(START_TICK).is_err());
         assert!(!service.host().executor().observations().is_empty());
     }
 
     let mut missing = Cohort::new()?;
-    missing.replace_program(
-        std::path::PathBuf::from("/definitely/missing/native-extension"),
-        Vec::new(),
-        NORMAL_TIMEOUT_MS,
-        FULL_OUTPUT_BYTES,
-    );
+    missing.replace_program(ProgramSpec {
+        path: std::path::PathBuf::from("/definitely/missing/native-extension"),
+        arguments: Vec::new(),
+        timeout_ms: NORMAL_TIMEOUT_MS,
+        stdout_max_bytes: FULL_OUTPUT_BYTES,
+    });
     let mut missing_service = missing.install()?;
     assert!(missing_service.start(START_TICK).is_err());
 

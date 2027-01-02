@@ -75,7 +75,7 @@ pub(super) fn validate_strings(label: &str, values: &[String], maximum: usize) -
         )));
     }
     for value in values {
-        validate_text_field(label, value)?;
+        validate_text_field(FieldName(label), value)?;
     }
     Ok(())
 }
@@ -106,6 +106,8 @@ pub(super) fn optional_text_value(value: Option<&str>) -> IoValue {
     crate::codec::optional_string_value(value)
 }
 
-pub(super) fn check_value(name: &'static str, status: &'static str) -> IoValue {
-    record("check", vec![string(name), string(status)])
+pub(super) struct CheckState(pub(super) &'static str);
+
+pub(super) fn check_value(name: &'static str, status: CheckState) -> IoValue {
+    record("check", vec![string(name), string(status.0)])
 }

@@ -15,16 +15,21 @@ pub(in super::super) fn validate_gate_chain_verify_receipt(
             "unsupported chain verify receipt schema {schema}; expected {EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA}"
         )));
     }
-    let decision = required_record_string(&receipt[1], "decision", "chain verify decision")?;
+    let decision = required_record_string(&receipt[1], "decision", crate::codec::FieldLabel("chain verify decision"))?;
     if decision != "pass" {
         return Err(Failure::invalid_harness(format!(
             "gate chain verify receipt decision must be pass, got {decision}"
         )));
     }
-    let anchor_ref = required_record_optional_hash(&receipt[3], "anchor", "chain verify anchor")?
-        .ok_or_else(|| Failure::invalid_harness("gate chain verify receipt missing anchor"))?;
-    let expected_head = required_record_optional_hash(&receipt[4], "expected-head", "chain verify expected head")?
-        .ok_or_else(|| Failure::invalid_harness("gate chain verify receipt missing expected head"))?;
+    let anchor_ref =
+        required_record_optional_hash(&receipt[3], "anchor", crate::codec::FieldLabel("chain verify anchor"))?
+            .ok_or_else(|| Failure::invalid_harness("gate chain verify receipt missing anchor"))?;
+    let expected_head = required_record_optional_hash(
+        &receipt[4],
+        "expected-head",
+        crate::codec::FieldLabel("chain verify expected head"),
+    )?
+    .ok_or_else(|| Failure::invalid_harness("gate chain verify receipt missing expected head"))?;
     if anchor_ref != link.link_ref || expected_head != link.link_ref {
         return Err(Failure::invalid_harness("gate chain verify receipt does not bind the anchored head"));
     }
@@ -49,18 +54,24 @@ pub(in super::super) fn validate_gate_chain_verify_receipt(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+pub(in super::super) struct PredicateExpectation<'a> {
+    pub(in super::super) expected_ref: &'a str,
+    pub(in super::super) expected_kind: &'a str,
+}
+
 pub(in super::super) fn require_chain_predicate<'a>(
     predicates: &'a [crate::lineage::ChainPredicateReceipt],
-    expected_ref: &str,
-    expected_kind: &str,
+    expected: PredicateExpectation<'_>,
 ) -> Result<&'a crate::lineage::ChainPredicateReceipt> {
     let predicate = predicates
         .iter()
-        .find(|predicate| predicate.receipt_ref == expected_ref)
+        .find(|predicate| predicate.receipt_ref == expected.expected_ref)
         .ok_or_else(|| Failure::invalid_harness("gate chain evidence missing checkpoint range predicate"))?;
-    if predicate.predicate != expected_kind || predicate.decision != "pass" {
+    if predicate.predicate != expected.expected_kind || predicate.decision != "pass" {
         return Err(Failure::invalid_harness(format!(
-            "gate chain predicate {expected_ref} must be a passing {expected_kind} receipt"
+            "gate chain predicate {} must be a passing {} receipt",
+            expected.expected_ref, expected.expected_kind
         )));
     }
     Ok(predicate)

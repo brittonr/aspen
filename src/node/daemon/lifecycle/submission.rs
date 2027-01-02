@@ -210,8 +210,13 @@ pub fn run_control_loop_with_root(
         &super::super::store::storage::fixed_node_path(super::super::vocabulary::settings::CONTROL_LOCK_FILE)?,
     )?;
     let lock_ref = crate::codec::canonical_hash(&lock_value)?;
-    let (heartbeat_receipt_ref, heartbeat_value) =
-        super::super::store::tracking::write_control_loop_heartbeat(root, &startup.receipt_ref, &lock_ref)?;
+    let (heartbeat_receipt_ref, heartbeat_value) = super::super::store::tracking::write_control_loop_heartbeat(
+        root,
+        super::super::store::tracking::HeartbeatRefs {
+            startup_receipt_ref: &startup.receipt_ref,
+            lock_ref: &lock_ref,
+        },
+    )?;
 
     let drain = drain_control_loop_requests(root, &binding, max_requests)?;
     let is_denied = !drain.diagnostics.is_empty();

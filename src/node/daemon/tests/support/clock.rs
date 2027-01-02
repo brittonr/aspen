@@ -79,17 +79,21 @@ pub(in super::super) fn serve_paced(
     super::super::super::ops::serving::serve_control_with_wait(input, clock)
 }
 
+pub(in super::super) struct ServeTiming {
+    pub(in super::super) max_ticks: u64,
+    pub(in super::super) tick_interval_ms: u64,
+}
+
 /// An idle-service input with no supervisor policy.
 pub(in super::super) fn serve_input(
     state_root: &std::path::Path,
-    max_ticks: u64,
-    tick_interval_ms: u64,
+    timing: ServeTiming,
 ) -> super::super::super::vocabulary::requests::ControlServeInput<'_> {
     super::super::super::vocabulary::requests::ControlServeInput {
         state_root,
         topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-        max_ticks,
-        tick_interval_ms,
+        max_ticks: timing.max_ticks,
+        tick_interval_ms: timing.tick_interval_ms,
         max_requests_per_tick: 1,
         supervisor_policy_value: None,
         stop_marker: None,

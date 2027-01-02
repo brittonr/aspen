@@ -45,7 +45,14 @@ struct ManifestScan {
 }
 
 fn increment(count: usize, label: &str) -> Result<usize> {
-    crate::bounded::checked_count_sum(count, 1, MAX_CATALOG_REFS, label)
+    crate::bounded::checked_count_sum(
+        crate::bounded::CountSumBound {
+            left: count,
+            right: 1,
+            maximum: MAX_CATALOG_REFS,
+        },
+        label,
+    )
 }
 
 impl<'a> StoreScan<'a> {

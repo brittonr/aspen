@@ -127,15 +127,14 @@ async fn build_node_with_root(
         .map(|index| super::super::tests::test_ref(&format!("live-cluster-fabric-binding-{index}")))
         .collect::<Vec<_>>();
     let mut state = super::super::tests::started_state(group, node_id);
-    super::plan::bind_state_profile(
-        &mut state,
-        &protocol_ref,
-        &durable_log_ref,
-        &snapshot_store_ref,
-        &timer_profile_ref,
-        &entropy_profile_ref,
-        &supervision_ref,
-    );
+    super::plan::bind_state_profile(&mut state, super::plan::ProfileRefs {
+        protocol_ref: &protocol_ref,
+        durable_log_ref: &durable_log_ref,
+        snapshot_store_ref: &snapshot_store_ref,
+        timer_profile_ref: &timer_profile_ref,
+        entropy_profile_ref: &entropy_profile_ref,
+        supervision_ref: &supervision_ref,
+    });
     let identity = super::plan::runtime_identity(group, &state, fabric_binding_refs.clone());
     let mut plan = super::plan::startup(group, state, fabric_binding_refs);
     let (transport, session_ref) = transport_for(node_id, endpoints, protocol_ref, start.explicit)?;
@@ -217,7 +216,10 @@ fn durability_for_root(
     namespace.atomicity_domain.adapter_id.clone_from(&namespace.adapter_id);
     namespace.atomicity_domain.namespace_id.clone_from(&namespace.namespace_id);
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(root, profile, namespace)?;
-    RedbReplicaPort::new(adapter, durable_log_ref, snapshot_store_ref)
+    RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref,
+        snapshot_store_ref,
+    })
 }
 
 fn application_for(

@@ -22,7 +22,10 @@ impl PinnedEd25519Allowlist {
         }
         let mut map = std::collections::BTreeMap::new();
         for key_hex in keys {
-            let verifying_key = super::verify::decode_ed25519_verifying_key(key_hex, "trusted_ed25519_public_keys")?;
+            let verifying_key = super::verify::decode_ed25519_verifying_key(
+                key_hex,
+                crate::codec::FieldLabel("trusted_ed25519_public_keys"),
+            )?;
             if map.insert(key_hex.clone(), verifying_key).is_some() {
                 return Err(super::super::invalid(format!(
                     "mantle source trust pinned allowlist contains duplicate key {key_hex}"
@@ -42,13 +45,14 @@ impl PinnedEd25519Allowlist {
 }
 
 /// Canonical domain-separated signing payload for `molten-node-source-trust-v2-mantle`.
-pub fn canonical_signing_message(
-    host: &str,
-    molten_bin_path: &str,
-    molten_bin_blake3: &str,
-    fleet_tcb_ca_dir: &str,
-    fleet_tcb_pins_blake3: &str,
-) -> String {
+pub fn canonical_signing_message(input: super::admission::SigningMessageInput<'_>) -> String {
+    let super::admission::SigningMessageInput {
+        host,
+        molten_bin_path,
+        molten_bin_blake3,
+        fleet_tcb_ca_dir,
+        fleet_tcb_pins_blake3,
+    } = input;
     format!(
         "{}\0{host}\0{molten_bin_path}\0{molten_bin_blake3}\0{fleet_tcb_ca_dir}\0{fleet_tcb_pins_blake3}",
         super::types::MANTLE_TRUST_SCHEMA

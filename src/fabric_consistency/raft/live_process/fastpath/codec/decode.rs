@@ -204,7 +204,7 @@ fn child_snapshot_round_trips_and_rejects_other_schemas() {
 #[test]
 fn child_commands_round_trip_and_unknown_commands_are_refused() {
     type Command = super::script::Command;
-    let puts = vec![super::script::Put::new("session-a", "k1"), super::script::Put::new("session-b", "k1")];
+    let puts = vec![super::script::Put::new("session-a", PutKey("k1")), super::script::Put::new("session-b", PutKey("k1"))];
     let commands = [
         Command::Campaign,
         Command::Lapse,

@@ -55,7 +55,13 @@ pub fn invoke(name: &str, args: Arguments) -> crate::failures::Result<preserves:
     let admission = root.read(&crate::node_state::RelativePath::parse(&args.admission)?, 16_777_216)?;
     let bundle_ref = crate::codec::content_ref_from_bytes(&admission);
     let bundle = super::codec::decode(&admission, &bundle_ref)?;
-    let load = load_request(&bundle_ref, gate.validation_ref(), args.logical_tick)?;
+    let load = load_request(
+        LoadRequestInput {
+            bundle_ref: &bundle_ref,
+            source_validation_ref: gate.validation_ref(),
+        },
+        args.logical_tick,
+    )?;
     if args.preview_load {
         return Ok(request_value(&load));
     }
@@ -161,7 +167,15 @@ pub(super) fn execute(
         }
         super::operation::Invocation::Submit { member, work, payload } => host.submit(&member, work, payload, tick)?,
         super::operation::Invocation::Readmit { member, work_ref } => {
-            return host.readmit(&member, &work_ref, tick).map(claim_value);
+            return host
+                .readmit(
+                    crate::node_service_hosting::MemberWork {
+                        member: &member,
+                        work_ref: &work_ref,
+                    },
+                    tick,
+                )
+                .map(claim_value);
         }
         super::operation::Invocation::Migrate { member, input } => {
             return host.readmit_migrated(&member, &input, tick).map(claim_value);
@@ -177,7 +191,13 @@ pub(super) fn execute(
             member,
             replacement_ref,
         } => {
-            host.upgrade(&member, &replacement_ref, tick)?;
+            host.upgrade(
+                crate::node_service_hosting::MemberAdmission {
+                    member: &member,
+                    admission_ref: &replacement_ref,
+                },
+                tick,
+            )?;
         }
         super::operation::Invocation::Reconcile(group) => {
             host.reconcile(&group, tick)?;
@@ -227,19 +247,24 @@ pub fn request_value(request: &crate::node_service_hosting::OperationRequest) ->
     ])
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadRequestInput<'a> {
+    pub bundle_ref: &'a str,
+    pub source_validation_ref: &'a str,
+}
+
 /// Pure request projection for an independent load-credential producer.
 pub fn load_request(
-    bundle_ref: &str,
-    source_validation_ref: &str,
+    input: LoadRequestInput<'_>,
     logical_tick: u64,
 ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
-    crate::codec::ContentRef::parse(bundle_ref)?;
-    crate::codec::ContentRef::parse(source_validation_ref)?;
+    crate::codec::ContentRef::parse(input.bundle_ref)?;
+    crate::codec::ContentRef::parse(input.source_validation_ref)?;
     Ok(crate::node_service_hosting::OperationRequest {
         operation: "load".to_string(),
-        subject: bundle_ref.to_string(),
+        subject: input.bundle_ref.to_string(),
         logical_tick,
-        state_ref: source_validation_ref.to_string(),
-        input_ref: bundle_ref.to_string(),
+        state_ref: input.source_validation_ref.to_string(),
+        input_ref: input.bundle_ref.to_string(),
     })
 }

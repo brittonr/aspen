@@ -102,14 +102,17 @@ fn genuine_producer_tree_stages_without_aliasing_and_requires_complete_report_ag
     assert!(!output.dir().try_exists("tree-stage").expect("lease removed"));
 }
 
-fn mutate_source(
-    input: &cap_std::fs::Dir,
-    mutation: &str,
-    source: &str,
-    file: &str,
-) -> Option<std::os::unix::net::UnixListener> {
+struct SourceMutation<'a> {
+    mutation: &'a str,
+    source: &'a str,
+    file: &'a str,
+}
+
+fn mutate_source(input: &cap_std::fs::Dir, spec: SourceMutation<'_>) -> Option<std::os::unix::net::UnixListener> {
     let mut socket = None;
-    match mutation {
+    let source = spec.source;
+    let file = spec.file;
+    match spec.mutation {
         "file-drift" => input.write(file, b"changed").expect("source drift"),
         // Empty directories participate in producer identity even though
         // they contribute no content bytes to its declared size.
@@ -188,7 +191,11 @@ fn source_tree_drift_missing_symlinks_and_bounds_deny_and_clean_private_staging(
         let bundle = bundle();
         let source = bundle.source_closure.logical_path.trim_start_matches('/');
         let file = format!("{source}/src/app.rs");
-        let socket = mutate_source(input.dir(), mutation, source, &file);
+        let socket = mutate_source(input.dir(), SourceMutation {
+            mutation,
+            source,
+            file: &file,
+        });
         let members = required(&bundle);
         let result = staging::with_private_stage(output.dir(), "tree-stage", |stage| {
             measure(input.dir(), stage, &bundle, &members)

@@ -155,9 +155,9 @@ pub(in super::super) struct RecordingSink {
 }
 
 impl ObservationSink for RecordingSink {
-    fn emit(&mut self, _media_type: &str, payload: &[u8], _payload_ref: &str) -> SinkCompletion {
+    fn emit(&mut self, emission: SinkEmission<'_>) -> SinkCompletion {
         self.calls += 1;
-        self.payload = payload.to_vec();
+        self.payload = emission.payload.to_vec();
         self.completion.clone()
     }
 }
@@ -258,8 +258,11 @@ fn prometheus_opentelemetry_and_tracing_shells_export_only_bounded_public_views(
 
     let simulation_adapter = adapter(ObservationAdapterClass::DeterministicSimulation);
     let simulation_request = export_request(&simulation_adapter, &snapshot, Format::Prometheus);
-    let mut simulation_sink =
-        DeterministicSimulationSink::new(OBSERVED_TICK, SIMULATION_RECORD_LIMIT).expect("simulation sink");
+    let mut simulation_sink = DeterministicSimulationSink::new(SimulationSinkConfig {
+        completion_tick: OBSERVED_TICK,
+        max_records: SIMULATION_RECORD_LIMIT,
+    })
+    .expect("simulation sink");
     let simulation = execute_snapshot(
         AdapterDelivery {
             profile: &profile,

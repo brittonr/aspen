@@ -93,10 +93,10 @@ pub(in super::super) fn field_sequence(value: &Value<IoValue>, label: &str) -> R
     Ok(values.iter().cloned().collect())
 }
 
-pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
+pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, field: FieldTag<'_>) -> Result<()> {
+    let actual = required_string(value, field.0)?;
     if actual != expected {
-        return Err(Failure::invalid_harness(format!("expected {field} {expected}, got {actual}")));
+        return Err(Failure::invalid_harness(format!("expected {} {expected}, got {actual}", field.0)));
     }
     Ok(())
 }

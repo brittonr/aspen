@@ -13,8 +13,7 @@ fn generated_node_id(index: usize) -> String {
 
 fn generated_map_node(id: &str) -> IoValue {
     test_node_value(
-        id,
-        "map",
+        TestNodeHeader { id, kind: "map" },
         &["in".to_string()],
         &["out".to_string()],
         crate::codec::record("op", vec![crate::codec::string("identity")]),
@@ -28,9 +27,14 @@ fn generated_chain_dag(node_count: usize) -> JobDag {
     for index in 0..node_count {
         nodes.push(generated_map_node(&generated_node_id(index)));
         if index > 0 {
+            let from_node = generated_node_id(index.saturating_sub(1));
+            let to_node = generated_node_id(index);
             edges.push(
-                stream_edge_value(&generated_node_id(index.saturating_sub(1)), &generated_node_id(index))
-                    .expect("generated edge"),
+                stream_edge_value(StreamEdge {
+                    from_node: &from_node,
+                    to_node: &to_node,
+                })
+                .expect("generated edge"),
             );
         }
     }
@@ -86,13 +90,25 @@ fn job_dag_topology_negative_cases_fail_closed() {
         test_dag_value(vec![a.clone(), duplicate_a], Vec::new(), &["a".to_string()]).expect("duplicate dag value");
     assert!(parse_job_dag_value(&duplicate).expect_err("duplicate denied").to_string().contains("duplicate"));
 
-    let unknown_edge = stream_edge_value("a", "missing").expect("unknown edge");
+    let unknown_edge = stream_edge_value(StreamEdge {
+        from_node: "a",
+        to_node: "missing",
+    })
+    .expect("unknown edge");
     let unknown = test_dag_value(vec![a.clone()], vec![unknown_edge], &["a".to_string()]).expect("unknown dag value");
     assert!(parse_job_dag_value(&unknown).expect_err("unknown denied").to_string().contains("unknown"));
 
     let b = generated_map_node("b");
-    let ab = stream_edge_value("a", "b").expect("ab");
-    let ba = stream_edge_value("b", "a").expect("ba");
+    let ab = stream_edge_value(StreamEdge {
+        from_node: "a",
+        to_node: "b",
+    })
+    .expect("ab");
+    let ba = stream_edge_value(StreamEdge {
+        from_node: "b",
+        to_node: "a",
+    })
+    .expect("ba");
     let cyclic = test_dag_value(vec![a.clone(), b], vec![ab, ba], &["b".to_string()]).expect("cycle dag value");
     assert!(parse_job_dag_value(&cyclic).expect_err("cycle denied").to_string().contains("trellis"));
 

@@ -7,13 +7,17 @@
 
 impl super::super::model::cluster::FastPathWorld {
     /// A client request for workload operation `operation` reached `node`.
-    pub(in super::super) fn receive_request(&mut self, node: usize, operation: usize) {
+    pub(in super::super) fn receive_request(
+        &mut self,
+        node: usize,
+        operation: super::super::model::cluster::OperationIndex,
+    ) {
         if self.nodes[node].is_draining {
             self.count("request-refused-draining");
             return;
         }
-        if !self.nodes[node].inbox.contains(&operation) {
-            self.nodes[node].inbox.push(operation);
+        if !self.nodes[node].inbox.contains(&operation.0) {
+            self.nodes[node].inbox.push(operation.0);
         }
         self.advance_pipeline(node);
     }
@@ -118,12 +122,12 @@ impl super::super::model::cluster::FastPathWorld {
         };
         match self.nodes[node].log.accept(persisted) {
             Ok(molten_fastpath_core::acceleration::accept::Acceptance::Acknowledged(acknowledgement)) => {
-                self.propose_if_proposer(node, operation);
+                self.propose_if_proposer(node, super::super::model::cluster::OperationIndex(operation));
                 self.route_acknowledgement(node, *acknowledgement);
             }
             Ok(molten_fastpath_core::acceleration::accept::Acceptance::Withheld { cause, .. }) => {
                 self.count(&format!("withheld:{cause:?}"));
-                self.propose_if_proposer(node, operation);
+                self.propose_if_proposer(node, super::super::model::cluster::OperationIndex(operation));
             }
             Err(issue) => self.count(&format!("accept-refused:{issue}")),
         }
@@ -138,9 +142,10 @@ impl super::super::model::cluster::FastPathWorld {
         let view = acknowledgement.acknowledgement.acceleration_view;
         match self.nodes[node].view_leaders.get(&view).copied() {
             Some(leader) if leader == node => self.observe_acknowledgement(node, acknowledgement),
-            Some(leader) => {
-                self.send(node, leader, super::super::model::wire::Payload::Acknowledgement(Box::new(acknowledgement)))
-            }
+            Some(leader) => self.send(
+                super::super::model::cluster::FrameRoute { from: node, to: leader },
+                super::super::model::wire::Payload::Acknowledgement(Box::new(acknowledgement)),
+            ),
             None => self.count("acknowledgement-unrouted"),
         }
     }
@@ -196,7 +201,13 @@ impl super::super::model::cluster::FastPathWorld {
     }
 
     /// Install a resumed view's recovered order: reset the durable store and reopen the log.
-    pub(in super::super) fn install_view(&mut self, node: usize, leader: usize, view: u64, recovered: &[usize]) {
+    pub(in super::super) fn install_view(
+        &mut self,
+        node: usize,
+        leader: super::super::model::cluster::LeaderIndex,
+        view: u64,
+        recovered: &[usize],
+    ) {
         let scope = self.nodes[node].log.scope().clone();
         if scope.acceleration_view >= view || scope.base_view > view {
             self.count("install-ignored-stale");
@@ -224,7 +235,7 @@ impl super::super::model::cluster::FastPathWorld {
         replica.straddled_view = None;
         replica.staged = None;
         replica.persisted = None;
-        replica.view_leaders.insert(view, leader);
+        replica.view_leaders.insert(view, leader.0);
         self.advance_pipeline(node);
     }
 }

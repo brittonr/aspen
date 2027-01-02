@@ -125,15 +125,20 @@ pub fn canonical_callback_envelope(
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CallbackFrameBounds {
+    pub maximum_bytes: u64,
+    pub maximum_value_bytes: u64,
+    pub maximum_items: u64,
+}
+
 // r[impl molten.system_extension.native_host.value_protocol]
 // r[impl molten.system_extension.native_host.value_materialization]
 pub fn decode_callback_envelope(
     bytes: &[u8],
-    maximum_bytes: u64,
-    maximum_value_bytes: u64,
-    maximum_items: u64,
+    bounds: CallbackFrameBounds,
 ) -> crate::failures::Result<DecodedCallbackEnvelope> {
-    require_byte_bound(bytes, maximum_bytes, "native callback input")?;
+    require_byte_bound(bytes, bounds.maximum_bytes, "native callback input")?;
     let decoded = crate::codec::strict_canonical_decode(bytes)?;
     let fields = crate::codec::simple_record_fields(&decoded.value, CALLBACK_ENVELOPE_RECORD, ENVELOPE_FIELD_COUNT)?;
     let schema = crate::codec::required_string_field(&fields[0], "callback envelope schema")?;
@@ -147,11 +152,11 @@ pub fn decode_callback_envelope(
     if framing != NATIVE_FRAMING {
         return Err(crate::failures::Failure::invalid_harness("native callback framing mismatch"));
     }
-    let payload = parse_optional_value(&fields[11], "callback payload", maximum_value_bytes)?;
-    let state = parse_optional_value(&fields[14], "callback state", maximum_value_bytes)?;
+    let payload = parse_optional_value(&fields[11], "callback payload", bounds.maximum_value_bytes)?;
+    let state = parse_optional_value(&fields[14], "callback state", bounds.maximum_value_bytes)?;
     require_item_bound(
         payload.iter().count().saturating_add(state.iter().count()),
-        maximum_items,
+        bounds.maximum_items,
         "callback input values",
     )?;
     let invocation = CallbackInvocation {
@@ -171,9 +176,9 @@ pub fn decode_callback_envelope(
         extension_id: crate::codec::required_string_field(&fields[4], "callback extension id")?,
         service_id: crate::codec::required_string_field(&fields[5], "callback service id")?,
         state_ref: state.as_ref().map(|value| value.value_ref.clone()),
-        policy_refs: parse_ref_sequence(&fields[15], "callback policy refs", maximum_items)?,
+        policy_refs: parse_ref_sequence(&fields[15], "callback policy refs", bounds.maximum_items)?,
         resource_ref: crate::codec::required_content_ref_string(&fields[16], "callback resource ref")?,
-        port_binding_refs: parse_ref_sequence(&fields[17], "callback port refs", maximum_items)?,
+        port_binding_refs: parse_ref_sequence(&fields[17], "callback port refs", bounds.maximum_items)?,
     };
     let inputs = CallbackInputs { payload, state };
     require_input_links(&context, &invocation, &inputs)?;
@@ -205,11 +210,9 @@ pub fn encode_callback_outcome(outcome: &MaterializedCallbackOutcome) -> crate::
 // r[impl molten.system_extension.native_host.value_publication]
 pub fn decode_callback_outcome(
     bytes: &[u8],
-    maximum_bytes: u64,
-    maximum_value_bytes: u64,
-    maximum_items: u64,
+    bounds: CallbackFrameBounds,
 ) -> crate::failures::Result<MaterializedCallbackOutcome> {
-    require_byte_bound(bytes, maximum_bytes, "native callback output")?;
+    require_byte_bound(bytes, bounds.maximum_bytes, "native callback output")?;
     let decoded = crate::codec::strict_canonical_decode(bytes)?;
     let fields = crate::codec::simple_record_fields(&decoded.value, CALLBACK_OUTCOME_RECORD, OUTCOME_FIELD_COUNT)?;
     let schema = crate::codec::required_string_field(&fields[0], "callback outcome schema")?;
@@ -218,22 +221,22 @@ pub fn decode_callback_outcome(
     }
     let output_values = crate::codec::required_sequence_field(&fields[1], "callback outputs")?;
     let effect_values = crate::codec::required_sequence_field(&fields[2], "callback effects")?;
-    let state = parse_optional_value(&fields[3], "callback state", maximum_value_bytes)?;
-    let checkpoint = parse_optional_value(&fields[4], "callback checkpoint", maximum_value_bytes)?;
+    let state = parse_optional_value(&fields[3], "callback state", bounds.maximum_value_bytes)?;
+    let checkpoint = parse_optional_value(&fields[4], "callback checkpoint", bounds.maximum_value_bytes)?;
     let value_count = output_values
         .len()
         .checked_add(effect_values.len())
         .and_then(|count| count.checked_add(state.iter().count()))
         .and_then(|count| count.checked_add(checkpoint.iter().count()))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("native callback value count overflow"))?;
-    require_item_bound(value_count, maximum_items, "callback output values")?;
+    require_item_bound(value_count, bounds.maximum_items, "callback output values")?;
     let outputs = output_values
         .iter()
-        .map(|value| parse_value(value, "callback output", maximum_value_bytes))
+        .map(|value| parse_value(value, "callback output", bounds.maximum_value_bytes))
         .collect::<crate::failures::Result<Vec<_>>>()?;
     let effects = effect_values
         .iter()
-        .map(|value| parse_effect(value, maximum_value_bytes))
+        .map(|value| parse_effect(value, bounds.maximum_value_bytes))
         .collect::<crate::failures::Result<Vec<_>>>()?;
     Ok(MaterializedCallbackOutcome {
         outputs,

@@ -68,11 +68,8 @@ pub fn parse_release_evidence_bundle_verify_receipt(value: &IoValue) -> Result<R
     let fields = value
         .collect_simple_record("release-evidence-bundle-verify-receipt-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <release-evidence-bundle-verify-receipt-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_VERIFY_RECEIPT_SCHEMA,
-        "release evidence bundle verify receipt",
-    )?;
+    let ctx = Context("release evidence bundle verify receipt");
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_VERIFY_RECEIPT_SCHEMA, ctx)?;
     let output_path = crate::codec::value_to_iovalue(&fields[3]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
     let dogfood = crate::codec::value_to_iovalue(&fields[4]);
@@ -82,14 +79,14 @@ pub fn parse_release_evidence_bundle_verify_receipt(value: &IoValue) -> Result<R
     let nix = crate::codec::value_to_iovalue(&fields[6]);
     let nix_fields = simple_record(&nix, "nix", 2)?;
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "bundle-members-bound", "release evidence bundle verify receipt")?;
-    require_check(&checks, "replay-verify-bound", "release evidence bundle verify receipt")?;
-    require_check(&checks, "replay-index-bound", "release evidence bundle verify receipt")?;
-    require_check(&checks, "replay-index-is-evidence-only", "release evidence bundle verify receipt")?;
-    require_check(&checks, "signed-member-receipts", "release evidence bundle verify receipt")?;
-    require_check(&checks, "signed-receipts-evidence-only", "release evidence bundle verify receipt")?;
-    require_check(&checks, "release-evidence-only", "release evidence bundle verify receipt")?;
-    require_check(&checks, "no-text-oracle", "release evidence bundle verify receipt")?;
+    require_check(&checks, "bundle-members-bound", ctx)?;
+    require_check(&checks, "replay-verify-bound", ctx)?;
+    require_check(&checks, "replay-index-bound", ctx)?;
+    require_check(&checks, "replay-index-is-evidence-only", ctx)?;
+    require_check(&checks, "signed-member-receipts", ctx)?;
+    require_check(&checks, "signed-receipts-evidence-only", ctx)?;
+    require_check(&checks, "release-evidence-only", ctx)?;
+    require_check(&checks, "no-text-oracle", ctx)?;
     Ok(ReleaseEvidenceBundleVerifyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -189,8 +186,9 @@ pub(in super::super) fn promotion_facts(
     bundle_verify: &ReleaseEvidenceBundleVerifyReceipt,
 ) -> Result<PromotionFacts> {
     let output_path_string = input.output_path.display().to_string();
-    let output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
-    let source_ref = raw_text_ref("molten.operator.release-promotion.source-evidence.v1", input.source_evidence);
+    let output_path_ref = raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
+    let source_ref =
+        raw_text_ref(HashDomain("molten.operator.release-promotion.source-evidence.v1"), input.source_evidence);
     let octet = verify_release_promotion_octet_receipt(
         input.octet_gate_receipt,
         input.octet_object_corpus,

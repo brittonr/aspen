@@ -58,13 +58,12 @@ fn live_workflow_protocol_refs_match_the_pre_extraction_shell() {
     );
     let install = crate::conversation::install_protocol_manifest_value(&manifest).expect("live install");
     assert_eq!(install.receipt_ref, "blake3:325219dd121dde2966b45af2d2db41bf0ba724e90c9754c6b12fb7c0d8e07b08");
-    let sender = crate::conversation::start_protocol_session(
-        &install,
-        "sender",
-        "session:live-baseline",
-        vec![test_ref("authority")],
-        vec![test_ref("resource")],
-    )
+    let sender = crate::conversation::start_protocol_session(&install, crate::conversation::StartDialogInput {
+        role: "sender",
+        session_id: "session:live-baseline",
+        authority_refs: vec![test_ref("authority")],
+        resource_refs: vec![test_ref("resource")],
+    })
     .expect("sender");
     let send = crate::conversation::send_protocol_message(crate::conversation::SendStepInput {
         state: sender.value,

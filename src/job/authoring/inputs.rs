@@ -44,7 +44,7 @@ fn absent_origin_port() -> Option<String> {
 pub(super) const MAX_JOB_AUTHORING_BYTES: usize = 1_048_576;
 
 pub(super) fn captured_source_check(source: &str) -> Result<()> {
-    ensure_count_at_most(source.len(), MAX_JOB_AUTHORING_BYTES, "captured Nickel source bytes")?;
+    ensure_count_at_most(source.len(), CountLimit(MAX_JOB_AUTHORING_BYTES), "captured Nickel source bytes")?;
     // Deliberately conservative restricted route, including comments and strings.
     // No lexical rewriting of imports and no filesystem resolver is enabled.
     if source.contains("import") || source.contains("%{") {

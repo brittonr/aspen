@@ -121,10 +121,10 @@ pub(in super::super) fn assert_flow_missing_gate(
     case: &super::super::flows::seeding::FlowCase,
     runtime: &tokio::runtime::Runtime,
 ) {
-    let root = super::super::flows::seeding::init_flow_root(
-        "node-control-live-workflow-bundle-apply-missing-gate",
-        "node:live-bundle-apply-missing-gate",
-    );
+    let root = super::super::flows::seeding::init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-apply-missing-gate",
+        node_id: "node:live-bundle-apply-missing-gate",
+    });
     let receipt = run_flow_apply(runtime, case, super::super::flows::seeding::FlowApplyInput {
         state_root: &root,
         receipt_value: None,
@@ -145,10 +145,10 @@ pub(in super::super) fn assert_flow_send_denial(
     case: &super::super::flows::seeding::FlowCase,
     runtime: &tokio::runtime::Runtime,
 ) {
-    let root = super::super::flows::seeding::init_flow_root(
-        "node-control-live-workflow-bundle-apply-send",
-        "node:live-bundle-apply-send",
-    );
+    let root = super::super::flows::seeding::init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-apply-send",
+        node_id: "node:live-bundle-apply-send",
+    });
     let authority_refs = vec![case.exported.bundle.authority_grant_ref.clone()];
     let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",

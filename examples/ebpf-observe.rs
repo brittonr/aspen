@@ -45,7 +45,7 @@ fn run(args: Arguments) -> Result<bool, String> {
         .map_err(|issue| format!("profile {issue:?}"))?;
     let epoch = args.epoch.parse::<u64>().map_err(|_| "epoch syntax")?;
     let now = args.now_tick.parse::<u64>().map_err(|_| "freshness syntax")?;
-    let artifacts = observe(&args, &profile, &adapter, epoch, now)?;
+    let artifacts = observe(&args, &profile, &adapter, ObserveClock { epoch, now })?;
     let is_complete = artifacts.status.artifact.kind == molten::fabric_observability::AdapterOutcomeKind::Exported;
     let sample_refs: Vec<_> = artifacts.samples.iter().map(|sample| sample.artifact_ref.clone()).collect();
     let samples: Vec<_> = artifacts.samples.into_iter().map(|sample| sample.artifact).collect();
@@ -83,12 +83,17 @@ fn run(args: Arguments) -> Result<bool, String> {
     Ok(is_complete)
 }
 
+#[derive(Clone, Copy)]
+struct ObserveClock {
+    epoch: u64,
+    now: u64,
+}
+
 fn observe(
     args: &Arguments,
     profile: &molten::fabric_observability::ObservationProfile,
     adapter: &molten::fabric_observability::EbpfProfile,
-    epoch: u64,
-    now: u64,
+    clock: ObserveClock,
 ) -> Result<molten::fabric_observability::EbpfServiceObservation, String> {
     let root = molten::node_state::Scope::open_existing(
         molten::node_state::NamespaceKind::Ledger,
@@ -105,12 +110,12 @@ fn observe(
             content_ref: None,
         }),
         control: molten::fabric_observability::EbpfServiceControl {
-            epoch,
-            now,
-            deadline: now,
+            epoch: clock.epoch,
+            now: clock.now,
+            deadline: clock.now,
             cancelled: false,
         },
-        context: context(adapter, profile, epoch, now)?,
+        context: context(adapter, profile, clock)?,
     })
     .map_err(|_| "canonical service denied".to_string())
 }
@@ -135,8 +140,7 @@ fn read_input(path: &str, bound: u64) -> Result<Vec<u8>, String> {
 fn context(
     adapter: &molten::fabric_observability::EbpfProfile,
     profile: &molten::fabric_observability::ObservationProfile,
-    epoch: u64,
-    now: u64,
+    clock: ObserveClock,
 ) -> Result<molten::fabric_observability::ObservationContext, String> {
     let binding = &adapter.binding;
     let mut evidence_refs = vec![
@@ -156,9 +160,9 @@ fn context(
         source_ref: binding.adapter.clone(),
         profile_ref: profile.profile_ref.clone(),
         scope: molten::fabric_observability::ClaimScope::LocalComponent,
-        generation: epoch,
-        observed_tick: now,
-        valid_until_tick: now.checked_add(adapter.freshness_ticks).ok_or("freshness overflow")?,
+        generation: clock.epoch,
+        observed_tick: clock.now,
+        valid_until_tick: clock.now.checked_add(adapter.freshness_ticks).ok_or("freshness overflow")?,
         resource_ref: binding.scope.clone(),
         evidence_refs,
         non_claims: molten::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),

@@ -15,7 +15,11 @@ pub(in super::super) fn repeated_snapshot_recovery_replays_post_install_entries_
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("adapter");
-    let mut port = RedbReplicaPort::new(adapter, log_ref.clone(), store_ref.clone()).expect("durability port");
+    let refs = ReplicaStorageRefs {
+        durable_log_ref: log_ref,
+        snapshot_store_ref: store_ref,
+    };
+    let mut port = RedbReplicaPort::new(adapter, refs.clone()).expect("durability port");
     port.persist_hard_state(TERM, None, HardStateRecovery::Required)
         .expect("hard state with recovery marker");
     let first = entry(1, "installed-snapshot-first");
@@ -51,7 +55,7 @@ pub(in super::super) fn repeated_snapshot_recovery_replays_post_install_entries_
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("reopened adapter");
-    let port = RedbReplicaPort::new(adapter, log_ref, store_ref).expect("reopened durability port");
+    let port = RedbReplicaPort::new(adapter, refs).expect("reopened durability port");
     let recovery = port.plan_recovery(recovery_start_plan(&group, initial)).expect("latest snapshot is self-contained");
     assert_eq!(recovery.start_plan.state.snapshot, Some(snapshot));
     assert_eq!(recovery.start_plan.state.log, vec![third.clone()]);

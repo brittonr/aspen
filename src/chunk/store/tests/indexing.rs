@@ -47,7 +47,11 @@ fn receipt_index_covers_pass_denial_dedup_and_tombstone_evidence() {
     crate::blocks::put_bytes(&root, "artifact", b"aaaabbbb", 4).expect("dedup put");
     crate::blocks::verify_manifest(&root, &put.manifest_ref).expect("verify");
     crate::blocks::read_object(&root, &put.manifest_ref).expect("fetch");
-    crate::blocks::range_read(&root, &put.manifest_ref, 1, 5).expect("range");
+    crate::blocks::range_read(&root, &put.manifest_ref, crate::blocks::ChunkByteRange {
+        offset_bytes: 1,
+        length_bytes: 5,
+    })
+    .expect("range");
     crate::blocks::pin_manifest(&root, &put.manifest_ref).expect("pin");
     crate::blocks::unpin_manifest(&root, &put.manifest_ref).expect("unpin");
     let retention_evidence = super::retention_evidence(&root, "receipt-index");
@@ -105,7 +109,11 @@ fn assert_denial_receipts_are_indexed() {
     )
     .expect("corrupt chunk");
     crate::blocks::verify_manifest(&denial_root, &denial_put.manifest_ref).expect_err("corrupt verify denied");
-    crate::blocks::range_read(&denial_root, &denial_put.manifest_ref, 99, 1).expect_err("range denied");
+    crate::blocks::range_read(&denial_root, &denial_put.manifest_ref, crate::blocks::ChunkByteRange {
+        offset_bytes: 99,
+        length_bytes: 1,
+    })
+    .expect_err("range denied");
     let missing_chunk_ref =
         crate::codec::canonical_hash(&crate::codec::record("chunk-test-ref", vec![crate::codec::string(
             "missing-pin",

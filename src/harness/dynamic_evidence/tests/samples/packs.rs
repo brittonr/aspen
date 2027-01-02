@@ -21,7 +21,7 @@ pub fn build_family_artifact(
         evidence_kind: family.expected_evidence_kind(),
         producer_id: format!("native-producer:{}", family.as_str()),
     };
-    let (payload, files) = build_family_payload(family, decl, binding, backend);
+    let (payload, files) = build_family_payload(family, decl, PayloadContext { binding, backend });
     let placement_readback = (family.environment() == crate::capability_qualification::Environment::CrossHost)
         .then(|| super::super::fixtures::valid_placement(decl));
     let controller_signature = crate::live_reliability::authority::sign_invocation(
@@ -47,13 +47,12 @@ fn build_raft_family_payload(
     decl: &crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration,
     binding: &str,
 ) -> (crate::testbed::dynamic_evidence::family_model::FamilyEvidencePayload, super::super::fixtures::Files) {
-    let (input, run_files) = super::build_dynamic_run(
-        decl,
-        "dynamic-single-member-disk-loss",
-        "run-disk-loss-1",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::SingleMemberDiskLoss,
+    let (input, run_files) = super::build_dynamic_run(decl, super::RunRequest {
+        class: "dynamic-single-member-disk-loss",
+        run_id: "run-disk-loss-1",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::SingleMemberDiskLoss,
         binding,
-    );
+    });
     let assembled = {
         let mut rdr = super::super::fixtures::reader_for(&run_files);
         crate::testbed::dynamic_evidence::assemble_dynamic_bundle(&input, decl, &mut rdr)
@@ -67,12 +66,18 @@ fn build_raft_family_payload(
     )
 }
 
+#[derive(Clone, Copy)]
+struct PayloadContext<'a> {
+    binding: &'a str,
+    backend: &'a str,
+}
+
 fn build_family_payload(
     family: crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId,
     decl: &crate::testbed::dynamic_evidence::declaration::DynamicEnvironmentDeclaration,
-    binding: &str,
-    backend: &str,
+    ctx: PayloadContext<'_>,
 ) -> (crate::testbed::dynamic_evidence::family_model::FamilyEvidencePayload, super::super::fixtures::Files) {
+    let (binding, backend) = (ctx.binding, ctx.backend);
     let payload = match family {
         crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId::DurableRestartNixosVm
         | crate::testbed::dynamic_evidence::family_model::CapabilityFamilyId::DurableRestartCrossHost => {

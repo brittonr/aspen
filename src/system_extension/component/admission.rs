@@ -32,8 +32,10 @@ impl Installation {
         )?;
         crate::wasm_component::admission::inspection::verify_artifact_facts(bytes, &self.facts)?;
         let observation = crate::wasm_component::observe_artifact_surface(
-            &self.facts.declared_world,
-            &materialization.component_ref,
+            crate::wasm_component::ArtifactSurfaceTarget {
+                world: &self.facts.declared_world,
+                component_ref: &materialization.component_ref,
+            },
             bytes,
         )?;
         let verdict = crate::wasm_component::admit_declared(

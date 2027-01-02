@@ -165,7 +165,7 @@ pub fn fixture_ref(label: &str) -> String {
 }
 
 pub fn identity_bytes() -> Vec<u8> {
-    bytes_with_guest(FIXED_MEMORY_LIMITS, "", &identity_invoke_body())
+    fixed_guest(&identity_invoke_body())
 }
 
 fn identity_invoke_body() -> String {
@@ -202,11 +202,16 @@ pub fn cpu_heavy_bytes(iterations: u32) -> Vec<u8> {
          {}",
         identity_invoke_body()
     );
-    bytes_with_guest(FIXED_MEMORY_LIMITS, "", &invoke_body)
+    fixed_guest(&invoke_body)
 }
 
 pub fn over_limit_memory_bytes() -> (Vec<u8>, u64) {
-    let bytes = bytes_with_guest(OVER_LIMIT_MEMORY_LIMITS, "", &identity_invoke_body());
+    let body = identity_invoke_body();
+    let bytes = bytes_with_guest(GuestTemplate {
+        memory_limits: OVER_LIMIT_MEMORY_LIMITS,
+        extra_guest_items: "",
+        invoke_body: &body,
+    });
     let declared_bytes = OVER_LIMIT_MEMORY_PAGES * FIXED_MEMORY_BYTES;
     (bytes, declared_bytes)
 }
@@ -214,49 +219,59 @@ pub fn over_limit_memory_bytes() -> (Vec<u8>, u64) {
 pub fn invalid_output_bytes() -> Vec<u8> {
     let data = format!(r#"(data (i32.const {FIXTURE_INVALID_OUTPUT_ADDRESS}) "\ff")"#);
     let invoke_body = format!(
-        "i32.const {FIXTURE_RESULT_ADDRESS}\n\
-         i32.const 0\n\
-         i32.store8\n\
-         i32.const {FIXTURE_RESULT_POINTER_ADDRESS}\n\
-         i32.const {FIXTURE_INVALID_OUTPUT_ADDRESS}\n\
-         i32.store\n\
-         i32.const {FIXTURE_RESULT_LENGTH_ADDRESS}\n\
-         i32.const {FIXTURE_INVALID_OUTPUT_LENGTH}\n\
-         i32.store\n\
+        "i32.const {FIXTURE_RESULT_ADDRESS} i32.const 0 i32.store8 \
+         i32.const {FIXTURE_RESULT_POINTER_ADDRESS} i32.const {FIXTURE_INVALID_OUTPUT_ADDRESS} i32.store \
+         i32.const {FIXTURE_RESULT_LENGTH_ADDRESS} i32.const {FIXTURE_INVALID_OUTPUT_LENGTH} i32.store \
          i32.const {FIXTURE_RESULT_ADDRESS}"
     );
-    bytes_with_guest(FIXED_MEMORY_LIMITS, &data, &invoke_body)
+    bytes_with_guest(GuestTemplate {
+        memory_limits: FIXED_MEMORY_LIMITS,
+        extra_guest_items: &data,
+        invoke_body: &invoke_body,
+    })
 }
 
 pub fn fuel_exhaustion_bytes() -> Vec<u8> {
-    bytes_with_guest(FIXED_MEMORY_LIMITS, "", "(loop $forever (br $forever))\nunreachable")
+    fixed_guest("(loop $forever (br $forever))\nunreachable")
 }
 
 pub fn dynamic_growth_bytes() -> Vec<u8> {
     let invoke_body = format!("i32.const {FIXTURE_RESULT_ADDRESS}");
-    bytes_with_guest(GROWING_MEMORY_LIMITS, "", &invoke_body)
+    bytes_with_guest(GuestTemplate {
+        memory_limits: GROWING_MEMORY_LIMITS,
+        extra_guest_items: "",
+        invoke_body: &invoke_body,
+    })
 }
 
-fn bytes_with_guest(memory_limits: &str, extra_guest_items: &str, invoke_body: &str) -> Vec<u8> {
+struct GuestTemplate<'a> {
+    memory_limits: &'a str,
+    extra_guest_items: &'a str,
+    invoke_body: &'a str,
+}
+
+fn fixed_guest(invoke_body: &str) -> Vec<u8> {
+    bytes_with_guest(GuestTemplate {
+        memory_limits: FIXED_MEMORY_LIMITS,
+        extra_guest_items: "",
+        invoke_body,
+    })
+}
+
+fn bytes_with_guest(t: GuestTemplate<'_>) -> Vec<u8> {
     let wat = format!(
         r#"(component
   (core module $guest
-    (memory (export "memory") {memory_limits})
-    {extra_guest_items}
+    (memory (export "memory") {limits})
+    {extra}
     (global $heap (mut i32) (i32.const {FIXTURE_HEAP_ADDRESS}))
     (func $realloc (export "cabi_realloc")
-      (param $old-ptr i32) (param $old-size i32) (param $align i32) (param $new-size i32)
-      (result i32)
+      (param $old-ptr i32) (param $old-size i32) (param $align i32) (param $new-size i32) (result i32)
       (local $result i32)
-      global.get $heap
-      local.set $result
-      global.get $heap
-      local.get $new-size
-      i32.add
-      global.set $heap
+      global.get $heap local.set $result
+      global.get $heap local.get $new-size i32.add global.set $heap
       local.get $result)
-    (func $invoke (export "invoke") (param $ptr i32) (param $len i32) (result i32)
-      {invoke_body}))
+    (func $invoke (export "invoke") (param $ptr i32) (param $len i32) (result i32) {body}))
   (core instance $guest-instance (instantiate $guest))
   (alias core export $guest-instance "memory" (core memory $memory))
   (alias core export $guest-instance "cabi_realloc" (core func $realloc))
@@ -264,10 +279,11 @@ fn bytes_with_guest(memory_limits: &str, extra_guest_items: &str, invoke_body: &
   (type $payload (list u8))
   (type $outcome (result $payload (error string)))
   (type $invoke-type (func (param "input" $payload) (result $outcome)))
-  (func $invoke-lifted
-    (type $invoke-type)
-    (canon lift (core func $invoke) (memory $memory) (realloc $realloc)))
-  (export "invoke" (func $invoke-lifted)))"#
+  (func $invoke-lifted (type $invoke-type) (canon lift (core func $invoke) (memory $memory) (realloc $realloc)))
+  (export "invoke" (func $invoke-lifted)))"#,
+        limits = t.memory_limits,
+        extra = t.extra_guest_items,
+        body = t.invoke_body,
     );
     wat::parse_str(&wat).expect("component fixture WAT")
 }

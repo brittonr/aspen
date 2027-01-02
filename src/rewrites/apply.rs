@@ -161,9 +161,9 @@ pub fn parse_rewrite_receipt(value: &IoValue) -> Result<RewriteReceipt> {
     let fields = value
         .collect_simple_record("rewrite-receipt-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <rewrite-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::REWRITE_RECEIPT_SCHEMA, "rewrite receipt")?;
+    require_schema(&fields[0], crate::codec::REWRITE_RECEIPT_SCHEMA, crate::codec::FieldLabel("rewrite receipt"))?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "canonical-receipt", "rewrite receipt")?;
+    require_check(&checks, "canonical-receipt", crate::codec::FieldLabel("rewrite receipt"))?;
     Ok(RewriteReceipt {
         receipt_ref: canonical_hash(value)?,
         operation: record_string(&fields[1], "operation")?,
@@ -186,14 +186,14 @@ pub fn rewrite_summary(value: &IoValue) -> Result<String> {
         ));
     }
     if let Some(fields) = value.collect_simple_record("rewrite-plan-v1", Some(11)) {
-        require_schema(&fields[0], crate::codec::REWRITE_PLAN_SCHEMA, "rewrite plan")?;
+        require_schema(&fields[0], crate::codec::REWRITE_PLAN_SCHEMA, crate::codec::FieldLabel("rewrite plan"))?;
         let diffs = value_to_iovalue(&fields[5]);
         let diff_record = simple_record(&diffs, "diffs", 1)?;
         let diff_count = required_sequence(&diff_record[0], "rewrite plan diffs")?.len();
         return Ok(format!("rewrite plan ref={} diffs={diff_count}", canonical_hash(value)?));
     }
     if let Some(fields) = value.collect_simple_record("rewrite-query-v1", Some(6)) {
-        require_schema(&fields[0], crate::codec::REWRITE_QUERY_SCHEMA, "rewrite query")?;
+        require_schema(&fields[0], crate::codec::REWRITE_QUERY_SCHEMA, crate::codec::FieldLabel("rewrite query"))?;
         return Ok(format!("rewrite query ref={}", canonical_hash(value)?));
     }
     Err(Failure::invalid_harness("unsupported rewrite artifact for show"))

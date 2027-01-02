@@ -10,8 +10,10 @@ type Path = std::path::Path;
 
 const GATE_COUNTS: [&str; 6] = ["findings", "warnings", "errors", "notes", "critical", "other"];
 
-fn field(label: &'static str, value: &str) -> IoValue {
-    record(label, vec![string(value)])
+struct Label(&'static str);
+
+fn field(label: Label, value: &str) -> IoValue {
+    record(label.0, vec![string(value)])
 }
 
 fn counts(names: &[&'static str]) -> IoValue {
@@ -35,20 +37,20 @@ fn fields_with(label: &'static str, arity: usize, overrides: Vec<(usize, IoValue
 fn octet_baseline() -> IoValue {
     record("octet-warning-baseline-v1", vec![
         string(crate::codec::OCTET_WARNING_BASELINE_SCHEMA),
-        field("scope", "workspace"),
-        field("created-at", "2026-05-31T00:00:00Z"),
-        field("expires-at", "2026-06-30T00:00:00Z"),
-        field("octet-config-hash", "b3:config"),
-        field("octet-profile-hash", "b3:profile"),
-        field("toolchain", "rustc-test"),
-        field("source-snapshot", &test_ref("source-snapshot")),
+        field(Label("scope"), "workspace"),
+        field(Label("created-at"), "2026-05-31T00:00:00Z"),
+        field(Label("expires-at"), "2026-06-30T00:00:00Z"),
+        field(Label("octet-config-hash"), "b3:config"),
+        field(Label("octet-profile-hash"), "b3:profile"),
+        field(Label("toolchain"), "rustc-test"),
+        field(Label("source-snapshot"), &test_ref("source-snapshot")),
         record("finding-keys", vec![sequence(vec![string("k1"), string("k2")])]),
         record("critical-finding-keys", vec![sequence(vec![string("k1")])]),
         record("allowed-profiles", vec![sequence(vec![string("quarantine-ci")])]),
         record("burn-down", vec![
             record("total", vec![count_value(2)]),
             record("target-next", vec![count_value(1)]),
-            field("deadline", "2026-06-30T00:00:00Z"),
+            field(Label("deadline"), "2026-06-30T00:00:00Z"),
         ]),
         record("review-refs", vec![sequence(vec![string(test_ref("octet-review"))])]),
         checks_value(&["baseline-findings-keyed"]),
@@ -61,7 +63,7 @@ fn octet_evidence() -> Vec<IoValue> {
         let fields = vec![
             string("s"),
             profile,
-            field("expires-at", expires),
+            field(Label("expires-at"), expires),
             items("finding-keys", 4),
             string("a"),
             string("b"),
@@ -89,7 +91,7 @@ fn octet_evidence() -> Vec<IoValue> {
         ]),
         record("octet-baseline-receipt-v1", vec![
             string("s"),
-            field("decision", "pass"),
+            field(Label("decision"), "pass"),
             string("a"),
             string("b"),
             items("new-findings", 1),
@@ -101,11 +103,11 @@ fn octet_evidence() -> Vec<IoValue> {
             string("d"),
             string("e"),
         ]),
-        manifest(field("profile", "strict"), "2026-07-01"),
+        manifest(field(Label("profile"), "strict"), "2026-07-01"),
         manifest(string("strict"), "2026-07-02"),
         record("octet-gate-policy-v1", vec![
             string("s"),
-            field("profile", "strict"),
+            field(Label("profile"), "strict"),
             string("a"),
             items("required-artifacts", 2),
             string("b"),
@@ -113,13 +115,16 @@ fn octet_evidence() -> Vec<IoValue> {
             string("c"),
             string("d"),
         ]),
-        fields_with("octet-gate-receipt-v1", 15, vec![(1, field("decision", "deny")), (12, counts(&GATE_COUNTS))]),
+        fields_with("octet-gate-receipt-v1", 15, vec![
+            (1, field(Label("decision"), "deny")),
+            (12, counts(&GATE_COUNTS)),
+        ]),
         fields_with("octet-source-gate-requirement-v1", 10, vec![
-            (1, field("consumer", "upgrade-plan")),
+            (1, field(Label("consumer"), "upgrade-plan")),
             (4, items("source-scope", 2)),
         ]),
         fields_with("octet-source-gate-validation-v1", 13, vec![
-            (1, field("decision", "pass")),
+            (1, field(Label("decision"), "pass")),
             (10, counts(&GATE_COUNTS)),
         ]),
     ]
@@ -140,32 +145,32 @@ fn receipts_and_verifications() -> Vec<IoValue> {
     let mut fixture = vec![
         (0, string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA)),
         (1, string("pass")),
-        (10, field("divergence", "none")),
+        (10, field(Label("divergence"), "none")),
     ];
     fixture.extend(
         refs.into_iter()
             .zip(values)
             .enumerate()
-            .map(|(index, (label, value))| (index + 2, field(label, value))),
+            .map(|(index, (label, value))| (index + 2, field(Label(label), value))),
     );
     vec![
         record("upgrade-receipt-v1", vec![
             string(crate::codec::UPGRADE_RECEIPT_SCHEMA),
-            field("operation", "session-create"),
-            field("decision", "pass"),
-            field("session", "session-catalog"),
-            field("plan", &test_ref("plan")),
+            field(Label("operation"), "session-create"),
+            field(Label("decision"), "pass"),
+            field(Label("session"), "session-catalog"),
+            field(Label("plan"), &test_ref("plan")),
             record("task", vec![record("none", Vec::new())]),
             record("refs", vec![sequence(Vec::new())]),
             checks_value(&["canonical-receipt"]),
         ]),
         record("provenance-receipt-v1", vec![
             string(crate::codec::PROVENANCE_RECEIPT_SCHEMA),
-            field("decision", "deny"),
-            field("operation", "install"),
-            field("profile", "node-control"),
+            field(Label("decision"), "deny"),
+            field(Label("operation"), "install"),
+            field(Label("profile"), "node-control"),
             string("x"),
-            field("trust-state", "unknown"),
+            field(Label("trust-state"), "unknown"),
             string("y"),
             string("z"),
             string("w"),
@@ -179,21 +184,21 @@ fn replay_chain() -> Vec<IoValue> {
     let verify = record("deterministic-replay-verify-v1", vec![
         string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
         string("pass"),
-        field("expected-report-ref", &test_ref("expected-report")),
-        field("actual-report-ref", &test_ref("actual-report")),
-        field("final-state-ref", &test_ref("final-state")),
-        field("divergence", "none"),
+        field(Label("expected-report-ref"), &test_ref("expected-report")),
+        field(Label("actual-report-ref"), &test_ref("actual-report")),
+        field(Label("final-state-ref"), &test_ref("final-state")),
+        field(Label("divergence"), "none"),
         checks_value(&["report-replayed", "final-state-bound", "no-divergence"]),
     ]);
     let divergence = record("deterministic-first-divergence-v1", vec![
         string(crate::codec::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA),
-        field("kind", "effect-response"),
-        field("turn-id", "turn:1"),
-        field("actor-id", "actor:helper"),
-        field("log-position", "0"),
-        field("handler-profile-ref", &test_ref("handler-profile")),
-        field("expected-ref", &test_ref("expected-effect")),
-        field("actual-ref", &test_ref("actual-effect")),
+        field(Label("kind"), "effect-response"),
+        field(Label("turn-id"), "turn:1"),
+        field(Label("actor-id"), "actor:helper"),
+        field(Label("log-position"), "0"),
+        field(Label("handler-profile-ref"), &test_ref("handler-profile")),
+        field(Label("expected-ref"), &test_ref("expected-effect")),
+        field(Label("actual-ref"), &test_ref("actual-effect")),
         sequence(vec![string("safe-canonical-refs-only")]),
     ]);
     let verify_ref = canonical_hash(&verify);
@@ -249,7 +254,10 @@ fn provenance_and_retention(root: &Path) -> Vec<IoValue> {
         is_complete: true,
     })
     .expect("reference index");
-    let gc = gc_case(root, "gc", "ledger-gc");
+    let gc = gc_case(root, GcCaseSpec {
+        label: "gc",
+        subsystem: "ledger-gc",
+    });
     let chain = [&gc.plan.value, &gc.apply.value, &gc.execution.value, &gc.audit.value].map(io);
     [provenance, evaluation.receipt_value, class, index].into_iter().chain(chain).collect()
 }

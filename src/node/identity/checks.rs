@@ -181,16 +181,18 @@ mod tests {
         stale_rotation.allow_rotation = true;
         stale_rotation.rotation_receipt_ref = Some(
             admitted_rotation_receipt_ref(
-                &first_endpoint,
-                &derive_endpoint_material(
-                    &crate::fabric_crypto_identity::transport_key_record_from_secret_hex(&explicit_secret(
-                        "other-secret",
-                    ))
-                    .expect("other record"),
-                    &backend_ref(KEY_SOURCE_PERSISTED_FILE).expect("persisted backend"),
-                )
-                .expect("other material")
-                .endpoint_id,
+                EndpointRotation {
+                    previous_endpoint_id: &first_endpoint,
+                    next_endpoint_id: &derive_endpoint_material(
+                        &crate::fabric_crypto_identity::transport_key_record_from_secret_hex(&explicit_secret(
+                            "other-secret",
+                        ))
+                        .expect("other record"),
+                        &backend_ref(KEY_SOURCE_PERSISTED_FILE).expect("persisted backend"),
+                    )
+                    .expect("other material")
+                    .endpoint_id,
+                },
                 &stale_rotation.policy_refs,
             )
             .expect("stale rotation ref"),
@@ -202,8 +204,14 @@ mod tests {
         let mut rotation = config.clone();
         rotation.allow_rotation = true;
         rotation.rotation_receipt_ref = Some(
-            admitted_rotation_receipt_ref(&first_endpoint, &replacement_endpoint, &rotation.policy_refs)
-                .expect("rotation ref"),
+            admitted_rotation_receipt_ref(
+                EndpointRotation {
+                    previous_endpoint_id: &first_endpoint,
+                    next_endpoint_id: &replacement_endpoint,
+                },
+                &rotation.policy_refs,
+            )
+            .expect("rotation ref"),
         );
         let rotated = resolve(&rotation).expect("rotation allowed");
         let rotated_endpoint = rotated.identity.expect("rotated identity").endpoint_id;
@@ -225,7 +233,11 @@ mod tests {
                 .expect("handshake text")
                 .contains("identity-grants-no-capabilities")
         );
-        let startup = startup_evidence_value(&identity.identity_ref, &resolved.receipt_ref).expect("startup");
+        let startup = startup_evidence_value(StartupEvidenceRefs {
+            identity_ref: &identity.identity_ref,
+            receipt_ref: &resolved.receipt_ref,
+        })
+        .expect("startup");
         assert!(crate::codec::to_text(&startup).expect("startup text").contains("private-key-not-required"));
         let denial = crate::peering::record_as_authority_denial(crate::peering::SessionDenialRequest {
             session_ref: &identity.identity_ref,

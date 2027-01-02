@@ -68,7 +68,7 @@ pub fn parse_control_supervisor_policy(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SUPERVISOR_POLICY_SCHEMA,
-        "node control supervisor policy",
+        crate::codec::FieldLabel("node control supervisor policy"),
     )?;
     let has_stale_lock_recovery =
         match super::super::records::fields::record_string(&fields[5], "stale-lock-recovery")?.as_str() {
@@ -133,7 +133,7 @@ pub(in super::super) fn parse_control_supervisor_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SUPERVISOR_RECEIPT_SCHEMA,
-        "node control supervisor receipt",
+        crate::codec::FieldLabel("node control supervisor receipt"),
     )?;
     Ok(super::super::vocabulary::outcomes::ControlSupervisorReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,

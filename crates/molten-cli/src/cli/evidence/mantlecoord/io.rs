@@ -58,7 +58,10 @@ pub(super) fn list_envelope_files(dir: &std::path::Path) -> molten::failures::Re
     crate::app::shared::safefs::list_envelope_files(dir, super::input::MAX_DIR_ENTRIES, "legacy JSON file")
 }
 
-pub(super) fn parse_optional_b3_digest(raw: &str, field: &str) -> molten::failures::Result<String> {
+pub(super) struct DigestField<'a>(pub(super) &'a str);
+
+pub(super) fn parse_optional_b3_digest(raw: &str, field: DigestField<'_>) -> molten::failures::Result<String> {
+    let field = field.0;
     molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_with_policy(
         raw,
         molten_preserves_core::kamacite_v2::DigestPrefixPolicy::OptionalSingleB3,

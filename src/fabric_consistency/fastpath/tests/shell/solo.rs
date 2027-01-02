@@ -22,10 +22,23 @@ pub(super) fn group_ref() -> String {
     super::test_ref("synthetic-group-binding")
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct FrameRoute<'a> {
+    pub(super) from: &'a str,
+    pub(super) to: &'a str,
+}
+
 /// A node with any proposal buffer and tracking bound, in a fresh view.
 pub(super) fn node_with<B>(node_id: &str, durability: super::MemoryAcceptance, bound: usize) -> super::Node<B>
 where B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default {
-    let mut config = super::node_config(node_id, &group_ref(), &VOTERS);
+    let binding_ref = group_ref();
+    let mut config = super::node_config(
+        super::NodeBinding {
+            node_id,
+            group_binding_ref: &binding_ref,
+        },
+        &VOTERS,
+    );
     config.max_tracked_operations = bound;
     crate::fabric_consistency::fastpath::shell::FastPathReplica::open(
         config,
@@ -41,11 +54,11 @@ where B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default {
     .expect("fast-path node")
 }
 
-pub(super) fn frame(from: &str, to: &str, term: u64, message: Message) -> Frame {
+pub(super) fn frame(route: FrameRoute<'_>, term: u64, message: Message) -> Frame {
     Frame {
         group_binding_ref: group_ref(),
-        from: from.to_owned(),
-        to: to.to_owned(),
+        from: route.from.to_owned(),
+        to: route.to.to_owned(),
         term,
         fencing_epoch: FENCING_EPOCH,
         config_epoch: CONFIG_EPOCH,

@@ -6,32 +6,28 @@ fn gc_rejects_drift_after_apply_before_removal() {
     let artifact = crate::codec::parse_text("<example \"drift\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
     let retention_class = retention_class(&imported.artifact_kind);
-    let retention_evidence = retention_evidence(
-        &root,
-        "drift",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
+    let retention_evidence = retention_evidence(&root, RetentionEvidenceSpec {
+        label: "drift",
+        imported: &imported,
         retention_class,
-        crate::custody::ACTION_DELETE,
-    );
-    let apply_refs = vec![apply_ref_for(
-        &root,
-        "ledger-gc",
-        &imported.artifact_ref,
-        &imported.artifact_kind,
+        action: crate::custody::ACTION_DELETE,
+    });
+    let apply_refs = vec![apply_ref_for(&root, ApplyRefSpec {
+        subsystem: "ledger-gc",
+        imported: &imported,
         retention_class,
-        &retention_evidence,
-    )];
+        evidence: &retention_evidence,
+    })];
     crate::custody::pin_object(&root, crate::custody::PinInput {
         object_ref: imported.artifact_ref.clone(),
         object_kind: imported.artifact_kind.clone(),
         retention_class: retention_class.to_string(),
         source: crate::custody::SOURCE_OPERATOR_HOLD.to_string(),
         reason: "post-apply drift".to_string(),
-        owner_ref: test_ref("owner", "drift"),
+        owner_ref: test_ref(TestRefKind("owner"), "drift"),
         expiry_ref: None,
-        policy_refs: vec![test_ref("pin-policy", "drift")],
-        evidence_refs: vec![test_ref("pin-evidence", "drift")],
+        policy_refs: vec![test_ref(TestRefKind("pin-policy"), "drift")],
+        evidence_refs: vec![test_ref(TestRefKind("pin-evidence"), "drift")],
         has_authority: true,
     })
     .expect("post-apply retention pin");
@@ -63,31 +59,60 @@ pub(super) struct PeerCase {
     remote: String,
 }
 
+pub(super) struct PeerGateSpec<'a> {
+    pub(super) label: &'a str,
+    pub(super) imported: &'a Import,
+    pub(super) retention_class: &'a str,
+}
+
+pub(super) struct ApplyRefSpec<'a> {
+    pub(super) subsystem: &'a str,
+    pub(super) imported: &'a Import,
+    pub(super) retention_class: &'a str,
+    pub(super) evidence: &'a crate::custody::DestructiveEvidence,
+}
+
+pub(super) struct RetentionEvidenceSpec<'a> {
+    pub(super) label: &'a str,
+    pub(super) imported: &'a Import,
+    pub(super) retention_class: &'a str,
+    pub(super) action: &'a str,
+}
+
+struct AdmissionSpec<'a> {
+    kind: &'a str,
+    label: &'a str,
+    requester_ref: &'a str,
+    imported: &'a Import,
+    retention_class: &'a str,
+    action: &'a str,
+    remote_refs: &'a [String],
+    is_reference_index_complete: bool,
+}
+
+pub(super) struct TestRefKind<'a>(pub(super) &'a str);
+
 pub(super) fn add_peer_gate(
     root: &std::path::Path,
-    label: &str,
-    imported: &Import,
-    retention_class: &str,
+    spec: PeerGateSpec<'_>,
     evidence: &mut crate::custody::DestructiveEvidence,
 ) -> PeerCase {
     let peer = PeerCase {
-        peer: test_ref("remote-peer", label),
-        remote: test_ref("remote-cache", label),
+        peer: test_ref(TestRefKind("remote-peer"), spec.label),
+        remote: test_ref(TestRefKind("remote-cache"), spec.label),
     };
     evidence.remote_peer_refs = vec![peer.peer.clone()];
     evidence.remote_refs = vec![peer.remote.clone()];
-    evidence.remote_gc_refs = vec![store_admission(
-        root,
-        crate::custody::ADMISSION_KIND_REMOTE_GC,
-        label,
-        evidence.requester_ref.as_deref().expect("requester"),
-        &imported.artifact_ref,
-        &imported.artifact_kind,
-        retention_class,
-        crate::custody::ACTION_DELETE,
-        &evidence.remote_refs,
-        true,
-    )];
+    evidence.remote_gc_refs = vec![store_admission(root, AdmissionSpec {
+        kind: crate::custody::ADMISSION_KIND_REMOTE_GC,
+        label: spec.label,
+        requester_ref: evidence.requester_ref.as_deref().expect("requester"),
+        imported: spec.imported,
+        retention_class: spec.retention_class,
+        action: crate::custody::ACTION_DELETE,
+        remote_refs: &evidence.remote_refs,
+        is_reference_index_complete: true,
+    })];
     peer
 }
 
@@ -119,22 +144,15 @@ pub(super) fn store_peer_pass(
     .clearance_ref
 }
 
-pub(super) fn apply_ref_for(
-    root: &std::path::Path,
-    subsystem: &str,
-    object_ref: &str,
-    object_kind: &str,
-    retention_class: &str,
-    evidence: &crate::custody::DestructiveEvidence,
-) -> String {
+pub(super) fn apply_ref_for(root: &std::path::Path, spec: ApplyRefSpec<'_>) -> String {
     let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
         root,
-        subsystem,
-        object_ref,
-        object_kind,
-        retention_class,
+        subsystem: spec.subsystem,
+        object_ref: &spec.imported.artifact_ref,
+        object_kind: &spec.imported.artifact_kind,
+        retention_class: spec.retention_class,
         action: crate::custody::ACTION_DELETE,
-        evidence,
+        evidence: spec.evidence,
     })
     .expect("store ledger GC plan");
     crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
@@ -147,61 +165,25 @@ pub(super) fn apply_ref_for(
 
 pub(super) fn retention_evidence(
     root: &std::path::Path,
-    label: &str,
-    object_ref: &str,
-    object_kind: &str,
-    retention_class: &str,
-    action: &str,
+    spec: RetentionEvidenceSpec<'_>,
 ) -> crate::custody::DestructiveEvidence {
-    let requester_ref = test_ref("requester", label);
-    let policy_refs = vec![store_admission(
-        root,
-        crate::custody::ADMISSION_KIND_POLICY,
-        label,
-        &requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        action,
-        &[],
-        true,
-    )];
-    let authority_refs = vec![store_admission(
-        root,
-        crate::custody::ADMISSION_KIND_AUTHORITY,
-        label,
-        &requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        action,
-        &[],
-        true,
-    )];
-    let evidence_refs = vec![store_admission(
-        root,
-        crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
-        label,
-        &requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        action,
-        &[],
-        true,
-    )];
-    let reference_index_refs = vec![store_admission(
-        root,
-        crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
-        label,
-        &requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        action,
-        &[],
-        true,
-    )];
+    let requester_ref = test_ref(TestRefKind("requester"), spec.label);
+    let admit = |kind| {
+        vec![store_admission(root, AdmissionSpec {
+            kind,
+            label: spec.label,
+            requester_ref: &requester_ref,
+            imported: spec.imported,
+            retention_class: spec.retention_class,
+            action: spec.action,
+            remote_refs: &[],
+            is_reference_index_complete: true,
+        })]
+    };
+    let policy_refs = admit(crate::custody::ADMISSION_KIND_POLICY);
+    let authority_refs = admit(crate::custody::ADMISSION_KIND_AUTHORITY);
+    let evidence_refs = admit(crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE);
+    let reference_index_refs = admit(crate::custody::ADMISSION_KIND_REFERENCE_INDEX);
     crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs,
@@ -219,55 +201,36 @@ pub(super) fn retention_evidence(
 
 pub(super) fn retention_evidence_without_authority(
     root: &std::path::Path,
-    label: &str,
-    object_ref: &str,
-    object_kind: &str,
-    retention_class: &str,
-    action: &str,
+    spec: RetentionEvidenceSpec<'_>,
 ) -> crate::custody::DestructiveEvidence {
-    let mut evidence = retention_evidence(root, label, object_ref, object_kind, retention_class, action);
+    let mut evidence = retention_evidence(root, spec);
     evidence.authority_refs.clear();
     evidence
 }
 
 pub(super) fn retention_evidence_without_policy_evidence(
     root: &std::path::Path,
-    label: &str,
-    object_ref: &str,
-    object_kind: &str,
-    retention_class: &str,
-    action: &str,
+    spec: RetentionEvidenceSpec<'_>,
 ) -> crate::custody::DestructiveEvidence {
-    let mut evidence = retention_evidence(root, label, object_ref, object_kind, retention_class, action);
+    let mut evidence = retention_evidence(root, spec);
     evidence.policy_refs.clear();
     evidence.evidence_refs.clear();
     evidence
 }
 
-fn store_admission(
-    root: &std::path::Path,
-    kind: &str,
-    label: &str,
-    requester_ref: &str,
-    object_ref: &str,
-    object_kind: &str,
-    retention_class: &str,
-    action: &str,
-    remote_refs: &[String],
-    is_reference_index_complete: bool,
-) -> String {
+fn store_admission(root: &std::path::Path, spec: AdmissionSpec<'_>) -> String {
     crate::custody::store_evidence_admission(root, &crate::custody::EvidenceAdmissionInput {
-        kind,
+        kind: spec.kind,
         decision: "pass",
-        requester_ref,
-        object_ref,
-        object_kind,
-        retention_class,
-        action,
-        bound_refs: &[test_ref(kind, label)],
+        requester_ref: spec.requester_ref,
+        object_ref: &spec.imported.artifact_ref,
+        object_kind: &spec.imported.artifact_kind,
+        retention_class: spec.retention_class,
+        action: spec.action,
+        bound_refs: &[test_ref(TestRefKind(spec.kind), spec.label)],
         retained_refs: &[],
-        remote_refs,
-        is_reference_index_complete,
+        remote_refs: spec.remote_refs,
+        is_reference_index_complete: spec.is_reference_index_complete,
         is_current: true,
         revoked_refs: &[],
         diagnostics: &[],
@@ -276,9 +239,9 @@ fn store_admission(
     .admission_ref
 }
 
-pub(super) fn test_ref(kind: &str, label: &str) -> String {
+pub(super) fn test_ref(kind: TestRefKind<'_>, label: &str) -> String {
     crate::codec::canonical_hash(&crate::codec::record("ledger-test-ref", vec![
-        crate::codec::string(kind),
+        crate::codec::string(kind.0),
         crate::codec::string(label),
     ]))
     .expect("ledger test ref")

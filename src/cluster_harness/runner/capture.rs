@@ -21,8 +21,9 @@ pub(super) fn finalize_child_execution(
         std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
     }
     std::fs::write(&log_path, &log).map_err(crate::failures::Failure::from)?;
-    let diagnostic_log_ref = content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &log);
-    let command_profile_ref = content_ref_for_text(COMMAND_PROFILE_DOMAIN, &format!("{phase}:{}", node.node_id));
+    let diagnostic_log_ref = content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &log);
+    let command_profile_ref =
+        content_ref_for_text(TextDomain(COMMAND_PROFILE_DOMAIN), &format!("{phase}:{}", node.node_id));
     let value = child_process_value(&ChildProcessInput {
         node_id: node.node_id.clone(),
         phase: phase.to_string(),
@@ -83,7 +84,14 @@ pub(super) fn capture_node_artifacts(
         let reference = crate::codec::canonical_hash(&value)?;
         let kind = crate::journal::artifact_kind(&value);
         let relative = format!("children/receipts/{}/{file}", node.path_component);
-        push_artifact(artifacts, &relative, kind, value)?;
+        push_artifact(
+            artifacts,
+            ArtifactDescriptor {
+                relative_path: &relative,
+                kind,
+            },
+            value,
+        )?;
         child_receipt_refs.push_item(reference.clone());
         observed.assign(assign, reference);
     }
@@ -264,7 +272,7 @@ pub(super) fn cleanup_state_roots(plan: &crate::cluster::Plan) -> crate::failure
     let mut is_succeeded = true;
     for path in &ticket_paths {
         let text = std::fs::read_to_string(path).unwrap_or_default();
-        removed_ticket_refs.push(content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &text));
+        removed_ticket_refs.push(content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &text));
         if std::fs::remove_file(path).is_err() {
             is_succeeded = false;
         }

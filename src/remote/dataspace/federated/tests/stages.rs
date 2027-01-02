@@ -20,13 +20,31 @@ pub(super) fn run_sync_and_atomic_persistence(mesh: &mut FederatedMeshHarness) -
         .nodes
         .get_mut("node-b")
         .ok_or("missing b")?
-        .assert_and_broadcast(make_assertion("node-b", "facet-db", 1, 500, service_value("db", "ready")), now)
+        .assert_and_broadcast(
+            make_assertion(AssertionSpec {
+                node: "node-b",
+                facet: "facet-db",
+                generation: 1,
+                expires_tick: 500,
+                value: service_value("db", ServiceState("ready")),
+            }),
+            now,
+        )
         .map_err(|e| e.to_string())?;
     let (_, cache_acts) = mesh
         .nodes
         .get_mut("node-b")
         .ok_or("missing b")?
-        .assert_and_broadcast(make_assertion("node-b", "facet-cache", 1, 500, service_value("cache", "ready")), now)
+        .assert_and_broadcast(
+            make_assertion(AssertionSpec {
+                node: "node-b",
+                facet: "facet-cache",
+                generation: 1,
+                expires_tick: 500,
+                value: service_value("cache", ServiceState("ready")),
+            }),
+            now,
+        )
         .map_err(|e| e.to_string())?;
     let mut q = std::collections::VecDeque::new();
     for act in db_acts.into_iter().chain(cache_acts) {
@@ -69,7 +87,13 @@ pub(super) fn run_disconnect_retraction_and_stale_fence(mesh: &mut FederatedMesh
     assert_eq!(mesh.nodes["node-a"].state().assertions().len(), 1);
 
     let stale_err = mesh.nodes.get_mut("node-a").ok_or("missing a")?.handle_frame(FederatedGossipFrame::Assert(
-        WireAssertion::from_core(&make_assertion("node-b", "facet-db", 1, 550, service_value("db", "stale"))),
+        WireAssertion::from_core(&make_assertion(AssertionSpec {
+            node: "node-b",
+            facet: "facet-db",
+            generation: 1,
+            expires_tick: 550,
+            value: service_value("db", ServiceState("stale")),
+        })),
     ));
     let is_stale_fenced = matches!(
         stale_err,
@@ -90,7 +114,13 @@ pub(super) fn run_planted_negative_controls(mesh: &mut FederatedMeshHarness) -> 
             molten_preserves_core::build::string("root"),
         ]));
     let cross_ns_err = mesh.nodes.get_mut("node-a").ok_or("missing a")?.handle_frame(FederatedGossipFrame::Assert(
-        WireAssertion::from_core(&make_assertion("node-b", "evil", 1, 500, cross_ns)),
+        WireAssertion::from_core(&make_assertion(AssertionSpec {
+            node: "node-b",
+            facet: "evil",
+            generation: 1,
+            expires_tick: 500,
+            value: cross_ns,
+        })),
     ));
     let is_cross_ns_denied = matches!(
         cross_ns_err,

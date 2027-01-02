@@ -2,14 +2,17 @@ use super::super::*;
 
 pub fn deliver_local_gossip_with_root(
     root: &CapabilityDataspaceRoot,
-    topic: &str,
-    envelope_ref: &str,
-    receiver_peer: &str,
+    delivery: LocalGossipDelivery<'_>,
 ) -> Result<Delivery> {
-    validate_name(topic, "topic")?;
-    validate_name(receiver_peer, "receiver peer")?;
-    validate_ref(envelope_ref, "envelope ref")?;
-    let bytes = root.root().read(&envelope_store_path(topic, envelope_ref)?)?;
+    let LocalGossipDelivery {
+        topic,
+        envelope_ref,
+        receiver_peer,
+    } = delivery;
+    validate_name(topic, FieldTag("topic"))?;
+    validate_name(receiver_peer, FieldTag("receiver peer"))?;
+    validate_ref(envelope_ref, FieldTag("envelope ref"))?;
+    let bytes = root.root().read(&envelope_store_path(EnvelopeKey { topic, envelope_ref })?)?;
     let value = parse_canonical_bytes(&bytes)?;
     let actual_ref = canonical_hash(&value)?;
     if actual_ref != envelope_ref {

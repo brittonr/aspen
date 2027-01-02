@@ -90,22 +90,30 @@ fn encode_partial_state(state: &ContentPartialState) -> String {
 
 fn decode_partial_state(text: &str) -> crate::failures::Result<ContentPartialState> {
     let mut lines = text.lines();
-    require_line(&mut lines, "partial-state-magic", PARTIAL_STATE_MAGIC)?;
+    require_line(&mut lines, PartialField("partial-state-magic"), PARTIAL_STATE_MAGIC)?;
     let schema = next_line(&mut lines, "partial-state-schema")?.to_string();
     let operation_ref = next_line(&mut lines, "partial-state-operation-ref")?.to_string();
     let manifest_ref = next_line(&mut lines, "partial-state-manifest-ref")?.to_string();
     let profile_ref = next_line(&mut lines, "partial-state-profile-ref")?.to_string();
-    let generation = parse_u64(next_line(&mut lines, "partial-state-generation")?, "partial-state-generation")?;
+    let generation =
+        parse_u64(next_line(&mut lines, "partial-state-generation")?, PartialField("partial-state-generation"))?;
     let terminal = parse_terminal(next_line(&mut lines, "partial-state-terminal")?)?;
-    let verified_count =
-        parse_usize(next_line(&mut lines, "partial-state-verified-count")?, "partial-state-verified-count")?;
+    let verified_count = parse_usize(
+        next_line(&mut lines, "partial-state-verified-count")?,
+        PartialField("partial-state-verified-count"),
+    )?;
     let verified_chunk_refs = take_lines(&mut lines, verified_count, "partial-state-verified-ref")?;
-    let missing_count =
-        parse_usize(next_line(&mut lines, "partial-state-missing-count")?, "partial-state-missing-count")?;
+    let missing_count = parse_usize(
+        next_line(&mut lines, "partial-state-missing-count")?,
+        PartialField("partial-state-missing-count"),
+    )?;
     let missing_chunk_refs = take_lines(&mut lines, missing_count, "partial-state-missing-ref")?;
-    let verified_bytes =
-        parse_u64(next_line(&mut lines, "partial-state-verified-bytes")?, "partial-state-verified-bytes")?;
-    let event_count = parse_usize(next_line(&mut lines, "partial-state-event-count")?, "partial-state-event-count")?;
+    let verified_bytes = parse_u64(
+        next_line(&mut lines, "partial-state-verified-bytes")?,
+        PartialField("partial-state-verified-bytes"),
+    )?;
+    let event_count =
+        parse_usize(next_line(&mut lines, "partial-state-event-count")?, PartialField("partial-state-event-count"))?;
     let last_sequence = parse_optional_u64(next_line(&mut lines, "partial-state-last-sequence")?)?;
     let failure = parse_optional_failure(next_line(&mut lines, "partial-state-failure")?)?;
     if lines.next().is_some() {
@@ -135,16 +143,18 @@ fn partial_state_path(operation_ref: &str) -> crate::failures::Result<crate::nod
     crate::node_state::RelativePath::parse(&format!("content-partial-{hex}.state"))
 }
 
+struct PartialField<'a>(&'a str);
+
 fn require_line<'a>(
     lines: &mut impl Iterator<Item = &'a str>,
-    field: &str,
+    field: PartialField<'_>,
     expected: &str,
 ) -> crate::failures::Result<()> {
-    let actual = next_line(lines, field)?;
+    let actual = next_line(lines, field.0)?;
     if actual == expected {
         Ok(())
     } else {
-        Err(crate::failures::Failure::invalid_harness(format!("{field} mismatch")))
+        Err(crate::failures::Failure::invalid_harness(format!("{} mismatch", field.0)))
     }
 }
 
@@ -167,21 +177,23 @@ fn take_lines<'a>(
     (0..count).map(|_| next_line(lines, field).map(str::to_string)).collect()
 }
 
-fn parse_u64(value: &str, field: &str) -> crate::failures::Result<u64> {
-    value.parse().map_err(|_| crate::failures::Failure::invalid_harness(format!("{field} is not u64")))
-}
-
-fn parse_usize(value: &str, field: &str) -> crate::failures::Result<usize> {
+fn parse_u64(value: &str, field: PartialField<'_>) -> crate::failures::Result<u64> {
     value
         .parse()
-        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{field} is not usize")))
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{} is not u64", field.0)))
+}
+
+fn parse_usize(value: &str, field: PartialField<'_>) -> crate::failures::Result<usize> {
+    value
+        .parse()
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{} is not usize", field.0)))
 }
 
 fn parse_optional_u64(value: &str) -> crate::failures::Result<Option<u64>> {
     if value == ABSENT_VALUE {
         Ok(None)
     } else {
-        parse_u64(value, "partial-state-last-sequence").map(Some)
+        parse_u64(value, PartialField("partial-state-last-sequence")).map(Some)
     }
 }
 

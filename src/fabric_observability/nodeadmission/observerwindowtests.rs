@@ -138,15 +138,48 @@ fn required_readiness_expires_and_rechecks_authority() {
     let now = tick(&f).unix_seconds;
     let window = admitted(&f).poll_window(tick(&f)).unwrap();
     let readiness = window.readiness.expect("complete required window guards publication");
-    assert!(readiness.validate(now, 19).is_err());
-    readiness.validate(now, 25).expect("last valid monotonic tick");
-    assert!(readiness.validate(now, 26).is_err());
-    assert!(readiness.validate(f.trust.expires, 20).is_err());
+    assert!(
+        readiness
+            .validate(super::super::ObserverReadinessClock {
+                unix_seconds: now,
+                monotonic_ns: 19,
+            })
+            .is_err()
+    );
+    readiness
+        .validate(super::super::ObserverReadinessClock {
+            unix_seconds: now,
+            monotonic_ns: 25,
+        })
+        .expect("last valid monotonic tick");
+    assert!(
+        readiness
+            .validate(super::super::ObserverReadinessClock {
+                unix_seconds: now,
+                monotonic_ns: 26,
+            })
+            .is_err()
+    );
+    assert!(
+        readiness
+            .validate(super::super::ObserverReadinessClock {
+                unix_seconds: f.trust.expires,
+                monotonic_ns: 20,
+            })
+            .is_err()
+    );
 
     let token = basalt::ucan::CompactToken::new(&f.credential.token).unwrap();
     f.trust.revoked.push(basalt::ucan::proof_reference(&token).as_bytes().try_into().unwrap());
     super::provision(&f);
-    assert!(readiness.validate(now, 25).is_err());
+    assert!(
+        readiness
+            .validate(super::super::ObserverReadinessClock {
+                unix_seconds: now,
+                monotonic_ns: 25,
+            })
+            .is_err()
+    );
 }
 
 #[test]

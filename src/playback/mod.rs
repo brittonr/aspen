@@ -22,7 +22,10 @@ impl molten_playback::PlaybackChunkStore for BlocksChunkStore {
         manifest_ref: &str,
         range: molten_playback::ByteRange,
     ) -> crate::failures::Result<molten_playback::ChunkRangeRead> {
-        let read = crate::blocks::range_read(chunk_root, manifest_ref, range.offset_bytes, range.length_bytes)?;
+        let read = crate::blocks::range_read(chunk_root, manifest_ref, crate::blocks::ChunkByteRange {
+            offset_bytes: range.offset_bytes,
+            length_bytes: range.length_bytes,
+        })?;
         Ok(molten_playback::ChunkRangeRead {
             bytes: read.bytes,
             receipt_value: read.receipt_value,
@@ -55,7 +58,12 @@ mod tests {
         let effect_log_read =
             crate::blocks::read_object(dir.path(), &bundle.effect_log_manifest_ref).expect("read effect log");
         assert!(crate::codec::parse_canonical_bytes(&effect_log_read.bytes).is_ok());
-        let range = crate::blocks::range_read(dir.path(), first_divergence_manifest_ref, 0, 16).expect("partial range");
+        let range =
+            crate::blocks::range_read(dir.path(), first_divergence_manifest_ref, crate::blocks::ChunkByteRange {
+                offset_bytes: 0,
+                length_bytes: 16,
+            })
+            .expect("partial range");
         assert_eq!(range.bytes.len(), 16);
     }
 }

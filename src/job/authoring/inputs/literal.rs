@@ -13,7 +13,14 @@ struct Buffer {
 
 impl Buffer {
     fn append(&mut self, text: &str) -> Result<()> {
-        checked_count_sum(self.text.len(), text.len(), MAX_JOB_AUTHORING_BYTES, "captured parameter bytes")?;
+        checked_count_sum(
+            CountAddends {
+                left: self.text.len(),
+                right: text.len(),
+            },
+            CountLimit(MAX_JOB_AUTHORING_BYTES),
+            "captured parameter bytes",
+        )?;
         self.text.push_str(text);
         Ok(())
     }
@@ -48,7 +55,7 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
         };
         match frame {
             LiteralFrame::Value(value, depth) => {
-                ensure_count_at_most(depth, 32, "captured parameter depth")?;
+                ensure_count_at_most(depth, CountLimit(32), "captured parameter depth")?;
                 match value {
                     serde_json::Value::Null => output.append("null")?,
                     serde_json::Value::Bool(value) => output.append(if *value { "true" } else { "false" })?,
@@ -60,12 +67,16 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
                     }
                     serde_json::Value::String(value) => output.append(&nickel_quoted(value)?)?,
                     serde_json::Value::Array(values) => {
-                        ensure_count_at_most(values.len(), MAX_JOB_STAGE_VALUES, "captured parameter array")?;
+                        ensure_count_at_most(
+                            values.len(),
+                            CountLimit(MAX_JOB_STAGE_VALUES),
+                            "captured parameter array",
+                        )?;
                         output.append("[")?;
                         pending.push(LiteralFrame::Array(values.iter(), depth.saturating_add(1), true));
                     }
                     serde_json::Value::Object(values) => {
-                        ensure_count_at_most(values.len(), MAX_JOB_NODES, "captured parameter record")?;
+                        ensure_count_at_most(values.len(), CountLimit(MAX_JOB_NODES), "captured parameter record")?;
                         output.append("{")?;
                         pending.push(LiteralFrame::Record(values.iter(), depth.saturating_add(1), true));
                     }
@@ -84,7 +95,7 @@ pub(in super::super) fn job_nickel_literal(value: &serde_json::Value, depth: usi
             }
             LiteralFrame::Record(mut values, depth, is_first) => {
                 if let Some((key, value)) = values.next() {
-                    ensure_count_at_most(depth, 32, "captured parameter depth")?;
+                    ensure_count_at_most(depth, CountLimit(32), "captured parameter depth")?;
                     if !is_first {
                         output.append(",")?;
                     }

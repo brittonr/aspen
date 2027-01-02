@@ -35,8 +35,15 @@ async fn six_interfaces_live_and_offline_roundtrip() {
     let mut live_responses = Vec::with_capacity(ops.len());
     for (idx, (operation, resource)) in ops.iter().enumerate() {
         let sequence = u64::try_from(idx).expect("seq");
-        let payload = super::support::canonical_record("req", resource);
-        let req = super::support::make_request(fence, sequence, *operation, resource, &payload, 250);
+        let payload = super::support::canonical_record(crate::codec::FieldLabel("req"), resource);
+        let req = super::support::make_request(super::support::RequestSpec {
+            fence,
+            sequence,
+            operation: *operation,
+            resource,
+            payload: &payload,
+            timeout_ms: 250,
+        });
         let super::super::adapter::HostcallOutcome::Completed {
             entry: _,
             response_bytes,
@@ -104,7 +111,8 @@ async fn wasmtime49_live_turn_replays_and_detects_tampered_log() {
         host_port: host,
         cancellation: super::super::adapter::CancellationOwner::new(),
     });
-    let input_bytes = super::support::canonical_record("fabric-turn-input", "hello-wasmtime49");
+    let input_bytes =
+        super::support::canonical_record(crate::codec::FieldLabel("fabric-turn-input"), "hello-wasmtime49");
     let live_out = runtime
         .execute_live(super::super::runtime::LiveTurnInput {
             source: fixture.source(),
@@ -133,7 +141,8 @@ async fn wasmtime49_live_turn_replays_and_detects_tampered_log() {
     assert_eq!(replay_out.output_ref, live_out.output_ref);
 
     let mut tampered_records = log.records();
-    tampered_records[0].response_bytes = Some(super::support::canonical_record("tampered-response", "evil"));
+    tampered_records[0].response_bytes =
+        Some(super::support::canonical_record(crate::codec::FieldLabel("tampered-response"), "evil"));
     let tampered_replay =
         super::super::replay::OfflineSession::new(fence, limits, tampered_records).expect("tampered replay");
     let diff = runtime
@@ -170,7 +179,7 @@ async fn non_canonical_guest_output_is_denied_fail_closed() {
         host_port: host,
         cancellation: super::super::adapter::CancellationOwner::new(),
     });
-    let input_bytes = super::support::canonical_record("fabric-input", "valid");
+    let input_bytes = super::support::canonical_record(crate::codec::FieldLabel("fabric-input"), "valid");
     let err = runtime
         .execute_live(super::super::runtime::LiveTurnInput {
             source: fixture.source(),

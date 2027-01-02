@@ -33,9 +33,11 @@ impl JobSenderSource {
         ]);
         owner
             .commit(
-                "peer:source",
-                "molten.job.worker",
-                admitted.generation,
+                molten::meshspace::SessionKey {
+                    sender: "peer:source",
+                    topic: "molten.job.worker",
+                    generation: admitted.generation,
+                },
                 molten::meshspace::Operation::Assert,
                 &introduction,
             )

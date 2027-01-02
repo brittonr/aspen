@@ -139,20 +139,18 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     pub fn dispatch_request(
         &mut self,
         payload_ref: &str,
-        accounted_bytes: u64,
-        logical_tick: u64,
+        budget: DispatchBudget,
     ) -> crate::failures::Result<DispatchResult> {
-        let event = self.build_event(super::CallbackKind::Request, Some(payload_ref), accounted_bytes, logical_tick)?;
+        let event = self.build_event(super::CallbackKind::Request, Some(payload_ref), budget)?;
         self.dispatch(event)
     }
 
     pub fn dispatch_message(
         &mut self,
         payload_ref: &str,
-        accounted_bytes: u64,
-        logical_tick: u64,
+        budget: DispatchBudget,
     ) -> crate::failures::Result<DispatchResult> {
-        let event = self.build_event(super::CallbackKind::Message, Some(payload_ref), accounted_bytes, logical_tick)?;
+        let event = self.build_event(super::CallbackKind::Message, Some(payload_ref), budget)?;
         self.dispatch(event)
     }
 

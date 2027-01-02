@@ -35,24 +35,33 @@ pub(in super::super) struct FlowApplyInput<'a> {
     pub(in super::super) expect_message: &'a str,
 }
 
-pub(in super::super) fn init_flow_root(label: &str, node_id: &str) -> std::path::PathBuf {
-    let root = super::super::services::fixtures::temp_dir(label);
+pub(in super::super) fn init_flow_root(identity: super::super::RootIdentity<'_>) -> std::path::PathBuf {
+    let root = super::super::services::fixtures::temp_dir(identity.label);
     super::super::super::lifecycle::bootstrapping::init_local(&super::super::super::vocabulary::requests::InitInput {
         state_root: &root,
-        node_id,
+        node_id: identity.node_id,
     })
     .expect("init flow root");
     root
 }
 
 fn flow_roots() -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
-    let receiver = init_flow_root("node-control-live-workflow-bundle-receiver", "node:live-bundle");
+    let receiver = init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-receiver",
+        node_id: "node:live-bundle",
+    });
     super::super::super::lifecycle::running::run_local_fixture_for_tests(
         &super::super::super::vocabulary::requests::RunInput { state_root: &receiver },
     )
     .expect("run receiver");
-    let staging = init_flow_root("node-control-live-workflow-bundle-staging", "node:live-bundle-staging");
-    let sender = init_flow_root("node-control-live-workflow-bundle-sender", "node:live-bundle-sender");
+    let staging = init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-staging",
+        node_id: "node:live-bundle-staging",
+    });
+    let sender = init_flow_root(super::super::RootIdentity {
+        label: "node-control-live-workflow-bundle-sender",
+        node_id: "node:live-bundle-sender",
+    });
     (receiver, staging, sender)
 }
 
@@ -150,8 +159,10 @@ fn flow_imports(
 
 fn flow_seed() -> FlowSeed {
     let (receiver, staging, bundle_sender) = flow_roots();
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-bundle").expect("policy ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("live-bundle"))
+            .expect("policy ref"),
+    ];
     let operations = vec!["status".to_string()];
     let ticket = flow_ticket(&receiver, &policy_refs);
     let admission = flow_admission(&receiver, &ticket, &policy_refs);

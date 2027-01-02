@@ -56,7 +56,9 @@ fn classify_denies_an_open_job() {
     // r[verify molten.node.unclean_run_classification]
     let root = super::super::halt::unclean::interrupted_root("node-unclean-open-job");
     let startup = super::super::super::store::leases::current_startup_receipt(&state_root(&root)).expect("startup");
-    let open_job_refs = vec![super::super::super::store::storage::local_ref("node-job", "open").expect("job ref")];
+    let open_job_refs = vec![
+        super::super::super::store::storage::local_ref("node-job", crate::codec::FieldLabel("open")).expect("job ref"),
+    ];
     let health = crate::kernel::node_health_receipt_value(&crate::kernel::HealthReceiptValueInput {
         decision: "pass",
         startup_receipt_ref: &startup.receipt_ref,
@@ -91,7 +93,8 @@ fn classify_denies_a_startup_current_run_mismatch() {
     let root = super::super::halt::unclean::interrupted_root("node-unclean-mismatch");
     let state_root_ref = super::super::super::store::storage::state_root_profile_ref(&root).expect("state root ref");
     let other_startup =
-        super::super::super::store::storage::local_ref("node-startup", "another run").expect("startup ref");
+        super::super::super::store::storage::local_ref("node-startup", crate::codec::FieldLabel("another run"))
+            .expect("startup ref");
     let binding = crate::kernel::node_run_binding_value(&crate::kernel::NodeRunBindingValueInput {
         state_root_ref: &state_root_ref,
         startup_receipt_ref: &other_startup,
@@ -122,7 +125,8 @@ fn classify_denies_a_service_lock_bound_to_another_startup() {
     // r[verify molten.node.unclean_run_classification]
     let root = super::super::halt::unclean::interrupted_root("node-unclean-foreign-lock");
     let other_startup =
-        super::super::super::store::storage::local_ref("node-startup", "another run").expect("startup ref");
+        super::super::super::store::storage::local_ref("node-startup", crate::codec::FieldLabel("another run"))
+            .expect("startup ref");
     super::super::halt::unclean::write_killed_service_lock(&root, Some(&other_startup), false);
     let diagnostics = denied_diagnostics(&root);
     assert!(diagnostics.contains("service-lock-bound: control-service lock binds another startup"));

@@ -118,9 +118,17 @@ async fn fetch_with(response: &'static [u8], delay: Option<Duration>, timeout: O
         crate::codec::u64_value(delay.map_or(0, |value| value.as_millis() as u64)),
         crate::codec::u64_value(timeout.map_or(30_000, |value| value.as_millis() as u64)),
         crate::codec::string(
-            crate::content_store_adapter::bind_command(&profile, &publication.manifest, &command, 0, 0)
-                .expect("command digest")
-                .artifact_ref,
+            crate::content_store_adapter::bind_command(
+                &profile,
+                &publication.manifest,
+                &command,
+                molten_core::content_store_adapter::ContentBacklog {
+                    active_operations: 0,
+                    queued_bytes: 0,
+                },
+            )
+            .expect("command digest")
+            .artifact_ref,
         ),
     ]);
     let value = crate::codec::record("content-store-mock-get-parity-v1", vec![

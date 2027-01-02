@@ -34,6 +34,7 @@ mod facade {
     mod admission_ops {
         pub use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
 
+        pub use super::super::admission::SigningMessageInput;
         pub use super::super::admission::TrustDigestInputs;
         pub use super::super::admission::generation_keyed_trust_filename;
         pub use super::super::admission::seal_mantle_trust_from_digests;

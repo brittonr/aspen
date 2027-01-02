@@ -57,22 +57,33 @@ fn protocol_gate_for_lifecycle(
 }
 
 fn protocol_drain_with_ledger_gate_passes(fixture: &ProtocolDrainFixture) {
-    let plan_value = protocol_drain_plan_value(
-        "cli-protocol-drain",
-        "drain protocol sessions before name cutover",
-        &fixture.old_protocol_ref,
-        &fixture.new_protocol_ref,
-        fixture.gate_ref.clone(),
-    );
+    let plan_value = protocol_drain_plan_value(PlanSpec {
+        session_id: "cli-protocol-drain",
+        summary: "drain protocol sessions before name cutover",
+        refs: ProtocolPair {
+            old_protocol_ref: &fixture.old_protocol_ref,
+            new_protocol_ref: &fixture.new_protocol_ref,
+        },
+        precondition_ref: fixture.gate_ref.clone(),
+    });
     let plan = create_protocol_drain_session(
         fixture,
         plan_value,
-        "protocol-drain-plan.preserves",
-        "protocol-drain-create.preserves",
+        SessionFiles {
+            plan_name: "protocol-drain-plan.preserves",
+            receipt_name: "protocol-drain-create.preserves",
+        },
         fixture.store.clone(),
     );
     let receipt_out = fixture.dir.join("protocol-drain-task.preserves");
-    run_protocol_drain_task(fixture.store.clone(), fixture.ledger_root.clone(), plan.plan_ref, &receipt_out);
+    run_protocol_drain_task(
+        TaskRoots {
+            store: fixture.store.clone(),
+            ledger: fixture.ledger_root.clone(),
+        },
+        plan.plan_ref,
+        &receipt_out,
+    );
     let receipt = parse_protocol_drain_receipt(&receipt_out);
     assert_eq!(receipt.decision, "pass");
     assert!(to_text(&receipt.value).expect("receipt text").contains("protocol-session-drain"));
@@ -80,48 +91,75 @@ fn protocol_drain_with_ledger_gate_passes(fixture: &ProtocolDrainFixture) {
 
 fn protocol_drain_without_ledger_gate_denies(fixture: ProtocolDrainFixture) {
     let missing_store = fixture.dir.join("missing-upgrades");
-    let plan_value = protocol_drain_plan_value(
-        "cli-protocol-drain-missing",
-        "missing protocol gate evidence denies",
-        &fixture.old_protocol_ref,
-        &fixture.new_protocol_ref,
-        test_ref("cli-missing-protocol-gate"),
-    );
+    let plan_value = protocol_drain_plan_value(PlanSpec {
+        session_id: "cli-protocol-drain-missing",
+        summary: "missing protocol gate evidence denies",
+        refs: ProtocolPair {
+            old_protocol_ref: &fixture.old_protocol_ref,
+            new_protocol_ref: &fixture.new_protocol_ref,
+        },
+        precondition_ref: test_ref("cli-missing-protocol-gate"),
+    });
     let plan = create_protocol_drain_session(
         &fixture,
         plan_value,
-        "protocol-drain-missing-plan.preserves",
-        "protocol-drain-missing-create.preserves",
+        SessionFiles {
+            plan_name: "protocol-drain-missing-plan.preserves",
+            receipt_name: "protocol-drain-missing-create.preserves",
+        },
         missing_store.clone(),
     );
     let receipt_out = fixture.dir.join("protocol-drain-missing-task.preserves");
-    run_protocol_drain_task(missing_store, fixture.dir.join("ledger"), plan.plan_ref, &receipt_out);
+    run_protocol_drain_task(
+        TaskRoots {
+            store: missing_store,
+            ledger: fixture.dir.join("ledger"),
+        },
+        plan.plan_ref,
+        &receipt_out,
+    );
     let receipt = parse_protocol_drain_receipt(&receipt_out);
     assert_eq!(receipt.decision, "deny");
     assert!(to_text(&receipt.value).expect("missing receipt text").contains("not readable from ledger"));
 }
 
-fn protocol_drain_plan_value(
-    session_id: &str,
-    summary: &str,
-    old_protocol_ref: &str,
-    new_protocol_ref: &str,
+#[derive(Clone, Copy)]
+struct ProtocolPair<'a> {
+    old_protocol_ref: &'a str,
+    new_protocol_ref: &'a str,
+}
+
+struct PlanSpec<'a> {
+    session_id: &'a str,
+    summary: &'a str,
+    refs: ProtocolPair<'a>,
     precondition_ref: String,
-) -> preserves::IOValue {
+}
+
+struct SessionFiles<'a> {
+    plan_name: &'a str,
+    receipt_name: &'a str,
+}
+
+struct TaskRoots {
+    store: PathBuf,
+    ledger: PathBuf,
+}
+
+fn protocol_drain_plan_value(spec: PlanSpec<'_>) -> preserves::IOValue {
     molten::migrations::upgrade_plan_value(&molten::migrations::UpgradePlanInput {
-        session_id: session_id.to_string(),
+        session_id: spec.session_id.to_string(),
         reason: "protocol drain".to_string(),
-        summary: summary.to_string(),
+        summary: spec.summary.to_string(),
         initiator_ref: test_ref("upgrade-initiator"),
         capability_refs: vec![test_ref("upgrade-capability")],
-        affected_refs: vec![old_protocol_ref.to_string(), new_protocol_ref.to_string()],
-        impact_refs: vec![old_protocol_ref.to_string()],
-        tasks: vec![protocol_drain_task(
-            old_protocol_ref,
-            new_protocol_ref,
-            precondition_ref,
-        )],
-        compatibility: protocol_drain_compatibility(old_protocol_ref, new_protocol_ref),
+        affected_refs: vec![
+            spec.refs.old_protocol_ref.to_string(),
+            spec.refs.new_protocol_ref.to_string(),
+        ],
+        impact_refs: vec![spec.refs.old_protocol_ref.to_string()],
+        tasks: vec![protocol_drain_task(spec.refs, spec.precondition_ref)],
+        compatibility: protocol_drain_compatibility(spec.refs),
         rollback_refs: vec![test_ref("rollback")],
         policy_refs: vec![test_ref("upgrade-policy")],
         evidence_refs: vec![test_ref("upgrade-evidence")],
@@ -132,30 +170,23 @@ fn protocol_drain_plan_value(
     .expect("protocol drain plan")
 }
 
-fn protocol_drain_task(
-    old_protocol_ref: &str,
-    new_protocol_ref: &str,
-    precondition_ref: String,
-) -> molten::migrations::UpgradeTaskInput {
+fn protocol_drain_task(refs: ProtocolPair<'_>, precondition_ref: String) -> molten::migrations::UpgradeTaskInput {
     molten::migrations::UpgradeTaskInput {
         task_id: "drain-sessions".to_string(),
         kind: "drain-sessions".to_string(),
         subject: "request-response-protocol".to_string(),
-        from_ref: Some(old_protocol_ref.to_string()),
-        to_ref: Some(new_protocol_ref.to_string()),
+        from_ref: Some(refs.old_protocol_ref.to_string()),
+        to_ref: Some(refs.new_protocol_ref.to_string()),
         precondition_refs: vec![precondition_ref],
         postcondition_refs: Vec::new(),
         reversible: false,
     }
 }
 
-fn protocol_drain_compatibility(
-    old_protocol_ref: &str,
-    new_protocol_ref: &str,
-) -> molten::migrations::UpgradeCompatibilityWindow {
+fn protocol_drain_compatibility(refs: ProtocolPair<'_>) -> molten::migrations::UpgradeCompatibilityWindow {
     molten::migrations::UpgradeCompatibilityWindow {
-        old_refs: vec![old_protocol_ref.to_string()],
-        new_refs: vec![new_protocol_ref.to_string()],
+        old_refs: vec![refs.old_protocol_ref.to_string()],
+        new_refs: vec![refs.new_protocol_ref.to_string()],
         expires_at: Some(64),
         policy_refs: vec![test_ref("compat-policy")],
     }
@@ -164,26 +195,25 @@ fn protocol_drain_compatibility(
 fn create_protocol_drain_session(
     fixture: &ProtocolDrainFixture,
     plan_value: preserves::IOValue,
-    plan_name: &str,
-    receipt_name: &str,
+    files: SessionFiles<'_>,
     store: PathBuf,
 ) -> molten::migrations::UpgradePlan {
-    let plan_file = fixture.dir.join(plan_name);
+    let plan_file = fixture.dir.join(files.plan_name);
     write_file(&plan_file, &to_text(&plan_value).expect("plan text")).expect("write protocol drain plan");
     let plan = molten::migrations::parse_upgrade_plan(&plan_value).expect("parse plan");
     run_upgrade_command(UpgradeCommand::Create {
         plan: plan_file,
         store,
-        receipt_out: Some(fixture.dir.join(receipt_name)),
+        receipt_out: Some(fixture.dir.join(files.receipt_name)),
     })
     .expect("create protocol drain session");
     plan
 }
 
-fn run_protocol_drain_task(store: PathBuf, ledger: PathBuf, plan_ref: String, receipt_out: &Path) {
+fn run_protocol_drain_task(roots: TaskRoots, plan_ref: String, receipt_out: &Path) {
     run_upgrade_command(UpgradeCommand::RunTask {
-        store,
-        ledger,
+        store: roots.store,
+        ledger: roots.ledger,
         plan_ref,
         task_id: "drain-sessions".to_string(),
         receipt_out: Some(receipt_out.to_path_buf()),

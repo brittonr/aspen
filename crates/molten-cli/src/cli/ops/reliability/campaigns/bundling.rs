@@ -5,14 +5,35 @@
 
 type Declaration = molten::live_reliability::campaign::bundle::Declaration;
 
+pub(in super::super) struct AssemblePaths {
+    pub(in super::super) input: std::path::PathBuf,
+    pub(in super::super) declaration: std::path::PathBuf,
+    pub(in super::super) root: std::path::PathBuf,
+    pub(in super::super) out: std::path::PathBuf,
+}
+
+pub(in super::super) struct VerifyPaths {
+    pub(in super::super) path: std::path::PathBuf,
+    pub(in super::super) declaration: std::path::PathBuf,
+    pub(in super::super) root: std::path::PathBuf,
+}
+
+pub(in super::super) struct PolicyEvidencePaths {
+    pub(in super::super) policy: std::path::PathBuf,
+    pub(in super::super) declaration: std::path::PathBuf,
+    pub(in super::super) bundles: Vec<std::path::PathBuf>,
+    pub(in super::super) root: std::path::PathBuf,
+}
+
 /// Digests the artifacts `input` lists beneath `root`, re-judges them against the environment
 /// declaration at `declaration`, writes the bundle to `out`, and prints the `evidence.<class>` ref.
-pub(in super::super) fn assemble(
-    input: std::path::PathBuf,
-    declaration: std::path::PathBuf,
-    root: std::path::PathBuf,
-    out: std::path::PathBuf,
-) -> molten::failures::Result<()> {
+pub(in super::super) fn assemble(paths: AssemblePaths) -> molten::failures::Result<()> {
+    let AssemblePaths {
+        input,
+        declaration,
+        root,
+        out,
+    } = paths;
     let request: molten::live_reliability::campaign::bundle::Input = super::super::read(&input)?;
     let declaration = declared(&declaration)?;
     let root = open_root(&root)?;
@@ -28,11 +49,12 @@ pub(in super::super) fn assemble(
 
 /// Re-reads every artifact of the bundle at `path` beneath `root`, re-runs every validation
 /// against the environment declaration at `declaration`, and prints the ref.
-pub(in super::super) fn verify(
-    path: std::path::PathBuf,
-    declaration: std::path::PathBuf,
-    root: std::path::PathBuf,
-) -> molten::failures::Result<()> {
+pub(in super::super) fn verify(paths: VerifyPaths) -> molten::failures::Result<()> {
+    let VerifyPaths {
+        path,
+        declaration,
+        root,
+    } = paths;
     let document: molten::live_reliability::campaign::bundle::Digested = super::super::read(&path)?;
     let evidence_ref = reverify(&document, &declared(&declaration)?, &open_root(&root)?)?;
     println!("evidence.{} = {evidence_ref}", document.class);
@@ -46,12 +68,13 @@ pub(in super::super) fn verify(
 // r[impl molten.fabric_consistency.production_evidence_binding]
 // r[impl molten.fabric_consistency.production_evidence_content]
 // r[impl molten.fabric_consistency.production_evidence_keys]
-pub(in super::super) fn verify_policy_evidence(
-    policy: std::path::PathBuf,
-    declaration: std::path::PathBuf,
-    bundles: Vec<std::path::PathBuf>,
-    root: std::path::PathBuf,
-) -> molten::failures::Result<()> {
+pub(in super::super) fn verify_policy_evidence(paths: PolicyEvidencePaths) -> molten::failures::Result<()> {
+    let PolicyEvidencePaths {
+        policy,
+        declaration,
+        bundles,
+        root,
+    } = paths;
     let value = molten::fabric_consistency::raft::source::canonical_value(
         &super::super::deploying::bounded_input(&policy)?,
         "environment policy",

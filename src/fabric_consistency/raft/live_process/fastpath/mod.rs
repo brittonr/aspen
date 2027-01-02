@@ -81,6 +81,9 @@ impl NodeFileKind {
     }
 }
 
+struct PutKey<'a>(&'a str);
+struct WaitGoal<'a>(&'a str);
+
 fn node_file(run_directory: &std::path::Path, node_id: &str, kind: NodeFileKind) -> std::path::PathBuf {
     run_directory.join(format!("{node_id}-{}.preserves", kind.suffix()))
 }

@@ -165,30 +165,38 @@ fn actual_allowed_audience_is_not_replayable_and_membership_commit_invalidates_i
     );
 }
 
+struct CallbackPosition {
+    incarnation: u64,
+    sequence: u64,
+}
+
 /// A canonical callback envelope the native bridge can observe without a host process.
 fn bridge_envelope(
     context: &crate::system_extension::CallbackContext,
     callback: crate::system_extension::CallbackKind,
-    incarnation: u64,
-    sequence: u64,
+    position: CallbackPosition,
     state: Option<crate::system_extension::GuestCallbackValue>,
 ) -> crate::system_extension::DecodedCallbackEnvelope {
     let reference = |label: &str| crate::codec::content_ref_from_bytes(label.as_bytes());
     let invocation = crate::system_extension::CallbackInvocation {
         callback,
         generation: molten_core::system_extension::Generation::new(1),
-        incarnation: molten_core::system_extension::Incarnation::new(incarnation),
-        sequence,
-        event_ref: reference(&format!("{}-{}", callback.as_str(), sequence)),
+        incarnation: molten_core::system_extension::Incarnation::new(position.incarnation),
+        sequence: position.sequence,
+        event_ref: reference(&format!("{}-{}", callback.as_str(), position.sequence)),
         payload_ref: None,
-        logical_tick: sequence,
-        deadline_tick: sequence + 100,
+        logical_tick: position.sequence,
+        deadline_tick: position.sequence + 100,
     };
     let inputs = crate::system_extension::CallbackInputs { payload: None, state };
     let envelope = crate::system_extension::canonical_callback_envelope(context, &invocation, &inputs)
         .expect("canonical callback envelope");
-    crate::system_extension::decode_callback_envelope(&envelope.bytes, 1_048_576, 1_048_576, 16)
-        .expect("decoded callback envelope")
+    crate::system_extension::decode_callback_envelope(&envelope.bytes, crate::system_extension::CallbackFrameBounds {
+        maximum_bytes: 1_048_576,
+        maximum_value_bytes: 1_048_576,
+        maximum_items: 16,
+    })
+    .expect("decoded callback envelope")
 }
 
 fn bridge_context() -> crate::system_extension::CallbackContext {
@@ -210,12 +218,28 @@ fn bridge_context() -> crate::system_extension::CallbackContext {
 #[test]
 fn the_first_incarnation_is_zero_and_survives_the_start_callback() {
     let context = bridge_context();
-    let initialize = bridge_envelope(&context, crate::system_extension::CallbackKind::Initialize, 0, 1, None);
+    let initialize = bridge_envelope(
+        &context,
+        crate::system_extension::CallbackKind::Initialize,
+        CallbackPosition {
+            incarnation: 0,
+            sequence: 1,
+        },
+        None,
+    );
     let initialized = handle_callback(&initialize).expect("initialize at the first incarnation");
     let state = initialized.state.clone().expect("initialize state");
     let mut started = context.clone();
     started.state_ref = Some(state.value_ref.clone());
-    let start = bridge_envelope(&started, crate::system_extension::CallbackKind::Start, 0, 2, Some(state));
+    let start = bridge_envelope(
+        &started,
+        crate::system_extension::CallbackKind::Start,
+        CallbackPosition {
+            incarnation: 0,
+            sequence: 2,
+        },
+        Some(state),
+    );
     handle_callback(&start).expect("start at the first incarnation is not a stale predecessor");
     assert!(initialized.checkpoint.is_none());
 }
@@ -237,6 +261,14 @@ fn an_absent_generation_is_still_stale() {
         bytes,
     };
     context.state_ref = Some(state.value_ref.clone());
-    let start = bridge_envelope(&context, crate::system_extension::CallbackKind::Start, 0, 2, Some(state));
+    let start = bridge_envelope(
+        &context,
+        crate::system_extension::CallbackKind::Start,
+        CallbackPosition {
+            incarnation: 0,
+            sequence: 2,
+        },
+        Some(state),
+    );
     assert!(handle_callback(&start).is_err());
 }

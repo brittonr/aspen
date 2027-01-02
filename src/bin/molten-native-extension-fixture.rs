@@ -38,13 +38,13 @@ fn run(has_inherited_home: bool) -> Result<(), String> {
     if byte_count > MAX_CALLBACK_BYTES {
         return Err("callback input exceeds fixture bound".to_string());
     }
-    let envelope = molten::system_extension::decode_callback_envelope(
-        &bytes,
-        MAX_CALLBACK_BYTES,
-        MAX_VALUE_BYTES,
-        MAX_CALLBACK_ITEMS,
-    )
-    .map_err(|error| error.to_string())?;
+    let envelope =
+        molten::system_extension::decode_callback_envelope(&bytes, molten::system_extension::CallbackFrameBounds {
+            maximum_bytes: MAX_CALLBACK_BYTES,
+            maximum_value_bytes: MAX_VALUE_BYTES,
+            maximum_items: MAX_CALLBACK_ITEMS,
+        })
+        .map_err(|error| error.to_string())?;
     let output_bytes = envelope
         .inputs
         .payload

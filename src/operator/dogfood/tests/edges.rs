@@ -13,7 +13,7 @@ fn octet_gate_receipt_binds_the_candidate_source_closure() {
     assert_eq!(clean.decision, "pass", "{:?}", clean.diagnostics);
     crate::codec::validate_content_ref(&clean.validation_ref).expect("validation ref");
 
-    fixture.write("src/main.rs", "fn main() { changed_after_gate(); }\n");
+    fixture.write(RelativePath("src/main.rs"), "fn main() { changed_after_gate(); }\n");
     let changed = verify(&fixture.octet, &fixture.corpus);
     assert_eq!(changed.decision, "deny", "an earlier gate must not admit a changed src/main.rs");
     assert!(has_diagnostic(&changed.diagnostics, "octet-source-closure-mismatch"));
@@ -35,9 +35,12 @@ fn octet_gate_receipt_binds_the_candidate_configuration_not_the_promoters() {
     let fixture = candidate_fixture("octet-candidate-config");
     let promoter = candidate_fixture("octet-promoter-config");
     let third = candidate_fixture("octet-third-config");
-    fixture.write("Cargo.toml", &format!("{PROMOTER_CARGO_MANIFEST}\n# candidate-only manifest edit\n"));
-    fixture.write("dylint.toml", &format!("{PROMOTER_DYLINT_POLICY}\n# candidate-only lint policy edit\n"));
-    third.write("Cargo.toml", &format!("{PROMOTER_CARGO_MANIFEST}\n# third configuration\n"));
+    let edited_cargo = format!("{PROMOTER_CARGO_MANIFEST}\n# candidate-only manifest edit\n");
+    let edited_policy = format!("{PROMOTER_DYLINT_POLICY}\n# candidate-only lint policy edit\n");
+    let third_cargo = format!("{PROMOTER_CARGO_MANIFEST}\n# third configuration\n");
+    fixture.write(RelativePath("Cargo.toml"), &edited_cargo);
+    fixture.write(RelativePath("dylint.toml"), &edited_policy);
+    third.write(RelativePath("Cargo.toml"), &third_cargo);
     let verify = |config_root: &cap_std::fs::Dir| {
         let octet = fixture.gate_with_config(config_root);
         verify_release_promotion_octet_receipt(&octet, &fixture.corpus, &subject, &fixture.root).expect("verify")

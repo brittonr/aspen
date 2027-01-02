@@ -120,11 +120,11 @@ where
 {
     let authentication = authentication_port.authenticate_claim(&carrier)?;
     let authority = authority_port.observe_claim_authority(&carrier)?;
-    validate_evidence_ref(&carrier.peer_ref, "claim peer")?;
-    validate_evidence_ref(authentication.statement_ref.as_str(), "claim statement")?;
-    validate_evidence_ref(authentication.decision_ref.as_str(), "claim authentication")?;
-    validate_evidence_ref(authority.authority.authority_ref.as_str(), "claim authority")?;
-    validate_evidence_ref(&authority.evidence_ref, "claim authority evidence")?;
+    validate_evidence_ref(&carrier.peer_ref, EvidenceField("claim peer"))?;
+    validate_evidence_ref(authentication.statement_ref.as_str(), EvidenceField("claim statement"))?;
+    validate_evidence_ref(authentication.decision_ref.as_str(), EvidenceField("claim authentication"))?;
+    validate_evidence_ref(authority.authority.authority_ref.as_str(), EvidenceField("claim authority"))?;
+    validate_evidence_ref(&authority.evidence_ref, EvidenceField("claim authority evidence"))?;
     let refs = [
         carrier.peer_ref.clone(),
         authentication.statement_ref.as_str().to_string(),
@@ -144,7 +144,10 @@ where
     Ok((claim, refs))
 }
 
-fn validate_evidence_ref(reference: &str, field: &str) -> crate::failures::Result<()> {
-    crate::codec::validate_content_ref(reference)
-        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{field} is not a canonical content reference")))
+struct EvidenceField<'a>(&'a str);
+
+fn validate_evidence_ref(reference: &str, field: EvidenceField<'_>) -> crate::failures::Result<()> {
+    crate::codec::validate_content_ref(reference).map_err(|_| {
+        crate::failures::Failure::invalid_harness(format!("{} is not a canonical content reference", field.0))
+    })
 }

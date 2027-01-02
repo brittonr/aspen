@@ -41,7 +41,9 @@ pub(in super::super) fn write_dispatch_queue_receipt(
 ) -> crate::failures::Result<String> {
     let location_ref = super::super::store::storage::local_ref(
         "node-control-outbox-path",
-        &super::super::store::paths::control_outbox_receipt_path(&request.request_ref)?.display(),
+        crate::codec::FieldLabel(
+            &super::super::store::paths::control_outbox_receipt_path(&request.request_ref)?.display(),
+        ),
     )?;
     let diagnostics = Vec::new();
     let queue_receipt = super::super::stamping::operations::queue_receipt_value(
@@ -158,7 +160,7 @@ pub(in super::super) fn evaluate_control_provenance(
         input.state_root,
         &super::super::store::paths::control_operation_subreceipt_path(
             &input.request.request_ref,
-            input.subreceipt_kind,
+            crate::codec::FieldLabel(input.subreceipt_kind),
         )?,
         &evaluation.receipt_value,
     )?;

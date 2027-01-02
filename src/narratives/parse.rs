@@ -54,7 +54,7 @@ pub fn parse_transcript_artifact(value: &IoValue) -> Result<TranscriptArtifact> 
     if field_count != TRANSCRIPT_ARTIFACT_FIELD_COUNT && field_count != TRANSCRIPT_ARTIFACT_LEGACY_FIELD_COUNT {
         return Err(Failure::invalid_harness(format!("transcript artifact field count {field_count} is unsupported")));
     }
-    require_schema(&fields[0], TRANSCRIPT_ARTIFACT_SCHEMA, "transcript artifact")?;
+    require_schema(&fields[0], TRANSCRIPT_ARTIFACT_SCHEMA, crate::codec::FieldLabel("transcript artifact"))?;
     let deps = value_to_iovalue(&fields[3]);
     let dep_fields = simple_record(&deps, "dependencies", 2)?;
     let stanzas = record_sequence(&fields[2], "stanzas")?
@@ -63,7 +63,7 @@ pub fn parse_transcript_artifact(value: &IoValue) -> Result<TranscriptArtifact> 
         .collect::<Result<Vec<_>>>()?;
     let checks_index = field_count.saturating_sub(1);
     let checks = parse_checks(&fields[checks_index])?;
-    require_check(&checks, "no-ambient-identity", "transcript artifact")?;
+    require_check(&checks, "no-ambient-identity", crate::codec::FieldLabel("transcript artifact"))?;
     let is_legacy = field_count == TRANSCRIPT_ARTIFACT_LEGACY_FIELD_COUNT;
     Ok(TranscriptArtifact {
         transcript_ref: canonical_hash(value)?,
@@ -149,7 +149,7 @@ pub(super) fn extend_cloned_refs(
 }
 
 pub(super) fn push_ref(refs: &mut impl crate::bounded::VecSink<String>, value_ref: String, field: &str) -> Result<()> {
-    validate_ref(&value_ref, field)?;
+    validate_ref(&value_ref, crate::codec::FieldLabel(field))?;
     push_bounded(refs, value_ref, MAX_TRANSCRIPT_SEQUENCE_ITEMS, field)
 }
 

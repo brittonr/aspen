@@ -83,14 +83,16 @@ fn false_quorum_denial_is_caused_by_each_tamper() {
     assert!(crate::fabric_consistency::raft::validate_replica_quorum(&outsider_majority).is_err());
 }
 
-fn probe_envelope(
+struct ProbeFencing {
     service_generation: u64,
     fencing_epoch: u64,
-) -> crate::fabric_consistency::raft::ReplicaMessageEnvelope {
+}
+
+fn probe_envelope(fencing: ProbeFencing) -> crate::fabric_consistency::raft::ReplicaMessageEnvelope {
     let group = super::fixture::group().expect("qualification group");
     crate::fabric_consistency::raft::ReplicaMessageEnvelope {
         group_binding_ref: group.binding_ref,
-        service_generation,
+        service_generation: fencing.service_generation,
         from: super::fixture::NODE_A.to_string(),
         to: super::fixture::NODE_B.to_string(),
         message: crate::fabric_consistency::raft::Message::AppendEntries {
@@ -101,7 +103,7 @@ fn probe_envelope(
             entries: Vec::new(),
             leader_commit: crate::fabric_consistency::raft::INITIAL_LOG_INDEX,
             config_epoch: group.config_epoch,
-            fencing_epoch,
+            fencing_epoch: fencing.fencing_epoch,
         },
     }
 }
@@ -115,12 +117,24 @@ fn probe_envelope(
 fn stale_fencing_denial_is_caused_by_the_stale_field() {
     let group = super::fixture::group().expect("qualification group");
     let time = super::fixture::time_profile().expect("time profile");
-    let state = super::fixture::start_plan(&group, super::fixture::NODE_B, &time.profile.profile_ref)
-        .expect("start plan")
-        .state;
-    let current = probe_envelope(super::fixture::SERVICE_GENERATION, super::fixture::FENCING_EPOCH);
-    let stale_generation = probe_envelope(super::fixture::SERVICE_GENERATION - 1, super::fixture::FENCING_EPOCH);
-    let stale_fencing = probe_envelope(super::fixture::SERVICE_GENERATION, super::fixture::FENCING_EPOCH - 1);
+    let state = super::fixture::start_plan(&group, super::fixture::ReplicaStartSpec {
+        node_id: super::fixture::NODE_B,
+        timer_profile_ref: &time.profile.profile_ref,
+    })
+    .expect("start plan")
+    .state;
+    let current = probe_envelope(ProbeFencing {
+        service_generation: super::fixture::SERVICE_GENERATION,
+        fencing_epoch: super::fixture::FENCING_EPOCH,
+    });
+    let stale_generation = probe_envelope(ProbeFencing {
+        service_generation: super::fixture::SERVICE_GENERATION - 1,
+        fencing_epoch: super::fixture::FENCING_EPOCH,
+    });
+    let stale_fencing = probe_envelope(ProbeFencing {
+        service_generation: super::fixture::SERVICE_GENERATION,
+        fencing_epoch: super::fixture::FENCING_EPOCH - 1,
+    });
     let admit = |envelope: &crate::fabric_consistency::raft::ReplicaMessageEnvelope| {
         crate::fabric_consistency::raft::apply_replica_event(
             &state,

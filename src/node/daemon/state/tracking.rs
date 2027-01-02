@@ -65,11 +65,11 @@ pub(in super::super) fn current_node_run_binding(
         &super::super::store::storage::fixed_node_path(CURRENT_RUN_FILE)?,
     )?;
     let binding = crate::kernel::parse_node_run_binding(&value)?;
-    super::super::records::guards::validate_member_ref(
-        &binding.state_root_ref,
-        &super::super::store::storage::state_root_profile_ref(root)?,
-        "node run state root",
-    )?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &binding.state_root_ref,
+        expected: &super::super::store::storage::state_root_profile_ref(root)?,
+        label: "node run state root",
+    })?;
     Ok(binding)
 }
 
@@ -83,11 +83,11 @@ pub(in super::super) fn begin_node_run_binding(
         .transpose()?;
     let state_root_ref = super::super::store::storage::state_root_profile_ref(root)?;
     if let Some(previous) = &previous {
-        super::super::records::guards::validate_member_ref(
-            &previous.state_root_ref,
-            &state_root_ref,
-            "previous node run state root",
-        )?;
+        super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+            actual: &previous.state_root_ref,
+            expected: &state_root_ref,
+            label: "previous node run state root",
+        })?;
     }
     let value = crate::kernel::node_run_binding_value(&crate::kernel::NodeRunBindingValueInput {
         state_root_ref: &state_root_ref,
@@ -120,20 +120,20 @@ pub(in super::super) fn active_lock_run_ref(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2,
-        "node control lock",
+        crate::codec::FieldLabel("node control lock"),
     )?;
-    super::super::records::guards::validate_member_ref(
-        &super::super::records::fields::record_string(&fields[1], "state-root")?,
-        &binding.state_root_ref,
-        "node lock state root",
-    )?;
-    super::super::records::guards::validate_member_ref(
-        &super::super::records::fields::record_string(&fields[2], "startup")?,
-        &binding.startup_receipt_ref,
-        "node lock startup",
-    )?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &super::super::records::fields::record_string(&fields[1], "state-root")?,
+        expected: &binding.state_root_ref,
+        label: "node lock state root",
+    })?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &super::super::records::fields::record_string(&fields[2], "startup")?,
+        expected: &binding.startup_receipt_ref,
+        label: "node lock startup",
+    })?;
     let run_ref = super::super::records::fields::record_string(&fields[6], "run")?;
-    super::super::records::guards::validate_ingress_ref(&run_ref, "node lock run ref")?;
+    super::super::records::guards::validate_ingress_ref(&run_ref, crate::codec::FieldLabel("node lock run ref"))?;
     Ok(run_ref)
 }
 
@@ -143,11 +143,11 @@ pub(in super::super) fn read_node_run_observations(
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<NodeRunObservations> {
     let binding = current_node_run_binding(root)?;
-    super::super::records::guards::validate_member_ref(
-        &binding.startup_receipt_ref,
-        startup_receipt_ref,
-        "current node run startup",
-    )?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &binding.startup_receipt_ref,
+        expected: startup_receipt_ref,
+        label: "current node run startup",
+    })?;
     let active_run_ref = read_optional_node_artifact(root, super::super::vocabulary::settings::CONTROL_LOCK_FILE)?
         .as_ref()
         .map(|value| active_lock_run_ref(value, &binding))
@@ -250,15 +250,19 @@ pub(in super::super) fn completed_node_run_control(
     crate::kernel::parse_control_receipt(&value).map(Some)
 }
 
+pub(in super::super) struct HeartbeatRefs<'a> {
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) lock_ref: &'a str,
+}
+
 pub(in super::super) fn write_control_loop_heartbeat(
     root: &crate::node_state::DirectoryRoot,
-    startup_receipt_ref: &str,
-    lock_ref: &str,
+    refs: HeartbeatRefs<'_>,
 ) -> crate::failures::Result<(String, preserves::IOValue)> {
     let value = super::super::stamping::operations::heartbeat_receipt_value(
         &super::super::stamping::operations::HeartbeatReceiptValueInput {
-            startup_receipt_ref,
-            lock_ref,
+            startup_receipt_ref: refs.startup_receipt_ref,
+            lock_ref: refs.lock_ref,
             loop_sequence: 0,
             processed_count: 0,
             diagnostics: &[],
@@ -285,10 +289,10 @@ pub(in super::super) fn classify_control_dispatch_run(
         return Ok(crate::kernel::NodeRunLifecycle::Active);
     }
     let observations = read_node_run_observations(root, &binding.startup_receipt_ref)?;
-    super::super::records::guards::validate_member_ref(
-        &observations.binding.run_ref,
-        &binding.run_ref,
-        "control loop current run",
-    )?;
+    super::super::records::guards::validate_member_ref(super::super::records::guards::MemberRefCheck {
+        actual: &observations.binding.run_ref,
+        expected: &binding.run_ref,
+        label: "control loop current run",
+    })?;
     Ok(observations.classify(&dispatched.operation, Some(&control), observed.is_duplicate).lifecycle)
 }

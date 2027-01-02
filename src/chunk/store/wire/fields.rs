@@ -96,12 +96,13 @@ pub(super) fn record_optional_string(
 pub(in crate::blocks) fn require_schema(
     value: &preserves::Value<preserves::IOValue>,
     expected: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<()> {
-    let actual = required_string(value, field)?;
+    let actual = required_string(value, field.0)?;
     if actual != expected {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "expected {field} schema {expected}, got {actual}"
+            "expected {} schema {expected}, got {actual}",
+            field.0
         )));
     }
     Ok(())

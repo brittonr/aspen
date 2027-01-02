@@ -60,8 +60,10 @@ fn pinned_ref(name: &str) -> cases::TestResult<&'static str> {
     Ok(fixture.value_ref)
 }
 
-fn assert_ref_moves(name: &str, mutated_ref: &str) -> cases::TestResult<()> {
-    assert_ne!(mutated_ref, pinned_ref(name)?, "{name}: a one-field input mutation must change the canonical ref");
+struct MutatedRef<'a>(&'a str);
+
+fn assert_ref_moves(name: &str, mutated_ref: MutatedRef<'_>) -> cases::TestResult<()> {
+    assert_ne!(mutated_ref.0, pinned_ref(name)?, "{name}: a one-field input mutation must change the canonical ref");
     Ok(())
 }
 
@@ -94,7 +96,7 @@ fn one_field_membership_mutations_change_the_projection_refs() -> cases::TestRes
     let mut source = inputs::membership_source_profile();
     source.max_view_age_ticks += 1;
     let mutated_profile = molten::fabric_membership::profile(&source).or_fail("mutated profile admits")?;
-    assert_ref_moves("membership-profile", &mutated_profile.admission_ref)?;
+    assert_ref_moves("membership-profile", MutatedRef(&mutated_profile.admission_ref))?;
 
     let profile = molten::fabric_membership::profile(&inputs::membership_source_profile()).or_fail("profile admits")?;
     let descriptors = inputs::node_descriptors();
@@ -108,12 +110,12 @@ fn one_field_membership_mutations_change_the_projection_refs() -> cases::TestRes
         &inputs::compatibility_ref(),
     )
     .or_fail("mutated view admits")?;
-    assert_ref_moves("membership-view", &mutated_view.view_ref)?;
+    assert_ref_moves("membership-view", MutatedRef(&mutated_view.view_ref))?;
 
     let mut proposal = inputs::assignment_proposal();
     proposal.role_id = "replica-1".to_string();
     let mutated_assignment = cases::assignment_transition(&proposal)?;
-    assert_ref_moves("assignment-transition", &mutated_assignment.transition_ref)
+    assert_ref_moves("assignment-transition", MutatedRef(&mutated_assignment.transition_ref))
 }
 
 // r[verify molten.modularity.fabric_boundary.compatibility]
@@ -122,19 +124,19 @@ fn one_field_time_and_transport_mutations_change_the_projection_refs() -> cases:
     let mut time = inputs::time_profile_descriptor();
     time.max_timers -= 1;
     let mutated_time = molten::fabric_time::admit_profile(&time).or_fail("mutated time admits")?;
-    assert_ref_moves("time-profile", &mutated_time.profile_ref)?;
+    assert_ref_moves("time-profile", MutatedRef(&mutated_time.profile_ref))?;
 
     let mut transport = ports::transport_profile();
     transport.limits.max_listeners -= 1;
     let mutated_transport = molten::fabric_transport::profile(&transport).or_fail("mutated transport admits")?;
-    assert_ref_moves("transport-profile", &mutated_transport.profile_ref)?;
+    assert_ref_moves("transport-profile", MutatedRef(&mutated_transport.profile_ref))?;
 
     let transport = ports::transport_profile();
     let mut descriptor = ports::protocol_descriptor(&transport);
     descriptor.protocol_id = "echo-protocol-mutated".to_string();
     let empty_state = molten::fabric_transport::TransportState::new();
     let mutated_transition = cases::transport_transition(&transport, descriptor, &empty_state)?;
-    assert_ref_moves("transport-transition", &mutated_transition.transition_ref)
+    assert_ref_moves("transport-transition", MutatedRef(&mutated_transition.transition_ref))
 }
 
 // r[verify molten.modularity.fabric_boundary.compatibility]
@@ -143,12 +145,12 @@ fn one_field_durability_mutations_change_the_projection_refs() -> cases::TestRes
     let mut durable = ports::durable_state_profile();
     durable.max_snapshots -= 1;
     let mutated_durable = molten::fabric_durability::durable_profile(&durable).or_fail("mutated durability admits")?;
-    assert_ref_moves("durable-profile", &mutated_durable.profile_ref)?;
+    assert_ref_moves("durable-profile", MutatedRef(&mutated_durable.profile_ref))?;
 
     let mut append = ports::durable_append_request();
     append.value = b"durable-record-mutated".to_vec();
     let mutated_append = cases::durable_transition(&ports::durable_state_profile(), &append)?;
-    assert_ref_moves("durable-transition", &mutated_append.transition_ref)
+    assert_ref_moves("durable-transition", MutatedRef(&mutated_append.transition_ref))
 }
 
 // r[verify molten.modularity.fabric_boundary.compatibility.fixtures]

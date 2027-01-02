@@ -92,17 +92,22 @@ struct Seed<'a> {
 
 const OBJECT_KIND: &str = "chunk";
 
+struct AdmissionSpec<'a> {
+    kind: &'a str,
+    suffix: &'a str,
+}
+
 impl Seed<'_> {
-    fn admission(&self, kind: &str, suffix: &str) -> String {
+    fn admission(&self, spec: AdmissionSpec<'_>) -> String {
         crate::custody::store_evidence_admission(self.root, &crate::custody::EvidenceAdmissionInput {
-            kind,
+            kind: spec.kind,
             decision: "pass",
             requester_ref: &self.requester_ref,
             object_ref: &self.object_ref,
             object_kind: OBJECT_KIND,
             retention_class: crate::custody::CLASS_DURABLE_VALUE,
             action: crate::custody::ACTION_DELETE,
-            bound_refs: &[test_ref(&format!("{}-{suffix}", self.label))],
+            bound_refs: &[test_ref(&format!("{}-{}", self.label, spec.suffix))],
             retained_refs: &[],
             remote_refs: &[],
             is_reference_index_complete: true,
@@ -117,13 +122,25 @@ impl Seed<'_> {
     fn evidence(&self) -> crate::custody::DestructiveEvidence {
         crate::custody::DestructiveEvidence {
             requester_ref: Some(self.requester_ref.clone()),
-            policy_refs: vec![self.admission(crate::custody::ADMISSION_KIND_POLICY, "policy")],
-            authority_refs: vec![self.admission(crate::custody::ADMISSION_KIND_AUTHORITY, "authority")],
-            evidence_refs: vec![self.admission(crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, "support")],
+            policy_refs: vec![self.admission(AdmissionSpec {
+                kind: crate::custody::ADMISSION_KIND_POLICY,
+                suffix: "policy",
+            })],
+            authority_refs: vec![self.admission(AdmissionSpec {
+                kind: crate::custody::ADMISSION_KIND_AUTHORITY,
+                suffix: "authority",
+            })],
+            evidence_refs: vec![self.admission(AdmissionSpec {
+                kind: crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+                suffix: "support",
+            })],
             retained_refs: Vec::new(),
             remote_peer_refs: Vec::new(),
             remote_refs: Vec::new(),
-            reference_index_refs: vec![self.admission(crate::custody::ADMISSION_KIND_REFERENCE_INDEX, "index")],
+            reference_index_refs: vec![self.admission(AdmissionSpec {
+                kind: crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
+                suffix: "index",
+            })],
             remote_gc_refs: Vec::new(),
             remote_clearance_refs: Vec::new(),
             is_reference_index_complete: true,
@@ -157,14 +174,19 @@ impl Seed<'_> {
     }
 }
 
+pub(crate) struct GcCaseSpec<'a> {
+    pub(crate) label: &'a str,
+    pub(crate) subsystem: &'a str,
+}
+
 /// Stores a plan, apply, execution gate, and audit for a fresh object under `root`.
-pub(crate) fn gc_case(root: &Path, label: &str, subsystem: &str) -> GcCase {
+pub(crate) fn gc_case(root: &Path, spec: GcCaseSpec<'_>) -> GcCase {
     let seed = Seed {
         root,
-        label,
-        subsystem,
-        requester_ref: test_ref(&format!("{label}-requester")),
-        object_ref: test_ref(&format!("{label}-object")),
+        label: spec.label,
+        subsystem: spec.subsystem,
+        requester_ref: test_ref(&format!("{}-requester", spec.label)),
+        object_ref: test_ref(&format!("{}-object", spec.label)),
     };
     let plan = seed.plan();
     let apply = crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {

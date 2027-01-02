@@ -32,8 +32,7 @@ fn deterministic_snapshot_payload(len: usize) -> Vec<u8> {
 fn build_basalt_gate(
     authorized_endpoint: iroh::EndpointId,
     blob_ref: &str,
-    not_before: u64,
-    expires_at: u64,
+    bounds: basalt::ucan::TokenTimeBounds,
 ) -> BasaltBlobGate {
     let issuer_seed = [21u8; 32];
     let holder_seed = [23u8; 32];
@@ -57,7 +56,7 @@ fn build_basalt_gate(
         &audience,
         &capabilities,
         &basalt::ucan::ProofReferences::empty(),
-        basalt::ucan::TokenTimeBounds::new(not_before, expires_at).expect("token bounds"),
+        bounds,
     )
     .expect("signed UCAN token");
     BasaltBlobGate::new(BasaltBlobPolicyInput {
@@ -98,7 +97,11 @@ async fn multi_megabyte_snapshot_streams_survives_root_replacement_and_persists_
     let root_b_path = unique_temp_dir("node-b");
 
     let client_b = bind_client([32; 32]).await;
-    let access_gate = ProviderAccessGate::basalt_ucan(build_basalt_gate(client_b.id(), &expected_ref, 100, 200));
+    let access_gate = ProviderAccessGate::basalt_ucan(build_basalt_gate(
+        client_b.id(),
+        &expected_ref,
+        basalt::ucan::TokenTimeBounds::new(100, 200).expect("token bounds"),
+    ));
 
     // Anchor node A strictly through NodeStateRoot open-directory capability handle.
     let node_state_a = crate::node_state::DirectoryRoot::open(&root_a_path).expect("open node A state root");
@@ -179,7 +182,11 @@ async fn tampered_chunk_stream_unauthorized_fetch_and_direct_path_loss_fail_clos
     let authorized_client = bind_client([42; 32]).await;
     let unauthorized_client = bind_client([43; 32]).await;
 
-    let gate = build_basalt_gate(authorized_client.id(), &expected_ref, 100, 200);
+    let gate = build_basalt_gate(
+        authorized_client.id(),
+        &expected_ref,
+        basalt::ucan::TokenTimeBounds::new(100, 200).expect("token bounds"),
+    );
     let auth_lock = std::sync::Arc::new(std::sync::RwLock::new(gate));
     let access_gate = ProviderAccessGate::BasaltUcan(std::sync::Arc::clone(&auth_lock));
 

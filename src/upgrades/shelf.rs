@@ -85,12 +85,23 @@ fn collect_upgrade_state_snapshot_entries(
     })
 }
 
-pub(super) fn write_status(root: &UpgradeStore, plan: &UpgradePlan, task_id: &str, receipt_ref: &str) -> Result<()> {
+pub(super) struct TaskReceiptRef<'a> {
+    pub(super) task_id: &'a str,
+    pub(super) receipt_ref: &'a str,
+}
+
+pub(super) fn write_status(root: &UpgradeStore, plan: &UpgradePlan, status: TaskReceiptRef<'_>) -> Result<()> {
     molten_catalog_upgrades_core::migrations::validate_ref(
-        receipt_ref,
+        status.receipt_ref,
         molten_preserves_core::view::FieldLabel("upgrade task status receipt ref"),
     )?;
-    root.root().publish(&status_path(&plan.session_id, task_id)?, receipt_ref.as_bytes())
+    root.root().publish(
+        &status_path(molten_catalog_upgrades_core::migrations::StatusMemberKey {
+            session_id: &plan.session_id,
+            task_id: status.task_id,
+        })?,
+        status.receipt_ref.as_bytes(),
+    )
 }
 
 /// The receipt completing `task_id`: the status member's receipt, when it is stored, passed, and
@@ -100,7 +111,10 @@ pub(super) fn read_status_receipt_ref(
     plan: &UpgradePlan,
     task_id: &str,
 ) -> Result<Option<String>> {
-    let path = status_path(&plan.session_id, task_id)?;
+    let path = status_path(molten_catalog_upgrades_core::migrations::StatusMemberKey {
+        session_id: &plan.session_id,
+        task_id,
+    })?;
     if root.root().entry_kind_optional(&path)?.is_none() {
         return Ok(None);
     }
@@ -148,9 +162,11 @@ pub(super) fn read_name_pointers(root: &UpgradeStore) -> Result<Vec<NamePointer>
     Ok(pointers)
 }
 
-pub(super) fn store_text_contains_ref(root: &UpgradeStore, dir_name: &str, target_ref: &str) -> Result<bool> {
+pub(super) struct StoreDir<'a>(pub(super) &'a str);
+
+pub(super) fn store_text_contains_ref(root: &UpgradeStore, dir_name: StoreDir<'_>, target_ref: &str) -> Result<bool> {
     let mut is_found = false;
-    visit_store_members(root, dir_name, &mut |path| {
+    visit_store_members(root, dir_name.0, &mut |path| {
         is_found = root.root().read_to_string(path)?.contains(target_ref);
         Ok(!is_found)
     })?;
@@ -218,8 +234,6 @@ pub(super) fn name_pointer_path(name: &str) -> Result<StoreLocator> {
     StoreLocator::parse(&molten_catalog_upgrades_core::migrations::name_pointer_member(name)?)
 }
 
-pub(super) fn status_path(session_id: &str, task_id: &str) -> Result<StoreLocator> {
-    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::status_member(
-        molten_catalog_upgrades_core::migrations::StatusMemberKey { session_id, task_id },
-    )?)
+pub(super) fn status_path(key: molten_catalog_upgrades_core::migrations::StatusMemberKey<'_>) -> Result<StoreLocator> {
+    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::status_member(key)?)
 }

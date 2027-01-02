@@ -23,12 +23,8 @@ fn control_live_workflow_bundle_import_export_gates_bindings() {
 fn assert_sent(sent: &super::super::super::vocabulary::transits::ControlLiveSend) {
     assert_eq!(crate::journal::artifact_kind(&sent.send_receipt_value), "node-control-live-send-receipt");
     assert!(sent.transport_receipt_ref.is_some());
-    assert_eq!(
-        sent.operation_ref,
-        super::super::super::checks::delivery::parse_control_ingress_envelope(&sent.envelope_value)
-            .expect("envelope")
-            .operation_ref
-    );
+    let env = super::super::super::checks::delivery::parse_control_ingress_envelope(&sent.envelope_value).expect("env");
+    assert_eq!(sent.operation_ref, env.operation_ref);
 }
 
 fn assert_duplicate(
@@ -53,22 +49,17 @@ struct ServedCase<'a> {
 }
 
 fn assert_served_case(case: ServedCase<'_>) {
-    assert_eq!(case.listener.service.decision, "pass");
-    assert_eq!(case.listener.service.processed_request_refs.len(), 1);
+    assert_eq!(
+        (case.listener.service.decision.as_str(), case.listener.service.processed_request_refs.len()),
+        ("pass", 1)
+    );
     assert_eq!(case.listener.transport_receipt_refs.len(), 1);
     assert!(case.listener.observed_events > 0);
-    let authority_value = super::super::super::store::storage::read_ledger_artifact(case.root, case.authority_ref)
-        .expect("authority value");
-    let receive_values = case
-        .listener
-        .transport_receipt_refs
-        .iter()
-        .map(|reference| {
-            super::super::super::store::storage::read_ledger_artifact(case.root, reference)
-                .expect("receive receipt value")
-        })
-        .collect::<Vec<_>>();
-    let receive_value_refs = receive_values.iter().collect::<Vec<_>>();
+    let read =
+        |r: &str| super::super::super::store::storage::read_ledger_artifact(case.root, r).expect("ledger artifact");
+    let authority_value = read(case.authority_ref);
+    let receive_values: Vec<_> = case.listener.transport_receipt_refs.iter().map(|r| read(r)).collect();
+    let receive_value_refs: Vec<_> = receive_values.iter().collect();
     let workflow = super::super::super::online::attestation::control_live_workflow_receipt(
         &super::super::super::vocabulary::bundling::ControlLiveWorkflowInput {
             state_root: Some(case.root),
@@ -123,10 +114,13 @@ pub(in super::super) fn send_material(
     root: &std::path::Path,
     ticket: &super::super::super::access::entitlements::ControlLiveTicket,
 ) -> SendMaterial {
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-send").expect("policy ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("live-send"))
+            .expect("policy ref"),
+    ];
     let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", "live-send").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel("live-send"))
+            .expect("resource ref"),
     ];
     let loopback_endpoint =
         super::super::super::listen::listening::loopback_sender_endpoint_id(root).expect("loopback sender endpoint");
@@ -144,9 +138,16 @@ pub(in super::super) fn send_material(
     )
     .expect("peer admission");
     let peer_bootstrap_refs = vec![admission.admission_ref.clone()];
-    let authority_refs =
-        super::super::test_live_authority_refs(root, "peer:external-send", "node:live-send", "status", &policy_refs)
-            .expect("authority grant ref");
+    let authority_refs = super::super::test_live_authority_refs(
+        root,
+        super::super::LiveAuthoritySpec {
+            peer_id: "peer:external-send",
+            node_id: "node:live-send",
+            operation: "status",
+        },
+        &policy_refs,
+    )
+    .expect("authority grant ref");
     let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
@@ -271,10 +272,9 @@ fn send_reaches_bounded_listener() {
         assert_sent(&sent);
         let duplicate = crate::daemon_core::send_control_live_ingress(&send_input).await.expect("duplicate live send");
         assert_duplicate(&sent, &duplicate);
-        let listener_input = build_listener_input(&root);
         let listener = super::super::super::listen::endpoints::serve_node_control_live_listener_with_topic(
             &state_root,
-            &listener_input,
+            &build_listener_input(&root),
             &mut bound.receiver_topic,
             super::super::super::listen::endpoints::EndpointIdentityInput {
                 node_id: &identity.node_id,

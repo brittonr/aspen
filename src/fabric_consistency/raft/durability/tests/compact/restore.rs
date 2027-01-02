@@ -9,11 +9,10 @@ pub(in super::super) fn open_plain_port(root: &std::path::Path) -> RedbReplicaPo
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    RedbReplicaPort::new(
-        adapter,
-        super::super::tests::test_ref("rebuild-log"),
-        super::super::tests::test_ref("rebuild-snapshots"),
-    )
+    RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref("rebuild-log"),
+        snapshot_store_ref: super::super::tests::test_ref("rebuild-snapshots"),
+    })
     .expect("port")
 }
 

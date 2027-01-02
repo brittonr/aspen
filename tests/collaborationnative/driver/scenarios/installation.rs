@@ -41,7 +41,10 @@ fn installed_native_effect_rejects_a_mismatched_configuration() -> crate::produc
         return Err("mismatched installation retained the admitted configuration reference".into());
     }
     let issuer = crate::authority::Issuer::new(crate::driver::operations::seed(0)?)?;
-    crate::driver::setup::prepare(&cohort.signed_main, fixture, &issuer, 0, 1)?;
+    crate::driver::setup::prepare(&cohort.signed_main, fixture, &issuer, crate::driver::setup::NodePosition {
+        index: 0,
+        tick: 1,
+    })?;
     fixture
         .root
         .write(&molten::node_state::RelativePath::parse(crate::producer::EFFECTS)?, &mismatched_bytes)?;
@@ -51,8 +54,14 @@ fn installed_native_effect_rejects_a_mismatched_configuration() -> crate::produc
     }
     let exit = refused_exit(&mut node)?;
     let absence = molten::codec::sequence(vec![
-        namespace_absent(fixture, "scope-application", &fixture.runtime.scope_store.storage_namespace)?,
-        namespace_absent(fixture, "raft", &fixture.runtime.raft_store.storage_namespace)?,
+        namespace_absent(fixture, NamespaceTarget {
+            role: "scope-application",
+            namespace: &fixture.runtime.scope_store.storage_namespace,
+        })?,
+        namespace_absent(fixture, NamespaceTarget {
+            role: "raft",
+            namespace: &fixture.runtime.raft_store.storage_namespace,
+        })?,
     ]);
     let observation = molten::codec::record("collaboration-native-mismatched-installation-observation-v1", vec![
         molten::codec::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
@@ -91,7 +100,10 @@ fn installed_native_effect_startup_failure_publishes_no_readiness() -> crate::pr
     cohort.release_endpoints();
     let fixture = &cohort.nodes[0];
     let issuer = crate::authority::Issuer::new(crate::driver::operations::seed(0)?)?;
-    crate::driver::setup::prepare(&cohort.signed_main, fixture, &issuer, 0, 1)?;
+    crate::driver::setup::prepare(&cohort.signed_main, fixture, &issuer, crate::driver::setup::NodePosition {
+        index: 0,
+        tick: 1,
+    })?;
     let trust_path = molten::node_state::RelativePath::parse(SCOPE_TRUST)?;
     fixture.root.remove_regular_file(&trust_path)?;
     if fixture.root.entry_kind(&trust_path)?.is_some() {
@@ -103,7 +115,10 @@ fn installed_native_effect_startup_failure_publishes_no_readiness() -> crate::pr
     }
     let exit = refused_exit(&mut node)?;
     let absence = molten::codec::sequence(vec![
-        namespace_absent(fixture, "scope-application", &fixture.runtime.scope_store.storage_namespace)?,
+        namespace_absent(fixture, NamespaceTarget {
+            role: "scope-application",
+            namespace: &fixture.runtime.scope_store.storage_namespace,
+        })?,
         native_journal(fixture)?,
     ]);
     let observation = molten::codec::record("collaboration-native-worker-startup-failure-observation-v1", vec![
@@ -142,12 +157,17 @@ fn refused_exit(node: &mut crate::driver::Node) -> crate::producer::Result<u64> 
     Ok(u64::try_from(code).map_err(|_| "negative ordinary exit code")?)
 }
 
+struct NamespaceTarget<'a> {
+    role: &'a str,
+    namespace: &'a str,
+}
+
 /// Capability metadata only: deriving or opening a durable root would create the namespace.
 fn namespace_absent(
     fixture: &crate::producer::Node,
-    role: &str,
-    namespace: &str,
+    target: NamespaceTarget<'_>,
 ) -> crate::producer::Result<preserves::IOValue> {
+    let NamespaceTarget { role, namespace } = target;
     let ledger = fixture.root.ledger_store()?;
     if ledger.root().entry_kind_optional(&molten::local_store::Locator::parse(namespace)?)?.is_some() {
         return Err(format!("refused native startup created its {role} namespace").into());
@@ -167,7 +187,11 @@ fn native_journal(fixture: &crate::producer::Node) -> crate::producer::Result<pr
     let ledger = fixture.root.ledger_store()?;
     let locator = molten::local_store::Locator::parse(&service.storage_namespace)?;
     if ledger.root().entry_kind_optional(&locator)?.is_none() {
-        return Ok(journal_record(&service.storage_namespace, "namespace-absent", "journal-absent"));
+        return Ok(journal_record(JournalState {
+            namespace: &service.storage_namespace,
+            namespace_state: "namespace-absent",
+            journal_state: "journal-absent",
+        }));
     }
     let root = molten::local_store::DurableStoreRoot::from_ledger(&ledger, &locator)?;
     let adapter = molten::fabric_durability::RedbDurableStateAdapter::open_root(
@@ -192,14 +216,24 @@ fn native_journal(fixture: &crate::producer::Node) -> crate::producer::Result<pr
     } else {
         "journal-absent"
     };
-    Ok(journal_record(&service.storage_namespace, "namespace-present", journal_state))
+    Ok(journal_record(JournalState {
+        namespace: &service.storage_namespace,
+        namespace_state: "namespace-present",
+        journal_state,
+    }))
 }
 
-fn journal_record(namespace: &str, namespace_state: &str, journal_state: &str) -> preserves::IOValue {
+struct JournalState<'a> {
+    namespace: &'a str,
+    namespace_state: &'a str,
+    journal_state: &'a str,
+}
+
+fn journal_record(state: JournalState<'_>) -> preserves::IOValue {
     molten::codec::record("collaboration-native-journal-observation-v1", vec![
-        molten::codec::string(namespace),
-        molten::codec::string(namespace_state),
-        molten::codec::string(journal_state),
+        molten::codec::string(state.namespace),
+        molten::codec::string(state.namespace_state),
+        molten::codec::string(state.journal_state),
         molten::codec::string("completed-effects-absent"),
     ])
 }

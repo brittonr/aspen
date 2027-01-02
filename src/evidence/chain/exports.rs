@@ -32,10 +32,12 @@ mod records {
     pub use molten_evidence_proof_core::lineage::ChainPredicateReceipt;
     pub use molten_evidence_proof_core::lineage::ChainPredicateReceiptValueInput;
     pub use molten_evidence_proof_core::lineage::ChainProducer;
+    pub use molten_evidence_proof_core::lineage::ChainReceiptVerificationKey;
     pub use molten_evidence_proof_core::lineage::ChainScope;
     pub use molten_evidence_proof_core::lineage::ChainTrellisRecord;
     pub use molten_evidence_proof_core::lineage::ChainVerifyReceiptPolicyValueInput;
     pub use molten_evidence_proof_core::lineage::ChainVerifyReceiptValueInput;
+    pub use molten_evidence_proof_core::lineage::SignChainReceiptInput;
 }
 
 pub use self::links::*;

@@ -65,18 +65,24 @@ pub fn stage_signature(operation: &str) -> Result<String> {
     ]))
 }
 
-pub fn stage_node_value(id: &str, operation: &str, payload: IoValue) -> Result<IoValue> {
-    ensure_count_at_most(id.len(), 128, "selected instance identifier bytes")?;
-    let (inputs, outputs) = stage_ports(operation);
-    let signature = stage_signature(operation)?;
+#[derive(Clone, Copy)]
+pub struct StageNodeIdentity<'a> {
+    pub id: &'a str,
+    pub operation: &'a str,
+}
+
+pub fn stage_node_value(identity: StageNodeIdentity<'_>, payload: IoValue) -> Result<IoValue> {
+    ensure_count_at_most(identity.id.len(), CountLimit(128), "selected instance identifier bytes")?;
+    let (inputs, outputs) = stage_ports(identity.operation);
+    let signature = stage_signature(identity.operation)?;
     job_node_value(NodeValueInput {
-        id,
-        kind: stage_kind(operation)?,
+        id: identity.id,
+        kind: stage_kind(identity.operation)?,
         stage_artifact_ref: None,
         input_ports: &inputs,
         output_ports: &outputs,
         config: crate::codec::record("selected-stage-v2", vec![
-            crate::codec::string(operation),
+            crate::codec::string(identity.operation),
             payload,
             crate::codec::string(signature),
         ]),

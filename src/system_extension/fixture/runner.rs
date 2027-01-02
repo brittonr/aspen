@@ -230,19 +230,21 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::failures::Resu
 
     host.activate(START_TICK)?;
     host.health(HEALTH_TICK)?.require_executed("health")?;
-    let (first_request_receipt, first_request_effects) =
-        match host.dispatch_request(HASH_C, REQUEST_BYTES, REQUEST_TICK)? {
-            super::DispatchResult::Executed {
-                receipt,
-                approved_effects,
-                ..
-            } => (receipt, approved_effects),
-            other => {
-                return Err(crate::failures::Failure::invalid_harness(format!(
-                    "fixture first request did not execute: {other:?}"
-                )));
-            }
-        };
+    let (first_request_receipt, first_request_effects) = match host.dispatch_request(HASH_C, super::DispatchBudget {
+        accounted_bytes: REQUEST_BYTES,
+        logical_tick: REQUEST_TICK,
+    })? {
+        super::DispatchResult::Executed {
+            receipt,
+            approved_effects,
+            ..
+        } => (receipt, approved_effects),
+        other => {
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "fixture first request did not execute: {other:?}"
+            )));
+        }
+    };
     let mut transport_port = TransportPort::default();
     let first_effect_completions = host.route_approved_effects(&first_request_receipt, &mut transport_port)?;
     host.checkpoint(CHECKPOINT_TICK)?;
@@ -255,8 +257,11 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::failures::Resu
     let rolled_back_status = host
         .rollback(rollback_manifest, EchoExecutor::new(profile)?, &checkpoint_ref, ROLLBACK_TICK)?
         .status;
-    host.dispatch_request(HASH_C, REQUEST_BYTES, POST_ROLLBACK_REQUEST_TICK)?
-        .require_executed("post-rollback request")?;
+    host.dispatch_request(HASH_C, super::DispatchBudget {
+        accounted_bytes: REQUEST_BYTES,
+        logical_tick: POST_ROLLBACK_REQUEST_TICK,
+    })?
+    .require_executed("post-rollback request")?;
     let recovered_status = super::manifests::fail_and_recover(&mut host)?;
     host.drain(DRAIN_TICK)?;
     host.shutdown(SHUTDOWN_TICK)?;

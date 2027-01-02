@@ -13,14 +13,21 @@ fn control_ingress_enqueues_once_and_preserves_provenance_gate() {
     )
     .expect("run node");
     let authority_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-authority", "ingress").expect("authority ref"),
+        super::super::super::store::storage::local_ref("node-control-authority", crate::codec::FieldLabel("ingress"))
+            .expect("authority ref"),
     ];
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-policy", "ingress").expect("policy ref")];
-    let resource_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-resource", "ingress").expect("resource ref")];
-    let peer_bootstrap_refs =
-        vec![super::super::super::store::storage::local_ref("peer-bootstrap", "peer:operator").expect("bootstrap ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("ingress"))
+            .expect("policy ref"),
+    ];
+    let resource_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel("ingress"))
+            .expect("resource ref"),
+    ];
+    let peer_bootstrap_refs = vec![
+        super::super::super::store::storage::local_ref("peer-bootstrap", crate::codec::FieldLabel("peer:operator"))
+            .expect("bootstrap ref"),
+    ];
 
     let payload_value =
         crate::codec::record("node-control-ingress-payload", vec![crate::codec::string("missing-provenance")]);
@@ -124,8 +131,10 @@ fn control_ingress_denies_tampered_materialized_envelope_ref() {
     super::super::super::store::storage::write_preserves(
         &state_root,
         &super::super::super::store::paths::control_ingress_envelope_path(
-            super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-            &pair.first.envelope_ref,
+            super::super::super::checks::delivery::IngressEnvelopeTarget {
+                topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+                envelope_ref: &pair.first.envelope_ref,
+            },
         )
         .expect("ingress envelope path"),
         &pair.second.value,
@@ -187,19 +196,32 @@ fn initialized_materialized_ingress_root() -> std::path::PathBuf {
 fn materialized_ingress_refs() -> MaterializedIngressRefs {
     MaterializedIngressRefs {
         authority_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-authority", "materialized")
-                .expect("authority ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-authority",
+                crate::codec::FieldLabel("materialized"),
+            )
+            .expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-policy", "materialized").expect("policy ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-policy",
+                crate::codec::FieldLabel("materialized"),
+            )
+            .expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-resource", "materialized")
-                .expect("resource ref"),
+            super::super::super::store::storage::local_ref(
+                "node-control-resource",
+                crate::codec::FieldLabel("materialized"),
+            )
+            .expect("resource ref"),
         ],
         peer_bootstrap_refs: vec![
-            super::super::super::store::storage::local_ref("peer-bootstrap", "peer:materialized")
-                .expect("bootstrap ref"),
+            super::super::super::store::storage::local_ref(
+                "peer-bootstrap",
+                crate::codec::FieldLabel("peer:materialized"),
+            )
+            .expect("bootstrap ref"),
         ],
     }
 }

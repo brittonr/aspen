@@ -1,15 +1,17 @@
 use super::*;
+pub(super) struct DeliveryStep<'a>(pub(super) &'a str);
+
 pub(super) fn delivery_request(
     session: &super::super::Session,
     id: &str,
-    step: &str,
+    step: DeliveryStep<'_>,
     operation: DispatchOperation,
     evidence_refs: Vec<String>,
 ) -> DispatchCall {
     DispatchCall {
         schema: DELIVERY_REQUEST_SCHEMA.to_string(),
         queue_id: session.configuration.queue_id.clone(),
-        operation_id: crate::codec::content_ref_from_bytes(format!("{id}:{step}:{}", session.tick).as_bytes()),
+        operation_id: crate::codec::content_ref_from_bytes(format!("{id}:{}:{}", step.0, session.tick).as_bytes()),
         actor_id: session.configuration.node_id.clone(),
         service_generation: session.manifest.service_generation,
         consistency_epoch: 1,

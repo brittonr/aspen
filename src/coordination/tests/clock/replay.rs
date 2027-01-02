@@ -11,10 +11,10 @@ fn clock_transition_accepts_only_a_live_clock_and_repeated_recreation_never_exte
     let first = apply_generated_request(
         &mut runtime,
         &request(
-            SERVICE_LOCK,
-            OP_ACQUIRE,
+            Service(SERVICE_LOCK),
+            Op(OP_ACQUIRE),
             "resource:live-epoch",
-            "holder",
+            Session("holder"),
             1,
             Some(lease(MAX_COORDINATION_LEASE_TICKS)),
         ),
@@ -37,12 +37,12 @@ fn clock_transition_accepts_only_a_live_clock_and_repeated_recreation_never_exte
     let last_basis = assert_repeated_live_recreations(&mut runtime, &first_token, &fabricated_authority);
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, "resource:live-epoch", "contender", 2, None),
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), "resource:live-epoch", Session("contender"), 2, None),
         "is unexpired",
     );
     let next = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:live-other", "contender", 3, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:live-other", Session("contender"), 3, None),
         COORDINATION_DECISION_PASS,
     );
     assert!(next.token.expect("next token").token > first_token.token);
@@ -151,16 +151,43 @@ fn replaying_committed_requests_with_their_clock_samples_reproduces_state() {
     let restarted = fixture_ref("replayed-restarted-clock");
     let item = Some(record("item", vec![string("replayed")]));
     let steps = vec![
-        ReplayStep::Request(10, request(SERVICE_LOCK, OP_ACQUIRE, "resource:replay", "a", 1, Some(lease(20)))),
-        ReplayStep::Request(12, request(SERVICE_ELECTION, OP_ELECT, "election:replay", "leader", 2, Some(lease(5)))),
-        ReplayStep::Request(15, request(SERVICE_QUEUE, OP_ENQUEUE, "queue:replay", "producer", 3, item.clone())),
-        ReplayStep::Request(18, request(SERVICE_LOCK, OP_ACQUIRE, "resource:replay", "b", 4, None)),
-        ReplayStep::Request(14, request(SERVICE_QUEUE, OP_ENQUEUE, "queue:replay", "producer", 5, item)),
+        ReplayStep::Request(
+            10,
+            request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:replay", Session("a"), 1, Some(lease(20))),
+        ),
+        ReplayStep::Request(
+            12,
+            request(Service(SERVICE_ELECTION), Op(OP_ELECT), "election:replay", Session("leader"), 2, Some(lease(5))),
+        ),
+        ReplayStep::Request(
+            15,
+            request(Service(SERVICE_QUEUE), Op(OP_ENQUEUE), "queue:replay", Session("producer"), 3, item.clone()),
+        ),
+        ReplayStep::Request(
+            18,
+            request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:replay", Session("b"), 4, None),
+        ),
+        ReplayStep::Request(
+            14,
+            request(Service(SERVICE_QUEUE), Op(OP_ENQUEUE), "queue:replay", Session("producer"), 5, item),
+        ),
         ReplayStep::ClockTransition(restarted, 3),
-        ReplayStep::Request(22, request(SERVICE_LOCK, OP_EXPIRE, "resource:replay", "b", 6, None)),
-        ReplayStep::Request(23, request(SERVICE_LOCK, OP_EXPIRE, "resource:replay", "b", 7, None)),
-        ReplayStep::Request(24, request(SERVICE_LOCK, OP_ACQUIRE, "resource:replay", "b", 8, Some(lease(9)))),
-        ReplayStep::Request(30, request(SERVICE_ELECTION, OP_EXPIRE, "election:replay", "observer", 9, None)),
+        ReplayStep::Request(
+            22,
+            request(Service(SERVICE_LOCK), Op(OP_EXPIRE), "resource:replay", Session("b"), 6, None),
+        ),
+        ReplayStep::Request(
+            23,
+            request(Service(SERVICE_LOCK), Op(OP_EXPIRE), "resource:replay", Session("b"), 7, None),
+        ),
+        ReplayStep::Request(
+            24,
+            request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:replay", Session("b"), 8, Some(lease(9))),
+        ),
+        ReplayStep::Request(
+            30,
+            request(Service(SERVICE_ELECTION), Op(OP_EXPIRE), "election:replay", Session("observer"), 9, None),
+        ),
     ];
     let mut original = runtime();
     let committed = record_steps(&mut original, &steps, &auth);

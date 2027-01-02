@@ -21,9 +21,9 @@ fn fixture() -> (super::super::bundle::Input, Files) {
     fixture_on(&Site::fixture())
 }
 
-fn locator(role: &str, path: &str) -> super::super::bundle::Locator {
+fn locator(role: crate::codec::FieldLabel<'_>, path: &str) -> super::super::bundle::Locator {
     super::super::bundle::Locator {
-        role: role.into(),
+        role: role.0.into(),
         path: path.into(),
     }
 }
@@ -168,7 +168,7 @@ fn run_summaries_must_be_real_denied_and_match_the_bundle() {
     let foreign = |input: &mut super::super::bundle::Input, files: &mut Files| {
         let note = serde_json::json!({"schema":"molten.other-report.v1","run_id":"run-x","mode":"dry-run"});
         files.insert("run-a/notes.json".into(), serde_json::to_vec(&note).expect("note"));
-        input.entries[1].artifacts.push(locator("notes", "run-a/notes.json"));
+        input.entries[1].artifacts.push(locator(crate::codec::FieldLabel("notes"), "run-a/notes.json"));
     };
     assert!(outcome(foreign).is_ok());
 }

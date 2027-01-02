@@ -26,7 +26,13 @@ pub(super) fn required_adapter_bindings_scrambled() -> Vec<NodeAdapterBinding> {
         "storage",
     ]
     .iter()
-    .map(|name| node_adapter_binding(name, &test_ref(&format!("{name}-profile"))).expect("adapter"))
+    .map(|name| {
+        node_adapter_binding(NodeAdapterBindingInput {
+            name,
+            profile_ref: &test_ref(&format!("{name}-profile")),
+        })
+        .expect("adapter")
+    })
     .collect()
 }
 
@@ -51,7 +57,13 @@ pub(super) fn test_node_config_value(adapters: &[NodeAdapterBinding]) -> IoValue
 
 #[test]
 fn node_config_requires_explicit_state_and_adapters() {
-    let adapters = vec![node_adapter_binding("ledger", &test_ref("ledger-profile")).expect("adapter")];
+    let adapters = vec![
+        node_adapter_binding(NodeAdapterBindingInput {
+            name: "ledger",
+            profile_ref: &test_ref("ledger-profile"),
+        })
+        .expect("adapter"),
+    ];
     let value = test_node_config_value(&adapters);
     let config = parse_node_config(&value).expect("parse config");
     assert_eq!(config.adapters[0].name, "ledger");
@@ -87,15 +99,29 @@ fn node_config_requires_explicit_state_and_adapters() {
 #[test]
 fn startup_receipt_binds_config_identity_and_adapter_receipts() {
     let adapters = vec![
-        node_adapter_binding("ledger", &test_ref("ledger-profile")).expect("ledger"),
-        node_adapter_binding("registry", &test_ref("registry-profile")).expect("registry"),
+        node_adapter_binding(NodeAdapterBindingInput {
+            name: "ledger",
+            profile_ref: &test_ref("ledger-profile"),
+        })
+        .expect("ledger"),
+        node_adapter_binding(NodeAdapterBindingInput {
+            name: "registry",
+            profile_ref: &test_ref("registry-profile"),
+        })
+        .expect("registry"),
     ];
     let config_value = test_node_config_value(&adapters);
     let config = parse_node_config(&config_value).expect("parse config");
     let adapter_receipts = adapters
         .iter()
         .map(|adapter| {
-            let receipt = node_adapter_receipt_value("start", "pass", adapter, &[]).expect("adapter receipt");
+            let receipt = node_adapter_receipt_value(AdapterReceiptInput {
+                operation: "start",
+                decision: "pass",
+                adapter,
+                diagnostics: &[],
+            })
+            .expect("adapter receipt");
             NodeAdapterReceiptRef {
                 name: adapter.name.clone(),
                 receipt_ref: canonical_hash(&receipt).expect("adapter receipt ref"),
@@ -135,7 +161,11 @@ fn startup_receipt_binds_config_identity_and_adapter_receipts() {
 
 #[test]
 fn adapter_lifecycle_receipts_cover_verify_deny_and_shutdown_decisions() {
-    let adapter = node_adapter_binding("ledger", &test_ref("ledger-profile")).expect("adapter");
+    let adapter = node_adapter_binding(NodeAdapterBindingInput {
+        name: "ledger",
+        profile_ref: &test_ref("ledger-profile"),
+    })
+    .expect("adapter");
     for (operation, decision) in [("verify", "pass"), ("deny", "deny"), ("shutdown", "pass")] {
         let index_refs = vec![test_ref("index")];
         let resource_refs = vec![test_ref("resource")];
@@ -199,20 +229,16 @@ fn control_request_and_receipt_bind_authority_resource_and_subreceipts() {
 
 #[test]
 fn control_request_rejects_short_fixture_ref_shape() {
-    let authority_refs = vec![test_ref("authority")];
-    let policy_refs = vec![test_ref("policy")];
-    let resource_refs = vec![test_ref("resource")];
     let error = control_request_value(&ControlRequestValueInput {
         operation: "install",
         target_ref: Some("blake3:target-fixture"),
         payload_ref: Some("blake3:payload-fixture"),
-        authority_refs: &authority_refs,
-        policy_refs: &policy_refs,
-        resource_refs: &resource_refs,
+        authority_refs: &[test_ref("authority")],
+        policy_refs: &[test_ref("policy")],
+        resource_refs: &[test_ref("resource")],
         evidence_refs: &[],
     })
     .expect_err("short fixture refs are rejected");
-
     assert!(error.to_string().contains("canonical blake3 content ref"));
 }
 
@@ -231,12 +257,14 @@ fn control_denial_is_canonical_when_authority_or_resource_evidence_is_missing() 
     })
     .expect("request");
     let request = parse_control_request(&request_value).expect("parse request");
-    let receipt_value =
-        control_deny_receipt_value(&request, &test_ref("startup"), "missing authority/resource evidence")
-            .expect("deny receipt");
+    let receipt_value = control_deny_receipt_value(ControlDenyInput {
+        request: &request,
+        startup_receipt_ref: &test_ref("startup"),
+        diagnostic: "missing authority/resource evidence",
+    })
+    .expect("deny receipt");
     let receipt = parse_control_receipt(&receipt_value).expect("parse receipt");
     let text = crate::codec::to_text(&receipt_value).expect("receipt text");
-
     assert_eq!(receipt.decision, "deny");
     assert!(text.contains("authority-gated"));
     assert!(text.contains("resource-gated"));
@@ -263,11 +291,10 @@ fn shutdown_receipt_binds_drain_index_and_adapter_close_evidence() {
     .expect("shutdown receipt");
     let receipt = parse_node_shutdown_receipt(&receipt_value).expect("parse shutdown receipt");
     let text = crate::codec::to_text(&receipt_value).expect("shutdown text");
-
-    assert_eq!(receipt.decision, "pass");
-    assert_eq!(receipt.adapters, vec![adapter]);
-    assert_eq!(receipt.drained_job_refs, drained);
-    assert_eq!(receipt.index_receipt_refs, index);
+    assert_eq!(
+        (receipt.decision.as_str(), receipt.adapters, receipt.drained_job_refs, receipt.index_receipt_refs),
+        ("pass", vec![adapter], drained, index)
+    );
     assert!(text.contains("graceful-shutdown"));
     assert_eq!(crate::journal::artifact_kind(&receipt_value), "node-shutdown-receipt");
 }

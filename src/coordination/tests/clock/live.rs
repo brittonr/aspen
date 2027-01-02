@@ -6,19 +6,26 @@ fn extreme_clock_samples_are_denied_and_leases_stay_representable() {
     let mut runtime = runtime();
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:extreme", "holder", 1, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:extreme", Session("holder"), 1, None),
         COORDINATION_DECISION_PASS,
     );
     let before = runtime.state.time_ticks;
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, "resource:extreme", "attacker", 2, Some(presented_time(u64::MAX))),
+        &request(
+            Service(SERVICE_LOCK),
+            Op(OP_EXPIRE),
+            "resource:extreme",
+            Session("attacker"),
+            2,
+            Some(presented_time(u64::MAX)),
+        ),
         "takes no payload",
     );
     assert_eq!(runtime.state.time_ticks, before);
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:after", "attacker", 3, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:after", Session("attacker"), 3, None),
         COORDINATION_DECISION_PASS,
     );
 
@@ -26,7 +33,14 @@ fn extreme_clock_samples_are_denied_and_leases_stay_representable() {
     set_clock(&mut runtime, MAX_COORDINATION_TIME_TICKS);
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:ceiling", "holder", 4, Some(lease(MAX_COORDINATION_LEASE_TICKS))),
+        &request(
+            Service(SERVICE_LOCK),
+            Op(OP_ACQUIRE),
+            "resource:ceiling",
+            Session("holder"),
+            4,
+            Some(lease(MAX_COORDINATION_LEASE_TICKS)),
+        ),
         COORDINATION_DECISION_PASS,
     );
     assert_eq!(runtime.state.time_ticks, MAX_COORDINATION_TIME_TICKS);
@@ -36,7 +50,7 @@ fn extreme_clock_samples_are_denied_and_leases_stay_representable() {
         set_clock(&mut runtime, ticks);
         apply_generated_denial(
             &mut runtime,
-            &request(SERVICE_LOCK, OP_ACQUIRE, "resource:beyond", "holder", sequence, None),
+            &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:beyond", Session("holder"), sequence, None),
             "coordination time exhausted",
         );
     }
@@ -45,7 +59,7 @@ fn extreme_clock_samples_are_denied_and_leases_stay_representable() {
     set_clock(&mut runtime, MAX_COORDINATION_TIME_TICKS);
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:still", "holder", 7, Some(lease(1))),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:still", Session("holder"), 7, Some(lease(1))),
         COORDINATION_DECISION_PASS,
     );
 }
@@ -106,7 +120,7 @@ fn coordination_runtime_binds_the_callers_control_group() {
     assert_eq!(bound.raft.manifest.manifest_ref, other_group_ref);
     let acquire = apply_generated_request(
         &mut bound,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:group", "holder", 1, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:group", Session("holder"), 1, None),
         COORDINATION_DECISION_PASS,
     );
     assert!(to_text(&acquire.evidence_values[0]).expect("envelope text").contains(&other_group_ref));
@@ -126,7 +140,7 @@ fn live_coordination_clock_samples_a_non_regressing_node_monotonic_basis() {
     let mut live = new_coordination_runtime(&manifest, clock).expect("live runtime");
     apply_generated_request(
         &mut live,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:live", "holder", 1, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:live", Session("holder"), 1, None),
         COORDINATION_DECISION_PASS,
     );
     assert_eq!(live.state.time_basis_ref, first.time_basis_ref);

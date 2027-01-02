@@ -19,14 +19,14 @@ fn receiver_manifest_input(
     )?;
     let signer = key.handle.handle.public_key_ref.clone();
     let artifact_ref = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
-    let local_policy = super::setup::profiles::local_policy(&artifact_ref, &signer)?;
-    let proofset = super::setup::profiles::proofset(&artifact_ref, &signer)?;
+    let local_policy = super::setup::profiles::local_policy(&artifact_ref, super::setup::profiles::SignerRef(&signer))?;
+    let proofset = super::setup::profiles::proofset(&artifact_ref, super::setup::profiles::HolderRef(&signer))?;
     super::setup::admission::manifest_input(
         &local_policy,
         &proofset,
         &signer,
         adapter.profile(),
-        &structural_conformance_ref(),
+        super::setup::admission::DagConformanceRef(&structural_conformance_ref()),
     )
 }
 
@@ -64,8 +64,13 @@ fn supervised_dag_effect_denies_stale_generation_and_foreign_request() {
     let head = crate::codec::canonical_hash(&super::setup::profiles::artifact()).expect("artifact head");
     let schema = crate::codec::boundary_schema_ref(&super::setup::profiles::ARTIFACT_SCHEMA).expect("schema");
     let session = super::setup::transport::reference("binding-denial-session");
-    let (_, request) =
-        super::setup::dagports::request(&head, &session, schema.as_str(), 64).expect("receiver DAG request");
+    let (_, request) = super::setup::dagports::request(super::setup::dagports::RequestSpec {
+        head: &head,
+        session: &session,
+        schema: schema.as_str(),
+        encoded_bytes: 64,
+    })
+    .expect("receiver DAG request");
     let effect = super::receiver::effect(&request).expect("supervised effect");
     let exact = crate::dag_sync::canonical_graph_request(&request).expect("canonical request").record_ref;
     crate::mesh::transfer::execution::require_supervised_effect(&effect, &exact, effect.generation.get())
@@ -76,7 +81,13 @@ fn supervised_dag_effect_denies_stale_generation_and_foreign_request() {
         "an effect from an earlier generation must not dispatch"
     );
     let other = super::setup::transport::reference("binding-denial-other-session");
-    let (_, foreign) = super::setup::dagports::request(&head, &other, schema.as_str(), 64).expect("foreign request");
+    let (_, foreign) = super::setup::dagports::request(super::setup::dagports::RequestSpec {
+        head: &head,
+        session: &other,
+        schema: schema.as_str(),
+        encoded_bytes: 64,
+    })
+    .expect("foreign request");
     let foreign = crate::dag_sync::canonical_graph_request(&foreign).expect("canonical foreign request").record_ref;
     assert_ne!(foreign, exact);
     assert!(

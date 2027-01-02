@@ -131,7 +131,9 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         let is_healthy = node.fault().is_none() && !node.is_order_broken();
         let bound = node.config().resources.max_inflight_fast_attempts;
         let inflight = super::capped_inflight(node.inflight_attempts(), bound);
-        let observations = self.telemetry.sample(super::SampleHealth::from(is_healthy), inflight, bound);
+        let observations = self
+            .telemetry
+            .sample(super::SampleHealth::from(is_healthy), super::InflightLoad { inflight, bound });
         if !observations.is_empty() {
             active.node.observe_telemetry(self.telemetry.tick(), &observations);
         }

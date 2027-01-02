@@ -81,8 +81,9 @@ fn live_send_receipt_checks(input: &LiveSendReceiptValueInput<'_>) -> LiveSendRe
 }
 
 fn live_send_check_sequence(checks: &LiveSendReceiptChecks) -> preserves::IOValue {
+    let pass = super::super::stamping::stamps::CheckOutcome::Pass;
     crate::codec::sequence(vec![
-        super::super::stamping::stamps::receipt_check_value("receiver-ticket-bound", "pass"),
+        super::super::stamping::stamps::receipt_check_value("receiver-ticket-bound", pass),
         super::super::stamping::stamps::receipt_check_value(
             "receiver-address-bound",
             super::super::stamping::stamps::pass_if(checks.has_addresses),
@@ -107,11 +108,11 @@ fn live_send_check_sequence(checks: &LiveSendReceiptChecks) -> preserves::IOValu
             "join-or-publish-succeeded",
             super::super::stamping::stamps::pass_if(checks.has_transport_success),
         ),
-        super::super::stamping::stamps::receipt_check_value("canonical-envelope-ref", "pass"),
-        super::super::stamping::stamps::receipt_check_value("live-iroh-gossip", "pass"),
-        super::super::stamping::stamps::receipt_check_value("live-profile-is-not-authority", "pass"),
-        super::super::stamping::stamps::receipt_check_value("transport-is-not-authority", "pass"),
-        super::super::stamping::stamps::receipt_check_value("durable-inbox-boundary", "pass"),
+        super::super::stamping::stamps::receipt_check_value("canonical-envelope-ref", pass),
+        super::super::stamping::stamps::receipt_check_value("live-iroh-gossip", pass),
+        super::super::stamping::stamps::receipt_check_value("live-profile-is-not-authority", pass),
+        super::super::stamping::stamps::receipt_check_value("transport-is-not-authority", pass),
+        super::super::stamping::stamps::receipt_check_value("durable-inbox-boundary", pass),
     ])
 }
 
@@ -144,8 +145,10 @@ pub(in super::super) fn live_send_receipt_value(
         crate::codec::record("checks", vec![live_send_check_sequence(&checks)]),
         super::super::checks::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
         super::super::checks::tuning::live_effective_transport_record(
-            input.effective_max_attempts,
-            input.effective_join_timeout_ms,
+            super::super::checks::tuning::EffectiveTransportTiming {
+                max_attempts: input.effective_max_attempts,
+                join_timeout_ms: input.effective_join_timeout_ms,
+            },
         ),
     ]))
 }

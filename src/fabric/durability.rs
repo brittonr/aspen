@@ -16,13 +16,15 @@ impl<E: crate::system_extension::SystemExtensionExecutor> molten_fabric_durabili
     }
 }
 
-pub(crate) fn unmaterialized_port_output(
-    output_schema_ref: String,
-    output_ref: String,
-) -> crate::system_extension::PortEffectOutput {
+pub(crate) struct PortOutputRefs {
+    pub(crate) output_schema_ref: String,
+    pub(crate) output_ref: String,
+}
+
+pub(crate) fn unmaterialized_port_output(refs: PortOutputRefs) -> crate::system_extension::PortEffectOutput {
     crate::system_extension::PortEffectOutput {
-        output_schema_ref,
-        output_ref,
+        output_schema_ref: refs.output_schema_ref,
+        output_ref: refs.output_ref,
         materialized_output: None,
     }
 }
@@ -36,6 +38,9 @@ impl<A: molten_fabric_durability::DurableCommandShell> crate::system_extension::
         effect: &crate::system_extension::TypedEffectRequest,
     ) -> crate::fabric::BoundaryResult<crate::system_extension::PortEffectOutput> {
         let durable = self.route_effect(binding, effect)?;
-        Ok(unmaterialized_port_output(durable.output_schema_ref, durable.output_ref))
+        Ok(unmaterialized_port_output(PortOutputRefs {
+            output_schema_ref: durable.output_schema_ref,
+            output_ref: durable.output_ref,
+        }))
     }
 }

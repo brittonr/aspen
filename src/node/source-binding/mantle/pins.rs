@@ -30,7 +30,10 @@ fn parse_and_validate_fleet_tcb_pins_bytes(
         )));
     }
     if let Some(lms_pubkey) = manifest.lms_pubkey_blake3.as_deref() {
-        super::verify::validate_non_dev_lms_pubkey_blake3(lms_pubkey, "fleet-tcb-pins.json lms_pubkey_blake3")?;
+        super::verify::validate_non_dev_lms_pubkey_blake3(
+            lms_pubkey,
+            crate::codec::FieldLabel("fleet-tcb-pins.json lms_pubkey_blake3"),
+        )?;
     }
     if manifest.bundles.is_empty() {
         return Err(super::super::invalid("fleet-tcb-pins.json bundles list must be non-empty"));
@@ -51,9 +54,13 @@ fn parse_and_validate_fleet_tcb_pins_bytes(
                 bundle.filename
             )));
         }
-        let _expected = super::verify::decode_lower_hex::<32>(&bundle.blake3, "bundle blake3")?;
+        let _expected =
+            super::verify::decode_lower_hex::<32>(&bundle.blake3, crate::codec::FieldLabel("bundle blake3"))?;
         if let Some(lms_pubkey) = bundle.lms_pubkey_blake3.as_deref() {
-            super::verify::validate_non_dev_lms_pubkey_blake3(lms_pubkey, "bundle lms_pubkey_blake3")?;
+            super::verify::validate_non_dev_lms_pubkey_blake3(
+                lms_pubkey,
+                crate::codec::FieldLabel("bundle lms_pubkey_blake3"),
+            )?;
         }
     }
     Ok((blake3::hash(bytes), manifest))
@@ -68,7 +75,8 @@ pub(super) fn verify_fleet_tcb_ca_dir(
     let mut derived_dual_isa_kernels: u64 = 0;
     let mut verified_bundles = Vec::with_capacity(manifest.bundles.len());
     for bundle in &manifest.bundles {
-        let expected_bytes = super::verify::decode_lower_hex::<32>(&bundle.blake3, "bundle blake3")?;
+        let expected_bytes =
+            super::verify::decode_lower_hex::<32>(&bundle.blake3, crate::codec::FieldLabel("bundle blake3"))?;
         let expected_hash = blake3::Hash::from_bytes(expected_bytes);
         let npkg_bytes = super::super::measure::read_regular_nofollow(
             ca_dir,

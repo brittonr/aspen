@@ -132,8 +132,10 @@ pub(super) fn molten_violations(
     records: &[chaoscontrol_smr::observation::ProtocolObservation],
     chains: &[chaoscontrol_smr::ChainObservation],
 ) -> Result<Vec<MoltenViolation>, super::ImportIssue> {
-    let genesis =
-        crate::fabric_consistency::chaoscontrol::chain_genesis(&plan.profile_ref, &plan.profile.initial_state_ref);
+    let genesis = crate::fabric_consistency::chaoscontrol::chain_genesis(
+        crate::fabric_consistency::chaoscontrol::ProfileRef(&plan.profile_ref),
+        &plan.profile.initial_state_ref,
+    );
     if genesis != plan.genesis_digest {
         return Err(super::ImportIssue::Observation);
     }

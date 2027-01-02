@@ -55,23 +55,28 @@ pub(super) fn build<A: super::AuthorityPort, R: super::RuntimePort>(
             ("readmit-migrated", member, super::work::migration::input_ref(input)?)
         }
     };
-    host.request(operation, subject, &input_ref, logical_tick)
+    host.request(
+        super::OperationSpec {
+            operation,
+            subject,
+            input_ref: &input_ref,
+        },
+        logical_tick,
+    )
 }
 
 pub(super) fn request<A: super::AuthorityPort, R: super::RuntimePort>(
     host: &super::Host<A, R>,
-    operation: &str,
-    subject: &str,
-    input_ref: &str,
+    spec: super::OperationSpec<'_>,
     logical_tick: u64,
 ) -> crate::failures::Result<super::OperationRequest> {
-    crate::codec::ContentRef::parse(input_ref)?;
+    crate::codec::ContentRef::parse(spec.input_ref)?;
     Ok(super::OperationRequest {
-        operation: operation.to_string(),
-        subject: subject.to_string(),
+        operation: spec.operation.to_string(),
+        subject: spec.subject.to_string(),
         logical_tick,
         state_ref: host.state_ref()?,
-        input_ref: input_ref.to_string(),
+        input_ref: spec.input_ref.to_string(),
     })
 }
 

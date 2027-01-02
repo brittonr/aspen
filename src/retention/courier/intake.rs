@@ -32,7 +32,14 @@ pub fn import_remote_gc_clearance_live_workflow(
         },
     )?;
     let (outbound, inbound) = directions(&input)?;
-    let diagnostics = live_diagnostics(&input, &request.request_ref, &response_ref, [&outbound, &inbound])?;
+    let diagnostics = live_diagnostics(
+        &input,
+        ExchangeRefs {
+            request_ref: &request.request_ref,
+            response_ref: &response_ref,
+        },
+        [&outbound, &inbound],
+    )?;
     let workflow_value = molten_retention_core::peer::relay::remote_gc_clearance_live_workflow_value(
         &molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflowValueInput {
             request_value: &request_value,
@@ -88,26 +95,35 @@ fn directions(input: &ImportInput<'_>) -> crate::failures::Result<(Direction, Di
     ))
 }
 
+struct ExchangeRefs<'a> {
+    request_ref: &'a str,
+    response_ref: &'a str,
+}
+
 fn live_diagnostics(
     input: &ImportInput<'_>,
-    request_ref: &str,
-    response_ref: &str,
+    refs: ExchangeRefs<'_>,
     [outbound, inbound]: [&Direction; 2],
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     let phases = [
-        ("request", outbound, request_ref, None, input.request_ingress_ref),
-        ("response", inbound, response_ref, Some(request_ref), input.response_ingress_ref),
+        ("request", outbound, refs.request_ref, None, input.request_ingress_ref),
+        ("response", inbound, refs.response_ref, Some(refs.request_ref), input.response_ingress_ref),
     ];
     for (phase, evidence, target_ref, payload_ref, ingress_ref) in phases {
         let control_phase = format!("{phase}-control");
-        let notes = super::evidence::control_diagnostics(&control_phase, &evidence.control, target_ref, payload_ref);
+        let notes = super::evidence::control_diagnostics(
+            super::evidence::DiagnosticPhase(&control_phase),
+            &evidence.control,
+            target_ref,
+            payload_ref,
+        );
         push_all(&mut diagnostics, notes)?;
         push_all(&mut diagnostics, super::evidence::send_diagnostics(&format!("{phase}-send"), &evidence.send))?;
         let receive_phase = format!("{phase}-receive");
         push_all(&mut diagnostics, super::evidence::received_diagnostics(&receive_phase, &evidence.receive)?)?;
         let binding = super::evidence::receive_binding_diagnostics(
-            &receive_phase,
+            super::evidence::DiagnosticPhase(&receive_phase),
             &evidence.send,
             &evidence.receive,
             ingress_ref,

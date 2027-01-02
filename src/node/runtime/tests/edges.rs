@@ -5,12 +5,28 @@ fn lifecycle_denied_receipts_and_unbound_shutdown_are_unresolved() {
     // r[verify molten.audit_f14.current_binding]
     // r[verify molten.audit_f14.validation]
     let fixture = lifecycle_fixture();
-    let denied_shutdown = lifecycle_shutdown(&fixture.startup_ref, "deny");
-    let wrong_startup = lifecycle_shutdown(&test_ref("other-startup"), "pass");
+    let denied_shutdown = lifecycle_shutdown(LifecycleDecision {
+        startup_ref: &fixture.startup_ref,
+        decision: "deny",
+    });
+    let wrong_startup = lifecycle_shutdown(LifecycleDecision {
+        startup_ref: &test_ref("other-startup"),
+        decision: "pass",
+    });
     for shutdown in [&denied_shutdown, &wrong_startup] {
-        let control = lifecycle_control(&fixture.startup_ref, "pass", std::slice::from_ref(&shutdown.receipt_ref));
-        let observation =
-            lifecycle_observation(&fixture.run_ref, &fixture.startup_ref, &shutdown.receipt_ref, &control.receipt_ref);
+        let control = lifecycle_control(
+            LifecycleDecision {
+                startup_ref: &fixture.startup_ref,
+                decision: "pass",
+            },
+            std::slice::from_ref(&shutdown.receipt_ref),
+        );
+        let observation = lifecycle_observation(NodeRunShutdownObservationValueInput {
+            run_ref: &fixture.run_ref,
+            startup_receipt_ref: &fixture.startup_ref,
+            shutdown_receipt_ref: &shutdown.receipt_ref,
+            control_receipt_ref: &control.receipt_ref,
+        });
         let outcome = classify_node_run_lifecycle(&NodeRunLifecycleInput {
             shutdown_observation: Some(&observation),
             shutdown_receipt: Some(shutdown),
@@ -20,16 +36,34 @@ fn lifecycle_denied_receipts_and_unbound_shutdown_are_unresolved() {
         assert_eq!(outcome.lifecycle, NodeRunLifecycle::Unresolved);
     }
     let shutdown_refs = std::slice::from_ref(&fixture.shutdown.receipt_ref);
-    let denied_control = lifecycle_control(&fixture.startup_ref, "deny", shutdown_refs);
-    let wrong_startup_control = lifecycle_control(&test_ref("other-startup"), "pass", shutdown_refs);
-    let unbound_control = lifecycle_control(&fixture.startup_ref, "pass", &[test_ref("other-shutdown")]);
+    let denied_control = lifecycle_control(
+        LifecycleDecision {
+            startup_ref: &fixture.startup_ref,
+            decision: "deny",
+        },
+        shutdown_refs,
+    );
+    let wrong_startup_control = lifecycle_control(
+        LifecycleDecision {
+            startup_ref: &test_ref("other-startup"),
+            decision: "pass",
+        },
+        shutdown_refs,
+    );
+    let unbound_control = lifecycle_control(
+        LifecycleDecision {
+            startup_ref: &fixture.startup_ref,
+            decision: "pass",
+        },
+        &[test_ref("other-shutdown")],
+    );
     for control in [&denied_control, &wrong_startup_control, &unbound_control] {
-        let observation = lifecycle_observation(
-            &fixture.run_ref,
-            &fixture.startup_ref,
-            &fixture.shutdown.receipt_ref,
-            &control.receipt_ref,
-        );
+        let observation = lifecycle_observation(NodeRunShutdownObservationValueInput {
+            run_ref: &fixture.run_ref,
+            startup_receipt_ref: &fixture.startup_ref,
+            shutdown_receipt_ref: &fixture.shutdown.receipt_ref,
+            control_receipt_ref: &control.receipt_ref,
+        });
         let outcome = classify_node_run_lifecycle(&NodeRunLifecycleInput {
             shutdown_observation: Some(&observation),
             control_receipt: Some(control),

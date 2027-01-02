@@ -219,15 +219,17 @@ pub fn snapshot_value(snapshot: &crate::testbed::nucleus::RuntimeSnapshot) -> Re
     ]))
 }
 
-pub fn observation_value(
-    index: u64,
-    step_ref: String,
-    before_state_hash: String,
-    after_state_hash: String,
-    events: Vec<preserves::IOValue>,
-) -> crate::failures::Result<preserves::IOValue> {
-    let mut event_refs = Vec::with_capacity(events.len());
-    for event in &events {
+pub struct ObservationValueInput {
+    pub index: u64,
+    pub step_ref: String,
+    pub before_state_hash: String,
+    pub after_state_hash: String,
+    pub events: Vec<preserves::IOValue>,
+}
+
+pub fn observation_value(input: ObservationValueInput) -> crate::failures::Result<preserves::IOValue> {
+    let mut event_refs = Vec::with_capacity(input.events.len());
+    for event in &input.events {
         event_refs.push(crate::codec::canonical_hash(event)?);
     }
     let mut event_ref_values: Vec<preserves::IOValue> = Vec::with_capacity(event_refs.len());
@@ -236,12 +238,12 @@ pub fn observation_value(
     }
     Ok(crate::codec::record("turn-observation-v1", vec![
         crate::codec::string(crate::codec::HARNESS_OBSERVATION_SCHEMA),
-        crate::codec::u64_value(index),
-        crate::codec::string(step_ref),
-        crate::codec::string(before_state_hash),
-        crate::codec::string(after_state_hash),
+        crate::codec::u64_value(input.index),
+        crate::codec::string(input.step_ref),
+        crate::codec::string(input.before_state_hash),
+        crate::codec::string(input.after_state_hash),
         crate::codec::record("event-refs", vec![crate::codec::sequence(event_ref_values)]),
-        crate::codec::sequence(events),
+        crate::codec::sequence(input.events),
     ]))
 }
 

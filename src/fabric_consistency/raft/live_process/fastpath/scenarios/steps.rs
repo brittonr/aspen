@@ -30,9 +30,9 @@ impl super::super::cluster::Ensemble {
         }
         self.apply(leader, &super::super::codec::script::Command::Campaign);
         let elected =
-            self.wait(leader, "leading a resumed view", |state| state.role == ReplicaRole::Leader && is_resumed(state));
+            self.wait(leader, WaitGoal("leading a resumed view"), |state| state.role == ReplicaRole::Leader && is_resumed(state));
         for follower in self.live().into_iter().filter(|node_id| *node_id != leader) {
-            self.wait(follower, "following the elected view", |state| {
+            self.wait(follower, WaitGoal("following the elected view"), |state| {
                 let is_installed = !state.shell.is_active || state.shell.view == elected.term;
                 state.term == elected.term && is_installed
             });
@@ -54,7 +54,7 @@ impl super::super::cluster::Ensemble {
     /// Wait for `node_id`'s answer to `put`.
     pub(in super::super) fn answer(&self, node_id: &'static str, put: &super::super::codec::script::Put) -> super::super::codec::state::Reply {
         let request_ref = put.request_ref();
-        let state = self.wait(node_id, "a client answer", |state| state.reply(&request_ref).is_some());
+        let state = self.wait(node_id, WaitGoal("a client answer"), |state| state.reply(&request_ref).is_some());
         state.reply(&request_ref).cloned().expect("the awaited answer")
     }
 
@@ -67,7 +67,7 @@ impl super::super::cluster::Ensemble {
     /// Wait until `leader` committed its whole log and every running follower holds exactly that
     /// committed log; the states of every running node.
     pub(in super::super) fn settle(&self, leader: &'static str) -> States {
-        let settled = self.wait(leader, "its whole log committed", |state| {
+        let settled = self.wait(leader, WaitGoal("its whole log committed"), |state| {
             state.role == ReplicaRole::Leader && state.commit_index == state.last_index()
         });
         self.live()
@@ -76,7 +76,7 @@ impl super::super::cluster::Ensemble {
                 if node_id == leader {
                     return (node_id, settled.clone());
                 }
-                let state = self.wait(node_id, "the leader's committed log", |state| {
+                let state = self.wait(node_id, WaitGoal("the leader's committed log"), |state| {
                     state.commit_index == settled.commit_index && state.last_index() == settled.commit_index
                 });
                 (node_id, state)

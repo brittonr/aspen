@@ -18,32 +18,38 @@ pub(in super::super) const NODE_D: &str = "node-d";
 pub(in super::super) const NODE_E: &str = "node-e";
 
 pub(in super::super) fn test_ref(label: &str) -> String {
-    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-live-test-ref", vec![crate::codec::string(
-        label,
-    )]))
-    .expect("test ref")
+    let value = crate::codec::record("fabric-consistency-live-test-ref", vec![crate::codec::string(label)]);
+    crate::codec::canonical_hash(&value).expect("test ref")
+}
+
+pub(crate) struct GroupBindingSpec<'a> {
+    pub(crate) extension_id: &'a str,
+    pub(crate) manifest_ref: &'a str,
 }
 
 pub(crate) fn active_group() -> crate::fabric_consistency::Group {
-    active_group_for("extension-live-raft", &test_ref("application-manifest"))
+    let manifest_ref = test_ref("application-manifest");
+    active_group_for(GroupBindingSpec {
+        extension_id: "extension-live-raft",
+        manifest_ref: &manifest_ref,
+    })
 }
 
-pub(in super::super) fn active_group_for(extension_id: &str, manifest_ref: &str) -> crate::fabric_consistency::Group {
-    active_group_bound(extension_id, manifest_ref, LIVE_RAFT_IMPLEMENTATION_PROFILE)
+pub(crate) fn active_group_for(spec: GroupBindingSpec<'_>) -> crate::fabric_consistency::Group {
+    active_group_bound(spec, LIVE_RAFT_IMPLEMENTATION_PROFILE)
 }
 
 /// An active group whose engine is the live Raft `implementation_profile`.
 pub(in super::super) fn active_group_bound(
-    extension_id: &str,
-    manifest_ref: &str,
+    spec: GroupBindingSpec<'_>,
     implementation_profile: &str,
 ) -> crate::fabric_consistency::Group {
     let declared = crate::fabric_consistency::canonical_group(crate::fabric_consistency::GroupInput {
         group_id: "group:live-raft".to_string(),
-        extension_id: extension_id.to_string(),
+        extension_id: spec.extension_id.to_string(),
         service_id: "service-live-raft".to_string(),
         service_generation: SERVICE_GENERATION,
-        application_manifest_ref: manifest_ref.to_string(),
+        application_manifest_ref: spec.manifest_ref.to_string(),
         engine_algorithm_profile: LIVE_RAFT_ALGORITHM_PROFILE.to_string(),
         engine_implementation_profile: implementation_profile.to_string(),
         membership_ref: test_ref("membership"),

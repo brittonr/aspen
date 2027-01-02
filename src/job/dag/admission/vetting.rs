@@ -97,7 +97,10 @@ fn authority_context_value_for_ref(
     target_registry: &super::super::FilePath,
     context_ref: &str,
 ) -> super::super::Result<Option<super::super::IoValue>> {
-    super::super::bridge::fields::validate_ref(context_ref, "job admission authority context ref")?;
+    super::super::bridge::fields::validate_ref(
+        context_ref,
+        crate::codec::FieldLabel("job admission authority context ref"),
+    )?;
     for artifact in crate::objects::list_entries(target_registry, None)? {
         let payload = crate::objects::read_payload(target_registry, &artifact.artifact_ref)?;
         if let Ok(context) = crate::delegation::parse_context(&payload)
@@ -199,7 +202,7 @@ fn source_gate_value_for_ref(
     target_registry: &super::super::FilePath,
     gate_ref: &str,
 ) -> super::super::Result<Option<super::super::IoValue>> {
-    super::super::bridge::fields::validate_ref(gate_ref, "job admission source gate ref")?;
+    super::super::bridge::fields::validate_ref(gate_ref, crate::codec::FieldLabel("job admission source gate ref"))?;
     if let Ok(value) = crate::objects::read_payload(target_registry, gate_ref) {
         return Ok(Some(value));
     }

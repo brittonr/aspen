@@ -170,13 +170,8 @@ fn observation_from_source(
 ) -> ScanObservation {
     let observed_content_ref = source.bytes.as_deref().map(crate::codec::content_ref_from_bytes);
     let observed_length = source.bytes.as_ref().and_then(|bytes| u64::try_from(bytes.len()).ok());
-    let observation_ref = observation_ref(
-        &plan.plan_ref,
-        &target.item_ref,
-        source.status,
-        observed_content_ref.as_deref(),
-        observed_length,
-    );
+    let observation_ref =
+        observation_ref(plan, target, source.status, observed_content_ref.as_deref(), observed_length);
     ScanObservation {
         schema: SCAN_OBSERVATION_SCHEMA.to_string(),
         observation_ref,
@@ -223,14 +218,16 @@ fn finish(
 }
 
 fn observation_ref(
-    plan_ref: &str,
-    item_ref: &str,
+    plan: &IntegrityPlan,
+    target: &IntegrityTarget,
     status: ScanItemStatus,
     content_ref: Option<&str>,
     observed_length: Option<u64>,
 ) -> String {
     let identity = format!(
-        "{plan_ref}\0{item_ref}\0{}\0{}\0{}",
+        "{}\0{}\0{}\0{}\0{}",
+        plan.plan_ref,
+        target.item_ref,
         status.as_str(),
         content_ref.unwrap_or("none"),
         observed_length.map_or_else(|| "none".to_string(), |length| length.to_string())

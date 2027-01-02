@@ -20,14 +20,14 @@ fn three_processes_lose_the_fast_path_with_one_replica_down_and_keep_committing(
     );
     cluster.elect(a);
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);
-    let whole = Put::new("three-whole", "k1");
+    let whole = Put::new("three-whole", PutKey("k1"));
     assert!(cluster.put(a, &whole).is_before_base_commit, "fast with every replica up");
     let settled = cluster.settle(a);
     assert!(settled[a].shell.is_every_replica_required, "the three-replica fast path needs every replica");
 
     cluster.set(a, super::super::codec::script::Switch::FastFirst, false);
     cluster.crash(c);
-    let degraded = Put::new("three-degraded", "k2");
+    let degraded = Put::new("three-degraded", PutKey("k2"));
     let reply = cluster.put(a, &degraded);
     assert_eq!(reply.outcome, "committed", "the base majority keeps committing");
     assert!(!reply.is_before_base_commit, "no fast commit with a replica down");
@@ -50,18 +50,18 @@ fn five_processes_keep_the_fast_path_through_one_loss_and_the_base_through_two()
     let elected = cluster.elect(a);
     assert!(!elected.shell.is_every_replica_required, "five replicas tolerate a fast-path loss");
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);
-    let whole = Put::new("five-whole", "k1");
+    let whole = Put::new("five-whole", PutKey("k1"));
     assert!(cluster.put(a, &whole).is_before_base_commit, "fast with every replica up");
     cluster.settle(a);
 
     cluster.crash(e);
-    let one_down = Put::new("five-one-down", "k2");
+    let one_down = Put::new("five-one-down", PutKey("k2"));
     assert!(cluster.put(a, &one_down).is_before_base_commit, "four acknowledgements still commit fast");
     cluster.settle(a);
 
     cluster.set(a, super::super::codec::script::Switch::FastFirst, false);
     cluster.crash(d);
-    let two_down = Put::new("five-two-down", "k3");
+    let two_down = Put::new("five-two-down", PutKey("k3"));
     let reply = cluster.put(a, &two_down);
     assert_eq!(reply.outcome, "committed", "the base majority of three keeps committing");
     assert!(!reply.is_before_base_commit, "three acknowledgements miss the superquorum");

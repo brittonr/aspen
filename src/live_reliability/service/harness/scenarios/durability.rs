@@ -130,8 +130,10 @@ fn port(
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(root, profile, namespace)?;
     crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
-        super::super::support::cohort::reference("durable-log"),
-        super::super::support::cohort::reference("snapshot-store"),
+        crate::fabric_consistency::raft::ReplicaStorageRefs {
+            durable_log_ref: super::super::support::cohort::reference("durable-log"),
+            snapshot_store_ref: super::super::support::cohort::reference("snapshot-store"),
+        },
     )
 }
 

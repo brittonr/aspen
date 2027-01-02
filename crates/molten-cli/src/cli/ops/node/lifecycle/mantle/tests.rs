@@ -42,21 +42,22 @@ impl SealFixture {
         }
     }
 
-    fn seal_args(
-        &self,
-        host: &str,
-        signing_key_file: std::path::PathBuf,
-        out: std::path::PathBuf,
-    ) -> super::super::super::command::base::SealMantleTrust {
+    fn seal_args(&self, spec: SealArgsSpec<'_>) -> super::super::super::command::base::SealMantleTrust {
         super::super::super::command::base::SealMantleTrust {
-            host: host.to_owned(),
+            host: spec.host.to_owned(),
             molten_bin: Some(self.bin_path.clone()),
             fleet_tcb_ca_dir: self.ca_dir.clone(),
-            signing_key_file,
+            signing_key_file: spec.signing_key_file,
             generate_key: false,
-            out,
+            out: spec.out,
         }
     }
+}
+
+struct SealArgsSpec<'a> {
+    host: &'a str,
+    signing_key_file: std::path::PathBuf,
+    out: std::path::PathBuf,
 }
 
 fn assert_generate_key_and_v2_seal(fx: &SealFixture) -> (std::path::PathBuf, Vec<u8>, Vec<u8>) {
@@ -64,8 +65,12 @@ fn assert_generate_key_and_v2_seal(fx: &SealFixture) -> (std::path::PathBuf, Vec
 
     let key_path = fx.workspace.join("keys/mantle.key");
     let out_path = fx.workspace.join("state/source-gate-trust.v2.preserves");
-    let missing_err = super::seal_mantle_trust(fx.seal_args("britton-mac-pro", key_path.clone(), out_path.clone()))
-        .expect_err("missing key without --generate-key fails closed");
+    let missing_err = super::seal_mantle_trust(fx.seal_args(SealArgsSpec {
+        host: "britton-mac-pro",
+        signing_key_file: key_path.clone(),
+        out: out_path.clone(),
+    }))
+    .expect_err("missing key without --generate-key fails closed");
     assert!(format!("{missing_err:?}").contains("--generate-key"));
     assert!(!out_path.exists());
 
@@ -119,8 +124,12 @@ fn assert_pinned_verify_legacy_denial_and_summary(
     std::fs::write(&fixed_key_path, fixed_seed).expect("write fixed seed");
     let fixed_signing = fixed_mantle_test_signing_key();
     let out_fixed = fx.workspace.join("state/source-gate-trust-fixed.v2.preserves");
-    super::seal_mantle_trust(fx.seal_args("britton-mac-pro", fixed_key_path.clone(), out_fixed.clone()))
-        .expect("seal with fixed operator key");
+    super::seal_mantle_trust(fx.seal_args(SealArgsSpec {
+        host: "britton-mac-pro",
+        signing_key_file: fixed_key_path.clone(),
+        out: out_fixed.clone(),
+    }))
+    .expect("seal with fixed operator key");
 
     let strict = super::MantleTrustVerifyMode::StrictVerify;
     let legacy = super::MantleTrustVerifyMode::LegacyAuditReadonly;
@@ -162,7 +171,12 @@ fn assert_pinned_verify_legacy_denial_and_summary(
 
     let bad_ext = fx.workspace.join("state/source-gate-trust.txt");
     assert!(
-        super::seal_mantle_trust(fx.seal_args("britton-mac-pro", fixed_key_path.clone(), bad_ext.clone())).is_err()
+        super::seal_mantle_trust(fx.seal_args(SealArgsSpec {
+            host: "britton-mac-pro",
+            signing_key_file: fixed_key_path.clone(),
+            out: bad_ext.clone(),
+        }))
+        .is_err()
     );
     assert!(!bad_ext.exists());
     fixed_key_path
@@ -176,21 +190,21 @@ fn assert_daemon_json_and_prev_gen_companions(
     let fixed_signing = fixed_mantle_test_signing_key();
     let daemon_state = fx.workspace.join("daemon-state");
     let json_out = daemon_state.join(molten::daemon_core::SOURCE_GATE_TRUST_FILE);
-    let bin_gen_a = fx.workspace.join("molten-gen-a");
-    let bin_gen_b = fx.workspace.join("molten-gen-b");
-    let gen_a_bytes = b"\x7fELF\x02\x01\x01\x00mantle-daemon-gen-a";
-    let gen_b_bytes = b"\x7fELF\x02\x01\x01\x00mantle-daemon-gen-b";
+    let (bin_gen_a, bin_gen_b) = (fx.workspace.join("molten-gen-a"), fx.workspace.join("molten-gen-b"));
+    let (gen_a_bytes, gen_b_bytes) =
+        (b"\x7fELF\x02\x01\x01\x00mantle-daemon-gen-a", b"\x7fELF\x02\x01\x01\x00mantle-daemon-gen-b");
     std::fs::write(&bin_gen_a, gen_a_bytes).expect("write gen a");
     std::fs::write(&bin_gen_b, gen_b_bytes).expect("write gen b");
-    let hash_a = blake3::hash(gen_a_bytes);
-    let hash_b = blake3::hash(gen_b_bytes);
-
-    let mut gen_a_args = fx.seal_args("aspen1", fixed_key_path.to_path_buf(), json_out.clone());
-    gen_a_args.molten_bin = Some(bin_gen_a);
-    super::seal_mantle_trust(gen_a_args).expect("seal gen A");
-    let mut gen_b_args = fx.seal_args("aspen1", fixed_key_path.to_path_buf(), json_out.clone());
-    gen_b_args.molten_bin = Some(bin_gen_b);
-    super::seal_mantle_trust(gen_b_args).expect("seal gen B");
+    let (hash_a, hash_b) = (blake3::hash(gen_a_bytes), blake3::hash(gen_b_bytes));
+    for (bin, label) in [(bin_gen_a, "seal gen A"), (bin_gen_b, "seal gen B")] {
+        let mut args = fx.seal_args(SealArgsSpec {
+            host: "aspen1",
+            signing_key_file: fixed_key_path.to_path_buf(),
+            out: json_out.clone(),
+        });
+        args.molten_bin = Some(bin);
+        super::seal_mantle_trust(args).expect(label);
+    }
 
     let primary_json: molten::daemon_core::MantleTrust =
         serde_json::from_slice(&std::fs::read(&json_out).expect("read primary json")).expect("parse primary json");
@@ -204,13 +218,13 @@ fn assert_daemon_json_and_prev_gen_companions(
                 .expect("parse companion json");
         assert_eq!(companion.schema, molten::daemon_core::MANTLE_TRUST_SCHEMA, "{label}");
         assert_eq!(companion.molten_bin_blake3, expected_hash.to_hex().as_str(), "{label}");
-        let msg = molten::daemon_core::canonical_signing_message(
-            &companion.host,
-            &companion.molten_bin_path,
-            &companion.molten_bin_blake3,
-            &companion.fleet_tcb_ca_dir,
-            &companion.fleet_tcb_pins_blake3,
-        );
+        let msg = molten::daemon_core::canonical_signing_message(molten::daemon_core::SigningMessageInput {
+            host: &companion.host,
+            molten_bin_path: &companion.molten_bin_path,
+            molten_bin_blake3: &companion.molten_bin_blake3,
+            fleet_tcb_ca_dir: &companion.fleet_tcb_ca_dir,
+            fleet_tcb_pins_blake3: &companion.fleet_tcb_pins_blake3,
+        });
         let sig_bytes: [u8; 64] =
             hex::decode(&companion.signature_hex).expect("sig hex").try_into().expect("64-byte sig");
         let sig = ed25519_dalek::Signature::from_bytes(&sig_bytes);
@@ -253,12 +267,20 @@ fn seal_mantle_trust_generates_0600_key_seals_v2_envelope_verifies_against_pinne
     let hex_key_path = fx.workspace.join("keys/mantle.hex");
     std::fs::write(&hex_key_path, format!("{}\n", hex::encode(&seed_bytes))).expect("write hex key");
     let out_path_hex = fx.workspace.join("state/source-gate-trust-hex.v2.preserves");
-    super::seal_mantle_trust(fx.seal_args("britton-mac-pro", hex_key_path, out_path_hex.clone()))
-        .expect("seal-mantle-trust accepts 64-hex key");
+    super::seal_mantle_trust(fx.seal_args(SealArgsSpec {
+        host: "britton-mac-pro",
+        signing_key_file: hex_key_path,
+        out: out_path_hex.clone(),
+    }))
+    .expect("seal-mantle-trust accepts 64-hex key");
     assert_eq!(std::fs::read(&out_path_hex).expect("read hex-sealed trust"), sealed_bytes);
 
     let out_self = fx.workspace.join("state/source-gate-trust-self.v2.preserves");
-    let mut self_args = fx.seal_args("aspen2", fixed_key_path, out_self.clone());
+    let mut self_args = fx.seal_args(SealArgsSpec {
+        host: "aspen2",
+        signing_key_file: fixed_key_path,
+        out: out_self.clone(),
+    });
     self_args.molten_bin = None;
     super::seal_mantle_trust(self_args).expect("seal-mantle-trust defaults --molten-bin to /proc/self/exe");
     let admitted_self =

@@ -29,8 +29,12 @@ fn introduction_envelope(root: &Path, payload: IoValue, content_refs: Vec<String
     )
     .expect("introduction envelope");
     publish_local_gossip(root, &envelope, "peer:a", None).expect("publish introduction envelope");
-    deliver_local_gossip(root, session_fixture_topic(), &envelope.envelope_ref, session_fixture_peer())
-        .expect("deliver introduction envelope")
+    deliver_local_gossip(root, LocalGossipDelivery {
+        topic: session_fixture_topic(),
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: session_fixture_peer(),
+    })
+    .expect("deliver introduction envelope")
 }
 
 fn incoming_introduction_message(root: &Path, reference: &str) -> Delivery {
@@ -47,13 +51,24 @@ fn incoming_introduction_message(root: &Path, reference: &str) -> Delivery {
     })
     .expect("incoming untrusted message wire");
     super::ingress::emit::incoming_publish_fixture(root, &envelope, "peer:a").expect("publish incoming fixture");
-    deliver_local_gossip(root, session_fixture_topic(), &envelope.envelope_ref, session_fixture_peer())
-        .expect("receive incoming fixture")
+    deliver_local_gossip(root, LocalGossipDelivery {
+        topic: session_fixture_topic(),
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: session_fixture_peer(),
+    })
+    .expect("receive incoming fixture")
 }
 
 fn introduction_session(sessions: &mut RemoteSessionRegistry, bootstrap_references: Vec<String>) -> RemoteSession {
     sessions
-        .open_session_with_bootstrap(session_fixture_peer(), session_fixture_topic(), 1, &bootstrap_references)
+        .open_session_with_bootstrap(
+            SessionScope {
+                receiver_peer: session_fixture_peer(),
+                topic: session_fixture_topic(),
+                generation: 1,
+            },
+            &bootstrap_references,
+        )
         .expect("open session")
 }
 
@@ -157,8 +172,9 @@ fn the_bootstrap_references_are_introduced_and_a_closed_session_keeps_no_facts()
 
     let delivery = introduction_envelope(&root, introduction_payload(&reference), Vec::new());
     session_admit(&mut state, &sessions, &session.session_ref, &delivery);
-    let closed = close_remote_session(&mut state, &mut sessions, &session.session_ref, "session closed")
-        .expect("close the session");
+    let closed =
+        close_remote_session(&mut state, &mut sessions, &session.session_ref, SessionCloseCause("session closed"))
+            .expect("close the session");
     assert_eq!(closed.session_ref, session.session_ref);
     let snapshot = state.snapshot();
     assert!(

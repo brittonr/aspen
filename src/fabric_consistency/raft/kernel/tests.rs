@@ -40,13 +40,13 @@ fn live_transitions_name_timers_and_snapshots_by_canonical_preserves_identity() 
     let leader = tests::committed_leader();
     assert_eq!(
         leader.active_election_timer_ref,
-        election_timer_ref(
-            &leader.profile.group_binding_ref,
-            &leader.node_id,
-            leader.profile.service_generation,
-            leader.current_term,
-            leader.election_timer_sequence,
-        )
+        election_timer_ref(&molten_raft_core::identity::ElectionTimer {
+            group_binding_ref: &leader.profile.group_binding_ref,
+            node_id: &leader.node_id,
+            service_generation: leader.profile.service_generation,
+            term: leader.current_term,
+            sequence: leader.election_timer_sequence,
+        })
         .expect("canonical timer ref")
     );
     let snapshot = apply_replica_event(&leader, ReplicaEvent::CreateSnapshot {

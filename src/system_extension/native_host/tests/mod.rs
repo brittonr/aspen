@@ -167,6 +167,12 @@ fn durability_descriptor() -> DurableNamespaceDescriptor {
     }
 }
 
+const TEST_BOUNDS: CallbackFrameBounds = CallbackFrameBounds {
+    maximum_bytes: CALLBACK_BYTES,
+    maximum_value_bytes: CALLBACK_BYTES,
+    maximum_items: MAX_ITEMS,
+};
+
 // r[verify molten.system_extension.native_host.callback_protocol]
 #[test]
 fn callback_envelope_and_outcome_roundtrip_canonical_bytes() {
@@ -175,8 +181,7 @@ fn callback_envelope_and_outcome_roundtrip_canonical_bytes() {
         state: Some(value(STATE_BYTES)),
     };
     let envelope = canonical_callback_envelope(&context(), &invocation(), &inputs).expect("callback envelope");
-    let decoded = decode_callback_envelope(&envelope.bytes, CALLBACK_BYTES, CALLBACK_BYTES, MAX_ITEMS)
-        .expect("decode callback envelope");
+    let decoded = decode_callback_envelope(&envelope.bytes, TEST_BOUNDS).expect("decode callback envelope");
     assert_eq!(decoded.invocation, invocation());
     assert_eq!(decoded.context, context());
     assert_eq!(decoded.inputs, inputs);
@@ -192,10 +197,7 @@ fn callback_envelope_and_outcome_roundtrip_canonical_bytes() {
         health: HealthState::Healthy,
     };
     let bytes = encode_callback_outcome(&outcome).expect("encode outcome");
-    assert_eq!(
-        decode_callback_outcome(&bytes, CALLBACK_BYTES, CALLBACK_BYTES, MAX_ITEMS).expect("decode outcome"),
-        outcome,
-    );
+    assert_eq!(decode_callback_outcome(&bytes, TEST_BOUNDS).expect("decode outcome"), outcome);
 }
 
 // r[verify molten.system_extension.native_host.callback_protocol]
@@ -213,14 +215,17 @@ fn malformed_oversized_trailing_and_ambient_outcomes_deny() {
     };
     let mut bytes = encode_callback_outcome(&outcome).expect("encode outcome");
     bytes.push(0);
-    assert!(decode_callback_outcome(&bytes, CALLBACK_BYTES, CALLBACK_BYTES, MAX_ITEMS).is_err());
+    assert!(decode_callback_outcome(&bytes, TEST_BOUNDS).is_err());
     let maximum = u64::try_from(bytes.len() - 1).expect("fixture output length");
-    assert!(decode_callback_outcome(&bytes, maximum, CALLBACK_BYTES, MAX_ITEMS).is_err());
-
+    let tight = CallbackFrameBounds {
+        maximum_bytes: maximum,
+        ..TEST_BOUNDS
+    };
+    assert!(decode_callback_outcome(&bytes, tight).is_err());
     let mut ambient = outcome;
     ambient.effects[0].effect.target = EffectTarget::Ambient(AmbientEffect::Process);
     let ambient_bytes = encode_callback_outcome(&ambient).expect("encode ambient outcome");
-    assert!(decode_callback_outcome(&ambient_bytes, CALLBACK_BYTES, CALLBACK_BYTES, MAX_ITEMS).is_err());
+    assert!(decode_callback_outcome(&ambient_bytes, TEST_BOUNDS).is_err());
 }
 
 // r[verify molten.system_extension.native_host.value_materialization]
@@ -237,13 +242,11 @@ fn value_port_verifies_identity_bounds_rejection_and_uncertainty() {
     let mut corrupt = exact.clone();
     corrupt.bytes.push(0);
     assert!(admit_callback_value(&corrupt, CALLBACK_BYTES).is_err());
-
     let output = value(OUTPUT_BYTES);
     port.fail_next_publication(ValuePortFailureKind::RejectedBeforeAcceptance);
     let rejected = port.publish(&output, CALLBACK_BYTES).expect_err("publication rejection");
     assert!(!rejected.may_have_published());
     assert!(!port.contains(&output.value_ref));
-
     port.fail_next_publication(ValuePortFailureKind::UnknownAfterAcceptance);
     let unknown = port.publish(&output, CALLBACK_BYTES).expect_err("uncertain publication");
     assert!(unknown.may_have_published());
@@ -259,7 +262,6 @@ fn reference_only_and_substituted_v2_values_deny() {
         state: Some(value(STATE_BYTES)),
     };
     assert!(canonical_callback_envelope(&context(), &invocation(), &missing_payload).is_err());
-
     let mut substituted = value(OUTPUT_BYTES);
     substituted.value_ref = value(PAYLOAD_BYTES).value_ref;
     let outcome = MaterializedCallbackOutcome {
@@ -284,15 +286,14 @@ fn memory_and_redb_journals_roundtrip_exact_instance_across_restart() {
     let temporary = cap_tempfile::tempdir(cap_tempfile::ambient_authority()).expect("temporary capability root");
     let descriptor_path = std::path::PathBuf::from(format!("/proc/self/fd/{}", temporary.as_raw_fd()));
     let host_path = std::fs::read_link(descriptor_path).expect("temporary host path");
-    {
-        let adapter = RedbDurableStateAdapter::open(&host_path, durability_profile(), durability_descriptor())
-            .expect("open native journal");
-        let mut journal = Durable::new(adapter);
-        journal.save_instance(&instance()).expect("durable save");
-    }
-    let adapter = RedbDurableStateAdapter::open(&host_path, durability_profile(), durability_descriptor())
-        .expect("reopen native journal");
-    let journal = Durable::new(adapter);
+    let open_journal = || {
+        Durable::new(
+            RedbDurableStateAdapter::open(&host_path, durability_profile(), durability_descriptor())
+                .expect("open native journal"),
+        )
+    };
+    open_journal().save_instance(&instance()).expect("durable save");
+    let journal = open_journal();
     assert_eq!(journal.latest_instance("native-fixture").expect("durable latest"), Some(instance()));
     assert_eq!(journal.history("native-fixture").expect("durable history"), vec![instance()]);
 }

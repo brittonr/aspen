@@ -47,14 +47,14 @@ pub(super) fn validate_query_input(input: &RewriteQueryInput) -> Result<()> {
     validate_refs(&input.capability_refs, "rewrite query capability ref")?;
     validate_refs(&input.hidden_refs, "rewrite query hidden ref")?;
     for kind in &input.artifact_kinds {
-        validate_non_empty(kind, "rewrite query artifact kind")?;
+        validate_non_empty(kind, crate::codec::FieldLabel("rewrite query artifact kind"))?;
     }
     validate_pattern(&input.pattern)
 }
 
 pub(super) fn validate_plan_input(input: &RewritePlanInput) -> Result<()> {
     validate_query_input(&input.query)?;
-    validate_ref(&input.planner_ref, "rewrite planner ref")?;
+    validate_ref(&input.planner_ref, crate::codec::FieldLabel("rewrite planner ref"))?;
     validate_refs(&input.policy_refs, "rewrite plan policy ref")?;
     validate_refs(&input.capability_refs, "rewrite plan capability ref")?;
     validate_refs(&input.transcript_refs, "rewrite plan transcript ref")?;
@@ -66,7 +66,9 @@ pub(super) fn validate_plan_input(input: &RewritePlanInput) -> Result<()> {
         return Err(Failure::invalid_harness("rewrite plan requires explicit capability refs"));
     }
     match &input.replacement {
-        RewriteReplacement::StringValue { from, .. } => validate_non_empty(from, "rewrite replacement from string"),
+        RewriteReplacement::StringValue { from, .. } => {
+            validate_non_empty(from, crate::codec::FieldLabel("rewrite replacement from string"))
+        }
     }
 }
 
@@ -77,8 +79,10 @@ pub(super) fn validate_pattern(pattern: &RewritePattern) -> Result<()> {
         | RewritePattern::RecordLabel(value)
         | RewritePattern::StringEquals(value)
         | RewritePattern::StringContains(value)
-        | RewritePattern::SchemaShapeKind(value) => validate_non_empty(value, "rewrite pattern"),
-        RewritePattern::RefContains(value) => validate_ref(value, "rewrite ref pattern"),
+        | RewritePattern::SchemaShapeKind(value) => {
+            validate_non_empty(value, crate::codec::FieldLabel("rewrite pattern"))
+        }
+        RewritePattern::RefContains(value) => validate_ref(value, crate::codec::FieldLabel("rewrite ref pattern")),
     }
 }
 
@@ -106,12 +110,16 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
 /// Requires check names only: this establishes record shape, not verification. Statuses, including
 /// a constant `pass` on a denial label, are producer-described; admission uses the decision and
 /// bound refs.
-pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel(context))
+pub(super) fn require_check(checks: &[String], expected: &str, context: crate::codec::FieldLabel<'_>) -> Result<()> {
+    crate::codec::require_check_name(checks, expected, context)
 }
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, crate::codec::FieldLabel(context))
+pub(super) fn require_schema(
+    value: &Value<IoValue>,
+    expected: &str,
+    context: crate::codec::FieldLabel<'_>,
+) -> Result<()> {
+    crate::codec::require_schema_field(value, expected, context)
 }
 
 pub(super) fn simple_record<'a>(
@@ -169,7 +177,7 @@ pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<Str
 
 pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
-    validate_ref(&value, field)?;
+    validate_ref(&value, crate::codec::FieldLabel(field))?;
     Ok(value)
 }
 
@@ -198,15 +206,15 @@ pub(super) fn push_bounded<T>(
     crate::bounded::push(values, value, maximum, label)
 }
 
-pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
+pub(super) fn validate_ref(value_ref: &str, field: crate::codec::FieldLabel<'_>) -> Result<()> {
     validate_non_empty(value_ref, field)?;
     validate_content_ref(value_ref).map_err(|error| {
-        Failure::invalid_harness(format!("{field} must be a canonical content ref, got {value_ref}: {error}"))
+        Failure::invalid_harness(format!("{} must be a canonical content ref, got {value_ref}: {error}", field.0))
     })
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    refs.iter().try_for_each(|value_ref| validate_ref(value_ref, field))
+    refs.iter().try_for_each(|value_ref| validate_ref(value_ref, crate::codec::FieldLabel(field)))
 }
 
 pub(super) fn require_refs(refs: &[String], field: &str) -> Result<()> {
@@ -216,6 +224,6 @@ pub(super) fn require_refs(refs: &[String], field: &str) -> Result<()> {
     validate_refs(refs, field)
 }
 
-pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    crate::codec::validate_non_empty(value, crate::codec::FieldLabel(field))
+pub(super) fn validate_non_empty(value: &str, field: crate::codec::FieldLabel<'_>) -> Result<()> {
+    crate::codec::validate_non_empty(value, field)
 }

@@ -59,10 +59,12 @@ impl VerificationPort<'_> {
         if crate::codec::content_ref_from_bytes(&bytes) != envelope.object_ref.as_str() {
             crate::mesh::envelope::boundary::observe(
                 self.diagnostics,
-                crate::mesh::envelope::boundary::FailureClass::ContentIdentityRejected,
-                plan.epoch_ref.as_str(),
-                plan.generation,
-                &staged.origin.transport().request_ref,
+                crate::mesh::envelope::boundary::ObserveInput {
+                    class: crate::mesh::envelope::boundary::FailureClass::ContentIdentityRejected,
+                    session_ref: plan.epoch_ref.as_str(),
+                    generation: plan.generation,
+                    wire_ref: &staged.origin.transport().request_ref,
+                },
             )?;
             return Err(invalid("federation object canonical identity mismatch"));
         }

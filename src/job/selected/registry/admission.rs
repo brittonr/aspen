@@ -4,7 +4,7 @@ use super::*;
 pub(in super::super) fn validate_graph(nodes: &[JobNode], edges: &[StageEdge], roots: &[String]) -> Result<()> {
     let mut operations = Vec::with_capacity(nodes.len());
     for node in nodes {
-        ensure_count_at_most(node.id.len(), 128, "selected instance identifier bytes")?;
+        ensure_count_at_most(node.id.len(), CountLimit(128), "selected instance identifier bytes")?;
         let (operation, payload) = stage_operation(node)?;
         let signature = simple_record(&node.config, "selected-stage-v2", 3)?;
         if node.kind != stage_kind(&operation)?
@@ -21,7 +21,7 @@ pub(in super::super) fn validate_graph(nodes: &[JobNode], edges: &[StageEdge], r
             let items = payload
                 .collect_sequence()
                 .ok_or_else(|| Failure::invalid_harness("selected source requires u64 sequence"))?;
-            ensure_count_at_most(items.len(), MAX_JOB_STAGE_VALUES, "selected source values")?;
+            ensure_count_at_most(items.len(), CountLimit(MAX_JOB_STAGE_VALUES), "selected source values")?;
             for item in items.iter() {
                 required_u64_value(&crate::codec::value_to_iovalue(item), "selected source u64")?;
             }

@@ -36,7 +36,7 @@ pub(super) fn request(
     let ack = delivery_request(
         session,
         &input.request_id,
-        "acknowledge",
+        DeliveryStep("acknowledge"),
         DispatchOperation::Acknowledge { token: token.clone() },
         Vec::new(),
     );
@@ -137,7 +137,7 @@ pub(super) fn claim_request(
     let enqueue = delivery_request(
         session,
         &input.request_id,
-        "enqueue",
+        DeliveryStep("enqueue"),
         DispatchOperation::Enqueue {
             item_ref: item_ref.clone(),
             content_ref: payload.value_ref.clone(),
@@ -149,16 +149,23 @@ pub(super) fn claim_request(
     if !session.bridge.retained_enqueue(&enqueue)? {
         apply_delivery(session, &enqueue)?;
     }
-    let claim = delivery_request(session, &input.request_id, "claim", DispatchOperation::Claim, Vec::new());
+    let claim =
+        delivery_request(session, &input.request_id, DeliveryStep("claim"), DispatchOperation::Claim, Vec::new());
     if session.bridge.claimable_item(&claim)?.as_deref() != Some(item_ref.as_str()) {
         return Ok(None);
     }
     apply_delivery(session, &claim)?;
-    let token = session.bridge.active_token(&session.configuration.queue_id, item_ref)?.ok_or_else(|| {
-        super::super::invalid(
-            "counter request has no exact current durable coordination claim; use retained completion for replay",
-        )
-    })?;
+    let token = session
+        .bridge
+        .active_token(crate::addressable_actor::delivery::QueueItemRef {
+            queue_id: &session.configuration.queue_id,
+            item_ref,
+        })?
+        .ok_or_else(|| {
+            super::super::invalid(
+                "counter request has no exact current durable coordination claim; use retained completion for replay",
+            )
+        })?;
     Ok(Some(token))
 }
 
@@ -209,12 +216,12 @@ pub(super) fn complete_request(
     token: DispatchToken,
 ) -> crate::failures::Result<serde_json::Value> {
     let tick = session.tick;
-    session.signing.prepare(&session.owner.delivery_native_commit_preview(
-        &ingress.member,
-        &ingress.ingress.request_ref,
-        tick,
-    )?)?;
-    let proof = session.owner.delivery_native_commit(&ingress.member, &ingress.ingress.request_ref, tick)?;
+    let target = crate::node_service_hosting::native::actor::IngressRef {
+        member: &ingress.member,
+        ingress_request_ref: &ingress.ingress.request_ref,
+    };
+    session.signing.prepare(&session.owner.delivery_native_commit_preview(target, tick)?)?;
+    let proof = session.owner.delivery_native_commit(target, tick)?;
     let mut ack = ack;
     ack.evidence_refs = vec![
         proof.event_ref().to_string(),

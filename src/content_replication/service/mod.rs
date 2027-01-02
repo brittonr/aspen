@@ -235,7 +235,7 @@ fn publish_status_and_receipt(
     let status = molten_core::content_replication::status(plan, &operations);
     let canonical_status = canonical_status(&status)?;
     let durable_status_ref = ports.durable.store_status(&canonical_status)?;
-    validate_ref(&durable_status_ref, "replication durable status")?;
+    validate_ref(&durable_status_ref, crate::codec::FieldLabel("replication durable status"))?;
     ports.observations.publish_status(&canonical_status)?;
     let mut evidence_refs = evidence_refs;
     evidence_refs.push(durable_status_ref);

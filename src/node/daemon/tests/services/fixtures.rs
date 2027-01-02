@@ -16,15 +16,20 @@ pub(in super::super) fn install_job_fixture(root: &std::path::Path) -> super::su
 
 fn install_stage_pair(registry: &std::path::Path) -> super::super::services::dispatches::StagePair {
     let stage_schema =
-        super::super::super::store::storage::local_ref("node-job-stage-schema", "ops").expect("stage schema");
+        super::super::super::store::storage::local_ref("node-job-stage-schema", crate::codec::FieldLabel("ops"))
+            .expect("stage schema");
     let stage_policy =
-        super::super::super::store::storage::local_ref("node-job-stage-policy", "ops").expect("stage policy");
+        super::super::super::store::storage::local_ref("node-job-stage-policy", crate::codec::FieldLabel("ops"))
+            .expect("stage policy");
     let stage_evidence =
-        super::super::super::store::storage::local_ref("node-job-stage-evidence", "ops").expect("stage evidence");
+        super::super::super::store::storage::local_ref("node-job-stage-evidence", crate::codec::FieldLabel("ops"))
+            .expect("stage evidence");
     let stage_installer =
-        super::super::super::store::storage::local_ref("node-job-stage-installer", "ops").expect("stage installer");
+        super::super::super::store::storage::local_ref("node-job-stage-installer", crate::codec::FieldLabel("ops"))
+            .expect("stage installer");
     let stage_capability =
-        super::super::super::store::storage::local_ref("node-job-stage-capability", "ops").expect("stage capability");
+        super::super::super::store::storage::local_ref("node-job-stage-capability", crate::codec::FieldLabel("ops"))
+            .expect("stage capability");
     let source_stage = crate::objects::install_artifact(registry, &crate::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
         payload: crate::workload::builtin_stage_operation_value("source").expect("source operation"),
@@ -119,11 +124,16 @@ fn graph_value(stages: &super::super::services::dispatches::StagePair) -> preser
 fn admit_graph(registry: &std::path::Path, graph_ref: &str) -> super::super::services::dispatches::AdmissionParts {
     let authority_ref = install_job_authority(registry, graph_ref);
     let gate_ref = install_clean_gate(registry);
-    let sync_ref = super::super::super::store::storage::local_ref("node-job-sync", graph_ref).expect("sync ref");
-    let resource_refs =
-        vec![super::super::super::store::storage::local_ref("node-job-resource", graph_ref).expect("resource ref")];
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-job-policy", graph_ref).expect("policy ref")];
+    let sync_ref = super::super::super::store::storage::local_ref("node-job-sync", crate::codec::FieldLabel(graph_ref))
+        .expect("sync ref");
+    let resource_refs = vec![
+        super::super::super::store::storage::local_ref("node-job-resource", crate::codec::FieldLabel(graph_ref))
+            .expect("resource ref"),
+    ];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-job-policy", crate::codec::FieldLabel(graph_ref))
+            .expect("policy ref"),
+    ];
     let capability_refs = vec![authority_ref];
     let evidence_refs = vec![sync_ref.clone(), gate_ref];
     let admission_request = crate::workload::job_admission_request_value(crate::workload::AdmissionRequestValueInput {
@@ -158,12 +168,21 @@ fn execution_request_value(
         admission_ref: &admission.receipt_ref,
         stage_ids: &admission.stage_order,
         target_peer: "node:ops",
-        storage_profile_ref: &super::super::super::store::storage::local_ref("node-job-storage", graph_ref)
-            .expect("storage ref"),
-        cache_profile_ref: &super::super::super::store::storage::local_ref("node-job-cache", graph_ref)
-            .expect("cache ref"),
-        chunk_profile_ref: &super::super::super::store::storage::local_ref("node-job-chunks", graph_ref)
-            .expect("chunks ref"),
+        storage_profile_ref: &super::super::super::store::storage::local_ref(
+            "node-job-storage",
+            crate::codec::FieldLabel(graph_ref),
+        )
+        .expect("storage ref"),
+        cache_profile_ref: &super::super::super::store::storage::local_ref(
+            "node-job-cache",
+            crate::codec::FieldLabel(graph_ref),
+        )
+        .expect("cache ref"),
+        chunk_profile_ref: &super::super::super::store::storage::local_ref(
+            "node-job-chunks",
+            crate::codec::FieldLabel(graph_ref),
+        )
+        .expect("chunks ref"),
         policy_refs: &admission.policy_refs,
         capability_refs: &admission.capability_refs,
         resource_refs: &admission.resource_refs,
@@ -172,12 +191,17 @@ fn execution_request_value(
 }
 
 fn install_job_authority(registry: &std::path::Path, job_ref: &str) -> String {
-    let subject_ref = super::super::super::store::storage::local_ref("node-job-authority-subject", job_ref)
-        .expect("authority subject");
+    let subject_ref =
+        super::super::super::store::storage::local_ref("node-job-authority-subject", crate::codec::FieldLabel(job_ref))
+            .expect("authority subject");
     let policy_ref =
-        super::super::super::store::storage::local_ref("node-job-authority-policy", job_ref).expect("authority policy");
-    let evidence_ref = super::super::super::store::storage::local_ref("node-job-authority-evidence", job_ref)
-        .expect("authority evidence");
+        super::super::super::store::storage::local_ref("node-job-authority-policy", crate::codec::FieldLabel(job_ref))
+            .expect("authority policy");
+    let evidence_ref = super::super::super::store::storage::local_ref(
+        "node-job-authority-evidence",
+        crate::codec::FieldLabel(job_ref),
+    )
+    .expect("authority evidence");
     let context_value = crate::delegation::context_value(crate::delegation::ContextValueInput {
         subject_ref: &subject_ref,
         capabilities: &[crate::delegation::Grant {
@@ -203,11 +227,17 @@ fn install_job_authority(registry: &std::path::Path, job_ref: &str) -> String {
         effect_manifest_ref: None,
         policy_refs: vec![policy_ref],
         evidence_refs: vec![evidence_ref],
-        installer_ref: super::super::super::store::storage::local_ref("node-job-authority-installer", job_ref)
-            .expect("authority installer"),
+        installer_ref: super::super::super::store::storage::local_ref(
+            "node-job-authority-installer",
+            crate::codec::FieldLabel(job_ref),
+        )
+        .expect("authority installer"),
         capability_refs: vec![
-            super::super::super::store::storage::local_ref("node-job-authority-capability", job_ref)
-                .expect("authority capability"),
+            super::super::super::store::storage::local_ref(
+                "node-job-authority-capability",
+                crate::codec::FieldLabel(job_ref),
+            )
+            .expect("authority capability"),
         ],
     })
     .expect("install authority context");
@@ -225,16 +255,27 @@ fn install_clean_gate(registry: &std::path::Path) -> String {
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
         policy_refs: vec![
-            super::super::super::store::storage::local_ref("node-job-gate-policy", &gate_ref).expect("gate policy"),
+            super::super::super::store::storage::local_ref("node-job-gate-policy", crate::codec::FieldLabel(&gate_ref))
+                .expect("gate policy"),
         ],
         evidence_refs: vec![
-            super::super::super::store::storage::local_ref("node-job-gate-evidence", &gate_ref).expect("gate evidence"),
+            super::super::super::store::storage::local_ref(
+                "node-job-gate-evidence",
+                crate::codec::FieldLabel(&gate_ref),
+            )
+            .expect("gate evidence"),
         ],
-        installer_ref: super::super::super::store::storage::local_ref("node-job-gate-installer", &gate_ref)
-            .expect("gate installer"),
+        installer_ref: super::super::super::store::storage::local_ref(
+            "node-job-gate-installer",
+            crate::codec::FieldLabel(&gate_ref),
+        )
+        .expect("gate installer"),
         capability_refs: vec![
-            super::super::super::store::storage::local_ref("node-job-gate-capability", &gate_ref)
-                .expect("gate capability"),
+            super::super::super::store::storage::local_ref(
+                "node-job-gate-capability",
+                crate::codec::FieldLabel(&gate_ref),
+            )
+            .expect("gate capability"),
         ],
     })
     .expect("install gate");

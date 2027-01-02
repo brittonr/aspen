@@ -49,7 +49,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
                 molten_core::addressable_actor::SurvivalClass::DurableState
                 | molten_core::addressable_actor::SurvivalClass::CompletedSemanticEvents => {}
                 molten_core::addressable_actor::SurvivalClass::Checkpoints => {
-                    self.validate_checkpoint(&key, checkpoint_ref, &materialized, logical_tick)?;
+                    self.validate_checkpoint(&key, CheckpointRef(checkpoint_ref), &materialized, logical_tick)?;
                 }
                 molten_core::addressable_actor::SurvivalClass::MailboxEntries => {
                     if self.delivery.queue_state_ref(&self.configuration.queue_id)?.is_none() {
@@ -71,7 +71,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
     fn validate_checkpoint(
         &mut self,
         key: &str,
-        checkpoint_ref: &str,
+        checkpoint_ref: CheckpointRef<'_>,
         materialized: &crate::system_extension::GuestCallbackValue,
         logical_tick: u64,
     ) -> crate::failures::Result<()> {
@@ -82,9 +82,11 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
             logical_tick,
         )?;
         let checkpoint = self.owner.actor_checkpoint_value(key, logical_tick)?;
-        if checkpoint.value_ref != checkpoint_ref || checkpoint.bytes != materialized.bytes {
+        if checkpoint.value_ref != checkpoint_ref.0 || checkpoint.bytes != materialized.bytes {
             return Err(super::invalid("native restored checkpoint bytes differ from exact semantic state"));
         }
         Ok(())
     }
 }
+
+struct CheckpointRef<'a>(&'a str);

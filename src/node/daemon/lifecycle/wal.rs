@@ -132,10 +132,10 @@ pub fn write_wal_intent_with_root(
 ) -> crate::failures::Result<String> {
     let value = wal_intent_value(intent)?;
     let intent_ref = crate::codec::canonical_hash(&value)?;
-    let path = super::super::store::paths::node_leaf_path(
-        super::super::vocabulary::settings::CONTROL_SERVICE_WAL_INTENTS_DIR,
-        &format!("{}.wal-intent.preserves", intent.intent_id),
-    )?;
+    let path = super::super::store::paths::node_leaf_path(super::super::store::paths::NodeLeaf {
+        base: super::super::vocabulary::settings::CONTROL_SERVICE_WAL_INTENTS_DIR,
+        leaf: &format!("{}.wal-intent.preserves", intent.intent_id),
+    })?;
     super::super::store::storage::publish_preserves(root, &path, &value)?;
     Ok(intent_ref)
 }

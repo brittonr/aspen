@@ -22,7 +22,14 @@ pub(super) fn extend_bytes_bounded(
     maximum: usize,
     label: &str,
 ) -> crate::failures::Result<()> {
-    let final_count = crate::bounded::checked_count_sum(bytes.item_count(), incoming.len(), maximum, label)?;
+    let final_count = crate::bounded::checked_count_sum(
+        crate::bounded::CountSumBound {
+            left: bytes.item_count(),
+            right: incoming.len(),
+            maximum,
+        },
+        label,
+    )?;
     bytes.reserve_items(final_count.saturating_sub(bytes.item_count()));
     bytes.extend_cloned_items(incoming);
     Ok(())
@@ -35,17 +42,35 @@ pub(super) fn insert_set_bounded<T: Ord>(
     label: &str,
 ) -> crate::failures::Result<bool> {
     if !values.contains(&value) {
-        crate::bounded::checked_count_sum(values.len(), 1, maximum, label)?;
+        crate::bounded::checked_count_sum(
+            crate::bounded::CountSumBound {
+                left: values.len(),
+                right: 1,
+                maximum,
+            },
+            label,
+        )?;
     }
     Ok(values.insert(value))
 }
 
-fn chunk_count_for_len(byte_len: usize, chunk_size_bytes: usize, label: &str) -> crate::failures::Result<usize> {
-    if chunk_size_bytes == 0 {
+struct ChunkingSpec {
+    byte_len: usize,
+    chunk_size_bytes: usize,
+}
+
+fn chunk_count_for_len(spec: ChunkingSpec, label: &str) -> crate::failures::Result<usize> {
+    if spec.chunk_size_bytes == 0 {
         return Err(crate::failures::Failure::invalid_harness(format!("{label} chunk size must be non-zero")));
     }
-    let count = byte_len.div_ceil(chunk_size_bytes);
-    crate::bounded::ensure_count_at_most(count, MAX_CHUNK_STORE_CHUNKS, label)?;
+    let count = spec.byte_len.div_ceil(spec.chunk_size_bytes);
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountBound {
+            count,
+            maximum: MAX_CHUNK_STORE_CHUNKS,
+        },
+        label,
+    )?;
     Ok(count)
 }
 
@@ -55,13 +80,33 @@ pub(super) fn chunk_size_to_usize(chunk_size_bytes: u64, label: &str) -> crate::
     })
 }
 
-pub(super) fn validate_put_bounds(
-    byte_len: usize,
-    chunk_size_bytes: usize,
-    policy_ref_count: usize,
-) -> crate::failures::Result<()> {
-    crate::bounded::ensure_count_at_most(byte_len, MAX_CHUNK_STORE_OBJECT_BYTES, "chunk store object bytes")?;
-    chunk_count_for_len(byte_len, chunk_size_bytes, "chunk store object chunks")?;
-    crate::bounded::ensure_count_at_most(policy_ref_count, MAX_CHUNK_STORE_REFS, "chunk store policy refs")?;
+pub(super) struct PutBoundsInput {
+    pub(super) byte_len: usize,
+    pub(super) chunk_size_bytes: usize,
+    pub(super) policy_ref_count: usize,
+}
+
+pub(super) fn validate_put_bounds(input: PutBoundsInput) -> crate::failures::Result<()> {
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: input.byte_len,
+            maximum: MAX_CHUNK_STORE_OBJECT_BYTES,
+        },
+        "chunk store object bytes",
+    )?;
+    chunk_count_for_len(
+        ChunkingSpec {
+            byte_len: input.byte_len,
+            chunk_size_bytes: input.chunk_size_bytes,
+        },
+        "chunk store object chunks",
+    )?;
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: input.policy_ref_count,
+            maximum: MAX_CHUNK_STORE_REFS,
+        },
+        "chunk store policy refs",
+    )?;
     Ok(())
 }

@@ -1,25 +1,27 @@
 use super::*;
 
-pub(super) fn source_metadata_ref(source_class: &str, backend_ref: &str) -> Result<String> {
+pub(super) fn source_metadata_ref(key_source: KeySourceBinding<'_>) -> Result<String> {
     crate::codec::canonical_hash(&record("node-identity-source-metadata", vec![
-        record("class", vec![string(source_class)]),
-        record("backend-ref", vec![string(backend_ref)]),
+        record("class", vec![string(key_source.key_source_class)]),
+        record("backend-ref", vec![string(key_source.backend_ref)]),
         record("path-class", vec![string("node-state-redacted")]),
         record("namespace", vec![string(IDENTITY_NAMESPACE_LABEL)]),
     ]))
 }
 
-pub fn admitted_rotation_receipt_ref(
-    previous_endpoint_id: &str,
-    next_endpoint_id: &str,
-    policy_refs: &[String],
-) -> Result<String> {
-    validate_endpoint_id(previous_endpoint_id, "previous endpoint id")?;
-    validate_endpoint_id(next_endpoint_id, "next endpoint id")?;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EndpointRotation<'a> {
+    pub previous_endpoint_id: &'a str,
+    pub next_endpoint_id: &'a str,
+}
+
+pub fn admitted_rotation_receipt_ref(rotation: EndpointRotation<'_>, policy_refs: &[String]) -> Result<String> {
+    validate_endpoint_id(rotation.previous_endpoint_id, crate::codec::FieldLabel("previous endpoint id"))?;
+    validate_endpoint_id(rotation.next_endpoint_id, crate::codec::FieldLabel("next endpoint id"))?;
     validate_refs(policy_refs, "node identity rotation policy ref")?;
     crate::codec::canonical_hash(&record("node-identity-rotation-admission-v1", vec![
-        record("previous-endpoint-id", vec![string(previous_endpoint_id)]),
-        record("next-endpoint-id", vec![string(next_endpoint_id)]),
+        record("previous-endpoint-id", vec![string(rotation.previous_endpoint_id)]),
+        record("next-endpoint-id", vec![string(rotation.next_endpoint_id)]),
         record("policy", vec![crate::codec::sequence(policy_refs.iter().map(string).collect())]),
         record("checks", vec![crate::codec::sequence(vec![
             record("check", vec![string("operator-authority-required"), string("pass")]),
@@ -112,11 +114,14 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     crate::codec::validate_content_ref_fields(refs, field)
 }
 
-pub(super) fn validate_endpoint_id(endpoint_id: &str, field: &str) -> Result<()> {
+pub(super) fn validate_endpoint_id(endpoint_id: &str, field: crate::codec::FieldLabel<'_>) -> Result<()> {
     if endpoint_id.starts_with(IROH_ENDPOINT_PREFIX) && endpoint_id.len() > IROH_ENDPOINT_PREFIX.len() {
         return Ok(());
     }
-    Err(Failure::invalid_harness(format!("expected Iroh endpoint id for {field}, got {endpoint_id}")))
+    Err(Failure::invalid_harness(format!(
+        "expected Iroh endpoint id for {}, got {endpoint_id}",
+        field.as_str()
+    )))
 }
 
 pub(crate) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {

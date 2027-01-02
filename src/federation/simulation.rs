@@ -38,7 +38,9 @@ pub fn replay(state: &mut Replay<'_>, inputs: Vec<Input>) -> crate::failures::Re
         let observation = input_value(&input);
         let outcome = match input {
             Input::Inventory { record, now, requested } => inventory(state, &record, now, requested),
-            Input::Transition { event, generation, now } => transition(state, &event, generation, now),
+            Input::Transition { event, generation, now } => {
+                transition(state, &event, molten_core::federation::SessionClock { generation, now })
+            }
             Input::Resume => resume_replay(state)?,
         };
         let (decision, detail) = match outcome {
@@ -118,20 +120,14 @@ fn inventory(
 fn transition(
     state: &mut Replay<'_>,
     event: &molten_core::federation::SessionEvent,
-    generation: u64,
-    now: u64,
+    clock: molten_core::federation::SessionClock,
 ) -> Result<String, String> {
     let session = state.session.as_ref().ok_or_else(|| "unknown-session".to_string())?;
-    let next = molten_core::federation::advance_session(
-        session,
-        event,
-        molten_core::federation::SessionClock { generation, now },
-        state.bounds,
-    )
-    .map_err(|issue| format!("{issue:?}"))?;
+    let next = molten_core::federation::advance_session(session, event, clock, state.bounds)
+        .map_err(|issue| format!("{issue:?}"))?;
     if matches!(event, molten_core::federation::SessionEvent::BeginFetch) && next.attempts > 1 {
         state.resource_history =
-            molten_core::federation::reserve_resources(&state.resource_history, &next.plan, state.bounds, now)
+            molten_core::federation::reserve_resources(&state.resource_history, &next.plan, state.bounds, clock.now)
                 .map_err(|issue| format!("{issue:?}"))?;
     }
     state.session = Some(next);
@@ -276,7 +272,11 @@ pub fn compare_recorded_run(run: RecordedRun<'_>) -> crate::failures::Result<pre
     }
     let terminal = state.session.clone();
     let resources = state.resource_history.clone();
-    if transition(&mut state, &guard, run.live.generation, run.now).err().as_deref() != Some("Terminal")
+    let terminal_clock = molten_core::federation::SessionClock {
+        generation: run.live.generation,
+        now: run.now,
+    };
+    if transition(&mut state, &guard, terminal_clock).err().as_deref() != Some("Terminal")
         || state.session != terminal
         || state.resource_history != resources
     {

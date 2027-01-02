@@ -24,7 +24,11 @@ pub fn import_artifact_with_root(
     let artifact_kind = artifact_kind(artifact).to_string();
     let bytes = crate::codec::canonical_bytes(artifact)?;
     let torn_repair = store_content_member(root, &artifact_ref, &bytes)?;
-    let receipt_value = import_receipt_value(&artifact_ref, &artifact_kind, torn_repair.as_ref());
+    let receipt_value = import_receipt_value(&ImportReceiptInput {
+        artifact_ref: &artifact_ref,
+        artifact_kind: &artifact_kind,
+        torn_repair: torn_repair.as_ref(),
+    });
     Ok(Import {
         artifact_ref,
         artifact_kind,
@@ -69,22 +73,26 @@ fn verify_existing_member(artifact_ref: &str, existing: &[u8]) -> crate::failure
     Ok(())
 }
 
+/// Inputs to [`import_receipt_value`].
+#[derive(Debug, Clone, Copy)]
+pub struct ImportReceiptInput<'a> {
+    pub artifact_ref: &'a str,
+    pub artifact_kind: &'a str,
+    pub torn_repair: Option<&'a TornMemberRepair>,
+}
+
 /// The import receipt. An import that replaced a torn member adds a `torn-member-repair` check
 /// and a trailing `torn-member-repair` record naming the torn and canonical lengths; any other
 /// import keeps the five-field form.
-pub fn import_receipt_value(
-    artifact_ref: &str,
-    artifact_kind: &str,
-    torn_repair: Option<&TornMemberRepair>,
-) -> preserves::IOValue {
+pub fn import_receipt_value(input: &ImportReceiptInput<'_>) -> preserves::IOValue {
     let mut fields = vec![
         crate::codec::string(crate::codec::EVIDENCE_LEDGER_IMPORT_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
-        crate::codec::record("artifact-kind", vec![crate::codec::string(artifact_kind)]),
-        crate::codec::record("artifact", vec![crate::codec::string(artifact_ref)]),
-        crate::codec::record("checks", vec![crate::codec::sequence(import_checks(torn_repair.is_some()))]),
+        crate::codec::record("artifact-kind", vec![crate::codec::string(input.artifact_kind)]),
+        crate::codec::record("artifact", vec![crate::codec::string(input.artifact_ref)]),
+        crate::codec::record("checks", vec![crate::codec::sequence(import_checks(input.torn_repair.is_some()))]),
     ];
-    if let Some(repair) = torn_repair {
+    if let Some(repair) = input.torn_repair {
         fields.push(crate::codec::record("torn-member-repair", vec![
             crate::codec::record("torn-length", vec![crate::codec::u64_value(repair.torn_len)]),
             crate::codec::record("expected-length", vec![crate::codec::u64_value(repair.expected_len)]),

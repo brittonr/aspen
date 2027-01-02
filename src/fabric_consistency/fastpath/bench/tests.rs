@@ -51,8 +51,16 @@ fn latency_and_throughput_summaries_use_nearest_rank_and_thousandths() {
     let single = super::record::latency_profile(&[7]);
     assert_eq!((single.p50_micros, single.p99_micros, single.max_micros), (7, 7, 7));
     assert_eq!(super::record::latency_profile(&[]).samples, 0);
-    assert_eq!(super::record::throughput_milliops(8, 4_000), 2_000_000, "8 puts in 4 ms is 2000 per second");
-    assert_eq!(super::record::throughput_milliops(8, 0), 0, "an unmeasured duration has no throughput");
+    assert_eq!(
+        super::record::throughput_milliops(8, super::record::ElapsedMicros(4_000)),
+        2_000_000,
+        "8 puts in 4 ms is 2000 per second"
+    );
+    assert_eq!(
+        super::record::throughput_milliops(8, super::record::ElapsedMicros(0)),
+        0,
+        "an unmeasured duration has no throughput"
+    );
 }
 
 #[test]

@@ -27,7 +27,10 @@ pub(super) fn authorize(
     let policy_text = String::from_utf8(super::inputs::read(&args.policy, 262_144)?)
         .map_err(|_| "explicit observer policy must be UTF-8")?;
     let resource = molten::fabric_observability::nodeadmission::node_observation_resource(selection)?;
-    let token = token(args, &issuer, &audience, &policy_text, &resource)?;
+    let token = token(args, &issuer, &audience, PolicyScope {
+        policy_text: &policy_text,
+        resource: &resource,
+    })?;
     let nonce = super::inputs::read(&args.nonce_file, 32)?;
     let credential = molten::fabric_observability::nodeadmission::sign_node_observation_credential(
         molten::fabric_observability::nodeadmission::ObserverSigningInput {
@@ -58,13 +61,18 @@ pub(super) fn authorize(
     ))
 }
 
+struct PolicyScope<'a> {
+    policy_text: &'a str,
+    resource: &'a str,
+}
+
 fn token(
     args: &super::Provision,
     issuer: &basalt::ucan::Ed25519InMemorySigner,
     audience: &basalt::ucan::AudienceDid,
-    policy_text: &str,
-    resource: &str,
+    scope: PolicyScope<'_>,
 ) -> super::Result<basalt::ucan::CompactToken> {
+    let PolicyScope { policy_text, resource } = scope;
     let policy = basalt::parse_policy_json(policy_text).map_err(|_| "explicit observer policy denied")?;
     let request = basalt::EnforcementRequest::new("linux-observation-reader", resource, "read")
         .with_capabilities(vec![basalt::CapabilityGrant::new(resource, "read")]);

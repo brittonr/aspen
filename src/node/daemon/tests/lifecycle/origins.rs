@@ -2,7 +2,10 @@
 
 #[test]
 fn control_provenance_gate_denies_missing_and_tampered_evidence_before_side_effects() {
-    let root = super::super::stages::mailbox::initialized_control_root("node-control-provenance", "node:provenance");
+    let root = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-control-provenance",
+        node_id: "node:provenance",
+    });
     let refs = case_refs("provenance");
 
     assert_missing_case(&root, &refs);
@@ -19,13 +22,16 @@ struct CaseRefs {
 fn case_refs(label: &str) -> CaseRefs {
     CaseRefs {
         authority_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-authority", label).expect("authority ref"),
+            super::super::super::store::storage::local_ref("node-control-authority", crate::codec::FieldLabel(label))
+                .expect("authority ref"),
         ],
         policy_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-policy", label).expect("policy ref"),
+            super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel(label))
+                .expect("policy ref"),
         ],
         resource_refs: vec![
-            super::super::super::store::storage::local_ref("node-control-resource", label).expect("resource ref"),
+            super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel(label))
+                .expect("resource ref"),
         ],
     }
 }
@@ -109,9 +115,11 @@ fn assert_tampered_case(root: &std::path::Path, refs: &CaseRefs) {
         crate::codec::record("node-control-install-payload", vec![crate::codec::string("tampered-provenance")]);
     let payload_ref =
         super::super::super::store::storage::import_artifact(root, &payload).expect("import tampered payload");
-    let wrong_artifact_ref =
-        super::super::super::store::storage::local_ref("node-control-wrong-provenance-artifact", "tampered")
-            .expect("wrong ref");
+    let wrong_artifact_ref = super::super::super::store::storage::local_ref(
+        "node-control-wrong-provenance-artifact",
+        crate::codec::FieldLabel("tampered"),
+    )
+    .expect("wrong ref");
     let wrong_provenance =
         crate::lineage_meta::synthetic_reviewed_record(&wrong_artifact_ref).expect("wrong provenance");
     let wrong_ref =

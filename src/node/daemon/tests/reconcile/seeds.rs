@@ -76,21 +76,33 @@ fn reconcile_seed() -> ReconcileSeed {
         &super::super::super::vocabulary::requests::RunInput { state_root: &root },
     )
     .expect("run node");
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-policy", "reconcile").expect("policy ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("reconcile"))
+            .expect("policy ref"),
+    ];
     let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", "reconcile").expect("resource ref"),
+        super::super::super::store::storage::local_ref("node-control-resource", crate::codec::FieldLabel("reconcile"))
+            .expect("resource ref"),
     ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,
-        "peer:reconcile",
-        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::LivePeerSpec {
+            peer_id: "peer:reconcile",
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        },
         &policy_refs,
     )
     .expect("peer bootstrap");
-    let authority_refs =
-        super::super::test_live_authority_refs(&root, "peer:reconcile", "node:reconcile", "status", &policy_refs)
-            .expect("authority refs");
+    let authority_refs = super::super::test_live_authority_refs(
+        &root,
+        super::super::LiveAuthoritySpec {
+            peer_id: "peer:reconcile",
+            node_id: "node:reconcile",
+            operation: "status",
+        },
+        &policy_refs,
+    )
+    .expect("authority refs");
     ReconcileSeed {
         root,
         policy_refs,

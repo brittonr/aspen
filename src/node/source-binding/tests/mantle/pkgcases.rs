@@ -199,8 +199,7 @@ fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers()
     cases.extend(build_proof_mutation_cases(&valid_base));
 
     for (label, bad_npkg, expected_err) in cases {
-        let fixture =
-            super::MantleFixture::new(&format!("mantle-v2-npkg-{label}"), super::NIX_BIN_PATH, super::NIX_CA_DIR);
+        let fixture = super::MantleFixture::new(&format!("mantle-v2-npkg-{label}"));
         std::fs::write(fixture.ca_dir.join("bad.npkg"), &bad_npkg).expect("write bad npkg");
         let pins = serde_json::json!({
             "schema": super::super::crown::FLEET_TCB_PINS_SCHEMA,

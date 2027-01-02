@@ -14,6 +14,12 @@ pub struct Limits {
     pub max_output_bytes: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LifecycleFence {
+    pub generation: u64,
+    pub incarnation: u64,
+}
+
 pub struct CurrentInput<'a> {
     pub generation: u64,
     pub incarnation: u64,
@@ -59,12 +65,12 @@ pub fn limits_ref(limits: Limits) -> super::Result<String> {
     .map_err(super::super::convert)
 }
 
-pub fn recording_ref(scope: &Scope, generation: u64, incarnation: u64) -> super::Result<String> {
+pub fn recording_ref(scope: &Scope, fence: LifecycleFence) -> super::Result<String> {
     validate_scope(scope)?;
     crate::codec::canonical_hash(&crate::codec::record("component-host-recording-v1", vec![
         scope_value(scope),
-        crate::codec::u64_value(generation),
-        crate::codec::u64_value(incarnation),
+        crate::codec::u64_value(fence.generation),
+        crate::codec::u64_value(fence.incarnation),
     ]))
     .map_err(super::super::convert)
 }
@@ -80,16 +86,20 @@ pub(super) fn admit(
     let is_grant_authority_match = request.grant() == current.grant
         && current.grant.policy_ref == super::authority::policy_ref(current.authority.policy_json)?
         && current.grant.authority_ref
-            == super::authority::credential_ref(
-                current.authority.credential.compact_token,
-                current.authority.trusted_issuer,
-                current.authority.expected_holder,
-            )?;
+            == super::authority::credential_ref(super::authority::CredentialIdentity {
+                compact_token: current.authority.credential.compact_token,
+                trusted_issuer: current.authority.trusted_issuer,
+                expected_holder: current.authority.expected_holder,
+            })?;
     if !is_grant_authority_match {
         return Err(super::super::invalid("component host grant differs from current measured inputs"));
     }
+    let fence = LifecycleFence {
+        generation: current.generation,
+        incarnation: current.incarnation,
+    };
     let is_grant_bounds_match = current.grant.resource_ref == limits_ref(current.limits)?
-        && current.grant.recorded_effect_ref == recording_ref(scope, current.generation, current.incarnation)?;
+        && current.grant.recorded_effect_ref == recording_ref(scope, fence)?;
     if !is_grant_bounds_match {
         return Err(super::super::invalid("component host grant differs from current measured inputs"));
     }

@@ -27,7 +27,7 @@ pub fn parse_report(report_value: &preserves::IOValue) -> crate::failures::Resul
     let header = parsed_header(&report)?;
     let gates = gate_set(&report, arity)?;
     let (cursor, actors) = registry_after_gates(&report, gates.cursor, &header.suite)?;
-    let (cursor, executor_preflights) = preflights_after_registry(&report, cursor, arity)?;
+    let (cursor, executor_preflights) = preflights_after_registry(&report, RecordCursor { index: cursor, arity })?;
     let (cursor, observations) = observations_after(&report, cursor)?;
     let (effect_log, budget) = log_and_budget(&report, cursor, &header.suite)?;
 
@@ -185,19 +185,25 @@ fn registry_after_gates(
     Ok((cursor.saturating_add(1), actors))
 }
 
+#[derive(Clone, Copy)]
+struct RecordCursor {
+    index: usize,
+    arity: usize,
+}
+
 fn preflights_after_registry(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
-    cursor: usize,
-    arity: usize,
+    cursor: RecordCursor,
 ) -> crate::failures::Result<(usize, Option<super::super::model::observed::ExecutorPreflightsEvidence>)> {
-    if cursor < arity && super::super::model::fields::value_has_record_label(&report[cursor], "executor-preflights-v1")
+    if cursor.index < cursor.arity
+        && super::super::model::fields::value_has_record_label(&report[cursor.index], "executor-preflights-v1")
     {
         let parsed = super::super::vetting::clearance::parse_executor_preflights(&crate::codec::value_to_iovalue(
-            &report[cursor],
+            &report[cursor.index],
         ))?;
-        return Ok((cursor.saturating_add(1), Some(parsed)));
+        return Ok((cursor.index.saturating_add(1), Some(parsed)));
     }
-    Ok((cursor, None))
+    Ok((cursor.index, None))
 }
 
 fn observations_after(

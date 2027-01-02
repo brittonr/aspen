@@ -142,8 +142,26 @@ fn request_resumes_after_fifo_predecessor_at_same_and_later_ticks() {
         assert!(queue.bridge.retained_enqueue(&newer).expect("exact retained enqueue"));
         assert_eq!(queue.bridge.claimable_item(&claim).expect("current FIFO preview"), Some(older_ref.clone()));
         assert_eq!(queue.state(), queued, "queueing Y must not claim or complete unrelated X");
-        assert!(queue.bridge.active_token("actor-queue", &older_ref).expect("X token").is_none());
-        assert!(queue.bridge.active_token("actor-queue", &newer_ref).expect("Y token").is_none());
+        assert!(
+            queue
+                .bridge
+                .active_token(QueueItemRef {
+                    queue_id: "actor-queue",
+                    item_ref: &older_ref,
+                })
+                .expect("X token")
+                .is_none()
+        );
+        assert!(
+            queue
+                .bridge
+                .active_token(QueueItemRef {
+                    queue_id: "actor-queue",
+                    item_ref: &newer_ref,
+                })
+                .expect("Y token")
+                .is_none()
+        );
 
         let claim_older = observed_request(&queue.bridge.manifest, "older-claim", DispatchOperation::Claim);
         let token = queue.apply(&claim_older).expect("X claimed by its own request");
@@ -181,7 +199,13 @@ fn request_resumes_after_fifo_predecessor_at_same_and_later_ticks() {
         assert_eq!(resumed.item_ref, newer_ref);
         assert_eq!(resumed.claimed_at_tick, resume_tick);
         assert_eq!(
-            queue.bridge.active_token("actor-queue", &newer_ref).expect("actual retained Y token"),
+            queue
+                .bridge
+                .active_token(QueueItemRef {
+                    queue_id: "actor-queue",
+                    item_ref: &newer_ref,
+                })
+                .expect("actual retained Y token"),
             Some(resumed)
         );
         let after = queue.state().state;
@@ -214,7 +238,16 @@ fn retained_binding_substitutions_reject_without_mutation() {
         let before = queue.state();
         assert!(queue.bridge.retained_enqueue(&enqueue).is_err(), "{field}");
         assert_eq!(queue.state(), before, "{field} mismatch must not mutate retained work");
-        assert!(queue.bridge.active_token("actor-queue", &reference("newer")).expect("no claim").is_none());
+        assert!(
+            queue
+                .bridge
+                .active_token(QueueItemRef {
+                    queue_id: "actor-queue",
+                    item_ref: &reference("newer"),
+                })
+                .expect("no claim")
+                .is_none()
+        );
     }
 }
 

@@ -25,15 +25,20 @@ fn refused_run(
     (outcome, effects, record["nodes"][0].clone())
 }
 
+struct RefusalExpectation<'a> {
+    effects: &'a str,
+    refusal: &'a str,
+}
+
 fn assert_nothing_stopped(
     outcome: &super::super::driver::Outcome,
-    effects: &str,
     node: &serde_json::Value,
-    refusal: &str,
+    expected: RefusalExpectation<'_>,
 ) {
+    let effects = expected.effects;
     assert!(!effects.contains("SIGKILL"), "nothing stopped: {effects}");
     assert!(!effects.contains("rm -rf --"), "nothing deleted: {effects}");
-    assert_eq!(node["wipe"]["refusal"], refusal);
+    assert_eq!(node["wipe"]["refusal"], expected.refusal);
     assert!(outcome.issues.contains(&"fault-not-applied".to_owned()), "{:?}", outcome.issues);
     assert!(
         super::super::execution::drivertests::import(
@@ -52,7 +57,10 @@ fn a_disk_loss_whose_ssh_destination_is_another_member_stops_and_deletes_nothing
     swapped.hosts[0].ssh = std::mem::replace(&mut swapped.hosts[1].ssh, first);
     let admitted = super::super::config::admit(swapped).expect("swapped ssh targets pass admission");
     let (outcome, effects, node) = refused_run(&admitted, super::super::admission::testsupport::readiness_hook());
-    assert_nothing_stopped(&outcome, &effects, &node, "ssh-destination-is-not-the-member");
+    assert_nothing_stopped(&outcome, &node, RefusalExpectation {
+        effects: &effects,
+        refusal: "ssh-destination-is-not-the-member",
+    });
 }
 
 // r[verify molten.testing.live_cohort_disk_loss]
@@ -61,18 +69,22 @@ fn a_disk_loss_whose_unit_serves_another_state_root_stops_and_deletes_nothing() 
     let admitted = super::super::admission::testsupport::admitted(disk_loss());
     let readiness = super::super::admission::testsupport::readiness_hook();
     let elsewhere: super::super::simulated::Hook = Box::new(move |host, action| match action {
-        super::super::actions::Action::Identify => Some(super::super::simulated::output(
-            0,
-            &format!(
-                "addresses={}\nexec={{ argv[]=molten reliability service serve --state-root /srv/molten ; }}\n",
-                host.peer_address
-            ),
-            "",
-        )),
+        super::super::actions::Action::Identify => {
+            Some(super::super::simulated::output(0, super::super::simulated::CommandStreams {
+                stdout: &format!(
+                    "addresses={}\nexec={{ argv[]=molten reliability service serve --state-root /srv/molten ; }}\n",
+                    host.peer_address
+                ),
+                stderr: "",
+            }))
+        }
         _ => readiness(host, action),
     });
     let (outcome, effects, node) = refused_run(&admitted, elsewhere);
-    assert_nothing_stopped(&outcome, &effects, &node, "unit-state-root-differs");
+    assert_nothing_stopped(&outcome, &node, RefusalExpectation {
+        effects: &effects,
+        refusal: "unit-state-root-differs",
+    });
 }
 
 // r[verify molten.testing.live_cohort_disk_loss]

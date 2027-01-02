@@ -7,6 +7,13 @@ pub(super) const CALLBACK_VALUE_CODE: &str = "native-callback-value-denied";
 pub(super) const CALLBACK_JOURNAL_CODE: &str = "native-callback-journal-failed";
 pub(super) const CALLBACK_LOCK_CODE: &str = "native-callback-state-poisoned";
 
+#[derive(Debug, Clone, Copy)]
+pub struct ExternalValuePublication<'a> {
+    pub parent_ref: &'a str,
+    pub role: &'a str,
+    pub value: &'a GuestCallbackValue,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionTemplate {
     pub host_profile: AdmittedGuestDaemonProfile,

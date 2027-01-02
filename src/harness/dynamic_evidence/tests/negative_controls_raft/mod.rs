@@ -7,13 +7,12 @@
 fn control_01_dynamic_bundle_offered_to_static_verifier_is_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
-    let (input, files) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-reconfiguration-3-4-3",
-        "run-dyn-1",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::DynamicReconfiguration343,
-        &binding,
-    );
+    let (input, files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-reconfiguration-3-4-3",
+        run_id: "run-dyn-1",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::DynamicReconfiguration343,
+        binding: &binding,
+    });
     let mut rdr = super::fixtures::reader_for(&files);
     let dynamic_bundle = crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr)
         .expect("valid dynamic bundle")
@@ -96,13 +95,12 @@ fn control_05_self_supplied_keys_absent_from_declaration_are_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
 
-    let (input, mut files) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-partition-recovery",
-        "run-rogue-key",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
-        &binding,
-    );
+    let (input, mut files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-partition-recovery",
+        run_id: "run-rogue-key",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::Partition,
+        binding: &binding,
+    });
     let sel_path = format!("run-rogue-key/{}", crate::testbed::dynamic_evidence::content::SELECTION_FILE);
     let mut sel: serde_json::Value = serde_json::from_slice(&files[&sel_path]).expect("selection json");
     sel["controller_client_public_key"] = super::fixtures::rogue_key().public().to_string().into();
@@ -151,13 +149,12 @@ fn control_05_self_supplied_keys_absent_from_declaration_are_denied() {
 fn control_06_valid_digest_wrong_run_kind_is_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
-    let (input, files) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-partition-recovery",
-        "run-wrong-kind",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::NoFault,
-        &binding,
-    );
+    let (input, files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-partition-recovery",
+        run_id: "run-wrong-kind",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::NoFault,
+        binding: &binding,
+    });
     let mut rdr = super::fixtures::reader_for(&files);
     assert_eq!(
         crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr),
@@ -172,26 +169,24 @@ fn control_07_vm_reboot_substituted_for_single_member_disk_loss_is_denied() {
     let decl = super::fixtures::multi_host_declaration();
     let binding = super::fixtures::binding_ref();
 
-    let (input, files) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-single-member-disk-loss",
-        "run-reboot-sub",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::VmReboot,
-        &binding,
-    );
+    let (input, files) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-single-member-disk-loss",
+        run_id: "run-reboot-sub",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::VmReboot,
+        binding: &binding,
+    });
     let mut rdr = super::fixtures::reader_for(&files);
     assert_eq!(
         crate::testbed::dynamic_evidence::bundle::assemble_dynamic_bundle(&input, &decl, &mut rdr),
         Err(crate::testbed::dynamic_evidence::issue::DynamicIssue::RebootSubstitutedForDiskLoss)
     );
 
-    let (input2, mut files2) = super::samples::build_dynamic_run(
-        &decl,
-        "dynamic-single-member-disk-loss",
-        "run-disk-reboot-proof",
-        crate::testbed::dynamic_evidence::classes::DynamicRunKind::SingleMemberDiskLoss,
-        &binding,
-    );
+    let (input2, mut files2) = super::samples::build_dynamic_run(&decl, super::samples::RunRequest {
+        class: "dynamic-single-member-disk-loss",
+        run_id: "run-disk-reboot-proof",
+        run_kind: crate::testbed::dynamic_evidence::classes::DynamicRunKind::SingleMemberDiskLoss,
+        binding: &binding,
+    });
     let proof_path = format!("run-disk-reboot-proof/{}", crate::testbed::dynamic_evidence::content::DISK_LOSS_FILE);
     let mut proof: serde_json::Value = serde_json::from_slice(&files2[&proof_path]).expect("proof json");
     proof["trigger_mechanism"] = "vm-reboot".into();

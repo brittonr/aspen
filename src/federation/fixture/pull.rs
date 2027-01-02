@@ -13,7 +13,7 @@ impl<'a, 'b> PullEnv<'a, 'b> {
             .into_iter()
             .map(|entry| entry.artifact_ref)
             .collect::<BtreeSet<_>>();
-        ensure_count_at_most(inventory.resources.len(), MAX_RESOURCES, "federation inventory resources")?;
+        ensure_count_at_most(inventory.resources.len(), MaxCount(MAX_RESOURCES), "federation inventory resources")?;
         let allowed = input.policy.allowed_resource_types.iter().cloned().collect::<BtreeSet<_>>();
         Ok(Self {
             input,
@@ -50,13 +50,11 @@ impl<'a, 'b> PullEnv<'a, 'b> {
 
     fn is_delegate_missing(&self, resource: &Resource) -> Result<bool> {
         if let Some(capability) = self.input.policy.required_delegate_capability.as_deref() {
-            return Ok(!has_valid_delegate(
-                &self.inventory.delegates,
-                resource,
-                capability,
-                &self.input.policy.delegate_trust_root,
-                &self.input.policy.delegate_key,
-            )?);
+            let trust = TrustKey {
+                trust_root: &self.input.policy.delegate_trust_root,
+                key: &self.input.policy.delegate_key,
+            };
+            return Ok(!has_valid_delegate(&self.inventory.delegates, resource, capability, trust)?);
         }
         Ok(false)
     }
@@ -120,17 +118,21 @@ pub(super) fn finish_pull(inventory: Inventory, refs: PullRefs) -> Pull {
 }
 
 pub fn pull_chunk_manifest_from_announcement(input: &PullChunkManifestInput<'_>) -> Result<Pull> {
-    let announcement = parse_announcement(input.announcement_value, input.trust_root, input.key)?;
+    let trust = TrustKey {
+        trust_root: input.trust_root,
+        key: input.key,
+    };
+    let announcement = parse_announcement(input.announcement_value, trust)?;
     if announcement.resource.resource_type != RESOURCE_CHUNK_MANIFEST {
         return Err(Failure::invalid_harness("federation chunk pull requires a chunk-manifest resource"));
     }
-    let fetched = chunk_store::fetch_iroh_blobs(
-        input.iroh_root,
-        input.dest_root,
-        &announcement.resource.transport,
-        Some(&announcement.resource.resource_ref),
-        input.peer,
-    )?;
+    let fetched = chunk_store::fetch_iroh_blobs(&chunk_store::IrohFetchSpec {
+        iroh_root: input.iroh_root,
+        dest_root: input.dest_root,
+        ticket: &announcement.resource.transport,
+        expected_manifest_ref: Some(&announcement.resource.resource_ref),
+        peer: input.peer,
+    })?;
     let imported_refs = std::iter::once(fetched.manifest_ref.clone())
         .chain(fetched.fetched_chunks.iter().cloned())
         .collect::<Vec<_>>();
@@ -207,12 +209,15 @@ fn has_valid_delegate(
     delegates: &[Delegate],
     resource: &Resource,
     capability: &str,
-    trust_root: &str,
-    key: &str,
+    trust: TrustKey<'_>,
 ) -> Result<bool> {
+    let expected = DelegateExpectation {
+        resource_ref: Some(&resource.resource_ref),
+        capability: Some(capability),
+    };
     for delegate in delegates {
         if delegate.resource_ref == resource.resource_ref && delegate.capability == capability {
-            parse_delegate(&delegate.value, Some(&resource.resource_ref), Some(capability), trust_root, key)?;
+            parse_delegate(&delegate.value, expected, trust)?;
             return Ok(true);
         }
     }

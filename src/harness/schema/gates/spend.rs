@@ -32,15 +32,54 @@ pub fn parse_budget_gate(
             crate::codec::HARNESS_BUDGET_GATE_SCHEMA
         )));
     }
-    let decision = super::super::model::fields::required_record_string(&gate[1], "decision", "budget gate decision")?;
+    let decision = super::super::model::fields::required_record_string(
+        &gate[1],
+        "decision",
+        crate::codec::FieldLabel("budget gate decision"),
+    )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported budget gate decision {decision}")));
     }
-    let budget_ref =
-        super::super::model::fields::required_record_hash(&gate[2], "budget-ref", "budget gate budget ref")?;
+    let budget_ref = super::super::model::fields::required_record_hash(
+        &gate[2],
+        "budget-ref",
+        crate::codec::FieldLabel("budget gate budget ref"),
+    )?;
     let nickel_source = super::super::gates::allotment::parse_budget_nickel_source_evidence(&gate[3])?;
     let resource_contract = super::super::gates::allotment::parse_resource_contract_evidence(&gate[4])?;
     let resource_preflight = super::super::gates::allotment::parse_basalt_resource_preflight_evidence(&gate[5])?;
+    verify_budget_gate_refs(&budget_ref, &nickel_source, &resource_contract, &resource_preflight)?;
+    let ctx = crate::codec::FieldLabel("budget gate");
+    let checks = crate::codec::parse_pass_checks(&gate[6], "checks", ctx)?;
+    for expected in [
+        "budget-schema",
+        "canonical-budget-snapshot",
+        "explicit-budget-fixture",
+        "no-default-resource-policy",
+        "resource-policy-preflight",
+        "nickel-resource-policy",
+        "nickel-resource-export",
+        "basalt-resource-receipt",
+        "budget-usage-binding",
+    ] {
+        crate::codec::require_check_name(&checks, expected, ctx)?;
+    }
+    Ok(super::super::model::observed::BudgetGateEvidence {
+        value: value.clone(),
+        budget_ref,
+        nickel_source_ref: nickel_source.source_ref,
+        nickel_export_ref: nickel_source.export_ref,
+        basalt_preflight_ref: resource_preflight.receipt_ref,
+        checks,
+    })
+}
+
+fn verify_budget_gate_refs(
+    budget_ref: &str,
+    nickel_source: &super::super::gates::allotment::BudgetNickelSourceEvidence,
+    resource_contract: &super::super::gates::allotment::ResourceContractEvidence,
+    resource_preflight: &super::super::gates::allotment::BasaltResourcePreflightEvidence,
+) -> crate::failures::Result<()> {
     if nickel_source.budget_ref != budget_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "Nickel resource policy budget ref does not match budget gate ref",
@@ -66,29 +105,7 @@ pub fn parse_budget_gate(
             "Basalt resource preflight source ref does not match Nickel resource policy evidence",
         ));
     }
-    let ctx = crate::codec::FieldLabel("budget gate");
-    let checks = crate::codec::parse_pass_checks(&gate[6], "checks", ctx)?;
-    for expected in [
-        "budget-schema",
-        "canonical-budget-snapshot",
-        "explicit-budget-fixture",
-        "no-default-resource-policy",
-        "resource-policy-preflight",
-        "nickel-resource-policy",
-        "nickel-resource-export",
-        "basalt-resource-receipt",
-        "budget-usage-binding",
-    ] {
-        crate::codec::require_check_name(&checks, expected, ctx)?;
-    }
-    Ok(super::super::model::observed::BudgetGateEvidence {
-        value: value.clone(),
-        budget_ref,
-        nickel_source_ref: nickel_source.source_ref,
-        nickel_export_ref: nickel_source.export_ref,
-        basalt_preflight_ref: resource_preflight.receipt_ref,
-        checks,
-    })
+    Ok(())
 }
 
 pub fn validate_budget_gate_evidence(

@@ -1,4 +1,9 @@
-fn verify_deny_then_emit_phys(state_str: &str, candidate_gen: &str, signer_pubkey: &str) -> super::super::TestResult {
+fn verify_deny_then_emit_phys(ctx: super::super::SignedContext<'_>) -> super::super::TestResult {
+    let super::super::SignedContext {
+        state_str,
+        candidate_gen,
+        signer_pubkey,
+    } = ctx;
     let deny_verdict = super::super::run_molten_denied_json(
         &[
             "rising-tide",
@@ -57,7 +62,12 @@ fn verify_deny_then_emit_phys(state_str: &str, candidate_gen: &str, signer_pubke
     Ok(())
 }
 
-fn verify_allow_then_expire(state_str: &str, candidate_gen: &str, signer_pubkey: &str) -> super::super::TestResult {
+fn verify_allow_then_expire(ctx: super::super::SignedContext<'_>) -> super::super::TestResult {
+    let super::super::SignedContext {
+        state_str,
+        candidate_gen,
+        signer_pubkey,
+    } = ctx;
     let allow_verdict = super::super::run_molten_json(
         &[
             "rising-tide",
@@ -105,11 +115,7 @@ fn verify_allow_then_expire(state_str: &str, candidate_gen: &str, signer_pubkey:
     )
 }
 
-pub(super) fn verify_transitions(
-    state_str: &str,
-    candidate_gen: &str,
-    signer_pubkey: &str,
-) -> super::super::TestResult {
-    verify_deny_then_emit_phys(state_str, candidate_gen, signer_pubkey)?;
-    verify_allow_then_expire(state_str, candidate_gen, signer_pubkey)
+pub(super) fn verify_transitions(ctx: super::super::SignedContext<'_>) -> super::super::TestResult {
+    verify_deny_then_emit_phys(ctx)?;
+    verify_allow_then_expire(ctx)
 }

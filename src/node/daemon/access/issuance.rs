@@ -71,7 +71,7 @@ pub fn parse_control_authority_grant(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA,
-        "node control authority grant",
+        crate::codec::FieldLabel("node control authority grant"),
     )?;
     let operations = super::super::records::fields::record_strings(&fields[3], "operations")?;
     if operations.is_empty() {
@@ -109,7 +109,10 @@ pub fn control_live_ticket_value(
     input: &super::super::vocabulary::offers::ControlLiveTicketInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::store::storage::validate_node_id(input.node_id)?;
-    super::super::records::guards::validate_ingress_ref(input.identity_ref, "node control live ticket identity ref")?;
+    super::super::records::guards::validate_ingress_ref(
+        input.identity_ref,
+        crate::codec::FieldLabel("node control live ticket identity ref"),
+    )?;
     super::super::store::storage::validate_node_id(input.logical_endpoint_id)?;
     super::super::store::storage::validate_node_id(input.live_endpoint_id)?;
     super::super::store::storage::validate_node_id(input.topic)?;
@@ -165,7 +168,7 @@ pub fn parse_control_live_ticket(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_TICKET_SCHEMA,
-        "node control live ticket",
+        crate::codec::FieldLabel("node control live ticket"),
     )?;
     let node = crate::codec::value_to_iovalue(&fields[1]);
     let node_fields = node

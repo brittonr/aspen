@@ -83,8 +83,10 @@ pub(in super::super) fn assert_transport_ref_does_not_authorize(
 ) {
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         root,
-        "peer:transport",
-        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::LivePeerSpec {
+            peer_id: "peer:transport",
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        },
         policy_refs,
     )
     .expect("peer admission ref");
@@ -160,18 +162,35 @@ async fn control_live_serve_listener_loopback_dispatches_through_service() {
     )
     .expect("run node");
     let policy_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-policy", "live-listener").expect("policy ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-policy",
+            crate::codec::FieldLabel("live-listener"),
+        )
+        .expect("policy ref"),
     ];
-    let authority_refs =
-        super::super::test_live_authority_refs(&root, "peer:listener", "node:live-listener", "status", &policy_refs)
-            .expect("authority grant ref");
+    let authority_refs = super::super::test_live_authority_refs(
+        &root,
+        super::super::LiveAuthoritySpec {
+            peer_id: "peer:listener",
+            node_id: "node:live-listener",
+            operation: "status",
+        },
+        &policy_refs,
+    )
+    .expect("authority grant ref");
     let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", "live-listener").expect("resource ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-resource",
+            crate::codec::FieldLabel("live-listener"),
+        )
+        .expect("resource ref"),
     ];
     let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
         &root,
-        "peer:listener",
-        super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        super::super::LivePeerSpec {
+            peer_id: "peer:listener",
+            topic: super::super::super::vocabulary::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        },
         &policy_refs,
     )
     .expect("peer admission ref");

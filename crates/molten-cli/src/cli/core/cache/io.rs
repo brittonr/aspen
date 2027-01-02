@@ -1,7 +1,12 @@
-pub(super) fn local_ref(kind: &str, label: &str) -> molten::failures::Result<String> {
+pub(super) struct LocalRefInput<'a> {
+    pub(super) kind: &'a str,
+    pub(super) label: &'a str,
+}
+
+pub(super) fn local_ref(input: LocalRefInput<'_>) -> molten::failures::Result<String> {
     molten::codec::canonical_hash(&molten::codec::record("eval-cache-cli-ref", vec![
-        molten::codec::string(kind),
-        molten::codec::string(label),
+        molten::codec::string(input.kind),
+        molten::codec::string(input.label),
     ]))
 }
 

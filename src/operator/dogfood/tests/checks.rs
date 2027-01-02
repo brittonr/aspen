@@ -24,6 +24,9 @@ pub(super) struct CandidateFixture {
     pub(super) cairn: Vec<u8>,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct RelativePath<'a>(pub(super) &'a str);
+
 impl CandidateFixture {
     fn candidate(&self) -> ReleasePromotionCandidate<'_> {
         ReleasePromotionCandidate {
@@ -32,8 +35,8 @@ impl CandidateFixture {
         }
     }
 
-    pub(super) fn write(&self, relative: &str, contents: &str) {
-        let path = self.path.join(relative);
+    pub(super) fn write(&self, relative: RelativePath<'_>, contents: &str) {
+        let path = self.path.join(relative.0);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("fixture dir");
         std::fs::write(path, contents).expect("fixture file");
     }
@@ -64,13 +67,13 @@ pub(super) fn candidate_fixture(label: &str) -> CandidateFixture {
         cairn: Vec::new(),
     };
     for document in FIXTURE_SPECS.iter().chain(&[FIXTURE_CHANGE_DOCUMENT]) {
-        fixture.write(document, &format!("# {document}\n"));
+        fixture.write(RelativePath(document), &format!("# {document}\n"));
     }
     for source in FIXTURE_SOURCES {
-        fixture.write(source, "fn main() {}\n");
+        fixture.write(RelativePath(source), "fn main() {}\n");
     }
-    fixture.write("Cargo.toml", PROMOTER_CARGO_MANIFEST);
-    fixture.write("dylint.toml", PROMOTER_DYLINT_POLICY);
+    fixture.write(RelativePath("Cargo.toml"), PROMOTER_CARGO_MANIFEST);
+    fixture.write(RelativePath("dylint.toml"), PROMOTER_DYLINT_POLICY);
     fixture.octet = fixture.gate_with_config(&fixture.root);
     fixture.cairn = cairn_binding_bytes(&fixture, &cairn_receipt());
     fixture
@@ -150,13 +153,13 @@ fn strict_cairn_binding_over_the_candidate_contents_passes() {
 #[test]
 fn stale_cairn_binding_from_a_tree_with_the_same_spec_paths_denies() {
     let fixture = candidate_fixture("cairn-stale");
-    fixture.write(FIXTURE_SPECS[0], "# changed after validation\n");
+    fixture.write(RelativePath(FIXTURE_SPECS[0]), "# changed after validation\n");
     let stale = verify_cairn(&fixture, &fixture.cairn);
     assert_eq!(stale.decision, "deny");
     assert!(has_diagnostic(&stale.diagnostics, "cairn-validation-receipt-content-mismatch"));
 
     let fixture = candidate_fixture("cairn-stale-change");
-    fixture.write(FIXTURE_CHANGE_DOCUMENT, "- [x] checked after validation\n");
+    fixture.write(RelativePath(FIXTURE_CHANGE_DOCUMENT), "- [x] checked after validation\n");
     let stale = verify_cairn(&fixture, &fixture.cairn);
     assert_eq!(stale.decision, "deny");
     assert!(has_diagnostic(&stale.diagnostics, "cairn-validation-receipt-content-mismatch"));
@@ -236,7 +239,7 @@ pub(super) fn assert_placeholder_evidence_promotion(
     assert!(placeholder.checks.iter().any(|(name, status)| name == "octet-evidence-bound" && status == "fail"));
     assert!(placeholder.checks.iter().any(|(name, status)| name == "cairn-evidence-bound" && status == "fail"));
 
-    fixture.write(FIXTURE_SPECS[1], "# stale spec content\n");
+    fixture.write(RelativePath(FIXTURE_SPECS[1]), "# stale spec content\n");
     let stale = promotion_receipt_with_evidence(&input, &fixture, &fixture.octet, &fixture.cairn);
     assert_eq!(stale.decision, "deny");
     assert!(has_diagnostic(&stale.diagnostics, "cairn-validation-receipt-content-mismatch"));
@@ -249,7 +252,8 @@ pub(super) fn assert_placeholder_evidence_promotion(
 // r[verify molten.octet_source_gate_receipt_validation.spec.candidate_workspace_identity]
 pub(super) fn assert_candidate_configuration_promotion(input: &PromotionInput<'_>, promoter: &CandidateFixture) {
     let candidate = candidate_fixture("promotion-candidate-config");
-    candidate.write("Cargo.toml", &format!("{PROMOTER_CARGO_MANIFEST}\n# candidate-only manifest edit\n"));
+    let edited = format!("{PROMOTER_CARGO_MANIFEST}\n# candidate-only manifest edit\n");
+    candidate.write(RelativePath("Cargo.toml"), &edited);
     let own_gate = candidate.gate_with_config(&candidate.root);
     let own = promotion_receipt_with_evidence(input, &candidate, &own_gate, &candidate.cairn);
     assert_eq!(own.decision, "pass", "{:?}", own.diagnostics);

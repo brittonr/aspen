@@ -16,8 +16,13 @@ pub(super) fn store_passing_plan_fixture(root: &std::path::Path, label: &str) ->
     let peer_ref = fake_ref(&format!("{label}-peer"));
     let remote_ref = fake_ref(&format!("{label}-remote"));
     let remote_refs = std::slice::from_ref(&remote_ref);
-    let [policy, authority, support, index, remote_gc] =
-        seed_set(root, label, &requester_ref, &object_ref, remote_refs);
+    let [policy, authority, support, index, remote_gc] = seed_set(SeedSetInput {
+        root,
+        label,
+        requester_ref: &requester_ref,
+        object_ref: &object_ref,
+        remote_refs,
+    });
     let remote_clearance = store_clearance_fixture(ClearanceFixtureInput {
         root,
         label: &format!("{label}-clearance"),
@@ -113,7 +118,13 @@ pub(super) fn live_case(root: &std::path::Path, label: &str) -> LiveCase {
     let peer = fake_ref(&format!("{label}-peer"));
     let object = fake_ref(&format!("{label}-object"));
     let remote = fake_ref(&format!("{label}-remote"));
-    let seeds = seed_set(root, label, &requester, &object, std::slice::from_ref(&remote));
+    let seeds = seed_set(SeedSetInput {
+        root,
+        label,
+        requester_ref: &requester,
+        object_ref: &object,
+        remote_refs: std::slice::from_ref(&remote),
+    });
     let [policy, authority, support, index, gc] = seeds;
     LiveCase {
         requester,

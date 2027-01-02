@@ -153,11 +153,11 @@ pub(in super::super) fn validate_tool_record(
 pub(in super::super) fn validate_sequence_record(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<()> {
     let value = crate::codec::value_to_iovalue(value);
     let record = super::super::model::fields::simple_record(&value, label, 1)?;
-    super::super::model::fields::required_sequence(&record[0], field)?;
+    super::super::model::fields::required_sequence(&record[0], field.0)?;
     Ok(())
 }
 
@@ -181,14 +181,15 @@ pub(in super::super) fn parse_artifact_refs(
 
 pub(in super::super) fn require_artifact_ref(
     refs: &[(String, String)],
-    kind: &str,
+    kind: crate::codec::FieldLabel<'_>,
     expected: &str,
 ) -> crate::failures::Result<()> {
-    if refs.iter().any(|(actual_kind, actual_ref)| actual_kind == kind && actual_ref == expected) {
+    if refs.iter().any(|(actual_kind, actual_ref)| actual_kind == kind.0 && actual_ref == expected) {
         Ok(())
     } else {
         Err(crate::failures::Failure::invalid_harness(format!(
-            "repro bundle artifact refs missing {kind} ref {expected}"
+            "repro bundle artifact refs missing {} ref {expected}",
+            kind.0
         )))
     }
 }

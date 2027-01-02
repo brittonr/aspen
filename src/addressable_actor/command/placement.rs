@@ -77,7 +77,12 @@ pub(super) fn initialize(session: &mut super::Session, path: &str) -> crate::fai
         crate::codec::string(input),
     ]))?;
     let empty = crate::codec::canonical_hash(&crate::codec::record("uninitialized-actor-placement-v1", vec![]))?;
-    authorize(session, "actor-placement-initialize", &proposal.assignment_id, &empty, &input_ref)?;
+    authorize(session, AuthSpec {
+        operation: "actor-placement-initialize",
+        subject: &proposal.assignment_id,
+        state_ref: &empty,
+        input_ref: &input_ref,
+    })?;
     let current = session.placement.initialize(&proposal.proposal()).map_err(super::problem)?;
     Ok(
         serde_json::json!({"assignment_ref": current.assignment_ref, "state": current.assignment.state.as_str(),
@@ -104,13 +109,12 @@ pub(super) fn step(
         crate::codec::u64_value(session.tick),
         crate::codec::string(&session.membership.admission_ref),
     ]))?;
-    authorize(
-        session,
-        "actor-placement-step",
-        &current.assignment.assignment_id,
-        &current.assignment_ref,
-        &input_ref,
-    )?;
+    authorize(session, AuthSpec {
+        operation: "actor-placement-step",
+        subject: &current.assignment.assignment_id,
+        state_ref: &current.assignment_ref,
+        input_ref: &input_ref,
+    })?;
     let command = AssignmentCommand {
         kind,
         assignment_id: current.assignment.assignment_id.clone(),
@@ -256,19 +260,20 @@ fn step_result(
     }
 }
 
-fn authorize(
-    session: &mut super::Session,
-    operation: &str,
-    subject: &str,
-    state_ref: &str,
-    input_ref: &str,
-) -> crate::failures::Result<()> {
+struct AuthSpec<'a> {
+    operation: &'a str,
+    subject: &'a str,
+    state_ref: &'a str,
+    input_ref: &'a str,
+}
+
+fn authorize(session: &mut super::Session, auth: AuthSpec<'_>) -> crate::failures::Result<()> {
     let request = crate::node_service_hosting::OperationRequest {
-        operation: operation.to_string(),
-        subject: subject.to_string(),
+        operation: auth.operation.to_string(),
+        subject: auth.subject.to_string(),
         logical_tick: session.tick,
-        state_ref: state_ref.to_string(),
-        input_ref: input_ref.to_string(),
+        state_ref: auth.state_ref.to_string(),
+        input_ref: auth.input_ref.to_string(),
     };
     session.signing.prepare(&request)?;
     let mut current = crate::node_service_host::authority::Current::open(

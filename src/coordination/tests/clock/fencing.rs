@@ -7,7 +7,7 @@ fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref()
     let mut runtime = runtime();
     let lock = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:parity", "holder", 1, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:parity", Session("holder"), 1, None),
         COORDINATION_DECISION_PASS,
     );
     let token = lock.token.as_ref().expect("lock token");
@@ -20,13 +20,13 @@ fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref()
     assert!(to_text(&lock.assertions[0].value).expect("assertion text").contains(&token.token_ref));
     // A token bound to any other commit ref, such as the old pending placeholder, has a different ref.
     let pending = parse_fencing_token(
-        &fencing_token_value(
-            "resource:parity",
-            "holder",
-            token.token,
-            token.lease_epoch,
-            &fixture_ref("pending-coordination-commit"),
-        )
+        &fencing_token_value(molten_coordination_core::tokens::FencingValueInput {
+            key: "resource:parity",
+            owner: "holder",
+            token: token.token,
+            lease_epoch: token.lease_epoch,
+            commit_receipt_ref: &fixture_ref("pending-coordination-commit"),
+        })
         .expect("pending token value"),
     )
     .expect("pending token");
@@ -36,7 +36,7 @@ fn committed_lock_and_election_state_persist_the_issued_commit_bound_token_ref()
 
     let election = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_ELECTION, OP_ELECT, "election:parity", "leader", 2, None),
+        &request(Service(SERVICE_ELECTION), Op(OP_ELECT), "election:parity", Session("leader"), 2, None),
         COORDINATION_DECISION_PASS,
     );
     let election_token = election.token.as_ref().expect("election token");
@@ -56,7 +56,7 @@ fn assert_commit_intent_rebinds_cleanly(
     let intent_text = to_text(intent).expect("intent text");
     assert!(!intent_text.contains(&token.token_ref));
     assert_eq!(
-        registry_target_ref(runtime, SERVICE_LOCK, "resource:parity"),
+        registry_target_ref(runtime, Service(SERVICE_LOCK), "resource:parity"),
         Some(canonical_hash(intent).expect("intent ref"))
     );
     let mut rebuilt = runtime.state.clone();
@@ -95,18 +95,18 @@ fn receipt_assertion_refs_bind_the_emitted_status_assertions() {
     let mut runtime = runtime();
     let acquire = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:assert", "holder", 1, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:assert", Session("holder"), 1, None),
         COORDINATION_DECISION_PASS,
     );
     let endpoint = Some(record("endpoint", vec![string(fixture_ref("endpoint")), string(fixture_ref("evidence"))]));
     apply_generated_request(
         &mut runtime,
-        &request(SERVICE_REGISTRY, OP_REGISTER, "svc:assert", "registrar", 2, endpoint),
+        &request(Service(SERVICE_REGISTRY), Op(OP_REGISTER), "svc:assert", Session("registrar"), 2, endpoint),
         COORDINATION_DECISION_PASS,
     );
     let read = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_REGISTRY, OP_READ, "svc:assert", "reader", 3, None),
+        &request(Service(SERVICE_REGISTRY), Op(OP_READ), "svc:assert", Session("reader"), 3, None),
         COORDINATION_DECISION_PASS,
     );
     for result in [&acquire, &read] {
@@ -129,7 +129,7 @@ fn receipt_assertion_refs_bind_the_emitted_status_assertions() {
     // A denied mutation emits no assertion and its receipt names none.
     let denied = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, "resource:assert", "contender", 4, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:assert", Session("contender"), 4, None),
         COORDINATION_DECISION_DENY,
     );
     assert!(denied.assertions.is_empty());
@@ -150,7 +150,7 @@ fn hostile_mutations_do_not_expire_a_live_lock_but_the_clock_expires_an_idle_one
     set_clock(&mut runtime, 100);
     let first = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, key, "crashed", 1, Some(lease(50))),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), key, Session("crashed"), 1, Some(lease(50))),
         COORDINATION_DECISION_PASS,
     );
     let first_token = first.token.expect("first token").token;
@@ -163,7 +163,7 @@ fn hostile_mutations_do_not_expire_a_live_lock_but_the_clock_expires_an_idle_one
     set_clock(&mut runtime, 150);
     let expired = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 9, None),
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), key, Session("successor"), 9, None),
         COORDINATION_DECISION_PASS,
     );
     assert!(expired.token.is_none());
@@ -172,17 +172,24 @@ fn hostile_mutations_do_not_expire_a_live_lock_but_the_clock_expires_an_idle_one
 
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, key, "successor", 10, Some(lease(0))),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), key, Session("successor"), 10, Some(lease(0))),
         "lease ttl 0",
     );
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, key, "successor", 11, Some(lease(MAX_COORDINATION_LEASE_TICKS + 1))),
+        &request(
+            Service(SERVICE_LOCK),
+            Op(OP_ACQUIRE),
+            key,
+            Session("successor"),
+            11,
+            Some(lease(MAX_COORDINATION_LEASE_TICKS + 1)),
+        ),
         "lease ttl",
     );
     let successor = apply_generated_request(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, key, "successor", 12, Some(lease(5))),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), key, Session("successor"), 12, Some(lease(5))),
         COORDINATION_DECISION_PASS,
     );
     let successor_token = successor.token.expect("successor token");
@@ -192,7 +199,7 @@ fn hostile_mutations_do_not_expire_a_live_lock_but_the_clock_expires_an_idle_one
     assert_eq!(lock.lease_expires_at, 155);
     apply_generated_denial(
         &mut runtime,
-        &request(SERVICE_LOCK, OP_RELEASE, key, "crashed", 13, Some(token_payload(first_token))),
+        &request(Service(SERVICE_LOCK), Op(OP_RELEASE), key, Session("crashed"), 13, Some(token_payload(first_token))),
         "stale fencing token",
     );
 }
@@ -200,32 +207,47 @@ fn hostile_mutations_do_not_expire_a_live_lock_but_the_clock_expires_an_idle_one
 fn assert_live_lock_rejects_early_expiry(runtime: &mut CoordinationRuntime, key: &str) {
     apply_generated_denial(
         runtime,
-        &request(SERVICE_LOCK, OP_ACQUIRE, key, "successor", 2, None),
+        &request(Service(SERVICE_LOCK), Op(OP_ACQUIRE), key, Session("successor"), 2, None),
         "already held by crashed",
     );
-    apply_generated_denial(runtime, &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 3, None), "is unexpired");
+    apply_generated_denial(
+        runtime,
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), key, Session("successor"), 3, None),
+        "is unexpired",
+    );
     for (sequence, presented) in [(4, 150), (5, u64::MAX)] {
         apply_generated_denial(
             runtime,
-            &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", sequence, Some(presented_time(presented))),
+            &request(
+                Service(SERVICE_LOCK),
+                Op(OP_EXPIRE),
+                key,
+                Session("successor"),
+                sequence,
+                Some(presented_time(presented)),
+            ),
             "takes no payload",
         );
     }
     apply_generated_denial(
         runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, "resource:free", "successor", 6, None),
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), "resource:free", Session("successor"), 6, None),
         "not held",
     );
 
     // A hostile stream of committed unrelated mutations does not age the lease.
-    commit_unrelated(runtime, 1_000, 200);
+    commit_unrelated(runtime, 1_000..1_200);
     assert_eq!(runtime.state.time_ticks, 100);
-    apply_generated_denial(runtime, &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 7, None), "is unexpired");
-    set_clock(runtime, 149);
-    commit_unrelated(runtime, 2_000, 50);
     apply_generated_denial(
         runtime,
-        &request(SERVICE_LOCK, OP_EXPIRE, key, "successor", 8, None),
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), key, Session("successor"), 7, None),
+        "is unexpired",
+    );
+    set_clock(runtime, 149);
+    commit_unrelated(runtime, 2_000..2_050);
+    apply_generated_denial(
+        runtime,
+        &request(Service(SERVICE_LOCK), Op(OP_EXPIRE), key, Session("successor"), 8, None),
         "coordination clock reads 149",
     );
     assert!(runtime.state.locks.contains_key(key));

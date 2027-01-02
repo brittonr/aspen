@@ -102,11 +102,15 @@ impl ControlEvidence {
         let expected = match queue.phase.as_str() {
             "enqueue" | "publication-observed" => super::super::store::storage::local_ref(
                 "node-control-inbox-path",
-                &super::super::store::paths::control_inbox_path(&request.request_ref)?.display(),
+                crate::codec::FieldLabel(
+                    &super::super::store::paths::control_inbox_path(&request.request_ref)?.display(),
+                ),
             )?,
             "dispatch-observed" => super::super::store::storage::local_ref(
                 "node-control-outbox-path",
-                &super::super::store::paths::control_outbox_receipt_path(&request.request_ref)?.display(),
+                crate::codec::FieldLabel(
+                    &super::super::store::paths::control_outbox_receipt_path(&request.request_ref)?.display(),
+                ),
             )?,
             _ => {
                 return Err(crate::failures::Failure::invalid_harness(

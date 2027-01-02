@@ -18,13 +18,29 @@ async fn control_live_iroh_loopback_delivers_to_durable_inbox() {
         &super::super::super::vocabulary::requests::RunInput { state_root: &root },
     )
     .expect("run node");
-    let policy_refs = vec![local_ref("node-control-policy", "live-ingress").expect("policy ref")];
-    let authority_refs =
-        super::super::test_live_authority_refs(&root, "peer:live", "node:live-ingress", "status", &policy_refs)
-            .expect("authority grant ref");
-    let resource_refs = vec![local_ref("node-control-resource", "live-ingress").expect("resource ref")];
-    let peer_bootstrap_refs =
-        super::super::test_live_peer_bootstrap_refs(&root, "peer:live", topic, &policy_refs).expect("peer admission");
+    let policy_refs =
+        vec![local_ref("node-control-policy", crate::codec::FieldLabel("live-ingress")).expect("policy ref")];
+    let authority_refs = super::super::test_live_authority_refs(
+        &root,
+        super::super::LiveAuthoritySpec {
+            peer_id: "peer:live",
+            node_id: "node:live-ingress",
+            operation: "status",
+        },
+        &policy_refs,
+    )
+    .expect("authority grant ref");
+    let resource_refs =
+        vec![local_ref("node-control-resource", crate::codec::FieldLabel("live-ingress")).expect("resource ref")];
+    let peer_bootstrap_refs = super::super::test_live_peer_bootstrap_refs(
+        &root,
+        super::super::LivePeerSpec {
+            peer_id: "peer:live",
+            topic: topic,
+        },
+        &policy_refs,
+    )
+    .expect("peer admission");
     let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
@@ -119,18 +135,30 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
 
 pub(in super::super) fn publish_status_ingress(root: &std::path::Path) {
     let authority_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-authority", "service-ingress")
-            .expect("authority ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-authority",
+            crate::codec::FieldLabel("service-ingress"),
+        )
+        .expect("authority ref"),
     ];
     let policy_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-policy", "service-ingress").expect("policy ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-policy",
+            crate::codec::FieldLabel("service-ingress"),
+        )
+        .expect("policy ref"),
     ];
     let resource_refs = vec![
-        super::super::super::store::storage::local_ref("node-control-resource", "service-ingress")
-            .expect("resource ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-resource",
+            crate::codec::FieldLabel("service-ingress"),
+        )
+        .expect("resource ref"),
     ];
-    let peer_bootstrap_refs =
-        vec![super::super::super::store::storage::local_ref("peer-bootstrap", "peer:service").expect("bootstrap ref")];
+    let peer_bootstrap_refs = vec![
+        super::super::super::store::storage::local_ref("peer-bootstrap", crate::codec::FieldLabel("peer:service"))
+            .expect("bootstrap ref"),
+    ];
     let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
@@ -188,8 +216,11 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
         .expect("identity"),
     )
     .expect("parse identity");
-    let service_run_ref = super::super::super::store::storage::local_ref("node-control-service-run", "already-active")
-        .expect("service run ref");
+    let service_run_ref = super::super::super::store::storage::local_ref(
+        "node-control-service-run",
+        crate::codec::FieldLabel("already-active"),
+    )
+    .expect("service run ref");
     let lock_value = super::super::super::stamping::services::service_lock_value(
         &super::super::super::stamping::services::ServiceLockValueInput {
             startup_receipt_ref: &startup.receipt_ref,
@@ -222,7 +253,10 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
     let clock = super::super::support::clock::ManualWait::new();
     let interval_ms = super::super::super::vocabulary::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS;
     let served = super::super::support::clock::serve_paced(
-        &super::super::support::clock::serve_input(&root, 1, interval_ms),
+        &super::super::support::clock::serve_input(&root, super::super::support::clock::ServeTiming {
+            max_ticks: 1,
+            tick_interval_ms: interval_ms,
+        }),
         &clock,
     )
     .expect("duplicate denial");

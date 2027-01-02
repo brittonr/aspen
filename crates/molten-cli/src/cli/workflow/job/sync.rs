@@ -10,7 +10,13 @@ type Result<T> = molten::failures::Result<T>;
 mod spec;
 
 pub(crate) fn plan(args: Plan) -> Result<()> {
-    let request = spec::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &[])?;
+    let request = spec::request(spec::RequestInput {
+        source_registry: &args.source_registry,
+        job: &args.job,
+        stages: &args.stages,
+        target_peer: &args.target_peer,
+        extra_evidence_refs: &[],
+    })?;
     let plan = molten::workload::sync_plan_value(&args.source_registry, &args.target_registry, &request)?;
     super::fmt::emit_job_analysis(&plan.value, args.out.as_ref())?;
     crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &plan.receipt_value)?;
@@ -28,7 +34,13 @@ pub(crate) fn loopback(args: Loopback) -> Result<()> {
     let build_verification_values = super::fmt::read_preserves_files(&args.build_verification_paths)?;
     let mut evidence_refs = super::fmt::values_canonical_refs(&provenance_values)?;
     evidence_refs.extend(super::fmt::values_canonical_refs(&build_verification_values)?);
-    let request = spec::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &evidence_refs)?;
+    let request = spec::request(spec::RequestInput {
+        source_registry: &args.source_registry,
+        job: &args.job,
+        stages: &args.stages,
+        target_peer: &args.target_peer,
+        extra_evidence_refs: &evidence_refs,
+    })?;
     let synced = molten::workload::sync_loopback(molten::workload::SyncLoopbackInput {
         source_registry: &args.source_registry,
         target_registry: &args.target_registry,

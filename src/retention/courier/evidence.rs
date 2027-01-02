@@ -65,12 +65,15 @@ pub(super) fn publish_ref(send: &crate::daemon_core::ControlLiveSendReceipt) -> 
     send.transport_receipt_ref.clone().unwrap_or_else(|| send.receipt_ref.clone())
 }
 
+pub(super) struct DiagnosticPhase<'a>(pub(super) &'a str);
+
 pub(super) fn control_diagnostics(
-    phase: &str,
+    phase: DiagnosticPhase<'_>,
     control: &crate::kernel::ControlRequest,
     expected_target_ref: &str,
     expected_payload_ref: Option<&str>,
 ) -> Vec<String> {
+    let phase = phase.0;
     let mut diagnostics = Vec::new();
     if control.operation != "gate" {
         diagnostics.push(format!("remote-clearance-live-{phase}-wrong-operation:{}", control.operation));
@@ -122,11 +125,12 @@ pub(super) fn received_diagnostics(
 }
 
 pub(super) fn receive_binding_diagnostics(
-    phase: &str,
+    phase: DiagnosticPhase<'_>,
     send: &crate::daemon_core::ControlLiveSendReceipt,
     receive: &NodeLiveTransportReceipt,
     expected_ingress_ref: &str,
 ) -> Vec<String> {
+    let phase = phase.0;
     let mut diagnostics = Vec::new();
     if receive.operation != "receive" {
         diagnostics.push(format!("remote-clearance-live-{phase}-not-receive:{}", receive.operation));

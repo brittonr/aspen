@@ -29,7 +29,7 @@ pub fn operator_dogfood_decision(value: &IoValue) -> Result<OperatorDogfoodDecis
         .collect_simple_record("deterministic-replay-verify-v1", Some(13))
         .or_else(|| value.collect_simple_record("deterministic-replay-verify-v1", Some(7)));
     if let Some(fields) = replay {
-        require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA, "replay verify")?;
+        require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA, Context("replay verify"))?;
         let decision = required_string(&fields[1], "replay verify decision")?;
         return Ok(readback("deterministic-replay-verify", crate::codec::canonical_hash(value)?, decision));
     }

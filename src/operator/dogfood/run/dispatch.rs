@@ -170,7 +170,7 @@ pub(in super::super) fn workflow_stage_result(
     is_complete: bool,
     diagnostics: Vec<String>,
 ) -> Result<ReleaseWorkflowStageResult> {
-    ensure_count_at_most(diagnostics.len(), MAX_OPERATOR_DIAGNOSTICS, "release workflow stage diagnostics")?;
+    ensure_count_at_most(diagnostics.len(), CountCap(MAX_OPERATOR_DIAGNOSTICS), "release workflow stage diagnostics")?;
     Ok(ReleaseWorkflowStageResult {
         name,
         is_complete,

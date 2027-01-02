@@ -91,8 +91,19 @@ fn a_leader_or_term_change_restarts_the_count() {
     assert_eq!((moved.count, moved.since_ns), (1, 30));
     let reelected = super::super::verify::Streak::extend(Some(held), agreed(3, "node-a"), 30);
     assert_eq!((reelected.count, reelected.since_ns), (1, 30));
-    assert!(!reelected.is_ready(1, 5, 34), "a restarted count needs the whole window again");
-    assert!(reelected.is_ready(1, 5, 35));
+    assert!(
+        !reelected.is_ready(super::super::verify::ReadinessThreshold {
+            observations: 1,
+            window_ns: 5,
+            at_ns: 34
+        }),
+        "a restarted count needs the whole window again"
+    );
+    assert!(reelected.is_ready(super::super::verify::ReadinessThreshold {
+        observations: 1,
+        window_ns: 5,
+        at_ns: 35
+    }));
 }
 
 // r[verify molten.testing.live_cohort_leader_stability]
@@ -103,9 +114,20 @@ fn an_agreed_leader_held_for_the_whole_window_becomes_ready() {
     let ns_per_ms = super::super::effects::NS_PER_MS;
     for at_ms in [1_000, 2_000, 3_000] {
         streak = super::super::verify::Streak::extend(Some(streak), agreed(4, "node-c"), at_ms * ns_per_ms);
-        assert!(!streak.is_ready(3, window_ms * ns_per_ms, at_ms * ns_per_ms), "{at_ms} ms");
+        assert!(
+            !streak.is_ready(super::super::verify::ReadinessThreshold {
+                observations: 3,
+                window_ns: window_ms * ns_per_ms,
+                at_ns: at_ms * ns_per_ms,
+            }),
+            "{at_ms} ms"
+        );
     }
-    assert!(streak.is_ready(3, window_ms * ns_per_ms, window_ms * ns_per_ms));
+    assert!(streak.is_ready(super::super::verify::ReadinessThreshold {
+        observations: 3,
+        window_ns: window_ms * ns_per_ms,
+        at_ns: window_ms * ns_per_ms,
+    }));
     let fault = |stable_membership_ms| crate::live_reliability::fault::Profile {
         stable_membership_ms,
         ..super::super::admission::testsupport::fault(Mechanism::NoFault, 10_000)

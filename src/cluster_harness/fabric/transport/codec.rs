@@ -43,36 +43,47 @@ pub(super) fn collect_indexed_artifacts(
     ];
     let mut entries = Vec::with_capacity(definitions.len());
     for (relative_path, artifact_kind, format) in definitions {
-        entries.push(index_artifact(run_directory, relative_path, artifact_kind, format)?);
+        entries.push(index_artifact(run_directory, IndexedArtifactSpec {
+            relative_path,
+            artifact_kind,
+            format,
+        })?);
     }
     entries.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
     Ok(entries)
 }
 
+struct IndexedArtifactSpec<'a> {
+    relative_path: &'a str,
+    artifact_kind: &'a str,
+    format: &'a str,
+}
+
 fn index_artifact(
     run_directory: &std::path::Path,
-    relative_path: &str,
-    artifact_kind: &str,
-    format: &str,
+    spec: IndexedArtifactSpec<'_>,
 ) -> crate::failures::Result<IndexedArtifact> {
-    let path = run_directory.join(relative_path);
+    let path = run_directory.join(spec.relative_path);
     ensure_regular_file(&path)?;
     let bytes = std::fs::read(&path).map_err(crate::failures::Failure::from)?;
-    let expected_ref = if format == "preserves" {
+    let expected_ref = if spec.format == "preserves" {
         let value = crate::codec::parse_canonical_bytes(&bytes)?;
         crate::codec::canonical_hash(&value)?
-    } else if format == "binary" {
+    } else if spec.format == "binary" {
         crate::codec::content_ref_from_bytes(&bytes)
-    } else if relative_path == REQUEST_INPUT_FILE {
-        text_ref("molten.fabric.transport.distinct-process-request-input.v1", &String::from_utf8_lossy(&bytes))
+    } else if spec.relative_path == REQUEST_INPUT_FILE {
+        text_ref(
+            HashDomain("molten.fabric.transport.distinct-process-request-input.v1"),
+            &String::from_utf8_lossy(&bytes),
+        )
     } else {
-        text_ref("molten.fabric.transport.distinct-process-log.v1", &String::from_utf8_lossy(&bytes))
+        text_ref(HashDomain("molten.fabric.transport.distinct-process-log.v1"), &String::from_utf8_lossy(&bytes))
     };
     Ok(IndexedArtifact {
-        relative_path: relative_path.to_string(),
-        artifact_kind: artifact_kind.to_string(),
+        relative_path: spec.relative_path.to_string(),
+        artifact_kind: spec.artifact_kind.to_string(),
         expected_ref,
-        format: format.to_string(),
+        format: spec.format.to_string(),
     })
 }
 
@@ -196,17 +207,19 @@ pub(super) fn ensure_regular_file(path: &std::path::Path) -> crate::failures::Re
     Ok(())
 }
 
+pub(super) struct HashDomain<'a>(pub(super) &'a str);
+
 pub(super) fn invocation_ref(role: &str) -> String {
-    text_ref(INVOCATION_DOMAIN, role)
+    text_ref(HashDomain(INVOCATION_DOMAIN), role)
 }
 
 pub(super) fn command_profile_ref(role: &str) -> String {
-    text_ref(COMMAND_PROFILE_DOMAIN, role)
+    text_ref(HashDomain(COMMAND_PROFILE_DOMAIN), role)
 }
 
-pub(super) fn text_ref(domain: &str, text: &str) -> String {
+pub(super) fn text_ref(domain: HashDomain<'_>, text: &str) -> String {
     let mut hasher = blake3::Hasher::new();
-    hasher.update(domain.as_bytes());
+    hasher.update(domain.0.as_bytes());
     hasher.update(text.as_bytes());
     format!("blake3:{}", hasher.finalize().to_hex())
 }

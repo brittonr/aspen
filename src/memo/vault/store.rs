@@ -63,14 +63,14 @@ pub fn parse_key(value: &IoValue) -> Result<Key> {
     let fields = value
         .collect_simple_record("eval-cache-key-v1", Some(23))
         .ok_or_else(|| Failure::invalid_harness("expected <eval-cache-key-v1 ...>"))?;
-    require_schema(&fields[0], EVAL_CACHE_KEY_SCHEMA, "eval cache key")?;
+    require_schema(&fields[0], EVAL_CACHE_KEY_SCHEMA, crate::codec::FieldLabel("eval cache key"))?;
     let deps = value_to_iovalue(&fields[6]);
     let dep_fields = simple_record(&deps, "dependencies", 2)?;
     let tool = value_to_iovalue(&fields[20]);
     let tool_fields = simple_record(&tool, "tool", 2)?;
     let checks = parse_checks(&fields[22])?;
-    require_check(&checks, "no-name-key", "eval cache key")?;
-    require_check(&checks, "policy-aware-admission-context-bound", "eval cache key")?;
+    require_check(&checks, "no-name-key", crate::codec::FieldLabel("eval cache key"))?;
+    require_check(&checks, "policy-aware-admission-context-bound", crate::codec::FieldLabel("eval cache key"))?;
     Ok(Key {
         key_ref: canonical_hash(value)?,
         operation: record_string(&fields[1], "operation")?,
@@ -101,7 +101,7 @@ pub fn parse_key(value: &IoValue) -> Result<Key> {
 }
 
 pub fn value_value(key_ref: &str, input: &ValueInput, output_ref: &OutputRef) -> Result<IoValue> {
-    validate_ref(key_ref, "eval cache key ref")?;
+    validate_ref(key_ref, crate::codec::FieldLabel("eval cache key ref"))?;
     validate_value_input(input)?;
     validate_output_ref(output_ref)?;
     Ok(record("eval-cache-value-v1", vec![
@@ -122,9 +122,9 @@ pub fn parse_value(value: &IoValue) -> Result<Value> {
     let fields = value
         .collect_simple_record("eval-cache-value-v1", Some(10))
         .ok_or_else(|| Failure::invalid_harness("expected <eval-cache-value-v1 ...>"))?;
-    require_schema(&fields[0], EVAL_CACHE_VALUE_SCHEMA, "eval cache value")?;
+    require_schema(&fields[0], EVAL_CACHE_VALUE_SCHEMA, crate::codec::FieldLabel("eval cache value"))?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "determinism-inputs-bound", "eval cache value")?;
+    require_check(&checks, "determinism-inputs-bound", crate::codec::FieldLabel("eval cache value"))?;
     Ok(Value {
         value_ref: canonical_hash(value)?,
         key_ref: record_ref(&fields[1], "key")?,
@@ -190,14 +190,14 @@ pub fn put(root: &Path, key_input: &KeyInput, value_input: &ValueInput) -> Resul
 }
 
 pub fn get(root: &Path, key_ref: &str, input: &GetInput) -> Result<Get> {
-    validate_ref(key_ref, "eval cache key ref")?;
+    validate_ref(key_ref, crate::codec::FieldLabel("eval cache key ref"))?;
     validate_refs(&input.current_policy_refs, "current policy ref")?;
     validate_refs(&input.current_policy_export_refs, "current policy export ref")?;
     validate_refs(&input.current_capability_refs, "current capability ref")?;
     validate_refs(&input.current_revocation_refs, "current revocation ref")?;
     validate_refs(&input.current_resource_refs, "current resource ref")?;
     if let Some(handler_profile_ref) = input.current_handler_profile_ref.as_ref() {
-        validate_ref(handler_profile_ref, "current handler profile ref")?;
+        validate_ref(handler_profile_ref, crate::codec::FieldLabel("current handler profile ref"))?;
     }
     validate_refs(&input.current_provenance_refs, "current provenance ref")?;
     validate_refs(&input.current_source_gate_refs, "current source-gate ref")?;
@@ -206,7 +206,10 @@ pub fn get(root: &Path, key_ref: &str, input: &GetInput) -> Result<Get> {
     validate_refs(&input.compatibility_refs, "cache compatibility ref")?;
     ensure_dirs(root)?;
     if let Some(reason) = tombstone_reason(root, key_ref)? {
-        return Err(denied_tombstone(root, key_ref, &reason)?);
+        return Err(denied_tombstone(root, TombstoneHit {
+            key_ref,
+            reason: &reason,
+        })?);
     }
     let Some((key, value)) = read_key_value_pair(root, key_ref)? else {
         return Err(denied_missing(root, key_ref)?);
@@ -230,17 +233,21 @@ pub fn get(root: &Path, key_ref: &str, input: &GetInput) -> Result<Get> {
         expected_output_ref: None,
         semantic: input.semantic,
     });
+    let entry = CacheEntryRefs {
+        key_ref: &key.key_ref,
+        value_ref: &value.value_ref,
+    };
     if validity.diagnostics.iter().any(|diagnostic| diagnostic == "trace-only-not-semantic") {
-        return Err(denied_trace_only(root, &key.key_ref, &value.value_ref, &refs)?);
+        return Err(denied_trace_only(root, entry, &refs)?);
     }
     if validity.diagnostics.iter().any(|diagnostic| diagnostic == "policy-current-revalidation") {
-        return Err(denied_stale(root, &key.key_ref, &value.value_ref, &refs)?);
+        return Err(denied_stale(root, entry, &refs)?);
     }
     if validity.decision != "pass" {
-        return Err(denied_invalid_hit(root, &key.key_ref, &value.value_ref, &refs, &validity.diagnostics)?);
+        return Err(denied_invalid_hit(root, entry, &refs, &validity.diagnostics)?);
     }
     let output = read_output(root, &key.key_ref, &value)?;
-    let receipt_value = hit_receipt(root, &key.key_ref, &value.value_ref, &refs)?;
+    let receipt_value = hit_receipt(root, entry, &refs)?;
     Ok(Get {
         key,
         value,
@@ -249,18 +256,24 @@ pub fn get(root: &Path, key_ref: &str, input: &GetInput) -> Result<Get> {
     })
 }
 
-pub(in super::super) fn denied_tombstone(root: &Path, key_ref: &str, reason: &str) -> Result<Failure> {
+pub(in super::super) struct TombstoneHit<'a> {
+    pub(in super::super) key_ref: &'a str,
+    pub(in super::super) reason: &'a str,
+}
+
+pub(in super::super) fn denied_tombstone(root: &Path, hit: TombstoneHit<'_>) -> Result<Failure> {
     let receipt = store_and_return_receipt(root, &ReceiptValueInput {
         operation: "miss",
         decision: "deny",
-        key_ref: Some(key_ref),
+        key_ref: Some(hit.key_ref),
         value_ref: None,
-        refs: &[key_ref.to_string()],
-        diagnostics: &[format!("cache key tombstoned: {reason}")],
+        refs: &[hit.key_ref.to_string()],
+        diagnostics: &[format!("cache key tombstoned: {}", hit.reason)],
         checks: &[("cache-miss", "pass"), ("tombstone", "pass")],
     })?;
     Ok(Failure::invalid_harness(format!(
-        "eval cache miss: key {key_ref} tombstoned ({})",
+        "eval cache miss: key {} tombstoned ({})",
+        hit.key_ref,
         parse_receipt(&receipt)?.receipt_ref
     )))
 }

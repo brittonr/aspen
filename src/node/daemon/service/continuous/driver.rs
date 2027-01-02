@@ -173,14 +173,16 @@ fn drain_pending_ingress(
         )?;
         if state_root.try_exists(&super::super::super::store::paths::control_ingress_receipt_path(
             &envelope.envelope_ref,
-            "deliver",
+            super::super::super::store::paths::IngressReceiptPhase::Deliver,
         )?)? {
             continue;
         }
         match super::super::super::checks::delivery::deliver_control_ingress_with_root(
             state_root,
-            topic,
-            &envelope.envelope_ref,
+            super::super::super::checks::delivery::IngressEnvelopeTarget {
+                topic,
+                envelope_ref: &envelope.envelope_ref,
+            },
             None,
         ) {
             Ok(delivered) => state.ingress_receipt_refs.push(delivered.ingress_receipt_ref),

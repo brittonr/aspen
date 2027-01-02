@@ -206,14 +206,18 @@ impl Commit {
             &self.sequence.to_string(),
             &self.event_ref,
         ]);
-        let state_publication_ref =
-            publication_ref(&callback_operation_ref, "state", &self.state.value_ref, generation);
-        let receipt_publication_ref = publication_ref(
-            &self.ingress_request_ref,
-            "ingress-callback-receipt",
-            &self.callback_receipt_ref,
+        let state_publication_ref = publication_ref(PublicationSpec {
+            parent_ref: &callback_operation_ref,
+            role: "state",
+            value_ref: &self.state.value_ref,
             generation,
-        );
+        });
+        let receipt_publication_ref = publication_ref(PublicationSpec {
+            parent_ref: &self.ingress_request_ref,
+            role: "ingress-callback-receipt",
+            value_ref: &self.callback_receipt_ref,
+            generation,
+        });
         let is_ingress_completed = record.completed_operations.iter().any(|operation| {
             completed(operation, crate::system_extension::GuestOperationKind::Ingress, generation)
                 && operation.operation_ref == self.ingress_request_ref
@@ -225,10 +229,16 @@ impl Commit {
                 && operation.operation_ref == callback_operation_ref
                 && operation.parent_ref == self.event_ref
         });
-        let is_state_published =
-            publication_completed(record, &state_publication_ref, &callback_operation_ref, generation);
-        let is_receipt_published =
-            publication_completed(record, &receipt_publication_ref, &self.ingress_request_ref, generation);
+        let is_state_published = publication_completed(record, PublicationCheck {
+            operation_ref: &state_publication_ref,
+            parent_ref: &callback_operation_ref,
+            generation,
+        });
+        let is_receipt_published = publication_completed(record, PublicationCheck {
+            operation_ref: &receipt_publication_ref,
+            parent_ref: &self.ingress_request_ref,
+            generation,
+        });
         let is_execution_completed = is_ingress_completed && is_callback_completed;
         let is_publication_completed = is_state_published && is_receipt_published;
         if !is_execution_completed || !is_publication_completed {

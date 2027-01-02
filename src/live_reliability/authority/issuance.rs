@@ -108,10 +108,24 @@ pub(super) fn verify(
     issuer: &str,
     now: u64,
 ) -> crate::failures::Result<VerifiedGrant> {
-    super::canonical::verify("operator-policy", &policy.policy, issuer, &policy.signature)?;
+    super::canonical::verify(
+        super::canonical::VerificationTarget {
+            purpose: "operator-policy",
+            public_key: issuer,
+        },
+        &policy.policy,
+        &policy.signature,
+    )?;
     let p = &policy.policy;
     let g = &signed.grant;
-    super::canonical::verify("operator-grant", g, issuer, &signed.signature)?;
+    super::canonical::verify(
+        super::canonical::VerificationTarget {
+            purpose: "operator-grant",
+            public_key: issuer,
+        },
+        g,
+        &signed.signature,
+    )?;
     if !policy_grant_header_valid(p, g, issuer)
         || !policy_grant_window_valid(p, g, now)
         || !policy_grant_scope_valid(p, g)

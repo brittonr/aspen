@@ -48,9 +48,22 @@ pub fn decode(
             value.ok_or_else(|| invalid("invalid wire signature byte"))
         })
         .collect::<crate::failures::Result<Vec<_>>>()?;
-    let signed = super::signatures::signed_payload(input.purpose, generation, issued_at, expires_at, &payload);
-    let domain =
-        super::signatures::payload_domain(input.profile, input.purpose, &signed, input.signer_ref, input.context_ref)?;
+    let signed = super::signatures::signed_payload(
+        input.purpose,
+        super::signatures::SignedValidity {
+            generation,
+            issued_at,
+            expires_at,
+        },
+        &payload,
+    );
+    let domain = super::signatures::payload_domain(
+        input.profile,
+        input.purpose,
+        &signed,
+        input.signer_ref,
+        super::signatures::DomainContext(input.context_ref),
+    )?;
     let plan = crate::fabric_crypto_identity::SignPlan {
         operation_id: "federation-wire-decode".to_string(),
         handle_ref: input.signer_ref.to_string(),

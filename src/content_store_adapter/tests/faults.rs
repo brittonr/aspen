@@ -118,7 +118,12 @@ fn retain_put_fault_receipt(
     command: &ContentCommand,
     scenarios: [(&str, &ModelExecution); 3],
 ) {
-    let command_artifact = bind_command(simulation_profile, manifest, command, 0, 0).expect("canonical command");
+    let command_artifact =
+        bind_command(simulation_profile, manifest, command, molten_core::content_store_adapter::ContentBacklog {
+            active_operations: 0,
+            queued_bytes: 0,
+        })
+        .expect("canonical command");
     let mut rows = Vec::with_capacity(scenarios.len());
     for (fault, execution) in scenarios {
         let fixture_command = crate::codec::record("simulated-put-fixture-command-v1", vec![

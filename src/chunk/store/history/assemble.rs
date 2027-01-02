@@ -74,7 +74,13 @@ fn link_series(
     producer: &crate::lineage::ChainProducer,
 ) -> crate::failures::Result<LinkSeries> {
     let max_receipts = crate::blocks::tree::limits::MAX_CHUNK_STORE_RECEIPTS;
-    crate::bounded::ensure_count_at_most(receipts.len(), max_receipts, "chunk lineage receipts")?;
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: receipts.len(),
+            maximum: max_receipts,
+        },
+        "chunk lineage receipts",
+    )?;
     let mut links = Vec::with_capacity(receipts.len());
     let mut values = Vec::with_capacity(receipts.len());
     let mut receipt_refs = Vec::with_capacity(receipts.len());

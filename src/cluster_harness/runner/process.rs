@@ -12,23 +12,21 @@ pub fn verify_run_directory(run_directory: &std::path::Path) -> crate::failures:
         .read_to_string(&mut index_text)
         .map_err(crate::failures::Failure::from)?;
     let entries = parse_run_index(&index_text)?;
-    let index_ref = content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &index_text);
+    let index_ref = content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &index_text);
     let mut assessment = assess_indexed_run_directory(run_directory, &entries);
     let expected_receipt = run_verification_value(&index_ref, &assessment)?;
     let companion_path = run_directory.join(VERIFICATION_FILE);
     if assessment.decision == molten_core::cluster_harness::RUN_DIRECTORY_PASS {
         match read_preserves_path(&companion_path) {
             Ok(companion) if companion == expected_receipt.value => {}
-            Ok(_) => add_verification_companion_diagnostic(
-                &mut assessment,
-                "cluster-run-verification-companion-mismatch",
-                "mismatched",
-            ),
-            Err(_) => add_verification_companion_diagnostic(
-                &mut assessment,
-                "cluster-run-verification-companion-missing",
-                "missing",
-            ),
+            Ok(_) => add_verification_companion_diagnostic(&mut assessment, CompanionDiagnostic {
+                diagnostic: "cluster-run-verification-companion-mismatch",
+                observed: "mismatched",
+            }),
+            Err(_) => add_verification_companion_diagnostic(&mut assessment, CompanionDiagnostic {
+                diagnostic: "cluster-run-verification-companion-missing",
+                observed: "missing",
+            }),
         }
     }
     let receipt = run_verification_value(&index_ref, &assessment)?;
@@ -99,15 +97,19 @@ pub(super) fn caveats() -> Vec<String> {
     ]
 }
 
+pub(super) struct LocalPlanRefs<'a> {
+    pub(super) fixture_ref: &'a str,
+    pub(super) command_plan_ref: &'a str,
+}
+
 pub(super) fn local_plan_input(
     plan: &crate::cluster::Plan,
-    fixture_ref: &str,
-    command_plan_ref: &str,
+    refs: LocalPlanRefs<'_>,
     expected_kinds: &[String],
     caveats: &[String],
 ) -> crate::multinode_core::LocalMultiprocessPlanInput {
     crate::multinode_core::LocalMultiprocessPlanInput {
-        fixture_ref: fixture_ref.to_string(),
+        fixture_ref: refs.fixture_ref.to_string(),
         nodes: plan
             .nodes
             .iter()
@@ -117,10 +119,10 @@ pub(super) fn local_plan_input(
                 transport_handle: format!("local-process:{}", node.path_component),
             })
             .collect(),
-        command_plan_ref: command_plan_ref.to_string(),
+        command_plan_ref: refs.command_plan_ref.to_string(),
         expected_receipt_refs: expected_kinds
             .iter()
-            .map(|kind| content_ref_for_text(EXPECTED_ARTIFACT_DOMAIN, kind))
+            .map(|kind| content_ref_for_text(TextDomain(EXPECTED_ARTIFACT_DOMAIN), kind))
             .collect(),
         cleanup_policy: CLEANUP_POLICY.to_string(),
         caveats: caveats.to_vec(),
@@ -148,10 +150,13 @@ where
     for node in &plan.nodes {
         let execution = execute_child(input, node, phase, arguments(node))?;
         is_passed &= execution.succeeded;
+        let relative_path = format!("children/processes/{phase}-{}.preserves", node.path_component);
         push_artifact(
             artifacts,
-            &format!("children/processes/{phase}-{}.preserves", node.path_component),
-            CHILD_PROCESS_KIND,
+            ArtifactDescriptor {
+                relative_path: &relative_path,
+                kind: CHILD_PROCESS_KIND,
+            },
             execution.value.clone(),
         )?;
         executions.push_item(execution);
@@ -173,10 +178,13 @@ where
     for node in plan.nodes.iter().rev() {
         let execution = execute_child(input, node, phase, arguments(node))?;
         is_passed &= execution.succeeded;
+        let relative_path = format!("children/processes/{phase}-{}.preserves", node.path_component);
         push_artifact(
             artifacts,
-            &format!("children/processes/{phase}-{}.preserves", node.path_component),
-            CHILD_PROCESS_KIND,
+            ArtifactDescriptor {
+                relative_path: &relative_path,
+                kind: CHILD_PROCESS_KIND,
+            },
             execution.value.clone(),
         )?;
         executions.push_item(execution);

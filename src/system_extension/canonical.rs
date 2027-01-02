@@ -24,6 +24,7 @@ mod receipt_exports {
     pub use super::receipts::OperatorStatusRecord;
     pub use super::receipts::PortEffectOutput;
     pub use super::receipts::ServiceReadiness;
+    pub use super::receipts::ServiceReadinessInput;
     pub use super::receipts::StateMigrationReceipt;
     pub use super::receipts::service_readiness;
 }

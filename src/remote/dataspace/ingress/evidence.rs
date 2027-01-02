@@ -119,7 +119,7 @@ pub(in super::super) fn envelope_operation_ref(input: EnvelopeOperationRefInput<
     })?;
     let operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref,
-        producer: remote_actor_id_parts(input.from_peer, input.from_actor),
+        producer: remote_actor_id_parts(input.from_peer, ActorName(input.from_actor)),
         consumer: input.to_peer.to_owned(),
         sequence: input.sequence,
         intent: format!("remote-dataspace-{}", input.operation.as_str()),
@@ -137,7 +137,7 @@ pub(in super::super) fn envelope_policy_refs(
         .len()
         .checked_add(evidence_refs.len())
         .ok_or_else(|| Failure::invalid_harness("remote dataspace policy ref count overflow"))?;
-    ensure_count_at_most(total, MAX_REPLAY_EVENTS, "remote dataspace operation policy refs")?;
+    ensure_count_at_most(total, MaxCount(MAX_REPLAY_EVENTS), "remote dataspace operation policy refs")?;
     let mut refs = Vec::with_capacity(total);
     refs.extend(capability_refs.iter().cloned());
     refs.extend(evidence_refs.iter().cloned());
@@ -199,7 +199,7 @@ pub(in super::super) fn validate_content_refs_available_with_root(
     refs: &[String],
 ) -> Result<()> {
     for reference in refs {
-        validate_ref(reference, "content ref")?;
+        validate_ref(reference, FieldTag("content ref"))?;
         let bytes = root.root().read(&blob_store_path(reference)?)?;
         let actual_ref = content_ref_from_bytes(&bytes);
         if actual_ref != *reference {
@@ -211,8 +211,21 @@ pub(in super::super) fn validate_content_refs_available_with_root(
     Ok(())
 }
 
-pub(in super::super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(actual, maximum, label)
+pub(in super::super) struct MaxCount(pub(in super::super) usize);
+pub(in super::super) struct FieldTag<'a>(pub(in super::super) &'a str);
+pub(in super::super) struct EnvelopeKey<'a> {
+    pub(in super::super) topic: &'a str,
+    pub(in super::super) envelope_ref: &'a str,
+}
+
+pub(in super::super) fn ensure_count_at_most(actual: usize, maximum: MaxCount, label: &str) -> Result<()> {
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: actual,
+            maximum: maximum.0,
+        },
+        label,
+    )
 }
 
 pub(in super::super) fn extend_bounded<T>(
@@ -229,20 +242,23 @@ where
 
 pub(in super::super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
     for reference in refs {
-        validate_ref(reference, label)?;
+        validate_ref(reference, FieldTag(label))?;
     }
     Ok(())
 }
 
-pub(in super::super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
+pub(in super::super) fn validate_ref(reference: &str, label: FieldTag<'_>) -> Result<()> {
     validate_content_ref(reference).map_err(|error| {
-        Failure::invalid_harness(format!("unsupported {label} {reference}; expected canonical content ref: {error}"))
+        Failure::invalid_harness(format!(
+            "unsupported {} {reference}; expected canonical content ref: {error}",
+            label.0
+        ))
     })
 }
 
-pub(in super::super) fn validate_name(value: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_name(value: &str, field: FieldTag<'_>) -> Result<()> {
     if value.trim().is_empty() || value.contains('\0') || value.contains('/') {
-        return Err(Failure::invalid_harness(format!("invalid remote dataspace {field} {value:?}")));
+        return Err(Failure::invalid_harness(format!("invalid remote dataspace {} {value:?}", field.0)));
     }
     Ok(())
 }
@@ -251,8 +267,8 @@ pub(in super::super) fn blob_store_path(reference: &str) -> Result<LocalStorePat
     LocalStorePath::parse(&format!("blobs/{}", filename_for_ref(reference)?))
 }
 
-pub(in super::super) fn envelope_store_path(topic: &str, envelope_ref: &str) -> Result<LocalStorePath> {
-    topic_store_path(topic)?.join(&filename_for_ref(envelope_ref)?)
+pub(in super::super) fn envelope_store_path(key: EnvelopeKey<'_>) -> Result<LocalStorePath> {
+    topic_store_path(key.topic)?.join(&filename_for_ref(key.envelope_ref)?)
 }
 
 pub(in super::super) fn topic_store_path(topic: &str) -> Result<LocalStorePath> {
@@ -266,8 +282,8 @@ pub(in super::super) fn blob_path(root: &Path, reference: &str) -> Result<PathBu
 }
 
 #[cfg(test)]
-pub(in super::super) fn envelope_path(root: &Path, topic: &str, envelope_ref: &str) -> Result<PathBuf> {
-    Ok(topic_dir(root, topic).join(filename_for_ref(envelope_ref)?))
+pub(in super::super) fn envelope_path(root: &Path, key: EnvelopeKey<'_>) -> Result<PathBuf> {
+    Ok(topic_dir(root, key.topic).join(filename_for_ref(key.envelope_ref)?))
 }
 
 #[cfg(test)]
@@ -277,7 +293,7 @@ pub(in super::super) fn topic_dir(root: &Path, topic: &str) -> PathBuf {
 }
 
 fn filename_for_ref(reference: &str) -> Result<String> {
-    validate_ref(reference, "local materialized ref")?;
+    validate_ref(reference, FieldTag("local materialized ref"))?;
     let hex = content_ref_hex(reference)?;
     Ok(format!("blake3_{hex}.bin"))
 }

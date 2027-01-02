@@ -10,8 +10,10 @@ pub(super) struct StartupFence {
 impl StartupFence {
     #[cfg(target_os = "linux")]
     pub(super) fn validate(&mut self) -> molten::failures::Result<()> {
-        self.readiness
-            .validate(molten::world_witness::WallClock::unix_seconds(&mut self.clock)?, monotonic_ns()?)
+        self.readiness.validate(molten::fabric_observability::nodeadmission::ObserverReadinessClock {
+            unix_seconds: molten::world_witness::WallClock::unix_seconds(&mut self.clock)?,
+            monotonic_ns: monotonic_ns()?,
+        })
     }
 
     #[cfg(not(target_os = "linux"))]

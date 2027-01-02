@@ -56,7 +56,10 @@ impl Bound {
             crate::codec::string(&hash),
         ]))?;
         self.replay
-            .reserve(&key, &hash)
+            .reserve(crate::collaboration_scope::LogEntry {
+                key_ref: &key,
+                digest: &hash,
+            })
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Replay))?;
         crate::collaboration_scope::RequestRef::new(hash)
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))

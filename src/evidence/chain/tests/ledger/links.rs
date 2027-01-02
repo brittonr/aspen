@@ -10,7 +10,7 @@ pub(in super::super) fn parse_text(source: &str) -> Result<IoValue> {
 
 #[test]
 fn chain_link_identity_is_canonical_and_stable() {
-    let input = sample_genesis_input("evidence-ledger", "node-a", "epoch-1", "payload-a");
+    let input = sample_genesis_input(ChainScope::new("evidence-ledger", "node-a", "epoch-1"), "payload-a");
     let first = chain_link_value(&input);
     let second = chain_link_value(&input);
     assert_eq!(canonical_bytes(&first).expect("first bytes"), canonical_bytes(&second).expect("second bytes"));
@@ -43,7 +43,7 @@ fn chain_link_preserves_payload_ref_without_rewriting_payload() {
 
 #[test]
 fn append_validation_binds_previous_ref_sequence_and_scope() {
-    let previous = sample_genesis("evidence-ledger", "node-a", "epoch-1", "payload-a");
+    let previous = sample_genesis(ChainScope::new("evidence-ledger", "node-a", "epoch-1"), "payload-a");
     let good_input = ChainLinkInput::append(
         &previous,
         sample_payload("payload-b"),
@@ -75,13 +75,13 @@ fn append_validation_binds_previous_ref_sequence_and_scope() {
 
 #[test]
 fn genesis_validation_rejects_previous_links_and_nonzero_sequences() {
-    let mut input = sample_genesis_input("evidence-ledger", "node-a", "epoch-1", "payload-a");
+    let mut input = sample_genesis_input(ChainScope::new("evidence-ledger", "node-a", "epoch-1"), "payload-a");
     input.previous_link_ref = Some(ref_for("unexpected-previous"));
     let with_previous = parse_chain_link(&chain_link_value(&input)).expect("parse genesis with previous");
     let error = validate_genesis(&with_previous).expect_err("previous rejected");
     assert!(error.to_string().contains("must not name a previous"));
 
-    let mut input = sample_genesis_input("evidence-ledger", "node-a", "epoch-1", "payload-a");
+    let mut input = sample_genesis_input(ChainScope::new("evidence-ledger", "node-a", "epoch-1"), "payload-a");
     input.sequence = 1;
     let nonzero = parse_chain_link(&chain_link_value(&input)).expect("parse nonzero genesis");
     let error = validate_genesis(&nonzero).expect_err("nonzero rejected");
@@ -90,8 +90,8 @@ fn genesis_validation_rejects_previous_links_and_nonzero_sequences() {
 
 #[test]
 fn chain_hashing_is_scoped_not_global_ordering() {
-    let left = sample_genesis("evidence-ledger", "node-a", "epoch-1", "payload-left");
-    let right = sample_genesis("artifact-lineage", "catalog-a", "epoch-1", "payload-right");
+    let left = sample_genesis(ChainScope::new("evidence-ledger", "node-a", "epoch-1"), "payload-left");
+    let right = sample_genesis(ChainScope::new("artifact-lineage", "catalog-a", "epoch-1"), "payload-right");
     validate_genesis(&left).expect("left genesis valid");
     validate_genesis(&right).expect("right genesis valid");
     assert_eq!(left.sequence, 0);
@@ -175,8 +175,10 @@ fn chain_ledger_append_stores_links_indexes_heads_and_receipts() {
 #[test]
 fn chain_ledger_append_rejects_missing_payload_sequence_gaps_and_forks() {
     let missing_root = temp_dir("chain-missing-payload");
-    let missing_payload_link =
-        chain_link_value(&sample_genesis_input("evidence-ledger", "node-a", "epoch-1", "missing-payload"));
+    let missing_payload_link = chain_link_value(&sample_genesis_input(
+        ChainScope::new("evidence-ledger", "node-a", "epoch-1"),
+        "missing-payload",
+    ));
     let error = append_chain_link(&missing_root, &missing_payload_link).expect_err("missing payload rejected");
     assert!(error.to_string().contains("payload"));
 

@@ -113,6 +113,9 @@ fn assert_reserve_rejects_invalid_pools_and_bounds() {
         });
         assert!(err.is_err());
     }
-    assert!(super::super::input::validate_identifier("bad\nconsumer", "--consumer").is_err());
+    assert!(
+        super::super::input::validate_identifier("bad\nconsumer", super::super::input::FieldName("--consumer"))
+            .is_err()
+    );
     assert!(super::super::actions::claim::parse_pool_claims(&[String::from("missing_equals")]).is_err());
 }

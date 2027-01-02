@@ -148,12 +148,11 @@ pub(crate) fn deliver_worker_request(
         .expect("worker envelope");
     crate::meshspace::meshbody::ingress::emit::incoming_publish_fixture(transport_root, &envelope, "peer:a")
         .expect("publish worker request");
-    let delivery = crate::meshspace::deliver_local_gossip(
-        transport_root,
-        "molten.job.worker",
-        &envelope.envelope_ref,
-        target_peer,
-    )
+    let delivery = crate::meshspace::deliver_local_gossip(transport_root, crate::meshspace::LocalGossipDelivery {
+        topic: "molten.job.worker",
+        envelope_ref: &envelope.envelope_ref,
+        receiver_peer: target_peer,
+    })
     .expect("deliver worker request");
     let replayability = if replayable {
         crate::meshspace::Replayability::Replayable

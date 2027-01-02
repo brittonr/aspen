@@ -25,8 +25,18 @@ fn to_text(value: &IoValue) -> Result<String> {
 fn remediation_plan_captures_workspace_and_lib_metrics() {
     let workspace = temp_dir("workspace-lib-metrics-workspace");
     let lib = temp_dir("workspace-lib-metrics-lib");
-    write_artifacts(&workspace, status_json(2), summary_text(), object_corpus_json()).expect("write workspace");
-    write_artifacts(&lib, status_json(2), summary_text(), object_corpus_json()).expect("write lib");
+    write_artifacts(&workspace, ArtifactFixture {
+        status: status_json(2),
+        summary: summary_text(),
+        object_corpus: object_corpus_json(),
+    })
+    .expect("write workspace");
+    write_artifacts(&lib, ArtifactFixture {
+        status: status_json(2),
+        summary: summary_text(),
+        object_corpus: object_corpus_json(),
+    })
+    .expect("write lib");
 
     let plan = crate::remediator::build_plan(&crate::remediator::PlanInput {
         artifacts_dir: workspace,
@@ -56,10 +66,16 @@ fn temp_dir(name: &str) -> PathBuf {
     path
 }
 
-fn write_artifacts(dir: &Path, status: String, summary: &'static str, object_corpus: &'static str) -> Result<()> {
-    std::fs::write(dir.join(STATUS_NAME), status)?;
-    std::fs::write(dir.join(SUMMARY_NAME), summary)?;
-    std::fs::write(dir.join(OBJECT_CORPUS_RECEIPT_NAME), object_corpus)?;
+struct ArtifactFixture {
+    status: String,
+    summary: &'static str,
+    object_corpus: &'static str,
+}
+
+fn write_artifacts(dir: &Path, fixture: ArtifactFixture) -> Result<()> {
+    std::fs::write(dir.join(STATUS_NAME), fixture.status)?;
+    std::fs::write(dir.join(SUMMARY_NAME), fixture.summary)?;
+    std::fs::write(dir.join(OBJECT_CORPUS_RECEIPT_NAME), fixture.object_corpus)?;
     Ok(())
 }
 

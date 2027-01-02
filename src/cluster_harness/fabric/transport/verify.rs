@@ -130,18 +130,21 @@ pub(super) fn parent_run_value(
     ]))
 }
 
-pub(super) fn verification_value(
-    decision: &str,
-    index_ref: &str,
-    parent_ref: &str,
-    diagnostics: &[String],
-) -> preserves::IOValue {
+#[derive(Clone, Copy)]
+pub(super) struct VerificationValueInput<'a> {
+    pub(super) decision: &'a str,
+    pub(super) index_ref: &'a str,
+    pub(super) parent_ref: &'a str,
+    pub(super) diagnostics: &'a [String],
+}
+
+pub(super) fn verification_value(input: VerificationValueInput<'_>) -> preserves::IOValue {
     crate::codec::record("fabric-transport-distinct-process-verification-v1", vec![
         crate::codec::string(VERIFICATION_SCHEMA),
-        crate::codec::string(decision),
-        crate::codec::string(index_ref),
-        crate::codec::string(parent_ref),
-        strings_value(diagnostics.iter().map(String::as_str)),
+        crate::codec::string(input.decision),
+        crate::codec::string(input.index_ref),
+        crate::codec::string(input.parent_ref),
+        strings_value(input.diagnostics.iter().map(String::as_str)),
         checks(&[
             "offline-canonical-artifact-verification",
             "fixed-run-directory-membership",

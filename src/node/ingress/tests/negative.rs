@@ -4,13 +4,18 @@ fn conflicting_queue_case(label: &str, has_wrong_request: bool) {
     case.start_fixture();
     case.deliver();
     let reservation = case.dedup();
-    let wrong_request = super::super::super::store::storage::local_ref("conflicting-control-request", "other")
-        .expect("wrong request ref");
+    let wrong_request = super::super::super::store::storage::local_ref(
+        "conflicting-control-request",
+        crate::codec::FieldLabel("other"),
+    )
+    .expect("wrong request ref");
     let location = super::super::super::store::storage::local_ref(
         "node-control-inbox-path",
-        &super::super::super::store::paths::control_inbox_path(&case.envelope.request.request_ref)
-            .expect("inbox path")
-            .display(),
+        crate::codec::FieldLabel(
+            &super::super::super::store::paths::control_inbox_path(&case.envelope.request.request_ref)
+                .expect("inbox path")
+                .display(),
+        ),
     )
     .expect("location ref");
     let value = super::super::super::stamping::operations::queue_receipt_value(

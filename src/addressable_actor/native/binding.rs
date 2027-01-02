@@ -63,8 +63,12 @@ pub(super) fn observe(
         return Err(super::invalid("actor native resource observation exceeds admitted manifest"));
     }
     // Current verifies operator policy, expiry, revocations and exact holder invocation here.
-    signing.prepare(&owner.actor_admission_preview(&actor_key_ref, input_ref, logical_tick)?)?;
-    let authority_ref = owner.actor_authorize(&actor_key_ref, input_ref, logical_tick)?;
+    let target = crate::node_service_hosting::native::actor::InputRef {
+        member: &actor_key_ref,
+        input_ref,
+    };
+    signing.prepare(&owner.actor_admission_preview(target, logical_tick)?)?;
+    let authority_ref = owner.actor_authorize(target, logical_tick)?;
     crate::codec::ContentRef::parse(&authority_ref)?;
     Ok(Observation {
         instance,

@@ -7,6 +7,14 @@ pub(super) struct ChildGuard {
     finished: bool,
 }
 
+pub(super) struct SpawnSpec<'a> {
+    pub(super) executable: &'a std::path::Path,
+    pub(super) run_directory: &'a std::path::Path,
+    pub(super) node_id: &'a str,
+    pub(super) mode: ChildMode,
+    pub(super) filter: &'a str,
+}
+
 impl ChildGuard {
     pub(super) fn spawn(
         executable: &std::path::Path,
@@ -14,25 +22,25 @@ impl ChildGuard {
         node_id: &str,
         mode: ChildMode,
     ) -> crate::failures::Result<Self> {
-        Self::spawn_entry(executable, run_directory, node_id, mode, CHILD_TEST_FILTER)
+        Self::spawn_entry(SpawnSpec {
+            executable,
+            run_directory,
+            node_id,
+            mode,
+            filter: CHILD_TEST_FILTER,
+        })
     }
 
-    /// Spawn this test executable running only the child entry test `filter`.
-    pub(super) fn spawn_entry(
-        executable: &std::path::Path,
-        run_directory: &std::path::Path,
-        node_id: &str,
-        mode: ChildMode,
-        filter: &str,
-    ) -> crate::failures::Result<Self> {
-        let log_path = run_directory.join(format!("{node_id}-child.log"));
+    /// Spawn this test executable running only the child entry test `spec.filter`.
+    pub(super) fn spawn_entry(spec: SpawnSpec<'_>) -> crate::failures::Result<Self> {
+        let log_path = spec.run_directory.join(format!("{}-child.log", spec.node_id));
         let stdout = std::fs::File::create(log_path).map_err(crate::failures::Failure::from)?;
         let stderr = stdout.try_clone().map_err(crate::failures::Failure::from)?;
-        let child = std::process::Command::new(executable)
-            .args(["--exact", filter, "--nocapture"])
-            .env(CHILD_NODE_ENV, node_id)
-            .env(CHILD_RUN_DIRECTORY_ENV, run_directory)
-            .env(CHILD_MODE_ENV, mode.as_str())
+        let child = std::process::Command::new(spec.executable)
+            .args(["--exact", spec.filter, "--nocapture"])
+            .env(CHILD_NODE_ENV, spec.node_id)
+            .env(CHILD_RUN_DIRECTORY_ENV, spec.run_directory)
+            .env(CHILD_MODE_ENV, spec.mode.as_str())
             .stdout(std::process::Stdio::from(stdout))
             .stderr(std::process::Stdio::from(stderr))
             .spawn()

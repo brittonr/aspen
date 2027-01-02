@@ -26,7 +26,7 @@ pub(super) fn live_authority(paths: Paths) -> molten::failures::Result<()> {
     let operator = held(
         &paths.keys,
         molten::live_reliability::service::recipe::cohort::published::OPERATOR_SLOT,
-        &keys.operator,
+        PublishedKey(&keys.operator),
     )?;
     let now = molten::live_reliability::authority::wall_clock_ms()?;
     let lowered = molten::live_reliability::service::recipe::cohort::lower(&cohort, &keys, now)?;
@@ -42,10 +42,15 @@ pub(super) fn live_authority(paths: Paths) -> molten::failures::Result<()> {
     }
 }
 
+pub(super) struct TransportKeyPaths {
+    pub state_root: std::path::PathBuf,
+    pub key: std::path::PathBuf,
+}
+
 /// Installs the node-owned transport key into a provisioned coordination root.
-pub(super) fn transport_key(state_root: std::path::PathBuf, key: std::path::PathBuf) -> molten::failures::Result<()> {
-    let root = molten::node_state::DirectoryRoot::open_existing(&state_root)?;
-    molten::live_reliability::service::install_transport_key(&root, super::read(&key)?)
+pub(super) fn transport_key(paths: TransportKeyPaths) -> molten::failures::Result<()> {
+    let root = molten::node_state::DirectoryRoot::open_existing(&paths.state_root)?;
+    molten::live_reliability::service::install_transport_key(&root, super::read(&paths.key)?)
 }
 
 struct Material<'a> {
@@ -61,11 +66,15 @@ fn node(
     out: &std::path::Path,
 ) -> molten::failures::Result<()> {
     let published = material.keys.members.get(name).ok_or_else(|| denied("cohort has no such member"))?;
-    let probe = held(keys, molten::live_reliability::service::recipe::cohort::published::PROBE_SLOT, &published.probe)?;
+    let probe = held(
+        keys,
+        molten::live_reliability::service::recipe::cohort::published::PROBE_SLOT,
+        PublishedKey(&published.probe),
+    )?;
     let transport = held(
         keys,
         molten::live_reliability::service::recipe::cohort::published::TRANSPORT_SLOT,
-        &published.transport,
+        PublishedKey(&published.transport),
     )?;
     authority(material, name, &probe, out)?;
     create(&out.join("transport-key.json"), &transport)?;
@@ -83,7 +92,7 @@ fn controller(
     held(
         keys,
         molten::live_reliability::service::recipe::cohort::published::CLIENT_SLOT,
-        &material.keys.client,
+        PublishedKey(&material.keys.client),
     )?;
     cohort.members.iter().try_for_each(|member| {
         let published = material.keys.members.get(&member.name).ok_or_else(|| denied("cohort has no such member"))?;
@@ -108,10 +117,12 @@ fn authority<P: serde::Serialize>(
     create(&out.join("probe-key.json"), probe)
 }
 
+struct PublishedKey<'a>(&'a str);
+
 /// This host's own secret for `slot`, admitted only as the key the campaign published for it.
-fn held(keys: &std::path::Path, slot: &str, published: &str) -> molten::failures::Result<[u8; 32]> {
+fn held(keys: &std::path::Path, slot: &str, published: PublishedKey<'_>) -> molten::failures::Result<[u8; 32]> {
     let secret = super::read(&keys.join(slot))?;
-    molten::live_reliability::service::recipe::cohort::published::require_held(published, &secret)?;
+    molten::live_reliability::service::recipe::cohort::published::require_held(published.0, &secret)?;
     Ok(secret)
 }
 

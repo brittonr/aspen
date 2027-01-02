@@ -1,27 +1,39 @@
 use super::super::*;
 
-pub(in super::super) fn required_record_ref(value: &Value<IoValue>, label: &str, context: &str) -> Result<String> {
+#[derive(Clone, Copy)]
+pub(in super::super) struct FieldCtx<'a>(pub(in super::super) &'a str);
+pub(in super::super) struct CheckState(pub(in super::super) &'static str);
+
+pub(in super::super) fn required_record_ref(
+    value: &Value<IoValue>,
+    label: &str,
+    context: FieldCtx<'_>,
+) -> Result<String> {
     let reference = required_record_string(value, label, context)?;
     crate::codec::validate_content_ref(&reference)?;
     Ok(reference)
 }
 
-pub(in super::super) fn required_record_string(value: &Value<IoValue>, label: &str, context: &str) -> Result<String> {
+pub(in super::super) fn required_record_string(
+    value: &Value<IoValue>,
+    label: &str,
+    context: FieldCtx<'_>,
+) -> Result<String> {
     let record = simple_field_record(value, label, context)?;
-    required_string(&record[0], context)
+    required_string(&record[0], context.0)
 }
 
-pub(in super::super) fn required_record_u64(value: &Value<IoValue>, label: &str, context: &str) -> Result<u64> {
+pub(in super::super) fn required_record_u64(value: &Value<IoValue>, label: &str, context: FieldCtx<'_>) -> Result<u64> {
     let record = simple_field_record(value, label, context)?;
-    crate::codec::required_u64_field(&record[0], context)
+    crate::codec::required_u64_field(&record[0], context.0)
 }
 
-pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    let actual = required_string(value, context)?;
+pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: FieldCtx<'_>) -> Result<()> {
+    let actual = required_string(value, context.0)?;
     if actual == expected {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("unexpected {context} schema {actual}; expected {expected}")))
+        Err(Failure::invalid_harness(format!("unexpected {} schema {actual}; expected {expected}", context.0)))
     }
 }
 
@@ -36,11 +48,11 @@ pub(in super::super) fn simple_record<'a>(
 pub(in super::super) fn simple_field_record<'a>(
     value: &'a Value<IoValue>,
     label: &str,
-    context: &str,
+    context: FieldCtx<'_>,
 ) -> Result<std::borrow::Cow<'a, Record<Value<IoValue>>>> {
     value
         .collect_simple_record(label, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...> for {context}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...> for {}", context.0)))
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, context: &str) -> Result<String> {
@@ -68,13 +80,13 @@ pub(in super::super) fn validate_strings(label: &str, values: &[String]) -> Resu
         )));
     }
     for value in values {
-        validate_text(label, value)?;
+        validate_text(FieldCtx(label), value)?;
     }
     Ok(())
 }
 
-pub(in super::super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    let field = format!("VM {label}");
+pub(in super::super) fn validate_text(label: FieldCtx<'_>, value: &str) -> Result<()> {
+    let field = format!("VM {}", label.0);
     crate::codec::validate_non_blank(value, crate::codec::FieldLabel(&field))
 }
 
@@ -100,7 +112,7 @@ pub(in super::super) fn push_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     diagnostic: String,
 ) -> Result<()> {
-    validate_text("diagnostic", &diagnostic)?;
+    validate_text(FieldCtx("diagnostic"), &diagnostic)?;
     if diagnostics.item_count() >= MAX_VM_VALIDATION_ITEMS {
         return Err(Failure::invalid_harness("VM validation diagnostics exceeded bound"));
     }
@@ -124,16 +136,16 @@ pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::codec::string(value)
 }
 
-pub(in super::super) fn check_value(name: &'static str, state: &'static str) -> IoValue {
-    record("check", vec![string(name), string(state)])
+pub(in super::super) fn check_value(name: &'static str, state: CheckState) -> IoValue {
+    record("check", vec![string(name), string(state.0)])
 }
 
-pub(in super::super) fn status(is_passing: bool) -> &'static str {
-    if is_passing { "pass" } else { "deny" }
+pub(in super::super) fn status(is_passing: bool) -> CheckState {
+    CheckState(if is_passing { "pass" } else { "deny" })
 }
 
 pub(in super::super) fn node_names(value: &Value<IoValue>) -> Result<Vec<String>> {
-    let sequence = required_sequence_record(value, "nodes", "topology nodes")?;
+    let sequence = required_sequence_record(value, "nodes", FieldCtx("topology nodes"))?;
     let mut nodes = Vec::with_capacity(sequence.len());
     for item in sequence.iter() {
         let node = item
@@ -147,22 +159,22 @@ pub(in super::super) fn node_names(value: &Value<IoValue>) -> Result<Vec<String>
 pub(in super::super) fn required_ref_sequence_record(
     value: &Value<IoValue>,
     label: &str,
-    context: &str,
+    context: FieldCtx<'_>,
 ) -> Result<Vec<String>> {
     let refs = required_string_sequence_record(value, label, context)?;
-    validate_ref_list(context, &refs)?;
+    validate_ref_list(context.0, &refs)?;
     Ok(refs)
 }
 
 pub(in super::super) fn required_string_sequence_record(
     value: &Value<IoValue>,
     label: &str,
-    context: &str,
+    context: FieldCtx<'_>,
 ) -> Result<Vec<String>> {
     let sequence = required_sequence_record(value, label, context)?;
     let mut output = Vec::with_capacity(sequence.len());
     for item in sequence.iter() {
-        output.push(required_string(item, context)?);
+        output.push(required_string(item, context.0)?);
     }
     Ok(output)
 }
@@ -170,11 +182,11 @@ pub(in super::super) fn required_string_sequence_record(
 pub(in super::super) fn required_sequence_record(
     value: &Value<IoValue>,
     label: &str,
-    context: &str,
+    context: FieldCtx<'_>,
 ) -> Result<Vec<Value<IoValue>>> {
     let record = simple_field_record(value, label, context)?;
     let sequence = record[0]
         .collect_sequence()
-        .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {context}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {}", context.0)))?;
     Ok(sequence.into_owned())
 }

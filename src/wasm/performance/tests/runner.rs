@@ -6,16 +6,24 @@ const RAW_FAST_ITERATIONS: u32 = 3;
 const DIAGNOSTIC_PROCESS_ID_OFFSET: u64 = 4_000;
 const MUTABLE_RUNNER_BYTES: &[u8] = b"not-the-admitted-runner";
 
-fn raw_measurements(architecture: &str) -> Vec<u8> {
-    raw_measurements_with_sampling(architecture, RAW_FAST_PROCESSES, RAW_FAST_ITERATIONS)
+struct SamplingCounts {
+    processes: u32,
+    iterations: u32,
 }
 
-fn raw_measurements_with_sampling(architecture: &str, processes: u32, iterations: u32) -> Vec<u8> {
+fn raw_measurements(architecture: &str) -> Vec<u8> {
+    raw_measurements_with_sampling(architecture, SamplingCounts {
+        processes: RAW_FAST_PROCESSES,
+        iterations: RAW_FAST_ITERATIONS,
+    })
+}
+
+fn raw_measurements_with_sampling(architecture: &str, sampling: SamplingCounts) -> Vec<u8> {
     let values = ["Compilation", "Instantiation", "Execution"]
         .into_iter()
         .flat_map(|phase| {
-            (0..processes).flat_map(move |process| {
-                (0..iterations).map(move |iteration| {
+            (0..sampling.processes).flat_map(move |process| {
+                (0..sampling.iterations).map(move |iteration| {
                     serde_json::json!({
                         "arch": architecture,
                         "engine": "/diagnostic/path/libengine.so",
@@ -56,11 +64,10 @@ fn sightglass_raw_json_preserves_separate_bounded_phase_samples() {
         &profile,
         &profile.deep,
         super::support::FIXTURE_ARCHITECTURE,
-        &raw_measurements_with_sampling(
-            super::support::FIXTURE_ARCHITECTURE,
-            profile.deep.sampling.processes,
-            profile.deep.sampling.iterations_per_process,
-        ),
+        &raw_measurements_with_sampling(super::support::FIXTURE_ARCHITECTURE, SamplingCounts {
+            processes: profile.deep.sampling.processes,
+            iterations: profile.deep.sampling.iterations_per_process,
+        }),
     )
     .expect("deep Sightglass measurements parse");
     assert!(deep.iter().all(|phase| phase.samples.len()
@@ -91,12 +98,12 @@ fn sightglass_process_ids_are_normalized_out_of_canonical_samples() {
     // r[verify molten.wasm_performance.evidence]
     // r[verify molten.wasm_performance.validation]
     let profile = supported().expect("supported performance profile");
-    let mut raw: Vec<serde_json::Value> = serde_json::from_slice(&raw_measurements_with_sampling(
-        super::support::FIXTURE_ARCHITECTURE,
-        profile.deep.sampling.processes,
-        profile.deep.sampling.iterations_per_process,
-    ))
-    .expect("raw measurement fixture");
+    let mut raw: Vec<serde_json::Value> =
+        serde_json::from_slice(&raw_measurements_with_sampling(super::support::FIXTURE_ARCHITECTURE, SamplingCounts {
+            processes: profile.deep.sampling.processes,
+            iterations: profile.deep.sampling.iterations_per_process,
+        }))
+        .expect("raw measurement fixture");
     for measurement in &mut raw {
         let diagnostic_process =
             measurement.get("process").and_then(serde_json::Value::as_u64).expect("diagnostic process id");

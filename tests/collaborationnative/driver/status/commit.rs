@@ -18,17 +18,25 @@ pub(super) fn materialize(
         return Err("the actual effect is duplicated, nonterminal or lacks consumed completion".into());
     }
     let terminal = completed.terminal_ref.as_deref().ok_or("actual effect output missing")?;
-    let value = find_completion(fixture, native, effect, terminal)?;
+    let value = find_completion(fixture, native, EffectOutputRefs {
+        effect,
+        output: terminal,
+    })?;
     let fields = molten::codec::simple_record_fields(&value, "system-extension-effect-completion-v2", 11)?;
     let output = inline(&molten::codec::value_to_iovalue(&fields[9]), terminal)?;
     Ok((output, value))
 }
 
+#[derive(Clone, Copy)]
+pub(in crate::driver) struct EffectOutputRefs<'a> {
+    pub(in crate::driver) effect: &'a str,
+    pub(in crate::driver) output: &'a str,
+}
+
 pub(in crate::driver) fn find_completion(
     fixture: &crate::producer::Node,
     native: &molten::system_extension::GuestInstanceRecord,
-    effect: &str,
-    output: &str,
+    refs: EffectOutputRefs<'_>,
 ) -> crate::producer::Result<preserves::IOValue> {
     let values = fixture
         .root
@@ -59,7 +67,7 @@ pub(in crate::driver) fn find_completion(
         let Ok(value) = molten::codec::parse_canonical_bytes(&bytes) else {
             continue;
         };
-        if matches_completion(&value, native, effect, output)? && found.replace(value).is_some() {
+        if matches_completion(&value, native, refs)? && found.replace(value).is_some() {
             return Err("native effect has multiple matching cached completions".into());
         }
     }
@@ -69,9 +77,9 @@ pub(in crate::driver) fn find_completion(
 fn matches_completion(
     value: &preserves::IOValue,
     native: &molten::system_extension::GuestInstanceRecord,
-    effect: &str,
-    output: &str,
+    refs: EffectOutputRefs<'_>,
 ) -> crate::producer::Result<bool> {
+    let EffectOutputRefs { effect, output } = refs;
     let Some(fields) = value.collect_simple_record("system-extension-effect-completion-v2", Some(11)) else {
         return Ok(false);
     };

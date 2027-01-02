@@ -1,13 +1,13 @@
 use super::*;
 
 pub(super) fn execute_preserves_abi(
-    actor_id: &str,
+    target: AbiTarget<'_>,
     instance: &wasmtime::Instance,
     store: &mut Store<WasmExecutionState>,
-    export: &str,
     actor_input: &PreservesValue,
 ) -> Result<AbiReceipt> {
-    let parts = parts(actor_id, instance, store, export)?;
+    let AbiTarget { actor_id, export } = target;
+    let parts = parts(target, instance, store)?;
     let written = write_input(InputWrite {
         actor_id,
         memory: &parts.memory,
@@ -72,11 +72,11 @@ pub(super) struct OutputRead<'a, 'b> {
 }
 
 pub(super) fn parts(
-    actor_id: &str,
+    target: AbiTarget<'_>,
     instance: &wasmtime::Instance,
     store: &mut Store<WasmExecutionState>,
-    export: &str,
 ) -> Result<Parts> {
+    let AbiTarget { actor_id, export } = target;
     let memory = instance.get_memory(&mut *store, "memory").ok_or_else(|| {
         Failure::invalid_harness(format!(
             "Wasm executor actor {actor_id} uses molten.wasm.abi.v1 but does not export memory"
@@ -161,14 +161,13 @@ pub(super) fn read_output(input: OutputRead<'_, '_>) -> Result<Output> {
 
 pub(super) fn validate_hostcall_preserves_bytes(
     caller: &mut Caller<'_, WasmExecutionState>,
-    ptr: i32,
-    len: i32,
+    slice: GuestSlice,
 ) -> wasmtime::Result<()> {
     let memory = caller
         .get_export("memory")
         .and_then(|export| export.into_memory())
         .ok_or_else(|| wasmtime::format_err!("molten.wasm.abi.v1 hostcall missing exported memory"))?;
-    let bytes = read_memory_raw(&memory, &mut *caller, ptr, len).map_err(|error| wasmtime::format_err!("{error}"))?;
+    let bytes = read_memory_raw(&memory, &mut *caller, slice).map_err(|error| wasmtime::format_err!("{error}"))?;
     if bytes.len() > WASM_ABI_MAX_HOSTCALL_BYTES {
         return Err(wasmtime::format_err!("molten.wasm.abi.v1 hostcall request exceeds byte limit"));
     }
@@ -266,17 +265,10 @@ pub(super) fn read_memory_checked(
     Ok(bytes)
 }
 
-pub(super) fn read_memory_raw<T>(
-    memory: &Memory,
-    store: T,
-    ptr: i32,
-    len: i32,
-) -> std::result::Result<Vec<u8>, String>
-where
-    T: wasmtime::AsContext,
-{
-    let ptr = usize::try_from(ptr).map_err(|_| "negative ABI pointer".to_string())?;
-    let len = usize::try_from(len).map_err(|_| "negative ABI length".to_string())?;
+pub(super) fn read_memory_raw<T>(memory: &Memory, store: T, slice: GuestSlice) -> std::result::Result<Vec<u8>, String>
+where T: wasmtime::AsContext {
+    let ptr = usize::try_from(slice.ptr).map_err(|_| "negative ABI pointer".to_string())?;
+    let len = usize::try_from(slice.len).map_err(|_| "negative ABI length".to_string())?;
     let mut bytes = vec![0; len];
     memory
         .read(store, ptr, &mut bytes)

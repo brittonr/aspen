@@ -45,7 +45,10 @@ pub fn run(session: &super::super::effects::Session<'_>) -> Result<Soak, super::
                 }
             }
         }
-        session.hold_until(round, declared.interval_ms);
+        session.hold_until(super::super::effects::HoldWindow {
+            since_ns: round,
+            bound_ms: declared.interval_ms,
+        });
     }
     let (report, issue) = match super::super::soak::evaluate(declared, &samples) {
         Ok(report) => (Some(report), None),
@@ -78,5 +81,12 @@ pub fn sample(host: &str, at_ns: u64, output: &super::super::ports::Output) -> O
             show.push('\n');
         }
     }
-    super::super::soak::parse_sample(host, at_ns, &show, fds?, redb?).ok()
+    super::super::soak::parse_sample(super::super::soak::SampleInput {
+        host,
+        at_ns,
+        show: &show,
+        fds: fds?,
+        redb_bytes: redb?,
+    })
+    .ok()
 }

@@ -2,7 +2,10 @@
 
 #[test]
 fn control_inbox_dispatch_imports_receipts_and_denies_missing_operation_payloads() {
-    let root = initialized_control_root("node-control-socket", "node:control");
+    let root = initialized_control_root(super::super::RootIdentity {
+        label: "node-control-socket",
+        node_id: "node:control",
+    });
     let status = assert_status_dispatch(&root);
     assert_missing_payload_denied(&root, &status);
     assert_missing_authority_denied(&root, &status);
@@ -10,11 +13,11 @@ fn control_inbox_dispatch_imports_receipts_and_denies_missing_operation_payloads
     assert_dispatch_requires_lock(&root);
 }
 
-pub(in super::super) fn initialized_control_root(label: &str, node_id: &str) -> std::path::PathBuf {
-    let root = super::super::services::fixtures::temp_dir(label);
+pub(in super::super) fn initialized_control_root(identity: super::super::RootIdentity<'_>) -> std::path::PathBuf {
+    let root = super::super::services::fixtures::temp_dir(identity.label);
     super::super::super::lifecycle::bootstrapping::init_local(&super::super::super::vocabulary::requests::InitInput {
         state_root: &root,
-        node_id,
+        node_id: identity.node_id,
     })
     .expect("init node");
     super::super::super::lifecycle::running::run_local_fixture_for_tests(
@@ -79,7 +82,9 @@ fn assert_ledger_contains(root: &std::path::Path, expected: &[&str]) {
 }
 
 fn assert_missing_payload_denied(root: &std::path::Path, status: &crate::kernel::ControlRequest) {
-    let target_ref = super::super::super::store::storage::local_ref("install-target", "fixture").expect("target ref");
+    let target_ref =
+        super::super::super::store::storage::local_ref("install-target", crate::codec::FieldLabel("fixture"))
+            .expect("target ref");
     let install_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: Some(&target_ref),

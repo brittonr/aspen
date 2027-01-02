@@ -10,6 +10,17 @@ pub(super) struct Authority {
     revoked: Vec<[u8; 32]>,
 }
 
+pub struct GrantSpec<'a> {
+    pub resource: &'a str,
+    pub ability: &'a str,
+    pub subject_ref: &'a str,
+}
+
+struct CapabilitySpec<'a> {
+    resource: &'a str,
+    ability: &'a str,
+}
+
 impl Authority {
     pub fn open(
         issuer_path: &std::path::Path,
@@ -85,23 +96,25 @@ impl Authority {
     pub fn grant(
         &self,
         root: &molten::node_state::DirectoryRoot,
-        resource: &str,
-        ability: &str,
-        subject_ref: &str,
+        spec: GrantSpec<'_>,
     ) -> molten::failures::Result<String> {
-        let token = self.token(resource, ability)?;
+        let token = self.token(CapabilitySpec {
+            resource: spec.resource,
+            ability: spec.ability,
+        })?;
         super::source::record(root, "experimental-operator-ucan-grant-v1", vec![
             molten::codec::string(self.issuer_did()?),
             molten::codec::string(self.audience.as_str()),
-            molten::codec::string(resource),
-            molten::codec::string(ability),
-            molten::codec::string(subject_ref),
+            molten::codec::string(spec.resource),
+            molten::codec::string(spec.ability),
+            molten::codec::string(spec.subject_ref),
             molten::codec::string(token.as_str()),
             molten::codec::string("experimental-only-not-production-admission"),
         ])
     }
 
-    fn token(&self, resource: &str, ability: &str) -> molten::failures::Result<basalt::ucan::CompactToken> {
+    fn token(&self, capability: CapabilitySpec<'_>) -> molten::failures::Result<basalt::ucan::CompactToken> {
+        let CapabilitySpec { resource, ability } = capability;
         let policy = basalt::parse_policy_json(&self.policy).map_err(|_| super::invalid("operator policy denied"))?;
         let request = basalt::EnforcementRequest::new("node-service-host", resource, ability)
             .with_capabilities(vec![basalt::CapabilityGrant::new(resource, ability)]);
@@ -152,8 +165,10 @@ impl Authority {
             &molten::node_service_host::authority::wire::encode_trust(&trust)?,
         )?;
         let request = molten::node_service_host::command::load_request(
-            bundle_ref,
-            &validation.expected_startup_validation_ref,
+            molten::node_service_host::command::LoadRequestInput {
+                bundle_ref,
+                source_validation_ref: &validation.expected_startup_validation_ref,
+            },
             1,
         )?;
         self.authorize(root, bundle_ref, &request, [1; 32])?;
@@ -175,7 +190,10 @@ impl Authority {
         nonce: [u8; 32],
     ) -> molten::failures::Result<()> {
         let resource = molten::node_service_host::authority::resource(bundle_ref);
-        let token = self.token(&resource, &request.operation)?;
+        let token = self.token(CapabilitySpec {
+            resource: &resource,
+            ability: &request.operation,
+        })?;
         let credential = molten::node_service_host::authority::sign_credential(
             molten::node_service_host::authority::SigningInput {
                 bundle_root: bundle_ref,

@@ -2,15 +2,15 @@ use super::super::*;
 
 pub(in super::super) fn validate_key_input(input: &KeyInput) -> Result<()> {
     validate_operation(&input.operation)?;
-    validate_non_empty(&input.version, "eval cache key version")?;
-    validate_ref(&input.input_ref, "eval cache input ref")?;
+    validate_non_empty(&input.version, crate::codec::FieldLabel("eval cache key version"))?;
+    validate_ref(&input.input_ref, crate::codec::FieldLabel("eval cache input ref"))?;
     validate_refs(&input.artifact_refs, "eval cache artifact ref")?;
     validate_refs(&input.input_refs, "eval cache input context ref")?;
-    validate_ref(&input.dependency_closure_hash, "eval cache dependency closure hash")?;
+    validate_ref(&input.dependency_closure_hash, crate::codec::FieldLabel("eval cache dependency closure hash"))?;
     validate_refs(&input.dependency_refs, "eval cache dependency ref")?;
     validate_refs(&input.schema_refs, "eval cache schema ref")?;
     if let Some(handler_profile_ref) = input.handler_profile_ref.as_ref() {
-        validate_ref(handler_profile_ref, "eval cache handler profile ref")?;
+        validate_ref(handler_profile_ref, crate::codec::FieldLabel("eval cache handler profile ref"))?;
     }
     validate_refs(&input.policy_refs, "eval cache policy ref")?;
     validate_refs(&input.policy_export_refs, "eval cache policy export ref")?;
@@ -23,8 +23,8 @@ pub(in super::super) fn validate_key_input(input: &KeyInput) -> Result<()> {
     validate_refs(&input.evidence_refs, "eval cache evidence ref")?;
     validate_refs(&input.retention_refs, "eval cache retention ref")?;
     validate_refs(&input.compatibility_refs, "eval cache compatibility ref")?;
-    validate_ref(&input.tool_ref, "eval cache tool ref")?;
-    validate_non_empty(&input.tool_version, "eval cache tool version")?;
+    validate_ref(&input.tool_ref, crate::codec::FieldLabel("eval cache tool ref"))?;
+    validate_non_empty(&input.tool_version, crate::codec::FieldLabel("eval cache tool version"))?;
     validate_refs(&input.assumption_refs, "eval cache assumption ref")
 }
 
@@ -87,33 +87,35 @@ pub(in super::super) fn validate_value_against_key(key: &Key, input: &ValueInput
 pub(in super::super) fn validate_output_ref(output: &OutputRef) -> Result<()> {
     match output {
         OutputRef::None => Ok(()),
-        OutputRef::Inline { output_ref, .. } => validate_ref(output_ref, "eval cache inline output ref"),
+        OutputRef::Inline { output_ref, .. } => {
+            validate_ref(output_ref, crate::codec::FieldLabel("eval cache inline output ref"))
+        }
         OutputRef::ContentRef {
             manifest_ref,
             output_ref,
             ..
         } => {
-            validate_ref(manifest_ref, "eval cache content manifest ref")?;
-            validate_ref(output_ref, "eval cache content output ref")
+            validate_ref(manifest_ref, crate::codec::FieldLabel("eval cache content manifest ref"))?;
+            validate_ref(output_ref, crate::codec::FieldLabel("eval cache content output ref"))
         }
     }
 }
 
 pub(in super::super) fn validate_invalidate_input(input: &InvalidateInput) -> Result<()> {
     if let Some(key_ref) = input.key_ref.as_ref() {
-        validate_ref(key_ref, "invalidate key ref")?;
+        validate_ref(key_ref, crate::codec::FieldLabel("invalidate key ref"))?;
     }
     if let Some(dependency_ref) = input.dependency_ref.as_ref() {
-        validate_ref(dependency_ref, "invalidate dependency ref")?;
+        validate_ref(dependency_ref, crate::codec::FieldLabel("invalidate dependency ref"))?;
     }
     if let Some(policy_ref) = input.policy_ref.as_ref() {
-        validate_ref(policy_ref, "invalidate policy ref")?;
+        validate_ref(policy_ref, crate::codec::FieldLabel("invalidate policy ref"))?;
     }
     if let Some(capability_ref) = input.capability_ref.as_ref() {
-        validate_ref(capability_ref, "invalidate capability ref")?;
+        validate_ref(capability_ref, crate::codec::FieldLabel("invalidate capability ref"))?;
     }
     if let Some(revocation_ref) = input.revocation_ref.as_ref() {
-        validate_ref(revocation_ref, "invalidate revocation ref")?;
+        validate_ref(revocation_ref, crate::codec::FieldLabel("invalidate revocation ref"))?;
     }
     if let Some(operation) = input.operation.as_ref() {
         validate_operation(operation)?;
@@ -124,7 +126,7 @@ pub(in super::super) fn validate_invalidate_input(input: &InvalidateInput) -> Re
 }
 
 pub(in super::super) fn validate_operation(operation: &str) -> Result<()> {
-    validate_non_empty(operation, "eval cache operation")?;
+    validate_non_empty(operation, crate::codec::FieldLabel("eval cache operation"))?;
     if operation.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {

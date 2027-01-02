@@ -77,23 +77,33 @@ pub(in super::super) fn prepare_world_for_manifest(
     })
 }
 
+pub(in super::super) struct NodeServiceRef<'a> {
+    pub(in super::super) service_id: &'a str,
+    pub(in super::super) node_id: &'a str,
+}
+
 pub(in super::super) fn service_kind_for_node(
     node: &SimulatedNode,
 ) -> crate::failures::Result<crate::fabric::ReferenceSystemKind> {
-    service_kind_for_service_id(&node.service_id, &node.node_id)
+    service_kind_for_service_id(NodeServiceRef {
+        service_id: &node.service_id,
+        node_id: &node.node_id,
+    })
 }
 
 pub(in super::super) fn service_kind_for_service_id(
-    service_id: &str,
-    node_id: &str,
+    node: NodeServiceRef<'_>,
 ) -> crate::failures::Result<crate::fabric::ReferenceSystemKind> {
     let kinds = [
         crate::fabric::ReferenceSystemKind::TransactionalKeyValue,
         crate::fabric::ReferenceSystemKind::ReplicatedLog,
         crate::fabric::ReferenceSystemKind::DistributedScheduler,
     ];
-    kinds.into_iter().find(|kind| service_id.contains(kind.as_str())).ok_or_else(|| {
-        crate::failures::Failure::invalid_harness(format!("reference node {node_id} does not name a reference service"))
+    kinds.into_iter().find(|kind| node.service_id.contains(kind.as_str())).ok_or_else(|| {
+        crate::failures::Failure::invalid_harness(format!(
+            "reference node {} does not name a reference service",
+            node.node_id
+        ))
     })
 }
 
@@ -202,7 +212,10 @@ pub(in super::super) fn run_reference_choices(
     };
     let mut history_material = FIRST_HISTORY_MATERIAL.to_string();
     loop {
-        router.begin_choice(scheduler.next_choice_position, scheduler.virtual_tick);
+        router.begin_choice(ChoiceClock {
+            position: scheduler.next_choice_position,
+            virtual_tick: scheduler.virtual_tick,
+        });
         router.step_boundary_faults();
         apply_due_recovery_faults(prepared, router, &scheduler, &mut recovery, trace)?;
         let mut eligible = eligible_choices(pending.first(), router, &scheduler);
@@ -216,21 +229,11 @@ pub(in super::super) fn run_reference_choices(
             })?;
             continue;
         }
-        eligible.sort();
-        let eligible_count = crate::bounded::u64_from_usize(eligible.len(), "seeded eligible count")?;
-        let seeded_index = seeded_selection_index(molten_core::fabric_simulation::SeededSelectionInput {
-            seed,
-            position: scheduler.next_choice_position,
-            eligible_count,
+        let mut transition = select_seeded_choice(&prepared.world.admitted, &scheduler, &mut eligible, seed)?;
+        router.begin_choice(ChoiceClock {
+            position: transition.record.position,
+            virtual_tick: transition.next.virtual_tick,
         });
-        let recorded_choice_id =
-            eligible[crate::bounded::usize_from_u64(seeded_index, "seeded choice index")?].choice_id.clone();
-        let mut transition =
-            select_simulation_choice(&prepared.world.admitted, &scheduler, &eligible, Some(&recorded_choice_id))
-                .map_err(|error| {
-                    crate::failures::Failure::invalid_harness(format!("reference scheduler denied: {error:?}"))
-                })?;
-        router.begin_choice(transition.record.position, transition.next.virtual_tick);
         router.step_boundary_faults();
         transition.record.semantic_output_ref = if transition.record.selected.kind == SchedulerChoiceKind::Runnable {
             let step = pending.remove(0);
@@ -259,4 +262,23 @@ pub(in super::super) fn run_reference_choices(
         choice_records,
         crash_recoveries: recovery.crash_recoveries,
     })
+}
+
+fn select_seeded_choice(
+    admitted: &AdmittedSimulatedWorld,
+    scheduler: &SimulationSchedulerState,
+    eligible: &mut [EligibleChoice],
+    seed: u64,
+) -> crate::failures::Result<SimulationSchedulerTransition> {
+    eligible.sort();
+    let eligible_count = crate::bounded::u64_from_usize(eligible.len(), "seeded eligible count")?;
+    let seeded_index = seeded_selection_index(molten_core::fabric_simulation::SeededSelectionInput {
+        seed,
+        position: scheduler.next_choice_position,
+        eligible_count,
+    });
+    let recorded_choice_id =
+        eligible[crate::bounded::usize_from_u64(seeded_index, "seeded choice index")?].choice_id.clone();
+    select_simulation_choice(admitted, scheduler, eligible, Some(&recorded_choice_id))
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("reference scheduler denied: {error:?}")))
 }

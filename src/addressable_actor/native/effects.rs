@@ -172,7 +172,13 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
         };
         self.signing.prepare(&self.owner.preview(&readmission, self.logical_tick)?)?;
         *attempted = true;
-        let claim = self.owner.actor_readmit(member, &work.presentation.work_ref, self.logical_tick)?;
+        let claim = self.owner.actor_readmit(
+            crate::node_service_hosting::MemberWork {
+                member,
+                work_ref: &work.presentation.work_ref,
+            },
+            self.logical_tick,
+        )?;
         let admitted_work = crate::node_service_hosting::DeliveryInput {
             member: work.member.clone(),
             presentation: work.presentation.clone(),
@@ -188,13 +194,14 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
         {
             return Err(super::invalid("counter callback did not produce a terminal effect-free semantic result"));
         }
-        self.signing.prepare(&self.owner.delivery_native_commit_preview(
+        let ingress_target = crate::node_service_hosting::native::actor::IngressRef {
             member,
-            &work.ingress.request_ref,
-            self.logical_tick,
-        )?)?;
+            ingress_request_ref: &work.ingress.request_ref,
+        };
+        self.signing
+            .prepare(&self.owner.delivery_native_commit_preview(ingress_target, self.logical_tick)?)?;
         *attempted = true;
-        let proof = self.owner.delivery_native_commit(member, &work.ingress.request_ref, self.logical_tick)?;
+        let proof = self.owner.delivery_native_commit(ingress_target, self.logical_tick)?;
         let input = crate::addressable_actor::counter::Add::decode(&work.ingress.payload.bytes)?;
         let state = crate::addressable_actor::counter::State::decode(&proof.state().bytes)?;
         if state.actor_key_ref != member
@@ -226,7 +233,15 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
         self.signing
             .prepare(&self.owner.delivery_preview(delivery_member, self.delivery, request, Some(proof))?)?;
         *attempted = true;
-        match self.owner.delivery_acknowledge(delivery_member, member, self.delivery, request, proof)? {
+        match self.owner.delivery_acknowledge(
+            crate::node_service_hosting::native::actor::DeliveryMembers {
+                delivery_member,
+                actor_member: member,
+            },
+            self.delivery,
+            request,
+            proof,
+        )? {
             crate::addressable_actor::delivery::Acknowledgement::Committed { receipt_ref, status }
                 if status.commit_confirmed() =>
             {

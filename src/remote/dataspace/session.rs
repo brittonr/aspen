@@ -43,39 +43,45 @@ pub struct RemoteSessionRegistry {
     sessions: std::collections::BTreeMap<String, RemoteSession>,
 }
 
+/// Peer, topic, and generation identifying one dataspace session.
+#[derive(Debug, Clone, Copy)]
+pub struct SessionScope<'a> {
+    pub receiver_peer: &'a str,
+    pub topic: &'a str,
+    pub generation: u64,
+}
+
 impl RemoteSessionRegistry {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn open_session(&mut self, receiver_peer: &str, topic: &str, generation: u64) -> Result<RemoteSession> {
-        self.open_session_with_bootstrap(receiver_peer, topic, generation, &[])
+    pub fn open_session(&mut self, scope: SessionScope<'_>) -> Result<RemoteSession> {
+        self.open_session_with_bootstrap(scope, &[])
     }
 
     /// Open a session that starts with the given bootstrap references.
     pub fn open_session_with_bootstrap(
         &mut self,
-        receiver_peer: &str,
-        topic: &str,
-        generation: u64,
+        scope: SessionScope<'_>,
         bootstrap_references: &[String],
     ) -> Result<RemoteSession> {
-        validate_name(receiver_peer, "receiver peer")?;
-        validate_name(topic, "topic")?;
-        let session_ref = remote_session_ref(receiver_peer, topic, generation)?;
+        validate_name(scope.receiver_peer, FieldTag("receiver peer"))?;
+        validate_name(scope.topic, FieldTag("topic"))?;
+        let session_ref = remote_session_ref(scope)?;
         if let Some(existing) = self.sessions.get(&session_ref) {
             return Err(Failure::invalid_harness(format!(
                 "remote dataspace session identity {session_ref} is already recorded as {} and cannot be reused",
                 existing.state.as_str()
             )));
         }
-        ensure_count_at_most(self.sessions.len(), MAX_REMOTE_SESSIONS, "remote dataspace sessions")?;
+        ensure_count_at_most(self.sessions.len(), MaxCount(MAX_REMOTE_SESSIONS), "remote dataspace sessions")?;
         let session = RemoteSession {
-            owner: remote_session_owner(receiver_peer, topic, generation),
+            owner: remote_session_owner(scope),
             session_ref,
-            receiver_peer: receiver_peer.to_owned(),
-            topic: topic.to_owned(),
-            generation,
+            receiver_peer: scope.receiver_peer.to_owned(),
+            topic: scope.topic.to_owned(),
+            generation: scope.generation,
             state: RemoteSessionState::Open,
             bootstrap_references: bootstrap_references.to_vec(),
         };
@@ -96,17 +102,17 @@ impl RemoteSessionRegistry {
     }
 }
 
-pub fn remote_session_ref(receiver_peer: &str, topic: &str, generation: u64) -> Result<String> {
+pub fn remote_session_ref(scope: SessionScope<'_>) -> Result<String> {
     canonical_hash(&record("remote-dataspace-session-v1", vec![
         string(crate::codec::REMOTE_DATASPACE_SESSION_SCHEMA),
-        record("receiver-peer", vec![string(receiver_peer)]),
-        record("topic", vec![string(topic)]),
-        record("generation", vec![u64_value(generation)]),
+        record("receiver-peer", vec![string(scope.receiver_peer)]),
+        record("topic", vec![string(scope.topic)]),
+        record("generation", vec![u64_value(scope.generation)]),
     ]))
 }
 
-pub fn remote_session_owner(receiver_peer: &str, topic: &str, generation: u64) -> String {
-    format!("session:{receiver_peer}/{topic}:{generation}")
+pub fn remote_session_owner(scope: SessionScope<'_>) -> String {
+    format!("session:{}/{}:{}", scope.receiver_peer, scope.topic, scope.generation)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
@@ -179,7 +185,8 @@ pub fn admit_and_apply_delivered_envelope_for_session(
 ) -> Result<SessionAdmission> {
     let transport_receipt_ref = canonical_hash(&delivery.receipt_value)?;
     if let Some(diagnostics) = declared_owner_diagnostics(sessions, session_ref) {
-        return Ok(deny_session_admission(session_ref, &delivery.envelope, &transport_receipt_ref, diagnostics));
+        let receipt = TransportReceiptRef(&transport_receipt_ref);
+        return Ok(deny_session_admission(session_ref, &delivery.envelope, receipt, diagnostics));
     }
     let session = sessions
         .session(session_ref)
@@ -196,7 +203,8 @@ pub fn admit_and_apply_delivered_envelope_for_session(
             .iter()
             .map(|reference| format!("message carries unintroduced reference {reference}"))
             .collect();
-        return Ok(deny_session_admission(session_ref, &delivery.envelope, &transport_receipt_ref, diagnostics));
+        let receipt = TransportReceiptRef(&transport_receipt_ref);
+        return Ok(deny_session_admission(session_ref, &delivery.envelope, receipt, diagnostics));
     }
     validate_delivery_evidence(&delivery.envelope, evidence)?;
     let turn_journal_context_ref_value = turn_journal_context_ref(delivery)?;
@@ -231,15 +239,17 @@ pub fn admit_and_apply_delivered_envelope_for_session(
     }))
 }
 
+struct TransportReceiptRef<'a>(&'a str);
+
 fn deny_session_admission(
     session_ref: &str,
     envelope: &Envelope,
-    transport_receipt_ref: &str,
+    transport_receipt_ref: TransportReceiptRef<'_>,
     diagnostics: Vec<String>,
 ) -> SessionAdmission {
     SessionAdmission::Denied(SessionDenial {
         session_ref: session_ref.to_owned(),
-        admission_receipt_value: deny_admission_receipt_value(envelope, transport_receipt_ref, diagnostics.clone()),
+        admission_receipt_value: deny_admission_receipt_value(envelope, transport_receipt_ref.0, diagnostics.clone()),
         diagnostics,
     })
 }

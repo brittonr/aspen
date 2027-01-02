@@ -16,7 +16,7 @@ fn admit_selected_err(fixture: &super::MantleFixture, bytes: &[u8], expect_msg: 
 
 #[test]
 fn mantle_v2_rejects_one_bit_tamper_in_signature_hex() {
-    let fixture = super::MantleFixture::new("mantle-v2-bad-sig", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-bad-sig");
     let mut trust = fixture.seal_for_selected();
     trust.signature_hex = super::flip_first_bit_hex(&trust.signature_hex);
     let bytes = serde_json::to_vec(&trust).expect("serialize tampered trust");
@@ -26,7 +26,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_signature_hex() {
 
 #[test]
 fn mantle_v2_rejects_one_bit_tamper_in_fleet_tcb_pins_on_disk() {
-    let fixture = super::MantleFixture::new("mantle-v2-tampered-pins", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-tampered-pins");
     let bytes = serde_json::to_vec(&fixture.seal_for_selected()).expect("serialize trust");
 
     let mut pins_on_disk = std::fs::read(&fixture.pins_file).expect("read pins");
@@ -44,7 +44,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_fleet_tcb_pins_on_disk() {
 
 #[test]
 fn mantle_v2_rejects_one_bit_tamper_in_runtime_bin_blake3_and_binary_mismatch() {
-    let fixture = super::MantleFixture::new("mantle-v2-tampered-bin", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-tampered-bin");
     let trusted_keys = fixture.trusted_pubkeys();
 
     let mut tampered_json = fixture.seal_for_selected();
@@ -74,7 +74,7 @@ fn mantle_v2_rejects_one_bit_tamper_in_runtime_bin_blake3_and_binary_mismatch() 
 
 #[test]
 fn mantle_v2_rejects_unknown_field_in_trust_json() {
-    let fixture = super::MantleFixture::new("mantle-v2-unknown-field", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-unknown-field");
     let mut value = serde_json::to_value(fixture.seal_for_selected()).expect("to_value");
     value
         .as_object_mut()
@@ -94,7 +94,7 @@ fn mantle_v2_rejects_unknown_field_in_trust_json() {
 
 #[test]
 fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
-    let fixture = super::MantleFixture::new("mantle-v2-wrong-pubkey", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-wrong-pubkey");
     let mut trust = fixture.seal_for_selected();
     let other_key = ed25519_dalek::SigningKey::from_bytes(&[0x99; 32]);
     let other_pubkey = hex::encode(other_key.verifying_key().to_bytes());
@@ -121,7 +121,7 @@ fn mantle_v2_rejects_wrong_ed25519_public_key_both_unpinned_and_pinned() {
 
 #[test]
 fn mantle_v2_rejects_path_traversal_and_non_store_paths() {
-    let fixture = super::MantleFixture::new("mantle-v2-traversal", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-traversal");
     let base = fixture.seal_for_selected();
     for bad_ca in [
         "/nix/store/bbbb-noble-fleet-tcb/../evil",
@@ -160,7 +160,7 @@ struct LegacyDualGen {
 }
 
 fn setup_legacy_dual_generation() -> LegacyDualGen {
-    let fixture = super::MantleFixture::new("mantle-v2-dual-gen-rollback", super::NIX_BIN_PATH, super::NIX_CA_DIR);
+    let fixture = super::MantleFixture::new("mantle-v2-dual-gen-rollback");
     let bin_gen_a = fixture.bin_file.with_file_name("molten-gen-a");
     let bin_gen_b = fixture.bin_file.with_file_name("molten-gen-b");
     let bin_gen_c = fixture.bin_file.with_file_name("molten-gen-c-unsealed");

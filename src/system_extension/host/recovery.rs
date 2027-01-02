@@ -109,7 +109,11 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         payload_ref: Option<&str>,
         logical_tick: u64,
     ) -> crate::failures::Result<DispatchResult> {
-        let event = self.build_event(callback, payload_ref, LIFECYCLE_CALLBACK_BYTES, logical_tick)?;
+        let budget = DispatchBudget {
+            accounted_bytes: LIFECYCLE_CALLBACK_BYTES,
+            logical_tick,
+        };
+        let event = self.build_event(callback, payload_ref, budget)?;
         self.dispatch(event)
     }
 
@@ -117,14 +121,14 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         &mut self,
         callback: super::CallbackKind,
         payload_ref: Option<&str>,
-        accounted_bytes: u64,
-        logical_tick: u64,
+        budget: DispatchBudget,
     ) -> crate::failures::Result<super::CallbackEvent> {
         let event_sequence = self
             .event_sequence
             .checked_add(1)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension event sequence overflow"))?;
-        let deadline_tick = logical_tick
+        let deadline_tick = budget
+            .logical_tick
             .checked_add(self.admitted.manifest().resources.callback_deadline_ticks)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension callback deadline overflow"))?;
         let value = super::canonical::events::callback_event_value(super::canonical::events::CallbackEventInput {
@@ -132,7 +136,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             generation: self.state.generation.get(),
             sequence: event_sequence,
             payload_ref,
-            logical_tick,
+            logical_tick: budget.logical_tick,
             deadline_tick,
         });
         let event_ref = crate::codec::canonical_hash(&value)?;
@@ -143,8 +147,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             incarnation: self.state.incarnation,
             event_ref,
             payload_ref: payload_ref.map(str::to_string),
-            accounted_bytes,
-            logical_tick,
+            accounted_bytes: budget.accounted_bytes,
+            logical_tick: budget.logical_tick,
             deadline_tick: Some(deadline_tick),
             cancellation_requested: false,
         })
@@ -246,13 +250,13 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     }
 
     pub(super) fn record_current_readiness(&mut self, boundary_ref: &str) -> crate::failures::Result<()> {
-        let readiness = super::service_readiness(
-            self.admitted.manifest_ref(),
-            &self.admitted.manifest().extension_id,
-            &self.admitted.manifest().service_id,
-            &self.state,
+        let readiness = super::service_readiness(super::ServiceReadinessInput {
+            manifest_ref: self.admitted.manifest_ref(),
+            extension_id: &self.admitted.manifest().extension_id,
+            service_id: &self.admitted.manifest().service_id,
+            state: &self.state,
             boundary_ref,
-        )?;
+        })?;
         self.record_evidence(Evidence::Readiness(readiness))
     }
 

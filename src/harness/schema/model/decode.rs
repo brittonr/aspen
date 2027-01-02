@@ -35,7 +35,7 @@ pub(in super::super) fn parse_observation(
         super::super::model::fields::required_record_hash_sequence(
             &observation[5],
             "event-refs",
-            "observation event ref",
+            crate::codec::FieldLabel("observation event ref"),
         )?
     } else {
         computed_event_refs

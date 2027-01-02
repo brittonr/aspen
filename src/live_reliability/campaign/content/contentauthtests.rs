@@ -64,10 +64,14 @@ fn reattested(mut files: Files, node: &str, (node_id, key): (&str, &iroh::Secret
         .expect("node")
         .1;
     let endpoint = crate::live_reliability::intake::fixture::endpoint(address);
+    let binding = Site::fixture().binding;
     let (expected, verified) = crate::live_reliability::evidenceproof::tests::fixture_signed_by(
-        (node_id, key),
-        &endpoint,
-        &Site::fixture().binding,
+        crate::live_reliability::evidenceproof::tests::ProbeBinding {
+            node_id,
+            key,
+            endpoint: &endpoint,
+            source_binding_ref: &binding,
+        },
     );
     let admission = serde_json::json!({"probe_public_key":expected.probe_public_key,"state":expected.state});
     let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":node,"node_id":node_id,

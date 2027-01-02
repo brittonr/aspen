@@ -1,9 +1,17 @@
-pub(super) fn run(
-    request: std::path::PathBuf,
-    response: std::path::PathBuf,
-    authority_root: std::path::PathBuf,
-    client_key: std::path::PathBuf,
-) -> molten::failures::Result<()> {
+pub(super) struct Paths {
+    pub(super) request: std::path::PathBuf,
+    pub(super) response: std::path::PathBuf,
+    pub(super) authority_root: std::path::PathBuf,
+    pub(super) client_key: std::path::PathBuf,
+}
+
+pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
+    let Paths {
+        request,
+        response,
+        authority_root,
+        client_key,
+    } = paths;
     let mut request: molten::live_reliability::protocol::Request = super::read(&request)?;
     if request.authorization.is_some() {
         return Err(denied("adapter will not replace supplied request authorization"));

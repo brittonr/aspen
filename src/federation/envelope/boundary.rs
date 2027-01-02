@@ -36,24 +36,26 @@ impl Observation {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct ObserveInput<'a> {
+    pub class: FailureClass,
+    pub session_ref: &'a str,
+    pub generation: u64,
+    pub wire_ref: &'a str,
+}
+
 // r[impl molten.federated_pull_runtime.status_evidence]
-pub fn observe(
-    scope: &crate::node_state::Scope,
-    class: FailureClass,
-    session_ref: &str,
-    generation: u64,
-    wire_ref: &str,
-) -> crate::failures::Result<Observation> {
-    crate::codec::validate_content_ref(session_ref)?;
-    crate::codec::validate_content_ref(wire_ref)?;
-    if generation == 0 {
+pub fn observe(scope: &crate::node_state::Scope, input: ObserveInput<'_>) -> crate::failures::Result<Observation> {
+    crate::codec::validate_content_ref(input.session_ref)?;
+    crate::codec::validate_content_ref(input.wire_ref)?;
+    if input.generation == 0 {
         return Err(invalid());
     }
     let observation = Observation {
-        class,
-        session_ref: session_ref.to_string(),
-        generation,
-        wire_ref: wire_ref.to_string(),
+        class: input.class,
+        session_ref: input.session_ref.to_string(),
+        generation: input.generation,
+        wire_ref: input.wire_ref.to_string(),
         process_id: u64::from(std::process::id()),
     };
     scope.write(&path()?, &crate::codec::canonical_bytes(&observation.value())?)?;

@@ -7,7 +7,7 @@ fn parse_cached_stage_output(
     let label = "cached job stage output";
     super::super::super::bridge::fields::ensure_count_at_most(
         items.len(),
-        super::super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
+        super::super::super::bridge::fields::CountLimit(super::super::super::bridge::fields::MAX_JOB_STAGE_VALUES),
         label,
     )?;
     let mut values = Vec::with_capacity(items.len());

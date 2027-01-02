@@ -91,6 +91,7 @@ mod authoring_exports {
     pub use super::authoring_inputs::JobGraphOrigin;
     pub use super::authoring_inputs::LoweredNickelJob;
     pub use super::selected_registry::SELECTED_SEQUENCE_PROFILE;
+    pub use super::selected_registry::StageNodeIdentity;
     pub use super::selected_registry::control_schema;
     pub use super::selected_registry::sequence_schema;
     pub use super::selected_registry::stage_dag_value;

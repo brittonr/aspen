@@ -154,21 +154,40 @@ impl Run<'_, '_> {
         selected: &super::super::faults::Selected,
     ) -> Result<Vec<u8>, super::super::Denial> {
         self.lifecycle("fault");
-        self.recorder.fault(selected.id, "selected", self.session.now_ns());
+        self.recorder.fault(super::recorder::FaultEvent {
+            fault_id: selected.id,
+            phase: "selected",
+            at_ns: self.session.now_ns(),
+        });
         let (mut states, is_applied) = super::super::faults::apply(self.session, selected);
         let applied_ns = self.session.now_ns();
-        self.recorder.fault(selected.id, "applied", applied_ns);
+        self.recorder.fault(super::recorder::FaultEvent {
+            fault_id: selected.id,
+            phase: "applied",
+            at_ns: applied_ns,
+        });
         let mut is_observed = selected.is_observed_at_apply()
             && super::super::faults::observe(self.session, selected, &mut states, profile.heal_deadline_ms);
         if is_observed {
-            self.recorder.fault(selected.id, "observed", self.session.now_ns());
+            self.recorder.fault(super::recorder::FaultEvent {
+                fault_id: selected.id,
+                phase: "observed",
+                at_ns: self.session.now_ns(),
+            });
         }
         self.segment(plan, range)?;
-        self.session.hold_until(applied_ns, selected.hold_ms);
+        self.session.hold_until(super::effects::HoldWindow {
+            since_ns: applied_ns,
+            bound_ms: selected.hold_ms,
+        });
         if !selected.is_observed_at_apply() {
             is_observed = super::super::faults::observe(self.session, selected, &mut states, profile.heal_deadline_ms);
             if is_observed {
-                self.recorder.fault(selected.id, "observed", self.session.now_ns());
+                self.recorder.fault(super::recorder::FaultEvent {
+                    fault_id: selected.id,
+                    phase: "observed",
+                    at_ns: self.session.now_ns(),
+                });
             }
         }
         let is_healed = super::super::faults::heal(self.session, selected, &mut states);
@@ -208,7 +227,11 @@ impl Run<'_, '_> {
             streak = agreed.map(|agreed| super::super::verify::Streak::extend(streak.take(), agreed, at));
             if let Some(streak) = &streak {
                 self.recorder.lifecycle("stable-membership", at);
-                if streak.is_ready(recovery.stable_membership_observations, window_ns, at) {
+                if streak.is_ready(super::super::verify::ReadinessThreshold {
+                    observations: recovery.stable_membership_observations,
+                    window_ns,
+                    at_ns: at,
+                }) {
                     self.lifecycle("ready");
                     return true;
                 }

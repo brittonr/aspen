@@ -5,8 +5,8 @@ pub fn cref(seed: &str) -> String {
     molten_preserves_core::identity::ContentRef::of_bytes(seed.as_bytes()).into_string()
 }
 
-pub fn canonical_payload(tag: &str, body: &str) -> Vec<u8> {
-    let val = molten_preserves_core::build::record(tag, vec![molten_preserves_core::build::string(body)]);
+pub fn canonical_payload(tag: crate::codec::FieldLabel<'_>, body: &str) -> Vec<u8> {
+    let val = molten_preserves_core::build::record(tag.as_str(), vec![molten_preserves_core::build::string(body)]);
     molten_preserves_core::writer::encode_canonical(&val)
 }
 
@@ -72,15 +72,19 @@ pub fn remote_meta(
     }
 }
 
+pub struct CallSpec<'a> {
+    pub op_id: &'a str,
+    pub inv_id: &'a str,
+    pub dedup_seed: &'a str,
+    pub body: &'a str,
+}
+
 pub fn valid_call_input(
     callee: &molten_wasm_policy_core::witrpc::model::BundleBinding,
-    op_id: &str,
-    inv_id: &str,
-    dedup_seed: &str,
-    body: &str,
+    spec: CallSpec<'_>,
 ) -> super::super::dispatcher::RpcCallInput {
-    let preserves_bytes = canonical_payload("rpc-req", body);
-    let wit_wire_bytes = format!("wit-wire:{body}").into_bytes();
+    let preserves_bytes = canonical_payload(crate::codec::FieldLabel("rpc-req"), spec.body);
+    let wit_wire_bytes = format!("wit-wire:{}", spec.body).into_bytes();
     super::super::dispatcher::RpcCallInput {
         profile_id: molten_wasm_policy_core::witrpc::PROFILE_ID.to_string(),
         codec: molten_wasm_policy_core::witrpc::model::WireCodecKind::CanonicalPreservesDualIdentity,
@@ -96,7 +100,7 @@ pub fn valid_call_input(
             policy_ref: cref("rpc-policy"),
             ucan_token_ref: cref("rpc-ucan"),
             holder_signature_ref: cref("rpc-holder-sig"),
-            nonce_ref: cref(inv_id),
+            nonce_ref: cref(spec.inv_id),
             is_revoked: false,
             is_expired: false,
         },
@@ -112,9 +116,9 @@ pub fn valid_call_input(
             max_concurrent_streams: 16,
         },
         retry_dedup: molten_wasm_policy_core::witrpc::model::RetryDedupContext {
-            operation_id: op_id.to_string(),
-            invocation_id: inv_id.to_string(),
-            dedup_key_ref: cref(dedup_seed),
+            operation_id: spec.op_id.to_string(),
+            invocation_id: spec.inv_id.to_string(),
+            dedup_key_ref: cref(spec.dedup_seed),
             max_automatic_retries: 0,
         },
         replay_context_ref: cref("rpc-replay-ctx"),

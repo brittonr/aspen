@@ -33,9 +33,12 @@ pub(super) fn latency_profile(samples: &[u64]) -> molten_fastpath_core::accelera
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ElapsedMicros(pub(super) u64);
+
 /// Operations per second in thousandths; zero for an unmeasured duration.
-pub(super) fn throughput_milliops(operations: u64, micros: u64) -> u64 {
-    let rate = u128::from(operations).saturating_mul(MILLI_OPS_PER_MICRO).checked_div(u128::from(micros));
+pub(super) fn throughput_milliops(operations: u64, duration: ElapsedMicros) -> u64 {
+    let rate = u128::from(operations).saturating_mul(MILLI_OPS_PER_MICRO).checked_div(u128::from(duration.0));
     rate.map_or(0, |rate| u64::try_from(rate).unwrap_or(u64::MAX))
 }
 
@@ -53,7 +56,7 @@ pub(super) fn arm_run(
             operations: latency.samples.saturating_add(samples.batch_operations),
             elapsed_micros: samples.elapsed_micros,
             latency,
-            throughput_milliops: throughput_milliops(samples.batch_operations, samples.batch_micros),
+            throughput_milliops: throughput_milliops(samples.batch_operations, ElapsedMicros(samples.batch_micros)),
             cpu_micros: samples.processes.iter().map(|process| process.cpu_micros).sum(),
             peak_rss_kib: samples.processes.iter().map(|process| process.peak_rss_kib).max().unwrap_or_default(),
             network_bytes: samples.network_bytes,

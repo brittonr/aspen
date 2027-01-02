@@ -13,7 +13,15 @@ fn introduction_is_not_a_live_receiver_acknowledgment() {
     let reference = content_ref_from_bytes(b"recorded live object");
     let payload = record("ready", vec![string(&reference)]);
     store
-        .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Assert, &payload)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: opened.generation,
+            },
+            Operation::Assert,
+            &payload,
+        )
         .expect("committed local introduction");
     let built = build_envelope(input(Operation::Message, record("use", vec![string(&reference)])), Some(&view))
         .expect("locally introduced message builds");

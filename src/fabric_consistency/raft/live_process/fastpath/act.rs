@@ -55,7 +55,7 @@ impl super::turn::Replica {
             super::codec::script::Command::Heartbeat => self.heartbeat().await,
             super::codec::script::Command::Submit { puts, when } => {
                 for put in puts {
-                    let submission = super::support::profile::submission(self.state(), &put.session, put.sequence, &put.key);
+                    let submission = super::support::profile::submission(self.state(), &put);
                     match when {
                         super::codec::script::When::Now => self.submit(submission).await?,
                         super::codec::script::When::Recovering => self.waiting.push(submission),

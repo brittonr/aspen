@@ -116,19 +116,26 @@ fn attempts(
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct RunDigests<'a> {
+    pub(super) source: &'a str,
+    pub(super) effect_ref: &'a str,
+}
+
 /// Semantic-history v2 as `build_semantic_history` writes it, indexed by position.
 pub(super) fn history(
     admitted: &crate::live_reliability::profile::Admitted,
     events: &[serde_json::Value],
-    source: &str,
-    effect_ref: &str,
+    digests: RunDigests<'_>,
 ) -> serde_json::Value {
     let mut events = events.to_vec();
     for (event, index) in events.iter_mut().zip(0_u64..) {
         event["event_index"] = serde_json::json!(index);
         match event["kind"].as_str() {
-            Some("invoke") => event["source_artifact"] = serde_json::json!(source),
-            Some("fault") if event["phase"] != "selected" => event["effect_record_ref"] = serde_json::json!(effect_ref),
+            Some("invoke") => event["source_artifact"] = serde_json::json!(digests.source),
+            Some("fault") if event["phase"] != "selected" => {
+                event["effect_record_ref"] = serde_json::json!(digests.effect_ref);
+            }
             Some(_) | None => {}
         }
     }
@@ -136,7 +143,7 @@ pub(super) fn history(
         events.iter().filter(|e| e["kind"] == kind && phase.is_none_or(|p| e["phase"] == p)).count()
     };
     let p = admitted.profile();
-    serde_json::json!({"schema_version":2,"workload_profile":admitted.profile_ref(),"source_artifact":source,
+    serde_json::json!({"schema_version":2,"workload_profile":admitted.profile_ref(),"source_artifact":digests.source,
         "profile":{"profile_id":admitted.profile_ref(),"model":"register","independent_key_decomposition":false,
         "bounds":{"max_operations":p.operations,"max_states":p.evidence.checker_states,
         "max_branches":p.evidence.checker_branches,"max_depth":p.operations,

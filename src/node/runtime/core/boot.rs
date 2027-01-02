@@ -19,70 +19,52 @@ pub(in super::super) fn validate_start_input(config: &NodeConfig, input: &NodeRu
     validate_refs(&input.capability_receipt_refs, "node runtime capability receipt ref")?;
     validate_refs(&input.resource_receipt_refs, "node runtime resource receipt ref")?;
     validate_refs(&input.version_refs, "node runtime version ref")?;
-    ensure_count_at_most(config.adapters.len(), MAX_NODE_ADAPTERS, "node runtime adapters")?;
     ensure_count_at_most(
-        input.source_gate_receipt_refs.len(),
-        MAX_NODE_SOURCE_GATE_RECEIPTS,
+        crate::bounded::CountBound {
+            count: config.adapters.len(),
+            maximum: MAX_NODE_ADAPTERS,
+        },
+        "node runtime adapters",
+    )?;
+    ensure_count_at_most(
+        crate::bounded::CountBound {
+            count: input.source_gate_receipt_refs.len(),
+            maximum: MAX_NODE_SOURCE_GATE_RECEIPTS,
+        },
         "node runtime source gate receipt refs",
     )?;
     ensure_count_at_most(
-        input.source_gate_receipt_values.len(),
-        MAX_NODE_SOURCE_GATE_RECEIPTS,
+        crate::bounded::CountBound {
+            count: input.source_gate_receipt_values.len(),
+            maximum: MAX_NODE_SOURCE_GATE_RECEIPTS,
+        },
         "node runtime source gate receipt values",
     )?;
-    validate_ref(&input.identity_receipt_ref, "node runtime identity receipt ref")
+    validate_ref(&input.identity_receipt_ref, crate::codec::FieldLabel("node runtime identity receipt ref"))
 }
 
 pub(in super::super) fn startup_diagnostics(config: &NodeConfig, input: &NodeRuntimeStartInput) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
+    let mut push =
+        |msg: String| push_bounded(&mut diagnostics, msg, MAX_NODE_DIAGNOSTICS, "node runtime startup diagnostics");
     let missing = missing_required_adapters(&config.adapters);
     if !missing.is_empty() {
-        push_bounded(
-            &mut diagnostics,
-            format!("missing required node runtime adapters: {}", missing.join(",")),
-            MAX_NODE_DIAGNOSTICS,
-            "node runtime startup diagnostics",
-        )?;
+        push(format!("missing required node runtime adapters: {}", missing.join(",")))?;
     }
     if input.index_receipt_refs.is_empty() {
-        push_bounded(
-            &mut diagnostics,
-            "node runtime startup requires adapter index verification receipts".to_string(),
-            MAX_NODE_DIAGNOSTICS,
-            "node runtime startup diagnostics",
-        )?;
+        push("node runtime startup requires adapter index verification receipts".to_string())?;
     }
     if input.source_gate_receipt_refs.is_empty() {
-        push_bounded(
-            &mut diagnostics,
-            "node runtime startup requires strict Octet source gate receipt refs".to_string(),
-            MAX_NODE_DIAGNOSTICS,
-            "node runtime startup diagnostics",
-        )?;
+        push("node runtime startup requires strict Octet source gate receipt refs".to_string())?;
     }
     if input.resource_receipt_refs.is_empty() {
-        push_bounded(
-            &mut diagnostics,
-            "node runtime startup requires resource profile receipts".to_string(),
-            MAX_NODE_DIAGNOSTICS,
-            "node runtime startup diagnostics",
-        )?;
+        push("node runtime startup requires resource profile receipts".to_string())?;
     }
     if input.profile_metadata_refs.is_empty() {
-        push_bounded(
-            &mut diagnostics,
-            "node runtime startup requires production profile metadata refs".to_string(),
-            MAX_NODE_DIAGNOSTICS,
-            "node runtime startup diagnostics",
-        )?;
+        push("node runtime startup requires production profile metadata refs".to_string())?;
     }
     if input.source_gate_receipt_refs.len() != input.source_gate_receipt_values.len() {
-        push_bounded(
-            &mut diagnostics,
-            "node runtime source gate refs must have matching receipt values".to_string(),
-            MAX_NODE_DIAGNOSTICS,
-            "node runtime startup diagnostics",
-        )?;
+        push("node runtime source gate refs must have matching receipt values".to_string())?;
     }
     Ok(diagnostics)
 }
@@ -255,8 +237,8 @@ pub fn parse_node_config(value: &IoValue) -> Result<NodeConfig> {
         .ok_or_else(|| Failure::invalid_harness("expected <node-config-v1 ...>"))?;
     crate::codec::require_schema_field(&fields[0], NODE_CONFIG_SCHEMA, crate::codec::FieldLabel("node config"))?;
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "explicit-state-root", "node config")?;
-    require_check(&checks, "no-ambient-authority", "node config")?;
+    require_check(&checks, "explicit-state-root", crate::codec::FieldLabel("node config"))?;
+    require_check(&checks, "no-ambient-authority", crate::codec::FieldLabel("node config"))?;
     let adapters = parse_adapter_bindings(&fields[3])?;
     if adapters.is_empty() {
         return Err(Failure::invalid_harness("node config requires explicit adapter profiles"));
@@ -275,18 +257,20 @@ pub fn parse_node_config(value: &IoValue) -> Result<NodeConfig> {
     })
 }
 
-pub fn node_adapter_receipt_value(
-    operation: &str,
-    decision: &str,
-    adapter: &NodeAdapterBinding,
-    diagnostics: &[String],
-) -> Result<IoValue> {
+pub struct AdapterReceiptInput<'a> {
+    pub operation: &'a str,
+    pub decision: &'a str,
+    pub adapter: &'a NodeAdapterBinding,
+    pub diagnostics: &'a [String],
+}
+
+pub fn node_adapter_receipt_value(input: AdapterReceiptInput<'_>) -> Result<IoValue> {
     node_adapter_lifecycle_receipt_value(&AdapterLifecycleReceiptInput {
-        operation,
-        decision,
-        adapter,
+        operation: input.operation,
+        decision: input.decision,
+        adapter: input.adapter,
         index_receipt_refs: &[],
         resource_receipt_refs: &[],
-        diagnostics,
+        diagnostics: input.diagnostics,
     })
 }

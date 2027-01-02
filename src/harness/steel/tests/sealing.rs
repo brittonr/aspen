@@ -117,16 +117,21 @@ fn assert_fixture_parity(fixture: &SampleFixture) {
         fixture.name
     );
 
-    assert_steel_vm_matches(fixture, &expected_wire_hex, expected_env_digest, expected_payload_digest);
+    assert_steel_vm_matches(fixture, ExpectedDigests {
+        wire_hex: &expected_wire_hex,
+        env_digest: expected_env_digest,
+        payload_digest: expected_payload_digest,
+    });
     assert_planted_negatives(fixture, &expected_wire_hex);
 }
 
-fn assert_steel_vm_matches(
-    fixture: &SampleFixture,
-    expected_wire_hex: &str,
-    expected_env_digest: &str,
-    expected_payload_digest: &str,
-) {
+struct ExpectedDigests<'a> {
+    wire_hex: &'a str,
+    env_digest: &'a str,
+    payload_digest: &'a str,
+}
+
+fn assert_steel_vm_matches(fixture: &SampleFixture, expected: ExpectedDigests<'_>) {
     let steel_source = format!(
         r#"
             (define (main input)
@@ -154,13 +159,13 @@ fn assert_steel_vm_matches(
     let parts: Vec<&str> = raw_output.trim_matches('"').split('|').collect();
     assert_eq!(parts.len(), 3, "{}: expected wire|env_digest|payload_digest, got {raw_output}", fixture.name);
     assert_eq!(
-        parts[0], expected_wire_hex,
+        parts[0], expected.wire_hex,
         "{}: Steel vs Rust packed Preserves bytes must be bit-identical",
         fixture.name
     );
-    assert_eq!(parts[1], expected_env_digest, "{}: Steel vs Rust envelope BLAKE3 digest must match", fixture.name);
+    assert_eq!(parts[1], expected.env_digest, "{}: Steel vs Rust envelope BLAKE3 digest must match", fixture.name);
     assert_eq!(
-        parts[2], expected_payload_digest,
+        parts[2], expected.payload_digest,
         "{}: Steel vs Rust payload BLAKE3 digest must match",
         fixture.name
     );

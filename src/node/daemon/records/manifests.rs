@@ -13,7 +13,7 @@ pub fn parse_control_live_workflow_bundle_verify_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
-        "node control live workflow bundle verify receipt",
+        crate::codec::FieldLabel("node control live workflow bundle verify receipt"),
     )?;
     let ticket_ref = super::super::records::fields::record_optional_string(&fields[3], "ticket")?;
     let peer_admission_ref = super::super::records::fields::record_optional_string(&fields[4], "peer-admission")?;
@@ -24,7 +24,7 @@ pub fn parse_control_live_workflow_bundle_verify_receipt(
         (authority_grant_ref.as_deref(), "node control live workflow bundle verify authority grant ref"),
     ] {
         if let Some(reference) = reference {
-            super::super::records::guards::validate_ingress_ref(reference, label)?;
+            super::super::records::guards::validate_ingress_ref(reference, crate::codec::FieldLabel(label))?;
         }
     }
     let _expected = super::super::records::fields::record_value(&fields[7], "expected")?;
@@ -56,7 +56,7 @@ pub fn parse_control_live_workflow_bundle_gate_receipt(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
-        "node control live workflow bundle gate receipt",
+        crate::codec::FieldLabel("node control live workflow bundle gate receipt"),
     )?;
     let verify_receipt_ref = super::super::records::fields::record_optional_string(&fields[3], "verify-receipt")?;
     let ticket_ref = super::super::records::fields::record_optional_string(&fields[5], "ticket")?;
@@ -69,7 +69,7 @@ pub fn parse_control_live_workflow_bundle_gate_receipt(
         (authority_grant_ref.as_deref(), "node control live workflow bundle gate authority grant ref"),
     ] {
         if let Some(reference) = reference {
-            super::super::records::guards::validate_ingress_ref(reference, label)?;
+            super::super::records::guards::validate_ingress_ref(reference, crate::codec::FieldLabel(label))?;
         }
     }
     let _expected = super::super::records::fields::record_value(&fields[9], "expected")?;
@@ -102,7 +102,7 @@ pub fn parse_control_live_workflow_bundle(
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
-        "node control live workflow bundle",
+        crate::codec::FieldLabel("node control live workflow bundle"),
     )?;
     let ticket_value = super::super::records::fields::record_value(&fields[1], "ticket")?;
     let peer_admission_value = super::super::records::fields::record_value(&fields[2], "peer-admission")?;

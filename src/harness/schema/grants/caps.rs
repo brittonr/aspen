@@ -54,8 +54,11 @@ pub fn parse_capability_gate(
             crate::codec::HARNESS_CAPABILITY_GATE_SCHEMA
         )));
     }
-    let decision =
-        super::super::model::fields::required_record_string(&gate[1], "decision", "capability gate decision")?;
+    let decision = super::super::model::fields::required_record_string(
+        &gate[1],
+        "decision",
+        crate::codec::FieldLabel("capability gate decision"),
+    )?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported capability gate decision {decision}"
@@ -64,7 +67,7 @@ pub fn parse_capability_gate(
     let capability_ref = super::super::model::fields::required_record_hash(
         &gate[2],
         "capability-ref",
-        "capability gate capability ref",
+        crate::codec::FieldLabel("capability gate capability ref"),
     )?;
     let authority_contract = super::super::grants::warrant::parse_authority_contract_evidence(&gate[3])?;
     let authority_preflight = super::super::grants::warrant::parse_basalt_authority_preflight_evidence(&gate[4])?;

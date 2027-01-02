@@ -141,7 +141,7 @@ pub(in super::super) fn dogfood_ref(label: &str) -> Result<String> {
 }
 
 pub(in super::super) fn validate_workflow_id(value: &str) -> Result<()> {
-    validate_non_empty(value, "operator workflow id")?;
+    validate_non_empty(value, Context("operator workflow id"))?;
     if !value.starts_with("dogfood:") {
         return Err(Failure::invalid_harness(format!("operator workflow id {value} must start with dogfood:")));
     }
@@ -149,7 +149,7 @@ pub(in super::super) fn validate_workflow_id(value: &str) -> Result<()> {
 }
 
 pub(in super::super) fn validate_step_name(value: &str) -> Result<()> {
-    validate_non_empty(value, "operator step name")?;
+    validate_non_empty(value, Context("operator step name"))?;
     if !value
         .chars()
         .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
@@ -173,18 +173,21 @@ pub(in super::super) fn validate_replay_status(value: &str) -> Result<()> {
     }
 }
 
-pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    crate::codec::validate_non_blank(value, crate::codec::FieldLabel(field))
+#[derive(Clone, Copy)]
+pub(in super::super) struct CountCap(pub(in super::super) usize);
+
+pub(in super::super) fn validate_non_empty(value: &str, field: Context<'_>) -> Result<()> {
+    crate::codec::validate_non_blank(value, crate::codec::FieldLabel(field.0))
 }
 
-pub(in super::super) fn validate_ref(value: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_ref(value: &str, field: Context<'_>) -> Result<()> {
     crate::codec::validate_content_ref(value)
-        .map_err(|error| Failure::invalid_harness(format!("{field} must be a canonical content ref: {error}")))
+        .map_err(|error| Failure::invalid_harness(format!("{} must be a canonical content ref: {error}", field.0)))
 }
 
 pub(in super::super) fn validate_optional_ref(value: Option<&str>, field: &str) -> Result<()> {
     if let Some(value) = value {
-        validate_ref(value, field)
+        validate_ref(value, Context(field))
     } else {
         Ok(())
     }
@@ -192,7 +195,7 @@ pub(in super::super) fn validate_optional_ref(value: Option<&str>, field: &str) 
 
 pub(in super::super) fn validate_refs(values: &[String], field: &str) -> Result<()> {
     for value in values {
-        validate_ref(value, field)?;
+        validate_ref(value, Context(field))?;
     }
     Ok(())
 }
@@ -204,9 +207,9 @@ pub(in super::super) fn require_non_empty_refs(values: &[String], field: &str) -
     validate_refs(values, field)
 }
 
-pub(in super::super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
-    if count > maximum {
-        Err(Failure::invalid_harness(format!("{label} count {count} exceeds {maximum}")))
+pub(in super::super) fn ensure_count_at_most(count: usize, maximum: CountCap, label: &str) -> Result<()> {
+    if count > maximum.0 {
+        Err(Failure::invalid_harness(format!("{label} count {count} exceeds {}", maximum.0)))
     } else {
         Ok(())
     }
@@ -218,7 +221,7 @@ pub(in super::super) trait PushLimited<T> {
 
 impl<T> PushLimited<T> for Vec<T> {
     fn push_limited_value(&mut self, value: T, maximum: usize, label: &str) -> Result<()> {
-        ensure_count_at_most(self.len().saturating_add(1), maximum, label)?;
+        ensure_count_at_most(self.len().saturating_add(1), CountCap(maximum), label)?;
         self.push(value);
         Ok(())
     }

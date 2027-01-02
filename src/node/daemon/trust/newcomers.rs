@@ -26,12 +26,13 @@ pub(in super::super) fn evaluate_live_peer_bootstrap(
                     diagnostics.extend(admission_diagnostics);
                 }
                 Err(error) => {
-                    if let Some(diagnostic) = transport_evidence_not_authority_diagnostic(
-                        &value,
-                        peer_ref,
-                        "node control live peer bootstrap ref",
-                        "bootstrap authority",
-                    ) {
+                    if let Some(diagnostic) =
+                        transport_evidence_not_authority_diagnostic(&value, TransportEvidenceDiagnostic {
+                            reference: peer_ref,
+                            reference_label: "node control live peer bootstrap ref",
+                            authority_label: "bootstrap authority",
+                        })
+                    {
                         diagnostics.push(diagnostic);
                     } else {
                         diagnostics.push(format!(
@@ -142,15 +143,20 @@ fn live_peer_admission_diagnostics(
     Ok(diagnostics)
 }
 
+pub(in super::super) struct TransportEvidenceDiagnostic<'a> {
+    pub(in super::super) reference: &'a str,
+    pub(in super::super) reference_label: &'a str,
+    pub(in super::super) authority_label: &'a str,
+}
+
 pub(in super::super) fn transport_evidence_not_authority_diagnostic(
     value: &preserves::IOValue,
-    reference: &str,
-    reference_label: &str,
-    authority_label: &str,
+    spec: TransportEvidenceDiagnostic<'_>,
 ) -> Option<String> {
     let kind = crate::journal::artifact_kind(value);
-    is_transport_observation_kind(kind)
-        .then(|| format!("{reference_label} {reference} is transport evidence, not {authority_label}"))
+    is_transport_observation_kind(kind).then(|| {
+        format!("{} {} is transport evidence, not {}", spec.reference_label, spec.reference, spec.authority_label)
+    })
 }
 
 fn is_transport_observation_kind(kind: &str) -> bool {

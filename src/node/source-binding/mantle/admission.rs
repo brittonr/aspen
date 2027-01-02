@@ -16,6 +16,16 @@ pub(in super::super) use compat::*;
 
 use super::types::MantleFs;
 
+/// Borrowed fields forming the canonical signing message for `molten-node-source-trust-v2-mantle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SigningMessageInput<'a> {
+    pub host: &'a str,
+    pub molten_bin_path: &'a str,
+    pub molten_bin_blake3: &'a str,
+    pub fleet_tcb_ca_dir: &'a str,
+    pub fleet_tcb_pins_blake3: &'a str,
+}
+
 /// Compile-time TCB trust anchor table for canonical `kamacite-preserves-packed-canonical-v2`
 /// `source-gate-trust` admission.
 ///
@@ -71,18 +81,18 @@ pub fn seal_mantle_trust_from_digests(
     signing_key: &ed25519_dalek::SigningKey,
 ) -> crate::failures::Result<super::types::MantleTrust> {
     super::verify::validate_host(inputs.host)?;
-    super::verify::validate_absolute_clean_path(inputs.molten_bin_path, "molten_bin_path")?;
-    super::verify::validate_absolute_clean_path(inputs.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    super::verify::validate_absolute_clean_path(inputs.molten_bin_path, crate::codec::FieldLabel("molten_bin_path"))?;
+    super::verify::validate_absolute_clean_path(inputs.fleet_tcb_ca_dir, crate::codec::FieldLabel("fleet_tcb_ca_dir"))?;
     let molten_bin_blake3 = inputs.molten_bin_hash.to_hex().to_string();
     let fleet_tcb_pins_blake3 = inputs.fleet_tcb_pins_hash.to_hex().to_string();
     let ed25519_public_key = hex::encode(signing_key.verifying_key().to_bytes());
-    let message = super::signers::canonical_signing_message(
-        inputs.host,
-        inputs.molten_bin_path,
-        &molten_bin_blake3,
-        inputs.fleet_tcb_ca_dir,
-        &fleet_tcb_pins_blake3,
-    );
+    let message = super::signers::canonical_signing_message(SigningMessageInput {
+        host: inputs.host,
+        molten_bin_path: inputs.molten_bin_path,
+        molten_bin_blake3: &molten_bin_blake3,
+        fleet_tcb_ca_dir: inputs.fleet_tcb_ca_dir,
+        fleet_tcb_pins_blake3: &fleet_tcb_pins_blake3,
+    });
     let signature = ed25519_dalek::Signer::sign(signing_key, message.as_bytes());
     let signature_hex = hex::encode(signature.to_bytes());
     Ok(super::types::MantleTrust {
@@ -112,8 +122,8 @@ pub fn seal_mantle_trust_paths(
         .to_str()
         .ok_or_else(|| super::super::invalid("fleet_tcb_ca_dir must be valid UTF-8"))?;
     super::verify::validate_host(host)?;
-    super::verify::validate_absolute_clean_path(molten_bin_str, "molten_bin_path")?;
-    super::verify::validate_absolute_clean_path(ca_dir_str, "fleet_tcb_ca_dir")?;
+    super::verify::validate_absolute_clean_path(molten_bin_str, crate::codec::FieldLabel("molten_bin_path"))?;
+    super::verify::validate_absolute_clean_path(ca_dir_str, crate::codec::FieldLabel("fleet_tcb_ca_dir"))?;
 
     let molten_bin_hash = super::verify::measure_regular_binary_path(molten_bin_path)?;
     let ca_dir = super::verify::open_regular_directory(fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
@@ -159,8 +169,11 @@ pub(in super::super) fn admit_v2_envelope_with_fs(
                 super::super::invalid(format!("mantle source-gate-trust v2 noble-admit-core admission denied: {error}"))
             })?;
     super::verify::validate_host(&admitted.claims.host)?;
-    super::verify::validate_store_path(&admitted.claims.molten_bin_path, "molten_bin_path")?;
-    super::verify::validate_store_path(&admitted.claims.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+    super::verify::validate_store_path(&admitted.claims.molten_bin_path, crate::codec::FieldLabel("molten_bin_path"))?;
+    super::verify::validate_store_path(
+        &admitted.claims.fleet_tcb_ca_dir,
+        crate::codec::FieldLabel("fleet_tcb_ca_dir"),
+    )?;
 
     let actual_bin_hash = match measurement {
         super::super::Measurement::CurrentProcess => super::super::measure::executing_hash()?,

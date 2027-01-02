@@ -19,7 +19,13 @@ pub(super) fn temp_dir(label: &str) -> std::path::PathBuf {
     dir
 }
 
-pub(super) fn storage_contract(profile: &str, version: &str) -> extension::PluginContract {
+pub(super) struct StorageContractSpec<'a> {
+    pub(super) profile: &'a str,
+    pub(super) version: &'a str,
+}
+
+pub(super) fn storage_contract(spec: StorageContractSpec<'_>) -> extension::PluginContract {
+    let StorageContractSpec { profile, version } = spec;
     let refs = [
         "storage-read-authority",
         "storage-resource",

@@ -33,18 +33,32 @@ mod fs {
     }
 }
 
+struct RootIdentity<'a> {
+    label: &'a str,
+    node_id: &'a str,
+}
+
+struct LiveAuthoritySpec<'a> {
+    peer_id: &'a str,
+    node_id: &'a str,
+    operation: &'a str,
+}
+
+struct LivePeerSpec<'a> {
+    peer_id: &'a str,
+    topic: &'a str,
+}
+
 fn test_live_authority_refs(
     state_root: &std::path::Path,
-    peer_id: &str,
-    node_id: &str,
-    operation: &str,
+    spec: LiveAuthoritySpec<'_>,
     policy_refs: &[String],
 ) -> crate::failures::Result<Vec<String>> {
-    let operations = vec![operation.to_string()];
+    let operations = vec![spec.operation.to_string()];
     let grant_value = super::access::issuance::control_authority_grant_value(
         &super::vocabulary::offers::ControlAuthorityGrantInput {
-            peer_id,
-            node_id,
+            peer_id: spec.peer_id,
+            node_id: spec.node_id,
             operations: &operations,
             target_scope: "*",
             resource_scope: "*",
@@ -61,14 +75,13 @@ fn test_live_authority_refs(
 
 fn test_live_peer_bootstrap_refs(
     state_root: &std::path::Path,
-    peer_id: &str,
-    topic: &str,
+    spec: LivePeerSpec<'_>,
     policy_refs: &[String],
 ) -> crate::failures::Result<Vec<String>> {
     let ticket = super::access::issuance::export_control_live_ticket(
         &super::vocabulary::offers::ControlLiveTicketExportInput {
             state_root,
-            topic,
+            topic: spec.topic,
             policy_refs,
             evidence_refs: &[],
         },
@@ -78,7 +91,7 @@ fn test_live_peer_bootstrap_refs(
         super::access::peering::admit_control_live_peer(&super::vocabulary::offers::ControlLivePeerAdmitInput {
             state_root,
             ticket_value: &ticket.value,
-            peer_id,
+            peer_id: spec.peer_id,
             peer_endpoint_id: Some(&loopback_endpoint),
             sequence: 1,
             expires_at: None,

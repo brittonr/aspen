@@ -43,7 +43,12 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     elf
 }
 
-fn build_dual_isa_symtab(x86_len: u32, arm_len: u32) -> Vec<u8> {
+struct DualIsaLengths {
+    x86_len: u32,
+    arm_len: u32,
+}
+
+fn build_dual_isa_symtab(lengths: DualIsaLengths) -> Vec<u8> {
     let symtab_entry_size_bytes =
         usize::try_from(super::super::crown::NPKG_SYMTAB_ENTRY_SIZE).expect("symtab entry size");
     let mut symtab = vec![0u8; 2 * symtab_entry_size_bytes];
@@ -51,7 +56,7 @@ fn build_dual_isa_symtab(x86_len: u32, arm_len: u32) -> Vec<u8> {
         let e0 = &mut symtab[0..128];
         e0[0..6].copy_from_slice(b"k_main");
         e0[64..68].copy_from_slice(&0u32.to_le_bytes());
-        e0[68..72].copy_from_slice(&x86_len.to_le_bytes());
+        e0[68..72].copy_from_slice(&lengths.x86_len.to_le_bytes());
         e0[72..76].copy_from_slice(&64u32.to_le_bytes());
         e0[80..95].copy_from_slice(b"x86_64-baseline");
     }
@@ -59,7 +64,7 @@ fn build_dual_isa_symtab(x86_len: u32, arm_len: u32) -> Vec<u8> {
         let e1 = &mut symtab[128..256];
         e1[0..6].copy_from_slice(b"k_main");
         e1[64..68].copy_from_slice(&4096u32.to_le_bytes());
-        e1[68..72].copy_from_slice(&arm_len.to_le_bytes());
+        e1[68..72].copy_from_slice(&lengths.arm_len.to_le_bytes());
         e1[72..76].copy_from_slice(&64u32.to_le_bytes());
         e1[80..92].copy_from_slice(b"aarch64-neon");
     }
@@ -211,10 +216,10 @@ pub(super) fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u
     let mut exec_text = vec![0u8; 4096 + arm_code.len()];
     exec_text[0..x86_code.len()].copy_from_slice(&x86_code);
     exec_text[4096..4096 + arm_code.len()].copy_from_slice(&arm_code);
-    let symtab = build_dual_isa_symtab(
-        u32::try_from(x86_code.len()).expect("x86 len"),
-        u32::try_from(arm_code.len()).expect("arm len"),
-    );
+    let symtab = build_dual_isa_symtab(DualIsaLengths {
+        x86_len: u32::try_from(x86_code.len()).expect("x86 len"),
+        arm_len: u32::try_from(arm_code.len()).expect("arm len"),
+    });
     let payload = build_nfat_payload(&x86_code, &arm_code);
     let metadata = format!("{{\"tag\":\"{}\"}}", hex::encode(&tag_hash[..8])).into_bytes();
     let proof_table = build_proof_table(entry_count);

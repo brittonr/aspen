@@ -22,8 +22,11 @@ pub(in super::super) fn assert_lifecycle_wrong_operation_denied(
     .expect("reconcile receipt");
     let mut wrong_ack = ack_export.ack.clone();
     wrong_ack.operation_ref = Some(
-        super::super::super::store::storage::local_ref("node-control-live-workflow-wrong-operation", "ack")
-            .expect("ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-live-workflow-wrong-operation",
+            crate::codec::FieldLabel("ack"),
+        )
+        .expect("ref"),
     );
     let lifecycle = super::super::super::wire::sequencing::evaluate_live_workflow_lifecycle(
         super::super::super::access::entitlements::LiveWorkflowLifecycleInput {

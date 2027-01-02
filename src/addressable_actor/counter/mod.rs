@@ -132,7 +132,12 @@ pub fn run_stdio() -> crate::failures::Result<()> {
     if bytes.len() as u64 > MAX_CALLBACK_BYTES {
         return Err(invalid("counter callback exceeds byte limit"));
     }
-    let envelope = crate::system_extension::decode_callback_envelope(&bytes, MAX_CALLBACK_BYTES, MAX_VALUE_BYTES, 64)?;
+    let envelope =
+        crate::system_extension::decode_callback_envelope(&bytes, crate::system_extension::CallbackFrameBounds {
+            maximum_bytes: MAX_CALLBACK_BYTES,
+            maximum_value_bytes: MAX_VALUE_BYTES,
+            maximum_items: 64,
+        })?;
     let result = crate::system_extension::encode_callback_outcome(&invoke(&envelope)?)?;
     let mut output = std::io::stdout().lock();
     output.write_all(&result).map_err(crate::failures::Failure::from)?;

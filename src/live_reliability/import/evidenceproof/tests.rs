@@ -11,14 +11,18 @@ pub(crate) fn source_binding() -> String {
     reference("source-binding")
 }
 
-/// The fixture as signed by member `node_id` with its probe `key`, running on
-/// `source_binding_ref`.
-pub(crate) fn fixture_signed_by(
-    (node_id, key): (&str, &iroh::SecretKey),
-    endpoint: &str,
-    source_binding_ref: &str,
-) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
-    signed((node_id, key), endpoint, source_binding_ref, |_| {})
+#[derive(Clone, Copy)]
+pub(crate) struct ProbeBinding<'a> {
+    pub(crate) node_id: &'a str,
+    pub(crate) key: &'a iroh::SecretKey,
+    pub(crate) endpoint: &'a str,
+    pub(crate) source_binding_ref: &'a str,
+}
+
+/// The fixture as signed by member `binding.node_id` with its probe `binding.key`, running on
+/// `binding.source_binding_ref`.
+pub(crate) fn fixture_signed_by(binding: ProbeBinding<'_>) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
+    signed(binding, |_| {})
 }
 
 /// The fixture with its probe state edited before the probe is signed, as a node holding another
@@ -28,20 +32,28 @@ pub(crate) fn fixture_with(
     edit: impl FnOnce(&mut crate::live_reliability::authority::ProbeState),
 ) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
     let node_id = format!("node-{endpoint}");
-    signed((&node_id, &iroh::SecretKey::from_bytes(&[91; 32])), endpoint, &source_binding(), edit)
+    let key = iroh::SecretKey::from_bytes(&[91; 32]);
+    let source_binding_ref = source_binding();
+    signed(
+        ProbeBinding {
+            node_id: &node_id,
+            key: &key,
+            endpoint,
+            source_binding_ref: &source_binding_ref,
+        },
+        edit,
+    )
 }
 
 fn signed(
-    (node_id, key): (&str, &iroh::SecretKey),
-    endpoint: &str,
-    source_binding_ref: &str,
+    binding: ProbeBinding<'_>,
     edit: impl FnOnce(&mut crate::live_reliability::authority::ProbeState),
 ) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
     let challenge = crate::live_reliability::authority::Challenge {
         nonce: [13; 32],
-        node_id: node_id.into(),
-        endpoint: endpoint.into(),
-        source_binding_ref: source_binding_ref.into(),
+        node_id: binding.node_id.into(),
+        endpoint: binding.endpoint.into(),
+        source_binding_ref: binding.source_binding_ref.into(),
         startup_ref: reference("startup"),
         health_ref: reference("health"),
     };
@@ -55,9 +67,10 @@ fn signed(
         ready: true,
     };
     edit(&mut state);
-    let signed_probe = crate::live_reliability::authority::signed_probe_fixture(key, challenge.clone(), state.clone());
+    let signed_probe =
+        crate::live_reliability::authority::signed_probe_fixture(binding.key, challenge.clone(), state.clone());
     let expected = super::ExpectedReadiness {
-        probe_public_key: key.public().to_string(),
+        probe_public_key: binding.key.public().to_string(),
         challenge: challenge.clone(),
         state: state.clone(),
         production: None,

@@ -40,16 +40,20 @@ pub(super) fn permission(manifest_value: &PackedValue, seed: &SeedRefs) -> Resul
     Ok(extension::parse_plugin_permission_receipt(&value)?)
 }
 
+struct CallbackSpec<'a> {
+    operation: &'a str,
+    permission_ref: &'a str,
+}
+
 fn callback(
-    operation: &str,
+    spec: CallbackSpec<'_>,
     manifest_value: &PackedValue,
-    permission_ref: &str,
     seed: &SeedRefs,
 ) -> Result<extension::PluginLifecycleReceipt> {
     let value = extension::plugin_lifecycle_receipt_value(&extension::LifecycleReceiptInput {
-        operation,
+        operation: spec.operation,
         manifest_value,
-        permission_receipt_ref: permission_ref,
+        permission_receipt_ref: spec.permission_ref,
         executor_receipt_ref: &seed.executor_ref,
         authority_refs: core::slice::from_ref(&seed.authority_ref),
         resource_refs: core::slice::from_ref(&seed.resource_ref),
@@ -60,11 +64,21 @@ fn callback(
 }
 
 pub(super) fn callbacks(manifest_value: &PackedValue, permission_ref: &str, seed: &SeedRefs) -> Result<Callbacks> {
+    let run = |operation| {
+        callback(
+            CallbackSpec {
+                operation,
+                permission_ref,
+            },
+            manifest_value,
+            seed,
+        )
+    };
     Ok(Callbacks {
-        init: callback("init", manifest_value, permission_ref, seed)?,
-        start: callback("start", manifest_value, permission_ref, seed)?,
-        stop: callback("stop", manifest_value, permission_ref, seed)?,
-        remove: callback("remove", manifest_value, permission_ref, seed)?,
+        init: run("init")?,
+        start: run("start")?,
+        stop: run("stop")?,
+        remove: run("remove")?,
     })
 }
 

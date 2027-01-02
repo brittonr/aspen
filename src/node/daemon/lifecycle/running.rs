@@ -138,10 +138,10 @@ fn run_local_with_source(
         &source.validation_value,
     )?;
     for (adapter, value) in run.adapter_receipts.iter().zip(run.adapter_receipt_values.iter()) {
-        let path = super::super::store::paths::node_leaf_path(
-            "receipts",
-            &format!("adapter-start-{}.preserves", adapter.name),
-        )?;
+        let path = super::super::store::paths::node_leaf_path(super::super::store::paths::NodeLeaf {
+            base: "receipts",
+            leaf: &format!("adapter-start-{}.preserves", adapter.name),
+        })?;
         super::super::store::storage::write_preserves(root, &path, value)?;
     }
     super::super::store::storage::publish_preserves(
@@ -274,15 +274,15 @@ pub(in super::super) fn shutdown_request() -> crate::failures::Result<crate::ker
 fn control_request(operation: &str) -> crate::failures::Result<crate::kernel::ControlRequest> {
     let authority_refs = vec![super::super::store::storage::local_ref(
         "node-control-authority",
-        operation,
+        crate::codec::FieldLabel(operation),
     )?];
     let policy_refs = vec![super::super::store::storage::local_ref(
         "node-control-policy",
-        operation,
+        crate::codec::FieldLabel(operation),
     )?];
     let resource_refs = vec![super::super::store::storage::local_ref(
         "node-control-resource",
-        operation,
+        crate::codec::FieldLabel(operation),
     )?];
     let value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation,

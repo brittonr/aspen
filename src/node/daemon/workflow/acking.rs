@@ -143,25 +143,25 @@ fn validate_live_workflow_bundle_ack_import_input(
     if let Some(reference) = input.expected_bundle_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
-            "node control live workflow bundle ack import expected bundle ref",
+            crate::codec::FieldLabel("node control live workflow bundle ack import expected bundle ref"),
         )?;
     }
     if let Some(reference) = input.expected_envelope_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
-            "node control live workflow bundle ack import expected envelope ref",
+            crate::codec::FieldLabel("node control live workflow bundle ack import expected envelope ref"),
         )?;
     }
     if let Some(reference) = input.expected_operation_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
-            "node control live workflow bundle ack import expected operation ref",
+            crate::codec::FieldLabel("node control live workflow bundle ack import expected operation ref"),
         )?;
     }
     if let Some(reference) = input.expected_request_ref {
         super::super::records::guards::validate_ingress_ref(
             reference,
-            "node control live workflow bundle ack import expected request ref",
+            crate::codec::FieldLabel("node control live workflow bundle ack import expected request ref"),
         )?;
     }
     Ok(())

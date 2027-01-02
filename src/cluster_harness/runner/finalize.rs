@@ -1,5 +1,26 @@
 use super::*;
 
+const CLEANUP_DESC: ArtifactDescriptor = ArtifactDescriptor {
+    relative_path: CLEANUP_FILE,
+    kind: CLEANUP_KIND,
+};
+const LIFECYCLE_DESC: ArtifactDescriptor = ArtifactDescriptor {
+    relative_path: LIFECYCLE_FILE,
+    kind: CLUSTER_LIFECYCLE_KIND,
+};
+const DRIFT_DESC: ArtifactDescriptor = ArtifactDescriptor {
+    relative_path: DRIFT_SUMMARY_FILE,
+    kind: DRIFT_SUMMARY_KIND,
+};
+const LOCAL_RUN_DESC: ArtifactDescriptor = ArtifactDescriptor {
+    relative_path: LOCAL_EXECUTABLE_RUN_FILE,
+    kind: LOCAL_EXECUTABLE_RUN_KIND,
+};
+const PARENT_DESC: ArtifactDescriptor = ArtifactDescriptor {
+    relative_path: PARENT_RUN_FILE,
+    kind: CLUSTER_RUN_KIND,
+};
+
 /// Runs the node phases, then captures node artifacts, cleans up, and records the cleanup,
 /// lifecycle, drift, and local executable run artifacts in that order.
 pub(super) fn record_run_evidence(
@@ -23,7 +44,7 @@ pub(super) fn record_run_evidence(
     let cleanup_input = run_cleanup_input(&planned, &phases, child_process_refs.clone(), cleanup_observation);
     let cleanup = cleanup_value(&cleanup_input)?;
     let cleanup_ref = crate::codec::canonical_hash(&cleanup)?;
-    push_artifact(&mut planned.artifacts, CLEANUP_FILE, CLEANUP_KIND, cleanup)?;
+    push_artifact(&mut planned.artifacts, CLEANUP_DESC, cleanup)?;
 
     let lifecycle = build_lifecycle_artifacts(LifecycleArtifactsInput {
         fixture_ref: &planned.fixture_ref,
@@ -34,20 +55,15 @@ pub(super) fn record_run_evidence(
         phases_passed: phases.all_passed(),
         caveats: &planned.caveats,
     })?;
-    push_artifact(&mut planned.artifacts, LIFECYCLE_FILE, CLUSTER_LIFECYCLE_KIND, lifecycle.lifecycle_value)?;
-    push_artifact(&mut planned.artifacts, DRIFT_SUMMARY_FILE, DRIFT_SUMMARY_KIND, lifecycle.drift_value)?;
+    push_artifact(&mut planned.artifacts, LIFECYCLE_DESC, lifecycle.lifecycle_value)?;
+    push_artifact(&mut planned.artifacts, DRIFT_DESC, lifecycle.drift_value)?;
     let local_executable = local_executable_run(&planned, &node_artifacts, &cleanup_input, &cleanup_ref, &phases)?;
     if local_executable.decision != molten_core::cluster_harness::RUN_DIRECTORY_PASS {
         phases
             .diagnostics
             .extend(local_executable.diagnostics.iter().map(|item| format!("local-run:{item}")));
     }
-    push_artifact(
-        &mut planned.artifacts,
-        LOCAL_EXECUTABLE_RUN_FILE,
-        LOCAL_EXECUTABLE_RUN_KIND,
-        local_executable.value,
-    )?;
+    push_artifact(&mut planned.artifacts, LOCAL_RUN_DESC, local_executable.value)?;
     Ok(RunEvidence {
         plan: planned,
         child_executions: phases.child_executions,
@@ -156,7 +172,7 @@ pub(super) fn finish_run(input: &ExecutionInput, evidence: RunEvidence) -> crate
         diagnostics,
         caveats: planned.caveats,
     })?;
-    push_artifact(&mut planned.artifacts, PARENT_RUN_FILE, CLUSTER_RUN_KIND, parent.value.clone())?;
+    push_artifact(&mut planned.artifacts, PARENT_DESC, parent.value.clone())?;
     let verification = write_run_index_and_verification(input, planned.artifacts, &planned.plan)?;
 
     let is_passed = parent.decision == molten_core::cluster_harness::RUN_DIRECTORY_PASS
@@ -216,14 +232,17 @@ pub(super) fn sealed_failure_bundle_defaults() -> crate::multinode_core::Failure
         scenario_fixture_ref: String::new(),
         topology_ref: String::new(),
         scheduler_ref: String::new(),
-        seed_ref: content_ref_for_text(COMMAND_PROFILE_DOMAIN, "no-ambient-randomness"),
+        seed_ref: content_ref_for_text(TextDomain(COMMAND_PROFILE_DOMAIN), "no-ambient-randomness"),
         fault_plan_ref: String::new(),
         command_refs: Vec::new(),
         node_summary_refs: Vec::new(),
         receipt_refs: Vec::new(),
         diagnostic_refs: Vec::new(),
         log_refs: Vec::new(),
-        redaction_policy_ref: content_ref_for_text(COMMAND_PROFILE_DOMAIN, "public-diagnostics-no-private-attachments"),
+        redaction_policy_ref: content_ref_for_text(
+            TextDomain(COMMAND_PROFILE_DOMAIN),
+            "public-diagnostics-no-private-attachments",
+        ),
         replay_status: "non-replayable-local-process-observation".to_string(),
         diagnostic_only: true,
         sealed: true,
@@ -247,7 +266,7 @@ pub(super) fn write_run_index_and_verification(
     let index_text = render_run_index(&entries);
     let index_path = input.output_directory.join(RUN_INDEX_FILE);
     std::fs::write(&index_path, &index_text).map_err(crate::failures::Failure::from)?;
-    let index_ref = content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &index_text);
+    let index_ref = content_ref_for_text(TextDomain(TEXT_ARTIFACT_DOMAIN), &index_text);
     let assessment = assess_indexed_run_directory(&input.output_directory, &entries);
     let verification = run_verification_value(&index_ref, &assessment)?;
     write_preserves_path(&input.output_directory.join(VERIFICATION_FILE), &verification.value)?;

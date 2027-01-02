@@ -91,12 +91,12 @@ where F: FnMut(
     let request = super::super::inspect::framing::request_for_dag(dag, mode.output_request)?;
     super::super::bridge::fields::ensure_count_at_most(
         dag.nodes.len(),
-        super::super::bridge::fields::MAX_JOB_NODES,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_NODES),
         "job run nodes",
     )?;
     super::super::bridge::fields::ensure_count_at_most(
         dag.edges.len(),
-        super::super::bridge::fields::MAX_JOB_EDGES,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_EDGES),
         "job run edges",
     )?;
     let plan = super::super::facade::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?;
@@ -181,12 +181,12 @@ fn record_stage(
 ) -> super::super::Result<()> {
     super::super::bridge::fields::ensure_count_at_most(
         stage.output_refs.len(),
-        super::super::bridge::fields::MAX_JOB_REFS,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_REFS),
         "job stage output refs",
     )?;
     super::super::bridge::fields::ensure_count_at_most(
         stage.output_values.len(),
-        super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
+        super::super::bridge::fields::CountLimit(super::super::bridge::fields::MAX_JOB_STAGE_VALUES),
         "job stage output values",
     )?;
     super::super::bridge::fields::push_bounded(

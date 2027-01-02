@@ -117,7 +117,11 @@ pub(crate) fn seed_graph(source: &FilePath, seed: &SeedArtifacts) -> JobInstall 
         evidence_refs: &[],
     })
     .expect("worker map node");
-    let edge = stream_edge_value("source", "map").expect("worker edge");
+    let edge = stream_edge_value(StreamEdge {
+        from_node: "source",
+        to_node: "map",
+    })
+    .expect("worker edge");
     let dag_value =
         test_dag_value(vec![source_node, map_node], vec![edge], &["map".to_string()]).expect("worker dag value");
     install_job_dag(source, &dag_value).expect("install worker job")

@@ -121,35 +121,28 @@ fn lease_expiry(payload: Option<&PackedValue>, now: u64) -> Result<u64> {
 }
 
 /// The message the coordination shell rendered before extraction, through the root ref check.
-fn root_ref_failure(value: &str, label: &str) -> crate::failures::Failure {
+fn root_ref_failure(
+    value: &str,
+    label: molten_coordination_core::refcheck::FieldLabel<'_>,
+) -> crate::failures::Failure {
     let error = crate::codec::validate_content_ref(value).expect_err("malformed ref");
-    crate::failures::Failure::invalid_harness(format!("{label} must be a canonical blake3 content ref: {error}"))
+    crate::failures::Failure::invalid_harness(format!("{} must be a canonical blake3 content ref: {error}", label.0))
 }
 
 // r[verify molten.coordination.no_std_coordination_and_registry_kernel]
 #[test]
 fn kernel_ref_refusals_convert_to_the_root_ref_failure_text() {
-    let label = "coordination test ref";
+    let label = molten_coordination_core::refcheck::FieldLabel("coordination test ref");
     let digest = "a".repeat(64);
     for value in [
         "sha256:00".to_string(),
         "blake3:00".to_string(),
         format!("blake3:{}", digest.to_uppercase()),
     ] {
-        let error = molten_coordination_core::refcheck::validate_ref(
-            &value,
-            molten_coordination_core::refcheck::FieldLabel(label),
-        )
-        .expect_err("malformed ref");
+        let error = molten_coordination_core::refcheck::validate_ref(&value, label).expect_err("malformed ref");
         assert_eq!(super::facade::coordination_failure(error), root_ref_failure(&value, label), "{value}");
     }
-    assert_eq!(
-        molten_coordination_core::refcheck::validate_ref(
-            &format!("blake3:{digest}"),
-            molten_coordination_core::refcheck::FieldLabel(label),
-        ),
-        Ok(())
-    );
+    assert_eq!(molten_coordination_core::refcheck::validate_ref(&format!("blake3:{digest}"), label), Ok(()));
 }
 
 #[test]

@@ -66,8 +66,8 @@ pub fn cref(seed: &str) -> String {
     molten_preserves_core::identity::ContentRef::of_bytes(seed.as_bytes()).into_string()
 }
 
-pub fn canonical_record(label: &str, field: &str) -> Vec<u8> {
-    let value = molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(field)]);
+pub fn canonical_record(label: crate::codec::FieldLabel<'_>, field: &str) -> Vec<u8> {
+    let value = molten_preserves_core::build::record(label.as_str(), vec![molten_preserves_core::build::string(field)]);
     molten_preserves_core::writer::encode_canonical(&value)
 }
 
@@ -88,23 +88,25 @@ pub fn full_capability_matrix() -> molten_wasm_policy_core::fabric::capabilities
     matrix
 }
 
-pub fn make_request(
-    fence: molten_wasm_policy_core::fabric::session::Fence,
-    sequence: u64,
-    operation: molten_wasm_policy_core::fabric::Operation,
-    resource: &str,
-    payload: &[u8],
-    timeout_ms: u64,
-) -> super::super::super::adapter::HostcallRequest {
+pub struct RequestSpec<'a> {
+    pub fence: molten_wasm_policy_core::fabric::session::Fence,
+    pub sequence: u64,
+    pub operation: molten_wasm_policy_core::fabric::Operation,
+    pub resource: &'a str,
+    pub payload: &'a [u8],
+    pub timeout_ms: u64,
+}
+
+pub fn make_request(spec: RequestSpec<'_>) -> super::super::super::adapter::HostcallRequest {
     super::super::super::adapter::HostcallRequest {
-        fence,
-        sequence,
-        operation,
-        resource: resource.to_string(),
-        request_bytes: payload.to_vec(),
-        declared_request_ref: molten_preserves_core::identity::ContentRef::of_bytes(payload).into_string(),
+        fence: spec.fence,
+        sequence: spec.sequence,
+        operation: spec.operation,
+        resource: spec.resource.to_string(),
+        request_bytes: spec.payload.to_vec(),
+        declared_request_ref: molten_preserves_core::identity::ContentRef::of_bytes(spec.payload).into_string(),
         fuel_cost_units: 100,
-        requested_timeout_ms: timeout_ms,
+        requested_timeout_ms: spec.timeout_ms,
     }
 }
 

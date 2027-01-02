@@ -24,7 +24,7 @@ fn manifest_input() -> crate::registry::UnitManifestInput {
 
 #[test]
 fn ledger_and_catalog_classify_service_records() {
-    let dir = crate::watchdog_tests::labeled_temp_dir("molten", "service-catalog");
+    let dir = crate::watchdog_tests::labeled_temp_dir("molten-service-catalog");
     let catalog_root = dir.join("registry");
     let ledger_root = dir.join("ledger");
     let manifest = crate::registry::unit_manifest_value(&manifest_input()).expect("manifest");

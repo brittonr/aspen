@@ -41,14 +41,17 @@ impl TaskCompletion for StoredCompletion<'_> {
 pub fn execute_task(
     root: &UpgradeStore,
     ledger_root: &Path,
-    plan_ref: &str,
-    task_id: &str,
+    task_key: PlanTaskKey<'_>,
 ) -> Result<UpgradeTaskExecution> {
     shelf::ensure_dirs(root)?;
-    let plan = super::lifecycle::read_plan(root, plan_ref)?;
-    let task = plan.task(task_id)?;
+    let plan = super::lifecycle::read_plan(root, task_key.plan_ref)?;
+    let task = plan.task(task_key.task_id)?;
     let mut completion = StoredCompletion { root, plan: &plan };
-    let prior = molten_catalog_upgrades_core::migrations::first_incomplete_prior_task(&plan, task_id, &mut completion)?;
+    let prior = molten_catalog_upgrades_core::migrations::first_incomplete_prior_task(
+        &plan,
+        task_key.task_id,
+        &mut completion,
+    )?;
     if let Some(prior_task_id) = prior {
         if task.kind != "cutover" {
             return Err(molten_catalog_upgrades_core::migrations::prior_task_denial(task, &prior_task_id).into());
@@ -83,7 +86,10 @@ fn record_execution(
     let receipt_value = molten_catalog_upgrades_core::migrations::task_receipt_value(plan, task, &outcome, &refs)?;
     let receipt = super::lifecycle::issue_receipt(root, &receipt_value)?;
     if receipt.decision == "pass" {
-        shelf::write_status(root, plan, &task.task_id, &receipt.receipt_ref)?;
+        shelf::write_status(root, plan, shelf::TaskReceiptRef {
+            task_id: &task.task_id,
+            receipt_ref: &receipt.receipt_ref,
+        })?;
     }
     Ok(UpgradeTaskExecution {
         plan_ref: plan.plan_ref.clone(),

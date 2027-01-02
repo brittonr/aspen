@@ -47,7 +47,7 @@ pub(super) fn parse_coverage_inputs(
 ) -> Outcome<Vec<molten::trace_core::CoverageInput>> {
     let mut coverage = std::collections::BTreeMap::<String, molten::trace_core::CoverageInput>::new();
     for item in coverage_items {
-        let fields = split_fields(&item, COVERAGE_FIELDS, "coverage")?;
+        let fields = split_fields(&item, COVERAGE_FIELDS, FieldLabel("coverage"))?;
         let evidence = evidence_from_fields(root, &fields)?;
         let entry = coverage.entry(fields[0].clone()).or_insert_with(|| molten::trace_core::CoverageInput {
             requirement_id: fields[0].clone(),
@@ -66,7 +66,7 @@ pub(super) fn parse_coverage_inputs(
         }
     }
     for item in exemption_items {
-        let fields = split_fields(&item, EXEMPTION_FIELDS, "exemption")?;
+        let fields = split_fields(&item, EXEMPTION_FIELDS, FieldLabel("exemption"))?;
         let entry = coverage.entry(fields[0].clone()).or_insert_with(|| molten::trace_core::CoverageInput {
             requirement_id: fields[0].clone(),
             positive: Vec::new(),
@@ -121,7 +121,10 @@ fn evidence_from_fields(
     })
 }
 
-pub(super) fn split_fields(item: &str, expected: usize, label: &str) -> Outcome<Vec<String>> {
+pub(super) struct FieldLabel<'a>(pub(super) &'a str);
+
+pub(super) fn split_fields(item: &str, expected: usize, label: FieldLabel<'_>) -> Outcome<Vec<String>> {
+    let label = label.0;
     let fields = item.split('|').map(str::to_string).collect::<Vec<_>>();
     if fields.len() != expected {
         return Err(molten::failures::Failure::invalid_harness(format!(
@@ -149,4 +152,43 @@ pub(super) fn write_optional_text(path: Option<&FilePath>, text: &str) -> Outcom
         println!("{text}");
     }
     Ok(())
+}
+
+pub(super) fn run_config_lint(input: ConfigLintCommandInput) -> Outcome<()> {
+    let files = read_config_lint_files(&input.root)?;
+    let source_pins = read_source_pin_records(&input.root)?;
+    let report =
+        molten::config_portability_core::build_report(&molten::config_portability_core::Input { files, source_pins })?;
+    write_optional_preserves(input.out.as_ref(), &report.value)?;
+    write_optional_text(input.summary_out.as_ref(), &render_config_lint_summary(&report))?;
+    eprintln!("config-portability report={} decision={}", report.report_ref, report.decision);
+    if report.decision == "pass" {
+        Ok(())
+    } else {
+        Err(molten::failures::Failure::invalid_harness(format!(
+            "config portability denied: {}",
+            report.diagnostics.join(DIAGNOSTIC_JOIN_SEPARATOR)
+        )))
+    }
+}
+
+fn read_single_config_lint_file(
+    root: &std::path::Path,
+    relative_path: &str,
+    release_scoped: bool,
+) -> Outcome<molten::config_portability_core::FileRecord> {
+    let contents = std::fs::read_to_string(root.join(relative_path)).map_err(molten::failures::Failure::from)?;
+    Ok(molten::config_portability_core::FileRecord {
+        path: relative_path.to_string(),
+        contents,
+        release_scoped,
+    })
+}
+
+fn read_config_lint_files(root: &std::path::Path) -> Outcome<Vec<molten::config_portability_core::FileRecord>> {
+    let mut records = Vec::with_capacity(CONFIG_LINT_FILES.len());
+    for &(relative_path, release_scoped) in CONFIG_LINT_FILES {
+        records.push(read_single_config_lint_file(root, relative_path, release_scoped)?);
+    }
+    Ok(records)
 }

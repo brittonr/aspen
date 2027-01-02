@@ -16,22 +16,17 @@ pub(in super::super) fn a_locally_repaired_replica_store_reports_no_rejoin_role(
         )
         .expect("Redb adapter over the simulated medium")
     };
-    let mut port = RedbReplicaPort::new(
-        open(&disk),
-        super::super::tests::test_ref("repaired-durable-log"),
-        super::super::tests::test_ref("repaired-snapshot-store"),
-    )
-    .expect("replica durability port");
+    let refs = ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref("repaired-durable-log"),
+        snapshot_store_ref: super::super::tests::test_ref("repaired-snapshot-store"),
+    };
+    let mut port = RedbReplicaPort::new(open(&disk), refs.clone()).expect("replica durability port");
     port.persist_hard_state(TERM, Some("node-a"), HardStateRecovery::NotRequired).expect("durable vote");
     assert_eq!(port.storage_admission().role, Some(molten_core::consensus_recovery::RejoinRole::Voter));
 
     let repaired_disk = disk.power_loss_image();
-    let repaired = RedbReplicaPort::new(
-        open(&repaired_disk),
-        super::super::tests::test_ref("repaired-durable-log"),
-        super::super::tests::test_ref("repaired-snapshot-store"),
-    )
-    .expect("replica durability port over the repaired store");
+    let repaired = RedbReplicaPort::new(open(&repaired_disk), refs.clone())
+        .expect("replica durability port over the repaired store");
     let admission = repaired.storage_admission();
     assert_eq!(admission.role, None, "local repair alone admits no role");
     assert!(admission.blockers.contains(&molten_core::consensus_recovery::AdmissionBlocker::StorageNotServing));
@@ -44,12 +39,8 @@ pub(in super::super) fn a_locally_repaired_replica_store_reports_no_rejoin_role(
     let group = super::super::tests::active_group();
     persist_repaired_startup(repaired, &group);
     for _ in 0..2 {
-        let mut reopened = RedbReplicaPort::new(
-            open(&repaired_disk),
-            super::super::tests::test_ref("repaired-durable-log"),
-            super::super::tests::test_ref("repaired-snapshot-store"),
-        )
-        .expect("cleanly reopened repaired store");
+        let mut reopened =
+            RedbReplicaPort::new(open(&repaired_disk), refs.clone()).expect("cleanly reopened repaired store");
         assert!(!reopened.adapter().is_repair_observed(), "previous repair flag is intentionally not durable");
         let recovered = reopened
             .plan_recovery(recovery_start_plan(
@@ -108,11 +99,10 @@ pub(in super::super) fn recovery_of_entries_without_hard_state_fences_the_term_b
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    let mut port = RedbReplicaPort::new(
-        adapter,
-        super::super::tests::test_ref("lost-state-log"),
-        super::super::tests::test_ref("lost-state-snapshots"),
-    )
+    let mut port = RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+        durable_log_ref: super::super::tests::test_ref("lost-state-log"),
+        snapshot_store_ref: super::super::tests::test_ref("lost-state-snapshots"),
+    })
     .expect("replica durability");
     port.persist_entries(None, &[entry(ENTRY_INDEX, "lost-state-entry")]).expect("entry survived");
     port.flush_log(ENTRY_INDEX).expect("entry durable");
@@ -139,11 +129,10 @@ pub(in super::super) fn recovery_required_survives_clean_restarts_and_higher_ter
             crate::fabric_durability::tests::descriptor(),
         )
         .expect("Redb adapter");
-        RedbReplicaPort::new(
-            adapter,
-            super::super::tests::test_ref("restart-fence-log"),
-            super::super::tests::test_ref("restart-fence-snapshots"),
-        )
+        RedbReplicaPort::new(adapter, ReplicaStorageRefs {
+            durable_log_ref: super::super::tests::test_ref("restart-fence-log"),
+            snapshot_store_ref: super::super::tests::test_ref("restart-fence-snapshots"),
+        })
         .expect("durability port")
     };
     let group = super::super::tests::active_group();

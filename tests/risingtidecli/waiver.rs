@@ -25,10 +25,13 @@ fn write_signed_break_glass(
 
 pub(super) fn verify_tampered_receipt_denied(
     vm_receipt_file: &std::path::Path,
-    state_str: &str,
-    candidate_gen: &str,
-    signer_pubkey: &str,
+    ctx: super::SignedContext<'_>,
 ) -> super::TestResult {
+    let super::SignedContext {
+        state_str,
+        candidate_gen,
+        signer_pubkey,
+    } = ctx;
     let (mut tampered_receipt, _) =
         molten::rising_tide::decode_rising_tide_receipt_envelope(&std::fs::read(vm_receipt_file)?)?;
     tampered_receipt.git_rev = String::from("tampered-sha");
@@ -64,12 +67,12 @@ pub(super) fn verify_tampered_receipt_denied(
     Ok(())
 }
 
-pub(super) fn verify_break_glass_flow(
-    tmp_path: &std::path::Path,
-    state_str: &str,
-    candidate_gen: &str,
-    signer_pubkey: &str,
-) -> super::TestResult {
+pub(super) fn verify_break_glass_flow(tmp_path: &std::path::Path, ctx: super::SignedContext<'_>) -> super::TestResult {
+    let super::SignedContext {
+        state_str,
+        candidate_gen,
+        signer_pubkey,
+    } = ctx;
     let stale_gen = super::gen_hex("fleet-gen-stale");
     let (bg_pubkey, bg_path) = write_signed_break_glass(tmp_path, candidate_gen)?;
     let bg_str = super::utf8_str(&bg_path)?;

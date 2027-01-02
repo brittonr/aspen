@@ -39,8 +39,8 @@ fn read(path: &str) -> crate::failures::Result<String> {
     std::fs::read_to_string(path).map_err(crate::failures::Failure::from)
 }
 
-fn count(value: &str, what: &str) -> crate::failures::Result<u64> {
-    value.parse().map_err(|_| invalid(what))
+fn count(value: &str, what: crate::codec::FieldLabel<'_>) -> crate::failures::Result<u64> {
+    value.parse().map_err(|_| invalid(what.0))
 }
 
 /// User plus system CPU time of a `/proc/<pid>/stat` line, in microseconds.
@@ -48,8 +48,8 @@ pub(super) fn cpu_micros_of_stat(stat: &str) -> crate::failures::Result<u64> {
     let (_, after_command) = stat.rsplit_once(") ").ok_or_else(|| invalid("procfs stat has no command name"))?;
     let fields: Vec<&str> = after_command.split_whitespace().collect();
     let field = |index: usize| fields.get(index).copied().ok_or_else(|| invalid("procfs stat is truncated"));
-    let user = count(field(UTIME_AFTER_COMMAND)?, "procfs utime")?;
-    let system = count(field(STIME_AFTER_COMMAND)?, "procfs stime")?;
+    let user = count(field(UTIME_AFTER_COMMAND)?, crate::codec::FieldLabel("procfs utime"))?;
+    let system = count(field(STIME_AFTER_COMMAND)?, crate::codec::FieldLabel("procfs stime"))?;
     Ok(user.saturating_add(system).saturating_mul(MICROS_PER_SECOND / USER_HZ))
 }
 
@@ -60,7 +60,7 @@ pub(super) fn peak_rss_kib_of_status(status: &str) -> crate::failures::Result<u6
         .find_map(|line| line.strip_prefix("VmHWM:"))
         .ok_or_else(|| invalid("procfs status has no VmHWM"))?;
     let value = line.trim().strip_suffix("kB").ok_or_else(|| invalid("procfs VmHWM is not in kB"))?;
-    count(value.trim(), "procfs VmHWM")
+    count(value.trim(), crate::codec::FieldLabel("procfs VmHWM"))
 }
 
 /// The loopback transmit bytes of a `/proc/net/dev` table.
@@ -73,7 +73,7 @@ pub(super) fn loopback_bytes_of_dev(dev: &str) -> crate::failures::Result<u64> {
         .split_whitespace()
         .nth(TRANSMIT_BYTES_FIELD)
         .ok_or_else(|| invalid("procfs loopback counters are truncated"))?;
-    count(field, "procfs loopback transmit bytes")
+    count(field, crate::codec::FieldLabel("procfs loopback transmit bytes"))
 }
 
 /// The CPU time and peak memory of the live process `pid`.

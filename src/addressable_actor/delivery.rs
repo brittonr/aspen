@@ -32,6 +32,13 @@ pub struct Bridge<C: TimerClockAdapter> {
     status: ObservedStatus,
 }
 
+/// A queue identifier paired with a delivery item reference.
+#[derive(Debug, Clone, Copy)]
+pub struct QueueItemRef<'a> {
+    pub queue_id: &'a str,
+    pub item_ref: &'a str,
+}
+
 #[derive(Debug)]
 #[octet::sealed_enum]
 pub enum Acknowledgement {

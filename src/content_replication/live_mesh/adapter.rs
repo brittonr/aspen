@@ -95,16 +95,19 @@ impl PooledTransferDriver {
         &self.reconciliation
     }
 
-    /// Reconcile an unresolved `Uncertain` deficit against `target_peer`'s handle-rooted store.
+    /// Reconcile an unresolved `Uncertain` deficit against `target.target_peer`'s handle-rooted
+    /// store.
     pub fn reconcile_uncertain_receiver(
         &mut self,
-        target_peer: &str,
-        content_ref: &str,
+        target: PeerObjectTarget<'_>,
     ) -> crate::failures::Result<DurableReconciliationOutcome> {
-        let binding = self.peers.get(target_peer).ok_or_else(|| {
-            crate::failures::Failure::invalid_harness(format!("unknown target peer for reconciliation: {target_peer}"))
+        let binding = self.peers.get(target.target_peer).ok_or_else(|| {
+            crate::failures::Failure::invalid_harness(format!(
+                "unknown target peer for reconciliation: {}",
+                target.target_peer
+            ))
         })?;
-        self.reconciliation.reconcile_against_store(target_peer, content_ref, &binding.store)
+        self.reconciliation.reconcile_against_store(target, &binding.store)
     }
 
     /// Execute one replication transfer action asynchronously over `/iroh-bytes/4`.
@@ -122,7 +125,11 @@ impl PooledTransferDriver {
             })?;
 
         // Refuse blind automatic retry whenever a prior Uncertain outcome is unreconciled.
-        if let Some(hold) = self.reconciliation.get_hold(&action.target_peer, &action.content_ref) {
+        let target = PeerObjectTarget {
+            target_peer: &action.target_peer,
+            content_ref: &action.content_ref,
+        };
+        if let Some(hold) = self.reconciliation.get_hold(target) {
             return Ok(TransferOutcome::Uncertain(hold.evidence_ref.clone()));
         }
 
@@ -184,8 +191,12 @@ impl PooledTransferDriver {
         terminal_input: TransferTerminalInput,
     ) -> crate::failures::Result<TransferOutcome> {
         let classification = evaluate_pooled_transfer(&terminal_input);
-        let evidence_ref =
-            verdict_evidence_ref(&action.operation_id, &action.content_ref, &action.target_peer, &classification);
+        let subject = VerdictSubject {
+            operation_id: &action.operation_id,
+            content_ref: &action.content_ref,
+            target_peer: &action.target_peer,
+        };
+        let evidence_ref = verdict_evidence_ref(subject, &classification);
         self.records.push(PooledTransferRecord {
             operation_id: action.operation_id.clone(),
             content_ref: action.content_ref.clone(),
@@ -232,15 +243,14 @@ impl PooledTransferDriver {
         &mut self,
         content_ref: &str,
     ) -> crate::failures::Result<molten_core::fabric_transport::PendingFrameSubmission> {
-        let submission = make_pending_submission(self.next_stream_id, self.next_sequence, content_ref)?;
-        self.next_stream_id = self
-            .next_stream_id
-            .checked_add(1)
-            .ok_or_else(|| crate::failures::Failure::invalid_harness("live mesh stream id overflow"))?;
-        self.next_sequence = self
-            .next_sequence
-            .checked_add(1)
-            .ok_or_else(|| crate::failures::Failure::invalid_harness("live mesh sequence overflow"))?;
+        let coord = SubmissionCoord {
+            stream_id_raw: self.next_stream_id,
+            sequence_raw: self.next_sequence,
+        };
+        let submission = make_pending_submission(coord, content_ref)?;
+        let err = |msg| crate::failures::Failure::invalid_harness(msg);
+        self.next_stream_id = self.next_stream_id.checked_add(1).ok_or_else(|| err("live mesh stream id overflow"))?;
+        self.next_sequence = self.next_sequence.checked_add(1).ok_or_else(|| err("live mesh sequence overflow"))?;
         Ok(submission)
     }
 
@@ -256,8 +266,14 @@ impl PooledTransferDriver {
             durable_commit_receipt: None,
             has_stream_interruption_after_receipt: false,
         });
-        let evidence_ref =
-            verdict_evidence_ref(&action.operation_id, &action.content_ref, &action.target_peer, &classification);
+        let evidence_ref = verdict_evidence_ref(
+            VerdictSubject {
+                operation_id: &action.operation_id,
+                content_ref: &action.content_ref,
+                target_peer: &action.target_peer,
+            },
+            &classification,
+        );
         self.records.push(PooledTransferRecord {
             operation_id: action.operation_id.clone(),
             content_ref: action.content_ref.clone(),

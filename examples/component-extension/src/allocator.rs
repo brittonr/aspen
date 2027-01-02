@@ -40,7 +40,7 @@ unsafe impl GlobalAlloc for Arena {
             run += available;
             index += available;
             if run >= blocks {
-                unsafe { set_range(start, blocks, true); }
+                unsafe { set_range(BlockRange { first: start, blocks }, true); }
                 return unsafe { base.add(start * BLOCK_BYTES) };
             }
         }
@@ -51,7 +51,7 @@ unsafe impl GlobalAlloc for Arena {
         let base = unsafe { core::ptr::addr_of_mut!(HEAP.0).cast::<u8>() };
         let first = (pointer as usize - base as usize) / BLOCK_BYTES;
         let blocks = layout.size().max(1).div_ceil(BLOCK_BYTES);
-        unsafe { set_range(first, blocks, false); }
+        unsafe { set_range(BlockRange { first, blocks }, false); }
     }
 
     unsafe fn realloc(&self, pointer: *mut u8, layout: core::alloc::Layout, new_size_bytes: usize) -> *mut u8 {
@@ -60,13 +60,14 @@ unsafe impl GlobalAlloc for Arena {
         let base = unsafe { core::ptr::addr_of_mut!(HEAP.0).cast::<u8>() };
         let first = (pointer as usize - base as usize) / BLOCK_BYTES;
         if new_blocks <= old_blocks {
-            unsafe { set_range(first + new_blocks, old_blocks - new_blocks, false); }
+            unsafe {
+                set_range(BlockRange { first: first + new_blocks, blocks: old_blocks - new_blocks }, false);
+            }
             return pointer;
         }
-        if new_blocks <= BLOCK_COUNT - first
-            && unsafe { is_range_free(first + old_blocks, new_blocks - old_blocks) }
-        {
-            unsafe { set_range(first + old_blocks, new_blocks - old_blocks, true); }
+        let growth = BlockRange { first: first + old_blocks, blocks: new_blocks - old_blocks };
+        if new_blocks <= BLOCK_COUNT - first && unsafe { is_range_free(growth) } {
+            unsafe { set_range(growth, true); }
             return pointer;
         }
         let Ok(new_layout) = core::alloc::Layout::from_size_align(new_size_bytes, layout.align()) else {
@@ -83,7 +84,15 @@ unsafe impl GlobalAlloc for Arena {
     }
 }
 
-unsafe fn set_range(mut first: usize, mut blocks: usize, is_used: bool) {
+#[derive(Clone, Copy)]
+struct BlockRange {
+    first: usize,
+    blocks: usize,
+}
+
+unsafe fn set_range(range: BlockRange, is_used: bool) {
+    let mut first = range.first;
+    let mut blocks = range.blocks;
     while blocks != 0 {
         let bit_index = first % 64;
         let count = blocks.min(64 - bit_index);
@@ -99,7 +108,9 @@ unsafe fn set_range(mut first: usize, mut blocks: usize, is_used: bool) {
     }
 }
 
-unsafe fn is_range_free(mut first: usize, mut blocks: usize) -> bool {
+unsafe fn is_range_free(range: BlockRange) -> bool {
+    let mut first = range.first;
+    let mut blocks = range.blocks;
     while blocks != 0 {
         let bit_index = first % 64;
         let count = blocks.min(64 - bit_index);

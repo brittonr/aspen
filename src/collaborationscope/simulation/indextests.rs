@@ -83,7 +83,7 @@ impl<H: CommittedBatchHandler> Cluster<H> {
     ) -> crate::failures::Result<()> {
         let applied_index = self.port.last_applied_index();
         let scope = application(self.port.handler_mut());
-        let current = raft_current(scope, applied_index, term);
+        let current = raft_current(scope, RaftPosition { applied_index, term });
         let mutation = fixtures::add_member(scope.state(), label)?;
         let command = self.authority.stage(scope, current, mutation, &self.replay)?;
         let entry = crate::fabric_consistency::raft::ReplicatedEntry {
@@ -97,11 +97,16 @@ impl<H: CommittedBatchHandler> Cluster<H> {
     }
 }
 
-fn raft_current(application: &Application, applied_index: u64, term: u64) -> CurrentState {
+struct RaftPosition {
+    applied_index: u64,
+    term: u64,
+}
+
+fn raft_current(application: &Application, position: RaftPosition) -> CurrentState {
     let mut currentness = application.state().currentness.clone();
-    currentness.consistency_epoch = term;
-    currentness.committed_index = applied_index;
-    currentness.logical_now = applied_index;
+    currentness.consistency_epoch = position.term;
+    currentness.committed_index = position.applied_index;
+    currentness.logical_now = position.applied_index;
     CurrentState {
         currentness,
         state: application.state_ref().clone(),

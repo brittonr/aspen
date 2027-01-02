@@ -131,14 +131,14 @@ pub fn validate_chunk_sync_response(
         crate::codec::record("returned", vec![crate::blocks::tree::wire::encode::string_sequence(input.returned_refs)]),
         crate::codec::record("diagnostics", vec![crate::blocks::tree::wire::encode::string_sequence(&diagnostics)]),
         crate::codec::record("checks", vec![crate::codec::sequence(vec![
-            crate::blocks::tree::wire::encode::check_record(
-                "manifest-identity-preserved",
-                if diagnostics.is_empty() { "pass" } else { "fail" },
-            ),
-            crate::blocks::tree::wire::encode::check_record(
-                "unexpected-chunks-not-indexed",
-                if diagnostics.is_empty() { "pass" } else { "fail" },
-            ),
+            crate::blocks::tree::wire::encode::check_record(crate::blocks::tree::wire::encode::CheckEntry {
+                name: "manifest-identity-preserved",
+                status: if diagnostics.is_empty() { "pass" } else { "fail" },
+            }),
+            crate::blocks::tree::wire::encode::check_record(crate::blocks::tree::wire::encode::CheckEntry {
+                name: "unexpected-chunks-not-indexed",
+                status: if diagnostics.is_empty() { "pass" } else { "fail" },
+            }),
         ])]),
     ]);
     Ok(ChunkSyncResponseReceipt {
@@ -150,8 +150,10 @@ pub fn validate_chunk_sync_response(
 
 pub(super) fn validate_chunk_manifest_identity(manifest: &crate::blocks::ChunkManifest) -> crate::failures::Result<()> {
     crate::bounded::ensure_count_at_most(
-        manifest.chunks.len(),
-        crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
+        crate::bounded::CountBound {
+            count: manifest.chunks.len(),
+            maximum: crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
+        },
         "chunk manifest chunks",
     )?;
     crate::codec::validate_content_ref(&manifest.manifest_ref)?;
@@ -265,8 +267,14 @@ fn chunk_sync_plan_receipt_value(input: SyncPlanReceiptInput<'_>) -> preserves::
         )]),
         crate::codec::record("diagnostics", vec![crate::blocks::tree::wire::encode::string_sequence(diagnostics)]),
         crate::codec::record("checks", vec![crate::codec::sequence(vec![
-            crate::blocks::tree::wire::encode::check_record("manifest-identity-preserved", "pass"),
-            crate::blocks::tree::wire::encode::check_record("receiver-driven-missing-set", "pass"),
+            crate::blocks::tree::wire::encode::check_record(crate::blocks::tree::wire::encode::CheckEntry {
+                name: "manifest-identity-preserved",
+                status: "pass",
+            }),
+            crate::blocks::tree::wire::encode::check_record(crate::blocks::tree::wire::encode::CheckEntry {
+                name: "receiver-driven-missing-set",
+                status: "pass",
+            }),
         ])]),
     ])
 }

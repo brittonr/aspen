@@ -170,17 +170,22 @@ pub(in super::super) fn run_retention(
 ) -> Result<InvalRun> {
     let mut run = InvalRun::default();
     for key_ref in selected_key_refs {
-        run.add(evaluate_invalidate_key(root, input, requester_ref, key_ref)?)?;
+        run.add(evaluate_invalidate_key(root, input, InvalidateTarget { requester_ref, key_ref })?)?;
     }
     Ok(run)
+}
+
+pub(in super::super) struct InvalidateTarget<'a> {
+    pub(in super::super) requester_ref: &'a str,
+    pub(in super::super) key_ref: &'a str,
 }
 
 pub(in super::super) fn evaluate_invalidate_key(
     root: &Path,
     input: &InvalidateInput,
-    requester_ref: &str,
-    key_ref: &str,
+    target: InvalidateTarget<'_>,
 ) -> Result<InvalStep> {
+    let InvalidateTarget { requester_ref, key_ref } = target;
     let admission = crate::custody::admit_destructive_evidence(crate::custody::DestructiveAdmissionInput {
         root,
         evidence: &input.retention_evidence,

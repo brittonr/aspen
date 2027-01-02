@@ -70,7 +70,15 @@ async fn execute_intents<P: LiveReplicaEffectPorts>(
             progress.record(index, effect_kind_at(&planned, &admission, index), result).map(|()| 1)
         } else {
             let results = ports.send_round(&round).await;
-            progress.record_round(index, round.len(), results).map(|()| round.len())
+            progress
+                .record_round(
+                    RoundSpan {
+                        start: index,
+                        len: round.len(),
+                    },
+                    results,
+                )
+                .map(|()| round.len())
         };
         match executed {
             Ok(count) => index = index.saturating_add(count),
@@ -185,13 +193,12 @@ impl Progress {
     /// especially timers, run without claiming its delivery.
     fn record_round(
         &mut self,
-        index: usize,
-        round_len: usize,
+        span: RoundSpan,
         results: Vec<crate::failures::Result<String>>,
     ) -> std::result::Result<(), EffectFailure> {
         let mut results = results.into_iter();
-        for offset in 0..round_len {
-            let position = index.saturating_add(offset);
+        for offset in 0..span.len {
+            let position = span.start.saturating_add(offset);
             let result = results.next().unwrap_or_else(|| {
                 Err(crate::failures::Failure::invalid_harness(
                     "live Raft send round returned no result for an envelope",
@@ -207,4 +214,9 @@ impl Progress {
         }
         Ok(())
     }
+}
+
+struct RoundSpan {
+    start: usize,
+    len: usize,
 }

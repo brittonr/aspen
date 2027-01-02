@@ -65,7 +65,10 @@ pub(in super::super) fn dispatch_gate_request(
     })?;
     super::super::store::storage::write_preserves(
         state_root,
-        &super::super::store::paths::control_operation_subreceipt_path(&request.request_ref, "octet-source-gate")?,
+        &super::super::store::paths::control_operation_subreceipt_path(
+            &request.request_ref,
+            crate::codec::FieldLabel("octet-source-gate"),
+        )?,
         &validation.value,
     )?;
     super::super::store::storage::import_artifact(state_root, &validation.value)?;

@@ -18,16 +18,39 @@ fn show_with(key: &str, value: Option<&str>) -> String {
     SHOW.lines().filter_map(line).collect::<Vec<_>>().join("\n")
 }
 
-fn parsed(key: &str, value: Option<&str>) -> Result<super::super::soak::Sample, super::super::soak::Issue> {
-    super::super::soak::parse_sample("aspen1", 0, &show_with(key, value), 1, 1)
+type Sample = super::super::soak::Sample;
+type Declared = super::super::soak::Declared;
+type Issue = super::super::soak::Issue;
+
+struct Host<'a>(&'a str);
+
+fn parse_raw(host: Host<'_>, show: &str) -> Result<Sample, Issue> {
+    super::super::soak::parse_sample(super::super::soak::SampleInput {
+        host: host.0,
+        at_ns: 0,
+        show,
+        fds: 1,
+        redb_bytes: 1,
+    })
 }
 
-fn sample(host: &str, at_ms: u64) -> super::super::soak::Sample {
-    super::super::soak::parse_sample(host, at_ms * 1_000_000, SHOW, 100, 1 << 20).expect("fixture sample")
+fn parsed(key: &str, value: Option<&str>) -> Result<Sample, Issue> {
+    parse_raw(Host("aspen1"), &show_with(key, value))
 }
 
-fn declared() -> super::super::soak::Declared {
-    super::super::soak::Declared {
+fn sample(host: &str, at_ms: u64) -> Sample {
+    super::super::soak::parse_sample(super::super::soak::SampleInput {
+        host,
+        at_ns: at_ms * 1_000_000,
+        show: SHOW,
+        fds: 100,
+        redb_bytes: 1 << 20,
+    })
+    .expect("fixture sample")
+}
+
+fn declared() -> Declared {
+    Declared {
         hosts: HOSTS.iter().map(|host| (*host).to_owned()).collect(),
         duration_ms: 10_000,
         interval_ms: 1_000,
@@ -37,29 +60,21 @@ fn declared() -> super::super::soak::Declared {
 }
 
 /// One sample per second per host, covering exactly the declared ten seconds.
-fn series() -> Vec<super::super::soak::Sample> {
+fn series() -> Vec<Sample> {
     HOSTS.iter().flat_map(|host| (0..=10).map(move |second| sample(host, second * 1_000))).collect()
 }
 
-fn verdict(
-    edit: impl FnOnce(&mut super::super::soak::Declared, &mut Vec<super::super::soak::Sample>),
-) -> Result<super::super::soak::Report, super::super::soak::Issue> {
+fn verdict(edit: impl FnOnce(&mut Declared, &mut Vec<Sample>)) -> Result<super::super::soak::Report, Issue> {
     let (mut declared, mut samples) = (declared(), series());
     edit(&mut declared, &mut samples);
     super::super::soak::evaluate(&declared, &samples)
 }
 
-fn refused(
-    edit: impl FnOnce(&mut super::super::soak::Declared, &mut Vec<super::super::soak::Sample>),
-) -> super::super::soak::Issue {
+fn refused(edit: impl FnOnce(&mut Declared, &mut Vec<Sample>)) -> Issue {
     verdict(edit).expect_err("soak refused")
 }
 
-fn at<'a>(
-    samples: &'a mut [super::super::soak::Sample],
-    host: &str,
-    second: u64,
-) -> &'a mut super::super::soak::Sample {
+fn at<'a>(samples: &'a mut [Sample], host: &str, second: u64) -> &'a mut Sample {
     let at_ns = second * 1_000_000_000;
     samples
         .iter_mut()
@@ -101,20 +116,11 @@ fn parse_refuses_not_set_missing_duplicate_and_unknown_properties() {
         assert_eq!(parsed(key, None).err(), Some(super::super::soak::Issue::MissingKey), "{key}");
     }
     let duplicated = format!("{SHOW}NRestarts=1\n");
-    assert_eq!(
-        super::super::soak::parse_sample("aspen1", 0, &duplicated, 1, 1).err(),
-        Some(super::super::soak::Issue::DuplicateKey)
-    );
+    assert_eq!(parse_raw(Host("aspen1"), &duplicated).err(), Some(super::super::soak::Issue::DuplicateKey));
     let unknown = format!("{SHOW}Description=coordination\n");
-    assert_eq!(
-        super::super::soak::parse_sample("aspen1", 0, &unknown, 1, 1).err(),
-        Some(super::super::soak::Issue::Key)
-    );
+    assert_eq!(parse_raw(Host("aspen1"), &unknown).err(), Some(super::super::soak::Issue::Key));
     let malformed = format!("{SHOW}garbage\n");
-    assert_eq!(
-        super::super::soak::parse_sample("aspen1", 0, &malformed, 1, 1).err(),
-        Some(super::super::soak::Issue::Line)
-    );
+    assert_eq!(parse_raw(Host("aspen1"), &malformed).err(), Some(super::super::soak::Issue::Line));
 }
 
 #[test]
@@ -123,13 +129,11 @@ fn parse_refuses_non_decimal_values_and_unbounded_host_names() {
     for text in ["abc", "+5", "-1", "", "1G", "18446744073709551616"] {
         assert_eq!(parsed("MainPID", Some(text)).err(), Some(super::super::soak::Issue::Number), "{text:?}");
     }
-    assert!(super::super::soak::parse_sample(&"h".repeat(253), 0, SHOW, 1, 1).is_ok());
-    for host in ["", "aspen 1", "aspen/1", "h".repeat(254).as_str()] {
-        assert_eq!(
-            super::super::soak::parse_sample(host, 0, SHOW, 1, 1).err(),
-            Some(super::super::soak::Issue::Host),
-            "{host:?}"
-        );
+    let long_host = "h".repeat(253);
+    assert!(parse_raw(Host(&long_host), SHOW).is_ok());
+    let over_host = "h".repeat(254);
+    for host in ["", "aspen 1", "aspen/1", over_host.as_str()] {
+        assert_eq!(parse_raw(Host(host), SHOW).err(), Some(super::super::soak::Issue::Host), "{host:?}");
     }
 }
 

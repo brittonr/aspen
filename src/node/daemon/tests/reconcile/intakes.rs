@@ -24,8 +24,10 @@ fn import_case() -> ImportCase {
         node_id: "node:live-import-sender",
     })
     .expect("init sender");
-    let policy_refs =
-        vec![super::super::super::store::storage::local_ref("node-control-policy", "live-import").expect("policy ref")];
+    let policy_refs = vec![
+        super::super::super::store::storage::local_ref("node-control-policy", crate::codec::FieldLabel("live-import"))
+            .expect("policy ref"),
+    ];
     let ticket = super::super::super::access::issuance::export_control_live_ticket(
         &super::super::super::vocabulary::offers::ControlLiveTicketExportInput {
             state_root: &receiver,
@@ -97,8 +99,11 @@ fn assert_ticket_import_denials(
     assert!(wrong_peer.diagnostics.iter().any(|value| value.contains("peer:other-live-import")));
 
     let wrong_policy = vec![
-        super::super::super::store::storage::local_ref("node-control-policy", "wrong-ticket-policy")
-            .expect("wrong policy ref"),
+        super::super::super::store::storage::local_ref(
+            "node-control-policy",
+            crate::codec::FieldLabel("wrong-ticket-policy"),
+        )
+        .expect("wrong policy ref"),
     ];
     let policy_denied = super::super::super::access::scoping::evaluate_live_ticket_scope(
         super::super::super::access::entitlements::LiveTicketScopeInput {

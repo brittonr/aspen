@@ -37,12 +37,7 @@ pub(super) fn validate_npkg_v3_payload_and_elf_binding(
     Err(super::invalid("npkg v3 payload must be a valid NFAT\\x01\\x00\\x00\\x00 directory or ELF64 binary"))
 }
 
-fn validate_nfat_payload_and_elf_binding(
-    payload: &[u8],
-    exec_text: &[u8],
-    symbols: &[super::symbols::NpkgParsedSymbol],
-    syms_by_isa: &std::collections::BTreeMap<super::symbols::NpkgIsaProfile, Vec<(usize, usize)>>,
-) -> crate::failures::Result<()> {
+fn parse_nfat_header(payload: &[u8]) -> crate::failures::Result<(usize, usize)> {
     if payload.len() < super::super::types::NFAT_HEADER_SIZE {
         return Err(super::invalid("npkg v3 NFAT payload header truncated"));
     }
@@ -64,7 +59,16 @@ fn validate_nfat_payload_and_elf_binding(
     if dir_end > payload.len() {
         return Err(super::invalid("npkg v3 NFAT directory extends past payload"));
     }
+    Ok((count_usize, dir_end))
+}
 
+fn validate_nfat_payload_and_elf_binding(
+    payload: &[u8],
+    exec_text: &[u8],
+    symbols: &[super::symbols::NpkgParsedSymbol],
+    syms_by_isa: &std::collections::BTreeMap<super::symbols::NpkgIsaProfile, Vec<(usize, usize)>>,
+) -> crate::failures::Result<()> {
+    let (count_usize, dir_end) = parse_nfat_header(payload)?;
     let mut seen_isas = std::collections::BTreeSet::new();
     let mut cursor = dir_end;
     for idx in 0..count_usize {
@@ -78,7 +82,12 @@ fn validate_nfat_payload_and_elf_binding(
         let slice_len = super::super::verify::read_u64_le(payload, rec_off.saturating_add(16), "NFAT slice_len")?;
         let res1 = super::super::verify::read_u64_le(payload, rec_off.saturating_add(24), "NFAT reserved1")?;
         let slice_b3 = super::super::verify::read_bytes32(payload, rec_off.saturating_add(32), "NFAT slice_blake3")?;
-        if !is_valid_nfat_slice_header(res0, res1, slice_off, slice_len) {
+        if !is_valid_nfat_slice_header(NfatSliceHeader {
+            res0,
+            res1,
+            slice_off,
+            slice_len,
+        }) {
             return Err(super::invalid("npkg v3 NFAT slice record has invalid alignment, length, or reserved bytes"));
         }
         let isa = super::symbols::NpkgIsaProfile::from_wire_id(isa_wire_id)
@@ -113,9 +122,16 @@ fn validate_nfat_payload_and_elf_binding(
     Ok(())
 }
 
-const fn is_valid_nfat_slice_header(res0: u32, res1: u64, slice_off: u64, slice_len: u64) -> bool {
-    let is_reserved_zero = res0 == 0 && res1 == 0;
-    is_reserved_zero && slice_len != 0 && slice_off.is_multiple_of(8)
+struct NfatSliceHeader {
+    res0: u32,
+    res1: u64,
+    slice_off: u64,
+    slice_len: u64,
+}
+
+const fn is_valid_nfat_slice_header(header: NfatSliceHeader) -> bool {
+    let is_reserved_zero = header.res0 == 0 && header.res1 == 0;
+    is_reserved_zero && header.slice_len != 0 && header.slice_off.is_multiple_of(8)
 }
 
 fn verify_exec_text_matches_pf_x(

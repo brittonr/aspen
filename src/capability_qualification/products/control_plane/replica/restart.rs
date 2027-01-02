@@ -16,10 +16,16 @@ pub(super) async fn recovered(
     deadline: &mut super::Deadline,
 ) -> crate::failures::Result<()> {
     super::super::super::peer::write_value(
-        &super::super::receipt::node_file(run_directory, &node.node_id, "recovered"),
+        &super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
+            node_id: &node.node_id,
+            phase: "recovered",
+        }),
         &super::node_receipt(&node)?.value(),
     )?;
-    super::publish(run_directory, &node.node_id, "ready")?;
+    super::publish(run_directory, super::super::receipt::NodePhase {
+        node_id: &node.node_id,
+        phase: "ready",
+    })?;
     super::await_value(&run_directory.join(super::super::receipt::RESTART_FILE), deadline).await?;
     if super::is_recovering(&node) {
         super::election_timeout(&mut node).await?;
@@ -30,7 +36,10 @@ pub(super) async fn recovered(
     for _turn in 0..super::PHASE_TURNS {
         deadline.require_before()?;
         if !super::is_recovering(&node) {
-            super::publish(run_directory, &node.node_id, "reconciled")?;
+            super::publish(run_directory, super::super::receipt::NodePhase {
+                node_id: &node.node_id,
+                phase: "reconciled",
+            })?;
         }
         if run_directory.join(super::super::receipt::STOP_FILE).is_file() {
             return finish(node, run_directory).await;
@@ -85,9 +94,13 @@ async fn drive_campaign(
     if state.role == crate::fabric_consistency::raft::ReplicaRole::Leader || super::is_recovering(node) {
         return Ok(campaign_polls);
     }
-    let is_all_reconciled = super::super::fixture::NODES
-        .iter()
-        .all(|peer| super::super::receipt::node_file(run_directory, peer, "reconciled").is_file());
+    let is_all_reconciled = super::super::fixture::NODES.iter().all(|peer| {
+        super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
+            node_id: peer,
+            phase: "reconciled",
+        })
+        .is_file()
+    });
     match campaign_polls {
         None if is_all_reconciled => {
             super::election_timeout(node).await?;
@@ -117,7 +130,10 @@ async fn finish(mut node: super::Node, run_directory: &std::path::Path) -> crate
     drop(node);
     listener.drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
     super::super::super::peer::write_value(
-        &super::super::receipt::node_file(run_directory, &terminal.node_id, "terminal"),
+        &super::super::receipt::node_file(run_directory, super::super::receipt::NodePhase {
+            node_id: &terminal.node_id,
+            phase: "terminal",
+        }),
         &terminal.value(),
     )
 }

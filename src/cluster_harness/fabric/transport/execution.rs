@@ -217,28 +217,25 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     }
     diagnostics.sort();
     diagnostics.dedup();
-    let index_ref = text_ref(RUN_INDEX_DOMAIN, &index_text);
-    let initial_decision = if diagnostics.is_empty() {
-        PASS_DECISION
-    } else {
-        DENY_DECISION
-    };
-    let initial_value = verification_value(initial_decision, &index_ref, &parent_ref, &diagnostics);
-    if require_companion {
-        let companion = read_preserves(&run_directory.join(VERIFICATION_FILE))?;
-        if companion != initial_value {
-            diagnostics.push("verification-companion-mismatch".to_string());
-        }
+    let index_ref = text_ref(HashDomain(RUN_INDEX_DOMAIN), &index_text);
+    let initial_value = verification_value(VerificationValueInput {
+        decision: decision_for(&diagnostics),
+        index_ref: &index_ref,
+        parent_ref: &parent_ref,
+        diagnostics: &diagnostics,
+    });
+    if require_companion && read_preserves(&run_directory.join(VERIFICATION_FILE))? != initial_value {
+        diagnostics.push("verification-companion-mismatch".to_string());
     }
     diagnostics.sort();
     diagnostics.dedup();
-    let decision = if diagnostics.is_empty() {
-        PASS_DECISION
-    } else {
-        DENY_DECISION
-    }
-    .to_string();
-    let value = verification_value(&decision, &index_ref, &parent_ref, &diagnostics);
+    let decision = decision_for(&diagnostics).to_string();
+    let value = verification_value(VerificationValueInput {
+        decision: &decision,
+        index_ref: &index_ref,
+        parent_ref: &parent_ref,
+        diagnostics: &diagnostics,
+    });
     let verification_ref = crate::codec::canonical_hash(&value)?;
     Ok(DistinctProcessVerification {
         decision,
@@ -247,6 +244,14 @@ pub(super) fn verify_distinct_process_run_directory_inner(
         diagnostics,
         value,
     })
+}
+
+fn decision_for(diagnostics: &[String]) -> &'static str {
+    if diagnostics.is_empty() {
+        PASS_DECISION
+    } else {
+        DENY_DECISION
+    }
 }
 
 pub(super) fn validate_run_input(input: &DistinctProcessRunInput) -> crate::failures::Result<()> {

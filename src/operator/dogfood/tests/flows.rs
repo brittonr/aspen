@@ -218,9 +218,10 @@ fn missing_receipt_and_non_replayable_mandatory_steps_deny_report() {
 
 pub(super) fn report_with_mandatory_gaps() -> IoValue {
     let request_ref = dogfood_ref("request").expect("request ref");
-    let missing_step = mandatory_step("install-artifact", &request_ref, None, "deterministic");
+    let missing_step = mandatory_step(StepName("install-artifact"), &request_ref, None, ReplayStatus("deterministic"));
     let live_receipt = dogfood_ref("live-receipt").expect("live receipt");
-    let live_step = mandatory_step("live-diagnostic", &request_ref, Some(&live_receipt), "non-replayable");
+    let live_step =
+        mandatory_step(StepName("live-diagnostic"), &request_ref, Some(&live_receipt), ReplayStatus("non-replayable"));
     let policy_refs = vec![dogfood_ref("policy").expect("policy")];
     let capability_refs = vec![dogfood_ref("capability").expect("capability")];
     let resource_refs = vec![dogfood_ref("resource").expect("resource")];
@@ -254,13 +255,21 @@ pub(super) fn report_with_mandatory_gaps() -> IoValue {
     .expect("report")
 }
 
-pub(super) fn mandatory_step(name: &str, request_ref: &str, receipt_ref: Option<&str>, replay_status: &str) -> IoValue {
+pub(super) struct StepName<'a>(pub(super) &'a str);
+pub(super) struct ReplayStatus<'a>(pub(super) &'a str);
+
+pub(super) fn mandatory_step(
+    name: StepName<'_>,
+    request_ref: &str,
+    receipt_ref: Option<&str>,
+    replay_status: ReplayStatus<'_>,
+) -> IoValue {
     operator_step_value(&OperatorStepInput {
-        name,
+        name: name.0,
         request_ref: Some(request_ref),
         receipt_ref,
         decision: "pass",
-        replay_status,
+        replay_status: replay_status.0,
         mandatory: true,
         artifact_refs: &[],
         diagnostics: &[],

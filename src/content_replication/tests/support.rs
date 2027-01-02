@@ -62,10 +62,15 @@ pub fn manifest() -> Manifest {
     }
 }
 
-pub fn peer(id: &str, domain: &str) -> Peer {
+pub struct PeerSpec<'a> {
+    pub id: &'a str,
+    pub domain: &'a str,
+}
+
+pub fn peer(spec: PeerSpec<'_>) -> Peer {
     Peer {
-        peer_id: id.to_string(),
-        fault_domain: domain.to_string(),
+        peer_id: spec.id.to_string(),
+        fault_domain: spec.domain.to_string(),
         membership_epoch: MEMBERSHIP_EPOCH,
         placement_epoch: PLACEMENT_EPOCH,
         available: true,
@@ -215,7 +220,16 @@ impl FactPorts {
             },
             membership: Membership {
                 current: true,
-                peers: vec![peer("peer-a", "zone-a"), peer("peer-b", "zone-b")],
+                peers: vec![
+                    peer(PeerSpec {
+                        id: "peer-a",
+                        domain: "zone-a",
+                    }),
+                    peer(PeerSpec {
+                        id: "peer-b",
+                        domain: "zone-b",
+                    }),
+                ],
                 events: events.clone(),
             },
             placement: Placement {

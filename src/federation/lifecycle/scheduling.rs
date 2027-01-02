@@ -3,8 +3,7 @@ pub trait InventoryPort {
     fn request(
         &mut self,
         peer: &molten_core::federation::PeerHint,
-        generation: u64,
-        now: u64,
+        clock: molten_core::federation::SessionClock,
     ) -> crate::failures::Result<crate::mesh::envelope::network::VerifiedRecord>;
 }
 pub struct TickInput<'a> {
@@ -72,13 +71,19 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
         if !peer.available || peer.observed_at > now || peer.expires_at < now {
             continue;
         }
-        let outcome = inventory.request(&peer, input.generation, now).and_then(|verified| {
-            let observed = crate::mesh::envelope::records::verified_inventory(&verified, service.manifest.bounds())?;
-            if observed.peer_ref != peer.peer_ref || observed.signer_ref != peer.signer_ref {
-                return Err(invalid("periodic inventory response differs from requested peer"));
-            }
-            service.plan_inventory(&verified, input.local, now, input.durable)
-        });
+        let outcome = inventory
+            .request(&peer, molten_core::federation::SessionClock {
+                generation: input.generation,
+                now,
+            })
+            .and_then(|verified| {
+                let observed =
+                    crate::mesh::envelope::records::verified_inventory(&verified, service.manifest.bounds())?;
+                if observed.peer_ref != peer.peer_ref || observed.signer_ref != peer.signer_ref {
+                    return Err(invalid("periodic inventory response differs from requested peer"));
+                }
+                service.plan_inventory(&verified, input.local, now, input.durable)
+            });
         match outcome {
             Ok(session) => evidence.push(session.session_ref),
             Err(_) => evidence.push(retain_denial(service, &peer.peer_ref, now, input.durable)?),
@@ -89,7 +94,12 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
 fn expire(service: &mut super::Service, now: u64, durable: &crate::node_state::Scope) -> crate::failures::Result<()> {
     let expired: Vec<_> = service.active.values().filter(|session| now > session.plan.deadline).cloned().collect();
     for mut session in expired {
-        let denial = super::status::terminal_denial(&session.session_ref, session.generation, "deadline", now)?;
+        let denial = super::status::terminal_denial(super::status::DenialInput {
+            subject: &session.session_ref,
+            generation: session.generation,
+            reason: "deadline",
+            now,
+        })?;
         let reference = crate::codec::canonical_hash(&denial)?;
         let slot = service.status_slot()?;
         let path = crate::node_state::RelativePath::parse(&format!("federation-terminal-{slot}.preserves"))?;
@@ -117,7 +127,12 @@ fn retain_denial(
     now: u64,
     durable: &crate::node_state::Scope,
 ) -> crate::failures::Result<String> {
-    let value = super::status::terminal_denial(peer, service.manifest.generation(), "inventory-rejected", now)?;
+    let value = super::status::terminal_denial(super::status::DenialInput {
+        subject: peer,
+        generation: service.manifest.generation(),
+        reason: "inventory-rejected",
+        now,
+    })?;
     let path = crate::node_state::RelativePath::parse(&format!("federation-denial-{}.preserves", &peer[7..]))?;
     durable.write(&path, &crate::codec::canonical_bytes(&value)?)?;
     crate::codec::canonical_hash(&value)

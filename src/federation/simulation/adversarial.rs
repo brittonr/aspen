@@ -118,10 +118,11 @@ fn session_case(
     now: u64,
 ) -> crate::failures::Result<preserves::IOValue> {
     let invalid = || crate::failures::Failure::invalid_harness("restart campaign violated session invariant");
+    let clk = |generation, now| molten_core::federation::SessionClock { generation, now };
+    let begin = molten_core::federation::SessionEvent::BeginFetch;
     let mut state = (*template).clone();
     super::inventory(&mut state, record, now, true).map_err(|_| invalid())?;
-    super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, template.generation, now)
-        .map_err(|_| invalid())?;
+    super::transition(&mut state, &begin, clk(template.generation, now)).map_err(|_| invalid())?;
     let original = state.session.clone().ok_or_else(invalid)?;
     let restored = super::super::lifecycle::checkpoint::decode(
         &super::super::lifecycle::checkpoint::encode(&original),
@@ -138,48 +139,27 @@ fn session_case(
         evidence_ref: record.verification().outcome_ref.clone(),
     };
     let is_fence_denied =
-        super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, stale_generation, now)
-            .err()
-            .as_deref()
-            == Some("Fence");
+        super::transition(&mut state, &begin, clk(stale_generation, now)).err().as_deref() == Some("Fence");
     let is_deadline_denied =
-        super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, template.generation, late)
-            .err()
-            .as_deref()
-            == Some("Deadline");
+        super::transition(&mut state, &begin, clk(template.generation, late)).err().as_deref() == Some("Deadline");
     let is_unadmitted_denied =
-        super::transition(&mut state, &unadmitted, template.generation, now).err().as_deref() == Some("Unadmitted");
-    let is_denials_ok = is_fence_denied && is_deadline_denied && is_unadmitted_denied;
-    if !is_denials_ok || state.session.as_ref() != Some(&original) {
+        super::transition(&mut state, &unadmitted, clk(template.generation, now)).err().as_deref()
+            == Some("Unadmitted");
+    if !(is_fence_denied && is_deadline_denied && is_unadmitted_denied) || state.session.as_ref() != Some(&original) {
         return Err(invalid());
     }
+    let step = |event, generation, now| super::Input::Transition { event, generation, now };
     let trace = super::replay(&mut (*template).clone(), vec![
         super::Input::Inventory {
             record: Box::new(record.clone()),
             now,
             requested: true,
         },
-        super::Input::Transition {
-            event: molten_core::federation::SessionEvent::BeginFetch,
-            generation: template.generation,
-            now,
-        },
+        step(begin.clone(), template.generation, now),
         super::Input::Resume,
-        super::Input::Transition {
-            event: molten_core::federation::SessionEvent::BeginFetch,
-            generation: stale_generation,
-            now,
-        },
-        super::Input::Transition {
-            event: molten_core::federation::SessionEvent::BeginFetch,
-            generation: template.generation,
-            now: late,
-        },
-        super::Input::Transition {
-            event: unadmitted,
-            generation: template.generation,
-            now,
-        },
+        step(begin.clone(), stale_generation, now),
+        step(begin, template.generation, late),
+        step(unadmitted, template.generation, now),
     ])?;
     Ok(crate::codec::record("federation-session-recovery-case-v1", vec![
         crate::codec::string("restart-resume-stale-generation-deadline-unadmitted-commit"),

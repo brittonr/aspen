@@ -50,12 +50,12 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
             input_ref: &payload.value_ref,
             logical_tick,
         })?;
-        self.signing.prepare(&self.owner.delivery_native_commit_preview(
-            &key,
-            original_ingress_ref,
-            logical_tick,
-        )?)?;
-        let Some(proof) = self.owner.delivery_native_commit_optional(&key, original_ingress_ref, logical_tick)? else {
+        let target = crate::node_service_hosting::native::actor::IngressRef {
+            member: &key,
+            ingress_request_ref: original_ingress_ref,
+        };
+        self.signing.prepare(&self.owner.delivery_native_commit_preview(target, logical_tick)?)?;
+        let Some(proof) = self.owner.delivery_native_commit_optional(target, logical_tick)? else {
             return Ok(None);
         };
         if proof.content_ref() != payload.value_ref {
@@ -145,7 +145,13 @@ pub(crate) fn completed_evidence<C: crate::fabric_time::TimerClockAdapter>(
     delivery: &crate::addressable_actor::delivery::Bridge<C>,
     original: OriginalCompletion<'_>,
 ) -> crate::failures::Result<Option<crate::addressable_actor::store::completion::Evidence>> {
-    let Some(completion) = store.completion(original.actor_key_ref, original.ingress_ref).map_err(problem)? else {
+    let Some(completion) = store
+        .completion(crate::addressable_actor::store::completion::Key {
+            actor_key_ref: original.actor_key_ref,
+            ingress_ref: original.ingress_ref,
+        })
+        .map_err(problem)?
+    else {
         return Ok(None);
     };
     if !completion.matches_original(original.acknowledgement)

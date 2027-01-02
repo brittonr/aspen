@@ -97,7 +97,13 @@ fn assert_stale_build_publication_denied(built: &Envelope, view: &SenderSessionV
     assert!(
         !denied_root
             .root()
-            .try_exists(&envelope_store_path(&built.topic, &built.envelope_ref).expect("path"))
+            .try_exists(
+                &envelope_store_path(EnvelopeKey {
+                    topic: &built.topic,
+                    envelope_ref: &built.envelope_ref
+                })
+                .expect("path")
+            )
             .expect("observe no publication")
     );
 }
@@ -133,9 +139,12 @@ fn sender_build_uses_committed_assertions_retractions_and_generation() {
     carrying.content_refs.push(reference.clone());
     let built = build_envelope(carrying, Some(&view)).expect("introduced message builds");
     publish_local_gossip(&transport, &built, "node:recorded-sender", Some(&view)).expect("actual local publication");
-    let delivered =
-        deliver_local_gossip(&transport, "recorded-services", &built.envelope_ref, "node:recorded-receiver")
-            .expect("actual local delivery");
+    let delivered = deliver_local_gossip(&transport, LocalGossipDelivery {
+        topic: "recorded-services",
+        envelope_ref: &built.envelope_ref,
+        receiver_peer: "node:recorded-receiver",
+    })
+    .expect("actual local delivery");
     store.receive(admitted.generation, &delivered.envelope).expect("receiver commits known message");
     assert!(
         view.snapshot()
@@ -146,18 +155,38 @@ fn sender_build_uses_committed_assertions_retractions_and_generation() {
                 && message.body == crate::engine::runtime_value(&delivered.envelope.payload).expect("payload"))
     );
     store
-        .commit("node:recorded-sender", "recorded-services", admitted.generation, Operation::Retract, &payload)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: admitted.generation,
+            },
+            Operation::Retract,
+            &payload,
+        )
         .expect("committed retraction");
     assert_denied(message(), Some(&view), &reference);
     assert_stale_build_publication_denied(&built, &view, &reference);
     store
-        .close("node:recorded-sender", "recorded-services", admitted.generation)
+        .close(SessionKey {
+            sender: "node:recorded-sender",
+            topic: "recorded-services",
+            generation: admitted.generation,
+        })
         .expect("close generation");
     assert_source_refused(input(Operation::Message, record("plain", vec![])), &view);
     let next = store.admit_local(&sender, "recorded-services").expect("readmission");
     assert_eq!(next.generation, admitted.generation + 1);
     store
-        .commit("node:recorded-sender", "recorded-services", next.generation, Operation::Assert, &payload)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: next.generation,
+            },
+            Operation::Assert,
+            &payload,
+        )
         .expect("new generation explicitly reintroduces the same object");
     assert_denied(message(), Some(&view), &reference);
     {
@@ -165,7 +194,15 @@ fn sender_build_uses_committed_assertions_retractions_and_generation() {
         build_envelope(message(), Some(&current)).expect("only the new generation may use its introduction");
     }
     store
-        .commit("node:recorded-sender", "recorded-services", next.generation, Operation::Retract, &payload)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: next.generation,
+            },
+            Operation::Retract,
+            &payload,
+        )
         .expect("withdraw new-generation introduction before reopening");
     drop(view);
     drop(store);
@@ -191,17 +228,41 @@ fn sender_keeps_shared_reference_until_last_assertion_retracts() {
     let second = record("second", vec![string(&reference)]);
     for payload in [&first, &second] {
         store
-            .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Assert, payload)
+            .commit(
+                SessionKey {
+                    sender: "node:recorded-sender",
+                    topic: "recorded-services",
+                    generation: opened.generation,
+                },
+                Operation::Assert,
+                payload,
+            )
             .expect("commit distinct live assertion");
     }
     let view = store.sender_view(&sender, "recorded-services", opened.generation).expect("view");
     let message = || input(Operation::Message, record("use", vec![string(&reference)]));
     store
-        .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Retract, &first)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: opened.generation,
+            },
+            Operation::Retract,
+            &first,
+        )
         .expect("withdraw first introducing assertion");
     build_envelope(message(), Some(&view)).expect("second live assertion still introduces the object");
     store
-        .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Retract, &second)
+        .commit(
+            SessionKey {
+                sender: "node:recorded-sender",
+                topic: "recorded-services",
+                generation: opened.generation,
+            },
+            Operation::Retract,
+            &second,
+        )
         .expect("withdraw final introducing assertion");
     assert_denied(message(), Some(&view), &reference);
 }

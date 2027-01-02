@@ -125,8 +125,12 @@ fn closure_cache_key_binds_every_measurement_input() {
     }
     let output = cap_std::fs::Dir::open_ambient_dir(&output_path, cap_std::ambient_authority()).expect("output dir");
     let trust = trust_for(&output_path, "key:a");
-    let key = |trust: &super::Trust, binding: &str, executing: &str| {
-        super::closure_cache::key(&output, trust, profile, binding, executing).expect("key")
+    let key = |trust: &super::Trust, binding_ref: &str, executing_ref: &str| {
+        super::closure_cache::key(&output, trust, profile, super::closure_cache::KeyRefs {
+            binding_ref,
+            executing_ref,
+        })
+        .expect("key")
     };
     let base = key(&trust, "binding-a", "executing-a");
     assert_ne!(base, key(&trust, "binding-b", "executing-a"));

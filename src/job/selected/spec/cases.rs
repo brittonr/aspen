@@ -12,8 +12,10 @@ fn outputs_execute_and_cache_without_cross_port_leakage() {
     assert_eq!(
         super::super::super::steer::selected_output_values(
             &crate::codec::value_to_iovalue(&outputs[0]),
-            "consumer",
-            "out"
+            super::super::super::steer::PortHandle {
+                node: "consumer",
+                port: "out",
+            },
         )
         .expect("left"),
         vec![crate::codec::u64_value(2), crate::codec::u64_value(4)]
@@ -75,7 +77,16 @@ fn admission_denies_direction_required_multiplicity_schema_profile_and_signature
             "mutation {mutate}"
         );
     }
-    assert!(stage_node_value("bad", "unsupported-profile", values(&[])).is_err());
+    assert!(
+        stage_node_value(
+            StageNodeIdentity {
+                id: "bad",
+                operation: "unsupported-profile"
+            },
+            values(&[])
+        )
+        .is_err()
+    );
     let mut dag = base;
     dag.nodes[0].id = "tampered".into();
     assert!(super::super::super::steer::validate_selected_current(&dag).is_err());
@@ -85,16 +96,64 @@ fn admission_denies_direction_required_multiplicity_schema_profile_and_signature
 fn shared_diamond_has_one_producer_and_deterministic_fan_in() {
     let value = graph(
         vec![
-            stage_node_value("source", "source-u64", values(&[9, 2])).expect("source"),
-            stage_node_value("right", "identity-u64", values(&[])).expect("right"),
-            stage_node_value("left", "identity-u64", values(&[])).expect("left"),
-            stage_node_value("join", "concat-u64", values(&[])).expect("join"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "source",
+                    operation: "source-u64",
+                },
+                values(&[9, 2]),
+            )
+            .expect("source"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "right",
+                    operation: "identity-u64",
+                },
+                values(&[]),
+            )
+            .expect("right"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "left",
+                    operation: "identity-u64",
+                },
+                values(&[]),
+            )
+            .expect("left"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "join",
+                    operation: "concat-u64",
+                },
+                values(&[]),
+            )
+            .expect("join"),
         ],
         vec![
-            edge("source", "out", "right", "in"),
-            edge("source", "out", "left", "in"),
-            edge("right", "out", "join", "in"),
-            edge("left", "out", "join", "in"),
+            edge(StageConnection {
+                from: "source",
+                port: "out",
+                to: "right",
+                input: "in",
+            }),
+            edge(StageConnection {
+                from: "source",
+                port: "out",
+                to: "left",
+                input: "in",
+            }),
+            edge(StageConnection {
+                from: "right",
+                port: "out",
+                to: "join",
+                input: "in",
+            }),
+            edge(StageConnection {
+                from: "left",
+                port: "out",
+                to: "join",
+                input: "in",
+            }),
         ],
         &["join".into()],
     )
@@ -104,8 +163,14 @@ fn shared_diamond_has_one_producer_and_deterministic_fan_in() {
     assert_eq!(result.stage_receipt_refs.len(), 4);
     let outputs = result.output_value.collect_sequence().expect("outputs");
     assert_eq!(
-        super::super::super::steer::selected_output_values(&crate::codec::value_to_iovalue(&outputs[0]), "join", "out")
-            .expect("values"),
+        super::super::super::steer::selected_output_values(
+            &crate::codec::value_to_iovalue(&outputs[0]),
+            super::super::super::steer::PortHandle {
+                node: "join",
+                port: "out"
+            },
+        )
+        .expect("values"),
         vec![
             crate::codec::u64_value(9),
             crate::codec::u64_value(2),
@@ -120,10 +185,29 @@ fn shared_diamond_has_one_producer_and_deterministic_fan_in() {
 fn unit_dependencies_survive_planning_and_empty_data() {
     let value = graph(
         vec![
-            stage_node_value("z_first", "source-u64", values(&[])).expect("first"),
-            stage_node_value("a_second", "source-u64", values(&[7])).expect("second"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "z_first",
+                    operation: "source-u64",
+                },
+                values(&[]),
+            )
+            .expect("first"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "a_second",
+                    operation: "source-u64",
+                },
+                values(&[7]),
+            )
+            .expect("second"),
         ],
-        vec![edge("z_first", "done", "a_second", "after")],
+        vec![edge(StageConnection {
+            from: "z_first",
+            port: "done",
+            to: "a_second",
+            input: "after",
+        })],
         &["a_second".into()],
     )
     .expect("control graph");
@@ -138,7 +222,14 @@ fn bounds_cover_expansion_source_and_routed_fan_in() {
     assert!(
         graph(
             vec![
-                stage_node_value("source", "source-u64", values(&vec![1; MAX_JOB_STAGE_VALUES + 1])).expect("encoded")
+                stage_node_value(
+                    StageNodeIdentity {
+                        id: "source",
+                        operation: "source-u64"
+                    },
+                    values(&vec![1; MAX_JOB_STAGE_VALUES + 1]),
+                )
+                .expect("encoded")
             ],
             vec![],
             &["source".into()]
@@ -147,11 +238,45 @@ fn bounds_cover_expansion_source_and_routed_fan_in() {
     );
     let value = graph(
         vec![
-            stage_node_value("a", "source-u64", values(&vec![1; MAX_JOB_STAGE_VALUES])).expect("a"),
-            stage_node_value("b", "source-u64", values(&[2])).expect("b"),
-            stage_node_value("join", "concat-u64", values(&[])).expect("join"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "a",
+                    operation: "source-u64",
+                },
+                values(&vec![1; MAX_JOB_STAGE_VALUES]),
+            )
+            .expect("a"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "b",
+                    operation: "source-u64",
+                },
+                values(&[2]),
+            )
+            .expect("b"),
+            stage_node_value(
+                StageNodeIdentity {
+                    id: "join",
+                    operation: "concat-u64",
+                },
+                values(&[]),
+            )
+            .expect("join"),
         ],
-        vec![edge("a", "out", "join", "in"), edge("b", "out", "join", "in")],
+        vec![
+            edge(StageConnection {
+                from: "a",
+                port: "out",
+                to: "join",
+                input: "in",
+            }),
+            edge(StageConnection {
+                from: "b",
+                port: "out",
+                to: "join",
+                input: "in",
+            }),
+        ],
         &["join".into()],
     )
     .expect("bounded graph");

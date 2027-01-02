@@ -83,7 +83,15 @@ pub(crate) fn closed_address(host: std::net::Ipv4Addr) -> std::io::Result<Closed
 
 fn reserve(host: std::net::Ipv4Addr, count: usize) -> std::io::Result<(Vec<u16>, Vec<Claim>)> {
     let candidates = candidates(&std::fs::read_to_string(EPHEMERAL_RANGE)?)?;
-    reserve_among(host, &candidates, next_start(candidates.len()), count)
+    reserve_among(host, &candidates, ScanWindow {
+        start: next_start(candidates.len()),
+        count,
+    })
+}
+
+struct ScanWindow {
+    start: usize,
+    count: usize,
 }
 
 /// The index of `count` candidates at which this process's next reservation starts: the process's
@@ -97,13 +105,14 @@ fn next_start(count: usize) -> usize {
     process_slot.wrapping_add(lane).checked_rem(count).unwrap_or_default()
 }
 
-/// Claim `count` ports among `candidates` for `host`, scanning once around them from index `start`.
+/// Claim `window.count` ports among `candidates` for `host`, scanning once around them from index
+/// `window.start`.
 fn reserve_among(
     host: std::net::Ipv4Addr,
     candidates: &[u16],
-    start: usize,
-    count: usize,
+    window: ScanWindow,
 ) -> std::io::Result<(Vec<u16>, Vec<Claim>)> {
+    let ScanWindow { start, count } = window;
     let mut ports = Vec::with_capacity(count);
     let mut claims = Vec::with_capacity(count);
     for port in candidates.iter().cycle().skip(start).take(candidates.len()).copied() {

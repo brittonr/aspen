@@ -34,11 +34,54 @@ fn sequence_values_match_base_capture() {
     let rows = [
         row("selected.sequence_schema", sequence_schema().expect("sequence schema")),
         row("selected.control_schema", control_schema().expect("control schema")),
-        row("selected.node.source_123", hashed(&selected_node("source", "source-u64", &[1, 2, 3]))),
-        row("selected.node.ident", hashed(&selected_node("ident", "identity-u64", &[]))),
-        row("selected.node.total", hashed(&selected_node("total", "sum-u64", &[]))),
-        row("selected.edge.data", hashed(&selected_edge("source", "out", "ident", "in"))),
-        row("selected.edge.control", hashed(&selected_edge("gate", "done", "source", "after"))),
+        row(
+            "selected.node.source_123",
+            hashed(&selected_node(
+                StageNodeIdentity {
+                    id: "source",
+                    operation: "source-u64",
+                },
+                &[1, 2, 3],
+            )),
+        ),
+        row(
+            "selected.node.ident",
+            hashed(&selected_node(
+                StageNodeIdentity {
+                    id: "ident",
+                    operation: "identity-u64",
+                },
+                &[],
+            )),
+        ),
+        row(
+            "selected.node.total",
+            hashed(&selected_node(
+                StageNodeIdentity {
+                    id: "total",
+                    operation: "sum-u64",
+                },
+                &[],
+            )),
+        ),
+        row(
+            "selected.edge.data",
+            hashed(&selected_edge(SelectedEdgeSpec {
+                from_node: "source",
+                from_port: "out",
+                to_node: "ident",
+                to_port: "in",
+            })),
+        ),
+        row(
+            "selected.edge.control",
+            hashed(&selected_edge(SelectedEdgeSpec {
+                from_node: "gate",
+                from_port: "done",
+                to_node: "source",
+                to_port: "after",
+            })),
+        ),
         row("selected.dag.value", hashed(&value)),
         row("selected.dag.job_ref", selected_dag().job_ref),
     ];

@@ -17,6 +17,13 @@ pub struct History {
     events: Vec<crate::live_reliability::history::Event>,
 }
 
+#[derive(Clone, Copy)]
+pub struct FaultEvent<'a> {
+    pub fault_id: &'a str,
+    pub phase: &'a str,
+    pub at_ns: u64,
+}
+
 impl History {
     pub fn new(source_artifact: String) -> Self {
         Self {
@@ -33,13 +40,13 @@ impl History {
         })
     }
 
-    pub fn fault(&mut self, fault_id: &str, phase: &str, at_ns: u64) -> u64 {
+    pub fn fault(&mut self, event: FaultEvent<'_>) -> u64 {
         self.push(crate::live_reliability::history::Event::Fault {
             event_index: 0,
-            fault_attempt_id: fault_id.into(),
-            phase: phase.into(),
+            fault_attempt_id: event.fault_id.into(),
+            phase: event.phase.into(),
             effect_record_ref: None,
-            controller_time_ns: at_ns,
+            controller_time_ns: event.at_ns,
         })
     }
 

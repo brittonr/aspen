@@ -10,12 +10,12 @@ fn remote_clearance_live_multihost_import_workflow_binds_explicit_send_receive_e
     let root = temp_dir("retention-remote-clearance-live-multihost");
     let material = fixture_material(&root);
     let clearance_ref = assert_import_pass(&root, &material);
-    let wrong_request_receive = super::fake_live_transport_receipt(
-        "publish",
-        "wrong-peer-node",
-        "wrong-request-envelope",
-        &fake_ref("wrong-request-ingress"),
-    );
+    let wrong_request_receive = super::fake_live_transport_receipt(super::FakeTransportSpec {
+        operation: "publish",
+        node_id: "wrong-peer-node",
+        envelope_label: "wrong-request-envelope",
+        ingress_ref: &fake_ref("wrong-request-ingress"),
+    });
     assert_wrong_receive(&root, &material, &wrong_request_receive);
     assert_case_pass(&root, &material.case, clearance_ref);
 }
@@ -61,24 +61,32 @@ fn traffic_values() -> Traffic {
     let response_ingress = fake_ref("multihost-response-ingress");
     let request_publish = fake_ref("multihost-request-publish");
     let response_publish = fake_ref("multihost-response-publish");
-    let request_receive =
-        super::fake_live_transport_receipt("receive", "peer-node", "request-envelope", &request_ingress);
-    let response_receive =
-        super::fake_live_transport_receipt("receive", "requester-node", "response-envelope", &response_ingress);
-    let request_send = super::fake_live_send_receipt(
-        "requester-node",
-        "peer-node",
-        "request-envelope",
-        &request_publish,
-        "request-ticket",
-    );
-    let response_send = super::fake_live_send_receipt(
-        "peer-node",
-        "requester-node",
-        "response-envelope",
-        &response_publish,
-        "response-ticket",
-    );
+    let request_receive = super::fake_live_transport_receipt(super::FakeTransportSpec {
+        operation: "receive",
+        node_id: "peer-node",
+        envelope_label: "request-envelope",
+        ingress_ref: &request_ingress,
+    });
+    let response_receive = super::fake_live_transport_receipt(super::FakeTransportSpec {
+        operation: "receive",
+        node_id: "requester-node",
+        envelope_label: "response-envelope",
+        ingress_ref: &response_ingress,
+    });
+    let request_send = super::fake_live_send_receipt(super::FakeSendSpec {
+        from_peer: "requester-node",
+        to_node: "peer-node",
+        envelope_label: "request-envelope",
+        transport_ref: &request_publish,
+        ticket_label: "request-ticket",
+    });
+    let response_send = super::fake_live_send_receipt(super::FakeSendSpec {
+        from_peer: "peer-node",
+        to_node: "requester-node",
+        envelope_label: "response-envelope",
+        transport_ref: &response_publish,
+        ticket_label: "response-ticket",
+    });
     Traffic {
         request_ingress,
         response_ingress,

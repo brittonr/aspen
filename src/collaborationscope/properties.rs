@@ -199,22 +199,26 @@ fn hegel_membership_epochs_are_monotone_replayable_bounded_and_denial_preserving
     }
 }
 
+struct BindingIndices {
+    step: usize,
+    owner: usize,
+}
+
 fn binding(
     state: &State,
-    step: usize,
+    indices: BindingIndices,
     resource: molten_core::nominal::ResourceRef,
-    owner: usize,
 ) -> ScopedResourceBinding {
-    let scope = &state.scopes[&space(owner)];
+    let scope = &state.scopes[&space(indices.owner)];
     ScopedResourceBinding {
-        reference: BindingRef::new(reference(&format!("binding-{step}"))).expect("binding"),
+        reference: BindingRef::new(reference(&format!("binding-{}", indices.step))).expect("binding"),
         resource,
         owner_scope: scope.reference.clone(),
         owner: scope.owner.clone(),
         revision: 1,
         policy: scope.policy.clone(),
         required_abilities: [Ability::Read, Ability::Share, Ability::Move].into_iter().collect(),
-        operation: operation(step),
+        operation: operation(indices.step),
         decision: decision("bind-decision"),
     }
 }
@@ -245,7 +249,7 @@ fn hegel_bind_and_move_keep_exactly_one_current_owner_scope(tc: hegel::TestCase)
                 replacement,
             }
         } else {
-            Mutation::Bind(binding(&state, step, item.clone(), target))
+            Mutation::Bind(binding(&state, BindingIndices { step, owner: target }, item.clone()))
         };
         let request = request(&state, step, subject("operator"), mutation);
         let is_allowed = tc.draw(hegel::generators::booleans());

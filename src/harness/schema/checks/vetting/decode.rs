@@ -8,17 +8,17 @@ pub(super) fn parse_admission_authority(
         source: super::super::super::model::fields::required_record_string(
             &fields[0],
             "source",
-            "admission authority source",
+            crate::codec::FieldLabel("admission authority source"),
         )?,
         capability_ref: super::super::super::model::fields::required_record_hash(
             &fields[1],
             "capability-ref",
-            "admission authority capability ref",
+            crate::codec::FieldLabel("admission authority capability ref"),
         )?,
         authorized: super::super::super::model::fields::required_record_bool(
             &fields[2],
             "authorized",
-            "admission authority authorized",
+            crate::codec::FieldLabel("admission authority authorized"),
         )?,
         grant_ref: super::super::super::model::fields::optional_request_string(
             &fields[3],
@@ -27,22 +27,22 @@ pub(super) fn parse_admission_authority(
         request_ref: super::super::super::model::fields::required_record_hash(
             &fields[4],
             "request-ref",
-            "admission authority request ref",
+            crate::codec::FieldLabel("admission authority request ref"),
         )?,
         proofset_ref: super::super::super::model::fields::required_record_hash(
             &fields[5],
             "ucan-proofset-ref",
-            "admission authority UCAN proofset ref",
+            crate::codec::FieldLabel("admission authority UCAN proofset ref"),
         )?,
         ucan_verification_receipt_refs: super::super::super::model::fields::required_record_hash_sequence(
             &fields[6],
             "ucan-verification-receipt-refs",
-            "admission authority UCAN verification receipt refs",
+            crate::codec::FieldLabel("admission authority UCAN verification receipt refs"),
         )?,
         derived_grant_refs: super::super::super::model::fields::required_record_hash_sequence(
             &fields[7],
             "derived-grant-refs",
-            "admission authority derived grant refs",
+            crate::codec::FieldLabel("admission authority derived grant refs"),
         )?,
         basalt_enforcement_receipt_ref,
         basalt_enforcement_receipt_value,
@@ -55,12 +55,12 @@ fn parse_authority_basalt(
     let receipt_ref = super::super::super::model::fields::required_record_hash(
         &fields[8],
         "basalt-enforcement-receipt-ref",
-        "admission authority Basalt enforcement receipt ref",
+        crate::codec::FieldLabel("admission authority Basalt enforcement receipt ref"),
     )?;
     let receipt_value = super::super::super::model::fields::required_record_iovalue(
         &fields[9],
         "basalt-enforcement-receipt",
-        "admission authority Basalt enforcement receipt",
+        crate::codec::FieldLabel("admission authority Basalt enforcement receipt"),
     )?;
     if crate::codec::canonical_hash(&receipt_value)? != receipt_ref {
         return Err(crate::failures::Failure::invalid_harness(

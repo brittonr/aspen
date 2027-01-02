@@ -221,7 +221,13 @@ pub(in super::super) fn start_node(
 ) -> Result<crate::kernel::NodeRuntimeStart> {
     let adapter_bindings = crate::kernel::REQUIRED_RUNTIME_ADAPTERS
         .iter()
-        .map(|adapter| crate::kernel::node_adapter_binding(adapter, &dogfood_ref(&format!("adapter:{adapter}"))?))
+        .map(|adapter| {
+            let profile_ref = dogfood_ref(&format!("adapter:{adapter}"))?;
+            crate::kernel::node_adapter_binding(crate::kernel::NodeAdapterBindingInput {
+                name: adapter,
+                profile_ref: &profile_ref,
+            })
+        })
         .collect::<Result<Vec<_>>>()?;
     let state_root_ref = dogfood_ref("node-state-root")?;
     let effects_ref = dogfood_ref("effect-profile")?;

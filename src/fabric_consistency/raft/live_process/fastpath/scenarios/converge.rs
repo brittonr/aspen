@@ -21,13 +21,13 @@ fn three_children_unify_fast_and_original_paths_and_refuse_reordered_and_forged_
     let elected = cluster.elect(a);
     assert_eq!(elected.markers().len(), 1, "the first term's recovery commits one marker");
     cluster.set(a, super::super::codec::script::Switch::FastFirst, true);
-    let fast = [Put::new("converge-f1", "k1"), Put::new("converge-f2", "k2")];
+    let fast = [Put::new("converge-f1", PutKey("k1")), Put::new("converge-f2", PutKey("k2"))];
     for put in &fast {
         let reply = cluster.put(a, put);
         assert_eq!(reply.outcome, "committed");
         assert!(reply.is_before_base_commit, "the fast path answers before the base commit");
     }
-    let pair = [Put::new("converge-c1", "k3"), Put::new("converge-c2", "k3")];
+    let pair = [Put::new("converge-c1", PutKey("k3")), Put::new("converge-c2", PutKey("k3"))];
     cluster.submit(a, &pair, super::super::codec::script::When::Now);
     let (first, second) = (cluster.answer(a, &pair[0]), cluster.answer(a, &pair[1]));
     assert_eq!((first.outcome.as_str(), second.outcome.as_str()), ("committed", "committed"));
@@ -43,13 +43,15 @@ fn three_children_unify_fast_and_original_paths_and_refuse_reordered_and_forged_
         to: c.to_owned(),
         forgery,
     });
-    let refused = cluster.wait(c, "the forged frame refused", |state| state.shell.counters.frames_rejected > rejected);
+    let refused = cluster.wait(c, WaitGoal("the forged frame refused"), |state| {
+        state.shell.counters.frames_rejected > rejected
+    });
     let forged = super::super::support::profile::request_ref(&super::super::act::forged_session(b, forgery), 1);
     assert!(!refused.shell.accepted.contains(&forged), "a non-leader's Accept is never accepted");
 
     let fallbacks = settled[a].shell.counters.fallbacks;
     cluster.apply(a, &Command::SwapAccepts { to: c.to_owned() });
-    let swapped = [Put::new("converge-r1", "k5"), Put::new("converge-r2", "k6")];
+    let swapped = [Put::new("converge-r1", PutKey("k5")), Put::new("converge-r2", PutKey("k6"))];
     cluster.submit(a, &swapped, super::super::codec::script::When::Now);
     for put in &swapped {
         let reply = cluster.answer(a, put);

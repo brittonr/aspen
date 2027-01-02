@@ -12,7 +12,11 @@ pub struct Node {
 pub fn read(root: &crate::node_state::DirectoryRoot, health_path: &str) -> crate::failures::Result<Node> {
     let trust_ref = source_trust_ref(root)?;
     let source = admit_source(root)?;
-    read_with_admitted_source(root, health_path, &source, &trust_ref)
+    read_with_admitted_source(root, SourceExpectation {
+        health_path,
+        source: &source,
+        expected_trust_ref: &trust_ref,
+    })
 }
 
 /// Full source admission authenticates the signed Nix-store output of the executing binary.
@@ -57,28 +61,33 @@ fn verify_active_node_lock(
     Ok(run_ref)
 }
 
+#[derive(Clone, Copy)]
+pub struct SourceExpectation<'a> {
+    pub health_path: &'a str,
+    pub source: &'a crate::kernel::ValidatedNodeSourceGate,
+    pub expected_trust_ref: &'a str,
+}
+
 /// The source token authenticates an immutable signed Nix store cohort. The local trust selection
 /// must remain byte-identical; changed selections require full source admission, never cached
 /// trust.
 pub fn read_with_admitted_source(
     root: &crate::node_state::DirectoryRoot,
-    health_path: &str,
-    source: &crate::kernel::ValidatedNodeSourceGate,
-    expected_trust_ref: &str,
+    expected: SourceExpectation<'_>,
 ) -> crate::failures::Result<Node> {
     let trust_ref = source_trust_ref(root)?;
-    if trust_ref != expected_trust_ref {
+    if trust_ref != expected.expected_trust_ref {
         return Err(denied("source trust selection changed; full re-admission required"));
     }
     let startup = crate::kernel::parse_node_startup_receipt(&artifact(root, "startup-receipt.preserves")?)?;
-    let health = crate::kernel::parse_node_health_receipt(&artifact(root, health_path)?)?;
+    let health = crate::kernel::parse_node_health_receipt(&artifact(root, expected.health_path)?)?;
     let is_health_ok = startup.decision == "pass"
         && health.decision == "pass"
         && health.startup_receipt_ref == startup.receipt_ref
         && health.shutdown_receipt_ref.is_none()
         && health.open_job_refs.is_empty();
-    let is_gate_ok = startup.source_gate_receipt_refs.as_slice() == [source.gate_ref()]
-        && startup.source_gate_validation_refs.as_slice() == [source.validation_ref()];
+    let is_gate_ok = startup.source_gate_receipt_refs.as_slice() == [expected.source.gate_ref()]
+        && startup.source_gate_validation_refs.as_slice() == [expected.source.validation_ref()];
     if !is_health_ok || !is_gate_ok {
         return Err(denied("current canonical startup/health does not bind admitted source"));
     }
@@ -112,7 +121,7 @@ pub fn read_with_admitted_source(
         return Err(denied("source trust changed during current-run check"));
     }
     Ok(Node {
-        source_binding_ref: source.binding_ref().into(),
+        source_binding_ref: expected.source.binding_ref().into(),
         startup_ref: startup.receipt_ref,
         health_ref: health.receipt_ref,
         run_ref,

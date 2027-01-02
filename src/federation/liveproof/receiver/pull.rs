@@ -42,12 +42,12 @@ pub(super) fn execute(
     })?;
     let schema = crate::codec::boundary_schema_ref(&super::super::setup::profiles::ARTIFACT_SCHEMA)?;
     let head = crate::codec::canonical_hash(&super::super::setup::profiles::artifact())?;
-    let (graph, request) = super::super::setup::dagports::request(
-        &head,
-        &input.session.session_ref,
-        schema.as_str(),
-        input.session.plan.bytes,
-    )?;
+    let (graph, request) = super::super::setup::dagports::request(super::super::setup::dagports::RequestSpec {
+        head: &head,
+        session: &input.session.session_ref,
+        schema: schema.as_str(),
+        encoded_bytes: input.session.plan.bytes,
+    })?;
     let effect = super::effect(&request)?;
     let stage = Stage {
         cells: &cells,
@@ -138,15 +138,19 @@ fn transport<'a>(
             input.adapter,
             &input.key.handle.handle,
             molten_core::federation::RecordPurpose::Request,
-            &input.context.context_ref,
-            &input.context.policy_ref,
+            super::super::setup::exchange::SignaturePolicy {
+                context: &input.context.context_ref,
+                policy: &input.context.policy_ref,
+            },
         ),
         verification: super::super::setup::exchange::verification(
             input.adapter,
             input.peer,
             molten_core::federation::RecordPurpose::Response,
-            &input.context.context_ref,
-            &input.context.policy_ref,
+            super::super::setup::exchange::SignaturePolicy {
+                context: &input.context.context_ref,
+                policy: &input.context.policy_ref,
+            },
         ),
         session_ref: &input.session.session_ref,
         peer: molten_core::dag_sync::GraphPeerId::new("federation-live-provider")
@@ -224,8 +228,10 @@ fn conclude(
             input.adapter,
             &input.key.handle.handle,
             molten_core::federation::RecordPurpose::Receipt,
-            &input.context.context_ref,
-            &input.context.policy_ref,
+            super::super::setup::exchange::SignaturePolicy {
+                context: &input.context.context_ref,
+                policy: &input.context.policy_ref,
+            },
         ),
     )
 }

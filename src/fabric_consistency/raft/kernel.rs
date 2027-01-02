@@ -17,8 +17,7 @@ impl molten_raft_core::identity::ReplicaIdentity for CanonicalReplicaIdentity {
         &self,
         timer: &molten_raft_core::identity::ElectionTimer<'_>,
     ) -> std::result::Result<String, molten_raft_core::denial::IdentityError> {
-        election_timer_ref(timer.group_binding_ref, timer.node_id, timer.service_generation, timer.term, timer.sequence)
-            .map_err(identity_error)
+        election_timer_ref(timer).map_err(identity_error)
     }
 
     fn snapshot_ref(
@@ -51,8 +50,7 @@ impl molten_raft_core::identity::ReplicaIdentity for CanonicalReplicaIdentity {
         &self,
         corpus: &molten_raft_core::identity::RecoveryCorpus<'_>,
     ) -> std::result::Result<String, molten_raft_core::denial::IdentityError> {
-        canonical::recovery_corpus_ref(corpus.term, corpus.commit_index, corpus.log, corpus.snapshot)
-            .map_err(identity_error)
+        canonical::recovery_corpus_ref(corpus).map_err(identity_error)
     }
 }
 
@@ -140,17 +138,13 @@ pub(crate) fn snapshot_ref(snapshot: &ReplicaSnapshot) -> crate::failures::Resul
 }
 
 pub(crate) fn election_timer_ref(
-    group_binding_ref: &str,
-    node_id: &str,
-    service_generation: u64,
-    term: u64,
-    sequence: u64,
+    timer: &molten_raft_core::identity::ElectionTimer<'_>,
 ) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("raft-election-timer-v1", vec![
-        crate::codec::string(group_binding_ref),
-        crate::codec::string(node_id),
-        crate::codec::u64_value(service_generation),
-        crate::codec::u64_value(term),
-        crate::codec::u64_value(sequence),
+        crate::codec::string(timer.group_binding_ref),
+        crate::codec::string(timer.node_id),
+        crate::codec::u64_value(timer.service_generation),
+        crate::codec::u64_value(timer.term),
+        crate::codec::u64_value(timer.sequence),
     ]))
 }

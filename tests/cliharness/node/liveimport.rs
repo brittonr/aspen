@@ -103,14 +103,19 @@ pub(super) struct LiveImportRefs {
     pub(super) bootstrap_ref: String,
 }
 
-pub(super) fn init_node(root: &std::path::Path, node_id: &str, label: &str) -> CliResult<()> {
+pub(super) struct InitNodeSpec<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) label: &'a str,
+}
+
+pub(super) fn init_node(root: &std::path::Path, spec: InitNodeSpec<'_>) -> CliResult<()> {
     assert_success(
         &molten_cmd()
             .args(["test", "node", "init", "--state-root"])
             .arg(root)
-            .args(["--node-id", node_id])
+            .args(["--node-id", spec.node_id])
             .output()?,
-        label,
+        spec.label,
     );
     Ok(())
 }
@@ -119,10 +124,23 @@ pub(super) fn prepare_live_import_case(
     source_trust: Option<&std::ffi::OsStr>,
     case: &LiveImportCase<'_>,
 ) -> CliResult<LiveImportRefs> {
-    start_state(source_trust, case.receiver_root, "node:cli-live-import", "receiver init", "receiver run")?;
-    init_node(case.sender_root, "node:cli-live-import-sender", "sender init")?;
-    init_node(case.bundle_sender_root, "node:cli-live-bundle-sender", "bundle sender init")?;
-    init_node(case.bundle_apply_root, "node:cli-live-bundle-apply", "bundle apply init")?;
+    start_state(source_trust, case.receiver_root, StartStateSpec {
+        node_id: "node:cli-live-import",
+        init_label: "receiver init",
+        run_label: "receiver run",
+    })?;
+    init_node(case.sender_root, InitNodeSpec {
+        node_id: "node:cli-live-import-sender",
+        label: "sender init",
+    })?;
+    init_node(case.bundle_sender_root, InitNodeSpec {
+        node_id: "node:cli-live-bundle-sender",
+        label: "bundle sender init",
+    })?;
+    init_node(case.bundle_apply_root, InitNodeSpec {
+        node_id: "node:cli-live-bundle-apply",
+        label: "bundle apply init",
+    })?;
     let authority_ref = grant_fixture(GrantArgs {
         root: case.receiver_root,
         grant: case.authority_grant,
@@ -131,7 +149,7 @@ pub(super) fn prepare_live_import_case(
         policy_ref: case.policy_ref,
         label: "receiver authority grant",
     })?;
-    ticket_export(case.receiver_root, case.live_ticket, case.policy_ref, "receiver live ticket")?;
+    ticket_export(case.receiver_root, case.live_ticket, case.policy_ref, ExportLabel("receiver live ticket"))?;
     let bootstrap_ref = peer_admit(AdmitArgs {
         root: case.receiver_root,
         receipt: case.peer_admission,
@@ -140,13 +158,13 @@ pub(super) fn prepare_live_import_case(
         ticket: case.live_ticket,
         label: "receiver peer admit",
     })?;
-    write_status_request(
-        case.missing_import_request,
-        &authority_ref,
-        case.policy_ref,
-        case.resource_ref,
-        "missing import request",
-    )?;
+    write_status_request(StatusRequestArgs {
+        path: case.missing_import_request,
+        authority_ref: &authority_ref,
+        policy_ref: case.policy_ref,
+        resource_ref: case.resource_ref,
+        label: "missing import request",
+    })?;
     Ok(LiveImportRefs {
         authority_ref,
         bootstrap_ref,

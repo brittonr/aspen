@@ -77,18 +77,29 @@ pub struct GuestSourceBindings {
     pub generator_ref: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuestClosureSignature<'a> {
+    pub public_key_hex: &'a str,
+    pub signature_hex: &'a str,
+}
+
 /// Verify the disposable-key signature over the exact manifest bytes, then admit the manifest.
 // r[impl molten.chaoscontrol_client.guest_boundary]
 pub fn verify_guest_closure(
     manifest_bytes: &[u8],
-    public_key_hex: &str,
-    signature_hex: &str,
+    signature: GuestClosureSignature<'_>,
 ) -> crate::failures::Result<GuestClosureManifest> {
     if manifest_bytes.len() > MAX_GUEST_MANIFEST_BYTES {
         return Err(crate::failures::Failure::invalid_harness("guest closure manifest exceeds its byte bound"));
     }
-    let public_key = fixed_hex::<ED25519_PUBLIC_KEY_BYTES>(public_key_hex, "guest signing public key")?;
-    let signature = fixed_hex::<ED25519_SIGNATURE_BYTES>(signature_hex, "guest manifest signature")?;
+    let public_key = fixed_hex::<ED25519_PUBLIC_KEY_BYTES>(
+        signature.public_key_hex,
+        crate::codec::FieldLabel("guest signing public key"),
+    )?;
+    let signature = fixed_hex::<ED25519_SIGNATURE_BYTES>(
+        signature.signature_hex,
+        crate::codec::FieldLabel("guest manifest signature"),
+    )?;
     // pqc-interop-quarantine: ChaosControl guest closure manifest Ed25519 verification pending
     // ML-DSA-87 guest migration
     let key = ed25519_dalek::VerifyingKey::from_bytes(&public_key)
@@ -148,11 +159,11 @@ fn validate_artifact(artifact: &GuestArtifact) -> crate::failures::Result<()> {
     crate::codec::validate_content_ref(&artifact.blake3)
 }
 
-fn fixed_hex<const N: usize>(text: &str, label: &str) -> crate::failures::Result<[u8; N]> {
+fn fixed_hex<const N: usize>(text: &str, label: crate::codec::FieldLabel<'_>) -> crate::failures::Result<[u8; N]> {
     let bytes = hex::decode(text.trim())
-        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{label} is not hexadecimal")))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{} is not hexadecimal", label.0)))?;
     <[u8; N]>::try_from(bytes.as_slice())
-        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{label} has the wrong length")))
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{} has the wrong length", label.0)))
 }
 
 /// Source text of the independent oracle and the property catalog, embedded once: native and

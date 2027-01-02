@@ -88,9 +88,9 @@ impl<'a> Session<'a> {
         }
     }
 
-    /// Sleeps until `bound_ms` has elapsed since `since_ns`.
-    pub fn hold_until(&self, since_ns: u64, bound_ms: u64) {
-        let target = since_ns.saturating_add(bound_ms.saturating_mul(NS_PER_MS));
+    /// Sleeps until `window.bound_ms` has elapsed since `window.since_ns`.
+    pub fn hold_until(&self, window: HoldWindow) {
+        let target = window.since_ns.saturating_add(window.bound_ms.saturating_mul(NS_PER_MS));
         let now = self.now_ns();
         if now < target {
             self.ports.clock.sleep_ms(target.saturating_sub(now).div_ceil(NS_PER_MS));
@@ -109,6 +109,12 @@ impl<'a> Session<'a> {
             })
             .collect()
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct HoldWindow {
+    pub since_ns: u64,
+    pub bound_ms: u64,
 }
 
 pub const NS_PER_MS: u64 = 1_000_000;

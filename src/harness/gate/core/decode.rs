@@ -30,11 +30,15 @@ pub(in super::super) fn parse_artifact_refs(value: &Value<IoValue>) -> Result<Ve
     Ok(refs)
 }
 
-pub(in super::super) fn require_artifact_ref(refs: &[(String, String)], kind: &str, expected: &str) -> Result<()> {
-    if refs.iter().any(|(actual_kind, actual_ref)| actual_kind == kind && actual_ref == expected) {
+pub(in super::super) fn require_artifact_ref(
+    refs: &[(String, String)],
+    kind: crate::codec::FieldLabel<'_>,
+    expected: &str,
+) -> Result<()> {
+    if refs.iter().any(|(actual_kind, actual_ref)| actual_kind == kind.0 && actual_ref == expected) {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("gate receipt artifact refs missing {kind} ref {expected}")))
+        Err(Failure::invalid_harness(format!("gate receipt artifact refs missing {} ref {expected}", kind.0)))
     }
 }
 
@@ -53,22 +57,30 @@ pub(in super::super) fn require_artifact_kind(refs: &[(String, String)], kind: &
     }
 }
 
-pub(in super::super) fn required_record_string(value: &Value<IoValue>, label: &str, field: &str) -> Result<String> {
+pub(in super::super) fn required_record_string(
+    value: &Value<IoValue>,
+    label: &str,
+    field: crate::codec::FieldLabel<'_>,
+) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    required_string(&record[0], field)
+    required_string(&record[0], field.0)
 }
 
-pub(in super::super) fn required_record_hash(value: &Value<IoValue>, label: &str, field: &str) -> Result<String> {
+pub(in super::super) fn required_record_hash(
+    value: &Value<IoValue>,
+    label: &str,
+    field: crate::codec::FieldLabel<'_>,
+) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    required_hash(&record[0], field)
+    required_hash(&record[0], field.0)
 }
 
 pub(in super::super) fn required_record_optional_hash(
     value: &Value<IoValue>,
     label: &str,
-    field: &str,
+    field: crate::codec::FieldLabel<'_>,
 ) -> Result<Option<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
@@ -76,9 +88,9 @@ pub(in super::super) fn required_record_optional_hash(
     if optional.collect_simple_record("none", Some(0)).is_some() {
         Ok(None)
     } else if let Some(some) = optional.collect_simple_record("some", Some(1)) {
-        required_hash(&some[0], field).map(Some)
+        required_hash(&some[0], field.0).map(Some)
     } else {
-        Err(Failure::invalid_harness(format!("expected <none> or <some ref> for {field}")))
+        Err(Failure::invalid_harness(format!("expected <none> or <some ref> for {}", field.0)))
     }
 }
 
@@ -102,19 +114,23 @@ pub(in super::super) fn required_record_values(value: &Value<IoValue>, label: &s
     Ok(values.iter().map(value_to_iovalue).collect())
 }
 
-pub(in super::super) fn required_record_u64(value: &Value<IoValue>, label: &str, field: &str) -> Result<u64> {
+pub(in super::super) fn required_record_u64(
+    value: &Value<IoValue>,
+    label: &str,
+    field: crate::codec::FieldLabel<'_>,
+) -> Result<u64> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
-    required_u64(&record[0], field)
+    required_u64(&record[0], field.0)
 }
 
 pub(in super::super) fn required_chain_scope(value: &Value<IoValue>) -> Result<crate::lineage::ChainScope> {
     let value = value_to_iovalue(value);
     let chain = simple_record(&value, "chain", 3)?;
     Ok(crate::lineage::ChainScope::new(
-        required_record_string(&chain[0], "scope", "chain scope")?,
-        required_record_string(&chain[1], "id", "chain id")?,
-        required_record_string(&chain[2], "epoch", "chain epoch")?,
+        required_record_string(&chain[0], "scope", crate::codec::FieldLabel("chain scope"))?,
+        required_record_string(&chain[1], "id", crate::codec::FieldLabel("chain id"))?,
+        required_record_string(&chain[2], "epoch", crate::codec::FieldLabel("chain epoch"))?,
     ))
 }
 

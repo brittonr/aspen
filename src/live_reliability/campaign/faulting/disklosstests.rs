@@ -170,7 +170,10 @@ fn a_disk_loss_whose_wipe_or_rebuild_was_not_observed_is_not_evidence() {
     let readiness = super::super::admission::testsupport::readiness_hook();
     let kept: super::super::simulated::Hook = Box::new(move |host, action| match action {
         super::super::actions::Action::Wipe { .. } => {
-            Some(super::super::simulated::output(1, "", "rm: Permission denied"))
+            Some(super::super::simulated::output(1, super::super::simulated::CommandStreams {
+                stdout: "",
+                stderr: "rm: Permission denied",
+            }))
         }
         _ => readiness(host, action),
     });

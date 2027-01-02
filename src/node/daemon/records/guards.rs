@@ -95,24 +95,37 @@ pub(in super::super) fn validate_loop_request_limit(max_requests: u64) -> crate:
     })
 }
 
+pub(in super::super) struct MemberRefCheck<'a> {
+    pub(in super::super) actual: &'a str,
+    pub(in super::super) expected: &'a str,
+    pub(in super::super) label: &'a str,
+}
+
 pub(in super::super) fn validate_ingress_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
     for reference in refs {
-        validate_ingress_ref(reference, label)?;
+        validate_ingress_ref(reference, crate::codec::FieldLabel(label))?;
     }
     Ok(())
 }
 
-pub(in super::super) fn validate_ingress_ref(reference: &str, label: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_ingress_ref(
+    reference: &str,
+    label: crate::codec::FieldLabel<'_>,
+) -> crate::failures::Result<()> {
+    let label = label.as_str();
     crate::codec::validate_content_ref(reference).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("{label} must be a canonical blake3 content ref: {error}"))
     })
 }
 
-pub(in super::super) fn validate_member_ref(actual: &str, expected: &str, label: &str) -> crate::failures::Result<()> {
-    if actual == expected {
+pub(in super::super) fn validate_member_ref(check: MemberRefCheck<'_>) -> crate::failures::Result<()> {
+    if check.actual == check.expected {
         Ok(())
     } else {
-        Err(crate::failures::Failure::invalid_harness(format!("{label} ref {actual} does not match {expected}")))
+        Err(crate::failures::Failure::invalid_harness(format!(
+            "{} ref {} does not match {}",
+            check.label, check.actual, check.expected
+        )))
     }
 }
 
@@ -122,7 +135,11 @@ pub(in super::super) fn validate_optional_member_ref(
     label: &str,
 ) -> crate::failures::Result<()> {
     match (value, expected_ref) {
-        (Some(value), Some(expected)) => validate_member_ref(&crate::codec::canonical_hash(value)?, expected, label),
+        (Some(value), Some(expected)) => validate_member_ref(MemberRefCheck {
+            actual: &crate::codec::canonical_hash(value)?,
+            expected,
+            label,
+        }),
         (Some(_), None) => Err(crate::failures::Failure::invalid_harness(format!("{label} value present without ref"))),
         (None, Some(expected)) => {
             Err(crate::failures::Failure::invalid_harness(format!("{label} ref {expected} present without value")))
@@ -134,8 +151,9 @@ pub(in super::super) fn validate_optional_member_ref(
 pub(in super::super) fn require_schema(
     value: &preserves::Value<preserves::IOValue>,
     expected: &str,
-    context: &str,
+    context: crate::codec::FieldLabel<'_>,
 ) -> crate::failures::Result<()> {
+    let context = context.as_str();
     let actual = value
         .as_string()
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{context} schema must be a string")))?;

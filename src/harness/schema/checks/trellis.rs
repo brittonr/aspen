@@ -153,7 +153,11 @@ fn parse_runtime_predicate_receipt(value: &preserves::IOValue) -> crate::failure
             "unsupported runtime predicate engine {engine}"
         )));
     }
-    super::super::model::fields::required_record_hash(&receipt[3], "input-ref", "runtime predicate input ref")?;
+    super::super::model::fields::required_record_hash(
+        &receipt[3],
+        "input-ref",
+        crate::codec::FieldLabel("runtime predicate input ref"),
+    )?;
     let decision = super::super::model::fields::required_string(&receipt[4], "runtime predicate decision")?;
     if !matches!(decision.as_str(), "pass" | "deny") {
         return Err(crate::failures::Failure::invalid_harness(format!(

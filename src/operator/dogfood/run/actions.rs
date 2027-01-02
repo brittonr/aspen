@@ -66,20 +66,20 @@ pub(in super::super) fn require_observed_bindings(input: &OutputBindingRefs<'_>)
 }
 
 pub(in super::super) fn observed_file_refs(entries: [(&str, &str); 6]) -> Result<Vec<(String, String)>> {
-    let mut file_refs = Vec::new();
-    for (path, reference) in entries {
-        push_observed_file_ref(&mut file_refs, path, reference)?;
-    }
+    let mut file_refs = Vec::with_capacity(entries.len());
+    entries.into_iter().try_for_each(|(path, reference)| {
+        file_refs.push_limited_value(
+            (path.to_string(), reference.to_string()),
+            MAX_OPERATOR_REFS,
+            "Nix dogfood file refs",
+        )
+    })?;
     Ok(file_refs)
-}
-
-fn push_observed_file_ref(file_refs: &mut Vec<(String, String)>, path: &str, reference: &str) -> Result<()> {
-    file_refs.push_limited_value((path.to_string(), reference.to_string()), MAX_OPERATOR_REFS, "Nix dogfood file refs")
 }
 
 pub(in super::super) fn observe_nix_dogfood_output(output_path: &Path) -> Result<ObservedNixDogfoodOutput> {
     let output_path_string = output_path.display().to_string();
-    let output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
+    let output_path_ref = raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
     let report_text = read_output_text(output_path, "dogfood-report.preserves")?;
     let release_gate_text = read_output_text(output_path, "release-gate.preserves")?;
     let replay_verify_text = read_output_text(output_path, "replay-verify.preserves")?;
@@ -106,8 +106,8 @@ pub(in super::super) fn observe_nix_dogfood_output(output_path: &Path) -> Result
     if nextest_check_path.is_empty() {
         return Err(Failure::invalid_harness("Nix dogfood after-nextest marker is empty"));
     }
-    let summary_ref = raw_text_ref("molten.operator.nix-dogfood-summary.v1", &summary_text);
-    let nextest_marker_ref = raw_text_ref("molten.operator.nix-dogfood-nextest-marker.v1", &nextest_text);
+    let summary_ref = raw_text_ref(HashDomain("molten.operator.nix-dogfood-summary.v1"), &summary_text);
+    let nextest_marker_ref = raw_text_ref(HashDomain("molten.operator.nix-dogfood-nextest-marker.v1"), &nextest_text);
     let file_refs = observed_file_refs([
         ("dogfood-report.preserves", report.report_ref.as_str()),
         ("release-gate.preserves", release_gate.receipt_ref.as_str()),
@@ -150,7 +150,7 @@ pub(in super::super) fn parse_release_replay_verify(value: &IoValue) -> Result<S
     let fields = value
         .collect_simple_record("deterministic-replay-verify-v1", Some(13))
         .ok_or_else(|| Failure::invalid_harness("expected <deterministic-replay-verify-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA, "release replay verify")?;
+    require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA, Context("release replay verify"))?;
     let decision = required_string(&fields[1], "release replay verify decision")?;
     if decision != "pass" {
         return Err(Failure::invalid_harness(format!("release replay verify decision is {decision}; expected pass")));
@@ -172,14 +172,15 @@ pub(in super::super) fn parse_release_replay_index(value: &IoValue) -> Result<St
     let fields = value
         .collect_simple_record("deterministic-replay-index-v1", Some(REPLAY_INDEX_FIELD_COUNT))
         .ok_or_else(|| Failure::invalid_harness("expected <deterministic-replay-index-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_INDEX_SCHEMA, "release replay index")?;
+    let ctx = Context("release replay index");
+    require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_INDEX_SCHEMA, ctx)?;
     let decision = record_string(&fields[1], "decision")?;
     if decision != "pass" {
         return Err(Failure::invalid_harness(format!("release replay index decision is {decision}; expected pass")));
     }
     let checks = parse_replay_index_checks(&fields[REPLAY_INDEX_CHECKS_FIELD])?;
-    require_check(&checks, "evidence-only", "release replay index")?;
-    require_check(&checks, "no-authority-grant", "release replay index")?;
+    require_check(&checks, "evidence-only", ctx)?;
+    require_check(&checks, "no-authority-grant", ctx)?;
     crate::codec::canonical_hash(value)
 }
 
@@ -192,7 +193,7 @@ pub(in super::super) fn parse_release_replay_index_receipt_refs(value: &IoValue)
 
 pub(in super::super) fn parse_replay_index_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
     let items = required_sequence(value, "release replay index checks")?;
-    ensure_count_at_most(items.len(), MAX_OPERATOR_REFS, "release replay index checks")?;
+    ensure_count_at_most(items.len(), CountCap(MAX_OPERATOR_REFS), "release replay index checks")?;
     let mut checks = Vec::new();
     for item in items.iter() {
         let item = crate::codec::value_to_iovalue(item);
@@ -245,32 +246,23 @@ pub(in super::super) fn ensure_nix_release_artifacts_match(
     verify: &NixDogfoodVerifyReceipt,
 ) -> Result<()> {
     if let Some(mismatch) = [
-        mismatch_diagnostic("Nix evidence output-path-ref", &evidence.output_path_ref, &observed.output_path_ref),
-        mismatch_diagnostic("Nix evidence report-ref", &evidence.report_ref, &observed.report_ref),
-        mismatch_diagnostic("Nix evidence release-gate-ref", &evidence.release_gate_ref, &observed.release_gate_ref),
-        mismatch_diagnostic("Nix evidence replay-verify-ref", &evidence.replay_verify_ref, &observed.replay_verify_ref),
-        mismatch_diagnostic("Nix evidence replay-index-ref", &evidence.replay_index_ref, &observed.replay_index_ref),
-        mismatch_diagnostic("Nix evidence summary-ref", &evidence.summary_ref, &observed.summary_ref),
-        mismatch_diagnostic(
-            "Nix evidence nextest-marker-ref",
-            &evidence.nextest_marker_ref,
-            &observed.nextest_marker_ref,
-        ),
-        mismatch_diagnostic(
-            "Nix evidence nextest-check-path",
-            &evidence.nextest_check_path,
-            &observed.nextest_check_path,
-        ),
-        mismatch_diagnostic("Nix verify evidence-ref", &verify.evidence_ref, &evidence.evidence_ref),
-        mismatch_diagnostic("Nix verify output-path-ref", &verify.output_path_ref, &observed.output_path_ref),
-        mismatch_diagnostic("Nix verify report-ref", &verify.report_ref, &observed.report_ref),
-        mismatch_diagnostic("Nix verify release-gate-ref", &verify.release_gate_ref, &observed.release_gate_ref),
-        mismatch_diagnostic("Nix verify replay-verify-ref", &verify.replay_verify_ref, &observed.replay_verify_ref),
-        mismatch_diagnostic("Nix verify replay-index-ref", &verify.replay_index_ref, &observed.replay_index_ref),
+        ("Nix evidence output-path-ref", &evidence.output_path_ref, &observed.output_path_ref),
+        ("Nix evidence report-ref", &evidence.report_ref, &observed.report_ref),
+        ("Nix evidence release-gate-ref", &evidence.release_gate_ref, &observed.release_gate_ref),
+        ("Nix evidence replay-verify-ref", &evidence.replay_verify_ref, &observed.replay_verify_ref),
+        ("Nix evidence replay-index-ref", &evidence.replay_index_ref, &observed.replay_index_ref),
+        ("Nix evidence summary-ref", &evidence.summary_ref, &observed.summary_ref),
+        ("Nix evidence nextest-marker-ref", &evidence.nextest_marker_ref, &observed.nextest_marker_ref),
+        ("Nix evidence nextest-check-path", &evidence.nextest_check_path, &observed.nextest_check_path),
+        ("Nix verify evidence-ref", &verify.evidence_ref, &evidence.evidence_ref),
+        ("Nix verify output-path-ref", &verify.output_path_ref, &observed.output_path_ref),
+        ("Nix verify report-ref", &verify.report_ref, &observed.report_ref),
+        ("Nix verify release-gate-ref", &verify.release_gate_ref, &observed.release_gate_ref),
+        ("Nix verify replay-verify-ref", &verify.replay_verify_ref, &observed.replay_verify_ref),
+        ("Nix verify replay-index-ref", &verify.replay_index_ref, &observed.replay_index_ref),
     ]
     .into_iter()
-    .flatten()
-    .next()
+    .find_map(|(label, expected, actual)| mismatch_diagnostic(label, ValueComparison { expected, actual }))
     {
         return Err(Failure::invalid_harness(mismatch));
     }

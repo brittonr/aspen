@@ -107,15 +107,24 @@ impl core::fmt::Display for Issue {
 
 impl core::error::Error for Issue {}
 
+#[derive(Clone, Copy)]
+pub struct SampleInput<'a> {
+    pub host: &'a str,
+    pub at_ns: u64,
+    pub show: &'a str,
+    pub fds: u64,
+    pub redb_bytes: u64,
+}
+
 /// Parses the stdout of `systemctl show -p <PROPERTIES> molten-coordination.service`.
-pub fn parse_sample(host: &str, at_ns: u64, show: &str, fds: u64, redb_bytes: u64) -> Result<Sample, Issue> {
-    if !host_admitted(host) {
+pub fn parse_sample(input: SampleInput<'_>) -> Result<Sample, Issue> {
+    if !host_admitted(input.host) {
         return Err(Issue::Host);
     }
-    let fields = properties(show)?;
+    let fields = properties(input.show)?;
     Ok(Sample {
-        host: host.to_owned(),
-        at_ns,
+        host: input.host.to_owned(),
+        at_ns: input.at_ns,
         main_pid: current(&fields, "MainPID")?,
         restarts: current(&fields, "NRestarts")?,
         active_state: value(&fields, "ActiveState")?.to_owned(),
@@ -126,8 +135,8 @@ pub fn parse_sample(host: &str, at_ns: u64, show: &str, fds: u64, redb_bytes: u6
         tasks_max: limit(&fields, "TasksMax")?,
         cpu_usage_ns: current(&fields, "CPUUsageNSec")?,
         limit_nofile: limit(&fields, "LimitNOFILE")?,
-        fds,
-        redb_bytes,
+        fds: input.fds,
+        redb_bytes: input.redb_bytes,
     })
 }
 
@@ -232,29 +241,27 @@ fn evaluate_host(declared: &Declared, series: &[&Sample]) -> Result<HostReport, 
     let (first, last) = (series[0], series[series.len().saturating_sub(1)]);
     let declared_limits = limits(first)?;
     for sample in series {
-        steady(first, sample)?;
+        first_failed([
+            (sample.active_state == "active", Issue::Inactive),
+            (sample.main_pid != 0, Issue::Inactive),
+            (sample.main_pid == first.main_pid, Issue::Restart),
+            (sample.restarts == first.restarts, Issue::Restart),
+        ])?;
         if limits(sample)? != declared_limits {
             return Err(Issue::LimitChanged);
         }
         within(declared, &declared_limits, sample)?;
     }
     for pair in series.windows(2) {
-        step(declared, pair[0], pair[1])?;
+        let gap = pair[1].at_ns.checked_sub(pair[0].at_ns).filter(|gap| *gap > 0).ok_or(Issue::Order)?;
+        if gap > declared.max_gap_ms.saturating_mul(NS_PER_MS) {
+            return Err(Issue::Gap);
+        }
     }
     if last.at_ns.saturating_sub(first.at_ns) < declared.duration_ms.saturating_mul(NS_PER_MS) {
         return Err(Issue::Span);
     }
     Ok(summarize(series, &declared_limits))
-}
-
-/// The same live process throughout: any restart, PID change or inactive sample fails the soak.
-fn steady(first: &Sample, sample: &Sample) -> Result<(), Issue> {
-    first_failed([
-        (sample.active_state == "active", Issue::Inactive),
-        (sample.main_pid != 0, Issue::Inactive),
-        (sample.main_pid == first.main_pid, Issue::Restart),
-        (sample.restarts == first.restarts, Issue::Restart),
-    ])
 }
 
 fn within(declared: &Declared, limits: &Limits, sample: &Sample) -> Result<(), Issue> {
@@ -265,14 +272,6 @@ fn within(declared: &Declared, limits: &Limits, sample: &Sample) -> Result<(), I
         (sample.fds <= limits.nofile, Issue::Fds),
         (sample.redb_bytes <= declared.redb_max_bytes, Issue::Redb),
     ])
-}
-
-fn step(declared: &Declared, previous: &Sample, sample: &Sample) -> Result<(), Issue> {
-    let gap = sample.at_ns.checked_sub(previous.at_ns).filter(|gap| *gap > 0).ok_or(Issue::Order)?;
-    if gap > declared.max_gap_ms.saturating_mul(NS_PER_MS) {
-        return Err(Issue::Gap);
-    }
-    Ok(())
 }
 
 fn summarize(series: &[&Sample], limits: &Limits) -> HostReport {

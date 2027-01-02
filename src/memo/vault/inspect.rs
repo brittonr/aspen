@@ -158,7 +158,7 @@ fn build_entry_summary(key_ref: &str, key: Key, value: Value, is_tombstoned: boo
 }
 
 pub fn read_key(root: &Path, key_ref: &str) -> Result<Key> {
-    validate_ref(key_ref, "eval cache key ref")?;
+    validate_ref(key_ref, crate::codec::FieldLabel("eval cache key ref"))?;
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let keys = read_txn.open_table(INDEX_KEYS).map_err(index_error)?;
@@ -169,7 +169,7 @@ pub fn read_key(root: &Path, key_ref: &str) -> Result<Key> {
 }
 
 pub fn read_value(root: &Path, key_ref: &str) -> Result<Value> {
-    validate_ref(key_ref, "eval cache key ref")?;
+    validate_ref(key_ref, crate::codec::FieldLabel("eval cache key ref"))?;
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let values = read_txn.open_table(INDEX_VALUES).map_err(index_error)?;
@@ -180,7 +180,7 @@ pub fn read_value(root: &Path, key_ref: &str) -> Result<Value> {
 }
 
 pub fn read_receipt(root: &Path, receipt_ref: &str) -> Result<Receipt> {
-    validate_ref(receipt_ref, "eval cache receipt ref")?;
+    validate_ref(receipt_ref, crate::codec::FieldLabel("eval cache receipt ref"))?;
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let receipts = read_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
@@ -229,26 +229,21 @@ pub fn rebuild_index(root: &Path) -> Result<IoValue> {
     Ok(receipt)
 }
 
-pub fn schema_fingerprint_key_input(
-    normalized_shape_ref: &str,
-    tool_ref: &str,
-    tool_version: &str,
-    policy_refs: &[String],
-) -> Result<KeyInput> {
-    validate_ref(normalized_shape_ref, "schema fingerprint shape ref")?;
+pub fn schema_fingerprint_key_input(input: &SchemaFingerprintKeyInput<'_>) -> Result<KeyInput> {
+    validate_ref(input.normalized_shape_ref, crate::codec::FieldLabel("schema fingerprint shape ref"))?;
     Ok(KeyInput {
         operation: "schema-fingerprint".to_string(),
         version: "v1".to_string(),
-        input_ref: normalized_shape_ref.to_string(),
+        input_ref: input.normalized_shape_ref.to_string(),
         dependency_closure_hash: canonical_hash(&record("eval-cache-empty-closure", Vec::new()))?,
         dependency_refs: Vec::new(),
-        schema_refs: vec![normalized_shape_ref.to_string()],
+        schema_refs: vec![input.normalized_shape_ref.to_string()],
         handler_profile_ref: None,
-        policy_refs: policy_refs.to_vec(),
+        policy_refs: input.policy_refs.to_vec(),
         capability_refs: Vec::new(),
         revocation_refs: Vec::new(),
-        tool_ref: tool_ref.to_string(),
-        tool_version: tool_version.to_string(),
+        tool_ref: input.tool_ref.to_string(),
+        tool_version: input.tool_version.to_string(),
         assumption_refs: Vec::new(),
         ..KeyInput::default()
     })
@@ -260,11 +255,11 @@ pub fn schema_compatibility_key_input(input: &SchemaCompatibilityKeyInput<'_>) -
         input.actual_identity_ref.to_string(),
     ];
     if let Some(alias_ref) = input.alias_ref {
-        validate_ref(alias_ref, "schema compatibility alias ref")?;
+        validate_ref(alias_ref, crate::codec::FieldLabel("schema compatibility alias ref"))?;
         dependencies.push(alias_ref.to_string());
     }
     if let Some(migration_ref) = input.migration_ref {
-        validate_ref(migration_ref, "schema compatibility migration ref")?;
+        validate_ref(migration_ref, crate::codec::FieldLabel("schema compatibility migration ref"))?;
         dependencies.push(migration_ref.to_string());
     }
     dependencies.sort();

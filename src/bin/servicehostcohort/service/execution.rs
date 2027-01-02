@@ -24,7 +24,10 @@ pub(super) fn build(
         molten::codec::string(&workspace_ref),
         molten::codec::string("template-not-observed-execution"),
     ])?;
-    let request = request(context, admitted, executable, &operation_ref, &workspace_ref);
+    let request = request(context, admitted, executable, TemplateRefs {
+        operation_ref: &operation_ref,
+        workspace_ref: &workspace_ref,
+    });
     let authority = molten::fabric_execution::RunnerAuthorityFacts {
         authority_ref: context.grant_ref.clone(),
         executable_authority_ref: context.grant_ref.clone(),
@@ -68,13 +71,21 @@ pub(super) fn build(
     })
 }
 
+struct TemplateRefs<'a> {
+    operation_ref: &'a str,
+    workspace_ref: &'a str,
+}
+
 fn request(
     context: &super::Context<'_>,
     admitted: &molten::system_extension::AdmittedManifest,
     executable: &molten::system_extension::GuestExecutableEvidence,
-    operation_ref: &str,
-    workspace_ref: &str,
+    refs: TemplateRefs<'_>,
 ) -> molten::fabric_execution::RunnerJob {
+    let TemplateRefs {
+        operation_ref,
+        workspace_ref,
+    } = refs;
     molten::fabric_execution::RunnerJob {
         schema: molten::fabric_execution::EXECUTION_REQUEST_SCHEMA.to_string(),
         operation_ref: operation_ref.to_string(),

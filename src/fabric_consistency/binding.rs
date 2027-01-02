@@ -77,7 +77,8 @@ pub fn canonical_group(input: GroupInput) -> crate::failures::Result<Group> {
     })
 }
 
-pub(super) fn validate_identifier(value: &str, label: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_identifier(value: &str, label: crate::codec::FieldLabel<'_>) -> crate::failures::Result<()> {
+    let label = label.0;
     if value.is_empty() || value.len() > super::MAX_CONSISTENCY_IDENTIFIER_BYTES {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "{label} must be non-empty and at most {} bytes",
@@ -90,7 +91,8 @@ pub(super) fn validate_identifier(value: &str, label: &str) -> crate::failures::
     Ok(())
 }
 
-pub(super) fn validate_content_ref(value: &str, label: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_content_ref(value: &str, label: crate::codec::FieldLabel<'_>) -> crate::failures::Result<()> {
+    let label = label.0;
     crate::codec::validate_content_ref(value)
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid {label}: {error}")))
 }
@@ -109,7 +111,7 @@ pub(super) fn validate_content_refs(
     }
     let mut unique = std::collections::BTreeSet::new();
     for reference in refs {
-        validate_content_ref(reference, label)?;
+        validate_content_ref(reference, crate::codec::FieldLabel(label))?;
         if !unique.insert(reference.as_str()) {
             return Err(crate::failures::Failure::invalid_harness(format!("{label} contains a duplicate")));
         }
@@ -125,7 +127,7 @@ fn validate_input(input: &GroupInput) -> crate::failures::Result<()> {
         (&input.engine_algorithm_profile, "consistency algorithm profile"),
         (&input.engine_implementation_profile, "consistency implementation profile"),
     ] {
-        validate_identifier(value, label)?;
+        validate_identifier(value, crate::codec::FieldLabel(label))?;
     }
     if input.service_generation < super::INITIAL_CONSISTENCY_EPOCH
         || input.config_epoch < super::INITIAL_CONSISTENCY_EPOCH
@@ -140,7 +142,7 @@ fn validate_input(input: &GroupInput) -> crate::failures::Result<()> {
         (&input.fencing_ref, "fencing ref"),
         (&input.resource_profile_ref, "resource profile ref"),
     ] {
-        validate_content_ref(reference, label)?;
+        validate_content_ref(reference, crate::codec::FieldLabel(label))?;
     }
     validate_content_refs(&input.policy_refs, super::MAX_CONSISTENCY_POLICY_REFS, "consistency policy refs", true)?;
     validate_non_claims(&input.non_claims)?;

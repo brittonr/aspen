@@ -1,9 +1,9 @@
 pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Result<()> {
-    let executable = super::fmt::content_arg(&args.executable, "executable")?;
+    let executable = super::fmt::content_arg(&args.executable, super::fmt::ContentArgLabel("executable"))?;
     let inputs = args
         .inputs
         .iter()
-        .map(|input| super::fmt::content_arg(input, "input"))
+        .map(|input| super::fmt::content_arg(input, super::fmt::ContentArgLabel("input")))
         .collect::<molten::failures::Result<Vec<_>>>()?;
     let value = molten::workload::job_ref_submission_value(molten::workload::BlobRefSubmissionValueInput {
         job_id: &args.job_id,

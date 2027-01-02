@@ -213,62 +213,64 @@ pub(super) fn descriptors(
         molten::fabric_membership::FABRIC_MEMBERSHIP_PORT_ID,
         molten::fabric_membership::FABRIC_PLACEMENT_PORT_ID,
     ] {
-        ports.push(descriptor(
-            port,
-            molten::fabric::FabricPortClass::Membership,
-            "observe",
-            "collaboration-static-membership",
-        ));
+        ports.push(descriptor(PortSpec {
+            id: port,
+            class: molten::fabric::FabricPortClass::Membership,
+            operation: "observe",
+            profile: "collaboration-static-membership",
+        }));
     }
-    let mut commit = descriptor(
-        molten::collaboration_scope::COMMIT_PORT_ID,
-        molten::fabric::FabricPortClass::Consistency,
-        molten::collaboration_scope::COMMIT_OPERATION,
-        "collaboration-native-commit",
-    );
+    let mut commit = descriptor(PortSpec {
+        id: molten::collaboration_scope::COMMIT_PORT_ID,
+        class: molten::fabric::FabricPortClass::Consistency,
+        operation: molten::collaboration_scope::COMMIT_OPERATION,
+        profile: "collaboration-native-commit",
+    });
     commit.input_schema_refs = vec![molten::collaboration_scope::COMMIT_INPUT_SCHEMA.into()];
     commit.output_schema_refs = vec![molten::collaboration_scope::COMMIT_OUTPUT_SCHEMA.into()];
     ports.push(commit);
-    ports.push(descriptor(
-        "molten.collaboration.authority",
-        molten::fabric::FabricPortClass::Authority,
-        "authorize",
-        "collaboration-current-operator",
-    ));
-    ports.push(descriptor(
-        "molten.collaboration.resources",
-        molten::fabric::FabricPortClass::Resources,
-        "account",
-        "collaboration-bounded-resources",
-    ));
-    ports.push(descriptor(
-        "molten.collaboration.evidence",
-        molten::fabric::FabricPortClass::Evidence,
-        "record",
-        "collaboration-canonical-evidence",
-    ));
+    ports.push(descriptor(PortSpec {
+        id: "molten.collaboration.authority",
+        class: molten::fabric::FabricPortClass::Authority,
+        operation: "authorize",
+        profile: "collaboration-current-operator",
+    }));
+    ports.push(descriptor(PortSpec {
+        id: "molten.collaboration.resources",
+        class: molten::fabric::FabricPortClass::Resources,
+        operation: "account",
+        profile: "collaboration-bounded-resources",
+    }));
+    ports.push(descriptor(PortSpec {
+        id: "molten.collaboration.evidence",
+        class: molten::fabric::FabricPortClass::Evidence,
+        operation: "record",
+        profile: "collaboration-canonical-evidence",
+    }));
     Ok(ports)
 }
 
-fn descriptor(
-    id: &str,
+struct PortSpec<'a> {
+    id: &'a str,
     class: molten::fabric::FabricPortClass,
-    operation: &str,
-    profile: &str,
-) -> molten::fabric::FabricPortDescriptor {
+    operation: &'a str,
+    profile: &'a str,
+}
+
+fn descriptor(spec: PortSpec<'_>) -> molten::fabric::FabricPortDescriptor {
     molten::fabric::FabricPortDescriptor {
         schema: molten::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.into(),
-        port_id: id.into(),
+        port_id: spec.id.into(),
         version: "v1".into(),
-        class,
-        operation_classes: vec![operation.into()],
-        input_schema_refs: vec![format!("{id}.input.v1")],
-        output_schema_refs: vec![format!("{id}.output.v1")],
+        class: spec.class,
+        operation_classes: vec![spec.operation.into()],
+        input_schema_refs: vec![format!("{}.input.v1", spec.id)],
+        output_schema_refs: vec![format!("{}.output.v1", spec.id)],
         authority_requirements: Vec::new(),
         resource_requirements: Vec::new(),
         determinism: molten::fabric::DeterminismClass::ExternalEffect,
         replay: molten::fabric::ReplayClass::RecordedEffectRequired,
-        implementation_profile: profile.into(),
+        implementation_profile: spec.profile.into(),
         conformance_refs: vec![super::reference(
             "collaboration-native-declared-contract-not-observed-execution",
         )],

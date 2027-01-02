@@ -28,10 +28,10 @@ pub fn build_envelope_with_evidence(
     input: EnvelopeInput,
     session: Option<&SenderSessionView<'_>>,
 ) -> Result<EnvelopeBuild> {
-    validate_name(&input.from_peer, "from peer")?;
-    validate_name(&input.from_actor, "from actor")?;
-    validate_name(&input.to_peer, "to peer")?;
-    validate_name(&input.topic, "topic")?;
+    validate_name(&input.from_peer, FieldTag("from peer"))?;
+    validate_name(&input.from_actor, FieldTag("from actor"))?;
+    validate_name(&input.to_peer, FieldTag("to peer"))?;
+    validate_name(&input.topic, FieldTag("topic"))?;
     validate_refs(&input.content_refs, "content ref")?;
     validate_refs(&input.capability_refs, "capability ref")?;
     validate_refs(&input.evidence_refs, "evidence ref")?;
@@ -45,11 +45,14 @@ pub fn build_envelope_with_evidence(
         session,
     })?;
     if !diagnostics.is_empty() {
+        let envelope_ref = canonical_hash(&envelope_value(&input)?)?;
         let receipt_value = outbound_denial_value(
-            &input.from_peer,
-            &input.to_peer,
-            &input.topic,
-            &canonical_hash(&envelope_value(&input)?)?,
+            OutboundDenialTarget {
+                from_peer: &input.from_peer,
+                to_peer: &input.to_peer,
+                topic: &input.topic,
+                envelope_ref: &envelope_ref,
+            },
             &diagnostics,
         );
         return Ok(EnvelopeBuild::Denied {
@@ -86,7 +89,11 @@ fn outbound_reference_diagnostics(input: OutboundReferenceInput<'_>) -> Result<V
     if operation == Operation::Message {
         let carried = message_references(payload, content_refs)?;
         let introduced = match session {
-            Some(view) => match view.introduced_for(from_peer, to_peer, topic) {
+            Some(view) => match view.introduced_for(KeyParts {
+                sender: from_peer,
+                receiver: to_peer,
+                topic,
+            }) {
                 Ok(introduced) => introduced,
                 Err(error) => {
                     diagnostics.push(error.to_string());
@@ -105,20 +112,21 @@ fn outbound_reference_diagnostics(input: OutboundReferenceInput<'_>) -> Result<V
     Ok(diagnostics)
 }
 
-fn outbound_denial_value(
-    from_peer: &str,
-    to_peer: &str,
-    topic: &str,
-    envelope_ref: &str,
-    diagnostics: &[String],
-) -> IoValue {
+struct OutboundDenialTarget<'a> {
+    from_peer: &'a str,
+    to_peer: &'a str,
+    topic: &'a str,
+    envelope_ref: &'a str,
+}
+
+fn outbound_denial_value(target: OutboundDenialTarget<'_>, diagnostics: &[String]) -> IoValue {
     record("remote-dataspace-envelope-build-denial-v1", vec![
         string("molten.remote-dataspace.envelope-build-denial.v1"),
         string("deny"),
-        string(from_peer),
-        string(to_peer),
-        string(topic),
-        string(envelope_ref),
+        string(target.from_peer),
+        string(target.to_peer),
+        string(target.topic),
+        string(target.envelope_ref),
         sequence(diagnostics.iter().map(string).collect()),
     ])
 }
@@ -144,7 +152,15 @@ pub fn outbound_envelope_denial(
         })?
     };
     Ok((!diagnostics.is_empty()).then(|| {
-        outbound_denial_value(&parsed.from_peer, &parsed.to_peer, &parsed.topic, &parsed.envelope_ref, &diagnostics)
+        outbound_denial_value(
+            OutboundDenialTarget {
+                from_peer: &parsed.from_peer,
+                to_peer: &parsed.to_peer,
+                topic: &parsed.topic,
+                envelope_ref: &parsed.envelope_ref,
+            },
+            &diagnostics,
+        )
     }))
 }
 

@@ -62,15 +62,15 @@ fn policy_value(policy: &AuthoredPolicy) -> molten_preserves_core::model::Packed
         .collect();
     molten_preserves_core::build::record(POLICY_LABEL, vec![
         molten_preserves_core::build::string(&policy.schema),
-        text("policy-id", &policy.policy_id),
-        text("profile", &policy.algorithm_profile),
-        text("version", &policy.profile_version),
-        text("implementation", &policy.implementation_id),
-        text("environment", &policy.environment),
-        text("failure-model", &policy.failure_model_ref),
-        text("source-binding", &policy.source_binding_ref),
+        text(crate::codec::FieldLabel("policy-id"), &policy.policy_id),
+        text(crate::codec::FieldLabel("profile"), &policy.algorithm_profile),
+        text(crate::codec::FieldLabel("version"), &policy.profile_version),
+        text(crate::codec::FieldLabel("implementation"), &policy.implementation_id),
+        text(crate::codec::FieldLabel("environment"), &policy.environment),
+        text(crate::codec::FieldLabel("failure-model"), &policy.failure_model_ref),
+        text(crate::codec::FieldLabel("source-binding"), &policy.source_binding_ref),
         field("evidence", molten_preserves_core::build::sequence(evidence)),
-        text("rollback", &policy.rollback_posture),
+        text(crate::codec::FieldLabel("rollback"), &policy.rollback_posture),
     ])
 }
 
@@ -78,8 +78,8 @@ fn field(label: &str, value: molten_preserves_core::model::PackedValue) -> molte
     molten_preserves_core::build::record(label, vec![value])
 }
 
-fn text(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
-    field(label, molten_preserves_core::build::string(value))
+fn text(label: crate::codec::FieldLabel<'_>, value: &str) -> molten_preserves_core::model::PackedValue {
+    field(label.0, molten_preserves_core::build::string(value))
 }
 
 fn invalid(message: &str) -> crate::failures::Failure {

@@ -9,7 +9,10 @@ pub(in super::super) const LIVE_PROFILE_RELAY_AUTO: &str = "auto";
 pub(in super::super) fn validate_live_topology_profile(
     profile: &super::super::vocabulary::offers::LiveTopologyProfile<'_>,
 ) -> crate::failures::Result<()> {
-    super::super::records::guards::validate_ingress_ref(profile.profile_ref, "live topology profile ref")?;
+    super::super::records::guards::validate_ingress_ref(
+        profile.profile_ref,
+        crate::codec::FieldLabel("live topology profile ref"),
+    )?;
     super::super::store::storage::validate_node_id(profile.expected_node)?;
     super::super::store::storage::validate_node_id(profile.expected_peer)?;
     super::super::store::storage::validate_node_id(profile.expected_topic)?;
@@ -40,7 +43,10 @@ pub(in super::super) fn validate_live_topology_profile(
 pub(in super::super) fn validate_live_transport_profile_shape(
     profile: &super::super::vocabulary::offers::LiveTransportProfile<'_>,
 ) -> crate::failures::Result<()> {
-    super::super::records::guards::validate_ingress_ref(profile.profile_ref, "live transport profile ref")?;
+    super::super::records::guards::validate_ingress_ref(
+        profile.profile_ref,
+        crate::codec::FieldLabel("live transport profile ref"),
+    )?;
     if !matches!(
         profile.relay_preference,
         LIVE_PROFILE_RELAY_DIRECT | LIVE_PROFILE_RELAY_RELAY | LIVE_PROFILE_RELAY_AUTO

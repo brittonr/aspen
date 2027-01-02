@@ -4,10 +4,10 @@
 fn discovered_request_replacement_denies_without_cleanup() {
     // r[verify molten.node.cap_std_request_lifecycle]
     // r[verify molten.node.cap_std_validation]
-    let root_path = super::super::stages::mailbox::initialized_control_root(
-        "node-control-request-replacement",
-        "node:request-replacement",
-    );
+    let root_path = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-control-request-replacement",
+        node_id: "node:request-replacement",
+    });
     let request = super::super::super::lifecycle::running::status_request().expect("status request");
     let submitted = super::super::super::lifecycle::submission::submit_control_request(
         &super::super::super::vocabulary::requests::ControlSubmitInput {
@@ -40,8 +40,10 @@ fn discovered_request_replacement_denies_without_cleanup() {
 fn stale_logical_request_entry_denies_before_dispatch() {
     // r[verify molten.node.cap_std_request_lifecycle]
     // r[verify molten.node.cap_std_validation]
-    let root_path =
-        super::super::stages::mailbox::initialized_control_root("node-control-stale-entry", "node:stale-entry");
+    let root_path = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-control-stale-entry",
+        node_id: "node:stale-entry",
+    });
     let error = super::super::super::lifecycle::submission::dispatch_control_request_entry(
         &super::super::super::vocabulary::requests::ControlDispatchEntryInput {
             state_root: &root_path,
@@ -58,10 +60,10 @@ fn replaced_control_lock_cannot_redirect_cleanup() {
     // r[verify molten.node.cap_std_request_lifecycle]
     // r[verify molten.node.cap_std_validation]
 
-    let root_path = super::super::stages::mailbox::initialized_control_root(
-        "node-control-lock-replacement",
-        "node:lock-replacement",
-    );
+    let root_path = super::super::stages::mailbox::initialized_control_root(super::super::RootIdentity {
+        label: "node-control-lock-replacement",
+        node_id: "node:lock-replacement",
+    });
     let root = crate::node_state::DirectoryRoot::open(&root_path).expect("state root");
     let outside_root = crate::test_support::process_workspace("node_control_lock_outside").expect("outside workspace");
     std::fs::create_dir_all(&outside_root).expect("outside root");

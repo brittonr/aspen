@@ -135,7 +135,10 @@ impl Executor {
         })?;
         store.set_epoch_deadline(limits.epoch_deadline_ticks);
         let max_ticks = limits.epoch_deadline_ticks.saturating_add(16);
-        let _epoch_guard = EpochTickerGuard::spawn(self.engine.clone(), limits.epoch_tick_interval_ms, max_ticks);
+        let _epoch_guard = EpochTickerGuard::spawn(self.engine.clone(), EpochTickConfig {
+            interval_ms: limits.epoch_tick_interval_ms,
+            max_ticks,
+        });
         let instance = linker.instantiate_async(&mut store, &component).await.map_err(|error| {
             molten_wasm_policy_core::fabric::Denial::new(
                 molten_wasm_policy_core::fabric::DenialClass::InvalidImportSurface,
@@ -243,16 +246,21 @@ fn budget_denial(field: &str) -> molten_wasm_policy_core::fabric::Denial {
     )
 }
 
+struct EpochTickConfig {
+    interval_ms: u64,
+    max_ticks: u64,
+}
+
 struct EpochTickerGuard {
     handle: tokio::task::JoinHandle<()>,
 }
 
 impl EpochTickerGuard {
-    fn spawn(engine: wasmtime::Engine, interval_ms: u64, max_ticks: u64) -> Self {
-        let interval = std::time::Duration::from_millis(interval_ms.max(1));
+    fn spawn(engine: wasmtime::Engine, config: EpochTickConfig) -> Self {
+        let interval = std::time::Duration::from_millis(config.interval_ms.max(1));
         let handle = tokio::spawn(async move {
             let mut ticker = tokio::time::interval(interval);
-            for _ in 0..max_ticks {
+            for _ in 0..config.max_ticks {
                 ticker.tick().await;
                 engine.increment_epoch();
             }

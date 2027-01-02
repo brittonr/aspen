@@ -126,7 +126,11 @@ impl TornFixture {
         );
         assert_eq!(self.member(), self.bytes, "the member holds the canonical bytes");
         assert_eq!(read_artifact_with_root(&self.root, &self.artifact_ref).expect("readback"), self.artifact);
-        let expected_receipt = import_receipt_value(&self.artifact_ref, "artifact", imported.torn_repair.as_ref());
+        let expected_receipt = import_receipt_value(&ImportReceiptInput {
+            artifact_ref: &self.artifact_ref,
+            artifact_kind: "artifact",
+            torn_repair: imported.torn_repair.as_ref(),
+        });
         assert_eq!(imported.receipt_value, expected_receipt);
         let text = crate::codec::to_text(&imported.receipt_value).expect("receipt text");
         assert!(text.contains("<check \"torn-member-repair\" \"pass\">"), "{text}");
@@ -188,7 +192,14 @@ fn import_leaves_an_intact_member_untouched() {
     let second = import_artifact_with_root(&fixture.root, &fixture.artifact).expect("second import");
     for imported in [&first, &second] {
         assert_eq!(imported.torn_repair, None);
-        assert_eq!(imported.receipt_value, import_receipt_value(&fixture.artifact_ref, "artifact", None));
+        assert_eq!(
+            imported.receipt_value,
+            import_receipt_value(&ImportReceiptInput {
+                artifact_ref: &fixture.artifact_ref,
+                artifact_kind: "artifact",
+                torn_repair: None,
+            })
+        );
     }
     let text = crate::codec::to_text(&second.receipt_value).expect("receipt text");
     assert!(!text.contains("torn-member-repair"), "{text}");

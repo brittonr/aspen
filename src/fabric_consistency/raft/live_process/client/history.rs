@@ -47,8 +47,20 @@ fn observe_participant(
     let active = parse(&owner)?;
     let receipt_ref = crate::codec::canonical_hash(&owner)?;
     let sample_request = canonical::required_string(&fields[2], "application request")?;
-    let is_bound =
-        evidence::is_checkpoint_bound(&fields, &input_ref, participant, &receipt_ref, &sample_request, &active)?;
+    let query = evidence::ParticipantQuery {
+        participant,
+        input_ref: &input_ref,
+    };
+    let is_bound = evidence::is_checkpoint_bound(
+        &fields,
+        evidence::CheckpointBinding {
+            input_ref: &input_ref,
+            participant,
+            receipt_ref: &receipt_ref,
+            sample_request: &sample_request,
+        },
+        &active,
+    )?;
     let terminal_path = path(directory, participant);
     let terminal = if terminal_path.try_exists().map_err(crate::failures::Failure::from)? {
         Some(parse(&read_value(&terminal_path)?)?)
@@ -57,7 +69,7 @@ fn observe_participant(
     };
     let recovery_path = directory.join(format!("{participant}-client-reopen.preserves"));
     let (recovery, reopen_term) = if recovery_path.try_exists().map_err(crate::failures::Failure::from)? {
-        let (recovery, term) = evidence::local_recovery(directory, participant, &input_ref)?;
+        let (recovery, term) = evidence::local_recovery(directory, query)?;
         (recovery, Some(term))
     } else {
         (crate::fabric_simulation::bounded_client::RecoverySource::Unavailable, None)
@@ -66,7 +78,7 @@ fn observe_participant(
         observed_horizon(directory, participant, input, reopen_term, terminal.as_ref().map(|terminal| terminal.term))?;
     let health = evidence::parse_health(&fields[5])?;
     let health = if let Some(terminal) = &terminal {
-        evidence::terminal_health(directory, participant, &input_ref, terminal, health)?
+        evidence::terminal_health(directory, query, terminal, health)?
     } else {
         health
     };

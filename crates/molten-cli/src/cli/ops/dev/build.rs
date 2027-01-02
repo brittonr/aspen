@@ -161,10 +161,10 @@ fn validate_published_bundle(bundle: &PublishedMantleBundleView) -> molten::fail
     if bundle.name.trim().is_empty() || bundle.name.len() > 128 {
         return Err(molten::failures::Failure::invalid_harness("Mantle bundle name must be 1..=128 non-empty bytes"));
     }
-    validate_raw_blake3_hex("manifest_blake3", &bundle.manifest_blake3)?;
-    validate_raw_blake3_hex("cohort_blake3", &bundle.cohort_blake3)?;
-    validate_raw_blake3_hex("expected_octet_profile_blake3", &bundle.expected_octet_profile_blake3)?;
-    validate_raw_blake3_hex("expected_runtime_profile_blake3", &bundle.expected_runtime_profile_blake3)?;
+    validate_raw_blake3_hex(DigestLabel("manifest_blake3"), &bundle.manifest_blake3)?;
+    validate_raw_blake3_hex(DigestLabel("cohort_blake3"), &bundle.cohort_blake3)?;
+    validate_raw_blake3_hex(DigestLabel("expected_octet_profile_blake3"), &bundle.expected_octet_profile_blake3)?;
+    validate_raw_blake3_hex(DigestLabel("expected_runtime_profile_blake3"), &bundle.expected_runtime_profile_blake3)?;
 
     if bundle.aot.is_some() {
         return Err(molten::failures::Failure::invalid_harness(
@@ -191,7 +191,7 @@ fn validate_published_bundle(bundle: &PublishedMantleBundleView) -> molten::fail
         if stage.stage_key.trim().is_empty() {
             return Err(molten::failures::Failure::invalid_harness("Mantle stage receipt has empty stage_key"));
         }
-        validate_raw_blake3_hex("stage.receipt_blake3", &stage.receipt_blake3)?;
+        validate_raw_blake3_hex(DigestLabel("stage.receipt_blake3"), &stage.receipt_blake3)?;
         validate_member_object("stage.receipt", &stage.receipt)?;
         if stage.receipt.digest_blake3 != stage.receipt_blake3 {
             return Err(molten::failures::Failure::invalid_harness(format!(
@@ -213,10 +213,13 @@ fn validate_member_object(label: &str, member: &MantleMemberObject) -> molten::f
             member.size_bytes
         )));
     }
-    validate_raw_blake3_hex(label, &member.digest_blake3)
+    validate_raw_blake3_hex(DigestLabel(label), &member.digest_blake3)
 }
 
-fn validate_raw_blake3_hex(label: &str, hex_digest: &str) -> molten::failures::Result<()> {
+struct DigestLabel<'a>(&'a str);
+
+fn validate_raw_blake3_hex(label: DigestLabel<'_>, hex_digest: &str) -> molten::failures::Result<()> {
+    let label = label.0;
     let canonical = format!("blake3:{hex_digest}");
     molten::codec::validate_content_ref(&canonical)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("invalid BLAKE3 digest for {label}: {err}")))

@@ -135,17 +135,17 @@ impl Scenario {
         }
     }
 
-    /// The same campaign as the cohort driver retains run `run_id` in `environment`, its members
-    /// signing readiness on `source_binding_ref`.
-    pub(crate) fn retained_as(mut self, run_id: &str, environment: &str, source_binding_ref: &str) -> Self {
-        self.rail["authority"]["run_scope_id"] = run_id.into();
-        self.rail["authority"]["environment"] = environment.into();
-        self.rail_receipt["run_id"] = run_id.into();
+    /// The same campaign as the cohort driver retains run `target.run_id` in `target.environment`,
+    /// its members signing readiness on `target.source_binding_ref`.
+    pub(crate) fn retained_as(mut self, target: RetainedTarget<'_>) -> Self {
+        self.rail["authority"]["run_scope_id"] = target.run_id.into();
+        self.rail["authority"]["environment"] = target.environment.into();
+        self.rail_receipt["run_id"] = target.run_id.into();
         if !self.effect.is_null() {
-            self.effect["run_id"] = run_id.into();
+            self.effect["run_id"] = target.run_id.into();
         }
-        self.readiness = readiness(source_binding_ref);
-        self.run_id = run_id.into();
+        self.readiness = readiness(target.source_binding_ref);
+        self.run_id = target.run_id.into();
         self
     }
 
@@ -164,12 +164,12 @@ impl Scenario {
             "product_executable":reference("molten executable"),"plan":super::digest(&plan),
             "checkers":[reference("checker image")]}));
         let effect = bytes(&self.effect);
-        let history = super::fixturehistory::history(
-            &admitted,
-            &self.events,
-            &super::digest(&source_artifact),
-            &super::digest(&effect),
-        );
+        let source_digest = super::digest(&source_artifact);
+        let effect_digest = super::digest(&effect);
+        let history = super::fixturehistory::history(&admitted, &self.events, super::fixturehistory::RunDigests {
+            source: &source_digest,
+            effect_ref: &effect_digest,
+        });
         let history_id = crate::live_reliability::checker::semantic_history_id(
             &serde_json::from_value(history.clone()).expect("typed history"),
         )
@@ -198,16 +198,28 @@ impl Scenario {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct RetainedTarget<'a> {
+    pub(crate) run_id: &'a str,
+    pub(crate) environment: &'a str,
+    pub(crate) source_binding_ref: &'a str,
+}
+
 /// Every node's retained readiness observation, signed by its own probe key on
 /// `source_binding_ref`, its node id its member name.
 fn readiness(source_binding_ref: &str) -> std::collections::BTreeMap<String, serde_json::Value> {
     NODES
         .iter()
         .map(|(node, address)| {
+            let key = probe_key(node);
+            let target_endpoint = endpoint(address);
             let (expected, verified) = crate::live_reliability::evidenceproof::tests::fixture_signed_by(
-                (node, &probe_key(node)),
-                &endpoint(address),
-                source_binding_ref,
+                crate::live_reliability::evidenceproof::tests::ProbeBinding {
+                    node_id: node,
+                    key: &key,
+                    endpoint: &target_endpoint,
+                    source_binding_ref,
+                },
             );
             let admission = serde_json::json!({"probe_public_key":expected.probe_public_key,"state":expected.state});
             let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":node,

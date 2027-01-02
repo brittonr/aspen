@@ -1,8 +1,12 @@
 use super::super::*;
 
+pub(in super::super) struct OutputLocation<'a> {
+    pub(in super::super) path: &'a str,
+    pub(in super::super) path_ref: &'a str,
+}
+
 pub(in super::super) fn summary_record(
-    output_path_string: &str,
-    output_path_ref: &str,
+    output: OutputLocation<'_>,
     facts: &SummaryFacts,
     refs: &SummaryRefs,
 ) -> IoValue {
@@ -10,10 +14,7 @@ pub(in super::super) fn summary_record(
     crate::codec::record("release-promotion-summary-v1", vec![
         crate::codec::string(crate::codec::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(decision)]),
-        crate::codec::record("output", vec![
-            crate::codec::string(output_path_string),
-            crate::codec::string(output_path_ref),
-        ]),
+        crate::codec::record("output", vec![crate::codec::string(output.path), crate::codec::string(output.path_ref)]),
         crate::codec::record("promotion", vec![
             crate::codec::string(&refs.promotion_ref),
             crate::codec::string(&refs.promotion_decision),
@@ -39,7 +40,7 @@ pub(in super::super) fn summary_record(
             ),
             (
                 "release-promotion-output-bound",
-                status(facts.promotion.as_ref().is_some_and(|promotion| promotion.output_path_ref == output_path_ref)),
+                status(facts.promotion.as_ref().is_some_and(|promotion| promotion.output_path_ref == output.path_ref)),
             ),
             ("signed-promotion-present", status(facts.signed.is_some())),
             (
@@ -57,7 +58,8 @@ pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromoti
     let fields = value
         .collect_simple_record("release-promotion-summary-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <release-promotion-summary-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA, "release promotion summary")?;
+    let ctx = Context("release promotion summary");
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA, ctx)?;
     let promotion_value = crate::codec::value_to_iovalue(&fields[3]);
     let promotion_fields = simple_record(&promotion_value, "promotion", 4)?;
     let signed_value = crate::codec::value_to_iovalue(&fields[4]);
@@ -71,13 +73,13 @@ pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromoti
     let cairn_value = crate::codec::value_to_iovalue(&evidence_fields[2]);
     let cairn_fields = simple_record(&cairn_value, "cairn", 1)?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "release-promotion-pass", "release promotion summary")?;
-    require_check(&checks, "release-promotion-output-bound", "release promotion summary")?;
-    require_check(&checks, "signed-promotion-present", "release promotion summary")?;
-    require_check(&checks, "signed-promotion-subject-bound", "release promotion summary")?;
-    require_check(&checks, "signed-promotion-keyring-current", "release promotion summary")?;
-    require_check(&checks, "release-promotion-summary-is-evidence-only", "release promotion summary")?;
-    require_check(&checks, "no-release-authority-granted", "release promotion summary")?;
+    require_check(&checks, "release-promotion-pass", ctx)?;
+    require_check(&checks, "release-promotion-output-bound", ctx)?;
+    require_check(&checks, "signed-promotion-present", ctx)?;
+    require_check(&checks, "signed-promotion-subject-bound", ctx)?;
+    require_check(&checks, "signed-promotion-keyring-current", ctx)?;
+    require_check(&checks, "release-promotion-summary-is-evidence-only", ctx)?;
+    require_check(&checks, "no-release-authority-granted", ctx)?;
     Ok(ReleasePromotionSummary {
         summary_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -97,7 +99,7 @@ pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromoti
 
 pub fn release_export_manifest_value(input: &ReleaseExportManifestInput<'_>) -> Result<ReleaseExportManifest> {
     let output_path_string = input.output_path.display().to_string();
-    let output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
+    let output_path_ref = raw_text_ref(HashDomain("molten.operator.nix-dogfood-output-path.v1"), &output_path_string);
     let summary_value =
         crate::codec::parse_text(&read_output_text(input.output_path, "release-promotion-summary.preserves")?)?;
     let summary = parse_release_promotion_summary(&summary_value)?;
@@ -131,15 +133,16 @@ pub fn parse_release_export_manifest(value: &IoValue) -> Result<ReleaseExportMan
     let fields = value
         .collect_simple_record("release-export-manifest-v1", Some(5))
         .ok_or_else(|| Failure::invalid_harness("expected <release-export-manifest-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA, "release export manifest")?;
+    let ctx = Context("release export manifest");
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA, ctx)?;
     let output_value = crate::codec::value_to_iovalue(&fields[1]);
     let output_fields = simple_record(&output_value, "output", 2)?;
     let checks = parse_checks(&fields[4])?;
-    require_check(&checks, "release-promotion-summary-pass", "release export manifest")?;
-    require_check(&checks, "release-export-members-bound", "release export manifest")?;
-    require_check(&checks, "deterministic-archive-layout", "release export manifest")?;
-    require_check(&checks, "release-export-is-evidence-only", "release export manifest")?;
-    require_check(&checks, "no-release-authority-granted", "release export manifest")?;
+    require_check(&checks, "release-promotion-summary-pass", ctx)?;
+    require_check(&checks, "release-export-members-bound", ctx)?;
+    require_check(&checks, "deterministic-archive-layout", ctx)?;
+    require_check(&checks, "release-export-is-evidence-only", ctx)?;
+    require_check(&checks, "no-release-authority-granted", ctx)?;
     Ok(ReleaseExportManifest {
         manifest_ref: crate::codec::canonical_hash(value)?,
         output_path_ref: required_ref(&output_fields[1], "release export output path ref")?,
@@ -209,18 +212,15 @@ pub fn parse_release_export_verify_receipt(value: &IoValue) -> Result<ReleaseExp
     let fields = value
         .collect_simple_record("release-export-verify-receipt-v1", Some(5))
         .ok_or_else(|| Failure::invalid_harness("expected <release-export-verify-receipt-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::codec::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA,
-        "release export verify receipt",
-    )?;
+    let ctx = Context("release export verify receipt");
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA, ctx)?;
     let manifest_value = crate::codec::value_to_iovalue(&fields[2]);
     let manifest_fields = simple_record(&manifest_value, "manifest", 2)?;
     let checks = parse_checks(&fields[4])?;
-    require_check(&checks, "release-export-members-bound", "release export verify receipt")?;
-    require_check(&checks, "release-promotion-summary-bound", "release export verify receipt")?;
-    require_check(&checks, "release-export-is-evidence-only", "release export verify receipt")?;
-    require_check(&checks, "no-release-authority-granted", "release export verify receipt")?;
+    require_check(&checks, "release-export-members-bound", ctx)?;
+    require_check(&checks, "release-promotion-summary-bound", ctx)?;
+    require_check(&checks, "release-export-is-evidence-only", ctx)?;
+    require_check(&checks, "no-release-authority-granted", ctx)?;
     Ok(ReleaseExportVerifyReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,

@@ -108,15 +108,19 @@ pub fn parse_operator_status_readback(value: &preserves::IOValue) -> crate::fail
     let execution_profile = record_string_field(&fields[6], "execution-profile")?;
     let health = record_string_field(&fields[10], "health")?;
     let checkpoint_ref = record_optional_string_field(&fields[12], "checkpoint-ref")?;
-    validate_readback_identifier(&extension_id, "extension-id")?;
-    validate_readback_identifier(&service_id, "service-id")?;
+    validate_readback_identifier(&extension_id, crate::codec::FieldLabel("extension-id"))?;
+    validate_readback_identifier(&service_id, crate::codec::FieldLabel("service-id"))?;
     crate::codec::validate_content_ref(&manifest_ref)?;
     if let Some(checkpoint_ref) = &checkpoint_ref {
         crate::codec::validate_content_ref(checkpoint_ref)?;
     }
-    validate_readback_enum(&phase, "phase", &READBACK_PHASES)?;
-    validate_readback_enum(&execution_profile, "execution-profile", &READBACK_EXECUTION_PROFILES)?;
-    validate_readback_enum(&health, "health", &READBACK_HEALTH_STATES)?;
+    validate_readback_enum(&phase, crate::codec::FieldLabel("phase"), &READBACK_PHASES)?;
+    validate_readback_enum(
+        &execution_profile,
+        crate::codec::FieldLabel("execution-profile"),
+        &READBACK_EXECUTION_PROFILES,
+    )?;
+    validate_readback_enum(&health, crate::codec::FieldLabel("health"), &READBACK_HEALTH_STATES)?;
     Ok(OperatorStatusReadback {
         extension_id,
         service_id,
@@ -132,21 +136,29 @@ pub fn parse_operator_status_readback(value: &preserves::IOValue) -> crate::fail
     })
 }
 
-fn validate_readback_identifier(value: &str, label: &str) -> crate::failures::Result<()> {
+fn validate_readback_identifier(value: &str, label: crate::codec::FieldLabel<'_>) -> crate::failures::Result<()> {
     if value.len() > super::catalog::MAX_READBACK_IDENTIFIER_BYTES {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "system-extension {label} exceeds {} bytes",
+            "system-extension {} exceeds {} bytes",
+            label.0,
             super::catalog::MAX_READBACK_IDENTIFIER_BYTES
         )));
     }
-    crate::codec::validate_stable_id(value, crate::codec::FieldLabel(label))
+    crate::codec::validate_stable_id(value, label)
 }
 
-fn validate_readback_enum(value: &str, label: &str, allowed: &[&str]) -> crate::failures::Result<()> {
+fn validate_readback_enum(
+    value: &str,
+    label: crate::codec::FieldLabel<'_>,
+    allowed: &[&str],
+) -> crate::failures::Result<()> {
     if allowed.contains(&value) {
         Ok(())
     } else {
-        Err(crate::failures::Failure::invalid_harness(format!("unsupported system-extension {label}: {value}")))
+        Err(crate::failures::Failure::invalid_harness(format!(
+            "unsupported system-extension {}: {value}",
+            label.0
+        )))
     }
 }
 

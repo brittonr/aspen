@@ -7,7 +7,11 @@ type Case = hegel::TestCase;
 const TEST_LOGICAL_TIME_STEP: u64 = 7;
 
 fn test_ref(label: &str) -> String {
-    local_ref("transcript-test", label).expect("test ref")
+    local_ref(LocalRefSpec {
+        kind: "transcript-test",
+        label,
+    })
+    .expect("test ref")
 }
 
 fn admitted_parse_input(label: &str) -> TranscriptParseInput {
@@ -99,17 +103,22 @@ fn expected_error_known_bug_and_ambient_shell_denials_are_canonical() {
 #[test]
 fn eval_cache_hit_reuses_deterministic_transcript_receipt() {
     let source = "```preserves\n<value \"cache\">\n```\n```expect\n<expect-output <value \"cache\">>\n```\n";
-    let dependency_ref = local_ref("transcript-dependency", "cache").expect("dependency ref");
-    let artifact_ref = local_ref("transcript-artifact", "cache").expect("artifact ref");
-    let schema_ref = local_ref("transcript-schema", "cache").expect("schema ref");
-    let handler_profile_ref = local_ref("transcript-handler-profile", "deterministic").expect("profile ref");
-    let policy_ref = local_ref("transcript-policy", "cache").expect("policy ref");
-    let capability_ref = local_ref("transcript-capability", "cache").expect("capability ref");
-    let resource_ref = local_ref("transcript-resource", "cache").expect("resource ref");
-    let effect_ref = local_ref("transcript-effect", "cache").expect("effect ref");
-    let initial_state_ref = local_ref("transcript-initial-state", "cache").expect("initial state ref");
-    let seed_ref = local_ref("transcript-seed", "cache").expect("seed ref");
-    let expected_ref = local_ref("transcript-expected-output", "cache").expect("expected ref");
+    let cache_ref = |kind| local_ref(LocalRefSpec { kind, label: "cache" }).expect(kind);
+    let dependency_ref = cache_ref("transcript-dependency");
+    let artifact_ref = cache_ref("transcript-artifact");
+    let schema_ref = cache_ref("transcript-schema");
+    let handler_profile_ref = local_ref(LocalRefSpec {
+        kind: "transcript-handler-profile",
+        label: "deterministic",
+    })
+    .expect("profile ref");
+    let policy_ref = cache_ref("transcript-policy");
+    let capability_ref = cache_ref("transcript-capability");
+    let resource_ref = cache_ref("transcript-resource");
+    let effect_ref = cache_ref("transcript-effect");
+    let initial_state_ref = cache_ref("transcript-initial-state");
+    let seed_ref = cache_ref("transcript-seed");
+    let expected_ref = cache_ref("transcript-expected-output");
     let transcript = parse_markdown(source, &TranscriptParseInput {
         dependency_refs: vec![dependency_ref.clone()],
         dependency_closure_hash: Some(initial_state_ref.clone()),

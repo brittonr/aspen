@@ -20,7 +20,7 @@ pub struct SinkCompletion {
 }
 
 pub trait ObservationSink {
-    fn emit(&mut self, media_type: &str, payload: &[u8], payload_ref: &str) -> SinkCompletion;
+    fn emit(&mut self, emission: SinkEmission<'_>) -> SinkCompletion;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -146,7 +146,11 @@ fn execute_rendered(
             outcome: adapter_outcome(profile, adapter, &preflight)?,
         });
     }
-    let completion = sink.emit(media_type, &payload, &payload_ref);
+    let completion = sink.emit(SinkEmission {
+        media_type,
+        payload: &payload,
+        payload_ref: &payload_ref,
+    });
     let terminal_runtime = AdapterRuntimeObservation {
         available: state.available,
         queued_bytes: state.queued_bytes,
@@ -270,15 +274,16 @@ pub struct DeterministicSimulationSink {
 }
 
 impl DeterministicSimulationSink {
-    pub fn new(completion_tick: u64, max_records: u64) -> crate::failures::Result<Self> {
-        let max_records = crate::bounded::usize_from_u64(max_records, "deterministic observation sink record bound")?;
+    pub fn new(config: SimulationSinkConfig) -> crate::failures::Result<Self> {
+        let max_records =
+            crate::bounded::usize_from_u64(config.max_records, "deterministic observation sink record bound")?;
         if max_records == 0 {
             return Err(crate::failures::Failure::invalid_harness(
                 "deterministic observation sink record bound must be positive",
             ));
         }
         Ok(Self {
-            completion_tick,
+            completion_tick: config.completion_tick,
             max_records,
             emitted_refs: Vec::with_capacity(max_records),
         })

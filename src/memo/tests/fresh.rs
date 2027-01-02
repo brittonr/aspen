@@ -3,19 +3,32 @@ use super::*;
 #[test]
 pub(super) fn cache_hit_miss_output_integrity_and_no_name_key() {
     let root = temp_dir("eval-cache-hit");
-    let key = key_input("schema-fingerprint", "input", &[]);
+    let key = key_input(
+        KeySpec {
+            operation: "schema-fingerprint",
+            input_label: "input",
+        },
+        &[],
+    );
     let output = record("fingerprint", vec![string("ok")]);
-    let put = put(&root, &key, &value_input(TIER_PURE, STATUS_PASS, Some(output.clone()), &key, &[])).expect("put");
+    let put = put(&root, &key, &value_input(PURE_PASS, Some(output.clone()), &key, &[])).expect("put");
     let hit = get(&root, &put.key.key_ref, &GetInput::default()).expect("hit");
     assert_eq!(hit.output, Some(output));
     assert_eq!(hit.key.operation, "schema-fingerprint");
-    let miss_key = key_value(&key_input("schema-fingerprint", "changed-input", &[])).expect("miss key");
+    let miss_key = key_value(&key_input(
+        KeySpec {
+            operation: "schema-fingerprint",
+            input_label: "changed-input",
+        },
+        &[],
+    ))
+    .expect("miss key");
     let miss = parse_key(&miss_key).expect("parse miss key");
     let error = get(&root, &miss.key_ref, &GetInput::default()).expect_err("miss denied");
     assert!(error.to_string().contains("miss"), "{error}");
     let renamed_key = KeyInput {
         assumption_refs: vec![test_ref("display-name-not-key")],
-        ..key.clone()
+        ..key
     };
     let renamed_ref = canonical_hash(&key_value(&renamed_key).expect("renamed key")).expect("renamed ref");
     assert_ne!(put.key.key_ref, renamed_ref);
@@ -28,7 +41,13 @@ pub(super) fn policy_current_revalidates_and_negative_results_require_key_eviden
     let key = KeyInput {
         policy_refs: vec![test_ref("policy-v1")],
         assumption_refs: vec![denial_ref.clone()],
-        ..key_input("schema-compat", "input", &[])
+        ..key_input(
+            KeySpec {
+                operation: "schema-compat",
+                input_label: "input",
+            },
+            &[],
+        )
     };
     let output = record("denied", vec![string("policy")]);
     let policy_put = put(&root, &key, &ValueInput {
@@ -54,15 +73,25 @@ pub(super) fn policy_current_revalidates_and_negative_results_require_key_eviden
     };
     let error = get(&root, &policy_put.key.key_ref, &stale).expect_err("stale denied");
     assert!(error.to_string().contains("stale"), "{error}");
-    let bad = put(&root, &key_input("schema-compat", "bad-negative", &[]), &ValueInput {
-        tier: TIER_PURE.to_string(),
-        status: STATUS_DENY.to_string(),
-        output: Some(record("denied", vec![string("bad")])),
-        dependency_refs: Vec::new(),
-        policy_refs: Vec::new(),
-        evidence_refs: vec![test_ref("unbound-denial")],
-        diagnostics: vec!["bad negative".to_string()],
-    })
+    let bad = put(
+        &root,
+        &key_input(
+            KeySpec {
+                operation: "schema-compat",
+                input_label: "bad-negative",
+            },
+            &[],
+        ),
+        &ValueInput {
+            tier: TIER_PURE.to_string(),
+            status: STATUS_DENY.to_string(),
+            output: Some(record("denied", vec![string("bad")])),
+            dependency_refs: Vec::new(),
+            policy_refs: Vec::new(),
+            evidence_refs: vec![test_ref("unbound-denial")],
+            diagnostics: vec!["bad negative".to_string()],
+        },
+    )
     .expect_err("unbound denial evidence rejected");
     assert!(bad.to_string().contains("negative cache result evidence refs"), "{bad}");
 }
@@ -74,11 +103,29 @@ pub(super) fn cache_hit_validity_denies_dependency_revocation_trace_and_output_d
     let capability = test_ref("capability-v1");
     let key = KeyInput {
         capability_refs: vec![capability.clone()],
-        ..key_input("artifact-closure", "input", std::slice::from_ref(&dependency))
+        ..key_input(
+            KeySpec {
+                operation: "artifact-closure",
+                input_label: "input",
+            },
+            std::slice::from_ref(&dependency),
+        )
     };
     let output = record("closure", vec![string("ok")]);
-    let put = put(&root, &key, &value_input(TIER_PURE, STATUS_PASS, Some(output.clone()), &key, &[]))
-        .expect("put cache value");
+    let put = put(
+        &root,
+        &key,
+        &value_input(
+            ValueSpec {
+                tier: TIER_PURE,
+                status: STATUS_PASS,
+            },
+            Some(output.clone()),
+            &key,
+            &[],
+        ),
+    )
+    .expect("put cache value");
     let valid = evaluate_cache_hit_validity(CacheHitValidityInput {
         requested_dependency_refs: std::slice::from_ref(&dependency),
         expected_output_ref: Some(match &put.value.output {
@@ -146,8 +193,10 @@ pub(super) fn policy_aware_cache_keys_and_hit_freshness_bind_admission_context()
         &root,
         &key,
         &value_input(
-            TIER_POLICY_CURRENT,
-            STATUS_PASS,
+            ValueSpec {
+                tier: TIER_POLICY_CURRENT,
+                status: STATUS_PASS,
+            },
             Some(record("valid", vec![string("ok")])),
             &key,
             std::slice::from_ref(&evidence),
@@ -208,9 +257,16 @@ pub(super) fn trace_only_and_invalidation_fail_closed() {
     let root = temp_dir("eval-cache-trace");
     let dependency = test_ref("dependency");
     let trace_evidence = test_ref("trace-evidence");
+    let base_key = key_input(
+        KeySpec {
+            operation: "transcript-run",
+            input_label: "trace",
+        },
+        std::slice::from_ref(&dependency),
+    );
     let key = KeyInput {
         evidence_refs: vec![trace_evidence.clone()],
-        ..key_input("transcript-run", "trace", std::slice::from_ref(&dependency))
+        ..base_key
     };
     let trace = put(&root, &key, &ValueInput {
         tier: TIER_PRODUCTION_TRACE_ONLY.to_string(),

@@ -228,28 +228,32 @@ pub struct ServiceReadiness {
     pub value: preserves::IOValue,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct ServiceReadinessInput<'a> {
+    pub manifest_ref: &'a str,
+    pub extension_id: &'a str,
+    pub service_id: &'a str,
+    pub state: &'a super::LifecycleState,
+    pub boundary_ref: &'a str,
+}
+
 /// Project canonical readiness for a concrete callback or lifecycle boundary.
 /// Evidence identity does not grant activation, effect authority, or completion by itself.
-pub fn service_readiness(
-    manifest_ref: &str,
-    extension_id: &str,
-    service_id: &str,
-    state: &super::LifecycleState,
-    boundary_ref: &str,
-) -> crate::failures::Result<ServiceReadiness> {
-    let is_ready = state.phase == super::LifecyclePhase::Running && state.health == super::HealthState::Healthy;
+pub fn service_readiness(input: ServiceReadinessInput<'_>) -> crate::failures::Result<ServiceReadiness> {
+    let is_ready =
+        input.state.phase == super::LifecyclePhase::Running && input.state.health == super::HealthState::Healthy;
     let action = if is_ready { "publish" } else { "withdraw" };
     let value = crate::codec::record("system-extension-readiness-v1", vec![
         crate::codec::string(super::SYSTEM_EXTENSION_READINESS_SCHEMA),
-        super::inspect::field("manifest-ref", crate::codec::string(manifest_ref)),
-        super::inspect::field("extension-id", crate::codec::string(extension_id)),
-        super::inspect::field("service-id", crate::codec::string(service_id)),
-        super::inspect::field("generation", crate::codec::u64_value(state.generation.get())),
-        super::inspect::field("phase", crate::codec::string(state.phase.as_str())),
-        super::inspect::field("health", crate::codec::string(state.health.as_str())),
+        super::inspect::field("manifest-ref", crate::codec::string(input.manifest_ref)),
+        super::inspect::field("extension-id", crate::codec::string(input.extension_id)),
+        super::inspect::field("service-id", crate::codec::string(input.service_id)),
+        super::inspect::field("generation", crate::codec::u64_value(input.state.generation.get())),
+        super::inspect::field("phase", crate::codec::string(input.state.phase.as_str())),
+        super::inspect::field("health", crate::codec::string(input.state.health.as_str())),
         super::inspect::field("ready", crate::codec::bool_value(crate::codec::BooleanAtom::from(is_ready))),
         super::inspect::field("action", crate::codec::string(action)),
-        super::inspect::field("boundary-ref", crate::codec::string(boundary_ref)),
+        super::inspect::field("boundary-ref", crate::codec::string(input.boundary_ref)),
         super::inspect::checks_value(&[
             "generation-fenced-readiness",
             "failed-or-stopped-withdrawn",
@@ -259,10 +263,10 @@ pub fn service_readiness(
     let readiness_ref = crate::codec::canonical_hash(&value)?;
     Ok(ServiceReadiness {
         readiness_ref,
-        service_id: service_id.to_string(),
-        generation: state.generation.get(),
+        service_id: input.service_id.to_string(),
+        generation: input.state.generation.get(),
         ready: is_ready,
-        health: state.health,
+        health: input.state.health,
         value,
     })
 }

@@ -26,10 +26,12 @@ pub fn sync_missing_chunks_with_roots(
     let scan = scan_refs(dest_root, &manifest, chunk_size_bytes)?;
     crate::blocks::tree::registry::update::index_set_partial_fetch(
         dest_root,
-        &manifest.manifest_ref,
-        "in-progress",
-        &scan.missing_before,
-        &[],
+        crate::blocks::tree::registry::update::PartialFetchChange {
+            manifest_ref: &manifest.manifest_ref,
+            status: "in-progress",
+            missing_before: &scan.missing_before,
+            fetched: &[],
+        },
     )?;
     crate::blocks::tree::registry::update::index_set_manifest_chunk_availability(
         dest_root,
@@ -58,10 +60,12 @@ pub fn sync_missing_chunks_with_roots(
     )?;
     crate::blocks::tree::registry::update::index_set_partial_fetch(
         dest_root,
-        &manifest.manifest_ref,
-        "complete",
-        &scan.missing_before,
-        &fetched_chunks,
+        crate::blocks::tree::registry::update::PartialFetchChange {
+            manifest_ref: &manifest.manifest_ref,
+            status: "complete",
+            missing_before: &scan.missing_before,
+            fetched: &fetched_chunks,
+        },
     )?;
     Ok(crate::blocks::ChunkSync {
         manifest_ref: manifest.manifest_ref,
@@ -175,10 +179,12 @@ fn copy_refs(input: CopyInput<'_>) -> crate::failures::Result<Vec<String>> {
         )?;
         crate::blocks::tree::registry::update::index_set_partial_fetch(
             input.dest_root,
-            &input.manifest.manifest_ref,
-            "in-progress",
-            input.missing_before,
-            &fetched_chunks,
+            crate::blocks::tree::registry::update::PartialFetchChange {
+                manifest_ref: &input.manifest.manifest_ref,
+                status: "in-progress",
+                missing_before: input.missing_before,
+                fetched: &fetched_chunks,
+            },
         )?;
     }
     Ok(fetched_chunks)

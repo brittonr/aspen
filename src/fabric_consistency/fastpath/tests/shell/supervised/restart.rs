@@ -22,7 +22,11 @@ async fn an_inactive_overseen_service_serves_the_original_path() {
     let descriptor =
         super::rig::descriptor(super::rig::Size::Three, Mode::DeterministicSimulation, "simulation-environment");
     let mut supervisor = super::rig::supervise(&Decision::BaseOnly, &descriptor, &cluster, (&storage, &wire));
-    let operation = super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
+    let operation = super::rig::submission(cluster.leader.state(), super::rig::PutSpec {
+        session: "session-a",
+        sequence: 1,
+        key: "k1",
+    });
     let committed = request_ref(&operation);
     assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
     assert!(cluster.committed().contains(&committed));
@@ -52,7 +56,7 @@ molten_fastpath_core::with_loopback_harness! {
         let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
         assert!(supervisor.status().expect("status").service.is_active);
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running, "the shell takes the leadership");
-        let held = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), "session-a", 1, "k1"));
+        let held = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), super::rig::PutSpec { session: "session-a", sequence: 1, key: "k1" }));
         tokio::task::yield_now().await;
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running);
         assert!(!held.is_finished(), "the live shell holds work until its recovery resumes");
@@ -66,7 +70,7 @@ molten_fastpath_core::with_loopback_harness! {
         assert_eq!(status.service.inactive_reason, Some(Reason::ShellFailed));
         assert!(status.last_failure.as_deref().is_some_and(|failure| failure.contains("injected")));
         wire.set_failing(false);
-        let fallback = super::rig::submission(cluster.leader.state(), "session-a", 2, "k2");
+        let fallback = super::rig::submission(cluster.leader.state(), super::rig::PutSpec { session: "session-a", sequence: 2, key: "k2" });
         let committed = request_ref(&fallback);
         assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, fallback).await, Outcome::Committed);
         assert!(cluster.committed().contains(&committed), "the base replica committed on the original path");
@@ -101,7 +105,7 @@ molten_fastpath_core::with_loopback_harness! {
         assert_eq!(status.service.inactive_reason, Some(Reason::RestartBudgetExhausted));
         wire.set_failing(false);
         super::rig::advance(super::rig::RESTART_WINDOW * 2);
-        let operation = super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
+        let operation = super::rig::submission(cluster.leader.state(), super::rig::PutSpec { session: "session-a", sequence: 1, key: "k1" });
         assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
         let after = supervisor.status().expect("status");
         assert_eq!((after.phase, after.restarts), (Phase::Exhausted, 2), "an exhausted budget never restarts");

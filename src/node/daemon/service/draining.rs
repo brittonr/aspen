@@ -188,7 +188,7 @@ pub(in super::super) fn ingress_receipt_decision(value: &preserves::IOValue) -> 
     super::super::records::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
-        "node control ingress receipt",
+        crate::codec::FieldLabel("node control ingress receipt"),
     )?;
     super::super::records::fields::record_string(&fields[1], "decision")
 }

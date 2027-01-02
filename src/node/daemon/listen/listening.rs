@@ -227,8 +227,10 @@ pub(in super::super) async fn scan_events(
                 if let Some(received) = super::super::online::receiving::try_receive_admitted_live_ingress_event(
                     state_root,
                     &event,
-                    input.topic,
-                    node_id,
+                    super::super::online::receiving::LiveIngressTarget {
+                        topic: input.topic,
+                        receiver_node: node_id,
+                    },
                 )? {
                     observed_events = observed_events.saturating_add(1);
                     transport_receipt_refs.push(received.transport_receipt_ref);

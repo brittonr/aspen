@@ -21,61 +21,115 @@ const TRANSPORT_FAMILY: &str = "frame-and-fencing-distinct-process";
 const WORLD_FAMILY: &str = "restore-current-admission-same-process";
 const RAFT_FAMILY: &str = "quorum-loss-and-recovery-distinct-process";
 
-const fn define(
-    id: &'static str,
+#[derive(Clone, Copy)]
+struct FamilySpec {
     capability: super::NativeProducer,
     family: &'static str,
     requirement: &'static str,
-    coverage_kind: &'static str,
-) -> super::Definition {
+}
+
+const fn positive(id: &'static str, spec: FamilySpec) -> super::Definition {
     super::Definition {
         id,
-        capability,
-        family,
-        requirement,
-        coverage_kind,
+        capability: spec.capability,
+        family: spec.family,
+        requirement: spec.requirement,
+        coverage_kind: POSITIVE,
     }
 }
+
+const fn negative(id: &'static str, spec: FamilySpec) -> super::Definition {
+    super::Definition {
+        id,
+        capability: spec.capability,
+        family: spec.family,
+        requirement: spec.requirement,
+        coverage_kind: NEGATIVE,
+    }
+}
+
+const HR: FamilySpec = FamilySpec {
+    capability: super::HARNESS,
+    family: HARNESS_FAMILY,
+    requirement: REQUEST_BINDING,
+};
+const DU: FamilySpec = FamilySpec {
+    capability: super::DURABLE_STATE_RECOVERY,
+    family: DURABLE_FAMILY,
+    requirement: SNAPSHOT_RECOVERY,
+};
+const EF_EX: FamilySpec = FamilySpec {
+    capability: super::EFFECT_UNCERTAINTY,
+    family: EFFECT_FAMILY,
+    requirement: EXECUTION_UNCERTAINTY,
+};
+const EF_NA: FamilySpec = FamilySpec {
+    capability: super::EFFECT_UNCERTAINTY,
+    family: EFFECT_FAMILY,
+    requirement: NATIVE_UNCERTAINTY,
+};
+const TR_EP: FamilySpec = FamilySpec {
+    capability: super::CROSS_PROCESS_TRANSPORT,
+    family: TRANSPORT_FAMILY,
+    requirement: ENDPOINT,
+};
+const TR_SE: FamilySpec = FamilySpec {
+    capability: super::CROSS_PROCESS_TRANSPORT,
+    family: TRANSPORT_FAMILY,
+    requirement: SESSION,
+};
+const WR_RP: FamilySpec = FamilySpec {
+    capability: super::WORLD_REPLAY_PROMOTION_RESTORE,
+    family: WORLD_FAMILY,
+    requirement: REPLAY,
+};
+const WR_RS: FamilySpec = FamilySpec {
+    capability: super::WORLD_REPLAY_PROMOTION_RESTORE,
+    family: WORLD_FAMILY,
+    requirement: RESTORE,
+};
+const WR_AC: FamilySpec = FamilySpec {
+    capability: super::WORLD_REPLAY_PROMOTION_RESTORE,
+    family: WORLD_FAMILY,
+    requirement: ACTIVATION,
+};
+const RF_LV: FamilySpec = FamilySpec {
+    capability: super::CONTROL_PLANE_FAILOVER,
+    family: RAFT_FAMILY,
+    requirement: LIVE_RAFT,
+};
+const RF_FV: FamilySpec = FamilySpec {
+    capability: super::CONTROL_PLANE_FAILOVER,
+    family: RAFT_FAMILY,
+    requirement: FINAL_VALIDATION,
+};
 
 impl super::Scenario {
     pub const fn definition(self) -> super::Definition {
         use super::Scenario::*;
-        let (p, n) = (POSITIVE, NEGATIVE);
-        let (hr, du, ef, tr, wr, rf) = (
-            super::HARNESS,
-            super::DURABLE_STATE_RECOVERY,
-            super::EFFECT_UNCERTAINTY,
-            super::CROSS_PROCESS_TRANSPORT,
-            super::WORLD_REPLAY_PROMOTION_RESTORE,
-            super::CONTROL_PLANE_FAILOVER,
-        );
-        let (hf, df, eff, tf, wf, rff) =
-            (HARNESS_FAMILY, DURABLE_FAMILY, EFFECT_FAMILY, TRANSPORT_FAMILY, WORLD_FAMILY, RAFT_FAMILY);
         match self {
-            GrantedSend => define("granted-send", hr, hf, REQUEST_BINDING, p),
-            DeniedSend => define("denied-send", hr, hf, REQUEST_BINDING, n),
-            DurableRestartRecovery => define("durable-restart-recovery", du, df, SNAPSHOT_RECOVERY, p),
-            DurableCorruptSnapshotDenied => define("durable-corrupt-snapshot-denied", du, df, SNAPSHOT_RECOVERY, n),
-            ExecutionUnknownAfterStart => define("execution-unknown-after-start", ef, eff, EXECUTION_UNCERTAINTY, p),
-            ExecutionPreStartDefinite => define("execution-prestart-definite", ef, eff, EXECUTION_UNCERTAINTY, n),
-            NativeWorkUnknownAfterEffect => define("native-work-unknown-after-effect", ef, eff, NATIVE_UNCERTAINTY, p),
-            NativeUncertainWorkNotReadmitted => {
-                define("native-uncertain-work-not-readmitted", ef, eff, NATIVE_UNCERTAINTY, n)
-            }
-            TransportEndpointImport => define("transport-endpoint-import", tr, tf, ENDPOINT, p),
-            TransportEndpointTamperDenied => define("transport-endpoint-tamper-denied", tr, tf, ENDPOINT, n),
-            TransportSessionAcknowledged => define("transport-session-acknowledged", tr, tf, SESSION, p),
-            TransportSessionLostAcknowledgement => define("transport-session-lost-acknowledgement", tr, tf, SESSION, n),
-            WorldReplayAdmitted => define("world-replay-admitted", wr, wf, REPLAY, p),
-            WorldReplayAuthorityDenied => define("world-replay-authority-denied", wr, wf, REPLAY, n),
-            WorldRestoreCurrentAdmission => define("world-restore-current-admission", wr, wf, RESTORE, p),
-            WorldRestoreStaleAdmissionDenied => define("world-restore-stale-admission-denied", wr, wf, RESTORE, n),
-            WorldActivationCurrentFacts => define("world-activation-current-facts", wr, wf, ACTIVATION, p),
-            WorldActivationRevokedDenied => define("world-activation-revoked-denied", wr, wf, ACTIVATION, n),
-            RaftFailoverCommitSurvives => define("raft-failover-commit-survives", rf, rff, LIVE_RAFT, p),
-            RaftStaleLeaderFenced => define("raft-stale-leader-fenced", rf, rff, LIVE_RAFT, n),
-            RaftFinalQuorumEvidence => define("raft-final-quorum-evidence", rf, rff, FINAL_VALIDATION, p),
-            RaftFalseQuorumDenied => define("raft-false-quorum-denied", rf, rff, FINAL_VALIDATION, n),
+            GrantedSend => positive("granted-send", HR),
+            DeniedSend => negative("denied-send", HR),
+            DurableRestartRecovery => positive("durable-restart-recovery", DU),
+            DurableCorruptSnapshotDenied => negative("durable-corrupt-snapshot-denied", DU),
+            ExecutionUnknownAfterStart => positive("execution-unknown-after-start", EF_EX),
+            ExecutionPreStartDefinite => negative("execution-prestart-definite", EF_EX),
+            NativeWorkUnknownAfterEffect => positive("native-work-unknown-after-effect", EF_NA),
+            NativeUncertainWorkNotReadmitted => negative("native-uncertain-work-not-readmitted", EF_NA),
+            TransportEndpointImport => positive("transport-endpoint-import", TR_EP),
+            TransportEndpointTamperDenied => negative("transport-endpoint-tamper-denied", TR_EP),
+            TransportSessionAcknowledged => positive("transport-session-acknowledged", TR_SE),
+            TransportSessionLostAcknowledgement => negative("transport-session-lost-acknowledgement", TR_SE),
+            WorldReplayAdmitted => positive("world-replay-admitted", WR_RP),
+            WorldReplayAuthorityDenied => negative("world-replay-authority-denied", WR_RP),
+            WorldRestoreCurrentAdmission => positive("world-restore-current-admission", WR_RS),
+            WorldRestoreStaleAdmissionDenied => negative("world-restore-stale-admission-denied", WR_RS),
+            WorldActivationCurrentFacts => positive("world-activation-current-facts", WR_AC),
+            WorldActivationRevokedDenied => negative("world-activation-revoked-denied", WR_AC),
+            RaftFailoverCommitSurvives => positive("raft-failover-commit-survives", RF_LV),
+            RaftStaleLeaderFenced => negative("raft-stale-leader-fenced", RF_LV),
+            RaftFinalQuorumEvidence => positive("raft-final-quorum-evidence", RF_FV),
+            RaftFalseQuorumDenied => negative("raft-false-quorum-denied", RF_FV),
         }
     }
 }

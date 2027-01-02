@@ -44,6 +44,10 @@ struct Scenario {
     next_sequence: u64,
 }
 
+struct Svc(&'static str);
+struct Op(&'static str);
+struct Sess<'a>(&'a str);
+
 impl Scenario {
     fn new() -> Self {
         let manifest = coordination_fixture_manifest_value().expect("manifest");
@@ -55,7 +59,14 @@ impl Scenario {
         }
     }
 
-    fn request(&mut self, service: &str, operation: &str, key: &str, session: &str, payload: Option<Packed>) -> Packed {
+    fn request(
+        &mut self,
+        service: Svc,
+        operation: Op,
+        key: &str,
+        session: Sess<'_>,
+        payload: Option<Packed>,
+    ) -> Packed {
         let auth = vec![fixture_ref("golden-authority")];
         let resources = vec![fixture_ref("golden-resource")];
         let policies = vec![fixture_ref("golden-policy")];
@@ -67,10 +78,10 @@ impl Scenario {
         let sequence = self.next_sequence;
         self.next_sequence += 1;
         molten_coordination_core::scripted::fixture_request(molten_coordination_core::scripted::FixtureRequestInput {
-            service,
-            operation,
+            service: service.0,
+            operation: operation.0,
             key,
-            client_session: session,
+            client_session: session.0,
             sequence,
             payload,
             refs: &refs,
@@ -89,10 +100,10 @@ impl Scenario {
 
     fn step(
         &mut self,
-        service: &str,
-        operation: &str,
+        service: Svc,
+        operation: Op,
         key: &str,
-        session: &str,
+        session: Sess<'_>,
         payload: Option<Packed>,
     ) -> ControlApplyResult {
         let request = self.request(service, operation, key, session, payload);
@@ -102,33 +113,40 @@ impl Scenario {
 
 fn primitive_steps(scenario: &mut Scenario) {
     let lease = |ttl| Some(g_record("lease", vec![g_u64(ttl)]));
-    let lock = scenario.step(SERVICE_LOCK, OP_ACQUIRE, "resource:golden", "holder", lease(100));
+    let lock = scenario.step(Svc(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:golden", Sess("holder"), lease(100));
     let token = lock.token.expect("lock token").token;
-    scenario.step(SERVICE_LOCK, OP_ACQUIRE, "resource:golden", "contender", None);
-    scenario.step(SERVICE_SEMAPHORE, OP_ACQUIRE, "sem:golden", "a", None);
-    scenario.step(SERVICE_SEMAPHORE, OP_ACQUIRE, "sem:golden", "b", None);
-    scenario.step(SERVICE_SEMAPHORE, OP_ACQUIRE, "sem:golden", "c", None);
-    scenario.step(SERVICE_SEMAPHORE, OP_RELEASE, "sem:golden", "a", None);
-    scenario.step(SERVICE_RATE_LIMIT, OP_ACQUIRE, "rate:golden", "a", None);
+    scenario.step(Svc(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:golden", Sess("contender"), None);
+    scenario.step(Svc(SERVICE_SEMAPHORE), Op(OP_ACQUIRE), "sem:golden", Sess("a"), None);
+    scenario.step(Svc(SERVICE_SEMAPHORE), Op(OP_ACQUIRE), "sem:golden", Sess("b"), None);
+    scenario.step(Svc(SERVICE_SEMAPHORE), Op(OP_ACQUIRE), "sem:golden", Sess("c"), None);
+    scenario.step(Svc(SERVICE_SEMAPHORE), Op(OP_RELEASE), "sem:golden", Sess("a"), None);
+    scenario.step(Svc(SERVICE_RATE_LIMIT), Op(OP_ACQUIRE), "rate:golden", Sess("a"), None);
     let candidacy = g_record("candidate", vec![g_string("leader-a"), g_record("lease", vec![g_u64(50)])]);
-    let leader = scenario.step(SERVICE_ELECTION, OP_ELECT, "election:golden", "operator", Some(candidacy));
+    let leader =
+        scenario.step(Svc(SERVICE_ELECTION), Op(OP_ELECT), "election:golden", Sess("operator"), Some(candidacy));
     let leader_token = leader.token.expect("leader token").token;
-    scenario.step(SERVICE_BARRIER, OP_ARRIVE, "barrier:golden", "a", None);
-    scenario.step(SERVICE_BARRIER, OP_ARRIVE, "barrier:golden", "b", Some(g_string("participant-b")));
-    scenario.step(SERVICE_QUEUE, OP_ENQUEUE, "queue:golden", "a", Some(g_record("item", vec![g_string("job-1")])));
-    scenario.step(SERVICE_QUEUE, OP_DEQUEUE, "queue:golden", "b", None);
-    scenario.step(SERVICE_QUEUE, OP_DEQUEUE, "queue:golden", "b", None);
+    scenario.step(Svc(SERVICE_BARRIER), Op(OP_ARRIVE), "barrier:golden", Sess("a"), None);
+    scenario.step(Svc(SERVICE_BARRIER), Op(OP_ARRIVE), "barrier:golden", Sess("b"), Some(g_string("participant-b")));
+    scenario.step(
+        Svc(SERVICE_QUEUE),
+        Op(OP_ENQUEUE),
+        "queue:golden",
+        Sess("a"),
+        Some(g_record("item", vec![g_string("job-1")])),
+    );
+    scenario.step(Svc(SERVICE_QUEUE), Op(OP_DEQUEUE), "queue:golden", Sess("b"), None);
+    scenario.step(Svc(SERVICE_QUEUE), Op(OP_DEQUEUE), "queue:golden", Sess("b"), None);
     let endpoint = g_record("endpoint", vec![
         g_string(fixture_ref("golden-endpoint")),
         g_string(fixture_ref("golden-evidence")),
     ]);
-    scenario.step(SERVICE_REGISTRY, OP_REGISTER, "svc:golden", "a", Some(endpoint));
+    scenario.step(Svc(SERVICE_REGISTRY), Op(OP_REGISTER), "svc:golden", Sess("a"), Some(endpoint));
     for read_mode in [
         READ_CONSISTENCY_LOCAL_COMMITTED,
         READ_CONSISTENCY_LOCAL_STALE,
         READ_CONSISTENCY_LINEARIZABLE,
     ] {
-        let request = scenario.request(SERVICE_REGISTRY, OP_READ, "svc:golden", "reader", None);
+        let request = scenario.request(Svc(SERVICE_REGISTRY), Op(OP_READ), "svc:golden", Sess("reader"), None);
         let mut parsed = parse_coordination_request(&request).expect("read request");
         parsed.read_consistency_mode = read_mode.to_string();
         let request = coordination_request_value(&ControlRequestInput {
@@ -146,28 +164,24 @@ fn primitive_steps(scenario: &mut Scenario) {
         .expect("read request value");
         scenario.apply(&request);
     }
-    scenario.step(SERVICE_REGISTRY, OP_UNREGISTER, "svc:golden", "a", None);
-    scenario.step(
-        SERVICE_ELECTION,
-        OP_RESIGN,
-        "election:golden",
-        "leader-a",
-        Some(g_record("token", vec![g_u64(leader_token)])),
-    );
+    scenario.step(Svc(SERVICE_REGISTRY), Op(OP_UNREGISTER), "svc:golden", Sess("a"), None);
+    let leader_payload = Some(g_record("token", vec![g_u64(leader_token)]));
+    scenario.step(Svc(SERVICE_ELECTION), Op(OP_RESIGN), "election:golden", Sess("leader-a"), leader_payload);
     scenario.runtime.install_clock_for_test(CoordinationClock::fixture(105));
-    scenario.step(SERVICE_LOCK, OP_EXPIRE, "resource:golden", "contender", None);
-    scenario.step(SERVICE_LOCK, OP_RELEASE, "resource:golden", "holder", Some(g_record("token", vec![g_u64(token)])));
+    scenario.step(Svc(SERVICE_LOCK), Op(OP_EXPIRE), "resource:golden", Sess("contender"), None);
+    let token_payload = Some(g_record("token", vec![g_u64(token)]));
+    scenario.step(Svc(SERVICE_LOCK), Op(OP_RELEASE), "resource:golden", Sess("holder"), token_payload);
 }
 
 fn batch_steps(scenario: &mut Scenario) {
     let first = scenario.request(
-        SERVICE_QUEUE,
-        OP_ENQUEUE,
+        Svc(SERVICE_QUEUE),
+        Op(OP_ENQUEUE),
         "queue:batch",
-        "a",
+        Sess("a"),
         Some(g_record("item", vec![g_string("job-2")])),
     );
-    let second = scenario.request(SERVICE_LOCK, OP_ACQUIRE, "resource:batch", "a", None);
+    let second = scenario.request(Svc(SERVICE_LOCK), Op(OP_ACQUIRE), "resource:batch", Sess("a"), None);
     let state_ref = snapshot_from_state(&scenario.runtime.state).expect("snapshot").state_ref;
     for compare_state_ref in [Some(state_ref), Some(fixture_ref("stale-golden-state")), None] {
         let envelope = coordination_batch_envelope_value(&ControlBatchEnvelopeInput {

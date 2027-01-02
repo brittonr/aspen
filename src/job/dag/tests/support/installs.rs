@@ -69,7 +69,7 @@ pub(crate) fn install_case_artifact(
     kind: &str,
     payload: IoValue,
     dependency_refs: Vec<String>,
-    label: &str,
+    label: crate::codec::FieldLabel<'_>,
 ) -> crate::objects::ArtifactInstall {
     crate::objects::install_artifact(registry, &crate::objects::ArtifactInstallInput {
         kind: kind.to_string(),
@@ -82,5 +82,5 @@ pub(crate) fn install_case_artifact(
         installer_ref: test_ref("installer"),
         capability_refs: vec![test_ref("capability")],
     })
-    .expect(label)
+    .expect(label.0)
 }

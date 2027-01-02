@@ -16,23 +16,23 @@ pub fn authorize(
         if !success {
             return Err(format!("retained operation preview denied at tick {tick}: {output}").into());
         }
-        let exact = request(value(&output, "node-service-host-operation-request-v1")?)?;
-        super::process::sign(host, fixture, &exact, tick, 1)?;
+        let exact = request(value(&output, RecordTag("node-service-host-operation-request-v1"))?)?;
+        super::process::sign(host, fixture, &exact, super::process::SignAt { tick, role: 1 })?;
         return Ok(exact);
     }
     let (success, output) = super::process::invoke(host, command(operation), tick, Some("--preview-load"))?;
     if !success {
         return Err(format!("genuine source/bundle load preview denied at tick {tick}: {output}").into());
     }
-    let load = request(value(&output, "node-service-host-operation-request-v1")?)?;
-    super::process::sign(host, fixture, &load, tick, 0)?;
+    let load = request(value(&output, RecordTag("node-service-host-operation-request-v1"))?)?;
+    super::process::sign(host, fixture, &load, super::process::SignAt { tick, role: 0 })?;
     let (success, output) = super::process::invoke(host, command(operation), tick, Some("--preview"))?;
     if !success {
         return Err(format!("load-authorized operation preview denied at tick {tick}: {output}").into());
     }
-    let exact = request(value(&output, "node-service-host-operation-request-v1")?)?;
-    super::process::sign(host, fixture, &exact, tick, 1)?;
-    super::process::sign(host, fixture, &load, tick, 2)?;
+    let exact = request(value(&output, RecordTag("node-service-host-operation-request-v1"))?)?;
+    super::process::sign(host, fixture, &exact, super::process::SignAt { tick, role: 1 })?;
+    super::process::sign(host, fixture, &load, super::process::SignAt { tick, role: 2 })?;
     Ok(exact)
 }
 
@@ -56,7 +56,10 @@ fn command(operation: &preserves::IOValue) -> &'static str {
     "status"
 }
 
-pub fn value<'a>(text: &'a str, tag: &str) -> crate::producer::Result<&'a str> {
+pub struct RecordTag<'a>(pub &'a str);
+
+pub fn value<'a>(text: &'a str, tag: RecordTag<'_>) -> crate::producer::Result<&'a str> {
+    let tag = tag.0;
     text.lines()
         .find(|line| line.trim_start().starts_with(&format!("<{tag}")))
         .ok_or_else(|| format!("missing {tag} in node output").into())
@@ -91,7 +94,7 @@ pub fn readmit(
         return Err(format!("work readmission denied at tick {tick}: {output}").into());
     }
     // Both surfaces return the actual receipt; the claim is its value field.
-    let receipt = molten::codec::parse_text(value(&output, "node-service-host-receipt-v1")?)?;
+    let receipt = molten::codec::parse_text(value(&output, RecordTag("node-service-host-receipt-v1"))?)?;
     let fields = molten::codec::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
     let claim = molten::codec::value_to_iovalue(&fields[4]);
     let claim = molten::codec::simple_record_fields(&claim, "node-service-host-claim-v1", 4)?;
@@ -195,7 +198,7 @@ pub fn prepare_delivery(
         },
         tick,
     )?;
-    super::process::sign(&super::process::host_of(node), fixture, &route, tick, 3)?;
+    super::process::sign(&super::process::host_of(node), fixture, &route, super::process::SignAt { tick, role: 3 })?;
     let operation = super::operations::wire::operation("deliver", vec![
         molten::codec::string(crate::producer::SERVICE),
         super::operations::wire::work(&work.presentation),

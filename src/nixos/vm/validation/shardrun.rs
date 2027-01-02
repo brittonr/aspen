@@ -74,7 +74,7 @@ pub(super) const SHARD_RUN_FIELD_LABELS: [&str; SHARD_RUN_ARITY - 1] = [
 /// workflow the test run names must carry a decodable passing decision. A caller cannot assert a
 /// decision or a scope.
 pub fn evaluate_vm_shard_run(input: &NixosVmShardRunInput<'_>) -> Result<NixosVmShardRunReceipt> {
-    validate_text("VM shard id", input.shard_id)?;
+    validate_text(FieldCtx("VM shard id"), input.shard_id)?;
     validate_ref_list("VM shard diagnostic log", input.diagnostic_log_refs)?;
     validate_strings("VM shard caveat", input.caveats)?;
     let test_run = parse_test_run(input.test_run_value)?;
@@ -103,7 +103,7 @@ pub fn evaluate_vm_shard_run(input: &NixosVmShardRunInput<'_>) -> Result<NixosVm
     shard_input_diagnostics(input, &mut diagnostics)?;
     diagnostics.sort();
     diagnostics.dedup();
-    let decision = status(diagnostics.is_empty());
+    let decision = status(diagnostics.is_empty()).0;
     let evidence_scope = if is_observed && !input.unavailable {
         super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM
     } else {
@@ -191,10 +191,10 @@ pub(super) fn shard_checks_value(facts: &ShardCheckFacts<'_>) -> IoValue {
     let is_executable = facts.evidence_scope == super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM;
     let is_transport_bound = facts.observation_count < 2 || facts.transport_count == CROSS_NODE_TRANSPORT_RECEIPTS;
     record("checks", vec![sequence(vec![
-        check_value("decision-derived-not-claimed", "pass"),
+        check_value("decision-derived-not-claimed", CheckState("pass")),
         check_value("node-observations-verified", status(is_executable)),
         check_value("cross-node-transport-bound", status(is_transport_bound)),
-        check_value("logs-diagnostic-only", "pass"),
+        check_value("logs-diagnostic-only", CheckState("pass")),
         check_value("unavailable-is-not-pass", status(!facts.unavailable)),
     ])])
 }

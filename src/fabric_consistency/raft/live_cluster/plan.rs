@@ -4,21 +4,22 @@
 
 use super::*;
 
-pub(super) fn bind_state_profile(
-    state: &mut ReplicaState,
-    protocol_ref: &str,
-    durable_log_ref: &str,
-    snapshot_store_ref: &str,
-    timer_profile_ref: &str,
-    entropy_profile_ref: &str,
-    supervision_ref: &str,
-) {
-    state.profile.protocol_ref = protocol_ref.to_string();
-    state.profile.durable_log_ref = durable_log_ref.to_string();
-    state.profile.snapshot_store_ref = snapshot_store_ref.to_string();
-    state.profile.timer_profile_ref = timer_profile_ref.to_string();
-    state.profile.entropy_profile_ref = entropy_profile_ref.to_string();
-    state.profile.supervision_ref = supervision_ref.to_string();
+pub(super) struct ProfileRefs<'a> {
+    pub(super) protocol_ref: &'a str,
+    pub(super) durable_log_ref: &'a str,
+    pub(super) snapshot_store_ref: &'a str,
+    pub(super) timer_profile_ref: &'a str,
+    pub(super) entropy_profile_ref: &'a str,
+    pub(super) supervision_ref: &'a str,
+}
+
+pub(super) fn bind_state_profile(state: &mut ReplicaState, refs: ProfileRefs<'_>) {
+    state.profile.protocol_ref = refs.protocol_ref.to_string();
+    state.profile.durable_log_ref = refs.durable_log_ref.to_string();
+    state.profile.snapshot_store_ref = refs.snapshot_store_ref.to_string();
+    state.profile.timer_profile_ref = refs.timer_profile_ref.to_string();
+    state.profile.entropy_profile_ref = refs.entropy_profile_ref.to_string();
+    state.profile.supervision_ref = refs.supervision_ref.to_string();
 }
 
 pub(super) fn runtime_identity(

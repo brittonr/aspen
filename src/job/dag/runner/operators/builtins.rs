@@ -5,7 +5,7 @@ pub(super) fn execute_map(
     let op = super::stage_operation(&node.config)?;
     super::super::super::bridge::fields::ensure_count_at_most(
         inputs.len(),
-        super::super::super::bridge::fields::MAX_JOB_STAGE_VALUES,
+        super::super::super::bridge::fields::CountLimit(super::super::super::bridge::fields::MAX_JOB_STAGE_VALUES),
         "map input values",
     )?;
     let mut output = Vec::with_capacity(inputs.len());
@@ -27,19 +27,17 @@ fn apply_map_op(
     match op.name.as_str() {
         "identity" => Ok(value.clone()),
         "wrap" | "tag-record" => {
-            let label = super::label_argument(
-                op,
-                "wrap operation requires label argument",
-                "wrap operation label must be a string",
-            )?;
+            let label = super::label_argument(op, super::LabelErrors {
+                missing: "wrap operation requires label argument",
+                not_string: "wrap operation label must be a string",
+            })?;
             Ok(crate::codec::record("wrapped", vec![crate::codec::string(&label), value.clone()]))
         }
         "project-field" => {
-            let label = super::label_argument(
-                op,
-                "project-field operation requires label argument",
-                "project-field label must be a string",
-            )?;
+            let label = super::label_argument(op, super::LabelErrors {
+                missing: "project-field operation requires label argument",
+                not_string: "project-field label must be a string",
+            })?;
             let fields = value.collect_simple_record(&label, Some(1)).ok_or_else(|| {
                 super::super::super::Failure::invalid_harness(format!(
                     "project-field did not match record label {label}"
@@ -60,11 +58,10 @@ fn apply_filter_op(
         "drop-all" => Ok(false),
         "equals" => Ok(op.argument.as_ref().is_some_and(|expected| expected == value)),
         "match-record" => {
-            let label = super::label_argument(
-                op,
-                "match-record operation requires label argument",
-                "match-record label must be a string",
-            )?;
+            let label = super::label_argument(op, super::LabelErrors {
+                missing: "match-record operation requires label argument",
+                not_string: "match-record label must be a string",
+            })?;
             Ok(value.collect_simple_record(&label, None).is_some())
         }
         other => Err(super::super::super::Failure::invalid_harness(format!("unsupported filter operation {other}"))),

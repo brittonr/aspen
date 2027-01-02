@@ -9,6 +9,8 @@
 
 mod flow;
 
+pub use self::flow::*;
+
 /// Canonical `protected_form` tag for scope-encrypted Mneme/Molten ciphertext blobs.
 pub const PROTECTED_FORM_ENCRYPTED_SCOPE_ENVELOPE: &str = "EncryptedScopeEnvelope";
 

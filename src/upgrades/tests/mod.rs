@@ -34,30 +34,47 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
-fn artifact_input(kind: &str, label: &str, dependency_refs: &[String]) -> crate::objects::ArtifactInstallInput {
+struct ArtifactSpec<'a> {
+    kind: &'a str,
+    label: &'a str,
+}
+
+struct SurfaceTaskSpec<'a> {
+    kind: &'a str,
+    task_id: &'a str,
+    from_ref: &'a str,
+    to_ref: &'a str,
+}
+
+struct RefTransition<'a> {
+    old: &'a str,
+    new: &'a str,
+}
+
+fn artifact_input(spec: ArtifactSpec<'_>, dependency_refs: &[String]) -> crate::objects::ArtifactInstallInput {
     crate::objects::ArtifactInstallInput {
-        kind: kind.to_string(),
-        payload: record("upgrade-artifact-payload", vec![string(label)]),
-        schema_refs: vec![test_ref(&format!("schema-{label}"))],
+        kind: spec.kind.to_string(),
+        payload: record("upgrade-artifact-payload", vec![string(spec.label)]),
+        schema_refs: vec![test_ref(&format!("schema-{}", spec.label))],
         dependency_refs: dependency_refs.to_vec(),
         effect_manifest_ref: None,
-        policy_refs: vec![test_ref(&format!("policy-{label}"))],
-        evidence_refs: vec![test_ref(&format!("evidence-{label}"))],
-        installer_ref: test_ref(&format!("installer-{label}")),
-        capability_refs: vec![test_ref(&format!("capability-{label}"))],
+        policy_refs: vec![test_ref(&format!("policy-{}", spec.label))],
+        evidence_refs: vec![test_ref(&format!("evidence-{}", spec.label))],
+        installer_ref: test_ref(&format!("installer-{}", spec.label)),
+        capability_refs: vec![test_ref(&format!("capability-{}", spec.label))],
     }
 }
 
-fn surface_task(kind: &str, task_id: &str, from_ref: &str, to_ref: &str) -> UpgradeTaskInput {
+fn surface_task(spec: SurfaceTaskSpec<'_>) -> UpgradeTaskInput {
     UpgradeTaskInput {
-        task_id: task_id.to_string(),
-        kind: kind.to_string(),
-        subject: task_id.to_string(),
-        from_ref: Some(from_ref.to_string()),
-        to_ref: Some(to_ref.to_string()),
-        precondition_refs: vec![test_ref(&format!("{task_id}-precondition"))],
-        postcondition_refs: vec![test_ref(&format!("{task_id}-postcondition"))],
-        reversible: !matches!(kind, "cleanup" | "migrate-storage"),
+        task_id: spec.task_id.to_string(),
+        kind: spec.kind.to_string(),
+        subject: spec.task_id.to_string(),
+        from_ref: Some(spec.from_ref.to_string()),
+        to_ref: Some(spec.to_ref.to_string()),
+        precondition_refs: vec![test_ref(&format!("{}-precondition", spec.task_id))],
+        postcondition_refs: vec![test_ref(&format!("{}-postcondition", spec.task_id))],
+        reversible: !matches!(spec.kind, "cleanup" | "migrate-storage"),
     }
 }
 
@@ -78,13 +95,13 @@ fn transcript_task_input(task_id: &str, with_evidence: bool) -> UpgradeTaskInput
     }
 }
 
-fn cutover_plan_value(old: &str, new: &str, mut prior_tasks: Vec<UpgradeTaskInput>) -> IoValue {
+fn cutover_plan_value(transition: RefTransition<'_>, mut prior_tasks: Vec<UpgradeTaskInput>) -> IoValue {
     prior_tasks.push(UpgradeTaskInput {
         task_id: "cutover".to_string(),
         kind: "cutover".to_string(),
         subject: "cutover".to_string(),
-        from_ref: Some(old.to_string()),
-        to_ref: Some(new.to_string()),
+        from_ref: Some(transition.old.to_string()),
+        to_ref: Some(transition.new.to_string()),
         precondition_refs: Vec::new(),
         postcondition_refs: Vec::new(),
         reversible: true,
@@ -95,16 +112,16 @@ fn cutover_plan_value(old: &str, new: &str, mut prior_tasks: Vec<UpgradeTaskInpu
         summary: "validate cutover gates".to_string(),
         initiator_ref: test_ref("initiator"),
         capability_refs: vec![test_ref("upgrade-capability")],
-        affected_refs: vec![old.to_string(), new.to_string()],
-        impact_refs: vec![old.to_string()],
+        affected_refs: vec![transition.old.to_string(), transition.new.to_string()],
+        impact_refs: vec![transition.old.to_string()],
         tasks: prior_tasks,
         compatibility: UpgradeCompatibilityWindow {
-            old_refs: vec![old.to_string()],
-            new_refs: vec![new.to_string()],
+            old_refs: vec![transition.old.to_string()],
+            new_refs: vec![transition.new.to_string()],
             expires_at: None,
             policy_refs: vec![test_ref("compat-policy")],
         },
-        rollback_refs: vec![old.to_string()],
+        rollback_refs: vec![transition.old.to_string()],
         policy_refs: vec![test_ref("upgrade-policy")],
         evidence_refs: vec![test_ref("review-evidence")],
         source_gate_receipt_values: source_gate_values(),

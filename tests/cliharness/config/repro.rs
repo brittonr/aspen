@@ -104,8 +104,12 @@ fn assert_reveal_cases(
     let first_ref = encrypted_refs
         .first()
         .ok_or_else(|| test_error("encrypted profile did not expose encrypted refs"))?;
-    let legacy_reveal_path =
-        write_reveal_case(dir, "legacy-reveal.preserves", first_ref, None, "authorized-private-material-legacy")?;
+    let legacy_reveal_path = write_reveal_case(dir, RevealCaseSpec {
+        name: "legacy-reveal.preserves",
+        secret_ref: first_ref,
+        encrypted_ref: None,
+        plaintext: "authorized-private-material-legacy",
+    })?;
     let legacy_unpack = molten_cmd()
         .args(["test", "repro", "unpack"])
         .arg(encrypted_out.join("refs.preserves"))
@@ -118,13 +122,12 @@ fn assert_reveal_cases(
     assert!(stderr(&legacy_unpack).contains("does not bind an encrypted repro reference"));
 
     let wrong_reveal_ref = molten::codec::canonical_hash(&molten::codec::string("wrong-encrypted-ref"))?;
-    let stale_reveal_path = write_reveal_case(
-        dir,
-        "stale-reveal.preserves",
-        first_ref,
-        Some(wrong_reveal_ref.as_str()),
-        "authorized-private-material-stale",
-    )?;
+    let stale_reveal_path = write_reveal_case(dir, RevealCaseSpec {
+        name: "stale-reveal.preserves",
+        secret_ref: first_ref,
+        encrypted_ref: Some(wrong_reveal_ref.as_str()),
+        plaintext: "authorized-private-material-stale",
+    })?;
     let stale_unpack = molten_cmd()
         .args(["test", "repro", "unpack"])
         .arg(encrypted_out.join("refs.preserves"))
@@ -140,8 +143,12 @@ fn assert_reveal_cases(
     for (index, encrypted_ref) in encrypted_refs.iter().enumerate() {
         let reveal_name = format!("reveal-{index}.preserves");
         let plaintext = format!("authorized-private-material-{index}");
-        let reveal_path =
-            write_reveal_case(dir, &reveal_name, encrypted_ref, Some(encrypted_ref.as_str()), &plaintext)?;
+        let reveal_path = write_reveal_case(dir, RevealCaseSpec {
+            name: &reveal_name,
+            secret_ref: encrypted_ref,
+            encrypted_ref: Some(encrypted_ref.as_str()),
+            plaintext: &plaintext,
+        })?;
         reveal_paths.push(reveal_path);
     }
     let unpacked_private = dir.join("encrypted-unpacked");
@@ -160,13 +167,20 @@ fn assert_reveal_cases(
     Ok(())
 }
 
-fn write_reveal_case(
-    dir: &std::path::Path,
-    name: &str,
-    secret_ref: &str,
-    encrypted_ref: Option<&str>,
-    plaintext: &str,
-) -> CliResult<std::path::PathBuf> {
+struct RevealCaseSpec<'a> {
+    name: &'a str,
+    secret_ref: &'a str,
+    encrypted_ref: Option<&'a str>,
+    plaintext: &'a str,
+}
+
+fn write_reveal_case(dir: &std::path::Path, spec: RevealCaseSpec<'_>) -> CliResult<std::path::PathBuf> {
+    let RevealCaseSpec {
+        name,
+        secret_ref,
+        encrypted_ref,
+        plaintext,
+    } = spec;
     let reveal = molten::vault::reveal_receipt_value(&molten::vault::RevealReceiptInput {
         secret_ref: secret_ref.to_string(),
         encrypted_ref: encrypted_ref.map(|ref_value| ref_value.to_string()),

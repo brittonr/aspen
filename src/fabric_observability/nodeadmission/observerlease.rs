@@ -2,6 +2,7 @@
 mod poll;
 pub use poll::ObserverReadback;
 pub use poll::ObserverReadiness;
+pub use poll::ObserverReadinessClock;
 pub use poll::ObserverWindowTick;
 
 pub struct ObserverAuthorityLease {

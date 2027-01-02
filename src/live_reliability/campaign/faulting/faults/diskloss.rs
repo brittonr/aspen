@@ -45,12 +45,12 @@ impl Wipe {
 /// state root.
 // r[impl molten.testing.live_cohort_disk_loss]
 pub fn refusal(identity: &str, host: &super::super::super::config::Host) -> Option<&'static str> {
-    fn field<'a>(identity: &'a str, name: &str) -> Option<&'a str> {
-        identity.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+    fn field<'a>(identity: &'a str, name: crate::codec::FieldLabel<'_>) -> Option<&'a str> {
+        identity.lines().find_map(|line| line.strip_prefix(name.0)?.strip_prefix('='))
     }
-    let has_address =
-        field(identity, "addresses").is_some_and(|list| list.split(',').any(|address| address == host.peer_address));
-    let mut exec = field(identity, "exec").unwrap_or_default().split_whitespace();
+    let has_address = field(identity, crate::codec::FieldLabel("addresses"))
+        .is_some_and(|list| list.split(',').any(|address| address == host.peer_address));
+    let mut exec = field(identity, crate::codec::FieldLabel("exec")).unwrap_or_default().split_whitespace();
     let state_root = exec.by_ref().find(|token| *token == "--state-root").and_then(|_| exec.next());
     if !has_address {
         return Some("ssh-destination-is-not-the-member");

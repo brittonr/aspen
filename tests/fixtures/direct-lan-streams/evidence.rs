@@ -13,9 +13,17 @@ fn canonical_output(path: &std::path::Path, evidence: &molten::fabric_transport:
     Ok(())
 }
 
+struct RetainSpec<'a> {
+    root: &'a std::path::Path,
+    case: &'a str,
+    output: Option<&'a std::path::Path>,
+    claim: &'a str,
+}
+
 /// `claim` names what the retained child output is: same-host fixture output, or one case of a
 /// two-host run whose run manifest binds both hosts.
-fn retain_evidence(root: &std::path::Path, case: &str, output: Option<&std::path::Path>, claim: &str) -> TestResult {
+fn retain_evidence(spec: RetainSpec<'_>) -> TestResult {
+    let RetainSpec { root, case, output, claim } = spec;
     let Some(output) = output else {
         return Ok(());
     };

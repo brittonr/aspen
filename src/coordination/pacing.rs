@@ -159,7 +159,10 @@ impl CoordinationClock {
         adapter: Box<dyn crate::fabric_time::TimerClockAdapter + Send>,
     ) -> crate::failures::Result<Self> {
         let time_basis_ref = time_basis_ref.into();
-        super::validate_coordination_ref(&time_basis_ref, "coordination time basis ref")?;
+        super::validate_coordination_ref(
+            &time_basis_ref,
+            molten_coordination_core::refcheck::FieldLabel("coordination time basis ref"),
+        )?;
         Ok(Self {
             time_basis_ref,
             source: ClockSource::Deterministic(adapter),
@@ -177,7 +180,10 @@ impl CoordinationClock {
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn fixture_on_basis(time_basis_ref: impl Into<String>, ticks: u64) -> crate::failures::Result<Self> {
         let time_basis_ref = time_basis_ref.into();
-        super::validate_coordination_ref(&time_basis_ref, "coordination time basis ref")?;
+        super::validate_coordination_ref(
+            &time_basis_ref,
+            molten_coordination_core::refcheck::FieldLabel("coordination time basis ref"),
+        )?;
         Ok(Self::deterministic(time_basis_ref, ticks))
     }
 

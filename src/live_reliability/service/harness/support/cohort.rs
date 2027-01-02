@@ -84,7 +84,16 @@ pub(in super::super) fn materialize(tunings: [Tuning; 3]) -> crate::failures::Re
         .iter()
         .zip(&sockets)
         .zip(0u8..)
-        .map(|((node_id, sockets), index)| node_input(node_id, index, sockets, source.binding_ref()))
+        .map(|((node_id, sockets), index)| {
+            node_input(
+                MemberSeed {
+                    node_id,
+                    index,
+                    source_binding_ref: source.binding_ref(),
+                },
+                sockets,
+            )
+        })
         .collect::<Vec<_>>();
     let workload = super::super::support::register::workload(&sockets);
     let mut output = super::super::super::recipe::materialize(recipe_input(nodes, workload.clone())?)?;
@@ -161,23 +170,29 @@ fn recipe_input(
     })
 }
 
-fn node_input(
-    node_id: &str,
+#[derive(Clone, Copy)]
+struct MemberSeed<'a> {
+    node_id: &'a str,
     index: u8,
+    source_binding_ref: &'a str,
+}
+
+fn node_input(
+    seed: MemberSeed<'_>,
     sockets: &super::super::support::ports::Sockets,
-    source_binding_ref: &str,
 ) -> super::super::super::recipe::NodeInput {
+    let node_id = seed.node_id;
     super::super::super::recipe::NodeInput {
         node_id: node_id.into(),
         grant_id: format!("grant-{node_id}"),
-        source_binding_ref: source_binding_ref.into(),
+        source_binding_ref: seed.source_binding_ref.into(),
         endpoint: sockets.endpoint,
         transport_public_key: public(transport_secret(sockets.endpoint)),
         transport_key_file: TRANSPORT_KEY_FILE.into(),
         bind_addr: sockets.bind,
         client_bind_addr: sockets.client,
         unicast_bind_ref: None,
-        probe_public_key: public([PROBE_SECRET_BASE + index; 32]),
+        probe_public_key: public([PROBE_SECRET_BASE + seed.index; 32]),
         client_public_key: public(CLIENT_SECRET),
         client_scope_ref: reference("client-scope"),
         transport_capability_ref: reference("transport-capability"),

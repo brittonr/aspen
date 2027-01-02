@@ -170,16 +170,6 @@ pub fn append_effect_entries_from_events(
     Ok(())
 }
 
-fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> crate::failures::Result<()> {
-    if count > maximum {
-        Err(crate::failures::Failure::invalid_harness(format!(
-            "{label} count {count} exceeds maximum {maximum}"
-        )))
-    } else {
-        Ok(())
-    }
-}
-
 pub(in super::super) fn push_bounded<T>(
     values: &mut impl crate::bounded::VecSink<T>,
     value: T,
@@ -190,7 +180,11 @@ pub(in super::super) fn push_bounded<T>(
         .item_count()
         .checked_add(1)
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{label} count overflow")))?;
-    ensure_count_at_most(count, maximum, label)?;
+    if count > maximum {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "{label} count {count} exceeds maximum {maximum}"
+        )));
+    }
     values.push_item(value);
     Ok(())
 }

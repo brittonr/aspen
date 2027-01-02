@@ -56,7 +56,7 @@ pub(super) fn execute_actions<'a>(
         if let Some(operation) = execute_action(manifest, action, evidence_refs, &mut action_ports)? {
             let canonical = canonical_operation(&operation)?;
             let durable_ref = execution_ports.durable.store_operation(&operation)?;
-            validate_ref(&durable_ref, "replication durable operation")?;
+            validate_ref(&durable_ref, crate::codec::FieldLabel("replication durable operation"))?;
             execution_ports.observations.publish_operation(&canonical)?;
             evidence_refs.push_item(durable_ref);
             evidence_refs.push_item(canonical.record_ref);
@@ -110,7 +110,7 @@ fn execute_transfer(
         TransferOutcome::Received(envelope) => {
             validate_envelope(manifest, action, &envelope)?;
             if let Some(envelope_ref) = retention.verify_erasure_barrier(action, &envelope)? {
-                validate_ref(&envelope_ref, "replication erasure barrier envelope")?;
+                validate_ref(&envelope_ref, crate::codec::FieldLabel("replication erasure barrier envelope"))?;
                 evidence_refs.push_item(envelope_ref);
             }
             evidence_refs.push_item(envelope.transfer_ref.clone());
@@ -140,7 +140,7 @@ fn execute_cleanup(
     let admission = retention.authorize_cleanup(action)?;
     validate_cleanup(manifest, action, &admission)?;
     let cleanup_ref = content.cleanup(action, &admission)?;
-    validate_ref(&cleanup_ref, "replication cleanup observation")?;
+    validate_ref(&cleanup_ref, crate::codec::FieldLabel("replication cleanup observation"))?;
     evidence_refs.push_item(admission.cleanup_ref);
     evidence_refs.push_item(cleanup_ref.clone());
     operation_from_action(manifest, action, OperationOutcome::Verified, Some(cleanup_ref))

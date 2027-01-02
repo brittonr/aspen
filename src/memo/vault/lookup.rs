@@ -1,11 +1,11 @@
 use super::super::*;
 
 pub fn choreography_projection_key_input(input: &ChoreographyProjectionKeyInput<'_>) -> Result<KeyInput> {
-    validate_ref(input.protocol_artifact_ref, "choreography protocol artifact ref")?;
-    validate_ref(input.role_ref, "choreography role ref")?;
-    validate_ref(input.closure_hash, "choreography closure hash")?;
+    validate_ref(input.protocol_artifact_ref, crate::codec::FieldLabel("choreography protocol artifact ref"))?;
+    validate_ref(input.role_ref, crate::codec::FieldLabel("choreography role ref"))?;
+    validate_ref(input.closure_hash, crate::codec::FieldLabel("choreography closure hash"))?;
     validate_refs(input.dependency_refs, "choreography dependency ref")?;
-    validate_ref(input.projector_ref, "choreography projector ref")?;
+    validate_ref(input.projector_ref, crate::codec::FieldLabel("choreography projector ref"))?;
     Ok(KeyInput {
         operation: "choreography-projection".to_string(),
         version: "v1".to_string(),
@@ -28,33 +28,31 @@ pub fn choreography_projection_key_input(input: &ChoreographyProjectionKeyInput<
     })
 }
 
-pub fn wasm_inspection_key_placeholder(
-    module_artifact_ref: &str,
-    inspector_ref: &str,
-    inspector_version: &str,
-) -> Result<KeyInput> {
-    validate_ref(module_artifact_ref, "wasm module artifact ref")?;
+pub fn wasm_inspection_key_placeholder(input: &WasmInspectionKeyInput<'_>) -> Result<KeyInput> {
+    validate_ref(input.module_artifact_ref, crate::codec::FieldLabel("wasm module artifact ref"))?;
     Ok(KeyInput {
         operation: "wasm-inspection".to_string(),
         version: "v1".to_string(),
-        input_ref: module_artifact_ref.to_string(),
-        dependency_closure_hash: canonical_hash(&record("eval-cache-wasm-closure", vec![string(module_artifact_ref)]))?,
-        dependency_refs: vec![module_artifact_ref.to_string()],
+        input_ref: input.module_artifact_ref.to_string(),
+        dependency_closure_hash: canonical_hash(&record("eval-cache-wasm-closure", vec![string(
+            input.module_artifact_ref,
+        )]))?,
+        dependency_refs: vec![input.module_artifact_ref.to_string()],
         handler_profile_ref: None,
         policy_refs: Vec::new(),
         capability_refs: Vec::new(),
         revocation_refs: Vec::new(),
-        tool_ref: inspector_ref.to_string(),
-        tool_version: inspector_version.to_string(),
+        tool_ref: input.inspector_ref.to_string(),
+        tool_version: input.inspector_version.to_string(),
         assumption_refs: Vec::new(),
-        artifact_refs: vec![module_artifact_ref.to_string()],
+        artifact_refs: vec![input.module_artifact_ref.to_string()],
         ..KeyInput::default()
     })
 }
 
 pub fn transcript_run_key_placeholder(input: &TranscriptRunKeyInput<'_>) -> Result<KeyInput> {
-    validate_ref(input.transcript_ref, "transcript ref")?;
-    validate_ref(input.handler_profile_ref, "handler profile ref")?;
+    validate_ref(input.transcript_ref, crate::codec::FieldLabel("transcript ref"))?;
+    validate_ref(input.handler_profile_ref, crate::codec::FieldLabel("handler profile ref"))?;
     Ok(KeyInput {
         operation: "transcript-run".to_string(),
         version: "v1".to_string(),
@@ -77,7 +75,7 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
     let fields = value
         .collect_simple_record("eval-cache-receipt-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <eval-cache-receipt-v1 ...>"))?;
-    require_schema(&fields[0], EVAL_CACHE_RECEIPT_SCHEMA, "eval cache receipt")?;
+    require_schema(&fields[0], EVAL_CACHE_RECEIPT_SCHEMA, crate::codec::FieldLabel("eval cache receipt"))?;
     let checks = parse_checks(&fields[7])?;
     if checks.is_empty() {
         return Err(Failure::invalid_harness("eval cache receipt missing checks"));
@@ -178,34 +176,47 @@ pub(in super::super) fn store_key_value_in_tx(
     store_derived_indexes_in_tx(write_txn, key, value)
 }
 
+pub(in super::super) struct IndexEntry<'a> {
+    pub(in super::super) index_kind: &'a str,
+    pub(in super::super) indexed: &'a str,
+    pub(in super::super) key_ref: &'a str,
+}
+
 pub(in super::super) fn store_derived_indexes_in_tx(
     write_txn: &redb::WriteTransaction,
     key: &Key,
     value: &Value,
 ) -> Result<()> {
-    insert_str_index(write_txn, INDEX_OPERATION, "operation", &key.operation, &key.key_ref)?;
-    insert_str_index(write_txn, INDEX_STATUS, "status", &value.status, &key.key_ref)?;
-    insert_str_index(write_txn, INDEX_TIER, "tier", &value.tier, &key.key_ref)?;
-    for reference in &key.dependency_refs {
-        insert_str_index(write_txn, INDEX_DEPENDENCY, "dependency", reference, &key.key_ref)?;
+    let key_ref = key.key_ref.as_str();
+    let single = [
+        (INDEX_OPERATION, "operation", key.operation.as_str()),
+        (INDEX_STATUS, "status", value.status.as_str()),
+        (INDEX_TIER, "tier", value.tier.as_str()),
+    ];
+    for (table, index_kind, indexed) in single {
+        insert_str_index(write_txn, table, IndexEntry {
+            index_kind,
+            indexed,
+            key_ref,
+        })?;
     }
-    for reference in &value.dependency_refs {
-        insert_str_index(write_txn, INDEX_DEPENDENCY, "dependency", reference, &key.key_ref)?;
-    }
-    for reference in &key.policy_refs {
-        insert_str_index(write_txn, INDEX_POLICY, "policy", reference, &key.key_ref)?;
-    }
-    for reference in &value.policy_refs {
-        insert_str_index(write_txn, INDEX_POLICY, "policy", reference, &key.key_ref)?;
-    }
-    for reference in &key.capability_refs {
-        insert_str_index(write_txn, INDEX_CAPABILITY, "capability", reference, &key.key_ref)?;
-    }
-    for reference in &key.revocation_refs {
-        insert_str_index(write_txn, INDEX_REVOCATION, "revocation", reference, &key.key_ref)?;
-    }
-    for reference in &value.evidence_refs {
-        insert_str_index(write_txn, INDEX_EVIDENCE, "evidence", reference, &key.key_ref)?;
+    let slices: &[(TableDefinition<&str, &str>, &str, &[String])] = &[
+        (INDEX_DEPENDENCY, "dependency", &key.dependency_refs),
+        (INDEX_DEPENDENCY, "dependency", &value.dependency_refs),
+        (INDEX_POLICY, "policy", &key.policy_refs),
+        (INDEX_POLICY, "policy", &value.policy_refs),
+        (INDEX_CAPABILITY, "capability", &key.capability_refs),
+        (INDEX_REVOCATION, "revocation", &key.revocation_refs),
+        (INDEX_EVIDENCE, "evidence", &value.evidence_refs),
+    ];
+    for &(table, index_kind, values) in slices {
+        for indexed in values {
+            insert_str_index(write_txn, table, IndexEntry {
+                index_kind,
+                indexed,
+                key_ref,
+            })?;
+        }
     }
     Ok(())
 }
@@ -213,14 +224,15 @@ pub(in super::super) fn store_derived_indexes_in_tx(
 pub(in super::super) fn insert_str_index(
     write_txn: &redb::WriteTransaction,
     table: TableDefinition<&str, &str>,
-    index_kind: &str,
-    indexed: &str,
-    key_ref: &str,
+    entry: IndexEntry<'_>,
 ) -> Result<()> {
-    let index_key =
-        canonical_hash(&record("eval-cache-index-key", vec![string(index_kind), string(indexed), string(key_ref)]))?;
+    let index_key = canonical_hash(&record("eval-cache-index-key", vec![
+        string(entry.index_kind),
+        string(entry.indexed),
+        string(entry.key_ref),
+    ]))?;
     let mut table = write_txn.open_table(table).map_err(index_error)?;
-    table.insert(index_key.as_str(), key_ref).map_err(index_error)?;
+    table.insert(index_key.as_str(), entry.key_ref).map_err(index_error)?;
     Ok(())
 }
 
@@ -250,15 +262,15 @@ pub(in super::super) fn tombstone_reason(root: &Path, key_ref: &str) -> Result<O
 }
 
 pub(in super::super) fn receipt_value(input: &ReceiptValueInput<'_>) -> Result<IoValue> {
-    validate_non_empty(input.operation, "eval cache receipt operation")?;
+    validate_non_empty(input.operation, crate::codec::FieldLabel("eval cache receipt operation"))?;
     if !matches!(input.decision, "pass" | "deny") {
         return Err(Failure::invalid_harness(format!("unsupported eval cache receipt decision {}", input.decision)));
     }
     if let Some(key_ref) = input.key_ref {
-        validate_ref(key_ref, "eval cache receipt key ref")?;
+        validate_ref(key_ref, crate::codec::FieldLabel("eval cache receipt key ref"))?;
     }
     if let Some(value_ref) = input.value_ref {
-        validate_ref(value_ref, "eval cache receipt value ref")?;
+        validate_ref(value_ref, crate::codec::FieldLabel("eval cache receipt value ref"))?;
     }
     validate_refs(input.refs, "eval cache receipt ref")?;
     Ok(record("eval-cache-receipt-v1", vec![

@@ -107,26 +107,7 @@ pub fn execute_wasm_actor_step(input: &WasmActorStepInput<'_>) -> Result<Option<
         ))
     })?;
 
-    let call_result = if prepared.has_preserves_abi {
-        execute_preserves_abi(prepared.actor_id, &instance, &mut store, &prepared.export, input.actor_input).map(Some)
-    } else {
-        instance
-            .get_typed_func::<(), ()>(&mut store, &prepared.export)
-            .map_err(|error| {
-                Failure::invalid_harness(format!(
-                    "Wasm executor actor {} missing required export {} for hostcall operation {}: {error}",
-                    prepared.actor_id, prepared.export, prepared.operation
-                ))
-            })?
-            .call(&mut store, ())
-            .map(|()| None)
-            .map_err(|error| {
-                Failure::invalid_harness(format!(
-                    "Wasm executor actor {} export {} trapped while requesting hostcall {}: {error}",
-                    prepared.actor_id, prepared.export, prepared.operation
-                ))
-            })
-    };
+    let call_result = invoke_actor_export(&prepared, &instance, &mut store, input.actor_input);
     if let Some(denied) = store.data().denied_hostcall.as_deref() {
         return Err(Failure::invalid_harness(format!(
             "Wasm executor actor {} hostcall {denied} was denied before dispatch: step {} ({}) admits exactly one {} call",
@@ -248,8 +229,11 @@ pub(super) fn link_imports(linker: &mut Linker<WasmExecutionState>, input: LinkI
                     "molten:hostcall",
                     hostcall,
                     move |mut caller: Caller<'_, WasmExecutionState>, ptr: i32, len: i32| -> wasmtime::Result<i64> {
-                        admit_single_hostcall(caller.data_mut(), &operation, &captured_hostcall)?;
-                        validate_hostcall_preserves_bytes(&mut caller, ptr, len)?;
+                        admit_single_hostcall(caller.data_mut(), HostcallCheck {
+                            operation: &operation,
+                            hostcall: &captured_hostcall,
+                        })?;
+                        validate_hostcall_preserves_bytes(&mut caller, GuestSlice { ptr, len })?;
                         write_hostcall_response_bytes(&mut caller, &response_bytes)?;
                         Ok(((WASM_ABI_HOSTCALL_RESPONSE_PTR as u64) << 32 | response_bytes.len() as u64) as i64)
                     },
@@ -266,7 +250,10 @@ pub(super) fn link_imports(linker: &mut Linker<WasmExecutionState>, input: LinkI
                     "molten:hostcall",
                     hostcall,
                     move |mut caller: Caller<'_, WasmExecutionState>| -> wasmtime::Result<()> {
-                        admit_single_hostcall(caller.data_mut(), &operation, &captured_hostcall)
+                        admit_single_hostcall(caller.data_mut(), HostcallCheck {
+                            operation: &operation,
+                            hostcall: &captured_hostcall,
+                        })
                     },
                 )
                 .map_err(|error| {

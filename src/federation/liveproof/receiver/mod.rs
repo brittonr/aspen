@@ -22,15 +22,18 @@ pub fn run(
         "provider".into(),
         crate::fabric_transport::AdmittedPeer::for_endpoint(&peer.endpoint, &local_context),
     )?;
-    let context = super::setup::exchange::context(
-        &peer,
-        &key.public_key,
-        &key.handle.handle.public_key_ref,
-        key.handle.handle.generation,
-    );
+    let context = super::setup::exchange::context(&peer, super::setup::exchange::ReceiverIdentity {
+        key: &key.public_key,
+        signer_ref: &key.handle.handle.public_key_ref,
+        generation: key.handle.handle.generation,
+    });
     let artifact_ref = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
-    let local_policy = super::setup::profiles::local_policy(&artifact_ref, &peer.signer_ref)?;
-    let proofset = super::setup::profiles::proofset(&artifact_ref, &key.handle.handle.public_key_ref)?;
+    let local_policy =
+        super::setup::profiles::local_policy(&artifact_ref, super::setup::profiles::SignerRef(&peer.signer_ref))?;
+    let proofset = super::setup::profiles::proofset(
+        &artifact_ref,
+        super::setup::profiles::HolderRef(&key.handle.handle.public_key_ref),
+    )?;
     let manifest = admit(exchange, &local_policy, &proofset, &peer.signer_ref, adapter.profile())?;
     let mut host = crate::mesh::lifecycle::extension::create_host(&manifest)?;
     host.activate(super::setup::transport::NOW)?;
@@ -40,8 +43,10 @@ pub fn run(
         &adapter,
         &peer,
         molten_core::federation::RecordPurpose::Inventory,
-        &context.context_ref,
-        &context.policy_ref,
+        super::setup::exchange::SignaturePolicy {
+            context: &context.context_ref,
+            policy: &context.policy_ref,
+        },
     );
     let inventory = receive(&runtime, &mut listener, &adapter, verification, &durable)?;
     let registry = root.ledger_store()?;
@@ -113,7 +118,13 @@ fn admit(
     let conformance = conformance
         .as_string()
         .ok_or_else(|| super::invalid("missing reviewed DAG conformance selection"))?;
-    super::setup::admission::manifest(policy, proofset, signer, crypto, conformance.as_ref())
+    super::setup::admission::manifest(
+        policy,
+        proofset,
+        signer,
+        crypto,
+        super::setup::admission::DagConformanceRef(conformance.as_ref()),
+    )
 }
 fn receive(
     runtime: &tokio::runtime::Runtime,
