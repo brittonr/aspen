@@ -16,9 +16,15 @@ pub fn build_witnessed_functional_revision(
 ) -> molten_node_host::error::Result<super::WitnessedFunctionalRevision> {
     input.derivation.validate()?;
     input.witness.validate()?;
-    super::model::validate_hex_64("prolly_cutoff_digest", input.prolly_cutoff_digest)?;
+    super::model::validate_hex_64(super::model::HexField {
+        field: "prolly_cutoff_digest",
+        value: input.prolly_cutoff_digest,
+    })?;
     if let Some(cell_digest) = input.cell_migration_digest {
-        super::model::validate_hex_64("cell_migration_digest", cell_digest)?;
+        super::model::validate_hex_64(super::model::HexField {
+            field: "cell_migration_digest",
+            value: cell_digest,
+        })?;
     }
 
     // Enforce causal continuity when an observed branch head exists.
@@ -105,13 +111,20 @@ pub fn verify_witnessed_functional_revision(
             "witnessed promotion parent_commits disagree with target world commit",
         ));
     }
-    super::model::validate_hex_64("derivation_id", &promoted.derivation_id)?;
-    super::model::validate_hex_64("code_tree_hash", &promoted.code_tree_hash)?;
-    super::model::validate_hex_64("policy_tree_hash", &promoted.policy_tree_hash)?;
-    super::model::validate_hex_64("prolly_cutoff_digest", &promoted.prolly_cutoff_digest)?;
-    super::model::validate_hex_64("promotion_digest", &promoted.promotion_digest)?;
+    for (field, value) in [
+        ("derivation_id", promoted.derivation_id.as_str()),
+        ("code_tree_hash", promoted.code_tree_hash.as_str()),
+        ("policy_tree_hash", promoted.policy_tree_hash.as_str()),
+        ("prolly_cutoff_digest", promoted.prolly_cutoff_digest.as_str()),
+        ("promotion_digest", promoted.promotion_digest.as_str()),
+    ] {
+        super::model::validate_hex_64(super::model::HexField { field, value })?;
+    }
     if let Some(cell_digest) = &promoted.cell_migration_digest {
-        super::model::validate_hex_64("cell_migration_digest", cell_digest)?;
+        super::model::validate_hex_64(super::model::HexField {
+            field: "cell_migration_digest",
+            value: cell_digest,
+        })?;
     }
 
     let canonical_bytes = molten_preserves_shell::canonical_bytes(&promoted.value)?;

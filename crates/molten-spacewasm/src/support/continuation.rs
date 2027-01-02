@@ -69,8 +69,23 @@ pub struct SegmentPlan {
     grant: u64,
 }
 
+/// Parameters defining a single SpaceWasm execution segment's fuel grant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SegmentPlanInput {
+    pub logical_turn: u64,
+    pub segment_ceiling: u64,
+    pub total_ceiling: u64,
+    pub prior_spent: u64,
+}
+
 impl SegmentPlan {
-    pub fn new(logical_turn: u64, segment_ceiling: u64, total_ceiling: u64, prior_spent: u64) -> Result<Self, Failure> {
+    pub fn new(input: SegmentPlanInput) -> Result<Self, Failure> {
+        let SegmentPlanInput {
+            logical_turn,
+            segment_ceiling,
+            total_ceiling,
+            prior_spent,
+        } = input;
         if segment_ceiling == 0 || segment_ceiling > total_ceiling || prior_spent > total_ceiling {
             return Err(Failure::Proof("invalid-segment-budget".into()));
         }

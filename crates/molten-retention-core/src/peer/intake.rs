@@ -149,22 +149,34 @@ pub fn remote_gc_clearance_import_value(
     input: &RemoteGcClearanceImportValueInput<'_>,
 ) -> crate::failure::Result<PackedValue> {
     validate_decision(input.decision)?;
-    require_ref(input.request_ref, "retention remote clearance import request ref")?;
-    require_ref(input.response_ref, "retention remote clearance import response ref")?;
+    require_ref(
+        input.request_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance import request ref"),
+    )?;
+    require_ref(
+        input.response_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance import response ref"),
+    )?;
     require_optional_ref(input.clearance_ref, "retention remote clearance import clearance ref")?;
-    require_ref(input.peer_ref, "retention remote clearance import peer ref")?;
-    require_ref(input.remote_ref, "retention remote clearance import remote ref")?;
+    require_ref(
+        input.peer_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance import peer ref"),
+    )?;
+    require_ref(
+        input.remote_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance import remote ref"),
+    )?;
     ensure_diagnostic_count(input.diagnostics, NOTES_LABEL)?;
     Ok(molten_preserves_core::build::record("retention-remote-gc-clearance-import-v1", vec![
         molten_preserves_core::build::string(
             molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_IMPORT_SCHEMA,
         ),
-        tagged_text("decision", input.decision),
-        tagged_text("request", input.request_ref),
-        tagged_text("response", input.response_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("request"), input.request_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("response"), input.response_ref),
         tagged_optional_ref("clearance", input.clearance_ref),
-        tagged_text("peer", input.peer_ref),
-        tagged_text("remote", input.remote_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("peer"), input.peer_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("remote"), input.remote_ref),
         tagged_texts("diagnostics", input.diagnostics),
         checks_value(&[
             ("evidence-only", "pass"),
@@ -178,16 +190,20 @@ pub fn remote_gc_clearance_import_value(
 pub fn parse_remote_gc_clearance_import(value: &PackedValue) -> crate::failure::Result<RemoteGcClearanceImport> {
     let fields = expect_fields(
         value,
-        "retention-remote-gc-clearance-import-v1",
+        molten_preserves_core::view::FieldLabel("retention-remote-gc-clearance-import-v1"),
         9,
         "expected <retention-remote-gc-clearance-import-v1 ...>",
     )?;
     require_schema(
         &fields[0],
         molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_IMPORT_SCHEMA,
-        "retention remote clearance import schema",
+        molten_preserves_core::view::FieldLabel("retention remote clearance import schema"),
     )?;
-    require_check(&parse_checks(&fields[8])?, "evidence-only", "retention remote clearance import")?;
+    require_check(
+        &parse_checks(&fields[8])?,
+        "evidence-only",
+        molten_preserves_core::view::FieldLabel("retention remote clearance import"),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
     validate_decision(&decision)?;
     let request_ref = record_ref(&fields[2], "request")?;

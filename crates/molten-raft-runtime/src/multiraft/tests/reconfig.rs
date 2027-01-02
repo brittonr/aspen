@@ -31,7 +31,12 @@ fn commit_reconfig(
     let (receipt, step) = hosts
         .get_mut(super::NODE_A)
         .ok_or("missing A")?
-        .propose_reconfig(group_id, crate::naming::labeled_ref("req", req_label), change, &auth)
+        .propose_reconfig(
+            group_id,
+            crate::naming::labeled_ref(crate::naming::RefDomain("req"), req_label),
+            change,
+            &auth,
+        )
         .map_err(|err| err.to_string())?;
     super::deliver_all(hosts, step.outbound_frames)?;
     send_leader_heartbeat(hosts, group_id)?;
@@ -94,7 +99,7 @@ fn scale_up_node_d(
     )?;
     let early_promote = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::naming::labeled_ref("req", "early-promote-d"),
+        crate::naming::labeled_ref(crate::naming::RefDomain("req"), "early-promote-d"),
         molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_D.to_owned()),
         &auth,
     );
@@ -183,7 +188,7 @@ fn verify_node_d_redb_recovery_and_lease_denial(
 
     let lease_err = hosts.get_mut(super::NODE_A).ok_or("missing A")?.read_index(
         group_id,
-        crate::naming::labeled_ref("read", "lease-deny"),
+        crate::naming::labeled_ref(crate::naming::RefDomain("read"), "lease-deny"),
         molten_raft_core::model::ReadMode::Lease,
     );
     assert!(matches!(
@@ -206,7 +211,11 @@ fn dynamic_3_to_4_to_5_to_4_to_3_reconfig_with_learner_catchup_and_redb_recovery
     let prop = hosts
         .get_mut(super::NODE_A)
         .ok_or("missing A")?
-        .propose_command(group_id, crate::naming::labeled_ref("req", "cmd-1"), b"payload-1".to_vec())
+        .propose_command(
+            group_id,
+            crate::naming::labeled_ref(crate::naming::RefDomain("req"), "cmd-1"),
+            b"payload-1".to_vec(),
+        )
         .map_err(|err| err.to_string())?;
     super::deliver_all(&mut hosts, prop.outbound_frames)?;
     send_leader_heartbeat(&mut hosts, group_id)?;

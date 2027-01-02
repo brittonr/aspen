@@ -31,7 +31,9 @@ impl Queue {
             non_claims: required_dispatch_non_claims(),
         };
         let local = crate::coordination_delivery::Local::open(&storage, 1).expect("actual delivery owner");
-        let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("clock");
+        let clock =
+            crate::fabric_time::VirtualClockAdapter::new(&profile, crate::fabric_time::SimulationOrigin::default())
+                .expect("clock");
         let bridge = Bridge::new(local, manifest, policy, profile, clock).expect("delivery bridge");
         let mut queue = Self {
             _temporary: temporary,
@@ -64,7 +66,11 @@ impl Queue {
         } = bridge;
         drop(local);
         let local = crate::coordination_delivery::Local::open(&storage, 1).expect("reopened delivery owner");
-        let clock = crate::fabric_time::VirtualClockAdapter::new(&time_profile, 0, 0).expect("reopened clock");
+        let clock = crate::fabric_time::VirtualClockAdapter::new(
+            &time_profile,
+            crate::fabric_time::SimulationOrigin::default(),
+        )
+        .expect("reopened clock");
         let bridge = Bridge::new(local, manifest, policy, time_profile, clock).expect("reopened delivery bridge");
         Self {
             _temporary,

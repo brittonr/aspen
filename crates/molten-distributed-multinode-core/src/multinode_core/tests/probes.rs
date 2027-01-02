@@ -4,9 +4,24 @@ use super::*;
 fn generated_cluster_cases_replay_benign_interleavings_stably() {
     // r[verify molten.testing.distributed_simulation.generated_fault_interleavings]
     let cases = [
-        generated_case_with_fault("delay", "deterministic replay", "delay", "op-delay"),
-        generated_case_with_fault("restart", "restart stability", "restart", "op-restart"),
-        generated_case_with_fault("duplicate", "idempotent duplicate", "duplicate", "op-duplicate"),
+        generated_case_with_fault(GeneratedFaultCaseSpec {
+            case_id: "delay",
+            invariant: "deterministic replay",
+            fault_kind: "delay",
+            operation_id: "op-delay",
+        }),
+        generated_case_with_fault(GeneratedFaultCaseSpec {
+            case_id: "restart",
+            invariant: "restart stability",
+            fault_kind: "restart",
+            operation_id: "op-restart",
+        }),
+        generated_case_with_fault(GeneratedFaultCaseSpec {
+            case_id: "duplicate",
+            invariant: "idempotent duplicate",
+            fault_kind: "duplicate",
+            operation_id: "op-duplicate",
+        }),
     ];
 
     for case in cases {
@@ -21,8 +36,12 @@ fn generated_cluster_cases_replay_benign_interleavings_stably() {
 fn generated_cluster_cases_preserve_deny_repro_seed() {
     // r[verify molten.testing.distributed_simulation.generated_fault_interleavings]
     // r[verify molten.testing.distributed_simulation.generated_repro_seed]
-    let mut case =
-        generated_case_with_fault("missing-authority", "missing authority denies", "stale-evidence", "op-deny");
+    let mut case = generated_case_with_fault(GeneratedFaultCaseSpec {
+        case_id: "missing-authority",
+        invariant: "missing authority denies",
+        fault_kind: "stale-evidence",
+        operation_id: "op-deny",
+    });
     case.simulation.commands[0].authority_ref = None;
     let repro = run_generated_cluster_case(&case).expect("generated deny repro");
     let rendered = molten_preserves_shell::to_text(&repro.value).expect("render repro");

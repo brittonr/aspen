@@ -65,7 +65,11 @@ impl<H: CommittedBatchHandler> Cluster<H> {
 
     fn commit_noop(&mut self, term: u64) {
         let index = self.port.last_applied_index() + 1;
-        let noop = crate::fabric_consistency::raft::ReplicatedEntry::leader_noop(index, term);
+        let noop =
+            crate::fabric_consistency::raft::ReplicatedEntry::leader_noop(molten_raft_core::model::LogPosition {
+                index,
+                term,
+            });
         self.port.apply_committed(&[noop]).expect("leader no-op batch");
     }
 

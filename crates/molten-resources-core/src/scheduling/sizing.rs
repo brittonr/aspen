@@ -34,21 +34,21 @@ pub fn evaluate_placement_fit(request: &PlacementRequest) -> Result<PlacementDec
 }
 
 fn validate_placement_request(request: &PlacementRequest) -> Result<()> {
-    require_ref(&request.workload_ref, "workload ref")?;
-    validate_non_empty(&request.workload_type, "workload type")?;
-    require_ref(&request.quota_ref, "quota ref")?;
-    require_ref(&request.assignment_authority_ref, "assignment authority ref")?;
+    require_ref(&request.workload_ref, FieldLabel("workload ref"))?;
+    validate_non_empty(&request.workload_type, FieldLabel("workload type"))?;
+    require_ref(&request.quota_ref, FieldLabel("quota ref"))?;
+    require_ref(&request.assignment_authority_ref, FieldLabel("assignment authority ref"))?;
     if request.requests.cpu_millis > request.limits.cpu_millis {
         return Err(ResourceError::Denied(Denial::RequestExceedsLimit { resource: "cpu" }));
     }
     if request.requests.memory_bytes > request.limits.memory_bytes {
         return Err(ResourceError::Denied(Denial::RequestExceedsLimit { resource: "memory" }));
     }
-    ensure_count_at_most("constraint", request.constraints.len(), MAX_CONSTRAINTS)?;
+    ensure_count_at_most("constraint", request.constraints.len(), CountLimit(MAX_CONSTRAINTS))?;
     request
         .constraints
         .iter()
-        .try_for_each(|constraint| validate_non_empty(&constraint.key, "constraint key"))
+        .try_for_each(|constraint| validate_non_empty(&constraint.key, FieldLabel("constraint key")))
 }
 
 /// Capacity left after admitting `requests`, or `None` when any dimension does not fit.
@@ -63,8 +63,8 @@ fn remaining_capacity(capacity: &CapacityEvidence, requests: &ResourceAmounts) -
 
 /// Evaluate taint/toleration matching, returning the effects of every untolerated taint.
 pub fn evaluate_taint_toleration_match(taints: &[Taint], tolerations: &[Toleration]) -> Result<Vec<TaintEffect>> {
-    ensure_count_at_most("taint", taints.len(), MAX_TAINT_TOLERATION_PAIRS)?;
-    ensure_count_at_most("toleration", tolerations.len(), MAX_TAINT_TOLERATION_PAIRS)?;
+    ensure_count_at_most("taint", taints.len(), CountLimit(MAX_TAINT_TOLERATION_PAIRS))?;
+    ensure_count_at_most("toleration", tolerations.len(), CountLimit(MAX_TAINT_TOLERATION_PAIRS))?;
     Ok(taints
         .iter()
         .filter(|taint| !tolerations.iter().any(|toleration| tolerates(toleration, taint)))

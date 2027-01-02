@@ -55,12 +55,12 @@ pub type ActormapTransactionResult = RuntimePredicateResult;
 pub fn evaluate_actormap_transaction(state: &RuntimeActormapTransactionState) -> ActormapTransactionResult {
     let diagnostics = validate_actormap_transaction(state);
     let transaction_ref = state.transaction_ref();
-    let input_value = keyed_input(
-        "runtime-predicate-actormap-transaction-input-v1",
-        "transaction-ref",
-        &transaction_ref,
-        state.to_value(),
-    );
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-actormap-transaction-input-v1",
+        key_label: "transaction-ref",
+        key: &transaction_ref,
+        state: state.to_value(),
+    });
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: ACTORMAP_TRANSACTION_PREDICATE,
         input_value,
@@ -91,7 +91,10 @@ fn validate_actormap_transaction(state: &RuntimeActormapTransactionState) -> Vec
     ];
     let mut diagnostics = Vec::with_capacity(24);
     for (refs, field) in lists {
-        diagnostics.extend(validate_sorted_content_refs(refs, "actormap", field));
+        diagnostics.extend(validate_sorted_content_refs(refs, molten_preserves_core::view::RecordField {
+            record: "actormap",
+            field,
+        }));
     }
     let sets = ObjectSets {
         before: string_set(&state.before_object_refs),

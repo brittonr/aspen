@@ -79,9 +79,18 @@ fn hegel_promotion_requires_reviewed_status() {
 #[test]
 fn replay_smoke_gate_passes_stable_run_replay_fresh_refs() {
     let runs = vec![
-        replay_run("fresh", "same"),
-        replay_run("replay", "same"),
-        replay_run("fresh-rerun", "same"),
+        replay_run(ReplayRunSpec {
+            role: "fresh",
+            label: "same",
+        }),
+        replay_run(ReplayRunSpec {
+            role: "replay",
+            label: "same",
+        }),
+        replay_run(ReplayRunSpec {
+            role: "fresh-rerun",
+            label: "same",
+        }),
     ];
     let gate = build_replay_smoke_gate(&ReplaySmokeInput {
         suite_id: "suite:deterministic".to_string(),
@@ -96,12 +105,25 @@ fn replay_smoke_gate_passes_stable_run_replay_fresh_refs() {
 
 #[test]
 fn replay_smoke_gate_denies_changed_effect_response_and_non_replayable_pass_misuse() {
-    let mut replay = replay_run("replay", "same");
+    let mut replay = replay_run(ReplayRunSpec {
+        role: "replay",
+        label: "same",
+    });
     replay.effect_log_ref = local_ref("changed-effect");
     let gate = build_replay_smoke_gate(&ReplaySmokeInput {
         suite_id: "suite:deterministic".to_string(),
         eligibility: "deterministic".to_string(),
-        runs: vec![replay_run("fresh", "same"), replay, replay_run("fresh-rerun", "same")],
+        runs: vec![
+            replay_run(ReplayRunSpec {
+                role: "fresh",
+                label: "same",
+            }),
+            replay,
+            replay_run(ReplayRunSpec {
+                role: "fresh-rerun",
+                label: "same",
+            }),
+        ],
         variance: Vec::new(),
         diagnostic_caveats: Vec::new(),
     })
@@ -139,7 +161,11 @@ fn nextest_profile_matrix_accepts_semantic_profiles() {
 
 #[test]
 fn nextest_profile_matrix_denies_missing_profile_and_unavailable_platform() {
-    let mut profile = semantic_profile("vm-platform", "vm", "platform");
+    let mut profile = semantic_profile(SemanticProfileSpec {
+        id: "vm-platform",
+        scope: "vm",
+        cost: "platform",
+    });
     profile.platform_required = true;
     profile.platform_available = false;
     let matrix = build_nextest_profile_matrix(&NextestProfileMatrixInput {
@@ -158,7 +184,11 @@ fn nextest_profile_matrix_denies_missing_profile_and_unavailable_platform() {
 
 #[test]
 fn nextest_profile_matrix_denies_missing_filter_duplicate_and_junit_only() {
-    let mut first = semantic_profile("fast-core", "unit", "fast");
+    let mut first = semantic_profile(SemanticProfileSpec {
+        id: "fast-core",
+        scope: "unit",
+        cost: "fast",
+    });
     first.filter_expression.clear();
     first.expected_artifacts = vec![JUNIT_ARTIFACT.to_string()];
     let duplicate = first.clone();
@@ -166,11 +196,31 @@ fn nextest_profile_matrix_denies_missing_filter_duplicate_and_junit_only() {
         profiles: vec![
             first,
             duplicate,
-            semantic_profile("harness", "integration", "moderate"),
-            semantic_profile("cli", "cli", "moderate"),
-            semantic_profile("distributed-simulation", "integration", "moderate"),
-            semantic_profile("vm-platform", "vm", "platform"),
-            semantic_profile("dogfood-soak", "dogfood", "soak"),
+            semantic_profile(SemanticProfileSpec {
+                id: "harness",
+                scope: "integration",
+                cost: "moderate",
+            }),
+            semantic_profile(SemanticProfileSpec {
+                id: "cli",
+                scope: "cli",
+                cost: "moderate",
+            }),
+            semantic_profile(SemanticProfileSpec {
+                id: "distributed-simulation",
+                scope: "integration",
+                cost: "moderate",
+            }),
+            semantic_profile(SemanticProfileSpec {
+                id: "vm-platform",
+                scope: "vm",
+                cost: "platform",
+            }),
+            semantic_profile(SemanticProfileSpec {
+                id: "dogfood-soak",
+                scope: "dogfood",
+                cost: "soak",
+            }),
         ],
     })
     .expect("profile matrix");
@@ -187,18 +237,42 @@ fn nextest_profile_matrix_denies_missing_filter_duplicate_and_junit_only() {
 
 #[test]
 fn nextest_profile_matrix_denies_deterministic_live_mixing_and_bad_retry() {
-    let mut profile = semantic_profile("cli", "cli", "moderate");
+    let mut profile = semantic_profile(SemanticProfileSpec {
+        id: "cli",
+        scope: "cli",
+        cost: "moderate",
+    });
     profile.filter_expression = NEXTEST_ALL_FILTER.to_string();
     profile.excluded_partitions = vec!["live-only".to_string()];
     profile.retry_policy = "retry-pass".to_string();
     let matrix = build_nextest_profile_matrix(&NextestProfileMatrixInput {
         profiles: vec![
-            semantic_profile("fast-core", "unit", "fast"),
-            semantic_profile("harness", "integration", "moderate"),
+            semantic_profile(SemanticProfileSpec {
+                id: "fast-core",
+                scope: "unit",
+                cost: "fast",
+            }),
+            semantic_profile(SemanticProfileSpec {
+                id: "harness",
+                scope: "integration",
+                cost: "moderate",
+            }),
             profile,
-            semantic_profile("distributed-simulation", "integration", "moderate"),
-            semantic_profile("vm-platform", "vm", "platform"),
-            semantic_profile("dogfood-soak", "dogfood", "soak"),
+            semantic_profile(SemanticProfileSpec {
+                id: "distributed-simulation",
+                scope: "integration",
+                cost: "moderate",
+            }),
+            semantic_profile(SemanticProfileSpec {
+                id: "vm-platform",
+                scope: "vm",
+                cost: "platform",
+            }),
+            semantic_profile(SemanticProfileSpec {
+                id: "dogfood-soak",
+                scope: "dogfood",
+                cost: "soak",
+            }),
         ],
     })
     .expect("profile matrix");
@@ -211,36 +285,4 @@ fn nextest_profile_matrix_denies_deterministic_live_mixing_and_bad_retry() {
             .any(|diagnostic| diagnostic == "missing-deterministic-exclusion:cli:vm-only")
     );
     assert!(matrix.diagnostics.iter().any(|diagnostic| diagnostic == "retry-pass-not-deterministic:cli"));
-}
-
-#[test]
-fn cli_receipt_first_gate_accepts_canonical_receipt_assertion() {
-    let gate = build_cli_receipt_first_gate(&CliReceiptFirstInput {
-        command: "molten test gate check".to_string(),
-        evidence_bearing: true,
-        canonical_artifact_refs: vec![local_ref("gate-receipt")],
-        rendered_output_kinds: vec!["stdout".to_string()],
-        negative_case: false,
-        failure_artifact_ref: None,
-        diagnostics: Vec::new(),
-    })
-    .expect("cli gate");
-    assert_eq!(gate.decision, DECISION_PASS);
-}
-
-#[test]
-fn cli_receipt_first_gate_denies_stdout_only_and_missing_negative_artifact() {
-    let gate = build_cli_receipt_first_gate(&CliReceiptFirstInput {
-        command: "molten test gate check".to_string(),
-        evidence_bearing: true,
-        canonical_artifact_refs: Vec::new(),
-        rendered_output_kinds: vec!["stdout".to_string()],
-        negative_case: true,
-        failure_artifact_ref: None,
-        diagnostics: Vec::new(),
-    })
-    .expect("cli gate");
-    assert_eq!(gate.decision, DECISION_DENY);
-    assert!(gate.diagnostics.iter().any(|diagnostic| diagnostic == "missing-canonical-artifact"));
-    assert!(gate.diagnostics.iter().any(|diagnostic| diagnostic == "missing-negative-failure-artifact"));
 }

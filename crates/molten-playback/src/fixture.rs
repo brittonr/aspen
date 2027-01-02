@@ -89,7 +89,10 @@ pub fn replay_snapshot_manifest_bundle_with(
     } else {
         let divergence_value = first_divergence_value(divergence, &expected, &actual)?;
         let manifest_ref = store_replay_manifest(store, chunk_root, "replay-first-divergence", &divergence_value)?;
-        let range = store.range_read(chunk_root, &manifest_ref, 0, 32)?;
+        let range = store.range_read(chunk_root, &manifest_ref, ByteRange {
+            offset_bytes: 0,
+            length_bytes: 32,
+        })?;
         (Some(manifest_ref), Some(canonical_hash(&range.receipt_value)?))
     };
     let value = record("deterministic-replay-snapshot-manifests-v1", vec![

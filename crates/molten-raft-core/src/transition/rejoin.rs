@@ -94,7 +94,11 @@ pub(super) fn dispatch(transition: &mut MessagePlan<'_>, from: String, message: 
             if is_barrier && term == transition.next.current_term && should_join {
                 join_barrier(transition, term)?;
             }
-            report(transition, from, round_ref, from_index)
+            report(transition, RecoveryReportTarget {
+                to: from,
+                round_ref,
+                from_index,
+            })
         }
         message @ Message::RecoveryReport { .. } => receive(transition, from, message),
         Message::RequestVote { .. }
@@ -125,14 +129,21 @@ fn corpus_ref(
     Ok(identity.recovery_corpus_ref(corpus)?)
 }
 
+pub(super) struct RecoveryReportTarget {
+    pub(super) to: String,
+    pub(super) round_ref: String,
+    pub(super) from_index: u64,
+}
+
 /// Answer a recovery query with this member's term, commit, log extent and the entries from
-/// `from_index`; a rebuilding member answers only term-only queries (`diskloss::fence::answer`).
-pub(super) fn report(
-    transition: &mut MessagePlan<'_>,
-    to: String,
-    round_ref: String,
-    from_index: u64,
-) -> crate::denial::Result<()> {
+/// `target.from_index`; a rebuilding member answers only term-only queries
+/// (`diskloss::fence::answer`).
+pub(super) fn report(transition: &mut MessagePlan<'_>, target: RecoveryReportTarget) -> crate::denial::Result<()> {
+    let RecoveryReportTarget {
+        to,
+        round_ref,
+        from_index,
+    } = target;
     crate::denial::refs::validate_content_ref(&round_ref)?;
     if from_index == 0 {
         return Err(crate::denial::ReplicaError::Denied("recovery query index must be positive"));

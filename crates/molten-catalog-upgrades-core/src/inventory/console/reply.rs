@@ -124,7 +124,7 @@ fn build_call(
     diagnostics: Vec<String>,
     checks: &[(&str, &str)],
 ) -> Result<Call> {
-    validate_decision(decision, MCP)?;
+    validate_decision(decision, molten_preserves_core::view::FieldLabel(MCP))?;
     let catalog_receipt_ref = answer.map(|answer| canonical_hash(&answer.catalog_receipt_value));
     let reply = Envelope {
         tool: &request.tool,
@@ -161,14 +161,17 @@ struct Envelope<'a> {
 
 impl Envelope<'_> {
     fn response(&self, payload: Option<&PackedValue>) -> Result<PackedValue> {
-        validate_non_empty(self.tool, "catalog MCP response tool")?;
-        validate_decision(self.decision, MCP)?;
-        validate_ref(self.request_ref, "catalog MCP response request ref")?;
+        validate_non_empty(self.tool, molten_preserves_core::view::FieldLabel("catalog MCP response tool"))?;
+        validate_decision(self.decision, molten_preserves_core::view::FieldLabel(MCP))?;
+        validate_ref(self.request_ref, molten_preserves_core::view::FieldLabel("catalog MCP response request ref"))?;
         if let Some(result_ref) = self.result_ref {
-            validate_ref(result_ref, "catalog MCP response result ref")?;
+            validate_ref(result_ref, molten_preserves_core::view::FieldLabel("catalog MCP response result ref"))?;
         }
         if let Some(catalog_receipt_ref) = self.catalog_receipt_ref {
-            validate_ref(catalog_receipt_ref, "catalog MCP response catalog receipt ref")?;
+            validate_ref(
+                catalog_receipt_ref,
+                molten_preserves_core::view::FieldLabel("catalog MCP response catalog receipt ref"),
+            )?;
         }
         let payload = payload.cloned().unwrap_or_else(|| record("none", Vec::new()));
         Ok(record("catalog-mcp-response-v1", vec![
@@ -186,12 +189,15 @@ impl Envelope<'_> {
 
     fn receipt(&self, response_ref: &str) -> Result<PackedValue> {
         let refs = self.call_refs(response_ref)?;
-        validate_non_empty(self.tool, "catalog MCP receipt tool")?;
-        validate_decision(self.decision, MCP)?;
-        validate_ref(self.request_ref, "catalog MCP receipt request ref")?;
-        validate_ref(response_ref, "catalog MCP receipt response ref")?;
+        validate_non_empty(self.tool, molten_preserves_core::view::FieldLabel("catalog MCP receipt tool"))?;
+        validate_decision(self.decision, molten_preserves_core::view::FieldLabel(MCP))?;
+        validate_ref(self.request_ref, molten_preserves_core::view::FieldLabel("catalog MCP receipt request ref"))?;
+        validate_ref(response_ref, molten_preserves_core::view::FieldLabel("catalog MCP receipt response ref"))?;
         if let Some(catalog_receipt_ref) = self.catalog_receipt_ref {
-            validate_ref(catalog_receipt_ref, "catalog MCP receipt catalog receipt ref")?;
+            validate_ref(
+                catalog_receipt_ref,
+                molten_preserves_core::view::FieldLabel("catalog MCP receipt catalog receipt ref"),
+            )?;
         }
         validate_refs(&refs, "catalog MCP receipt ref")?;
         let leading = [("canonical-receipt", "pass"), ("mutating-tools-denied", "pass")];

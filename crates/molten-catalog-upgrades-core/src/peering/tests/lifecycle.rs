@@ -96,13 +96,22 @@ fn malformed_guard_refs_and_session_refs_are_refused() {
     input.required_authority_ref = Some("authority".to_string());
     let error = apply_transition(&input).expect_err("guard ref");
     assert_eq!(error.to_string(), "content ref must start with blake3:, got authority");
-    let error = record_as_authority_denial("session", "publish").expect_err("session ref");
+    let error = record_as_authority_denial(SessionDenialRequest {
+        session_ref: "session",
+        operation: "publish",
+    })
+    .expect_err("session ref");
     assert_eq!(error.failure_text(), "invalid harness artifact: content ref must start with blake3:, got session");
 }
 
 #[test]
 fn connected_state_is_not_authority() {
-    let receipt = record_as_authority_denial(&ref_for("session"), "publish").expect("denial");
+    let session_ref = ref_for("session");
+    let receipt = record_as_authority_denial(SessionDenialRequest {
+        session_ref: &session_ref,
+        operation: "publish",
+    })
+    .expect("denial");
     assert_eq!((receipt.decision.as_str(), receipt.session.state), ("deny", StateKind::Quarantined));
     assert!(receipt.diagnostics[0].contains("not authority"));
 }

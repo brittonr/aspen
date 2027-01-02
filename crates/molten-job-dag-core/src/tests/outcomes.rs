@@ -75,12 +75,17 @@ fn admission_receipt(request: &AdmissionRequest, resource_verdict: &str, checks:
     parse_admission_receipt_value(&value).expect("parsed admission receipt")
 }
 
-fn execution_request(admission_ref: &str, target_peer: &str) -> ExecutionRequest {
+struct ExecTarget<'a> {
+    admission_ref: &'a str,
+    target_peer: &'a str,
+}
+
+fn execution_request(target: ExecTarget<'_>) -> ExecutionRequest {
     let value = execution_request_value(ExecutionRequestValueInput {
         job_ref: &content_ref("job"),
-        admission_ref,
+        admission_ref: target.admission_ref,
         stage_ids: &ids(&["a", "b", "c"]),
-        target_peer,
+        target_peer: target.target_peer,
         storage_profile_ref: &content_ref("storage"),
         cache_profile_ref: &content_ref("cache"),
         chunk_profile_ref: &content_ref("chunks"),

@@ -130,7 +130,10 @@ fn denial_causes_zero_active_world_mutation_and_approved_promotion_supports_auto
     assert_eq!(state.audit_trail.len(), 1);
 
     // 7. Post-promotion SLO regression triggers automatic atomic rollback to generation 10.
-    let rolled_back = auto_rollback_on_slo_regression(&mut state, "svc-ledger", &hex_fill('9'))?;
+    let rolled_back = auto_rollback_on_slo_regression(&mut state, SloRegressionInput {
+        service_id: "svc-ledger",
+        regression_evidence_digest: &hex_fill('9'),
+    })?;
     assert_eq!(rolled_back.action, "auto-rollback");
     assert_eq!(rolled_back.from_generation, 11);
     assert_eq!(rolled_back.to_generation, 10);

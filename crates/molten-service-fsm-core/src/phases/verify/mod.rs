@@ -75,7 +75,11 @@ pub fn validate_transition_receipt(
 
 fn parse_transition_value(value: &PackedValue) -> Result<TransitionInput> {
     let fields = simple_record(value, "lifecycle-transition-v1", TRANSITION_VALUE_ARITY)?;
-    require_schema(&fields[TRANSITION_SCHEMA_INDEX], LIFECYCLE_TRANSITION_SCHEMA, "lifecycle transition")?;
+    require_schema(
+        &fields[TRANSITION_SCHEMA_INDEX],
+        LIFECYCLE_TRANSITION_SCHEMA,
+        molten_preserves_core::view::FieldLabel("lifecycle transition"),
+    )?;
     let entity = simple_record_field(&fields[TRANSITION_ENTITY_INDEX], "entity", ENTITY_FIELD_ARITY)?;
     let state = simple_record_field(&fields[TRANSITION_STATE_INDEX], "state", STATE_FIELD_ARITY)?;
     let from_state = record_state(&state[FIELD_VALUE_INDEX], "from")?;
@@ -106,7 +110,11 @@ fn parse_transition_receipt_value(
     expected_receipt_ref: Option<&str>,
 ) -> Result<TransitionReceiptValidation> {
     let fields = simple_record(receipt_value, "lifecycle-transition-receipt-v1", RECEIPT_VALUE_ARITY)?;
-    require_schema(&fields[RECEIPT_SCHEMA_INDEX], LIFECYCLE_TRANSITION_RECEIPT_SCHEMA, "lifecycle transition receipt")?;
+    require_schema(
+        &fields[RECEIPT_SCHEMA_INDEX],
+        LIFECYCLE_TRANSITION_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("lifecycle transition receipt"),
+    )?;
     let transition_ref = record_string(&fields[RECEIPT_TRANSITION_INDEX], "transition")?;
     validate_content_ref(&transition_ref)?;
     let decision = record_string(&fields[RECEIPT_DECISION_INDEX], "decision")?;

@@ -40,7 +40,7 @@ pub(super) fn coverage_map(coverage: &[CoverageInput]) -> Result<alloc::collecti
     }
     let mut map = alloc::collections::BTreeMap::new();
     for entry in coverage {
-        validate_text("coverage requirement", &entry.requirement_id)?;
+        validate_text(molten_preserves_core::view::FieldLabel("coverage requirement"), &entry.requirement_id)?;
         if map.insert(entry.requirement_id.clone(), entry.clone()).is_some() {
             return Err(KernelError::invalid(format!(
                 "duplicate traceability coverage entry {}",
@@ -150,12 +150,16 @@ fn validate_artifact_list(
     }
     let mut receipt_refs = alloc::collections::BTreeSet::new();
     for item in evidence {
-        validate_text("evidence target", &item.target)?;
-        validate_text("evidence source", &item.source)?;
+        validate_text(molten_preserves_core::view::FieldLabel("evidence target"), &item.target)?;
+        validate_text(molten_preserves_core::view::FieldLabel("evidence source"), &item.source)?;
         // Entry diagnostics are bounded by construction (`MAX_TRACEABILITY_ENTRY_DIAGNOSTICS` covers
         // every item's fixed and per-ref diagnostics), so the artifact-ref bound is the only refusal
         // an item can raise.
-        ensure_count_at_most(item.artifact_refs.len(), MAX_RECEIPT_REFS, "evidence artifact refs")?;
+        ensure_count_at_most(CountLimit {
+            count: item.artifact_refs.len(),
+            maximum: MAX_RECEIPT_REFS,
+            label: "evidence artifact refs",
+        })?;
         for diagnostic in artifact_item_diagnostics(label, item, require_receipt_backed, &mut receipt_refs)? {
             sink.push(diagnostic)?;
         }
@@ -232,8 +236,8 @@ fn receipt_diagnostics(
 }
 
 fn validate_exemption(exemption: &CoverageExemption, sink: &mut Sink<'_>) -> Result<()> {
-    validate_text("exemption class", &exemption.class)?;
-    validate_text("exemption evidence", &exemption.evidence)?;
+    validate_text(molten_preserves_core::view::FieldLabel("exemption class"), &exemption.class)?;
+    validate_text(molten_preserves_core::view::FieldLabel("exemption evidence"), &exemption.evidence)?;
     if !matches!(exemption.class.as_str(), "documentation-only" | "operator-guidance" | "non-executable") {
         sink.push(format!("stale-exemption-class:{}", exemption.class))?;
     }

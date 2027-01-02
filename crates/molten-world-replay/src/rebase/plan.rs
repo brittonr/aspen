@@ -20,20 +20,26 @@ impl RuleRecutSchedule {
     ) -> Result<Self, super::error::RuleRecutFailure> {
         let old_policy_tree_hash = old_policy_tree_hash.into();
         let new_policy_tree_hash = new_policy_tree_hash.into();
-        super::digest::validate_blake3_hex("old_policy_tree_hash", &old_policy_tree_hash)?;
-        super::digest::validate_blake3_hex("new_policy_tree_hash", &new_policy_tree_hash)?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "old_policy_tree_hash",
+            value: &old_policy_tree_hash,
+        })?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "new_policy_tree_hash",
+            value: &new_policy_tree_hash,
+        })?;
 
         let baseline_map = index_baselines(&old_policy_tree_hash, baselines)?;
         let target_map = index_target_surfaces(&new_policy_tree_hash, target_surfaces)?;
         let (decisions, early_cutoff_count, replay_required_count) = build_decisions(&baseline_map, target_map);
 
-        let plan_digest = super::digest::compute_plan_hash(
-            &old_policy_tree_hash,
-            &new_policy_tree_hash,
-            &decisions,
+        let plan_digest = super::digest::compute_plan_hash(super::digest::PlanHashInput {
+            old_policy_tree_hash: &old_policy_tree_hash,
+            new_policy_tree_hash: &new_policy_tree_hash,
+            decisions: &decisions,
             early_cutoff_count,
             replay_required_count,
-        )?;
+        })?;
 
         Ok(Self {
             old_policy_tree_hash,
@@ -73,65 +79,83 @@ impl RuleRecutSchedule {
 
     /// Fail-closed verification of all digests, counts, ordering, and `plan_digest`.
     pub fn verify(&self) -> Result<(), super::error::RuleRecutFailure> {
-        super::digest::validate_blake3_hex("old_policy_tree_hash", &self.old_policy_tree_hash)?;
-        super::digest::validate_blake3_hex("new_policy_tree_hash", &self.new_policy_tree_hash)?;
-        super::digest::validate_blake3_hex("plan_digest", &self.plan_digest)?;
-
-        let mut previous_vat: Option<&str> = None;
-        let mut cutoff_count = 0usize;
-        let mut replay_count = 0usize;
-        for decision in &self.decisions {
-            let vat_id = decision.vat_id();
-            super::digest::validate_vat_id(vat_id)?;
-            if previous_vat.is_some_and(|prev| prev >= vat_id) {
-                return Err(super::error::RuleRecutFailure::UnsortedDecisions);
-            }
-            previous_vat = Some(vat_id);
-
-            match decision {
-                super::surface::VatRecutDecision::SkipEarlyCutoff {
-                    surface_digest,
-                    reused_final_state_hash,
-                    ..
-                } => {
-                    super::digest::validate_blake3_hex("surface_digest", surface_digest)?;
-                    super::digest::validate_blake3_hex("reused_final_state_hash", reused_final_state_hash)?;
-                    cutoff_count = cutoff_count.saturating_add(1);
-                }
-                super::surface::VatRecutDecision::ReplayRequired {
-                    old_surface_digest,
-                    new_surface_digest,
-                    ..
-                } => {
-                    if let Some(old_digest) = old_surface_digest {
-                        super::digest::validate_blake3_hex("old_surface_digest", old_digest)?;
-                    }
-                    super::digest::validate_blake3_hex("new_surface_digest", new_surface_digest)?;
-                    replay_count = replay_count.saturating_add(1);
-                }
-            }
+        for (field, value) in [
+            ("old_policy_tree_hash", self.old_policy_tree_hash.as_str()),
+            ("new_policy_tree_hash", self.new_policy_tree_hash.as_str()),
+            ("plan_digest", self.plan_digest.as_str()),
+        ] {
+            super::digest::validate_blake3_hex(super::digest::HexField { field, value })?;
         }
-
+        let (cutoff_count, replay_count) = verify_decisions(&self.decisions)?;
         if cutoff_count != self.early_cutoff_count || replay_count != self.replay_required_count {
             return Err(super::error::RuleRecutFailure::PlanCountMismatch);
         }
-
-        let recomputed = super::digest::compute_plan_hash(
-            &self.old_policy_tree_hash,
-            &self.new_policy_tree_hash,
-            &self.decisions,
-            self.early_cutoff_count,
-            self.replay_required_count,
-        )?;
+        let recomputed = super::digest::compute_plan_hash(super::digest::PlanHashInput {
+            old_policy_tree_hash: &self.old_policy_tree_hash,
+            new_policy_tree_hash: &self.new_policy_tree_hash,
+            decisions: &self.decisions,
+            early_cutoff_count: self.early_cutoff_count,
+            replay_required_count: self.replay_required_count,
+        })?;
         if self.plan_digest != recomputed {
             return Err(super::error::RuleRecutFailure::PlanDigestMismatch {
                 expected: self.plan_digest.clone(),
                 actual: recomputed,
             });
         }
-
         Ok(())
     }
+}
+
+fn verify_decisions(
+    decisions: &[super::surface::VatRecutDecision],
+) -> Result<(usize, usize), super::error::RuleRecutFailure> {
+    let mut previous_vat: Option<&str> = None;
+    let mut cutoff_count = 0usize;
+    let mut replay_count = 0usize;
+    for decision in decisions {
+        let vat_id = decision.vat_id();
+        super::digest::validate_vat_id(vat_id)?;
+        if previous_vat.is_some_and(|prev| prev >= vat_id) {
+            return Err(super::error::RuleRecutFailure::UnsortedDecisions);
+        }
+        previous_vat = Some(vat_id);
+        match decision {
+            super::surface::VatRecutDecision::SkipEarlyCutoff {
+                surface_digest,
+                reused_final_state_hash,
+                ..
+            } => {
+                super::digest::validate_blake3_hex(super::digest::HexField {
+                    field: "surface_digest",
+                    value: surface_digest,
+                })?;
+                super::digest::validate_blake3_hex(super::digest::HexField {
+                    field: "reused_final_state_hash",
+                    value: reused_final_state_hash,
+                })?;
+                cutoff_count = cutoff_count.saturating_add(1);
+            }
+            super::surface::VatRecutDecision::ReplayRequired {
+                old_surface_digest,
+                new_surface_digest,
+                ..
+            } => {
+                if let Some(old_digest) = old_surface_digest {
+                    super::digest::validate_blake3_hex(super::digest::HexField {
+                        field: "old_surface_digest",
+                        value: old_digest,
+                    })?;
+                }
+                super::digest::validate_blake3_hex(super::digest::HexField {
+                    field: "new_surface_digest",
+                    value: new_surface_digest,
+                })?;
+                replay_count = replay_count.saturating_add(1);
+            }
+        }
+    }
+    Ok((cutoff_count, replay_count))
 }
 
 fn index_baselines<'a>(

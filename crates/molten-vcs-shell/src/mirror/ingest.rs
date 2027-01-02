@@ -147,52 +147,71 @@ fn import_standard_ref(
 
     for commit_oid in rev_list_str.lines().filter(|l| !l.is_empty()) {
         molten_vcs_core::validate_git_oid(commit_oid)?;
-        if store.lookup_aspen_by_git(acc.repo_name, commit_oid)?.is_some() {
+        let key = crate::store::GitOidKey {
+            repo: acc.repo_name,
+            git_oid: commit_oid,
+        };
+        if store.lookup_aspen_by_git(key)?.is_some() {
             continue;
         }
-        let imported =
-            super::rev::import_single_commit(acc.repo_name, acc.git_dir, commit_oid, &mut super::rev::ImportTracker {
-                seen_blobs: &mut acc.seen_blobs,
-                seen_trees: &mut acc.seen_trees,
-                store,
-            })?;
+        let target = super::rev::CommitTarget {
+            repo_name: acc.repo_name,
+            commit_oid,
+        };
+        let imported = super::rev::import_single_commit(target, acc.git_dir, &mut super::rev::ImportTracker {
+            seen_blobs: &mut acc.seen_blobs,
+            seen_trees: &mut acc.seen_trees,
+            store,
+        })?;
         acc.counts.commits_imported = acc.counts.commits_imported.saturating_add(1);
         acc.counts.trees_imported = acc.counts.trees_imported.saturating_add(imported.trees_added);
         acc.counts.blobs_imported = acc.counts.blobs_imported.saturating_add(imported.blobs_added);
     }
 
-    let Some(head_digest) = store.lookup_aspen_by_git(acc.repo_name, &target_commit_oid)? else {
+    let head_key = crate::store::GitOidKey {
+        repo: acc.repo_name,
+        git_oid: &target_commit_oid,
+    };
+    let Some(head_digest) = store.lookup_aspen_by_git(head_key)? else {
         return Err(crate::store::RepositoryStoreError::InvalidData {
             context: "resolve imported head commit".to_string(),
             message: format!("commit {target_commit_oid} missing after import"),
         });
     };
-    let existing = store.state().get_ref(acc.repo_name, &entry.ref_name).map(|r| r.commit_digest.clone());
-    match existing {
-        None => {
-            store.apply_command(molten_vcs_core::RepositoryCommand::BootstrapImportRef {
-                repo: acc.repo_name.to_string(),
-                ref_name: entry.ref_name.clone(),
-                commit_digest: head_digest,
-                git_oid: target_commit_oid,
-            })?;
-            acc.counts.refs_imported = acc.counts.refs_imported.saturating_add(1);
-        }
-        Some(old) if old == head_digest => {}
-        Some(old) => {
-            let touched_paths = super::rev::compute_touched_paths(store, &old, &head_digest)?;
-            store.apply_command(molten_vcs_core::RepositoryCommand::AdvanceRef {
-                repo: acc.repo_name.to_string(),
-                ref_name: entry.ref_name.clone(),
-                expected_old: Some(old),
-                new_commit: head_digest,
-                proof_bundle: acc.proof_bundle.clone(),
-                allow_force: false,
-                touched_paths,
-            })?;
-            acc.counts.refs_imported = acc.counts.refs_imported.saturating_add(1);
-        }
-    }
+    apply_imported_ref(&entry.ref_name, head_digest, target_commit_oid, acc, store)
+}
+
+fn apply_imported_ref(
+    ref_name: &str,
+    head_digest: molten_vcs_core::ContentDigest,
+    target_commit_oid: String,
+    acc: &mut ImportAcc<'_>,
+    store: &mut crate::store::AspenRepositoryStore,
+) -> Result<(), crate::store::RepositoryStoreError> {
+    let ref_key = molten_vcs_core::RefKey {
+        repo: acc.repo_name,
+        ref_name,
+    };
+    let cmd = match store.state().get_ref(ref_key).map(|r| r.commit_digest.clone()) {
+        None => molten_vcs_core::RepositoryCommand::BootstrapImportRef {
+            repo: acc.repo_name.to_string(),
+            ref_name: ref_name.to_string(),
+            commit_digest: head_digest,
+            git_oid: target_commit_oid,
+        },
+        Some(old) if old == head_digest => return Ok(()),
+        Some(old) => molten_vcs_core::RepositoryCommand::AdvanceRef {
+            repo: acc.repo_name.to_string(),
+            ref_name: ref_name.to_string(),
+            expected_old: Some(old.clone()),
+            touched_paths: super::rev::compute_touched_paths(store, &old, &head_digest)?,
+            new_commit: head_digest,
+            proof_bundle: acc.proof_bundle.clone(),
+            allow_force: false,
+        },
+    };
+    store.apply_command(cmd)?;
+    acc.counts.refs_imported = acc.counts.refs_imported.saturating_add(1);
     Ok(())
 }
 
@@ -216,7 +235,11 @@ fn import_cob_ref(
         store,
     )?;
     let payload_digest = molten_vcs_core::ContentDigest::of_bytes(payload_json.as_bytes());
-    let current = store.state().get_cob(acc.repo_name, &cob_type, &object_id);
+    let current = store.state().get_cob(molten_vcs_core::CobKey {
+        repo: acc.repo_name,
+        cob_type: &cob_type,
+        object_id: &object_id,
+    });
     if let Some(existing) = current
         && existing.payload_digest == payload_digest
     {
@@ -243,10 +266,7 @@ pub fn migrate_fleet(
     store: &mut crate::store::AspenRepositoryStore,
 ) -> Result<super::receipts::FleetMigrationReceiptV1, crate::store::RepositoryStoreError> {
     let mut receipts = Vec::with_capacity(repos.len());
-    let mut total_commits = 0u64;
-    let mut total_blobs = 0u64;
-    let mut total_refs = 0u64;
-    let mut total_cobs = 0u64;
+    let (mut total_commits, mut total_blobs, mut total_refs, mut total_cobs) = (0u64, 0u64, 0u64, 0u64);
 
     for (repo_name, git_dir) in repos {
         let receipt = import_git_repo(repo_name, git_dir, store)?;

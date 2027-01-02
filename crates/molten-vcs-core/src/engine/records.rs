@@ -78,15 +78,14 @@ impl ProtectedBranchPolicy {
     /// Validates a proof bundle for a protected ref advance.
     pub fn validate_proof_bundle(
         &self,
-        repo: &str,
-        ref_name: &str,
+        target: super::RefKey<'_>,
         bundle: Option<&ProofCarryingMergeBundle>,
         touched_paths: &[alloc::string::String],
     ) -> Result<(), super::StateError> {
         let Some(bundle) = bundle else {
             return Err(super::StateError::ProtectedBranchProofMissing {
-                repo: repo.to_string(),
-                ref_name: ref_name.to_string(),
+                repo: target.repo.to_string(),
+                ref_name: target.ref_name.to_string(),
             });
         };
         if self.revoked_ucan_grants.contains(&bundle.ucan_grant_digest) {
@@ -96,14 +95,14 @@ impl ProtectedBranchPolicy {
         }
         if self.require_valence_receipt && bundle.valence_receipt_blake3.is_none() {
             return Err(super::StateError::ValenceReceiptMissing {
-                repo: repo.to_string(),
-                ref_name: ref_name.to_string(),
+                repo: target.repo.to_string(),
+                ref_name: target.ref_name.to_string(),
             });
         }
         if self.requires_se_approval(touched_paths) && bundle.se_approval_digest.is_none() {
             return Err(super::StateError::ProtectedPathApprovalMissing {
-                repo: repo.to_string(),
-                ref_name: ref_name.to_string(),
+                repo: target.repo.to_string(),
+                ref_name: target.ref_name.to_string(),
             });
         }
         Ok(())

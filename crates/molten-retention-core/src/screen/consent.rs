@@ -54,17 +54,23 @@ pub fn evidence_admission_value(input: &EvidenceAdmissionInput<'_>) -> crate::fa
     validate_admission_input(input)?;
     Ok(molten_preserves_core::build::record("retention-evidence-admission-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_EVIDENCE_ADMISSION_SCHEMA),
-        tagged_text("kind", input.kind),
-        tagged_text("decision", input.decision),
-        tagged_text("requester", input.requester_ref),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
-        tagged_text("action", input.action),
+        tagged_text(molten_preserves_core::view::FieldLabel("kind"), input.kind),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("requester"), input.requester_ref),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
         tagged_texts("bound", input.bound_refs),
         tagged_texts("retained", input.retained_refs),
         tagged_texts("remote", input.remote_refs),
-        tagged_text("reference-index-complete", pass_or_deny(input.is_reference_index_complete)),
-        tagged_text("current", pass_or_deny(input.is_current)),
+        tagged_text(
+            molten_preserves_core::view::FieldLabel("reference-index-complete"),
+            pass_or_deny(input.is_reference_index_complete),
+        ),
+        tagged_text(molten_preserves_core::view::FieldLabel("current"), pass_or_deny(input.is_current)),
         tagged_texts("revoked", input.revoked_refs),
         tagged_texts("diagnostics", input.diagnostics),
         crate::codec::shapes::checks_value(&[
@@ -79,7 +85,8 @@ pub fn evidence_admission_value(input: &EvidenceAdmissionInput<'_>) -> crate::fa
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn parse_evidence_admission(value: &PackedValue) -> crate::failure::Result<EvidenceAdmission> {
     let message = "expected <retention-evidence-admission-v1 ...>";
-    let fields = expect_fields(value, "retention-evidence-admission-v1", 15, message)?;
+    let fields =
+        expect_fields(value, molten_preserves_core::view::FieldLabel("retention-evidence-admission-v1"), 15, message)?;
     let [
         schema,
         kind,
@@ -103,7 +110,7 @@ pub fn parse_evidence_admission(value: &PackedValue) -> crate::failure::Result<E
     require_schema(
         schema,
         molten_preserves_core::schema::RETENTION_EVIDENCE_ADMISSION_SCHEMA,
-        "retention evidence admission schema",
+        molten_preserves_core::view::FieldLabel("retention evidence admission schema"),
     )?;
     let kind = record_string(kind, "kind")?;
     validate_admission_kind(&kind)?;
@@ -122,7 +129,11 @@ pub fn parse_evidence_admission(value: &PackedValue) -> crate::failure::Result<E
     let is_current = record_pass_bool(current, "current")?;
     let revoked_refs = record_ref_sequence(revoked, "revoked")?;
     let diagnostics = record_string_sequence(notes, "diagnostics")?;
-    require_check(&parse_checks(checks)?, "typed-admission", "retention evidence admission")?;
+    require_check(
+        &parse_checks(checks)?,
+        "typed-admission",
+        molten_preserves_core::view::FieldLabel("retention evidence admission"),
+    )?;
     Ok(EvidenceAdmission {
         admission_ref: molten_preserves_core::build::canonical_hash(value),
         kind,
@@ -148,7 +159,7 @@ pub fn read_evidence_admission<S: crate::port::Store + ?Sized>(
     store: &S,
     admission_ref: &str,
 ) -> crate::failure::Result<EvidenceAdmission, crate::failure::PortError<S::Error>> {
-    require_ref(admission_ref, "retention evidence admission ref")?;
+    require_ref(admission_ref, molten_preserves_core::view::FieldLabel("retention evidence admission ref"))?;
     let value = crate::port::fetch(store, crate::port::Directory::Admissions, admission_ref)?;
     Ok(parse_evidence_admission(&value)?)
 }
@@ -156,9 +167,9 @@ pub fn read_evidence_admission<S: crate::port::Store + ?Sized>(
 fn validate_admission_input(input: &EvidenceAdmissionInput<'_>) -> crate::failure::Result<()> {
     validate_admission_kind(input.kind)?;
     validate_decision(input.decision)?;
-    require_ref(input.requester_ref, "retention admission requester ref")?;
-    require_ref(input.object_ref, "retention admission object ref")?;
-    validate_name(input.object_kind, "retention admission object kind")?;
+    require_ref(input.requester_ref, molten_preserves_core::view::FieldLabel("retention admission requester ref"))?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention admission object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention admission object kind"))?;
     validate_class(input.retention_class)?;
     validate_action(input.action)?;
     validate_refs(input.bound_refs, "retention admission bound ref")?;

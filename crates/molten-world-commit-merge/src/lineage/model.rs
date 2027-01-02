@@ -40,10 +40,22 @@ impl MantleCodePolicyDerivation {
             uki_threshold_status: uki_threshold_status.into(),
             derivation_id: String::new(),
         };
-        validate_hex_64("code_tree_hash", &derivation.code_tree_hash)?;
-        validate_hex_64("policy_tree_hash", &derivation.policy_tree_hash)?;
-        validate_hex_64("recipe_digest", &derivation.recipe_digest)?;
-        validate_hex_64("tool_closure_digest", &derivation.tool_closure_digest)?;
+        validate_hex_64(HexField {
+            field: "code_tree_hash",
+            value: &derivation.code_tree_hash,
+        })?;
+        validate_hex_64(HexField {
+            field: "policy_tree_hash",
+            value: &derivation.policy_tree_hash,
+        })?;
+        validate_hex_64(HexField {
+            field: "recipe_digest",
+            value: &derivation.recipe_digest,
+        })?;
+        validate_hex_64(HexField {
+            field: "tool_closure_digest",
+            value: &derivation.tool_closure_digest,
+        })?;
         derivation.derivation_id = compute_derivation_id(&derivation);
         derivation.validate()?;
         Ok(derivation)
@@ -67,11 +79,26 @@ impl MantleCodePolicyDerivation {
                 self.uki_threshold_status
             )));
         }
-        validate_hex_64("code_tree_hash", &self.code_tree_hash)?;
-        validate_hex_64("policy_tree_hash", &self.policy_tree_hash)?;
-        validate_hex_64("recipe_digest", &self.recipe_digest)?;
-        validate_hex_64("tool_closure_digest", &self.tool_closure_digest)?;
-        validate_hex_64("derivation_id", &self.derivation_id)?;
+        validate_hex_64(HexField {
+            field: "code_tree_hash",
+            value: &self.code_tree_hash,
+        })?;
+        validate_hex_64(HexField {
+            field: "policy_tree_hash",
+            value: &self.policy_tree_hash,
+        })?;
+        validate_hex_64(HexField {
+            field: "recipe_digest",
+            value: &self.recipe_digest,
+        })?;
+        validate_hex_64(HexField {
+            field: "tool_closure_digest",
+            value: &self.tool_closure_digest,
+        })?;
+        validate_hex_64(HexField {
+            field: "derivation_id",
+            value: &self.derivation_id,
+        })?;
         let expected = compute_derivation_id(self);
         if self.derivation_id != expected {
             return Err(molten_node_host::error::Failure::invalid_harness(format!(
@@ -209,14 +236,20 @@ pub(super) fn update_field(hasher: &mut blake3::Hasher, label: &str, value: &[u8
     hasher.update(value);
 }
 
-pub(super) fn validate_hex_64(field: &str, value: &str) -> molten_node_host::error::Result<()> {
-    let is_valid = value.len() == BLAKE3_HEX_LEN
-        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+pub(super) struct HexField<'a> {
+    pub field: &'a str,
+    pub value: &'a str,
+}
+
+pub(super) fn validate_hex_64(input: HexField<'_>) -> molten_node_host::error::Result<()> {
+    let is_valid = input.value.len() == BLAKE3_HEX_LEN
+        && input.value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
     if is_valid {
         Ok(())
     } else {
         Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "{field} must be a 64-char lowercase hex BLAKE3 digest"
+            "{} must be a 64-char lowercase hex BLAKE3 digest",
+            input.field
         )))
     }
 }

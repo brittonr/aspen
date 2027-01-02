@@ -36,10 +36,22 @@ pub struct CommitIntentValueInput<'a> {
 pub fn control_commit_intent_value(
     input: CommitIntentValueInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
-    crate::refcheck::validate_ref(input.request_ref, "coordination commit intent request ref")?;
-    crate::refcheck::validate_ref(input.before_state_ref, "coordination commit intent before state ref")?;
-    crate::refcheck::validate_ref(input.unbound_after_state_ref, "coordination commit intent unbound after state ref")?;
-    crate::refcheck::validate_ref(&input.time_sample.time_basis_ref, "coordination commit intent time basis ref")?;
+    crate::refcheck::validate_ref(
+        input.request_ref,
+        crate::refcheck::FieldLabel("coordination commit intent request ref"),
+    )?;
+    crate::refcheck::validate_ref(
+        input.before_state_ref,
+        crate::refcheck::FieldLabel("coordination commit intent before state ref"),
+    )?;
+    crate::refcheck::validate_ref(
+        input.unbound_after_state_ref,
+        crate::refcheck::FieldLabel("coordination commit intent unbound after state ref"),
+    )?;
+    crate::refcheck::validate_ref(
+        &input.time_sample.time_basis_ref,
+        crate::refcheck::FieldLabel("coordination commit intent time basis ref"),
+    )?;
     let claims = input.token_claim.map_or_else(Vec::new, |claim| vec![token_claim_value(claim)]);
     let time = &input.time_sample;
     Ok(molten_preserves_core::build::record("coordination-commit-intent-v1", vec![

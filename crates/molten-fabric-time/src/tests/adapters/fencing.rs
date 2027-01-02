@@ -4,7 +4,10 @@ use super::*;
 #[test]
 pub(super) fn resume_refreshes_fifo_priority_and_wait_accounting() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
-        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, TWO_SLOTS, TWO_SLOTS);
+        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SlotBounds {
+            active_slots: TWO_SLOTS,
+            ready_slots: TWO_SLOTS,
+        });
         let older = key("older", 1);
         let resumed = key("resumed", 2);
         let harness = Harness::new(&admitted.profile, GENERATION, &[older.clone(), resumed.clone()]);
@@ -24,7 +27,7 @@ pub(super) fn resume_refreshes_fifo_priority_and_wait_accounting() {
         assert_eq!(resumed_row.enqueue_sequence, before.0.next_enqueue_sequence);
         let choice = harness.choose(&older).expect("fresh FIFO position wins");
         assert_eq!(harness.snapshot().0.runnables[choice.index].as_ref().expect("chosen").key, older);
-        harness.usage(2, 1);
+        harness.usage(ExpectedUsage { active: 2, ready: 1 });
     }
 }
 
@@ -33,7 +36,10 @@ pub(super) fn resume_refreshes_fifo_priority_and_wait_accounting() {
 #[test]
 pub(super) fn fence_stale_callbacks_without_current_generation_wakes() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
-        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, TWO_SLOTS, SINGLE_SLOT);
+        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SlotBounds {
+            active_slots: TWO_SLOTS,
+            ready_slots: SINGLE_SLOT,
+        });
         let retired = key("same-id", 1);
         let current = RunnableKey {
             generation: STALE_GENERATION,
@@ -97,7 +103,7 @@ pub(super) fn fence_stale_callbacks_without_current_generation_wakes() {
         harness
             .command(SchedulerCommand::Cancel { key: current })
             .expect("matching capacity remains usable");
-        harness.usage(0, 0);
+        harness.usage(ExpectedUsage { active: 0, ready: 0 });
     }
 }
 
@@ -106,7 +112,10 @@ pub(super) fn fence_stale_callbacks_without_current_generation_wakes() {
 #[test]
 pub(super) fn deny_invalid_and_overflowing_ready_transitions() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
-        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SlotBounds {
+            active_slots: SINGLE_SLOT,
+            ready_slots: SINGLE_SLOT,
+        });
         let key = key("owner", 1);
         let harness = Harness::new(&admitted.profile, GENERATION, std::slice::from_ref(&key));
         harness.wake(&key, 0);
@@ -156,7 +165,10 @@ pub(super) fn deny_invalid_and_overflowing_ready_transitions() {
 #[test]
 pub(super) fn replay_errors_preserve_owned_readiness_before_valid_selection() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
-        let mut admitted = profile(kind, SchedulerOverloadPolicy::Reject, TWO_SLOTS, TWO_SLOTS);
+        let mut admitted = profile(kind, SchedulerOverloadPolicy::Reject, SlotBounds {
+            active_slots: TWO_SLOTS,
+            ready_slots: TWO_SLOTS,
+        });
         admitted.profile.scheduler_policy.replay = SchedulerReplayPolicy::Deterministic;
         let first = key("first", 1);
         let second = key("second", 2);
@@ -171,10 +183,12 @@ pub(super) fn replay_errors_preserve_owned_readiness_before_valid_selection() {
         assert_eq!(harness.snapshot(), before);
         harness.no_delivery();
         harness.choose(&first).expect("original FIFO remains authoritative");
-        harness.usage(2, 1);
+        harness.usage(ExpectedUsage { active: 2, ready: 1 });
     }
-    let mut admitted =
-        profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+    let mut admitted = profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SlotBounds {
+        active_slots: SINGLE_SLOT,
+        ready_slots: SINGLE_SLOT,
+    });
     admitted.profile.scheduler_policy.replay = SchedulerReplayPolicy::RecordedChoiceRequired;
     let key = key("recorded", 1);
     let harness = Harness::new(&admitted.profile, GENERATION, std::slice::from_ref(&key));
@@ -191,7 +205,10 @@ pub(super) fn replay_errors_preserve_owned_readiness_before_valid_selection() {
 
 #[test]
 pub(super) fn fallible_delivery_preparation_never_half_publishes() {
-    let admitted = profile(TimeProfileKind::Live, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+    let admitted = profile(TimeProfileKind::Live, SchedulerOverloadPolicy::Reject, SlotBounds {
+        active_slots: SINGLE_SLOT,
+        ready_slots: SINGLE_SLOT,
+    });
     let key = key("target", 1);
     let mut owner = SchedulerRuntime::activate(
         context(&admitted.profile, GENERATION),
@@ -217,8 +234,10 @@ pub(super) fn fallible_delivery_preparation_never_half_publishes() {
     worker.join().expect("join target");
     assert_eq!(result.expect("admission after explicit registration"), SchedulerAction::Woken);
 
-    let admitted =
-        profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+    let admitted = profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SlotBounds {
+        active_slots: SINGLE_SLOT,
+        ready_slots: SINGLE_SLOT,
+    });
     let mut owner = SchedulerRuntime::activate(
         context(&admitted.profile, GENERATION),
         admitted.profile.clone(),

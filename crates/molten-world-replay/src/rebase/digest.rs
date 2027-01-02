@@ -5,13 +5,26 @@ pub fn is_canonical_blake3_hex(value: &str) -> bool {
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-pub(super) fn validate_blake3_hex(field: &'static str, value: &str) -> Result<(), super::error::RuleRecutFailure> {
-    if is_canonical_blake3_hex(value) {
+pub(super) struct HexField<'a> {
+    pub(super) field: &'static str,
+    pub(super) value: &'a str,
+}
+
+pub(super) struct PlanHashInput<'a> {
+    pub(super) old_policy_tree_hash: &'a str,
+    pub(super) new_policy_tree_hash: &'a str,
+    pub(super) decisions: &'a [super::surface::VatRecutDecision],
+    pub(super) early_cutoff_count: usize,
+    pub(super) replay_required_count: usize,
+}
+
+pub(super) fn validate_blake3_hex(named: HexField<'_>) -> Result<(), super::error::RuleRecutFailure> {
+    if is_canonical_blake3_hex(named.value) {
         Ok(())
     } else {
         Err(super::error::RuleRecutFailure::InvalidDigest {
-            field,
-            value: value.to_string(),
+            field: named.field,
+            value: named.value.to_string(),
         })
     }
 }
@@ -74,13 +87,14 @@ pub(super) fn compute_surface_hash(
     Ok(hasher.finalize().to_hex().to_string())
 }
 
-pub(super) fn compute_plan_hash(
-    old_policy_tree_hash: &str,
-    new_policy_tree_hash: &str,
-    decisions: &[super::surface::VatRecutDecision],
-    early_cutoff_count: usize,
-    replay_required_count: usize,
-) -> Result<String, super::error::RuleRecutFailure> {
+pub(super) fn compute_plan_hash(input: PlanHashInput<'_>) -> Result<String, super::error::RuleRecutFailure> {
+    let PlanHashInput {
+        old_policy_tree_hash,
+        new_policy_tree_hash,
+        decisions,
+        early_cutoff_count,
+        replay_required_count,
+    } = input;
     let mut hasher = blake3::Hasher::new();
     hasher.update(super::POLICY_REBASE_PLAN_DOMAIN_V1.as_bytes());
     update_field(&mut hasher, "old_policy_tree_hash", old_policy_tree_hash.as_bytes())?;

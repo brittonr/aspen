@@ -275,3 +275,20 @@ pub(super) fn retry_observations_replay_exactly_and_differ_from_wrapped_history(
     assert_ne!(expected_deadline.value, legacy.value);
     assert_ne!(expected_deadline.evidence_ref, legacy.evidence_ref);
 }
+
+// r[verify molten.fabric_time.batch_item_atomicity_and_fenced_renew]
+#[test]
+pub(super) fn a_definite_single_allocation_failure_keeps_its_port_class() {
+    let mut effects = RecordingEffects::default();
+    effects.failures.insert(
+        "job-a".to_string(),
+        molten_transport_fabric::fabric::BoundaryError::transport("adapter unreachable"),
+    );
+    let mut runtime = Owner::new(state(), effects);
+    let error = runtime
+        .reserve(&request("job-a", ResourceRequirements { units: 1, bytes: 512 }))
+        .expect_err("allocation failure");
+    assert_eq!(error.class(), Some(molten_node_host::error::FailureClass::TransportFailure));
+    assert_eq!(runtime.state().pool.reserved_units, 0);
+    assert!(runtime.state().reservations.is_empty());
+}

@@ -26,8 +26,10 @@ fn leader_noop<S: RaftStorageBackend, T: RaftTransportBackend>(
     driver: &mut super::NodeDriver<S, T>,
     entry: &molten_raft_core::model::ReplicatedEntry,
 ) -> Result<(), crate::member::NodeError> {
-    if let Ok(token) = crate::member::compute_fencing_token(entry.term, entry.index)
-        && let Ok(entry_ref) = driver.identity.entry_ref(entry)
+    if let Ok(token) = crate::member::compute_fencing_token(molten_raft_core::model::LogPosition {
+        index: entry.index,
+        term: entry.term,
+    }) && let Ok(entry_ref) = driver.identity.entry_ref(entry)
     {
         if token > driver.highest_fencing_token {
             driver.highest_fencing_token = token;
@@ -64,7 +66,10 @@ fn resolve_entry_fence<S: RaftStorageBackend, T: RaftTransportBackend>(
     if let Some(active) = driver.term_fence.as_ref().filter(|f| f.term == entry.term) {
         return Ok((active.token, active.commit_receipt_ref.clone()));
     }
-    match crate::member::compute_fencing_token(entry.term, entry.index) {
+    match crate::member::compute_fencing_token(molten_raft_core::model::LogPosition {
+        index: entry.index,
+        term: entry.term,
+    }) {
         Ok(token) => {
             if token > driver.highest_fencing_token {
                 driver.highest_fencing_token = token;
@@ -95,7 +100,14 @@ fn command_entry<S: RaftStorageBackend, T: RaftTransportBackend>(
         }
         return Err(err);
     };
-    let response = match driver.state_machine.apply(entry.index, entry.term, fence, &payload) {
+    let response = match driver.state_machine.apply(
+        crate::member::ApplyMetadata {
+            log_index: entry.index,
+            term: entry.term,
+            fencing_token: fence,
+        },
+        &payload,
+    ) {
         Ok(response) => response,
         Err(msg) => {
             // Fail-closed halt on apply error: do NOT increment `applied_commits`,
@@ -166,10 +178,14 @@ pub(super) fn maybe_create_snapshot<S: RaftStorageBackend, T: RaftTransportBacke
                     matches!(driver.replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_)),
                 );
                 if let Err(err) = driver.store.save_genesis_seed_parts(
-                    driver.replica.last_applied,
-                    driver.replica.current_term,
-                    &application_state_ref,
-                    &bytes,
+                    crate::storage::GenesisSeedParts {
+                        position: molten_raft_core::model::LogPosition {
+                            index: driver.replica.last_applied,
+                            term: driver.replica.current_term,
+                        },
+                        application_state_ref: &application_state_ref,
+                        bytes: &bytes,
+                    },
                     &hard,
                 ) {
                     driver.halt_on_storage_error(&err);

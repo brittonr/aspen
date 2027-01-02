@@ -125,8 +125,8 @@ pub(in super::super) fn name_use_refs(input: &ArtifactNameUseInput) -> Result<Ve
 }
 
 pub(in super::super) fn validate_release_snapshot_draft(input: &ReleaseSnapshotDraftInput) -> Result<()> {
-    validate_non_empty(&input.namespace_scope, "release snapshot namespace")?;
-    validate_non_empty(&input.snapshot_id, "release snapshot id")?;
+    validate_non_empty(&input.namespace_scope, lbl("release snapshot namespace"))?;
+    validate_non_empty(&input.snapshot_id, lbl("release snapshot id"))?;
     validate_release_snapshot_refs(
         &ReleaseSnapshotValueInput {
             namespace_scope: input.namespace_scope.clone(),
@@ -159,21 +159,21 @@ pub(in super::super) fn validate_release_snapshot_draft(input: &ReleaseSnapshotD
 }
 
 pub(in super::super) fn validate_release_snapshot_value_input(input: &ReleaseSnapshotValueInput) -> Result<()> {
-    validate_non_empty(&input.namespace_scope, "release snapshot namespace")?;
-    validate_non_empty(&input.snapshot_id, "release snapshot id")?;
+    validate_non_empty(&input.namespace_scope, lbl("release snapshot namespace"))?;
+    validate_non_empty(&input.snapshot_id, lbl("release snapshot id"))?;
     validate_release_snapshot_refs(input, "release snapshot")
 }
 
 pub(in super::super) fn validate_release_snapshot_subject_input(input: &ReleaseSnapshotSubjectInput<'_>) -> Result<()> {
-    validate_non_empty(input.namespace_scope, "release snapshot subject namespace")?;
-    validate_non_empty(input.snapshot_id, "release snapshot subject id")?;
+    validate_non_empty(input.namespace_scope, lbl("release snapshot subject namespace"))?;
+    validate_non_empty(input.snapshot_id, lbl("release snapshot subject id"))?;
     validate_refs(input.artifact_refs, "release snapshot subject artifact ref")?;
     ensure_non_empty(input.artifact_refs.len(), "release snapshot subject artifacts")?;
     if let Some(artifact_set_ref) = input.artifact_set_ref {
-        validate_ref(artifact_set_ref, "release snapshot subject artifact set ref")?;
+        validate_ref(artifact_set_ref, lbl("release snapshot subject artifact set ref"))?;
     }
-    validate_ref(input.dependency_closure_digest, "release snapshot subject closure digest")?;
-    validate_ref(input.dependency_index_ref, "release snapshot subject dependency index ref")?;
+    validate_ref(input.dependency_closure_digest, lbl("release snapshot subject closure digest"))?;
+    validate_ref(input.dependency_index_ref, lbl("release snapshot subject dependency index ref"))?;
     validate_refs(input.doc_refs, "release snapshot subject doc ref")?;
     validate_refs(input.transcript_refs, "release snapshot subject transcript ref")?;
     validate_refs(input.expected_receipt_refs, "release snapshot subject expected receipt ref")?;
@@ -189,7 +189,7 @@ pub(in super::super) fn validate_release_snapshot_subject_input(input: &ReleaseS
     validate_strings(input.caveats, "release snapshot subject caveat")?;
     validate_strings(input.non_claims, "release snapshot subject non-claim")?;
     if let Some(redaction_profile_ref) = input.redaction_profile_ref {
-        validate_ref(redaction_profile_ref, "release snapshot subject redaction profile ref")?;
+        validate_ref(redaction_profile_ref, lbl("release snapshot subject redaction profile ref"))?;
     }
     validate_refs(input.stale_evidence_refs, "release snapshot subject stale evidence ref")
 }
@@ -198,10 +198,10 @@ pub(in super::super) fn validate_release_snapshot_refs(input: &ReleaseSnapshotVa
     validate_refs(&input.artifact_refs, "release snapshot artifact ref")?;
     ensure_non_empty(input.artifact_refs.len(), "release snapshot artifacts")?;
     if let Some(artifact_set_ref) = input.artifact_set_ref.as_ref() {
-        validate_ref(artifact_set_ref, "release snapshot artifact set ref")?;
+        validate_ref(artifact_set_ref, lbl("release snapshot artifact set ref"))?;
     }
-    validate_ref(&input.dependency_closure_digest, "release snapshot closure digest")?;
-    validate_ref(&input.dependency_index_ref, "release snapshot dependency index ref")?;
+    validate_ref(&input.dependency_closure_digest, lbl("release snapshot closure digest"))?;
+    validate_ref(&input.dependency_index_ref, lbl("release snapshot dependency index ref"))?;
     validate_refs(&input.doc_refs, "release snapshot doc ref")?;
     validate_refs(&input.transcript_refs, "release snapshot transcript ref")?;
     validate_refs(&input.expected_receipt_refs, "release snapshot expected receipt ref")?;
@@ -217,19 +217,31 @@ pub(in super::super) fn validate_release_snapshot_refs(input: &ReleaseSnapshotVa
     validate_strings(&input.caveats, "release snapshot caveat")?;
     validate_strings(&input.non_claims, "release snapshot non-claim")?;
     if let Some(redaction_profile_ref) = input.redaction_profile_ref.as_ref() {
-        validate_ref(redaction_profile_ref, "release snapshot redaction profile ref")?;
+        validate_ref(redaction_profile_ref, lbl("release snapshot redaction profile ref"))?;
     }
-    validate_ref(&input.signature_subject_ref, "release snapshot signature subject ref")?;
+    validate_ref(&input.signature_subject_ref, lbl("release snapshot signature subject ref"))?;
     validate_refs(&input.signature_refs, "release snapshot signature ref")?;
     ensure_non_empty(input.signature_refs.len(), "release snapshot signatures")?;
     validate_refs(&input.stale_evidence_refs, "release snapshot stale evidence ref")?;
-    ensure_count_at_most(input.caveats.len(), MAX_ARTIFACT_DIAGNOSTICS, label)?;
-    ensure_count_at_most(input.non_claims.len(), MAX_ARTIFACT_DIAGNOSTICS, label)
+    ensure_count_at_most(
+        CountLimit {
+            count: input.caveats.len(),
+            maximum: MAX_ARTIFACT_DIAGNOSTICS,
+        },
+        label,
+    )?;
+    ensure_count_at_most(
+        CountLimit {
+            count: input.non_claims.len(),
+            maximum: MAX_ARTIFACT_DIAGNOSTICS,
+        },
+        label,
+    )
 }
 
 pub(in super::super) fn validate_release_channel_update_input(input: &ReleaseChannelUpdateInput) -> Result<()> {
-    validate_non_empty(&input.channel, "release channel name")?;
-    validate_ref(&input.snapshot_ref, "release channel snapshot ref")?;
+    validate_non_empty(&input.channel, lbl("release channel name"))?;
+    validate_ref(&input.snapshot_ref, lbl("release channel snapshot ref"))?;
     validate_refs(&input.policy_refs, "release channel policy ref")?;
     validate_refs(&input.capability_refs, "release channel capability ref")?;
     validate_refs(&input.evidence_refs, "release channel evidence ref")?;
@@ -238,7 +250,7 @@ pub(in super::super) fn validate_release_channel_update_input(input: &ReleaseCha
 }
 
 pub(in super::super) fn validate_release_channel_admission_input(input: &ReleaseChannelAdmissionInput) -> Result<()> {
-    validate_ref(&input.channel_pointer_ref, "release channel pointer ref")?;
+    validate_ref(&input.channel_pointer_ref, lbl("release channel pointer ref"))?;
     validate_refs(&input.release_evidence_refs, "release channel release evidence ref")?;
     validate_refs(&input.policy_refs, "release channel policy ref")?;
     validate_refs(&input.provenance_refs, "release channel provenance ref")?;
@@ -247,36 +259,16 @@ pub(in super::super) fn validate_release_channel_admission_input(input: &Release
     validate_refs(&input.resource_refs, "release channel resource ref")
 }
 
-pub(in super::super) fn validate_strings(values: &[String], field: &str) -> Result<()> {
-    ensure_count_at_most(values.len(), MAX_ARTIFACT_REF_LIST, field)?;
-    for value in values {
-        validate_non_empty(value, field)?;
-    }
-    Ok(())
-}
-
-pub(in super::super) fn ensure_non_empty(count: usize, label: &str) -> Result<()> {
-    if count == 0 {
-        Err(Failure::invalid_harness(format!("{label} cannot be empty")))
-    } else {
-        Ok(())
-    }
-}
-
-pub(in super::super) fn testable_placeholder_ref(label: &'static str) -> Result<String> {
-    canonical_hash(&record("artifact-placeholder-ref", vec![string(label)]))
-}
-
 pub(in super::super) fn validate_install_input(input: &ArtifactInstallInput) -> Result<()> {
     validate_kind(&input.kind)?;
     validate_refs(&input.schema_refs, "artifact schema ref")?;
     validate_refs(&input.dependency_refs, "artifact dependency ref")?;
     if let Some(effect_manifest_ref) = input.effect_manifest_ref.as_ref() {
-        validate_ref(effect_manifest_ref, "artifact effect manifest ref")?;
+        validate_ref(effect_manifest_ref, lbl("artifact effect manifest ref"))?;
     }
     validate_refs(&input.policy_refs, "artifact policy ref")?;
     validate_refs(&input.evidence_refs, "artifact evidence ref")?;
-    validate_ref(&input.installer_ref, "artifact installer ref")?;
+    validate_ref(&input.installer_ref, lbl("artifact installer ref"))?;
     if input.capability_refs.is_empty() {
         return Err(Failure::invalid_harness("artifact install requires at least one capability ref"));
     }

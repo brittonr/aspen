@@ -20,8 +20,11 @@ pub(super) fn prepare_lock_acquire(
         ));
     }
     let lease = super::body::payload_lease_expiry(request.payload.as_ref(), now)?;
-    let (state, claim) =
-        super::claim_fencing_token(committed, request, crate::vocab::SERVICE_LOCK, &request.client_session, lease)?;
+    let (state, claim) = super::claim_fencing_token(committed, request, super::FencingTokenGrant {
+        service: crate::vocab::SERVICE_LOCK,
+        owner: &request.client_session,
+        lease_expires_at: lease,
+    })?;
     Ok(super::PreparedMutation {
         state,
         status_fact: molten_preserves_core::build::record("lock-held", vec![

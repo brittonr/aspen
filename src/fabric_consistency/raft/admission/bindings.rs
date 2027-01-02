@@ -13,12 +13,12 @@ pub(super) fn validate_port_bindings(
     for binding in &bindings {
         molten_raft_core::denial::refs::validate_identifier(
             &binding.implementation_profile,
-            "live Raft port implementation profile",
+            molten_raft_core::denial::refs::FieldLabel("live Raft port implementation profile"),
         )
         .map_err(super::replica_failure)?;
         molten_raft_core::denial::refs::validate_labelled_content_ref(
             &binding.binding_ref,
-            "live Raft port binding ref",
+            molten_raft_core::denial::refs::FieldLabel("live Raft port binding ref"),
         )
         .map_err(super::replica_failure)?;
         if !unique.insert((binding.port_id.as_str(), binding.version.as_str())) {

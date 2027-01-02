@@ -94,13 +94,25 @@ pub(crate) fn admit_entry(id: iroh::EndpointId, tag: &str) -> molten_fabric_tran
     }
 }
 
-pub(crate) fn direct_lan_config(
-    max_frame_bytes: u64,
-    max_ingress_conns: u32,
-    max_per_peer_ops: u32,
-    generation: u64,
-    io_timeout_ms: u64,
-) -> TestResult<molten_fabric_transport::mesh_shell::PeerHubConfig> {
+pub(crate) struct DirectLanSpec {
+    pub(crate) max_frame_bytes: u64,
+    pub(crate) max_ingress_conns: u32,
+    pub(crate) max_per_peer_ops: u32,
+    pub(crate) generation: u64,
+    pub(crate) io_timeout_ms: u64,
+}
+
+impl DirectLanSpec {
+    pub(crate) const STANDARD: Self = Self {
+        max_frame_bytes: 65_536,
+        max_ingress_conns: 4,
+        max_per_peer_ops: 32,
+        generation: 1,
+        io_timeout_ms: 3_000,
+    };
+}
+
+pub(crate) fn direct_lan_config(spec: DirectLanSpec) -> TestResult<molten_fabric_transport::mesh_shell::PeerHubConfig> {
     let pe = |issue: molten_fabric_transport::MeshPoolIssue| issue.code().to_owned();
     let bounds = molten_fabric_transport::MeshPoolBounds {
         capacity: molten_fabric_transport::PeerPoolCapacity::new(8).map_err(pe)?,
@@ -109,19 +121,19 @@ pub(crate) fn direct_lan_config(
             max_uni_streams: molten_fabric_transport::UniStreamLimit::new(8).map_err(pe)?,
             max_inflight_frames: molten_fabric_transport::InflightFrameLimit::new(64).map_err(pe)?,
         },
-        max_frame_bytes: molten_fabric_transport::MeshFrameBytes::new(max_frame_bytes).map_err(pe)?,
+        max_frame_bytes: molten_fabric_transport::MeshFrameBytes::new(spec.max_frame_bytes).map_err(pe)?,
         idle_timeout_ms: molten_fabric_transport::MeshDurationMs::new(15_000).map_err(pe)?,
         total_timeout_ms: molten_fabric_transport::MeshDurationMs::new(30_000).map_err(pe)?,
     };
     Ok(molten_fabric_transport::mesh_shell::PeerHubConfig {
         bounds,
-        initial_generation: molten_fabric_transport::MeshGeneration::new(generation).map_err(pe)?,
+        initial_generation: molten_fabric_transport::MeshGeneration::new(spec.generation).map_err(pe)?,
         profile_mode: molten_fabric_transport::mesh_shell::ProfileMode::DirectLanStrict,
-        max_ingress_connections: molten_fabric_transport::PeerPoolCapacity::new(max_ingress_conns).map_err(pe)?,
+        max_ingress_connections: molten_fabric_transport::PeerPoolCapacity::new(spec.max_ingress_conns).map_err(pe)?,
         max_ingress_inflight_ops: molten_fabric_transport::InflightFrameLimit::new(64).map_err(pe)?,
-        max_per_peer_inflight_ops: max_per_peer_ops,
+        max_per_peer_inflight_ops: spec.max_per_peer_ops,
         connect_timeout: std::time::Duration::from_secs(4),
-        io_timeout: std::time::Duration::from_millis(io_timeout_ms),
+        io_timeout: std::time::Duration::from_millis(spec.io_timeout_ms),
     })
 }
 

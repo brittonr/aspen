@@ -1,16 +1,23 @@
 use super::*;
 
+pub(crate) struct AuthorityRefSpec<'a> {
+    pub(crate) issuer: &'a str,
+    pub(crate) holder: &'a str,
+    pub(crate) policy_json: &'a str,
+    pub(crate) resource: &'a str,
+}
+
 /// The authority identity a scheduler binds into `authority_ref`: trusted issuer, expected holder,
 /// the exact Basalt policy text and the actor resource. Only the isolated fixture issues SpaceWasm
 /// authority today, so the identity carries its non-production marker.
-pub(crate) fn authority_ref(issuer: &str, holder: &str, policy_json: &str, resource: &str) -> Result<String, String> {
+pub(crate) fn authority_ref(spec: AuthorityRefSpec<'_>) -> Result<String, String> {
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record(
         "spacewasm-isolated-fixture-authority-v1",
         vec![
-            molten_preserves_shell::string(issuer),
-            molten_preserves_shell::string(holder),
-            molten_preserves_shell::string(policy_json),
-            molten_preserves_shell::string(resource),
+            molten_preserves_shell::string(spec.issuer),
+            molten_preserves_shell::string(spec.holder),
+            molten_preserves_shell::string(spec.policy_json),
+            molten_preserves_shell::string(spec.resource),
             molten_preserves_shell::string("not-production-authority"),
         ],
     ))
@@ -56,8 +63,12 @@ pub fn verify_authority<'a>(
             return Err("invalid bounded hostcall credential".into());
         }
         // r[impl molten.runtime_spine.admission_and_capability_hardening]
-        if authority_ref(current.expected_issuer, current.expected_holder, credential.policy_json, &resource)?
-            != current.authority_ref
+        if authority_ref(AuthorityRefSpec {
+            issuer: current.expected_issuer,
+            holder: current.expected_holder,
+            policy_json: credential.policy_json,
+            resource: &resource,
+        })? != current.authority_ref
         {
             return Err("credential policy is not the policy bound into the current authority".into());
         }

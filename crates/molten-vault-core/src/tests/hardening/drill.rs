@@ -81,7 +81,13 @@ fn break_glass_hardware_console_enforces_single_use_challenge_anti_replay_and_as
             .expect("init");
 
     let caller_nonce = [0xEE; 32];
-    let caller_sig = oracle.sign_challenge("node-01", 5, "yubikey-console", "/dev/ttyS0", &caller_nonce);
+    let caller_sig = oracle.sign_challenge(super::ConsoleChallengeSpec {
+        node_id: "node-01",
+        generation: 5,
+        key_id: "yubikey-console",
+        tty: "/dev/ttyS0",
+        nonce: &caller_nonce,
+    });
     let caller_req = console_hw_request(
         "caller-chosen-nonce",
         1_700_000_010_000,
@@ -101,7 +107,13 @@ fn break_glass_hardware_console_enforces_single_use_challenge_anti_replay_and_as
             ttl_ms: 60_000,
         })
         .expect("challenge issues");
-    let valid_sig = oracle.sign_challenge("node-01", 5, "yubikey-console", "/dev/ttyS0", &issued_nonce);
+    let valid_sig = oracle.sign_challenge(super::ConsoleChallengeSpec {
+        node_id: "node-01",
+        generation: 5,
+        key_id: "yubikey-console",
+        tty: "/dev/ttyS0",
+        nonce: &issued_nonce,
+    });
     let valid_hw_req = console_hw_request("caller-chosen-nonce", 1_700_000_010_000, challenge.nonce_hex, valid_sig);
     let unwired_err = machine
         .execute(&valid_hw_req, &crate::BreakGlassRecoveryPorts::fail_closed_unwired())
@@ -142,7 +154,13 @@ fn break_glass_hardware_console_rejects_expired_challenge() {
             ttl_ms: 5_000,
         })
         .expect("exp challenge issues");
-    let exp_sig = oracle.sign_challenge("node-01", 5, "yubikey-console", "/dev/ttyS0", &exp_nonce);
+    let exp_sig = oracle.sign_challenge(super::ConsoleChallengeSpec {
+        node_id: "node-01",
+        generation: 5,
+        key_id: "yubikey-console",
+        tty: "/dev/ttyS0",
+        nonce: &exp_nonce,
+    });
     let exp_req = console_hw_request("expired-console-challenge", 1_700_000_020_000, exp_challenge.nonce_hex, exp_sig);
     let exp_err = machine.execute(&exp_req, &ports).expect_err("expired challenge must deny");
     assert!(matches!(exp_err, crate::SecretError::Unauthorized(ref m) if m.contains("expired")));
@@ -233,7 +251,13 @@ fn break_glass_used_nonce_ledger_prunes_expired_entries_while_denying_unexpired_
                 ttl_ms,
             })
             .expect("long-lived node challenge must never lock out");
-        let sig = oracle.sign_challenge("node-01", 5, "yubikey-console", "/dev/ttyS0", &nonce);
+        let sig = oracle.sign_challenge(super::ConsoleChallengeSpec {
+            node_id: "node-01",
+            generation: 5,
+            key_id: "yubikey-console",
+            tty: "/dev/ttyS0",
+            nonce: &nonce,
+        });
         let req = console_hw_request("long-lived-drill", now_ms + 1_000, challenge.nonce_hex.clone(), sig);
         let _ = machine.execute(&req, &ports).expect("recovery beyond 1024 lifetime drills succeeds");
         assert_eq!(machine.active_used_nonce_count(), 1);
@@ -242,7 +266,13 @@ fn break_glass_used_nonce_ledger_prunes_expired_entries_while_denying_unexpired_
         last_now_ms = now_ms + 1_000;
     }
 
-    let replay_sig = oracle.sign_challenge("node-01", 5, "yubikey-console", "/dev/ttyS0", &last_nonce);
+    let replay_sig = oracle.sign_challenge(super::ConsoleChallengeSpec {
+        node_id: "node-01",
+        generation: 5,
+        key_id: "yubikey-console",
+        tty: "/dev/ttyS0",
+        nonce: &last_nonce,
+    });
     let replay_req =
         console_hw_request("unexpired-replay-attempt", last_now_ms + 500, last_hex.clone(), replay_sig.clone());
     let replay_err = machine.execute(&replay_req, &ports).expect_err("unexpired replay must deny");

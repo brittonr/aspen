@@ -10,7 +10,13 @@ async fn lost_ack_wrong_stream_ack_and_corrupt_digest_classify_strictly_uncertai
         (0x25u8, 0x26u8, FaultMode::CorruptDigestAck, AckAnomaly::DigestMismatch),
     ];
     for (srv_seed, cli_seed, fault_mode, expected_anomaly) in cases {
-        let (server, client) = bind_admitted_pair(srv_seed, cli_seed, 4, 300).await;
+        let (server, client) = bind_admitted_pair(AdmittedPairSpec {
+            srv_seed,
+            cli_seed,
+            max_conns: 4,
+            io_timeout_ms: 300,
+        })
+        .await;
         let target = server.explicit_target();
         let ingress = server.spawn_bounded_ingress(fault_mode);
 

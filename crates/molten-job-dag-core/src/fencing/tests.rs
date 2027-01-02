@@ -1,11 +1,19 @@
 use super::*;
 
-fn claim_req(
-    owner_node: &'static str,
-    fence: ClaimFenceToken,
+struct LeaseWindow {
     lease_ticks: u64,
     now_tick: u64,
-) -> ClaimRequest<'static> {
+}
+
+fn holder(owner_node: &'static str, fence: ClaimFenceToken) -> FencedHolder<'static> {
+    FencedHolder {
+        job_ref: "blake3:job-01",
+        owner_node,
+        fence,
+    }
+}
+
+fn claim_req(owner_node: &'static str, fence: ClaimFenceToken, window: LeaseWindow) -> ClaimRequest<'static> {
     let worker_session = match owner_node {
         "worker-a" => "sess-a",
         "worker-b" => "sess-b",
@@ -16,8 +24,8 @@ fn claim_req(
         owner_node,
         worker_session,
         fence,
-        lease_ticks,
-        now_tick,
+        lease_ticks: window.lease_ticks,
+        now_tick: window.now_tick,
     }
 }
 
@@ -32,7 +40,10 @@ fn verify_failover_and_stale_rejection(
 
     // Stale worker-a cannot reclaim with equal/lower fence1.
     assert_eq!(
-        reg.claim_job(claim_req("worker-a", fence1, 25, 126)),
+        reg.claim_job(claim_req("worker-a", fence1, LeaseWindow {
+            lease_ticks: 25,
+            now_tick: 126
+        })),
         Err(ClaimFenceError::StaleFenceToken {
             job_ref: "blake3:job-01".into(),
             high_water: fence1,
@@ -41,13 +52,22 @@ fn verify_failover_and_stale_rejection(
     );
 
     // Worker-b claims with strictly higher fence2 and starts execution.
-    let c2 = reg.claim_job(claim_req("worker-b", fence2, 30, 126)).expect("worker-b takes over");
+    let c2 = reg
+        .claim_job(claim_req("worker-b", fence2, LeaseWindow {
+            lease_ticks: 30,
+            now_tick: 126,
+        }))
+        .expect("worker-b takes over");
     assert_eq!(c2.attempt, 2);
-    reg.start_job("blake3:job-01", "worker-b", fence2, 127).expect("worker-b starts");
+    reg.start_job(holder("worker-b", fence2), 127).expect("worker-b starts");
 
     // Stale worker-a wakes up and tries to complete or fail the job with fence1 -> REJECTED!
     assert_eq!(
-        reg.complete_job("blake3:job-01", "worker-a", fence1, "blake3:stale-receipt", 130),
+        reg.complete_job(CompleteClaimRequest {
+            holder: holder("worker-a", fence1),
+            receipt_ref: "blake3:stale-receipt",
+            now_tick: 130,
+        }),
         Err(ClaimFenceError::StaleFenceToken {
             job_ref: "blake3:job-01".into(),
             high_water: fence2,
@@ -55,7 +75,11 @@ fn verify_failover_and_stale_rejection(
         })
     );
     assert_eq!(
-        reg.fail_job("blake3:job-01", "worker-a", fence1, "stale failure", 130),
+        reg.fail_job(FailClaimRequest {
+            holder: holder("worker-a", fence1),
+            diagnostic: "stale failure",
+            now_tick: 130,
+        }),
         Err(ClaimFenceError::StaleFenceToken {
             job_ref: "blake3:job-01".into(),
             high_water: fence2,
@@ -71,7 +95,11 @@ fn verify_completion_and_terminal_guards(
 ) {
     // Active worker-b completes cleanly with fence2.
     let done = reg
-        .complete_job("blake3:job-01", "worker-b", fence2, "blake3:valid-receipt", 135)
+        .complete_job(CompleteClaimRequest {
+            holder: holder("worker-b", fence2),
+            receipt_ref: "blake3:valid-receipt",
+            now_tick: 135,
+        })
         .expect("worker-b completes");
     assert_eq!(done.phase, OwnershipPhase::Completed);
     assert_eq!(done.last_receipt_ref.as_deref(), Some("blake3:valid-receipt"));
@@ -84,7 +112,10 @@ fn verify_completion_and_terminal_guards(
         sequence: 3,
     };
     assert_eq!(
-        reg.claim_job(claim_req("worker-c", fence3, 30, 140)),
+        reg.claim_job(claim_req("worker-c", fence3, LeaseWindow {
+            lease_ticks: 30,
+            now_tick: 140
+        })),
         Err(ClaimFenceError::JobTerminal {
             job_ref: "blake3:job-01".into(),
             phase: OwnershipPhase::Completed,
@@ -93,11 +124,18 @@ fn verify_completion_and_terminal_guards(
 
     // Rejected calls with now_tick = u64::MAX must NOT poison logical_tick.
     assert!(matches!(
-        reg.complete_job("blake3:job-01", "worker-a", fence1, "blake3:stale", u64::MAX),
+        reg.complete_job(CompleteClaimRequest {
+            holder: holder("worker-a", fence1),
+            receipt_ref: "blake3:stale",
+            now_tick: u64::MAX,
+        }),
         Err(ClaimFenceError::JobTerminal { .. })
     ));
     assert!(matches!(
-        reg.claim_job(claim_req("worker-c", fence3, 30, u64::MAX)),
+        reg.claim_job(claim_req("worker-c", fence3, LeaseWindow {
+            lease_ticks: 30,
+            now_tick: u64::MAX
+        })),
         Err(ClaimFenceError::EmptyField("lease_ticks"))
     ));
     assert_eq!(reg.logical_tick(), 135);
@@ -119,14 +157,22 @@ fn fenced_registry_rejects_stale_worker_after_failover_and_reclaim() {
         sequence: 2,
     };
 
-    let c1 = reg.claim_job(claim_req("worker-a", fence1, 25, 100)).expect("worker-a claims job");
+    let c1 = reg
+        .claim_job(claim_req("worker-a", fence1, LeaseWindow {
+            lease_ticks: 25,
+            now_tick: 100,
+        }))
+        .expect("worker-a claims job");
     assert_eq!(c1.attempt, 1);
     assert_eq!(c1.lease_until_tick, 125);
-    reg.start_job("blake3:job-01", "worker-a", fence1, 102).expect("worker-a starts");
+    reg.start_job(holder("worker-a", fence1), 102).expect("worker-a starts");
 
     // Concurrent claim before lease expiry fails.
     assert!(matches!(
-        reg.claim_job(claim_req("worker-b", fence2, 25, 115)),
+        reg.claim_job(claim_req("worker-b", fence2, LeaseWindow {
+            lease_ticks: 25,
+            now_tick: 115
+        })),
         Err(ClaimFenceError::AlreadyHeld { .. })
     ));
 

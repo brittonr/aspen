@@ -55,9 +55,12 @@ pub(crate) struct RegistryReceiptValueInput<'a> {
 pub(crate) fn raft_log_entry_value(
     input: &LogEntryValueInput<'_>,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {
-    super::screening::require_ref(input.group_ref, "raft log group ref")?;
-    super::screening::require_ref(input.command_ref, "raft log command ref")?;
-    super::screening::require_ref(input.append_predicate_ref, "raft log append predicate ref")?;
+    super::screening::require_ref(input.group_ref, crate::roster::screening::RegistryLabel("raft log group ref"))?;
+    super::screening::require_ref(input.command_ref, crate::roster::screening::RegistryLabel("raft log command ref"))?;
+    super::screening::require_ref(
+        input.append_predicate_ref,
+        crate::roster::screening::RegistryLabel("raft log append predicate ref"),
+    )?;
     super::screening::require_optional_ref(input.prior_log_ref, "raft log prior ref")?;
     Ok(molten_preserves_core::build::record("raft-log-entry-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_LOG_ENTRY_SCHEMA),
@@ -81,8 +84,11 @@ pub(crate) fn raft_log_entry_value(
 pub(crate) fn commit_receipt_value(
     input: &CommitReceiptValueInput<'_>,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {
-    super::screening::require_ref(input.group_ref, "raft commit group ref")?;
-    super::screening::require_ref(input.command_ref, "raft commit command ref")?;
+    super::screening::require_ref(input.group_ref, crate::roster::screening::RegistryLabel("raft commit group ref"))?;
+    super::screening::require_ref(
+        input.command_ref,
+        crate::roster::screening::RegistryLabel("raft commit command ref"),
+    )?;
     // v2 drops the v1 `quorum` member list and `quorum-commit` check: the in-process registry commits
     // without collecting acknowledgements from any member.
     Ok(molten_preserves_core::build::record("raft-commit-receipt-v2", vec![
@@ -114,8 +120,14 @@ pub(crate) fn commit_receipt_value(
 pub(crate) fn registry_receipt_value(
     input: &RegistryReceiptValueInput<'_>,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {
-    super::screening::require_ref(input.command_ref, "control registry command ref")?;
-    super::screening::require_ref(input.state_before_ref, "control registry state-before ref")?;
+    super::screening::require_ref(
+        input.command_ref,
+        crate::roster::screening::RegistryLabel("control registry command ref"),
+    )?;
+    super::screening::require_ref(
+        input.state_before_ref,
+        crate::roster::screening::RegistryLabel("control registry state-before ref"),
+    )?;
     super::screening::require_optional_ref(input.state_after_ref, "control registry state-after ref")?;
     Ok(molten_preserves_core::build::record("control-registry-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::CONTROL_REGISTRY_RECEIPT_SCHEMA),
@@ -160,8 +172,11 @@ pub(crate) fn registry_receipt_value(
 pub(crate) fn predicate_receipt_value(
     input: &PredicateReceiptInput<'_>,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {
-    super::screening::validate_non_empty(input.predicate, "raft predicate")?;
-    super::screening::require_ref(input.group_ref, "raft predicate group ref")?;
+    super::screening::validate_non_empty(input.predicate, crate::roster::screening::RegistryLabel("raft predicate"))?;
+    super::screening::require_ref(
+        input.group_ref,
+        crate::roster::screening::RegistryLabel("raft predicate group ref"),
+    )?;
     super::screening::validate_refs(input.subjects, "raft predicate subject ref")?;
     Ok(molten_preserves_core::build::record("raft-predicate-receipt-v2", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_PREDICATE_RECEIPT_SCHEMA),

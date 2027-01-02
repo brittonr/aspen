@@ -1,12 +1,18 @@
 //! Fencing-token installation for lock and election claims, with its refusals.
 
-fn claim(service: &str, key: &str, token: u64) -> crate::committed::ControlTokenClaim {
+struct ClaimSpec<'a> {
+    service: &'a str,
+    key: &'a str,
+    token: u64,
+}
+
+fn claim(spec: ClaimSpec<'_>) -> crate::committed::ControlTokenClaim {
     crate::committed::ControlTokenClaim {
-        service: service.to_owned(),
-        key: key.to_owned(),
+        service: spec.service.to_owned(),
+        key: spec.key.to_owned(),
         owner: "owner".to_owned(),
-        token,
-        lease_epoch: token,
+        token: spec.token,
+        lease_epoch: spec.token,
         lease_expires_at: 70,
     }
 }
@@ -17,13 +23,21 @@ fn lock_and_election_claims_install_the_entry_carrying_the_bound_token_ref() {
     let mut state = crate::committed::ControlState::default();
     crate::tokens::install_token_claim(
         &mut state,
-        &claim(crate::vocab::SERVICE_LOCK, "resource:a", 4),
+        &claim(ClaimSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            key: "resource:a",
+            token: 4,
+        }),
         &super::support::content_ref('4'),
     )
     .expect("lock");
     crate::tokens::install_token_claim(
         &mut state,
-        &claim(crate::vocab::SERVICE_ELECTION, "election:a", 5),
+        &claim(ClaimSpec {
+            service: crate::vocab::SERVICE_ELECTION,
+            key: "election:a",
+            token: 5,
+        }),
         &super::support::content_ref('5'),
     )
     .expect("election");
@@ -42,11 +56,19 @@ fn lock_and_election_claims_install_the_entry_carrying_the_bound_token_ref() {
 // r[verify molten.coordination.no_std_coordination_and_registry_kernel]
 #[test]
 fn claims_for_tokenless_services_or_current_holders_are_refused() {
-    let mut state = super::support::leased_state(0, 10, 10);
+    let mut state = super::support::leased_state(super::support::LeaseExpiries {
+        now: 0,
+        lock_expiry: 10,
+        election_expiry: 10,
+    });
     let unchanged = state.clone();
     let error = crate::tokens::install_token_claim(
         &mut state,
-        &claim(crate::vocab::SERVICE_QUEUE, "queue:a", 6),
+        &claim(ClaimSpec {
+            service: crate::vocab::SERVICE_QUEUE,
+            key: "queue:a",
+            token: 6,
+        }),
         &super::support::content_ref('6'),
     )
     .expect_err("queue issues no token");
@@ -54,7 +76,11 @@ fn claims_for_tokenless_services_or_current_holders_are_refused() {
     assert_eq!(state, unchanged);
     let error = crate::tokens::install_token_claim(
         &mut state,
-        &claim(crate::vocab::SERVICE_LOCK, "resource:lock", 6),
+        &claim(ClaimSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            key: "resource:lock",
+            token: 6,
+        }),
         &super::support::content_ref('6'),
     )
     .expect_err("displacing claim");

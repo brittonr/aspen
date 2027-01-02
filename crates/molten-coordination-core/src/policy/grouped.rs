@@ -42,7 +42,7 @@ pub struct ControlBatchApplyResult {
 pub fn control_batch_envelope_value(
     input: &ControlBatchEnvelopeInput,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
-    crate::refcheck::validate_ref(&input.batch_id_ref, "coordination batch id ref")?;
+    crate::refcheck::validate_ref(&input.batch_id_ref, crate::refcheck::FieldLabel("coordination batch id ref"))?;
     crate::refcheck::validate_optional_ref(input.compare_state_ref.as_deref(), "coordination batch compare state ref")?;
     crate::refcheck::validate_refs(&input.policy_refs, "coordination batch policy ref")?;
     validate_batch_requests(&input.requests)?;
@@ -81,7 +81,11 @@ pub fn parse_control_batch_envelope(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::denial::Result<ControlBatchEnvelope> {
     let fields = crate::values::simple_record(value, "coordination-batch-envelope-v1", COORDINATION_BATCH_FIELD_COUNT)?;
-    crate::values::require_schema(&fields[0], COORDINATION_BATCH_ENVELOPE_SCHEMA, "coordination batch schema")?;
+    crate::values::require_schema(
+        &fields[0],
+        COORDINATION_BATCH_ENVELOPE_SCHEMA,
+        crate::refcheck::FieldLabel("coordination batch schema"),
+    )?;
     let batch_id_ref = crate::values::record_ref(&fields[1], "batch-id")?;
     let compare_state_ref = crate::values::record_optional_ref(&fields[2], "compare-state")?;
     let request_refs = crate::values::record_ref_sequence(&fields[3], "request-refs")?;
@@ -91,7 +95,7 @@ pub fn parse_control_batch_envelope(
     crate::values::require_check(
         &crate::values::parse_checks(&fields[7])?,
         "coordination-batch-envelope",
-        "coordination batch",
+        crate::refcheck::FieldLabel("coordination batch"),
     )?;
     validate_batch_requests(&requests)?;
     if request_refs_for(&requests) != request_refs {
@@ -147,8 +151,13 @@ pub fn apply_control_batch<C: CoordinationClockPort>(
     evidence_values.extend(results.iter().flat_map(|result| result.evidence_values.iter().cloned()));
     let final_state = crate::capture::snapshot_from_state(&runtime.state)?;
     evidence_values.push(final_state.value.clone());
-    let (report, report_value) =
-        batch_report(runtime, decision, &final_state.state_ref, (&receipt_refs, &assertion_refs), &evidence_values)?;
+    let (report, report_value) = batch_report(runtime, BatchReportInput {
+        decision,
+        final_state_ref: &final_state.state_ref,
+        receipt_refs: &receipt_refs,
+        assertion_refs: &assertion_refs,
+        evidence_values: &evidence_values,
+    })?;
     evidence_values.push(report_value);
     Ok(ControlBatchApplyResult {
         decision: decision.to_owned(),
@@ -159,20 +168,25 @@ pub fn apply_control_batch<C: CoordinationClockPort>(
     })
 }
 
+struct BatchReportInput<'a> {
+    decision: &'a str,
+    final_state_ref: &'a str,
+    receipt_refs: &'a [String],
+    assertion_refs: &'a [String],
+    evidence_values: &'a [molten_preserves_core::model::PackedValue],
+}
+
 fn batch_report<C>(
     runtime: &crate::machine::ControlRuntime<C>,
-    decision: &str,
-    final_state_ref: &str,
-    refs: (&[String], &[String]),
-    evidence_values: &[molten_preserves_core::model::PackedValue],
+    input: BatchReportInput<'_>,
 ) -> crate::denial::Result<(crate::tally::ControlApplyReport, molten_preserves_core::model::PackedValue)> {
-    let evidence_refs = evidence_values.iter().map(crate::values::canonical_hash).collect::<Vec<_>>();
+    let evidence_refs = input.evidence_values.iter().map(crate::values::canonical_hash).collect::<Vec<_>>();
     let report_value = crate::tally::control_apply_report_value(crate::tally::ApplyReportValueInput {
-        decision,
+        decision: input.decision,
         manifest_ref: &runtime.manifest.manifest_ref,
-        final_state_ref,
-        receipt_refs: refs.0,
-        assertion_refs: refs.1,
+        final_state_ref: input.final_state_ref,
+        receipt_refs: input.receipt_refs,
+        assertion_refs: input.assertion_refs,
         evidence_refs: &evidence_refs,
     })?;
     Ok((crate::tally::parse_control_apply_report(&report_value)?, report_value))
@@ -221,7 +235,13 @@ fn denied_batch<C>(
 ) -> crate::denial::Result<ControlBatchApplyResult> {
     let mut evidence_values = vec![envelope.value.clone(), preflight.snapshot.value.clone()];
     let state_ref = &preflight.snapshot.state_ref;
-    let (report, report_value) = batch_report(runtime, "deny", state_ref, (&[], &[]), &evidence_values)?;
+    let (report, report_value) = batch_report(runtime, BatchReportInput {
+        decision: "deny",
+        final_state_ref: state_ref,
+        receipt_refs: &[],
+        assertion_refs: &[],
+        evidence_values: &evidence_values,
+    })?;
     evidence_values.push(report_value);
     Ok(ControlBatchApplyResult {
         decision: "deny".to_owned(),

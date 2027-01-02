@@ -81,9 +81,13 @@ pub fn parse_release_snapshot_value(value: &IoValue) -> Result<ReleaseSnapshot> 
     let fields = value
         .collect_simple_record("artifact-release-snapshot-v1", Some(RELEASE_SNAPSHOT_RECORD_ARITY))
         .ok_or_else(|| Failure::invalid_harness("expected <artifact-release-snapshot-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA, "release snapshot")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA,
+        molten_preserves_shell::FieldLabel("release snapshot"),
+    )?;
     let checks = parse_checks(&fields[15])?;
-    require_check(&checks, "immutable-snapshot-artifact", "release snapshot")?;
+    require_check(&checks, "immutable-snapshot-artifact", molten_preserves_shell::FieldLabel("release snapshot"))?;
     let dependency_value = value_to_iovalue(&fields[5]);
     let documentation_value = value_to_iovalue(&fields[6]);
     let evidence_value = value_to_iovalue(&fields[7]);
@@ -140,7 +144,7 @@ pub fn install_release_snapshot_with_root_and_chunk_store(
     input: &ReleaseSnapshotInstallInput,
     chunk_store: &impl ArtifactChunkStore,
 ) -> Result<ReleaseSnapshotInstall> {
-    validate_ref(&input.installer_ref, "release snapshot installer ref")?;
+    validate_ref(&input.installer_ref, molten_preserves_shell::FieldLabel("release snapshot installer ref"))?;
     if input.capability_refs.is_empty() {
         return Err(Failure::invalid_harness("release snapshot install requires at least one capability ref"));
     }
@@ -185,7 +189,7 @@ pub fn verify_release_snapshot_with_root_and_chunk_store(
     input: &ReleaseSnapshotVerifyInput,
     chunk_store: &impl ArtifactChunkStore,
 ) -> Result<ReleaseSnapshotVerifyReceipt> {
-    validate_ref(&input.snapshot_ref, "release snapshot ref")?;
+    validate_ref(&input.snapshot_ref, molten_preserves_shell::FieldLabel("release snapshot ref"))?;
     validate_strings(&input.required_caveats, "release snapshot required caveat")?;
     let artifact = read_artifact_with_root(root, &input.snapshot_ref)?;
     let payload = read_payload_with_root_and_chunk_store(root, &input.snapshot_ref, chunk_store)?;

@@ -75,16 +75,20 @@ pub fn validate_content_ref(value: &str) -> crate::denial::Result<()> {
     check_content_ref(value).map_err(|issue| crate::denial::ReplicaError::ContentRef { label: None, issue })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldLabel(pub &'static str);
+
 /// A content ref check whose refusal names the field as `label`.
-pub fn validate_labelled_content_ref(value: &str, label: &'static str) -> crate::denial::Result<()> {
+pub fn validate_labelled_content_ref(value: &str, label: FieldLabel) -> crate::denial::Result<()> {
     check_content_ref(value).map_err(|issue| crate::denial::ReplicaError::ContentRef {
-        label: Some(label),
+        label: Some(label.0),
         issue,
     })
 }
 
 /// Identifiers are 1 to [`MAX_IDENTIFIER_BYTES`] bytes of ASCII alphanumerics, `-`, `_`, `.`, `:`.
-pub fn validate_identifier(value: &str, label: &'static str) -> crate::denial::Result<()> {
+pub fn validate_identifier(value: &str, label: FieldLabel) -> crate::denial::Result<()> {
+    let label = label.0;
     if value.is_empty() || value.len() > MAX_IDENTIFIER_BYTES {
         return Err(crate::denial::ReplicaError::Identifier {
             label,

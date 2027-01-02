@@ -10,10 +10,10 @@ use crate::prelude::*;
 const ADMISSION_REQUEST_ARITY: u64 = 10;
 
 pub fn admission_request_value(input: AdmissionRequestValueInput<'_>) -> Result<PackedValue> {
-    validate_ref(input.job_ref, "job admission request job ref")?;
-    validate_ref(input.sync_ref, "job admission request sync ref")?;
+    validate_ref(input.job_ref, molten_preserves_core::view::FieldLabel("job admission request job ref"))?;
+    validate_ref(input.sync_ref, molten_preserves_core::view::FieldLabel("job admission request sync ref"))?;
     validate_node_ids(input.stage_ids)?;
-    validate_non_empty(input.target_peer, "job admission target peer")?;
+    validate_non_empty(input.target_peer, molten_preserves_core::view::FieldLabel("job admission target peer"))?;
     validate_refs(input.policy_refs, "job admission policy ref")?;
     validate_refs(input.capability_refs, "job admission capability ref")?;
     validate_refs(input.evidence_refs, "job admission evidence ref")?;
@@ -34,7 +34,11 @@ pub fn admission_request_value(input: AdmissionRequestValueInput<'_>) -> Result<
 
 pub fn parse_admission_request_value(value: &PackedValue) -> Result<AdmissionRequest> {
     let fields = top_record(value, "job-admission-request-v1", ADMISSION_REQUEST_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_ADMISSION_REQUEST_SCHEMA, "job admission request")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_ADMISSION_REQUEST_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job admission request"),
+    )?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "no-execution", molten_preserves_core::view::FieldLabel("job admission request"))?;
     Ok(AdmissionRequest {

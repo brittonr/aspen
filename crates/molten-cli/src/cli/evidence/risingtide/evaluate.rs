@@ -13,7 +13,8 @@ pub(super) fn run_matrix(args: super::input::MatrixArgs) -> molten::failures::Re
     let expected_revs = parse_kv_pairs(&args.expected_revs, "expected-rev")?;
     let expected_gens = parse_kv_pairs(&args.expected_gens, "expected-gen")?;
     for (host, generation) in &expected_gens {
-        molten::rising_tide::validate_blake3_hex(generation, "expected-gen").map_err(|error| {
+        molten::rising_tide::validate_blake3_hex(generation, molten_preserves_core::view::FieldLabel("expected-gen"))
+            .map_err(|error| {
             crate::app::shared::safefs::invalid(format!("invalid expected-gen for host `{host}`: {error}"))
         })?;
     }

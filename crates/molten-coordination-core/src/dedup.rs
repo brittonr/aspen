@@ -41,6 +41,21 @@ pub struct DerivedOperationId {
     pub value: molten_preserves_core::model::PackedValue,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScopeRefInput<'a> {
+    pub profile: &'a str,
+    pub scope_name: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ControlCommandScopeInput<'a> {
+    pub group_ref: &'a str,
+    pub client_session: &'a str,
+}
+
+#[derive(Clone, Copy)]
+struct FieldLabel<'a>(&'a str);
+
 fn validate_scope_profile(profile: &str) -> crate::denial::Result<()> {
     match profile {
         SCOPE_ACTOR_TURN
@@ -53,14 +68,16 @@ fn validate_scope_profile(profile: &str) -> crate::denial::Result<()> {
     }
 }
 
-fn validate_name(value: &str, label: &str) -> crate::denial::Result<()> {
+fn validate_name(value: &str, label: FieldLabel<'_>) -> crate::denial::Result<()> {
+    let label = label.0;
     if value.trim().is_empty() || value.contains('\0') || value.len() > MAX_SCOPE_NAME_LEN {
         return Err(invalid!("invalid {label} {value:?}"));
     }
     Ok(())
 }
 
-fn require_ref(reference: &str, label: &str) -> crate::denial::Result<()> {
+fn require_ref(reference: &str, label: FieldLabel<'_>) -> crate::denial::Result<()> {
+    let label = label.0;
     molten_preserves_core::identity::validate_ref(reference).map_err(|issue| {
         let prefix = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
         invalid!("unsupported {label} {reference}; expected canonical content ref: {prefix}{issue}, got {reference}")
@@ -69,7 +86,7 @@ fn require_ref(reference: &str, label: &str) -> crate::denial::Result<()> {
 
 fn validate_refs(refs: &[String], label: &str) -> crate::denial::Result<()> {
     ensure_ref_count(refs.len(), label)?;
-    refs.iter().try_for_each(|reference| require_ref(reference, label))
+    refs.iter().try_for_each(|reference| require_ref(reference, FieldLabel(label)))
 }
 
 /// The delivery shell's ref-list bound, with its `exceeds bound` text.
@@ -82,37 +99,42 @@ fn ensure_ref_count(count: usize, label: &str) -> crate::denial::Result<()> {
 
 /// `<delivery-scope-profile-v1 ...>`: a named delivery scope under one scope profile.
 pub fn scope_profile_value(
-    profile: &str,
-    scope_name: &str,
+    scope: ScopeRefInput<'_>,
     retention_refs: &[String],
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
-    validate_scope_profile(profile)?;
-    validate_name(scope_name, "delivery scope name")?;
+    validate_scope_profile(scope.profile)?;
+    validate_name(scope.scope_name, FieldLabel("delivery scope name"))?;
     validate_refs(retention_refs, "delivery scope retention ref")?;
     Ok(molten_preserves_core::build::record("delivery-scope-profile-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::DELIVERY_SCOPE_PROFILE_SCHEMA),
-        molten_preserves_core::build::record("profile", vec![molten_preserves_core::build::string(profile)]),
-        molten_preserves_core::build::record("scope-name", vec![molten_preserves_core::build::string(scope_name)]),
+        molten_preserves_core::build::record("profile", vec![molten_preserves_core::build::string(scope.profile)]),
+        molten_preserves_core::build::record("scope-name", vec![molten_preserves_core::build::string(
+            scope.scope_name,
+        )]),
         molten_preserves_core::build::record("retention", vec![crate::values::strings_sequence(retention_refs)]),
         crate::values::checks_value(&[("scoped-not-global", "pass"), ("retention-policy-declared", "pass")]),
     ]))
 }
 
-pub fn scope_ref(profile: &str, scope_name: &str) -> crate::denial::Result<String> {
-    Ok(crate::values::canonical_hash(&scope_profile_value(profile, scope_name, &[])?))
+pub fn scope_ref(scope: ScopeRefInput<'_>) -> crate::denial::Result<String> {
+    Ok(crate::values::canonical_hash(&scope_profile_value(scope, &[])?))
 }
 
 /// The delivery scope of one client session's commands to one control-registry group.
-pub fn control_command_scope_ref(group_ref: &str, client_session: &str) -> crate::denial::Result<String> {
-    scope_ref(SCOPE_CONTROL_COMMAND, &format!("{group_ref}:{client_session}"))
+pub fn control_command_scope_ref(input: ControlCommandScopeInput<'_>) -> crate::denial::Result<String> {
+    let scope_name = format!("{}:{}", input.group_ref, input.client_session);
+    scope_ref(ScopeRefInput {
+        profile: SCOPE_CONTROL_COMMAND,
+        scope_name: &scope_name,
+    })
 }
 
 fn validate_operation_input(input: &OperationIdInput) -> crate::denial::Result<()> {
-    require_ref(&input.scope_ref, "delivery operation scope ref")?;
-    validate_name(&input.producer, "delivery operation producer")?;
-    validate_name(&input.consumer, "delivery operation consumer")?;
-    validate_name(&input.intent, "delivery operation intent")?;
-    require_ref(&input.payload_ref, "delivery operation payload ref")?;
+    require_ref(&input.scope_ref, FieldLabel("delivery operation scope ref"))?;
+    validate_name(&input.producer, FieldLabel("delivery operation producer"))?;
+    validate_name(&input.consumer, FieldLabel("delivery operation consumer"))?;
+    validate_name(&input.intent, FieldLabel("delivery operation intent"))?;
+    require_ref(&input.payload_ref, FieldLabel("delivery operation payload ref"))?;
     validate_refs(&input.policy_refs, "delivery operation policy ref")?;
     ensure_ref_count(input.policy_refs.len(), "delivery operation policy refs")
 }

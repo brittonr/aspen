@@ -53,7 +53,8 @@ fn revocation_retracts_owned_state_and_binds_retention() {
     let mut suite = fixture_suite();
     suite.evidence.revocation_refs = vec![test_ref("revocation")];
     let owned_state = suite.owned_state.value.clone();
-    let run = run_supervision_suite_value(&rebuild(suite, owned_state, 0, 0)).expect("run revoked supervision");
+    let run = run_supervision_suite_value(&rebuild(suite, owned_state, RebuildStep { attempt: 0, step: 0 }))
+        .expect("run revoked supervision");
     assert_eq!(run.cleanup_receipts.len(), 1);
     assert_eq!(run.retention_inputs.len(), 1);
     let cleanup = parse_unit_cleanup_receipt(&run.cleanup_receipts[0]).expect("cleanup");
@@ -65,7 +66,7 @@ fn revocation_retracts_owned_state_and_binds_retention() {
 #[test]
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 fn foreign_state_is_not_deleted() {
-    let suite_value = rebuild(fixture_suite(), foreign_owned_state(), 2, 0);
+    let suite_value = rebuild(fixture_suite(), foreign_owned_state(), RebuildStep { attempt: 2, step: 0 });
     let run = run_supervision_suite_value(&suite_value).expect("run foreign cleanup");
     assert!(run.retractions.is_empty());
     let cleanup = parse_unit_cleanup_receipt(&run.cleanup_receipts[0]).expect("cleanup");
@@ -79,7 +80,8 @@ fn resource_denial_prevents_restart_and_cleans_owned_state() {
     let mut suite = fixture_suite();
     suite.evidence.resource_refs.clear();
     let owned_state = suite.owned_state.value.clone();
-    let run = run_supervision_suite_value(&rebuild(suite, owned_state, 0, 0)).expect("run resource denied supervision");
+    let run = run_supervision_suite_value(&rebuild(suite, owned_state, RebuildStep { attempt: 0, step: 0 }))
+        .expect("run resource denied supervision");
     assert!(run.scheduled_demands.is_empty());
     assert_eq!(run.cleanup_receipts.len(), 1);
     let decision = parse_unit_restart_decision(&run.restart_decisions[0]).expect("decision");

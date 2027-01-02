@@ -89,8 +89,8 @@ pub fn topology_value(topology: &Topology) -> Result<IoValue> {
 }
 
 pub fn scheduler_profile_value(profile: &SchedulerProfile) -> Result<IoValue> {
-    validate_text("scheduler profile id", &profile.id)?;
-    validate_text("scheduler policy", &profile.policy)?;
+    validate_text(field("scheduler profile id"), &profile.id)?;
+    validate_text(field("scheduler policy"), &profile.policy)?;
     if profile.max_ticks == 0 {
         return Err(Failure::invalid_harness("scheduler profile max_ticks must be positive"));
     }
@@ -104,8 +104,8 @@ pub fn scheduler_profile_value(profile: &SchedulerProfile) -> Result<IoValue> {
 }
 
 pub fn seed_value(seed: &SimulationSeed) -> Result<IoValue> {
-    validate_text("simulation seed id", &seed.id)?;
-    validate_ref(&seed.entropy_ref, "seed entropy")?;
+    validate_text(field("simulation seed id"), &seed.id)?;
+    validate_ref(&seed.entropy_ref, field("seed entropy"))?;
     Ok(record("distributed-simulation-seed-v1", vec![
         string(DISTRIBUTED_SEED_SCHEMA),
         record("id", vec![string(&seed.id)]),
@@ -242,18 +242,18 @@ pub fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {
     let run = value
         .collect_simple_record("distributed-test-run-v1", Some(DISTRIBUTED_RUN_ARITY))
         .ok_or_else(|| Failure::invalid_harness("expected distributed-test-run-v1 receipt"))?;
-    require_schema(&run[0], DISTRIBUTED_RUN_SCHEMA, "distributed test run")?;
-    let decision = record_string(&run[1], "decision", "distributed test run decision")?;
+    require_schema(&run[0], DISTRIBUTED_RUN_SCHEMA, field("distributed test run"))?;
+    let decision = record_string(&run[1], field("decision"), "distributed test run decision")?;
     validate_decision(&decision)?;
     Ok(ParsedTestRun {
         decision,
-        topology_ref: record_ref(&run[4], "topology", "distributed test run topology")?,
-        seed_ref: record_ref(&run[5], "seed", "distributed test run seed")?,
-        scheduler_ref: record_ref(&run[6], "scheduler", "distributed test run scheduler")?,
-        fault_plan_ref: record_ref(&run[7], "fault-plan", "distributed test run fault plan")?,
-        event_refs: record_ref_sequence(&run[9], "events", "distributed test run events")?,
-        final_state_ref: record_ref(&run[10], "final-state", "distributed test run final state")?,
-        diagnostics: record_string_sequence(&run[13], "diagnostics", "distributed test run diagnostics")?,
+        topology_ref: record_ref(&run[4], field("topology"), "distributed test run topology")?,
+        seed_ref: record_ref(&run[5], field("seed"), "distributed test run seed")?,
+        scheduler_ref: record_ref(&run[6], field("scheduler"), "distributed test run scheduler")?,
+        fault_plan_ref: record_ref(&run[7], field("fault-plan"), "distributed test run fault plan")?,
+        event_refs: record_ref_sequence(&run[9], field("events"), "distributed test run events")?,
+        final_state_ref: record_ref(&run[10], field("final-state"), "distributed test run final state")?,
+        diagnostics: record_string_sequence(&run[13], field("diagnostics"), "distributed test run diagnostics")?,
     })
 }
 

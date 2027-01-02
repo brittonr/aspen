@@ -188,12 +188,12 @@ pub fn parse_candidate_explain(value: &PackedValue) -> crate::failure::Result<Ca
         tombstones,
         diagnostics,
         checks,
-    ] = expect_fields(value, "retention-candidate-explain-v1", 15, message)?
+    ] = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-candidate-explain-v1"), 15, message)?
     else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_EXPLAIN_SCHEMA;
-    require_schema(schema, schema_id, "retention candidate explain schema")?;
+    require_schema(schema, schema_id, molten_preserves_core::view::FieldLabel("retention candidate explain schema"))?;
     let scope = parse_scope(object, filters, &EXPLAIN_LABELS)?;
     let pin_refs = record_ref_sequence(pins, "pins")?;
     let admission_refs = record_ref_sequence(admissions, "admissions")?;
@@ -213,7 +213,7 @@ pub fn parse_candidate_explain(value: &PackedValue) -> crate::failure::Result<Ca
         "plan-apply-execute-still-required",
         "remote-clearance-import-still-required",
     ] {
-        require_check(&checks, name, "retention candidate explain")?;
+        require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate explain"))?;
     }
     Ok(CandidateExplain {
         explain_ref: molten_preserves_core::build::canonical_hash(value),
@@ -238,12 +238,15 @@ pub fn parse_candidate_explain(value: &PackedValue) -> crate::failure::Result<Ca
 }
 
 fn validate_filters(input: &CandidateExplainInput<'_>) -> crate::failure::Result<()> {
-    crate::guard::require_ref(input.object_ref, "retention candidate object ref")?;
-    let kind_label = "retention candidate object kind";
+    crate::guard::require_ref(
+        input.object_ref,
+        molten_preserves_core::view::FieldLabel("retention candidate object ref"),
+    )?;
+    let kind_label = molten_preserves_core::view::FieldLabel("retention candidate object kind");
     input.object_kind.map_or(Ok(()), |kind| crate::guard::validate_name(kind, kind_label))?;
     input.retention_class.map_or(Ok(()), crate::vocab::validate_class)?;
     input.action.map_or(Ok(()), crate::vocab::validate_action)?;
-    let subsystem_label = "retention candidate subsystem";
+    let subsystem_label = molten_preserves_core::view::FieldLabel("retention candidate subsystem");
     input.subsystem.map_or(Ok(()), |subsystem| crate::guard::validate_name(subsystem, subsystem_label))
 }
 

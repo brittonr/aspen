@@ -76,8 +76,8 @@ fn validate_coverage_row(
     row: &CoverageRow,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<()> {
-    validate_token(&row.subsystem, "coverage subsystem")?;
-    validate_token(&row.workflow, "coverage workflow")?;
+    validate_token(&row.subsystem, molten_preserves_shell::FieldLabel("coverage subsystem"))?;
+    validate_token(&row.workflow, molten_preserves_shell::FieldLabel("coverage workflow"))?;
     validate_optional_ref(row.fresh_run_ref.as_deref(), "coverage fresh run ref")?;
     validate_optional_ref(row.verify_ref.as_deref(), "coverage verify ref")?;
     validate_optional_ref(row.second_fresh_run_ref.as_deref(), "coverage second fresh run ref")?;
@@ -208,14 +208,17 @@ fn validate_optional_ref(reference: Option<&str>, field: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_token(value: &str, field: &str) -> Result<()> {
+fn validate_token(value: &str, field: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     if value.is_empty() {
-        return Err(molten_node_host::error::Failure::invalid_harness(format!("{field} cannot be empty")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!("{} cannot be empty", field.0)));
     }
     if value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
-        Err(molten_node_host::error::Failure::invalid_harness(format!("{field} must be lowercase ascii token")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "{} must be lowercase ascii token",
+            field.0
+        )))
     }
 }
 

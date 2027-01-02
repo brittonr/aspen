@@ -20,15 +20,22 @@ fn sample_bound_ledger() -> DurableNonceLedger {
     .expect("ledger")
 }
 
-fn sample_bound_token(token_id: &str, nonce: &str, config_epoch: u64, expires_at_epoch: u64) -> JoinToken {
+struct BoundTokenSpec<'a> {
+    token_id: &'a str,
+    nonce: &'a str,
+    config_epoch: u64,
+    expires_at_epoch: u64,
+}
+
+fn sample_bound_token(spec: BoundTokenSpec<'_>) -> JoinToken {
     JoinToken::issue(&BoundJoinTokenIssueInput {
-        token_id,
+        token_id: spec.token_id,
         audience: "aspen-prod",
         target_endpoint: "iroh:endpoint-bootstrap-01",
         role: BootstrapJoinRole::Learner,
-        config_epoch,
-        expires_at_epoch,
-        nonce_blake3: nonce,
+        config_epoch: spec.config_epoch,
+        expires_at_epoch: spec.expires_at_epoch,
+        nonce_blake3: spec.nonce,
         issuer_ref: ISSUER_REF,
         wire_domain: PRODUCTION_TRUST_WIRE_DOMAIN,
         cluster_secret_ref: SECRET_REF,
@@ -39,7 +46,12 @@ fn sample_bound_token(token_id: &str, nonce: &str, config_epoch: u64, expires_at
 #[test]
 fn two_phase_durable_nonce_blocks_concurrent_and_post_restart_replay() {
     let mut ledger = sample_bound_ledger();
-    let token = sample_bound_token("join-bound-1", NONCE_1, 7, 1_000);
+    let token = sample_bound_token(BoundTokenSpec {
+        token_id: "join-bound-1",
+        nonce: NONCE_1,
+        config_epoch: 7,
+        expires_at_epoch: 1_000,
+    });
     let wire = token.encode_wire();
     let decoded = JoinToken::decode_wire(&wire).expect("decode bound token");
     assert_eq!(decoded, token);
@@ -134,7 +146,12 @@ fn unsigned_iroh_tickets_and_voter_promotion_attempts_deny_fail_closed() {
         assert_eq!(BootstrapJoinRole::parse(voter_role), Err(JoinTokenDenial::VoterPromotionForbidden));
     }
 
-    let valid = sample_bound_token("join-voter-test", NONCE_2, 7, 1_000);
+    let valid = sample_bound_token(BoundTokenSpec {
+        token_id: "join-voter-test",
+        nonce: NONCE_2,
+        config_epoch: 7,
+        expires_at_epoch: 1_000,
+    });
     assert_eq!(valid.refuse_voter_promotion(), JoinTokenDenial::VoterPromotionForbidden);
     let tampered_wire = valid.encode_wire().replace("|learner|", "|voter|");
     assert_eq!(JoinToken::decode_wire(&tampered_wire), Err(JoinTokenDenial::VoterPromotionForbidden));
@@ -179,7 +196,12 @@ fn bound_join_rejects_wrong_audience_endpoint_epoch_domain_and_expiry() {
     .expect("token");
     assert_eq!(ledger.reserve_nonce(&wrong_endpoint, &req), Err(JoinTokenDenial::TargetEndpointMismatch));
 
-    let wrong_epoch = sample_bound_token("join-wrong-epoch", NONCE_2, 6, 1_000);
+    let wrong_epoch = sample_bound_token(BoundTokenSpec {
+        token_id: "join-wrong-epoch",
+        nonce: NONCE_2,
+        config_epoch: 6,
+        expires_at_epoch: 1_000,
+    });
     assert_eq!(
         ledger.reserve_nonce(&wrong_epoch, &req),
         Err(JoinTokenDenial::ConfigEpochMismatch {
@@ -203,7 +225,12 @@ fn bound_join_rejects_wrong_audience_endpoint_epoch_domain_and_expiry() {
     .expect("dev domain token");
     assert_eq!(ledger.reserve_nonce(&dev_domain_token, &req), Err(JoinTokenDenial::WireDomainMismatch));
 
-    let expired = sample_bound_token("join-expired", NONCE_2, 7, 500);
+    let expired = sample_bound_token(BoundTokenSpec {
+        token_id: "join-expired",
+        nonce: NONCE_2,
+        config_epoch: 7,
+        expires_at_epoch: 500,
+    });
     assert_eq!(
         ledger.reserve_nonce(&expired, &req),
         Err(JoinTokenDenial::TokenExpired {
@@ -219,7 +246,12 @@ fn durable_nonce_allows_at_most_one_reservation_and_never_grants_voter(tc: hegel
     let expires_at_epoch = tc.draw(hegel::generators::integers::<u64>().min_value(10).max_value(10_000));
     let now_epoch = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(10_000));
     let mut ledger = sample_bound_ledger();
-    let token = sample_bound_token("join-prop", NONCE_1, config_epoch, expires_at_epoch);
+    let token = sample_bound_token(BoundTokenSpec {
+        token_id: "join-prop",
+        nonce: NONCE_1,
+        config_epoch,
+        expires_at_epoch,
+    });
     let req = JoinRedemptionRequest {
         node_id: "node-prop",
         expected_config_epoch: config_epoch,

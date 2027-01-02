@@ -24,15 +24,30 @@ pub(super) fn op(name: &str) -> Packed {
     record("op", vec![string(name)])
 }
 
-pub(super) fn op_arg(name: &str, argument: &str) -> Packed {
-    record("op", vec![string(name), string(argument)])
+pub(super) struct OpArgSpec<'a> {
+    pub(super) name: &'a str,
+    pub(super) argument: &'a str,
 }
 
-fn plain_node(id: &str, kind: &str, input_ports: &[String], config: Packed) -> Packed {
+pub(super) struct EdgeEndpoints<'a> {
+    pub(super) from_node: &'a str,
+    pub(super) to_node: &'a str,
+}
+
+struct PlainNodeSpec<'a> {
+    id: &'a str,
+    kind: &'a str,
+}
+
+pub(super) fn op_arg(spec: OpArgSpec<'_>) -> Packed {
+    record("op", vec![string(spec.name), string(spec.argument)])
+}
+
+fn plain_node(spec: PlainNodeSpec<'_>, input_ports: &[String], config: Packed) -> Packed {
     stage_node_value(
         NodeValueInput {
-            id,
-            kind,
+            id: spec.id,
+            kind: spec.kind,
             stage_artifact_ref: None,
             input_ports,
             output_ports: &ids(&["out"]),
@@ -46,11 +61,11 @@ fn plain_node(id: &str, kind: &str, input_ports: &[String], config: Packed) -> P
     .expect("node value")
 }
 
-pub(super) fn stream(from_node: &str, to_node: &str) -> Packed {
+pub(super) fn stream(edge: EdgeEndpoints<'_>) -> Packed {
     stage_edge_value(EdgeValueInput {
-        from_node,
+        from_node: edge.from_node,
         from_port: "out",
-        to_node,
+        to_node: edge.to_node,
         to_port: "in",
         schema_ref: None,
         partitioning: "single",
@@ -69,18 +84,24 @@ pub(super) struct Nodes {
 
 pub(super) fn nodes() -> Nodes {
     let input = ids(&["in"]);
+    let node = |id, kind, ports: &[String], cfg| plain_node(PlainNodeSpec { id, kind }, ports, cfg);
+    let oa = |name, argument| op_arg(OpArgSpec { name, argument });
     Nodes {
-        source: plain_node("source", "source", &[], record("source", vec![record("values", vec![u64s(&[1, 2, 3])])])),
-        map: plain_node("map", "map", &input, op_arg("wrap", "tagged")),
-        filter: plain_node("filter", "filter", &input, op_arg("match-record", "wrapped")),
-        reduce: plain_node("sum", "reduce", &input, op("sum-u64")),
-        materialize: plain_node("out", "materialize", &input, record("materialize", vec![string("inline")])),
+        source: node("source", "source", &[], record("source", vec![record("values", vec![u64s(&[1, 2, 3])])])),
+        map: node("map", "map", &input, oa("wrap", "tagged")),
+        filter: node("filter", "filter", &input, oa("match-record", "wrapped")),
+        reduce: node("sum", "reduce", &input, op("sum-u64")),
+        materialize: node("out", "materialize", &input, record("materialize", vec![string("inline")])),
     }
 }
 
 /// `source -> map(wrap tagged) -> filter(match-record wrapped) -> out(materialize inline)` with
 /// graph-level schema, policy and evidence refs.
 pub(super) fn workflow_v1_value(nodes: &Nodes) -> Packed {
+    let edges = [("source", "map"), ("map", "filter"), ("filter", "out")]
+        .into_iter()
+        .map(|(from_node, to_node)| stream(EdgeEndpoints { from_node, to_node }))
+        .collect();
     workflow_value(WorkflowValueInput {
         nodes: vec![
             nodes.source.clone(),
@@ -88,11 +109,7 @@ pub(super) fn workflow_v1_value(nodes: &Nodes) -> Packed {
             nodes.filter.clone(),
             nodes.materialize.clone(),
         ],
-        edges: vec![
-            stream("source", "map"),
-            stream("map", "filter"),
-            stream("filter", "out"),
-        ],
+        edges,
         output_roots: &ids(&["out"]),
         schema_refs: &[r("parity-dag-schema")],
         effect_manifest_refs: &[],
@@ -106,7 +123,16 @@ pub(super) fn workflow_v1_value(nodes: &Nodes) -> Packed {
 pub(super) fn workflow_sum_value(nodes: &Nodes) -> Packed {
     workflow_value(WorkflowValueInput {
         nodes: vec![nodes.source.clone(), nodes.reduce.clone(), nodes.materialize.clone()],
-        edges: vec![stream("source", "sum"), stream("sum", "out")],
+        edges: vec![
+            stream(EdgeEndpoints {
+                from_node: "source",
+                to_node: "sum",
+            }),
+            stream(EdgeEndpoints {
+                from_node: "sum",
+                to_node: "out",
+            }),
+        ],
         output_roots: &ids(&["out"]),
         schema_refs: &[],
         effect_manifest_refs: &[],

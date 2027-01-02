@@ -111,11 +111,11 @@ fn receipt_binds_tool_identity_scope_findings_and_non_claims() {
     // r[verify aspen.ast_grep_runtime_authority_audits.evidence_gates]
     let profile = profile();
     let rule_bundle_hash = default_rule_bundle_hash(&profile);
-    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(
-        "ambient-filesystem-call",
-        "policy-evidence-gates",
-        "src/cli/evidence/gate/io.rs",
-    )]));
+    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(FindingSpec {
+        rule_id: "ambient-filesystem-call",
+        surface: "policy-evidence-gates",
+        path: "src/cli/evidence/gate/io.rs",
+    })]));
 
     assert!(receipt.valid(), "{:?}", receipt.checks);
     assert_eq!(receipt.decision, RECEIPT_DECISION_EVIDENCE_ONLY);
@@ -132,11 +132,12 @@ fn receipt_check_results_are_derived_from_their_diagnostics() {
     // r[verify aspen.ast_grep_runtime_authority_audits.evidence_gates]
     let profile = profile();
     let rule_bundle_hash = default_rule_bundle_hash(&profile);
-    let receipt = build_audit_receipt(scan_input(profile.clone(), rule_bundle_hash.clone(), vec![finding(
-        "ambient-filesystem-call",
-        "invented-surface",
-        "/etc/passwd",
-    )]));
+    let receipt =
+        build_audit_receipt(scan_input(profile.clone(), rule_bundle_hash.clone(), vec![finding(FindingSpec {
+            rule_id: "ambient-filesystem-call",
+            surface: "invented-surface",
+            path: "/etc/passwd",
+        })]));
 
     assert!(!receipt.valid());
     assert_eq!(receipt.decision, RECEIPT_DECISION_INVALID);
@@ -173,11 +174,11 @@ fn blocking_store_finding_invalidates_receipt_without_overclaiming_safety() {
     // r[verify molten.chunk_store.cap_std_regression_gate]
     let profile = profile();
     let rule_bundle_hash = default_rule_bundle_hash(&profile);
-    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(
-        "store-ambient-filesystem-call",
-        "local-store-adapters",
-        "src/chunk/store/local/ingest.rs",
-    )]));
+    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(FindingSpec {
+        rule_id: "store-ambient-filesystem-call",
+        surface: "local-store-adapters",
+        path: "src/chunk/store/local/ingest.rs",
+    })]));
 
     assert!(!receipt.valid());
     assert_eq!(receipt.decision, RECEIPT_DECISION_INVALID);
@@ -190,11 +191,11 @@ fn blocking_materialization_finding_invalidates_structural_receipt() {
     // r[verify molten.filesystem_materialization.regression_gate]
     let profile = profile();
     let rule_bundle_hash = default_rule_bundle_hash(&profile);
-    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(
-        "materialization-ambient-output",
-        "filesystem-materializers",
-        "crates/molten-cli/src/cli/runtime/repro/bundle.rs",
-    )]));
+    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(FindingSpec {
+        rule_id: "materialization-ambient-output",
+        surface: "filesystem-materializers",
+        path: "crates/molten-cli/src/cli/runtime/repro/bundle.rs",
+    })]));
 
     assert!(!receipt.valid());
     assert_eq!(receipt.decision, RECEIPT_DECISION_INVALID);
@@ -248,11 +249,11 @@ fn findings_outside_the_measured_scan_invalidate_the_receipt() {
     // r[verify molten.evidence_gates.static_audit_content_bound_hashes]
     let profile = profile();
     let rule_bundle_hash = default_rule_bundle_hash(&profile);
-    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(
-        "ambient-filesystem-call",
-        "policy-evidence-gates",
-        "src/cli/evidence/gate/unscanned.rs",
-    )]));
+    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(FindingSpec {
+        rule_id: "ambient-filesystem-call",
+        surface: "policy-evidence-gates",
+        path: "src/cli/evidence/gate/unscanned.rs",
+    })]));
     assert!(!receipt.valid());
     let candidates = failed_check(&receipt, "findings-are-structural-candidates");
     assert!(candidates.diagnostic.contains("outside the measured scan"), "{}", candidates.diagnostic);
@@ -264,11 +265,11 @@ fn receipt_rejects_unknown_finding_rule_without_overclaiming() {
     // r[verify aspen.ast_grep_runtime_authority_audits.evidence_gates]
     let profile = profile();
     let rule_bundle_hash = default_rule_bundle_hash(&profile);
-    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(
-        "undeclared-rule",
-        "plugin-host",
-        "src/extension/mod.rs",
-    )]));
+    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(FindingSpec {
+        rule_id: "undeclared-rule",
+        surface: "plugin-host",
+        path: "src/extension/mod.rs",
+    })]));
 
     assert!(!receipt.valid());
     assert_eq!(receipt.decision, RECEIPT_DECISION_INVALID);

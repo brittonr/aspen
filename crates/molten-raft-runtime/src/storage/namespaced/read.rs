@@ -91,7 +91,10 @@ impl super::GroupNamespaceStore {
             .map_err(|err| crate::member::NodeError::Storage(format!("open group log: {err}")))?;
         let raw_log_len =
             log_table.len().map_err(|err| crate::member::NodeError::Storage(format!("len group log: {err}")))?;
-        let log_len = bounded_table_len(raw_log_len, MAX_PERSISTED_GROUP_LOG_ENTRIES, "group log table", "entries")?;
+        let log_len = bounded_table_len(raw_log_len, MAX_PERSISTED_GROUP_LOG_ENTRIES, TableLabels {
+            table: "group log table",
+            unit: "entries",
+        })?;
         let mut log = Vec::with_capacity(log_len);
         for row in log_table
             .iter()
@@ -120,8 +123,10 @@ impl super::GroupNamespaceStore {
         let raw_payload_len = payload_table
             .len()
             .map_err(|err| crate::member::NodeError::Storage(format!("len group payloads: {err}")))?;
-        let _payload_len =
-            bounded_table_len(raw_payload_len, MAX_PERSISTED_GROUP_PAYLOADS, "group payload table", "payloads")?;
+        let _payload_len = bounded_table_len(raw_payload_len, MAX_PERSISTED_GROUP_PAYLOADS, TableLabels {
+            table: "group payload table",
+            unit: "payloads",
+        })?;
         payload_table
             .iter()
             .map_err(|err| crate::member::NodeError::Storage(format!("iter payloads: {err}")))?
@@ -154,8 +159,10 @@ impl super::GroupNamespaceStore {
         let raw_config_len = config_table
             .len()
             .map_err(|err| crate::member::NodeError::Storage(format!("len group configs: {err}")))?;
-        let config_len =
-            bounded_table_len(raw_config_len, MAX_PERSISTED_GROUP_CONFIG_ENTRIES, "group config table", "entries")?;
+        let config_len = bounded_table_len(raw_config_len, MAX_PERSISTED_GROUP_CONFIG_ENTRIES, TableLabels {
+            table: "group config table",
+            unit: "entries",
+        })?;
         let mut config_entries = Vec::with_capacity(config_len);
         for row in config_table
             .iter()
@@ -175,20 +182,24 @@ impl super::GroupNamespaceStore {
     }
 }
 
+#[derive(Clone, Copy)]
+struct TableLabels<'a> {
+    table: &'a str,
+    unit: &'a str,
+}
+
 fn bounded_table_len(
     raw_len: u64,
     max_rows: usize,
-    table_label: &str,
-    unit_label: &str,
+    labels: TableLabels<'_>,
 ) -> Result<usize, crate::member::NodeError> {
+    let TableLabels { table, unit } = labels;
     let len = usize::try_from(raw_len).map_err(|_| {
-        crate::member::NodeError::Storage(format!(
-            "{table_label} exceeds maximum persisted {unit_label}: {raw_len} > {max_rows}"
-        ))
+        crate::member::NodeError::Storage(format!("{table} exceeds maximum persisted {unit}: {raw_len} > {max_rows}"))
     })?;
     if len > max_rows {
         return Err(crate::member::NodeError::Storage(format!(
-            "{table_label} exceeds maximum persisted {unit_label}: {len} > {max_rows}"
+            "{table} exceeds maximum persisted {unit}: {len} > {max_rows}"
         )));
     }
     Ok(len)

@@ -24,18 +24,25 @@ pub struct JoinTokenLedger {
     redeemed_nonces: alloc::collections::BTreeSet<alloc::string::String>,
 }
 
+/// Binding configuration for constructing a [`JoinTokenLedger`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JoinTokenLedgerConfig<'a> {
+    pub cluster_id: &'a str,
+    pub cluster_secret_ref: &'a str,
+}
+
 impl JoinTokenLedger {
-    /// Create a fresh empty ledger bound to `(cluster_id, cluster_secret_ref)`.
+    /// Create a fresh empty ledger bound to `(config.cluster_id, config.cluster_secret_ref)`.
     ///
     /// # Errors
     /// Returns [`crate::denial::KernelError`] if `cluster_id` or `cluster_secret_ref` is
     /// invalid.
-    pub fn new(cluster_id: &str, cluster_secret_ref: &str) -> crate::denial::Result<Self> {
-        validate_join_slug("cluster_id", cluster_id)?;
-        check_canonical_ref(cluster_secret_ref, "cluster_secret_ref")?;
+    pub fn new(config: JoinTokenLedgerConfig<'_>) -> crate::denial::Result<Self> {
+        validate_join_slug(crate::wire::FieldLabel("cluster_id"), config.cluster_id)?;
+        check_canonical_ref(config.cluster_secret_ref, crate::wire::FieldLabel("cluster_secret_ref"))?;
         Ok(Self {
-            cluster_id: alloc::string::String::from(cluster_id),
-            cluster_secret_ref: alloc::string::String::from(cluster_secret_ref),
+            cluster_id: alloc::string::String::from(config.cluster_id),
+            cluster_secret_ref: alloc::string::String::from(config.cluster_secret_ref),
             redeemed_by_id: alloc::collections::BTreeMap::new(),
             redeemed_nonces: alloc::collections::BTreeSet::new(),
         })
@@ -77,7 +84,7 @@ impl JoinTokenLedger {
         node_id: &str,
         now_epoch: u64,
     ) -> crate::denial::Result<JoinTokenRedemption> {
-        validate_join_slug("node_id", node_id)?;
+        validate_join_slug(crate::wire::FieldLabel("node_id"), node_id)?;
         if token.cluster_id != self.cluster_id {
             return Err(crate::denial::KernelError::Denied("cluster join token belongs to a different cluster"));
         }
@@ -114,13 +121,13 @@ impl JoinTokenLedger {
     /// # Errors
     /// Returns [`crate::denial::KernelError`] on cluster mismatch, malformed record, or replay.
     pub fn record_persisted_redemption(&mut self, redemption: JoinTokenRedemption) -> crate::denial::Result<()> {
-        validate_join_slug("token_id", &redemption.token_id)?;
-        validate_join_slug("node_id", &redemption.node_id)?;
+        validate_join_slug(crate::wire::FieldLabel("token_id"), &redemption.token_id)?;
+        validate_join_slug(crate::wire::FieldLabel("node_id"), &redemption.node_id)?;
         if redemption.cluster_id != self.cluster_id {
             return Err(crate::denial::KernelError::Denied("persisted redemption belongs to a different cluster"));
         }
-        check_canonical_ref(&redemption.nonce_blake3, "nonce_blake3")?;
-        check_canonical_ref(&redemption.token_digest_blake3, "token_digest_blake3")?;
+        check_canonical_ref(&redemption.nonce_blake3, crate::wire::FieldLabel("nonce_blake3"))?;
+        check_canonical_ref(&redemption.token_digest_blake3, crate::wire::FieldLabel("token_digest_blake3"))?;
         if self.redeemed_by_id.contains_key(&redemption.token_id)
             || self.redeemed_nonces.contains(&redemption.nonce_blake3)
         {

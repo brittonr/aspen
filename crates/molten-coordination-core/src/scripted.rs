@@ -42,7 +42,11 @@ pub struct FixtureRequestInput<'a> {
 pub fn fixture_request(
     input: FixtureRequestInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
-    let scope = crate::dedup::control_command_scope_ref(&fixture_ref("coordination-group"), input.client_session)?;
+    let group_ref = fixture_ref("coordination-group");
+    let scope = crate::dedup::control_command_scope_ref(crate::dedup::ControlCommandScopeInput {
+        group_ref: &group_ref,
+        client_session: input.client_session,
+    })?;
     let payload_ref = input
         .payload
         .as_ref()

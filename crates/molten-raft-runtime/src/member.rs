@@ -28,15 +28,25 @@ const COMMAND_CHANNEL_CAPACITY: usize = 256;
 use backend::RaftStorageBackend;
 #[cfg(test)]
 use backend::RaftTransportBackend;
-pub use handle::ConsensusNode;
-pub use handle::NetworkIsolation;
-pub use types::AppliedCommand;
-pub use types::BootstrapMode;
-pub use types::CommitOutcome;
-pub use types::ConsensusNodeConfig;
-pub use types::NodeError;
-pub use types::NodeTelemetry;
-pub use types::RaftStateMachine;
-pub use types::ReadBarrierOutcome;
-pub use types::TermFence;
-pub use types::compute_fencing_token;
+mod handle_exports {
+    pub use super::handle::ConsensusNode;
+    pub use super::handle::FenceExpectation;
+    pub use super::handle::NetworkIsolation;
+}
+
+mod type_exports {
+    pub use super::types::AppliedCommand;
+    pub use super::types::ApplyMetadata;
+    pub use super::types::BootstrapMode;
+    pub use super::types::CommitOutcome;
+    pub use super::types::ConsensusNodeConfig;
+    pub use super::types::NodeError;
+    pub use super::types::NodeTelemetry;
+    pub use super::types::RaftStateMachine;
+    pub use super::types::ReadBarrierOutcome;
+    pub use super::types::TermFence;
+    pub use super::types::compute_fencing_token;
+}
+
+pub use self::handle_exports::*;
+pub use self::type_exports::*;

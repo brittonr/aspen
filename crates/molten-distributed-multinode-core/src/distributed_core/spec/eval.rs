@@ -86,7 +86,7 @@ pub(crate) fn evaluate_command(
 }
 
 pub(crate) fn deny_evaluation(diagnostic: &str) -> Result<CommandEvaluation> {
-    validate_text("deny diagnostic", diagnostic)?;
+    validate_text(field("deny diagnostic"), diagnostic)?;
     Ok(CommandEvaluation {
         decision: DENY_DECISION.to_string(),
         kind: DENY_EVENT_KIND.to_string(),
@@ -127,16 +127,16 @@ pub(crate) fn benign_fault_diagnostics(faults: &[&FaultEvent]) -> Vec<String> {
 
 pub(crate) fn test_run_value(input: TestRunValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_ref(input.source_ref, "distributed source")?;
-    validate_ref(input.test_binary_ref, "distributed test binary")?;
-    validate_ref(input.topology_ref, "distributed topology")?;
-    validate_ref(input.seed_ref, "distributed seed")?;
-    validate_ref(input.scheduler_ref, "distributed scheduler")?;
-    validate_ref(input.fault_plan_ref, "distributed fault plan")?;
+    validate_ref(input.source_ref, field("distributed source"))?;
+    validate_ref(input.test_binary_ref, field("distributed test binary"))?;
+    validate_ref(input.topology_ref, field("distributed topology"))?;
+    validate_ref(input.seed_ref, field("distributed seed"))?;
+    validate_ref(input.scheduler_ref, field("distributed scheduler"))?;
+    validate_ref(input.fault_plan_ref, field("distributed fault plan"))?;
     validate_ref_slice("distributed child workflow", input.child_workflow_refs)?;
     validate_ref_slice("distributed event", input.event_refs)?;
-    validate_ref(input.final_state_ref, "distributed final state")?;
-    validate_text("distributed replay status", input.replay_status)?;
+    validate_ref(input.final_state_ref, field("distributed final state"))?;
+    validate_text(field("distributed replay status"), input.replay_status)?;
     validate_ref_slice("distributed allowed variance", input.allowed_variance_refs)?;
     validate_strings("distributed diagnostic", input.diagnostics, MAX_DISTRIBUTED_TEXT)?;
     Ok(record("distributed-test-run-v1", vec![
@@ -164,12 +164,12 @@ pub(crate) fn test_run_value(input: TestRunValueInput<'_>) -> Result<IoValue> {
 }
 
 pub(crate) fn simulation_event_value(input: SimulationEventValueInput<'_>) -> Result<IoValue> {
-    validate_text("simulation operation", input.operation_id)?;
-    validate_text("simulation event kind", input.kind)?;
+    validate_text(field("simulation operation"), input.operation_id)?;
+    validate_text(field("simulation event kind"), input.kind)?;
     validate_event_decision(input.decision)?;
-    validate_text("simulation diagnostic", input.diagnostic)?;
-    validate_ref(input.payload_ref, "simulation payload")?;
-    validate_ref(input.commit_ref, "simulation commit")?;
+    validate_text(field("simulation diagnostic"), input.diagnostic)?;
+    validate_ref(input.payload_ref, field("simulation payload"))?;
+    validate_ref(input.commit_ref, field("simulation commit"))?;
     Ok(record("distributed-simulation-event-v1", vec![
         string(DISTRIBUTED_EVENT_SCHEMA),
         record("tick", vec![u64_value(input.tick)]),
@@ -199,8 +199,8 @@ pub(crate) fn validate_simulation_input(input: &SimulationInput) -> Result<()> {
     scheduler_profile_value(&input.scheduler)?;
     seed_value(&input.seed)?;
     validate_fault_plan(&input.fault_plan)?;
-    validate_ref(&input.source_ref, "distributed simulation source")?;
-    validate_ref(&input.test_binary_ref, "distributed simulation test binary")?;
+    validate_ref(&input.source_ref, field("distributed simulation source"))?;
+    validate_ref(&input.test_binary_ref, field("distributed simulation test binary"))?;
     validate_ref_slice("distributed child workflow", &input.child_workflow_refs)?;
     validate_ref_slice("distributed allowed variance", &input.allowed_variance_refs)?;
     validate_commands(&input.topology, &input.commands)
@@ -210,13 +210,21 @@ pub(crate) fn validate_topology(topology: &Topology) -> Result<()> {
     if topology.peers.is_empty() {
         return Err(Failure::invalid_harness("distributed topology requires peers"));
     }
-    crate::ensure_count_at_most(topology.peers.len(), MAX_DISTRIBUTED_PEERS, "distributed peers")?;
-    crate::ensure_count_at_most(topology.channels.len(), MAX_DISTRIBUTED_CHANNELS, "distributed channels")?;
+    crate::ensure_count_at_most(topology.peers.len(), crate::MaxCount(MAX_DISTRIBUTED_PEERS), "distributed peers")?;
+    crate::ensure_count_at_most(
+        topology.channels.len(),
+        crate::MaxCount(MAX_DISTRIBUTED_CHANNELS),
+        "distributed channels",
+    )?;
     validate_strings("topology caveat", &topology.caveats, MAX_DISTRIBUTED_TEXT)?;
     let mut peers = OrderedSet::new();
     for peer in &topology.peers {
-        validate_text("distributed peer", &peer.id)?;
-        crate::ensure_count_at_most(peer.roles.len(), MAX_DISTRIBUTED_ROLES, "distributed peer roles")?;
+        validate_text(field("distributed peer"), &peer.id)?;
+        crate::ensure_count_at_most(
+            peer.roles.len(),
+            crate::MaxCount(MAX_DISTRIBUTED_ROLES),
+            "distributed peer roles",
+        )?;
         validate_strings("distributed peer role", &peer.roles, MAX_DISTRIBUTED_TEXT)?;
         if !peers.insert(peer.id.as_str()) {
             return Err(Failure::invalid_harness(format!("duplicate distributed peer {}", peer.id)));
@@ -224,8 +232,8 @@ pub(crate) fn validate_topology(topology: &Topology) -> Result<()> {
     }
     let mut channels = OrderedSet::new();
     for channel in &topology.channels {
-        validate_text("distributed channel", &channel.id)?;
-        validate_text("distributed channel topic", &channel.topic)?;
+        validate_text(field("distributed channel"), &channel.id)?;
+        validate_text(field("distributed channel topic"), &channel.topic)?;
         if !peers.contains(channel.from_peer.as_str()) || !peers.contains(channel.to_peer.as_str()) {
             return Err(Failure::invalid_harness(format!(
                 "distributed channel {} references peer outside topology",
@@ -240,15 +248,15 @@ pub(crate) fn validate_topology(topology: &Topology) -> Result<()> {
 }
 
 pub(crate) fn validate_fault_plan(plan: &FaultPlan) -> Result<()> {
-    crate::ensure_count_at_most(plan.events.len(), MAX_DISTRIBUTED_FAULTS, "distributed faults")?;
+    crate::ensure_count_at_most(plan.events.len(), crate::MaxCount(MAX_DISTRIBUTED_FAULTS), "distributed faults")?;
     validate_strings("fault-plan caveat", &plan.caveats, MAX_DISTRIBUTED_TEXT)?;
     for event in &plan.events {
         validate_fault_kind(&event.kind)?;
-        validate_text("fault target kind", &event.target_kind)?;
-        validate_text("fault target", &event.target)?;
-        validate_text("fault diagnostic", &event.diagnostic)?;
+        validate_text(field("fault target kind"), &event.target_kind)?;
+        validate_text(field("fault target"), &event.target)?;
+        validate_text(field("fault diagnostic"), &event.diagnostic)?;
         if let Some(operation_id) = &event.operation_id {
-            validate_text("fault operation", operation_id)?;
+            validate_text(field("fault operation"), operation_id)?;
         }
     }
     Ok(())

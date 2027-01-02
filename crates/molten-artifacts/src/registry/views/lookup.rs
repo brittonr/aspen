@@ -4,9 +4,13 @@ pub fn parse_name_view_value(value: &IoValue) -> Result<ArtifactNameView> {
     let fields = value
         .collect_simple_record("artifact-name-view-v1", Some(11))
         .ok_or_else(|| Failure::invalid_harness("expected <artifact-name-view-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_NAME_VIEW_SCHEMA, "artifact name view")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::ARTIFACT_NAME_VIEW_SCHEMA,
+        molten_preserves_shell::FieldLabel("artifact name view"),
+    )?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "name-view-is-not-authority", "artifact name view")?;
+    require_check(&checks, "name-view-is-not-authority", molten_preserves_shell::FieldLabel("artifact name view"))?;
     let target_value = value_to_iovalue(&fields[4]);
     let target = simple_record(&target_value, "target", 2)?;
     Ok(ArtifactNameView {
@@ -38,8 +42,14 @@ pub fn set_name_view_with_root(
     if input.target_kind == "artifact-ref" {
         read_artifact_with_root(root, &input.target_ref)?;
     }
-    let scoped_name = scoped_name_view_key(&input.scope, &input.name)?;
-    let previous_pointer = read_name_pointer_with_root(root, &input.view_kind, &scoped_name)?;
+    let scoped_name = scoped_name_view_key(ScopedNameKey {
+        scope: &input.scope,
+        name: &input.name,
+    })?;
+    let previous_pointer = read_name_pointer_with_root(root, NamePointerKey {
+        pointer_kind: &input.view_kind,
+        name: &scoped_name,
+    })?;
     let previous_view_ref = previous_pointer.as_ref().map(|pointer| pointer.pointer_ref.as_str());
     let value = name_view_value(input, previous_view_ref)?;
     let view = parse_name_view_value(&value)?;
@@ -162,22 +172,28 @@ pub fn name_view_use_receipt(input: &ArtifactNameUseInput) -> Result<ArtifactNam
     })
 }
 
-pub fn read_name_pointer(root: &Path, pointer_kind: &str, name: &str) -> Result<Option<ArtifactNamePointer>> {
+/// Kind and name identifying a mutable artifact name pointer entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NamePointerKey<'a> {
+    pub pointer_kind: &'a str,
+    pub name: &'a str,
+}
+
+pub fn read_name_pointer(root: &Path, key: NamePointerKey<'_>) -> Result<Option<ArtifactNamePointer>> {
     let root = open_capability_artifact_root(root)?;
-    read_name_pointer_with_root(&root, pointer_kind, name)
+    read_name_pointer_with_root(&root, key)
 }
 
 pub fn read_name_pointer_with_root(
     root: &CapabilityArtifactRoot,
-    pointer_kind: &str,
-    name: &str,
+    key: NamePointerKey<'_>,
 ) -> Result<Option<ArtifactNamePointer>> {
-    validate_pointer_kind(pointer_kind)?;
-    validate_non_empty(name, "artifact pointer name")?;
+    validate_pointer_kind(key.pointer_kind)?;
+    validate_non_empty(key.name, molten_preserves_shell::FieldLabel("artifact pointer name"))?;
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let table = read_txn.open_table(INDEX_NAMES).map_err(index_error)?;
-    let Some(bytes) = table.get(name_key(pointer_kind, name)?.as_str()).map_err(index_error)? else {
+    let Some(bytes) = table.get(name_key(key)?.as_str()).map_err(index_error)? else {
         return Ok(None);
     };
     let value = parse_canonical_bytes(bytes.value())?;

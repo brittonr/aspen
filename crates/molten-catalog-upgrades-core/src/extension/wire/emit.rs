@@ -14,8 +14,8 @@ pub(crate) fn tagged(label: &str, value: PackedValue) -> PackedValue {
 }
 
 /// `<label "text">`.
-pub(crate) fn tagged_text(label: &str, text: &str) -> PackedValue {
-    tagged(label, string(text))
+pub(crate) fn tagged_text(label: molten_preserves_core::view::FieldLabel<'_>, text: &str) -> PackedValue {
+    tagged(label.as_str(), string(text))
 }
 
 /// `["text" ...]`.

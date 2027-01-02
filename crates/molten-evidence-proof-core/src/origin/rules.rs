@@ -6,24 +6,41 @@ use crate::denial::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// Count bound check for provenance collections.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct RefBound<'a> {
+    pub(super) len: usize,
+    pub(super) max: usize,
+    pub(super) context: &'a str,
+}
+
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
-pub(super) fn validate_ref(value: &str, context: &str) -> Result<()> {
+pub(super) fn validate_ref(value: &str, context: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     crate::refs::validate_content_ref(value).map_err(|error| {
-        KernelError::invalid(format!("invalid {context}: expected canonical content ref: {}", error.nested()))
+        KernelError::invalid(format!(
+            "invalid {}: expected canonical content ref: {}",
+            context.as_str(),
+            error.nested()
+        ))
     })
 }
 
 pub(super) fn validate_refs(refs: &[String], context: &str) -> Result<()> {
-    ensure_ref_bound(refs.len(), super::MAX_PROVENANCE_REFS, context)?;
-    refs.iter().try_for_each(|reference| validate_ref(reference, context))
+    ensure_ref_bound(RefBound {
+        len: refs.len(),
+        max: super::MAX_PROVENANCE_REFS,
+        context,
+    })?;
+    refs.iter()
+        .try_for_each(|reference| validate_ref(reference, molten_preserves_core::view::FieldLabel(context)))
 }
 
 /// `too many {context}: {len} > {max}` past the bound.
-pub(super) fn ensure_ref_bound(len: usize, max: usize, context: &str) -> Result<()> {
-    if len <= max {
+pub(super) fn ensure_ref_bound(bound: RefBound<'_>) -> Result<()> {
+    if bound.len <= bound.max {
         Ok(())
     } else {
-        Err(KernelError::invalid(format!("too many {context}: {len} > {max}")))
+        Err(KernelError::invalid(format!("too many {}: {} > {}", bound.context, bound.len, bound.max)))
     }
 }
 
@@ -54,27 +71,35 @@ pub(super) fn validate_profile(profile: &str) -> Result<()> {
 }
 
 pub(super) fn validate_build_params(params: &[BuildParam]) -> Result<()> {
-    ensure_ref_bound(params.len(), super::MAX_BUILD_PARAMS, "provenance build params")?;
+    ensure_ref_bound(RefBound {
+        len: params.len(),
+        max: super::MAX_BUILD_PARAMS,
+        context: "provenance build params",
+    })?;
     for param in params {
-        validate_build_param_token(&param.key, "provenance build param key")?;
-        validate_build_param_token(&param.value, "provenance build param value")?;
+        validate_build_param_token(&param.key, molten_preserves_core::view::FieldLabel("provenance build param key"))?;
+        validate_build_param_token(
+            &param.value,
+            molten_preserves_core::view::FieldLabel("provenance build param value"),
+        )?;
     }
     Ok(())
 }
 
-fn validate_build_param_token(value: &str, context: &str) -> Result<()> {
+fn validate_build_param_token(value: &str, context: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     if value.is_empty() {
-        return Err(KernelError::invalid(format!("{context} must not be empty")));
+        return Err(KernelError::invalid(format!("{} must not be empty", context.as_str())));
     }
     if value.len() > super::MAX_BUILD_PARAM_BYTES {
         return Err(KernelError::invalid(format!(
-            "{context} is too long: {} > {}",
+            "{} is too long: {} > {}",
+            context.as_str(),
             value.len(),
             super::MAX_BUILD_PARAM_BYTES
         )));
     }
     if value.contains('\n') || value.contains('\r') {
-        return Err(KernelError::invalid(format!("{context} must not contain newlines")));
+        return Err(KernelError::invalid(format!("{} must not contain newlines", context.as_str())));
     }
     Ok(())
 }

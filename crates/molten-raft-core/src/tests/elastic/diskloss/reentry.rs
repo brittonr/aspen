@@ -117,20 +117,33 @@ pub(super) fn assert_fenced_term_six_and_restart_to_seven(fenced_step: &ReplicaT
             ..
         })
     ));
-    let r1 = apply_replica_event(&resumed, ReplicaEvent::Message {
-        envelope: recovery_report(NODE_B, NODE_D, &restart_round, 6, 10, 10, 2),
-    })
-    .expect("post-restart report b");
-    let r2 = apply_replica_event(&r1.next, ReplicaEvent::Message {
-        envelope: recovery_report(NODE_C, NODE_D, &restart_round, 6, 10, 10, 2),
-    })
-    .expect("post-restart report c");
+    let r1 = apply_replica_event(&resumed, report_d_term_six(NODE_B, RoundRef(&restart_round)))
+        .expect("post-restart report b");
+    let r2 = apply_replica_event(&r1.next, report_d_term_six(NODE_C, RoundRef(&restart_round)))
+        .expect("post-restart report c");
     let new_fence = match &r2.next.rejoin {
         ReplicaRejoin::Rebuilding(r) => r.fence_term().expect("re-fenced at 7"),
         other => panic!("expected Fenced(7), got {other:?}"),
     };
     assert_eq!(new_fence, 7);
     r2.next
+}
+
+#[derive(Clone, Copy)]
+struct RoundRef<'a>(&'a str);
+
+fn report_d_term_six(from: &str, round_ref: RoundRef<'_>) -> ReplicaEvent {
+    ReplicaEvent::Message {
+        envelope: recovery_report(RecoveryReportInput {
+            from,
+            to: NODE_D,
+            round_ref: round_ref.0,
+            term: 6,
+            last_log_index: 10,
+            commit_index: 10,
+            config_epoch: 2,
+        }),
+    }
 }
 
 pub(super) fn assert_admission_requires_commit_at_fence_term(fenced_at_7: &ReplicaState) {

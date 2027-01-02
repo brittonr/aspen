@@ -44,8 +44,10 @@ pub(in super::super) fn apply_loaded_group_state(
     rebuild_completed_requests_and_timer(&mut replica, identity)?;
 
     if let Some(cause) = hard.rebuild_cause {
-        let round_ref =
-            crate::naming::labeled_ref("multiraft-rebuild", &format!("{}-{}", replica.node_id, replica.current_term));
+        let round_ref = crate::naming::labeled_ref(
+            crate::naming::RefDomain("multiraft-rebuild"),
+            &format!("{}-{}", replica.node_id, replica.current_term),
+        );
         replica = molten_raft_core::transition::begin_rebuild(&replica, cause.into(), round_ref, identity)?;
     } else {
         molten_raft_core::transition::validate_recovered_replica_state(&replica, identity)?;

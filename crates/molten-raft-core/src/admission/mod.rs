@@ -96,7 +96,7 @@ fn validate_profile_for_engine(
     voting_count: u32,
 ) -> crate::denial::Result<()> {
     for (reference, label) in profile_refs(profile) {
-        crate::denial::refs::validate_labelled_content_ref(reference, label)?;
+        crate::denial::refs::validate_labelled_content_ref(reference, crate::denial::refs::FieldLabel(label))?;
     }
     if profile.service_generation == 0 || profile.fencing_epoch == 0 {
         return Err(crate::denial::ReplicaError::Denied("live Raft generation and fencing epoch must be positive"));
@@ -153,8 +153,11 @@ pub fn validate_membership(
     mut membership: StaticMembership,
     binding: &MembershipBinding<'_>,
 ) -> crate::denial::Result<StaticMembership> {
-    crate::denial::refs::validate_identifier(node_id, "live Raft node id")?;
-    crate::denial::refs::validate_labelled_content_ref(&membership.membership_ref, "live Raft membership ref")?;
+    crate::denial::refs::validate_identifier(node_id, crate::denial::refs::FieldLabel("live Raft node id"))?;
+    crate::denial::refs::validate_labelled_content_ref(
+        &membership.membership_ref,
+        crate::denial::refs::FieldLabel("live Raft membership ref"),
+    )?;
     if membership.membership_ref != binding.membership_ref || membership.config_epoch != binding.config_epoch {
         return Err(crate::denial::ReplicaError::Denied("live Raft membership ref or configuration epoch is stale"));
     }
@@ -166,7 +169,7 @@ pub fn validate_membership(
     }
     let mut unique = alloc::collections::BTreeSet::new();
     for voter in &membership.voters {
-        crate::denial::refs::validate_identifier(voter, "live Raft voter id")?;
+        crate::denial::refs::validate_identifier(voter, crate::denial::refs::FieldLabel("live Raft voter id"))?;
         if !unique.insert(voter.as_str()) {
             return Err(crate::denial::ReplicaError::Denied("live Raft membership contains a duplicate voter"));
         }
@@ -187,8 +190,11 @@ pub fn validate_dynamic_membership(
     config: crate::reconfig::MembershipConfig,
     binding: &DynamicMembershipBinding<'_>,
 ) -> crate::denial::Result<crate::reconfig::MembershipConfig> {
-    crate::denial::refs::validate_identifier(node_id, "live Raft node id")?;
-    crate::denial::refs::validate_labelled_content_ref(&config.config_ref, "live Raft dynamic config ref")?;
+    crate::denial::refs::validate_identifier(node_id, crate::denial::refs::FieldLabel("live Raft node id"))?;
+    crate::denial::refs::validate_labelled_content_ref(
+        &config.config_ref,
+        crate::denial::refs::FieldLabel("live Raft dynamic config ref"),
+    )?;
     if config.config_ref != binding.config_ref || config.config_epoch != binding.config_epoch {
         return Err(crate::denial::ReplicaError::Denied("live Raft membership ref or configuration epoch is stale"));
     }

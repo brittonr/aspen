@@ -79,7 +79,10 @@ fn dependency_observation(
         manifest_entry.and_then(|entry| entry.get("git")).and_then(toml::Value::as_str).map(str::to_owned);
     let manifest_revision =
         manifest_entry.and_then(|entry| entry.get("rev")).and_then(toml::Value::as_str).map(str::to_owned);
-    let lock_identity = find_lock_identity(lock, &row.package_name, &row.package_version);
+    let lock_identity = find_lock_identity(lock, LockQuery {
+        package_name: &row.package_name,
+        package_version: &row.package_version,
+    });
     let package_version = lock_identity
         .as_ref()
         .map_or_else(|| row.package_version.clone(), |identity| identity.package_version.clone());
@@ -137,7 +140,10 @@ fn registry_dependency_observation(
         .and_then(|(_, entry)| entry.get("optional"))
         .and_then(toml::Value::as_bool)
         .unwrap_or(false);
-    let lock_package = find_lock_package(lock, &row.package_name, &row.package_version);
+    let lock_package = find_lock_package(lock, LockQuery {
+        package_name: &row.package_name,
+        package_version: &row.package_version,
+    });
     let lock_string = |key: &str| lock_package.and_then(|package| package.get(key)).and_then(toml::Value::as_str);
     molten_core::release_dependency::RegistryDependencyObservation {
         manifest_dependency: row.manifest_dependency.clone(),
@@ -150,27 +156,33 @@ fn registry_dependency_observation(
     }
 }
 
-fn find_lock_package<'a>(lock: &'a toml::Value, package_name: &str, package_version: &str) -> Option<&'a toml::Table> {
+struct LockQuery<'a> {
+    package_name: &'a str,
+    package_version: &'a str,
+}
+
+fn find_lock_package<'a>(lock: &'a toml::Value, query: LockQuery<'_>) -> Option<&'a toml::Table> {
     lock.get("package")
         .and_then(toml::Value::as_array)?
         .iter()
         .filter_map(toml::Value::as_table)
         .find(|package| {
-            package.get("name").and_then(toml::Value::as_str) == Some(package_name)
-                && package.get("version").and_then(toml::Value::as_str) == Some(package_version)
+            package.get("name").and_then(toml::Value::as_str) == Some(query.package_name)
+                && package.get("version").and_then(toml::Value::as_str) == Some(query.package_version)
         })
 }
 
 fn find_lock_identity(
     lock: &toml::Value,
-    package_name: &str,
-    package_version: &str,
+    query: LockQuery<'_>,
 ) -> Option<molten_core::release_dependency::ResolvedPackageIdentity> {
     lock.get("package")
         .and_then(toml::Value::as_array)?
         .iter()
         .filter_map(parse_lock_identity)
-        .find(|identity| identity.package_name == package_name && identity.package_version == package_version)
+        .find(|identity| {
+            identity.package_name == query.package_name && identity.package_version == query.package_version
+        })
 }
 
 fn resolved_git_identities(lock: &toml::Value) -> Vec<molten_core::release_dependency::ResolvedPackageIdentity> {

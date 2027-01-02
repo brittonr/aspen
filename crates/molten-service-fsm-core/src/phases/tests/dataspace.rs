@@ -9,10 +9,15 @@ use super::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-fn assert_step(actor: &str, value: &str) -> RuntimeStep {
+struct AssertStepSpec<'a> {
+    actor: &'a str,
+    value: &'a str,
+}
+
+fn assert_step(spec: AssertStepSpec<'_>) -> RuntimeStep {
     RuntimeStep::Assert {
-        actor: actor.to_owned(),
-        value: RuntimeValue::string(value),
+        actor: spec.actor.to_owned(),
+        value: RuntimeValue::string(spec.value),
     }
 }
 
@@ -20,7 +25,10 @@ fn assert_step(actor: &str, value: &str) -> RuntimeStep {
 #[test]
 fn failed_turn_rolls_back_pending_actions_and_records_discarded_refs() {
     let state = RuntimeState::new(1);
-    let step = assert_step("actor-1", "service.ready");
+    let step = assert_step(AssertStepSpec {
+        actor: "actor-1",
+        value: "service.ready",
+    });
     let before = state.snapshot();
     let turn = state.begin_turn(&step);
     let events = state.rollback_turn(turn.clone(), step.primary_actor(), "policy denied");
@@ -52,7 +60,10 @@ fn failed_turn_rolls_back_pending_actions_and_records_discarded_refs() {
 #[test]
 fn failed_turn_receipt_denies_if_rollback_mutated_state() {
     let mut state = RuntimeState::new(1);
-    let step = assert_step("actor-1", "service.ready");
+    let step = assert_step(AssertStepSpec {
+        actor: "actor-1",
+        value: "service.ready",
+    });
     let before = state.snapshot();
     let turn = state.begin_turn(&step);
     state.apply_step(&step);
@@ -112,7 +123,10 @@ fn cleanup_input<'a>(
 #[test]
 fn scope_cleanup_is_idempotent_and_receipt_backed() {
     let mut state = RuntimeState::new(1);
-    state.apply_step(&assert_step("actor-1", "service.ready"));
+    state.apply_step(&assert_step(AssertStepSpec {
+        actor: "actor-1",
+        value: "service.ready",
+    }));
     let before_first = state.snapshot();
     let first_cleanup = state.cleanup_actor_scope("actor-1");
     let after_first = state.snapshot();
@@ -140,7 +154,10 @@ fn scope_cleanup_is_idempotent_and_receipt_backed() {
 #[test]
 fn scope_cleanup_is_idempotent_and_ownership_bound() {
     let mut state = RuntimeState::new(1);
-    state.apply_step(&assert_step("service:frontend", "service.ready"));
+    state.apply_step(&assert_step(AssertStepSpec {
+        actor: "service:frontend",
+        value: "service.ready",
+    }));
     let before_first = state.snapshot();
     let first_cleanup = state.cleanup_actor_scope("service:frontend");
     let after_first = state.snapshot();
@@ -210,7 +227,10 @@ fn hegel_cleanup_idempotence_no_leaks_and_restart_bounds(tc: hegel::TestCase) {
     let actor = format!("actor-{salt}");
     let mut state = RuntimeState::new(1);
     for index in 0..=(salt % 2) {
-        state.apply_step(&assert_step(&actor, &format!("service.ready.{index}")));
+        state.apply_step(&assert_step(AssertStepSpec {
+            actor: &actor,
+            value: &format!("service.ready.{index}"),
+        }));
     }
     let _first = state.cleanup_actor_scope(&actor);
     let before_second = state.snapshot();

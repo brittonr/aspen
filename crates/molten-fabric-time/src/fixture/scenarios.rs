@@ -59,8 +59,15 @@ fn run_periodic_and_delayed_timers(
         key: delayed.key.clone(),
         ticks: TIMER_DELAY_FAULT,
     };
-    let delayed_transition =
-        poll_timer_with_fault(&delayed, FIXTURE_GENERATION, delayed.next_deadline_ticks, 1, Some(&delay_fault))?;
+    let delayed_transition = poll_timer_with_fault(
+        &delayed,
+        TimerPollInput {
+            active_generation: FIXTURE_GENERATION,
+            now_ticks: delayed.next_deadline_ticks,
+            delivery_slots: 1,
+        },
+        Some(&delay_fault),
+    )?;
     events.push_item(timer_event(&profile.profile_ref, &delayed_transition)?);
     events.push_item(named_event(EventHeader {
         profile_ref: &profile.profile_ref,
@@ -125,8 +132,15 @@ pub(super) fn run_timer_drop_and_cancel_faults(
     let drop_fault = Fault::DropTimerDelivery {
         key: dropped.key.clone(),
     };
-    let dropped_transition =
-        poll_timer_with_fault(&dropped, FIXTURE_GENERATION, dropped.next_deadline_ticks, 1, Some(&drop_fault))?;
+    let dropped_transition = poll_timer_with_fault(
+        &dropped,
+        TimerPollInput {
+            active_generation: FIXTURE_GENERATION,
+            now_ticks: dropped.next_deadline_ticks,
+            delivery_slots: 1,
+        },
+        Some(&drop_fault),
+    )?;
     events.push_item(timer_event(&profile.profile_ref, &dropped_transition)?);
     events.push_item(named_event(EventHeader {
         profile_ref: &profile.profile_ref,
@@ -158,9 +172,11 @@ pub(super) fn run_timer_drop_and_cancel_faults(
     };
     let cancelled = poll_timer_with_fault(
         &cancellable,
-        FIXTURE_GENERATION,
-        cancellable.next_deadline_ticks,
-        1,
+        TimerPollInput {
+            active_generation: FIXTURE_GENERATION,
+            now_ticks: cancellable.next_deadline_ticks,
+            delivery_slots: 1,
+        },
         Some(&cancellation_fault),
     )?;
     events.push_item(timer_event(&profile.profile_ref, &cancelled)?);

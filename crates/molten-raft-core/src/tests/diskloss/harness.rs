@@ -2,6 +2,9 @@
 //! heartbeats, FIFO delivery that drops traffic to or from stopped members, and a record of every
 //! effect each member planned.
 
+#[derive(Clone, Copy)]
+pub(super) struct ProposalLabel<'a>(pub(super) &'a str);
+
 use super::*;
 
 pub(super) const NODES: [&str; MAX_STATIC_VOTER_COUNT] = [NODE_A, NODE_B, NODE_C, NODE_D, NODE_E];
@@ -73,7 +76,8 @@ impl Cohort {
         self.apply(node, ReplicaEvent::HeartbeatTimeout)
     }
 
-    pub(super) fn propose(&mut self, node: &str, label: &str) -> ReplicaTransition {
+    pub(super) fn propose(&mut self, node: &str, label: ProposalLabel<'_>) -> ReplicaTransition {
+        let label = label.0;
         self.apply(node, ReplicaEvent::Propose {
             request_ref: test_ref(&format!("{label}-request")),
             command_ref: test_ref(&format!("{label}-command")),

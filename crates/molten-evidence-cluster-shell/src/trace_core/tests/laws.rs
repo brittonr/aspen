@@ -2,10 +2,20 @@ use super::*;
 
 #[test]
 fn verification_readback_groups_requirement_artifacts_and_caveats() {
-    let positive = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "positive", "positive", 0))
-        .expect("positive receipt");
-    let negative = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "negative", "negative", 1))
-        .expect("negative receipt");
+    let positive = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "positive",
+        label: "positive",
+        exit_status: 0,
+    }))
+    .expect("positive receipt");
+    let negative = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "negative",
+        label: "negative",
+        exit_status: 1,
+    }))
+    .expect("negative receipt");
     let coverage = coverage_from_verification_receipts(&[
         ReceiptCoverageSource {
             value: positive.value,
@@ -18,7 +28,11 @@ fn verification_readback_groups_requirement_artifacts_and_caveats() {
     ])
     .expect("coverage");
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage,
         require_receipt_backed: true,
     })
@@ -33,10 +47,20 @@ fn verification_readback_groups_requirement_artifacts_and_caveats() {
 fn hegel_traceability_decision_law_and_deny_monotonicity(tc: hegel::TestCase) {
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(PROPERTY_SALT_MAX));
     let id = format!("molten.testing.trace.generated.{salt}");
-    let positive = build_verification_run_receipt(&receipt_input(&id, "positive", "generated-positive", 0))
-        .expect("positive receipt");
-    let negative = build_verification_run_receipt(&receipt_input(&id, "negative", "generated-negative", 1))
-        .expect("negative receipt");
+    let positive = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: &id,
+        coverage_kind: "positive",
+        label: "generated-positive",
+        exit_status: 0,
+    }))
+    .expect("positive receipt");
+    let negative = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: &id,
+        coverage_kind: "negative",
+        label: "generated-negative",
+        exit_status: 1,
+    }))
+    .expect("negative receipt");
     let coverage = coverage_from_verification_receipts(&[
         ReceiptCoverageSource {
             value: positive.value,
@@ -49,7 +73,11 @@ fn hegel_traceability_decision_law_and_deny_monotonicity(tc: hegel::TestCase) {
     ])
     .expect("coverage");
     let pass = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(&id, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: &id,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage: coverage.clone(),
         require_receipt_backed: true,
     })
@@ -64,7 +92,11 @@ fn hegel_traceability_decision_law_and_deny_monotonicity(tc: hegel::TestCase) {
         exemption: None,
     });
     let denied = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(&id, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: &id,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage: stale_coverage,
         require_receipt_backed: true,
     })
@@ -77,7 +109,12 @@ fn hegel_traceability_decision_law_and_deny_monotonicity(tc: hegel::TestCase) {
 fn hegel_receipt_ref_stability_and_binding_drift(tc: hegel::TestCase) {
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(PROPERTY_SALT_MAX));
     let id = format!("molten.testing.receipt.generated.{salt}");
-    let input = receipt_input(&id, "positive", "stable", 0);
+    let input = receipt_input(ReceiptInputSpec {
+        requirement_id: &id,
+        coverage_kind: "positive",
+        label: "stable",
+        exit_status: 0,
+    });
     let first = build_verification_run_receipt(&input).expect("first");
     let second = build_verification_run_receipt(&input).expect("second");
     assert_eq!(first.receipt_ref, second.receipt_ref);
@@ -92,13 +129,26 @@ fn hegel_layer_ordering_and_wrong_scope_denial(tc: hegel::TestCase) {
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(PROPERTY_SALT_MAX));
     let subject = local_ref(&format!("subject-{salt}"));
     let other_subject = local_ref(&format!("other-subject-{salt}"));
-    let mut core = proof_layer("core", "pure-core", &subject, Vec::new());
+    let mut core = proof_layer(ProofLayerSpec {
+        id: "core",
+        role: "pure-core",
+        subject_ref: &subject,
+        child_ids: Vec::new(),
+    });
     if tc.draw(hegel::generators::booleans()) {
         core.subject_ref = other_subject;
     }
     let manifest = build_layered_manifest(&LayeredInput {
         subject_ref: subject.clone(),
-        layers: vec![proof_layer("gate", "gate", &subject, vec!["core".to_string()]), core],
+        layers: vec![
+            proof_layer(ProofLayerSpec {
+                id: "gate",
+                role: "gate",
+                subject_ref: &subject,
+                child_ids: vec!["core".to_string()],
+            }),
+            core,
+        ],
     })
     .expect("layered manifest");
     if manifest.layers.iter().any(|layer| layer.subject_ref != subject) {

@@ -36,8 +36,7 @@ pub fn parse_ucan_verification_receipt_value(value: &IoValue) -> Result<UcanVeri
     receipt.try_map_value(|_| Ok(value.clone()))
 }
 
-pub fn imported_token_authority_denial(token_ref: &str, operation: &str) -> Result<CapabilityAdmissionReceipt> {
-    let receipt =
-        kernel(molten_capability_authority_core::credential::tokens::imported_token_denial(token_ref, operation))?;
+pub fn imported_token_authority_denial(input: ImportedTokenDenialInput<'_>) -> Result<CapabilityAdmissionReceipt> {
+    let receipt = kernel(molten_capability_authority_core::credential::tokens::imported_token_denial(input))?;
     receipt.try_map_value(|value| to_iovalue(&value))
 }

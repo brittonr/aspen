@@ -101,12 +101,18 @@ impl LocalRevisionArchive {
         &self,
         receipt: &super::CanonicalCaptureReceipt,
     ) -> molten_node_host::error::Result<()> {
-        let path = digest_path(&receipt.receipt_ref, RECEIPT_FILE_SUFFIX)?;
+        let path = digest_path(DigestPathInput {
+            reference: &receipt.receipt_ref,
+            suffix: RECEIPT_FILE_SUFFIX,
+        })?;
         sync_write_exact(&self.receipts, &path, &receipt.bytes).map_err(port_to_failure)
     }
 
     pub fn read_capture_receipt(&self, receipt_ref: &str) -> molten_node_host::error::Result<Vec<u8>> {
-        let path = digest_path(receipt_ref, RECEIPT_FILE_SUFFIX)?;
+        let path = digest_path(DigestPathInput {
+            reference: receipt_ref,
+            suffix: RECEIPT_FILE_SUFFIX,
+        })?;
         self.receipts.read(&path, molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES)
     }
 }
@@ -164,8 +170,11 @@ impl WorldCommitPublicationPort for LocalRevisionArchive {
     ) -> Result<super::PublicationOutcome, RevisionPortError> {
         super::parse_canonical_revision_with_ref(canonical_bytes, commit_ref, &revision_bounds())
             .map_err(|error| RevisionPortError::new("commit-validation", error.to_string()))?;
-        let path = digest_path(commit_ref.as_str(), COMMIT_FILE_SUFFIX)
-            .map_err(|error| RevisionPortError::new("commit-path", error.to_string()))?;
+        let path = digest_path(DigestPathInput {
+            reference: commit_ref.as_str(),
+            suffix: COMMIT_FILE_SUFFIX,
+        })
+        .map_err(|error| RevisionPortError::new("commit-path", error.to_string()))?;
         if self
             .commits
             .try_exists(&path)
@@ -191,8 +200,11 @@ impl WorldCommitPublicationPort for LocalRevisionArchive {
         &self,
         commit_ref: &molten_core::world_commit::WorldCommitRef,
     ) -> Result<Vec<u8>, RevisionPortError> {
-        let path = digest_path(commit_ref.as_str(), COMMIT_FILE_SUFFIX)
-            .map_err(|error| RevisionPortError::new("commit-path", error.to_string()))?;
+        let path = digest_path(DigestPathInput {
+            reference: commit_ref.as_str(),
+            suffix: COMMIT_FILE_SUFFIX,
+        })
+        .map_err(|error| RevisionPortError::new("commit-path", error.to_string()))?;
         self.commits
             .read(&path, molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES)
             .map_err(|error| RevisionPortError::new("commit-read", error.to_string()))
@@ -208,12 +220,16 @@ fn root_path(
         .map_err(|error| RevisionPortError::new("root-path", error.to_string()))
 }
 
+struct DigestPathInput<'a> {
+    reference: &'a str,
+    suffix: &'a str,
+}
+
 fn digest_path(
-    reference: &str,
-    suffix: &str,
+    input: DigestPathInput<'_>,
 ) -> molten_node_host::error::Result<molten_node_host::node_state::RelativePath> {
-    let digest = molten_preserves_shell::content_ref_hex(reference)?;
-    molten_node_host::node_state::RelativePath::parse(&format!("{digest}{suffix}"))
+    let digest = molten_preserves_shell::content_ref_hex(input.reference)?;
+    molten_node_host::node_state::RelativePath::parse(&format!("{digest}{}", input.suffix))
 }
 
 fn sync_write_exact(

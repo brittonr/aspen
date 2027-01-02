@@ -41,11 +41,20 @@ pub fn supervision_report_value(input: ReportValueInput<'_>) -> Result<PackedVal
 /// Reads a `<service-supervision-report-v1 ...>` record into the run it reports.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn parse_supervision_report(value: &PackedValue) -> Result<SupervisionRun> {
-    let fields =
-        record_fields(value, "service-supervision-report-v1", 12, "expected <service-supervision-report-v1 ...>")?;
-    require_schema(&fields[0], SERVICE_SUPERVISION_REPORT_SCHEMA, "service supervision report schema")?;
+    let field = molten_preserves_core::view::FieldLabel;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "service-supervision-report-v1",
+        arity: 12,
+        message: "expected <service-supervision-report-v1 ...>",
+    })?;
+    crate::wire::checked_schema(
+        &fields[0],
+        SERVICE_SUPERVISION_REPORT_SCHEMA,
+        field("service supervision report schema"),
+        KernelError::Supervision,
+    )?;
     let checks = parse_checks(&fields[11])?;
-    require_check(&checks, "canonical-service-supervision-report", "service supervision report")?;
+    require_check(&checks, "canonical-service-supervision-report", field("service supervision report"))?;
     let suite_value = record_value(&fields[1], "suite")?;
     Ok(SupervisionRun {
         suite_ref: canonical_hash(&suite_value),
@@ -156,26 +165,35 @@ pub fn gate_supervision_report(value: &PackedValue) -> Result<SupervisionGate> {
 /// Reads a `<service-supervision-gate-receipt-v1 ...>` record.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn parse_supervision_gate_receipt(value: &PackedValue) -> Result<SupervisionGateReceipt> {
-    let fields = record_fields(
-        value,
-        "service-supervision-gate-receipt-v1",
-        10,
-        "expected <service-supervision-gate-receipt-v1 ...>",
+    let field = molten_preserves_core::view::FieldLabel;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "service-supervision-gate-receipt-v1",
+        arity: 10,
+        message: "expected <service-supervision-gate-receipt-v1 ...>",
+    })?;
+    crate::wire::checked_schema(
+        &fields[0],
+        SERVICE_SUPERVISION_GATE_RECEIPT_SCHEMA,
+        field("service supervision gate receipt schema"),
+        KernelError::Supervision,
     )?;
-    require_schema(&fields[0], SERVICE_SUPERVISION_GATE_RECEIPT_SCHEMA, "service supervision gate receipt schema")?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "service-supervision-gate-is-not-authority", "service supervision gate receipt")?;
+    require_check(&checks, "service-supervision-gate-is-not-authority", field("service supervision gate receipt"))?;
     let decision = record_string(&fields[1], "decision")?;
-    validate_decision(&decision, "service supervision gate decision")?;
+    validate_decision(&decision, field("service supervision gate decision"))?;
+    let report_ref = record_string(&fields[2], "report")?;
+    require_ref(&report_ref, field("report"))?;
+    let suite_ref = record_string(&fields[3], "suite")?;
+    require_ref(&suite_ref, field("suite"))?;
     let restart_decision = record_optional_string(&fields[4], "restart-decision")?;
     if let Some(decision) = &restart_decision {
-        validate_restart_decision(decision, "service supervision restart decision")?;
+        validate_restart_decision(decision, field("service supervision restart decision"))?;
     }
     Ok(SupervisionGateReceipt {
         receipt_ref: canonical_hash(value),
         decision,
-        report_ref: record_ref(&fields[2], "report")?,
-        suite_ref: record_ref(&fields[3], "suite")?,
+        report_ref,
+        suite_ref,
         restart_decision,
         status_count: record_u64(&fields[5], "status-count")?,
         monitor_count: record_u64(&fields[6], "monitor-count")?,
@@ -203,7 +221,7 @@ fn supervision_gate_diagnostics(report: &SupervisionRun) -> Result<Vec<String>> 
 
 fn validate_evidence_records(report: &SupervisionRun) -> Result<()> {
     for value in &report.failure_markers {
-        parse_failure_marker_ref(value)?;
+        super::intake::parse_failure_marker_ref(value)?;
     }
     for value in &report.statuses {
         parse_unit_status(value)?;
@@ -215,25 +233,26 @@ fn validate_evidence_records(report: &SupervisionRun) -> Result<()> {
         parse_unit_restart_decision(value)?;
     }
     for value in &report.monitor_notifications {
-        parse_monitor_notification_ref(value)?;
+        super::intake::parse_monitor_notification_ref(value)?;
     }
     for value in &report.cleanup_receipts {
         parse_unit_cleanup_receipt(value)?;
     }
     for value in &report.retractions {
-        parse_retraction_ref(value)?;
+        super::intake::parse_retraction_ref(value)?;
     }
     Ok(())
 }
 
 fn supervision_gate_receipt_value(input: &GateReceiptValueInput<'_>) -> Result<PackedValue> {
-    validate_decision(input.decision, "service supervision gate receipt decision")?;
+    let field = molten_preserves_core::view::FieldLabel;
+    validate_decision(input.decision, field("service supervision gate receipt decision"))?;
     let gate_status = if input.decision == "pass" { "pass" } else { "fail" };
     Ok(record("service-supervision-gate-receipt-v1", vec![
         string(SERVICE_SUPERVISION_GATE_RECEIPT_SCHEMA),
-        string_field("decision", input.decision),
-        string_field("report", input.report_ref),
-        string_field("suite", input.suite_ref),
+        string_field(field("decision"), input.decision),
+        string_field(field("report"), input.report_ref),
+        string_field(field("suite"), input.suite_ref),
         record("restart-decision", vec![optional_ref_value(input.restart_decision)]),
         u64_field("status-count", count_as_u64(input.status_count, "service status count")?),
         u64_field("monitor-count", count_as_u64(input.monitor_count, "service monitor count")?),
@@ -248,27 +267,4 @@ fn supervision_gate_receipt_value(input: &GateReceiptValueInput<'_>) -> Result<P
             ("service-supervision-gate-is-not-authority", "pass"),
         ]),
     ]))
-}
-
-/// The identity of a `<service-failure-v1 ...>` marker, denying a malformed one.
-fn parse_failure_marker_ref(value: &PackedValue) -> Result<String> {
-    let fields = record_fields(value, "service-failure-v1", 6, "expected <service-failure-v1 ...>")?;
-    require_schema(&fields[0], SERVICE_FAILURE_MARKER_SCHEMA, "service failure marker schema")?;
-    require_check(&parse_checks(&fields[5])?, "logical-supervision", "service failure marker")?;
-    Ok(canonical_hash(value))
-}
-
-fn parse_monitor_notification_ref(value: &PackedValue) -> Result<String> {
-    let fields =
-        record_fields(value, "service-monitor-notification-v1", 7, "expected <service-monitor-notification-v1 ...>")?;
-    require_schema(&fields[0], SERVICE_MONITOR_NOTIFICATION_SCHEMA, "service monitor notification schema")?;
-    require_check(&parse_checks(&fields[6])?, "failure-bound", "service monitor notification")?;
-    Ok(canonical_hash(value))
-}
-
-fn parse_retraction_ref(value: &PackedValue) -> Result<String> {
-    let fields = record_fields(value, "service-retraction-v1", 8, "expected <service-retraction-v1 ...>")?;
-    require_schema(&fields[0], SERVICE_RETRACTION_SCHEMA, "service retraction schema")?;
-    require_check(&parse_checks(&fields[7])?, "service-owned-retraction", "service retraction")?;
-    Ok(canonical_hash(value))
 }

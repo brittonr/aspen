@@ -15,8 +15,8 @@ pub fn validate_content_ref_entry(content: &ArtifactContentRef, field: &str) -> 
     if content.size_bytes > MAX_JOB_INLINE_BYTES && content.content_ref.is_empty() {
         return Err(WorkflowError::rejected("large job content must use a content ref"));
     }
-    validate_ref(&content.content_ref, field)?;
-    validate_non_empty(&content.format, "job content format")?;
+    validate_ref(&content.content_ref, molten_preserves_core::view::FieldLabel(field))?;
+    validate_non_empty(&content.format, molten_preserves_core::view::FieldLabel("job content format"))?;
     validate_optional_ref(content.schema_ref.as_deref(), "job content schema ref")
 }
 
@@ -56,8 +56,8 @@ struct SubmissionFields<'a> {
 }
 
 fn validate_submission_fields(fields: &SubmissionFields<'_>) -> Result<()> {
-    validate_non_empty(fields.job_id, "job ref submission job id")?;
-    validate_ref(fields.operation_id, "job ref submission operation id")?;
+    validate_non_empty(fields.job_id, molten_preserves_core::view::FieldLabel("job ref submission job id"))?;
+    validate_ref(fields.operation_id, molten_preserves_core::view::FieldLabel("job ref submission operation id"))?;
     validate_content_ref_entry(fields.executable, "job ref executable")?;
     ensure_count_at_most(fields.inputs.len(), MAX_JOB_REFS, "job ref submission inputs")?;
     for content in fields.inputs {
@@ -65,7 +65,7 @@ fn validate_submission_fields(fields: &SubmissionFields<'_>) -> Result<()> {
     }
     validate_output_mode(fields.output_mode)?;
     validate_blob_ref_handler_profile(fields.handler_profile)?;
-    validate_ref(fields.context_ref, "job ref authority context ref")?;
+    validate_ref(fields.context_ref, molten_preserves_core::view::FieldLabel("job ref authority context ref"))?;
     fields.ref_lists.iter().try_for_each(|(refs, field)| validate_refs(refs, field))
 }
 
@@ -152,7 +152,11 @@ fn parse_submission_inputs(value: &PackedValue) -> Result<Vec<ArtifactContentRef
 pub fn parse_blob_ref_submission_value(value: &PackedValue) -> Result<BlobRefSubmission> {
     reject_blob_ref_inline_tokens(value)?;
     let fields = top_record(value, "job-ref-submission-v1", SUBMISSION_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_REF_SUBMISSION_SCHEMA, "job ref submission")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_REF_SUBMISSION_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job ref submission"),
+    )?;
     let checks = parse_checks(&fields[14])?;
     require_check(&checks, "content-refs-only", molten_preserves_core::view::FieldLabel("job ref submission"))?;
     require_check(&checks, "no-inline-large-bytes", molten_preserves_core::view::FieldLabel("job ref submission"))?;

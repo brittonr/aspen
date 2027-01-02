@@ -11,12 +11,7 @@ enum StubPolicyOutcome {
 struct StubStagePolicy(StubPolicyOutcome);
 
 impl ShadowExtentPolicyPort for StubStagePolicy {
-    fn verify_wx_and_producer(
-        &mut self,
-        _service_id: &str,
-        _semantic_code_ref: &str,
-        _remeasured_extent_digest: &str,
-    ) -> Result<(), ShadowStageError> {
+    fn verify_wx_and_producer(&mut self, _check: ShadowPolicyCheck<'_>) -> Result<(), ShadowStageError> {
         match self.0 {
             StubPolicyOutcome::Admit => Ok(()),
             StubPolicyOutcome::DenyWx => Err(ShadowStageError::WxEnforcementRequired),

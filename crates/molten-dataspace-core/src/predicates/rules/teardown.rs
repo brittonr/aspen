@@ -75,10 +75,11 @@ impl RuntimeVatRollbackCleanupState {
     }
 
     fn to_value(&self) -> PackedValue {
+        let label = molten_preserves_core::view::FieldLabel;
         record("runtime-vat-rollback-cleanup-state-v1", vec![
-            ref_record("rollback-receipt-ref", &self.rollback_receipt_ref),
-            ref_record("before-snapshot-ref", &self.before_snapshot_ref),
-            ref_record("final-snapshot-ref", &self.final_snapshot_ref),
+            ref_record(label("rollback-receipt-ref"), &self.rollback_receipt_ref),
+            ref_record(label("before-snapshot-ref"), &self.before_snapshot_ref),
+            ref_record(label("final-snapshot-ref"), &self.final_snapshot_ref),
             ref_list_value("rolled-back-refs", &self.rolled_back_refs),
             ref_list_value("remaining-assertion-refs", &self.remaining_assertion_refs),
             ref_list_value("remaining-observer-refs", &self.remaining_observer_refs),
@@ -93,8 +94,12 @@ pub type VatRollbackCleanupResult = RuntimePredicateResult;
 pub fn evaluate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> RevocationCleanupResult {
     let diagnostics = validate_revocation_cleanup(state);
     let cleanup_ref = state.cleanup_ref();
-    let input_value =
-        keyed_input("runtime-predicate-revocation-cleanup-input-v1", "cleanup-ref", &cleanup_ref, state.to_value());
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-revocation-cleanup-input-v1",
+        key_label: "cleanup-ref",
+        key: &cleanup_ref,
+        state: state.to_value(),
+    });
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: REVOCATION_CLEANUP_PREDICATE,
         input_value,
@@ -108,8 +113,12 @@ pub fn evaluate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> Rev
 pub fn evaluate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> VatRollbackCleanupResult {
     let diagnostics = validate_vat_rollback_cleanup(state);
     let cleanup_ref = state.cleanup_ref();
-    let input_value =
-        keyed_input("runtime-predicate-vat-rollback-cleanup-input-v1", "cleanup-ref", &cleanup_ref, state.to_value());
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-vat-rollback-cleanup-input-v1",
+        key_label: "cleanup-ref",
+        key: &cleanup_ref,
+        state: state.to_value(),
+    });
     let candidates = [
         state.rollback_receipt_ref.as_str(),
         state.before_snapshot_ref.as_str(),
@@ -135,7 +144,10 @@ fn validate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> Vec<Str
     ];
     let mut diagnostics = Vec::with_capacity(16);
     for (refs, field) in lists {
-        diagnostics.extend(validate_sorted_content_refs(refs, "revocation", field));
+        diagnostics.extend(validate_sorted_content_refs(refs, molten_preserves_core::view::RecordField {
+            record: "revocation",
+            field,
+        }));
     }
     let revoked_refs = string_set(&state.revoked_refs);
     let leaks = [
@@ -156,11 +168,18 @@ fn validate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> Vec<Str
 
 fn validate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(16);
-    diagnostics.extend(noncanonical_diagnostic(&state.rollback_receipt_ref, "vat-rollback-receipt-ref-noncanonical"));
-    diagnostics
-        .extend(noncanonical_diagnostic(&state.before_snapshot_ref, "vat-rollback-before-snapshot-ref-noncanonical"));
-    diagnostics
-        .extend(noncanonical_diagnostic(&state.final_snapshot_ref, "vat-rollback-final-snapshot-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.rollback_receipt_ref,
+        DiagnosticCode("vat-rollback-receipt-ref-noncanonical"),
+    ));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.before_snapshot_ref,
+        DiagnosticCode("vat-rollback-before-snapshot-ref-noncanonical"),
+    ));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.final_snapshot_ref,
+        DiagnosticCode("vat-rollback-final-snapshot-ref-noncanonical"),
+    ));
     let lists = [
         (&state.rolled_back_refs, "rolled-back", ""),
         (&state.remaining_assertion_refs, "remaining-assertion", "vat-rollback-assertion-leak"),
@@ -173,7 +192,10 @@ fn validate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> Vec<
         ),
     ];
     for (refs, field, _) in lists {
-        diagnostics.extend(validate_sorted_content_refs(refs, "vat-rollback", field));
+        diagnostics.extend(validate_sorted_content_refs(refs, molten_preserves_core::view::RecordField {
+            record: "vat-rollback",
+            field,
+        }));
     }
     if state.before_snapshot_ref != state.final_snapshot_ref {
         diagnostics.push("vat-rollback-final-snapshot-changed".to_string());

@@ -45,7 +45,11 @@ pub fn replay_labels(value: &PackedValue) -> Labels {
 
 /// The first labels of a replay verification, naming its decision.
 fn verify_head(fields: &[PackedValue]) -> crate::failure::Result<Vec<String>> {
-    require_schema(&fields[0], DETERMINISTIC_REPLAY_VERIFY_SCHEMA, "deterministic replay verify")?;
+    require_schema(
+        &fields[0],
+        DETERMINISTIC_REPLAY_VERIFY_SCHEMA,
+        molten_preserves_core::view::FieldLabel("deterministic replay verify"),
+    )?;
     let decision = required_string(&fields[1], "deterministic replay decision")?;
     let labels = vec![
         "deterministic-replay:verify".to_string(),
@@ -81,7 +85,11 @@ fn fixture_verify_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<S
 }
 
 fn divergence_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<String>> {
-    require_schema(&fields[0], DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA, "deterministic first divergence")?;
+    require_schema(
+        &fields[0],
+        DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("deterministic first divergence"),
+    )?;
     let kind = record_string(&fields[1], "kind")?;
     let actor_id = record_string(&fields[3], "actor-id")?;
     let handler_profile_ref = record_string(&fields[5], "handler-profile-ref")?;

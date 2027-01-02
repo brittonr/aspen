@@ -176,8 +176,12 @@ impl BuiltIn {
     }
 }
 
-fn required_row(vocabulary: StateVocabulary, local_value: &str, unknown: &str) -> Result<&'static StateMappingRow> {
-    mapping_row(vocabulary, local_value).ok_or_else(|| denial(format!("unknown {unknown} {local_value}")))
+fn required_row(
+    vocabulary: StateVocabulary,
+    local_value: &str,
+    unknown: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<&'static StateMappingRow> {
+    mapping_row(vocabulary, local_value).ok_or_else(|| denial(format!("unknown {} {local_value}", unknown.as_str())))
 }
 
 /// The mapping rows of the input's lifecycle state, extension phase and readiness outcome, in that
@@ -191,12 +195,14 @@ fn projected_rows(input: &AssertionInput<'_>) -> Result<Vec<&'static StateMappin
     lookups
         .into_iter()
         .flatten()
-        .map(|(vocabulary, local_value, unknown)| required_row(vocabulary, local_value, unknown))
+        .map(|(vocabulary, local_value, unknown)| {
+            required_row(vocabulary, local_value, molten_preserves_core::view::FieldLabel(unknown))
+        })
         .collect()
 }
 
 fn user_defined_value(value: &str) -> Result<StateAssertion> {
-    validate_non_empty(value, "user-defined service state")?;
+    validate_non_empty(value, molten_preserves_core::view::FieldLabel("user-defined service state"))?;
     if value.len() > MAX_USER_DEFINED_BYTES {
         return Err(denial(format!("user-defined service state exceeds {MAX_USER_DEFINED_BYTES} bytes")));
     }

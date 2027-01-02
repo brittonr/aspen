@@ -5,8 +5,20 @@
 use crate::prelude::*;
 
 /// Canonical resource-key helper for semaphore-holder fencing high-water marks.
-pub fn semaphore_resource_key(key: &str, holder: &str) -> String {
-    format!("sem:{key}:{holder}")
+pub fn semaphore_resource_key(holder: super::types::SemaphoreHolder<'_>) -> String {
+    format!("sem:{}:{}", holder.key, holder.holder)
+}
+
+pub(super) struct SemaphoreReleaseInput {
+    pub(super) key: String,
+    pub(super) holder: String,
+    pub(super) fence: super::types::RaftFenceToken,
+}
+
+pub(super) struct CounterCasInput {
+    pub(super) key: String,
+    pub(super) expected: i64,
+    pub(super) next: i64,
 }
 
 pub(super) fn apply_create_semaphore(
@@ -14,7 +26,7 @@ pub(super) fn apply_create_semaphore(
     key: String,
     max_permits: u64,
 ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-    super::fencing::require_non_empty(&key, "semaphore.key")?;
+    super::fencing::require_non_empty(&key, super::fencing::FieldName("semaphore.key"))?;
     if max_permits == 0 {
         return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.capacity"));
     }
@@ -45,8 +57,8 @@ pub(super) fn apply_acquire_semaphore(
         lease_ticks,
         now_tick,
     } = params;
-    super::fencing::require_non_empty(&key, "semaphore.key")?;
-    super::fencing::require_non_empty(&holder, "semaphore.holder")?;
+    super::fencing::require_non_empty(&key, super::fencing::FieldName("semaphore.key"))?;
+    super::fencing::require_non_empty(&holder, super::fencing::FieldName("semaphore.holder"))?;
     if permits == 0 {
         return Err(super::fault::ReplicatedControlError::InvalidField("semaphore.permits"));
     }
@@ -76,8 +88,11 @@ pub(super) fn apply_acquire_semaphore(
     state.logical_tick = now_tick;
     state.reap_expired(now_tick);
 
-    let resource = semaphore_resource_key(&key, &holder);
-    let fence = state.mint_fence(&resource, log_index, term)?;
+    let resource = semaphore_resource_key(super::types::SemaphoreHolder {
+        key: &key,
+        holder: &holder,
+    });
+    let fence = state.mint_fence(&resource, super::types::LogEntryPosition { log_index, term })?;
     if let Some(sem) = state.semaphores.get_mut(&key) {
         let existing_permits = sem.holders.get(&holder).map_or(0, |grant| grant.permits);
         sem.holders.insert(holder.clone(), super::types::ReplicatedSemaphoreGrant {
@@ -97,13 +112,15 @@ pub(super) fn apply_acquire_semaphore(
 
 pub(super) fn apply_release_semaphore(
     state: &mut super::ReplicatedControlState,
-    key: String,
-    holder: String,
-    fence: super::types::RaftFenceToken,
+    release: SemaphoreReleaseInput,
 ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-    super::fencing::require_non_empty(&key, "semaphore.key")?;
-    super::fencing::require_non_empty(&holder, "semaphore.holder")?;
-    let resource = semaphore_resource_key(&key, &holder);
+    let SemaphoreReleaseInput { key, holder, fence } = release;
+    super::fencing::require_non_empty(&key, super::fencing::FieldName("semaphore.key"))?;
+    super::fencing::require_non_empty(&holder, super::fencing::FieldName("semaphore.holder"))?;
+    let resource = semaphore_resource_key(super::types::SemaphoreHolder {
+        key: &key,
+        holder: &holder,
+    });
     state.check_exact_hwm(&resource, fence)?;
 
     let sem = state
@@ -137,7 +154,7 @@ pub(super) fn apply_counter_add(
     delta: i64,
     fence_resource: Option<(String, super::types::RaftFenceToken)>,
 ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-    super::fencing::require_non_empty(&key, "counter.key")?;
+    super::fencing::require_non_empty(&key, super::fencing::FieldName("counter.key"))?;
     if let Some((resource, presented)) = fence_resource {
         state.validate_fence(&resource, presented)?;
     }
@@ -154,11 +171,10 @@ pub(super) fn apply_counter_add(
 
 pub(super) fn apply_counter_cas(
     state: &mut super::ReplicatedControlState,
-    key: String,
-    expected: i64,
-    next: i64,
+    cas: CounterCasInput,
 ) -> Result<super::types::ReplicatedControlOutcome, super::fault::ReplicatedControlError> {
-    super::fencing::require_non_empty(&key, "counter.key")?;
+    let CounterCasInput { key, expected, next } = cas;
+    super::fencing::require_non_empty(&key, super::fencing::FieldName("counter.key"))?;
     if !state.counters.contains_key(&key) && state.counters.len() >= super::MAX_REPLICATED_RESOURCES {
         return Err(super::fault::ReplicatedControlError::CapacityExceeded("counters"));
     }

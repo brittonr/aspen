@@ -245,7 +245,7 @@ pub(super) fn verify_published_members(dir: &cap_std::fs::Dir, plan: &Plan) -> m
 
 pub(super) fn validate_policy(policy: &Policy) -> molten_node_host::error::Result<()> {
     validate_profile(&policy.profile)?;
-    validate_bounds(policy.max_members, policy.max_member_bytes, policy.max_total_bytes, policy.max_path_bytes)?;
+    validate_bounds(policy.checked_limits())?;
     let mut reserved = std::collections::BTreeSet::new();
     for name in &policy.reserved_top_level_names {
         validate_reserved_name(name)?;
@@ -256,22 +256,19 @@ pub(super) fn validate_policy(policy: &Policy) -> molten_node_host::error::Resul
     Ok(())
 }
 
-pub(super) fn validate_bounds(
-    max_members: usize,
-    max_member_bytes: u64,
-    max_total_bytes: u64,
-    max_path_bytes: usize,
-) -> molten_node_host::error::Result<()> {
-    if [max_members, max_path_bytes].contains(&0) || [max_member_bytes, max_total_bytes].contains(&0) {
+pub(super) fn validate_bounds(limits: CheckedLimits) -> molten_node_host::error::Result<()> {
+    if [limits.max_members, limits.max_path_bytes].contains(&0)
+        || [limits.max_member_bytes, limits.max_total_bytes].contains(&0)
+    {
         return Err(invalid("materialization bounds must be non-zero"));
     }
-    if max_total_bytes < max_member_bytes {
+    if limits.max_total_bytes < limits.max_member_bytes {
         return Err(invalid("materialization total-byte bound cannot be smaller than member-byte bound"));
     }
-    let has_excess_count =
-        max_members > HARD_MAX_MATERIALIZATION_MEMBERS || max_path_bytes > HARD_MAX_MATERIALIZATION_PATH_BYTES;
-    let has_excess_bytes = max_member_bytes > HARD_MAX_MATERIALIZATION_MEMBER_BYTES
-        || max_total_bytes > HARD_MAX_MATERIALIZATION_TOTAL_BYTES;
+    let has_excess_count = limits.max_members > HARD_MAX_MATERIALIZATION_MEMBERS
+        || limits.max_path_bytes > HARD_MAX_MATERIALIZATION_PATH_BYTES;
+    let has_excess_bytes = limits.max_member_bytes > HARD_MAX_MATERIALIZATION_MEMBER_BYTES
+        || limits.max_total_bytes > HARD_MAX_MATERIALIZATION_TOTAL_BYTES;
     if has_excess_count || has_excess_bytes {
         return Err(invalid("materialization bounds exceed hard safety ceilings"));
     }

@@ -9,12 +9,23 @@ use crate::ordering::*;
 /// `a -> b`, `a -> c`, `b -> d`, `c -> d`, built with ids out of lexical order.
 fn diamond() -> WorkflowTopology {
     let nodes = vec![
-        node("d", "map", op("identity")),
-        node("c", "map", op("identity")),
-        node("b", "map", op("identity")),
-        node("a", "source", source_config()),
+        node(NodeSpec { id: "d", kind: "map" }, op("identity")),
+        node(NodeSpec { id: "c", kind: "map" }, op("identity")),
+        node(NodeSpec { id: "b", kind: "map" }, op("identity")),
+        node(
+            NodeSpec {
+                id: "a",
+                kind: "source",
+            },
+            source_config(),
+        ),
     ];
-    let edges = vec![edge("a", "b"), edge("a", "c"), edge("b", "d"), edge("c", "d")];
+    let edges = vec![
+        edge(EdgeSpec { from: "a", to: "b" }),
+        edge(EdgeSpec { from: "a", to: "c" }),
+        edge(EdgeSpec { from: "b", to: "d" }),
+        edge(EdgeSpec { from: "c", to: "d" }),
+    ];
     parse(&workflow_value_fixture(nodes, edges, &["d".into()])).expect("diamond")
 }
 
@@ -64,9 +75,17 @@ fn sinks_and_combined_policy_refs_are_sorted_and_distinct() {
 
 fn layered_value(edges: &[(u64, u64)], node_count: u64) -> Packed {
     let ids = (0..node_count).map(|index| format!("n{index}")).collect::<Vec<_>>();
-    let nodes = ids.iter().map(|id| node(id, "map", op("identity"))).collect();
+    let nodes = ids.iter().map(|id| node(NodeSpec { id, kind: "map" }, op("identity"))).collect();
     let id = |index: u64| ids[usize::try_from(index).expect("generated node index")].as_str();
-    let edges = edges.iter().map(|(from, to)| edge(id(*from), id(*to))).collect();
+    let edges = edges
+        .iter()
+        .map(|(from, to)| {
+            edge(EdgeSpec {
+                from: id(*from),
+                to: id(*to),
+            })
+        })
+        .collect();
     workflow_value_fixture(nodes, edges, &[])
 }
 

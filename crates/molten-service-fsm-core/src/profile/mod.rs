@@ -121,7 +121,7 @@ impl<V> Resolved<V> {
 // r[impl molten.node_runtime.profile_startup_receipt_binding]
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn resolve_backed(input: &BackedInput) -> Result<Resolved> {
-    validate_ref(&input.identity_ref, "node profile identity ref")?;
+    validate_ref(&input.identity_ref, molten_preserves_core::view::FieldLabel("node profile identity ref"))?;
     validate_checked(&input.profile)?;
     validate_overrides(&input.overrides)?;
     let mut diagnostics = collect_checked_diagnostics(&input.profile);

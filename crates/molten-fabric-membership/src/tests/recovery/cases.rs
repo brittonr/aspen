@@ -55,13 +55,15 @@ fn assert_port_observed_pre_effect_abort(persistence: &mut dyn AssignmentPersist
     assert_forged_abort_evidence_denied(persistence, &pending, &mut refusing);
     assert_eq!(persistence.inspect_pending("assignment-a").expect("still pending"), Some(pending.clone()));
 
-    let restored = persistence
-        .abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut refusing)
-        .expect("port-observed pre-effect abort");
+    let target = PendingIntentTarget {
+        assignment_id: "assignment-a",
+        intent_ref: &pending.intent_ref,
+    };
+    let restored = persistence.abort_pre_effect_intent(target, &mut refusing).expect("port-observed pre-effect abort");
     assert_eq!(restored.assignment, acknowledged);
     assert_eq!(persistence.inspect_pending("assignment-a").expect("cleared"), None);
     assert_eq!(persistence.current("assignment-a").expect("current").expect("owner"), restored);
-    assert!(persistence.abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut refusing).is_err());
+    assert!(persistence.abort_pre_effect_intent(target, &mut refusing).is_err());
 
     // The role slot proceeds with the same transition once the effect succeeds.
     let mut lifecycle = RecordingLifecycle::default();
@@ -107,31 +109,27 @@ fn reopened_intent_without_port_evidence_can_only_reconcile_to_quarantine() {
     let mut reopened = crate::persistence::Redb::open(&root).expect("reopen after crash");
     let pending = reopened.inspect_pending("assignment-a").expect("inspect").expect("pending survives reopen");
     let mut restarted_port = RecordingLifecycle::default();
+    let target = PendingIntentTarget {
+        assignment_id: "assignment-a",
+        intent_ref: &pending.intent_ref,
+    };
     let denied = reopened
-        .abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut restarted_port)
+        .abort_pre_effect_intent(target, &mut restarted_port)
         .expect_err("no intent-bound evidence after reopen");
     assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
     assert!(
         reopened
-            .reconcile_pending_intent(
-                "assignment-a",
-                &pending.intent_ref,
-                PendingIntentReconciliation::ConfirmObservedEffect {
-                    lifecycle: &mut restarted_port
-                }
-            )
+            .reconcile_pending_intent(target, PendingIntentReconciliation::ConfirmObservedEffect {
+                lifecycle: &mut restarted_port
+            })
             .is_err(),
         "an unknown outcome cannot be confirmed"
     );
     let mut authority = RecordingQuarantineAuthority::default();
     let reconciled = reopened
-        .reconcile_pending_intent(
-            "assignment-a",
-            &pending.intent_ref,
-            PendingIntentReconciliation::QuarantineUncertain {
-                authority: &mut authority,
-            },
-        )
+        .reconcile_pending_intent(target, PendingIntentReconciliation::QuarantineUncertain {
+            authority: &mut authority,
+        })
         .expect("authorized, uncertainty-preserving reconciliation");
     assert_eq!(reconciled.current.assignment.state, AssignmentState::Quarantined);
     assert!(reconciled.current.assignment.uncertain_old_owner);
@@ -169,7 +167,15 @@ fn crashed_effectless_intent_aborts_from_its_persisted_kind_after_reopen() {
     assert_eq!(reopened.inspect_pending("assignment-a").expect("inspect").expect("pending").intent_ref, intent_ref);
     // A reserve has no role effect, so no port evidence is needed or consulted.
     let mut port = RecordingLifecycle::default();
-    let restored = reopened.abort_pre_effect_intent("assignment-a", &intent_ref, &mut port).expect("effectless abort");
+    let restored = reopened
+        .abort_pre_effect_intent(
+            PendingIntentTarget {
+                assignment_id: "assignment-a",
+                intent_ref: &intent_ref,
+            },
+            &mut port,
+        )
+        .expect("effectless abort");
     assert_eq!(restored.assignment, proposed);
     assert!(port.calls.is_empty());
     drop(reopened);
@@ -184,8 +190,12 @@ fn assert_forged_abort_evidence_denied(
 ) {
     // A caller's `effect_may_have_happened == false` is not evidence: a port without an
     // intent-bound record cannot authorize the abort.
+    let target = PendingIntentTarget {
+        assignment_id: "assignment-a",
+        intent_ref: &pending.intent_ref,
+    };
     let denied = persistence
-        .abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut RecordingLifecycle::default())
+        .abort_pre_effect_intent(target, &mut RecordingLifecycle::default())
         .expect_err("no port evidence");
     assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
     // Port evidence must name this exact intent, transition and kind.
@@ -209,9 +219,19 @@ fn assert_forged_abort_evidence_denied(
         },
     ] {
         let mut port = scripted(RoleEffectObservation::NotExecuted(forged));
-        assert!(persistence.abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut port).is_err());
+        assert!(persistence.abort_pre_effect_intent(target, &mut port).is_err());
     }
     let mut executed = scripted(RoleEffectObservation::Executed(exact));
-    assert!(persistence.abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut executed).is_err());
-    assert!(persistence.abort_pre_effect_intent("assignment-a", &test_ref("other-intent"), refusing).is_err());
+    assert!(persistence.abort_pre_effect_intent(target, &mut executed).is_err());
+    assert!(
+        persistence
+            .abort_pre_effect_intent(
+                PendingIntentTarget {
+                    assignment_id: "assignment-a",
+                    intent_ref: &test_ref("other-intent"),
+                },
+                refusing,
+            )
+            .is_err()
+    );
 }

@@ -63,10 +63,10 @@ impl ProductionTrustLoader {
             return Err(TrustDomainDenial::UnsignedProductionSourceRejected);
         }
         codec::validate_cluster_slug(input.cluster_id)?;
-        codec::validate_canonical_ref(input.source_binding_ref, "source_binding_ref")?;
-        codec::validate_canonical_ref(input.committed_policy_ref, "committed_policy_ref")?;
-        codec::validate_canonical_ref(input.trust_bundle_ref, "trust_bundle_ref")?;
-        codec::validate_canonical_ref(input.ca_key_ref, "ca_key_ref")?;
+        codec::validate_canonical_ref(input.source_binding_ref, crate::wire::FieldLabel("source_binding_ref"))?;
+        codec::validate_canonical_ref(input.committed_policy_ref, crate::wire::FieldLabel("committed_policy_ref"))?;
+        codec::validate_canonical_ref(input.trust_bundle_ref, crate::wire::FieldLabel("trust_bundle_ref"))?;
+        codec::validate_canonical_ref(input.ca_key_ref, crate::wire::FieldLabel("ca_key_ref"))?;
 
         let anchor_ref = codec::compute_anchor_ref(PRODUCTION_TRUST_WIRE_DOMAIN, &[
             input.cluster_id,

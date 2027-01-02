@@ -36,10 +36,10 @@ pub struct ConfidentialLabel {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn confidential_label_value(input: &ConfidentialLabelInput) -> Result<PackedValue> {
-    validate_non_empty(&input.surface, "confidential label surface")?;
-    validate_non_empty(&input.field_path, "confidential label field path")?;
+    validate_non_empty(&input.surface, molten_preserves_core::view::FieldLabel("confidential label surface"))?;
+    validate_non_empty(&input.field_path, molten_preserves_core::view::FieldLabel("confidential label field path"))?;
     Vocabulary::Classification.validate(&input.classification)?;
-    validate_ref(&input.schema_ref, "confidential label schema ref")?;
+    validate_ref(&input.schema_ref, molten_preserves_core::view::FieldLabel("confidential label schema ref"))?;
     validate_refs(&input.policy_refs, "confidential label policy ref")?;
     Ok(record("confidential-label-v1", vec![
         string(CONFIDENTIAL_LABEL_SCHEMA),
@@ -54,13 +54,28 @@ pub fn confidential_label_value(input: &ConfidentialLabelInput) -> Result<Packed
 
 pub fn parse_confidential_label(value: &PackedValue) -> Result<ConfidentialLabel> {
     let fields = fields_of(value, "confidential-label-v1", 7)?;
-    require_schema(&fields[0], CONFIDENTIAL_LABEL_SCHEMA, "confidential label")?;
-    let surface = read_string(&fields[1], "surface", "confidential label surface")?;
-    let field_path = read_string(&fields[2], "field-path", "confidential label field path")?;
-    let classification = read_string(&fields[3], "classification", "confidential label classification")?;
+    require_schema(
+        &fields[0],
+        CONFIDENTIAL_LABEL_SCHEMA,
+        molten_preserves_core::view::FieldLabel("confidential label"),
+    )?;
+    let surface =
+        read_string(&fields[1], "surface", molten_preserves_core::view::FieldLabel("confidential label surface"))?;
+    let field_path = read_string(
+        &fields[2],
+        "field-path",
+        molten_preserves_core::view::FieldLabel("confidential label field path"),
+    )?;
+    let classification = read_string(
+        &fields[3],
+        "classification",
+        molten_preserves_core::view::FieldLabel("confidential label classification"),
+    )?;
     Vocabulary::Classification.validate(&classification)?;
-    let schema_ref = read_ref(&fields[4], "schema", "confidential label schema ref")?;
-    let policy_refs = read_refs(&fields[5], "policy", "confidential label policy refs")?;
+    let schema_ref =
+        read_ref(&fields[4], "schema", molten_preserves_core::view::FieldLabel("confidential label schema ref"))?;
+    let policy_refs =
+        read_refs(&fields[5], "policy", molten_preserves_core::view::FieldLabel("confidential label policy refs"))?;
     require_checks(&fields[6], &CHECKS)?;
     Ok(ConfidentialLabel {
         label_ref: canonical_hash(value),
@@ -73,17 +88,18 @@ pub fn parse_confidential_label(value: &PackedValue) -> Result<ConfidentialLabel
     })
 }
 
-fn build_fixture_label(
-    surface: &str,
-    field_path: &str,
-    schema_ref: &str,
-    policy_refs: &[String],
-) -> Result<ConfidentialLabel> {
+struct FixtureLabelSpec<'a> {
+    surface: &'a str,
+    field_path: &'a str,
+    schema_ref: &'a str,
+}
+
+fn build_fixture_label(spec: FixtureLabelSpec<'_>, policy_refs: &[String]) -> Result<ConfidentialLabel> {
     let value = confidential_label_value(&ConfidentialLabelInput {
-        surface: surface.to_string(),
-        field_path: field_path.to_string(),
+        surface: spec.surface.to_string(),
+        field_path: spec.field_path.to_string(),
         classification: "secret".to_string(),
-        schema_ref: schema_ref.to_string(),
+        schema_ref: spec.schema_ref.to_string(),
         policy_refs: policy_refs.to_vec(),
     })?;
     parse_confidential_label(&value)
@@ -106,7 +122,14 @@ pub fn fixture_field_labels() -> Result<Vec<ConfidentialLabel>> {
     ];
     let mut labels = Vec::with_capacity(surfaces.len());
     for (surface, field_path) in surfaces {
-        let label = build_fixture_label(surface, field_path, &schema, &policy)?;
+        let label = build_fixture_label(
+            FixtureLabelSpec {
+                surface,
+                field_path,
+                schema_ref: &schema,
+            },
+            &policy,
+        )?;
         molten_preserves_core::bounded::push(&mut labels, label, MAX_SECRET_MARKERS, "confidential labels")?;
     }
     Ok(labels)

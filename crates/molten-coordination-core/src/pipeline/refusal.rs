@@ -77,7 +77,12 @@ fn finish_denial_transition<C>(
         raft_receipt_ref: None,
         token_ref: None,
         state_ref: &snapshot.state_ref,
-        transition: preserved_transition(&transition.kind, &snapshot.state_ref, &output_refs, None),
+        transition: preserved_transition(PreservedTransitionSpec {
+            kind: &transition.kind,
+            state_ref: &snapshot.state_ref,
+            output_refs: &output_refs,
+            prior_receipt_ref: None,
+        }),
         dataspace_assertion_refs: &[],
         diagnostics: &transition.diagnostics,
         checks: &checks,
@@ -109,21 +114,23 @@ fn finish_denial_transition<C>(
     Ok(result)
 }
 
-/// A transition that leaves `state_ref` in place.
-fn preserved_transition<'a>(
+struct PreservedTransitionSpec<'a> {
     kind: &'a str,
     state_ref: &'a str,
     output_refs: &'a [String],
     prior_receipt_ref: Option<&'a str>,
-) -> crate::voucher::ReceiptTransitionInput<'a> {
+}
+
+/// A transition that leaves `state_ref` in place.
+fn preserved_transition<'a>(spec: PreservedTransitionSpec<'a>) -> crate::voucher::ReceiptTransitionInput<'a> {
     crate::voucher::ReceiptTransitionInput {
-        kind,
-        before_state_ref: state_ref,
+        kind: spec.kind,
+        before_state_ref: spec.state_ref,
         after_state_ref: None,
-        preserved_state_ref: Some(state_ref),
-        output_refs,
+        preserved_state_ref: Some(spec.state_ref),
+        output_refs: spec.output_refs,
         control_plane_intent_ref: None,
-        prior_receipt_ref,
+        prior_receipt_ref: spec.prior_receipt_ref,
     }
 }
 
@@ -151,8 +158,10 @@ pub(crate) fn replay_or_conflicting_duplicate<C>(
         status_fact: crate::gatekeeping::status_fact_for(
             &runtime.state,
             &runtime.manifest,
-            &request.service,
-            &request.key,
+            crate::gatekeeping::ServiceKey {
+                service: &request.service,
+                key: &request.key,
+            },
         )?,
         output_facts: vec![existing.receipt.value.clone()],
         diagnostics: vec![diagnostic],
@@ -200,12 +209,12 @@ fn duplicate_replay_result<C>(
         raft_receipt_ref: None,
         token_ref: existing.receipt.token_ref.as_deref(),
         state_ref: &snapshot.state_ref,
-        transition: preserved_transition(
-            crate::voucher::TRANSITION_KIND_DUPLICATE_REPLAY,
-            &snapshot.state_ref,
-            &output_refs,
-            prior,
-        ),
+        transition: preserved_transition(PreservedTransitionSpec {
+            kind: crate::voucher::TRANSITION_KIND_DUPLICATE_REPLAY,
+            state_ref: &snapshot.state_ref,
+            output_refs: &output_refs,
+            prior_receipt_ref: prior,
+        }),
         dataspace_assertion_refs: &[],
         diagnostics: &diagnostics,
         checks: &checks,

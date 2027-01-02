@@ -32,6 +32,16 @@ impl IsolationAccumulator {
     }
 }
 
+struct ClaimLockTarget<'a> {
+    allocation_id: &'a str,
+    pool_id: &'a str,
+}
+
+struct DeviceHolderQuery<'a> {
+    dev_path: &'a str,
+    excluding_allocation_id: &'a str,
+}
+
 impl super::LiveHostActuator {
     /// Deterministically compute a fail-closed [`ReservationIsolationPlan`] for `allocation`
     /// without mutating actuator state or touching the OS filesystem.
@@ -111,7 +121,14 @@ impl super::LiveHostActuator {
         let Some(quota) = self.config.pool_quotas.get(&claim.pool_id) else {
             return Err(super::refused(format!("unknown compute pool {}", claim.pool_id)));
         };
-        self.check_claim_locks(allocation_id, &claim.pool_id, quota, &mut acc.exclusive_locks)?;
+        self.check_claim_locks(
+            ClaimLockTarget {
+                allocation_id,
+                pool_id: &claim.pool_id,
+            },
+            quota,
+            &mut acc.exclusive_locks,
+        )?;
         let currently_used = self.pool_allocated.get(&claim.pool_id).copied().unwrap_or(0);
         let projected = currently_used
             .checked_add(claim.quantity)
@@ -140,11 +157,11 @@ impl super::LiveHostActuator {
 
     fn check_claim_locks(
         &self,
-        allocation_id: &str,
-        pool_id: &str,
+        target: ClaimLockTarget<'_>,
         quota: &super::types::PoolQuota,
         exclusive_locks: &mut std::collections::BTreeSet<String>,
     ) -> Result<(), crate::ports::BackendIssue> {
+        let ClaimLockTarget { allocation_id, pool_id } = target;
         // Unconditionally enforce any active exclusive lock on this device path so a
         // secondary pool (e.g. VRAM) cannot bypass an exclusive chip lock.
         if let Some(dev_path) = &quota.device_path
@@ -165,7 +182,10 @@ impl super::LiveHostActuator {
         }
         exclusive_locks.insert(pool_id.to_owned());
         if let Some(dev_path) = &quota.device_path {
-            if let Some(holder) = self.find_other_device_holder(dev_path, allocation_id) {
+            if let Some(holder) = self.find_other_device_holder(DeviceHolderQuery {
+                dev_path,
+                excluding_allocation_id: allocation_id,
+            }) {
                 return Err(super::refused(format!(
                     "device {dev_path} already has active non-exclusive claim by allocation {holder}"
                 )));
@@ -202,13 +222,14 @@ impl super::LiveHostActuator {
         }
     }
 
-    fn find_other_device_holder(&self, dev_path: &str, excluding_allocation_id: &str) -> Option<String> {
+    fn find_other_device_holder(&self, query: DeviceHolderQuery<'_>) -> Option<String> {
         for (alloc_id, rec) in &self.active {
-            if alloc_id == excluding_allocation_id {
+            if alloc_id == query.excluding_allocation_id {
                 continue;
             }
             for claim in &rec.allocation.claims {
-                if self.config.pool_quotas.get(&claim.pool_id).and_then(|q| q.device_path.as_deref()) == Some(dev_path)
+                if self.config.pool_quotas.get(&claim.pool_id).and_then(|q| q.device_path.as_deref())
+                    == Some(query.dev_path)
                 {
                     return Some(alloc_id.clone());
                 }

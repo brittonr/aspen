@@ -34,7 +34,9 @@ pub fn create_session(root: &UpgradeStore, plan_value: &IoValue) -> Result<Upgra
 
 pub fn set_name_pointer(root: &UpgradeStore, name: &str, artifact_ref: &str) -> Result<UpgradeReceipt> {
     shelf::ensure_dirs(root)?;
-    molten_catalog_upgrades_core::migrations::validate_name_pointer_target(name, artifact_ref)?;
+    molten_catalog_upgrades_core::migrations::validate_name_pointer_target(
+        molten_catalog_upgrades_core::migrations::NamePointerTarget { name, artifact_ref },
+    )?;
     let previous = read_name_pointer(root, name)?.map(|pointer| pointer.artifact_ref);
     let receipt_value = molten_catalog_upgrades_core::migrations::name_pointer_receipt_value(artifact_ref)?;
     let receipt = values::issued_receipt(&receipt_value)?;
@@ -61,7 +63,10 @@ pub fn read_name_pointer(root: &UpgradeStore, name: &str) -> Result<Option<NameP
 }
 
 pub(super) fn read_plan(root: &UpgradeStore, plan_ref: &str) -> Result<UpgradePlan> {
-    molten_catalog_upgrades_core::migrations::validate_ref(plan_ref, "upgrade plan ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(
+        plan_ref,
+        molten_preserves_core::view::FieldLabel("upgrade plan ref"),
+    )?;
     values::parse_upgrade_plan(&shelf::read_store_preserves(root, &shelf::plan_path(plan_ref)?)?)
 }
 

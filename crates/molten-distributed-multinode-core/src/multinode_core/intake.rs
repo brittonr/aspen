@@ -4,10 +4,22 @@ pub(super) fn subscriber_peer_profile() -> TopologyProfile {
     TopologyProfile {
         id: PROFILE_SUBSCRIBER_PEER.to_string(),
         roles: vec![
-            role("voter", ROLE_VOTER, MEMBERSHIP_VOTER),
-            role("subscriber", ROLE_SUBSCRIBER, MEMBERSHIP_SUBSCRIBER),
+            role(RoleSpec {
+                node_id: "voter",
+                role: ROLE_VOTER,
+                membership: MEMBERSHIP_VOTER,
+            }),
+            role(RoleSpec {
+                node_id: "subscriber",
+                role: ROLE_SUBSCRIBER,
+                membership: MEMBERSHIP_SUBSCRIBER,
+            }),
         ],
-        allowed_links: vec![link("voter", "subscriber", "observation")],
+        allowed_links: vec![link(LinkSpec {
+            from: "voter",
+            to: "subscriber",
+            topic: "observation",
+        })],
         evidence_scope: "non-voting subscriber observation evidence".to_string(),
         required_receipt_kinds: vec!["observe".to_string(), "membership-denial".to_string()],
         caveats: vec!["subscriber evidence cannot satisfy voter membership".to_string()],
@@ -18,14 +30,38 @@ pub(super) fn three_node_quorum_profile() -> TopologyProfile {
     TopologyProfile {
         id: PROFILE_THREE_NODE_QUORUM.to_string(),
         roles: vec![
-            role("node-a", ROLE_VOTER, MEMBERSHIP_VOTER),
-            role("node-b", ROLE_RESTARTING_MEMBER, MEMBERSHIP_VOTER),
-            role("node-c", ROLE_SUBSCRIBER, MEMBERSHIP_SUBSCRIBER),
+            role(RoleSpec {
+                node_id: "node-a",
+                role: ROLE_VOTER,
+                membership: MEMBERSHIP_VOTER,
+            }),
+            role(RoleSpec {
+                node_id: "node-b",
+                role: ROLE_RESTARTING_MEMBER,
+                membership: MEMBERSHIP_VOTER,
+            }),
+            role(RoleSpec {
+                node_id: "node-c",
+                role: ROLE_SUBSCRIBER,
+                membership: MEMBERSHIP_SUBSCRIBER,
+            }),
         ],
         allowed_links: vec![
-            link("node-a", "node-b", "raft-control"),
-            link("node-b", "node-c", "observation"),
-            link("node-c", "node-a", "diagnostic-observation"),
+            link(LinkSpec {
+                from: "node-a",
+                to: "node-b",
+                topic: "raft-control",
+            }),
+            link(LinkSpec {
+                from: "node-b",
+                to: "node-c",
+                topic: "observation",
+            }),
+            link(LinkSpec {
+                from: "node-c",
+                to: "node-a",
+                topic: "diagnostic-observation",
+            }),
         ],
         evidence_scope: "three-node quorum, restart/rejoin, and subscriber-negative evidence".to_string(),
         required_receipt_kinds: vec![
@@ -41,8 +77,16 @@ pub(super) fn three_node_quorum_profile() -> TopologyProfile {
 pub(super) fn wrong_topology_profile() -> TopologyProfile {
     TopologyProfile {
         id: PROFILE_WRONG_TOPOLOGY.to_string(),
-        roles: vec![role("wrong-node", ROLE_TRANSPORT_ONLY, MEMBERSHIP_TRANSPORT_ONLY)],
-        allowed_links: vec![link("wrong-node", "missing-node", "negative")],
+        roles: vec![role(RoleSpec {
+            node_id: "wrong-node",
+            role: ROLE_TRANSPORT_ONLY,
+            membership: MEMBERSHIP_TRANSPORT_ONLY,
+        })],
+        allowed_links: vec![link(LinkSpec {
+            from: "wrong-node",
+            to: "missing-node",
+            topic: "negative",
+        })],
         evidence_scope: "negative wrong-topology fixture".to_string(),
         required_receipt_kinds: vec!["deny".to_string()],
         caveats: vec!["negative fixture cannot satisfy pass evidence".to_string()],
@@ -51,7 +95,7 @@ pub(super) fn wrong_topology_profile() -> TopologyProfile {
 
 pub fn build_topology_matrix(profiles: &[TopologyProfile]) -> Result<TopologyMatrix> {
     let mut diagnostics = Vec::new();
-    crate::ensure_count_at_most(profiles.len(), MAX_MULTINODE_ITEMS, "topology profiles")?;
+    crate::ensure_count_at_most(profiles.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "topology profiles")?;
     let mut ids = OrderedSet::new();
     let mut profile_refs = Vec::with_capacity(profiles.len());
     for profile in profiles {
@@ -244,51 +288,5 @@ pub fn build_local_multiprocess_run_receipt(input: &LocalMultiprocessRunInput) -
 pub fn build_local_multiprocess_executable_run(
     input: &LocalMultiprocessExecutableRunInput,
 ) -> Result<LocalMultiprocessExecutableRunReceipt> {
-    let plan = build_local_multiprocess_plan(&input.plan)?;
-    let mut diagnostics = input.diagnostics.clone();
-    if plan.decision != PASS_DECISION {
-        push_diagnostic(&mut diagnostics, "local-executable-plan-denied".to_string())?;
-        for diagnostic in &plan.diagnostics {
-            push_diagnostic(&mut diagnostics, format!("plan:{diagnostic}"))?;
-        }
-    }
-    collect_required_text_diagnostic("local-executable-ticket-status", &input.ticket_status, &mut diagnostics)?;
-    if input.ticket_status != TICKET_STATUS_CURRENT {
-        push_diagnostic(&mut diagnostics, "local-executable-stale-ticket".to_string())?;
-    }
-    if input.child_timed_out {
-        push_diagnostic(&mut diagnostics, "local-executable-child-timeout".to_string())?;
-    }
-    for orphaned_process in &input.orphaned_processes {
-        collect_required_text_diagnostic("local-executable-orphaned-process", orphaned_process, &mut diagnostics)?;
-        push_diagnostic(&mut diagnostics, format!("local-executable-orphaned-process:{orphaned_process}"))?;
-    }
-    if !input.cleanup_succeeded {
-        push_diagnostic(&mut diagnostics, "local-executable-cleanup-failed".to_string())?;
-    }
-    let run = build_local_multiprocess_run_receipt(&LocalMultiprocessRunInput {
-        plan_ref: plan.plan_ref.clone(),
-        startup_refs: input.startup_refs.clone(),
-        workflow_refs: input.workflow_refs.clone(),
-        shutdown_refs: input.shutdown_refs.clone(),
-        cleanup_refs: input.cleanup_refs.clone(),
-        diagnostics,
-        caveats: input.caveats.clone(),
-    })?;
-    let value = local_multiprocess_executable_run_value(
-        input,
-        &plan.plan_ref,
-        &run.receipt_ref,
-        &run.decision,
-        &run.diagnostics,
-    )?;
-    let executable_ref = canonical_hash(&value)?;
-    Ok(LocalMultiprocessExecutableRunReceipt {
-        decision: run.decision,
-        diagnostics: run.diagnostics,
-        plan_ref: plan.plan_ref,
-        run_ref: run.receipt_ref,
-        executable_ref,
-        value,
-    })
+    build_local_multiprocess_executable_run_inner(input)
 }

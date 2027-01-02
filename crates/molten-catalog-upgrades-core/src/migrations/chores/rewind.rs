@@ -37,7 +37,11 @@ pub fn rollback_decision(plan_ref: &str, task: &UpgradeTask) -> Result<Reversal>
             pointer: None,
         });
     };
-    let rollback_receipt_ref = local_ref("upgrade-rollback-pending", plan_ref, &task.task_id);
+    let rollback_receipt_ref = local_ref(crate::migrations::LocalRefSpec {
+        kind: "upgrade-rollback-pending",
+        plan_ref: plan_ref,
+        task_id: &task.task_id,
+    });
     let pointer = name_pointer_value(&NamePointerInput {
         name: &task.subject,
         pointer_kind: "name",

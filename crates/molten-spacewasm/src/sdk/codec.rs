@@ -55,7 +55,11 @@ pub(super) fn decode_request_args(
 ) -> Result<super::envelope::EffectRequest, super::types::EffectDispatchError> {
     match effect_id {
         "kv.read" => Ok(super::envelope::EffectRequest::KvRead {
-            key: arg_string(args, 0, 1, "kv.read")?,
+            key: arg_string(args, StringArgSpec {
+                idx: 0,
+                expected: 1,
+                op: "kv.read",
+            })?,
         }),
         "kv.write" => {
             check_arity(args, 2, "kv.write")?;
@@ -71,7 +75,11 @@ pub(super) fn decode_request_args(
             })
         }
         "dataspace.retract" => Ok(super::envelope::EffectRequest::DataspaceRetract {
-            handle: arg_string(args, 0, 1, "dataspace.retract")?,
+            handle: arg_string(args, StringArgSpec {
+                idx: 0,
+                expected: 1,
+                op: "dataspace.retract",
+            })?,
         }),
         "timer.schedule" => {
             check_arity(args, 2, "timer.schedule")?;
@@ -81,7 +89,11 @@ pub(super) fn decode_request_args(
             })
         }
         "blob.get" => Ok(super::envelope::EffectRequest::BlobGet {
-            content_ref: arg_string(args, 0, 1, "blob.get")?,
+            content_ref: arg_string(args, StringArgSpec {
+                idx: 0,
+                expected: 1,
+                op: "blob.get",
+            })?,
         }),
         "blob.put" => {
             check_arity(args, 1, "blob.put")?;
@@ -123,15 +135,21 @@ pub(super) fn decode_response_args(
             check_arity(args, 0, "ack")?;
             Ok(super::envelope::EffectResponse::Ack)
         }
-        "dataspace-handle" => {
-            Ok(super::envelope::EffectResponse::DataspaceHandle(arg_string(args, 0, 1, "dataspace-handle")?))
-        }
+        "dataspace-handle" => Ok(super::envelope::EffectResponse::DataspaceHandle(arg_string(args, StringArgSpec {
+            idx: 0,
+            expected: 1,
+            op: "dataspace-handle",
+        })?)),
         "blob-bytes" => {
             check_arity(args, 1, "blob-bytes")?;
             Ok(super::envelope::EffectResponse::BlobBytes(arg_bytes_at(args, 0, "blob-bytes.bytes")?))
         }
         "blob-stored" => Ok(super::envelope::EffectResponse::BlobStored {
-            content_ref: arg_string(args, 0, 1, "blob-stored")?,
+            content_ref: arg_string(args, StringArgSpec {
+                idx: 0,
+                expected: 1,
+                op: "blob-stored",
+            })?,
         }),
         other => Err(super::types::EffectDispatchError::Codec(format!("unknown response tag '{other}'"))),
     }
@@ -151,14 +169,18 @@ fn check_arity(
     Ok(())
 }
 
-fn arg_string(
-    args: &[preserves::Value<preserves::IOValue>],
+struct StringArgSpec<'a> {
     idx: usize,
     expected: usize,
-    op: &str,
+    op: &'a str,
+}
+
+fn arg_string(
+    args: &[preserves::Value<preserves::IOValue>],
+    spec: StringArgSpec<'_>,
 ) -> Result<String, super::types::EffectDispatchError> {
-    check_arity(args, expected, op)?;
-    arg_string_at(args, idx, op)
+    check_arity(args, spec.expected, spec.op)?;
+    arg_string_at(args, spec.idx, spec.op)
 }
 
 fn arg_string_at(

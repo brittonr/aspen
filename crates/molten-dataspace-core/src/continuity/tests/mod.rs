@@ -8,9 +8,14 @@ pub(super) const NS_PERSONAL: &str = "continuity.personal.alice";
 pub(super) const NS_WORK: &str = "continuity.workspace.team";
 pub(super) const AUTHORITY_NODE: &str = "aspen-authority";
 
-pub(super) fn packed_record(label: &str, payload: &str) -> Vec<u8> {
-    molten_preserves_core::writer::encode_canonical(&molten_preserves_core::build::record(label, vec![
-        molten_preserves_core::build::string(payload),
+pub(super) struct PackedRecordSpec<'a> {
+    pub(super) label: &'a str,
+    pub(super) payload: &'a str,
+}
+
+pub(super) fn packed_record(spec: PackedRecordSpec<'_>) -> Vec<u8> {
+    molten_preserves_core::writer::encode_canonical(&molten_preserves_core::build::record(spec.label, vec![
+        molten_preserves_core::build::string(spec.payload),
     ]))
 }
 
@@ -26,14 +31,26 @@ pub(super) fn setup_replica() -> ContinuityReplica {
     let mut replica = ContinuityReplica::new();
     replica
         .admit_namespace(
-            ContinuityNamespaceDescriptor::standard(NS_PERSONAL, "onix-mesh-ext", 1, "cap.continuity.personal", 600)
-                .with_authority_node(AUTHORITY_NODE),
+            ContinuityNamespaceDescriptor::standard(StandardNamespaceInput {
+                namespace_id: NS_PERSONAL,
+                owning_extension: "onix-mesh-ext",
+                active_generation: 1,
+                capability_scope: "cap.continuity.personal",
+                max_lease_ttl_ticks: 600,
+            })
+            .with_authority_node(AUTHORITY_NODE),
         )
         .expect("admit personal namespace");
     replica
         .admit_namespace(
-            ContinuityNamespaceDescriptor::standard(NS_WORK, "onix-mesh-ext", 1, "cap.continuity.work", 600)
-                .with_authority_node(AUTHORITY_NODE),
+            ContinuityNamespaceDescriptor::standard(StandardNamespaceInput {
+                namespace_id: NS_WORK,
+                owning_extension: "onix-mesh-ext",
+                active_generation: 1,
+                capability_scope: "cap.continuity.work",
+                max_lease_ttl_ticks: 600,
+            })
+            .with_authority_node(AUTHORITY_NODE),
         )
         .expect("admit work namespace");
     for (node, session, cap) in [

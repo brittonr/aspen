@@ -86,19 +86,20 @@ pub(super) fn port_registry_value(
     ]))
 }
 
-pub(super) fn port_binding_value(
-    binding: &FabricPortBinding,
-    descriptor_ref: &str,
-    registry_ref: &str,
-) -> preserves::IOValue {
+pub(super) struct PortBindingRefs<'a> {
+    pub descriptor_ref: &'a str,
+    pub registry_ref: &'a str,
+}
+
+pub(super) fn port_binding_value(binding: &FabricPortBinding, refs: PortBindingRefs<'_>) -> preserves::IOValue {
     molten_preserves_shell::record("fabric-port-binding-v1", vec![
         molten_preserves_shell::string(FABRIC_PORT_BINDING_SCHEMA),
         field("port-id", molten_preserves_shell::string(&binding.key.port_id)),
         field("version", molten_preserves_shell::string(&binding.key.version)),
         field("class", molten_preserves_shell::string(binding.class.as_str())),
         field("implementation-profile", molten_preserves_shell::string(&binding.implementation_profile)),
-        field("descriptor-ref", molten_preserves_shell::string(descriptor_ref)),
-        field("registry-ref", molten_preserves_shell::string(registry_ref)),
+        field("descriptor-ref", molten_preserves_shell::string(refs.descriptor_ref)),
+        field("registry-ref", molten_preserves_shell::string(refs.registry_ref)),
         field("conformance-refs", strings_value(binding.conformance_refs.iter().map(String::as_str))),
         field("non-claims", strings_value(binding.non_claims.iter().map(|non_claim| non_claim.as_str()))),
         checks_value(&[

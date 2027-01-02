@@ -116,26 +116,25 @@ pub fn load_kek_from_shares(
 /// fail.
 pub fn write_kek_shares_dir(
     kek: &molten_vault_core::ClusterKek,
-    threshold_k: u8,
-    total_n: u8,
+    scheme: molten_vault_core::SplitScheme,
     out_dir: &std::path::Path,
 ) -> core::result::Result<SplitKekSummary, String> {
-    write_shares_dir_with(kek, threshold_k, total_n, out_dir, &super::entropy::OsSecretRng)
+    write_shares_dir_with(kek, scheme, out_dir, &super::entropy::OsSecretRng)
 }
 
-/// Split `kek` into `total_n` Shamir GF(256) shares using an injected [`crate::VaultRng`] port
-/// and write `share-1.json`..`share-<n>.json` with `0600` permissions inside `out_dir`.
+/// Split `kek` into `scheme.total_n` Shamir GF(256) shares using an injected [`crate::VaultRng`]
+/// port and write `share-1.json`..`share-<n>.json` with `0600` permissions inside `out_dir`.
 ///
 /// # Errors
 /// Returns a diagnostic if threshold parameters, entropy generation, directory checks, or file
 /// writes fail.
 pub fn write_shares_dir_with(
     kek: &molten_vault_core::ClusterKek,
-    threshold_k: u8,
-    total_n: u8,
+    scheme: molten_vault_core::SplitScheme,
     out_dir: &std::path::Path,
     rng: &dyn super::entropy::VaultRng,
 ) -> core::result::Result<SplitKekSummary, String> {
+    let molten_vault_core::SplitScheme { threshold_k, total_n } = scheme;
     if threshold_k < molten_vault_core::MIN_THRESHOLD_K || total_n < threshold_k {
         return Err(format!(
             "invalid threshold parameters: require 2 <= threshold ({threshold_k}) <= shares ({total_n})"
@@ -158,7 +157,7 @@ pub fn write_shares_dir_with(
     rng.fill_bytes(&mut entropy)
         .map_err(|_| String::from("failed to generate CSPRNG entropy for KEK split"))?;
 
-    let shares = molten_vault_core::split_kek(kek.as_bytes(), threshold_k, total_n, &entropy)
+    let shares = molten_vault_core::split_kek(kek.as_bytes(), scheme, &entropy)
         .map_err(|err| format!("failed to split KEK: {err}"))?;
     drop(entropy);
 

@@ -4,15 +4,33 @@ fn hash_of(label: &str) -> String {
     blake3::hash(label.as_bytes()).to_hex().to_string()
 }
 
-fn slice_entry(action: &str, scope: &str, rule: &str, rev: &str) -> VatCapabilitySliceEntry {
-    VatCapabilitySliceEntry::new(action, scope, hash_of(rule), hash_of(rev)).expect("valid slice entry")
+struct SliceEntryFixture<'a> {
+    action: &'a str,
+    scope: &'a str,
+    rule: &'a str,
+    rev: &'a str,
+}
+
+fn slice_entry(spec: SliceEntryFixture<'_>) -> VatCapabilitySliceEntry {
+    VatCapabilitySliceEntry::new(spec.action, spec.scope, hash_of(spec.rule), hash_of(spec.rev))
+        .expect("valid slice entry")
 }
 
 // r[verify derive.aspen.early_cutoff]
 #[test]
 fn capability_footprint_digest_is_order_independent_and_rule_hash_decoupled() {
-    let e1 = slice_entry("document/read", "did:key:z6Mk/docs/", "rule-read-v1", "rev-0");
-    let e2 = slice_entry("document/write", "did:key:z6Mk/docs/", "rule-write-v1", "rev-0");
+    let e1 = slice_entry(SliceEntryFixture {
+        action: "document/read",
+        scope: "did:key:z6Mk/docs/",
+        rule: "rule-read-v1",
+        rev: "rev-0",
+    });
+    let e2 = slice_entry(SliceEntryFixture {
+        action: "document/write",
+        scope: "did:key:z6Mk/docs/",
+        rule: "rule-write-v1",
+        rev: "rev-0",
+    });
 
     let surface_v1 =
         VatCapabilityFootprintDigest::compute("vat-alpha", hash_of("policy-v1"), &[e1.clone(), e2.clone()])
@@ -31,7 +49,12 @@ fn capability_footprint_digest_is_order_independent_and_rule_hash_decoupled() {
         surface_v1
             .verify_against(&[
                 e1,
-                slice_entry("document/write", "did:key:z6Mk/docs/", "rule-write-v1", "rev-0")
+                slice_entry(SliceEntryFixture {
+                    action: "document/write",
+                    scope: "did:key:z6Mk/docs/",
+                    rule: "rule-write-v1",
+                    rev: "rev-0",
+                })
             ])
             .is_ok()
     );
@@ -43,15 +66,30 @@ fn rule_recut_hits_early_cutoff_for_invariant_vats_and_selectively_reruns_change
     let policy_v1 = hash_of("policy-tree-v1");
     let policy_v2 = hash_of("policy-tree-v2");
 
-    let alpha_entries = vec![slice_entry("ledger/read", "vat://alpha/state", "rule-alpha", "rev-0")];
-    let beta_entries_v1 = vec![slice_entry("ledger/write", "vat://beta/state", "rule-beta-v1", "rev-0")];
-    let beta_entries_v2 = vec![slice_entry(
-        "ledger/write",
-        "vat://beta/state",
-        "rule-beta-v2-tightened",
-        "rev-1",
-    )];
-    let gamma_entries = vec![slice_entry("metrics/emit", "vat://gamma/obs", "rule-gamma", "rev-0")];
+    let alpha_entries = vec![slice_entry(SliceEntryFixture {
+        action: "ledger/read",
+        scope: "vat://alpha/state",
+        rule: "rule-alpha",
+        rev: "rev-0",
+    })];
+    let beta_entries_v1 = vec![slice_entry(SliceEntryFixture {
+        action: "ledger/write",
+        scope: "vat://beta/state",
+        rule: "rule-beta-v1",
+        rev: "rev-0",
+    })];
+    let beta_entries_v2 = vec![slice_entry(SliceEntryFixture {
+        action: "ledger/write",
+        scope: "vat://beta/state",
+        rule: "rule-beta-v2-tightened",
+        rev: "rev-1",
+    })];
+    let gamma_entries = vec![slice_entry(SliceEntryFixture {
+        action: "metrics/emit",
+        scope: "vat://gamma/obs",
+        rule: "rule-gamma",
+        rev: "rev-0",
+    })];
 
     let baselines = vec![
         VatBaselineState::new(
@@ -109,7 +147,12 @@ fn rule_recut_hits_early_cutoff_for_invariant_vats_and_selectively_reruns_change
 fn new_vat_without_baseline_requires_playback_and_tampering_fails_closed() {
     let policy_v1 = hash_of("policy-v1");
     let policy_v2 = hash_of("policy-v2");
-    let delta_entries = vec![slice_entry("vat/spawn", "vat://delta", "rule-delta", "rev-0")];
+    let delta_entries = vec![slice_entry(SliceEntryFixture {
+        action: "vat/spawn",
+        scope: "vat://delta",
+        rule: "rule-delta",
+        rev: "rev-0",
+    })];
     let target = VatCapabilityFootprintDigest::compute("vat-delta", &policy_v2, &delta_entries).expect("delta v2");
 
     let plan =

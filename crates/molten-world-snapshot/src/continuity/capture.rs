@@ -20,8 +20,14 @@ pub use types::ProllyNodeObservation;
 pub fn record_checkpoint_commit(
     request: &CheckpointSealRequest,
 ) -> Result<CanonicalCheckpointCommit, Box<CheckpointDenial>> {
-    let prolly_root = parse_blake3_ref(&request.prolly_root_ref, "prolly-root-ref")?;
-    let cohort_ref = parse_blake3_ref(&request.retention_cohort_ref, "retention-cohort-ref")?;
+    let prolly_root = parse_blake3_ref(LabeledRef {
+        raw: &request.prolly_root_ref,
+        label: "prolly-root-ref",
+    })?;
+    let cohort_ref = parse_blake3_ref(LabeledRef {
+        raw: &request.retention_cohort_ref,
+        label: "retention-cohort-ref",
+    })?;
     verify_prolly_closure(&request.prolly_nodes)?;
     let mantle_blob_refs = verify_mantle_cas_closure(&request.mantle_blobs)?;
 
@@ -104,7 +110,10 @@ fn verify_prolly_closure(nodes: &[ProllyNodeObservation]) -> Result<(), Box<Chec
         )));
     }
     for node in nodes {
-        parse_blake3_ref(&node.node_ref, "prolly-node-ref")?;
+        parse_blake3_ref(LabeledRef {
+            raw: &node.node_ref,
+            label: "prolly-node-ref",
+        })?;
         if !node.is_present || !node.is_identity_verified {
             return Err(Box::new(build_checkpoint_denial(
                 CheckpointDenialKind::MissingProllyClosure,
@@ -126,9 +135,15 @@ pub(super) fn verify_mantle_cas_closure(
     }
     let mut refs = Vec::with_capacity(blobs.len());
     for blob in blobs {
-        let parsed = parse_blake3_ref(&blob.blob_ref, "mantle-cas-blob-ref")?;
+        let parsed = parse_blake3_ref(LabeledRef {
+            raw: &blob.blob_ref,
+            label: "mantle-cas-blob-ref",
+        })?;
         if let Some(bao) = blob.bao_outboard_ref.as_deref() {
-            parse_blake3_ref(bao, "mantle-cas-bao-outboard-ref")?;
+            parse_blake3_ref(LabeledRef {
+                raw: bao,
+                label: "mantle-cas-bao-outboard-ref",
+            })?;
         }
         if !blob.is_present || !blob.is_blake3_verified || !blob.is_bao_verified {
             return Err(Box::new(build_checkpoint_denial(
@@ -161,14 +176,18 @@ fn verify_prolly_root_bound_in_core(
     }
 }
 
+struct LabeledRef<'a> {
+    raw: &'a str,
+    label: &'a str,
+}
+
 fn parse_blake3_ref(
-    raw: &str,
-    label: &str,
+    input: LabeledRef<'_>,
 ) -> Result<molten_preserves_core::identity::ContentRef, Box<CheckpointDenial>> {
-    molten_preserves_core::identity::ContentRef::parse(raw).map_err(|err| {
+    molten_preserves_core::identity::ContentRef::parse(input.raw).map_err(|err| {
         Box::new(build_checkpoint_denial(
             CheckpointDenialKind::InvalidContentRef,
-            &format!("{label} must be canonical lowercase blake3 ref, got `{raw}`: {err}"),
+            &format!("{} must be canonical lowercase blake3 ref, got `{}`: {err}", input.label, input.raw),
         ))
     })
 }

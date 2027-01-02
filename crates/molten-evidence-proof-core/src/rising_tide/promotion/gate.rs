@@ -158,7 +158,10 @@ fn check_promotion_preconditions(
     if trusted_pubkeys.is_empty() {
         return Some(alloc::format!("{}", crate::rising_tide::RisingTideError::EmptyTrustedKeyset));
     }
-    if let Err(error) = crate::surge::crypto::validate_blake3_hex(candidate_gen, "candidate_gen") {
+    if let Err(error) = crate::surge::crypto::validate_blake3_hex(
+        candidate_gen,
+        molten_preserves_core::view::FieldLabel("candidate_gen"),
+    ) {
         return Some(alloc::format!("{error}"));
     }
     if dedup_required.is_empty() {

@@ -24,7 +24,10 @@ fn sample_replay_record(replay_id: &str) -> FlakeReplayRecord {
 
 #[test]
 fn mantle_coord_round_trip_and_bind_gc_receipt_digests() {
-    let lease = sample_lease("build-active-1", &["/nix/store/aaa-active-build"], 1_000, 10_000);
+    let lease = sample_lease("build-active-1", &["/nix/store/aaa-active-build"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 10_000,
+    });
     let plan = sample_plan(&["/nix/store/zzz-stale-pkg"], 5_000);
     let mut index = FlakeReplayIndex::new();
     let record = sample_replay_record("replay-001");
@@ -76,7 +79,10 @@ fn mantle_coord_round_trip_and_bind_gc_receipt_digests() {
 
 #[test]
 fn stale_fence_denies_gc_sweep_fail_closed_with_exact_diagnostic() {
-    let lease = sample_lease("build-1", &["/nix/store/aaa-active"], 1_000, 10_000);
+    let lease = sample_lease("build-1", &["/nix/store/aaa-active"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 10_000,
+    });
     let plan = sample_plan(&["/nix/store/zzz-stale"], 5_000); // generation_fence = 4
     let lease_env = encode_gc_lease_envelope(&lease).expect("encode lease");
     let plan_env = encode_gc_plan_envelope(&plan).expect("encode plan");
@@ -101,7 +107,10 @@ fn stale_fence_denies_gc_sweep_fail_closed_with_exact_diagnostic() {
 
 #[test]
 fn mutated_flake_replay_or_lease_envelope_and_trailing_bytes_deny_fail_closed() {
-    let lease = sample_lease("build-1", &["/nix/store/aaa-active"], 1_000, 10_000);
+    let lease = sample_lease("build-1", &["/nix/store/aaa-active"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 10_000,
+    });
     let plan = sample_plan(&["/nix/store/zzz-stale"], 5_000);
     let mut index = FlakeReplayIndex::new();
     index.insert(sample_replay_record("replay-001")).expect("insert replay");

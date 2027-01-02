@@ -169,7 +169,13 @@ async fn admitted_unicast_bind_binds_serves_and_records_its_admission() {
     let input = client_input_with(listener.handoff().clone(), client_capability, client.bind_addr());
     let (sent, received) = tokio::join!(
         client.exchange_frame(input, PAYLOAD, live_timeout()),
-        listener.accept_one_frame(SESSION_REF, REQUEST_REF, live_timeout())
+        listener.accept_one_frame(
+            FrameExchangeRefs {
+                session_ref: SESSION_REF,
+                request_ref: REQUEST_REF
+            },
+            live_timeout()
+        )
     );
     assert_eq!(received.expect("unicast listener receives").payload, PAYLOAD);
     sent.expect("unicast exchange");

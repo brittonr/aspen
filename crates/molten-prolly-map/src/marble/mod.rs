@@ -125,33 +125,33 @@ struct HeapReadSession<'a> {
 impl ProllyReadSession for HeapReadSession<'_> {
     fn read_block(&mut self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         if self.is_exhausted {
-            return Err(super::storesession::read_session_error(
-                "prolly-read-session-exhausted",
-                "the read session bounds are exhausted",
-            ));
+            return Err(super::storesession::read_session_error(super::storesession::BoundaryFailure {
+                code: "prolly-read-session-exhausted",
+                detail: "the read session bounds are exhausted",
+            }));
         }
         let Some(store) = self.store else {
-            return Err(super::storesession::read_session_error(
-                "prolly-read-session-closed",
-                "the read session is closed",
-            ));
+            return Err(super::storesession::read_session_error(super::storesession::BoundaryFailure {
+                code: "prolly-read-session-closed",
+                detail: "the read session is closed",
+            }));
         };
         if self.blocks_read >= self.bounds.max_blocks {
             self.is_exhausted = true;
-            return Err(super::storesession::read_session_error(
-                "prolly-read-session-block-bound",
-                "the read session block bound is reached",
-            ));
+            return Err(super::storesession::read_session_error(super::storesession::BoundaryFailure {
+                code: "prolly-read-session-block-bound",
+                detail: "the read session block bound is reached",
+            }));
         }
         let bytes = store.read_block(node_ref)?;
         let length = bytes.as_ref().map_or(Some(0), |bytes| u64::try_from(bytes.len()).ok());
         let copied = length.and_then(|length| self.bytes_copied.checked_add(length));
         let Some(copied) = copied.filter(|copied| *copied <= self.bounds.max_bytes) else {
             self.is_exhausted = true;
-            return Err(super::storesession::read_session_error(
-                "prolly-read-session-byte-bound",
-                "the read session byte bound is reached",
-            ));
+            return Err(super::storesession::read_session_error(super::storesession::BoundaryFailure {
+                code: "prolly-read-session-byte-bound",
+                detail: "the read session byte bound is reached",
+            }));
         };
         self.blocks_read = self.blocks_read.saturating_add(1);
         self.bytes_copied = copied;

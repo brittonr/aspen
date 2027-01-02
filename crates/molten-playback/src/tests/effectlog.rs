@@ -1,10 +1,16 @@
 use super::*;
 
-fn coverage_row(subsystem: &str, workflow: &str, eligibility: CoverageEligibility) -> CoverageRow {
+struct CoverageRowSpec<'a> {
+    subsystem: &'a str,
+    workflow: &'a str,
+    eligibility: CoverageEligibility,
+}
+
+fn coverage_row(spec: CoverageRowSpec<'_>) -> CoverageRow {
     CoverageRow {
-        subsystem: subsystem.to_string(),
-        workflow: workflow.to_string(),
-        eligibility,
+        subsystem: spec.subsystem.to_string(),
+        workflow: spec.workflow.to_string(),
+        eligibility: spec.eligibility,
         fresh_run_ref: Some(DEFAULT_ARTIFACT_REF.to_string()),
         verify_ref: Some(DEFAULT_CLOSURE_REF.to_string()),
         second_fresh_run_ref: Some(DEFAULT_INITIAL_STATE_REF.to_string()),
@@ -17,8 +23,16 @@ fn coverage_row(subsystem: &str, workflow: &str, eligibility: CoverageEligibilit
 #[test]
 fn coverage_matrix_passes_with_positive_and_negative_evidence() {
     let matrix = validate_coverage_matrix(&[
-        coverage_row("harness", "report-replay", CoverageEligibility::Deterministic),
-        coverage_row("node-control", "workflow-bundle", CoverageEligibility::Recorded),
+        coverage_row(CoverageRowSpec {
+            subsystem: "harness",
+            workflow: "report-replay",
+            eligibility: CoverageEligibility::Deterministic,
+        }),
+        coverage_row(CoverageRowSpec {
+            subsystem: "node-control",
+            workflow: "workflow-bundle",
+            eligibility: CoverageEligibility::Recorded,
+        }),
     ])
     .expect("coverage matrix");
     assert_eq!(matrix.decision, "pass");
@@ -29,16 +43,28 @@ fn coverage_matrix_passes_with_positive_and_negative_evidence() {
 
 #[test]
 fn coverage_matrix_denies_missing_duplicate_and_diagnostic_only_rows() {
-    let mut missing = coverage_row("job-worker", "lease-replay", CoverageEligibility::Deterministic);
+    let mut missing = coverage_row(CoverageRowSpec {
+        subsystem: "job-worker",
+        workflow: "lease-replay",
+        eligibility: CoverageEligibility::Deterministic,
+    });
     missing.verify_ref = None;
     missing.negative_evidence_ref = None;
-    let duplicate = coverage_row("job-worker", "lease-replay", CoverageEligibility::Deterministic);
+    let duplicate = coverage_row(CoverageRowSpec {
+        subsystem: "job-worker",
+        workflow: "lease-replay",
+        eligibility: CoverageEligibility::Deterministic,
+    });
     let matrix = validate_coverage_matrix(&[missing, duplicate]).expect("denied matrix");
     assert_eq!(matrix.decision, "deny");
     assert!(matrix.diagnostics.iter().any(|diagnostic| diagnostic.contains("missing replay verify")));
     assert!(matrix.diagnostics.iter().any(|diagnostic| diagnostic.contains("duplicate")));
 
-    let diagnostic_only = coverage_row("live-wan", "soak", CoverageEligibility::DiagnosticOnly);
+    let diagnostic_only = coverage_row(CoverageRowSpec {
+        subsystem: "live-wan",
+        workflow: "soak",
+        eligibility: CoverageEligibility::DiagnosticOnly,
+    });
     let diagnostic_matrix = validate_coverage_matrix(&[diagnostic_only]).expect("diagnostic-only matrix");
     assert_eq!(diagnostic_matrix.decision, "deny");
     assert!(diagnostic_matrix.diagnostics.iter().any(|diagnostic| diagnostic.contains("diagnostic-only")));
@@ -46,7 +72,11 @@ fn coverage_matrix_denies_missing_duplicate_and_diagnostic_only_rows() {
 
 #[test]
 fn coverage_matrix_rejects_non_replayable_pass_claims_and_empty_matrix() {
-    let non_replayable = coverage_row("external-service", "live-side-effect", CoverageEligibility::NonReplayable);
+    let non_replayable = coverage_row(CoverageRowSpec {
+        subsystem: "external-service",
+        workflow: "live-side-effect",
+        eligibility: CoverageEligibility::NonReplayable,
+    });
     let matrix = validate_coverage_matrix(&[non_replayable]).expect("non-replayable matrix");
     assert_eq!(matrix.decision, "deny");
     assert!(matrix.diagnostics.iter().any(|diagnostic| diagnostic.contains("non-replayable")));

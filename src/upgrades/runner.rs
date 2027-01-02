@@ -72,8 +72,10 @@ fn record_execution(
 ) -> Result<UpgradeTaskExecution> {
     let mut refs = molten_catalog_upgrades_core::migrations::task_refs(task);
     molten_catalog_upgrades_core::migrations::bind_denial_boundary(
-        operation,
-        before_state_ref,
+        molten_catalog_upgrades_core::migrations::DenialBoundaryContext {
+            operation,
+            before_state_ref,
+        },
         &mut outcome,
         &mut refs,
         || shelf::upgrade_state_snapshot_ref(root),
@@ -112,9 +114,15 @@ fn task_outcome(
 
 fn alias_outcome(root: &UpgradeStore, plan: &UpgradePlan, task: &UpgradeTask) -> Result<TaskOutcome> {
     let to_ref = molten_catalog_upgrades_core::migrations::alias_target(task)?;
-    let target = (to_ref, task.from_ref.as_deref());
-    let pointer =
-        molten_catalog_upgrades_core::migrations::pending_pointer_value(&plan.plan_ref, task, "alias", target)?;
+    let pointer = molten_catalog_upgrades_core::migrations::pending_pointer_value(
+        task,
+        molten_catalog_upgrades_core::migrations::PendingPointerSpec {
+            plan_ref: &plan.plan_ref,
+            pointer_kind: "alias",
+            artifact_ref: to_ref,
+            previous_ref: task.from_ref.as_deref(),
+        },
+    )?;
     shelf::publish_pointer(root, &task.subject, &values::io(&pointer)?)?;
     Ok(molten_catalog_upgrades_core::migrations::alias_published())
 }
@@ -126,9 +134,15 @@ fn move_outcome(root: &UpgradeStore, plan: &UpgradePlan, task: &UpgradeTask) -> 
     if let Some(conflict) = molten_catalog_upgrades_core::migrations::move_conflict(task, current_ref, from_ref) {
         return Ok(conflict);
     }
-    let target = (to_ref, Some(from_ref));
-    let pointer =
-        molten_catalog_upgrades_core::migrations::pending_pointer_value(&plan.plan_ref, task, "name", target)?;
+    let pointer = molten_catalog_upgrades_core::migrations::pending_pointer_value(
+        task,
+        molten_catalog_upgrades_core::migrations::PendingPointerSpec {
+            plan_ref: &plan.plan_ref,
+            pointer_kind: "name",
+            artifact_ref: to_ref,
+            previous_ref: Some(from_ref),
+        },
+    )?;
     shelf::publish_pointer(root, &task.subject, &values::io(&pointer)?)?;
     Ok(molten_catalog_upgrades_core::migrations::move_published())
 }

@@ -104,7 +104,8 @@ fn observations_read_the_existing_redb_head_across_reopening() {
         .expect("persist actual mailbox head");
     drop(local);
     let local = crate::coordination_delivery::Local::open(&storage, 1).expect("reopened Redb owner");
-    let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("selected clock");
+    let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, crate::fabric_time::SimulationOrigin::default())
+        .expect("selected clock");
     let bridge = Bridge::new(local, manifest, policy, profile, clock).expect("admitted delivery bridge");
     assert_eq!(bridge.pending_items("actor-queue").expect("current pending count"), 1);
     assert_eq!(bridge.queue_state_ref("actor-queue").expect("persisted state ref"), Some(expected_ref));
@@ -162,7 +163,8 @@ fn fifo_claim_preview_does_not_claim_older_work_for_new_request() {
             requested_engine_epoch: 1,
         })
         .expect("persist FIFO ready work");
-    let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("clock");
+    let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, crate::fabric_time::SimulationOrigin::default())
+        .expect("clock");
     let claim = observed_request(&manifest, "new-request-claim", DispatchOperation::Claim);
     let bridge = Bridge::new(local, manifest, policy, profile, clock).expect("delivery bridge");
     assert_eq!(bridge.claimable_item(&claim).expect("pure claim preview"), Some(older.clone()));

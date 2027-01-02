@@ -1,26 +1,24 @@
 /// Materializes a verified ref tree from Aspen CAS back to `target_dir`, refusing symlinks and
 /// failing closed on any BLAKE3 blob/tree/commit integrity mismatch.
 pub fn export_git_ref(
-    repo_name: &str,
-    ref_name: &str,
+    target: molten_vcs_core::RefKey<'_>,
     target_dir: &std::path::Path,
     store: &crate::store::AspenRepositoryStore,
 ) -> Result<super::receipts::ExportTreeReceiptV1, crate::store::RepositoryStoreError> {
-    molten_vcs_core::validate_repo_name(repo_name)?;
-    molten_vcs_core::validate_ref_name(ref_name)?;
-    let Some(ref_rec) = store.state().get_ref(repo_name, ref_name) else {
+    molten_vcs_core::validate_repo_name(target.repo)?;
+    molten_vcs_core::validate_ref_name(target.ref_name)?;
+    let Some(ref_rec) = store.state().get_ref(target) else {
         return Err(crate::store::RepositoryStoreError::RefNotFound {
-            repo: repo_name.to_string(),
-            ref_name: ref_name.to_string(),
+            repo: target.repo.to_string(),
+            ref_name: target.ref_name.to_string(),
         });
     };
-    export_commit_tree(repo_name, ref_name, &ref_rec.commit_digest, target_dir, store)
+    export_commit_tree(target, &ref_rec.commit_digest, target_dir, store)
 }
 
 /// Materializes a verified commit's tree from Aspen CAS to `target_dir`.
 pub fn export_commit_tree(
-    repo_name: &str,
-    ref_name: &str,
+    target: molten_vcs_core::RefKey<'_>,
     commit_digest: &molten_vcs_core::ContentDigest,
     target_dir: &std::path::Path,
     store: &crate::store::AspenRepositoryStore,
@@ -52,8 +50,8 @@ pub fn export_commit_tree(
 
     Ok(super::receipts::ExportTreeReceiptV1 {
         schema: "aspen.vcs.export-tree-receipt.v1".to_string(),
-        repo: repo_name.to_string(),
-        ref_name: ref_name.to_string(),
+        repo: target.repo.to_string(),
+        ref_name: target.ref_name.to_string(),
         commit_digest: commit.commit_digest,
         tree_digest: tree.digest,
         files_exported,

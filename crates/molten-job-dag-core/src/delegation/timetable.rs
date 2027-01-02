@@ -13,14 +13,20 @@ const OPTIONAL_REF_COUNT: usize = 8;
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn worker_schedule_receipt_value(input: WorkerScheduleReceiptValueInput<'_>) -> Result<PackedValue> {
-    validate_non_empty(input.operation, "job worker schedule operation")?;
+    validate_non_empty(input.operation, molten_preserves_core::view::FieldLabel("job worker schedule operation"))?;
     validate_decision(input.decision)?;
-    validate_ref(input.job_ref, "job worker schedule job ref")?;
-    validate_ref(input.request_ref, "job worker schedule request ref")?;
-    validate_non_empty(input.queue_key, "job worker schedule queue key")?;
-    validate_non_empty(input.lease_key, "job worker schedule lease key")?;
-    validate_non_empty(input.worker_session, "job worker schedule worker session")?;
-    validate_ref(input.coordination_report_ref, "job worker schedule coordination report ref")?;
+    validate_ref(input.job_ref, molten_preserves_core::view::FieldLabel("job worker schedule job ref"))?;
+    validate_ref(input.request_ref, molten_preserves_core::view::FieldLabel("job worker schedule request ref"))?;
+    validate_non_empty(input.queue_key, molten_preserves_core::view::FieldLabel("job worker schedule queue key"))?;
+    validate_non_empty(input.lease_key, molten_preserves_core::view::FieldLabel("job worker schedule lease key"))?;
+    validate_non_empty(
+        input.worker_session,
+        molten_preserves_core::view::FieldLabel("job worker schedule worker session"),
+    )?;
+    validate_ref(
+        input.coordination_report_ref,
+        molten_preserves_core::view::FieldLabel("job worker schedule coordination report ref"),
+    )?;
     validate_present_refs(&optional_refs(&input))?;
     validate_refs(input.refs, SCHEDULE_REFS_LABEL)?;
     ensure_count_at_most(input.diagnostics.len(), MAX_JOB_REFS, "job worker schedule diagnostics")?;

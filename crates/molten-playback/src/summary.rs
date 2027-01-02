@@ -119,41 +119,68 @@ fn replay_summary_from_parts(parts: ReplayRunParts) -> ReplayTraceSummary {
 
 fn fixture_boundaries(parts: &ReplayRunParts) -> Vec<ReplayBoundaryRef> {
     vec![
-        fixture_boundary("scheduler", SCHEDULER_EVENT_INDEX, "turns[0].scheduler-key-ref", &parts.scheduler_ref),
-        fixture_boundary("input", INPUT_EVENT_INDEX, "turns[0].input-ref", &parts.input_ref),
-        fixture_boundary(
-            "effect-request",
-            EFFECT_REQUEST_EVENT_INDEX,
-            "turns[0].effect-request-ref",
-            &parts.effect_request_ref,
-        ),
-        fixture_boundary(
-            "effect-response",
-            EFFECT_RESPONSE_EVENT_INDEX,
-            "turns[0].effect-response-ref",
-            &parts.effect_response_ref,
-        ),
-        fixture_boundary(
-            "policy-decision",
-            POLICY_EVENT_INDEX,
-            "turns[0].policy-decision-ref",
-            &parts.policy_decision_ref,
-        ),
-        fixture_boundary("action", ACTION_EVENT_INDEX, "turns[0].action-ref", &parts.action_ref),
-        fixture_boundary("receipt", RECEIPT_EVENT_INDEX, "turns[0].receipt-ref", &parts.receipt_ref),
+        fixture_boundary(FixtureBoundarySpec {
+            kind: "scheduler",
+            event_index: SCHEDULER_EVENT_INDEX,
+            field_path: "turns[0].scheduler-key-ref",
+            reference: &parts.scheduler_ref,
+        }),
+        fixture_boundary(FixtureBoundarySpec {
+            kind: "input",
+            event_index: INPUT_EVENT_INDEX,
+            field_path: "turns[0].input-ref",
+            reference: &parts.input_ref,
+        }),
+        fixture_boundary(FixtureBoundarySpec {
+            kind: "effect-request",
+            event_index: EFFECT_REQUEST_EVENT_INDEX,
+            field_path: "turns[0].effect-request-ref",
+            reference: &parts.effect_request_ref,
+        }),
+        fixture_boundary(FixtureBoundarySpec {
+            kind: "effect-response",
+            event_index: EFFECT_RESPONSE_EVENT_INDEX,
+            field_path: "turns[0].effect-response-ref",
+            reference: &parts.effect_response_ref,
+        }),
+        fixture_boundary(FixtureBoundarySpec {
+            kind: "policy-decision",
+            event_index: POLICY_EVENT_INDEX,
+            field_path: "turns[0].policy-decision-ref",
+            reference: &parts.policy_decision_ref,
+        }),
+        fixture_boundary(FixtureBoundarySpec {
+            kind: "action",
+            event_index: ACTION_EVENT_INDEX,
+            field_path: "turns[0].action-ref",
+            reference: &parts.action_ref,
+        }),
+        fixture_boundary(FixtureBoundarySpec {
+            kind: "receipt",
+            event_index: RECEIPT_EVENT_INDEX,
+            field_path: "turns[0].receipt-ref",
+            reference: &parts.receipt_ref,
+        }),
     ]
 }
 
-fn fixture_boundary(kind: &str, event_index: u64, field_path: &str, reference: &str) -> ReplayBoundaryRef {
+struct FixtureBoundarySpec<'a> {
+    kind: &'a str,
+    event_index: u64,
+    field_path: &'a str,
+    reference: &'a str,
+}
+
+fn fixture_boundary(spec: FixtureBoundarySpec<'_>) -> ReplayBoundaryRef {
     ReplayBoundaryRef {
         turn_index: FIRST_REPLAY_TURN_INDEX,
-        event_index,
-        boundary_kind: kind.to_string(),
+        event_index: spec.event_index,
+        boundary_kind: spec.kind.to_string(),
         actor_id: Some("actor:helper".to_string()),
         session_id: None,
         vat_id: None,
-        field_path: field_path.to_string(),
-        boundary_ref: reference.to_string(),
+        field_path: spec.field_path.to_string(),
+        boundary_ref: spec.reference.to_string(),
     }
 }
 

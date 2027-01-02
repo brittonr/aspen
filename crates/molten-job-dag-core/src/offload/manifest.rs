@@ -12,21 +12,39 @@ const DESCRIPTOR_ARITY: u64 = REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_FIELDS + 1;
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn remote_execution_closure_descriptor_value(input: &RemoteExecutionClosureDescriptorInput) -> Result<PackedValue> {
-    validate_ref(&input.root_artifact_ref, "remote execution root artifact ref")?;
+    validate_ref(
+        &input.root_artifact_ref,
+        molten_preserves_core::view::FieldLabel("remote execution root artifact ref"),
+    )?;
     validate_refs(&input.dependency_refs, "remote execution dependency ref")?;
     if !input.dependency_refs.contains(&input.root_artifact_ref) {
         return Err(WorkflowError::rejected("remote execution closure descriptor must include the root artifact ref"));
     }
     if let Some(closure_digest_ref) = input.closure_digest_ref.as_deref() {
-        validate_ref(closure_digest_ref, "remote execution closure digest ref")?;
+        validate_ref(
+            closure_digest_ref,
+            molten_preserves_core::view::FieldLabel("remote execution closure digest ref"),
+        )?;
     }
-    validate_non_empty(&input.artifact_kind, "remote execution artifact kind")?;
-    validate_ref(&input.size_bound_ref, "remote execution size bound ref")?;
-    validate_ref(&input.effect_manifest_ref, "remote execution effect manifest ref")?;
-    validate_non_empty(&input.handler_profile, "remote execution handler profile")?;
+    validate_non_empty(
+        &input.artifact_kind,
+        molten_preserves_core::view::FieldLabel("remote execution artifact kind"),
+    )?;
+    validate_ref(&input.size_bound_ref, molten_preserves_core::view::FieldLabel("remote execution size bound ref"))?;
+    validate_ref(
+        &input.effect_manifest_ref,
+        molten_preserves_core::view::FieldLabel("remote execution effect manifest ref"),
+    )?;
+    validate_non_empty(
+        &input.handler_profile,
+        molten_preserves_core::view::FieldLabel("remote execution handler profile"),
+    )?;
     validate_refs(&input.policy_refs, "remote execution policy ref")?;
     validate_refs(&input.evidence_refs, "remote execution evidence ref")?;
-    validate_ref(&input.replay_nonce_ref, "remote execution replay nonce ref")?;
+    validate_ref(
+        &input.replay_nonce_ref,
+        molten_preserves_core::view::FieldLabel("remote execution replay nonce ref"),
+    )?;
     let evidence_refs = refs_with_required(&input.evidence_refs, &input.replay_nonce_ref)?;
     Ok(record("remote-execution-closure-descriptor-v1", vec![
         string(REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_SCHEMA),
@@ -53,7 +71,7 @@ pub fn parse_remote_execution_closure_descriptor(value: &PackedValue) -> Result<
     require_schema(
         &fields[0],
         REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_SCHEMA,
-        "remote execution closure descriptor schema",
+        molten_preserves_core::view::FieldLabel("remote execution closure descriptor schema"),
     )?;
     let checks = parse_checks(&fields[10])?;
     require_check(
@@ -81,7 +99,7 @@ pub fn parse_remote_execution_closure_descriptor(value: &PackedValue) -> Result<
 
 fn refs_with_required(refs: &[String], required_ref: &str) -> Result<Vec<String>> {
     validate_refs(refs, "remote execution evidence ref")?;
-    validate_ref(required_ref, "remote execution required evidence ref")?;
+    validate_ref(required_ref, molten_preserves_core::view::FieldLabel("remote execution required evidence ref"))?;
     let mut combined = refs.to_vec();
     push_bounded(&mut combined, required_ref.to_string(), MAX_JOB_REFS, "remote execution evidence refs")?;
     Ok(combined)

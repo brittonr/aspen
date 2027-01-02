@@ -76,7 +76,7 @@ pub(super) fn summary_groups(summary: &TraceabilitySummary) -> [(&'static str, &
 }
 
 fn entry_value(entry: &TraceabilityEntry) -> Result<molten_preserves_core::model::PackedValue> {
-    validate_text("entry requirement", &entry.requirement_id)?;
+    validate_text(molten_preserves_core::view::FieldLabel("entry requirement"), &entry.requirement_id)?;
     validate_kind(&entry.kind)?;
     Ok(molten_preserves_core::build::record("entry", vec![
         molten_preserves_core::build::record("requirement", vec![molten_preserves_core::build::string(
@@ -104,7 +104,7 @@ fn entry_value(entry: &TraceabilityEntry) -> Result<molten_preserves_core::model
 fn artifact_values(evidence: &[VerificationArtifact]) -> Result<Vec<molten_preserves_core::model::PackedValue>> {
     let mut values = Vec::with_capacity(evidence.len());
     for item in evidence {
-        validate_text("evidence target", &item.target)?;
+        validate_text(molten_preserves_core::view::FieldLabel("evidence target"), &item.target)?;
         values.push(artifact_value(item)?);
     }
     Ok(values)
@@ -153,7 +153,7 @@ pub(super) fn string_values(values: &[String]) -> Result<Vec<molten_preserves_co
     values
         .iter()
         .map(|value| {
-            validate_text("summary item", value)?;
+            validate_text(molten_preserves_core::view::FieldLabel("summary item"), value)?;
             Ok(molten_preserves_core::build::string(value))
         })
         .collect()

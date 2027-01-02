@@ -83,7 +83,16 @@ fn verify_advisory_and_oversized(harness: &mut super::ActorHarness) -> super::Te
     let uri_over = "actor://orders/oversized-env";
     harness
         .router
-        .admit_committed_actor_placement(super::committed_placement(uri_over, "node-b", 1, 1)?, b"init".to_vec(), 0)
+        .admit_committed_actor_placement(
+            super::committed_placement(super::PlacementSpec {
+                uri: uri_over,
+                owner: "node-b",
+                epoch: 1,
+                inc: 1,
+            })?,
+            b"init".to_vec(),
+            0,
+        )
         .map_err(|e| e.to_string())?;
     let oversized_payload = vec![b'X'; super::MAX_ACTOR_ENVELOPE_BYTES + 1];
     let over_err = harness.invoke(&molten_fabric_execution::cluster_router::ClusterInvocationRequest {
@@ -139,7 +148,16 @@ fn verify_replay_divergence_quarantine(harness: &mut super::ActorHarness) -> sup
     let uri_div = "actor://orders/divergence";
     harness
         .router
-        .admit_committed_actor_placement(super::committed_placement(uri_div, "node-b", 1, 1)?, b"init".to_vec(), 0)
+        .admit_committed_actor_placement(
+            super::committed_placement(super::PlacementSpec {
+                uri: uri_div,
+                owner: "node-b",
+                epoch: 1,
+                inc: 1,
+            })?,
+            b"init".to_vec(),
+            0,
+        )
         .map_err(|e| e.to_string())?;
     let _ = harness
         .invoke(&molten_fabric_execution::cluster_router::ClusterInvocationRequest {

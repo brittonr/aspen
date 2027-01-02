@@ -40,25 +40,33 @@ pub(in crate::transition) fn observe_failed_append(
     transition.effects.push(support::send_effect(state, follower.to_owned(), notice));
 }
 
+#[derive(Clone, Copy)]
+pub(in crate::transition) struct RebuildAlert {
+    pub(in crate::transition) term: u64,
+    pub(in crate::transition) acknowledged_index: u64,
+    pub(in crate::transition) acknowledged_term: u64,
+}
+
 /// Member side: enter a rebuild only when the notice is of the current term and the member's log
 /// and snapshot lack the acknowledged entry.
 // r[impl molten.consensus.disk_loss_rebuild_entry]
 pub(in crate::transition) fn receive(
     transition: &mut MessagePlan<'_>,
-    term: u64,
-    acknowledged_index: u64,
-    acknowledged_term: u64,
+    alert: RebuildAlert,
 ) -> crate::denial::Result<()> {
-    if term != transition.next.current_term {
+    if alert.term != transition.next.current_term {
         return Ok(());
     }
     if transition.next.role == ReplicaRole::Leader {
         return Err(crate::denial::ReplicaError::Denied("Raft observed two leaders in one term"));
     }
-    if holds(&transition.next, acknowledged_index, acknowledged_term) {
+    if holds(&transition.next, LogPosition {
+        index: alert.acknowledged_index,
+        term: alert.acknowledged_term,
+    }) {
         return Ok(());
     }
-    let round_ref = transition.identity.recovery_barrier_ref(&transition.next.active_election_timer_ref, term)?;
+    let round_ref = transition.identity.recovery_barrier_ref(&transition.next.active_election_timer_ref, alert.term)?;
     super::enter(&mut transition.next, RebuildCause::Detected, round_ref);
     transition.effects.insert(0, ReplicaEffect::PersistRebuildMarker {
         rebuild: Some(RebuildCause::Detected),
@@ -66,10 +74,10 @@ pub(in crate::transition) fn receive(
     Ok(())
 }
 
-/// Whether the member holds the entry of `term` at `index`, or compacted it into its snapshot.
-fn holds(state: &ReplicaState, index: u64, term: u64) -> bool {
-    support::term_at(state, index) == Some(term)
-        || state.snapshot.as_ref().is_some_and(|snapshot| index < snapshot.last_included_index)
+/// Whether the member holds the entry at `position`, or compacted it into its snapshot.
+fn holds(state: &ReplicaState, position: LogPosition) -> bool {
+    support::term_at(state, position.index) == Some(position.term)
+        || state.snapshot.as_ref().is_some_and(|snapshot| position.index < snapshot.last_included_index)
 }
 
 /// Shape of a notice, independent of any receiver: a positive acknowledged index, and an

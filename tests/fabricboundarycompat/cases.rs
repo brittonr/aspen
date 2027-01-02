@@ -34,12 +34,11 @@ pub fn assignment_transition(
     let command = super::inputs::reserve_command(proposal);
     let reserved = molten::fabric_membership::apply_assignment_command(&proposed, &command)
         .or_fail("reserve transition admits")?;
-    molten::fabric_membership::assignment_transition(
-        &reserved,
-        &super::inputs::input_ref("assignment-intent"),
-        None,
-        &super::inputs::input_ref("assignment-persistence"),
-    )
+    molten::fabric_membership::assignment_transition(&reserved, molten::fabric_membership::AssignmentEvidence {
+        intent_ref: &super::inputs::input_ref("assignment-intent"),
+        role_effect_ref: None,
+        persistence_ref: &super::inputs::input_ref("assignment-persistence"),
+    })
     .or_fail("assignment transition admits")
 }
 

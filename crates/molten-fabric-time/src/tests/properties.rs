@@ -28,7 +28,7 @@ pub(super) fn property_request(tc: &hegel::TestCase, effects: &mut RecordingEffe
                 .insert(job.clone(), molten_transport_fabric::fabric::BoundaryError::uncertain("injected"));
         }
     }
-    request(&job, units, bytes)
+    request(&job, ResourceRequirements { units, bytes })
 }
 
 pub(super) fn assert_owner_conserves_capacity(runtime: &mut Owner<RecordingEffects>) {

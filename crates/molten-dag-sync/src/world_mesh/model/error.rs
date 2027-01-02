@@ -102,12 +102,16 @@ impl std::fmt::Display for ReplicationFailure {
             Self::InvalidDigest { field, value } => {
                 write!(f, "{field} must be a 64-char lowercase hex BLAKE3 digest, got '{value}'")
             }
-            Self::InsufficientQuorum { required, observed } => fmt_insufficient_quorum(f, *required, *observed),
+            Self::InsufficientQuorum { required, observed } => {
+                write!(f, "linearizable head requires at least {required} quorum nodes, observed {observed}")
+            }
             Self::QuorumLimitExceeded { count, max } => write!(f, "quorum node count {count} exceeds maximum {max}"),
             Self::DuplicateQuorumNode { node_id } => write!(f, "duplicate quorum node '{node_id}'"),
-            Self::InvalidRaftCoordinates { term, commit_index } => fmt_raft_coords(f, *term, *commit_index),
+            Self::InvalidRaftCoordinates { term, commit_index } => {
+                write!(f, "invalid Raft linearizable coordinates term={term} commit_index={commit_index}")
+            }
             Self::HeadClaimDigestMismatch { expected, actual } => {
-                fmt_digest_mismatch(f, "head claim_digest", expected, actual)
+                write!(f, "head claim_digest mismatch: expected {expected}, actual {actual}")
             }
             Self::StaleRaftTerm {
                 claimed_term,
@@ -138,10 +142,10 @@ impl std::fmt::Display for ReplicationFailure {
                 parent_digest,
             } => write!(f, "artifact {artifact_digest} references unknown parent {parent_digest}"),
             Self::MissingAnchoredWorldCommit { head_commit_digest } => {
-                fmt_missing_anchor(f, "world commit", head_commit_digest)
+                write!(f, "anchored world commit {head_commit_digest} missing from replicated DAG and local inventory")
             }
             Self::MissingAnchoredProllyRoot { prolly_root_digest } => {
-                fmt_missing_anchor(f, "Prolly root", prolly_root_digest)
+                write!(f, "anchored Prolly root {prolly_root_digest} missing from replicated DAG and local inventory")
             }
             Self::MissingEvidenceProof => {
                 write!(f, "world-mesh replication requires at least one Derive-the-World evidence proof")
@@ -156,26 +160,10 @@ impl std::fmt::Display for ReplicationFailure {
             Self::DagProjectionFailed { reason } => write!(f, "DAG projection failed: {reason}"),
             Self::CanonicalEncodingFailed { reason } => write!(f, "canonical Preserves encoding failed: {reason}"),
             Self::ReceiptDigestMismatch { expected, actual } => {
-                fmt_digest_mismatch(f, "world-mesh receipt_digest", expected, actual)
+                write!(f, "world-mesh receipt_digest mismatch: expected {expected}, actual {actual}")
             }
         }
     }
-}
-
-fn fmt_insufficient_quorum(f: &mut std::fmt::Formatter<'_>, required: usize, observed: usize) -> std::fmt::Result {
-    write!(f, "linearizable head requires at least {required} quorum nodes, observed {observed}")
-}
-
-fn fmt_raft_coords(f: &mut std::fmt::Formatter<'_>, term: u64, commit_index: u64) -> std::fmt::Result {
-    write!(f, "invalid Raft linearizable coordinates term={term} commit_index={commit_index}")
-}
-
-fn fmt_digest_mismatch(f: &mut std::fmt::Formatter<'_>, label: &str, expected: &str, actual: &str) -> std::fmt::Result {
-    write!(f, "{label} mismatch: expected {expected}, actual {actual}")
-}
-
-fn fmt_missing_anchor(f: &mut std::fmt::Formatter<'_>, label: &str, digest: &str) -> std::fmt::Result {
-    write!(f, "anchored {label} {digest} missing from replicated DAG and local inventory")
 }
 
 impl std::error::Error for ReplicationFailure {}

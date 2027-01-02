@@ -119,7 +119,7 @@ pub fn preflight_continuity_frame(
     router: &ContinuityPortRouter,
     input: ContinuityFramePreflightInput<'_>,
 ) -> Result<AdmittedContinuityFrame, Box<ContinuityFrameDenialReceipt>> {
-    validate_authenticated_peer(input.port_id, input.authenticated_peer_id)?;
+    validate_authenticated_peer(&input)?;
     let active = admit_active_route(router, input.port_id, input.service_generation)?;
     let limits = molten_preserves_core::reader::DecodeLimits {
         max_bytes: active.wire_spec.ceilings.max_frame_bytes,
@@ -128,18 +128,13 @@ pub fn preflight_continuity_frame(
         max_container_items: active.wire_spec.ceilings.max_container_items,
     };
     let payload = molten_preserves_core::reader::decode_canonical(input.raw_packed_bytes, &limits).map_err(|err| {
-        Box::new(build_denial_receipt(
-            input.port_id,
-            ContinuityFrameDenialReason::NonCanonicalOrOversizedPreserves,
-            &format!("{err}"),
-        ))
+        Box::new(build_denial_receipt(DenialSpec {
+            port_id: input.port_id,
+            reason: ContinuityFrameDenialReason::NonCanonicalOrOversizedPreserves,
+            detail: &format!("{err}"),
+        }))
     })?;
-    let derived = verify_frame_digest(
-        input.port_id,
-        active.wire_spec.content_digest_domain,
-        input.raw_packed_bytes,
-        input.expected_digest,
-    )?;
+    let derived = verify_frame_digest(&input, active.wire_spec.content_digest_domain)?;
     Ok(AdmittedContinuityFrame {
         authenticated_peer_id: input.authenticated_peer_id.to_string(),
         port_id: active.wire_spec.port_id.to_string(),
@@ -152,20 +147,20 @@ pub fn preflight_continuity_frame(
 }
 
 fn validate_authenticated_peer(
-    port_id: &str,
-    authenticated_peer_id: &str,
+    input: &ContinuityFramePreflightInput<'_>,
 ) -> Result<(), Box<ContinuityFrameDenialReceipt>> {
-    if authenticated_peer_id.is_empty()
-        || authenticated_peer_id.len() > 256
-        || !authenticated_peer_id
+    if input.authenticated_peer_id.is_empty()
+        || input.authenticated_peer_id.len() > 256
+        || !input
+            .authenticated_peer_id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
     {
-        return Err(Box::new(build_denial_receipt(
-            port_id,
-            ContinuityFrameDenialReason::UnauthenticatedPeer,
-            "inbound continuity frame requires a valid transport-authenticated peer identity",
-        )));
+        return Err(Box::new(build_denial_receipt(DenialSpec {
+            port_id: input.port_id,
+            reason: ContinuityFrameDenialReason::UnauthenticatedPeer,
+            detail: "inbound continuity frame requires a valid transport-authenticated peer identity",
+        })));
     }
     Ok(())
 }
@@ -177,40 +172,38 @@ fn admit_active_route<'a>(
 ) -> Result<&'a ContinuityActiveBinding, Box<ContinuityFrameDenialReceipt>> {
     match router.admit_inbound_frame_route(port_id, service_generation) {
         Ok(active) => Ok(active),
-        Err(ContinuityPortIssue::UnsolicitedPortFrame { .. }) => Err(Box::new(build_denial_receipt(
+        Err(ContinuityPortIssue::UnsolicitedPortFrame { .. }) => Err(Box::new(build_denial_receipt(DenialSpec {
             port_id,
-            ContinuityFrameDenialReason::UnsolicitedPortFrame,
-            "port is disabled or unbound under current host policy",
-        ))),
-        Err(issue) => Err(Box::new(build_denial_receipt(
+            reason: ContinuityFrameDenialReason::UnsolicitedPortFrame,
+            detail: "port is disabled or unbound under current host policy",
+        }))),
+        Err(issue) => Err(Box::new(build_denial_receipt(DenialSpec {
             port_id,
-            ContinuityFrameDenialReason::GenerationMismatch,
-            &format!("{issue:?}"),
-        ))),
+            reason: ContinuityFrameDenialReason::GenerationMismatch,
+            detail: &format!("{issue:?}"),
+        }))),
     }
 }
 
 fn verify_frame_digest(
-    port_id: &str,
+    input: &ContinuityFramePreflightInput<'_>,
     domain: &str,
-    raw_packed_bytes: &[u8],
-    expected_digest: Option<&str>,
 ) -> Result<molten_preserves_core::identity::ContentRef, Box<ContinuityFrameDenialReceipt>> {
-    let derived = molten_preserves_core::identity::domain_ref(domain, raw_packed_bytes);
-    if let Some(expected) = expected_digest {
+    let derived = molten_preserves_core::identity::domain_ref(domain, input.raw_packed_bytes);
+    if let Some(expected) = input.expected_digest {
         let parsed = molten_preserves_core::identity::ContentRef::parse(expected).map_err(|err| {
-            Box::new(build_denial_receipt(
-                port_id,
-                ContinuityFrameDenialReason::MalformedContentDigest,
-                &format!("{err}"),
-            ))
+            Box::new(build_denial_receipt(DenialSpec {
+                port_id: input.port_id,
+                reason: ContinuityFrameDenialReason::MalformedContentDigest,
+                detail: &format!("{err}"),
+            }))
         })?;
         if parsed != derived {
-            return Err(Box::new(build_denial_receipt(
-                port_id,
-                ContinuityFrameDenialReason::DigestMismatch,
-                &format!("expected {}, derived {}", parsed.as_str(), derived.as_str()),
-            )));
+            return Err(Box::new(build_denial_receipt(DenialSpec {
+                port_id: input.port_id,
+                reason: ContinuityFrameDenialReason::DigestMismatch,
+                detail: &format!("expected {}, derived {}", parsed.as_str(), derived.as_str()),
+            })));
         }
     }
     Ok(derived)
@@ -257,29 +250,31 @@ fn continuity_wire_binding_value(active: &ContinuityActiveBinding, binding_ref: 
     ])
 }
 
-fn build_denial_receipt(
-    port_id: &str,
+struct DenialSpec<'a> {
+    port_id: &'a str,
     reason: ContinuityFrameDenialReason,
-    detail: &str,
-) -> ContinuityFrameDenialReceipt {
+    detail: &'a str,
+}
+
+fn build_denial_receipt(spec: DenialSpec<'_>) -> ContinuityFrameDenialReceipt {
     let value = molten_preserves_shell::record("continuity-frame-denial-receipt-v1", vec![
         molten_preserves_shell::string(CONTINUITY_FRAME_DENIAL_RECEIPT_SCHEMA),
-        field("port-id", molten_preserves_shell::string(port_id)),
-        field("reason", molten_preserves_shell::string(reason.as_str())),
-        field("detail", molten_preserves_shell::string(detail)),
+        field("port-id", molten_preserves_shell::string(spec.port_id)),
+        field("reason", molten_preserves_shell::string(spec.reason.as_str())),
+        field("detail", molten_preserves_shell::string(spec.detail)),
         checks_value(&["denied-before-delivery", "no-fallback"]),
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| {
         molten_preserves_core::identity::domain_ref(
             "molten.fabric.continuity-frame-denial-fallback.v1",
-            detail.as_bytes(),
+            spec.detail.as_bytes(),
         )
         .into_string()
     });
     ContinuityFrameDenialReceipt {
-        port_id: port_id.to_string(),
-        reason,
-        detail: detail.to_string(),
+        port_id: spec.port_id.to_string(),
+        reason: spec.reason,
+        detail: spec.detail.to_string(),
         receipt_ref,
         value,
     }

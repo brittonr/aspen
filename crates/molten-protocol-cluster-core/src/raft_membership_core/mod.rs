@@ -72,7 +72,14 @@ pub fn preflight(input: &ChangeRequest) -> Result<Receipt> {
         diagnostics.push(format!("unsupported membership role {}", input.requested_role));
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let value = value(RAFT_MEMBERSHIP_PREFLIGHT_SCHEMA, decision, &diagnostics, input)?;
+    let value = value(
+        ReceiptHeader {
+            schema: RAFT_MEMBERSHIP_PREFLIGHT_SCHEMA,
+            decision,
+        },
+        &diagnostics,
+        input,
+    )?;
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Receipt {
         decision: decision.to_string(),
@@ -104,7 +111,14 @@ pub fn commit(input: &ChangeRequest, preflight: &Receipt) -> Result<Receipt> {
         diagnostics.push("preflight receipt does not bind this exact membership request".to_string());
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let value = value(RAFT_MEMBERSHIP_COMMIT_SCHEMA, decision, &diagnostics, input)?;
+    let value = value(
+        ReceiptHeader {
+            schema: RAFT_MEMBERSHIP_COMMIT_SCHEMA,
+            decision,
+        },
+        &diagnostics,
+        input,
+    )?;
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Receipt {
         decision: decision.to_string(),
@@ -158,12 +172,12 @@ fn binding_diagnostics(supplied: &IoValue, expected: &IoValue) -> Vec<String> {
 // r[impl molten.runtime_spine.admission_and_capability_hardening]
 fn request_ref(input: &ChangeRequest) -> Result<String> {
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("raft-membership-request-v1", vec![
-        field("group-ref", &input.group_ref),
-        field("target-peer-ref", &input.target_peer_ref),
-        field("target-session-ref", &input.target_session_ref),
-        field("requested-role", &input.requested_role),
-        field("configuration-ref", &input.configuration_ref),
-        field("peer-session-scope", &input.peer_session_scope),
+        field(molten_preserves_shell::FieldLabel("group-ref"), &input.group_ref),
+        field(molten_preserves_shell::FieldLabel("target-peer-ref"), &input.target_peer_ref),
+        field(molten_preserves_shell::FieldLabel("target-session-ref"), &input.target_session_ref),
+        field(molten_preserves_shell::FieldLabel("requested-role"), &input.requested_role),
+        field(molten_preserves_shell::FieldLabel("configuration-ref"), &input.configuration_ref),
+        field(molten_preserves_shell::FieldLabel("peer-session-scope"), &input.peer_session_scope),
         list_field("authority-refs", &input.authority_refs),
         list_field("policy-refs", &input.policy_refs),
         list_field("resource-refs", &input.resource_refs),
@@ -177,24 +191,29 @@ fn request_ref(input: &ChangeRequest) -> Result<String> {
     ]))
 }
 
-fn value(schema: &str, decision: &str, diagnostics: &[String], input: &ChangeRequest) -> Result<IoValue> {
+struct ReceiptHeader<'a> {
+    schema: &'a str,
+    decision: &'a str,
+}
+
+fn value(header: ReceiptHeader<'_>, diagnostics: &[String], input: &ChangeRequest) -> Result<IoValue> {
     Ok(molten_preserves_shell::record(RAFT_MEMBERSHIP_RECEIPT_LABEL, vec![
-        string(schema),
-        field("decision", decision),
-        field("group-ref", &input.group_ref),
-        field("target-peer-ref", &input.target_peer_ref),
-        field("target-session-ref", &input.target_session_ref),
-        field("requested-role", &input.requested_role),
-        field("configuration-ref", &input.configuration_ref),
+        string(header.schema),
+        field(molten_preserves_shell::FieldLabel("decision"), header.decision),
+        field(molten_preserves_shell::FieldLabel("group-ref"), &input.group_ref),
+        field(molten_preserves_shell::FieldLabel("target-peer-ref"), &input.target_peer_ref),
+        field(molten_preserves_shell::FieldLabel("target-session-ref"), &input.target_session_ref),
+        field(molten_preserves_shell::FieldLabel("requested-role"), &input.requested_role),
+        field(molten_preserves_shell::FieldLabel("configuration-ref"), &input.configuration_ref),
         list_field("quorum-safety-refs", &input.quorum_safety_refs),
-        field("request-ref", &request_ref(input)?),
+        field(molten_preserves_shell::FieldLabel("request-ref"), &request_ref(input)?),
         list_field("diagnostics", diagnostics),
-        field("boundary", "peer-connectivity-is-not-membership"),
+        field(molten_preserves_shell::FieldLabel("boundary"), "peer-connectivity-is-not-membership"),
     ]))
 }
 
-fn field(label: &'static str, value: &str) -> IoValue {
-    molten_preserves_shell::record(label, vec![string(value)])
+fn field(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    molten_preserves_shell::record(label.0, vec![string(value)])
 }
 
 fn list_field(label: &'static str, values: &[String]) -> IoValue {

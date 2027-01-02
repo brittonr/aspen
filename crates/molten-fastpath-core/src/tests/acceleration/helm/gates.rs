@@ -42,7 +42,14 @@ fn conflict_rate_needs_its_minimum_samples() {
 fn saturated_at(ticks: &[u64]) -> super::Window {
     let mut window = super::empty_window();
     for tick in ticks {
-        super::record(&mut window, *tick, super::resource(1, super::MAX_PERMILLE + 1));
+        super::record(
+            &mut window,
+            *tick,
+            super::resource(super::ResourceLoad {
+                inflight_fast_attempts: 1,
+                fast_resource_permille: super::MAX_PERMILLE + 1,
+            }),
+        );
     }
     let fresh = super::healthy_window();
     for sample in fresh.samples() {

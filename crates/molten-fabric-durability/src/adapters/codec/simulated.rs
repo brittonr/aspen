@@ -94,16 +94,9 @@ impl SimulatedDurableStateAdapter {
 
     pub fn truncate(
         &mut self,
-        generation: u64,
-        retain_from_sequence: u64,
-        authority_ref: Option<&str>,
+        input: molten_core::fabric_durability::LogTruncationInput<'_>,
     ) -> molten_node_host::error::Result<TransitionEnvelope> {
-        let transition =
-            truncate_log(&self.profile.profile, &self.state, molten_core::fabric_durability::LogTruncationInput {
-                generation,
-                retain_from_sequence,
-                authority_ref,
-            })
+        let transition = truncate_log(&self.profile.profile, &self.state, input)
             .map_err(|issues| adapter_validation_error("simulated truncate", &issues))?;
         let canonical = durable_transition(&self.profile, &transition)?;
         self.state = transition.next;
@@ -144,22 +137,10 @@ impl SimulatedDurableStateAdapter {
     // r[impl molten.fabric_durability.snapshot_compaction]
     pub fn truncate_snapshot_covered(
         &mut self,
-        generation: u64,
-        snapshot_ref: &str,
-        retain_from_sequence: u64,
-        authority_ref: Option<&str>,
+        input: &molten_core::fabric_durability::CoveredTruncationInput<'_>,
     ) -> molten_node_host::error::Result<TransitionEnvelope> {
-        let transition = truncate_snapshot_covered(
-            &self.profile.profile,
-            &self.state,
-            &molten_core::fabric_durability::CoveredTruncationInput {
-                generation,
-                snapshot_ref,
-                retain_from_sequence,
-                authority_ref,
-            },
-        )
-        .map_err(|issues| adapter_validation_error("simulated covered truncation", &issues))?;
+        let transition = truncate_snapshot_covered(&self.profile.profile, &self.state, input)
+            .map_err(|issues| adapter_validation_error("simulated covered truncation", &issues))?;
         let canonical = durable_transition(&self.profile, &transition)?;
         self.state = transition.next;
         Ok(canonical)

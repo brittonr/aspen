@@ -72,18 +72,25 @@ pub(super) fn probe<S: ChainArtifactStore>(store: &S, artifact_ref: &str) -> Cha
     store.probe(artifact_ref).map_err(ChainError::Store)
 }
 
-/// Imports `value` and refuses when the store files it under any ref but `expected_ref`.
+/// Expected canonical ref and artifact label for a verified store import.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ExpectedImport<'a> {
+    pub(super) expected_ref: &'a str,
+    pub(super) what: &'a str,
+}
+
+/// Imports `value` and refuses when the store files it under any ref but `expected.expected_ref`.
 pub(super) fn import_expecting<S: ChainArtifactStore>(
     store: &mut S,
     value: &molten_preserves_core::model::PackedValue,
-    expected_ref: &str,
-    what: &str,
+    expected: ExpectedImport<'_>,
 ) -> ChainResult<(), S> {
     let imported_ref = store.import(value).map_err(ChainError::Store)?;
-    if imported_ref == expected_ref {
+    if imported_ref == expected.expected_ref {
         return Ok(());
     }
     Err(ChainError::Evidence(crate::denial::KernelError::invalid(format!(
-        "imported {what} ref mismatch: got {imported_ref}, expected {expected_ref}"
+        "imported {} ref mismatch: got {imported_ref}, expected {}",
+        expected.what, expected.expected_ref
     ))))
 }

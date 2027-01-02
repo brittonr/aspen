@@ -38,10 +38,10 @@ pub struct EncryptedRef {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn encrypted_ref_value(input: &EncryptedRefInput) -> Result<PackedValue> {
-    validate_ref(&input.ciphertext_ref, "encrypted ref ciphertext")?;
-    validate_ref(&input.commitment_ref, "encrypted ref commitment")?;
-    validate_ref(&input.encryption_ref, "encrypted ref encryption profile")?;
-    validate_ref(&input.schema_ref, "encrypted ref schema")?;
+    validate_ref(&input.ciphertext_ref, molten_preserves_core::view::FieldLabel("encrypted ref ciphertext"))?;
+    validate_ref(&input.commitment_ref, molten_preserves_core::view::FieldLabel("encrypted ref commitment"))?;
+    validate_ref(&input.encryption_ref, molten_preserves_core::view::FieldLabel("encrypted ref encryption profile"))?;
+    validate_ref(&input.schema_ref, molten_preserves_core::view::FieldLabel("encrypted ref schema"))?;
     validate_refs(&input.policy_refs, "encrypted ref policy")?;
     validate_refs(&input.evidence_refs, "encrypted ref evidence")?;
     Ok(record("encrypted-ref-v1", vec![
@@ -58,13 +58,17 @@ pub fn encrypted_ref_value(input: &EncryptedRefInput) -> Result<PackedValue> {
 
 pub fn parse_encrypted_ref(value: &PackedValue) -> Result<EncryptedRef> {
     let fields = fields_of(value, "encrypted-ref-v1", 8)?;
-    require_schema(&fields[0], ENCRYPTED_REF_SCHEMA, "encrypted ref")?;
-    let ciphertext_ref = read_ref(&fields[1], "ciphertext", "encrypted ref ciphertext")?;
-    let commitment_ref = read_ref(&fields[2], "commitment", "encrypted ref commitment")?;
-    let encryption_ref = read_ref(&fields[3], "encryption", "encrypted ref encryption")?;
-    let schema_ref = read_ref(&fields[4], "schema", "encrypted ref schema")?;
-    let policy_refs = read_refs(&fields[5], "policy", "encrypted ref policy")?;
-    let evidence_refs = read_refs(&fields[6], "evidence", "encrypted ref evidence")?;
+    require_schema(&fields[0], ENCRYPTED_REF_SCHEMA, molten_preserves_core::view::FieldLabel("encrypted ref"))?;
+    let ciphertext_ref =
+        read_ref(&fields[1], "ciphertext", molten_preserves_core::view::FieldLabel("encrypted ref ciphertext"))?;
+    let commitment_ref =
+        read_ref(&fields[2], "commitment", molten_preserves_core::view::FieldLabel("encrypted ref commitment"))?;
+    let encryption_ref =
+        read_ref(&fields[3], "encryption", molten_preserves_core::view::FieldLabel("encrypted ref encryption"))?;
+    let schema_ref = read_ref(&fields[4], "schema", molten_preserves_core::view::FieldLabel("encrypted ref schema"))?;
+    let policy_refs = read_refs(&fields[5], "policy", molten_preserves_core::view::FieldLabel("encrypted ref policy"))?;
+    let evidence_refs =
+        read_refs(&fields[6], "evidence", molten_preserves_core::view::FieldLabel("encrypted ref evidence"))?;
     require_checks(&fields[7], &CHECKS)?;
     Ok(EncryptedRef {
         encrypted_ref: canonical_hash(value),

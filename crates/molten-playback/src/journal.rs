@@ -21,21 +21,29 @@ pub(super) fn parse_fixture_record_run_parts(value: &IoValue) -> Result<ReplayRu
     require_schema_value(
         &fields[FIXTURE_SCHEMA_INDEX],
         DETERMINISTIC_FIXTURE_RECORD_SCHEMA,
-        "deterministic fixture record",
+        molten_preserves_shell::FieldLabel("deterministic fixture record"),
     )?;
     let identity = value_to_iovalue(&fields[FIXTURE_IDENTITY_VALUE_INDEX]);
     let identity_ref = record_string_value(&fields[FIXTURE_IDENTITY_REF_INDEX], "identity-ref")?;
-    validate_record_ref_match("identity", &identity, &identity_ref)?;
+    validate_record_ref_match(molten_preserves_shell::FieldLabel("identity"), &identity, &identity_ref)?;
     let effect_log = value_to_iovalue(&fields[FIXTURE_EFFECT_LOG_VALUE_INDEX]);
     let effect_log_ref = record_string_value(&fields[FIXTURE_EFFECT_LOG_REF_INDEX], "effect-log-ref")?;
-    validate_record_ref_match("effect log", &effect_log, &effect_log_ref)?;
+    validate_record_ref_match(molten_preserves_shell::FieldLabel("effect log"), &effect_log, &effect_log_ref)?;
     let turn_journal = first_turn_journal(&fields[FIXTURE_TURN_JOURNALS_INDEX])?;
     let turn_journal_ref = canonical_hash(&turn_journal)?;
     let parsed_turn = parse_turn_journal_refs(&turn_journal)?;
     let output_ref = record_string_value(&fields[FIXTURE_OUTPUT_REF_INDEX], "output-ref")?;
     let after_state_ref = record_string_value(&fields[FIXTURE_FINAL_STATE_REF_INDEX], "final-state-ref")?;
-    validate_bound_ref("output", &output_ref, &parsed_turn.output_ref)?;
-    validate_bound_ref("final state", &after_state_ref, &parsed_turn.after_state_ref)?;
+    validate_bound_ref(BoundRefCheck {
+        label: "output",
+        declared_ref: &output_ref,
+        journal_ref: &parsed_turn.output_ref,
+    })?;
+    validate_bound_ref(BoundRefCheck {
+        label: "final state",
+        declared_ref: &after_state_ref,
+        journal_ref: &parsed_turn.after_state_ref,
+    })?;
     Ok(ReplayRunParts {
         identity,
         identity_ref,
@@ -74,7 +82,7 @@ fn parse_turn_journal_refs(value: &IoValue) -> Result<ParsedTurnJournalRefs> {
     require_schema_value(
         &fields[TURN_JOURNAL_SCHEMA_INDEX],
         DETERMINISTIC_TURN_JOURNAL_SCHEMA,
-        "deterministic turn journal",
+        molten_preserves_shell::FieldLabel("deterministic turn journal"),
     )?;
     Ok(ParsedTurnJournalRefs {
         scheduler_ref: required_content_ref_record(&fields[TURN_JOURNAL_SCHEDULER_REF_INDEX], "scheduler-key-ref")?,
@@ -104,25 +112,37 @@ fn required_content_ref_record(value: &PreservesValue<IoValue>, label: &'static 
     Ok(reference)
 }
 
-fn validate_record_ref_match(label: &str, value: &IoValue, declared_ref: &str) -> Result<()> {
+fn validate_record_ref_match(
+    label: molten_preserves_shell::FieldLabel<'_>,
+    value: &IoValue,
+    declared_ref: &str,
+) -> Result<()> {
     validate_content_ref(declared_ref)?;
     let actual_ref = canonical_hash(value)?;
     if actual_ref == declared_ref {
         Ok(())
     } else {
         Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "{label} ref mismatch: declared {declared_ref} actual {actual_ref}"
+            "{} ref mismatch: declared {declared_ref} actual {actual_ref}",
+            label.0
         )))
     }
 }
 
-fn validate_bound_ref(label: &str, declared_ref: &str, journal_ref: &str) -> Result<()> {
-    validate_content_ref(declared_ref)?;
-    if declared_ref == journal_ref {
+struct BoundRefCheck<'a> {
+    label: &'a str,
+    declared_ref: &'a str,
+    journal_ref: &'a str,
+}
+
+fn validate_bound_ref(check: BoundRefCheck<'_>) -> Result<()> {
+    validate_content_ref(check.declared_ref)?;
+    if check.declared_ref == check.journal_ref {
         Ok(())
     } else {
         Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "fixture {label} ref mismatch: declared {declared_ref} journal {journal_ref}"
+            "fixture {} ref mismatch: declared {} journal {}",
+            check.label, check.declared_ref, check.journal_ref
         )))
     }
 }

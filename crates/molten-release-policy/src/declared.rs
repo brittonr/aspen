@@ -137,7 +137,10 @@ impl DependencyRow {
                 return Err(format!("unsupported transport policy for {}: {other}", self.manifest_dependency));
             }
         };
-        let disposition = parse_disposition(&self.manifest_dependency, &self.disposition)?;
+        let disposition = parse_disposition(DispositionField {
+            manifest_dependency: &self.manifest_dependency,
+            disposition: &self.disposition,
+        })?;
         Ok(molten_core::release_dependency::DependencyExpectation {
             manifest_dependency: self.manifest_dependency.clone(),
             package_name: self.package_name.clone(),
@@ -171,7 +174,10 @@ impl RegistryDependencyRow {
             "development" => molten_core::release_dependency::DependencyPlane::Development,
             other => return Err(format!("unsupported dependency plane for {}: {other}", self.manifest_dependency)),
         };
-        let disposition = parse_disposition(&self.manifest_dependency, &self.disposition)?;
+        let disposition = parse_disposition(DispositionField {
+            manifest_dependency: &self.manifest_dependency,
+            disposition: &self.disposition,
+        })?;
         Ok(molten_core::release_dependency::RegistryDependencyExpectation {
             manifest_dependency: self.manifest_dependency.clone(),
             package_name: self.package_name.clone(),
@@ -186,15 +192,19 @@ impl RegistryDependencyRow {
     }
 }
 
+struct DispositionField<'a> {
+    manifest_dependency: &'a str,
+    disposition: &'a str,
+}
+
 fn parse_disposition(
-    manifest_dependency: &str,
-    disposition: &str,
+    field: DispositionField<'_>,
 ) -> Result<molten_core::release_dependency::ReleaseDisposition, String> {
-    match disposition {
+    match field.disposition {
         "runtime" => Ok(molten_core::release_dependency::ReleaseDisposition::Runtime),
         "optional-runtime" => Ok(molten_core::release_dependency::ReleaseDisposition::OptionalRuntime),
         "development" => Ok(molten_core::release_dependency::ReleaseDisposition::Development),
-        other => Err(format!("unsupported release disposition for {manifest_dependency}: {other}")),
+        other => Err(format!("unsupported release disposition for {}: {other}", field.manifest_dependency)),
     }
 }
 

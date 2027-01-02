@@ -128,8 +128,11 @@ fn inspect_plaintext(
 // r[verify molten.crypto_identity.tpm2_backend_rotation]
 #[test]
 fn generation_and_rotation_deny_wrong_purpose_and_destination() {
-    let profile = super::super::profile(&production_ed25519_profile(reference("profile"), reference("entropy")))
-        .expect("production profile");
+    let profile = super::super::profile(&production_ed25519_profile(Ed25519ProfileRefs {
+        profile_ref: reference("profile"),
+        entropy_profile_ref: reference("entropy"),
+    }))
+    .expect("production profile");
     let mut generation = KeyGenerationRequest {
         operation_id: "generate-transport".to_string(),
         profile_ref: profile.profile.profile_ref.clone(),

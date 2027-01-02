@@ -16,10 +16,18 @@ pub(super) struct Attempt {
     pub(super) gap_policy: GapPolicy,
 }
 
+pub(super) fn services_scope() -> String {
+    remote_topic_scope_ref(RemoteTopicScope {
+        topic: "services",
+        consumer_peer: "peer:b",
+    })
+    .expect("scope")
+}
+
 pub(super) fn negative_case() -> Case {
     Case {
         root: temp_dir("delivery-negative"),
-        scope: remote_topic_scope_ref("services", "peer:b").expect("scope"),
+        scope: services_scope(),
         policy_refs: vec![fake_ref("policy")],
         evidence_refs: vec![fake_ref("evidence")],
         payload_ref: fake_ref("payload"),
@@ -95,71 +103,103 @@ pub(super) struct TraceStep {
     pub(super) should_commit_side_effect: bool,
 }
 
-pub(super) fn trace_step(
-    producer: &'static str,
-    sequence: u64,
-    payload_label: &'static str,
-    evidence_label: &'static str,
-    gap_policy: GapPolicy,
-    expected_decision: &'static str,
-    should_commit_side_effect: bool,
-) -> TraceStep {
-    TraceStep {
-        producer,
-        sequence,
-        payload_label,
-        evidence_label,
-        gap_policy,
-        expected_decision,
-        should_commit_side_effect,
+impl TraceStep {
+    pub(super) fn deny(sequence: u64, payload_label: &'static str) -> Self {
+        Self {
+            producer: "peer:a/producer",
+            sequence,
+            payload_label,
+            evidence_label: "evidence-a",
+            gap_policy: GapPolicy::Deny,
+            expected_decision: "first",
+            should_commit_side_effect: false,
+        }
+    }
+
+    pub(super) fn producer(mut self, producer: &'static str) -> Self {
+        self.producer = producer;
+        self
+    }
+
+    pub(super) fn evidence(mut self, evidence_label: &'static str) -> Self {
+        self.evidence_label = evidence_label;
+        self
+    }
+
+    pub(super) fn retry(mut self) -> Self {
+        self.gap_policy = GapPolicy::Retry;
+        self
+    }
+
+    pub(super) fn expect_commit(mut self) -> Self {
+        self.expected_decision = "first";
+        self.should_commit_side_effect = true;
+        self
+    }
+
+    pub(super) fn expect_suppress(mut self, decision: &'static str) -> Self {
+        self.expected_decision = decision;
+        self.should_commit_side_effect = false;
+        self
     }
 }
 
-pub(super) fn operation_for(
-    scope: &str,
-    producer: &str,
-    sequence: u64,
-    payload_label: &str,
-    policy_refs: &[String],
-) -> OperationId {
+pub(super) struct OperationSpec<'a> {
+    pub(super) scope: &'a str,
+    pub(super) producer: &'a str,
+    pub(super) sequence: u64,
+    pub(super) payload_label: &'a str,
+    pub(super) policy_refs: &'a [String],
+}
+
+pub(super) fn operation_for(spec: OperationSpec<'_>) -> OperationId {
     derive_operation_id(OperationIdInput {
-        scope_ref: scope.to_string(),
-        producer: producer.to_string(),
+        scope_ref: spec.scope.to_string(),
+        producer: spec.producer.to_string(),
         consumer: "peer:b".to_string(),
-        sequence,
+        sequence: spec.sequence,
         intent: "remote-dataspace-assert".to_string(),
-        payload_ref: fake_ref(payload_label),
-        policy_refs: policy_refs.to_vec(),
+        payload_ref: fake_ref(spec.payload_label),
+        policy_refs: spec.policy_refs.to_vec(),
     })
     .expect("operation id")
 }
 
-pub(super) fn parsed_window(
-    scope: &str,
-    next_sequence: u64,
-    lowest_retained: u64,
-    retention_refs: &[String],
-) -> Window {
+#[derive(Clone, Copy)]
+pub(super) struct WindowBounds {
+    pub(super) next_sequence: u64,
+    pub(super) lowest_retained: u64,
+}
+
+pub(super) fn parsed_window(scope: &str, bounds: WindowBounds, retention_refs: &[String]) -> Window {
     parse_window(
-        &window_value(SCOPE_REMOTE_TOPIC, scope, next_sequence, lowest_retained, retention_refs).expect("window value"),
+        &window_value(WindowValueInput {
+            scope_profile: SCOPE_REMOTE_TOPIC,
+            scope_ref: scope,
+            next_sequence: bounds.next_sequence,
+            lowest_retained: bounds.lowest_retained,
+            retention_refs,
+        })
+        .expect("window value"),
     )
     .expect("window")
 }
 
-pub(super) fn entry_for(
-    operation: &OperationId,
-    evidence_refs: &[String],
-    receipt_label: &str,
-    semantic_label: &str,
-) -> DedupEntry {
-    let semantic_result_ref = fake_ref(semantic_label);
+#[derive(Clone, Copy)]
+pub(super) struct EntryLabels<'a> {
+    pub(super) receipt: &'a str,
+    pub(super) semantic: &'a str,
+}
+
+pub(super) fn entry_for(operation: &OperationId, evidence_refs: &[String], labels: EntryLabels<'_>) -> DedupEntry {
+    let semantic_result_ref = fake_ref(labels.semantic);
     let dedup_key = dedup_key_ref(operation).expect("dedup key");
     parse_dedup_entry(
         &dedup_entry_value(DedupEntryValueInput {
             dedup_key: &dedup_key,
             operation,
             semantic_result_ref: Some(&semantic_result_ref),
-            first_receipt_ref: &fake_ref(receipt_label),
+            first_receipt_ref: &fake_ref(labels.receipt),
             evidence_refs,
         })
         .expect("entry value"),
@@ -171,8 +211,16 @@ pub(super) fn entry_for(
 fn hegel_like_no_global_sequence_invariant_for_independent_scopes() {
     for sequence in 1..8_u64 {
         let root = temp_dir("delivery-scopes");
-        let left_scope = remote_topic_scope_ref("services", "peer:left").expect("left scope");
-        let right_scope = remote_topic_scope_ref("services", "peer:right").expect("right scope");
+        let left_scope = remote_topic_scope_ref(RemoteTopicScope {
+            topic: "services",
+            consumer_peer: "peer:left",
+        })
+        .expect("left scope");
+        let right_scope = remote_topic_scope_ref(RemoteTopicScope {
+            topic: "services",
+            consumer_peer: "peer:right",
+        })
+        .expect("right scope");
         let policy_refs = vec![fake_ref("policy")];
         let evidence_refs = vec![fake_ref("evidence")];
         let left = check(CheckInput {

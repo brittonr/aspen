@@ -33,7 +33,10 @@ pub(super) fn advance_leader_commit(transition: &mut MessagePlan<'_>) {
     if next_commit <= transition.next.commit_index {
         return;
     }
-    let entries = support::entries_in_range(&transition.next, transition.next.commit_index, next_commit);
+    let entries = support::entries_in_range(&transition.next, support::IndexRange {
+        exclusive_start: transition.next.commit_index,
+        inclusive_end: next_commit,
+    });
     transition.next.commit_index = next_commit;
     transition.next.last_applied = next_commit;
     record_completed_requests(&mut transition.next, &entries);

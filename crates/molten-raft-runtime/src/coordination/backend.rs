@@ -166,7 +166,11 @@ impl LocalOnlyCoordinationBackend {
             .map_err(|_| super::outcomes::CoordinationBackendError::Codec("local state lock poisoned".to_owned()))?;
         let log_index = guard.next_index;
         guard.next_index = guard.next_index.saturating_add(1);
-        match guard.machine.apply_committed(log_index, 1, command) {
+        let position = molten_raft_core::model::LogPosition {
+            index: log_index,
+            term: 1,
+        };
+        match guard.machine.apply_committed(position, command) {
             super::outcomes::AppliedCoordinationResult::Applied(outcome) => Ok(outcome),
             super::outcomes::AppliedCoordinationResult::Denied(denial) => {
                 Err(super::outcomes::CoordinationBackendError::Denied(denial))

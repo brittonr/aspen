@@ -32,17 +32,16 @@ fn anti_substitution_matrix_enforces_strict_slot_isolation() {
 fn sign_verify_and_tamper_detection() {
     let key = test_signing_key(7);
     let generation = test_gen_hex("gen-1");
-    let receipt = make_signed_receipt(
-        &key,
-        "Aspen",
-        "ba34236e6",
-        "britton-desktop",
-        &generation,
-        RisingTideProvenanceClass::DeterministicChaosControlVm,
-        RisingTideStatus::Verified,
-        1_700_000_000,
-        3600,
-    );
+    let receipt = make_signed_receipt(&key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "britton-desktop",
+        generation: &generation,
+        provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1_700_000_000,
+        ttl_secs: 3600,
+    });
 
     let pinned_key = key.verifying_key();
     receipt.verify_signature_with_key(&pinned_key).expect("explicit verifying key matches");

@@ -127,9 +127,23 @@ pub fn finish_query(
         ("canonical-result-ref", "pass"),
         ("no-name-identity", "pass"),
     ];
-    let result_value = result_value(&query_ref, decision, &items, &diagnostics, &result_checks)?;
+    let result_value = result_value(
+        ResultHeader {
+            query_ref: &query_ref,
+            decision: decision,
+        },
+        &items,
+        &diagnostics,
+        &result_checks,
+    )?;
     let result_ref = canonical_hash(&result_value);
-    let refs = receipt_refs(&query_ref, &result_ref, &items)?;
+    let refs = receipt_refs(
+        ReceiptPair {
+            query_ref: &query_ref,
+            result_ref: &result_ref,
+        },
+        &items,
+    )?;
     let receipt_value = receipt_value(&ReceiptValueInput {
         operation,
         decision,
@@ -154,11 +168,16 @@ pub fn finish_query(
     })
 }
 
-fn receipt_refs(query_ref: &str, result_ref: &str, items: &[PackedValue]) -> Result<Vec<String>> {
+struct ReceiptPair<'a> {
+    query_ref: &'a str,
+    result_ref: &'a str,
+}
+
+fn receipt_refs(pair: ReceiptPair<'_>, items: &[PackedValue]) -> Result<Vec<String>> {
     let label = "catalog receipt refs";
     let mut refs = Vec::new();
-    molten_preserves_core::bounded::push(&mut refs, query_ref.to_string(), MAX_CATALOG_REFS, label)?;
-    molten_preserves_core::bounded::push(&mut refs, result_ref.to_string(), MAX_CATALOG_REFS, label)?;
+    molten_preserves_core::bounded::push(&mut refs, pair.query_ref.to_string(), MAX_CATALOG_REFS, label)?;
+    molten_preserves_core::bounded::push(&mut refs, pair.result_ref.to_string(), MAX_CATALOG_REFS, label)?;
     for item in items {
         molten_preserves_core::bounded::push(&mut refs, canonical_hash(item), MAX_CATALOG_REFS, label)?;
     }

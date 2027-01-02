@@ -40,7 +40,7 @@ impl PeerCredentialPolicy {
     /// Returns a diagnostic if `principal` fails strict slug validation.
     pub fn allow_uid(&mut self, uid: u32, principal: impl Into<String>) -> core::result::Result<(), String> {
         let principal = principal.into();
-        molten_vault_core::validate_slug("peercred.principal", &principal)
+        molten_vault_core::validate_slug(molten_vault_core::FieldName("peercred.principal"), &principal)
             .map_err(|err| format!("invalid peercred principal `{principal}` for uid {uid}: {err}"))?;
         self.allowed_uids.insert(uid, principal);
         Ok(())

@@ -40,13 +40,29 @@ impl ClusterActorHandler for OrderCartHandler {
     }
 }
 
-pub(super) fn committed_epoch(
-    membership_epoch: u64,
-    placement_epoch: u64,
-    fencing_token: u64,
-    active_nodes: &[&str],
-    unavailable_nodes: &[&str],
-) -> molten_core::fabric_membership::CommittedEpochToken {
+pub(super) struct EpochSpec<'a> {
+    pub(super) membership_epoch: u64,
+    pub(super) placement_epoch: u64,
+    pub(super) fencing_token: u64,
+    pub(super) active_nodes: &'a [&'a str],
+    pub(super) unavailable_nodes: &'a [&'a str],
+}
+
+pub(super) struct PlacementSpec<'a> {
+    pub(super) uri: &'a str,
+    pub(super) owner: &'a str,
+    pub(super) placement_epoch: u64,
+    pub(super) incarnation_id: u64,
+}
+
+pub(super) fn committed_epoch(spec: EpochSpec<'_>) -> molten_core::fabric_membership::CommittedEpochToken {
+    let EpochSpec {
+        membership_epoch,
+        placement_epoch,
+        fencing_token,
+        active_nodes,
+        unavailable_nodes,
+    } = spec;
     molten_core::fabric_membership::CommittedEpochToken {
         schema: molten_core::fabric_membership::COMMITTED_EPOCH_TOKEN_SCHEMA.to_string(),
         membership_epoch,
@@ -63,11 +79,14 @@ pub(super) fn committed_epoch(
 }
 
 pub(super) fn committed_actor_placement(
-    uri: &str,
-    owner: &str,
-    placement_epoch: u64,
-    incarnation_id: u64,
+    spec: PlacementSpec<'_>,
 ) -> molten_core::addressable_actor::CommittedEntityPlacement {
+    let PlacementSpec {
+        uri,
+        owner,
+        placement_epoch,
+        incarnation_id,
+    } = spec;
     molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
         actor_uri: molten_core::addressable_actor::EntityLocator::parse(uri).expect("valid actor uri"),
@@ -89,9 +108,20 @@ pub(super) fn committed_actor_placement(
 
 pub(super) fn setup_orders_cluster() -> ClusterActorRouter {
     let mut router = ClusterActorRouter::new(20).expect("router");
-    let epoch_1 = committed_epoch(1, 1, 10, &["node-a", "node-b", "node-c"], &[]);
+    let epoch_1 = committed_epoch(EpochSpec {
+        membership_epoch: 1,
+        placement_epoch: 1,
+        fencing_token: 10,
+        active_nodes: &["node-a", "node-b", "node-c"],
+        unavailable_nodes: &[],
+    });
     router.commit_membership_epoch(epoch_1).expect("commit epoch 1");
-    let placement_b = committed_actor_placement("actor://orders/cart-42", "node-b", 1, 1);
+    let placement_b = committed_actor_placement(PlacementSpec {
+        uri: "actor://orders/cart-42",
+        owner: "node-b",
+        placement_epoch: 1,
+        incarnation_id: 1,
+    });
     router
         .admit_committed_actor_placement(placement_b, b"init=cart-42".to_vec(), 0)
         .expect("admit orders actor");
@@ -219,7 +249,13 @@ fn generic_orders_actor_survives_owner_crash_failover_and_deduplicates_retry_exa
         .expect("commit req-1");
 
     router.set_node_state("node-b", ClusterNodeState::Crashed).expect("crash node-b");
-    let epoch_2 = committed_epoch(2, 2, 11, &["node-a", "node-c"], &["node-b"]);
+    let epoch_2 = committed_epoch(EpochSpec {
+        membership_epoch: 2,
+        placement_epoch: 2,
+        fencing_token: 11,
+        active_nodes: &["node-a", "node-c"],
+        unavailable_nodes: &["node-b"],
+    });
     let mut replay_handler = OrderCartHandler::default();
     let failover = router
         .failover_actor_with_raft_epoch(

@@ -5,21 +5,21 @@ use super::*;
 #[test]
 fn doltlite_runner_rejects_ambient_relative_paths_and_invalid_source() {
     let source = source_descriptor();
-    let error = DoltLiteRunner::new(
-        "doltlite".into(),
-        "workspace".into(),
+    let error = DoltLiteRunner::new(DoltLiteRunnerConfig {
+        executable: "doltlite".into(),
+        workspace: "workspace".into(),
         source,
-        "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
-    )
+        adapter_ref: "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
+    })
     .expect_err("relative paths must fail");
     assert_eq!(error.code, "oracle-path-not-absolute");
 
-    let error = DoltLiteRunner::new(
-        "/bin/doltlite".into(),
-        "/tmp/molten-oracle".into(),
-        source_descriptor(),
-        "blake3:short".to_string(),
-    )
+    let error = DoltLiteRunner::new(DoltLiteRunnerConfig {
+        executable: "/bin/doltlite".into(),
+        workspace: "/tmp/molten-oracle".into(),
+        source: source_descriptor(),
+        adapter_ref: "blake3:short".to_string(),
+    })
     .expect_err("malformed adapter reference must fail");
     assert_eq!(error.code, "oracle-adapter-ref-invalid");
 }

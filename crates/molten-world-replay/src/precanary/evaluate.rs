@@ -27,9 +27,15 @@ pub fn assess_shadow_cohort_playback(
     traces: &[super::RecordedNodeTrace],
     observations: &[super::ShadowNodePlaybackObservation],
 ) -> Result<super::ShadowCohortPlaybackReport, super::ShadowCohortError> {
-    super::model::validate_hex_64("target_world_commit_digest", target_world_commit_digest)?;
+    super::model::validate_hex_64(super::model::HexField {
+        field: "target_world_commit_digest",
+        value: target_world_commit_digest,
+    })?;
     shadow_runtime.validate()?;
-    validate_cohort_bounds(traces.len(), observations.len())?;
+    validate_cohort_bounds(CohortCounts {
+        trace_count: traces.len(),
+        observation_count: observations.len(),
+    })?;
 
     let trace_map = index_traces(traces)?;
     let obs_map = index_observations(observations, &trace_map)?;
@@ -54,22 +60,27 @@ pub fn assess_shadow_cohort_playback(
     Ok(report)
 }
 
-fn validate_cohort_bounds(trace_count: usize, observation_count: usize) -> Result<(), super::ShadowCohortError> {
-    if trace_count < super::MIN_CANARY_CLUSTER_NODES {
+struct CohortCounts {
+    trace_count: usize,
+    observation_count: usize,
+}
+
+fn validate_cohort_bounds(counts: CohortCounts) -> Result<(), super::ShadowCohortError> {
+    if counts.trace_count < super::MIN_CANARY_CLUSTER_NODES {
         return Err(super::ShadowCohortError::InsufficientClusterNodes {
             required: super::MIN_CANARY_CLUSTER_NODES,
-            observed: trace_count,
+            observed: counts.trace_count,
         });
     }
-    if trace_count > super::MAX_CLUSTER_NODES {
+    if counts.trace_count > super::MAX_CLUSTER_NODES {
         return Err(super::ShadowCohortError::ClusterLimitExceeded {
-            count: trace_count,
+            count: counts.trace_count,
             max: super::MAX_CLUSTER_NODES,
         });
     }
-    if observation_count > super::MAX_CLUSTER_NODES {
+    if counts.observation_count > super::MAX_CLUSTER_NODES {
         return Err(super::ShadowCohortError::ClusterLimitExceeded {
-            count: observation_count,
+            count: counts.observation_count,
             max: super::MAX_CLUSTER_NODES,
         });
     }
@@ -82,8 +93,14 @@ fn index_traces(
     let mut trace_map: std::collections::BTreeMap<&str, &super::RecordedNodeTrace> = std::collections::BTreeMap::new();
     for trace in traces {
         super::model::validate_node_id(&trace.node_id)?;
-        super::model::validate_hex_64("trace_digest", &trace.trace_digest)?;
-        super::model::validate_hex_64("expected_shadow_state_hash", &trace.expected_shadow_state_hash)?;
+        super::model::validate_hex_64(super::model::HexField {
+            field: "trace_digest",
+            value: &trace.trace_digest,
+        })?;
+        super::model::validate_hex_64(super::model::HexField {
+            field: "expected_shadow_state_hash",
+            value: &trace.expected_shadow_state_hash,
+        })?;
         if trace.end_tick < trace.start_tick {
             return Err(super::ShadowCohortError::NonMonotonicFabricTick {
                 node_id: trace.node_id.clone(),
@@ -108,7 +125,10 @@ fn index_observations<'a>(
         std::collections::BTreeMap::new();
     for obs in observations {
         super::model::validate_node_id(&obs.node_id)?;
-        super::model::validate_hex_64("observed_shadow_state_hash", &obs.observed_shadow_state_hash)?;
+        super::model::validate_hex_64(super::model::HexField {
+            field: "observed_shadow_state_hash",
+            value: &obs.observed_shadow_state_hash,
+        })?;
         if obs_map.insert(obs.node_id.as_str(), obs).is_some() {
             return Err(super::ShadowCohortError::DuplicateNodeId {
                 node_id: obs.node_id.clone(),
@@ -238,9 +258,15 @@ pub fn verify_shadow_cohort_report(report: &super::ShadowCohortPlaybackReport) -
             schema_version: report.schema_version.clone(),
         });
     }
-    super::model::validate_hex_64("target_world_commit_digest", &report.target_world_commit_digest)?;
+    super::model::validate_hex_64(super::model::HexField {
+        field: "target_world_commit_digest",
+        value: &report.target_world_commit_digest,
+    })?;
     report.shadow_runtime.validate()?;
-    super::model::validate_hex_64("report_digest", &report.report_digest)?;
+    super::model::validate_hex_64(super::model::HexField {
+        field: "report_digest",
+        value: &report.report_digest,
+    })?;
     if report.node_count < super::MIN_CANARY_CLUSTER_NODES || report.node_ids.len() != report.node_count {
         return Err(super::ShadowCohortError::InsufficientClusterNodes {
             required: super::MIN_CANARY_CLUSTER_NODES,

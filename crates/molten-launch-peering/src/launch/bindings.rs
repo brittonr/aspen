@@ -1,18 +1,23 @@
 use super::*;
 
+pub(super) struct CandidateCheck<'a> {
+    pub(super) label: &'static str,
+    pub(super) expected_source_ref: &'a str,
+    pub(super) decision: &'a str,
+}
+
 pub(super) fn validate_candidate_evidence(
-    label: &'static str,
+    check: CandidateCheck<'_>,
     bindings: &[CandidateEvidenceBinding<'_>],
-    expected_source_ref: &str,
-    decision: &str,
 ) -> Result<()> {
+    let label = check.label;
     if bindings.len() > MAX_PROD_REFS {
         return Err(Failure::invalid_harness(format!(
             "production readiness {label} binding count {} exceeds bound {MAX_PROD_REFS}",
             bindings.len()
         )));
     }
-    if is_pass(decision) && bindings.is_empty() {
+    if is_pass(check.decision) && bindings.is_empty() {
         return Err(Failure::invalid_harness(format!(
             "passing production readiness receipt requires at least one {label} candidate evidence binding"
         )));
@@ -30,10 +35,10 @@ pub(super) fn validate_candidate_evidence(
                 binding.source_ref
             ))
         })?;
-        if binding.source_ref != expected_source_ref {
+        if binding.source_ref != check.expected_source_ref {
             return Err(Failure::invalid_harness(format!(
-                "production readiness {label} candidate source mismatch: expected {expected_source_ref}, observed {}",
-                binding.source_ref
+                "production readiness {label} candidate source mismatch: expected {}, observed {}",
+                check.expected_source_ref, binding.source_ref
             )));
         }
     }
@@ -74,10 +79,22 @@ pub(super) fn checks_field(checks: Vec<IoValue>) -> IoValue {
     record("checks", vec![sequence(checks)])
 }
 
-pub(super) fn check_value(name: &'static str, status: &'static str) -> IoValue {
-    record("check", vec![string(name), string(status)])
+#[derive(Clone, Copy)]
+pub(super) struct CheckStatus(&'static str);
+
+impl CheckStatus {
+    pub(super) const PASS: Self = Self("pass");
+    pub(super) const DENY: Self = Self("deny");
 }
 
-pub(super) fn pass_check(is_failed: bool) -> &'static str {
-    if is_failed { "deny" } else { "pass" }
+pub(super) fn check_value(name: &'static str, status: CheckStatus) -> IoValue {
+    record("check", vec![string(name), string(status.0)])
+}
+
+pub(super) const fn pass_check(is_failed: bool) -> CheckStatus {
+    if is_failed {
+        CheckStatus::DENY
+    } else {
+        CheckStatus::PASS
+    }
 }

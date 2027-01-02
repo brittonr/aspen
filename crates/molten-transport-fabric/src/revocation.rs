@@ -141,6 +141,13 @@ pub fn decode_priority_revocation_directive(
     Ok((directive, event_ref))
 }
 
+/// Measured enforcement counters for a [`PriorityRevocationEnforcementReceipt`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EnforcementMetrics {
+    pub halted_stream_count: u64,
+    pub observed_propagation_ms: u64,
+}
+
 /// Build a canonical Preserves [`PriorityRevocationEnforcementReceipt`] binding revocation event
 /// digest, halted stream count, retracted Continuity assertions, and measured `<100 ms` latency.
 // r[impl molten.authority.midstream_observe_revocation]
@@ -149,10 +156,13 @@ pub fn decode_priority_revocation_directive(
 pub fn build_priority_revocation_receipt(
     event_ref: &str,
     directive: &molten_node_host::observability::PriorityRevocationDirective,
-    halted_stream_count: u64,
     mut retracted_assertion_refs: Vec<String>,
-    observed_propagation_ms: u64,
+    metrics: EnforcementMetrics,
 ) -> PriorityRevocationEnforcementReceipt {
+    let EnforcementMetrics {
+        halted_stream_count,
+        observed_propagation_ms,
+    } = metrics;
     retracted_assertion_refs.sort();
     retracted_assertion_refs.dedup();
     let is_within_100ms_slo = observed_propagation_ms < molten_node_host::observability::PRIORITY_REVOCATION_SLO_MS;
@@ -268,7 +278,11 @@ mod tests {
         assert_eq!(decoded, directive);
         assert_eq!(decoded_ref, event_ref);
 
-        let receipt = build_priority_revocation_receipt(&event_ref, &decoded, 2, vec![SIG_REF.to_owned()], 7);
+        let receipt =
+            build_priority_revocation_receipt(&event_ref, &decoded, vec![SIG_REF.to_owned()], EnforcementMetrics {
+                halted_stream_count: 2,
+                observed_propagation_ms: 7,
+            });
         assert!(receipt.within_100ms_slo);
         assert_eq!(receipt.halted_stream_count, 2);
 

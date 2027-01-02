@@ -10,8 +10,10 @@ pub fn consensus_engine_conformance_receipt(
     validate_conformance_input(input)?;
     let diagnostics = conformance_diagnostics(input);
     crate::roster::screening::ensure_count_at_most(
-        diagnostics.len(),
-        crate::roster::MAX_RAFT_DIAGNOSTICS,
+        crate::roster::screening::CountLimit {
+            actual: diagnostics.len(),
+            maximum: crate::roster::MAX_RAFT_DIAGNOSTICS,
+        },
         "consensus conformance diagnostics",
     )?;
     let decision = super::pass_or_deny(diagnostics.is_empty());
@@ -29,11 +31,23 @@ fn validate_conformance_input(
     input: &super::types::ConsensusEngineConformanceInput,
 ) -> crate::roster::denial::Result<()> {
     crate::roster::screening::validate_algorithm_name(&input.algorithm_profile)?;
-    crate::roster::screening::validate_non_empty(&input.profile_version, "consensus conformance profile version")?;
-    crate::roster::screening::validate_non_empty(&input.fixture_id, "consensus conformance fixture id")?;
+    crate::roster::screening::validate_non_empty(
+        &input.profile_version,
+        crate::roster::screening::RegistryLabel("consensus conformance profile version"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &input.fixture_id,
+        crate::roster::screening::RegistryLabel("consensus conformance fixture id"),
+    )?;
     crate::roster::screening::validate_string_items(&input.passed_cases, "consensus conformance case")?;
-    crate::roster::screening::require_ref(&input.expected_state_ref, "consensus conformance expected state ref")?;
-    crate::roster::screening::require_ref(&input.actual_state_ref, "consensus conformance actual state ref")?;
+    crate::roster::screening::require_ref(
+        &input.expected_state_ref,
+        crate::roster::screening::RegistryLabel("consensus conformance expected state ref"),
+    )?;
+    crate::roster::screening::require_ref(
+        &input.actual_state_ref,
+        crate::roster::screening::RegistryLabel("consensus conformance actual state ref"),
+    )?;
     crate::roster::screening::validate_refs(
         &input.normalized_receipt_refs,
         "consensus conformance normalized receipt ref",

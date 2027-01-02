@@ -96,19 +96,22 @@ fn missing_required_diagnostic(label: &str, values: &[String]) -> Option<String>
 fn receipt_value(decision: &str, diagnostics: &[String], input: &DecisionInput) -> IoValue {
     molten_preserves_shell::record("external-live-pilot-decision-v1", vec![
         string(EXTERNAL_LIVE_PILOT_SCHEMA),
-        field("decision", decision),
+        field(molten_preserves_shell::FieldLabel("decision"), decision),
         list_field("allowed-workloads", &input.scope.allowed_workloads),
         list_field("denied-workloads", &input.scope.denied_workloads),
         list_field("host-identity-refs", &input.scope.host_identity_refs),
         list_field("child-evidence-refs", &input.child_evidence_refs),
         list_field("retention-review-refs", &input.retention_review_refs),
         list_field("diagnostics", diagnostics),
-        field("evidence-only", "pilot-readback-does-not-grant-deployment-trust"),
+        field(
+            molten_preserves_shell::FieldLabel("evidence-only"),
+            "pilot-readback-does-not-grant-deployment-trust",
+        ),
     ])
 }
 
-fn field(label: &'static str, value: &str) -> IoValue {
-    molten_preserves_shell::record(label, vec![string(value)])
+fn field(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    molten_preserves_shell::record(label.0, vec![string(value)])
 }
 
 fn list_field(label: &'static str, values: &[String]) -> IoValue {

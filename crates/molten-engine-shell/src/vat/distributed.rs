@@ -237,11 +237,24 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
 }
 
 pub fn run_vat_restore_fixture() -> Result<VatRestoreFixture> {
-    let old_object = versioned_object_value("object:legacy", "schema:v1", "legacy-state");
+    let old_object = versioned_object_value(VersionedObject {
+        object_id: "object:legacy",
+        schema_version: "schema:v1",
+        state: "legacy-state",
+    });
     let old_object_ref = self::types::canonical_hash(&old_object)?;
-    let upgraded_object = versioned_object_value("object:legacy", "schema:v2", "legacy-state");
+    let upgraded_object = versioned_object_value(VersionedObject {
+        object_id: "object:legacy",
+        schema_version: "schema:v2",
+        state: "legacy-state",
+    });
     let upgraded_object_ref = self::types::canonical_hash(&upgraded_object)?;
-    let recipe = timetravel::vat_upgrade_recipe_value("schema:v1", "schema:v2", "schema-rename", &old_object_ref)?;
+    let recipe = timetravel::vat_upgrade_recipe_value(timetravel::VatUpgradeRecipe {
+        source_schema: "schema:v1",
+        target_schema: "schema:v2",
+        transformer: "schema-rename",
+        evidence_ref: &old_object_ref,
+    })?;
     let recipe_ref = self::types::canonical_hash(&recipe)?;
     let pass_receipt = timetravel::vat_restore_receipt_value(self::replay::VatRestoreReceiptInput {
         decision: "pass",

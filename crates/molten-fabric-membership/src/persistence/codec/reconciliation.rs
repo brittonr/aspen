@@ -55,21 +55,32 @@ pub(super) fn quarantine_reconciliation(
 ) -> molten_transport_fabric::fabric::BoundaryResult<(crate::QuarantineReconciliation, Vec<u8>)> {
     let quarantined_assignment_ref = molten_preserves_shell::canonical_hash(&assignment_value(quarantined))
         .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
-    reconciliation_from_fields(&quarantined.assignment_id, &quarantined_assignment_ref, basis, evidence_ref)
+    reconciliation_from_fields(
+        ReconciliationFields {
+            assignment_id: &quarantined.assignment_id,
+            quarantined_assignment_ref: &quarantined_assignment_ref,
+            evidence_ref,
+        },
+        basis,
+    )
+}
+
+struct ReconciliationFields<'a> {
+    assignment_id: &'a str,
+    quarantined_assignment_ref: &'a str,
+    evidence_ref: &'a str,
 }
 
 fn reconciliation_from_fields(
-    assignment_id: &str,
-    quarantined_assignment_ref: &str,
+    fields: ReconciliationFields<'_>,
     basis: crate::QuarantineReconciliationBasis,
-    evidence_ref: &str,
 ) -> molten_transport_fabric::fabric::BoundaryResult<(crate::QuarantineReconciliation, Vec<u8>)> {
     let value = molten_preserves_shell::record(QUARANTINE_RECONCILIATION_RECORD, vec![
-        molten_preserves_shell::string(assignment_id),
-        molten_preserves_shell::string(quarantined_assignment_ref),
+        molten_preserves_shell::string(fields.assignment_id),
+        molten_preserves_shell::string(fields.quarantined_assignment_ref),
         molten_preserves_shell::string(basis.label()),
         molten_preserves_shell::string(basis.bound_ref()),
-        molten_preserves_shell::string(evidence_ref),
+        molten_preserves_shell::string(fields.evidence_ref),
     ]);
     let reconcile_ref =
         molten_preserves_shell::canonical_hash(&value).map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
@@ -77,10 +88,10 @@ fn reconciliation_from_fields(
         .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     Ok((
         crate::QuarantineReconciliation {
-            assignment_id: assignment_id.to_string(),
-            quarantined_assignment_ref: quarantined_assignment_ref.to_string(),
+            assignment_id: fields.assignment_id.to_string(),
+            quarantined_assignment_ref: fields.quarantined_assignment_ref.to_string(),
             basis,
-            evidence_ref: evidence_ref.to_string(),
+            evidence_ref: fields.evidence_ref.to_string(),
             reconcile_ref,
         },
         bytes,
@@ -114,8 +125,14 @@ pub(in super::super) fn decode_reconciliation(
         .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let values = fields(&value, QUARANTINE_RECONCILIATION_RECORD, 5)?;
     let basis = reconciliation_basis(&text(&values[2])?, text(&values[3])?)?;
-    let (record, canonical) =
-        reconciliation_from_fields(&text(&values[0])?, &text(&values[1])?, basis, &text(&values[4])?)?;
+    let (record, canonical) = reconciliation_from_fields(
+        ReconciliationFields {
+            assignment_id: &text(&values[0])?,
+            quarantined_assignment_ref: &text(&values[1])?,
+            evidence_ref: &text(&values[4])?,
+        },
+        basis,
+    )?;
     if record.assignment_id != assignment_id || canonical != bytes {
         return Err(invalid("stored quarantine reconciliation does not match its key"));
     }

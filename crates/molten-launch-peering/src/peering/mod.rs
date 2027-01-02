@@ -21,6 +21,7 @@ mod kernel {
     pub use molten_catalog_upgrades_core::peering::NegotiationPolicy;
     pub use molten_catalog_upgrades_core::peering::ReceiptValueInput;
     pub use molten_catalog_upgrades_core::peering::ResourceLimits;
+    pub use molten_catalog_upgrades_core::peering::SessionDenialRequest;
 }
 
 mod exchange {

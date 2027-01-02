@@ -23,9 +23,14 @@ pub(super) struct SimNetwork {
     last_sent_deliver_tick: u64,
 }
 
+pub(super) struct DirectedLink {
+    pub(super) from: usize,
+    pub(super) to: usize,
+}
+
 impl SimNetwork {
-    pub(super) fn block_link(&mut self, from: usize, to: usize, stats: &mut super::types::ChaosFaultStats) {
-        if self.asymmetric_blocks.insert((from, to)) {
+    pub(super) fn block_link(&mut self, link: DirectedLink, stats: &mut super::types::ChaosFaultStats) {
+        if self.asymmetric_blocks.insert((link.from, link.to)) {
             stats.asymmetric_partitions = stats.asymmetric_partitions.saturating_add(1);
         }
     }

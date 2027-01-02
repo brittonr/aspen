@@ -20,29 +20,42 @@ fn requirement(id: &str) -> RequirementInput {
     }
 }
 
-fn run(id: &str, kind: &str, exit_status: i64) -> VerificationRunReceipt {
+struct RunSpec<'a> {
+    id: &'a str,
+    kind: &'a str,
+    exit_status: i64,
+}
+
+fn run(spec: RunSpec<'_>) -> VerificationRunReceipt {
     build_verification_run_receipt(&VerificationRunInput {
-        requirement_id: id.to_owned(),
-        coverage_kind: kind.to_owned(),
-        target: format!("{kind}-target"),
+        requirement_id: spec.id.to_owned(),
+        coverage_kind: spec.kind.to_owned(),
+        target: format!("{}-target", spec.kind),
         argv: vec!["cargo".to_owned(), "test".to_owned()],
         profile_ref: local_ref("profile"),
         toolchain_refs: vec![local_ref("toolchain")],
-        exit_status,
+        exit_status: spec.exit_status,
         stdout_ref: local_ref("stdout"),
         stderr_ref: local_ref("stderr"),
-        artifact_refs: vec![local_ref(kind)],
+        artifact_refs: vec![local_ref(spec.kind)],
     })
     .expect("verification receipt")
 }
 
-fn layer(id: &str, role: &str, decision: &str, children: &[&str]) -> LayerInput {
+struct LayerSpec<'a> {
+    id: &'a str,
+    role: &'a str,
+    decision: &'a str,
+    children: &'a [&'a str],
+}
+
+fn layer(spec: LayerSpec<'_>) -> LayerInput {
     LayerInput {
-        id: id.to_owned(),
-        role: role.to_owned(),
+        id: spec.id.to_owned(),
+        role: spec.role.to_owned(),
         subject_ref: local_ref("subject"),
-        decision: decision.to_owned(),
-        child_ids: children.iter().map(|child| (*child).to_owned()).collect(),
+        decision: spec.decision.to_owned(),
+        child_ids: spec.children.iter().map(|child| (*child).to_owned()).collect(),
         evidence_refs: Vec::new(),
         caveats: Vec::new(),
     }
@@ -66,7 +79,18 @@ fn manifest_for(receipts: &[VerificationRunReceipt]) -> TraceabilityManifest {
 
 #[test]
 fn receipt_backed_positive_and_negative_runs_cover_a_requirement() {
-    let manifest = manifest_for(&[run("molten.req", "positive", 0), run("molten.req", "negative", 1)]);
+    let manifest = manifest_for(&[
+        run(RunSpec {
+            id: "molten.req",
+            kind: "positive",
+            exit_status: 0,
+        }),
+        run(RunSpec {
+            id: "molten.req",
+            kind: "negative",
+            exit_status: 1,
+        }),
+    ]);
     assert_eq!(manifest.decision, "pass");
     assert_eq!(manifest.summary.covered, vec!["molten.req".to_owned()]);
     assert_eq!(manifest.manifest_ref, molten_preserves_core::build::canonical_hash(&manifest.value));
@@ -78,20 +102,39 @@ fn receipt_backed_positive_and_negative_runs_cover_a_requirement() {
 
 #[test]
 fn invalid_runs_and_missing_negatives_deny() {
-    let missing = manifest_for(&[run("molten.req", "positive", 0)]);
+    let missing = manifest_for(&[run(RunSpec {
+        id: "molten.req",
+        kind: "positive",
+        exit_status: 0,
+    })]);
     assert_eq!(missing.decision, "deny");
     assert_eq!(missing.summary.missing_negative, vec!["molten.req".to_owned()]);
 
-    let invalid_negative = run("molten.req", "negative", 0);
+    let invalid_negative = run(RunSpec {
+        id: "molten.req",
+        kind: "negative",
+        exit_status: 0,
+    });
     assert_eq!(invalid_negative.decision, "deny");
     assert_eq!(invalid_negative.diagnostics, vec!["negative-run-did-not-deny".to_owned()]);
-    let denied = manifest_for(&[run("molten.req", "positive", 0), invalid_negative]);
+    let denied = manifest_for(&[
+        run(RunSpec {
+            id: "molten.req",
+            kind: "positive",
+            exit_status: 0,
+        }),
+        invalid_negative,
+    ]);
     assert_eq!(denied.summary.stale_reference, vec!["molten.req".to_owned()]);
 }
 
 #[test]
 fn a_receipt_that_drops_its_run_diagnostic_is_refused() {
-    let receipt = run("molten.req", "negative", 0);
+    let receipt = run(RunSpec {
+        id: "molten.req",
+        kind: "negative",
+        exit_status: 0,
+    });
     let forged = encode::verification_run_receipt_value(
         &VerificationRunInput {
             requirement_id: receipt.requirement_id.clone(),
@@ -123,8 +166,18 @@ fn layered_proofs_deny_cycles_and_denied_children() {
     let sound = build_layered_manifest(&LayeredInput {
         subject_ref: local_ref("subject"),
         layers: vec![
-            layer("core", "pure-core", "pass", &[]),
-            layer("gate", "gate", "pass", &["core"]),
+            layer(LayerSpec {
+                id: "core",
+                role: "pure-core",
+                decision: "pass",
+                children: &[],
+            }),
+            layer(LayerSpec {
+                id: "gate",
+                role: "gate",
+                decision: "pass",
+                children: &["core"],
+            }),
         ],
     })
     .expect("sound manifest");
@@ -133,8 +186,18 @@ fn layered_proofs_deny_cycles_and_denied_children() {
     let cyclic = build_layered_manifest(&LayeredInput {
         subject_ref: local_ref("subject"),
         layers: vec![
-            layer("release", "release", "pass", &["replay"]),
-            layer("replay", "replay", "pass", &["release"]),
+            layer(LayerSpec {
+                id: "release",
+                role: "release",
+                decision: "pass",
+                children: &["replay"],
+            }),
+            layer(LayerSpec {
+                id: "replay",
+                role: "replay",
+                decision: "pass",
+                children: &["release"],
+            }),
         ],
     })
     .expect("cyclic manifest");
@@ -144,8 +207,18 @@ fn layered_proofs_deny_cycles_and_denied_children() {
     let denied_child = build_layered_manifest(&LayeredInput {
         subject_ref: local_ref("subject"),
         layers: vec![
-            layer("core", "pure-core", "deny", &[]),
-            layer("gate", "gate", "pass", &["core"]),
+            layer(LayerSpec {
+                id: "core",
+                role: "pure-core",
+                decision: "deny",
+                children: &[],
+            }),
+            layer(LayerSpec {
+                id: "gate",
+                role: "gate",
+                decision: "pass",
+                children: &["core"],
+            }),
         ],
     })
     .expect("denied child manifest");

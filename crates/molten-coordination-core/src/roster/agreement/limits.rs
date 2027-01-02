@@ -25,8 +25,14 @@ const SUPPORTED_CLAIM: &str = "control-plane-consensus";
 pub fn consensus_claim_boundary_receipt(
     input: &super::ConsensusClaimBoundaryInput,
 ) -> crate::roster::denial::Result<super::ConsensusClaimBoundaryReceipt> {
-    crate::roster::screening::require_ref(&input.group_ref, "consensus claim group ref")?;
-    crate::roster::screening::validate_non_empty(&input.claim, "consensus claim")?;
+    crate::roster::screening::require_ref(
+        &input.group_ref,
+        crate::roster::screening::RegistryLabel("consensus claim group ref"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &input.claim,
+        crate::roster::screening::RegistryLabel("consensus claim"),
+    )?;
     crate::roster::screening::validate_refs(&input.evidence_refs, "consensus claim evidence ref")?;
     let diagnostics = claim_boundary_diagnostics(&input.claim);
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };

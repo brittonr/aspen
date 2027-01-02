@@ -7,7 +7,12 @@ fn to_text(value: &IoValue) -> Result<String> {
 #[test]
 fn remediation_plan_reports_status_index_mismatch() {
     let workspace = temp_dir("status-index-mismatch-workspace");
-    write_artifacts(&workspace, status_json(3), summary_text(), object_corpus_json()).expect("write workspace");
+    write_artifacts(&workspace, ArtifactFixture {
+        status: status_json(3),
+        summary: summary_text(),
+        object_corpus: object_corpus_json(),
+    })
+    .expect("write workspace");
 
     let plan = build_plan(&PlanInput {
         artifacts_dir: workspace.clone(),
@@ -24,7 +29,10 @@ fn remediation_plan_reports_status_index_mismatch() {
 #[test]
 fn source_scope_classifies_inventory_path_as_actionable() {
     let inventory = source_inventory("src/main.rs");
-    let finding = source_finding(MODULE_FILE_COUNT_LINT, "src/main.rs:1");
+    let finding = source_finding(FindingSpec {
+        lint: MODULE_FILE_COUNT_LINT,
+        location: "src/main.rs:1",
+    });
 
     let classification = classify_source_scope_finding(&finding, &inventory);
 
@@ -35,7 +43,10 @@ fn source_scope_classifies_inventory_path_as_actionable() {
 #[test]
 fn source_scope_classifies_absent_workspace_source_as_external() {
     let inventory = source_inventory("src/main.rs");
-    let finding = source_finding(UNDERSCORE_MODULE_LINT, "<WORKSPACE>/src/address_lookup.rs:1");
+    let finding = source_finding(FindingSpec {
+        lint: UNDERSCORE_MODULE_LINT,
+        location: "<WORKSPACE>/src/address_lookup.rs:1",
+    });
 
     let classification = classify_source_scope_finding(&finding, &inventory);
 
@@ -46,7 +57,10 @@ fn source_scope_classifies_absent_workspace_source_as_external() {
 #[test]
 fn source_scope_blocks_unknown_uninventoried_paths() {
     let inventory = source_inventory("src/main.rs");
-    let finding = source_finding(MODULE_FILE_COUNT_LINT, "generated/address_lookup.rs:1");
+    let finding = source_finding(FindingSpec {
+        lint: MODULE_FILE_COUNT_LINT,
+        location: "generated/address_lookup.rs:1",
+    });
 
     let classification = classify_source_scope_finding(&finding, &inventory);
 
@@ -56,13 +70,18 @@ fn source_scope_blocks_unknown_uninventoried_paths() {
 
 #[test]
 fn surface_directory_entries_cover_child_files_only() {
-    assert!(surface_covers("src/harness/schema.rs", "src/harness/schema.rs"));
-    assert!(surface_covers("src/harness/schema/", "src/harness/schema/trace/events.rs"));
-    assert!(!surface_covers("src/harness/schema/", "src/harness/schemata.rs"));
-    assert!(!surface_covers("src/harness/schema.rs", "src/harness/schema.rs.bak"));
+    assert!(surface_covers(SurfaceEntry("src/harness/schema.rs"), "src/harness/schema.rs"));
+    assert!(surface_covers(SurfaceEntry("src/harness/schema/"), "src/harness/schema/trace/events.rs"));
+    assert!(!surface_covers(SurfaceEntry("src/harness/schema/"), "src/harness/schemata.rs"));
+    assert!(!surface_covers(SurfaceEntry("src/harness/schema.rs"), "src/harness/schema.rs.bak"));
     let harness = SURFACES.iter().find(|surface| surface.name == "harness-and-gates").expect("harness surface");
-    assert!(harness.files.iter().any(|entry| surface_covers(entry, "src/harness/schema/model/intake.rs")));
-    assert!(harness.files.iter().any(|entry| surface_covers(entry, "src/harness/schema.rs")));
+    assert!(
+        harness
+            .files
+            .iter()
+            .any(|entry| surface_covers(SurfaceEntry(entry), "src/harness/schema/model/intake.rs"))
+    );
+    assert!(harness.files.iter().any(|entry| surface_covers(SurfaceEntry(entry), "src/harness/schema.rs")));
 }
 
 fn temp_dir(name: &str) -> PathBuf {
@@ -79,10 +98,21 @@ fn temp_dir(name: &str) -> PathBuf {
     path
 }
 
-fn write_artifacts(dir: &Path, status: String, summary: &'static str, object_corpus: &'static str) -> Result<()> {
-    fs::write(dir.join(STATUS_NAME), status)?;
-    fs::write(dir.join(SUMMARY_NAME), summary)?;
-    fs::write(dir.join(OBJECT_CORPUS_RECEIPT_NAME), object_corpus)?;
+struct ArtifactFixture {
+    status: String,
+    summary: &'static str,
+    object_corpus: &'static str,
+}
+
+struct FindingSpec<'a> {
+    lint: &'a str,
+    location: &'a str,
+}
+
+fn write_artifacts(dir: &Path, fixture: ArtifactFixture) -> Result<()> {
+    fs::write(dir.join(STATUS_NAME), fixture.status)?;
+    fs::write(dir.join(SUMMARY_NAME), fixture.summary)?;
+    fs::write(dir.join(OBJECT_CORPUS_RECEIPT_NAME), fixture.object_corpus)?;
     Ok(())
 }
 
@@ -96,12 +126,12 @@ fn source_inventory(path: &str) -> std::collections::BTreeSet<String> {
     std::collections::BTreeSet::from([path.to_string()])
 }
 
-fn source_finding(lint: &str, location: &str) -> FindingIndexEntry {
+fn source_finding(spec: FindingSpec<'_>) -> FindingIndexEntry {
     FindingIndexEntry {
-        lint: lint.to_string(),
+        lint: spec.lint.to_string(),
         crate_name: "molten".to_string(),
-        location: location.to_string(),
-        file: location_file(location),
+        location: spec.location.to_string(),
+        file: location_file(spec.location),
         count: 1,
     }
 }

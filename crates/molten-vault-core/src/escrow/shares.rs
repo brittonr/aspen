@@ -12,8 +12,10 @@ pub fn split_root_kek_two_of_four(
 ) -> core::result::Result<alloc::vec::Vec<super::DomainAssignedKekShare>, crate::threshold::ThresholdError> {
     let raw_shares = crate::threshold::split_kek(
         kek.as_bytes(),
-        super::ROOT_CUSTODY_THRESHOLD_K,
-        super::ROOT_CUSTODY_TOTAL_N,
+        crate::threshold::SplitScheme {
+            threshold_k: super::ROOT_CUSTODY_THRESHOLD_K,
+            total_n: super::ROOT_CUSTODY_TOTAL_N,
+        },
         entropy,
     )?;
     let slots = super::CustodyDomainSlot::primary_four();
@@ -41,8 +43,10 @@ pub fn reconstruct_root_kek_two_of_four(
     shares: &[super::DomainAssignedKekShare],
     now_ms: u64,
 ) -> core::result::Result<(crate::policy::ClusterKek, super::DomainThresholdKekReceipt), crate::identity::SecretError> {
-    let expected_commitment =
-        crate::identity::encoding::decode_lower_hex_32(expected_commitment_hex, "expected_kek_commitment_blake3")?;
+    let expected_commitment = crate::identity::encoding::decode_lower_hex_32(
+        expected_commitment_hex,
+        crate::identity::FieldName("expected_kek_commitment_blake3"),
+    )?;
     if shares.len() < usize::from(super::ROOT_CUSTODY_THRESHOLD_K) {
         return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
             "2-of-4 threshold KEK reconstruction requires at least {} distinct shares, got {}",

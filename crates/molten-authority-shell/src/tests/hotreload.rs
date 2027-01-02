@@ -1,19 +1,21 @@
 use super::*;
 
-fn sample_grant(
+struct SampleGrantSpec {
     epoch: u64,
     issued_at_secs: u64,
     expires_at_secs: u64,
-) -> molten_capability_authority_core::hot_rotation::UcanGrantState {
+}
+
+fn sample_grant(spec: SampleGrantSpec) -> molten_capability_authority_core::hot_rotation::UcanGrantState {
     molten_capability_authority_core::hot_rotation::UcanGrantState {
-        grant_id: format!("grant-op-{epoch}"),
-        grant_ref: ref_for(&format!("grant-ref-{epoch}")),
+        grant_id: format!("grant-op-{}", spec.epoch),
+        grant_ref: ref_for(&format!("grant-ref-{}", spec.epoch)),
         subject_ref: ref_for("subject-node-1"),
         issuer_ref: ref_for("issuer-cluster"),
         scope: String::from("coord/raft"),
-        epoch,
-        issued_at_secs,
-        expires_at_secs,
+        epoch: spec.epoch,
+        issued_at_secs: spec.issued_at_secs,
+        expires_at_secs: spec.expires_at_secs,
         revocation_epoch: 1,
         parent_grant_ref: None,
     }
@@ -57,8 +59,17 @@ fn denied_startup_decision() -> StartupProductionDecision {
 #[test]
 fn rotates_in_place_coalesces_watch_and_keeps_startup_decision_immutable() {
     let startup = admitted_startup_decision();
-    let hub = OperationalGrantHub::new(sample_grant(1, 1_000, 4_000), startup.clone(), sample_policy(), 1_500)
-        .expect("init hub");
+    let hub = OperationalGrantHub::new(
+        sample_grant(SampleGrantSpec {
+            epoch: 1,
+            issued_at_secs: 1_000,
+            expires_at_secs: 4_000,
+        }),
+        startup.clone(),
+        sample_policy(),
+        1_500,
+    )
+    .expect("init hub");
     let mut watcher = hub.subscribe();
     assert!(!watcher.has_changed());
 
@@ -72,7 +83,11 @@ fn rotates_in_place_coalesces_watch_and_keeps_startup_decision_immutable() {
     );
 
     let plan1 = hub.evaluate_fsm(3_800).rotation_plan.expect("rotation plan");
-    let mut next_g2 = sample_grant(plan1.next_epoch, 3_800, 7_000);
+    let mut next_g2 = sample_grant(SampleGrantSpec {
+        epoch: plan1.next_epoch,
+        issued_at_secs: 3_800,
+        expires_at_secs: 7_000,
+    });
     next_g2.grant_id = plan1.next_grant_id.clone();
 
     let mut bad_grant = next_g2.clone();
@@ -90,7 +105,11 @@ fn rotates_in_place_coalesces_watch_and_keeps_startup_decision_immutable() {
 
     // Second swap before watcher observes coalesces directly to generation 3 (zero buffering).
     let plan2 = hub.evaluate_fsm(6_800).rotation_plan.expect("plan 2");
-    let mut next_g3 = sample_grant(plan2.next_epoch, 6_800, 10_000);
+    let mut next_g3 = sample_grant(SampleGrantSpec {
+        epoch: plan2.next_epoch,
+        issued_at_secs: 6_800,
+        expires_at_secs: 10_000,
+    });
     next_g3.grant_id = plan2.next_grant_id.clone();
     let swapped3 = hub.reload_grant_with_plan(&plan2, next_g3, 6_800).expect("swap to gen 3");
     assert_eq!(swapped3.generation_epoch(), 3);
@@ -124,11 +143,24 @@ fn rotates_in_place_coalesces_watch_and_keeps_startup_decision_immutable() {
 fn cannot_overturn_startup_production_bound_denial() {
     let denied = denied_startup_decision();
     assert!(!denied.is_admitted());
-    let hub = OperationalGrantHub::new(sample_grant(1, 1_000, 4_000), denied.clone(), sample_policy(), 1_500)
-        .expect("init denied hub");
+    let hub = OperationalGrantHub::new(
+        sample_grant(SampleGrantSpec {
+            epoch: 1,
+            issued_at_secs: 1_000,
+            expires_at_secs: 4_000,
+        }),
+        denied.clone(),
+        sample_policy(),
+        1_500,
+    )
+    .expect("init denied hub");
 
     let plan = hub.evaluate_fsm(3_800).rotation_plan.expect("plan");
-    let mut next_grant = sample_grant(plan.next_epoch, 3_800, 7_000);
+    let mut next_grant = sample_grant(SampleGrantSpec {
+        epoch: plan.next_epoch,
+        issued_at_secs: 3_800,
+        expires_at_secs: 7_000,
+    });
     next_grant.grant_id = plan.next_grant_id.clone();
     let swapped = hub.reload_grant_with_plan(&plan, next_grant, 3_800).expect("swap operational grant");
     assert_eq!(swapped.generation_epoch(), 2);

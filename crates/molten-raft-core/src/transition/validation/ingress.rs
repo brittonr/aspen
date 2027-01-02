@@ -9,7 +9,10 @@ pub(in crate::transition) fn validate_message_envelope(
     state: &ReplicaState,
     envelope: &ReplicaMessageEnvelope,
 ) -> crate::denial::Result<()> {
-    validate_content_ref(&envelope.group_binding_ref, "Raft message group binding ref")?;
+    validate_content_ref(
+        &envelope.group_binding_ref,
+        crate::denial::refs::FieldLabel("Raft message group binding ref"),
+    )?;
     if envelope.group_binding_ref != state.profile.group_binding_ref {
         return Err(crate::denial::ReplicaError::Denied("Raft message uses a substituted group binding"));
     }
@@ -68,13 +71,13 @@ fn validate_sender(envelope: &ReplicaMessageEnvelope) -> crate::denial::Result<(
 fn validate_request_ref(message: &Message) -> crate::denial::Result<()> {
     match message {
         Message::ReadProbe { request_ref, .. } | Message::ReadAcknowledgement { request_ref, .. } => {
-            validate_content_ref(request_ref, "Raft read request ref")
+            validate_content_ref(request_ref, crate::denial::refs::FieldLabel("Raft read request ref"))
         }
         Message::InstallSnapshot { snapshot, .. } => {
-            validate_content_ref(&snapshot.snapshot_ref, "Raft installed snapshot ref")
+            validate_content_ref(&snapshot.snapshot_ref, crate::denial::refs::FieldLabel("Raft installed snapshot ref"))
         }
         Message::PreVote { round_ref, .. } | Message::PreVoteResponse { round_ref, .. } => {
-            validate_content_ref(round_ref, "Raft pre-vote round ref")
+            validate_content_ref(round_ref, crate::denial::refs::FieldLabel("Raft pre-vote round ref"))
         }
         Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }

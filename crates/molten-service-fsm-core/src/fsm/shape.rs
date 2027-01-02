@@ -35,15 +35,17 @@ const EVENT_NAMES: &[&str] = &[
 ];
 
 pub(super) fn validate_state(state: &State) -> Result<()> {
-    validate_name(&state.state_name, STATE_NAMES, "state")?;
-    validate_ref(&state.state_ref, "service FSM state ref")?;
+    let label = molten_preserves_core::view::FieldLabel;
+    validate_name(&state.state_name, STATE_NAMES, label("state"))?;
+    validate_ref(&state.state_ref, label("service FSM state ref"))?;
     validate_optional_ref(&state.startup_ref, "service FSM startup ref")?;
     validate_optional_ref(&state.service_lock_ref, "service FSM lock ref")?;
     validate_optional_ref(&state.supervisor_policy_ref, "service FSM supervisor policy ref")
 }
 
 pub(super) fn validate_event(event: &Event) -> Result<()> {
-    validate_name(&event.event_name, EVENT_NAMES, "event")?;
+    let label = molten_preserves_core::view::FieldLabel;
+    validate_name(&event.event_name, EVENT_NAMES, label("event"))?;
     validate_optional_ref(&event.startup_ref, "service FSM event startup ref")?;
     validate_optional_ref(&event.service_lock_ref, "service FSM event lock ref")?;
     validate_optional_ref(&event.supervisor_policy_ref, "service FSM event supervisor policy ref")?;
@@ -53,24 +55,28 @@ pub(super) fn validate_event(event: &Event) -> Result<()> {
     validate_refs(&event.resource_refs, "service FSM resource ref")
 }
 
-fn validate_name(name: &str, known: &[&str], kind: &str) -> Result<()> {
+fn validate_name(name: &str, known: &[&str], kind: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     if known.contains(&name) {
         Ok(())
     } else {
-        Err(KernelError::NodeFsm(format!("unsupported service FSM {kind} {name}")))
+        Err(KernelError::NodeFsm(format!("unsupported service FSM {} {name}", kind.as_str())))
     }
 }
 
 pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
     ensure_count_at_most(refs.len(), MAX_REFS, label)?;
-    refs.iter().try_for_each(|reference| validate_ref(reference, label))
+    let field = molten_preserves_core::view::FieldLabel(label);
+    refs.iter().try_for_each(|reference| validate_ref(reference, field))
 }
 
 fn validate_optional_ref(reference: &Option<String>, label: &str) -> Result<()> {
-    reference.as_ref().map_or(Ok(()), |reference| validate_ref(reference, label))
+    reference
+        .as_ref()
+        .map_or(Ok(()), |reference| validate_ref(reference, molten_preserves_core::view::FieldLabel(label)))
 }
 
-fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    validate_content_ref(reference)
-        .map_err(|error| KernelError::NodeFsm(format!("invalid {label} {reference}: {}", error.shell_display())))
+fn validate_ref(reference: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
+    validate_content_ref(reference).map_err(|error| {
+        KernelError::NodeFsm(format!("invalid {} {reference}: {}", label.as_str(), error.shell_display()))
+    })
 }

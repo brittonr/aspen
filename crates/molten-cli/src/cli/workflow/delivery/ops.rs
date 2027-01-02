@@ -18,7 +18,13 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn scope(scope_profile: String, scope_name: String, retention_refs: Vec<String>, out: Option<FilePath>) -> Outcome<()> {
-    let value = molten::dedupe::scope_profile_value(&scope_profile, &scope_name, &retention_refs)?;
+    let value = molten::dedupe::scope_profile_value(
+        molten::dedupe::ScopeRefInput {
+            profile: &scope_profile,
+            scope_name: &scope_name,
+        },
+        &retention_refs,
+    )?;
     let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &value)?;
     crate::app::shared::io::print_or_log_summary(
@@ -135,7 +141,10 @@ fn resolve_delivery_scope_ref(
 ) -> Outcome<String> {
     match (scope_name, scope_ref) {
         (_, Some(reference)) => Ok(reference.to_string()),
-        (Some(name), None) => molten::dedupe::scope_ref(scope_profile, name),
+        (Some(name), None) => molten::dedupe::scope_ref(molten::dedupe::ScopeRefInput {
+            profile: scope_profile,
+            scope_name: name,
+        }),
         (None, None) => {
             Err(molten::failures::Failure::invalid_harness("delivery command requires --scope-ref or --scope-name"))
         }

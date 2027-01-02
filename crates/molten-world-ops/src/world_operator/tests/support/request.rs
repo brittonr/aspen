@@ -6,7 +6,11 @@ pub(crate) const STALE_GENERATION: u64 = EXPECTED_GENERATION + 1;
 pub(crate) fn logical_call() -> OpsWorkflowCall {
     let world_ref = reference("logical-world");
     let profile_ref = reference("logical-profile");
-    let mut request = call_base(&world_ref, &profile_ref, OpsProfileKind::Logical);
+    let scope = CallScope {
+        world_ref: &world_ref,
+        profile_ref: &profile_ref,
+    };
+    let mut request = call_base(scope, OpsProfileKind::Logical);
     let mut prior = None;
     for kind in operation_kinds() {
         let operation_id = reference(&format!("logical-operation:{}", kind.as_str()));
@@ -19,14 +23,18 @@ pub(crate) fn logical_call() -> OpsWorkflowCall {
         });
         prior = Some(operation_id);
     }
-    add_observations(&mut request, &world_ref, &profile_ref);
+    add_observations(&mut request, scope);
     request
 }
 
 pub(crate) fn single_call(kind: OpsOperationKind, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
     let world_ref = reference("single-world");
     let profile_ref = reference(&format!("single-profile:{}", profile_kind.as_str()));
-    let mut request = call_base(&world_ref, &profile_ref, profile_kind);
+    let scope = CallScope {
+        world_ref: &world_ref,
+        profile_ref: &profile_ref,
+    };
+    let mut request = call_base(scope, profile_kind);
     request.operations.push(OpsOperationCall {
         operation_id: reference(&format!("single-operation:{}", kind.as_str())),
         kind,
@@ -34,7 +42,7 @@ pub(crate) fn single_call(kind: OpsOperationKind, profile_kind: OpsProfileKind) 
         profile_ref: profile_ref.clone(),
         dependencies: Vec::new(),
     });
-    add_observations(&mut request, &world_ref, &profile_ref);
+    add_observations(&mut request, scope);
     add_profile_observation(&mut request, profile_kind, &world_ref);
     request
 }
@@ -49,19 +57,25 @@ fn add_profile_observation(request: &mut OpsWorkflowCall, profile_kind: OpsProfi
     }
 }
 
-fn call_base(world_ref: &str, profile_ref: &str, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
+#[derive(Clone, Copy)]
+struct CallScope<'a> {
+    world_ref: &'a str,
+    profile_ref: &'a str,
+}
+
+fn call_base(scope: CallScope<'_>, profile_kind: OpsProfileKind) -> OpsWorkflowCall {
     OpsWorkflowCall {
         schema: WORLD_WORKFLOW_REQUEST_SCHEMA.to_string(),
         request_ref: reference("shell-request"),
-        world_ref: molten_core::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("world ref"),
+        world_ref: molten_core::world_commit::WorldCommitRef::new(scope.world_ref.to_string()).expect("world ref"),
         branch_id: molten_core::world_head::TipBranchId::new("world/operator-dogfood".to_string()).expect("branch id"),
-        expected_head: molten_core::world_commit::WorldCommitRef::new(world_ref.to_string()).expect("head ref"),
+        expected_head: molten_core::world_commit::WorldCommitRef::new(scope.world_ref.to_string()).expect("head ref"),
         expected_generation: EXPECTED_GENERATION,
         policy_ref: molten_core::world_head::WorldHeadPolicyRef::new(reference("shell-policy")).expect("policy ref"),
         authority_observation_ref: reference("shell-authority-observation"),
         limits: OpsWorkflowLimits::standard(reference("shell-limits")),
         profiles: vec![OpsProfileCapability {
-            profile_ref: profile_ref.to_string(),
+            profile_ref: scope.profile_ref.to_string(),
             kind: profile_kind,
             status: OpsProfileStatus::Admitted,
             status_ref: reference("shell-profile-status"),
@@ -71,16 +85,16 @@ fn call_base(world_ref: &str, profile_ref: &str, profile_kind: OpsProfileKind) -
     }
 }
 
-fn add_observations(request: &mut OpsWorkflowCall, world_ref: &str, profile_ref: &str) {
-    add_observation(request, OpsExpectedObservationKind::Profile, profile_ref);
-    add_observation(request, OpsExpectedObservationKind::Head, world_ref);
+fn add_observations(request: &mut OpsWorkflowCall, scope: CallScope<'_>) {
+    add_observation(request, OpsExpectedObservationKind::Profile, scope.profile_ref);
+    add_observation(request, OpsExpectedObservationKind::Head, scope.world_ref);
     let policy_ref = request.policy_ref.as_str().to_string();
     add_observation(request, OpsExpectedObservationKind::Policy, &policy_ref);
-    add_observation(request, OpsExpectedObservationKind::Authority, world_ref);
-    add_observation(request, OpsExpectedObservationKind::Conflict, world_ref);
-    add_observation(request, OpsExpectedObservationKind::Effect, world_ref);
-    add_observation(request, OpsExpectedObservationKind::CapsuleClosure, world_ref);
-    add_observation(request, OpsExpectedObservationKind::Retention, world_ref);
+    add_observation(request, OpsExpectedObservationKind::Authority, scope.world_ref);
+    add_observation(request, OpsExpectedObservationKind::Conflict, scope.world_ref);
+    add_observation(request, OpsExpectedObservationKind::Effect, scope.world_ref);
+    add_observation(request, OpsExpectedObservationKind::CapsuleClosure, scope.world_ref);
+    add_observation(request, OpsExpectedObservationKind::Retention, scope.world_ref);
 }
 
 fn add_observation(request: &mut OpsWorkflowCall, kind: OpsExpectedObservationKind, subject_ref: &str) {

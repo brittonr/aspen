@@ -3,10 +3,20 @@ use super::*;
 #[test]
 fn verification_run_receipts_derive_receipt_backed_coverage() {
     // r[verify molten.testing.receipt_driven_traceability.coverage_derivation]
-    let positive = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "positive", "positive", 0))
-        .expect("positive receipt");
-    let negative = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "negative", "negative", 1))
-        .expect("negative receipt");
+    let positive = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "positive",
+        label: "positive",
+        exit_status: 0,
+    }))
+    .expect("positive receipt");
+    let negative = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "negative",
+        label: "negative",
+        exit_status: 1,
+    }))
+    .expect("negative receipt");
     let coverage = coverage_from_verification_receipts(&[
         ReceiptCoverageSource {
             value: positive.value,
@@ -19,7 +29,11 @@ fn verification_run_receipts_derive_receipt_backed_coverage() {
     ])
     .expect("receipt coverage");
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage,
         require_receipt_backed: true,
     })
@@ -31,7 +45,11 @@ fn verification_run_receipts_derive_receipt_backed_coverage() {
 #[test]
 fn receipt_backed_policy_denies_raw_compatibility_tuples() {
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage: vec![CoverageInput {
             requirement_id: REQUIREMENT_ID.to_string(),
             positive: vec![artifact("positive")],
@@ -47,8 +65,13 @@ fn receipt_backed_policy_denies_raw_compatibility_tuples() {
 
 #[test]
 fn verification_receipt_denies_wrong_exit_for_negative_coverage() {
-    let receipt = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "negative", "bad-negative", 0))
-        .expect("negative receipt");
+    let receipt = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "negative",
+        label: "bad-negative",
+        exit_status: 0,
+    }))
+    .expect("negative receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic == "negative-run-did-not-deny"));
 }
@@ -56,12 +79,30 @@ fn verification_receipt_denies_wrong_exit_for_negative_coverage() {
 // r[verify molten.testing.receipt_driven_traceability.stale_receipt_denial]
 #[test]
 fn invalid_negative_runs_never_qualify_as_negative_coverage() {
-    let positive = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "positive", "positive", 0))
-        .expect("positive receipt");
-    let mut missing_artifact = receipt_input(REQUIREMENT_ID, "negative", "negative-missing-artifact", 1);
+    let positive = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "positive",
+        label: "positive",
+        exit_status: 0,
+    }))
+    .expect("positive receipt");
+    let mut missing_artifact = receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "negative",
+        label: "negative-missing-artifact",
+        exit_status: 1,
+    });
     missing_artifact.artifact_refs.clear();
     for (negative, reason) in [
-        (receipt_input(REQUIREMENT_ID, "negative", "negative-did-not-deny", 0), "negative-run-did-not-deny"),
+        (
+            receipt_input(ReceiptInputSpec {
+                requirement_id: REQUIREMENT_ID,
+                coverage_kind: "negative",
+                label: "negative-did-not-deny",
+                exit_status: 0,
+            }),
+            "negative-run-did-not-deny",
+        ),
         (missing_artifact, "missing-produced-artifact-ref"),
     ] {
         let negative = build_verification_run_receipt(&negative).expect("invalid run keeps a receipt");
@@ -78,7 +119,11 @@ fn invalid_negative_runs_never_qualify_as_negative_coverage() {
         ])
         .expect("invalid receipts stay parseable for audit");
         let manifest = build_traceability_manifest(&TraceabilityInput {
-            requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+            requirements: vec![requirement(RequirementSpec {
+                id: REQUIREMENT_ID,
+                kind: "evidence",
+                changed: true,
+            })],
             coverage,
             require_receipt_backed: true,
         })
@@ -98,7 +143,12 @@ fn invalid_negative_runs_never_qualify_as_negative_coverage() {
 // r[verify molten.testing.receipt_driven_traceability.coverage_derivation]
 #[test]
 fn a_receipt_with_a_dropped_run_diagnostic_is_rejected() {
-    let input = receipt_input(REQUIREMENT_ID, "negative", "negative-did-not-deny", 0);
+    let input = receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "negative",
+        label: "negative-did-not-deny",
+        exit_status: 0,
+    });
     let tampered = verification_run_receipt_value(&input, "deny", &[]).expect("tampered receipt value");
     assert!(
         coverage_from_verification_receipts(&[ReceiptCoverageSource {
@@ -107,7 +157,12 @@ fn a_receipt_with_a_dropped_run_diagnostic_is_rejected() {
         }])
         .is_err()
     );
-    let mut missing_artifact = receipt_input(REQUIREMENT_ID, "negative", "negative-missing-artifact", 1);
+    let mut missing_artifact = receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "negative",
+        label: "negative-missing-artifact",
+        exit_status: 1,
+    });
     missing_artifact.artifact_refs.clear();
     let tampered = verification_run_receipt_value(&missing_artifact, "deny", &[]).expect("tampered receipt value");
     assert!(
@@ -127,8 +182,18 @@ fn aggregate_proof_requires_all_children_and_subjects() {
         subject_ref: subject.clone(),
         required_obligation_ids: vec!["validation".to_string(), "negative".to_string()],
         obligations: vec![
-            proof_obligation("validation", "input-validation", &subject, "pass"),
-            proof_obligation("negative", "fail-closed-negative", &subject, "deny"),
+            proof_obligation(ProofObligationSpec {
+                id: "validation",
+                class: "input-validation",
+                subject_ref: &subject,
+                decision: "pass",
+            }),
+            proof_obligation(ProofObligationSpec {
+                id: "negative",
+                class: "fail-closed-negative",
+                subject_ref: &subject,
+                decision: "deny",
+            }),
         ],
     })
     .expect("aggregate proof");
@@ -150,15 +215,40 @@ fn layered_proof_denies_cycles_and_readback_pass_promotion() {
     let pass = build_layered_manifest(&LayeredInput {
         subject_ref: subject.clone(),
         layers: vec![
-            proof_layer("core", "pure-core", &subject, Vec::new()),
-            proof_layer("gate", "gate", &subject, vec!["core".to_string()]),
-            proof_layer("replay", "replay", &subject, vec!["gate".to_string()]),
-            proof_layer("release", "release", &subject, vec!["replay".to_string()]),
+            proof_layer(ProofLayerSpec {
+                id: "core",
+                role: "pure-core",
+                subject_ref: &subject,
+                child_ids: Vec::new(),
+            }),
+            proof_layer(ProofLayerSpec {
+                id: "gate",
+                role: "gate",
+                subject_ref: &subject,
+                child_ids: vec!["core".to_string()],
+            }),
+            proof_layer(ProofLayerSpec {
+                id: "replay",
+                role: "replay",
+                subject_ref: &subject,
+                child_ids: vec!["gate".to_string()],
+            }),
+            proof_layer(ProofLayerSpec {
+                id: "release",
+                role: "release",
+                subject_ref: &subject,
+                child_ids: vec!["replay".to_string()],
+            }),
         ],
     })
     .expect("layered proof");
     assert_eq!(pass.decision, "pass");
-    let mut readback = proof_layer("readback", "operator-readback", &subject, vec!["release".to_string()]);
+    let mut readback = proof_layer(ProofLayerSpec {
+        id: "readback",
+        role: "operator-readback",
+        subject_ref: &subject,
+        child_ids: vec!["release".to_string()],
+    });
     readback.decision = "pass".to_string();
     let deny = build_layered_manifest(&LayeredInput {
         subject_ref: subject,

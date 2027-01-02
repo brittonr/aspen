@@ -18,7 +18,10 @@ fn file_key_revocation_does_not_deny_rotated_tpm2_handle() {
         )
         .expect("file transport key");
     adapter
-        .revoke(&file_key.handle.handle, &test_ref("file-key-revocation"), &test_ref("revocation-policy"))
+        .revoke(&file_key.handle.handle, RevokeRequest {
+            evidence_ref: &test_ref("file-key-revocation"),
+            policy_ref: &test_ref("revocation-policy"),
+        })
         .expect("revoke file key");
     let file_denied = file_adapter::require_key_not_revoked(
         &namespace,
@@ -74,7 +77,10 @@ fn revocation_records_accumulate_and_malformed_markers_fail_closed() {
         .read(&key_path, molten_node_host::node_state::MAX_NODE_SECRET_BYTES)
         .expect("first key bytes");
     adapter
-        .revoke(&first.handle.handle, &test_ref("first-revocation"), &test_ref("revocation-policy"))
+        .revoke(&first.handle.handle, RevokeRequest {
+            evidence_ref: &test_ref("first-revocation"),
+            policy_ref: &test_ref("revocation-policy"),
+        })
         .expect("revoke first key");
 
     // An operator-installed replacement is a distinct key and resolves.
@@ -90,7 +96,10 @@ fn revocation_records_accumulate_and_malformed_markers_fail_closed() {
         .expect("replacement key is not covered by the first revocation");
     assert_ne!(replacement.handle.handle.public_key_ref, first.handle.handle.public_key_ref);
     adapter
-        .revoke(&replacement.handle.handle, &test_ref("second-revocation"), &test_ref("revocation-policy"))
+        .revoke(&replacement.handle.handle, RevokeRequest {
+            evidence_ref: &test_ref("second-revocation"),
+            policy_ref: &test_ref("revocation-policy"),
+        })
         .expect("revoke replacement key");
 
     // Revoking the second key must not erase the first revocation.

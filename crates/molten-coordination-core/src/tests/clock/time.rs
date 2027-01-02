@@ -11,7 +11,11 @@ fn sample(digit: char, ticks: u64) -> crate::chronology::ControlTimeSample {
 // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
 #[test]
 fn samples_on_the_committed_basis_are_admitted_and_others_are_refused() {
-    let state = super::support::leased_state(50, 80, 90);
+    let state = super::support::leased_state(super::support::LeaseExpiries {
+        now: 50,
+        lock_expiry: 80,
+        election_expiry: 90,
+    });
     assert_eq!(crate::chronology::admit_time_sample(&state, &sample('a', 50)), Ok(50));
     assert_eq!(
         crate::chronology::admit_time_sample(&state, &sample('a', crate::vocab::MAX_COORDINATION_TIME_TICKS)),
@@ -55,7 +59,11 @@ fn lease_expiry_is_bounded_and_defaults_when_no_ttl_is_requested() {
 // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
 #[test]
 fn clock_basis_change_reanchors_leases_with_their_remaining_ttl() {
-    let state = super::support::leased_state(100, 150, 400);
+    let state = super::support::leased_state(super::support::LeaseExpiries {
+        now: 100,
+        lock_expiry: 150,
+        election_expiry: 400,
+    });
     let reading = crate::chronology::SharedClockReading {
         retiring_ticks: 155,
         next_ticks: 5,
@@ -76,7 +84,11 @@ fn clock_basis_change_reanchors_leases_with_their_remaining_ttl() {
 // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
 #[test]
 fn clock_basis_change_refuses_regressing_readings_and_unrepresentable_or_malformed_bases() {
-    let state = super::support::leased_state(100, 150, 400);
+    let state = super::support::leased_state(super::support::LeaseExpiries {
+        now: 100,
+        lock_expiry: 150,
+        election_expiry: 400,
+    });
     let regressing = crate::chronology::SharedClockReading {
         retiring_ticks: 99,
         next_ticks: 5,
@@ -104,7 +116,11 @@ fn clock_basis_change_refuses_regressing_readings_and_unrepresentable_or_malform
     let error = crate::chronology::rebase_control_time(&state, &from, &malformed).expect_err("malformed basis");
     assert!(matches!(error, crate::denial::ControlError::ContentRef { .. }), "{error}");
     let overflow = crate::chronology::rebase_control_time(
-        &super::support::leased_state(0, u64::MAX, 0),
+        &super::support::leased_state(super::support::LeaseExpiries {
+            now: 0,
+            lock_expiry: u64::MAX,
+            election_expiry: 0,
+        }),
         &sample('a', 0),
         &sample('b', 1),
     );
@@ -122,7 +138,11 @@ fn hegel_repeated_basis_changes_never_extend_a_lease(tc: hegel::TestCase) {
     let ticks = |max: u64| hegel::generators::integers::<u64>().min_value(0).max_value(max);
     let now = tc.draw(ticks(1_000_000));
     let ttl = tc.draw(ticks(crate::vocab::MAX_COORDINATION_LEASE_TICKS));
-    let mut state = super::support::leased_state(now, now + ttl, now);
+    let mut state = super::support::leased_state(super::support::LeaseExpiries {
+        now: now,
+        lock_expiry: now + ttl,
+        election_expiry: now,
+    });
     let mut remaining = ttl;
     let rounds = tc.draw(ticks(6));
     for round in 0..rounds {

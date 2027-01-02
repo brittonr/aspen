@@ -16,7 +16,10 @@ pub(super) fn resolutions() -> Vec<(&'static str, Result<Resolved>)> {
     let mut tampered = input();
     tampered.profile.actual_profile_ref = Some(local_ref("tampered-node-profile"));
     tampered.profile.source_kind = SOURCE_KIND_NICKEL_SOURCE.to_string();
-    let unsupported = node_adapter_binding("unsupported-adapter", &local_ref("unsupported-adapter"));
+    let unsupported = node_adapter_binding(NodeAdapterBindingInput {
+        name: "unsupported-adapter",
+        profile_ref: &local_ref("unsupported-adapter"),
+    });
     tampered.profile.adapters.push(unsupported.expect("unsupported shape ok"));
     let mut adapters_dev = input();
     adapters_dev.profile.tier = TIER_DEVELOPMENT.to_string();

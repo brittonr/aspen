@@ -7,7 +7,7 @@ fn validate_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
 }
 
 fn validate_name(value: &str, label: &str) -> crate::failures::Result<()> {
-    Ok(molten_retention_core::guard::validate_name(value, label)?)
+    Ok(molten_retention_core::guard::validate_name(value, molten_preserves_core::view::FieldLabel(label))?)
 }
 
 fn validate_request(
@@ -103,8 +103,14 @@ pub(super) fn validate_response_send<Root: ?Sized>(
 pub(super) fn validate_import<Root: ?Sized>(
     input: &super::inputs::RemoteGcClearanceLiveImportWorkflowInput<'_, Root>,
 ) -> crate::failures::Result<()> {
-    molten_retention_core::guard::require_ref(input.request_ingress_ref, "retention live request ingress ref")?;
-    molten_retention_core::guard::require_ref(input.response_ingress_ref, "retention live response ingress ref")?;
+    molten_retention_core::guard::require_ref(
+        input.request_ingress_ref,
+        molten_preserves_core::view::FieldLabel("retention live request ingress ref"),
+    )?;
+    molten_retention_core::guard::require_ref(
+        input.response_ingress_ref,
+        molten_preserves_core::view::FieldLabel("retention live response ingress ref"),
+    )?;
     molten_retention_core::guard::require_optional_ref(input.expected_peer_ref, "retention live expected peer ref")?;
     molten_retention_core::guard::require_optional_ref(
         input.expected_remote_ref,

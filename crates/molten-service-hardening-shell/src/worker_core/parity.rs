@@ -30,12 +30,12 @@ fn hash(value: &IoValue) -> String {
     molten_preserves_shell::canonical_hash(value).expect("canonical hash")
 }
 
-fn labelled_ref(label: &'static str, text: &str) -> String {
-    hash(&molten_preserves_shell::record(label, vec![molten_preserves_shell::string(text)]))
+fn labelled_ref(label: molten_preserves_shell::FieldLabel<'static>, text: &str) -> String {
+    hash(&molten_preserves_shell::record(label.0, vec![molten_preserves_shell::string(text)]))
 }
 
 fn test_ref(text: &str) -> String {
-    labelled_ref("service-runtime-test-ref", text)
+    labelled_ref(molten_preserves_shell::FieldLabel("service-runtime-test-ref"), text)
 }
 
 fn evidence() -> EvidenceInput {
@@ -174,7 +174,10 @@ impl Capture {
 
 fn capture_two_unit(capture: &mut Capture) -> (IoValue, Run) {
     capture.row("test_ref(authority)", test_ref("authority"));
-    capture.row("synthetic_ref(service-authority)", labelled_ref("service-runtime-fixture-ref", "service-authority"));
+    capture.row(
+        "synthetic_ref(service-authority)",
+        labelled_ref(molten_preserves_shell::FieldLabel("service-runtime-fixture-ref"), "service-authority"),
+    );
     let two = two_unit_suite_value().expect("two");
     capture.row("two_unit_suite_value", hash(&two));
     let run = run_suite_value(&two).expect("run");

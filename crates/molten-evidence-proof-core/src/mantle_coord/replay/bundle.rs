@@ -35,18 +35,18 @@ impl FlakeReplayRecord {
     /// `bundle_blake3` (matching `kamacite_core::fleet_domain_types::Blake3Hex`), and well-formed
     /// `iroh_blob_ticket`.
     pub fn validate(&self) -> Result<(), MantleCoordError> {
-        validate_safe_stem(&self.replay_id, "replay_id")?;
+        validate_safe_stem(&self.replay_id, molten_preserves_core::view::FieldLabel("replay_id"))?;
         if !ALLOWED_FLAKE_REPLAY_SCHEMAS.contains(&self.schema.as_str()) {
             return Err(MantleCoordError::InvalidSchema {
                 expected: "aspen.mantle.flake-replay-index-entry.v1 or mantle.debug-snapshot.v1",
                 actual: self.schema.clone(),
             });
         }
-        require_non_empty_clean(&self.host, "host")?;
-        require_non_empty_clean(&self.repo, "repo")?;
-        require_non_empty_clean(&self.rev, "rev")?;
-        require_non_empty_clean(&self.target, "target")?;
-        validate_blake3_hex(&self.bundle_blake3, "bundle_blake3")?;
+        require_non_empty_clean(&self.host, molten_preserves_core::view::FieldLabel("host"))?;
+        require_non_empty_clean(&self.repo, molten_preserves_core::view::FieldLabel("repo"))?;
+        require_non_empty_clean(&self.rev, molten_preserves_core::view::FieldLabel("rev"))?;
+        require_non_empty_clean(&self.target, molten_preserves_core::view::FieldLabel("target"))?;
+        validate_blake3_hex(&self.bundle_blake3, molten_preserves_core::view::FieldLabel("bundle_blake3"))?;
         if !kamacite_core::fleet_domain_types::Blake3Hex::is_valid(&self.bundle_blake3) {
             return Err(MantleCoordError::InvalidHexDigest {
                 field: "bundle_blake3",

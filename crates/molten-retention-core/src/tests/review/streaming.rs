@@ -47,6 +47,57 @@ fn members_scanned_one_at_a_time_mark_their_own_paths() {
     scan.scan("/explain", &fixture.explain(None).value).expect("explain scans");
     scan.scan(path, &record("note", vec![string("secret")])).expect("leak scans");
     let profile = scan.finish().expect("profile");
-    let marker = crate::review::scrub::bundle_marker_ref(&bundle.bundle_ref, &format!("{path}/0"), "secret");
+    let marker = crate::review::scrub::bundle_marker_ref(crate::review::scrub::MarkerTarget {
+        bundle_ref: &bundle.bundle_ref,
+        path: &format!("{path}/0"),
+        token: "secret",
+    });
     assert_eq!((profile.decision.as_str(), profile.marker_refs), ("deny", vec![marker]));
+}
+
+/// Our markers for `value` at `/v`.
+fn ours(value: &PackedValue) -> Vec<String> {
+    let (mut markers, bundle_ref) = (Vec::new(), crate::tests::token("bundle"));
+    let target = crate::review::scrub::BundleScanTarget {
+        path: "/v",
+        bundle_ref: &bundle_ref,
+    };
+    crate::review::scrub::collect_sensitive_markers(value, target, &mut markers).expect("scan");
+    markers
+}
+
+fn theirs(value: &PackedValue) -> Option<String> {
+    molten_preserves_core::inspect::catalog::find_sensitive(value)
+        .expect("walk")
+        .map(|found| found.token)
+}
+
+#[test]
+fn marker_scan_is_not_the_catalog_sensitive_scan() {
+    let secret = Some("secret".to_string());
+    let flagged_string = record("note", vec![string("secret")]);
+    assert_eq!((ours(&flagged_string).len(), theirs(&flagged_string)), (1, None));
+    let symbol_field = record("note", vec![symbol("secret")]);
+    assert_eq!((ours(&symbol_field).len(), theirs(&symbol_field)), (0, secret.clone()));
+    let versioned_label = record("secret-ref-v1", Vec::new());
+    assert_eq!((ours(&versioned_label).len(), theirs(&versioned_label)), (1, None));
+    let mut set = molten_preserves_core::model::collections::PackedSet::new();
+    set.insert(record("secret", Vec::new()));
+    let inside_set = record("note", vec![PackedValue::Set(set)]);
+    assert_eq!((ours(&inside_set).len(), theirs(&inside_set)), (0, secret.clone()));
+    let (plain, bundle_ref) = (record("secret", vec![string("x")]), crate::tests::token("bundle"));
+    let marker = crate::review::scrub::bundle_marker_ref(crate::review::scrub::MarkerTarget {
+        bundle_ref: &bundle_ref,
+        path: "/v",
+        token: "secret",
+    });
+    assert_eq!((ours(&plain), theirs(&plain)), (vec![marker], secret));
+    let tokens = "secret confidential credential private encrypted-ref encrypted-ref-v1 secret-ref-v1";
+    assert!(
+        tokens
+            .split(' ')
+            .chain([crate::vocab::CLASS_PRIVATE_SECRET_REF])
+            .all(crate::review::scrub::is_sensitive_token)
+    );
+    assert_eq!(["Secret", "secrets", ""].map(crate::review::scrub::is_sensitive_token), [false; 3]);
 }

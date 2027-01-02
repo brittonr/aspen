@@ -31,15 +31,15 @@ pub fn validate_gc_lease(lease: &MantleGcLease) -> Result<(), MantleCoordError> 
             actual: lease.schema.clone(),
         });
     }
-    validate_safe_stem(&lease.lease_id, "lease_id")?;
-    validate_safe_stem(&lease.host, "host")?;
+    validate_safe_stem(&lease.lease_id, molten_preserves_core::view::FieldLabel("lease_id"))?;
+    validate_safe_stem(&lease.host, molten_preserves_core::view::FieldLabel("host"))?;
     if lease.pinned_store_paths.is_empty() {
         return Err(MantleCoordError::InvalidLease(alloc::string::String::from(
             "pinned_store_paths must not be empty",
         )));
     }
     for path in &lease.pinned_store_paths {
-        validate_store_path(path, "pinned_store_paths")?;
+        validate_store_path(path, molten_preserves_core::view::FieldLabel("pinned_store_paths"))?;
     }
     if lease.expires_at_ms <= lease.created_at_ms {
         return Err(MantleCoordError::InvalidLease(alloc::format!(

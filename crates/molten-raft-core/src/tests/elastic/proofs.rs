@@ -18,13 +18,29 @@ fn dynamic_disk_loss_all_empty_bootstrap_preserves_zero_or_moves_above_reported_
 
     // Branch 1: all reports empty at term 0 -> admit immediately keeping INITIAL_TERM (0).
     let after_b = apply_replica_event(&rebuilding, ReplicaEvent::Message {
-        envelope: super::diskloss::recovery_report(NODE_B, NODE_A, &round, 0, 0, 0, 1),
+        envelope: super::diskloss::recovery_report(super::diskloss::RecoveryReportInput {
+            from: NODE_B,
+            to: NODE_A,
+            round_ref: &round,
+            term: 0,
+            last_log_index: 0,
+            commit_index: 0,
+            config_epoch: 1,
+        }),
     })
     .expect("report b");
     assert!(matches!(after_b.next.rejoin, ReplicaRejoin::Rebuilding(_)));
 
     let after_c = apply_replica_event(&after_b.next, ReplicaEvent::Message {
-        envelope: super::diskloss::recovery_report(NODE_C, NODE_A, &round, 0, 0, 0, 1),
+        envelope: super::diskloss::recovery_report(super::diskloss::RecoveryReportInput {
+            from: NODE_C,
+            to: NODE_A,
+            round_ref: &round,
+            term: 0,
+            last_log_index: 0,
+            commit_index: 0,
+            config_epoch: 1,
+        }),
     })
     .expect("report c");
     assert_eq!(after_c.next.rejoin, ReplicaRejoin::Voter);
@@ -43,11 +59,27 @@ fn dynamic_disk_loss_all_empty_bootstrap_preserves_zero_or_moves_above_reported_
     )
     .expect("enter rebuild 2");
     let s1 = apply_replica_event(&rebuilding2, ReplicaEvent::Message {
-        envelope: super::diskloss::recovery_report(NODE_B, NODE_A, &round2, 0, 0, 0, 1),
+        envelope: super::diskloss::recovery_report(super::diskloss::RecoveryReportInput {
+            from: NODE_B,
+            to: NODE_A,
+            round_ref: &round2,
+            term: 0,
+            last_log_index: 0,
+            commit_index: 0,
+            config_epoch: 1,
+        }),
     })
     .expect("report b2");
     let s2 = apply_replica_event(&s1.next, ReplicaEvent::Message {
-        envelope: super::diskloss::recovery_report(NODE_C, NODE_A, &round2, 3, 0, 0, 1),
+        envelope: super::diskloss::recovery_report(super::diskloss::RecoveryReportInput {
+            from: NODE_C,
+            to: NODE_A,
+            round_ref: &round2,
+            term: 3,
+            last_log_index: 0,
+            commit_index: 0,
+            config_epoch: 1,
+        }),
     })
     .expect("report c2");
     assert_eq!(s2.next.rejoin, ReplicaRejoin::Voter);
@@ -79,11 +111,27 @@ fn dynamic_disk_loss_accepts_verified_snapshot_boundary_proof_for_committed_remo
     .expect("node-d rebuild");
 
     let s1 = apply_replica_event(&node_d, ReplicaEvent::Message {
-        envelope: super::diskloss::recovery_report(NODE_B, NODE_D, &round, 3, 12, 12, 2),
+        envelope: super::diskloss::recovery_report(super::diskloss::RecoveryReportInput {
+            from: NODE_B,
+            to: NODE_D,
+            round_ref: &round,
+            term: 3,
+            last_log_index: 12,
+            commit_index: 12,
+            config_epoch: 2,
+        }),
     })
     .expect("report b");
     let s2 = apply_replica_event(&s1.next, ReplicaEvent::Message {
-        envelope: super::diskloss::recovery_report(NODE_C, NODE_D, &round, 3, 12, 12, 2),
+        envelope: super::diskloss::recovery_report(super::diskloss::RecoveryReportInput {
+            from: NODE_C,
+            to: NODE_D,
+            round_ref: &round,
+            term: 3,
+            last_log_index: 12,
+            commit_index: 12,
+            config_epoch: 2,
+        }),
     })
     .expect("report c");
 

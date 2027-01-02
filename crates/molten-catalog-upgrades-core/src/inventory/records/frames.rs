@@ -50,7 +50,7 @@ pub enum SubjectOperation {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn query_value(input: &QueryValueInput<'_>) -> Result<PackedValue> {
-    validate_non_empty(input.operation, "catalog operation")?;
+    validate_non_empty(input.operation, molten_preserves_core::view::FieldLabel("catalog operation"))?;
     validate_refs(input.root_refs, "catalog query root ref")?;
     validate_filters(input.filters)?;
     validate_visibility(input.visibility)?;
@@ -90,7 +90,7 @@ fn visibility_value(visibility: &VisibilityInput) -> PackedValue {
 pub fn list_query(input: &ListInput) -> Result<PackedValue> {
     validate_visibility(&input.visibility)?;
     if let Some(kind) = input.kind.as_deref() {
-        validate_non_empty(kind, "catalog list kind")?;
+        validate_non_empty(kind, molten_preserves_core::view::FieldLabel("catalog list kind"))?;
     }
     let filters = input.kind.iter().map(|kind| Filter::ArtifactKind(kind.clone())).collect::<Vec<_>>();
     query_value(&QueryValueInput {
@@ -161,19 +161,23 @@ pub fn chunk_store_query(manifest_refs: &[String], visibility: &VisibilityInput)
     })
 }
 
+pub(crate) struct ResultHeader<'a> {
+    pub(crate) query_ref: &'a str,
+    pub(crate) decision: &'a str,
+}
+
 pub(crate) fn result_value(
-    query_ref: &str,
-    decision: &str,
+    header: ResultHeader<'_>,
     items: &[PackedValue],
     diagnostics: &[String],
     checks: &[(&str, &str)],
 ) -> Result<PackedValue> {
-    validate_ref(query_ref, "catalog result query ref")?;
-    validate_decision(decision, CATALOG)?;
+    validate_ref(header.query_ref, molten_preserves_core::view::FieldLabel("catalog result query ref"))?;
+    validate_decision(header.decision, molten_preserves_core::view::FieldLabel(CATALOG))?;
     Ok(record("catalog-result-v1", vec![
         string(CATALOG_RESULT_SCHEMA),
-        record("query", vec![string(query_ref)]),
-        record("decision", vec![string(decision)]),
+        record("query", vec![string(header.query_ref)]),
+        record("decision", vec![string(header.decision)]),
         record("results", vec![sequence(items.to_vec())]),
         record("diagnostics", vec![strings_value(diagnostics)]),
         checks_value(checks),
@@ -181,11 +185,11 @@ pub(crate) fn result_value(
 }
 
 pub(crate) fn receipt_value(input: &ReceiptValueInput<'_>) -> Result<PackedValue> {
-    validate_non_empty(input.operation, "catalog receipt operation")?;
-    validate_decision(input.decision, CATALOG)?;
-    validate_ref(input.query_ref, "catalog receipt query ref")?;
+    validate_non_empty(input.operation, molten_preserves_core::view::FieldLabel("catalog receipt operation"))?;
+    validate_decision(input.decision, molten_preserves_core::view::FieldLabel(CATALOG))?;
+    validate_ref(input.query_ref, molten_preserves_core::view::FieldLabel("catalog receipt query ref"))?;
     if let Some(result_ref) = input.result_ref {
-        validate_ref(result_ref, "catalog receipt result ref")?;
+        validate_ref(result_ref, molten_preserves_core::view::FieldLabel("catalog receipt result ref"))?;
     }
     validate_refs(input.refs, "catalog receipt ref")?;
     let all_checks = with_leading_checks(&[("canonical-receipt", "pass")], input.checks, "catalog receipt checks")?;

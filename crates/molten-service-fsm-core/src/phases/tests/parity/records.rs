@@ -103,23 +103,42 @@ pub(crate) fn monitor_refs(refs: &mut Refs) {
     }
 }
 
-fn window(start_step: u64, end_step: u64, max_restarts: u64) -> Option<RestartWindow> {
-    Some(RestartWindow {
-        start_step,
-        end_step,
-        max_restarts,
-    })
-}
-
 pub(crate) fn supervisor_refs(refs: &mut Refs) {
     let failure = cref(b"child-failure");
     let evidence = [cref(b"supervisor-evidence")];
     let cases = [
         ("one-for-one", RestartStrategy::OneForOne, None, 0),
         ("never", RestartStrategy::Never, None, 0),
-        ("bounded", RestartStrategy::Bounded, window(0, 20, 2), 1),
-        ("exhausted", RestartStrategy::Bounded, window(0, 20, 2), 2),
-        ("outside", RestartStrategy::Bounded, window(0, 5, 2), 0),
+        (
+            "bounded",
+            RestartStrategy::Bounded,
+            Some(RestartWindow {
+                start_step: 0,
+                end_step: 20,
+                max_restarts: 2,
+            }),
+            1,
+        ),
+        (
+            "exhausted",
+            RestartStrategy::Bounded,
+            Some(RestartWindow {
+                start_step: 0,
+                end_step: 20,
+                max_restarts: 2,
+            }),
+            2,
+        ),
+        (
+            "outside",
+            RestartStrategy::Bounded,
+            Some(RestartWindow {
+                start_step: 0,
+                end_step: 5,
+                max_restarts: 2,
+            }),
+            0,
+        ),
         ("no-window", RestartStrategy::Bounded, None, 0),
     ];
     for (name, strategy, restart_window, restart_count_in_window) in cases {

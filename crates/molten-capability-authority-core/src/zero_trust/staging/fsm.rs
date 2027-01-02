@@ -14,6 +14,12 @@ pub struct ZeroTrustRolloutMachine {
     last_transition_receipt_ref: Option<alloc::string::String>,
 }
 
+#[derive(Clone, Copy)]
+struct FreshnessWindow {
+    recorded_at_secs: u64,
+    now_secs: u64,
+}
+
 impl ZeroTrustRolloutMachine {
     /// Initializes a new cohort rollout machine strictly in [`RolloutPhase::Audit`].
     pub fn new(policy: ZeroTrustRolloutPolicy) -> core::result::Result<Self, RolloutTransitionError> {
@@ -146,7 +152,10 @@ impl ZeroTrustRolloutMachine {
                 {
                     return Err(RolloutTransitionError::RollbackCohortOrGenerationMismatch);
                 }
-                if !self.is_fresh(witness.recorded_at_secs(), now_secs) {
+                if !self.is_fresh(FreshnessWindow {
+                    recorded_at_secs: witness.recorded_at_secs(),
+                    now_secs,
+                }) {
                     return Err(RolloutTransitionError::RollbackWitnessStaleOrFuture);
                 }
                 (Some(alloc::string::String::from(witness.witness_ref())), None)
@@ -157,7 +166,10 @@ impl ZeroTrustRolloutMachine {
                 {
                     return Err(RolloutTransitionError::RollbackCohortOrGenerationMismatch);
                 }
-                if !self.is_fresh(drill.recorded_at_secs(), now_secs) {
+                if !self.is_fresh(FreshnessWindow {
+                    recorded_at_secs: drill.recorded_at_secs(),
+                    now_secs,
+                }) {
                     return Err(RolloutTransitionError::RollbackWitnessStaleOrFuture);
                 }
                 (None, Some(alloc::string::String::from(drill.witness_ref())))
@@ -195,7 +207,10 @@ impl ZeroTrustRolloutMachine {
         {
             return Err(RolloutTransitionError::SoakDurationOutOfBounds);
         }
-        if !self.is_fresh(soak.recorded_at_secs, now_secs) {
+        if !self.is_fresh(FreshnessWindow {
+            recorded_at_secs: soak.recorded_at_secs,
+            now_secs,
+        }) {
             return Err(RolloutTransitionError::SoakReceiptStaleOrFuture);
         }
         if soak.unmigrated_critical_callers > 0 {
@@ -212,7 +227,10 @@ impl ZeroTrustRolloutMachine {
             {
                 return Err(RolloutTransitionError::ThresholdWaiverCohortOrGenerationMismatch);
             }
-            if !self.is_fresh(waiver_witness.recorded_at_secs(), now_secs) {
+            if !self.is_fresh(FreshnessWindow {
+                recorded_at_secs: waiver_witness.recorded_at_secs(),
+                now_secs,
+            }) {
                 return Err(RolloutTransitionError::SoakReceiptStaleOrFuture);
             }
         }
@@ -227,13 +245,17 @@ impl ZeroTrustRolloutMachine {
         if drill.cohort_id() != self.policy.cohort_id || drill.target_generation() != self.policy.target_generation {
             return Err(RolloutTransitionError::BreakGlassDrillCohortOrGenerationMismatch);
         }
-        if !self.is_fresh(drill.recorded_at_secs(), now_secs) {
+        if !self.is_fresh(FreshnessWindow {
+            recorded_at_secs: drill.recorded_at_secs(),
+            now_secs,
+        }) {
             return Err(RolloutTransitionError::BreakGlassDrillStaleOrFuture);
         }
         Ok(())
     }
 
-    const fn is_fresh(&self, recorded_at_secs: u64, now_secs: u64) -> bool {
-        recorded_at_secs <= now_secs && now_secs.saturating_sub(recorded_at_secs) <= self.policy.max_receipt_age_secs
+    const fn is_fresh(&self, window: FreshnessWindow) -> bool {
+        window.recorded_at_secs <= window.now_secs
+            && window.now_secs.saturating_sub(window.recorded_at_secs) <= self.policy.max_receipt_age_secs
     }
 }

@@ -69,10 +69,10 @@ impl DurableNonceLedger {
     /// # Errors
     /// Returns [`JoinTokenDenial`] if any configuration field is invalid.
     pub fn new(config: &DurableNonceLedgerConfig<'_>) -> core::result::Result<Self, JoinTokenDenial> {
-        codec::validate_bound_slug(config.audience, "invalid audience")?;
+        codec::validate_bound_slug(config.audience, crate::wire::FieldLabel("invalid audience"))?;
         codec::validate_target_endpoint(config.target_endpoint)?;
         codec::validate_wire_domain(config.wire_domain)?;
-        codec::validate_canonical_join_ref(config.cluster_secret_ref, "cluster_secret_ref")?;
+        codec::validate_canonical_join_ref(config.cluster_secret_ref, crate::wire::FieldLabel("cluster_secret_ref"))?;
         Ok(Self {
             audience: String::from(config.audience),
             target_endpoint: String::from(config.target_endpoint),
@@ -123,7 +123,7 @@ impl DurableNonceLedger {
         token: &JoinToken,
         request: &JoinRedemptionRequest<'_>,
     ) -> core::result::Result<(DurableNonceReservation, DurableNonceRecord), JoinTokenDenial> {
-        codec::validate_bound_slug(request.node_id, "invalid node_id")?;
+        codec::validate_bound_slug(request.node_id, crate::wire::FieldLabel("invalid node_id"))?;
         token.verify_binding(&BoundJoinVerificationContext {
             expected_audience: &self.audience,
             expected_target_endpoint: &self.target_endpoint,
@@ -224,10 +224,13 @@ impl DurableNonceLedger {
         &mut self,
         record: DurableNonceRecord,
     ) -> core::result::Result<(), JoinTokenDenial> {
-        codec::validate_bound_slug(&record.token_id, "invalid token_id")?;
-        codec::validate_bound_slug(&record.node_id, "invalid node_id")?;
-        codec::validate_canonical_join_ref(&record.nonce_blake3, "nonce_blake3")?;
-        codec::validate_canonical_join_ref(&record.token_digest_blake3, "token_digest_blake3")?;
+        codec::validate_bound_slug(&record.token_id, crate::wire::FieldLabel("invalid token_id"))?;
+        codec::validate_bound_slug(&record.node_id, crate::wire::FieldLabel("invalid node_id"))?;
+        codec::validate_canonical_join_ref(&record.nonce_blake3, crate::wire::FieldLabel("nonce_blake3"))?;
+        codec::validate_canonical_join_ref(
+            &record.token_digest_blake3,
+            crate::wire::FieldLabel("token_digest_blake3"),
+        )?;
         if record.audience != self.audience {
             return Err(JoinTokenDenial::AudienceMismatch);
         }

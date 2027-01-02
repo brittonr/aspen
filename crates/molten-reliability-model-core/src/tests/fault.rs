@@ -226,13 +226,19 @@ fn new_mechanisms_use_kebab_case_kind_names() {
     assert!(serde_json::from_value::<crate::fault::Mechanism>(extra).is_err());
 }
 
-fn disk_loss(endpoint: &str, down_ms: u64, heal_deadline_ms: u64) -> crate::fault::Profile {
+struct DiskLossSpec<'a> {
+    endpoint: &'a str,
+    down_ms: u64,
+    heal_deadline_ms: u64,
+}
+
+fn disk_loss(spec: DiskLossSpec<'_>) -> crate::fault::Profile {
     crate::fault::Profile {
         fault: crate::fault::Mechanism::DiskLoss {
-            endpoint: endpoint.into(),
-            down_ms,
+            endpoint: spec.endpoint.into(),
+            down_ms: spec.down_ms,
         },
-        heal_deadline_ms,
+        heal_deadline_ms: spec.heal_deadline_ms,
         recovery_deadline_ms: 100,
         stable_membership_ms: 10,
         final_read_deadline_ms: 10,
@@ -243,19 +249,33 @@ fn disk_loss(endpoint: &str, down_ms: u64, heal_deadline_ms: u64) -> crate::faul
 #[test]
 fn disk_loss_of_one_cohort_member_is_admitted_within_the_generic_bounds() {
     let three = endpoints();
-    assert_eq!(crate::fault::admit(&disk_loss("b", 100, 100), &three), Ok(()));
     let cap = crate::fault::MAX_FAULT_BOUND_MS;
-    assert_eq!(crate::fault::admit(&disk_loss("b", cap, cap), &three), Ok(()));
-    let unknown = Err(crate::fault::Issue::UnknownFaultEndpoint);
-    assert_eq!(crate::fault::admit(&disk_loss("z", 10, 100), &three), unknown);
-    let over = Err(crate::fault::Issue::FaultDurationExceedsHealDeadline);
-    assert_eq!(crate::fault::admit(&disk_loss("b", 101, 100), &three), over);
-    let unbounded = Err(crate::fault::Issue::InvalidFaultBound);
-    assert_eq!(crate::fault::admit(&disk_loss("b", 0, 100), &three), unbounded);
-    // A disk loss earns neither the reboot cap nor the catch-up cap.
-    assert_eq!(crate::fault::admit(&disk_loss("b", 10, cap + 1), &three), unbounded);
     let reboot_cap = crate::fault::MAX_REBOOT_HEAL_DEADLINE_MS;
-    assert_eq!(crate::fault::admit(&disk_loss("b", 10, reboot_cap), &three), unbounded);
+    let unknown = Err(crate::fault::Issue::UnknownFaultEndpoint);
+    let over = Err(crate::fault::Issue::FaultDurationExceedsHealDeadline);
+    let unbounded = Err(crate::fault::Issue::InvalidFaultBound);
+    // A disk loss earns neither the reboot cap nor the catch-up cap.
+    for (endpoint, down_ms, heal_deadline_ms, expected) in [
+        ("b", 100, 100, Ok(())),
+        ("b", cap, cap, Ok(())),
+        ("z", 10, 100, unknown),
+        ("b", 101, 100, over),
+        ("b", 0, 100, unbounded),
+        ("b", 10, cap + 1, unbounded),
+        ("b", 10, reboot_cap, unbounded),
+    ] {
+        assert_eq!(
+            crate::fault::admit(
+                &disk_loss(DiskLossSpec {
+                    endpoint,
+                    down_ms,
+                    heal_deadline_ms
+                }),
+                &three
+            ),
+            expected
+        );
+    }
 }
 
 // r[verify molten.consensus.live_disk_loss_fault]

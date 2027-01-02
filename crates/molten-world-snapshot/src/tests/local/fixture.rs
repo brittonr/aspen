@@ -121,9 +121,24 @@ fn build_harness_image() -> LogicalRuntimeImage {
         );
         history.extend(events.iter().map(|event| event.to_value()));
     }
-    let (events, _) = runtime.apply_facet_create("producer", "facet:root", None, None).expect("facet");
+    let (events, _) = runtime
+        .apply_facet_create(molten_engine_shell::FacetCreate {
+            actor: "producer",
+            facet_id: "facet:root",
+            parent: None,
+            stop_handler_ref: None,
+        })
+        .expect("facet");
     history.extend(events.iter().map(|event| event.to_value()));
-    let (events, _) = runtime.apply_facet_assert("producer", "facet:root", &value).expect("facet assertion");
+    let (events, _) = runtime
+        .apply_facet_assert(
+            molten_engine_shell::FacetTarget {
+                actor: "producer",
+                facet_id: "facet:root",
+            },
+            &value,
+        )
+        .expect("facet assertion");
     history.extend(events.iter().map(|event| event.to_value()));
     let unresolved = runtime
         .begin_effect_for_step(&molten_engine_shell::RuntimeStep::Clock {

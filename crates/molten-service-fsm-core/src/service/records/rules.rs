@@ -20,17 +20,21 @@ pub(super) fn denied(message: impl Into<String>) -> KernelError {
     KernelError::Records(message.into())
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(super) struct MaxCount(pub(super) usize);
+
 pub(super) fn validate_unit_ids(ids: &[String], field: &str) -> Result<()> {
-    ensure_count_at_most(ids.len(), MAX_SERVICE_IDS, field)?;
-    ids.iter().try_for_each(|service_id| validate_unit_id(service_id, field))
+    ensure_count_at_most(ids.len(), MaxCount(MAX_SERVICE_IDS), field)?;
+    let label = molten_preserves_core::view::FieldLabel(field);
+    ids.iter().try_for_each(|service_id| validate_unit_id(service_id, label))
 }
 
-pub(super) fn validate_unit_id(value: &str, field: &str) -> Result<()> {
+pub(super) fn validate_unit_id(value: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     validate_non_empty(value, field)?;
     if value.starts_with("svc:") {
         Ok(())
     } else {
-        Err(denied(format!("expected svc: service id for {field}, got {value}")))
+        Err(denied(format!("expected svc: service id for {}, got {value}", field.as_str())))
     }
 }
 
@@ -71,13 +75,14 @@ pub(super) fn validate_notification_policy(policy: &str) -> Result<()> {
 }
 
 pub(super) fn validate_diagnostics(diagnostics: &[String]) -> Result<()> {
-    ensure_count_at_most(diagnostics.len(), MAX_SERVICE_DIAGNOSTICS, "service diagnostics")?;
-    diagnostics.iter().try_for_each(|diagnostic| validate_non_empty(diagnostic, "service diagnostic"))
+    ensure_count_at_most(diagnostics.len(), MaxCount(MAX_SERVICE_DIAGNOSTICS), "service diagnostics")?;
+    let label = molten_preserves_core::view::FieldLabel("service diagnostic");
+    diagnostics.iter().try_for_each(|diagnostic| validate_non_empty(diagnostic, label))
 }
 
-pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+pub(super) fn validate_non_empty(value: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     if value.trim().is_empty() {
-        Err(denied(format!("{field} must not be empty")))
+        Err(denied(format!("{} must not be empty", field.as_str())))
     } else {
         Ok(())
     }
@@ -92,26 +97,31 @@ pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()>
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    ensure_count_at_most(refs.len(), MAX_SERVICE_REFS, field)?;
-    refs.iter().try_for_each(|reference| require_ref(reference, field))
+    ensure_count_at_most(refs.len(), MaxCount(MAX_SERVICE_REFS), field)?;
+    let label = molten_preserves_core::view::FieldLabel(field);
+    refs.iter().try_for_each(|reference| require_ref(reference, label))
 }
 
 pub(super) fn validate_optional_ref(reference: Option<&str>, field: &str) -> Result<()> {
-    reference.map_or(Ok(()), |reference| require_ref(reference, field))
+    reference.map_or(Ok(()), |reference| require_ref(reference, molten_preserves_core::view::FieldLabel(field)))
 }
 
 /// Denies a string that is not a canonical content reference, nesting the shell's rendered
 /// reference failure in the message as the shell did.
-pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
+pub(super) fn require_ref(reference: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     validate_content_ref(reference).map_err(|error| {
-        denied(format!("expected canonical content ref for {field}, got {reference}: {}", error.shell_display()))
+        denied(format!(
+            "expected canonical content ref for {}, got {reference}: {}",
+            field.as_str(),
+            error.shell_display()
+        ))
     })
 }
 
-pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    if actual <= maximum {
+pub(super) fn ensure_count_at_most(actual: usize, maximum: MaxCount, label: &str) -> Result<()> {
+    if actual <= maximum.0 {
         Ok(())
     } else {
-        Err(denied(format!("{label} count {actual} exceeds bound {maximum}")))
+        Err(denied(format!("{label} count {actual} exceeds bound {}", maximum.0)))
     }
 }

@@ -65,15 +65,15 @@ pub(super) fn artifact_identity_receipts_are_stable_and_domain_separated() {
     let policy_refs = vec![test_ref("policy")];
     let provenance_refs = vec![test_ref("provenance")];
     let schema_domain = domain_for_kind("schema");
-    let schema_input = identity_input(
-        "schema",
-        &schema_domain,
-        &payload_ref,
-        &schema_refs,
-        &dependency_summary_refs,
-        &policy_refs,
-        &provenance_refs,
-    );
+    let schema_input = identity_input(IdentityFixture {
+        kind: "schema",
+        identity_domain: &schema_domain,
+        payload_ref: &payload_ref,
+        schema_refs: &schema_refs,
+        dependency_summary_refs: &dependency_summary_refs,
+        policy_refs: &policy_refs,
+        provenance_refs: &provenance_refs,
+    });
     let first = artifact_identity_receipt(&schema_input).expect("first identity receipt");
     let repeated = artifact_identity_receipt(&schema_input).expect("repeated identity receipt");
     let policy_domain = domain_for_kind("policy");
@@ -100,15 +100,15 @@ pub(super) fn artifact_identity_receipts_deny_noncanonical_or_unsupported_identi
     let policy_refs = vec![test_ref("policy")];
     let provenance_refs = vec![test_ref("provenance")];
     let steel_domain = domain_for_kind("steel");
-    let base = identity_input(
-        "steel",
-        &steel_domain,
-        &payload_ref,
-        &schema_refs,
-        &dependency_summary_refs,
-        &policy_refs,
-        &provenance_refs,
-    );
+    let base = identity_input(IdentityFixture {
+        kind: "steel",
+        identity_domain: &steel_domain,
+        payload_ref: &payload_ref,
+        schema_refs: &schema_refs,
+        dependency_summary_refs: &dependency_summary_refs,
+        policy_refs: &policy_refs,
+        provenance_refs: &provenance_refs,
+    });
     let missing_payload = artifact_identity_receipt(&ArtifactIdentityInput {
         canonical_payload_ref: "",
         ..base
@@ -149,7 +149,11 @@ pub(super) fn artifact_identity_receipts_deny_noncanonical_or_unsupported_identi
 #[test]
 pub(super) fn artifact_registry_rejects_malformed_refs_and_missing_materialization() {
     let root = temp_dir("artifact-ref-shape");
-    let mut input = test_input("steel", "bad-ref", &[]);
+    let mut input = test_input(InstallFixture {
+        kind: "steel",
+        label: "bad-ref",
+        dependency_refs: &[],
+    });
     input.schema_refs = vec!["blake3:fixture".to_string()];
     let error = install_artifact(&root, &input).expect_err("short schema ref denied");
     assert!(error.to_string().contains("canonical blake3 content ref"));
@@ -178,8 +182,24 @@ pub(super) fn artifact_registry_rejects_malformed_refs_and_missing_materializati
 #[test]
 pub(super) fn artifact_registry_detects_tampered_materialized_artifact_bytes() {
     let root = temp_dir("artifact-tampered-bytes");
-    let first = install_artifact(&root, &test_input("steel", "first", &[])).expect("first artifact");
-    let second = install_artifact(&root, &test_input("steel", "second", &[])).expect("second artifact");
+    let first = install_artifact(
+        &root,
+        &test_input(InstallFixture {
+            kind: "steel",
+            label: "first",
+            dependency_refs: &[],
+        }),
+    )
+    .expect("first artifact");
+    let second = install_artifact(
+        &root,
+        &test_input(InstallFixture {
+            kind: "steel",
+            label: "second",
+            dependency_refs: &[],
+        }),
+    )
+    .expect("second artifact");
     assert_ne!(first.artifact_ref, second.artifact_ref);
     let capability_root = CapabilityArtifactRoot::open(&root).expect("open artifact capability root");
     let db = ensure_index_tables(&capability_root).expect("artifact db");
@@ -200,8 +220,24 @@ pub(super) fn artifact_registry_detects_tampered_materialized_artifact_bytes() {
 #[test]
 pub(super) fn artifact_names_do_not_substitute_for_content_identity() {
     let root = temp_dir("artifact-name-not-identity");
-    let first = install_artifact(&root, &test_input("steel", "first-name", &[])).expect("first artifact");
-    let second = install_artifact(&root, &test_input("steel", "second-name", &[])).expect("second artifact");
+    let first = install_artifact(
+        &root,
+        &test_input(InstallFixture {
+            kind: "steel",
+            label: "first-name",
+            dependency_refs: &[],
+        }),
+    )
+    .expect("first artifact");
+    let second = install_artifact(
+        &root,
+        &test_input(InstallFixture {
+            kind: "steel",
+            label: "second-name",
+            dependency_refs: &[],
+        }),
+    )
+    .expect("second artifact");
     set_name_pointer(&root, &SetNamePointerInput {
         pointer_kind: "name",
         name: "app/current",

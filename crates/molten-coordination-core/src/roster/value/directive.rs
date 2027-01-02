@@ -24,14 +24,14 @@ pub fn parse_control_registry_command(
 ) -> super::denial::Result<super::types::ControlRegistryCommand> {
     let fields = super::columns::record_fields_or(
         value,
-        "control-registry-command-v1",
+        crate::roster::screening::RegistryLabel("control-registry-command-v1"),
         6,
         "expected <control-registry-command-v1 ...>",
     )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::CONTROL_REGISTRY_COMMAND_SCHEMA,
-        "control registry command schema",
+        crate::roster::screening::RegistryLabel("control registry command schema"),
     )?;
     let input = super::types::ControlRegistryCommandInput {
         operation: super::columns::record_string(&fields[1], "operation")?,
@@ -43,7 +43,7 @@ pub fn parse_control_registry_command(
     super::columns::require_check(
         &super::columns::parse_checks(&fields[5])?,
         "control-plane-only",
-        "control registry command",
+        crate::roster::screening::RegistryLabel("control registry command"),
     )?;
     Ok(super::types::ControlRegistryCommand {
         command_ref: molten_preserves_core::build::canonical_hash(value),
@@ -58,7 +58,10 @@ pub fn parse_control_registry_command(
 pub(crate) fn validate_control_command(input: &super::types::ControlRegistryCommandInput) -> super::denial::Result<()> {
     super::screening::validate_operation(&input.operation)?;
     super::screening::validate_namespace(&input.namespace)?;
-    super::screening::validate_non_empty(&input.name, "control registry command name")?;
+    super::screening::validate_non_empty(
+        &input.name,
+        crate::roster::screening::RegistryLabel("control registry command name"),
+    )?;
     super::screening::require_optional_ref(input.target_ref.as_deref(), "control registry command target ref")?;
     if is_admitted_for_namespace(input) {
         return Ok(());
@@ -88,13 +91,19 @@ fn is_admitted_for_namespace(input: &super::types::ControlRegistryCommandInput) 
 pub fn raft_command_envelope_value(
     input: &super::types::RaftCommandEnvelopeInput,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {
-    super::screening::require_ref(&input.group_ref, "raft command group ref")?;
+    super::screening::require_ref(&input.group_ref, crate::roster::screening::RegistryLabel("raft command group ref"))?;
     super::screening::validate_client_session(&input.client_session)?;
     super::screening::validate_refs(&input.authority_refs, "raft command authority ref")?;
     super::screening::validate_refs(&input.policy_refs, "raft command policy ref")?;
     super::screening::validate_refs(&input.resource_refs, "raft command resource ref")?;
     super::screening::validate_refs(&input.evidence_refs, "raft command evidence ref")?;
-    super::screening::ensure_count_at_most(input.evidence_refs.len(), super::MAX_RAFT_REFS, "raft command evidence")?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: input.evidence_refs.len(),
+            maximum: super::MAX_RAFT_REFS,
+        },
+        "raft command evidence",
+    )?;
     Ok(molten_preserves_core::build::record("raft-command-envelope-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_COMMAND_ENVELOPE_SCHEMA),
         molten_preserves_core::build::record("group", vec![molten_preserves_core::build::string(&input.group_ref)]),
@@ -124,20 +133,20 @@ pub fn parse_raft_command_envelope(
 ) -> super::denial::Result<super::types::RaftCommandEnvelope> {
     let fields = super::columns::record_fields_or(
         value,
-        "raft-command-envelope-v1",
+        crate::roster::screening::RegistryLabel("raft-command-envelope-v1"),
         10,
         "expected <raft-command-envelope-v1 ...>",
     )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::RAFT_COMMAND_ENVELOPE_SCHEMA,
-        "raft command envelope schema",
+        crate::roster::screening::RegistryLabel("raft command envelope schema"),
     )?;
     let command = super::columns::record_value(&fields[4], "command")?;
     super::columns::require_check(
         &super::columns::parse_checks(&fields[9])?,
         "control-plane-only",
-        "raft command envelope",
+        crate::roster::screening::RegistryLabel("raft command envelope"),
     )?;
     Ok(super::types::RaftCommandEnvelope {
         envelope_ref: molten_preserves_core::build::canonical_hash(value),

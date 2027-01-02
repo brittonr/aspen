@@ -82,12 +82,15 @@ pub fn build_receipt(input: ReceiptBuildInput<'_>) -> crate::failure::Result<Rec
     let is_authority_bound = input.decision == "pass" || input.action == ACTION_ELIGIBILITY;
     let value = molten_preserves_core::build::record("retention-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_RECEIPT_SCHEMA),
-        tagged_text("decision", input.decision),
-        tagged_text("action", input.action),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
-        tagged_text("requester", input.requester_ref),
-        tagged_text("index", input.index_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("requester"), input.requester_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("index"), input.index_ref),
         tagged_texts("pins", input.pin_refs),
         tagged_texts("retained", input.retained_refs),
         tagged_texts("remote", input.remote_refs),
@@ -107,21 +110,24 @@ pub fn build_receipt(input: ReceiptBuildInput<'_>) -> crate::failure::Result<Rec
 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn build_tombstone(input: TombstoneBuildInput<'_>) -> crate::failure::Result<Tombstone> {
-    require_ref(input.receipt_ref, "retention tombstone receipt ref")?;
+    require_ref(input.receipt_ref, molten_preserves_core::view::FieldLabel("retention tombstone receipt ref"))?;
     let value = molten_preserves_core::build::record("retention-tombstone-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_TOMBSTONE_SCHEMA),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
-        tagged_text("action", input.action),
-        tagged_text("receipt", input.receipt_ref),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
+        tagged_text(molten_preserves_core::view::FieldLabel("receipt"), input.receipt_ref),
         tagged_texts("policy", input.policy_refs),
         tagged_texts("evidence", input.evidence_refs),
         tagged(
             "public-metadata",
             molten_preserves_core::build::sequence(vec![
-                tagged_text("object-kind", input.object_kind),
-                tagged_text("class", input.retention_class),
-                tagged_text("content", "redacted-or-deleted"),
+                tagged_text(molten_preserves_core::view::FieldLabel("object-kind"), input.object_kind),
+                tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
+                tagged_text(molten_preserves_core::view::FieldLabel("content"), "redacted-or-deleted"),
             ]),
         ),
         crate::codec::shapes::checks_value(&[
@@ -153,11 +159,15 @@ pub fn parse_receipt(value: &PackedValue) -> crate::failure::Result<Receipt> {
         notes,
         _,
         checks,
-    ] = expect_fields(value, "retention-receipt-v1", 14, message)?
+    ] = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-receipt-v1"), 14, message)?
     else {
         return Err(invalid(message));
     };
-    require_schema(schema, molten_preserves_core::schema::RETENTION_RECEIPT_SCHEMA, "retention receipt schema")?;
+    require_schema(
+        schema,
+        molten_preserves_core::schema::RETENTION_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("retention receipt schema"),
+    )?;
     let decision = record_string(decision, "decision")?;
     let action = record_string(action, "action")?;
     let (object_ref, object_kind) = parse_object_value(object)?;
@@ -169,7 +179,11 @@ pub fn parse_receipt(value: &PackedValue) -> crate::failure::Result<Receipt> {
     let remote_refs = record_ref_sequence(remote, "remote")?;
     let tombstone_ref = record_optional_ref(tombstone, "tombstone")?;
     let diagnostics = record_string_sequence(notes, "diagnostics")?;
-    require_check(&parse_checks(checks)?, "reference-index-bound", "retention receipt")?;
+    require_check(
+        &parse_checks(checks)?,
+        "reference-index-bound",
+        molten_preserves_core::view::FieldLabel("retention receipt"),
+    )?;
     validate_action(&action)?;
     validate_class(&retention_class)?;
     Ok(Receipt {
@@ -194,18 +208,26 @@ pub fn parse_receipt(value: &PackedValue) -> crate::failure::Result<Receipt> {
 pub fn parse_tombstone(value: &PackedValue) -> crate::failure::Result<Tombstone> {
     let message = "expected <retention-tombstone-v1 ...>";
     let [schema, object, class, action, receipt, policy, evidence, _, checks] =
-        expect_fields(value, "retention-tombstone-v1", 9, message)?
+        expect_fields(value, molten_preserves_core::view::FieldLabel("retention-tombstone-v1"), 9, message)?
     else {
         return Err(invalid(message));
     };
-    require_schema(schema, molten_preserves_core::schema::RETENTION_TOMBSTONE_SCHEMA, "retention tombstone schema")?;
+    require_schema(
+        schema,
+        molten_preserves_core::schema::RETENTION_TOMBSTONE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("retention tombstone schema"),
+    )?;
     let (object_ref, object_kind) = parse_object_value(object)?;
     let retention_class = record_string(class, "class")?;
     let action = record_string(action, "action")?;
     let receipt_ref = record_ref(receipt, "receipt")?;
     let policy_refs = record_ref_sequence(policy, "policy")?;
     let evidence_refs = record_ref_sequence(evidence, "evidence")?;
-    require_check(&parse_checks(checks)?, "audit-visible-tombstone", "retention tombstone")?;
+    require_check(
+        &parse_checks(checks)?,
+        "audit-visible-tombstone",
+        molten_preserves_core::view::FieldLabel("retention tombstone"),
+    )?;
     validate_class(&retention_class)?;
     validate_action(&action)?;
     Ok(Tombstone {
@@ -223,7 +245,7 @@ pub fn parse_tombstone(value: &PackedValue) -> crate::failure::Result<Tombstone>
 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn read_receipt<S: crate::port::Store + ?Sized>(store: &S, receipt_ref: &str) -> StoreResult<Receipt, S> {
-    require_ref(receipt_ref, "retention receipt ref")?;
+    require_ref(receipt_ref, molten_preserves_core::view::FieldLabel("retention receipt ref"))?;
     let value = crate::port::fetch(store, crate::port::Directory::Receipts, receipt_ref)?;
     Ok(parse_receipt(&value)?)
 }
@@ -231,7 +253,7 @@ pub fn read_receipt<S: crate::port::Store + ?Sized>(store: &S, receipt_ref: &str
 /// Reads a tombstone and denies one stored under another reference.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn read_tombstone<S: crate::port::Store + ?Sized>(store: &S, tombstone_ref: &str) -> StoreResult<Tombstone, S> {
-    require_ref(tombstone_ref, "retention tombstone ref")?;
+    require_ref(tombstone_ref, molten_preserves_core::view::FieldLabel("retention tombstone ref"))?;
     let value = crate::port::fetch(store, crate::port::Directory::Tombstones, tombstone_ref)?;
     let tombstone = parse_tombstone(&value)?;
     if tombstone.tombstone_ref != tombstone_ref {
@@ -245,11 +267,11 @@ fn validate_receipt_input(input: &ReceiptBuildInput<'_>) -> crate::failure::Resu
         return Err(invalid("retention receipt decision must be pass or deny"));
     }
     validate_action(input.action)?;
-    require_ref(input.object_ref, "retention receipt object ref")?;
-    validate_name(input.object_kind, "retention receipt object kind")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention receipt object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention receipt object kind"))?;
     validate_class(input.retention_class)?;
-    require_ref(input.requester_ref, "retention receipt requester ref")?;
-    require_ref(input.index_ref, "retention receipt index ref")?;
+    require_ref(input.requester_ref, molten_preserves_core::view::FieldLabel("retention receipt requester ref"))?;
+    require_ref(input.index_ref, molten_preserves_core::view::FieldLabel("retention receipt index ref"))?;
     validate_refs(input.pin_refs, "retention receipt pin ref")?;
     validate_refs(input.retained_refs, "retention receipt retained ref")?;
     validate_refs(input.remote_refs, "retention receipt remote ref")?;

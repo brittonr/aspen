@@ -50,23 +50,35 @@ pub(super) fn fresh_runtime() -> crate::roster::ControlRegistryRuntime {
     .expect("runtime")
 }
 
-pub(super) fn command_value(
-    operation: &str,
-    namespace: &str,
-    name: &str,
-    target: Option<&str>,
-) -> molten_preserves_core::model::PackedValue {
+pub(super) struct CommandSpec<'a> {
+    pub(super) operation: &'a str,
+    pub(super) namespace: &'a str,
+    pub(super) name: &'a str,
+    pub(super) target: Option<&'a str>,
+}
+
+pub(super) struct ReceiptIndexCommand<'a> {
+    pub(super) name: &'a str,
+    pub(super) target_label: &'a str,
+}
+
+pub(super) fn command_value(spec: CommandSpec<'_>) -> molten_preserves_core::model::PackedValue {
     crate::roster::control_registry_command_value(&crate::roster::ControlRegistryCommandInput {
-        operation: operation.to_owned(),
-        namespace: namespace.to_owned(),
-        name: name.to_owned(),
-        target_ref: target.map(test_ref),
+        operation: spec.operation.to_owned(),
+        namespace: spec.namespace.to_owned(),
+        name: spec.name.to_owned(),
+        target_ref: spec.target.map(test_ref),
     })
     .expect("command")
 }
 
-pub(super) fn command_for_receipt_index(name: &str, target_label: &str) -> molten_preserves_core::model::PackedValue {
-    command_value("set-receipt-index", "receipt-index", name, Some(target_label))
+pub(super) fn command_for_receipt_index(spec: ReceiptIndexCommand<'_>) -> molten_preserves_core::model::PackedValue {
+    command_value(CommandSpec {
+        operation: "set-receipt-index",
+        namespace: "receipt-index",
+        name: spec.name,
+        target: Some(spec.target_label),
+    })
 }
 
 /// An envelope carrying `command` with authority, the manifest's policy and resources, and

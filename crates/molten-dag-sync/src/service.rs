@@ -153,7 +153,7 @@ where
     ports.observations.publish_response(&canonical_response)?;
     step_evidence.push(canonical_response.record_ref);
     let durable_ref = ports.progress.store(&next)?;
-    validate_ref(&durable_ref, "DAG durable progress")?;
+    validate_ref(&durable_ref, molten_preserves_shell::FieldLabel("DAG durable progress"))?;
     step_evidence.push(durable_ref);
     let canonical_progress = canonical_graph_progress(&next)?;
     ports.observations.publish_progress(&canonical_progress)?;
@@ -182,11 +182,11 @@ fn received_envelope(
     match outcome {
         TransferOutcome::Received(envelope) => Ok(Ok(envelope)),
         TransferOutcome::Deferred(observation_ref) => {
-            validate_ref(&observation_ref, "DAG transfer deferral")?;
+            validate_ref(&observation_ref, molten_preserves_shell::FieldLabel("DAG transfer deferral"))?;
             Ok(Err(GraphPullError::TransferDeferred))
         }
         TransferOutcome::Cancelled(observation_ref) => {
-            validate_ref(&observation_ref, "DAG transfer cancellation")?;
+            validate_ref(&observation_ref, molten_preserves_shell::FieldLabel("DAG transfer cancellation"))?;
             Ok(Err(GraphPullError::TransferCancelled))
         }
     }
@@ -224,7 +224,7 @@ fn transfer_receipt(
 }
 
 fn validate_authority(observation: &AuthorityObservation, plan: &GraphPullPlan) -> molten_node_host::error::Result<()> {
-    validate_ref(&observation.authority_ref, "DAG authority observation")?;
+    validate_ref(&observation.authority_ref, molten_preserves_shell::FieldLabel("DAG authority observation"))?;
     let is_plan_matched = observation.plan_ref == plan.plan_ref
         && observation.epoch_ref == plan.epoch_ref
         && observation.generation == plan.generation;
@@ -235,7 +235,7 @@ fn validate_authority(observation: &AuthorityObservation, plan: &GraphPullPlan) 
 }
 
 fn validate_resources(observation: &ResourceObservation, plan: &GraphPullPlan) -> molten_node_host::error::Result<()> {
-    validate_ref(&observation.reservation_ref, "DAG resource reservation")?;
+    validate_ref(&observation.reservation_ref, molten_preserves_shell::FieldLabel("DAG resource reservation"))?;
     if !observation.admitted || observation.plan_ref != plan.plan_ref {
         return Err(molten_node_host::error::Failure::invalid_harness("DAG resource reservation denied or drifted"));
     }
@@ -244,7 +244,7 @@ fn validate_resources(observation: &ResourceObservation, plan: &GraphPullPlan) -
 
 // r[impl molten.dag_sync.receiver_driven]
 fn validate_envelope(envelope: &TransportEnvelope, request: &GraphFetchRequest) -> molten_node_host::error::Result<()> {
-    validate_ref(&envelope.transport_observation_ref, "DAG transport observation")?;
+    validate_ref(&envelope.transport_observation_ref, molten_preserves_shell::FieldLabel("DAG transport observation"))?;
     let is_request_matched =
         envelope.object_ref == request.object_ref && envelope.assigned_peer == request.assigned_peer;
     let is_size_in_bounds = envelope.encoded_bytes > 0 && envelope.encoded_bytes <= MAX_DAG_BYTES;
@@ -256,8 +256,8 @@ fn validate_envelope(envelope: &TransportEnvelope, request: &GraphFetchRequest) 
     Ok(())
 }
 
-fn validate_ref(reference: &str, field: &str) -> molten_node_host::error::Result<()> {
+fn validate_ref(reference: &str, field: molten_preserves_shell::FieldLabel<'_>) -> molten_node_host::error::Result<()> {
     molten_preserves_shell::validate_content_ref(reference).map_err(|_| {
-        molten_node_host::error::Failure::invalid_harness(format!("{field} is not a canonical content reference"))
+        molten_node_host::error::Failure::invalid_harness(format!("{} is not a canonical content reference", field.0))
     })
 }

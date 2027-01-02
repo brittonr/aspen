@@ -47,10 +47,18 @@ pub(super) fn validate_prefix_manifest(manifest: &ReplayPrefixManifest) -> Resul
 
 pub(super) fn first_prefix_mismatch(expected: &ReplayPrefixManifest, actual: &ReplayPrefixManifest) -> Option<IoValue> {
     if expected.run_identity_ref != actual.run_identity_ref {
-        return Some(prefix_mismatch_value("run-identity", &expected.run_identity_ref, &actual.run_identity_ref));
+        return Some(prefix_mismatch_value(PrefixMismatch {
+            kind: "run-identity",
+            expected_ref: &expected.run_identity_ref,
+            actual_ref: &actual.run_identity_ref,
+        }));
     }
     if expected.summary_root_ref != actual.summary_root_ref {
-        return Some(prefix_mismatch_value("summary-root", &expected.summary_root_ref, &actual.summary_root_ref));
+        return Some(prefix_mismatch_value(PrefixMismatch {
+            kind: "summary-root",
+            expected_ref: &expected.summary_root_ref,
+            actual_ref: &actual.summary_root_ref,
+        }));
     }
     if let Some(value) = first_prefix_vector_mismatch("turn-chunk", &expected.turn_chunk_refs, &actual.turn_chunk_refs)
     {
@@ -65,17 +73,28 @@ fn first_prefix_vector_mismatch(kind: &str, expected_refs: &[String], actual_ref
         let expected_ref = expected_refs.get(index).map(String::as_str).unwrap_or("none");
         let actual_ref = actual_refs.get(index).map(String::as_str).unwrap_or("none");
         if expected_ref != actual_ref {
-            return Some(prefix_mismatch_value(&format!("{kind}[{index}]"), expected_ref, actual_ref));
+            let label = format!("{kind}[{index}]");
+            return Some(prefix_mismatch_value(PrefixMismatch {
+                kind: &label,
+                expected_ref,
+                actual_ref,
+            }));
         }
     }
     None
 }
 
-fn prefix_mismatch_value(kind: &str, expected_ref: &str, actual_ref: &str) -> IoValue {
+struct PrefixMismatch<'a> {
+    kind: &'a str,
+    expected_ref: &'a str,
+    actual_ref: &'a str,
+}
+
+fn prefix_mismatch_value(mismatch: PrefixMismatch<'_>) -> IoValue {
     record("deterministic-replay-prefix-mismatch-v1", vec![
-        record("kind", vec![string(kind)]),
-        record("expected-ref", vec![string(expected_ref)]),
-        record("actual-ref", vec![string(actual_ref)]),
+        record("kind", vec![string(mismatch.kind)]),
+        record("expected-ref", vec![string(mismatch.expected_ref)]),
+        record("actual-ref", vec![string(mismatch.actual_ref)]),
         record("partial-fetch", vec![string("range-receipt-required")]),
     ])
 }

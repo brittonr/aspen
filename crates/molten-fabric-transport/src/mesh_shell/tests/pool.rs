@@ -4,7 +4,13 @@ use super::*;
 
 #[tokio::test]
 async fn multiplexes_streams_with_compact_ack_and_write_only_boundary() {
-    let (server, client) = bind_admitted_pair(0x11, 0x12, 4, 3_000).await;
+    let (server, client) = bind_admitted_pair(AdmittedPairSpec {
+        srv_seed: 0x11,
+        cli_seed: 0x12,
+        max_conns: 4,
+        io_timeout_ms: 3_000,
+    })
+    .await;
     let target = server.explicit_target();
     let ingress = server.spawn_bounded_ingress(FaultMode::Normal);
 
@@ -33,7 +39,13 @@ async fn multiplexes_streams_with_compact_ack_and_write_only_boundary() {
 
 #[tokio::test]
 async fn sibling_stream_cancellation_isolates_cancelled_stream_from_healthy_siblings() {
-    let (server, client_raw) = bind_admitted_pair(0x31, 0x32, 4, 3_000).await;
+    let (server, client_raw) = bind_admitted_pair(AdmittedPairSpec {
+        srv_seed: 0x31,
+        cli_seed: 0x32,
+        max_conns: 4,
+        io_timeout_ms: 3_000,
+    })
+    .await;
     let client = std::sync::Arc::new(client_raw);
     let target = server.explicit_target();
     let ingress = server.spawn_bounded_ingress(FaultMode::DelayBeforeAckMs(150));
@@ -78,7 +90,13 @@ async fn sibling_stream_cancellation_isolates_cancelled_stream_from_healthy_sibl
 
 #[tokio::test]
 async fn generation_rotation_fences_prior_connections_and_heartbeat_earns_zero_quorum() {
-    let (server, client) = bind_admitted_pair(0x51, 0x52, 4, 3_000).await;
+    let (server, client) = bind_admitted_pair(AdmittedPairSpec {
+        srv_seed: 0x51,
+        cli_seed: 0x52,
+        max_conns: 4,
+        io_timeout_ms: 3_000,
+    })
+    .await;
     let target = server.explicit_target();
     let ingress = server.spawn_bounded_ingress(FaultMode::Normal);
 

@@ -158,40 +158,51 @@ fn commit_transition_step(
     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {
         Ok(persistence_ref) => persistence_ref,
         Err(error) => {
-            return commit_uncertain(transition, intent_ref, role_effect_ref, error.to_string());
+            return commit_uncertain(CommitUncertainInput {
+                transition,
+                intent_ref,
+                role_effect_ref,
+                message: error.to_string(),
+            });
         }
     };
     if !valid_evidence_ref(&persistence_ref) {
-        return commit_uncertain(
+        return commit_uncertain(CommitUncertainInput {
             transition,
             intent_ref,
             role_effect_ref,
-            "assignment persistence returned a malformed commit ref".to_string(),
-        );
+            message: "assignment persistence returned a malformed commit ref".to_string(),
+        });
     }
-    match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {
+    match assignment_transition(&transition, AssignmentEvidence {
+        intent_ref: &intent_ref,
+        role_effect_ref: role_effect_ref.as_deref(),
+        persistence_ref: &persistence_ref,
+    }) {
         Ok(canonical) => AssignmentExecutionOutcome::Committed(canonical),
-        Err(error) => commit_uncertain(
+        Err(error) => commit_uncertain(CommitUncertainInput {
             transition,
             intent_ref,
             role_effect_ref,
-            format!("canonical assignment evidence failed after commit: {error}"),
-        ),
+            message: format!("canonical assignment evidence failed after commit: {error}"),
+        }),
     }
 }
 
-fn commit_uncertain(
+struct CommitUncertainInput {
     transition: AssignmentTransition,
     intent_ref: String,
     role_effect_ref: Option<String>,
     message: String,
-) -> AssignmentExecutionOutcome {
+}
+
+fn commit_uncertain(input: CommitUncertainInput) -> AssignmentExecutionOutcome {
     AssignmentExecutionOutcome::Uncertain(UncertainAssignmentExecution {
-        transition,
+        transition: input.transition,
         phase: AssignmentExecutionPhase::CommitPersistence,
-        message,
-        intent_ref: Some(intent_ref),
-        role_effect_ref,
+        message: input.message,
+        intent_ref: Some(input.intent_ref),
+        role_effect_ref: input.role_effect_ref,
         effect_may_have_happened: true,
     })
 }

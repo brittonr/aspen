@@ -163,17 +163,22 @@ pub(super) fn replicate_dynamic_step(
     (leader, followers)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ConfigLabels<'a> {
+    pub(super) request: &'a str,
+    pub(super) config: &'a str,
+}
+
 pub(super) fn propose_and_commit_config(
     leader: ReplicaState,
     followers: Vec<ReplicaState>,
-    req_label: &str,
-    cfg_label: &str,
+    labels: ConfigLabels<'_>,
     change: crate::reconfig::ConfigChange,
 ) -> (ReplicaState, Vec<ReplicaState>) {
     let step = apply_replica_event(&leader, ReplicaEvent::ProposeConfigChange {
-        request_ref: test_ref(req_label),
+        request_ref: test_ref(labels.request),
         change,
-        config_ref: test_ref(cfg_label),
+        config_ref: test_ref(labels.config),
     })
     .expect("propose config change");
     let (leader, followers) = replicate_dynamic_step(&step, followers);

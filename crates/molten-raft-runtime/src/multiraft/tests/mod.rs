@@ -58,7 +58,7 @@ pub(super) fn static_config(
 pub(super) fn auth_for(group_id: molten_raft_core::multiraft::ConsensusGroupId) -> super::ReconfigAuthorization {
     super::ReconfigAuthorization {
         actor_id: "operator-alpha".to_owned(),
-        capability_ref: crate::naming::labeled_ref("reconfig-cap", &group_id.as_label()),
+        capability_ref: crate::naming::labeled_ref(crate::naming::RefDomain("reconfig-cap"), &group_id.as_label()),
         authorized_group_id: group_id,
     }
 }

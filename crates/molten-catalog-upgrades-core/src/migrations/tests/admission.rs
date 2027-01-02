@@ -39,8 +39,24 @@ fn plans_bind_every_source_gate_to_the_session_subject() {
 fn plans_refuse_missing_tasks_duplicates_and_claims_to_replace_external_workflows() {
     assert_eq!(refused(&plan_input(Vec::new(), vec![old()])), "upgrade plan must contain at least one task");
     let duplicate = vec![
-        task("docs", "update-docs", (None, None), &[], &[]),
-        task("docs", "update-docs", (None, None), &[], &[]),
+        task(
+            TaskSpec {
+                task_id: "docs",
+                kind: "update-docs",
+            },
+            (None, None),
+            &[],
+            &[],
+        ),
+        task(
+            TaskSpec {
+                task_id: "docs",
+                kind: "update-docs",
+            },
+            (None, None),
+            &[],
+            &[],
+        ),
     ];
     assert_eq!(refused(&plan_input(duplicate, vec![old()])), "duplicate upgrade task id docs");
     let mut claim = plan_input(surface_tasks(), vec![old()]);
@@ -57,7 +73,15 @@ fn plans_refuse_missing_tasks_duplicates_and_claims_to_replace_external_workflow
 
 #[test]
 fn a_parsed_cutover_needs_a_transcript_rerun() {
-    let tasks = vec![task("cutover", "cutover", both(), &[], &[])];
+    let tasks = vec![task(
+        TaskSpec {
+            task_id: "cutover",
+            kind: "cutover",
+        },
+        both(),
+        &[],
+        &[],
+    )];
     let mut gates = FixedGate::passing(PARITY_VALIDATION_REF);
     let value = crate::migrations::upgrade_plan_value(&plan_input(tasks, vec![old()]), &mut gates).expect("built");
     let refused = crate::migrations::parse_upgrade_plan(&value).expect_err("no transcript rerun");
@@ -67,7 +91,7 @@ fn a_parsed_cutover_needs_a_transcript_rerun() {
 #[test]
 fn task_shapes_are_admitted_per_kind() {
     let shape = |kind: &str, refs, reversible: bool| {
-        let mut input = task("t", kind, refs, &[], &[]);
+        let mut input = task(TaskSpec { task_id: "t", kind }, refs, &[], &[]);
         input.reversible = reversible;
         crate::migrations::upgrade_task_value(&input).map(|_| ()).map_err(|error| error.to_string())
     };
@@ -104,15 +128,39 @@ fn decided_outcomes_pass_only_with_their_evidence() {
         let plan = crate::migrations::parse_upgrade_plan(&plan_value).expect("parse");
         super::fixtures::decided(&plan, &plan.tasks[0].task_id)
     };
-    let migration = outcome(task("schema", "migrate-schema", both(), &[], &[]));
+    let migration = outcome(task(
+        TaskSpec {
+            task_id: "schema",
+            kind: "migrate-schema",
+        },
+        both(),
+        &[],
+        &[],
+    ));
     let expected = [
         "migration task lacks migration receipt evidence",
         "migration task lacks policy evidence",
     ];
     assert_eq!((migration.decision, migration.diagnostics), ("deny", expected.map(String::from).to_vec()));
-    let bridge = outcome(task("bridge", "install-protocol-bridge", both(), &["gate"], &[]));
+    let bridge = outcome(task(
+        TaskSpec {
+            task_id: "bridge",
+            kind: "install-protocol-bridge",
+        },
+        both(),
+        &["gate"],
+        &[],
+    ));
     assert_eq!((bridge.decision, bridge.diagnostics.len()), ("pass", 0));
-    let deprecate = outcome(task("deprecate", "deprecate", (None, None), &["review"], &[]));
+    let deprecate = outcome(task(
+        TaskSpec {
+            task_id: "deprecate",
+            kind: "deprecate",
+        },
+        (None, None),
+        &["review"],
+        &[],
+    ));
     assert_eq!(deprecate.checks[0], ("artifact-exact-ref-bound", "fail"));
 }
 
@@ -129,13 +177,29 @@ fn rollback_moves_only_reversible_metadata() {
         postcondition_refs: input.postcondition_refs,
         reversible: input.reversible,
     };
-    let mut irreversible = parsed(task("alias", "compatibility-alias", both(), &[], &[]));
+    let mut irreversible = parsed(task(
+        TaskSpec {
+            task_id: "alias",
+            kind: "compatibility-alias",
+        },
+        both(),
+        &[],
+        &[],
+    ));
     irreversible.reversible = false;
     let denied = crate::migrations::rollback_decision(&plan_ref, &irreversible).expect("decision");
     assert_eq!((denied.outcome.decision, denied.pointer), ("deny", None));
     let alias = crate::migrations::rollback_decision(
         &plan_ref,
-        &parsed(task("alias", "compatibility-alias", both(), &[], &[])),
+        &parsed(task(
+            TaskSpec {
+                task_id: "alias",
+                kind: "compatibility-alias",
+            },
+            both(),
+            &[],
+            &[],
+        )),
     );
     let pointer = alias.expect("decision").pointer.expect("alias pointer moves back");
     let pointer = crate::migrations::parse_name_pointer(&pointer).expect("pointer");

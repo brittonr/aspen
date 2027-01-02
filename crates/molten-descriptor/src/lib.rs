@@ -18,6 +18,7 @@ mod compatibility;
 mod tests;
 
 pub use self::artifacts::*;
+pub use self::compatibility::SchemaComparison;
 pub use self::compatibility::admission_receipt_value;
 pub use self::compatibility::admits_effect_schema;
 pub use self::compatibility::admits_policy_contract_schema;

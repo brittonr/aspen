@@ -16,7 +16,11 @@ fn complete_workspace_and_drop_checkpoints_publish_commit_and_plan_pure_resume()
         assert_eq!(commit.mantle_blob_refs, vec![helpers::b3('c')]);
 
         let closure_request = helpers::build_closure_request(&commit);
-        let (auth_witness, schema_witness) = helpers::mint_restore_witnesses(&commit, 100, 500, 150);
+        let (auth_witness, schema_witness) = helpers::mint_restore_witnesses(&commit, helpers::RestoreWitnessTicks {
+            granted_at_tick: 100,
+            expires_at_tick: 500,
+            now_tick: 150,
+        });
         let restore_plan = plan_checkpoint_resume(ResumePlanRequest {
             commit: &commit,
             closure_request: &closure_request,
@@ -88,7 +92,11 @@ fn assert_restore_authority_denials(
     closure_request: &molten_core::world_commit::ClosureRequest,
     mantle_blobs: &[MantleCasBlobObservation],
 ) {
-    let (auth_witness, schema_witness) = helpers::mint_restore_witnesses(commit, 100, 500, 150);
+    let (auth_witness, schema_witness) = helpers::mint_restore_witnesses(commit, helpers::RestoreWitnessTicks {
+        granted_at_tick: 100,
+        expires_at_tick: 500,
+        now_tick: 150,
+    });
 
     let denied = plan_checkpoint_resume(ResumePlanRequest {
         commit,

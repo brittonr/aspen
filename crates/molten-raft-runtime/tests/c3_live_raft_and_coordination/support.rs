@@ -97,7 +97,10 @@ pub fn auth_for(
 ) -> molten_raft_runtime::ReconfigAuthorization {
     molten_raft_runtime::ReconfigAuthorization {
         actor_id: "operator-c3".to_owned(),
-        capability_ref: molten_raft_runtime::labeled_ref("reconfig-cap", &group_id.as_label()),
+        capability_ref: molten_raft_runtime::labeled_ref(
+            molten_raft_runtime::RefDomain("reconfig-cap"),
+            &group_id.as_label(),
+        ),
         authorized_group_id: group_id,
     }
 }

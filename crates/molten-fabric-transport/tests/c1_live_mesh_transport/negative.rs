@@ -40,7 +40,18 @@ async fn distinct_process_peer_mismatch_and_unauthorized_alpn_fail_closed() -> T
     legacy_ep.close().await;
     rogue_ep.close().await;
 
-    let good_cli = bind_client_mesh(0x22, "good-cli", direct_lan_config(65_536, 4, 32, 1, 3_000)?).await?;
+    let good_cli = bind_client_mesh(
+        0x22,
+        "good-cli",
+        direct_lan_config(DirectLanSpec {
+            max_frame_bytes: 65_536,
+            max_ingress_conns: 4,
+            max_per_peer_ops: 32,
+            generation: 1,
+            io_timeout_ms: 3_000,
+        })?,
+    )
+    .await?;
     good_cli.admit_peer(admit_entry(server.endpoint_id, "auth-srv")).map_err(|e| e.to_string())?;
     let ok = good_cli
         .send_request(
@@ -115,7 +126,18 @@ async fn distinct_process_oversized_frame_and_truncated_stream_denied_fail_close
     cfg.max_frame_bytes = 1_024;
     let server = spawn_child_server(dir.path(), cfg).await?;
 
-    let cli = bind_client_mesh(0x26, "wire-cli", direct_lan_config(1_024, 4, 32, 1, 2_000)?).await?;
+    let cli = bind_client_mesh(
+        0x26,
+        "wire-cli",
+        direct_lan_config(DirectLanSpec {
+            max_frame_bytes: 1_024,
+            max_ingress_conns: 4,
+            max_per_peer_ops: 32,
+            generation: 1,
+            io_timeout_ms: 2_000,
+        })?,
+    )
+    .await?;
     cli.admit_peer(admit_entry(server.endpoint_id, "wire-srv")).map_err(|e| e.to_string())?;
     let oversized_err = cli
         .send_request(

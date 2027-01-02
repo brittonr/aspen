@@ -104,9 +104,11 @@ pub(super) fn name_show(command: super::Command) -> molten::failures::Result<()>
     let super::Command::NameShow { registry, kind, name } = command else {
         return dispatch_mismatch("name-show");
     };
-    let pointer = molten::objects::read_name_pointer(&registry, &kind, &name)?.ok_or_else(|| {
-        molten::failures::Failure::invalid_harness(format!("artifact pointer {kind}:{name} not found"))
-    })?;
+    let pointer = molten::objects::read_name_pointer(&registry, molten::objects::NamePointerKey {
+        pointer_kind: &kind,
+        name: &name,
+    })?
+    .ok_or_else(|| molten::failures::Failure::invalid_harness(format!("artifact pointer {kind}:{name} not found")))?;
     println!("{} {} {}", pointer.pointer_kind, pointer.name, pointer.artifact_ref);
     Ok(())
 }

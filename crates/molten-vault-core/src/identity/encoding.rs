@@ -13,8 +13,8 @@ pub(crate) fn ct_eq_bytes(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-pub(crate) fn ct_eq_str(a: &str, b: &str) -> bool {
-    ct_eq_bytes(a.as_bytes(), b.as_bytes())
+pub(crate) fn ct_eq_str(pair: [&str; 2]) -> bool {
+    ct_eq_bytes(pair[0].as_bytes(), pair[1].as_bytes())
 }
 
 pub(crate) fn encode_lower_hex(bytes: &[u8]) -> alloc::string::String {
@@ -61,13 +61,14 @@ pub(crate) fn decode_lower_hex_bytes(
 }
 
 pub(crate) fn decode_hex_32(hex: &str) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
-    decode_lower_hex_32(hex, "cluster KEK")
+    decode_lower_hex_32(hex, super::FieldName("cluster KEK"))
 }
 
 pub(crate) fn decode_lower_hex_32(
     hex: &str,
-    label: &str,
+    label: super::FieldName<'_>,
 ) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
+    let label = label.0;
     let bytes = hex.as_bytes();
     if bytes.len() != 64 {
         return Err(crate::identity::SecretError::validation(alloc::format!(

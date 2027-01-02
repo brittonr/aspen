@@ -8,15 +8,27 @@ mod reentry;
 
 use super::*;
 
-pub(super) fn recovery_report(
-    from: &str,
-    to: &str,
-    round_ref: &str,
-    term: u64,
-    last_log_index: u64,
-    commit_index: u64,
-    config_epoch: u64,
-) -> ReplicaMessageEnvelope {
+#[derive(Clone, Copy)]
+pub(super) struct RecoveryReportInput<'a> {
+    pub(super) from: &'a str,
+    pub(super) to: &'a str,
+    pub(super) round_ref: &'a str,
+    pub(super) term: u64,
+    pub(super) last_log_index: u64,
+    pub(super) commit_index: u64,
+    pub(super) config_epoch: u64,
+}
+
+pub(super) fn recovery_report(input: RecoveryReportInput<'_>) -> ReplicaMessageEnvelope {
+    let RecoveryReportInput {
+        from,
+        to,
+        round_ref,
+        term,
+        last_log_index,
+        commit_index,
+        config_epoch,
+    } = input;
     ReplicaMessageEnvelope {
         group_binding_ref: profile().group_binding_ref,
         service_generation: 1,
@@ -54,11 +66,27 @@ fn dynamic_disk_loss_denies_unproven_subset_floor_and_reenters_after_proven_remo
 
     // Nonempty reports from only {node-b, node-c} (subset of C_auth_4 missing node-a) keep Floor!
     let step_b = apply_replica_event(&node_d, ReplicaEvent::Message {
-        envelope: recovery_report(NODE_B, NODE_D, &round, 4, 10, 10, 2),
+        envelope: recovery_report(RecoveryReportInput {
+            from: NODE_B,
+            to: NODE_D,
+            round_ref: &round,
+            term: 4,
+            last_log_index: 10,
+            commit_index: 10,
+            config_epoch: 2,
+        }),
     })
     .expect("report b");
     let step_c = apply_replica_event(&step_b.next, ReplicaEvent::Message {
-        envelope: recovery_report(NODE_C, NODE_D, &round, 5, 10, 10, 2),
+        envelope: recovery_report(RecoveryReportInput {
+            from: NODE_C,
+            to: NODE_D,
+            round_ref: &round,
+            term: 5,
+            last_log_index: 10,
+            commit_index: 10,
+            config_epoch: 2,
+        }),
     })
     .expect("report c");
     assert!(matches!(

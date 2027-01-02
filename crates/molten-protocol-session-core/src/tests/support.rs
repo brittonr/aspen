@@ -85,12 +85,19 @@ pub fn names(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_string()).collect()
 }
 
-pub fn comm(from_role: &str, to_role: &str, label: &str, payload_tag: &str) -> CommInput {
+pub struct CommSpec<'a> {
+    pub from_role: &'a str,
+    pub to_role: &'a str,
+    pub label: &'a str,
+    pub payload_tag: &'a str,
+}
+
+pub fn comm(spec: CommSpec<'_>) -> CommInput {
     CommInput {
-        from_role: from_role.to_string(),
-        to_role: to_role.to_string(),
-        label: label.to_string(),
-        payload_tag: payload_tag.to_string(),
+        from_role: spec.from_role.to_string(),
+        to_role: spec.to_role.to_string(),
+        label: spec.label.to_string(),
+        payload_tag: spec.payload_tag.to_string(),
     }
 }
 
@@ -114,20 +121,26 @@ pub fn registries() -> SymbolRegistries {
         .expect("fixture registries")
 }
 
-pub fn send(peer: RoleId, label: u32, payload_tag: u32, next: Local) -> Local {
+pub struct StepTags {
+    pub peer: RoleId,
+    pub label: u32,
+    pub payload_tag: u32,
+}
+
+pub fn send(tags: StepTags, next: Local) -> Local {
     Local::Send {
-        peer,
-        label,
-        payload_tag,
+        peer: tags.peer,
+        label: tags.label,
+        payload_tag: tags.payload_tag,
         next: Box::new(next),
     }
 }
 
-pub fn recv(peer: RoleId, label: u32, payload_tag: u32, next: Local) -> Local {
+pub fn recv(tags: StepTags, next: Local) -> Local {
     Local::Recv {
-        peer,
-        label,
-        payload_tag,
+        peer: tags.peer,
+        label: tags.label,
+        payload_tag: tags.payload_tag,
         next: Box::new(next),
     }
 }

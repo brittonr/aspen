@@ -47,18 +47,18 @@ fn require_binding_match<V>(
             expected: String::from(request.kind),
         });
     }
-    require_operation(&handler.operations, request.operation, "handler binding")?;
-    require_operation(&handle.operations, request.operation, "effect handle")?;
+    require_operation(&handler.operations, request.operation, crate::wire::FieldLabel("handler binding"))?;
+    require_operation(&handle.operations, request.operation, crate::wire::FieldLabel("effect handle"))?;
     require_scope_match(&handler.scope, request, "handler binding")?;
     require_scope_match(&handle.scope, request, "effect handle")
 }
 
-fn require_operation(operations: &[String], operation: &str, holder: &'static str) -> Result<()> {
+fn require_operation(operations: &[String], operation: &str, holder: crate::wire::FieldLabel) -> Result<()> {
     if operations.iter().any(|candidate| candidate == operation) {
         return Ok(());
     }
     Err(KernelError::OperationNotAdmitted {
-        holder,
+        holder: holder.0,
         operation: String::from(operation),
     })
 }

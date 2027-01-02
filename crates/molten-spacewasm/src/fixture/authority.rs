@@ -80,7 +80,12 @@ impl Authority {
             basalt::ucan::TokenTimeBounds::new(100, 200).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
-        binding.authority = super::admission::authority_ref(&issuer_id, audience.as_str(), POLICY, &resource)?;
+        binding.authority = super::admission::authority_ref(super::admission::grants::AuthorityRefSpec {
+            issuer: &issuer_id,
+            holder: audience.as_str(),
+            policy_json: POLICY,
+            resource: &resource,
+        })?;
         let verification_limits = basalt::ucan::VerificationLimits::new(
             FIXTURE_MAX_PROOF_DEPTH,
             FIXTURE_MAX_PROOF_COUNT,
@@ -217,10 +222,15 @@ mod tests {
         .expect("fixture authority")
     }
 
-    fn verify(source: &Authority, actor: &str, policy_json: &str) -> Result<(), String> {
+    struct VerifyCase<'a> {
+        actor: &'a str,
+        policy_json: &'a str,
+    }
+
+    fn verify(source: &Authority, case: VerifyCase<'_>) -> Result<(), String> {
         let current = source.current.borrow();
         let context = super::super::admission::Current {
-            actor,
+            actor: case.actor,
             generation: current.generation,
             authority_ref: &current.authority,
             resource_ref: &current.resource,
@@ -230,7 +240,7 @@ mod tests {
         let credentials = [super::super::admission::Credential {
             hostcall: "assert",
             token: &source.token,
-            policy_json,
+            policy_json: case.policy_json,
         }];
         super::super::admission::verify_authority(
             context,
@@ -244,9 +254,17 @@ mod tests {
     #[test]
     fn credential_policy_must_be_the_policy_bound_into_current_authority() {
         let source = fixture();
-        verify(&source, "fixture", POLICY).expect("bound policy admits");
+        verify(&source, VerifyCase {
+            actor: "fixture",
+            policy_json: POLICY,
+        })
+        .expect("bound policy admits");
         let permissive = r#"{"version":1,"rules":[]}"#;
-        let error = verify(&source, "fixture", permissive).expect_err("substituted policy must deny");
+        let error = verify(&source, VerifyCase {
+            actor: "fixture",
+            policy_json: permissive,
+        })
+        .expect_err("substituted policy must deny");
         assert!(error.contains("policy is not the policy bound"), "{error}");
     }
 
@@ -255,7 +273,11 @@ mod tests {
     fn actor_resource_segment_rejects_path_injection() {
         let source = fixture();
         for actor in ["fixture/1", "fixture/../other", "..", "", "a\\b", "fix ture"] {
-            let error = verify(&source, actor, POLICY).expect_err("non-nominal actor must deny");
+            let error = verify(&source, VerifyCase {
+                actor,
+                policy_json: POLICY,
+            })
+            .expect_err("non-nominal actor must deny");
             assert!(error.contains("nominal resource segment"), "{actor}: {error}");
         }
     }

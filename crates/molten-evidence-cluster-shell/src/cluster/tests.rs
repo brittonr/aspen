@@ -16,10 +16,16 @@ fn phase(name: &str) -> LifecyclePhaseObservation {
     }
 }
 
-fn lifecycle_node(node_id: &str, manifest_ref: &str) -> LifecycleNodeSummary {
+struct LifecycleNodeSpec<'a> {
+    node_id: &'a str,
+    manifest_ref: &'a str,
+}
+
+fn lifecycle_node(spec: LifecycleNodeSpec<'_>) -> LifecycleNodeSummary {
+    let node_id = spec.node_id;
     LifecycleNodeSummary {
         node_id: node_id.to_string(),
-        manifest_ref: manifest_ref.to_string(),
+        manifest_ref: spec.manifest_ref.to_string(),
         config_ref: local_ref(&format!("{node_id}:config")),
         identity_ref: Some(local_ref(&format!("{node_id}:identity"))),
         startup_ref: Some(local_ref(&format!("{node_id}:startup"))),
@@ -46,8 +52,14 @@ fn lifecycle_input() -> LifecycleRunInput {
             phase(CLUSTER_LIFECYCLE_PHASE_STOP),
         ],
         node_summaries: vec![
-            lifecycle_node("node:node-a", &manifest_ref),
-            lifecycle_node("node:node-b", &manifest_ref),
+            lifecycle_node(LifecycleNodeSpec {
+                node_id: "node:node-a",
+                manifest_ref: &manifest_ref,
+            }),
+            lifecycle_node(LifecycleNodeSpec {
+                node_id: "node:node-b",
+                manifest_ref: &manifest_ref,
+            }),
         ],
         already_running_refs: vec![local_ref("already-running-observation")],
         stop_order: vec!["node:node-b".to_string(), "node:node-a".to_string()],

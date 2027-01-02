@@ -21,7 +21,7 @@ const DESCRIPTORS_LABEL: &str = "plugin extension hostcall descriptors";
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_contract(value: &PackedValue) -> Result<PluginContract> {
     border::check_contract(value)?;
-    let context = "plugin extension contract";
+    let context = molten_preserves_core::view::FieldLabel("plugin extension contract");
     let fields = molten_preserves_core::view::simple_record_fields(
         value,
         "plugin-extension-contract-v1",
@@ -30,8 +30,22 @@ pub fn parse_plugin_contract(value: &PackedValue) -> Result<PluginContract> {
     pick::schema(&fields[0], PLUGIN_EXTENSION_CONTRACT_SCHEMA, context)?;
     let contract = read_fields(value, fields)?;
     let checks = pick::checks(&fields[10])?;
-    rule::check_status(&checks, "canonical-contract", PLUGIN_DECISION_PASS, context)?;
-    rule::check_status(&checks, "no-ambient-authority", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "canonical-contract",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "no-ambient-authority",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     rule::contract_id(&contract.extension_id)?;
     rule::version(&contract.version)?;
     rule::abi(&contract.compatible_host_abi)?;
@@ -92,7 +106,10 @@ fn descriptor(value: &PackedValue) -> Result<PluginHostcallDescriptor> {
         replay_class: pick::tagged_text(&fields[7], "replay")?,
         error_class_refs: pick::tagged_refs(&fields[8], "errors")?,
     };
-    rule::non_empty(&descriptor.operation, "plugin extension hostcall operation")?;
+    rule::non_empty(
+        &descriptor.operation,
+        molten_preserves_core::view::FieldLabel("plugin extension hostcall operation"),
+    )?;
     rule::non_empty_references(&descriptor.authority_refs, "plugin extension authority refs")?;
     rule::non_empty_references(&descriptor.resource_refs, "plugin extension resource refs")?;
     rule::non_empty_references(&descriptor.effect_manifest_refs, "plugin extension effect manifest refs")?;

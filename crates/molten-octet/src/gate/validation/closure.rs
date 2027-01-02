@@ -161,5 +161,11 @@ pub fn synthetic_clean_lint_receipt_for_candidate_for_tests(
     let closure_ref = source_digest_ref(candidate_root, &paths)?;
     let fingerprint_ref = canonical_hash(&lint_fingerprint_evidence_value(&file, &corpus, &closure_ref)?)?;
     let config = capture_workspace_in(config_root);
-    synthetic_clean_lint_receipt_with_refs(&file.artifact_ref, &fingerprint_ref, &config)
+    synthetic_clean_lint_receipt_with_refs(
+        SyntheticEvidenceRefs {
+            object_corpus_ref: &file.artifact_ref,
+            fingerprint_ref: &fingerprint_ref,
+        },
+        &config,
+    )
 }

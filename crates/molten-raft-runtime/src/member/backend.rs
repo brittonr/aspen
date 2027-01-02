@@ -49,10 +49,7 @@ pub(super) trait RaftStorageBackend {
     ) -> Result<(), super::NodeError>;
     fn save_genesis_seed_parts(
         &self,
-        snapshot_index: u64,
-        snapshot_term: u64,
-        application_state_ref: &str,
-        bytes: &[u8],
+        seed: crate::storage::GenesisSeedParts<'_>,
         hard_state: &crate::storage::PersistedHardState,
     ) -> Result<(), super::NodeError>;
 }
@@ -85,13 +82,10 @@ impl RaftStorageBackend for crate::storage::RedbLogStore {
 
     fn save_genesis_seed_parts(
         &self,
-        snapshot_index: u64,
-        snapshot_term: u64,
-        application_state_ref: &str,
-        bytes: &[u8],
+        seed: crate::storage::GenesisSeedParts<'_>,
         hard_state: &crate::storage::PersistedHardState,
     ) -> Result<(), super::NodeError> {
-        Self::save_genesis_seed_parts(self, snapshot_index, snapshot_term, application_state_ref, bytes, hard_state)
+        Self::save_genesis_seed_parts(self, seed, hard_state)
     }
 }
 

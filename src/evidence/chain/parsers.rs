@@ -58,7 +58,15 @@ pub fn sign_chain_receipt(
     parents: &[String],
 ) -> Result<IoValue> {
     let receipt = crate::proofs::packed(receipt)?;
-    let signed = molten_evidence_proof_core::lineage::sign_chain_receipt(&receipt, signer, trust_root, key, parents);
+    let signed = molten_evidence_proof_core::lineage::sign_chain_receipt(
+        &receipt,
+        &molten_evidence_proof_core::lineage::SignChainReceiptInput {
+            signer,
+            trust_root,
+            key,
+            parents,
+        },
+    );
     unpacked(&kernel(signed)?)
 }
 
@@ -68,5 +76,8 @@ pub fn verify_signed_chain_receipt(
     key: &str,
 ) -> Result<crate::proofs::SignedReceipt> {
     let value = crate::proofs::packed(value)?;
-    kernel(molten_evidence_proof_core::lineage::verify_signed_chain_receipt(&value, trust_root, key))
+    kernel(molten_evidence_proof_core::lineage::verify_signed_chain_receipt(
+        &value,
+        &molten_evidence_proof_core::lineage::ChainReceiptVerificationKey { trust_root, key },
+    ))
 }

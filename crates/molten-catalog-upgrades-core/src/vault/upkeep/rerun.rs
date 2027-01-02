@@ -60,8 +60,8 @@ fn replay_diagnostics(input: &CommitmentReplayInput) -> Result<Vec<String>> {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn commitment_replay_receipt_value(input: &CommitmentReplayInput) -> Result<PackedValue> {
-    validate_ref(&input.expected_commitment_ref, "expected commitment")?;
-    validate_ref(&input.actual_commitment_ref, "actual commitment")?;
+    validate_ref(&input.expected_commitment_ref, molten_preserves_core::view::FieldLabel("expected commitment"))?;
+    validate_ref(&input.actual_commitment_ref, molten_preserves_core::view::FieldLabel("actual commitment"))?;
     validate_optional_ref(input.reveal_receipt_ref.as_deref(), "commitment replay reveal receipt")?;
     let diagnostics = replay_diagnostics(input)?;
     let decision = decision_of(&diagnostics);
@@ -80,12 +80,23 @@ pub fn commitment_replay_receipt_value(input: &CommitmentReplayInput) -> Result<
 
 pub fn parse_commitment_replay_receipt(value: &PackedValue) -> Result<CommitmentReplayReceipt> {
     let fields = fields_of(value, "commitment-replay-receipt-v1", 8)?;
-    require_schema(&fields[0], SECRET_COMMITMENT_REPLAY_RECEIPT_SCHEMA, "commitment replay")?;
+    require_schema(
+        &fields[0],
+        SECRET_COMMITMENT_REPLAY_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("commitment replay"),
+    )?;
     let decision = read_decision(&fields[1])?;
-    let expected_commitment_ref = read_ref(&fields[2], "expected", "expected commitment")?;
-    let actual_commitment_ref = read_ref(&fields[3], "actual", "actual commitment")?;
-    let reveal_receipt_ref = read_optional_ref(&fields[4], "reveal-receipt", "commitment replay reveal")?;
-    let is_plaintext_required = read_bool(&fields[5], "plaintext-required", "plaintext required")?;
+    let expected_commitment_ref =
+        read_ref(&fields[2], "expected", molten_preserves_core::view::FieldLabel("expected commitment"))?;
+    let actual_commitment_ref =
+        read_ref(&fields[3], "actual", molten_preserves_core::view::FieldLabel("actual commitment"))?;
+    let reveal_receipt_ref = read_optional_ref(
+        &fields[4],
+        "reveal-receipt",
+        molten_preserves_core::view::FieldLabel("commitment replay reveal"),
+    )?;
+    let is_plaintext_required =
+        read_bool(&fields[5], "plaintext-required", molten_preserves_core::view::FieldLabel("plaintext required"))?;
     let diagnostics = read_diagnostics(&fields[6])?;
     require_checks(&fields[7], &replay_checks(&decision, is_plaintext_required))?;
     Ok(CommitmentReplayReceipt {

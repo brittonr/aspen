@@ -58,7 +58,10 @@ pub fn admit_and_apply_delivered_envelope_idempotent(
     let idempotency = crate::dedupe::check(crate::dedupe::CheckInput {
         root: idempotency_root,
         scope_profile: crate::dedupe::SCOPE_REMOTE_TOPIC,
-        scope_ref: &crate::dedupe::remote_topic_scope_ref(&delivery.envelope.topic, &delivery.envelope.to_peer)?,
+        scope_ref: &crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+            topic: &delivery.envelope.topic,
+            consumer_peer: &delivery.envelope.to_peer,
+        })?,
         producer: &remote_actor_id(&delivery.envelope),
         consumer: &delivery.envelope.to_peer,
         sequence: delivery.envelope.sequence,

@@ -25,9 +25,9 @@ pub fn parse_receipt(value: &PackedValue) -> Result<Receipt> {
     let fields = value
         .symbol_record_fields("catalog-receipt-v1", 8)
         .ok_or_else(|| KernelError::invalid_harness("expected <catalog-receipt-v1 ...>"))?;
-    require_schema(&fields[0], CATALOG_RECEIPT_SCHEMA, "catalog receipt")?;
+    require_schema(&fields[0], CATALOG_RECEIPT_SCHEMA, molten_preserves_core::view::FieldLabel("catalog receipt"))?;
     let checks = parse_checks(&fields[7], "catalog")?;
-    require_check(&checks, "canonical-receipt", "catalog receipt")?;
+    require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("catalog receipt"))?;
     Ok(Receipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,
@@ -63,7 +63,7 @@ pub fn summary(value: &PackedValue) -> Result<String> {
 }
 
 fn result_summary(value: &PackedValue, fields: &[PackedValue]) -> Result<String> {
-    require_schema(&fields[0], CATALOG_RESULT_SCHEMA, "catalog result")?;
+    require_schema(&fields[0], CATALOG_RESULT_SCHEMA, molten_preserves_core::view::FieldLabel("catalog result"))?;
     let items = simple_record(&fields[3], "results", 1)?;
     let count = required_sequence(&items[0], "catalog result items")?.len();
     Ok(format!("catalog result ref={} items={count}", canonical_hash(value)))

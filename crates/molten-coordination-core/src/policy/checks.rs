@@ -46,7 +46,7 @@ pub fn validate_read_consistency_mode(value: &str) -> crate::denial::Result<()> 
 }
 
 pub fn validate_service_id(value: &str) -> crate::denial::Result<()> {
-    crate::refcheck::validate_non_empty(value, "coordination service id")?;
+    crate::refcheck::validate_non_empty(value, crate::refcheck::FieldLabel("coordination service id"))?;
     if value.starts_with("coordination:") {
         return Ok(());
     }
@@ -72,18 +72,24 @@ pub fn validate_service(value: &str) -> crate::denial::Result<()> {
     Err(invalid!("unsupported coordination service {value}"))
 }
 
-pub fn validate_operation(service: &str, operation: &str) -> crate::denial::Result<()> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ServiceOperation<'a> {
+    pub service: &'a str,
+    pub operation: &'a str,
+}
+
+pub fn validate_operation(op: ServiceOperation<'_>) -> crate::denial::Result<()> {
     let is_valid = SERVICE_OPERATIONS
         .iter()
-        .any(|(name, operations)| *name == service && operations.contains(&operation));
+        .any(|(name, operations)| *name == op.service && operations.contains(&op.operation));
     if is_valid {
         return Ok(());
     }
-    Err(invalid!("unsupported coordination operation {operation} for service {service}"))
+    Err(invalid!("unsupported coordination operation {} for service {}", op.operation, op.service))
 }
 
 pub fn validate_key(value: &str) -> crate::denial::Result<()> {
-    crate::refcheck::validate_non_empty(value, "coordination key")?;
+    crate::refcheck::validate_non_empty(value, crate::refcheck::FieldLabel("coordination key"))?;
     Ok(molten_preserves_core::bounded::ensure_count_at_most(
         value.len(),
         crate::vocab::MAX_COORDINATION_KEY_LEN,
@@ -92,7 +98,7 @@ pub fn validate_key(value: &str) -> crate::denial::Result<()> {
 }
 
 pub fn validate_session(value: &str) -> crate::denial::Result<()> {
-    crate::refcheck::validate_non_empty(value, "coordination client session")
+    crate::refcheck::validate_non_empty(value, crate::refcheck::FieldLabel("coordination client session"))
 }
 
 pub fn validate_capacity(value: u64, label: &str) -> crate::denial::Result<()> {
@@ -112,10 +118,16 @@ pub fn validate_decision(value: &str) -> crate::denial::Result<()> {
 /// Request fields: service and operation, key, session, operation id, read mode, and evidence refs.
 pub fn validate_request_fields(input: &crate::petition::ControlRequestInput) -> crate::denial::Result<()> {
     validate_service(&input.service)?;
-    validate_operation(&input.service, &input.operation)?;
+    validate_operation(ServiceOperation {
+        service: &input.service,
+        operation: &input.operation,
+    })?;
     validate_key(&input.key)?;
     validate_session(&input.client_session)?;
-    crate::refcheck::validate_ref(&input.operation_id_ref, "coordination operation id ref")?;
+    crate::refcheck::validate_ref(
+        &input.operation_id_ref,
+        crate::refcheck::FieldLabel("coordination operation id ref"),
+    )?;
     validate_read_consistency_mode(&input.read_consistency_mode)?;
     crate::refcheck::validate_refs(&input.authority_refs, "coordination authority ref")?;
     crate::refcheck::validate_refs(&input.resource_refs, "coordination resource ref")?;

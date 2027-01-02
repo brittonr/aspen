@@ -75,7 +75,10 @@ pub(super) fn handle_timeout(
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaTransition> {
     validation::ensure_running(state)?;
-    crate::denial::refs::validate_labelled_content_ref(&timer_ref, "Raft election timer ref")?;
+    crate::denial::refs::validate_labelled_content_ref(
+        &timer_ref,
+        crate::denial::refs::FieldLabel("Raft election timer ref"),
+    )?;
     if stale_timeout(state, &timer_ref).is_some() {
         return finish(state.clone(), Vec::new());
     }
@@ -181,8 +184,10 @@ pub(super) fn handle_request_vote(
     }
     let can_vote = transition.next.member_role.counts_for_quorum()
         && transition.next.voted_for.as_deref().is_none_or(|voted_for| voted_for == input.candidate_id);
-    let is_up_to_date =
-        support::candidate_log_is_up_to_date(&transition.next, input.last_log_index, input.last_log_term);
+    let is_up_to_date = support::candidate_log_is_up_to_date(&transition.next, LogPosition {
+        index: input.last_log_index,
+        term: input.last_log_term,
+    });
     let is_granted = matches!(transition.next.rejoin, ReplicaRejoin::Voter) && can_vote && is_up_to_date;
     if is_granted {
         if transition.next.voted_for.as_deref() != Some(input.candidate_id.as_str()) {
@@ -269,7 +274,10 @@ fn append_leader_noop(transition: &mut MessagePlan<'_>, index: u64) {
     if transition.next.log.len() >= transition.next.profile.max_log_entries {
         return;
     }
-    let noop = ReplicatedEntry::leader_noop(index, transition.next.current_term);
+    let noop = ReplicatedEntry::leader_noop(LogPosition {
+        index,
+        term: transition.next.current_term,
+    });
     transition.next.log.push(noop.clone());
     transition.effects.push(ReplicaEffect::PersistEntries {
         truncate_from: None,

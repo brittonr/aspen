@@ -15,14 +15,14 @@ pub fn parse_consensus_engine_production_policy(
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineProductionPolicy> {
     let fields = crate::roster::columns::record_fields_or(
         value,
-        POLICY_LABEL,
+        crate::roster::screening::RegistryLabel(POLICY_LABEL),
         super::CONSENSUS_ENGINE_PRODUCTION_POLICY_FIELD_COUNT,
         "expected <consensus-engine-production-policy-v2 ...>",
     )?;
     crate::roster::columns::require_schema(
         &fields[0],
         super::CONSENSUS_ENGINE_PRODUCTION_POLICY_SCHEMA,
-        "consensus engine production policy schema",
+        crate::roster::screening::RegistryLabel("consensus engine production policy schema"),
     )?;
     let policy = super::types::ConsensusEngineProductionPolicy {
         policy_ref: molten_preserves_core::build::canonical_hash(value),
@@ -42,12 +42,30 @@ pub fn parse_consensus_engine_production_policy(
 }
 
 fn validate_policy(policy: &super::types::ConsensusEngineProductionPolicy) -> crate::roster::denial::Result<()> {
-    crate::roster::screening::validate_non_empty(&policy.policy_id, "production policy id")?;
-    crate::roster::screening::validate_non_empty(&policy.algorithm_profile, "production policy profile")?;
-    crate::roster::screening::validate_non_empty(&policy.profile_version, "production policy profile version")?;
-    crate::roster::screening::validate_non_empty(&policy.implementation_id, "production policy implementation")?;
-    crate::roster::screening::validate_non_empty(&policy.environment, "production policy environment")?;
-    crate::roster::screening::validate_non_empty(&policy.rollback_posture, "production policy rollback posture")?;
+    crate::roster::screening::validate_non_empty(
+        &policy.policy_id,
+        crate::roster::screening::RegistryLabel("production policy id"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &policy.algorithm_profile,
+        crate::roster::screening::RegistryLabel("production policy profile"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &policy.profile_version,
+        crate::roster::screening::RegistryLabel("production policy profile version"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &policy.implementation_id,
+        crate::roster::screening::RegistryLabel("production policy implementation"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &policy.environment,
+        crate::roster::screening::RegistryLabel("production policy environment"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &policy.rollback_posture,
+        crate::roster::screening::RegistryLabel("production policy rollback posture"),
+    )?;
     Ok(())
 }
 
@@ -57,8 +75,10 @@ fn parse_evidence_classes(
 ) -> crate::roster::denial::Result<alloc::collections::BTreeMap<String, String>> {
     let items = crate::roster::columns::field_sequence(value, "evidence")?;
     crate::roster::screening::ensure_count_at_most(
-        items.len(),
-        super::PRODUCTION_EVIDENCE_CLASSES.len(),
+        crate::roster::screening::CountLimit {
+            actual: items.len(),
+            maximum: super::PRODUCTION_EVIDENCE_CLASSES.len(),
+        },
         "production policy evidence classes",
     )?;
     let mut evidence = alloc::collections::BTreeMap::new();

@@ -20,10 +20,9 @@ impl molten_playback::PlaybackChunkStore for BlocksChunkStore {
         &self,
         chunk_root: &std::path::Path,
         manifest_ref: &str,
-        offset_bytes: u64,
-        length_bytes: u64,
+        range: molten_playback::ByteRange,
     ) -> crate::failures::Result<molten_playback::ChunkRangeRead> {
-        let read = crate::blocks::range_read(chunk_root, manifest_ref, offset_bytes, length_bytes)?;
+        let read = crate::blocks::range_read(chunk_root, manifest_ref, range.offset_bytes, range.length_bytes)?;
         Ok(molten_playback::ChunkRangeRead {
             bytes: read.bytes,
             receipt_value: read.receipt_value,

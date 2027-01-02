@@ -14,10 +14,10 @@ const SNAPSHOT_INDEX: u64 = 1;
 const SUFFIX_INDEX: u64 = 2;
 const UNCONFIRMED_INDEX: u64 = 3;
 
-fn entry(index: u64, term: u64, label: &str) -> ReplicatedEntry {
+fn entry(position: LogPosition, label: &str) -> ReplicatedEntry {
     ReplicatedEntry {
-        index,
-        term,
+        index: position.index,
+        term: position.term,
         request_ref: crate::tests::support::test_ref(&format!("{label}-request")),
         command_ref: crate::tests::support::test_ref(&format!("{label}-command")),
         command_schema_ref: crate::tests::support::test_ref("recovery-schema"),
@@ -99,6 +99,15 @@ fn snapshot_observation(
     }
 }
 
+const OLDER_BOUNDARY_POS: LogPosition = LogPosition {
+    index: SNAPSHOT_INDEX,
+    term: OLDER_TERM,
+};
+const CONFIRMED_SUFFIX_POS: LogPosition = LogPosition {
+    index: SUFFIX_INDEX,
+    term: RECOVERY_TERM,
+};
+
 /// Node B recovers holding uncommitted term-1 entries at indices 1 and 2; node A reports a
 /// snapshot through index 1 taken at `snapshot_term`. With `is_lagging_peer_reported`, node C
 /// also reports an empty log, so both other voters lack the local suffix entry.
@@ -117,8 +126,8 @@ fn recovering_with_suffix(
     }
     let log = vec![
         // The request the peer snapshot records at index 1, so a matching term is consistent.
-        entry(SNAPSHOT_INDEX, OLDER_TERM, "recovery-committed"),
-        entry(SUFFIX_INDEX, OLDER_TERM, "local-suffix"),
+        entry(OLDER_BOUNDARY_POS, "recovery-committed"),
+        entry(OLDER_SUFFIX_POS, "local-suffix"),
     ];
     (recovering_plan(log, peers), snapshot)
 }
@@ -129,8 +138,8 @@ fn recovering_with_suffix(
 fn confirmed_suffix_plan(extra: Option<ReplicatedEntry>) -> (MessagePlan<'static>, ReplicaSnapshot, ReplicatedEntry) {
     let template = crate::tests::support::started_state(crate::tests::support::NODE_B);
     let snapshot = peer_snapshot(&template, RECOVERY_TERM);
-    let confirmed = entry(SUFFIX_INDEX, RECOVERY_TERM, "confirmed-suffix");
-    let committed_boundary = entry(SNAPSHOT_INDEX, RECOVERY_TERM, "recovery-committed");
+    let confirmed = entry(CONFIRMED_SUFFIX_POS, "confirmed-suffix");
+    let committed_boundary = entry(SNAPSHOT_POS, "recovery-committed");
     let peers = std::collections::BTreeMap::from([
         (
             crate::tests::support::NODE_A.to_string(),
@@ -146,7 +155,8 @@ fn confirmed_suffix_plan(extra: Option<ReplicatedEntry>) -> (MessagePlan<'static
             is_complete: true,
         }),
     ]);
-    let mut log = vec![entry(SNAPSHOT_INDEX, OLDER_TERM, "local-boundary"), confirmed.clone()];
+    let local_boundary = entry(OLDER_BOUNDARY_POS, "local-boundary");
+    let mut log = vec![local_boundary, confirmed.clone()];
     log.extend(extra);
     let plan = recovering_plan(log, peers);
     assert_eq!(suffix_decision(&plan), molten_core::consensus_recovery::EntryRepairDecision::KeepLocal);
@@ -171,22 +181,26 @@ fn suffix_decision(plan: &MessagePlan<'_>) -> molten_core::consensus_recovery::E
         .expect("suffix decision")
 }
 
+const SNAPSHOT_POS: LogPosition = LogPosition {
+    index: SNAPSHOT_INDEX,
+    term: RECOVERY_TERM,
+};
+const UNCONFIRMED_POS: LogPosition = LogPosition {
+    index: UNCONFIRMED_INDEX,
+    term: RECOVERY_TERM,
+};
+const OLDER_SUFFIX_POS: LogPosition = LogPosition {
+    index: SUFFIX_INDEX,
+    term: OLDER_TERM,
+};
+
 fn suffix_retention(plan: &MessagePlan<'_>) -> Option<bool> {
-    plan.effects.iter().find_map(|effect| match effect {
-        ReplicaEffect::PersistSnapshot { is_suffix_retained, .. } => Some(*is_suffix_retained),
-        ReplicaEffect::PersistHardState { .. }
-        | ReplicaEffect::PersistRebuildMarker { .. }
-        | ReplicaEffect::PersistEntries { .. }
-        | ReplicaEffect::FlushLog { .. }
-        | ReplicaEffect::PersistCommit { .. }
-        | ReplicaEffect::Send { .. }
-        | ReplicaEffect::ArmElectionTimer { .. }
-        | ReplicaEffect::ArmHeartbeatTimer
-        | ReplicaEffect::RestoreApplicationSnapshot { .. }
-        | ReplicaEffect::ApplyCommitted { .. }
-        | ReplicaEffect::ProposalOutcome { .. }
-        | ReplicaEffect::ReadOutcome { .. }
-        | ReplicaEffect::LifecycleChanged { .. } => None,
+    plan.effects.iter().find_map(|effect| {
+        if let ReplicaEffect::PersistSnapshot { is_suffix_retained, .. } = effect {
+            Some(*is_suffix_retained)
+        } else {
+            None
+        }
     })
 }
 
@@ -194,7 +208,7 @@ fn suffix_retention(plan: &MessagePlan<'_>) -> Option<bool> {
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
 #[test]
 fn a_faulty_boundary_with_a_peer_confirmed_suffix_retains_it_and_drops_only_the_uncommitted_tail() {
-    let unconfirmed = entry(UNCONFIRMED_INDEX, RECOVERY_TERM, "unconfirmed-tail");
+    let unconfirmed = entry(UNCONFIRMED_POS, "unconfirmed-tail");
     let (mut plan, snapshot, confirmed) = confirmed_suffix_plan(Some(unconfirmed));
     reconcile(&mut plan).expect("snapshot installation");
     assert_valid(&plan.next, "installed state");
@@ -206,7 +220,8 @@ fn a_faulty_boundary_with_a_peer_confirmed_suffix_retains_it_and_drops_only_the_
         panic!("the log repair precedes the snapshot: {:?}", plan.effects);
     };
     assert_eq!(*truncate_from, Some(SNAPSHOT_INDEX));
-    assert_eq!(entries, &vec![entry(SNAPSHOT_INDEX, RECOVERY_TERM, "recovery-committed"), confirmed]);
+    let boundary = entry(SNAPSHOT_POS, "recovery-committed");
+    assert_eq!(entries, &vec![boundary, confirmed]);
     assert!(matches!(&plan.effects[1..], [
         ReplicaEffect::FlushLog { .. },
         ReplicaEffect::PersistSnapshot {
@@ -270,6 +285,6 @@ fn a_snapshot_with_a_matching_boundary_term_retains_the_suffix() {
     reconcile(&mut plan).expect("available repair");
     assert_valid(&plan.next, "installed state");
     assert_eq!(plan.next.snapshot.as_ref(), Some(&snapshot));
-    assert_eq!(plan.next.log, vec![entry(SUFFIX_INDEX, OLDER_TERM, "local-suffix")]);
+    assert_eq!(plan.next.log, vec![entry(OLDER_SUFFIX_POS, "local-suffix")]);
     assert_eq!(suffix_retention(&plan), Some(true));
 }

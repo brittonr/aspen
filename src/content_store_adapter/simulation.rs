@@ -139,44 +139,41 @@ fn observed_stream_event(
 pub(super) fn begin_simulated_state(
     input: SimulatedStreamInput<'_>,
 ) -> crate::failures::Result<std::ops::ControlFlow<ModelExecution, ContentPartialState>> {
-    let SimulatedStreamInput {
-        profile,
-        manifest,
-        command,
-        generation,
-        retained,
-        fault,
-        ..
-    } = input;
-    if profile.class != ContentAdapterClass::DeterministicSimulation {
+    if input.profile.class != ContentAdapterClass::DeterministicSimulation {
         return Err(crate::failures::Failure::invalid_harness(
             "simulation execution requires deterministic simulation profile",
         ));
     }
-    let preflight = preflight_content_operation(profile, manifest, command, ContentBacklog::default());
+    let backlog = ContentBacklog {
+        active_operations: 0,
+        queued_bytes: 0,
+    };
+    let preflight = preflight_content_operation(input.profile, input.manifest, input.command, backlog);
     if preflight.terminal != ContentTerminal::Accepted || !preflight.issues.is_empty() {
-        return Err(crate::failures::Failure::invalid_harness(format!(
-            "simulation preflight denied: {:?}",
-            preflight.issues
-        )));
+        let msg = format!("simulation preflight denied: {:?}", preflight.issues);
+        return Err(crate::failures::Failure::invalid_harness(msg));
     }
-    let state = begin_partial_state(profile, manifest, command, generation, retained).map_err(|issues| {
-        crate::failures::Failure::invalid_harness(format!("simulation partial state denied: {issues:?}"))
-    })?;
-    if fault == Some(Fault::CapacityExceeded) {
-        let state = classify_content_failure(profile, &state, ContentFailure::Overload, UNACKNOWLEDGED_PUT)
+    let state = begin_partial_state(input.profile, input.manifest, input.command, input.generation, input.retained)
+        .map_err(|issues| {
+            crate::failures::Failure::invalid_harness(format!("simulation partial state denied: {issues:?}"))
+        })?;
+    if input.fault == Some(Fault::CapacityExceeded) {
+        let state = classify_content_failure(input.profile, &state, ContentFailure::Overload, UNACKNOWLEDGED_PUT)
             .map_err(transition_error)?;
-        return terminal_execution(profile, manifest, command, state).map(std::ops::ControlFlow::Break);
+        return terminal_execution(input.profile, input.manifest, input.command, state)
+            .map(std::ops::ControlFlow::Break);
     }
-    if let Some(Fault::LatencyTicks(latency)) = fault {
-        let completion_tick = command
+    if let Some(Fault::LatencyTicks(latency)) = input.fault {
+        let completion_tick = input
+            .command
             .submitted_tick
             .checked_add(latency)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("simulation latency overflow"))?;
-        if completion_tick > command.deadline_tick {
-            let state = classify_content_failure(profile, &state, ContentFailure::Timeout, UNACKNOWLEDGED_PUT)
+        if completion_tick > input.command.deadline_tick {
+            let state = classify_content_failure(input.profile, &state, ContentFailure::Timeout, UNACKNOWLEDGED_PUT)
                 .map_err(transition_error)?;
-            return terminal_execution(profile, manifest, command, state).map(std::ops::ControlFlow::Break);
+            return terminal_execution(input.profile, input.manifest, input.command, state)
+                .map(std::ops::ControlFlow::Break);
         }
     }
     Ok(std::ops::ControlFlow::Continue(state))

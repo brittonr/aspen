@@ -71,7 +71,10 @@ pub(crate) fn compatible_versions(
             is_compatible = false;
             continue;
         };
-        if !is_not_downgrade(&new.version, &old.version)? {
+        if !is_not_downgrade(VersionPair {
+            new_version: &new.version,
+            old_version: &old.version,
+        })? {
             is_compatible = false;
             let (id, from, to) = (&old.extension_id, &old.version, &new.version);
             sink.push(format!("plugin extension {id} downgrades from {from} to {to}"))?;
@@ -92,7 +95,11 @@ pub(crate) fn retained_descriptors(
             continue;
         };
         for descriptor in &old.hostcall_descriptors {
-            let is_removed = find_descriptor(new, &descriptor.operation, &descriptor.descriptor_ref).is_none();
+            let is_removed = find_descriptor(new, crate::extension::pact::terms::DescriptorQuery {
+                operation: &descriptor.operation,
+                descriptor_ref: &descriptor.descriptor_ref,
+            })
+            .is_none();
             if is_removed && input.migration_refs.is_empty() {
                 is_retained = false;
                 let operation = &descriptor.operation;
@@ -144,8 +151,11 @@ fn compare_descriptors(
             continue;
         };
         for descriptor in &old.hostcall_descriptors {
-            let is_changed = find_descriptor(new, &descriptor.operation, &descriptor.descriptor_ref)
-                .is_some_and(|new_descriptor| !predicate(descriptor, new_descriptor));
+            let is_changed = find_descriptor(new, crate::extension::pact::terms::DescriptorQuery {
+                operation: &descriptor.operation,
+                descriptor_ref: &descriptor.descriptor_ref,
+            })
+            .is_some_and(|new_descriptor| !predicate(descriptor, new_descriptor));
             if is_changed && input.migration_refs.is_empty() {
                 is_compatible = false;
                 sink.push(format!("{message}: {}", descriptor.operation))?;
@@ -176,8 +186,13 @@ pub(crate) fn conformance_bound(
     Ok(is_bound)
 }
 
-fn is_not_downgrade(new_version: &str, old_version: &str) -> Result<bool> {
-    Ok(semver_parts(new_version)? >= semver_parts(old_version)?)
+struct VersionPair<'a> {
+    new_version: &'a str,
+    old_version: &'a str,
+}
+
+fn is_not_downgrade(versions: VersionPair<'_>) -> Result<bool> {
+    Ok(semver_parts(versions.new_version)? >= semver_parts(versions.old_version)?)
 }
 
 /// The first three dot-separated parts as numbers: each part's leading digits, `0` when it has

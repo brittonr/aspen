@@ -16,10 +16,11 @@ use crate::prelude::*;
 use crate::wire::*;
 
 pub fn parse_unit_restart_policy(value: &PackedValue) -> Result<UnitRestartPolicy> {
+    let field = molten_preserves_core::view::FieldLabel;
     let fields = labelled_fields(value, "service-restart-policy-v1", 7)?;
-    require_schema(&fields[0], SERVICE_RESTART_POLICY_SCHEMA, "service restart policy schema")?;
+    require_schema(&fields[0], SERVICE_RESTART_POLICY_SCHEMA, field("service restart policy schema"))?;
     let checks = parse_checks(&fields[6])?;
-    require_check(&checks, "bounded-restart", "service restart policy")?;
+    require_check(&checks, "bounded-restart", field("service restart policy"))?;
     let policy = UnitRestartPolicy {
         policy_ref: canonical_hash(value),
         policy_id: record_string(&fields[1], "policy-id")?,
@@ -34,10 +35,11 @@ pub fn parse_unit_restart_policy(value: &PackedValue) -> Result<UnitRestartPolic
 }
 
 pub fn parse_unit_restart_decision(value: &PackedValue) -> Result<UnitRestartDecision> {
+    let field = molten_preserves_core::view::FieldLabel;
     let fields = labelled_fields(value, "service-restart-decision-v1", 14)?;
-    require_schema(&fields[0], SERVICE_RESTART_DECISION_SCHEMA, "service restart decision schema")?;
+    require_schema(&fields[0], SERVICE_RESTART_DECISION_SCHEMA, field("service restart decision schema"))?;
     let checks = parse_checks(&fields[13])?;
-    require_check(&checks, "bounded-restart", "service restart decision")?;
+    require_check(&checks, "bounded-restart", field("service restart decision"))?;
     let decision = UnitRestartDecision {
         decision_ref: canonical_hash(value),
         decision: record_string(&fields[1], "decision")?,
@@ -59,10 +61,11 @@ pub fn parse_unit_restart_decision(value: &PackedValue) -> Result<UnitRestartDec
 }
 
 pub fn parse_unit_lifecycle_receipt(value: &PackedValue) -> Result<UnitLifecycleReceipt> {
+    let field = molten_preserves_core::view::FieldLabel;
     let fields = labelled_fields(value, "service-lifecycle-receipt-v1", 12)?;
-    require_schema(&fields[0], SERVICE_LIFECYCLE_RECEIPT_SCHEMA, "service lifecycle receipt schema")?;
+    require_schema(&fields[0], SERVICE_LIFECYCLE_RECEIPT_SCHEMA, field("service lifecycle receipt schema"))?;
     let checks = parse_checks(&fields[11])?;
-    require_check(&checks, "canonical-receipt", "service lifecycle receipt")?;
+    require_check(&checks, "canonical-receipt", field("service lifecycle receipt"))?;
     let receipt = UnitLifecycleReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,
@@ -82,10 +85,11 @@ pub fn parse_unit_lifecycle_receipt(value: &PackedValue) -> Result<UnitLifecycle
 }
 
 pub fn parse_unit_cleanup_receipt(value: &PackedValue) -> Result<UnitCleanupReceipt> {
+    let field = molten_preserves_core::view::FieldLabel;
     let fields = labelled_fields(value, "service-cleanup-receipt-v1", 15)?;
-    require_schema(&fields[0], SERVICE_CLEANUP_RECEIPT_SCHEMA, "service cleanup receipt schema")?;
+    require_schema(&fields[0], SERVICE_CLEANUP_RECEIPT_SCHEMA, field("service cleanup receipt schema"))?;
     let checks = parse_checks(&fields[14])?;
-    require_check(&checks, "owned-state-only", "service cleanup receipt")?;
+    require_check(&checks, "owned-state-only", field("service cleanup receipt"))?;
     let receipt = UnitCleanupReceipt {
         receipt_ref: canonical_hash(value),
         decision: record_string(&fields[1], "decision")?,

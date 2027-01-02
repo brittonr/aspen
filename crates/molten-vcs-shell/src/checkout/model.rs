@@ -45,6 +45,15 @@ pub struct FlushWorkspaceReceiptV1 {
     pub deletes_count: usize,
 }
 
+/// Parameters for [`super::flush_workspace`].
+#[derive(Clone, Copy, Debug)]
+pub struct FlushWorkspaceRequest<'a> {
+    pub workspace_id: &'a str,
+    pub workspace_dir: &'a std::path::Path,
+    pub commit_msg: &'a str,
+    pub now_tick: u64,
+}
+
 /// Receipt emitted by [`super::reap_workspaces`].
 #[derive(Clone)]
 #[derive(Debug)]

@@ -76,15 +76,15 @@ pub(crate) fn clear_str_table(
     Ok(())
 }
 
-fn push_table_key(keys: &mut Vec<String>, key: &str, label: &str) -> Result<()> {
-    push_bounded(keys, key.to_string(), MAX_ARTIFACT_RECORDS, label)
+fn push_table_key(keys: &mut Vec<String>, key: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
+    push_bounded(keys, key.to_string(), MAX_ARTIFACT_RECORDS, label.0)
 }
 
 pub(crate) fn bytes_table_keys(table: &redb::Table<'_, &str, &[u8]>) -> Result<Vec<String>> {
     let mut keys = Vec::new();
     for item in table.iter().map_err(index_error)? {
         let (key, _) = item.map_err(index_error)?;
-        push_table_key(&mut keys, key.value(), "artifact byte-table keys")?;
+        push_table_key(&mut keys, key.value(), molten_preserves_shell::FieldLabel("artifact byte-table keys"))?;
     }
     Ok(keys)
 }
@@ -93,7 +93,7 @@ pub(crate) fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> Result<Vec<
     let mut keys = Vec::new();
     for item in table.iter().map_err(index_error)? {
         let (key, _) = item.map_err(index_error)?;
-        push_table_key(&mut keys, key.value(), "artifact string-table keys")?;
+        push_table_key(&mut keys, key.value(), molten_preserves_shell::FieldLabel("artifact string-table keys"))?;
     }
     Ok(keys)
 }

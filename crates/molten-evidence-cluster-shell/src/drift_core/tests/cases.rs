@@ -6,9 +6,9 @@ pub(super) fn local_ref(label: &str) -> String {
     molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn field(path: &str, value: &str, is_ref: bool) -> ReceiptField {
+pub(super) fn field(path: molten_preserves_shell::FieldLabel<'_>, value: &str, is_ref: bool) -> ReceiptField {
     ReceiptField {
-        path: path.to_string(),
+        path: path.0.to_string(),
         value: value.to_string(),
         is_ref,
     }
@@ -23,16 +23,17 @@ pub(super) fn summary(fields: Vec<ReceiptField>) -> ReceiptSummary {
 
 #[test]
 fn equal_canonical_refs_pass() {
+    let label = molten_preserves_shell::FieldLabel;
     let bundle_ref = local_ref("bundle");
     let promotion_ref = local_ref("promotion");
     let input = ComparisonInput {
         left: summary(vec![
-            field("bundle", &bundle_ref, true),
-            field("promotion", &promotion_ref, true),
+            field(label("bundle"), &bundle_ref, true),
+            field(label("promotion"), &promotion_ref, true),
         ]),
         right: summary(vec![
-            field("bundle", &bundle_ref, true),
-            field("promotion", &promotion_ref, true),
+            field(label("bundle"), &bundle_ref, true),
+            field(label("promotion"), &promotion_ref, true),
         ]),
         allowed_variances: Vec::new(),
     };
@@ -44,9 +45,10 @@ fn equal_canonical_refs_pass() {
 
 #[test]
 fn unexplained_ref_divergence_denies_first_difference() {
+    let label = molten_preserves_shell::FieldLabel;
     let input = ComparisonInput {
-        left: summary(vec![field("bundle", &local_ref("bundle-a"), true)]),
-        right: summary(vec![field("bundle", &local_ref("bundle-b"), true)]),
+        left: summary(vec![field(label("bundle"), &local_ref("bundle-a"), true)]),
+        right: summary(vec![field(label("bundle"), &local_ref("bundle-b"), true)]),
         allowed_variances: Vec::new(),
     };
     let comparison = compare(&input).expect("drift comparison");
@@ -57,15 +59,16 @@ fn unexplained_ref_divergence_denies_first_difference() {
 
 #[test]
 fn declared_volatile_field_is_normalized() {
+    let label = molten_preserves_shell::FieldLabel;
     let stable_ref = local_ref("stable-release-gate");
     let input = ComparisonInput {
         left: summary(vec![
-            field("release-gate", &stable_ref, true),
-            field("tmp-root", "/tmp/a", false),
+            field(label("release-gate"), &stable_ref, true),
+            field(label("tmp-root"), "/tmp/a", false),
         ]),
         right: summary(vec![
-            field("release-gate", &stable_ref, true),
-            field("tmp-root", "/tmp/b", false),
+            field(label("release-gate"), &stable_ref, true),
+            field(label("tmp-root"), "/tmp/b", false),
         ]),
         allowed_variances: vec![AllowedVariance {
             path: "tmp-root".to_string(),
@@ -78,9 +81,10 @@ fn declared_volatile_field_is_normalized() {
 
 #[test]
 fn stale_variance_declaration_is_rejected() {
+    let label = molten_preserves_shell::FieldLabel;
     let input = ComparisonInput {
-        left: summary(vec![field("release-gate", &local_ref("gate"), true)]),
-        right: summary(vec![field("release-gate", &local_ref("gate"), true)]),
+        left: summary(vec![field(label("release-gate"), &local_ref("gate"), true)]),
+        right: summary(vec![field(label("release-gate"), &local_ref("gate"), true)]),
         allowed_variances: vec![AllowedVariance {
             path: "missing-field".to_string(),
             reason: "temporary-root".to_string(),
@@ -106,22 +110,23 @@ fn artifact_summary_uses_canonical_ref_not_rendered_text() {
 
 #[test]
 fn declared_variance_reasons_cover_only_explicit_volatile_fields() {
+    let label = molten_preserves_shell::FieldLabel;
     let stable_ref = local_ref("stable-release-gate");
     let left = summary(vec![
-        field("release-gate", &stable_ref, true),
-        field("runtime-path", "/nix/store/left", false),
-        field("diagnostic-log", "/tmp/left.log", false),
-        field("store-path", "/nix/store/left-output", false),
-        field("temporary-root", "/tmp/left", false),
-        field("rendered-output", "left pretty text", false),
+        field(label("release-gate"), &stable_ref, true),
+        field(label("runtime-path"), "/nix/store/left", false),
+        field(label("diagnostic-log"), "/tmp/left.log", false),
+        field(label("store-path"), "/nix/store/left-output", false),
+        field(label("temporary-root"), "/tmp/left", false),
+        field(label("rendered-output"), "left pretty text", false),
     ]);
     let right = summary(vec![
-        field("release-gate", &stable_ref, true),
-        field("runtime-path", "/nix/store/right", false),
-        field("diagnostic-log", "/tmp/right.log", false),
-        field("store-path", "/nix/store/right-output", false),
-        field("temporary-root", "/tmp/right", false),
-        field("rendered-output", "right pretty text", false),
+        field(label("release-gate"), &stable_ref, true),
+        field(label("runtime-path"), "/nix/store/right", false),
+        field(label("diagnostic-log"), "/tmp/right.log", false),
+        field(label("store-path"), "/nix/store/right-output", false),
+        field(label("temporary-root"), "/tmp/right", false),
+        field(label("rendered-output"), "right pretty text", false),
     ]);
     let allowed_variances = vec![
         AllowedVariance {
@@ -157,15 +162,16 @@ fn declared_variance_reasons_cover_only_explicit_volatile_fields() {
 
 #[test]
 fn ambient_state_variance_is_rejected_instead_of_masked() {
+    let label = molten_preserves_shell::FieldLabel;
     let stable_ref = local_ref("stable-release-gate");
     let input = ComparisonInput {
         left: summary(vec![
-            field("release-gate", &stable_ref, true),
-            field("ambient-state", "left", false),
+            field(label("release-gate"), &stable_ref, true),
+            field(label("ambient-state"), "left", false),
         ]),
         right: summary(vec![
-            field("release-gate", &stable_ref, true),
-            field("ambient-state", "right", false),
+            field(label("release-gate"), &stable_ref, true),
+            field(label("ambient-state"), "right", false),
         ]),
         allowed_variances: vec![AllowedVariance {
             path: "ambient-state".to_string(),
@@ -178,14 +184,15 @@ fn ambient_state_variance_is_rejected_instead_of_masked() {
 
 #[test]
 fn retry_only_rerun_does_not_mask_canonical_ref() {
+    let label = molten_preserves_shell::FieldLabel;
     let input = ComparisonInput {
         left: summary(vec![
-            field("artifact", &local_ref("left-artifact"), true),
-            field("retry-attempt", "first", false),
+            field(label("artifact"), &local_ref("left-artifact"), true),
+            field(label("retry-attempt"), "first", false),
         ]),
         right: summary(vec![
-            field("artifact", &local_ref("right-artifact"), true),
-            field("retry-attempt", "second", false),
+            field(label("artifact"), &local_ref("right-artifact"), true),
+            field(label("retry-attempt"), "second", false),
         ]),
         allowed_variances: vec![AllowedVariance {
             path: "retry-attempt".to_string(),

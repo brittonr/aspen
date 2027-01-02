@@ -5,11 +5,15 @@ pub fn migrate_value_with_chunk_store(
     chunk_store: &dyn CellChunkStore,
 ) -> Result<Migrate> {
     ensure_dirs(input.root)?;
-    validate_namespace_key(input.namespace, input.key)?;
+    let slot = KeySlot {
+        namespace: input.namespace,
+        key: input.key,
+    };
+    validate_namespace_key(slot)?;
     validate_admission(input.admission)?;
     let recipe = parse_migration_recipe_value(input.migration_recipe_value)?;
     let recipe_ref = recipe.recipe_ref.clone();
-    let storage_key = storage_key_ref(input.namespace, input.key)?;
+    let storage_key = storage_key_ref(slot)?;
     let source = source_data(SourceInput {
         root: input.root,
         storage_key: &storage_key,
@@ -23,7 +27,7 @@ pub fn migrate_value_with_chunk_store(
     let new_value_bytes = canonical_bytes(&new_value)?;
     let new_value_ref = canonical_hash(&new_value)?;
     let (payload, payload_details) = store_payload(input.root, &new_value_bytes, chunk_store)?;
-    let effect = migration_effect(input.namespace, input.key, &recipe, input.admission)?;
+    let effect = migration_effect(slot, &recipe, input.admission)?;
     let revision = next_revision(input.root, &storage_key)?;
     let refs = entry_refs(&source.typed_ref, &recipe);
     let typed_ref_value = next_value(NextInput {
@@ -70,15 +74,14 @@ pub fn migrate_value_with_chunk_store(
 
 /// Local migrate effect evidence under the recipe's target schema and transformer.
 pub(super) fn migration_effect(
-    namespace: &str,
-    key: &str,
+    slot: KeySlot<'_>,
     recipe: &MigrationRecipe,
     admission: &Admission,
 ) -> Result<EffectEvidence> {
     effect_evidence(EffectEvidenceInput {
         operation: "migrate",
-        namespace,
-        key,
+        namespace: slot.namespace,
+        key: slot.key,
         schema_ref: &recipe.target_schema_ref,
         producer_ref: &recipe.transformer_ref,
         admission,

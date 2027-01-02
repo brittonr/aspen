@@ -4,7 +4,7 @@ pub(super) fn collect_alpn_diagnostic(
     alpn: &str,
     diagnostics: &mut impl DiagnosticSink,
 ) -> molten_node_host::error::Result<()> {
-    validate_bounded_text(alpn, "ALPN", MAX_ALPN_BYTES, diagnostics)?;
+    validate_bounded_text(alpn, molten_preserves_shell::FieldLabel("ALPN"), MAX_ALPN_BYTES, diagnostics)?;
     if alpn.bytes().all(is_alpn_byte) {
         Ok(())
     } else {
@@ -16,7 +16,12 @@ pub(super) fn collect_handler_diagnostic(
     handler: &str,
     diagnostics: &mut impl DiagnosticSink,
 ) -> molten_node_host::error::Result<()> {
-    validate_bounded_text(handler, "handler kind", MAX_HANDLER_KIND_BYTES, diagnostics)
+    validate_bounded_text(
+        handler,
+        molten_preserves_shell::FieldLabel("handler kind"),
+        MAX_HANDLER_KIND_BYTES,
+        diagnostics,
+    )
 }
 
 pub(super) fn validate_interaction_kind(
@@ -41,11 +46,21 @@ pub(super) fn validate_path_kind(
     }
 }
 
-pub(super) fn validate_status(value: &str, allowed: &[&str], label: &str) -> molten_node_host::error::Result<()> {
+pub(super) struct BoundedCount<'a> {
+    pub actual: usize,
+    pub max_items: usize,
+    pub label: &'a str,
+}
+
+pub(super) fn validate_status(
+    value: &str,
+    allowed: &[&str],
+    label: molten_preserves_shell::FieldLabel<'_>,
+) -> molten_node_host::error::Result<()> {
     if allowed.iter().any(|allowed| allowed == &value) {
         Ok(())
     } else {
-        Err(molten_node_host::error::Failure::invalid_harness(format!("unsupported {label} {value}")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!("unsupported {} {value}", label.0)))
     }
 }
 
@@ -77,7 +92,11 @@ pub(super) fn collect_ref_diagnostics(
     label: &str,
     diagnostics: &mut impl DiagnosticSink,
 ) -> molten_node_host::error::Result<()> {
-    validate_bounded_value_count(refs.len(), MAX_REF_COUNT, label)?;
+    validate_bounded_value_count(BoundedCount {
+        actual: refs.len(),
+        max_items: MAX_REF_COUNT,
+        label,
+    })?;
     for reference in refs {
         if let Err(error) = molten_preserves_shell::validate_content_ref(reference) {
             push_diagnostic(diagnostics, format!("invalid {label} ref {reference}: {error}"))?;
@@ -97,37 +116,34 @@ pub(super) fn validate_optional_ref(value: Option<&str>, label: &str) -> molten_
 
 pub(super) fn validate_bounded_text(
     value: &str,
-    label: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
     maximum: usize,
     diagnostics: &mut impl DiagnosticSink,
 ) -> molten_node_host::error::Result<()> {
     if value.trim().is_empty() {
-        return push_diagnostic(diagnostics, format!("{label} must not be empty"));
+        return push_diagnostic(diagnostics, format!("{} must not be empty", label.0));
     }
     if value.len() > maximum {
-        return push_diagnostic(diagnostics, format!("{label} length {} exceeds bound {maximum}", value.len()));
+        return push_diagnostic(diagnostics, format!("{} length {} exceeds bound {maximum}", label.0, value.len()));
     }
     Ok(())
 }
 
 pub(super) fn validate_text(
     value: &str,
-    label: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
     diagnostics: &mut impl DiagnosticSink,
 ) -> molten_node_host::error::Result<()> {
     validate_bounded_text(value, label, MAX_SERVICE_ID_BYTES, diagnostics)
 }
 
-pub(super) fn validate_bounded_value_count(
-    actual: usize,
-    maximum: usize,
-    label: &str,
-) -> molten_node_host::error::Result<()> {
-    if actual <= maximum {
+pub(super) fn validate_bounded_value_count(count: BoundedCount<'_>) -> molten_node_host::error::Result<()> {
+    if count.actual <= count.max_items {
         Ok(())
     } else {
         Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "{label} count {actual} exceeds bound {maximum}"
+            "{} count {} exceeds bound {}",
+            count.label, count.actual, count.max_items
         )))
     }
 }
@@ -137,7 +153,11 @@ pub(super) fn ensure_string_count(
     maximum: usize,
     label: &str,
 ) -> molten_node_host::error::Result<()> {
-    validate_bounded_value_count(values.len(), maximum, label)
+    validate_bounded_value_count(BoundedCount {
+        actual: values.len(),
+        max_items: maximum,
+        label,
+    })
 }
 
 pub(super) fn push_diagnostic(
@@ -152,7 +172,11 @@ pub(super) fn is_alpn_byte(byte: u8) -> bool {
 }
 
 pub(super) fn refs_value(refs: &[String]) -> molten_node_host::error::Result<preserves::IOValue> {
-    validate_bounded_value_count(refs.len(), MAX_REF_COUNT, "ref")?;
+    validate_bounded_value_count(BoundedCount {
+        actual: refs.len(),
+        max_items: MAX_REF_COUNT,
+        label: "ref",
+    })?;
     Ok(molten_preserves_shell::sequence(refs.iter().map(molten_preserves_shell::string).collect()))
 }
 

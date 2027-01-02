@@ -131,6 +131,13 @@ pub enum ChaosFaultProbe {
     InjectCrossIsaDoubleExecution,
 }
 
+/// Consecutive seed range for a qualification campaign.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeedRange {
+    pub seed_start: u64,
+    pub seed_count: u64,
+}
+
 /// Configuration for one seeded deterministic simulation run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChaosRunConfig {

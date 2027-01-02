@@ -116,14 +116,28 @@ fn optional_refs_reject_bare_strings_as_some() {
     let reference = r("optional");
     let some = molten_preserves_core::build::optional_ref_value(Some(&reference));
     let wrapped = record("plaintext-ref", vec![some]);
-    let read = super::super::grammar::read_optional_ref(&wrapped, "plaintext-ref", "plaintext ref");
+    let read = super::super::grammar::read_optional_ref(
+        &wrapped,
+        "plaintext-ref",
+        molten_preserves_core::view::FieldLabel("plaintext ref"),
+    );
     assert_eq!(read.expect("wrapped"), Some(reference.clone()));
     let none = record("plaintext-ref", vec![molten_preserves_core::build::optional_ref_value(None)]);
     assert_eq!(
-        super::super::grammar::read_optional_ref(&none, "plaintext-ref", "plaintext ref").expect("none"),
+        super::super::grammar::read_optional_ref(
+            &none,
+            "plaintext-ref",
+            molten_preserves_core::view::FieldLabel("plaintext ref")
+        )
+        .expect("none"),
         None
     );
     let bare = record("plaintext-ref", vec![string(&reference)]);
-    let error = super::super::grammar::read_optional_ref(&bare, "plaintext-ref", "plaintext ref").expect_err("bare");
+    let error = super::super::grammar::read_optional_ref(
+        &bare,
+        "plaintext-ref",
+        molten_preserves_core::view::FieldLabel("plaintext ref"),
+    )
+    .expect_err("bare");
     assert!(matches!(error, KernelError::View(_)), "a bare string is not a canonical Some");
 }

@@ -114,7 +114,12 @@ fn denies_conflicting_retention_override_but_accepts_identical_one() {
 #[test]
 fn presence_cannot_authorize_mutation_by_itself() {
     let artifact = build_artifact(&sample()).expect("profile artifact");
-    let decision = evaluate_authorization_use(&artifact.profile_ref, "node.install", &[]).expect("authorization use");
+    let decision = evaluate_authorization_use(AuthorizationUseInput {
+        profile_ref: &artifact.profile_ref,
+        requested_operation: "node.install",
+        expanded_authority_refs: &[],
+    })
+    .expect("authorization use");
     assert_eq!(decision.decision, DECISION_DENY);
     assert!(decision.diagnostics.iter().any(|diagnostic| diagnostic == "context-profile-is-not-authority"));
     assert!(

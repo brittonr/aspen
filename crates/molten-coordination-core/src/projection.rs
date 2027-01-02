@@ -38,8 +38,11 @@ pub fn control_status_assertion_value(
     crate::checks::validate_service(input.service)?;
     crate::checks::validate_key(input.key)?;
     crate::checks::validate_read_consistency_mode(input.read_consistency_mode)?;
-    crate::refcheck::validate_ref(input.state_ref, "coordination assertion state ref")?;
-    crate::refcheck::validate_ref(input.control_plane_receipt_ref, "coordination assertion control-plane receipt ref")?;
+    crate::refcheck::validate_ref(input.state_ref, crate::refcheck::FieldLabel("coordination assertion state ref"))?;
+    crate::refcheck::validate_ref(
+        input.control_plane_receipt_ref,
+        crate::refcheck::FieldLabel("coordination assertion control-plane receipt ref"),
+    )?;
     let committed = if input.read_consistency_mode == crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED {
         "pass"
     } else {
@@ -72,7 +75,7 @@ pub fn parse_control_status_assertion(
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_STATUS_ASSERTION_SCHEMA,
-        "coordination assertion schema",
+        crate::refcheck::FieldLabel("coordination assertion schema"),
     )?;
     let service = crate::values::record_string(&fields[1], "service")?;
     let key = crate::values::record_string(&fields[2], "key")?;
@@ -83,7 +86,7 @@ pub fn parse_control_status_assertion(
     crate::values::require_check(
         &crate::values::parse_checks(&fields[7])?,
         "dataspace-observation-only",
-        "coordination assertion",
+        crate::refcheck::FieldLabel("coordination assertion"),
     )?;
     Ok(ControlStatusAssertion {
         assertion_ref: crate::values::canonical_hash(value),

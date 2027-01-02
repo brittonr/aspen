@@ -1,3 +1,13 @@
+/// Hold-name helper matching [`retain_evidence_bundle_in_ledger`] so callers can mint a
+/// `RegisterHold` [`VerifiedRetentionAuthorityWitness`] scoped to the exact sealed capsule hold
+/// name.
+#[must_use]
+pub fn evidence_bundle_hold_name(capsule_ref: &str) -> String {
+    let short_suffix = capsule_ref.strip_prefix("blake3:").unwrap_or(capsule_ref);
+    let prefix_len = short_suffix.len().min(16);
+    format!("forensic-capsule-{}", &short_suffix[..prefix_len])
+}
+
 /// Direct `molten-retention-core` pinner registering a [`SealedEvidenceBundle`] into
 /// [`ContinuityHoldLedger`] using a canonical `VerifiedRetentionAuthorityWitness` (zero
 /// inverted dependency on `molten-node-host`).
@@ -18,7 +28,7 @@ pub fn retain_evidence_bundle_in_ledger(
         now_tick,
         hold_ttl_ticks,
     } = input;
-    let hold_name = super::types::evidence_bundle_hold_name(&capsule.capsule_ref);
+    let hold_name = evidence_bundle_hold_name(&capsule.capsule_ref);
     let byte_len = u64::try_from(capsule.canonical_bytes.len()).map_err(|err| {
         super::types::EvidenceBundleError::RetentionHoldPinFailed(format!("capsule byte length overflow: {err}"))
     })?;

@@ -129,7 +129,12 @@ fn compact_after_snapshot(port: &mut RedbReplicaPort, ctx: &CompactionContext<'_
     }
     let truncate_ref = port
         .adapter
-        .truncate_snapshot_covered(ctx.generation, &ctx.snapshot.snapshot_ref, base_sequence, Some(ctx.authority_ref))?
+        .truncate_snapshot_covered(&molten_core::fabric_durability::CoveredTruncationInput {
+            generation: ctx.generation,
+            snapshot_ref: &ctx.snapshot.snapshot_ref,
+            retain_from_sequence: base_sequence,
+            authority_ref: Some(ctx.authority_ref),
+        })?
         .transition_ref;
     crate::codec::canonical_hash(&crate::codec::record("raft-snapshot-compaction-v1", vec![
         crate::codec::string(ctx.snapshot_transition_ref),

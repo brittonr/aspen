@@ -120,9 +120,9 @@ pub fn evaluation_diagnostics(
 fn validate_evaluation_input(input: &EvaluationInput<'_>) -> crate::failure::Result<()> {
     validate_class(input.retention_class)?;
     validate_action(input.action)?;
-    require_ref(input.object_ref, "retention object ref")?;
-    validate_name(input.object_kind, "retention object kind")?;
-    require_ref(input.requester_ref, "retention requester ref")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention object kind"))?;
+    require_ref(input.requester_ref, molten_preserves_core::view::FieldLabel("retention requester ref"))?;
     validate_refs(input.policy_refs, "retention policy ref")?;
     validate_refs(input.evidence_refs, "retention evidence ref")?;
     validate_refs(input.retained_refs, "retention retained ref")?;

@@ -159,37 +159,44 @@ pub(crate) fn pass_or_deny(is_pass: bool) -> &'static str {
     }
 }
 
-fn require_member(value: &str, members: &[&str], vocabulary: &str) -> crate::failure::Result<()> {
+fn require_member(
+    value: &str,
+    members: &[&str],
+    vocabulary: molten_preserves_core::view::FieldLabel<'_>,
+) -> crate::failure::Result<()> {
     if members.contains(&value) {
         return Ok(());
     }
-    Err(crate::failure::KernelError::invalid_harness(format!("unsupported {vocabulary} {value}")))
+    Err(crate::failure::KernelError::invalid_harness(format!("unsupported {} {value}", vocabulary.as_str())))
 }
 
 pub fn validate_class(value: &str) -> crate::failure::Result<()> {
-    require_member(value, CLASSES, "retention class")
+    require_member(value, CLASSES, molten_preserves_core::view::FieldLabel("retention class"))
 }
 
 pub fn validate_pin_source(value: &str) -> crate::failure::Result<()> {
-    require_member(value, PIN_SOURCES, "retention pin source")
+    require_member(value, PIN_SOURCES, molten_preserves_core::view::FieldLabel("retention pin source"))
 }
 
 pub fn validate_action(value: &str) -> crate::failure::Result<()> {
-    require_member(value, ACTIONS, "retention action")
+    require_member(value, ACTIONS, molten_preserves_core::view::FieldLabel("retention action"))
 }
 
 pub fn validate_admission_kind(value: &str) -> crate::failure::Result<()> {
-    require_member(value, ADMISSION_KINDS, "retention admission kind")
+    require_member(value, ADMISSION_KINDS, molten_preserves_core::view::FieldLabel("retention admission kind"))
 }
 
 pub fn validate_decision(value: &str) -> crate::failure::Result<()> {
-    require_member(value, &["pass", "deny"], "retention admission decision")
+    require_member(value, &["pass", "deny"], molten_preserves_core::view::FieldLabel("retention admission decision"))
 }
 
 /// Validates one audit step status: a decision, or the presence of an optional link.
-pub fn validate_audit_step_status(status: &str, label: &str) -> crate::failure::Result<()> {
+pub fn validate_audit_step_status(
+    status: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> crate::failure::Result<()> {
     if matches!(status, "pass" | "deny" | "missing" | "present" | "not-required") {
         return Ok(());
     }
-    Err(crate::failure::KernelError::invalid_harness(format!("unsupported {label}: {status}")))
+    Err(crate::failure::KernelError::invalid_harness(format!("unsupported {}: {status}", label.as_str())))
 }

@@ -58,8 +58,10 @@ impl Listener {
             .map_err(|issues| validation_error("cross-process listener cleanup", &issues))?
             .next;
         let cleanup_evidence_ref = cleanup_ref(
-            &self.state.identity.listener_identity_ref,
-            &self.endpoint_artifact.descriptor_ref,
+            CleanupIdentityRefs {
+                identity_ref: &self.state.identity.listener_identity_ref,
+                descriptor_ref: &self.endpoint_artifact.descriptor_ref,
+            },
             self.protocol.generation,
         );
         self.state = apply_cross_process_listener_command(&self.state, &CrossProcessListenerCommand::CompleteCleanup {

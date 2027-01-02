@@ -85,7 +85,10 @@ impl super::provider::LiveRosterSource {
                 presented_membership_epoch: proof.membership_epoch,
             });
         }
-        validate_commit_proof(proof, proposal.target_membership_epoch, proposal.target_placement_epoch)
+        validate_commit_proof(proof, ExpectedEpochs {
+            membership_epoch: proposal.target_membership_epoch,
+            placement_epoch: proposal.target_placement_epoch,
+        })
     }
 
     fn apply_epoch_transition_kind(
@@ -226,10 +229,14 @@ impl super::provider::LiveRosterSource {
     }
 }
 
+pub(super) struct ExpectedEpochs {
+    pub membership_epoch: u64,
+    pub placement_epoch: u64,
+}
+
 pub(super) fn validate_commit_proof(
     proof: &super::types::RaftEpochCommitProof,
-    expected_membership_epoch: u64,
-    expected_placement_epoch: u64,
+    expected: ExpectedEpochs,
 ) -> Result<(), super::types::LiveMeshError> {
     if proof.raft_term == 0 || proof.raft_log_index == 0 || proof.fencing_token == 0 {
         return Err(super::types::LiveMeshError::InvalidCommitProof {
@@ -243,7 +250,7 @@ pub(super) fn validate_commit_proof(
             reason: "raft_commit_receipt_ref and proposal_digest_ref must be valid blake3 digests".to_owned(),
         });
     }
-    if proof.membership_epoch != expected_membership_epoch || proof.placement_epoch != expected_placement_epoch {
+    if proof.membership_epoch != expected.membership_epoch || proof.placement_epoch != expected.placement_epoch {
         return Err(super::types::LiveMeshError::InvalidCommitProof {
             reason: "commit proof epochs do not match target proposal epochs".to_owned(),
         });

@@ -31,10 +31,15 @@ const WORKLOADS: [Workload; 2] = [
     },
 ];
 
-fn entry(index: u32, round: u32) -> SemanticEntry {
+struct EntrySpec {
+    index: u32,
+    round: u32,
+}
+
+fn entry(spec: EntrySpec) -> SemanticEntry {
     SemanticEntry {
-        key: format!("key-{index:05}").into_bytes(),
-        value: vec![b'a' + u8::try_from(round % 26).expect("round byte"); 64],
+        key: format!("key-{:05}", spec.index).into_bytes(),
+        value: vec![b'a' + u8::try_from(spec.round % 26).expect("round byte"); 64],
     }
 }
 
@@ -42,13 +47,18 @@ fn entry(index: u32, round: u32) -> SemanticEntry {
 fn plans(workload: &Workload) -> Vec<EditPlan> {
     let profile = profile();
     let empty = construct_index(&profile, &[]).expect("empty map");
-    let initial = (0..workload.entries).map(|index| IndexEdit::Insert(entry(index, 0))).collect::<Vec<_>>();
+    let initial = (0..workload.entries)
+        .map(|index| IndexEdit::Insert(entry(EntrySpec { index, round: 0 })))
+        .collect::<Vec<_>>();
     let mut plans = vec![plan_edits(&profile, &empty.snapshot, &initial).expect("initial plan")];
     for round in 1..=workload.rounds {
         let prior = plans.last().expect("prior plan").next.snapshot.clone();
         let edits = (0..workload.keys_per_round)
             .map(|offset| {
-                IndexEdit::Update(entry((round * 97 + offset * 131).checked_rem(workload.entries).unwrap_or(0), round))
+                IndexEdit::Update(entry(EntrySpec {
+                    index: (round * 97 + offset * 131).checked_rem(workload.entries).unwrap_or(0),
+                    round,
+                }))
             })
             .collect::<Vec<_>>();
         plans.push(plan_edits(&profile, &prior, &edits).expect("update plan"));
@@ -147,7 +157,12 @@ fn redb_file_bytes(root: &std::path::Path) -> u64 {
     total
 }
 
-fn print(workload_ref: &str, backend: &str, observed: &Observed) {
+struct MeasurementLabel<'a> {
+    workload_ref: &'a str,
+    backend: &'a str,
+}
+
+fn print(label: MeasurementLabel<'_>, observed: &Observed) {
     for (metric, unit, value) in [
         ("batch-write", "nanoseconds", observed.batch_write_nanos),
         ("point-read", "nanoseconds", observed.point_read_nanos),
@@ -155,7 +170,8 @@ fn print(workload_ref: &str, backend: &str, observed: &Observed) {
         ("space-amplification", "permille", observed.space_permille),
     ] {
         println!(
-            "{{ workload_ref = \"{workload_ref}\", backend = \"{backend}\", metric = \"{metric}\", unit = \"{unit}\", value = {value} }},"
+            "{{ workload_ref = \"{}\", backend = \"{}\", metric = \"{metric}\", unit = \"{unit}\", value = {value} }},",
+            label.workload_ref, label.backend
         );
     }
 }
@@ -175,7 +191,13 @@ fn compare_redb_and_heap_stores() {
         let redb = run_benchmark(&clock, &plans, &|| LocalTreeBlockBackend::open(&storage).expect("redb"), &|_| {
             redb_file_bytes(&redb_path)
         });
-        print(workload.workload_ref, "redb-current", &redb);
+        print(
+            MeasurementLabel {
+                workload_ref: workload.workload_ref,
+                backend: "redb-current",
+            },
+            &redb,
+        );
 
         let heap = temp_workspace("measure_marble");
         let profile = super::heap_profile(1 << 32);
@@ -184,6 +206,12 @@ fn compare_redb_and_heap_stores() {
                 store.maintain().expect("maintenance");
                 store.statistics().expect("statistics").heap_bytes
             });
-        print(workload.workload_ref, "marble-art", &marble);
+        print(
+            MeasurementLabel {
+                workload_ref: workload.workload_ref,
+                backend: "marble-art",
+            },
+            &marble,
+        );
     }
 }

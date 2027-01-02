@@ -20,32 +20,47 @@ const PROTOCOL_REF: &str = "blake3:5478dc89c346382139b3ae18ac517d56c306c2acc8914
 const DRAIN_VALIDATION_REF: &str = "blake3:6a4215f11408cd2b9391893205f14f1e10bb47e0e45482749bbc12f61974141a";
 const PASS_GATE_REF: &str = "blake3:f52e1ee6f368303e60994d762bc99e89ec63e5dcef59b280cdf47ddfe11560b1";
 
-fn drain_plan(gate_ref: &str, protocol_ref: &str, validation_ref: &str, plan_ref: &str) -> UpgradePlan {
+struct DrainPlanSpec<'a> {
+    gate_ref: &'a str,
+    protocol_ref: &'a str,
+    validation_ref: &'a str,
+    plan_ref: &'a str,
+}
+
+struct GateSpec<'a> {
+    gate_ref: &'a str,
+    decision: &'a str,
+}
+
+fn drain_plan(spec: DrainPlanSpec<'_>) -> UpgradePlan {
     let new_protocol = test_ref("protocol-v2");
     let mut input = plan_input(
         vec![UpgradeTaskInput {
             task_id: "drain".to_string(),
             kind: "drain-sessions".to_string(),
             subject: "request-response-protocol".to_string(),
-            from_ref: Some(protocol_ref.to_string()),
+            from_ref: Some(spec.protocol_ref.to_string()),
             to_ref: Some(new_protocol.clone()),
-            precondition_refs: vec![gate_ref.to_string()],
+            precondition_refs: vec![spec.gate_ref.to_string()],
             postcondition_refs: Vec::new(),
             reversible: false,
         }],
-        vec![protocol_ref.to_string()],
+        vec![spec.protocol_ref.to_string()],
     );
-    input.affected_refs = vec![protocol_ref.to_string(), new_protocol.clone()];
-    input.impact_refs = vec![protocol_ref.to_string()];
-    input.compatibility.old_refs = vec![protocol_ref.to_string()];
+    input.affected_refs = vec![spec.protocol_ref.to_string(), new_protocol.clone()];
+    input.impact_refs = vec![spec.protocol_ref.to_string()];
+    input.compatibility.old_refs = vec![spec.protocol_ref.to_string()];
     input.compatibility.new_refs = vec![new_protocol];
-    pinned_plan(&input, validation_ref, plan_ref)
+    pinned_plan(&input, PlanPin {
+        validation_ref: spec.validation_ref,
+        expected_ref: spec.plan_ref,
+    })
 }
 
-fn gate(gate_ref: &str, decision: &str, terminal_state_refs: Vec<String>) -> ProtocolDrainGateEvidence {
+fn gate(spec: GateSpec<'_>, terminal_state_refs: Vec<String>) -> ProtocolDrainGateEvidence {
     ProtocolDrainGateEvidence {
-        gate_ref: gate_ref.to_string(),
-        decision: decision.to_string(),
+        gate_ref: spec.gate_ref.to_string(),
+        decision: spec.decision.to_string(),
         protocol_ref: PROTOCOL_REF.to_string(),
         session_ids: vec!["session:1".to_string()],
         terminal_state_refs,
@@ -57,36 +72,72 @@ fn drain_receipt_ref(plan: &UpgradePlan, gates: &[ProtocolDrainGateEvidence], sn
     let evidence_refs = crate::migrations::protocol_drain_evidence_refs(task).expect("evidence refs");
     let outcome =
         crate::migrations::drain_outcome(plan, task, &evidence_refs, gates, Vec::new()).expect("drain outcome");
-    task_receipt_ref(plan, "drain", outcome, snapshot_ref)
+    task_receipt_ref(
+        plan,
+        ReceiptTaskContext {
+            task_id: "drain",
+            snapshot_ref,
+        },
+        outcome,
+    )
 }
 
 #[test]
 fn drain_receipts_keep_their_canonical_refs() {
     let terminal = vec![test_ref("terminal-state")];
-    let plan_ref = "blake3:2e23d712b894b627bcbd6fc9ca9dd9c7b88234e5db46654b1741b9d153cc24fe";
-    let plan = drain_plan(PASS_GATE_REF, PROTOCOL_REF, DRAIN_VALIDATION_REF, plan_ref);
-    let pass = drain_receipt_ref(&plan, &[gate(PASS_GATE_REF, "pass", terminal.clone())], "");
-    assert_eq!(pass, "blake3:21b37b02fe1123311ac23e74592eaaa39aa28135e69c7817f9ba2dbf4643ab15");
-
+    let wrong_protocol = test_ref("wrong-protocol");
     let denied_gate_ref = "blake3:62ff79cfe1276fcafc508fde43c44ea234186e54ca04fd1258eb54be4b4683ec";
-    let plan_ref = "blake3:d848f1468aa605acc80b7aaf1987921b7d3167813a5643be0be163c7a45b4978";
-    let plan = drain_plan(denied_gate_ref, PROTOCOL_REF, DRAIN_VALIDATION_REF, plan_ref);
-    let snapshot = "blake3:94b759bd98aaa7317c510001aaf5787bc5aad16207c75e591c30136e2cb142cb";
-    let denied = drain_receipt_ref(&plan, &[gate(denied_gate_ref, "deny", terminal.clone())], snapshot);
-    assert_eq!(denied, "blake3:a389146143b54de7ddc63be4b452f15f22a9306ff1c47ea67a54702b3662980e");
-
-    let validation_ref = "blake3:a6b3f485b90231665f15074898a6449c9c6d0abd81a3c127ae54d454cc80fabe";
-    let plan_ref = "blake3:7f558071a078cdf4b613b99336343b1d86c61de67d9899ab213d28792844aa97";
-    let plan = drain_plan(PASS_GATE_REF, &test_ref("wrong-protocol"), validation_ref, plan_ref);
-    let snapshot = "blake3:6af7efb0b02c18dc2cb7f19c45de0c523da22a8b9b06cda4e964f6946c050c70";
-    let mismatch = drain_receipt_ref(&plan, &[gate(PASS_GATE_REF, "pass", terminal)], snapshot);
-    assert_eq!(mismatch, "blake3:3d170bb2112ab46247063bb59a67e9f48ab3a770290feccc17dd07c526855f08");
+    let wrong_val = "blake3:a6b3f485b90231665f15074898a6449c9c6d0abd81a3c127ae54d454cc80fabe";
+    let cases = [
+        (
+            PASS_GATE_REF,
+            PROTOCOL_REF,
+            DRAIN_VALIDATION_REF,
+            "blake3:2e23d712b894b627bcbd6fc9ca9dd9c7b88234e5db46654b1741b9d153cc24fe",
+            "pass",
+            "",
+            "blake3:21b37b02fe1123311ac23e74592eaaa39aa28135e69c7817f9ba2dbf4643ab15",
+        ),
+        (
+            denied_gate_ref,
+            PROTOCOL_REF,
+            DRAIN_VALIDATION_REF,
+            "blake3:d848f1468aa605acc80b7aaf1987921b7d3167813a5643be0be163c7a45b4978",
+            "deny",
+            "blake3:94b759bd98aaa7317c510001aaf5787bc5aad16207c75e591c30136e2cb142cb",
+            "blake3:a389146143b54de7ddc63be4b452f15f22a9306ff1c47ea67a54702b3662980e",
+        ),
+        (
+            PASS_GATE_REF,
+            wrong_protocol.as_str(),
+            wrong_val,
+            "blake3:7f558071a078cdf4b613b99336343b1d86c61de67d9899ab213d28792844aa97",
+            "pass",
+            "blake3:6af7efb0b02c18dc2cb7f19c45de0c523da22a8b9b06cda4e964f6946c050c70",
+            "blake3:3d170bb2112ab46247063bb59a67e9f48ab3a770290feccc17dd07c526855f08",
+        ),
+    ];
+    for (gate_ref, protocol_ref, validation_ref, plan_ref, decision, snapshot, expected) in cases {
+        let plan = drain_plan(DrainPlanSpec {
+            gate_ref,
+            protocol_ref,
+            validation_ref,
+            plan_ref,
+        });
+        let receipt = drain_receipt_ref(&plan, &[gate(GateSpec { gate_ref, decision }, terminal.clone())], snapshot);
+        assert_eq!(receipt, expected);
+    }
 }
 
 #[test]
 fn drain_denies_unread_or_non_terminal_gates() {
     let plan_ref = "blake3:2e23d712b894b627bcbd6fc9ca9dd9c7b88234e5db46654b1741b9d153cc24fe";
-    let plan = drain_plan(PASS_GATE_REF, PROTOCOL_REF, DRAIN_VALIDATION_REF, plan_ref);
+    let plan = drain_plan(DrainPlanSpec {
+        gate_ref: PASS_GATE_REF,
+        protocol_ref: PROTOCOL_REF,
+        validation_ref: DRAIN_VALIDATION_REF,
+        plan_ref: plan_ref,
+    });
     let task = &plan.tasks[0];
     let evidence_refs = [PASS_GATE_REF.to_string()];
     let unread = vec!["protocol drain evidence is not readable".to_string()];
@@ -99,7 +150,13 @@ fn drain_denies_unread_or_non_terminal_gates() {
         (outcome.decision, outcome.diagnostics.as_slice()),
         ("deny", expected_diagnostics.map(String::from).as_slice())
     );
-    let open_gate = [gate(PASS_GATE_REF, "pass", Vec::new())];
+    let open_gate = [gate(
+        GateSpec {
+            gate_ref: PASS_GATE_REF,
+            decision: "pass",
+        },
+        Vec::new(),
+    )];
     let outcome =
         crate::migrations::drain_outcome(&plan, task, &evidence_refs, &open_gate, Vec::new()).expect("outcome");
     let diagnostic = format!("protocol drain gate {PASS_GATE_REF} does not bind terminal session state");
@@ -109,7 +166,12 @@ fn drain_denies_unread_or_non_terminal_gates() {
 #[test]
 fn drain_without_evidence_or_protocol_binding_is_refused() {
     let plan_ref = "blake3:2e23d712b894b627bcbd6fc9ca9dd9c7b88234e5db46654b1741b9d153cc24fe";
-    let plan = drain_plan(PASS_GATE_REF, PROTOCOL_REF, DRAIN_VALIDATION_REF, plan_ref);
+    let plan = drain_plan(DrainPlanSpec {
+        gate_ref: PASS_GATE_REF,
+        protocol_ref: PROTOCOL_REF,
+        validation_ref: DRAIN_VALIDATION_REF,
+        plan_ref: plan_ref,
+    });
     let mut task = plan.tasks[0].clone();
     task.precondition_refs.clear();
     let outcome = crate::migrations::drain_outcome(&plan, &task, &[], &[], Vec::new()).expect("outcome");
@@ -191,11 +253,14 @@ fn a_denial_that_moved_state_is_diagnosed() {
 
 #[test]
 fn task_order_follows_receipt_backed_completion() {
-    let tasks = vec![
-        super::fixtures::task("transcript", "transcript-rerun", (None, None), &["replay-pass"], &[]),
-        super::fixtures::task("docs", "update-docs", (None, None), &[], &[]),
-        super::fixtures::task("cutover", "cutover", super::fixtures::both(), &[], &[]),
-    ];
+    let tasks = [
+        ("transcript", "transcript-rerun", (None, None), &["replay-pass"][..]),
+        ("docs", "update-docs", (None, None), &[]),
+        ("cutover", "cutover", super::fixtures::both(), &[]),
+    ]
+    .into_iter()
+    .map(|(task_id, kind, refs, pre)| super::fixtures::task(TaskSpec { task_id, kind }, refs, pre, &[]))
+    .collect();
     let plan_value = crate::migrations::upgrade_plan_value(
         &plan_input(tasks, vec![super::fixtures::old()]),
         &mut super::fixtures::FixedGate::passing(super::fixtures::PARITY_VALIDATION_REF),

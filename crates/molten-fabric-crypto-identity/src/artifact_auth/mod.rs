@@ -97,25 +97,29 @@ pub fn evaluate_detached_shell_dual_run(
     let statement_bytes = artifact_auth_core::canonical_statement_bytes(&statement).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("artifact-auth statement is not canonicalizable")
     })?;
-    require_carrier(
-        "statement",
-        &signed.statement_ref,
-        &molten_preserves_shell::content_ref_from_bytes(&statement_bytes),
-    )?;
+    require_carrier(CarrierDigestCheck {
+        label: "statement",
+        observed: &signed.statement_ref,
+        expected: &molten_preserves_shell::content_ref_from_bytes(&statement_bytes),
+    })?;
     let public_key = iroh::PublicKey::from_str(&signed.public_key).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("artifact-auth carrier public key is malformed")
     })?;
-    require_carrier(
-        "public key",
-        &signed.public_key_ref,
-        &molten_preserves_shell::content_ref_from_bytes(public_key.as_bytes()),
-    )?;
-    require_carrier(
-        "signature",
-        &signed.signature_ref,
-        &molten_preserves_shell::content_ref_from_bytes(&signed.signature_bytes),
-    )?;
-    require_carrier("signature hex", &signed.signature_hex, &bytes_to_lower_hex(&signed.signature_bytes))?;
+    require_carrier(CarrierDigestCheck {
+        label: "public key",
+        observed: &signed.public_key_ref,
+        expected: &molten_preserves_shell::content_ref_from_bytes(public_key.as_bytes()),
+    })?;
+    require_carrier(CarrierDigestCheck {
+        label: "signature",
+        observed: &signed.signature_ref,
+        expected: &molten_preserves_shell::content_ref_from_bytes(&signed.signature_bytes),
+    })?;
+    require_carrier(CarrierDigestCheck {
+        label: "signature hex",
+        observed: &signed.signature_hex,
+        expected: &bytes_to_lower_hex(&signed.signature_bytes),
+    })?;
     let cryptographic =
         artifact_auth_ed25519::verify_statement(&statement, public_key.as_bytes(), &signed.signature_bytes);
     let cryptographic_failure_code = cryptographic.failure_code.clone();
@@ -181,10 +185,17 @@ fn map_statement(
     })
 }
 
-fn require_carrier(label: &str, observed: &str, expected: &str) -> molten_node_host::error::Result<()> {
-    if observed != expected {
+struct CarrierDigestCheck<'a> {
+    label: &'a str,
+    observed: &'a str,
+    expected: &'a str,
+}
+
+fn require_carrier(check: CarrierDigestCheck<'_>) -> molten_node_host::error::Result<()> {
+    if check.observed != check.expected {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "artifact-auth carrier {label} identity mismatch"
+            "artifact-auth carrier {} identity mismatch",
+            check.label
         )));
     }
     Ok(())

@@ -12,12 +12,12 @@ pub(super) struct ValidatedInitialMembers {
 }
 
 pub(super) fn check_node_id(node_id: &str) -> Result<(), super::fault::ReconfigError> {
-    crate::denial::refs::validate_identifier(node_id, "raft member node id").map_err(|_| {
-        super::fault::ReconfigError::InvalidNodeId {
+    crate::denial::refs::validate_identifier(node_id, crate::denial::refs::FieldLabel("raft member node id")).map_err(
+        |_| super::fault::ReconfigError::InvalidNodeId {
             node_id: node_id.to_owned(),
             detail: "must be 1..=256 ASCII alphanumeric, '-', '_', '.', or ':' bytes",
-        }
-    })
+        },
+    )
 }
 
 pub(super) fn check_config_ref(config_ref: &str) -> Result<(), super::fault::ReconfigError> {

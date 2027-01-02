@@ -118,10 +118,14 @@ fn verify_bundle_and_octet(
 ) -> Result<(serde_json::Value, serde_json::Value, String, String), String> {
     run(&trust.mantle, &[std::ffi::OsStr::new("verify"), opened.bundle_path.as_os_str()])?;
     let manifest = io::read_json(sources.root, &sources.bundle.join("manifest.json"))?;
-    checks::equal(&manifest, "/schema", crate::profile::MATERIALIZATION_SCHEMA)?;
-    checks::equal(&manifest, "/profile_id", crate::profile::MATERIALIZATION_PROFILE)?;
-    checks::equal(&manifest, "/bundle_identity_blake3", &trust.bundle_identity)?;
-    checks::equal(&manifest, "/cohort_identity_blake3", &trust.cohort_identity)?;
+    checks::equal(&manifest, molten_preserves_shell::FieldLabel("/schema"), crate::profile::MATERIALIZATION_SCHEMA)?;
+    checks::equal(
+        &manifest,
+        molten_preserves_shell::FieldLabel("/profile_id"),
+        crate::profile::MATERIALIZATION_PROFILE,
+    )?;
+    checks::equal(&manifest, molten_preserves_shell::FieldLabel("/bundle_identity_blake3"), &trust.bundle_identity)?;
+    checks::equal(&manifest, molten_preserves_shell::FieldLabel("/cohort_identity_blake3"), &trust.cohort_identity)?;
     let module = io::read_bounded(sources.root, sources.module, 65_536)?;
     let digest = blake3::hash(&module).to_hex().to_string();
     let fixture_name = checks::require_bundle_member(&manifest, &digest)?;
@@ -159,7 +163,10 @@ pub fn verify(trust: &Trust, sources: &Sources<'_>) -> Result<Verified, String> 
         opened.report_path.as_os_str(),
     ])?;
     let chaos = io::read_json(sources.root, sources.chaos_report)?;
-    checks::verify_chaos(&chaos, trust, &digest, &input_digest)?;
+    checks::verify_chaos(&chaos, trust, checks::ChaosDigests {
+        module_digest: &digest,
+        input_digest: &input_digest,
+    })?;
     let reports = [manifest, octet, chaos]
         .iter()
         .map(|report| {

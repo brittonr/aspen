@@ -8,7 +8,10 @@ pub(super) fn resource_value(resources: ResourceAmount) -> preserves::IOValue {
     ])
 }
 
-pub(super) fn validate_evidence_ref(label: &str, value: &str) -> molten_node_host::error::Result<()> {
+pub(super) fn validate_evidence_ref(
+    label: molten_preserves_shell::FieldLabel<'_>,
+    value: &str,
+) -> molten_node_host::error::Result<()> {
     const BLAKE3_PREFIX: &str = "blake3:";
     const BLAKE3_HEX_LENGTH: usize = 64;
     let is_valid = value.strip_prefix(BLAKE3_PREFIX).is_some_and(|hex| {
@@ -17,7 +20,7 @@ pub(super) fn validate_evidence_ref(label: &str, value: &str) -> molten_node_hos
     if is_valid {
         Ok(())
     } else {
-        Err(molten_node_host::error::Failure::invalid_harness(format!("{label} ref is malformed")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!("{} ref is malformed", label.0)))
     }
 }
 

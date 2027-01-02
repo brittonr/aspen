@@ -146,8 +146,19 @@ fn notify_observers(
     let owner_name = owner.to_string();
     for observer in state.observers.iter().filter(|observer| observe_value_matches(&observer.pattern, value)) {
         // r[impl molten.preserves_boundary_codegen.pattern_routing]
-        turn.events.push(change.event(observer.actor.clone(), owner_name.clone(), value.clone()));
+        turn.events.push(change.event(
+            VisibilityActors {
+                observer: observer.actor.clone(),
+                owner: owner_name.clone(),
+            },
+            value.clone(),
+        ));
     }
+}
+
+pub(crate) struct VisibilityActors {
+    pub(crate) observer: String,
+    pub(crate) owner: String,
 }
 
 /// How a staged assertion changed a value's visibility to observers.
@@ -159,10 +170,18 @@ pub(crate) enum VisibilityChange {
 }
 
 impl VisibilityChange {
-    pub(crate) fn event(self, observer: String, owner: String, value: RuntimeValue) -> RuntimeEvent {
+    pub(crate) fn event(self, actors: VisibilityActors, value: RuntimeValue) -> RuntimeEvent {
         match self {
-            Self::Appeared => RuntimeEvent::AssertionObserved { observer, owner, value },
-            Self::Disappeared => RuntimeEvent::AssertionRetractionObserved { observer, owner, value },
+            Self::Appeared => RuntimeEvent::AssertionObserved {
+                observer: actors.observer,
+                owner: actors.owner,
+                value,
+            },
+            Self::Disappeared => RuntimeEvent::AssertionRetractionObserved {
+                observer: actors.observer,
+                owner: actors.owner,
+                value,
+            },
         }
     }
 }

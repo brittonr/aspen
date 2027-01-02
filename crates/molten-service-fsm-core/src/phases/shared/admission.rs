@@ -118,10 +118,11 @@ pub fn lifecycle_assertion(
         validate_content_ref(reference)?;
     }
     validate_refs("evidence", evidence_refs)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(RuntimeValue::new(record("lifecycle-service-assertion-v1", vec![
         string(LIFECYCLE_SERVICE_ASSERTION_SCHEMA),
-        text_field("service", service_id),
-        text_field("kind", kind.as_str()),
+        molten_dataspace_core::datum::labelled_string(label("service"), service_id),
+        molten_dataspace_core::datum::labelled_string(label("kind"), kind.as_str()),
         record("target", vec![optional_ref_value(target_ref)]),
         refs_field("evidence", evidence_refs),
         lifecycle_checks(),

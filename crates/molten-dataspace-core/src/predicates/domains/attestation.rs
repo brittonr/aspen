@@ -99,8 +99,8 @@ fn decision_for(diagnostics: &[String]) -> PredicateDecision {
 }
 
 /// `<{label} "...">` naming one ref.
-pub(crate) fn ref_record(label: &str, reference: &str) -> PackedValue {
-    record(label, vec![string(reference)])
+pub(crate) fn ref_record(label: molten_preserves_core::view::FieldLabel<'_>, reference: &str) -> PackedValue {
+    crate::datum::labelled_string(label, reference)
 }
 
 /// `<{label} ["..." ...]>`.
@@ -111,7 +111,7 @@ pub(crate) fn ref_list_value(label: &str, refs: &[String]) -> PackedValue {
 /// `<{label} "...">` when present, `<{label}>` when absent.
 pub(crate) fn optional_ref_record(label: &str, reference: Option<&str>) -> PackedValue {
     match reference {
-        Some(reference) => ref_record(label, reference),
+        Some(reference) => ref_record(molten_preserves_core::view::FieldLabel(label), reference),
         None => record(label, Vec::new()),
     }
 }
@@ -119,14 +119,25 @@ pub(crate) fn optional_ref_record(label: &str, reference: Option<&str>) -> Packe
 /// `<some "...">` or `<none>`.
 pub(crate) fn optional_string_value(value: Option<&str>) -> PackedValue {
     match value {
-        Some(value) => ref_record("some", value),
+        Some(value) => ref_record(molten_preserves_core::view::FieldLabel("some"), value),
         None => record("none", Vec::new()),
     }
 }
 
+/// Fields for [`keyed_input`].
+pub(crate) struct KeyedInput<'a> {
+    pub(crate) label: &'a str,
+    pub(crate) key_label: &'a str,
+    pub(crate) key: &'a str,
+    pub(crate) state: PackedValue,
+}
+
 /// `<{label} "blake3:...">` for a ref computed from the state, followed by the state value.
-pub(crate) fn keyed_input(label: &str, key_label: &str, key: &str, state: PackedValue) -> PackedValue {
-    record(label, vec![ref_record(key_label, key), state])
+pub(crate) fn keyed_input(input: KeyedInput<'_>) -> PackedValue {
+    record(input.label, vec![
+        ref_record(molten_preserves_core::view::FieldLabel(input.key_label), input.key),
+        input.state,
+    ])
 }
 
 /// The state refs of a receipt: the keyed ref, then each candidate that is a canonical ref.

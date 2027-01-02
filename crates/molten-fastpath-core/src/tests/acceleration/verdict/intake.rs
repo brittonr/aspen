@@ -12,6 +12,12 @@ type Finding = crate::acceleration::ledger::BenchmarkVerdict;
 
 const RECORD_REF: &str = "blake3:loopback-benchmark-record";
 
+const INPUT_REFS: crate::acceleration::verdict::BenchmarkInputRefs<'static> =
+    crate::acceleration::verdict::BenchmarkInputRefs {
+        record_ref: RECORD_REF,
+        descriptor_ref: super::DESCRIPTOR_REF,
+    };
+
 fn loopback_record() -> crate::acceleration::ledger::EvidenceRecord {
     super::super::ledger::fixtures::record(Payload::Benchmark(super::super::ledger::fixtures::benchmark()))
 }
@@ -21,7 +27,7 @@ fn loopback_record() -> crate::acceleration::ledger::EvidenceRecord {
 fn a_loopback_benchmark_record_becomes_an_unaccepted_loopback_production_input() {
     let record = loopback_record();
     assert_eq!(record.validate(&super::super::ledger::fixtures::resources()), Vec::new());
-    let input = crate::acceleration::verdict::benchmark_input(&record, RECORD_REF, super::DESCRIPTOR_REF)
+    let input = crate::acceleration::verdict::benchmark_input(&record, INPUT_REFS)
         .expect("a benchmark record is a verdict input");
     assert_eq!(input, crate::acceleration::verdict::BenchmarkDecision {
         verdict_ref: RECORD_REF.to_owned(),
@@ -40,7 +46,7 @@ fn a_loopback_benchmark_record_becomes_an_unaccepted_loopback_production_input()
             from: crate::acceleration::blueprint::EnablementPosture::Enabled,
             to: crate::acceleration::blueprint::EnablementPosture::Disabled,
         }));
-    assert_eq!(crate::acceleration::verdict::benchmark_input(&other, RECORD_REF, super::DESCRIPTOR_REF), None);
+    assert_eq!(crate::acceleration::verdict::benchmark_input(&other, INPUT_REFS), None);
 }
 
 /// Each verdict maps to the thresholds it can meet: only a benefit meets the benefit threshold.
@@ -59,7 +65,7 @@ fn only_a_measured_benefit_meets_the_benefit_threshold() {
             unreachable!("the fixture is a benchmark record");
         };
         benchmark.verdict = verdict;
-        let input = crate::acceleration::verdict::benchmark_input(&record, RECORD_REF, super::DESCRIPTOR_REF)
+        let input = crate::acceleration::verdict::benchmark_input(&record, INPUT_REFS)
             .expect("a benchmark record is a verdict input");
         assert_eq!((input.non_regression, input.benefit), expected, "{verdict:?}");
     }
@@ -94,8 +100,7 @@ fn unaccepted_thresholds_loopback_missing_approval_and_missing_base_receipt_each
 #[test]
 fn the_loopback_record_denies_an_otherwise_bound_cohort() {
     let mut cohort = super::Cohort::bound();
-    cohort.benchmark =
-        crate::acceleration::verdict::benchmark_input(&loopback_record(), RECORD_REF, super::DESCRIPTOR_REF);
+    cohort.benchmark = crate::acceleration::verdict::benchmark_input(&loopback_record(), INPUT_REFS);
     cohort.approval().policy_ref = "loopback-thresholds-v1".to_owned();
     cohort.rebind();
     assert_eq!(
@@ -135,7 +140,7 @@ fn hegel_no_valid_benchmark_record_admits(tc: hegel::TestCase) {
     let is_valid = record.validate(&super::super::ledger::fixtures::resources()).is_empty();
     let mut cohort = super::Cohort::bound();
     record.scope.environment_ref = super::ENVIRONMENT.to_owned();
-    cohort.benchmark = crate::acceleration::verdict::benchmark_input(&record, RECORD_REF, super::DESCRIPTOR_REF);
+    cohort.benchmark = crate::acceleration::verdict::benchmark_input(&record, INPUT_REFS);
     cohort.approval().policy_ref = "loopback-thresholds-v1".to_owned();
     cohort.rebind();
     if is_valid {

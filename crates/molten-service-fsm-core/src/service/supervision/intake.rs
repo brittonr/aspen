@@ -18,7 +18,7 @@ pub fn owned_state_value(input: &OwnedStateInput) -> Result<PackedValue> {
     validate_owned_state_input(input)?;
     Ok(record("service-owned-state-v1", vec![
         string(SERVICE_OWNED_STATE_SCHEMA),
-        string_field("service-id", &input.service_id),
+        string_field(molten_preserves_core::view::FieldLabel("service-id"), &input.service_id),
         record("manifest", vec![optional_ref_value(input.manifest_ref.as_deref())]),
         refs_field("owned-assertions", &input.owned_assertion_refs),
         refs_field("observers", &input.observer_refs),
@@ -33,10 +33,20 @@ pub fn owned_state_value(input: &OwnedStateInput) -> Result<PackedValue> {
 /// Reads a `<service-owned-state-v1 ...>` record.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn parse_owned_state(value: &PackedValue) -> Result<OwnedState> {
-    let fields = record_fields(value, "service-owned-state-v1", 10, "expected <service-owned-state-v1 ...>")?;
-    require_schema(&fields[0], SERVICE_OWNED_STATE_SCHEMA, "service owned-state schema")?;
+    let field = molten_preserves_core::view::FieldLabel;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "service-owned-state-v1",
+        arity: 10,
+        message: "expected <service-owned-state-v1 ...>",
+    })?;
+    crate::wire::checked_schema(
+        &fields[0],
+        SERVICE_OWNED_STATE_SCHEMA,
+        field("service owned-state schema"),
+        KernelError::Supervision,
+    )?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "cleanup-index", "service owned state")?;
+    require_check(&checks, "cleanup-index", field("service owned state"))?;
     let owned_state = OwnedState {
         state_ref: canonical_hash(value),
         service_id: record_string(&fields[1], "service-id")?,
@@ -78,11 +88,20 @@ pub fn supervision_suite_value(input: &SupervisionSuiteInput) -> Result<PackedVa
 /// Reads a `<service-supervision-suite-v1 ...>` record and every record it binds.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn parse_supervision_suite(value: &PackedValue) -> Result<SupervisionSuite> {
-    let fields =
-        record_fields(value, "service-supervision-suite-v1", 10, "expected <service-supervision-suite-v1 ...>")?;
-    require_schema(&fields[0], SERVICE_SUPERVISION_SUITE_SCHEMA, "service supervision suite schema")?;
+    let field = molten_preserves_core::view::FieldLabel;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "service-supervision-suite-v1",
+        arity: 10,
+        message: "expected <service-supervision-suite-v1 ...>",
+    })?;
+    crate::wire::checked_schema(
+        &fields[0],
+        SERVICE_SUPERVISION_SUITE_SCHEMA,
+        field("service supervision suite schema"),
+        KernelError::Supervision,
+    )?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "logical-supervision-only", "service supervision suite")?;
+    require_check(&checks, "logical-supervision-only", field("service supervision suite"))?;
     let manifest_value = record_value(&fields[1], "manifest")?;
     let restart_policy_value = record_value(&fields[4], "restart-policy")?;
     let owned_state_value = record_value(&fields[5], "owned-state")?;
@@ -117,7 +136,11 @@ fn evidence_value(input: &SupervisionEvidenceInput) -> PackedValue {
 }
 
 fn parse_evidence(value: &PackedValue) -> Result<SupervisionEvidenceInput> {
-    let fields = record_fields(value, "evidence", 6, "expected service supervision evidence")?;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "evidence",
+        arity: 6,
+        message: "expected service supervision evidence",
+    })?;
     Ok(SupervisionEvidenceInput {
         authority_refs: parse_ref_sequence(&fields[0], "authority")?,
         resource_refs: parse_ref_sequence(&fields[1], "resource")?,
@@ -154,8 +177,8 @@ fn validate_suite_parsed(suite: &SupervisionSuite) -> Result<()> {
 }
 
 fn validate_owned_state_input(input: &OwnedStateInput) -> Result<()> {
-    validate_unit_id(&input.service_id, "service owned-state service id")?;
-    validate_optional_ref(input.manifest_ref.as_deref(), "service owned-state manifest ref")?;
+    validate_unit_id(&input.service_id, molten_preserves_core::view::FieldLabel("service owned-state service id"))?;
+    crate::wire::checked_optional_ref(input.manifest_ref.as_deref(), "service owned-state manifest ref", require_ref)?;
     validate_refs(&input.owned_assertion_refs, "service owned assertion ref")?;
     validate_refs(&input.observer_refs, "service observer ref")?;
     validate_refs(&input.live_ref_refs, "service live ref")?;
@@ -165,8 +188,15 @@ fn validate_owned_state_input(input: &OwnedStateInput) -> Result<()> {
 }
 
 fn validate_owned_state_parsed(owned_state: &OwnedState) -> Result<()> {
-    validate_unit_id(&owned_state.service_id, "service owned-state service id")?;
-    validate_optional_ref(owned_state.manifest_ref.as_deref(), "service owned-state manifest ref")?;
+    validate_unit_id(
+        &owned_state.service_id,
+        molten_preserves_core::view::FieldLabel("service owned-state service id"),
+    )?;
+    crate::wire::checked_optional_ref(
+        owned_state.manifest_ref.as_deref(),
+        "service owned-state manifest ref",
+        require_ref,
+    )?;
     validate_refs(&owned_state.foreign_ref_claims, "service foreign claim ref")
 }
 
@@ -177,4 +207,56 @@ fn validate_evidence(evidence: &SupervisionEvidenceInput) -> Result<()> {
     validate_refs(&evidence.retention_policy_refs, "service supervision retention ref")?;
     validate_refs(&evidence.prior_lifecycle_refs, "service supervision lifecycle ref")?;
     validate_refs(&evidence.effect_log_refs, "service supervision effect log ref")
+}
+
+/// The identity of a `<service-failure-v1 ...>` marker, denying a malformed one.
+pub(super) fn parse_failure_marker_ref(value: &PackedValue) -> Result<String> {
+    let field = molten_preserves_core::view::FieldLabel;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "service-failure-v1",
+        arity: 6,
+        message: "expected <service-failure-v1 ...>",
+    })?;
+    crate::wire::checked_schema(
+        &fields[0],
+        SERVICE_FAILURE_MARKER_SCHEMA,
+        field("service failure marker schema"),
+        KernelError::Supervision,
+    )?;
+    require_check(&parse_checks(&fields[5])?, "logical-supervision", field("service failure marker"))?;
+    Ok(canonical_hash(value))
+}
+
+pub(super) fn parse_monitor_notification_ref(value: &PackedValue) -> Result<String> {
+    let field = molten_preserves_core::view::FieldLabel;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "service-monitor-notification-v1",
+        arity: 7,
+        message: "expected <service-monitor-notification-v1 ...>",
+    })?;
+    crate::wire::checked_schema(
+        &fields[0],
+        SERVICE_MONITOR_NOTIFICATION_SCHEMA,
+        field("service monitor notification schema"),
+        KernelError::Supervision,
+    )?;
+    require_check(&parse_checks(&fields[6])?, "failure-bound", field("service monitor notification"))?;
+    Ok(canonical_hash(value))
+}
+
+pub(super) fn parse_retraction_ref(value: &PackedValue) -> Result<String> {
+    let field = molten_preserves_core::view::FieldLabel;
+    let fields = record_fields(value, ExpectedRecord {
+        label: "service-retraction-v1",
+        arity: 8,
+        message: "expected <service-retraction-v1 ...>",
+    })?;
+    crate::wire::checked_schema(
+        &fields[0],
+        SERVICE_RETRACTION_SCHEMA,
+        field("service retraction schema"),
+        KernelError::Supervision,
+    )?;
+    require_check(&parse_checks(&fields[7])?, "service-owned-retraction", field("service retraction"))?;
+    Ok(canonical_hash(value))
 }

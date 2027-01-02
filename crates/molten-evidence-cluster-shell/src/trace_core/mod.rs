@@ -19,6 +19,7 @@ mod core_inputs {
     }
 
     mod part2 {
+        pub use molten_evidence_proof_core::conformance::CompatibilityArtifactInput;
         pub use molten_evidence_proof_core::conformance::TargetPresence;
         pub use molten_evidence_proof_core::conformance::TraceabilityEntry;
         pub use molten_evidence_proof_core::conformance::TraceabilityInput;

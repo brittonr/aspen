@@ -105,6 +105,20 @@ impl Cell {
     };
 }
 
+/// Terminal grid dimensions for [`ScreenBuffer`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenSize {
+    pub width: u16,
+    pub height: u16,
+}
+
+/// Zero-based `(col, row)` cell coordinates within a [`ScreenBuffer`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CellPos {
+    pub col: u16,
+    pub row: u16,
+}
+
 /// Bounded 2D terminal cell grid supporting headless plain-text snapshots and `crossterm` output.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScreenBuffer {
@@ -117,9 +131,9 @@ impl ScreenBuffer {
     /// Allocate a bounded screen buffer clamped to `1..=MAX_SCREEN_WIDTH` by
     /// `1..=MAX_SCREEN_HEIGHT`.
     #[must_use]
-    pub fn new(width: u16, height: u16) -> Self {
-        let bounded_w = width.clamp(1, MAX_SCREEN_WIDTH);
-        let bounded_h = height.clamp(1, MAX_SCREEN_HEIGHT);
+    pub fn new(size: ScreenSize) -> Self {
+        let bounded_w = size.width.clamp(1, MAX_SCREEN_WIDTH);
+        let bounded_h = size.height.clamp(1, MAX_SCREEN_HEIGHT);
         let total = usize::from(bounded_w).saturating_mul(usize::from(bounded_h));
         Self {
             width: bounded_w,
@@ -143,16 +157,16 @@ impl ScreenBuffer {
         self.cells.fill(Cell::BLANK);
     }
 
-    /// Read one cell if `(col, row)` is within bounds.
+    /// Read one cell if `pos` is within bounds.
     #[must_use]
-    pub fn cell(&self, col: u16, row: u16) -> Option<Cell> {
-        let index = self.index_of(col, row)?;
+    pub fn cell(&self, pos: CellPos) -> Option<Cell> {
+        let index = self.index_of(pos)?;
         self.cells.get(index).copied()
     }
 
-    /// Set a single cell if `(col, row)` is within bounds, normalizing control chars to spaces.
-    pub fn set_cell(&mut self, col: u16, row: u16, ch: char, style: CellStyle) {
-        let Some(index) = self.index_of(col, row) else {
+    /// Set a single cell if `pos` is within bounds, normalizing control chars to spaces.
+    pub fn set_cell(&mut self, pos: CellPos, ch: char, style: CellStyle) {
+        let Some(index) = self.index_of(pos) else {
             return;
         };
         let safe_ch = if ch.is_control() { ' ' } else { ch };
@@ -161,17 +175,24 @@ impl ScreenBuffer {
         }
     }
 
-    /// Write a single-line string starting at `(col, row)`, clipping deterministically at `width`.
-    pub fn write_str(&mut self, col: u16, row: u16, text: &str, style: CellStyle) {
-        if row >= self.height || col >= self.width {
+    /// Write a single-line string starting at `pos`, clipping deterministically at `width`.
+    pub fn write_str(&mut self, pos: CellPos, text: &str, style: CellStyle) {
+        if pos.row >= self.height || pos.col >= self.width {
             return;
         }
-        let mut cursor_col = col;
+        let mut cursor_col = pos.col;
         for ch in text.chars() {
             if cursor_col >= self.width || ch == '\n' || ch == '\r' {
                 break;
             }
-            self.set_cell(cursor_col, row, ch, style);
+            self.set_cell(
+                CellPos {
+                    col: cursor_col,
+                    row: pos.row,
+                },
+                ch,
+                style,
+            );
             cursor_col = cursor_col.saturating_add(1);
         }
     }
@@ -182,14 +203,14 @@ impl ScreenBuffer {
             return;
         }
         for col in 0..self.width {
-            self.set_cell(col, row, ch, style);
+            self.set_cell(CellPos { col, row }, ch, style);
         }
     }
 
     /// Render a deterministic header bar across `row` with left-aligned title text.
     pub fn write_header_bar(&mut self, row: u16, title: &str) {
         self.fill_row(row, ' ', CellStyle::HEADER);
-        self.write_str(1, row, title, CellStyle::HEADER);
+        self.write_str(CellPos { col: 1, row }, title, CellStyle::HEADER);
     }
 
     /// Render a horizontal rule across `row`.
@@ -249,11 +270,12 @@ impl ScreenBuffer {
         out.flush()
     }
 
-    fn index_of(&self, col: u16, row: u16) -> Option<usize> {
-        if col >= self.width || row >= self.height {
+    fn index_of(&self, pos: CellPos) -> Option<usize> {
+        if pos.col >= self.width || pos.row >= self.height {
             return None;
         }
-        let cell_index = usize::from(row).checked_mul(usize::from(self.width))?.checked_add(usize::from(col))?;
+        let cell_index =
+            usize::from(pos.row).checked_mul(usize::from(self.width))?.checked_add(usize::from(pos.col))?;
         (cell_index < self.cells.len()).then_some(cell_index)
     }
 }

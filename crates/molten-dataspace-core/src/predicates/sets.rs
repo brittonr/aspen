@@ -31,9 +31,18 @@ pub(crate) fn has_revoked_intersection(revoked_refs: &BTreeSet<&str>, refs: &[St
     refs.iter().any(|reference| revoked_refs.contains(reference.as_str()))
 }
 
-/// `{label}-{field}-ref-noncanonical` per non-canonical ref, and `{label}-{field}-refs-not-sorted-
-/// unique` when the refs are not strictly increasing.
-pub(crate) fn validate_sorted_content_refs(refs: &[String], label: &str, field: &str) -> Vec<String> {
+/// Diagnostic code emitted when a content reference is not canonical.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DiagnosticCode<'a>(pub(crate) &'a str);
+
+/// `{record}-{field}-ref-noncanonical` per non-canonical ref, and
+/// `{record}-{field}-refs-not-sorted- unique` when the refs are not strictly increasing.
+pub(crate) fn validate_sorted_content_refs(
+    refs: &[String],
+    scope: molten_preserves_core::view::RecordField<'_>,
+) -> Vec<String> {
+    let label = scope.record;
+    let field = scope.field;
     let mut diagnostics = Vec::with_capacity(refs.len().saturating_add(1));
     for reference in refs {
         if !is_canonical_ref(reference) {
@@ -50,8 +59,8 @@ pub(crate) fn validate_sorted_content_refs(refs: &[String], label: &str, field: 
 }
 
 /// `diagnostic` when `reference` is not a canonical ref.
-pub(crate) fn noncanonical_diagnostic(reference: &str, diagnostic: &str) -> Option<String> {
-    (!is_canonical_ref(reference)).then(|| diagnostic.to_string())
+pub(crate) fn noncanonical_diagnostic(reference: &str, diagnostic: DiagnosticCode<'_>) -> Option<String> {
+    (!is_canonical_ref(reference)).then(|| diagnostic.0.to_string())
 }
 
 /// Sorts and deduplicates the diagnostics a validator raised.

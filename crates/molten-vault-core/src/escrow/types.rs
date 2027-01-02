@@ -244,7 +244,7 @@ impl RootCustodyDomainPolicy {
         }
         let _ = crate::identity::encoding::decode_lower_hex_32(
             &self.group_commitment_blake3,
-            "root_custody.group_commitment_blake3",
+            crate::identity::FieldName("root_custody.group_commitment_blake3"),
         )?;
         if !self.primary_pocket_anchor.is_primary_pocket_anchor() {
             return Err(crate::identity::SecretError::validation(
@@ -261,13 +261,16 @@ impl RootCustodyDomainPolicy {
         }
         let mut seen_ids = alloc::collections::BTreeSet::new();
         for secondary in &self.secondary_approvers {
-            crate::identity::validate_slug("secondary_approver.id", &secondary.approver_id)?;
+            crate::identity::validate_slug(
+                crate::identity::FieldName("secondary_approver.id"),
+                &secondary.approver_id,
+            )?;
             if !seen_ids.insert(secondary.approver_id.as_str()) {
                 return Err(crate::identity::SecretError::validation("duplicate secondary approver id"));
             }
             let _ = crate::identity::encoding::decode_lower_hex_32(
                 &secondary.key_commitment_blake3,
-                "secondary_approver.key_commitment_blake3",
+                crate::identity::FieldName("secondary_approver.key_commitment_blake3"),
             )?;
         }
         Ok(())

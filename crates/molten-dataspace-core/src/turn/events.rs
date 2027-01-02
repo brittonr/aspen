@@ -81,22 +81,20 @@ pub enum RuntimeEvent {
     },
 }
 
-/// `<{label} first second value <value-ref "blake3:...">>`.
-fn pair_value(label: &str, first: &str, second: &str, value: &RuntimeValue) -> PackedValue {
-    record(label, vec![
-        string(first),
-        string(second),
-        value.as_packed().clone(),
-        value_ref_record("value-ref", value),
-    ])
+struct PairValueRecord<'a> {
+    label: &'a str,
+    first: &'a str,
+    second: &'a str,
+    value: &'a RuntimeValue,
 }
 
-/// `<{label} actor value <{ref_label} "blake3:...">>`.
-fn actor_value(label: &str, actor: &str, value: &RuntimeValue, ref_label: &str) -> PackedValue {
-    record(label, vec![
-        string(actor),
-        value.as_packed().clone(),
-        value_ref_record(ref_label, value),
+/// `<{label} first second value <value-ref "blake3:...">>`.
+fn pair_value(input: PairValueRecord<'_>) -> PackedValue {
+    record(input.label, vec![
+        string(input.first),
+        string(input.second),
+        input.value.as_packed().clone(),
+        value_ref_record("value-ref", input.value),
     ])
 }
 
@@ -110,21 +108,36 @@ impl RuntimeEvent {
                 body.as_packed().clone(),
                 value_ref_record("body-ref", body),
             ]),
-            RuntimeEvent::ObserveRegistered { actor, pattern } => {
-                actor_value("runtime-event-observe-registered-v1", actor, pattern, "pattern-ref")
-            }
-            RuntimeEvent::AssertionObserved { observer, owner, value } => {
-                pair_value("runtime-event-assertion-observed-v1", observer, owner, value)
-            }
-            RuntimeEvent::AssertionCommitted { actor, value } => {
-                actor_value("runtime-event-assertion-committed-v1", actor, value, "value-ref")
-            }
-            RuntimeEvent::AssertionRetracted { actor, value } => {
-                actor_value("runtime-event-assertion-retracted-v1", actor, value, "value-ref")
-            }
-            RuntimeEvent::AssertionRetractionObserved { observer, owner, value } => {
-                pair_value("runtime-event-assertion-retraction-observed-v1", observer, owner, value)
-            }
+            RuntimeEvent::ObserveRegistered { actor, pattern } => actor_value(ActorValueRecord {
+                label: "runtime-event-observe-registered-v1",
+                actor,
+                value: pattern,
+                ref_label: "pattern-ref",
+            }),
+            RuntimeEvent::AssertionObserved { observer, owner, value } => pair_value(PairValueRecord {
+                label: "runtime-event-assertion-observed-v1",
+                first: observer,
+                second: owner,
+                value,
+            }),
+            RuntimeEvent::AssertionCommitted { actor, value } => actor_value(ActorValueRecord {
+                label: "runtime-event-assertion-committed-v1",
+                actor,
+                value,
+                ref_label: "value-ref",
+            }),
+            RuntimeEvent::AssertionRetracted { actor, value } => actor_value(ActorValueRecord {
+                label: "runtime-event-assertion-retracted-v1",
+                actor,
+                value,
+                ref_label: "value-ref",
+            }),
+            RuntimeEvent::AssertionRetractionObserved { observer, owner, value } => pair_value(PairValueRecord {
+                label: "runtime-event-assertion-retraction-observed-v1",
+                first: observer,
+                second: owner,
+                value,
+            }),
             other => lifecycle_value(other),
         }
     }

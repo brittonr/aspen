@@ -96,7 +96,7 @@ pub(super) fn validate_and_index_artifacts<'a>(
 
     let mut inventory_set = std::collections::BTreeSet::new();
     for digest in local_inventory_digests {
-        super::super::model::validate_hex_64("local_inventory_digest", digest)?;
+        super::super::model::validate_hex_64(molten_preserves_shell::FieldLabel("local_inventory_digest"), digest)?;
         inventory_set.insert(digest.as_str());
     }
 

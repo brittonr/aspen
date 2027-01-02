@@ -2,8 +2,12 @@
 
 use super::*;
 
-fn synthetic_ref(kind: &str, label: &str) -> Result<String> {
-    Ok(molten_evidence_proof_core::origin::synthetic_ref(kind, label))
+struct RefKind<'a>(&'a str);
+
+fn synthetic_ref(kind: RefKind<'_>, label: &str) -> Result<String> {
+    Ok(molten_evidence_proof_core::origin::synthetic_ref(
+        molten_evidence_proof_core::origin::SyntheticRefSpec { kind: kind.0, label },
+    ))
 }
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
@@ -27,8 +31,8 @@ fn string(value: impl AsRef<str>) -> IoValue {
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 #[test]
 fn provenance_record_bytes_match_the_rail_encoding() {
-    let artifact_ref = synthetic_ref("artifact", "parity").expect("artifact ref");
-    let refs = vec![synthetic_ref("source", "parity").expect("source ref")];
+    let artifact_ref = synthetic_ref(RefKind("artifact"), "parity").expect("artifact ref");
+    let refs = vec![synthetic_ref(RefKind("source"), "parity").expect("source ref")];
     let kernel = record_value(&RecordInput {
         artifact_ref: &artifact_ref,
         trust_state: TRUST_STATE_REVIEWED,

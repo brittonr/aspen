@@ -8,3 +8,4 @@ pub use molten_capability_authority_core::actions::EffectManifestInput;
 pub use molten_capability_authority_core::actions::EffectProfileReplayBindingInput;
 pub use molten_capability_authority_core::actions::EffectRequestInput;
 pub use molten_capability_authority_core::actions::EffectResponseInput;
+pub use molten_capability_authority_core::actions::HandleCleanupReceiptInput;

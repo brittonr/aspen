@@ -3,21 +3,34 @@ use super::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub(super) fn handle_proposal(
-    state: &ReplicaState,
-    request_ref: String,
-    command_ref: String,
-    command_schema_ref: String,
-) -> crate::denial::Result<ReplicaTransition> {
+pub(super) struct ProposalInput {
+    pub(super) request_ref: String,
+    pub(super) command_ref: String,
+    pub(super) command_schema_ref: String,
+}
+
+pub(super) fn handle_proposal(state: &ReplicaState, input: ProposalInput) -> crate::denial::Result<ReplicaTransition> {
+    let ProposalInput {
+        request_ref,
+        command_ref,
+        command_schema_ref,
+    } = input;
     validation::ensure_running(state)?;
-    validation::validate_content_ref(&request_ref, "Raft proposal request ref")?;
-    validation::validate_content_ref(&command_ref, "Raft proposal command ref")?;
-    validation::validate_content_ref(&command_schema_ref, "Raft proposal command schema ref")?;
+    validation::validate_content_ref(&request_ref, crate::denial::refs::FieldLabel("Raft proposal request ref"))?;
+    validation::validate_content_ref(&command_ref, crate::denial::refs::FieldLabel("Raft proposal command ref"))?;
+    validation::validate_content_ref(
+        &command_schema_ref,
+        crate::denial::refs::FieldLabel("Raft proposal command schema ref"),
+    )?;
     if !matches!(state.rejoin, ReplicaRejoin::Voter) {
         return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
     }
     // The reserved no-op refs belong to the leader's election entry; a client may not forge one.
-    if uses_reserved_noop_ref(&request_ref, &command_ref, &command_schema_ref) {
+    if uses_reserved_noop_ref(ProposalRefs {
+        request_ref: &request_ref,
+        command_ref: &command_ref,
+        command_schema_ref: &command_schema_ref,
+    }) {
         return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
     }
     // r[impl molten.consensus.bounded_request_dedup]
@@ -39,7 +52,11 @@ pub(super) fn handle_proposal(
     if state.log.len() >= state.profile.max_log_entries {
         return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
     }
-    append_proposal(state, request_ref, command_ref, command_schema_ref)
+    append_proposal(state, ProposalInput {
+        request_ref,
+        command_ref,
+        command_schema_ref,
+    })
 }
 
 pub(super) fn handle_read(
@@ -48,7 +65,7 @@ pub(super) fn handle_read(
     mode: ReadMode,
 ) -> crate::denial::Result<ReplicaTransition> {
     validation::ensure_running(state)?;
-    validation::validate_content_ref(&request_ref, "Raft read request ref")?;
+    validation::validate_content_ref(&request_ref, crate::denial::refs::FieldLabel("Raft read request ref"))?;
     if !matches!(state.rejoin, ReplicaRejoin::Voter) {
         return read_outcome(state, request_ref, mode, ReadDisposition::Denied);
     }
@@ -162,7 +179,10 @@ pub(super) fn handle_create_snapshot(
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaTransition> {
     validation::ensure_running(state)?;
-    validation::validate_content_ref(&application_state_ref, "Raft snapshot application state ref")?;
+    validation::validate_content_ref(
+        &application_state_ref,
+        crate::denial::refs::FieldLabel("Raft snapshot application state ref"),
+    )?;
     if !matches!(state.rejoin, ReplicaRejoin::Voter) {
         return Err(crate::denial::ReplicaError::Denied("unreconciled Raft participant cannot publish snapshots"));
     }
@@ -181,7 +201,10 @@ pub(super) fn handle_create_snapshot(
             .as_mut()
             .ok_or(crate::denial::ReplicaError::Denied("dynamic Raft replica lacks dynamic membership state"))?;
         let boundary = dynamic
-            .compact_snapshot(next.last_applied, last_included_term)
+            .compact_snapshot(LogPosition {
+                index: next.last_applied,
+                term: last_included_term,
+            })
             .map_err(elastic::reconfig_to_replica_error)?;
         (boundary.config.config_ref, boundary.config.config_epoch)
     } else {
@@ -248,12 +271,7 @@ fn proposal_outcome(
     }])
 }
 
-fn append_proposal(
-    state: &ReplicaState,
-    request_ref: String,
-    command_ref: String,
-    command_schema_ref: String,
-) -> crate::denial::Result<ReplicaTransition> {
+fn append_proposal(state: &ReplicaState, input: ProposalInput) -> crate::denial::Result<ReplicaTransition> {
     let mut next = state.clone();
     let index = support::last_log_index(&next)
         .checked_add(NEXT_LOG_INDEX_STEP)
@@ -261,9 +279,9 @@ fn append_proposal(
     let entry = ReplicatedEntry {
         index,
         term: next.current_term,
-        request_ref,
-        command_ref,
-        command_schema_ref,
+        request_ref: input.request_ref,
+        command_ref: input.command_ref,
+        command_schema_ref: input.command_schema_ref,
     };
     next.log.push(entry.clone());
     next.match_index.insert(next.node_id.clone(), index);

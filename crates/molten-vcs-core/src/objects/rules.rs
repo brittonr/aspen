@@ -54,9 +54,13 @@ pub fn validate_relative_path(path: &str) -> Result<(), super::ModelError> {
     Ok(())
 }
 
+/// Domain label describing the identifier kind being validated.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IdentifierKind<'a>(pub &'a str);
+
 /// Validates a repository name (e.g. `OnixResearch/aspen` or `aspen`).
 pub fn validate_repo_name(repo: &str) -> Result<(), super::ModelError> {
-    validate_hierarchical_identifier("repo", repo)
+    validate_hierarchical_identifier(IdentifierKind("repo"), repo)
 }
 
 /// Validates a VCS reference name (must begin with `refs/`).
@@ -67,35 +71,35 @@ pub fn validate_ref_name(ref_name: &str) -> Result<(), super::ModelError> {
             value: ref_name.to_string(),
         });
     }
-    validate_hierarchical_identifier("ref_name", ref_name)
+    validate_hierarchical_identifier(IdentifierKind("ref_name"), ref_name)
 }
 
 /// Validates a generic single or scoped identifier (workspace id, agent id, actor id, cob type/id).
-pub fn validate_identifier(kind: &str, value: &str) -> Result<(), super::ModelError> {
+pub fn validate_identifier(kind: IdentifierKind<'_>, value: &str) -> Result<(), super::ModelError> {
     let has_invalid_length = value.is_empty() || value.len() > super::MAX_IDENTIFIER_BYTES;
     let has_invalid_chars = value.contains("..")
         || !value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b':' | b'/'));
     if has_invalid_length || has_invalid_chars {
         return Err(super::ModelError::InvalidIdentifier {
-            kind: kind.to_string(),
+            kind: kind.0.to_string(),
             value: value.to_string(),
         });
     }
     if value.starts_with('/') || value.ends_with('/') || value.contains("//") {
         return Err(super::ModelError::InvalidIdentifier {
-            kind: kind.to_string(),
+            kind: kind.0.to_string(),
             value: value.to_string(),
         });
     }
     Ok(())
 }
 
-fn validate_hierarchical_identifier(kind: &str, value: &str) -> Result<(), super::ModelError> {
+fn validate_hierarchical_identifier(kind: IdentifierKind<'_>, value: &str) -> Result<(), super::ModelError> {
     let has_invalid_length = value.is_empty() || value.len() > super::MAX_IDENTIFIER_BYTES;
     let has_invalid_slashes = value.starts_with('/') || value.ends_with('/') || value.contains("//");
     if has_invalid_length || has_invalid_slashes {
         return Err(super::ModelError::InvalidIdentifier {
-            kind: kind.to_string(),
+            kind: kind.0.to_string(),
             value: value.to_string(),
         });
     }
@@ -105,7 +109,7 @@ fn validate_hierarchical_identifier(kind: &str, value: &str) -> Result<(), super
             segment.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+'));
         if has_invalid_prefix || !has_valid_chars {
             return Err(super::ModelError::InvalidIdentifier {
-                kind: kind.to_string(),
+                kind: kind.0.to_string(),
                 value: value.to_string(),
             });
         }

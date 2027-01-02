@@ -131,9 +131,10 @@ pub(super) fn handle_response(transition: &mut MessagePlan<'_>, input: ResponseI
     {
         let commit_index = transition.next.commit_index;
         if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
-            dynamic
-                .learner_tracker_mut()
-                .record_append_ack(&input.follower_id, input.snapshot_index, commit_index);
+            dynamic.learner_tracker_mut().record_append_ack(&input.follower_id, LearnerAck {
+                match_index: input.snapshot_index,
+                leader_commit_index: commit_index,
+            });
         }
         elastic::mirror::sync_state_from_dynamic(&mut transition.next);
         transition.next.next_index.insert(input.follower_id.clone(), next_index);

@@ -227,8 +227,11 @@ mod tests {
         );
         let startup = startup_evidence_value(&identity.identity_ref, &resolved.receipt_ref).expect("startup");
         assert!(crate::codec::to_text(&startup).expect("startup text").contains("private-key-not-required"));
-        let denial = crate::peering::record_as_authority_denial(&identity.identity_ref, "node-control")
-            .expect("endpoint identity authority denial");
+        let denial = crate::peering::record_as_authority_denial(crate::peering::SessionDenialRequest {
+            session_ref: &identity.identity_ref,
+            operation: "node-control",
+        })
+        .expect("endpoint identity authority denial");
         assert_eq!(denial.decision, "deny");
         assert!(denial.diagnostics[0].contains("not authority"));
     }

@@ -66,23 +66,23 @@ pub fn validate_effect_profile_integration_kind(value: &str) -> Result<()> {
 }
 
 pub fn validate_effect_id(effect_id: &str) -> Result<()> {
-    validate_effect_token(effect_id, "effect id")
+    validate_effect_token(effect_id, crate::wire::FieldLabel("effect id"))
 }
 
 pub fn validate_operation(operation: &str) -> Result<()> {
-    validate_effect_token(operation, "effect operation")
+    validate_effect_token(operation, crate::wire::FieldLabel("effect operation"))
 }
 
 pub fn validate_resource_class(resource_class: &str) -> Result<()> {
-    validate_effect_token(resource_class, "effect resource class")
+    validate_effect_token(resource_class, crate::wire::FieldLabel("effect resource class"))
 }
 
 /// A non-empty token of lowercase ASCII letters, digits, and `-`, `_`, `:`, `/`, `.`.
-fn validate_effect_token(value: &str, token: &'static str) -> Result<()> {
+fn validate_effect_token(value: &str, token: crate::wire::FieldLabel) -> Result<()> {
     validate_non_empty(value, token)?;
     if !value.chars().all(is_effect_token_character) {
         return Err(KernelError::EffectToken {
-            token,
+            token: token.0,
             value: String::from(value),
         });
     }

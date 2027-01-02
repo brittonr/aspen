@@ -180,8 +180,14 @@ pub(super) fn assert_verifies_and_denies(
     let entry = ledger.entries().iter().find(|entry| entry.record_ref == benchmark_ref).expect("benchmark record");
     let (descriptor, _, _) = admitted_descriptor().expect("benchmark descriptor");
     let descriptor_ref = crate::fabric_consistency::raft::tests::test_ref("fastpath-bench-descriptor");
-    let benchmark = molten_fastpath_core::acceleration::verdict::benchmark_input(&entry.record, benchmark_ref, &descriptor_ref)
-        .expect("a benchmark verdict input");
+    let benchmark = molten_fastpath_core::acceleration::verdict::benchmark_input(
+        &entry.record,
+        molten_fastpath_core::acceleration::verdict::BenchmarkInputRefs {
+            record_ref: benchmark_ref,
+            descriptor_ref: &descriptor_ref,
+        },
+    )
+    .expect("a benchmark verdict input");
     let base = crate::fabric_consistency::fastpath::RegisteredBaseProduction.decide(
         &molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionRequest {
             base: &descriptor.base,

@@ -36,7 +36,7 @@ pub struct PlanGateBuildInput<'a> {
 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn plan_gate(input: PlanGateBuildInput<'_>) -> crate::failure::Result<PlanGate> {
-    validate_name(input.name, "retention GC plan gate name")?;
+    validate_name(input.name, molten_preserves_core::view::FieldLabel("retention GC plan gate name"))?;
     validate_refs(input.required_refs, "retention GC plan required ref")?;
     validate_refs(input.admitted_refs, "retention GC plan admitted ref")?;
     let is_pass = input.diagnostics.is_empty() && (!input.is_required || !input.admitted_refs.is_empty());
@@ -51,13 +51,13 @@ pub fn plan_gate(input: PlanGateBuildInput<'_>) -> crate::failure::Result<PlanGa
 
 /// `<gate <name ..> <decision ..> <required [..]> <admitted [..]> <diagnostics [..]>>`.
 pub fn plan_gate_value(input: &PlanGate) -> crate::failure::Result<PackedValue> {
-    validate_name(&input.name, "retention GC plan gate name")?;
+    validate_name(&input.name, molten_preserves_core::view::FieldLabel("retention GC plan gate name"))?;
     validate_decision(&input.decision)?;
     validate_refs(&input.required_refs, "retention GC plan gate required ref")?;
     validate_refs(&input.admitted_refs, "retention GC plan gate admitted ref")?;
     Ok(molten_preserves_core::build::record("gate", vec![
-        tagged_text("name", &input.name),
-        tagged_text("decision", &input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("name"), &input.name),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), &input.decision),
         tagged_texts("required", &input.required_refs),
         tagged_texts("admitted", &input.admitted_refs),
         tagged_texts("diagnostics", &input.diagnostics),
@@ -67,7 +67,7 @@ pub fn plan_gate_value(input: &PlanGate) -> crate::failure::Result<PackedValue> 
 /// `<gates [<gate ...> ...]>`.
 pub fn parse_plan_gates(value: &PackedValue) -> crate::failure::Result<Vec<PlanGate>> {
     let message = "expected retention GC plan gates";
-    let [entries] = expect_fields(value, "gates", 1, message)? else {
+    let [entries] = expect_fields(value, molten_preserves_core::view::FieldLabel("gates"), 1, message)? else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     let PackedValue::Sequence(entries) = entries else {
@@ -82,11 +82,13 @@ pub fn parse_plan_gates(value: &PackedValue) -> crate::failure::Result<Vec<PlanG
 
 pub fn parse_plan_gate(value: &PackedValue) -> crate::failure::Result<PlanGate> {
     let message = "expected retention GC plan gate";
-    let [name, decision, required, admitted, notes] = expect_fields(value, "gate", 5, message)? else {
+    let [name, decision, required, admitted, notes] =
+        expect_fields(value, molten_preserves_core::view::FieldLabel("gate"), 5, message)?
+    else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     let name = record_string(name, "name")?;
-    validate_name(&name, "retention GC plan gate name")?;
+    validate_name(&name, molten_preserves_core::view::FieldLabel("retention GC plan gate name"))?;
     let decision = record_string(decision, "decision")?;
     validate_decision(&decision)?;
     let required_refs = record_ref_sequence(required, "required")?;

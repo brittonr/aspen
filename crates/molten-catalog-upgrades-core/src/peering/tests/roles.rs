@@ -35,7 +35,12 @@ fn handoff_denies_missing_duplicate_stale_and_wrong_scope() {
 
 #[test]
 fn handoff_bundle_is_not_authority() {
-    let receipt = as_authority_denial(&ref_for("bundle"), "retention-delete").expect("denial");
+    let bundle_ref = ref_for("bundle");
+    let receipt = as_authority_denial(BundleDenialRequest {
+        bundle_ref: &bundle_ref,
+        operation: "retention-delete",
+    })
+    .expect("denial");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics[0].contains("not authority"));
     assert_eq!(receipt.receipt_ref, canonical_hash(&receipt.value));
@@ -82,7 +87,18 @@ fn demotion_drops_requested_grants() {
 
 #[test]
 fn projection_passes_with_read_evidence() {
-    let receipt = validate_subscription_projection(&grant(), &projection("read", 2, LIMIT, false)).expect("projection");
+    let receipt = validate_subscription_projection(
+        &grant(),
+        &projection(
+            "read",
+            ProjectionLoad {
+                at_tick: 2,
+                item_count: LIMIT,
+            },
+            false,
+        ),
+    )
+    .expect("projection");
     assert_eq!(receipt.decision, "pass");
 }
 
@@ -90,8 +106,18 @@ fn projection_passes_with_read_evidence() {
 fn projection_denies_write_upgrade_and_sensitive_egress() {
     let mut grant = grant();
     grant.redaction_profile = "none".to_string();
-    let receipt =
-        validate_subscription_projection(&grant, &projection("publish", 3, LIMIT + 1, true)).expect("projection");
+    let receipt = validate_subscription_projection(
+        &grant,
+        &projection(
+            "publish",
+            ProjectionLoad {
+                at_tick: 3,
+                item_count: LIMIT + 1,
+            },
+            true,
+        ),
+    )
+    .expect("projection");
     assert_eq!(receipt.decision, "deny");
     assert_eq!(receipt.diagnostics, vec![
         "read-only grant cannot perform publish".to_string(),
@@ -104,10 +130,32 @@ fn projection_denies_write_upgrade_and_sensitive_egress() {
 #[test]
 fn relay_projection_requires_an_attenuated_relay_scope() {
     let mut grant = grant();
-    let receipt = validate_subscription_projection(&grant, &projection("relay", 2, LIMIT, false)).expect("relay");
+    let receipt = validate_subscription_projection(
+        &grant,
+        &projection(
+            "relay",
+            ProjectionLoad {
+                at_tick: 2,
+                item_count: LIMIT,
+            },
+            false,
+        ),
+    )
+    .expect("relay");
     assert!(receipt.diagnostics.contains(&"missing attenuated relay scope relay".to_string()));
     grant.scopes.push("relay".to_string());
-    let receipt = validate_subscription_projection(&grant, &projection("relay", 2, LIMIT, false)).expect("relay");
+    let receipt = validate_subscription_projection(
+        &grant,
+        &projection(
+            "relay",
+            ProjectionLoad {
+                at_tick: 2,
+                item_count: LIMIT,
+            },
+            false,
+        ),
+    )
+    .expect("relay");
     assert_eq!(receipt.diagnostics, vec!["read-only grant cannot perform relay".to_string()]);
 }
 
@@ -178,13 +226,18 @@ fn grant() -> SubscriptionGrant {
     }
 }
 
-fn projection(operation: &str, at_tick: u64, item_count: u64, is_sensitive: bool) -> ProjectionRequest {
+struct ProjectionLoad {
+    at_tick: u64,
+    item_count: u64,
+}
+
+fn projection(operation: &str, load: ProjectionLoad, is_sensitive: bool) -> ProjectionRequest {
     ProjectionRequest {
         holder_ref: ref_for("holder"),
         operation: operation.to_string(),
         projection_kind: "catalog".to_string(),
-        at_tick,
-        item_count,
+        at_tick: load.at_tick,
+        item_count: load.item_count,
         required_authority_ref: ref_for("read-authority"),
         required_policy_ref: ref_for("policy"),
         required_resource_ref: ref_for("resource-policy"),

@@ -1,9 +1,9 @@
 use super::*;
 
 pub(crate) fn validate_admission(admission: &Admission) -> Result<()> {
-    require_ref(&admission.actor_ref, "typed storage actor ref")?;
-    require_ref(&admission.capability_ref, "typed storage capability ref")?;
-    require_ref(&admission.policy_ref, "typed storage policy ref")?;
+    require_ref(&admission.actor_ref, molten_preserves_shell::FieldLabel("typed storage actor ref"))?;
+    require_ref(&admission.capability_ref, molten_preserves_shell::FieldLabel("typed storage capability ref"))?;
+    require_ref(&admission.policy_ref, molten_preserves_shell::FieldLabel("typed storage policy ref"))?;
     if admission.resource_refs.is_empty() {
         return Err(Failure::invalid_harness("typed storage admission requires at least one resource ref"));
     }
@@ -11,9 +11,9 @@ pub(crate) fn validate_admission(admission: &Admission) -> Result<()> {
     validate_refs(&admission.evidence_refs, "typed storage admission evidence ref")
 }
 
-pub(crate) fn validate_namespace_key(namespace: &str, key: &str) -> Result<()> {
-    validate_namespace(namespace)?;
-    if key.is_empty() {
+pub(crate) fn validate_namespace_key(slot: KeySlot<'_>) -> Result<()> {
+    validate_namespace(slot.namespace)?;
+    if slot.key.is_empty() {
         return Err(Failure::invalid_harness("typed storage key must not be empty"));
     }
     Ok(())

@@ -3,6 +3,11 @@
 
 use crate::ports::ComputeBackendPort;
 
+struct TeardownTarget<'a> {
+    allocation_id: &'a str,
+    reason: &'a str,
+}
+
 impl super::LiveHostActuator {
     /// Configure the optional cgroup v2 root used during subsequent activation or release calls.
     pub fn set_cgroup_root(&mut self, cgroup_root: Option<std::path::PathBuf>) {
@@ -22,7 +27,10 @@ impl super::LiveHostActuator {
                     allocation.owner_generation, existing.allocation.owner_generation
                 )));
             }
-            return self.teardown_active(&allocation.id, "explicit");
+            return self.teardown_active(TeardownTarget {
+                allocation_id: &allocation.id,
+                reason: "explicit",
+            });
         }
         if let Some(retired) = self.retired_releases.get(&allocation.id)
             && retired.owner_generation == allocation.owner_generation
@@ -59,7 +67,10 @@ impl super::LiveHostActuator {
 
         let mut reaped = Vec::with_capacity(expired_ids.len());
         for id in expired_ids {
-            if let Ok((evidence, _removed)) = self.teardown_active(&id, "expired") {
+            if let Ok((evidence, _removed)) = self.teardown_active(TeardownTarget {
+                allocation_id: &id,
+                reason: "expired",
+            }) {
                 reaped.push(evidence);
             }
         }
@@ -68,9 +79,10 @@ impl super::LiveHostActuator {
 
     fn teardown_active(
         &mut self,
-        allocation_id: &str,
-        reason: &str,
+        target: TeardownTarget<'_>,
     ) -> Result<(molten_core::compute_capacity::BackendReleaseEvidence, bool), crate::ports::BackendIssue> {
+        let allocation_id = target.allocation_id;
+        let reason = target.reason;
         let cgroup_name = self
             .active
             .get(allocation_id)

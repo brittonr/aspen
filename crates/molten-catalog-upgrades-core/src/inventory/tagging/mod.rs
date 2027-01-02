@@ -49,7 +49,13 @@ fn with_optional_refs<'a>(
 }
 
 /// Appends `{prefix}:{value}` for every value.
-fn with_each(labels: Vec<String>, prefix: &str, values: &[String], bound: &str) -> crate::failure::Result<Vec<String>> {
+fn with_each(
+    labels: Vec<String>,
+    prefix: molten_preserves_core::view::FieldLabel<'_>,
+    values: &[String],
+    bound: &str,
+) -> crate::failure::Result<Vec<String>> {
+    let prefix = prefix.as_str();
     extend_bounded(labels, values.iter().map(|value| format!("{prefix}:{value}")), bound)
 }
 

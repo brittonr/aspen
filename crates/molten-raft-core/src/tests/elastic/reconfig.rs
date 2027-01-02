@@ -48,8 +48,10 @@ fn assert_scale_four_to_five_and_back_to_three(leader: ReplicaState, followers: 
     let (leader, mut followers) = propose_and_commit_config(
         leader,
         followers,
-        "req-add-e",
-        "cfg-4-add-e",
+        ConfigLabels {
+            request: "req-add-e",
+            config: "cfg-4-add-e",
+        },
         crate::reconfig::ConfigChange::AddLearner(NODE_E.into()),
     );
     let learner_e = dynamic_node(NODE_E, leader.dynamic_membership.as_ref().expect("dyn").active_config().clone());
@@ -59,8 +61,10 @@ fn assert_scale_four_to_five_and_back_to_three(leader: ReplicaState, followers: 
     let (leader, followers) = propose_and_commit_config(
         leader,
         followers,
-        "req-promote-e",
-        "cfg-5-promote-e",
+        ConfigLabels {
+            request: "req-promote-e",
+            config: "cfg-5-promote-e",
+        },
         crate::reconfig::ConfigChange::PromoteVoter(NODE_E.into()),
     );
     assert_eq!(leader.membership.voters.len(), 5);
@@ -71,8 +75,10 @@ fn assert_scale_four_to_five_and_back_to_three(leader: ReplicaState, followers: 
     let (leader, followers) = propose_and_commit_config(
         leader,
         followers,
-        "req-remove-e",
-        "cfg-6-remove-e",
+        ConfigLabels {
+            request: "req-remove-e",
+            config: "cfg-6-remove-e",
+        },
         crate::reconfig::ConfigChange::RemoveVoter(NODE_E.into()),
     );
     assert_eq!(leader.membership.voters.len(), 4);
@@ -83,8 +89,10 @@ fn assert_scale_four_to_five_and_back_to_three(leader: ReplicaState, followers: 
     let (leader, _followers) = propose_and_commit_config(
         leader,
         followers,
-        "req-remove-d",
-        "cfg-7-remove-d",
+        ConfigLabels {
+            request: "req-remove-d",
+            config: "cfg-7-remove-d",
+        },
         crate::reconfig::ConfigChange::RemoveVoter(NODE_D.into()),
     );
     assert_eq!(leader.membership.voters.len(), 3);
@@ -142,8 +150,10 @@ fn dynamic_3_to_4_to_5_to_4_to_3_single_server_reconfiguration_preserves_invaria
     let (leader, followers) = propose_and_commit_config(
         leader,
         followers,
-        "req-promote-d",
-        "cfg-3-promote-d",
+        ConfigLabels {
+            request: "req-promote-d",
+            config: "cfg-3-promote-d",
+        },
         crate::reconfig::ConfigChange::PromoteVoter(NODE_D.into()),
     );
     assert_eq!(leader.membership.voters.len(), 4);

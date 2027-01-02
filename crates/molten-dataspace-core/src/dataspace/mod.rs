@@ -18,6 +18,7 @@ pub(crate) mod turns;
 use alloc::collections::*;
 
 pub use effects::*;
+pub use facets::*;
 pub use liveness::*;
 pub use loopback::*;
 use molten_preserves_core::build::*;

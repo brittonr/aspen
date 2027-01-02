@@ -16,7 +16,11 @@ pub fn validate_runtime(profile: &crate::component::model::RuntimeProfile) -> cr
     if profile.evidence_scope != crate::component::model::EvidenceScope::Production {
         blockers.push("component profile evidence scope must be production".to_string());
     }
-    blockers.extend(check_equal("runtime strategy", &profile.runtime_strategy, super::COMPONENT_RUNTIME_STRATEGY));
+    blockers.extend(check_equal(FieldExpectation {
+        label: "runtime strategy",
+        actual: &profile.runtime_strategy,
+        expected: super::COMPONENT_RUNTIME_STRATEGY,
+    }));
     blockers.extend(validate_toolchain(profile));
     blockers.extend(validate_wit(profile));
     blockers.extend(validate_features(profile));
@@ -46,15 +50,19 @@ pub(super) fn validate_export(
     exported: &crate::component::model::ProfileExport,
 ) -> crate::component::model::Result<()> {
     let mut blockers = alloc::vec::Vec::new();
-    blockers.extend(check_equal("schema id", &exported.schema_id, super::COMPONENT_PROFILE_SCHEMA));
+    blockers.extend(check_equal(FieldExpectation {
+        label: "schema id",
+        actual: &exported.schema_id,
+        expected: super::COMPONENT_PROFILE_SCHEMA,
+    }));
     if exported.schema_version != super::COMPONENT_PROFILE_SCHEMA_VERSION {
         blockers.push("component profile schema version is unsupported".to_string());
     }
-    blockers.extend(check_equal(
-        "source language",
-        &exported.source_language,
-        super::COMPONENT_PROFILE_SOURCE_LANGUAGE,
-    ));
+    blockers.extend(check_equal(FieldExpectation {
+        label: "source language",
+        actual: &exported.source_language,
+        expected: super::COMPONENT_PROFILE_SOURCE_LANGUAGE,
+    }));
     if !blockers.is_empty() {
         return Err(crate::component::model::Denial::from_blockers(blockers));
     }
@@ -105,7 +113,13 @@ fn validate_toolchain(profile: &crate::component::model::RuntimeProfile) -> allo
         ("WASI package", profile.toolchain.wasi_package.as_str(), super::COMPONENT_WASI_PACKAGE_VERSION),
     ]
     .into_iter()
-    .filter_map(|(label, actual, expected)| check_equal(label, actual, expected))
+    .filter_map(|(label, actual, expected)| {
+        check_equal(FieldExpectation {
+            label,
+            actual,
+            expected,
+        })
+    })
     .collect()
 }
 
@@ -121,7 +135,13 @@ fn validate_wit(profile: &crate::component::model::RuntimeProfile) -> alloc::vec
         ("WIT source ref", profile.wit.source_ref.as_str(), reference),
     ]
     .into_iter()
-    .filter_map(|(label, actual, expected)| check_equal(label, actual, expected))
+    .filter_map(|(label, actual, expected)| {
+        check_equal(FieldExpectation {
+            label,
+            actual,
+            expected,
+        })
+    })
     .collect()
 }
 
@@ -167,7 +187,11 @@ fn validate_determinism(profile: &crate::component::model::RuntimeProfile) -> al
         ("table growth", determinism.table_growth.as_str(), super::COMPONENT_FIXED_GROWTH),
         ("host inputs", determinism.host_inputs.as_str(), super::COMPONENT_RECORDED_HOST_INPUTS),
     ] {
-        blockers.extend(check_equal(label, actual, expected));
+        blockers.extend(check_equal(FieldExpectation {
+            label,
+            actual,
+            expected,
+        }));
     }
     blockers
 }
@@ -196,6 +220,13 @@ fn validate_resources(profile: &crate::component::model::RuntimeProfile) -> allo
     .collect()
 }
 
-fn check_equal(label: &str, actual: &str, expected: &str) -> Option<alloc::string::String> {
-    (actual != expected).then(|| alloc::format!("component profile {label} must be {expected}, got {actual}"))
+struct FieldExpectation<'a> {
+    label: &'a str,
+    actual: &'a str,
+    expected: &'a str,
+}
+
+fn check_equal(check: FieldExpectation<'_>) -> Option<alloc::string::String> {
+    (check.actual != check.expected)
+        .then(|| alloc::format!("component profile {} must be {}, got {}", check.label, check.expected, check.actual))
 }

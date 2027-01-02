@@ -29,14 +29,43 @@ fn chain_parses_with_canonical_identity() {
 #[test]
 fn duplicate_ids_unknown_edges_and_roots_are_refused() {
     let duplicate = workflow_value_fixture(
-        vec![node("a", "source", source_config()), node("a", "map", op("identity"))],
+        vec![
+            node(
+                NodeSpec {
+                    id: "a",
+                    kind: "source",
+                },
+                source_config(),
+            ),
+            node(NodeSpec { id: "a", kind: "map" }, op("identity")),
+        ],
         vec![],
         &[],
     );
     assert_eq!(message(parse(&duplicate)), "duplicate job node id a");
-    let dangling = workflow_value_fixture(vec![node("a", "source", source_config())], vec![edge("a", "ghost")], &[]);
+    let dangling = workflow_value_fixture(
+        vec![node(
+            NodeSpec {
+                id: "a",
+                kind: "source",
+            },
+            source_config(),
+        )],
+        vec![edge(EdgeSpec { from: "a", to: "ghost" })],
+        &[],
+    );
     assert_eq!(message(parse(&dangling)), "job edge to unknown node ghost");
-    let root = workflow_value_fixture(vec![node("a", "source", source_config())], vec![], &["ghost".into()]);
+    let root = workflow_value_fixture(
+        vec![node(
+            NodeSpec {
+                id: "a",
+                kind: "source",
+            },
+            source_config(),
+        )],
+        vec![],
+        &["ghost".into()],
+    );
     assert_eq!(message(parse(&root)), "job output root ghost is not a node");
     let empty = workflow_value_fixture(vec![], vec![], &[]);
     assert_eq!(message(parse(&empty)), "job dag requires at least one node");
@@ -45,8 +74,14 @@ fn duplicate_ids_unknown_edges_and_roots_are_refused() {
 #[test]
 fn cycles_and_untrusted_orders_are_refused() {
     let cyclic = workflow_value_fixture(
-        vec![node("a", "map", op("identity")), node("b", "map", op("identity"))],
-        vec![edge("a", "b"), edge("b", "a")],
+        vec![
+            node(NodeSpec { id: "a", kind: "map" }, op("identity")),
+            node(NodeSpec { id: "b", kind: "map" }, op("identity")),
+        ],
+        vec![
+            edge(EdgeSpec { from: "a", to: "b" }),
+            edge(EdgeSpec { from: "b", to: "a" }),
+        ],
         &[],
     );
     assert_eq!(message(parse(&cyclic)), "trellis topo_sort rejected cyclic job dag");
@@ -71,7 +106,7 @@ fn ambient_tokens_are_refused_by_builder_and_parser() {
     };
     let built = stage_node_value(input, &CanonicalOrder).expect_err("builder refuses");
     assert_eq!(built.to_string(), "job stage config contains mobile/ambient token command");
-    let clean = node("a", "map", op("identity"));
+    let clean = node(NodeSpec { id: "a", kind: "map" }, op("identity"));
     let tampered = with_field(&clean, 6, record("config", vec![ambient]));
     let parsed = parse_stage_node_value(&tampered, &CanonicalOrder).expect_err("parser refuses");
     assert_eq!(parsed.to_string(), "job stage config contains mobile/ambient token command");

@@ -80,16 +80,21 @@ pub(crate) fn contract_for_ref<'a>(contracts: &'a [PluginContract], reference: &
     contracts.iter().find(|contract| contract.contract_ref == reference)
 }
 
-/// The descriptor of `operation` with ref `descriptor_ref` in `contract`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DescriptorQuery<'a> {
+    pub(crate) operation: &'a str,
+    pub(crate) descriptor_ref: &'a str,
+}
+
+/// The descriptor of `query.operation` with ref `query.descriptor_ref` in `contract`.
 pub(crate) fn find_descriptor<'a>(
     contract: &'a PluginContract,
-    operation: &str,
-    descriptor_ref: &str,
+    query: DescriptorQuery<'_>,
 ) -> Option<&'a PluginHostcallDescriptor> {
     contract
         .hostcall_descriptors
         .iter()
-        .find(|descriptor| descriptor.operation == operation && descriptor.descriptor_ref == descriptor_ref)
+        .find(|descriptor| descriptor.operation == query.operation && descriptor.descriptor_ref == query.descriptor_ref)
 }
 
 /// A supplied contract that production use may select: production conformance when required.

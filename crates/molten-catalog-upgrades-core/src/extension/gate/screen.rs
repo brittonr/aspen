@@ -40,19 +40,17 @@ fn is_ambient_operation(operation: &str) -> bool {
         .any(|prefix| operation.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('.')))
 }
 
-/// The descriptor of `operation`/`descriptor_ref` in the first supplied contract the manifest
-/// binds.
+/// The descriptor of `query` in the first supplied contract the manifest binds.
 fn bound_descriptor<'a>(
     manifest: &PluginManifest,
     contracts: &'a [PluginContract],
-    operation: &str,
-    descriptor_ref: &str,
+    query: DescriptorQuery<'_>,
 ) -> Option<BoundDescriptor<'a>> {
     contracts
         .iter()
         .filter(|contract| manifest.extension_contract_refs.contains(&contract.contract_ref))
         .find_map(|contract| {
-            find_descriptor(contract, operation, descriptor_ref).map(|descriptor| BoundDescriptor {
+            find_descriptor(contract, query).map(|descriptor| BoundDescriptor {
                 contract_ref: contract.contract_ref.as_str(),
                 descriptor,
             })
@@ -83,7 +81,10 @@ impl Admission {
         let is_primitive_ref_matches = primitive_hostcall_ref(input.operation) == input.hostcall_ref;
         let is_primitive_declared =
             is_primitive_ref_matches && manifest.hostcall_refs.iter().any(|value| value == input.hostcall_ref);
-        let bound = bound_descriptor(manifest, input.extension_contracts, input.operation, input.hostcall_ref);
+        let bound = bound_descriptor(manifest, input.extension_contracts, DescriptorQuery {
+            operation: input.operation,
+            descriptor_ref: input.hostcall_ref,
+        });
         let grant_match =
             bound.as_ref().map_or_else(GrantMatch::unneeded, |bound| matching_grant(manifest, bound, input));
         let is_extension = bound.is_some();

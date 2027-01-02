@@ -58,8 +58,14 @@ pub(super) fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>)
         molten_preserves_shell::record("diagnostics", vec![string_sequence(diagnostics)]),
         molten_preserves_shell::record("replayable", vec![molten_preserves_shell::string(replayable.to_string())]),
         molten_preserves_shell::record("checks", vec![molten_preserves_shell::sequence(vec![
-            check_record("deterministic-order", if replayable { "pass" } else { "fail" }),
-            check_record("receiver-driven-missing-set", if replayable { "pass" } else { "fail" }),
+            check_record(
+                molten_preserves_shell::FieldLabel("deterministic-order"),
+                if replayable { "pass" } else { "fail" },
+            ),
+            check_record(
+                molten_preserves_shell::FieldLabel("receiver-driven-missing-set"),
+                if replayable { "pass" } else { "fail" },
+            ),
         ])]),
     ])
 }
@@ -88,9 +94,9 @@ pub(super) fn string_sequence(values: &[String]) -> preserves::IOValue {
     molten_preserves_shell::sequence(values.iter().map(molten_preserves_shell::string).collect())
 }
 
-pub(super) fn check_record(name: &str, status: &str) -> preserves::IOValue {
+pub(super) fn check_record(name: molten_preserves_shell::FieldLabel<'_>, status: &str) -> preserves::IOValue {
     molten_preserves_shell::record("check", vec![
-        molten_preserves_shell::string(name),
+        molten_preserves_shell::string(name.as_str()),
         molten_preserves_shell::string(status),
     ])
 }

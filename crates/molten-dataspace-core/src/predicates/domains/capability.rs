@@ -40,9 +40,10 @@ impl RuntimeObjectAuthorityState {
     }
 
     fn to_value(&self) -> PackedValue {
+        let label = molten_preserves_core::view::FieldLabel;
         record("runtime-object-authority-state-v1", vec![
-            ref_record("object-ref", &self.object_ref),
-            ref_record("requested-authority-ref", &self.requested_authority_ref),
+            ref_record(label("object-ref"), &self.object_ref),
+            ref_record(label("requested-authority-ref"), &self.requested_authority_ref),
             string(self.requested_authority_kind.as_str()),
             ref_list_value("endowed-authority-refs", &self.endowed_authority_refs),
             ref_list_value("admitted-authority-refs", &self.admitted_authority_refs),
@@ -68,11 +69,12 @@ impl RuntimeRightsAmplificationState {
     }
 
     fn to_value(&self) -> PackedValue {
+        let label = molten_preserves_core::view::FieldLabel;
         record("runtime-rights-amplification-state-v1", vec![
-            ref_record("holder-object-ref", &self.holder_object_ref),
-            ref_record("sealed-value-ref", &self.sealed_value_ref),
-            ref_record("sealer-brand-ref", &self.sealer_brand_ref),
-            ref_record("unsealer-brand-ref", &self.unsealer_brand_ref),
+            ref_record(label("holder-object-ref"), &self.holder_object_ref),
+            ref_record(label("sealed-value-ref"), &self.sealed_value_ref),
+            ref_record(label("sealer-brand-ref"), &self.sealer_brand_ref),
+            ref_record(label("unsealer-brand-ref"), &self.unsealer_brand_ref),
             ref_list_value("sealed-authority-refs", &self.sealed_authority_refs),
             ref_list_value("recovered-authority-refs", &self.recovered_authority_refs),
         ])
@@ -84,8 +86,12 @@ pub type RightsAmplificationResult = RuntimePredicateResult;
 pub fn evaluate_object_authority(state: &RuntimeObjectAuthorityState) -> ObjectAuthorityResult {
     let diagnostics = validate_object_authority(state);
     let authority_ref = state.authority_ref();
-    let input_value =
-        keyed_input("runtime-predicate-object-authority-input-v1", "authority-ref", &authority_ref, state.to_value());
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-object-authority-input-v1",
+        key_label: "authority-ref",
+        key: &authority_ref,
+        state: state.to_value(),
+    });
     let candidates = [state.object_ref.as_str(), state.requested_authority_ref.as_str()];
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: OBJECT_AUTHORITY_PREDICATE,
@@ -99,12 +105,12 @@ pub fn evaluate_object_authority(state: &RuntimeObjectAuthorityState) -> ObjectA
 pub fn evaluate_rights_amplification(state: &RuntimeRightsAmplificationState) -> RightsAmplificationResult {
     let diagnostics = validate_rights_amplification(state);
     let amplification_ref = state.amplification_ref();
-    let input_value = keyed_input(
-        "runtime-predicate-rights-amplification-input-v1",
-        "amplification-ref",
-        &amplification_ref,
-        state.to_value(),
-    );
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-rights-amplification-input-v1",
+        key_label: "amplification-ref",
+        key: &amplification_ref,
+        state: state.to_value(),
+    });
     let candidates = [
         state.holder_object_ref.as_str(),
         state.sealed_value_ref.as_str(),
@@ -121,13 +127,28 @@ pub fn evaluate_rights_amplification(state: &RuntimeRightsAmplificationState) ->
 
 fn validate_object_authority(state: &RuntimeObjectAuthorityState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(16);
-    diagnostics.extend(noncanonical_diagnostic(&state.object_ref, "object-authority-object-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.object_ref,
+        DiagnosticCode("object-authority-object-ref-noncanonical"),
+    ));
     diagnostics.extend(noncanonical_diagnostic(
         &state.requested_authority_ref,
-        "object-authority-requested-ref-noncanonical",
+        DiagnosticCode("object-authority-requested-ref-noncanonical"),
     ));
-    diagnostics.extend(validate_sorted_content_refs(&state.endowed_authority_refs, "object-authority", "endowed"));
-    diagnostics.extend(validate_sorted_content_refs(&state.admitted_authority_refs, "object-authority", "admitted"));
+    diagnostics.extend(validate_sorted_content_refs(
+        &state.endowed_authority_refs,
+        molten_preserves_core::view::RecordField {
+            record: "object-authority",
+            field: "endowed",
+        },
+    ));
+    diagnostics.extend(validate_sorted_content_refs(
+        &state.admitted_authority_refs,
+        molten_preserves_core::view::RecordField {
+            record: "object-authority",
+            field: "admitted",
+        },
+    ));
     let requested_ref = state.requested_authority_ref.as_str();
     let endowed_refs = string_set(&state.endowed_authority_refs);
     let admitted_refs = string_set(&state.admitted_authority_refs);
@@ -145,29 +166,35 @@ fn validate_object_authority(state: &RuntimeObjectAuthorityState) -> Vec<String>
 
 fn validate_amplification_refs(state: &RuntimeRightsAmplificationState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(16);
-    diagnostics
-        .extend(noncanonical_diagnostic(&state.holder_object_ref, "rights-amplification-holder-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.holder_object_ref,
+        DiagnosticCode("rights-amplification-holder-ref-noncanonical"),
+    ));
     diagnostics.extend(noncanonical_diagnostic(
         &state.sealed_value_ref,
-        "rights-amplification-sealed-value-ref-noncanonical",
+        DiagnosticCode("rights-amplification-sealed-value-ref-noncanonical"),
     ));
     diagnostics.extend(noncanonical_diagnostic(
         &state.sealer_brand_ref,
-        "rights-amplification-sealer-brand-ref-noncanonical",
+        DiagnosticCode("rights-amplification-sealer-brand-ref-noncanonical"),
     ));
     diagnostics.extend(noncanonical_diagnostic(
         &state.unsealer_brand_ref,
-        "rights-amplification-unsealer-brand-ref-noncanonical",
+        DiagnosticCode("rights-amplification-unsealer-brand-ref-noncanonical"),
     ));
     diagnostics.extend(validate_sorted_content_refs(
         &state.sealed_authority_refs,
-        "rights-amplification",
-        "sealed-authority",
+        molten_preserves_core::view::RecordField {
+            record: "rights-amplification",
+            field: "sealed-authority",
+        },
     ));
     diagnostics.extend(validate_sorted_content_refs(
         &state.recovered_authority_refs,
-        "rights-amplification",
-        "recovered-authority",
+        molten_preserves_core::view::RecordField {
+            record: "rights-amplification",
+            field: "recovered-authority",
+        },
     ));
     diagnostics
 }

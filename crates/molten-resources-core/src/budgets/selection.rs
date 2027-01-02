@@ -17,7 +17,12 @@ pub fn admit_runtime_limits(input: RuntimeLimitAdmissionInput<'_>) -> Result<Run
     let diagnostics = collect_limit_diagnostics(input, limits)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let profile_ref = canonical_hash(&runtime_limit_profile_value(input.profile));
-    let value = runtime_limit_admission_value(&decision, &profile_ref, limits, &diagnostics);
+    let value = runtime_limit_admission_value(LimitAdmissionValueInput {
+        decision: &decision,
+        profile_ref: &profile_ref,
+        limits,
+        diagnostics: &diagnostics,
+    });
     Ok(RuntimeLimitAdmission {
         decision,
         profile_ref,
@@ -58,8 +63,8 @@ fn apply_limit_overrides(input: RuntimeLimitAdmissionInput<'_>) -> Result<Effect
 }
 
 fn validate_runtime_profile(profile: &RuntimeLimitProfile) -> Result<()> {
-    validate_limit_token(&profile.profile_name, "runtime limit profile name")?;
-    validate_limit_token(&profile.profile_tier, "runtime limit profile tier")?;
+    validate_limit_token(&profile.profile_name, FieldLabel("runtime limit profile name"))?;
+    validate_limit_token(&profile.profile_tier, FieldLabel("runtime limit profile tier"))?;
     match profile.profile_source_ref.as_deref() {
         Some(source_ref) => require_bare_ref(source_ref),
         None => Ok(()),
@@ -89,13 +94,13 @@ fn select_limit(profile_value: u64, override_value: Option<u64>, label: &'static
     Ok(selected)
 }
 
-fn validate_limit_token(value: &str, field: &'static str) -> Result<()> {
+fn validate_limit_token(value: &str, field: FieldLabel) -> Result<()> {
     if value.is_empty() {
-        return Err(ResourceError::Field(FieldError::EmptyToken { field }));
+        return Err(ResourceError::Field(FieldError::EmptyToken { field: field.0 }));
     }
     let is_token = value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_');
     if is_token {
         return Ok(());
     }
-    Err(ResourceError::Field(FieldError::InvalidToken { field }))
+    Err(ResourceError::Field(FieldError::InvalidToken { field: field.0 }))
 }

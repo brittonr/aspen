@@ -43,18 +43,18 @@ fn refs(label: &str) -> Vec<String> {
     vec![local_ref(label)]
 }
 
-fn field_string(label: &'static str, value: &str) -> preserves::IOValue {
-    molten_preserves_shell::record(label, vec![molten_preserves_shell::string(value)])
+fn field_string(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> preserves::IOValue {
+    molten_preserves_shell::record(label.0, vec![molten_preserves_shell::string(value)])
 }
 
 /// The shell's pre-extraction `<node-control-service-fsm-state-v1 ...>` identity of a fresh state.
 fn state_ref(name: &str, startup: Option<&str>, lock: Option<&str>) -> String {
     let value = molten_preserves_shell::record("node-control-service-fsm-state-v1", vec![
-        field_string("state", name),
-        field_string("startup", startup.unwrap_or("none")),
-        field_string("service-lock", lock.unwrap_or("none")),
-        field_string("heartbeat-count", "0"),
-        field_string("restart-count", "0"),
+        field_string(molten_preserves_shell::FieldLabel("state"), name),
+        field_string(molten_preserves_shell::FieldLabel("startup"), startup.unwrap_or("none")),
+        field_string(molten_preserves_shell::FieldLabel("service-lock"), lock.unwrap_or("none")),
+        field_string(molten_preserves_shell::FieldLabel("heartbeat-count"), "0"),
+        field_string(molten_preserves_shell::FieldLabel("restart-count"), "0"),
     ]);
     molten_preserves_shell::canonical_hash(&value).expect("state ref")
 }

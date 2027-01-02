@@ -16,7 +16,13 @@ pub(super) fn local_ref(label: &str) -> String {
 pub(super) fn required_adapters() -> Vec<AdapterBinding> {
     REQUIRED_RUNTIME_ADAPTERS
         .iter()
-        .map(|adapter| node_adapter_binding(adapter, &local_ref(&format!("adapter-{adapter}"))).expect("adapter"))
+        .map(|adapter| {
+            node_adapter_binding(NodeAdapterBindingInput {
+                name: adapter,
+                profile_ref: &local_ref(&format!("adapter-{adapter}")),
+            })
+            .expect("adapter")
+        })
         .collect()
 }
 
@@ -123,7 +129,11 @@ fn resolution_denies_tampered_ref_runtime_nickel_and_unsupported_adapter() {
     bad.profile.actual_profile_ref = Some(local_ref("tampered-node-profile"));
     bad.profile.source_kind = SOURCE_KIND_NICKEL_SOURCE.to_string();
     bad.profile.adapters.push(
-        node_adapter_binding("unsupported-adapter", &local_ref("unsupported-adapter")).expect("unsupported shape ok"),
+        node_adapter_binding(NodeAdapterBindingInput {
+            name: "unsupported-adapter",
+            profile_ref: &local_ref("unsupported-adapter"),
+        })
+        .expect("unsupported shape ok"),
     );
     let resolved = resolve_backed(&bad).expect("profile resolution");
     assert_eq!(resolved.decision, DECISION_DENY);

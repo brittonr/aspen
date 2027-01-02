@@ -2,12 +2,13 @@
 
 use super::super::*;
 
-fn sample_reveal_input<'a>(
-    id: &'a crate::identity::SecretId,
+struct RevealWindow {
     min_log_index: u64,
     expected_kek_epoch: u64,
     now_ms: u64,
-) -> RevealAuthorizationInput<'a> {
+}
+
+fn sample_reveal_input<'a>(id: &'a crate::identity::SecretId, window: RevealWindow) -> RevealAuthorizationInput<'a> {
     RevealAuthorizationInput {
         id,
         principal: "uid:1000",
@@ -16,9 +17,9 @@ fn sample_reveal_input<'a>(
         grant_id: None,
         capability_token: None,
         capability_key: None,
-        min_log_index: Some(min_log_index),
-        expected_kek_epoch: Some(expected_kek_epoch),
-        now_ms,
+        min_log_index: Some(window.min_log_index),
+        expected_kek_epoch: Some(window.expected_kek_epoch),
+        now_ms: window.now_ms,
     }
 }
 
@@ -28,7 +29,7 @@ fn assert_revoked_grant_emits_single_denied_event_and_tamper_fails(
     token: &str,
     cap_key: &crate::tokens::CapabilityAuthorityKey,
 ) {
-    sm.apply_committed(2, 1, CatalogLogCommand::RevokePrincipal {
+    sm.apply_committed(RaftLogPosition { log_index: 2, term: 1 }, CatalogLogCommand::RevokePrincipal {
         principal: alloc::string::String::from("uid:1000"),
         grant_id: Some(alloc::string::String::from("grant-01")),
         actor: alloc::string::String::from("security"),
@@ -38,7 +39,11 @@ fn assert_revoked_grant_emits_single_denied_event_and_tamper_fails(
     .expect("revoke grant");
 
     let audit_len_before = sm.catalog().audit_len();
-    let mut input = sample_reveal_input(id, 2, 1, 7_000);
+    let mut input = sample_reveal_input(id, RevealWindow {
+        min_log_index: 2,
+        expected_kek_epoch: 1,
+        now_ms: 7_000,
+    });
     input.capability_token = Some(token);
     input.capability_key = Some(cap_key);
     assert!(sm.authorize_reveal(&input).is_err());
@@ -70,7 +75,7 @@ fn authorize_reveal_rejects_revoked_principal_revoked_grant_and_stale_state() {
     let kek = super::test_kek(0x42);
     let cap_key = crate::tokens::CapabilityAuthorityKey::derive_from_kek(&kek);
 
-    sm.apply_committed(1, 1, CatalogLogCommand::PutSecret {
+    sm.apply_committed(RaftLogPosition { log_index: 1, term: 1 }, CatalogLogCommand::PutSecret {
         id: id.clone(),
         envelope: super::test_envelope(&id, 1, 0x22),
         acl: super::test_acl(),
@@ -88,18 +93,36 @@ fn authorize_reveal_rejects_revoked_principal_revoked_grant_and_stale_state() {
     })
     .expect("issue token");
 
-    let mut fresh = sample_reveal_input(&id, 1, 1, 5_000);
+    let mut fresh = sample_reveal_input(&id, RevealWindow {
+        min_log_index: 1,
+        expected_kek_epoch: 1,
+        now_ms: 5_000,
+    });
     fresh.grant_id = Some("grant-01");
     fresh.capability_token = Some(&token);
     fresh.capability_key = Some(&cap_key);
     assert!(sm.authorize_reveal(&fresh).is_ok());
 
-    assert!(sm.authorize_reveal(&sample_reveal_input(&id, 5, 1, 5_000)).is_err());
-    assert!(sm.authorize_reveal(&sample_reveal_input(&id, 1, 2, 5_000)).is_err());
+    assert!(
+        sm.authorize_reveal(&sample_reveal_input(&id, RevealWindow {
+            min_log_index: 5,
+            expected_kek_epoch: 1,
+            now_ms: 5_000,
+        }))
+        .is_err()
+    );
+    assert!(
+        sm.authorize_reveal(&sample_reveal_input(&id, RevealWindow {
+            min_log_index: 1,
+            expected_kek_epoch: 2,
+            now_ms: 5_000,
+        }))
+        .is_err()
+    );
 
     assert_revoked_grant_emits_single_denied_event_and_tamper_fails(&mut sm, &id, &token, &cap_key);
 
-    sm.apply_committed(3, 1, CatalogLogCommand::RevokePrincipal {
+    sm.apply_committed(RaftLogPosition { log_index: 3, term: 1 }, CatalogLogCommand::RevokePrincipal {
         principal: alloc::string::String::from("uid:1000"),
         grant_id: None,
         actor: alloc::string::String::from("security"),
@@ -107,7 +130,14 @@ fn authorize_reveal_rejects_revoked_principal_revoked_grant_and_stale_state() {
         now_ms: 8_000,
     })
     .expect("revoke principal");
-    assert!(sm.authorize_reveal(&sample_reveal_input(&id, 3, 1, 9_000)).is_err());
+    assert!(
+        sm.authorize_reveal(&sample_reveal_input(&id, RevealWindow {
+            min_log_index: 3,
+            expected_kek_epoch: 1,
+            now_ms: 9_000,
+        }))
+        .is_err()
+    );
 }
 
 fn assert_invalid_custody_policies_and_quorums_fail_closed(
@@ -119,25 +149,34 @@ fn assert_invalid_custody_policies_and_quorums_fail_closed(
     assert!(ThresholdCustodyPolicy::new(3, ab).is_err());
     assert!(ThresholdCustodyPolicy::two_of_four(["alice", "bob", "alice", "dave"]).is_err());
 
-    assert!(verify_and_build_break_glass_receipt(policy, &[("alice", &shares[0])], "ops", "outage", 10_000).is_err());
     assert!(
-        verify_and_build_break_glass_receipt(
+        verify_and_build_break_glass_receipt(BreakGlassRequest {
             policy,
-            &[("alice", &shares[0]), ("alice", &shares[1])],
-            "ops",
-            "outage",
-            10_000,
-        )
+            custodian_shares: &[("alice", &shares[0])],
+            actor: "ops",
+            reason: "outage",
+            now_ms: 10_000,
+        })
         .is_err()
     );
     assert!(
-        verify_and_build_break_glass_receipt(
+        verify_and_build_break_glass_receipt(BreakGlassRequest {
             policy,
-            &[("alice", &shares[0]), ("bob", &shares[0])],
-            "ops",
-            "outage",
-            10_000,
-        )
+            custodian_shares: &[("alice", &shares[0]), ("alice", &shares[1])],
+            actor: "ops",
+            reason: "outage",
+            now_ms: 10_000,
+        })
+        .is_err()
+    );
+    assert!(
+        verify_and_build_break_glass_receipt(BreakGlassRequest {
+            policy,
+            custodian_shares: &[("alice", &shares[0]), ("bob", &shares[0])],
+            actor: "ops",
+            reason: "outage",
+            now_ms: 10_000,
+        })
         .is_err()
     );
 }
@@ -146,30 +185,38 @@ fn assert_invalid_custody_policies_and_quorums_fail_closed(
 fn threshold_custody_rejects_invalid_and_duplicate_custodians_and_flags_kek_rotation_after_break_glass() {
     let policy = ThresholdCustodyPolicy::two_of_four(["alice", "bob", "carol", "dave"]).expect("policy");
     let kek = super::test_kek(0x77);
-    let shares = crate::threshold::split_kek(kek.as_bytes(), 2, 4, &[0x99_u8; 32]).expect("split 2-of-4");
+    let shares = crate::threshold::split_kek(
+        kek.as_bytes(),
+        crate::threshold::SplitScheme {
+            threshold_k: 2,
+            total_n: 4,
+        },
+        &[0x99_u8; 32],
+    )
+    .expect("split 2-of-4");
 
     assert_invalid_custody_policies_and_quorums_fail_closed(&policy, &shares);
 
-    let (recovered, receipt) = verify_and_build_break_glass_receipt(
-        &policy,
-        &[("alice", &shares[0]), ("carol", &shares[2])],
-        "ops",
-        "quorum loss disaster recovery",
-        10_000,
-    )
+    let (recovered, receipt) = verify_and_build_break_glass_receipt(BreakGlassRequest {
+        policy: &policy,
+        custodian_shares: &[("alice", &shares[0]), ("carol", &shares[2])],
+        actor: "ops",
+        reason: "quorum loss disaster recovery",
+        now_ms: 10_000,
+    })
     .expect("break-glass recovery");
     assert_eq!(recovered.as_bytes(), kek.as_bytes());
     assert!(receipt.mandatory_kek_rotation_required);
 
     let mut sm = CatalogStateMachine::new(policy).expect("state machine");
-    sm.apply_committed(1, 1, CatalogLogCommand::RecordBreakGlass { receipt })
+    sm.apply_committed(RaftLogPosition { log_index: 1, term: 1 }, CatalogLogCommand::RecordBreakGlass { receipt })
         .expect("record break-glass");
     assert!(sm.mandatory_kek_rotation_required());
 
     let same_commit =
         crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(kek.as_bytes()));
     assert!(
-        sm.apply_committed(2, 1, CatalogLogCommand::RotateKek {
+        sm.apply_committed(RaftLogPosition { log_index: 2, term: 1 }, CatalogLogCommand::RotateKek {
             new_kek_epoch: 2,
             new_kek_commitment_blake3: same_commit,
             actor: alloc::string::String::from("ops"),
@@ -184,7 +231,7 @@ fn threshold_custody_rejects_invalid_and_duplicate_custodians_and_flags_kek_rota
         super::test_kek(0x88).as_bytes(),
     ));
     let outcome = sm
-        .apply_committed(2, 1, CatalogLogCommand::RotateKek {
+        .apply_committed(RaftLogPosition { log_index: 2, term: 1 }, CatalogLogCommand::RotateKek {
             new_kek_epoch: 2,
             new_kek_commitment_blake3: fresh_commit,
             actor: alloc::string::String::from("ops"),

@@ -123,7 +123,7 @@ pub fn validate_detached_signing_attestation(
         ("currentness", receipt.currentness_ref.as_str()),
         ("receipt", receipt.receipt_blake3.as_str()),
     ] {
-        require_blake3_ref(label, value)?;
+        require_blake3_ref(LabeledRef { label, value })?;
     }
     if receipt.statement_ref != receipt.signed.statement_ref
         || receipt.public_key_ref != receipt.signed.public_key_ref
@@ -136,21 +136,20 @@ pub fn validate_detached_signing_attestation(
     let public_key = iroh::PublicKey::from_str(&receipt.signed.public_key).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("artifact-auth operational receipt public key is malformed")
     })?;
-    require_carrier(
-        "public key",
-        &receipt.signed.public_key_ref,
-        &molten_preserves_shell::content_ref_from_bytes(public_key.as_bytes()),
-    )?;
-    require_carrier(
-        "signature",
-        &receipt.signed.signature_ref,
-        &molten_preserves_shell::content_ref_from_bytes(&receipt.signed.signature_bytes),
-    )?;
-    require_carrier(
-        "signature hex",
-        &receipt.signed.signature_hex,
-        &bytes_to_lower_hex(&receipt.signed.signature_bytes),
-    )?;
+    let pk_ref = molten_preserves_shell::content_ref_from_bytes(public_key.as_bytes());
+    let sig_ref = molten_preserves_shell::content_ref_from_bytes(&receipt.signed.signature_bytes);
+    let sig_hex = bytes_to_lower_hex(&receipt.signed.signature_bytes);
+    for (label, observed, expected) in [
+        ("public key", receipt.signed.public_key_ref.as_str(), pk_ref.as_str()),
+        ("signature", receipt.signed.signature_ref.as_str(), sig_ref.as_str()),
+        ("signature hex", receipt.signed.signature_hex.as_str(), sig_hex.as_str()),
+    ] {
+        require_carrier(CarrierDigestCheck {
+            label,
+            observed,
+            expected,
+        })?;
+    }
     let has_valid_authority =
         receipt.standalone_passed && receipt.compatibility_case_explained && receipt.legacy_authoritative;
     let has_valid_boundary = !receipt.standalone_authority_admitted
@@ -161,7 +160,11 @@ pub fn validate_detached_signing_attestation(
             "artifact-auth operational receipt authority boundary drifted",
         ));
     }
-    require_carrier("receipt", &receipt.receipt_blake3, &compute_attestation_digest(receipt)?)?;
+    require_carrier(CarrierDigestCheck {
+        label: "receipt",
+        observed: &receipt.receipt_blake3,
+        expected: &compute_attestation_digest(receipt)?,
+    })?;
     Ok(())
 }
 
@@ -169,7 +172,10 @@ pub fn validate_detached_signing_attestation(
 pub fn receipt_path(
     statement_ref: &str,
 ) -> molten_node_host::error::Result<molten_node_host::node_state::RelativePath> {
-    require_blake3_ref("statement", statement_ref)?;
+    require_blake3_ref(LabeledRef {
+        label: "statement",
+        value: statement_ref,
+    })?;
     let digest = statement_ref.strip_prefix("blake3:").ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("artifact-auth statement ref prefix is invalid")
     })?;
@@ -240,17 +246,18 @@ pub fn replay_detached_signing_attestation(
         crate::FirstBootKeyGeneration::Disabled,
     )?;
     let handle = &current.handle.handle;
-    let is_receipt_handle_match = handle.handle_ref == receipt.key_handle_ref
+    let is_match = handle.handle_ref == receipt.key_handle_ref
         && handle.generation == receipt.key_generation
-        && handle.currentness_evidence_ref == receipt.currentness_ref;
-    if !is_receipt_handle_match || handle != input.handle || receipt.signing_policy_ref != input.signing_policy_ref {
+        && handle.currentness_evidence_ref == receipt.currentness_ref
+        && handle == input.handle
+        && receipt.signing_policy_ref == input.signing_policy_ref;
+    if !is_match {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "artifact-auth operational receipt current key state drifted",
         ));
     }
     let report = evaluate_detached_shell_dual_run(&input.statement, &receipt.signed)?;
-    let expected = build_detached_signing_attestation(input, &receipt.signed, &report)?;
-    if expected != receipt {
+    if build_detached_signing_attestation(input, &receipt.signed, &report)? != receipt {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "artifact-auth operational receipt replay drifted",
         ));
@@ -280,17 +287,8 @@ fn compute_attestation_digest(receipt: &DetachedSigningAttestation) -> molten_no
         rollback_available: receipt.rollback_available,
         non_claim: &receipt.non_claim,
     };
-    let bytes = serde_json::to_vec(&material).map_err(|error| {
-        molten_node_host::error::Failure::invalid_harness(format!("artifact-auth receipt hashing failed: {error}"))
+    let bytes = serde_json::to_vec(&material).map_err(|e| {
+        molten_node_host::error::Failure::invalid_harness(format!("artifact-auth receipt hashing failed: {e}"))
     })?;
     Ok(molten_preserves_shell::content_ref_from_bytes(&bytes))
-}
-
-fn require_receipts_namespace(namespace: &molten_node_host::node_state::Scope) -> molten_node_host::error::Result<()> {
-    if namespace.kind() != molten_node_host::node_state::NamespaceKind::Receipts {
-        return Err(molten_node_host::error::Failure::invalid_harness(
-            "artifact-auth operational receipts require receipts namespace",
-        ));
-    }
-    Ok(())
 }

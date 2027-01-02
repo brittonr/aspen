@@ -85,14 +85,11 @@ where
                 let observation = materialization_for(&materializations, CheckpointComponentKind::Artifact)?;
                 observed(*step, observation.observation_ref.clone())
             }
-            CheckpointRestoreStep::RecreateHostHandles => {
-                let observation_ref = ports.handles.recreate_handles(descriptor_ref)?;
-                molten_preserves_shell::require_content_ref_field(
-                    &observation_ref,
-                    molten_preserves_shell::FieldLabel("host-handle recreation observation"),
-                )?;
-                observed(*step, observation_ref)
-            }
+            CheckpointRestoreStep::RecreateHostHandles => observed_content_ref(
+                *step,
+                ports.handles.recreate_handles(descriptor_ref)?,
+                molten_preserves_shell::FieldLabel("host-handle recreation observation"),
+            )?,
             CheckpointRestoreStep::RecheckCurrentAdmission => {
                 let admission = ports.admission.observe_current(descriptor, descriptor_ref, destination)?;
                 let prior_generation = Some(final_admission.generation);
@@ -101,14 +98,11 @@ where
                 final_admission = admission;
                 observation
             }
-            CheckpointRestoreStep::ActivateRuntime => {
-                let observation_ref = ports.runtime.activate(descriptor_ref)?;
-                molten_preserves_shell::require_content_ref_field(
-                    &observation_ref,
-                    molten_preserves_shell::FieldLabel("snapshot activation observation"),
-                )?;
-                observed(*step, observation_ref)
-            }
+            CheckpointRestoreStep::ActivateRuntime => observed_content_ref(
+                *step,
+                ports.runtime.activate(descriptor_ref)?,
+                molten_preserves_shell::FieldLabel("snapshot activation observation"),
+            )?,
             CheckpointRestoreStep::RestoreOpaqueMachine => {
                 return Err(molten_node_host::error::Failure::invalid_harness(
                     "logical snapshot plan contains an opaque restore step",
@@ -119,12 +113,12 @@ where
         observations.push(observation);
     }
 
-    let receipt_input = restored_receipt(
-        &canonical_descriptor.artifact_ref,
-        &canonical_compatibility.artifact_ref,
-        &canonical_plan.artifact_ref,
-        final_admission.admission_ref,
-    );
+    let receipt_input = restored_receipt(RestoredReceiptRefs {
+        descriptor_ref: &canonical_descriptor.artifact_ref,
+        compatibility_ref: &canonical_compatibility.artifact_ref,
+        restore_plan_ref: &canonical_plan.artifact_ref,
+        current_admission_ref: final_admission.admission_ref,
+    });
     let canonical_receipt = super::canonical_checkpoint_receipt(&receipt_input)?;
     ports.receipts.publish_receipt(&canonical_receipt.artifact_ref, &canonical_receipt.bytes)?;
     Ok(LogicalCheckpointRestoreOutcome {
@@ -173,56 +167,47 @@ where
     }
     let chaos_observation = ports.chaoscontrol.observe_descriptor(descriptor)?;
     verify_chaos_descriptor(&chaos_observation, descriptor, destination)?;
-    let initial_admission =
-        ports.admission.observe_current(descriptor, &canonical_descriptor.artifact_ref, destination)?;
-    validate_admission(&initial_admission, descriptor, destination, &canonical_descriptor.artifact_ref, None)?;
-    let restore_plan = plan_recover(descriptor, destination, CurrentAdmission::Admitted).map_err(|report| {
-        molten_node_host::error::Failure::invalid_harness(format!(
-            "opaque snapshot restore denied: {:?}",
-            report.issues
-        ))
+    let desc_ref = &canonical_descriptor.artifact_ref;
+    let initial_admission = ports.admission.observe_current(descriptor, desc_ref, destination)?;
+    validate_admission(&initial_admission, descriptor, destination, desc_ref, None)?;
+    let restore_plan = plan_recover(descriptor, destination, CurrentAdmission::Admitted).map_err(|r| {
+        molten_node_host::error::Failure::invalid_harness(format!("opaque snapshot restore denied: {:?}", r.issues))
     })?;
     let canonical_plan = super::canonical_checkpoint_restore_plan(&restore_plan)?;
     let materializations = materialize_complete_inventory(descriptor, ports.materialization)?;
     let artifact_ref =
         materialization_for(&materializations, CheckpointComponentKind::Artifact)?.observation_ref.clone();
     let mut observations = vec![
-        observed(CheckpointRestoreStep::VerifyClosure, canonical_descriptor.artifact_ref.clone()),
+        observed(CheckpointRestoreStep::VerifyClosure, desc_ref.clone()),
         observed(CheckpointRestoreStep::VerifyCohort, canonical_compatibility.artifact_ref.clone()),
         observed(CheckpointRestoreStep::MaterializeArtifacts, artifact_ref),
     ];
     let restored = ports.runtime.restore_exact(descriptor, destination)?;
     validate_opaque_restore(&restored)?;
     observations.extend(restored);
-    let handle_ref = ports.handles.recreate_handles(&canonical_descriptor.artifact_ref)?;
-    molten_preserves_shell::require_content_ref_field(
-        &handle_ref,
-        molten_preserves_shell::FieldLabel("opaque host-handle recreation observation"),
-    )?;
-    observations.push(observed(CheckpointRestoreStep::RecreateHostHandles, handle_ref));
-    let final_admission =
-        ports.admission.observe_current(descriptor, &canonical_descriptor.artifact_ref, destination)?;
-    validate_admission(
-        &final_admission,
-        descriptor,
-        destination,
-        &canonical_descriptor.artifact_ref,
-        Some(initial_admission.generation),
-    )?;
+    let label = molten_preserves_shell::FieldLabel;
+    let handle_obs = ports.handles.recreate_handles(desc_ref)?;
+    observations.push(observed_content_ref(
+        CheckpointRestoreStep::RecreateHostHandles,
+        handle_obs,
+        label("opaque host-handle recreation observation"),
+    )?);
+    let final_admission = ports.admission.observe_current(descriptor, desc_ref, destination)?;
+    validate_admission(&final_admission, descriptor, destination, desc_ref, Some(initial_admission.generation))?;
     observations.push(observed(CheckpointRestoreStep::RecheckCurrentAdmission, final_admission.admission_ref.clone()));
-    let activation_ref = ports.runtime.activate(&canonical_descriptor.artifact_ref)?;
-    molten_preserves_shell::require_content_ref_field(
-        &activation_ref,
-        molten_preserves_shell::FieldLabel("opaque snapshot activation observation"),
-    )?;
-    observations.push(observed(CheckpointRestoreStep::ActivateRuntime, activation_ref));
-    let receipt_input = restored_receipt(
-        &canonical_descriptor.artifact_ref,
-        &canonical_compatibility.artifact_ref,
-        &canonical_plan.artifact_ref,
-        final_admission.admission_ref,
-    );
-    let canonical_receipt = super::canonical_checkpoint_receipt(&receipt_input)?;
+    let active_obs = ports.runtime.activate(desc_ref)?;
+    observations.push(observed_content_ref(
+        CheckpointRestoreStep::ActivateRuntime,
+        active_obs,
+        label("opaque snapshot activation observation"),
+    )?);
+    let refs = RestoredReceiptRefs {
+        descriptor_ref: desc_ref,
+        compatibility_ref: &canonical_compatibility.artifact_ref,
+        restore_plan_ref: &canonical_plan.artifact_ref,
+        current_admission_ref: final_admission.admission_ref,
+    };
+    let canonical_receipt = super::canonical_checkpoint_receipt(&restored_receipt(refs))?;
     ports.receipts.publish_receipt(&canonical_receipt.artifact_ref, &canonical_receipt.bytes)?;
     Ok(OpaqueCheckpointRestoreOutcome {
         descriptor: canonical_descriptor,
@@ -237,19 +222,30 @@ const fn observed(step: CheckpointRestoreStep, observation_ref: String) -> super
     super::CheckpointStepObservation { step, observation_ref }
 }
 
-fn restored_receipt(
-    descriptor_ref: &str,
-    compatibility_ref: &str,
-    restore_plan_ref: &str,
+fn observed_content_ref(
+    step: CheckpointRestoreStep,
+    observation_ref: String,
+    label: molten_preserves_shell::FieldLabel,
+) -> molten_node_host::error::Result<super::CheckpointStepObservation> {
+    molten_preserves_shell::require_content_ref_field(&observation_ref, label)?;
+    Ok(observed(step, observation_ref))
+}
+
+struct RestoredReceiptRefs<'a> {
+    descriptor_ref: &'a str,
+    compatibility_ref: &'a str,
+    restore_plan_ref: &'a str,
     current_admission_ref: String,
-) -> CheckpointReceipt {
+}
+
+fn restored_receipt(refs: RestoredReceiptRefs<'_>) -> CheckpointReceipt {
     CheckpointReceipt {
         decision: CheckpointReceiptDecision::Restored,
-        descriptor_ref: descriptor_ref.to_string(),
-        compatibility_ref: compatibility_ref.to_string(),
-        restore_plan_ref: Some(restore_plan_ref.to_string()),
+        descriptor_ref: refs.descriptor_ref.to_string(),
+        compatibility_ref: refs.compatibility_ref.to_string(),
+        restore_plan_ref: Some(refs.restore_plan_ref.to_string()),
         clone_plan_ref: None,
-        current_admission_ref: Some(current_admission_ref),
+        current_admission_ref: Some(refs.current_admission_ref),
         issues: Vec::new(),
         non_claims: SNAPSHOT_NON_CLAIMS.iter().map(ToString::to_string).collect(),
     }

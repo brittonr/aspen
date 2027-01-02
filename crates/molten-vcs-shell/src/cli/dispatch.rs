@@ -59,23 +59,17 @@ pub fn execute_args_with_clock(
             target_dir,
         } => {
             let store = crate::store::AspenRepositoryStore::open_read_only(&store_dir)?;
-            super::spec::to_json_value(&crate::git_bridge::export_git_ref(&repo, &ref_name, &target_dir, &store)?)
+            super::spec::to_json_value(&crate::git_bridge::export_git_ref(
+                molten_vcs_core::RefKey {
+                    repo: &repo,
+                    ref_name: &ref_name,
+                },
+                &target_dir,
+                &store,
+            )?)
         }
         cmd @ super::RepositorySubcommand::AdvanceRef { .. } => run_advance_ref(&store_dir, cmd),
-        super::RepositorySubcommand::JjSync {
-            repo,
-            repo_dir,
-            origin_node,
-            timestamp_epoch,
-        } => {
-            let mut store = crate::store::AspenRepositoryStore::open(&store_dir)?;
-            let ts = super::spec::resolve_explicit_tick(
-                timestamp_epoch,
-                default_now_epoch_secs,
-                "jj-sync --timestamp-epoch",
-            )?;
-            super::spec::to_json_value(&crate::jj_bridge::sync_jj_repo(&repo, &repo_dir, &origin_node, ts, &mut store)?)
-        }
+        cmd @ super::RepositorySubcommand::JjSync { .. } => run_jj_sync(&store_dir, cmd, default_now_epoch_secs),
         super::RepositorySubcommand::JjHeads { repo } => {
             let store = crate::store::AspenRepositoryStore::open_read_only(&store_dir)?;
             Ok(serde_json::json!({
@@ -90,6 +84,36 @@ pub fn execute_args_with_clock(
         super::RepositorySubcommand::Cob { action } => run_cob_action(&store_dir, action),
         super::RepositorySubcommand::MigrateFleet { specs } => run_migrate_fleet(&store_dir, specs),
     }
+}
+
+fn run_jj_sync(
+    store_dir: &std::path::Path,
+    cmd: super::RepositorySubcommand,
+    default_now_epoch_secs: Option<u64>,
+) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
+    let super::RepositorySubcommand::JjSync {
+        repo,
+        repo_dir,
+        origin_node,
+        timestamp_epoch,
+    } = cmd
+    else {
+        return Err(crate::store::RepositoryStoreError::InvalidData {
+            context: "CLI dispatch".to_string(),
+            message: "expected JjSync subcommand".to_string(),
+        });
+    };
+    let mut store = crate::store::AspenRepositoryStore::open(store_dir)?;
+    let ts = super::spec::resolve_explicit_tick(timestamp_epoch, default_now_epoch_secs, "jj-sync --timestamp-epoch")?;
+    super::spec::to_json_value(&crate::jj_bridge::sync_jj_repo(
+        &crate::jj_bridge::JjSyncRequest {
+            repo_name: &repo,
+            repo_dir: &repo_dir,
+            origin_node: &origin_node,
+            timestamp_epoch: ts,
+        },
+        &mut store,
+    )?)
 }
 
 fn run_advance_ref(
@@ -185,10 +209,12 @@ fn run_workspace_action(
             let tick =
                 super::spec::resolve_explicit_tick(now_tick, default_now_epoch_secs, "workspace flush --now-tick")?;
             super::spec::to_json_value(&crate::workspace::flush_workspace(
-                &workspace_id,
-                &workspace_dir,
-                &message,
-                tick,
+                &crate::workspace::FlushWorkspaceRequest {
+                    workspace_id: &workspace_id,
+                    workspace_dir: &workspace_dir,
+                    commit_msg: &message,
+                    now_tick: tick,
+                },
                 &mut store,
             )?)
         }

@@ -80,20 +80,26 @@ pub struct FederatedNamespaceGrant {
     pub allow_wildcard_observe: bool,
 }
 
+/// Monotonic generation and expiry tick window for a [`FederatedNamespaceGrant`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GrantValidity {
+    pub grant_generation: u64,
+    pub expires_tick: u64,
+}
+
 impl FederatedNamespaceGrant {
     /// Builds a namespace-scoped grant admitting both `Assert` and `Observe` for `labels`.
     pub fn scoped(
         peer_node: impl Into<String>,
         capability_id: impl Into<String>,
-        grant_generation: u64,
-        expires_tick: u64,
+        validity: GrantValidity,
         labels: impl IntoIterator<Item = String>,
     ) -> Self {
         Self {
             peer_node: peer_node.into(),
             capability_id: capability_id.into(),
-            grant_generation,
-            expires_tick,
+            grant_generation: validity.grant_generation,
+            expires_tick: validity.expires_tick,
             allowed_record_labels: labels.into_iter().collect(),
             can_assert: true,
             can_observe: true,

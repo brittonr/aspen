@@ -109,8 +109,8 @@ pub fn admit_destructive_evidence<S: crate::port::Store + ?Sized>(
 ) -> StoreResult<DestructiveAdmission, S> {
     let evidence = input.evidence;
     crate::screen::dossier::validate_destructive_evidence(evidence)?;
-    require_ref(input.object_ref, "retention admission object ref")?;
-    validate_name(input.object_kind, "retention admission object kind")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention admission object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention admission object kind"))?;
     validate_class(input.retention_class)?;
     validate_action(input.action)?;
     let initial_diagnostics = crate::screen::dossier::destructive_evidence_diagnostics(evidence, input.action)?;

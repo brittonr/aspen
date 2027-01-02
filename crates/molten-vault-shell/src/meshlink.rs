@@ -233,13 +233,13 @@ async fn handle_incoming_connection(
     }
     let peer_id = conn.remote_id();
     let Some(verified_machine) = peer_map.machine_for(&peer_id).map(ToOwned::to_owned) else {
-        service.store().record_external_fetch_denial(
-            None,
-            "unknown-iroh-peer",
-            None,
-            "unknown_iroh_endpoint_id",
-            service.now_ms(),
-        );
+        service.store().record_external_fetch_denial(molten_vault_core::FetchDenialInput {
+            id: None,
+            machine: "unknown-iroh-peer",
+            unit: None,
+            reason: "unknown_iroh_endpoint_id",
+            now_ms: service.now_ms(),
+        });
         conn.close(1_u32.into(), b"unauthorized peer");
         return;
     };

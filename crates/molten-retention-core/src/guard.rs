@@ -4,7 +4,8 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-pub fn validate_name(value: &str, label: &str) -> crate::failure::Result<()> {
+pub fn validate_name(value: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> crate::failure::Result<()> {
+    let label = label.as_str();
     if value.is_empty() {
         return Err(crate::failure::KernelError::invalid_harness(format!("{label} cannot be empty")));
     }
@@ -13,11 +14,11 @@ pub fn validate_name(value: &str, label: &str) -> crate::failure::Result<()> {
 }
 
 /// A non-empty canonical `blake3:` content reference.
-pub fn require_ref(value: &str, label: &str) -> crate::failure::Result<()> {
+pub fn require_ref(value: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> crate::failure::Result<()> {
     validate_name(value, label)?;
     molten_preserves_core::identity::validate_ref(value).map_err(|error| {
         molten_preserves_core::view::ViewError::ContentRef {
-            field: label.to_string(),
+            field: label.as_str().to_string(),
             value: value.to_string(),
             error,
         }
@@ -28,7 +29,7 @@ pub fn require_ref(value: &str, label: &str) -> crate::failure::Result<()> {
 /// An optional reference that is canonical when present.
 pub fn require_optional_ref(value: Option<&str>, label: &str) -> crate::failure::Result<()> {
     match value {
-        Some(reference) => require_ref(reference, label),
+        Some(reference) => require_ref(reference, molten_preserves_core::view::FieldLabel(label)),
         None => Ok(()),
     }
 }
@@ -37,7 +38,7 @@ pub fn require_optional_ref(value: Option<&str>, label: &str) -> crate::failure:
 pub fn validate_refs(values: &[String], label: &str) -> crate::failure::Result<()> {
     molten_preserves_core::bounded::ensure_count_at_most(values.len(), crate::vocab::MAX_REFS, label)?;
     for value in values {
-        require_ref(value, label)?;
+        require_ref(value, molten_preserves_core::view::FieldLabel(label))?;
     }
     Ok(())
 }
@@ -46,7 +47,7 @@ pub fn validate_refs(values: &[String], label: &str) -> crate::failure::Result<(
 pub fn validate_diagnostics(values: &[String], label: &str) -> crate::failure::Result<()> {
     molten_preserves_core::bounded::ensure_count_at_most(values.len(), crate::vocab::MAX_DIAGNOSTICS, label)?;
     for value in values {
-        validate_name(value, label)?;
+        validate_name(value, molten_preserves_core::view::FieldLabel(label))?;
     }
     Ok(())
 }

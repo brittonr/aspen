@@ -19,7 +19,13 @@ fn comparison_receipt_bytes_match_the_rail_encoding() {
         value: local_ref("bundle"),
         is_ref: true,
     };
-    let kernel = comparison_value(WORKFLOW, "pass", &[], std::slice::from_ref(&field)).expect("comparison value");
+    let kernel = comparison_value(&ComparisonParts {
+        workflow: WORKFLOW,
+        decision: "pass",
+        diagnostics: &[],
+        normalized_fields: std::slice::from_ref(&field),
+    })
+    .expect("comparison value");
     let check = |name: &str| record("check", vec![string(name), string("pass")]);
     let expected = record("deterministic-drift-comparison-v1", vec![
         string(molten_evidence_proof_core::drift::DRIFT_COMPARISON_SCHEMA),

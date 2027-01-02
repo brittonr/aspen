@@ -77,7 +77,10 @@ impl KekShare {
                 super::KEK_SHARE_SCHEMA
             )));
         }
-        super::validate_threshold_params(self.threshold_k, self.total_n)?;
+        super::validate_threshold_params(super::SplitScheme {
+            threshold_k: self.threshold_k,
+            total_n: self.total_n,
+        })?;
         if self.index == 0 || self.index > self.total_n {
             return Err(ThresholdError::InvalidShare(alloc::format!(
                 "share index {} must be in 1..={}",
@@ -120,8 +123,11 @@ mod hex_bytes_32 {
     pub(super) fn deserialize<'de, D>(deserializer: D) -> core::result::Result<[u8; 32], D::Error>
     where D: serde::Deserializer<'de> {
         let mut raw = <alloc::string::String as serde::Deserialize>::deserialize(deserializer)?;
-        let decoded = crate::identity::encoding::decode_lower_hex_32(&raw, "KEK share 32-byte hex field")
-            .map_err(serde::de::Error::custom);
+        let decoded = crate::identity::encoding::decode_lower_hex_32(
+            &raw,
+            crate::identity::FieldName("KEK share 32-byte hex field"),
+        )
+        .map_err(serde::de::Error::custom);
         zeroize::Zeroize::zeroize(&mut raw);
         decoded
     }

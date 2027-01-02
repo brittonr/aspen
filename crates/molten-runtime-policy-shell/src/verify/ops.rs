@@ -29,15 +29,25 @@ pub fn admit_source_gate_trust_v2_with_set(
         .map_err(|error| Failure::invalid_harness(format!("source-gate-trust v2 admission denied: {error}")))
 }
 
+/// Expected host and canonical binary digest for [`admit_source_gate_trust_for_host_and_binary`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostBinaryExpectation<'a> {
+    pub expected_host: &'a str,
+    pub expected_molten_bin_blake3: &'a str,
+}
+
 /// Strictly verifies a canonical `kamacite-preserves-packed-canonical-v2` `source-gate-trust`
-/// envelope against `pinned_roots` AND binds the admitted claims to `expected_host` and canonical
-/// lowercase 64-hex `expected_molten_bin_blake3` in constant time.
+/// envelope against `pinned_roots` AND binds the admitted claims to `expectation.expected_host`
+/// and canonical lowercase 64-hex `expectation.expected_molten_bin_blake3` in constant time.
 pub fn admit_source_gate_trust_for_host_and_binary(
     envelope_bytes: &[u8],
-    expected_host: &str,
-    expected_molten_bin_blake3: &str,
+    expectation: HostBinaryExpectation<'_>,
     pinned_roots: &PinnedTrustRootSet,
 ) -> Result<AdmittedSourceGateTrust> {
+    let HostBinaryExpectation {
+        expected_host,
+        expected_molten_bin_blake3,
+    } = expectation;
     let expected_bin =
         molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::parse_bare(expected_molten_bin_blake3)
             .map_err(|error| Failure::invalid_harness(format!("invalid expected molten_bin_blake3: {error}")))?;

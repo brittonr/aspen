@@ -38,7 +38,10 @@ fn t3_ephemeral_lease_enforces_900s_ttl_non_constructible_attestation_and_denies
     );
 
     // Positive: Valid verified hardware attestation witness admits <= 900s lease.
-    let witness = oracle.mint(HardwareAttestationRootKind::IphoneSecureEnclaveFaceId, &digest, now_secs - 5, now_secs);
+    let witness = oracle.mint(HardwareAttestationRootKind::IphoneSecureEnclaveFaceId, &digest, AttestationClock {
+        attested_at_secs: now_secs - 5,
+        now_secs,
+    });
     let (lease, receipt) = admit_ephemeral_lease(&req, Some(&witness), &[]).expect("valid lease admits");
     assert_eq!(lease.expires_at_secs(), now_secs + 900);
     assert_eq!(receipt.ttl_secs, 900);

@@ -14,6 +14,7 @@ mod params;
 #[path = "tests.rs"]
 mod tests;
 
+pub use params::ConsoleChallengeRequest;
 pub use params::LocalHardwareKeyRecoveryInput;
 pub use params::LocalOfflineShareRecoveryInput;
 
@@ -102,12 +103,9 @@ impl LocalBreakGlassRunner {
     // r[impl molten.authority.threshold_root_and_break_glass_recovery]
     pub fn issue_console_challenge(
         &mut self,
-        key_id: &str,
-        local_console_tty: &str,
-        now_ms: u64,
-        ttl_ms: u64,
+        request: ConsoleChallengeRequest<'_>,
     ) -> Result<molten_vault_core::ConsoleRecoveryChallenge, String> {
-        self.issue_console_challenge_with(key_id, local_console_tty, now_ms, ttl_ms, &crate::OsSecretRng)
+        self.issue_console_challenge_with(request, &crate::OsSecretRng)
     }
 
     /// Issue a single-use, expiring console challenge using an injected [`crate::VaultRng`] port.
@@ -116,10 +114,7 @@ impl LocalBreakGlassRunner {
     /// Returns a diagnostic if anchor loading, randomness, or challenge validation fails.
     pub fn issue_console_challenge_with(
         &mut self,
-        key_id: &str,
-        local_console_tty: &str,
-        now_ms: u64,
-        ttl_ms: u64,
+        request: ConsoleChallengeRequest<'_>,
         rng: &dyn crate::VaultRng,
     ) -> Result<molten_vault_core::ConsoleRecoveryChallenge, String> {
         let mut entropy = [0_u8; 32];
@@ -128,11 +123,11 @@ impl LocalBreakGlassRunner {
         let machine = self.ensure_machine()?;
         machine
             .issue_console_challenge(&molten_vault_core::IssueConsoleChallengeInput {
-                key_id,
-                local_console_tty,
+                key_id: request.key_id,
+                local_console_tty: request.local_console_tty,
                 entropy,
-                now_ms,
-                ttl_ms,
+                now_ms: request.now_ms,
+                ttl_ms: request.ttl_ms,
             })
             .map_err(|err| format!("failed to issue console recovery challenge: {err}"))
     }

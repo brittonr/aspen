@@ -46,12 +46,17 @@ fn cache_projection(kind: &str, cache_entries: u64) -> &'static str {
     }
 }
 
-fn stage_profile_value(node: &StageNode, bytes: u64, cache_entries: u64) -> PackedValue {
+struct StageProfileMetrics {
+    config_bytes: u64,
+    cache_entries: u64,
+}
+
+fn stage_profile_value(node: &StageNode, metrics: StageProfileMetrics) -> PackedValue {
     record("job-stage-profile-v1", vec![
         record("id", vec![string(&node.id)]),
         record("kind", vec![string(&node.kind)]),
-        record("estimated-config-bytes", vec![u64_value(bytes)]),
-        record("cache-projection", vec![string(cache_projection(&node.kind, cache_entries))]),
+        record("estimated-config-bytes", vec![u64_value(metrics.config_bytes)]),
+        record("cache-projection", vec![string(cache_projection(&node.kind, metrics.cache_entries))]),
         passing_checks(&["deterministic-estimate", "no-wall-clock-time"]),
     ])
 }
@@ -70,7 +75,10 @@ fn stage_profile_values(dag: &WorkflowTopology, plan: &ExecutionPlan, cache_entr
         config_bytes = config_bytes
             .checked_add(bytes)
             .ok_or_else(|| WorkflowError::rejected("job profile estimated config bytes overflowed"))?;
-        let value = stage_profile_value(node, bytes, cache_entries);
+        let value = stage_profile_value(node, StageProfileMetrics {
+            config_bytes: bytes,
+            cache_entries,
+        });
         push_bounded(&mut values, value, MAX_JOB_STAGE_VALUES, "job profile stage values")?;
     }
     Ok(StageProfiles { config_bytes, values })

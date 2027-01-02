@@ -81,12 +81,15 @@ impl super::SecretCatalog {
     /// Returns [`crate::identity::SecretError::Validation`] on invalid inputs.
     pub fn revoke_machine(
         &mut self,
-        machine: &str,
-        actor: &str,
-        reason: &str,
-        now_ms: u64,
+        input: super::RevokeMachineInput<'_>,
     ) -> core::result::Result<crate::policy::MachineRevocation, crate::identity::SecretError> {
-        crate::identity::validate_slug("machine", machine)?;
+        let super::RevokeMachineInput {
+            machine,
+            actor,
+            reason,
+            now_ms,
+        } = input;
+        crate::identity::validate_slug(crate::identity::FieldName("machine"), machine)?;
         crate::identity::validate_actor(actor)?;
         crate::identity::validate_reason(reason)?;
 
@@ -118,11 +121,10 @@ impl super::SecretCatalog {
     /// Returns [`crate::identity::SecretError::Validation`] on invalid inputs.
     pub fn restore_machine(
         &mut self,
-        machine: &str,
-        actor: &str,
-        now_ms: u64,
+        input: super::RestoreMachineInput<'_>,
     ) -> core::result::Result<bool, crate::identity::SecretError> {
-        crate::identity::validate_slug("machine", machine)?;
+        let super::RestoreMachineInput { machine, actor, now_ms } = input;
+        crate::identity::validate_slug(crate::identity::FieldName("machine"), machine)?;
         crate::identity::validate_actor(actor)?;
 
         let was_revoked = self.revoked_machines.remove(machine).is_some();

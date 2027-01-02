@@ -36,15 +36,29 @@ pub fn has_committed_in_current_term(state: &ReplicaState) -> bool {
         && support::term_at(state, state.commit_index) == Some(state.current_term)
 }
 
+pub(super) struct ConfigChangeProposal {
+    pub(super) request_ref: String,
+    pub(super) change: crate::reconfig::ConfigChange,
+    pub(super) config_ref: String,
+}
+
+#[derive(Clone, Copy)]
+struct ConfigProposalRefs<'a> {
+    request_ref: &'a str,
+    config_ref: &'a str,
+}
+
 /// Propose a single-server Raft §4.1 membership change on a `live-raft-dynamic-v1` leader.
 fn validate_config_change_preconditions(
     state: &ReplicaState,
-    request_ref: &str,
-    config_ref: &str,
+    refs: ConfigProposalRefs<'_>,
 ) -> crate::denial::Result<()> {
     validation::ensure_running(state)?;
-    validation::validate_content_ref(request_ref, "Raft config proposal request ref")?;
-    validation::validate_content_ref(config_ref, "Raft dynamic config ref")?;
+    validation::validate_content_ref(
+        refs.request_ref,
+        crate::denial::refs::FieldLabel("Raft config proposal request ref"),
+    )?;
+    validation::validate_content_ref(refs.config_ref, crate::denial::refs::FieldLabel("Raft dynamic config ref"))?;
     if !state.engine_profile.is_dynamic() {
         return Err(crate::denial::ReplicaError::Denied(
             "static live Raft profile forbids dynamic membership reconfiguration",
@@ -60,7 +74,11 @@ fn validate_config_change_preconditions(
             "dynamic Raft leader must commit an entry in its current term before proposing a membership change",
         ));
     }
-    if uses_reserved_noop_ref(request_ref, config_ref, config_ref) {
+    if uses_reserved_noop_ref(ProposalRefs {
+        request_ref: refs.request_ref,
+        command_ref: refs.config_ref,
+        command_schema_ref: refs.config_ref,
+    }) {
         return Err(crate::denial::ReplicaError::Denied("dynamic Raft config proposal uses a reserved ref"));
     }
     if state.log.len() >= state.profile.max_log_entries {
@@ -71,11 +89,17 @@ fn validate_config_change_preconditions(
 
 pub(super) fn handle_propose_config_change(
     state: &ReplicaState,
-    request_ref: String,
-    change: crate::reconfig::ConfigChange,
-    config_ref: String,
+    proposal: ConfigChangeProposal,
 ) -> crate::denial::Result<ReplicaTransition> {
-    validate_config_change_preconditions(state, &request_ref, &config_ref)?;
+    let ConfigChangeProposal {
+        request_ref,
+        change,
+        config_ref,
+    } = proposal;
+    validate_config_change_preconditions(state, ConfigProposalRefs {
+        request_ref: &request_ref,
+        config_ref: &config_ref,
+    })?;
 
     let mut next = state.clone();
     let index = support::last_log_index(&next)
@@ -99,7 +123,14 @@ pub(super) fn handle_propose_config_change(
         })
         .map_err(reconfig_to_replica_error)?;
 
-    let entry = ReplicatedEntry::config_change(index, next.current_term, request_ref, config_ref);
+    let entry = ReplicatedEntry::config_change(ConfigChangeEntryInput {
+        position: LogPosition {
+            index,
+            term: next.current_term,
+        },
+        request_ref,
+        config_ref,
+    });
     next.log.push(entry.clone());
     mirror::sync_state_from_dynamic(&mut next);
     if is_add_learner {

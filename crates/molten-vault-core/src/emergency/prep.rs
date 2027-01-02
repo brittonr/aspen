@@ -55,7 +55,8 @@ pub(super) fn validate_recovery_request_bounds(
         let Some(hex) = prev.strip_prefix("blake3:") else {
             return Err(crate::identity::SecretError::validation("prev_audit_receipt_ref must start with `blake3:`"));
         };
-        let _ = crate::identity::encoding::decode_lower_hex_32(hex, "prev_audit_receipt_ref")?;
+        let _ =
+            crate::identity::encoding::decode_lower_hex_32(hex, crate::identity::FieldName("prev_audit_receipt_ref"))?;
     }
     Ok(())
 }

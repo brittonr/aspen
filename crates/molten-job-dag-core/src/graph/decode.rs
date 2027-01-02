@@ -27,7 +27,7 @@ pub fn parse_workflow_value(
     } else {
         molten_preserves_core::schema::JOB_DAG_SCHEMA
     };
-    require_schema(&fields[0], schema, "job dag")?;
+    require_schema(&fields[0], schema, molten_preserves_core::view::FieldLabel("job dag"))?;
     let version = record_string(&fields[1], "version")?;
     if version != if is_selected { SEQUENCE_VERSION } else { "v1" } {
         return Err(WorkflowError::rejected(format!("unsupported job dag version {version}")));
@@ -142,7 +142,11 @@ fn parse_node_sequence(value: &PackedValue, order: &impl AmbientTokenOrder) -> R
 
 pub fn parse_stage_node_value(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<StageNode> {
     let fields = top_record(value, "job-node-v1", NODE_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_NODE_SCHEMA, "job node")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_DAG_NODE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job node"),
+    )?;
     let id = record_string(&fields[1], "id")?;
     validate_node_id(&id)?;
     let kind = record_string(&fields[2], "kind")?;
@@ -180,7 +184,11 @@ fn parse_edge_sequence(value: &PackedValue) -> Result<Vec<StageEdge>> {
 
 pub fn parse_stage_edge_value(value: &PackedValue) -> Result<StageEdge> {
     let fields = top_record(value, "job-edge-v1", EDGE_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_EDGE_SCHEMA, "job edge")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_DAG_EDGE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job edge"),
+    )?;
     let from = simple_record_fields(&fields[1], "from", 2)?;
     let to = simple_record_fields(&fields[2], "to", 2)?;
     let partitioning = record_string(&fields[4], "partitioning")?;

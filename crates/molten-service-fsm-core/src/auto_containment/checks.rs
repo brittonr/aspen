@@ -15,11 +15,11 @@ pub(super) fn validate_pinned_rescue_digests(
         if !is_canonical_blake3_ref(&pin.binary_digest_ref) {
             return Err(super::model::ContainmentPolicyError::InvalidPinnedRescueDigest);
         }
-        if !is_verified_immutable_store_binary(
-            &pin.immutable_store_path,
-            entry.required_store_prefix,
-            entry.required_store_binary_suffix,
-        ) {
+        if !is_verified_immutable_store_binary(StoreBinaryCheck {
+            path: &pin.immutable_store_path,
+            required_prefix: entry.required_store_prefix,
+            required_suffix: entry.required_store_binary_suffix,
+        }) {
             return Err(super::model::ContainmentPolicyError::ProtectedRescueInvariantViolation);
         }
     }
@@ -81,9 +81,15 @@ pub(super) fn classify_anomaly(
     policy: &super::model::AdmittedAutoContainmentPolicy,
     obs: &super::model::EbpfContainmentObservation,
 ) -> Option<super::model::EbpfContainmentTriggerKind> {
-    let is_in_nix_store = is_clean_immutable_store_path(&obs.executable_path, super::allowlist::NIX_STORE_PREFIX);
+    let is_in_nix_store = is_clean_immutable_store_path(StorePathCheck {
+        path: &obs.executable_path,
+        required_prefix: super::allowlist::NIX_STORE_PREFIX,
+    });
     let is_in_mantle_store = policy.allow_mantle_store_prefix
-        && is_clean_immutable_store_path(&obs.executable_path, super::allowlist::MANTLE_STORE_PREFIX);
+        && is_clean_immutable_store_path(StorePathCheck {
+            path: &obs.executable_path,
+            required_prefix: super::allowlist::MANTLE_STORE_PREFIX,
+        });
     if !is_in_nix_store && !is_in_mantle_store {
         return Some(super::model::EbpfContainmentTriggerKind::NonStoreExecve);
     }
@@ -125,21 +131,41 @@ pub(super) fn unit_matches(matcher: super::allowlist::ProtectedUnitMatch, unit_n
     }
 }
 
-pub(super) fn cgroup_matches_prefix(cgroup_path: &str, prefix: &str) -> bool {
-    if cgroup_path == prefix {
+pub(super) struct CgroupPrefixCheck<'a> {
+    pub(super) cgroup_path: &'a str,
+    pub(super) prefix: &'a str,
+}
+
+pub(super) struct StoreBinaryCheck<'a> {
+    pub(super) path: &'a str,
+    pub(super) required_prefix: &'a str,
+    pub(super) required_suffix: &'a str,
+}
+
+pub(super) struct StorePathCheck<'a> {
+    pub(super) path: &'a str,
+    pub(super) required_prefix: &'a str,
+}
+
+pub(super) fn cgroup_matches_prefix(check: CgroupPrefixCheck<'_>) -> bool {
+    if check.cgroup_path == check.prefix {
         return true;
     }
-    let Some(rest) = cgroup_path.strip_prefix(prefix) else {
+    let Some(rest) = check.cgroup_path.strip_prefix(check.prefix) else {
         return false;
     };
     rest.starts_with('/')
 }
 
-pub(super) fn is_verified_immutable_store_binary(path: &str, required_prefix: &str, required_suffix: &str) -> bool {
-    is_clean_immutable_store_path(path, required_prefix) && path.ends_with(required_suffix)
+pub(super) fn is_verified_immutable_store_binary(check: StoreBinaryCheck<'_>) -> bool {
+    is_clean_immutable_store_path(StorePathCheck {
+        path: check.path,
+        required_prefix: check.required_prefix,
+    }) && check.path.ends_with(check.required_suffix)
 }
 
-pub(super) fn is_clean_immutable_store_path(path: &str, required_prefix: &str) -> bool {
+pub(super) fn is_clean_immutable_store_path(check: StorePathCheck<'_>) -> bool {
+    let StorePathCheck { path, required_prefix } = check;
     let Some(rest) = path.strip_prefix(required_prefix) else {
         return false;
     };

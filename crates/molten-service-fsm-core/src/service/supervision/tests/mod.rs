@@ -22,16 +22,22 @@ pub(super) fn fixture_suite() -> SupervisionSuite {
     parse_supervision_suite(&supervision_fixture_suite_value().expect("fixture suite")).expect("parse fixture suite")
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct RebuildStep {
+    pub(super) attempt: u64,
+    pub(super) step: u64,
+}
+
 /// The suite value of `suite` with `owned_state`, `attempt` and `step` substituted.
-pub(super) fn rebuild(suite: SupervisionSuite, owned_state: PackedValue, attempt: u64, step: u64) -> PackedValue {
+pub(super) fn rebuild(suite: SupervisionSuite, owned_state: PackedValue, cursor: RebuildStep) -> PackedValue {
     supervision_suite_value(&SupervisionSuiteInput {
         manifest: suite.manifest.value,
         links: suite.links.into_iter().map(|link| link.value).collect(),
         monitors: suite.monitors.into_iter().map(|monitor| monitor.value).collect(),
         restart_policy: suite.restart_policy.value,
         owned_state,
-        restart_attempt: attempt,
-        logical_step: step,
+        restart_attempt: cursor.attempt,
+        logical_step: cursor.step,
         evidence: suite.evidence,
     })
     .expect("rebuild suite")
@@ -40,7 +46,7 @@ pub(super) fn rebuild(suite: SupervisionSuite, owned_state: PackedValue, attempt
 pub(super) fn suite_with_attempt(attempt: u64) -> PackedValue {
     let suite = fixture_suite();
     let owned_state = suite.owned_state.value.clone();
-    rebuild(suite, owned_state, attempt, 0)
+    rebuild(suite, owned_state, RebuildStep { attempt, step: 0 })
 }
 
 /// The fixture suite with its owned state claiming one foreign ref.

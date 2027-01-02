@@ -15,21 +15,30 @@ pub fn remote_execution_request_value(
     input: &RemoteExecutionRequestInput,
     order: &impl crate::graph::AmbientTokenOrder,
 ) -> Result<PackedValue> {
-    validate_non_empty(&input.execution_id, "remote execution id")?;
-    validate_ref(&input.root_artifact_ref, "remote execution request root artifact ref")?;
+    validate_non_empty(&input.execution_id, molten_preserves_core::view::FieldLabel("remote execution id"))?;
+    validate_ref(
+        &input.root_artifact_ref,
+        molten_preserves_core::view::FieldLabel("remote execution request root artifact ref"),
+    )?;
     let closure = parse_remote_execution_closure_descriptor(&input.closure_descriptor)?;
     if closure.root_artifact_ref != input.root_artifact_ref {
         return Err(WorkflowError::rejected("remote execution request root does not match closure descriptor"));
     }
-    validate_non_empty(&input.entrypoint_id, "remote execution entrypoint")?;
+    validate_non_empty(&input.entrypoint_id, molten_preserves_core::view::FieldLabel("remote execution entrypoint"))?;
     reject_mobile_closure_config(&input.argument, order)?;
-    validate_ref(&input.effect_manifest_ref, "remote execution effect manifest ref")?;
+    validate_ref(
+        &input.effect_manifest_ref,
+        molten_preserves_core::view::FieldLabel("remote execution effect manifest ref"),
+    )?;
     if input.effect_manifest_ref != closure.effect_manifest_ref {
         return Err(WorkflowError::rejected(
             "remote execution request effect manifest does not match closure descriptor",
         ));
     }
-    validate_non_empty(&input.handler_profile, "remote execution handler profile")?;
+    validate_non_empty(
+        &input.handler_profile,
+        molten_preserves_core::view::FieldLabel("remote execution handler profile"),
+    )?;
     if input.handler_profile != closure.handler_profile {
         return Err(WorkflowError::rejected(
             "remote execution request handler profile does not match closure descriptor",
@@ -65,7 +74,11 @@ pub fn remote_execution_request_value(
 
 pub fn parse_remote_execution_request(value: &PackedValue) -> Result<RemoteExecutionRequest> {
     let fields = simple_record_fields(value, "remote-execution-request-v1", REQUEST_ARITY)?;
-    require_schema(&fields[0], REMOTE_EXECUTION_REQUEST_SCHEMA, "remote execution request schema")?;
+    require_schema(
+        &fields[0],
+        REMOTE_EXECUTION_REQUEST_SCHEMA,
+        molten_preserves_core::view::FieldLabel("remote execution request schema"),
+    )?;
     let checks = parse_checks(&fields[15])?;
     require_check(&checks, "exact-artifact-ref", molten_preserves_core::view::FieldLabel("remote execution request"))?;
     let closure_value = record_inner(&fields[3], "closure")?;
@@ -98,6 +111,6 @@ fn validate_request_binding_refs(input: &RemoteExecutionRequestInput) -> Result<
     validate_refs(&input.provenance_refs, "remote execution provenance ref")?;
     validate_refs(&input.source_gate_refs, "remote execution source gate ref")?;
     validate_refs(&input.resource_refs, "remote execution resource ref")?;
-    validate_ref(&input.reply_route_ref, "remote execution reply route ref")?;
+    validate_ref(&input.reply_route_ref, molten_preserves_core::view::FieldLabel("remote execution reply route ref"))?;
     validate_refs(&input.evidence_refs, "remote execution evidence ref")
 }

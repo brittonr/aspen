@@ -123,13 +123,22 @@ fn learner_replication_tracker_tracks_catch_up_and_backtrack_independently() {
     assert_eq!(tracker.progress["learner-a"].next_index, 4);
     assert!(!tracker.is_caught_up("learner-a"));
 
-    assert!(tracker.record_append_ack("learner-a", 7, 10));
+    assert!(tracker.record_append_ack("learner-a", LearnerAck {
+        match_index: 7,
+        leader_commit_index: 10,
+    }));
     assert_eq!(tracker.progress["learner-a"].match_index, 7);
     assert_eq!(tracker.progress["learner-a"].next_index, 8);
     assert!(!tracker.is_caught_up("learner-a"));
 
-    assert!(tracker.record_append_ack("learner-a", 10, 10));
+    assert!(tracker.record_append_ack("learner-a", LearnerAck {
+        match_index: 10,
+        leader_commit_index: 10,
+    }));
     assert!(tracker.is_caught_up("learner-a"));
     assert_eq!(tracker.caught_up_learners(), vec!["learner-a"]);
-    assert!(!tracker.record_append_ack("unknown-learner", 10, 10));
+    assert!(!tracker.record_append_ack("unknown-learner", LearnerAck {
+        match_index: 10,
+        leader_commit_index: 10,
+    }));
 }

@@ -60,6 +60,14 @@ impl std::fmt::Display for ShadowStageError {
 
 impl std::error::Error for ShadowStageError {}
 
+/// Inputs verified by [`ShadowExtentPolicyPort::verify_wx_and_producer`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ShadowPolicyCheck<'a> {
+    pub service_id: &'a str,
+    pub semantic_code_ref: &'a str,
+    pub remeasured_extent_digest: &'a str,
+}
+
 /// Explicit independent port verifying W^X mapping policy and Mantle producer admission.
 pub trait ShadowExtentPolicyPort {
     /// Verify Linux W^X enforcement and Mantle producer admission for the remeasured extent digest.
@@ -67,12 +75,7 @@ pub trait ShadowExtentPolicyPort {
     /// # Errors
     /// Fails closed with [`ShadowStageError::WxEnforcementRequired`] or
     /// [`ShadowStageError::ProducerAdmissionDenied`].
-    fn verify_wx_and_producer(
-        &mut self,
-        service_id: &str,
-        semantic_code_ref: &str,
-        remeasured_extent_digest: &str,
-    ) -> Result<(), ShadowStageError>;
+    fn verify_wx_and_producer(&mut self, check: ShadowPolicyCheck<'_>) -> Result<(), ShadowStageError>;
 }
 
 /// Candidate executable-extent bundle presented for isolated shadow-world staging.
@@ -107,9 +110,18 @@ pub fn stage_shadow_payload<P: ShadowExtentPolicyPort>(
     request: &ShadowStageRequest<'_>,
     policy_port: &mut P,
 ) -> Result<ShadowStageReceipt, ShadowStageError> {
-    validate_id("service_id", request.service_id)?;
-    validate_id("semantic_code_ref", request.semantic_code_ref)?;
-    validate_hex_64("declared_extent_digest", request.declared_extent_digest)?;
+    validate_id(NamedField {
+        field: "service_id",
+        value: request.service_id,
+    })?;
+    validate_id(NamedField {
+        field: "semantic_code_ref",
+        value: request.semantic_code_ref,
+    })?;
+    validate_hex_64(NamedField {
+        field: "declared_extent_digest",
+        value: request.declared_extent_digest,
+    })?;
     if request.extent_bytes.is_empty() {
         return Err(ShadowStageError::EmptyExtentPayload);
     }
@@ -128,7 +140,11 @@ pub fn stage_shadow_payload<P: ShadowExtentPolicyPort>(
         });
     }
 
-    policy_port.verify_wx_and_producer(request.service_id, request.semantic_code_ref, &remeasured)?;
+    policy_port.verify_wx_and_producer(ShadowPolicyCheck {
+        service_id: request.service_id,
+        semantic_code_ref: request.semantic_code_ref,
+        remeasured_extent_digest: &remeasured,
+    })?;
 
     let mut receipt = ShadowStageReceipt {
         schema: SHADOW_EXTENT_STAGE_SCHEMA_V1.to_string(),
@@ -154,10 +170,22 @@ pub fn verify_shadow_stage_receipt(receipt: &ShadowStageReceipt) -> Result<(), S
             schema: receipt.schema.clone(),
         });
     }
-    validate_id("service_id", &receipt.service_id)?;
-    validate_id("semantic_code_ref", &receipt.semantic_code_ref)?;
-    validate_hex_64("remeasured_extent_digest", &receipt.remeasured_extent_digest)?;
-    validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
+    validate_id(NamedField {
+        field: "service_id",
+        value: &receipt.service_id,
+    })?;
+    validate_id(NamedField {
+        field: "semantic_code_ref",
+        value: &receipt.semantic_code_ref,
+    })?;
+    validate_hex_64(NamedField {
+        field: "remeasured_extent_digest",
+        value: &receipt.remeasured_extent_digest,
+    })?;
+    validate_hex_64(NamedField {
+        field: "receipt_digest",
+        value: &receipt.receipt_digest,
+    })?;
     if !receipt.wx_enforced {
         return Err(ShadowStageError::WxEnforcementRequired);
     }
@@ -187,26 +215,34 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowStageError> {
-    let is_valid =
-        value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+struct NamedField<'a> {
+    field: &'static str,
+    value: &'a str,
+}
+
+fn validate_hex_64(input: NamedField<'_>) -> Result<(), ShadowStageError> {
+    let is_valid = input.value.len() == BLAKE3_HEX_LEN
+        && input.value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
         return Err(ShadowStageError::InvalidDigest {
-            field,
-            value: value.to_string(),
+            field: input.field,
+            value: input.value.to_string(),
         });
     }
     Ok(())
 }
 
-fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowStageError> {
-    let is_valid = !value.is_empty()
-        && value.len() <= MAX_ID_BYTES
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
+fn validate_id(input: NamedField<'_>) -> Result<(), ShadowStageError> {
+    let is_valid = !input.value.is_empty()
+        && input.value.len() <= MAX_ID_BYTES
+        && input
+            .value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(ShadowStageError::InvalidIdentifier {
-            field,
-            value: value.to_string(),
+            field: input.field,
+            value: input.value.to_string(),
         });
     }
     Ok(())

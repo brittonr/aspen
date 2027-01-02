@@ -84,8 +84,8 @@ fn assert_stale_and_duplicate_commands_fail_closed(replica: &mut CatalogStateMac
         reason: alloc::string::String::from("dup index"),
         now_ms: 4_000,
     };
-    assert!(replica.apply_committed(4, 1, stale_cmd).is_err());
-    assert!(replica.apply_committed(3, 2, dup_cmd).is_err());
+    assert!(replica.apply_committed(RaftLogPosition { log_index: 4, term: 1 }, stale_cmd).is_err());
+    assert!(replica.apply_committed(RaftLogPosition { log_index: 3, term: 2 }, dup_cmd).is_err());
     assert_eq!(replica, &before);
 }
 
@@ -97,8 +97,9 @@ fn two_replicas_converge_identically_and_snapshot_restores_fail_closed() {
 
     let id = crate::identity::SecretId::parse("shared/postgres/password").expect("secret id");
     for (idx, term, cmd) in sample_convergence_commands(&id) {
-        let out_a = replica_a.apply_committed(idx, term, cmd.clone()).expect("apply a");
-        let out_b = replica_b.apply_committed(idx, term, cmd).expect("apply b");
+        let pos = RaftLogPosition { log_index: idx, term };
+        let out_a = replica_a.apply_committed(pos, cmd.clone()).expect("apply a");
+        let out_b = replica_b.apply_committed(pos, cmd).expect("apply b");
         assert_eq!(out_a, out_b);
     }
 

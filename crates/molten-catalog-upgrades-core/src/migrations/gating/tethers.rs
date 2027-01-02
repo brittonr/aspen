@@ -103,8 +103,11 @@ pub(crate) fn validate_drain_input(input: &UpgradeDrainReadinessInput<'_>) -> Re
     codec::REFS.validate_refs(input.compatibility_new_refs, "upgrade drain compatibility new ref")?;
     codec::REFS.validate_refs(input.evidence_refs, "upgrade drain evidence ref")?;
     for gate in input.gate_evidence {
-        codec::validate_ref(&gate.gate_ref, "upgrade drain gate ref")?;
-        codec::validate_ref(&gate.protocol_ref, "upgrade drain gate protocol ref")?;
+        codec::validate_ref(&gate.gate_ref, molten_preserves_core::view::FieldLabel("upgrade drain gate ref"))?;
+        codec::validate_ref(
+            &gate.protocol_ref,
+            molten_preserves_core::view::FieldLabel("upgrade drain gate protocol ref"),
+        )?;
         codec::REFS.validate_refs(&gate.terminal_state_refs, "upgrade drain gate terminal state ref")?;
     }
     Ok(())

@@ -67,11 +67,11 @@ impl<V> ProjectionReceipt<V> {
 pub fn subscription_grant_value(grant: &SubscriptionGrant) -> PackedValue {
     record("peer-subscription-grant-v1", vec![
         string(SUBSCRIPTION_GRANT_SCHEMA),
-        field("holder-ref", &grant.holder_ref),
-        field("resource-ref", &grant.resource_ref),
-        field("projection-kind", &grant.projection_kind),
-        field("egress-policy-ref", &grant.egress_policy_ref),
-        field("redaction-profile", &grant.redaction_profile),
+        field(molten_preserves_core::view::FieldLabel("holder-ref"), &grant.holder_ref),
+        field(molten_preserves_core::view::FieldLabel("resource-ref"), &grant.resource_ref),
+        field(molten_preserves_core::view::FieldLabel("projection-kind"), &grant.projection_kind),
+        field(molten_preserves_core::view::FieldLabel("egress-policy-ref"), &grant.egress_policy_ref),
+        field(molten_preserves_core::view::FieldLabel("redaction-profile"), &grant.redaction_profile),
         u64_field("resource-limit", grant.max_items),
         u64_field("expires-at-tick", grant.expires_at_tick),
         list_field("revoked-refs", &grant.revoked_refs),
@@ -125,21 +125,41 @@ fn request_diagnostics(grant: &SubscriptionGrant, request: &ProjectionRequest) -
 fn membership_diagnostics(grant: &SubscriptionGrant, request: &ProjectionRequest) -> Vec<String> {
     let mut diagnostics = Vec::new();
     diagnostics.extend(missing_member_diagnostic(
-        "read authority",
+        molten_preserves_core::view::FieldLabel("read authority"),
         &request.required_authority_ref,
         &grant.read_authority_refs,
     ));
-    diagnostics.extend(missing_member_diagnostic("policy", &request.required_policy_ref, &grant.policy_refs));
-    diagnostics.extend(missing_member_diagnostic("resource", &request.required_resource_ref, &grant.resource_refs));
-    diagnostics.extend(missing_member_diagnostic("scope", &request.requested_scope, &grant.scopes));
+    diagnostics.extend(missing_member_diagnostic(
+        molten_preserves_core::view::FieldLabel("policy"),
+        &request.required_policy_ref,
+        &grant.policy_refs,
+    ));
+    diagnostics.extend(missing_member_diagnostic(
+        molten_preserves_core::view::FieldLabel("resource"),
+        &request.required_resource_ref,
+        &grant.resource_refs,
+    ));
+    diagnostics.extend(missing_member_diagnostic(
+        molten_preserves_core::view::FieldLabel("scope"),
+        &request.requested_scope,
+        &grant.scopes,
+    ));
     if matches!(request.operation.as_str(), "relay" | "republish" | "sync-import") {
-        diagnostics.extend(missing_member_diagnostic("attenuated relay scope", &request.operation, &grant.scopes));
+        diagnostics.extend(missing_member_diagnostic(
+            molten_preserves_core::view::FieldLabel("attenuated relay scope"),
+            &request.operation,
+            &grant.scopes,
+        ));
     }
     diagnostics
 }
 
-fn missing_member_diagnostic(label: &str, required: &str, available: &[String]) -> Option<String> {
-    (!available.iter().any(|value| value == required)).then(|| format!("missing {label} {required}"))
+fn missing_member_diagnostic(
+    label: molten_preserves_core::view::FieldLabel<'_>,
+    required: &str,
+    available: &[String],
+) -> Option<String> {
+    (!available.iter().any(|value| value == required)).then(|| format!("missing {} {required}", label.as_str()))
 }
 
 fn receipt_value(
@@ -150,12 +170,15 @@ fn receipt_value(
 ) -> PackedValue {
     record("peer-subscription-projection-receipt-v1", vec![
         string(SUBSCRIPTION_PROJECTION_SCHEMA),
-        field("decision", decision),
-        field("holder-ref", &request.holder_ref),
-        field("resource-ref", &grant.resource_ref),
-        field("operation", &request.operation),
-        field("projection-kind", &request.projection_kind),
+        field(molten_preserves_core::view::FieldLabel("decision"), decision),
+        field(molten_preserves_core::view::FieldLabel("holder-ref"), &request.holder_ref),
+        field(molten_preserves_core::view::FieldLabel("resource-ref"), &grant.resource_ref),
+        field(molten_preserves_core::view::FieldLabel("operation"), &request.operation),
+        field(molten_preserves_core::view::FieldLabel("projection-kind"), &request.projection_kind),
         list_field("diagnostics", diagnostics),
-        field("authority-boundary", "subscriber-receipt-is-not-consensus-or-write-authority"),
+        field(
+            molten_preserves_core::view::FieldLabel("authority-boundary"),
+            "subscriber-receipt-is-not-consensus-or-write-authority",
+        ),
     ])
 }

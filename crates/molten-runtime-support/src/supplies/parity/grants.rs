@@ -83,7 +83,13 @@ fn hegel_grant_and_consumption_bytes_match_the_iovalue_oracle(tc: hegel::TestCas
         io_record("sequence", vec![io_u64(sequence)]),
         io_checks(&["deterministic-consumption", "no-silent-drop"]),
     ]);
-    assert_same_bytes(&resource_consumption_value(&grant, amount, sequence), &consumption_oracle);
+    assert_same_bytes(
+        &resource_consumption_value(&grant, ConsumptionValueInput {
+            amount,
+            sequence_number: sequence,
+        }),
+        &consumption_oracle,
+    );
     let consumption_ref = molten_preserves_shell::canonical_hash(&consumption_oracle).expect("consumption ref");
     let receipt = ReceiptValueInput {
         operation: "consume",

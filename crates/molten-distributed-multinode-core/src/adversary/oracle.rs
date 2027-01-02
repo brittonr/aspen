@@ -134,3 +134,25 @@ pub(super) fn hash_trace_with_prefix(prefix: &[u8], trace: &[super::types::Chaos
     }
     molten_preserves_shell::content_ref_from_bytes(&buf)
 }
+
+pub(super) struct TraceEventInput<'a> {
+    pub(super) tick: u64,
+    pub(super) kind: &'static str,
+    pub(super) node: &'a str,
+    pub(super) actor_id: &'static str,
+    pub(super) epoch: u64,
+    pub(super) seq: u64,
+    pub(super) state_value: i64,
+}
+
+pub(super) fn build_trace_event(input: TraceEventInput<'_>) -> super::types::ChaosTraceEvent {
+    super::types::ChaosTraceEvent {
+        tick: input.tick,
+        kind: input.kind,
+        node: input.node.to_string(),
+        actor_id: input.actor_id.to_string(),
+        epoch: input.epoch,
+        seq: input.seq,
+        state_value: input.state_value,
+    }
+}

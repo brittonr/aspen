@@ -57,12 +57,12 @@ pub struct RevealReceipt {
 }
 
 fn validate_input(input: &RevealReceiptInput) -> Result<()> {
-    validate_ref(&input.secret_ref, "reveal secret ref")?;
+    validate_ref(&input.secret_ref, molten_preserves_core::view::FieldLabel("reveal secret ref"))?;
     validate_optional_ref(input.encrypted_ref.as_deref(), "reveal encrypted ref")?;
-    validate_ref(&input.requester_ref, "reveal requester ref")?;
+    validate_ref(&input.requester_ref, molten_preserves_core::view::FieldLabel("reveal requester ref"))?;
     Vocabulary::Purpose.validate(&input.purpose)?;
     validate_optional_ref(input.plaintext_ref.as_deref(), "reveal plaintext ref")?;
-    validate_ref(&input.commitment_ref, "reveal commitment ref")?;
+    validate_ref(&input.commitment_ref, molten_preserves_core::view::FieldLabel("reveal commitment ref"))?;
     validate_refs(&input.authority_refs, "reveal authority ref")?;
     validate_refs(&input.policy_refs, "reveal policy ref")?;
     validate_refs(&input.resource_refs, "reveal resource ref")?;
@@ -107,21 +107,35 @@ pub fn reveal_receipt_value(input: &RevealReceiptInput) -> Result<PackedValue> {
 /// Accepts the current ten-field receipt and the nine-field form that predates `encrypted-ref`.
 pub fn parse_reveal_receipt(value: &PackedValue) -> Result<RevealReceipt> {
     let fields = fields_of(value, LABEL, 10).or_else(|_| fields_of(value, LABEL, 9))?;
-    require_schema(&fields[0], SECRET_REVEAL_RECEIPT_SCHEMA, "reveal receipt")?;
+    require_schema(
+        &fields[0],
+        SECRET_REVEAL_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("reveal receipt"),
+    )?;
     let decision = read_decision(&fields[1])?;
-    let secret_ref = read_ref(&fields[2], "secret", "reveal secret ref")?;
+    let secret_ref = read_ref(&fields[2], "secret", molten_preserves_core::view::FieldLabel("reveal secret ref"))?;
     let (encrypted_ref, rest) = if fields.len() == 10 {
-        (read_optional_ref(&fields[3], "encrypted-ref", "reveal encrypted ref")?, &fields[4..])
+        (
+            read_optional_ref(
+                &fields[3],
+                "encrypted-ref",
+                molten_preserves_core::view::FieldLabel("reveal encrypted ref"),
+            )?,
+            &fields[4..],
+        )
     } else {
         (None, &fields[3..])
     };
     let [requester, purpose, plaintext, commitment, diagnostics, checks] = rest else {
         return Err(KernelError::invalid_harness("expected <reveal-receipt-v1 ...> with arity 9"));
     };
-    let requester_ref = read_ref(requester, "requester", "reveal requester ref")?;
-    let purpose = read_string(purpose, "purpose", "reveal purpose")?;
-    let plaintext_ref = read_optional_ref(plaintext, "plaintext-ref", "reveal plaintext ref")?;
-    let commitment_ref = read_ref(commitment, "commitment", "reveal commitment")?;
+    let requester_ref =
+        read_ref(requester, "requester", molten_preserves_core::view::FieldLabel("reveal requester ref"))?;
+    let purpose = read_string(purpose, "purpose", molten_preserves_core::view::FieldLabel("reveal purpose"))?;
+    let plaintext_ref =
+        read_optional_ref(plaintext, "plaintext-ref", molten_preserves_core::view::FieldLabel("reveal plaintext ref"))?;
+    let commitment_ref =
+        read_ref(commitment, "commitment", molten_preserves_core::view::FieldLabel("reveal commitment"))?;
     let diagnostics = read_diagnostics(diagnostics)?;
     Vocabulary::Purpose.validate(&purpose)?;
     require_checks(checks, if decision == "pass" { &PASS_CHECKS } else { &DENY_CHECKS })?;

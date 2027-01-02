@@ -47,7 +47,11 @@ pub(crate) fn parse_heading<'a>(
     let [schema, decision, mode, subsystem, action, object, class, rest @ ..] = fields else {
         return Err(crate::failure::KernelError::invalid_harness(format!("expected retention GC {artifact} record")));
     };
-    crate::codec::reader::require_schema(schema, spec.schema, &format!("retention GC {artifact} schema"))?;
+    crate::codec::reader::require_schema(
+        schema,
+        spec.schema,
+        molten_preserves_core::view::FieldLabel(&format!("retention GC {artifact} schema")),
+    )?;
     let decision = crate::codec::reader::record_string(decision, "decision")?;
     crate::vocab::validate_decision(&decision)?;
     if crate::codec::reader::record_string(mode, "mode")? != spec.mode {
@@ -57,7 +61,10 @@ pub(crate) fn parse_heading<'a>(
         )));
     }
     let subsystem = crate::codec::reader::record_string(subsystem, "subsystem")?;
-    crate::guard::validate_name(&subsystem, &format!("retention GC {artifact} subsystem"))?;
+    crate::guard::validate_name(
+        &subsystem,
+        molten_preserves_core::view::FieldLabel(&format!("retention GC {artifact} subsystem")),
+    )?;
     let action = crate::codec::reader::record_string(action, "action")?;
     crate::vocab::validate_action(&action)?;
     let (object_ref, object_kind) = crate::codec::reader::parse_object_value(object)?;

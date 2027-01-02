@@ -50,13 +50,29 @@ fn hegel_attenuation_monotonicity_identity_no_authority_and_cleanup(tc: hegel::T
     })
     .expect("context");
     assert_eq!(
-        admit_with_key(&context_value, &subject, "read", &scope, salt, &[]).expect("same scope").decision,
+        admit_with_key(TestAdmit {
+            context_value: &context_value,
+            expected_principal_ref: &subject,
+            requested_capability: "read",
+            requested_scope: &scope,
+            logical_time: salt,
+            revocation_values: &[],
+        })
+        .expect("same scope")
+        .decision,
         "pass"
     );
     assert_eq!(
-        admit_with_key(&context_value, &subject, "read", "other-scope", salt, &[])
-            .expect("other scope")
-            .decision,
+        admit_with_key(TestAdmit {
+            context_value: &context_value,
+            expected_principal_ref: &subject,
+            requested_capability: "read",
+            requested_scope: "other-scope",
+            logical_time: salt,
+            revocation_values: &[],
+        })
+        .expect("other scope")
+        .decision,
         "fail"
     );
     let context = parse_context(&context_value).expect("context");

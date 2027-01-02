@@ -1,10 +1,26 @@
 use super::*;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowValueInput<'a> {
+    pub scope_profile: &'a str,
+    pub scope_ref: &'a str,
+    pub next_sequence: u64,
+    pub lowest_retained: u64,
+    pub retention_refs: &'a [String],
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct CountBound(pub(super) usize);
+
 pub fn parse_operation_id(value: &IoValue) -> Result<OperationId> {
     let fields = value
         .collect_simple_record("operation-id-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <operation-id-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::DELIVERY_OPERATION_ID_SCHEMA, "delivery operation id schema")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::DELIVERY_OPERATION_ID_SCHEMA,
+        molten_preserves_shell::FieldLabel("delivery operation id schema"),
+    )?;
     let input = OperationIdInput {
         scope_ref: record_ref(&fields[1], "scope")?,
         producer: record_string(&fields[2], "producer")?,
@@ -15,7 +31,11 @@ pub fn parse_operation_id(value: &IoValue) -> Result<OperationId> {
         policy_refs: record_ref_sequence(&fields[7], "policy")?,
     };
     validate_operation_input(&input)?;
-    require_check(&parse_checks(&fields[8])?, "canonical-operation-ref", "delivery operation id")?;
+    require_check(
+        &parse_checks(&fields[8])?,
+        "canonical-operation-ref",
+        molten_preserves_shell::FieldLabel("delivery operation id"),
+    )?;
     Ok(OperationId {
         operation_ref: molten_preserves_shell::canonical_hash(value)?,
         scope_ref: input.scope_ref,
@@ -29,26 +49,20 @@ pub fn parse_operation_id(value: &IoValue) -> Result<OperationId> {
     })
 }
 
-pub fn window_value(
-    scope_profile: &str,
-    scope_ref: &str,
-    next_sequence: u64,
-    lowest_retained: u64,
-    retention_refs: &[String],
-) -> Result<IoValue> {
-    validate_scope_profile(scope_profile)?;
-    require_ref(scope_ref, "delivery window scope ref")?;
-    validate_refs(retention_refs, "delivery retention ref")?;
-    if lowest_retained == 0 || next_sequence == 0 || lowest_retained > next_sequence {
+pub fn window_value(input: WindowValueInput<'_>) -> Result<IoValue> {
+    validate_scope_profile(input.scope_profile)?;
+    require_ref(input.scope_ref, molten_preserves_shell::FieldLabel("delivery window scope ref"))?;
+    validate_refs(input.retention_refs, "delivery retention ref")?;
+    if input.lowest_retained == 0 || input.next_sequence == 0 || input.lowest_retained > input.next_sequence {
         return Err(Failure::invalid_harness("invalid delivery window sequence bounds"));
     }
     Ok(record("delivery-window-v1", vec![
         string(molten_preserves_shell::DELIVERY_WINDOW_SCHEMA),
-        record("scope", vec![string(scope_ref)]),
-        record("profile", vec![string(scope_profile)]),
-        record("next-sequence", vec![molten_preserves_shell::u64_value(next_sequence)]),
-        record("lowest-retained", vec![molten_preserves_shell::u64_value(lowest_retained)]),
-        record("retention", vec![strings_sequence(retention_refs)]),
+        record("scope", vec![string(input.scope_ref)]),
+        record("profile", vec![string(input.scope_profile)]),
+        record("next-sequence", vec![molten_preserves_shell::u64_value(input.next_sequence)]),
+        record("lowest-retained", vec![molten_preserves_shell::u64_value(input.lowest_retained)]),
+        record("retention", vec![strings_sequence(input.retention_refs)]),
         checks_value(&[("dedup-window-scoped", "pass"), ("retention-pinned", "pass")]),
     ]))
 }
@@ -57,7 +71,11 @@ pub fn parse_window(value: &IoValue) -> Result<Window> {
     let fields = value
         .collect_simple_record("delivery-window-v1", Some(7))
         .ok_or_else(|| Failure::invalid_harness("expected <delivery-window-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::DELIVERY_WINDOW_SCHEMA, "delivery window schema")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::DELIVERY_WINDOW_SCHEMA,
+        molten_preserves_shell::FieldLabel("delivery window schema"),
+    )?;
     let scope_ref = record_ref(&fields[1], "scope")?;
     let scope_profile = record_string(&fields[2], "profile")?;
     let next_sequence = record_u64(&fields[3], "next-sequence")?;
@@ -67,7 +85,11 @@ pub fn parse_window(value: &IoValue) -> Result<Window> {
     if lowest_retained == 0 || next_sequence == 0 || lowest_retained > next_sequence {
         return Err(Failure::invalid_harness("invalid parsed delivery window sequence bounds"));
     }
-    require_check(&parse_checks(&fields[6])?, "dedup-window-scoped", "delivery window")?;
+    require_check(
+        &parse_checks(&fields[6])?,
+        "dedup-window-scoped",
+        molten_preserves_shell::FieldLabel("delivery window"),
+    )?;
     Ok(Window {
         window_ref: molten_preserves_shell::canonical_hash(value)?,
         scope_ref,
@@ -137,17 +159,21 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String
     Ok(checks)
 }
 
-pub(super) fn require_check(checks: &[(String, String)], name: &str, label: &str) -> Result<()> {
+pub(super) fn require_check(
+    checks: &[(String, String)],
+    name: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
     if checks.iter().any(|(check_name, status)| check_name == name && status == "pass") {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{label} missing pass check {name}")))
+        Err(Failure::invalid_harness(format!("{} missing pass check {name}", label.0)))
     }
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
     let reference = record_string(value, label)?;
-    require_ref(&reference, label)?;
+    require_ref(&reference, molten_preserves_shell::FieldLabel(label))?;
     Ok(reference)
 }
 
@@ -164,7 +190,7 @@ pub(super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result
         .collect_simple_record("some", Some(1))
         .ok_or_else(|| Failure::invalid_harness(format!("expected optional ref for {label}")))?;
     let reference = required_string(&some[0], label)?;
-    require_ref(&reference, label)?;
+    require_ref(&reference, molten_preserves_shell::FieldLabel(label))?;
     Ok(Some(reference))
 }
 
@@ -204,8 +230,12 @@ pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
         .map_err(|error| Failure::invalid_harness(format!("u64 out of range for {label}: {error}")))
 }
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::require_expected_schema(value, expected, molten_preserves_shell::FieldLabel(label))
+pub(super) fn require_schema(
+    value: &Value<IoValue>,
+    expected: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
+    molten_preserves_shell::require_expected_schema(value, expected, label)
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, label: &str) -> Result<String> {

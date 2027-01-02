@@ -35,14 +35,14 @@ fn a_committed_basis_change_reanchors_the_remaining_ttl_and_installs_the_clock()
     let mut runtime = super::harness::runtime_at(100);
     let token = super::harness::applied(
         &mut runtime,
-        &super::harness::request(
-            crate::vocab::SERVICE_LOCK,
-            crate::vocab::OP_ACQUIRE,
-            "resource:t",
-            "holder",
-            1,
-            super::harness::lease_payload(50),
-        ),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            operation: crate::vocab::OP_ACQUIRE,
+            key: "resource:t",
+            session: "holder",
+            sequence: 1,
+            payload: super::harness::lease_payload(50),
+        }),
     )
     .token;
     let authority = vec![crate::scripted::fixture_ref("kernel-clock-authority")];
@@ -73,7 +73,14 @@ fn refused_basis_changes_never_read_the_clock_or_change_the_runtime() {
     let mut runtime = super::harness::runtime_at(100);
     super::harness::applied(
         &mut runtime,
-        &super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:r", "holder", 1, None),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            operation: crate::vocab::OP_ACQUIRE,
+            key: "resource:r",
+            session: "holder",
+            sequence: 1,
+            payload: None,
+        }),
     );
     let before = runtime.state.clone();
     assert_eq!(before.time_ticks, 100);

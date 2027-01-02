@@ -88,19 +88,32 @@ fn verify_gate_digests<G: ShadowUpgradeGatesPort>(
     gates: &mut G,
 ) -> Result<VerifiedShadowGateDigests, ShadowUpgradeError> {
     let policy_admission_digest = gates.verify_wasm_policy(proposal)?;
-    model::validate_hex_64("policy_admission_digest", &policy_admission_digest)?;
+    model::validate_hex_64(
+        molten_preserves_core::view::FieldLabel("policy_admission_digest"),
+        &policy_admission_digest,
+    )?;
 
     let world_verification_digest = gates.verify_world_parity(active_world, proposal)?;
-    model::validate_hex_64("world_verification_digest", &world_verification_digest)?;
+    model::validate_hex_64(
+        molten_preserves_core::view::FieldLabel("world_verification_digest"),
+        &world_verification_digest,
+    )?;
 
     let reliability_slo_digest = gates.verify_reliability_and_rollback(proposal)?;
-    model::validate_hex_64("reliability_slo_digest", &reliability_slo_digest)?;
+    model::validate_hex_64(molten_preserves_core::view::FieldLabel("reliability_slo_digest"), &reliability_slo_digest)?;
 
     Ok(VerifiedShadowGateDigests {
         policy_admission_digest,
         world_verification_digest,
         reliability_slo_digest,
     })
+}
+
+/// Inputs for [`auto_rollback_on_slo_regression`].
+#[derive(Clone, Copy, Debug)]
+pub struct SloRegressionInput<'a> {
+    pub service_id: &'a str,
+    pub regression_evidence_digest: &'a str,
 }
 
 /// Atomically roll back `state.active_world` to the retained pre-upgrade [`ActiveWorldHead`] upon
@@ -111,11 +124,13 @@ fn verify_gate_digests<G: ShadowUpgradeGatesPort>(
 // r[impl aspen.w9.shadow_live_upgrade]
 pub fn auto_rollback_on_slo_regression(
     state: &mut ShadowUpgradeState,
-    service_id: &str,
-    regression_evidence_digest: &str,
+    input: SloRegressionInput<'_>,
 ) -> Result<ShadowUpgradeReceipt, ShadowUpgradeError> {
-    model::validate_id("service_id", service_id)?;
-    model::validate_hex_64("regression_evidence_digest", regression_evidence_digest)?;
+    model::validate_id(molten_preserves_core::view::FieldLabel("service_id"), input.service_id)?;
+    model::validate_hex_64(
+        molten_preserves_core::view::FieldLabel("regression_evidence_digest"),
+        input.regression_evidence_digest,
+    )?;
     let Some(target) = state.rollback_target.clone() else {
         return Err(ShadowUpgradeError::NoPriorWorldForRollback);
     };
@@ -130,14 +145,14 @@ pub fn auto_rollback_on_slo_regression(
     let receipt = build_receipt(ReceiptInput {
         action: "auto-rollback",
         world_id: &current.world_id,
-        service_id,
+        service_id: input.service_id,
         from_generation: current.generation,
         to_generation: target.generation,
         from_prolly_root_digest: &current.active_prolly_root_digest,
         to_prolly_root_digest: &target.active_prolly_root_digest,
-        policy_digest: regression_evidence_digest,
-        verification_digest: regression_evidence_digest,
-        slo_digest: regression_evidence_digest,
+        policy_digest: input.regression_evidence_digest,
+        verification_digest: input.regression_evidence_digest,
+        slo_digest: input.regression_evidence_digest,
     });
 
     state.active_world = target;
@@ -147,21 +162,39 @@ pub fn auto_rollback_on_slo_regression(
 }
 
 fn validate_proposal(proposal: &ShadowRebaseProposal) -> Result<(), ShadowUpgradeError> {
-    model::validate_id("service_id", &proposal.service_id)?;
-    model::validate_hex_64("base_prolly_root_digest", &proposal.base_prolly_root_digest)?;
-    model::validate_hex_64("rebased_prolly_root_digest", &proposal.rebased_prolly_root_digest)?;
-    model::validate_hex_64("candidate_extent_digest", &proposal.candidate_extent_digest)?;
-    model::validate_hex_64("candidate_wasm_module_digest", &proposal.candidate_wasm_module_digest)?;
-    model::validate_id("candidate_catalog_ref", &proposal.candidate_catalog_ref)?;
-    model::validate_id("migration_recipe_ref", &proposal.migration_recipe_ref)?;
+    model::validate_id(molten_preserves_core::view::FieldLabel("service_id"), &proposal.service_id)?;
+    model::validate_hex_64(
+        molten_preserves_core::view::FieldLabel("base_prolly_root_digest"),
+        &proposal.base_prolly_root_digest,
+    )?;
+    model::validate_hex_64(
+        molten_preserves_core::view::FieldLabel("rebased_prolly_root_digest"),
+        &proposal.rebased_prolly_root_digest,
+    )?;
+    model::validate_hex_64(
+        molten_preserves_core::view::FieldLabel("candidate_extent_digest"),
+        &proposal.candidate_extent_digest,
+    )?;
+    model::validate_hex_64(
+        molten_preserves_core::view::FieldLabel("candidate_wasm_module_digest"),
+        &proposal.candidate_wasm_module_digest,
+    )?;
+    model::validate_id(
+        molten_preserves_core::view::FieldLabel("candidate_catalog_ref"),
+        &proposal.candidate_catalog_ref,
+    )?;
+    model::validate_id(
+        molten_preserves_core::view::FieldLabel("migration_recipe_ref"),
+        &proposal.migration_recipe_ref,
+    )?;
     if proposal.rollback_recipe_ref.is_empty() {
         return Err(ShadowUpgradeError::MissingRollbackRecipe);
     }
-    model::validate_id("rollback_recipe_ref", &proposal.rollback_recipe_ref)?;
+    model::validate_id(molten_preserves_core::view::FieldLabel("rollback_recipe_ref"), &proposal.rollback_recipe_ref)?;
     if proposal.test_evidence_ref.is_empty() {
         return Err(ShadowUpgradeError::MissingTestEvidence);
     }
-    model::validate_id("test_evidence_ref", &proposal.test_evidence_ref)?;
+    model::validate_id(molten_preserves_core::view::FieldLabel("test_evidence_ref"), &proposal.test_evidence_ref)?;
     Ok(())
 }
 

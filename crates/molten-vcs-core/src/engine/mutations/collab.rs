@@ -24,8 +24,7 @@ pub(in crate::engine) struct CobUpsertInput {
 
 pub(in crate::engine) fn append_jj_op(
     machine: &mut crate::engine::RepositoryStateMachine,
-    log_index: u64,
-    term: u64,
+    pos: crate::engine::LogPosition,
     input: JjOpAppendInput,
 ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
     let JjOpAppendInput {
@@ -37,7 +36,7 @@ pub(in crate::engine) fn append_jj_op(
         origin_node,
     } = input;
     crate::model::validate_repo_name(&repo)?;
-    crate::model::validate_identifier("origin_node", &origin_node)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("origin_node"), &origin_node)?;
     if parent_ops.contains(&op_id) {
         return Err(crate::engine::StateError::SelfParentJjOp { repo, op_id });
     }
@@ -75,8 +74,8 @@ pub(in crate::engine) fn append_jj_op(
         view_digest,
         working_copy_commit,
         origin_node,
-        log_index,
-        term,
+        log_index: pos.log_index,
+        term: pos.term,
     };
     log_state.operations.insert(op_id.clone(), op);
     let op_heads = log_state.op_heads.clone();
@@ -86,8 +85,7 @@ pub(in crate::engine) fn append_jj_op(
 
 pub(in crate::engine) fn upsert_cob(
     machine: &mut crate::engine::RepositoryStateMachine,
-    log_index: u64,
-    term: u64,
+    pos: crate::engine::LogPosition,
     input: CobUpsertInput,
 ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
     let CobUpsertInput {
@@ -100,9 +98,9 @@ pub(in crate::engine) fn upsert_cob(
         payload_json,
     } = input;
     crate::model::validate_repo_name(&repo)?;
-    crate::model::validate_identifier("cob_type", &cob_type)?;
-    crate::model::validate_identifier("object_id", &object_id)?;
-    crate::model::validate_identifier("actor_id", &actor_id)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("cob_type"), &cob_type)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("object_id"), &object_id)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("actor_id"), &actor_id)?;
 
     validate_cob_payload(&payload_json, &payload_digest)?;
 
@@ -130,8 +128,8 @@ pub(in crate::engine) fn upsert_cob(
         actor_id,
         payload_digest,
         payload_json,
-        updated_log_index: log_index,
-        updated_term: term,
+        updated_log_index: pos.log_index,
+        updated_term: pos.term,
     });
     Ok(crate::engine::ApplyOutcome::CobUpserted {
         repo,

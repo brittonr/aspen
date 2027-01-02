@@ -7,11 +7,16 @@ use super::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+struct ReencryptRefs {
+    ciphertext_ref: String,
+    commitment_ref: String,
+}
+
 /// `encrypted` with its ciphertext and commitment refs replaced, re-encoded and parsed.
-fn reencrypted_ref(encrypted: &EncryptedRef, ciphertext_ref: String, commitment_ref: String) -> EncryptedRef {
+fn reencrypted_ref(encrypted: &EncryptedRef, refs: ReencryptRefs) -> EncryptedRef {
     let value = encrypted_ref_value(&EncryptedRefInput {
-        ciphertext_ref,
-        commitment_ref,
+        ciphertext_ref: refs.ciphertext_ref,
+        commitment_ref: refs.commitment_ref,
         encryption_ref: encrypted.encryption_ref.clone(),
         schema_ref: encrypted.schema_ref.clone(),
         policy_refs: encrypted.policy_refs.clone(),
@@ -43,11 +48,17 @@ fn exact_reveal_decrypt_binding_denies_mismatches() {
     let exact = binding(&run, &run.encrypted, &run.reveal_pass);
     assert_eq!((exact.decision.as_str(), exact.plaintext_authorized), ("pass", true));
     let commitment = run.encrypted.commitment_ref.clone();
-    let wrong_encrypted = reencrypted_ref(&run.encrypted, r("wrong-ciphertext"), commitment);
+    let wrong_encrypted = reencrypted_ref(&run.encrypted, ReencryptRefs {
+        ciphertext_ref: r("wrong-ciphertext"),
+        commitment_ref: commitment,
+    });
     let denied = binding(&run, &wrong_encrypted, &run.reveal_pass);
     assert_eq!((denied.decision.as_str(), denied.plaintext_authorized), ("deny", false));
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic == SECRET_ACCESS_DECRYPT_ENCRYPTED_MISMATCH));
-    let wrong_commitment = reencrypted_ref(&run.encrypted, r("commitment-ciphertext"), r("wrong-commitment"));
+    let wrong_commitment = reencrypted_ref(&run.encrypted, ReencryptRefs {
+        ciphertext_ref: r("commitment-ciphertext"),
+        commitment_ref: r("wrong-commitment"),
+    });
     let denied = binding(&run, &wrong_commitment, &run.reveal_pass);
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic == SECRET_ACCESS_DECRYPT_COMMITMENT_MISMATCH));
     let stale = binding(&run, &run.encrypted, &run.reveal_denied);

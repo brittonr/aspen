@@ -112,14 +112,17 @@ pub fn apply_gc_plan<S: crate::port::Store + ?Sized>(
 
 fn validate_apply_value_input(input: &ApplyValueInput<'_>) -> crate::failure::Result<()> {
     validate_decision(input.decision)?;
-    validate_name(input.subsystem, "retention GC apply subsystem")?;
+    validate_name(input.subsystem, molten_preserves_core::view::FieldLabel("retention GC apply subsystem"))?;
     validate_action(input.action)?;
-    require_ref(input.object_ref, "retention GC apply object ref")?;
-    validate_name(input.object_kind, "retention GC apply object kind")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention GC apply object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention GC apply object kind"))?;
     validate_class(input.retention_class)?;
     require_optional_ref(input.requester_ref, "retention GC apply requester ref")?;
-    require_ref(input.plan_ref, "retention GC apply plan ref")?;
-    require_ref(input.recomputed_plan_ref, "retention GC apply recomputed plan ref")?;
+    require_ref(input.plan_ref, molten_preserves_core::view::FieldLabel("retention GC apply plan ref"))?;
+    require_ref(
+        input.recomputed_plan_ref,
+        molten_preserves_core::view::FieldLabel("retention GC apply recomputed plan ref"),
+    )?;
     require_optional_ref(input.retention_receipt_ref, "retention GC apply receipt ref")?;
     require_optional_ref(input.tombstone_ref, "retention GC apply tombstone ref")?;
     validate_refs(input.admission_refs, "retention GC apply admission ref")
@@ -132,15 +135,18 @@ pub fn apply_value(input: &ApplyValueInput<'_>) -> crate::failure::Result<Packed
     let is_tombstone_bound = !is_destructive_action(input.action) || !is_passed || input.tombstone_ref.is_some();
     Ok(molten_preserves_core::build::record("retention-gc-apply-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_APPLY_SCHEMA),
-        tagged_text("decision", input.decision),
-        tagged_text("mode", "apply"),
-        tagged_text("subsystem", input.subsystem),
-        tagged_text("action", input.action),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("mode"), "apply"),
+        tagged_text(molten_preserves_core::view::FieldLabel("subsystem"), input.subsystem),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
         tagged_optional_ref("requester", input.requester_ref),
-        tagged_text("plan", input.plan_ref),
-        tagged_text("recomputed-plan", input.recomputed_plan_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("plan"), input.plan_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("recomputed-plan"), input.recomputed_plan_ref),
         tagged_optional_ref("retention-receipt", input.retention_receipt_ref),
         tagged_optional_ref("tombstone", input.tombstone_ref),
         tagged_texts("admission", input.admission_refs),
@@ -163,7 +169,7 @@ pub fn apply_value(input: &ApplyValueInput<'_>) -> crate::failure::Result<Packed
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn parse_gc_apply(value: &PackedValue) -> crate::failure::Result<GcApply> {
     let message = "expected <retention-gc-apply-v1 ...>";
-    let fields = expect_fields(value, "retention-gc-apply-v1", 15, message)?;
+    let fields = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-gc-apply-v1"), 15, message)?;
     let (heading, rest) = crate::sweep::parse_heading(fields, &crate::sweep::HeadingSpec {
         artifact: "apply",
         schema: molten_preserves_core::schema::RETENTION_GC_APPLY_SCHEMA,
@@ -197,7 +203,7 @@ pub fn parse_gc_apply(value: &PackedValue) -> crate::failure::Result<GcApply> {
         "plan-is-not-authority",
         "remote-clearance-import-still-required",
     ] {
-        require_check(&checks, name, "retention GC apply")?;
+        require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention GC apply"))?;
     }
     Ok(GcApply {
         apply_ref: molten_preserves_core::build::canonical_hash(value),
@@ -224,7 +230,7 @@ pub fn read_gc_apply<S: crate::port::Store + ?Sized>(
     store: &S,
     apply_ref: &str,
 ) -> crate::sweep::StoreResult<GcApply, S> {
-    require_ref(apply_ref, "retention GC apply ref")?;
+    require_ref(apply_ref, molten_preserves_core::view::FieldLabel("retention GC apply ref"))?;
     let value = crate::port::fetch(store, crate::port::Directory::GcApplies, apply_ref)?;
     let apply = parse_gc_apply(&value)?;
     if apply.apply_ref != apply_ref {

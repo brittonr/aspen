@@ -31,8 +31,8 @@ pub fn drain_shell_outputs_after_gates(input: &ShellDrainInput) -> Result<ShellD
     };
     let value = record("sans-io-shell-drain-v1", vec![
         molten_preserves_core::build::string(SANS_IO_SHELL_DRAIN_SCHEMA),
-        field_string("decision", decision),
-        field_string("transition", &input.transition.transition_ref),
+        field_string(molten_preserves_core::view::FieldLabel("decision"), decision),
+        field_string(molten_preserves_core::view::FieldLabel("transition"), &input.transition.transition_ref),
         field_sequence("transport", ref_values(&input.transport_admission_refs)?),
         field_sequence("authority", ref_values(&input.authority_admission_refs)?),
         field_sequence("policy", ref_values(&input.policy_admission_refs)?),
@@ -77,12 +77,12 @@ pub fn replay_fixture_value(
 ) -> Result<Value> {
     Ok(record("sans-io-replay-fixture-v1", vec![
         molten_preserves_core::build::string(SANS_IO_REPLAY_SCHEMA),
-        field_string("protocol", &input.state.protocol_id),
-        field_string("message", &input.event.message_ref),
-        field_string("before-state", &transition.before_state_ref),
-        field_string("after-state", &transition.after_state_ref),
-        field_string("transition", &transition.transition_ref),
-        field_string("shell-drain", &shell_decision.decision_ref),
+        field_string(molten_preserves_core::view::FieldLabel("protocol"), &input.state.protocol_id),
+        field_string(molten_preserves_core::view::FieldLabel("message"), &input.event.message_ref),
+        field_string(molten_preserves_core::view::FieldLabel("before-state"), &transition.before_state_ref),
+        field_string(molten_preserves_core::view::FieldLabel("after-state"), &transition.after_state_ref),
+        field_string(molten_preserves_core::view::FieldLabel("transition"), &transition.transition_ref),
+        field_string(molten_preserves_core::view::FieldLabel("shell-drain"), &shell_decision.decision_ref),
         field_sequence("outbound", ref_values(&transition.outbound_envelope_refs)?),
         field_sequence("effects", ref_values(&transition.effect_intent_refs)?),
         field_sequence("effect-responses", ref_values(&input.facts.effect_response_refs)?),

@@ -70,10 +70,12 @@ mod setup_ops {
     ) -> Result<super::super::DialogState> {
         molten_protocol_session_core::conversation::start_dialog(
             install,
-            role,
-            session_id,
-            authority_refs,
-            resource_refs,
+            molten_protocol_session_core::conversation::StartDialogInput {
+                role,
+                session_id,
+                authority_refs,
+                resource_refs,
+            },
         )
         .map_err(failure)
     }

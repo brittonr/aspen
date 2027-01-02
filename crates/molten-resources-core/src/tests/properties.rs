@@ -134,15 +134,26 @@ fn hegel_placement_fit_is_the_quota_law(tc: hegel::TestCase) {
     let requested_memory = draw_small(&tc, 64);
     let available_cpu = draw_small(&tc, 64);
     let available_memory = draw_small(&tc, 64);
-    let request =
-        placement_request(amounts(requested_cpu, requested_memory), Some(capacity(available_cpu, available_memory)));
+    let request = placement_request(
+        amounts(CpuMem {
+            cpu_millis: requested_cpu,
+            memory_bytes: requested_memory,
+        }),
+        Some(capacity(CpuMem {
+            cpu_millis: available_cpu,
+            memory_bytes: available_memory,
+        })),
+    );
     let decision = evaluate_placement_fit(&request).expect("well-formed placement request");
     let is_fitting = requested_cpu <= available_cpu && requested_memory <= available_memory;
     if is_fitting {
         assert_eq!(decision.decision, "pass");
         assert_eq!(
             decision.quota_consumed,
-            Some(amounts(available_cpu - requested_cpu, available_memory - requested_memory))
+            Some(amounts(CpuMem {
+                cpu_millis: available_cpu - requested_cpu,
+                memory_bytes: available_memory - requested_memory,
+            }))
         );
     } else {
         assert_eq!(decision.decision, "deny");

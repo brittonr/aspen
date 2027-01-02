@@ -6,18 +6,25 @@ use super::*;
 /// Fails closed if rollback restoration did not preserve `original_value_ref`, any content ref is
 /// malformed, or canonical Preserves hash verification fails.
 pub fn verify_shadow_rollback_proof(proof: &ShadowRollbackProof) -> Result<()> {
-    validate_namespace_key(&proof.namespace, &proof.key)?;
-    require_ref(&proof.derivation_ref, "derivation_ref")?;
-    require_ref(&proof.forward_recipe_ref, "forward_recipe_ref")?;
-    require_ref(&proof.rollback_recipe_ref, "rollback_recipe_ref")?;
-    require_ref(&proof.original_schema_ref, "original_schema_ref")?;
-    require_ref(&proof.target_schema_ref, "target_schema_ref")?;
-    require_ref(&proof.original_value_ref, "original_value_ref")?;
-    require_ref(&proof.migrated_value_ref, "migrated_value_ref")?;
-    require_ref(&proof.restored_value_ref, "restored_value_ref")?;
-    require_ref(&proof.forward_receipt_ref, "forward_receipt_ref")?;
-    require_ref(&proof.rollback_receipt_ref, "rollback_receipt_ref")?;
-    require_ref(&proof.proof_ref, "proof_ref")?;
+    validate_namespace_key(KeySlot {
+        namespace: &proof.namespace,
+        key: &proof.key,
+    })?;
+    for (reference, label) in [
+        (&proof.derivation_ref, "derivation_ref"),
+        (&proof.forward_recipe_ref, "forward_recipe_ref"),
+        (&proof.rollback_recipe_ref, "rollback_recipe_ref"),
+        (&proof.original_schema_ref, "original_schema_ref"),
+        (&proof.target_schema_ref, "target_schema_ref"),
+        (&proof.original_value_ref, "original_value_ref"),
+        (&proof.migrated_value_ref, "migrated_value_ref"),
+        (&proof.restored_value_ref, "restored_value_ref"),
+        (&proof.forward_receipt_ref, "forward_receipt_ref"),
+        (&proof.rollback_receipt_ref, "rollback_receipt_ref"),
+        (&proof.proof_ref, "proof_ref"),
+    ] {
+        require_ref(reference, molten_preserves_shell::FieldLabel(label))?;
+    }
 
     if proof.original_schema_ref == proof.target_schema_ref {
         return Err(Failure::invalid_harness("shadow rollback proof requires distinct original and target schemas"));

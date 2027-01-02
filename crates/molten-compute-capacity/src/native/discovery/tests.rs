@@ -52,7 +52,10 @@ fn probe_bumps_topology_generation_only_when_hardware_or_interconnect_topology_c
     let mut snap = HostSysfsSnapshot {
         host_id: String::from("topo-host"),
         architecture: String::from("x86_64-linux"),
-        meminfo: meminfo_gb(64, 48),
+        meminfo: meminfo_gb(MeminfoGib {
+            total_gib: 64,
+            avail_gib: 48,
+        }),
         cpuinfo: String::from("processor\t: 0\nmodel name\t: Test CPU\n"),
         drm_cards: vec![DrmCardSnapshot {
             card_name: String::from("card0"),

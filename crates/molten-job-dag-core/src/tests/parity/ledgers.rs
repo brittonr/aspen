@@ -31,7 +31,7 @@ pub(super) fn workflow_receipts_match_base() {
         diagnostics: &[],
         checks: &[("stage-receipts-bound", "pass")],
     };
-    pin("job_receipt.run", &receipt(run));
+    pin(molten_preserves_core::view::FieldLabel("job_receipt.run"), &receipt(run));
     let stage = WorkflowReceiptInput {
         operation: "stage",
         stage_id: Some("map"),
@@ -45,7 +45,7 @@ pub(super) fn workflow_receipts_match_base() {
         ],
         ..run
     };
-    pin("job_receipt.stage", &receipt(stage));
+    pin(molten_preserves_core::view::FieldLabel("job_receipt.stage"), &receipt(stage));
     let memo = WorkflowReceiptInput {
         operation: "memo-hit",
         effect_refs: &[],
@@ -57,7 +57,7 @@ pub(super) fn workflow_receipts_match_base() {
         ],
         ..stage
     };
-    pin("job_receipt.memo_hit", &receipt(memo));
+    pin(molten_preserves_core::view::FieldLabel("job_receipt.memo_hit"), &receipt(memo));
 }
 
 #[test]
@@ -81,7 +81,7 @@ pub(super) fn deny_and_analysis_receipts_match_base() {
         diagnostics: &denied,
         checks: &[("parity-check", "fail")],
     };
-    pin("job_receipt.deny", &receipt(deny));
+    pin(molten_preserves_core::view::FieldLabel("job_receipt.deny"), &receipt(deny));
     let analysis = analysis_receipt_value(AnalysisReceiptValueInput {
         label: "job-plan-receipt-v1",
         schema: molten_preserves_core::schema::JOB_PLAN_RECEIPT_SCHEMA,
@@ -93,14 +93,17 @@ pub(super) fn deny_and_analysis_receipts_match_base() {
         checks: &[("trellis-topo-order", "pass")],
     })
     .expect("analysis receipt");
-    pin("analysis_receipt.plan", &canonical_hash(&analysis));
+    pin(molten_preserves_core::view::FieldLabel("analysis_receipt.plan"), &canonical_hash(&analysis));
 }
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 pub(super) fn admission_and_execution_receipts_match_base() {
     let flow = flow();
-    pin("admission_receipt.receipt_ref", &flow.admission.receipt_ref);
+    pin(
+        molten_preserves_core::view::FieldLabel("admission_receipt.receipt_ref"),
+        &flow.admission.receipt_ref,
+    );
     let stage_refs = [
         r("parity-stage-a"),
         r("parity-stage-b"),
@@ -118,7 +121,7 @@ pub(super) fn admission_and_execution_receipts_match_base() {
         checks: &[("admission-ref-binding", "pass"), ("admission-pass", "pass")],
     })
     .expect("execution receipt");
-    pin("execution_receipt.pass", &canonical_hash(&pass));
+    pin(molten_preserves_core::view::FieldLabel("execution_receipt.pass"), &canonical_hash(&pass));
     let deny = execution_receipt_value(ExecutionReceiptValueInput {
         decision: "deny",
         request: &flow.execution,
@@ -130,9 +133,12 @@ pub(super) fn admission_and_execution_receipts_match_base() {
         checks: &[("admission-ref-binding", "fail")],
     })
     .expect("execution deny receipt");
-    pin("execution_receipt.deny", &canonical_hash(&deny));
+    pin(molten_preserves_core::view::FieldLabel("execution_receipt.deny"), &canonical_hash(&deny));
     let missing = missing_admission_execution_receipt_value(&flow.execution, "parity missing admission");
-    pin("execution_receipt.missing_admission", &canonical_hash(&missing));
+    pin(
+        molten_preserves_core::view::FieldLabel("execution_receipt.missing_admission"),
+        &canonical_hash(&missing),
+    );
 }
 
 #[test]
@@ -151,7 +157,10 @@ pub(super) fn admission_plan_records_match_base() {
             diagnostics: ids(&["parity stage denied"]),
         },
     ];
-    pin("admission.verdict_values", &canonical_hash(&sequence(stage_verdict_values(&verdicts))));
+    pin(
+        molten_preserves_core::view::FieldLabel("admission.verdict_values"),
+        &canonical_hash(&sequence(stage_verdict_values(&verdicts))),
+    );
     let plan = admission_plan_value(AdmissionPlanRecordInput {
         request: &flow.admission_request,
         closure_refs: &[r("parity-closure-a"), r("parity-closure-b")],
@@ -163,7 +172,7 @@ pub(super) fn admission_plan_records_match_base() {
         diagnostics: &ids(&["parity stage denied"]),
         checks: &[("target-closure-present", "pass"), ("executable-artifact-gate", "fail")],
     });
-    pin("admission.plan_record", &canonical_hash(&plan));
+    pin(molten_preserves_core::view::FieldLabel("admission.plan_record"), &canonical_hash(&plan));
 }
 
 #[test]
@@ -171,12 +180,12 @@ pub(super) fn admission_plan_records_match_base() {
 pub(super) fn blob_ref_statuses_and_receipts_match_base() {
     let (_, submission) = submission();
     let queued = blob_ref_status_value(&submission, "queued", &[], &[("submission-valid", "pass")]).expect("queued");
-    pin("blob_status.queued", &canonical_hash(&queued));
+    pin(molten_preserves_core::view::FieldLabel("blob_status.queued"), &canonical_hash(&queued));
     let manifest = r("parity-output-manifest");
     let complete =
         blob_ref_status_value(&submission, "complete", core::slice::from_ref(&manifest), &[("output-ready", "pass")])
             .expect("complete");
-    pin("blob_status.complete", &canonical_hash(&complete));
+    pin(molten_preserves_core::view::FieldLabel("blob_status.complete"), &canonical_hash(&complete));
     let pass = blob_ref_receipt_value(BlobRefReceiptValueInput {
         decision: "pass",
         submission: &submission,
@@ -191,7 +200,7 @@ pub(super) fn blob_ref_statuses_and_receipts_match_base() {
         checks: &[("content-verified", "pass")],
     })
     .expect("blob pass receipt");
-    pin("blob_receipt.pass", &canonical_hash(&pass));
+    pin(molten_preserves_core::view::FieldLabel("blob_receipt.pass"), &canonical_hash(&pass));
     let deny = blob_ref_receipt_value(BlobRefReceiptValueInput {
         decision: "deny",
         submission: &submission,
@@ -206,7 +215,7 @@ pub(super) fn blob_ref_statuses_and_receipts_match_base() {
         checks: &[("content-verified", "fail")],
     })
     .expect("blob deny receipt");
-    pin("blob_receipt.deny", &canonical_hash(&deny));
+    pin(molten_preserves_core::view::FieldLabel("blob_receipt.deny"), &canonical_hash(&deny));
 }
 
 #[test]
@@ -228,7 +237,10 @@ pub(super) fn sync_loopback_receipts_match_base() {
         provenance_receipt_refs: &provenance,
         diagnostics: &[],
     };
-    pin("sync_loopback_receipt.pass", &canonical_hash(&sync_receipt_value(pass).expect("sync pass")));
+    pin(
+        molten_preserves_core::view::FieldLabel("sync_loopback_receipt.pass"),
+        &canonical_hash(&sync_receipt_value(pass).expect("sync pass")),
+    );
     let denied = ids(&["parity provenance denied"]);
     let deny = SyncReceiptValueInput {
         decision: "deny",
@@ -236,5 +248,8 @@ pub(super) fn sync_loopback_receipts_match_base() {
         diagnostics: &denied,
         ..pass
     };
-    pin("sync_loopback_receipt.deny", &canonical_hash(&sync_receipt_value(deny).expect("sync deny")));
+    pin(
+        molten_preserves_core::view::FieldLabel("sync_loopback_receipt.deny"),
+        &canonical_hash(&sync_receipt_value(deny).expect("sync deny")),
+    );
 }

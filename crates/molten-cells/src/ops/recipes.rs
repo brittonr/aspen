@@ -1,19 +1,34 @@
 use super::*;
 
 pub fn migration_recipe_value(input: &MigrationRecipeInput) -> Result<IoValue> {
-    require_ref(&input.source_schema_ref, "migration source schema ref")?;
-    require_ref(&input.target_schema_ref, "migration target schema ref")?;
-    require_ref(&input.transformer_ref, "migration transformer ref")?;
+    require_ref(&input.source_schema_ref, lbl("migration source schema ref"))?;
+    require_ref(&input.target_schema_ref, lbl("migration target schema ref"))?;
+    require_ref(&input.transformer_ref, lbl("migration transformer ref"))?;
     validate_transformer_kind(&input.transformer_kind)?;
     validate_migration_mode(&input.mode)?;
     validate_refs(&input.policy_refs, "migration policy ref")?;
     validate_refs(&input.evidence_refs, "migration evidence ref")?;
     let effect_manifest_ref = migration_effect_manifest_ref(input)?;
-    let source_gate_refs = default_recipe_refs("migration-source-gate", &input.source_schema_ref);
-    let provenance_refs = default_recipe_refs("migration-provenance", &input.transformer_ref);
-    let test_evidence_refs = default_recipe_refs("migration-test-evidence", &input.transformer_ref);
-    let rollback_ref = local_ref("migration-rollback", &input.source_schema_ref);
-    let lineage_refs = default_recipe_refs("migration-lineage", &input.target_schema_ref);
+    let source_gate_refs = default_recipe_refs(LocalRefTag {
+        kind: "migration-source-gate",
+        label: &input.source_schema_ref,
+    });
+    let provenance_refs = default_recipe_refs(LocalRefTag {
+        kind: "migration-provenance",
+        label: &input.transformer_ref,
+    });
+    let test_evidence_refs = default_recipe_refs(LocalRefTag {
+        kind: "migration-test-evidence",
+        label: &input.transformer_ref,
+    });
+    let rollback_ref = local_ref(LocalRefTag {
+        kind: "migration-rollback",
+        label: &input.source_schema_ref,
+    });
+    let lineage_refs = default_recipe_refs(LocalRefTag {
+        kind: "migration-lineage",
+        label: &input.target_schema_ref,
+    });
     Ok(record("storage-migration-recipe-v1", vec![
         string(molten_preserves_shell::TYPED_STORAGE_MIGRATION_RECIPE_SCHEMA),
         record("source-schema-ref", vec![string(&input.source_schema_ref)]),
@@ -54,7 +69,7 @@ pub fn parse_migration_recipe_value(value: &IoValue) -> Result<MigrationRecipe> 
     require_schema(
         &recipe[0],
         molten_preserves_shell::TYPED_STORAGE_MIGRATION_RECIPE_SCHEMA,
-        "storage migration recipe",
+        lbl("storage migration recipe"),
     )?;
     let transformer = value_to_iovalue(&recipe[3]);
     let transformer = simple_record(&transformer, "transformer", 2)?;
@@ -77,15 +92,16 @@ pub fn parse_migration_recipe_value(value: &IoValue) -> Result<MigrationRecipe> 
     require_non_empty_refs(&lineage_refs, "migration lineage refs")?;
     require_non_empty_refs(&evidence_refs, "migration evidence refs")?;
     let checks = parse_checks(&recipe[14])?;
-    require_check(&checks, "migration-recipe-artifact", "storage migration recipe")?;
-    require_check(&checks, "effect-manifest-binding", "storage migration recipe")?;
-    require_check(&checks, "handler-profile-binding", "storage migration recipe")?;
-    require_check(&checks, "source-gate-binding", "storage migration recipe")?;
-    require_check(&checks, "test-evidence-binding", "storage migration recipe")?;
-    require_check(&checks, "rollback-binding", "storage migration recipe")?;
-    require_check(&checks, "lineage-binding", "storage migration recipe")?;
-    require_check(&checks, "migration-trace-required", "storage migration recipe")?;
-    require_check(&checks, "no-function-serialization", "storage migration recipe")?;
+    let recipe_label = lbl("storage migration recipe");
+    require_check(&checks, "migration-recipe-artifact", recipe_label)?;
+    require_check(&checks, "effect-manifest-binding", recipe_label)?;
+    require_check(&checks, "handler-profile-binding", recipe_label)?;
+    require_check(&checks, "source-gate-binding", recipe_label)?;
+    require_check(&checks, "test-evidence-binding", recipe_label)?;
+    require_check(&checks, "rollback-binding", recipe_label)?;
+    require_check(&checks, "lineage-binding", recipe_label)?;
+    require_check(&checks, "migration-trace-required", recipe_label)?;
+    require_check(&checks, "no-function-serialization", recipe_label)?;
     Ok(MigrationRecipe {
         recipe_ref: canonical_hash(value)?,
         source_schema_ref: record_ref(&recipe[1], "source-schema-ref")?,
@@ -120,7 +136,7 @@ pub(super) const ENTRY_REF_REQUIRED_CHECKS: [&str; 7] = [
 pub fn parse_entry_ref_value(value: &IoValue) -> Result<EntryRef> {
     validate_no_executable_authority(value, "typed storage ref")?;
     let fields = simple_record(value, "typed-storage-ref-v1", TYPED_STORAGE_REF_FIELD_COUNT)?;
-    require_schema(&fields[0], molten_preserves_shell::TYPED_STORAGE_REF_SCHEMA, "typed storage ref")?;
+    require_schema(&fields[0], molten_preserves_shell::TYPED_STORAGE_REF_SCHEMA, lbl("typed storage ref"))?;
     let namespace = record_string(&fields[1], "namespace")?;
     let key = record_string(&fields[2], "key")?;
     let schema_ref = record_ref(&fields[3], "schema-ref")?;
@@ -137,7 +153,7 @@ pub fn parse_entry_ref_value(value: &IoValue) -> Result<EntryRef> {
     let effect_handle_ref = required_ref(&authority[2], "typed storage effect handle ref")?;
     let checks = parse_checks(&fields[11])?;
     for expected in ENTRY_REF_REQUIRED_CHECKS {
-        require_check(&checks, expected, "typed storage ref")?;
+        require_check(&checks, expected, lbl("typed storage ref"))?;
     }
     let schema_identity_mode =
         record_string(&fields[TYPED_STORAGE_REF_SCHEMA_IDENTITY_FIELD_INDEX], "schema-identity")?;
@@ -183,7 +199,7 @@ pub fn parse_entry_ref_value(value: &IoValue) -> Result<EntryRef> {
 
 pub fn parse_receipt_value(value: &IoValue, expected_receipt_ref: Option<&str>) -> Result<Receipt> {
     let fields = simple_record(value, "typed-storage-receipt-v1", TYPED_STORAGE_RECEIPT_FIELD_COUNT)?;
-    require_schema(&fields[0], molten_preserves_shell::TYPED_STORAGE_RECEIPT_SCHEMA, "typed storage receipt")?;
+    require_schema(&fields[0], molten_preserves_shell::TYPED_STORAGE_RECEIPT_SCHEMA, lbl("typed storage receipt"))?;
     let operation = record_string(&fields[1], "operation")?;
     let decision = record_string(&fields[2], "decision")?;
     if decision != "pass" && decision != "deny" {

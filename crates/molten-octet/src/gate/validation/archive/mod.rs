@@ -230,5 +230,5 @@ pub(in crate::verdict) fn object_corpus_coverage_paths(receipt: &ObjectCorpusRec
 }
 
 pub(in crate::verdict) fn is_b3_ref(value: &str) -> bool {
-    is_prefixed_blake3_hex_ref(value, B3_REF_PREFIX)
+    is_prefixed_blake3_hex_ref(value, RefPrefix(B3_REF_PREFIX))
 }

@@ -76,7 +76,7 @@ fn mixed_static_and_dynamic_profile_frames_and_reconfigs_deny_fail_closed() -> R
     // Static groups MUST forbid dynamic reconfiguration fail-closed.
     let reconfig_static = host.propose_reconfig(
         molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
-        crate::naming::labeled_ref("req", "static-reconfig"),
+        crate::naming::labeled_ref(crate::naming::RefDomain("req"), "static-reconfig"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
         &super::auth_for(molten_raft_core::multiraft::ConsensusGroupId::ControlPlane),
     );

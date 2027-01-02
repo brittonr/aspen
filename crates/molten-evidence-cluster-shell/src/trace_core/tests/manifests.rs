@@ -13,8 +13,8 @@ pub(super) fn optional(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-fn check(name: &str, state: &str) -> IoValue {
-    record("check", vec![string(name), string(state)])
+fn check(name: molten_preserves_shell::FieldLabel<'_>, state: &str) -> IoValue {
+    record("check", vec![string(name.0), string(state)])
 }
 
 fn status(is_passing: bool) -> &'static str {
@@ -89,11 +89,11 @@ fn rail_manifest(manifest: &TraceabilityManifest, require_receipt_backed: bool) 
         record("summary", vec![rail_summary(&manifest.summary)]),
         record("policy", vec![record("receipt-backed-required", vec![flag(require_receipt_backed)])]),
         record("checks", vec![sequence(vec![
-            check("requirements-enumerated", status(!manifest.entries.is_empty())),
-            check("positive-and-negative-required", "pass"),
-            check("stale-references-fail-closed", "pass"),
-            check("raw-coverage-claims-labeled", "pass"),
-            check("receipt-backed-policy-explicit", "pass"),
+            check(molten_preserves_shell::FieldLabel("requirements-enumerated"), status(!manifest.entries.is_empty())),
+            check(molten_preserves_shell::FieldLabel("positive-and-negative-required"), "pass"),
+            check(molten_preserves_shell::FieldLabel("stale-references-fail-closed"), "pass"),
+            check(molten_preserves_shell::FieldLabel("raw-coverage-claims-labeled"), "pass"),
+            check(molten_preserves_shell::FieldLabel("receipt-backed-policy-explicit"), "pass"),
         ])]),
     ])
 }
@@ -106,11 +106,20 @@ fn rail_gate(manifest: &TraceabilityManifest) -> IoValue {
         record("manifest", vec![string(&manifest.manifest_ref)]),
         record("summary", vec![rail_summary(summary)]),
         record("checks", vec![sequence(vec![
-            check("positive-coverage-recorded", status(summary.missing_positive.is_empty())),
-            check("negative-coverage-recorded", status(summary.missing_negative.is_empty())),
-            check("stale-references-denied", status(summary.stale_reference.is_empty())),
-            check("raw-coverage-claims-labeled", "pass"),
-            check("documentation-exemptions-explicit", "pass"),
+            check(
+                molten_preserves_shell::FieldLabel("positive-coverage-recorded"),
+                status(summary.missing_positive.is_empty()),
+            ),
+            check(
+                molten_preserves_shell::FieldLabel("negative-coverage-recorded"),
+                status(summary.missing_negative.is_empty()),
+            ),
+            check(
+                molten_preserves_shell::FieldLabel("stale-references-denied"),
+                status(summary.stale_reference.is_empty()),
+            ),
+            check(molten_preserves_shell::FieldLabel("raw-coverage-claims-labeled"), "pass"),
+            check(molten_preserves_shell::FieldLabel("documentation-exemptions-explicit"), "pass"),
         ])]),
     ])
 }
@@ -127,17 +136,31 @@ fn assert_manifest_and_gate_parity(input: &TraceabilityInput, decision: &str) {
 
 #[test]
 fn receipt_backed_traceability_manifest_and_gate_bytes_match_the_rail_encoding() {
-    let positive = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "positive", "positive", 0))
-        .expect("positive receipt");
-    let negative = build_verification_run_receipt(&receipt_input(REQUIREMENT_ID, "negative", "negative", 1))
-        .expect("negative receipt");
+    let positive = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "positive",
+        label: "positive",
+        exit_status: 0,
+    }))
+    .expect("positive receipt");
+    let negative = build_verification_run_receipt(&receipt_input(ReceiptInputSpec {
+        requirement_id: REQUIREMENT_ID,
+        coverage_kind: "negative",
+        label: "negative",
+        exit_status: 1,
+    }))
+    .expect("negative receipt");
     let coverage = coverage_from_verification_receipts(&[positive, negative].map(|receipt| ReceiptCoverageSource {
         value: receipt.value,
         target_exists: true,
     }))
     .expect("receipt coverage");
     let input = TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage,
         require_receipt_backed: true,
     };
@@ -153,8 +176,16 @@ fn denied_traceability_manifest_and_gate_bytes_match_the_rail_encoding() {
     missing.artifact_present = false;
     let input = TraceabilityInput {
         requirements: vec![
-            requirement(REQUIREMENT_ID, "evidence", true),
-            requirement(docs_id, "documentation", true),
+            requirement(RequirementSpec {
+                id: REQUIREMENT_ID,
+                kind: "evidence",
+                changed: true,
+            }),
+            requirement(RequirementSpec {
+                id: docs_id,
+                kind: "documentation",
+                changed: true,
+            }),
         ],
         coverage: vec![
             CoverageInput {

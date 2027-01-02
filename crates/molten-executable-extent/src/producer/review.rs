@@ -8,12 +8,18 @@ pub(crate) fn detached(bundle: &super::model::Bundle) -> Result<(), super::Error
         domain: "onix.molten.executable-extent.authentication.v1".to_string(),
         purpose: "admit-produced-executable-extent-bundle".to_string(),
         profile_id: super::model::BUNDLE_SCHEMA.to_string(),
-        subject: artifact_ref(super::model::BUNDLE_SCHEMA, &bundle.bundle_identity_blake3),
-        parents: vec![artifact_ref(
-            "mantle-source-artifact-v1",
-            &bundle.source_artifact_blake3,
-        )],
-        verifier_context: artifact_ref("mantle-executable-extent-plan-v1", &bundle.plan_identity_blake3),
+        subject: artifact_ref(ArtifactRefInput {
+            profile: super::model::BUNDLE_SCHEMA,
+            digest_hex: &bundle.bundle_identity_blake3,
+        }),
+        parents: vec![artifact_ref(ArtifactRefInput {
+            profile: "mantle-source-artifact-v1",
+            digest_hex: &bundle.source_artifact_blake3,
+        })],
+        verifier_context: artifact_ref(ArtifactRefInput {
+            profile: "mantle-executable-extent-plan-v1",
+            digest_hex: &bundle.plan_identity_blake3,
+        }),
     };
     let target = artifact_binding_core::ArtifactId::try_new(&bundle.bundle_identity_blake3, MAX_IDENTIFIER_BYTES)
         .map_err(|_error| super::Error::DetachedReview)?;
@@ -34,10 +40,15 @@ pub(crate) fn detached(bundle: &super::model::Bundle) -> Result<(), super::Error
     Ok(())
 }
 
-fn artifact_ref(profile: &str, digest_hex: &str) -> artifact_auth_core::ArtifactRef {
+struct ArtifactRefInput<'a> {
+    profile: &'a str,
+    digest_hex: &'a str,
+}
+
+fn artifact_ref(input: ArtifactRefInput<'_>) -> artifact_auth_core::ArtifactRef {
     artifact_auth_core::ArtifactRef {
-        profile: profile.to_string(),
+        profile: input.profile.to_string(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.to_string(),
-        digest_hex: digest_hex.to_string(),
+        digest_hex: input.digest_hex.to_string(),
     }
 }

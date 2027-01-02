@@ -12,6 +12,22 @@ use super::model::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// Borrowed `(origin_node, facet_id)` reference identifying one remote peer facet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FederatedFacetRef<'a> {
+    pub origin_node: &'a str,
+    pub facet_id: &'a str,
+}
+
+/// Parameters for renewing a federated facet's lease expiry at a given epoch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FacetLeaseRenewal<'a> {
+    pub origin_node: &'a str,
+    pub facet_id: &'a str,
+    pub lease_epoch: u64,
+    pub new_expires_tick: u64,
+}
+
 /// Per-facet monotonic generation fence tracked on `(origin_node, facet_id)`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FacetSessionFence {

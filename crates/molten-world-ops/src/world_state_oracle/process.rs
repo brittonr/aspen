@@ -20,34 +20,37 @@ pub struct DoltLiteRunner {
     adapter_ref: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct DoltLiteRunnerConfig {
+    pub executable: std::path::PathBuf,
+    pub workspace: std::path::PathBuf,
+    pub source: ExternalOriginDescriptor,
+    pub adapter_ref: String,
+}
+
 impl DoltLiteRunner {
-    pub fn new(
-        executable: std::path::PathBuf,
-        workspace: std::path::PathBuf,
-        source: ExternalOriginDescriptor,
-        adapter_ref: String,
-    ) -> ExternalPortResult<Self> {
-        if !executable.is_absolute() || !workspace.is_absolute() {
+    pub fn new(config: DoltLiteRunnerConfig) -> ExternalPortResult<Self> {
+        if !config.executable.is_absolute() || !config.workspace.is_absolute() {
             return Err(ExternalPortError::known(
                 "oracle-path-not-absolute",
                 "oracle executable and workspace must be absolute",
             ));
         }
-        let issues = validate_source_descriptor(&source);
+        let issues = validate_source_descriptor(&config.source);
         if !issues.is_empty() {
             return Err(ExternalPortError::known(
                 "oracle-source-denied",
                 format!("source descriptor denied: {issues:?}"),
             ));
         }
-        if !is_blake3_ref(&adapter_ref) {
+        if !is_blake3_ref(&config.adapter_ref) {
             return Err(ExternalPortError::known("oracle-adapter-ref-invalid", "adapter reference is invalid"));
         }
         Ok(Self {
-            executable,
-            workspace,
-            source,
-            adapter_ref,
+            executable: config.executable,
+            workspace: config.workspace,
+            source: config.source,
+            adapter_ref: config.adapter_ref,
         })
     }
 

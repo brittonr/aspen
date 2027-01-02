@@ -1,7 +1,37 @@
 use super::*;
 
+pub(super) const fn lbl(text: &str) -> molten_preserves_shell::FieldLabel<'_> {
+    molten_preserves_shell::FieldLabel(text)
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ScopedNameKey<'a> {
+    pub(super) scope: &'a str,
+    pub(super) name: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct StrIndexEntry<'a> {
+    pub(super) index_name: &'a str,
+    pub(super) indexed_ref: &'a str,
+    pub(super) artifact_ref: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct CountLimit {
+    pub(super) count: usize,
+    pub(super) maximum: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct SumLimit {
+    pub(super) left: usize,
+    pub(super) right: usize,
+    pub(super) maximum: usize,
+}
+
 pub(super) fn validate_kind(kind: &str) -> Result<()> {
-    validate_non_empty(kind, "artifact kind")?;
+    validate_non_empty(kind, molten_preserves_shell::FieldLabel("artifact kind"))?;
     if kind.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
@@ -19,38 +49,53 @@ pub(super) fn validate_pointer_kind(kind: &str) -> Result<()> {
     )
 }
 
-pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::validate_non_empty(value, molten_preserves_shell::FieldLabel(field))
+pub(super) fn validate_non_empty(value: &str, field: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
+    molten_preserves_shell::validate_non_empty(value, field)
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
-pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
+pub(super) fn validate_ref(value_ref: &str, field: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     molten_preserves_shell::validate_content_ref_styled(
         value_ref,
-        molten_preserves_shell::FieldLabel(field),
+        field,
         molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalBlake3,
     )
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    ensure_count_at_most(refs.len(), MAX_ARTIFACT_REF_LIST, field)?;
+    ensure_count_at_most(
+        CountLimit {
+            count: refs.len(),
+            maximum: MAX_ARTIFACT_REF_LIST,
+        },
+        field,
+    )?;
     for value_ref in refs {
-        validate_ref(value_ref, field)?;
+        validate_ref(value_ref, molten_preserves_shell::FieldLabel(field))?;
     }
     Ok(())
 }
 
-pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
-    if count > maximum {
-        Err(Failure::invalid_harness(format!("{label} count {count} exceeds maximum {maximum}")))
+pub(super) fn ensure_count_at_most(limit: CountLimit, label: &str) -> Result<()> {
+    if limit.count > limit.maximum {
+        Err(Failure::invalid_harness(format!("{label} count {} exceeds maximum {}", limit.count, limit.maximum)))
     } else {
         Ok(())
     }
 }
 
-pub(super) fn checked_count_sum(left: usize, right: usize, maximum: usize, label: &str) -> Result<usize> {
-    let total = left.checked_add(right).ok_or_else(|| Failure::invalid_harness(format!("{label} count overflow")))?;
-    ensure_count_at_most(total, maximum, label)?;
+pub(super) fn checked_count_sum(limit: SumLimit, label: &str) -> Result<usize> {
+    let total = limit
+        .left
+        .checked_add(limit.right)
+        .ok_or_else(|| Failure::invalid_harness(format!("{label} count overflow")))?;
+    ensure_count_at_most(
+        CountLimit {
+            count: total,
+            maximum: limit.maximum,
+        },
+        label,
+    )?;
     Ok(total)
 }
 
@@ -69,7 +114,14 @@ pub(super) fn extend_cloned_bounded<T: Clone>(
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    let final_count = checked_count_sum(values.item_count(), incoming.len(), maximum, label)?;
+    let final_count = checked_count_sum(
+        SumLimit {
+            left: values.item_count(),
+            right: incoming.len(),
+            maximum,
+        },
+        label,
+    )?;
     values.reserve_items(final_count.saturating_sub(values.item_count()));
     values.extend_cloned_items(incoming);
     Ok(())
@@ -81,7 +133,14 @@ pub(super) fn extend_bounded<T>(
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    let final_count = checked_count_sum(values.item_count(), incoming.len(), maximum, label)?;
+    let final_count = checked_count_sum(
+        SumLimit {
+            left: values.item_count(),
+            right: incoming.len(),
+            maximum,
+        },
+        label,
+    )?;
     values.reserve_items(final_count.saturating_sub(values.item_count()));
     for item in incoming {
         values.push_item(item);

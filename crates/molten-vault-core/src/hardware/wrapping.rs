@@ -68,8 +68,8 @@ impl SignerSuite {
                 audience_did,
                 capability_scope,
             } => {
-                validate_meta_field("lattice_ucan.audience_did", audience_did)?;
-                validate_meta_field("lattice_ucan.capability_scope", capability_scope)?;
+                validate_meta_field(crate::identity::FieldName("lattice_ucan.audience_did"), audience_did)?;
+                validate_meta_field(crate::identity::FieldName("lattice_ucan.capability_scope"), capability_scope)?;
                 Ok(())
             }
         }
@@ -94,14 +94,16 @@ impl BoundSignerEnvelope {
     /// # Errors
     /// Returns [`crate::identity::SecretError::Validation`] if any field is malformed.
     pub fn validate(&self) -> core::result::Result<(), crate::identity::SecretError> {
-        crate::identity::validate_slug("bound_signer.signer_id", &self.signer_id)?;
+        crate::identity::validate_slug(crate::identity::FieldName("bound_signer.signer_id"), &self.signer_id)?;
         self.suite.validate()?;
         self.secret_id.validate()?;
         if self.version == 0 {
             return Err(crate::identity::SecretError::validation("bound signer version must be >= 1"));
         }
-        let _decoded =
-            crate::identity::encoding::decode_lower_hex_32(&self.key_commitment_hex, "bound signer key commitment")?;
+        let _decoded = crate::identity::encoding::decode_lower_hex_32(
+            &self.key_commitment_hex,
+            crate::identity::FieldName("bound signer key commitment"),
+        )?;
         Ok(())
     }
 }
@@ -141,7 +143,7 @@ pub fn compute_signer_key_commitment_hex(
 pub fn seal_bound_signer(
     input: SealBoundSignerInput<'_>,
 ) -> core::result::Result<BoundSignerEnvelope, crate::identity::SecretError> {
-    crate::identity::validate_slug("bound_signer.signer_id", input.signer_id)?;
+    crate::identity::validate_slug(crate::identity::FieldName("bound_signer.signer_id"), input.signer_id)?;
     input.suite.validate()?;
     input.secret_id.validate()?;
     if input.version == 0 {
@@ -169,12 +171,16 @@ pub fn seal_bound_signer(
     })
 }
 
-fn validate_meta_field(field: &str, value: &str) -> core::result::Result<(), crate::identity::SecretError> {
+fn validate_meta_field(
+    field: crate::identity::FieldName<'_>,
+    value: &str,
+) -> core::result::Result<(), crate::identity::SecretError> {
     let has_invalid_length = value.is_empty() || value.len() > MAX_SIGNER_META_BYTES;
     let has_invalid_chars = !value.is_ascii() || value.trim() != value || value.bytes().any(|b| b.is_ascii_control());
     if has_invalid_length || has_invalid_chars {
         return Err(crate::identity::SecretError::validation(alloc::format!(
-            "{field} must be non-empty bounded trimmed ASCII"
+            "{} must be non-empty bounded trimmed ASCII",
+            field.0
         )));
     }
     Ok(())

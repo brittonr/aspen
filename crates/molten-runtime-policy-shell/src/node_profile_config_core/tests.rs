@@ -13,8 +13,13 @@ fn required_adapters() -> Vec<molten_service_fsm_core::bindings::NodeAdapterBind
     molten_service_fsm_core::bindings::REQUIRED_RUNTIME_ADAPTERS
         .iter()
         .map(|adapter| {
-            molten_service_fsm_core::bindings::node_adapter_binding(adapter, &local_ref(&format!("adapter-{adapter}")))
-                .expect("adapter")
+            molten_service_fsm_core::bindings::node_adapter_binding(
+                molten_service_fsm_core::bindings::NodeAdapterBindingInput {
+                    name: adapter,
+                    profile_ref: &local_ref(&format!("adapter-{adapter}")),
+                },
+            )
+            .expect("adapter")
         })
         .collect()
 }

@@ -27,16 +27,34 @@ const GRANT_CHECKS: [(&str, &str); 8] = [
 /// The subject, descriptor, resource, effect, policy, proof, attenuation, revocation, and replay
 /// rules every grant meets, in the order the shell checked them.
 pub(crate) fn admit(input: &PluginCapabilityGrantInput<'_>) -> Result<()> {
-    rule::reference(input.plugin_ref, "plugin capability grant subject plugin ref")?;
+    rule::reference(
+        input.plugin_ref,
+        molten_preserves_core::view::FieldLabel("plugin capability grant subject plugin ref"),
+    )?;
     rule::plugin_id(input.plugin_id)?;
-    rule::reference(input.manifest_ref, "plugin capability grant manifest ref")?;
+    rule::reference(
+        input.manifest_ref,
+        molten_preserves_core::view::FieldLabel("plugin capability grant manifest ref"),
+    )?;
     rule::optional_reference(input.extension_contract_ref, "plugin capability grant extension contract ref")?;
-    rule::reference(input.hostcall_descriptor_ref, "plugin capability grant hostcall descriptor ref")?;
-    rule::non_empty(input.operation, "plugin capability grant operation")?;
-    rule::reference(input.input_schema_ref, "plugin capability grant input schema ref")?;
-    rule::reference(input.output_schema_ref, "plugin capability grant output schema ref")?;
+    rule::reference(
+        input.hostcall_descriptor_ref,
+        molten_preserves_core::view::FieldLabel("plugin capability grant hostcall descriptor ref"),
+    )?;
+    rule::non_empty(input.operation, molten_preserves_core::view::FieldLabel("plugin capability grant operation"))?;
+    rule::reference(
+        input.input_schema_ref,
+        molten_preserves_core::view::FieldLabel("plugin capability grant input schema ref"),
+    )?;
+    rule::reference(
+        input.output_schema_ref,
+        molten_preserves_core::view::FieldLabel("plugin capability grant output schema ref"),
+    )?;
     rule::non_empty_references(input.resource_refs, "plugin capability grant resource refs")?;
-    rule::non_empty(input.resource_scope, "plugin capability grant resource scope")?;
+    rule::non_empty(
+        input.resource_scope,
+        molten_preserves_core::view::FieldLabel("plugin capability grant resource scope"),
+    )?;
     rule::non_empty_references(input.effect_manifest_refs, "plugin capability grant effect manifest refs")?;
     rule::non_empty_references(input.effect_receipt_refs, "plugin capability grant effect receipt refs")?;
     rule::non_empty_references(input.policy_refs, "plugin capability grant policy refs")?;
@@ -46,7 +64,7 @@ pub(crate) fn admit(input: &PluginCapabilityGrantInput<'_>) -> Result<()> {
 /// The issuer, proof, attenuation, revocation, and replay rules. A parsed grant's issuer was
 /// already read as a content ref, so re-checking it cannot change the parser's outcome.
 fn admit_tail(input: &PluginCapabilityGrantInput<'_>) -> Result<()> {
-    rule::reference(input.issuer_ref, "plugin capability grant issuer ref")?;
+    rule::reference(input.issuer_ref, molten_preserves_core::view::FieldLabel("plugin capability grant issuer ref"))?;
     rule::non_empty_references(input.proof_refs, "plugin capability grant proof refs")?;
     admit_attenuation(&input.attenuation)?;
     rule::references(input.revocation_refs, "plugin capability grant revocation refs")?;
@@ -54,7 +72,10 @@ fn admit_tail(input: &PluginCapabilityGrantInput<'_>) -> Result<()> {
 }
 
 fn admit_attenuation(input: &PluginCapabilityGrantAttenuationInput<'_>) -> Result<()> {
-    rule::non_empty(input.delegated_scope, "plugin capability grant delegated scope")?;
+    rule::non_empty(
+        input.delegated_scope,
+        molten_preserves_core::view::FieldLabel("plugin capability grant delegated scope"),
+    )?;
     rule::non_empty_references(input.budget_refs, "plugin capability grant budget refs")?;
     if input.valid_from_turn > input.valid_until_turn {
         return Err(KernelError::invalid_harness("plugin capability grant validity window is inverted"));
@@ -64,7 +85,7 @@ fn admit_attenuation(input: &PluginCapabilityGrantAttenuationInput<'_>) -> Resul
 
 fn attenuation_value(input: &PluginCapabilityGrantAttenuationInput<'_>) -> PackedValue {
     record("attenuation", vec![
-        tagged_text("scope", input.delegated_scope),
+        tagged_text(molten_preserves_core::view::FieldLabel("scope"), input.delegated_scope),
         tagged("delegation-depth", u64_value(input.current_delegation_depth)),
         tagged("max-delegation-depth", u64_value(input.max_delegation_depth)),
         tagged("budgets", refs_sequence(input.budget_refs)),
@@ -82,16 +103,16 @@ pub fn plugin_capability_grant_value(input: &PluginCapabilityGrantInput<'_>) -> 
     Ok(record("plugin-capability-grant-v1", vec![
         string(PLUGIN_CAPABILITY_GRANT_SCHEMA),
         record("subject", vec![
-            tagged_text("plugin", input.plugin_ref),
-            tagged_text("plugin-id", input.plugin_id),
-            tagged_text("manifest", input.manifest_ref),
+            tagged_text(molten_preserves_core::view::FieldLabel("plugin"), input.plugin_ref),
+            tagged_text(molten_preserves_core::view::FieldLabel("plugin-id"), input.plugin_id),
+            tagged_text(molten_preserves_core::view::FieldLabel("manifest"), input.manifest_ref),
         ]),
         tagged("extension-contract", optional_ref_value(input.extension_contract_ref)),
         record("hostcall", vec![
-            tagged_text("descriptor", input.hostcall_descriptor_ref),
-            tagged_text("operation", input.operation),
-            tagged_text("input-schema", input.input_schema_ref),
-            tagged_text("output-schema", input.output_schema_ref),
+            tagged_text(molten_preserves_core::view::FieldLabel("descriptor"), input.hostcall_descriptor_ref),
+            tagged_text(molten_preserves_core::view::FieldLabel("operation"), input.operation),
+            tagged_text(molten_preserves_core::view::FieldLabel("input-schema"), input.input_schema_ref),
+            tagged_text(molten_preserves_core::view::FieldLabel("output-schema"), input.output_schema_ref),
         ]),
         record("resource", vec![refs_sequence(input.resource_refs), string(input.resource_scope)]),
         record("effects", vec![
@@ -99,14 +120,14 @@ pub fn plugin_capability_grant_value(input: &PluginCapabilityGrantInput<'_>) -> 
             refs_sequence(input.effect_receipt_refs),
         ]),
         tagged("policy", refs_sequence(input.policy_refs)),
-        tagged_text("issuer", input.issuer_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("issuer"), input.issuer_ref),
         tagged("proofs", refs_sequence(input.proof_refs)),
         attenuation_value(&input.attenuation),
         record("revocation", vec![
             refs_sequence(input.revocation_refs),
             bool_value(BooleanAtom::from(input.revoked)),
         ]),
-        tagged_text("replay", input.replay_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("replay"), input.replay_class),
         checks_value(&GRANT_CHECKS),
     ]))
 }

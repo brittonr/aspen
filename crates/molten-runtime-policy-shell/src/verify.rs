@@ -49,24 +49,42 @@ mod tests {
         )
         .expect("seal valid");
 
-        let admitted =
-            admit_source_gate_trust_for_host_and_binary(valid.canonical_bytes(), "aspen2", bin_digest.as_hex(), &roots)
-                .expect("admit valid");
+        let admitted = admit_source_gate_trust_for_host_and_binary(
+            valid.canonical_bytes(),
+            HostBinaryExpectation {
+                expected_host: "aspen2",
+                expected_molten_bin_blake3: bin_digest.as_hex(),
+            },
+            &roots,
+        )
+        .expect("admit valid");
         assert_eq!(admitted.signature_scheme, SignatureScheme::Ed25519Strict);
         assert!(admitted.non_claims.is_asymmetric_signature_verified);
         assert!(!admitted.non_claims.is_legacy_json_fallback_used);
 
         // Host mismatch fails closed.
-        let host_err =
-            admit_source_gate_trust_for_host_and_binary(valid.canonical_bytes(), "aspen3", bin_digest.as_hex(), &roots)
-                .expect_err("host mismatch denies");
+        let host_err = admit_source_gate_trust_for_host_and_binary(
+            valid.canonical_bytes(),
+            HostBinaryExpectation {
+                expected_host: "aspen3",
+                expected_molten_bin_blake3: bin_digest.as_hex(),
+            },
+            &roots,
+        )
+        .expect_err("host mismatch denies");
         assert!(host_err.to_string().contains("host mismatch"));
 
         // Binary digest mismatch fails closed.
         let other_bin = molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::of_bytes(b"other-bin");
-        let bin_err =
-            admit_source_gate_trust_for_host_and_binary(valid.canonical_bytes(), "aspen2", other_bin.as_hex(), &roots)
-                .expect_err("binary digest mismatch denies");
+        let bin_err = admit_source_gate_trust_for_host_and_binary(
+            valid.canonical_bytes(),
+            HostBinaryExpectation {
+                expected_host: "aspen2",
+                expected_molten_bin_blake3: other_bin.as_hex(),
+            },
+            &roots,
+        )
+        .expect_err("binary digest mismatch denies");
         assert!(bin_err.to_string().contains("binary digest mismatch"));
 
         // Self-signed attacker envelope fails closed.

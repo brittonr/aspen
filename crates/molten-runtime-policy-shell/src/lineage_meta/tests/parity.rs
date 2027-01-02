@@ -9,8 +9,10 @@ fn refs(values: &[String]) -> IoValue {
     sequence(values.iter().map(string).collect())
 }
 
-fn check(name: &str, state: &str) -> IoValue {
-    record("check", vec![string(name), string(state)])
+struct CheckState<'a>(&'a str);
+
+fn check(name: &str, state: CheckState<'_>) -> IoValue {
+    record("check", vec![string(name), string(state.0)])
 }
 
 fn assert_same_bytes(kernel: &IoValue, rail: &IoValue) {
@@ -40,7 +42,7 @@ fn rail_build_record(input: &BuildRecordInput<'_>) -> IoValue {
 
 #[test]
 fn provenance_build_record_bytes_match_the_rail_encoding() {
-    let reference = |kind: &str| synthetic_ref(kind, "parity").expect("ref");
+    let reference = |kind: &str| synthetic_ref(RefKind(kind), "parity").expect("ref");
     let (sources, toolchains, nix, policies) =
         (vec![reference("source")], vec![reference("toolchain")], vec![reference("nix")], vec![reference(
             "policy",
@@ -82,11 +84,11 @@ fn rail_build_verify_receipt(decision: &str, verification: &BuildVerification, d
         record("build-record", vec![string(&verification.build_record_ref)]),
         record("diagnostics", vec![refs(diagnostics)]),
         record("checks", vec![sequence(vec![
-            check("build-record-bound", "pass"),
-            check("expected-artifact-bound", "pass"),
-            check("actual-artifact-bound", "pass"),
-            check("artifact-match", decision),
-            check("canonical-build-verify-receipt", "pass"),
+            check("build-record-bound", CheckState("pass")),
+            check("expected-artifact-bound", CheckState("pass")),
+            check("actual-artifact-bound", CheckState("pass")),
+            check("artifact-match", CheckState(decision)),
+            check("canonical-build-verify-receipt", CheckState("pass")),
         ])]),
         record("boundary", vec![sequence(boundary.to_vec())]),
     ])
@@ -107,7 +109,7 @@ fn provenance_build_verify_receipt_bytes_match_the_rail_encoding() {
     assert_same_bytes(&pass.receipt_value, &rail);
     assert_eq!(pass.receipt_ref, canonical_hash(&rail).expect("rail ref"));
 
-    let actual = synthetic_ref("artifact", "other").expect("actual ref");
+    let actual = synthetic_ref(RefKind("artifact"), "other").expect("actual ref");
     let prior = vec!["prior build failure".to_string()];
     let deny = verify_build(&BuildVerificationInput {
         build_record_value: &case.build_record,
@@ -145,11 +147,11 @@ fn rail_receipt(operation: &str, fields: &ReceiptFields<'_>) -> IoValue {
         record("provenance", vec![record("some", vec![string(fields.record_ref)])]),
         record("diagnostics", vec![refs(fields.diagnostics)]),
         record("checks", vec![sequence(vec![
-            check("hash-is-not-trust", "pass"),
-            check("artifact-ref-bound", "pass"),
-            check("trust-state-admitted", fields.decision),
-            check("reproducible-build-verification", reproducible_check),
-            check("canonical-provenance-receipt", "pass"),
+            check("hash-is-not-trust", CheckState("pass")),
+            check("artifact-ref-bound", CheckState("pass")),
+            check("trust-state-admitted", CheckState(fields.decision)),
+            check("reproducible-build-verification", CheckState(reproducible_check)),
+            check("canonical-provenance-receipt", CheckState("pass")),
         ])]),
         record("build-verifications", vec![refs(fields.build_verification_refs)]),
     ])

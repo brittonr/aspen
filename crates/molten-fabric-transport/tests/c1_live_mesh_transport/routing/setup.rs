@@ -30,10 +30,14 @@ pub(super) fn operator_allowlist()
     Ok((list, url))
 }
 
+pub(super) struct LookupSpec<'a> {
+    pub(super) reader: &'a str,
+    pub(super) scope: &'a str,
+    pub(super) is_loopback_allowed: bool,
+}
+
 pub(super) fn build_lookup(
-    reader: &str,
-    scope: &str,
-    allow_loopback: bool,
+    spec: LookupSpec<'_>,
 ) -> TestResult<molten_fabric_transport::mesh_shell::EncryptedSignedHintLookup> {
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let (allowlist, _) = operator_allowlist()?;
@@ -42,15 +46,15 @@ pub(super) fn build_lookup(
             profile: relay_descriptor()?,
             allowlist,
             address_policy: molten_fabric_transport::AddressClassPolicy {
-                loopback: if allow_loopback {
+                loopback: if spec.is_loopback_allowed {
                     molten_fabric_transport::LoopbackAddressPolicy::ExplicitLocalTestOnly
                 } else {
                     molten_fabric_transport::LoopbackAddressPolicy::Prohibited
                 },
             },
             cluster_id: molten_fabric_transport::ClusterId::new("cluster-aspen").map_err(re)?,
-            recipient_scope: molten_fabric_transport::RecipientScopeId::new(scope).map_err(re)?,
-            reader_member_id: molten_fabric_transport::MemberId::new(reader).map_err(re)?,
+            recipient_scope: molten_fabric_transport::RecipientScopeId::new(spec.scope).map_err(re)?,
+            reader_member_id: molten_fabric_transport::MemberId::new(spec.reader).map_err(re)?,
             initial_epoch: molten_fabric_transport::MembershipEpoch::new(1).map_err(re)?,
         },
     )

@@ -35,6 +35,6 @@ pub(crate) fn sorted_refs_value(refs: &[String]) -> PackedValue {
 }
 
 /// A deterministic local placeholder ref for `kind` and `label`.
-pub fn local_ref(kind: &str, label: &str) -> String {
-    canonical_hash(&record("job-dag-local-ref", vec![string(kind), string(label)]))
+pub fn local_ref(kind: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> String {
+    canonical_hash(&record("job-dag-local-ref", vec![string(kind), string(label.as_str())]))
 }

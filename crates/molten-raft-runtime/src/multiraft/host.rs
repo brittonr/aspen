@@ -49,7 +49,8 @@ impl GroupClusterManager {
         &mut self,
         cfg: super::types::GroupConfig,
     ) -> Result<molten_raft_core::multiraft::GroupSummary, super::types::GroupHostError> {
-        let command_schema_ref = crate::naming::labeled_ref("molten-raft-command-schema", &cfg.command_schema);
+        let command_schema_ref =
+            crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-command-schema"), &cfg.command_schema);
         let (base_replica, initial_config) = super::registration::build_initial_group_state(&cfg, &self.identity)?;
         let ns_store = self.store.open_group(cfg.routing_key)?;
         let loaded = ns_store.load_group_state()?;

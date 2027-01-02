@@ -5,7 +5,11 @@ fn direct_fault_fixture_mutations_change_evidence_or_fail_closed() {
     // r[verify molten.testing.distributed_simulation.direct_fault_fixtures]
     let base_input = input_with(
         FaultPlan {
-            events: vec![fault(FAULT_DELAY, "op-mutation", "bounded-delay")],
+            events: vec![fault(FaultSpec {
+                kind: FAULT_DELAY,
+                operation_id: "op-mutation",
+                diagnostic: "bounded-delay",
+            })],
             caveats: Vec::new(),
         },
         vec![command("op-mutation")],
@@ -19,7 +23,11 @@ fn direct_fault_fixture_mutations_change_evidence_or_fail_closed() {
     let peer_run = run_simulation(&peer_mutation).expect("peer mutation run");
 
     let mut operation_mutation = base_input.clone();
-    operation_mutation.fault_plan.events[0] = fault(FAULT_DELAY, "op-mutated", "bounded-delay");
+    operation_mutation.fault_plan.events[0] = fault(FaultSpec {
+        kind: FAULT_DELAY,
+        operation_id: "op-mutated",
+        diagnostic: "bounded-delay",
+    });
     operation_mutation.commands[0].operation_id = "op-mutated".to_string();
     let operation_run = run_simulation(&operation_mutation).expect("operation mutation run");
 
@@ -53,7 +61,11 @@ fn unauthorized_transport_denies_before_side_effects() {
     unauthorized.authority_ref = None;
     let input = input_with(
         FaultPlan {
-            events: vec![fault(FAULT_UNAUTHORIZED_TRANSPORT, "op-transport", "transport-only")],
+            events: vec![fault(FaultSpec {
+                kind: FAULT_UNAUTHORIZED_TRANSPORT,
+                operation_id: "op-transport",
+                diagnostic: "transport-only",
+            })],
             caveats: Vec::new(),
         },
         vec![unauthorized],
@@ -73,8 +85,16 @@ fn duplicate_delivery_does_not_double_commit_and_restart_replays_stably() {
     let input = input_with(
         FaultPlan {
             events: vec![
-                fault(FAULT_RESTART, "op-restart", "restart-window"),
-                fault(FAULT_DUPLICATE, "op-duplicate", "duplicate-delivery"),
+                fault(FaultSpec {
+                    kind: FAULT_RESTART,
+                    operation_id: "op-restart",
+                    diagnostic: "restart-window",
+                }),
+                fault(FaultSpec {
+                    kind: FAULT_DUPLICATE,
+                    operation_id: "op-duplicate",
+                    diagnostic: "duplicate-delivery",
+                }),
             ],
             caveats: Vec::new(),
         },
@@ -98,8 +118,16 @@ fn partitioned_quorum_and_ambient_state_deny() {
     let input = input_with(
         FaultPlan {
             events: vec![
-                fault(FAULT_PARTITION, "op-quorum", "partition-window"),
-                fault(FAULT_AMBIENT_STATE_DRIFT, "op-ambient", "host-path-drift"),
+                fault(FaultSpec {
+                    kind: FAULT_PARTITION,
+                    operation_id: "op-quorum",
+                    diagnostic: "partition-window",
+                }),
+                fault(FaultSpec {
+                    kind: FAULT_AMBIENT_STATE_DRIFT,
+                    operation_id: "op-ambient",
+                    diagnostic: "host-path-drift",
+                }),
             ],
             caveats: Vec::new(),
         },
@@ -118,24 +146,26 @@ fn partitioned_quorum_and_ambient_state_deny() {
     assert!(run.diagnostics.iter().any(|diagnostic| diagnostic == "undeclared-ambient-state"));
 }
 
-pub(super) fn composite_case(
-    case_id: &str,
-    invariant_name: &str,
-    faults: Vec<FaultEvent>,
-    commands: Vec<SimulationCommand>,
-    expected_decision: &str,
-) -> CompositeFaultCase {
+pub(super) struct CompositeCaseSpec<'a> {
+    pub(super) case_id: &'a str,
+    pub(super) invariant_name: &'a str,
+    pub(super) faults: Vec<FaultEvent>,
+    pub(super) commands: Vec<SimulationCommand>,
+    pub(super) expected_decision: &'a str,
+}
+
+pub(super) fn composite_case(spec: CompositeCaseSpec<'_>) -> CompositeFaultCase {
     CompositeFaultCase {
-        case_id: case_id.to_string(),
-        invariant_name: invariant_name.to_string(),
+        case_id: spec.case_id.to_string(),
+        invariant_name: spec.invariant_name.to_string(),
         simulation: input_with(
             FaultPlan {
-                events: faults,
+                events: spec.faults,
                 caveats: vec!["composite deterministic fault plan".to_string()],
             },
-            commands,
+            spec.commands,
         ),
-        expected_decision: expected_decision.to_string(),
+        expected_decision: spec.expected_decision.to_string(),
         profile_eligibility: vec![PROFILE_PROTOCOL.to_string()],
         cost_class: COST_FAST.to_string(),
         caveats: vec!["composite simulation evidence does not satisfy VM or production claims".to_string()],
@@ -143,53 +173,9 @@ pub(super) fn composite_case(
 }
 
 pub(super) fn composite_suite_cases() -> Vec<CompositeFaultCase> {
-    let mut partitioned_quorum = command("op-partition-quorum");
-    partitioned_quorum.requires_quorum = true;
-    let mut pressure_quorum = command("op-pressure-quorum");
-    pressure_quorum.requires_quorum = true;
-    vec![
-        composite_case(
-            "duplicate-after-restart",
-            "duplicate commit suppression after restart",
-            vec![
-                fault(FAULT_RESTART, "op-restart", "restart-window"),
-                fault(FAULT_DUPLICATE, "op-duplicate", "duplicate-delivery"),
-            ],
-            vec![command("op-restart"), command("op-duplicate")],
-            PASS_DECISION,
-        ),
-        composite_case(
-            "partition-with-stale-evidence",
-            "partitioned quorum denies stale evidence",
-            vec![
-                fault(FAULT_PARTITION, "op-partition-quorum", "minority-partition"),
-                fault(FAULT_STALE_EVIDENCE, "op-partition-quorum", "stale-ledger"),
-            ],
-            vec![partitioned_quorum],
-            DENY_DECISION,
-        ),
-        composite_case(
-            "reorder-with-reconcile",
-            "reorder still reconciles ack evidence",
-            vec![fault(FAULT_REORDER, "op-reorder", "ack-reordered")],
-            vec![command("op-reorder")],
-            PASS_DECISION,
-        ),
-        composite_case(
-            "crash-during-dispatch",
-            "crash during dispatch replays deterministically",
-            vec![fault(FAULT_CRASH, "op-crash", "dispatch-crash")],
-            vec![command("op-crash")],
-            PASS_DECISION,
-        ),
-        composite_case(
-            "resource-pressure-during-quorum",
-            "resource pressure denies before quorum side effects",
-            vec![fault(FAULT_RESOURCE_PRESSURE, "op-pressure-quorum", "budget-pressure")],
-            vec![pressure_quorum],
-            DENY_DECISION,
-        ),
-    ]
+    let mut cases = composite_replay_cases();
+    cases.extend(composite_quorum_cases());
+    cases
 }
 
 #[test]
@@ -209,13 +195,17 @@ fn composite_fault_suite_accepts_named_positive_and_negative_regressions() {
 #[test]
 fn composite_fault_suite_denies_mismatched_expected_decision() {
     // r[verify molten.testing.distributed_simulation.composite_fault_regression_suite]
-    let mut stale_case = composite_case(
-        "stale-evidence-claimed-pass",
-        "stale evidence cannot pass by retry",
-        vec![fault(FAULT_STALE_EVIDENCE, "op-stale", "stale-ledger")],
-        vec![command("op-stale")],
-        PASS_DECISION,
-    );
+    let mut stale_case = composite_case(CompositeCaseSpec {
+        case_id: "stale-evidence-claimed-pass",
+        invariant_name: "stale evidence cannot pass by retry",
+        faults: vec![fault(FaultSpec {
+            kind: FAULT_STALE_EVIDENCE,
+            operation_id: "op-stale",
+            diagnostic: "stale-ledger",
+        })],
+        commands: vec![command("op-stale")],
+        expected_decision: PASS_DECISION,
+    });
     stale_case.profile_eligibility = Vec::new();
     let suite = evaluate_composite_fault_suite(&[stale_case]).expect("composite suite");
 
@@ -232,26 +222,4 @@ fn composite_fault_suite_denies_mismatched_expected_decision() {
             .iter()
             .any(|diagnostic| diagnostic == "composite-case-missing-profile:stale-evidence-claimed-pass")
     );
-}
-
-pub(super) fn promotion_input() -> GeneratedCasePromotionInput {
-    GeneratedCasePromotionInput {
-        case_id: "generated-partition-stale".to_string(),
-        invariant_name: "partitioned stale evidence denies".to_string(),
-        seed_ref: local_ref("seed"),
-        topology_ref: local_ref("topology"),
-        scheduler_ref: local_ref("scheduler"),
-        fault_plan_ref: local_ref("fault-plan"),
-        command_refs: vec![local_ref("command")],
-        replay_ref: local_ref("replay"),
-        diagnostic_refs: vec![local_ref("diagnostic")],
-        profile_eligibility: vec![PROFILE_PROTOCOL.to_string()],
-        traceability_refs: vec![local_ref("traceability")],
-        retry_attempts: 0,
-        variance_refs: vec![local_ref("variance:none")],
-        cost_class: COST_FAST.to_string(),
-        release_review_status: RELEASE_REQUIRED.to_string(),
-        diagnostic_only: false,
-        caveats: vec!["promotion evidence remains simulation scoped".to_string()],
-    }
 }

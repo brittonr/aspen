@@ -71,10 +71,17 @@ fn demand_error(message: String) -> KernelError {
     KernelError::Demand(message)
 }
 
-/// The string field at `index`, denied with `the {subject} is unreadable: {reason}`.
-fn demand_field(fields: &[PackedValue], index: usize, label: &str, subject: &str) -> Result<String> {
-    required_string_field(&fields[index], label)
-        .map_err(|error| demand_error(format!("the {subject} is unreadable: {NESTED_INVALID_HARNESS_PREFIX}{error}")))
+struct DemandFieldSpec<'a> {
+    index: usize,
+    label: &'a str,
+    subject: &'a str,
+}
+
+/// The string field at `spec.index`, denied with `the {subject} is unreadable: {reason}`.
+fn demand_field(fields: &[PackedValue], spec: DemandFieldSpec<'_>) -> Result<String> {
+    required_string_field(&fields[spec.index], spec.label).map_err(|error| {
+        demand_error(format!("the {} is unreadable: {NESTED_INVALID_HARNESS_PREFIX}{error}", spec.subject))
+    })
 }
 
 impl ServiceDemandAssertion {
@@ -104,14 +111,34 @@ impl ServiceDemandAssertion {
                 "the service demand record has {field_count} fields, expected {SERVICE_DEMAND_FIELD_COUNT}"
             )));
         }
-        let schema = demand_field(fields, 0, "demand schema", "demand schema")?;
+        let schema = demand_field(fields, DemandFieldSpec {
+            index: 0,
+            label: "demand schema",
+            subject: "demand schema",
+        })?;
         if schema != SERVICE_DEMAND_SCHEMA {
             return Err(demand_error("the service demand schema is not admitted".into()));
         }
-        let service_ref = demand_field(fields, 1, "demand service", "demanded service")?;
-        let kind = demand_field(fields, 2, "demand kind", "demand kind")?;
-        let demander_ref = demand_field(fields, 3, "demand demander", "demander")?;
-        let operation_identity = demand_field(fields, 4, "demand operation", "demand operation identity")?;
+        let service_ref = demand_field(fields, DemandFieldSpec {
+            index: 1,
+            label: "demand service",
+            subject: "demanded service",
+        })?;
+        let kind = demand_field(fields, DemandFieldSpec {
+            index: 2,
+            label: "demand kind",
+            subject: "demand kind",
+        })?;
+        let demander_ref = demand_field(fields, DemandFieldSpec {
+            index: 3,
+            label: "demand demander",
+            subject: "demander",
+        })?;
+        let operation_identity = demand_field(fields, DemandFieldSpec {
+            index: 4,
+            label: "demand operation",
+            subject: "demand operation identity",
+        })?;
         let kind = ServiceDemandKind::parse(&kind)
             .ok_or_else(|| demand_error(format!("the demand kind {kind} is not admitted")))?;
         Ok(Self {

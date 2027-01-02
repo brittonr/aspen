@@ -34,8 +34,8 @@ pub(crate) fn payload_endpoint(request: &crate::petition::ControlRequest) -> cra
     let fields = crate::values::simple_record(payload, "endpoint", 2)?;
     let endpoint_ref = crate::values::required_string(&fields[0], "coordination endpoint ref")?;
     let evidence_ref = crate::values::required_string(&fields[1], "coordination endpoint evidence ref")?;
-    crate::refcheck::validate_ref(&endpoint_ref, "coordination endpoint ref")?;
-    crate::refcheck::validate_ref(&evidence_ref, "coordination endpoint evidence ref")?;
+    crate::refcheck::validate_ref(&endpoint_ref, crate::refcheck::FieldLabel("coordination endpoint ref"))?;
+    crate::refcheck::validate_ref(&evidence_ref, crate::refcheck::FieldLabel("coordination endpoint evidence ref"))?;
     Ok((endpoint_ref, evidence_ref))
 }
 

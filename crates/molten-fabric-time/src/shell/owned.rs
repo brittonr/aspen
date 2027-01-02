@@ -57,7 +57,10 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
         self.capacity.state()
     }
     pub fn next_occurrence_sequence(&self) -> std::result::Result<u64, SchedulerRuntimeError> {
-        self.stage_capacity(0, 0)?;
+        self.stage_capacity(molten_core::fabric_time::capacity::UseRequest {
+            runnable_delta: 0,
+            queue_delta: 0,
+        })?;
         self.state().next_occurrence_sequence().map_err(SchedulerRuntimeError::Core)
     }
 
@@ -92,7 +95,10 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
             self.context.preview_command(&self.profile, self.profile.scheduler_policy, self.state(), &command)?;
         let action = decision.action;
         let (runnable_delta, queue_delta) = decision.usage_change(self.state());
-        let staged = self.stage_capacity(runnable_delta, queue_delta)?;
+        let staged = self.stage_capacity(molten_core::fabric_time::capacity::UseRequest {
+            runnable_delta,
+            queue_delta,
+        })?;
         let index = usize::try_from(decision.occurrence_index())
             .map_err(|_| SchedulerRuntimeError::Core(SchedulerError::Overflow))?;
         let prepared = if matches!(action, SchedulerAction::Woken | SchedulerAction::Yielded) {
@@ -128,7 +134,10 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
             recorded,
             Some(&self.capacity.ready),
         )?;
-        let staged = self.stage_capacity(0, -1)?;
+        let staged = self.stage_capacity(molten_core::fabric_time::capacity::UseRequest {
+            runnable_delta: 0,
+            queue_delta: -1,
+        })?;
         let choice = SchedulerChoice {
             index: decision.index,
             choice_sequence: decision.choice_sequence,
@@ -152,7 +161,10 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
                 ready += i64::from(runnable.phase == RunnablePhase::Ready);
             }
         }
-        let staged = self.stage_capacity(-active, -ready)?;
+        let staged = self.stage_capacity(molten_core::fabric_time::capacity::UseRequest {
+            runnable_delta: -active,
+            queue_delta: -ready,
+        })?;
         cleanup_scheduler_generation_in_place(&mut self.capacity.scheduler, generation)
             .map_err(SchedulerRuntimeError::Core)?;
         self.capacity.ready.retain(|index| {
@@ -188,24 +200,23 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
 
     fn stage_capacity(
         &self,
-        runnable_delta: i64,
-        queue_delta: i64,
+        request: molten_core::fabric_time::capacity::UseRequest,
     ) -> std::result::Result<(u64, u64), SchedulerRuntimeError> {
         molten_core::fabric_time::capacity::preview_use(
             self.capacity.plan(),
             self.capacity_state(),
             &self.profile.profile_ref,
             self.context.generation,
-            molten_core::fabric_time::capacity::UseRequest {
-                runnable_delta,
-                queue_delta,
-            },
+            request,
         )
         .map_err(SchedulerRuntimeError::Capacity)
     }
 
     fn check_usage(&self) -> std::result::Result<(), SchedulerRuntimeError> {
-        self.stage_capacity(0, 0)?;
+        self.stage_capacity(molten_core::fabric_time::capacity::UseRequest {
+            runnable_delta: 0,
+            queue_delta: 0,
+        })?;
         let (mut active, mut ready, mut retained) = (0_usize, 0_usize, 0_usize);
         for runnable in self.state().runnables.iter().flatten() {
             match runnable.phase {

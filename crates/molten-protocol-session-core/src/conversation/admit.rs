@@ -46,10 +46,19 @@ pub fn exchange_manifest_value(input: &ExchangeManifestInput) -> Result<Value> {
 }
 
 pub fn parse_exchange_manifest(value: &Value) -> Result<ExchangeManifest> {
-    let fields = simple_record(value, "protocol-manifest-v1", 10, "expected <protocol-manifest-v1 ...>")?;
-    require_schema(&fields[0], PROTOCOL_MANIFEST_SCHEMA, "protocol manifest schema")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("protocol-manifest-v1"),
+        10,
+        "expected <protocol-manifest-v1 ...>",
+    )?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_MANIFEST_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol manifest schema"),
+    )?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "finite-protocol", "protocol manifest")?;
+    require_check(&checks, "finite-protocol", molten_preserves_core::view::FieldLabel("protocol manifest"))?;
     let protocol_id = record_string(&fields[1], "protocol-id")?;
     crate::rules::validate_exchange_id(&protocol_id)?;
     let roles = parse_string_sequence(&fields[2], "roles")?;
@@ -119,10 +128,19 @@ fn validate_exchange_manifest_input(input: &ExchangeManifestInput) -> Result<()>
     crate::rules::validate_exchange_id(&input.protocol_id)?;
     crate::rules::validate_unique_names(&input.roles, "protocol roles")?;
     crate::rules::validate_unique_names(&input.labels, "protocol labels")?;
-    crate::rules::ensure_count_at_most(input.payloads.len(), MAX_PROTOCOL_ITEMS, "protocol payloads")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: input.payloads.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        "protocol payloads",
+    )?;
     for payload in &input.payloads {
-        crate::rules::validate_name(&payload.tag, "protocol payload tag")?;
-        crate::rules::require_ref(&payload.schema_ref, "protocol payload schema ref")?;
+        crate::rules::validate_name(&payload.tag, molten_preserves_core::view::FieldLabel("protocol payload tag"))?;
+        crate::rules::require_ref(
+            &payload.schema_ref,
+            molten_preserves_core::view::FieldLabel("protocol payload schema ref"),
+        )?;
     }
     crate::rules::validate_refs(&input.policy_refs, "protocol policy ref")?;
     crate::rules::validate_refs(&input.capability_refs, "protocol capability ref")?;
@@ -138,7 +156,10 @@ fn validate_exchange_manifest(manifest: &ExchangeManifest) -> Result<()> {
     let mut payload_names = Vec::with_capacity(manifest.payloads.len());
     for payload in &manifest.payloads {
         payload_names.push(payload.tag.clone());
-        crate::rules::require_ref(&payload.schema_ref, "protocol payload schema ref")?;
+        crate::rules::require_ref(
+            &payload.schema_ref,
+            molten_preserves_core::view::FieldLabel("protocol payload schema ref"),
+        )?;
     }
     crate::rules::validate_unique_names(&payload_names, "protocol payloads")?;
     validate_global_names(&manifest.global, manifest)
@@ -148,10 +169,18 @@ fn validate_global_names(global: &crate::manifest::GlobalScript, manifest: &Exch
     match global {
         crate::manifest::GlobalScript::Script(steps) => validate_steps(steps, manifest),
         crate::manifest::GlobalScript::Choice(choice) => {
-            crate::rules::require_member(&choice.decider, &manifest.roles, "protocol choice decider")?;
+            crate::rules::require_member(
+                &choice.decider,
+                &manifest.roles,
+                molten_preserves_core::view::FieldLabel("protocol choice decider"),
+            )?;
             crate::rules::validate_unique_branch_labels(&choice.branches)?;
             for branch in &choice.branches {
-                crate::rules::require_member(&branch.label, &manifest.labels, "protocol branch label")?;
+                crate::rules::require_member(
+                    &branch.label,
+                    &manifest.labels,
+                    molten_preserves_core::view::FieldLabel("protocol branch label"),
+                )?;
                 validate_steps(&branch.steps, manifest)?;
             }
             Ok(())
@@ -160,11 +189,29 @@ fn validate_global_names(global: &crate::manifest::GlobalScript, manifest: &Exch
 }
 
 fn validate_steps(steps: &[crate::manifest::CommInput], manifest: &ExchangeManifest) -> Result<()> {
-    crate::rules::ensure_count_at_most(steps.len(), MAX_PROTOCOL_STEPS, "protocol steps")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: steps.len(),
+            maximum: MAX_PROTOCOL_STEPS,
+        },
+        "protocol steps",
+    )?;
     for step in steps {
-        crate::rules::require_member(&step.from_role, &manifest.roles, "protocol step from role")?;
-        crate::rules::require_member(&step.to_role, &manifest.roles, "protocol step to role")?;
-        crate::rules::require_member(&step.label, &manifest.labels, "protocol step label")?;
+        crate::rules::require_member(
+            &step.from_role,
+            &manifest.roles,
+            molten_preserves_core::view::FieldLabel("protocol step from role"),
+        )?;
+        crate::rules::require_member(
+            &step.to_role,
+            &manifest.roles,
+            molten_preserves_core::view::FieldLabel("protocol step to role"),
+        )?;
+        crate::rules::require_member(
+            &step.label,
+            &manifest.labels,
+            molten_preserves_core::view::FieldLabel("protocol step label"),
+        )?;
         if !manifest.payloads.iter().any(|payload| payload.tag == step.payload_tag) {
             return Err(KernelError::artifact(format!("unknown protocol payload tag {}", step.payload_tag)));
         }
@@ -176,7 +223,8 @@ fn parse_payloads(value: &Value) -> Result<Vec<crate::manifest::PayloadSpec>> {
     let values = field_sequence(value, "payloads")?;
     let mut payloads = Vec::with_capacity(values.len());
     for (index, payload) in values.iter().enumerate() {
-        let fields = simple_record(payload, "payload", 2, "expected protocol payload")?;
+        let fields =
+            simple_record(payload, molten_preserves_core::view::FieldLabel("payload"), 2, "expected protocol payload")?;
         let tag = required_string(&fields[0], "payload tag")?;
         let schema_ref = required_ref(&fields[1], "payload schema ref")?;
         payloads.push(crate::manifest::PayloadSpec {

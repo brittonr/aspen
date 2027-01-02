@@ -8,8 +8,10 @@ fn actuator_materializes_slice_v2_and_fails_closed_on_teardown_failure() {
 
     // B3: Distinct allocation IDs that sanitize to the same prefix produce distinct cgroup leaves.
     let a_slash = super::sample_allocation(
-        "alloc/a",
-        "view:tenstorrent-0",
+        super::AllocationTarget {
+            id: "alloc/a",
+            view_id: "view:tenstorrent-0",
+        },
         vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:tenstorrent-0"),
             quantity: 1,
@@ -17,8 +19,10 @@ fn actuator_materializes_slice_v2_and_fails_closed_on_teardown_failure() {
         150,
     );
     let a_colon = super::sample_allocation(
-        "alloc:a",
-        "view:tenstorrent-1",
+        super::AllocationTarget {
+            id: "alloc:a",
+            view_id: "view:tenstorrent-1",
+        },
         vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:tenstorrent-1"),
             quantity: 1,
@@ -85,13 +89,21 @@ fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retire
         }],
         ..crate::live_probe::HostSysfsSnapshot::default()
     };
-    let probed =
-        crate::live_probe::probe_from_snapshot(&snap, &crate::live_probe::ProbeConfig::new("authority:mac"), 1, 100)
-            .expect("mac probe");
+    let probed = crate::live_probe::probe_from_snapshot(
+        &snap,
+        &crate::live_probe::ProbeConfig::new("authority:mac"),
+        crate::live_probe::ObservationStamp {
+            revision: 1,
+            observed_at: 100,
+        },
+    )
+    .expect("mac probe");
     let mut actuator = super::super::LiveHostActuator::from_probed(&probed, None, 100);
     let alloc = super::sample_allocation(
-        "alloc-apple-gpu",
-        "view:apple-gpu-0",
+        super::AllocationTarget {
+            id: "alloc-apple-gpu",
+            view_id: "view:apple-gpu-0",
+        },
         vec![molten_core::compute_capacity::Claim {
             pool_id: String::from("pool:apple-gpu-0-memory"),
             quantity: 1024 * 1024 * 1024,
@@ -110,9 +122,12 @@ fn actuator_uses_arch_appropriate_vulkan_icd_for_apple_silicon_and_bounds_retire
 
     // B4: retired_releases is strictly bounded to MAX_ITEMS via FIFO eviction.
     for i in 0..(molten_core::compute_capacity::MAX_ITEMS + 10) {
+        let alloc_id = format!("alloc-ret-{i}");
         let a = super::sample_allocation(
-            &format!("alloc-ret-{i}"),
-            "view:host-cpu-ram",
+            super::AllocationTarget {
+                id: &alloc_id,
+                view_id: "view:host-cpu-ram",
+            },
             vec![molten_core::compute_capacity::Claim {
                 pool_id: String::from("pool:host-ram"),
                 quantity: 1024,

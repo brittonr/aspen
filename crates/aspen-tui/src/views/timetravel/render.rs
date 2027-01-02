@@ -17,8 +17,7 @@ impl super::TraceDebugView {
 
         let mut row = 1_u16;
         buf.write_str(
-            1,
-            row,
+            crate::canvas::CellPos { col: 1, row },
             &format!(
                 "Cursor: {}/{} | StateRoot: {} | Keys: [n]ext [p]rev [g]start [d]iff [s]tate [q]uit",
                 self.session.cursor(),
@@ -28,7 +27,11 @@ impl super::TraceDebugView {
             crate::canvas::CellStyle::OK,
         );
         row = row.saturating_add(1);
-        buf.write_str(1, row, &format!("Status: {}", self.status_message), crate::canvas::CellStyle::MUTED);
+        buf.write_str(
+            crate::canvas::CellPos { col: 1, row },
+            &format!("Status: {}", self.status_message),
+            crate::canvas::CellStyle::MUTED,
+        );
         row = row.saturating_add(1);
         buf.write_divider(row);
         row = row.saturating_add(1);
@@ -48,8 +51,7 @@ impl super::TraceDebugView {
                 let inc = turn.actor_incarnation_id.as_deref().unwrap_or("<none>");
                 let parent = turn.causal_parent_ref.as_deref().unwrap_or("<none>");
                 buf.write_str(
-                    1,
-                    row,
+                    crate::canvas::CellPos { col: 1, row },
                     &format!(
                         "Turn #{} | Actor: {} (inc={inc}) | Cause: {} | Effects: {}",
                         turn.turn_index,
@@ -61,14 +63,17 @@ impl super::TraceDebugView {
                 );
                 row = row.saturating_add(1);
                 if row < buf.height() {
-                    buf.write_str(1, row, &format!("CausalParent: {parent}"), crate::canvas::CellStyle::MUTED);
+                    buf.write_str(
+                        crate::canvas::CellPos { col: 1, row },
+                        &format!("CausalParent: {parent}"),
+                        crate::canvas::CellStyle::MUTED,
+                    );
                     row = row.saturating_add(1);
                 }
             }
             None => {
                 buf.write_str(
-                    1,
-                    row,
+                    crate::canvas::CellPos { col: 1, row },
                     "Cursor 0: Initial starting snapshot (before turn 0)",
                     crate::canvas::CellStyle::MUTED,
                 );
@@ -94,17 +99,24 @@ impl super::TraceDebugView {
         if self.is_diff_visible
             && let Ok(diff) = self.session.diff_current_turn()
         {
-            return draw_diff_entries(buf, &diff, row, max_row);
+            return draw_diff_entries(buf, &diff, RowRange {
+                start: row,
+                max: max_row,
+            });
         }
 
-        buf.write_str(1, row, "STATE SNAPSHOT:", crate::canvas::CellStyle::MUTED);
+        buf.write_str(crate::canvas::CellPos { col: 1, row }, "STATE SNAPSHOT:", crate::canvas::CellStyle::MUTED);
         row = row.saturating_add(1);
         for (key, value) in self.session.current_state_entries() {
             if row >= max_row {
                 break;
             }
             let preview = crate::views::entity::format_preview_bytes(value);
-            buf.write_str(2, row, &format!("{key} = {preview}"), crate::canvas::CellStyle::PLAIN);
+            buf.write_str(
+                crate::canvas::CellPos { col: 2, row },
+                &format!("{key} = {preview}"),
+                crate::canvas::CellStyle::PLAIN,
+            );
             row = row.saturating_add(1);
         }
         row
@@ -122,8 +134,7 @@ impl super::TraceDebugView {
         row = row.saturating_add(1);
         if row < buf.height() {
             buf.write_str(
-                1,
-                row,
+                crate::canvas::CellPos { col: 1, row },
                 &format!(
                     "FIRST DIVERGENCE: turn={} kind={} key={}",
                     div.turn_index,
@@ -137,8 +148,7 @@ impl super::TraceDebugView {
         if row < buf.height() {
             let actual = div.actual_state_root.as_deref().unwrap_or("<missing>");
             buf.write_str(
-                2,
-                row,
+                crate::canvas::CellPos { col: 2, row },
                 &format!("expected_root={} actual_root={actual}", div.expected_state_root),
                 crate::canvas::CellStyle::ALERT,
             );
@@ -146,43 +156,58 @@ impl super::TraceDebugView {
     }
 }
 
+struct RowRange {
+    start: u16,
+    max: u16,
+}
+
 fn draw_diff_entries(
     buf: &mut crate::canvas::ScreenBuffer,
     diff: &molten_core::fabric_observability::StateDiff,
-    start_row: u16,
-    max_row: u16,
+    rows: RowRange,
 ) -> u16 {
-    let mut row = start_row;
+    let mut row = rows.start;
     buf.write_str(
-        1,
-        row,
+        crate::canvas::CellPos { col: 1, row },
         &format!("STATE DIFF (cursor {} -> {}):", diff.from_cursor, diff.to_cursor),
         crate::canvas::CellStyle::WARN,
     );
     row = row.saturating_add(1);
     for (key, value) in &diff.added {
-        if row >= max_row {
+        if row >= rows.max {
             break;
         }
         let preview = crate::views::entity::format_preview_bytes(value);
-        buf.write_str(2, row, &format!("+ {key} = {preview}"), crate::canvas::CellStyle::OK);
+        buf.write_str(
+            crate::canvas::CellPos { col: 2, row },
+            &format!("+ {key} = {preview}"),
+            crate::canvas::CellStyle::OK,
+        );
         row = row.saturating_add(1);
     }
     for (key, change) in &diff.changed {
-        if row >= max_row {
+        if row >= rows.max {
             break;
         }
         let before = crate::views::entity::format_preview_bytes(&change.before);
         let after = crate::views::entity::format_preview_bytes(&change.after);
-        buf.write_str(2, row, &format!("~ {key}: {before} -> {after}"), crate::canvas::CellStyle::WARN);
+        buf.write_str(
+            crate::canvas::CellPos { col: 2, row },
+            &format!("~ {key}: {before} -> {after}"),
+            crate::canvas::CellStyle::WARN,
+        );
         row = row.saturating_add(1);
     }
     for (key, value) in &diff.removed {
-        if row >= max_row {
+        if row >= rows.max {
             break;
         }
         let preview = crate::views::entity::format_preview_bytes(value);
-        buf.write_str(2, row, &format!("- {key} = {preview}"), crate::canvas::CellStyle::ALERT);
+        buf.write_str(
+            crate::canvas::CellPos { col: 2, row },
+            &format!("- {key} = {preview}"),
+            crate::canvas::CellStyle::ALERT,
+        );
         row = row.saturating_add(1);
     }
     row

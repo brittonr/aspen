@@ -106,17 +106,10 @@ impl RedbDurableStateAdapter {
 
     pub fn truncate(
         &mut self,
-        generation: u64,
-        retain_from_sequence: u64,
-        authority_ref: Option<&str>,
+        input: molten_core::fabric_durability::LogTruncationInput<'_>,
     ) -> molten_node_host::error::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
-        let transition =
-            truncate_log(&self.profile.profile, &self.state, molten_core::fabric_durability::LogTruncationInput {
-                generation,
-                retain_from_sequence,
-                authority_ref,
-            })
+        let transition = truncate_log(&self.profile.profile, &self.state, input)
             .map_err(|issues| adapter_validation_error("truncate", &issues))?;
         let attempt = replace_log(&self.database, &transition.next.durable_log);
         self.settle(DurabilityLevel::MachineLoss, attempt, transition)
@@ -127,13 +120,12 @@ impl RedbDurableStateAdapter {
         Ok(read_log(&self.state, sequence))
     }
 
-    pub fn scan_log(&self, start_sequence: u64, max_records: u64) -> molten_node_host::error::Result<LogScanPage> {
+    pub fn scan_log(
+        &self,
+        request: molten_core::fabric_durability::LogScanRequest,
+    ) -> molten_node_host::error::Result<LogScanPage> {
         self.admit(AdapterOperation::Read)?;
-        scan_log(&self.state, molten_core::fabric_durability::LogScanRequest {
-            start_sequence,
-            max_records,
-        })
-        .map_err(|issue| adapter_validation_error("log scan", &[issue]))
+        scan_log(&self.state, request).map_err(|issue| adapter_validation_error("log scan", &[issue]))
     }
 
     // r[impl molten.fabric_durability.ordered_store]
@@ -210,24 +202,12 @@ impl RedbDurableStateAdapter {
     // r[impl molten.fabric_durability.snapshot_compaction]
     pub fn truncate_snapshot_covered(
         &mut self,
-        generation: u64,
-        snapshot_ref: &str,
-        retain_from_sequence: u64,
-        authority_ref: Option<&str>,
+        input: &molten_core::fabric_durability::CoveredTruncationInput<'_>,
     ) -> molten_node_host::error::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
-        let transition = truncate_snapshot_covered(
-            &self.profile.profile,
-            &self.state,
-            &molten_core::fabric_durability::CoveredTruncationInput {
-                generation,
-                snapshot_ref,
-                retain_from_sequence,
-                authority_ref,
-            },
-        )
-        .map_err(|issues| adapter_validation_error("covered truncation", &issues))?;
-        let attempt = remove_log_before(&self.database, retain_from_sequence);
+        let transition = truncate_snapshot_covered(&self.profile.profile, &self.state, input)
+            .map_err(|issues| adapter_validation_error("covered truncation", &issues))?;
+        let attempt = remove_log_before(&self.database, input.retain_from_sequence);
         self.settle(DurabilityLevel::MachineLoss, attempt, transition)
     }
 

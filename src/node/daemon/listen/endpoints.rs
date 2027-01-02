@@ -84,9 +84,11 @@ pub(in super::super) fn stable_live_endpoint_secret(
     let identity_namespace = state_root.identity()?;
     crate::fabric_crypto_identity::load_transport_secret_for(
         &identity_namespace,
-        &identity.endpoint_id,
-        &identity.secret_ref,
-        &identity.backend_ref,
+        crate::fabric_crypto_identity::TransportSecretLookup {
+            expected_endpoint_id: &identity.endpoint_id,
+            expected_handle_ref: &identity.secret_ref,
+            backend_ref: &identity.backend_ref,
+        },
     )
 }
 

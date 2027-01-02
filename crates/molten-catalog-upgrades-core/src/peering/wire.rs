@@ -10,8 +10,8 @@ use crate::failure::*;
 use crate::prelude::*;
 
 /// `<label "value">`.
-pub(super) fn field(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+pub(super) fn field(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> PackedValue {
+    record(label.as_str(), vec![string(value)])
 }
 
 /// `<label ["value" ...]>`.

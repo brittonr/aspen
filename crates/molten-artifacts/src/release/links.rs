@@ -10,11 +10,11 @@ pub(in super::super) fn dependency_edge_value(input: DependencyEdgeInput<'_>) ->
         scope,
         evidence_refs,
     } = input;
-    validate_ref(source_ref, "artifact dependency edge source ref")?;
-    validate_ref(target_ref, "artifact dependency edge target ref")?;
-    validate_dependency_label(target_kind, "artifact dependency edge target kind")?;
-    validate_dependency_label(relation, "artifact dependency edge relation")?;
-    validate_dependency_label(scope, "artifact dependency edge scope")?;
+    validate_ref(source_ref, molten_preserves_shell::FieldLabel("artifact dependency edge source ref"))?;
+    validate_ref(target_ref, molten_preserves_shell::FieldLabel("artifact dependency edge target ref"))?;
+    validate_dependency_label(target_kind, molten_preserves_shell::FieldLabel("artifact dependency edge target kind"))?;
+    validate_dependency_label(relation, molten_preserves_shell::FieldLabel("artifact dependency edge relation"))?;
+    validate_dependency_label(scope, molten_preserves_shell::FieldLabel("artifact dependency edge scope"))?;
     validate_refs(evidence_refs, "artifact dependency edge evidence ref")?;
     Ok(record("artifact-dependency-edge-v1", vec![
         string(molten_preserves_shell::ARTIFACT_DEPENDENCY_EDGE_SCHEMA),
@@ -33,9 +33,13 @@ pub(in super::super) fn parse_dependency_edge_value(value: &IoValue) -> Result<A
     let fields = value
         .collect_simple_record("artifact-dependency-edge-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <artifact-dependency-edge-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_DEPENDENCY_EDGE_SCHEMA, "artifact dependency edge")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::ARTIFACT_DEPENDENCY_EDGE_SCHEMA,
+        molten_preserves_shell::FieldLabel("artifact dependency edge"),
+    )?;
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "direct-edge", "artifact dependency edge")?;
+    require_check(&checks, "direct-edge", molten_preserves_shell::FieldLabel("artifact dependency edge"))?;
     let required_value = value_to_iovalue(&fields[5]);
     let required_record = simple_record(&required_value, "required", 1)?;
     let is_required = required_record[0]
@@ -76,19 +80,31 @@ pub(in super::super) fn normalize_dependency_edges(
     })
 }
 
-pub(in super::super) fn validate_dependency_label(value: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_dependency_label(
+    value: &str,
+    field: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
     validate_non_empty(value, field)?;
     if value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{field} {value} must use lowercase ascii, digits, '-' or '_'")))
+        Err(Failure::invalid_harness(format!(
+            "{} {value} must use lowercase ascii, digits, '-' or '_'",
+            field.0
+        )))
     }
 }
 
 pub(in super::super) fn validate_relation_filters(filters: &[String]) -> Result<()> {
-    ensure_count_at_most(filters.len(), MAX_ARTIFACT_REF_LIST, "artifact impact query relation filters")?;
+    ensure_count_at_most(
+        CountLimit {
+            count: filters.len(),
+            maximum: MAX_ARTIFACT_REF_LIST,
+        },
+        "artifact impact query relation filters",
+    )?;
     for filter in filters {
-        validate_dependency_label(filter, "artifact impact query relation filter")?;
+        validate_dependency_label(filter, molten_preserves_shell::FieldLabel("artifact impact query relation filter"))?;
     }
     Ok(())
 }
@@ -105,7 +121,14 @@ pub(in super::super) fn dependents_from_edges(
     let mut dependents = std::collections::BTreeSet::new();
     for edge in edges {
         if subjects.iter().any(|subject| subject == &edge.target_ref) && relation_allowed(edge, filters) {
-            checked_count_sum(dependents.len(), 1, MAX_ARTIFACT_REF_LIST, "artifact impact dependents")?;
+            checked_count_sum(
+                SumLimit {
+                    left: dependents.len(),
+                    right: 1,
+                    maximum: MAX_ARTIFACT_REF_LIST,
+                },
+                "artifact impact dependents",
+            )?;
             dependents.insert(edge.source_ref.clone());
         }
     }
@@ -164,4 +187,30 @@ pub(in super::super) fn impact_query_ref(input: &ArtifactImpactQueryInput, index
         record("hidden", vec![refs_sequence(&input.hidden_refs)]),
         record("index", vec![string(index_ref)]),
     ]))
+}
+
+pub(in super::super) fn validate_strings(values: &[String], field: &str) -> Result<()> {
+    ensure_count_at_most(
+        CountLimit {
+            count: values.len(),
+            maximum: MAX_ARTIFACT_REF_LIST,
+        },
+        field,
+    )?;
+    for value in values {
+        validate_non_empty(value, lbl(field))?;
+    }
+    Ok(())
+}
+
+pub(in super::super) fn ensure_non_empty(count: usize, label: &str) -> Result<()> {
+    if count == 0 {
+        Err(Failure::invalid_harness(format!("{label} cannot be empty")))
+    } else {
+        Ok(())
+    }
+}
+
+pub(in super::super) fn testable_placeholder_ref(label: &'static str) -> Result<String> {
+    canonical_hash(&record("artifact-placeholder-ref", vec![string(label)]))
 }

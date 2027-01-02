@@ -26,7 +26,11 @@ pub(super) fn answer(transition: &mut MessagePlan<'_>, from: String, message: Me
     if from_index != TERM_ONLY_FROM_INDEX {
         return Ok(());
     }
-    rejoin::report(transition, from, round_ref, from_index)
+    rejoin::report(transition, rejoin::RecoveryReportTarget {
+        to: from,
+        round_ref,
+        from_index,
+    })
 }
 
 /// Record one report of this round; the last missing one completes the floor.

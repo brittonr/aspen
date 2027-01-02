@@ -106,7 +106,7 @@ pub(crate) fn record_port_sequence(value: &PackedValue, label: &str) -> Result<V
     for item in items {
         let fields = simple_record_fields(item, "port", 2)?;
         let name = required_string(&fields[0], "port name")?;
-        validate_non_empty(&name, "port name")?;
+        validate_non_empty(&name, molten_preserves_core::view::FieldLabel("port name"))?;
         push_bounded(&mut ports, name, MAX_JOB_PORTS, label)?;
     }
     Ok(ports)
@@ -170,7 +170,12 @@ pub(crate) fn parse_checks(value: &PackedValue) -> Result<Vec<String>> {
     Ok(parsed)
 }
 
-pub(crate) fn require_schema(value: &PackedValue, expected: &str, context: &str) -> Result<()> {
+pub(crate) fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    context: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let context = context.as_str();
     let actual = required_string(value, context)?;
     if actual == expected {
         return Ok(());

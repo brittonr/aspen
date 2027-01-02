@@ -61,11 +61,19 @@ impl SnapshotAuthorityCheck {
     }
 }
 
+/// Predicate version and check label parsed by [`parse_snapshot_authority_check`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SnapshotAuthorityCheckLabel<'a> {
+    pub predicate: &'a str,
+    pub label: &'a str,
+}
+
 /// Parse one check label from a snapshot-authority receipt with the given predicate version. The
 /// v1 readable-assertions label is accepted only in v1 receipts, as an alias of the admitted-set
 /// check.
 // r[impl molten.runtime_spine.snapshot_receipt_check_label]
-pub fn parse_snapshot_authority_check(predicate: &str, label: &str) -> Result<SnapshotAuthorityCheck> {
+pub fn parse_snapshot_authority_check(input: SnapshotAuthorityCheckLabel<'_>) -> Result<SnapshotAuthorityCheck> {
+    let SnapshotAuthorityCheckLabel { predicate, label } = input;
     let is_v1 = match predicate {
         SNAPSHOT_AUTHORITY_PREDICATE => false,
         SNAPSHOT_AUTHORITY_V1_PREDICATE => true,
@@ -99,7 +107,7 @@ impl RuntimeSnapshotAuthorityState {
 
     fn to_value(&self) -> PackedValue {
         record("runtime-snapshot-authority-state-v1", vec![
-            ref_record("snapshot-ref", &self.snapshot_ref),
+            ref_record(molten_preserves_core::view::FieldLabel("snapshot-ref"), &self.snapshot_ref),
             ref_list_value("admitted-authority-refs", &self.admitted_authority_refs),
             ref_list_value("claimed-authority-refs", &self.claimed_authority_refs),
             ref_list_value("requested-assertion-refs", &self.requested_assertion_refs),
@@ -115,8 +123,12 @@ pub type SnapshotAuthorityResult = RuntimePredicateResult;
 pub fn evaluate_snapshot_authority(state: &RuntimeSnapshotAuthorityState) -> SnapshotAuthorityResult {
     let diagnostics = validate_snapshot_authority(state);
     let authority_ref = state.authority_ref();
-    let input_value =
-        keyed_input("runtime-predicate-snapshot-authority-input-v1", "authority-ref", &authority_ref, state.to_value());
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-snapshot-authority-input-v1",
+        key_label: "authority-ref",
+        key: &authority_ref,
+        state: state.to_value(),
+    });
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: SNAPSHOT_AUTHORITY_PREDICATE,
         input_value,
@@ -128,7 +140,7 @@ pub fn evaluate_snapshot_authority(state: &RuntimeSnapshotAuthorityState) -> Sna
 
 fn validate_snapshot_refs(state: &RuntimeSnapshotAuthorityState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(24);
-    diagnostics.extend(noncanonical_diagnostic(&state.snapshot_ref, "snapshot-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(&state.snapshot_ref, DiagnosticCode("snapshot-ref-noncanonical")));
     let lists = [
         (&state.admitted_authority_refs, "admitted-authority"),
         (&state.claimed_authority_refs, "claimed-authority"),
@@ -137,7 +149,10 @@ fn validate_snapshot_refs(state: &RuntimeSnapshotAuthorityState) -> Vec<String> 
         (&state.redacted_assertion_refs, "redacted-assertion"),
     ];
     for (refs, field) in lists {
-        diagnostics.extend(validate_sorted_content_refs(refs, "snapshot", field));
+        diagnostics.extend(validate_sorted_content_refs(refs, molten_preserves_core::view::RecordField {
+            record: "snapshot",
+            field,
+        }));
     }
     diagnostics
 }

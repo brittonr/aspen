@@ -23,13 +23,22 @@ pub(super) fn validate_epoch_and_owner(
     Ok(())
 }
 
-pub(super) fn build_lease(
-    actor_id: &str,
-    owner_node: &str,
-    placement_epoch: u64,
-    granted_tick: u64,
-    lease_span_ticks: u64,
-) -> super::types::ActorPlacementLease {
+pub(super) struct LeaseSpec<'a> {
+    pub(super) actor_id: &'a str,
+    pub(super) owner_node: &'a str,
+    pub(super) placement_epoch: u64,
+    pub(super) granted_tick: u64,
+    pub(super) lease_span_ticks: u64,
+}
+
+pub(super) fn build_lease(spec: LeaseSpec<'_>) -> super::types::ActorPlacementLease {
+    let LeaseSpec {
+        actor_id,
+        owner_node,
+        placement_epoch,
+        granted_tick,
+        lease_span_ticks,
+    } = spec;
     let expires_at_tick = granted_tick.saturating_add(lease_span_ticks);
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"aspen.actor-placement-lease.v1\0");

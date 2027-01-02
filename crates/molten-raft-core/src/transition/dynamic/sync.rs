@@ -124,7 +124,12 @@ pub(in crate::transition) fn on_follower_log_merged(
     if let Some(cut_from) = truncate_from {
         let keep_through = cut_from.saturating_sub(NEXT_LOG_INDEX_STEP);
         if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
-            dynamic.truncate_suffix(keep_through, commit_index).map_err(super::reconfig_to_replica_error)?;
+            dynamic
+                .truncate_suffix(crate::reconfig::TruncateSuffixBounds {
+                    truncated_to_index: keep_through,
+                    commit_index,
+                })
+                .map_err(super::reconfig_to_replica_error)?;
         }
     }
 

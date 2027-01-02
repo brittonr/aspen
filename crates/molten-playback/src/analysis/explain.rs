@@ -39,7 +39,11 @@ pub fn explain_replay_comparison_value(value: IoValue) -> Result<ReplayExplainRe
         .ok_or_else(|| {
             molten_node_host::error::Failure::invalid_harness("expected <deterministic-replay-comparison-v1 ...>")
         })?;
-    require_schema_value(&fields[0], MULTITURN_REPLAY_COMPARISON_SCHEMA, "multiturn replay comparison")?;
+    require_schema_value(
+        &fields[0],
+        MULTITURN_REPLAY_COMPARISON_SCHEMA,
+        molten_preserves_shell::FieldLabel("multiturn replay comparison"),
+    )?;
     let decision = record_string_value(&fields[MULTITURN_COMPARISON_DECISION_INDEX], "decision")?;
     validate_replay_decision(&decision)?;
     let first_divergence_ref =
@@ -108,15 +112,28 @@ struct ReplayRefPair<'a> {
     actual_ref: &'a str,
 }
 
+struct DivergenceTarget<'a> {
+    kind: &'a str,
+    field_path: &'a str,
+}
+
 pub(super) fn first_multiturn_divergence(
     expected: ReplayTraceSummary,
     actual: ReplayTraceSummary,
 ) -> Option<ReplayDivergencePath> {
     if expected.run_identity_ref != actual.run_identity_ref {
-        return Some(summary_divergence("run-identity", "identity.ref", &expected, &actual, ReplayRefPair {
-            expected_ref: &expected.run_identity_ref,
-            actual_ref: &actual.run_identity_ref,
-        }));
+        return Some(summary_divergence(
+            DivergenceTarget {
+                kind: "run-identity",
+                field_path: "identity.ref",
+            },
+            &expected,
+            &actual,
+            ReplayRefPair {
+                expected_ref: &expected.run_identity_ref,
+                actual_ref: &actual.run_identity_ref,
+            },
+        ));
     }
     if let Some(divergence) = first_boundary_divergence(&expected, &actual) {
         return Some(divergence);
@@ -128,10 +145,18 @@ pub(super) fn first_multiturn_divergence(
         return Some(divergence);
     }
     if expected.final_state_ref != actual.final_state_ref {
-        return Some(summary_divergence("final-state", "final-state-ref", &expected, &actual, ReplayRefPair {
-            expected_ref: &expected.final_state_ref,
-            actual_ref: &actual.final_state_ref,
-        }));
+        return Some(summary_divergence(
+            DivergenceTarget {
+                kind: "final-state",
+                field_path: "final-state-ref",
+            },
+            &expected,
+            &actual,
+            ReplayRefPair {
+                expected_ref: &expected.final_state_ref,
+                actual_ref: &actual.final_state_ref,
+            },
+        ));
     }
     first_ref_vector_divergence(ReplayRefVectorKind::Turn, &expected, &actual)
 }
@@ -172,9 +197,12 @@ fn first_ref_vector_divergence(
         let expected_ref = expected_refs.get(index).map(String::as_str).unwrap_or("none");
         let actual_ref = actual_refs.get(index).map(String::as_str).unwrap_or("none");
         if expected_ref != actual_ref {
+            let field_path = format!("{path_prefix}[{index}]");
             return Some(summary_divergence(
-                kind_label,
-                &format!("{path_prefix}[{index}]"),
+                DivergenceTarget {
+                    kind: kind_label,
+                    field_path: &field_path,
+                },
                 expected,
                 actual,
                 ReplayRefPair {
@@ -228,25 +256,27 @@ fn missing_boundary_divergence(
     actual: &ReplayTraceSummary,
     missing_side: &str,
 ) -> ReplayDivergencePath {
-    let expected_ref = if missing_side == "missing-expected" {
-        "none"
-    } else {
-        boundary.boundary_ref.as_str()
+    let (expected_ref, actual_ref) = match missing_side {
+        "missing-expected" => ("none", boundary.boundary_ref.as_str()),
+        "missing-actual" => (boundary.boundary_ref.as_str(), "none"),
+        _ => (boundary.boundary_ref.as_str(), boundary.boundary_ref.as_str()),
     };
-    let actual_ref = if missing_side == "missing-actual" {
-        "none"
-    } else {
-        boundary.boundary_ref.as_str()
-    };
-    summary_divergence(&boundary.boundary_kind, &boundary.field_path, expected, actual, ReplayRefPair {
-        expected_ref,
-        actual_ref,
-    })
+    summary_divergence(
+        DivergenceTarget {
+            kind: &boundary.boundary_kind,
+            field_path: &boundary.field_path,
+        },
+        expected,
+        actual,
+        ReplayRefPair {
+            expected_ref,
+            actual_ref,
+        },
+    )
 }
 
 fn summary_divergence(
-    kind: &str,
-    field_path: &str,
+    target: DivergenceTarget<'_>,
     expected: &ReplayTraceSummary,
     actual: &ReplayTraceSummary,
     refs: ReplayRefPair<'_>,
@@ -254,11 +284,11 @@ fn summary_divergence(
     ReplayDivergencePath {
         turn_index: FIRST_REPLAY_TURN_INDEX,
         event_index: FIRST_REPLAY_TURN_INDEX,
-        boundary_kind: kind.to_string(),
+        boundary_kind: target.kind.to_string(),
         actor_id: None,
         session_id: None,
         vat_id: None,
-        field_path: field_path.to_string(),
+        field_path: target.field_path.to_string(),
         expected_ref: refs.expected_ref.to_string(),
         actual_ref: refs.actual_ref.to_string(),
         handler_profile_ref: expected.handler_profile_ref.clone().min(actual.handler_profile_ref.clone()),

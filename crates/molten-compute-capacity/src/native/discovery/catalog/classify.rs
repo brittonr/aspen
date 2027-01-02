@@ -64,10 +64,15 @@ pub(super) fn peer_link_transport(
     }
 }
 
-pub(super) fn sanitize_public_token(raw: &str, fallback: &str) -> String {
+pub(super) struct FallbackToken<'a> {
+    pub(super) raw: &'a str,
+    pub(super) fallback: &'a str,
+}
+
+pub(super) fn sanitize_public_token(input: FallbackToken<'_>) -> String {
     let mut cleaned = String::new();
     let mut is_prev_dot = false;
-    for ch in raw.trim().chars() {
+    for ch in input.raw.trim().chars() {
         if cleaned.len() >= super::MAX_FLEET_TOKEN_BYTES {
             break;
         }
@@ -85,7 +90,7 @@ pub(super) fn sanitize_public_token(raw: &str, fallback: &str) -> String {
         cleaned.push(mapped);
     }
     if cleaned.is_empty() {
-        String::from(fallback)
+        String::from(input.fallback)
     } else {
         cleaned
     }

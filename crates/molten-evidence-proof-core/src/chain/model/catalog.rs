@@ -77,7 +77,11 @@ impl ChainIndex {
 
     /// Indexes a parsed link stored under `entry_ref`.
     pub fn insert_link(&mut self, entry_ref: &str, link: ChainLink) -> Result<()> {
-        ensure_entry_ref("chain-link", entry_ref, &link.link_ref)?;
+        ensure_entry_ref(EntryRefCheck {
+            kind: "chain-link",
+            entry_ref,
+            parsed_ref: &link.link_ref,
+        })?;
         let link_ref = &link.link_ref;
         self.links_by_chain.entry(link.chain.clone()).or_default().insert(link_ref.clone());
         self.links_by_sequence
@@ -94,7 +98,11 @@ impl ChainIndex {
 
     /// Indexes a parsed predicate receipt stored under `entry_ref`.
     pub fn insert_predicate_receipt(&mut self, entry_ref: &str, receipt: ChainPredicateReceipt) -> Result<()> {
-        ensure_entry_ref("chain-predicate-receipt", entry_ref, &receipt.receipt_ref)?;
+        ensure_entry_ref(EntryRefCheck {
+            kind: "chain-predicate-receipt",
+            entry_ref,
+            parsed_ref: &receipt.receipt_ref,
+        })?;
         self.predicate_receipts_by_predicate
             .entry(receipt.predicate.clone())
             .or_default()
@@ -105,7 +113,11 @@ impl ChainIndex {
 
     /// Indexes parsed fork evidence stored under `entry_ref`.
     pub fn insert_fork_evidence(&mut self, entry_ref: &str, fork: ChainForkRecord) -> Result<()> {
-        ensure_entry_ref("chain-fork-evidence", entry_ref, &fork.evidence_ref)?;
+        ensure_entry_ref(EntryRefCheck {
+            kind: "chain-fork-evidence",
+            entry_ref,
+            parsed_ref: &fork.evidence_ref,
+        })?;
         self.fork_evidence_by_chain.entry(fork.chain.clone()).or_default().insert(fork.evidence_ref.clone());
         if let Some(parent_ref) = &fork.parent_ref {
             self.fork_evidence_by_parent
@@ -119,7 +131,11 @@ impl ChainIndex {
 
     /// Indexes a parsed anchor stored under `entry_ref`.
     pub fn insert_anchor(&mut self, entry_ref: &str, anchor: ChainAnchor) -> Result<()> {
-        ensure_entry_ref("chain-anchor", entry_ref, &anchor.anchor_ref)?;
+        ensure_entry_ref(EntryRefCheck {
+            kind: "chain-anchor",
+            entry_ref,
+            parsed_ref: &anchor.anchor_ref,
+        })?;
         self.anchors_by_chain.entry(anchor.chain.clone()).or_default().insert(anchor.anchor_ref.clone());
         self.anchor_links_by_chain.entry(anchor.chain.clone()).or_default().insert(anchor.link_ref.clone());
         self.anchors_by_ref.insert(anchor.anchor_ref.clone(), anchor);
@@ -128,7 +144,11 @@ impl ChainIndex {
 
     /// Indexes a parsed checkpoint stored under `entry_ref`.
     pub fn insert_checkpoint(&mut self, entry_ref: &str, checkpoint: ChainCheckpoint) -> Result<()> {
-        ensure_entry_ref("chain-checkpoint", entry_ref, &checkpoint.checkpoint_ref)?;
+        ensure_entry_ref(EntryRefCheck {
+            kind: "chain-checkpoint",
+            entry_ref,
+            parsed_ref: &checkpoint.checkpoint_ref,
+        })?;
         self.checkpoints_by_chain
             .entry(checkpoint.chain.clone())
             .or_default()
@@ -159,12 +179,19 @@ impl ChainIndex {
     }
 }
 
-fn ensure_entry_ref(kind: &str, entry_ref: &str, parsed_ref: &str) -> Result<()> {
-    if parsed_ref == entry_ref {
+struct EntryRefCheck<'a> {
+    kind: &'a str,
+    entry_ref: &'a str,
+    parsed_ref: &'a str,
+}
+
+fn ensure_entry_ref(check: EntryRefCheck<'_>) -> Result<()> {
+    if check.parsed_ref == check.entry_ref {
         return Ok(());
     }
     Err(KernelError::invalid(format!(
-        "ledger {kind} ref mismatch: index entry {entry_ref} parsed as {parsed_ref}"
+        "ledger {} ref mismatch: index entry {} parsed as {}",
+        check.kind, check.entry_ref, check.parsed_ref
     )))
 }
 

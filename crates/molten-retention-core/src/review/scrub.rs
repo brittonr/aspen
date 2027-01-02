@@ -36,14 +36,29 @@ pub fn is_sensitive_token(value: &str) -> bool {
     )
 }
 
-/// The identity of one sensitive marker found at `path` inside the bundle `bundle_ref`.
-pub fn bundle_marker_ref(bundle_ref: &str, path: &str, token: &str) -> String {
+/// Coordinates of one sensitive marker inside a retention bundle.
+#[derive(Clone, Copy, Debug)]
+pub struct MarkerTarget<'a> {
+    pub bundle_ref: &'a str,
+    pub path: &'a str,
+    pub token: &'a str,
+}
+
+/// Starting path and bundle reference for sensitive-marker scanning and redaction.
+#[derive(Clone, Copy, Debug)]
+pub struct BundleScanTarget<'a> {
+    pub path: &'a str,
+    pub bundle_ref: &'a str,
+}
+
+/// The identity of one sensitive marker found at `target.path` inside `target.bundle_ref`.
+pub fn bundle_marker_ref(target: MarkerTarget<'_>) -> String {
     molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record(
         "retention-bundle-sensitive-marker",
         vec![
-            molten_preserves_core::build::string(bundle_ref),
-            molten_preserves_core::build::string(path),
-            molten_preserves_core::build::string(token),
+            molten_preserves_core::build::string(target.bundle_ref),
+            molten_preserves_core::build::string(target.path),
+            molten_preserves_core::build::string(target.token),
         ],
     ))
 }
@@ -94,15 +109,18 @@ fn indexed_children<'v>(value: &'v PackedValue, label: &str) -> crate::failure::
 /// deduplicating.
 pub fn collect_sensitive_markers(
     value: &PackedValue,
-    path: &str,
-    bundle_ref: &str,
+    target: BundleScanTarget<'_>,
     marker_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<()> {
     let mut stack = Vec::new();
-    crate::guard::push_bounded(&mut stack, (value, path.to_string()), crate::vocab::MAX_REFS, SCAN_STACK_LABEL)?;
+    crate::guard::push_bounded(&mut stack, (value, target.path.to_string()), crate::vocab::MAX_REFS, SCAN_STACK_LABEL)?;
     while let Some((current, current_path)) = stack.pop() {
         if let Some(token) = sensitive_token(current) {
-            let marker_ref = bundle_marker_ref(bundle_ref, &current_path, token);
+            let marker_ref = bundle_marker_ref(MarkerTarget {
+                bundle_ref: target.bundle_ref,
+                path: &current_path,
+                token,
+            });
             crate::guard::push_bounded(marker_refs, marker_ref, crate::vocab::MAX_REFS, MARKERS_LABEL)?;
         }
         let children = indexed_children(current, "retention bundle marker scan children")?;
@@ -119,19 +137,18 @@ pub fn collect_sensitive_markers(
 /// `<retention-bundle-redaction-marker "blake3:...">`; appends each marker reference in preorder.
 pub fn redacted_value(
     value: &PackedValue,
-    path: &str,
-    bundle_ref: &str,
+    target: BundleScanTarget<'_>,
     marker_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<PackedValue> {
     let mut redaction = Redaction {
-        bundle_ref,
+        bundle_ref: target.bundle_ref,
         marker_refs,
         frames: Vec::new(),
         results: Vec::new(),
     };
     redaction.push_frame(Frame::Visit {
         value,
-        path: path.to_string(),
+        path: target.path.to_string(),
     })?;
     while let Some(frame) = redaction.frames.pop() {
         match frame {
@@ -180,9 +197,16 @@ where M: molten_preserves_core::bounded::VecSink<String>
     /// of a record or sequence after its children.
     fn visit(&mut self, value: &'v PackedValue, path: &str) -> crate::failure::Result<()> {
         if let Some(token) = sensitive_token(value) {
-            let marker_ref = bundle_marker_ref(self.bundle_ref, path, token);
+            let marker_ref = bundle_marker_ref(MarkerTarget {
+                bundle_ref: self.bundle_ref,
+                path,
+                token,
+            });
             crate::guard::push_bounded(self.marker_refs, marker_ref.clone(), crate::vocab::MAX_REFS, MARKERS_LABEL)?;
-            let marker = crate::codec::shapes::tagged_text("retention-bundle-redaction-marker", &marker_ref);
+            let marker = crate::codec::shapes::tagged_text(
+                molten_preserves_core::view::FieldLabel("retention-bundle-redaction-marker"),
+                &marker_ref,
+            );
             return self.push_result(marker);
         }
         let frame = match value {

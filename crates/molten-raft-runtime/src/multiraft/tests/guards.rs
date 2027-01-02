@@ -11,7 +11,7 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
     super::elect_leader(&mut hosts, group_id, super::NODE_A, false)?;
     let premature = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::naming::labeled_ref("req", "premature"),
+        crate::naming::labeled_ref(crate::naming::RefDomain("req"), "premature"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
         &auth,
     );
@@ -20,12 +20,12 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
     // Unauthorized actor / wrong-group capability MUST deny fail-closed.
     let wrong_group_auth = super::super::ReconfigAuthorization {
         actor_id: "operator-alpha".to_owned(),
-        capability_ref: crate::naming::labeled_ref("reconfig-cap", "wrong"),
+        capability_ref: crate::naming::labeled_ref(crate::naming::RefDomain("reconfig-cap"), "wrong"),
         authorized_group_id: molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
     };
     let unauth = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::naming::labeled_ref("req", "unauth"),
+        crate::naming::labeled_ref(crate::naming::RefDomain("req"), "unauth"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
         &wrong_group_auth,
     );
@@ -43,14 +43,14 @@ fn premature_overlapping_and_unauthorized_reconfigs_deny_fail_closed() -> Result
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            crate::naming::labeled_ref("req", "first-add"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("req"), "first-add"),
             molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_D.to_owned()),
             &auth,
         )
         .map_err(|err| err.to_string())?;
     let overlap = hosts.get_mut(super::NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        crate::naming::labeled_ref("req", "overlap-add"),
+        crate::naming::labeled_ref(crate::naming::RefDomain("req"), "overlap-add"),
         molten_raft_core::reconfig::ConfigChange::AddLearner(super::NODE_E.to_owned()),
         &auth,
     );

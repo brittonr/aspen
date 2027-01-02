@@ -2,8 +2,11 @@
 
 use alloc::string::ToString;
 
-fn field_string(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
-    molten_preserves_core::build::record(label, alloc::vec![molten_preserves_core::build::string(value)])
+fn field_string(
+    label: molten_preserves_core::view::FieldLabel<'_>,
+    value: &str,
+) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record(label.as_str(), alloc::vec![molten_preserves_core::build::string(value)])
 }
 
 /// Validate a runtime auto-containment policy update fail-closed.
@@ -66,14 +69,17 @@ pub fn match_verified_protected_rescue(
         if !super::checks::unit_matches(entry.unit_match, &observation.unit_name) {
             continue;
         }
-        if !super::checks::cgroup_matches_prefix(&observation.cgroup_path, entry.cgroup_prefix) {
+        if !super::checks::cgroup_matches_prefix(super::checks::CgroupPrefixCheck {
+            cgroup_path: &observation.cgroup_path,
+            prefix: entry.cgroup_prefix,
+        }) {
             continue;
         }
-        if !super::checks::is_verified_immutable_store_binary(
-            &observation.executable_path,
-            entry.required_store_prefix,
-            entry.required_store_binary_suffix,
-        ) {
+        if !super::checks::is_verified_immutable_store_binary(super::checks::StoreBinaryCheck {
+            path: &observation.executable_path,
+            required_prefix: entry.required_store_prefix,
+            required_suffix: entry.required_store_binary_suffix,
+        }) {
             continue;
         }
         let Some(pinned) = policy.pinned_rescue_digests.iter().find(|pin| pin.rescue_id == entry.rescue_id) else {
@@ -162,14 +168,15 @@ fn build_action_plan(
     obs: &super::model::EbpfContainmentObservation,
     trigger_kind: super::model::EbpfContainmentTriggerKind,
 ) -> super::model::ContainmentActionPlan {
+    let label = molten_preserves_core::view::FieldLabel;
     let canonical_value = molten_preserves_core::build::record("ebpf-auto-containment-plan-v1", alloc::vec![
         molten_preserves_core::build::string(super::allowlist::CONTAINMENT_ACTION_PLAN_SCHEMA),
-        field_string("policy", &policy.policy_ref),
-        field_string("authority", &grant.authority_ref),
-        field_string("window", &obs.window_ref),
-        field_string("unit", &obs.unit_name),
-        field_string("cgroup", &obs.cgroup_path),
-        field_string("trigger", trigger_kind.as_str()),
+        field_string(label("policy"), &policy.policy_ref),
+        field_string(label("authority"), &grant.authority_ref),
+        field_string(label("window"), &obs.window_ref),
+        field_string(label("unit"), &obs.unit_name),
+        field_string(label("cgroup"), &obs.cgroup_path),
+        field_string(label("trigger"), trigger_kind.as_str()),
     ]);
     let plan_ref = molten_preserves_core::build::canonical_hash(&canonical_value);
     super::model::ContainmentActionPlan {

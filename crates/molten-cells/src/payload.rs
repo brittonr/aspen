@@ -121,7 +121,10 @@ pub(super) fn receipt_value(input: ReceiptValueInput<'_>) -> IoValue {
 }
 
 pub(super) fn denial_receipt_value(input: DenialReceiptValueInput<'_>) -> IoValue {
-    let fallback_ref = local_ref("typed-storage-denial-effect", input.operation);
+    let fallback_ref = local_ref(LocalRefTag {
+        kind: "typed-storage-denial-effect",
+        label: input.operation,
+    });
     let effect = EffectEvidence {
         manifest_ref: fallback_ref.clone(),
         handler_binding_ref: fallback_ref.clone(),
@@ -180,8 +183,8 @@ pub(super) fn parse_binding_record(value: &Value<IoValue>) -> Result<ReceiptBind
     })
 }
 
-pub(super) fn storage_key_ref(namespace: &str, key: &str) -> Result<String> {
-    canonical_hash(&record("typed-storage-key-v1", vec![string(namespace), string(key)]))
+pub(super) fn storage_key_ref(slot: KeySlot<'_>) -> Result<String> {
+    canonical_hash(&record("typed-storage-key-v1", vec![string(slot.namespace), string(slot.key)]))
 }
 
 pub(super) fn chunk_root(root: &Path) -> std::path::PathBuf {

@@ -29,9 +29,13 @@ impl<'a> LocalTipSignerAdapter<'a> {
             producer_id,
             allow_generation,
         } = identity;
-        let profile = molten_fabric_crypto_identity::profile(
-            &molten_fabric_crypto_identity::production_ed25519_profile(profile_ref, entropy_profile_ref),
-        )?;
+        let profile =
+            molten_fabric_crypto_identity::profile(&molten_fabric_crypto_identity::production_ed25519_profile(
+                molten_fabric_crypto_identity::Ed25519ProfileRefs {
+                    profile_ref,
+                    entropy_profile_ref,
+                },
+            ))?;
         let adapter = molten_fabric_crypto_identity::IrohEd25519::new(namespace, profile, backend_ref)?;
         Ok(Self {
             adapter,

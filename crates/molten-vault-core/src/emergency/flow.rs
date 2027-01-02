@@ -178,8 +178,10 @@ impl BreakGlassLocalRecoveryMachine {
         req: &HardwareConsoleVerificationRequest<'_>,
     ) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
         self.used_challenge_nonces.retain(|_, expires_at_ms| req.now_ms < *expires_at_ms);
-        let nonce_bytes =
-            crate::identity::encoding::decode_lower_hex_32(req.challenge_nonce_hex, "challenge_nonce_hex")?;
+        let nonce_bytes = crate::identity::encoding::decode_lower_hex_32(
+            req.challenge_nonce_hex,
+            crate::identity::FieldName("challenge_nonce_hex"),
+        )?;
         if self.used_challenge_nonces.contains_key(&nonce_bytes) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "console challenge nonce was already consumed (replay denied)",

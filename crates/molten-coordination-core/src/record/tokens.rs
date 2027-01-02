@@ -15,23 +15,35 @@ pub struct FencingToken {
     pub value: molten_preserves_core::model::PackedValue,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FencingValueInput<'a> {
+    pub key: &'a str,
+    pub owner: &'a str,
+    pub token: u64,
+    pub lease_epoch: u64,
+    pub commit_receipt_ref: &'a str,
+}
+
 pub fn fencing_token_value(
-    key: &str,
-    owner: &str,
-    token: u64,
-    lease_epoch: u64,
-    commit_receipt_ref: &str,
+    input: FencingValueInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
-    crate::checks::validate_key(key)?;
-    crate::checks::validate_session(owner)?;
-    crate::refcheck::validate_ref(commit_receipt_ref, "coordination token commit receipt ref")?;
+    crate::checks::validate_key(input.key)?;
+    crate::checks::validate_session(input.owner)?;
+    crate::refcheck::validate_ref(
+        input.commit_receipt_ref,
+        crate::refcheck::FieldLabel("coordination token commit receipt ref"),
+    )?;
     Ok(molten_preserves_core::build::record("fencing-token-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_FENCING_TOKEN_SCHEMA),
-        molten_preserves_core::build::record("key", vec![molten_preserves_core::build::string(key)]),
-        molten_preserves_core::build::record("owner", vec![molten_preserves_core::build::string(owner)]),
-        molten_preserves_core::build::record("token", vec![molten_preserves_core::build::u64_value(token)]),
-        molten_preserves_core::build::record("lease-epoch", vec![molten_preserves_core::build::u64_value(lease_epoch)]),
-        molten_preserves_core::build::record("commit", vec![molten_preserves_core::build::string(commit_receipt_ref)]),
+        molten_preserves_core::build::record("key", vec![molten_preserves_core::build::string(input.key)]),
+        molten_preserves_core::build::record("owner", vec![molten_preserves_core::build::string(input.owner)]),
+        molten_preserves_core::build::record("token", vec![molten_preserves_core::build::u64_value(input.token)]),
+        molten_preserves_core::build::record("lease-epoch", vec![molten_preserves_core::build::u64_value(
+            input.lease_epoch,
+        )]),
+        molten_preserves_core::build::record("commit", vec![molten_preserves_core::build::string(
+            input.commit_receipt_ref,
+        )]),
         crate::values::checks_value(&[("fencing-token-monotonic", "pass"), ("commit-bound", "pass")]),
     ]))
 }
@@ -41,7 +53,7 @@ pub fn parse_fencing_token(value: &molten_preserves_core::model::PackedValue) ->
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_FENCING_TOKEN_SCHEMA,
-        "coordination fencing token schema",
+        crate::refcheck::FieldLabel("coordination fencing token schema"),
     )?;
     let key = crate::values::record_string(&fields[1], "key")?;
     let owner = crate::values::record_string(&fields[2], "owner")?;
@@ -51,7 +63,7 @@ pub fn parse_fencing_token(value: &molten_preserves_core::model::PackedValue) ->
     crate::values::require_check(
         &crate::values::parse_checks(&fields[6])?,
         "fencing-token-monotonic",
-        "coordination fencing token",
+        crate::refcheck::FieldLabel("coordination fencing token"),
     )?;
     Ok(FencingToken {
         token_ref: crate::values::canonical_hash(value),
@@ -72,7 +84,13 @@ pub fn bind_token_claim(
     claim: &crate::committed::ControlTokenClaim,
     commit_receipt_ref: &str,
 ) -> crate::denial::Result<FencingToken> {
-    let value = fencing_token_value(&claim.key, &claim.owner, claim.token, claim.lease_epoch, commit_receipt_ref)?;
+    let value = fencing_token_value(FencingValueInput {
+        key: &claim.key,
+        owner: &claim.owner,
+        token: claim.token,
+        lease_epoch: claim.lease_epoch,
+        commit_receipt_ref,
+    })?;
     let token = parse_fencing_token(&value)?;
     install_token_claim(state, claim, &token.token_ref)?;
     Ok(token)

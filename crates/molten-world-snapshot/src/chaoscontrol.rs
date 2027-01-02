@@ -57,19 +57,20 @@ fn cohort_facts(
     descriptor: &chaoscontrol_snapshot_descriptor::SnapshotDescriptor,
     binding: &ChaosControlSnapshotBinding,
 ) -> molten_node_host::error::Result<Vec<molten_core::world_snapshot::CohortFact>> {
+    let fact_id = |label, value| canonical_identity(IdentityDomain::Fact, label, value);
     Ok(vec![
         fact(
             molten_core::world_snapshot::CohortFactKind::Architecture,
-            fact_ref("architecture", &molten_preserves_shell::string(&descriptor.architecture))?,
+            fact_id("architecture", &molten_preserves_shell::string(&descriptor.architecture))?,
         ),
         fact(
             molten_core::world_snapshot::CohortFactKind::RuntimeBuild,
-            fact_ref("runtime-build", &self::projection::tagged_digest_value(&descriptor.runtime.runtime_build))?,
+            fact_id("runtime-build", &self::projection::tagged_digest_value(&descriptor.runtime.runtime_build))?,
         ),
         fact(molten_core::world_snapshot::CohortFactKind::RuntimeAbi, binding.runtime_abi_ref.clone()),
         fact(
             molten_core::world_snapshot::CohortFactKind::KvmStateProfile,
-            fact_ref(
+            fact_id(
                 "kvm-state-profile",
                 &molten_preserves_shell::record("kvm-state-profile", vec![
                     molten_preserves_shell::string(&descriptor.completeness_profile),
@@ -80,7 +81,7 @@ fn cohort_facts(
         ),
         fact(
             molten_core::world_snapshot::CohortFactKind::CpuFeatureInventory,
-            fact_ref(
+            fact_id(
                 "cpu-feature-inventory",
                 &molten_preserves_shell::record("cpu-feature-inventory", vec![
                     self::projection::msr_indices_value(&descriptor.topology.msr_indices),
@@ -90,7 +91,7 @@ fn cohort_facts(
         ),
         fact(
             molten_core::world_snapshot::CohortFactKind::VcpuTopology,
-            fact_ref(
+            fact_id(
                 "vcpu-topology",
                 &molten_preserves_shell::record("vcpu-topology", vec![
                     molten_preserves_shell::u64_value(u64::from(descriptor.topology.vcpu_count)),
@@ -100,7 +101,7 @@ fn cohort_facts(
         ),
         fact(
             molten_core::world_snapshot::CohortFactKind::DeviceInventory,
-            fact_ref("device-inventory", &self::projection::devices_value(&descriptor.topology.devices))?,
+            fact_id("device-inventory", &self::projection::devices_value(&descriptor.topology.devices))?,
         ),
         fact(molten_core::world_snapshot::CohortFactKind::MemoryFormat, binding.memory_format_ref.clone()),
         fact(molten_core::world_snapshot::CohortFactKind::DiskFormat, binding.disk_format_ref.clone()),
@@ -113,6 +114,7 @@ fn descriptor_components(
     binding: &ChaosControlSnapshotBinding,
     descriptor_ref: &str,
 ) -> molten_node_host::error::Result<Vec<molten_core::world_snapshot::CheckpointComponent>> {
+    let comp_id = |label, value| canonical_identity(IdentityDomain::Component, label, value);
     Ok(vec![
         rooted(
             molten_core::world_snapshot::CheckpointComponentKind::Artifact,
@@ -137,23 +139,23 @@ fn descriptor_components(
         opaque_machine_component(descriptor_ref)?,
         opaque_component(
             molten_core::world_snapshot::CheckpointComponentKind::CpuState,
-            component_ref("cpu-state", &self::projection::msr_indices_value(&descriptor.topology.msr_indices))?,
+            comp_id("cpu-state", &self::projection::msr_indices_value(&descriptor.topology.msr_indices))?,
         ),
         opaque_component(
             molten_core::world_snapshot::CheckpointComponentKind::Memory,
-            component_ref("memory", &self::projection::payload_closure_value(&descriptor.payload))?,
+            comp_id("memory", &self::projection::payload_closure_value(&descriptor.payload))?,
         ),
         opaque_component(
             molten_core::world_snapshot::CheckpointComponentKind::DeviceState,
-            component_ref("device-state", &self::projection::devices_value(&descriptor.topology.devices))?,
+            comp_id("device-state", &self::projection::devices_value(&descriptor.topology.devices))?,
         ),
         opaque_component(
             molten_core::world_snapshot::CheckpointComponentKind::DiskState,
-            component_ref("disk-state", &self::projection::guest_artifacts_value(&descriptor.guest_artifacts))?,
+            comp_id("disk-state", &self::projection::guest_artifacts_value(&descriptor.guest_artifacts))?,
         ),
         opaque_component(
             molten_core::world_snapshot::CheckpointComponentKind::BackendState,
-            component_ref(
+            comp_id(
                 "backend-state",
                 &molten_preserves_shell::record("backend-state", vec![
                     molten_preserves_shell::string(&descriptor.runtime.scheduler_profile),
@@ -221,33 +223,36 @@ fn identify_cohort(
 ) -> molten_node_host::error::Result<molten_core::world_commit::SnapshotCohortRef> {
     let mut hasher = blake3::Hasher::new_derive_key(COHORT_IDENTITY_DOMAIN);
     for fact in facts {
-        update_text(&mut hasher, fact.kind.as_str())?;
-        update_text(&mut hasher, &fact.identity)?;
+        update_bytes(&mut hasher, fact.kind.as_str().as_bytes())?;
+        update_bytes(&mut hasher, fact.identity.as_bytes())?;
     }
     molten_core::world_commit::SnapshotCohortRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
         .map_err(|issue| invalid(format!("ChaosControl cohort identity denied: {issue:?}")))
 }
 
-fn component_ref(label: &str, value: &preserves::IOValue) -> molten_node_host::error::Result<String> {
-    canonical_identity(COMPONENT_IDENTITY_DOMAIN, label, value)
-}
-
-fn fact_ref(label: &str, value: &preserves::IOValue) -> molten_node_host::error::Result<String> {
-    canonical_identity(FACT_IDENTITY_DOMAIN, label, value)
+#[derive(Clone, Copy)]
+#[octet::sealed_enum]
+enum IdentityDomain {
+    Component,
+    Fact,
 }
 
 /// BLAKE3 over the domain, the label, and the canonical packed bytes of an explicit Preserves
 /// projection of a ChaosControl DTO. JSON or serde bytes are not an identity encoding.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 fn canonical_identity(
-    domain: &'static str,
+    domain: IdentityDomain,
     label: &str,
     value: &preserves::IOValue,
 ) -> molten_node_host::error::Result<String> {
+    let domain_key = match domain {
+        IdentityDomain::Component => COMPONENT_IDENTITY_DOMAIN,
+        IdentityDomain::Fact => FACT_IDENTITY_DOMAIN,
+    };
     let bytes = molten_preserves_shell::canonical_bytes(value)
         .map_err(|error| invalid(format!("ChaosControl identity projection failed: {error}")))?;
-    let mut hasher = blake3::Hasher::new_derive_key(domain);
-    update_text(&mut hasher, label)?;
+    let mut hasher = blake3::Hasher::new_derive_key(domain_key);
+    update_bytes(&mut hasher, label.as_bytes())?;
     update_bytes(&mut hasher, &bytes)?;
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
@@ -275,10 +280,6 @@ fn validate_binding(binding: &ChaosControlSnapshotBinding) -> molten_node_host::
             .map_err(|_| invalid(format!("ChaosControl {field} binding is invalid")))?;
     }
     Ok(())
-}
-
-fn update_text(hasher: &mut blake3::Hasher, value: &str) -> molten_node_host::error::Result<()> {
-    update_bytes(hasher, value.as_bytes())
 }
 
 fn update_bytes(hasher: &mut blake3::Hasher, value: &[u8]) -> molten_node_host::error::Result<()> {

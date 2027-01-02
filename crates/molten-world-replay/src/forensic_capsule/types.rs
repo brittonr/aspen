@@ -83,14 +83,20 @@ pub struct EvidenceBundleRetentionPin {
     pub is_pinned: bool,
 }
 
+/// Logical tick timestamp and hold TTL window for pinning a forensic capsule.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RetentionLeaseWindow {
+    pub now_tick: u64,
+    pub hold_ttl_ticks: u64,
+}
+
 /// Port pinning a sealed `ReplayComplete` forensic capsule into durable retention holds so host GC
 /// sweeps cannot reclaim forensic evidence before expiry or authorized release.
 pub trait ForensicRetentionPinPort {
     fn pin_forensic_capsule(
         &mut self,
         capsule: &SealedEvidenceBundle,
-        now_tick: u64,
-        hold_ttl_ticks: u64,
+        window: RetentionLeaseWindow,
     ) -> Result<EvidenceBundleRetentionPin, EvidenceBundleError>;
 }
 
@@ -120,16 +126,6 @@ pub struct SealedEvidenceBundle {
 pub struct PinnedPlaybackCompleteEvidenceBundle {
     pub capsule: SealedEvidenceBundle,
     pub retention_pin: EvidenceBundleRetentionPin,
-}
-
-/// Hold-name helper matching [`super::retain_evidence_bundle_in_ledger`] so callers can mint a
-/// `RegisterHold` [`VerifiedRetentionAuthorityWitness`] scoped to the exact sealed capsule hold
-/// name.
-#[must_use]
-pub fn evidence_bundle_hold_name(capsule_ref: &str) -> String {
-    let short_suffix = capsule_ref.strip_prefix("blake3:").unwrap_or(capsule_ref);
-    let prefix_len = short_suffix.len().min(16);
-    format!("forensic-capsule-{}", &short_suffix[..prefix_len])
 }
 
 /// Authority and lease parameters for [`super::retain_evidence_bundle_in_ledger`].

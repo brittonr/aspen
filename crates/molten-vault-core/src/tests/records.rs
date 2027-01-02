@@ -82,15 +82,33 @@ fn catalog_acl_rotation_and_revocation() {
         })
     ));
 
-    let auth = catalog.authorize_fetch(&id, "aspen1", "postgres.service", 200).expect("authorized fetch");
+    let aspen1_pg = crate::FetchRequester {
+        machine: "aspen1",
+        unit: "postgres.service",
+    };
+    let auth = catalog.authorize_fetch(&id, aspen1_pg, 200).expect("authorized fetch");
     assert_eq!(auth.reveal_receipt.decision, crate::RevealDecision::Pass);
     assert!(auth.encrypted_ref.ciphertext_ref.starts_with("blake3:"));
     assert!(matches!(
-        catalog.authorize_fetch(&id, "rogue", "postgres.service", 210),
+        catalog.authorize_fetch(
+            &id,
+            crate::FetchRequester {
+                machine: "rogue",
+                unit: "postgres.service"
+            },
+            210
+        ),
         Err(crate::SecretError::Unauthorized(_))
     ));
     assert!(matches!(
-        catalog.authorize_fetch(&id, "aspen1", "wrong.service", 220),
+        catalog.authorize_fetch(
+            &id,
+            crate::FetchRequester {
+                machine: "aspen1",
+                unit: "wrong.service"
+            },
+            220
+        ),
         Err(crate::SecretError::Unauthorized(_))
     ));
 
@@ -105,13 +123,25 @@ fn catalog_acl_rotation_and_revocation() {
         .expect("rotate v2");
     assert_eq!(notif2.version, 2);
 
-    catalog.revoke_machine("aspen1", "operator", "compromised", 400).expect("revoke");
-    assert!(matches!(
-        catalog.authorize_fetch(&id, "aspen1", "postgres.service", 410),
-        Err(crate::SecretError::MachineRevoked(_))
-    ));
-    assert!(catalog.restore_machine("aspen1", "operator", 500).expect("restore"));
-    assert!(catalog.authorize_fetch(&id, "aspen1", "postgres.service", 510).is_ok());
+    catalog
+        .revoke_machine(crate::RevokeMachineInput {
+            machine: "aspen1",
+            actor: "operator",
+            reason: "compromised",
+            now_ms: 400,
+        })
+        .expect("revoke");
+    assert!(matches!(catalog.authorize_fetch(&id, aspen1_pg, 410), Err(crate::SecretError::MachineRevoked(_))));
+    assert!(
+        catalog
+            .restore_machine(crate::RestoreMachineInput {
+                machine: "aspen1",
+                actor: "operator",
+                now_ms: 500,
+            })
+            .expect("restore")
+    );
+    assert!(catalog.authorize_fetch(&id, aspen1_pg, 510).is_ok());
 }
 
 #[test]
@@ -146,7 +176,14 @@ fn audit_ring_buffer_is_bounded_and_metadata_is_plaintext_free() {
     assert!(deny_receipt.encrypted_ref.is_none());
 
     for idx in 0..(crate::MAX_AUDIT_EVENTS + 32) {
-        let fetched = catalog.authorize_fetch(&id, "aspen1", "api.service", 1_000 + idx);
+        let fetched = catalog.authorize_fetch(
+            &id,
+            crate::FetchRequester {
+                machine: "aspen1",
+                unit: "api.service",
+            },
+            1_000 + idx,
+        );
         assert!(fetched.is_ok());
     }
     assert_eq!(catalog.audit_len(), crate::MAX_AUDIT_EVENTS);

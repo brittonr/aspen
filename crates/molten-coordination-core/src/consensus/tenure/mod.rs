@@ -81,12 +81,8 @@ impl ExclusiveLeaseKind {
         }
     }
 
-    fn held_by_other(
-        self,
-        key: String,
-        holder: String,
-        lease_expires_tick: u64,
-    ) -> super::fault::ReplicatedControlError {
+    fn held_by_other(self, owner: LeaseOwner, lease_expires_tick: u64) -> super::fault::ReplicatedControlError {
+        let LeaseOwner { key, holder } = owner;
         match self {
             Self::Lock => super::fault::ReplicatedControlError::LockHeldByOther {
                 key,
@@ -110,11 +106,11 @@ impl ExclusiveLeaseKind {
 
     fn granted(
         self,
-        key: String,
-        holder: String,
+        owner: LeaseOwner,
         fence: super::types::RaftFenceToken,
         lease_expires_tick: u64,
     ) -> super::types::ReplicatedControlOutcome {
+        let LeaseOwner { key, holder } = owner;
         match self {
             Self::Lock => super::types::ReplicatedControlOutcome::LockGranted {
                 key,
@@ -133,10 +129,10 @@ impl ExclusiveLeaseKind {
 
     fn released(
         self,
-        key: String,
-        holder: String,
+        owner: LeaseOwner,
         fence: super::types::RaftFenceToken,
     ) -> super::types::ReplicatedControlOutcome {
+        let LeaseOwner { key, holder } = owner;
         match self {
             Self::Lock => super::types::ReplicatedControlOutcome::LockReleased {
                 key,
@@ -150,6 +146,11 @@ impl ExclusiveLeaseKind {
             },
         }
     }
+}
+
+pub(super) struct LeaseOwner {
+    pub(super) key: String,
+    pub(super) holder: String,
 }
 
 mod ops;

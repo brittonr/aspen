@@ -83,7 +83,10 @@ pub fn run_executable(selection: Selection) -> molten_node_host::error::Result<E
     let second_live_wall = live_clock.observe_wall()?;
     let live_wall_decision = classify_live_wall(&first_live_wall, &second_live_wall)?;
 
-    let mut virtual_clock = VirtualClockAdapter::new(&simulation_profile.profile, 0, WALL_BASE_NANOS)?;
+    let mut virtual_clock = VirtualClockAdapter::new(&simulation_profile.profile, SimulationOrigin {
+        initial_virtual_ticks: 0,
+        wall_base_nanos: WALL_BASE_NANOS,
+    })?;
     let simulation_conformance = run_timer_adapter_conformance(
         &simulation_profile.profile,
         &mut virtual_clock,
@@ -95,22 +98,26 @@ pub fn run_executable(selection: Selection) -> molten_node_host::error::Result<E
     let (live_ref, simulation_ref) = (&live_profile.profile_ref, &simulation_profile.profile_ref);
     let live_final_ticks = live_clock.now_ticks()?;
     let simulation_initial_ticks = virtual_clock.now_ticks()?;
-    let live_initial = conformance_event(live_ref, "live-run-state", "initialized", live_final_ticks)?;
-    let simulation_initial =
-        conformance_event(simulation_ref, "simulation-run-state", "initialized", simulation_initial_ticks)?;
-    let mut events = vec![live_initial.clone(), simulation_initial.clone()];
-    events.push(conformance_event(live_ref, "live-adapter", "passed", live_final_ticks)?);
-    events.push(conformance_event(simulation_ref, "simulation-adapter", "passed", simulation_initial_ticks)?);
-    events.push(clock_anomaly_event(live_ref, FIXTURE_GENERATION, &live_wall_decision)?);
-    events.push(run_live_scheduler_scenario(&live_profile)?);
-    events.extend(live_scheduler_retention_events(&live_profile)?);
-    events.extend(scheduler_retention_events(&simulation_profile)?);
+    let (live_initial, simulation_initial, mut events) =
+        build_initial_events(&live_profile, &simulation_profile, &live_wall_decision, InitialTicks {
+            live_ticks: live_final_ticks,
+            sim_ticks: simulation_initial_ticks,
+        })?;
 
     let _counters = run_simulation_scenarios(&simulation_profile, &mut virtual_clock, &mut events)?;
     let production_entropy_source = run_production_entropy_scenario(&live_profile, &mut events)?;
-    let live_terminal = conformance_event(live_ref, "live-run-state", "completed", live_final_ticks)?;
-    let simulation_terminal =
-        conformance_event(simulation_ref, "simulation-run-state", "completed", virtual_clock.now_ticks()?)?;
+    let live_terminal = conformance_event(ConformanceEventSpec {
+        profile_ref: live_ref,
+        subject: "live-run-state",
+        action: "completed",
+        ticks: live_final_ticks,
+    })?;
+    let simulation_terminal = conformance_event(ConformanceEventSpec {
+        profile_ref: simulation_ref,
+        subject: "simulation-run-state",
+        action: "completed",
+        ticks: virtual_clock.now_ticks()?,
+    })?;
     events.push(live_terminal.clone());
     events.push(simulation_terminal.clone());
 
@@ -138,31 +145,38 @@ pub fn run_executable(selection: Selection) -> molten_node_host::error::Result<E
     })
 }
 
-pub(super) fn conformance_event(
-    profile_ref: &str,
-    subject: &str,
-    action: &str,
-    ticks: u64,
-) -> molten_node_host::error::Result<Event> {
+pub(super) struct ConformanceEventSpec<'a> {
+    pub(super) profile_ref: &'a str,
+    pub(super) subject: &'a str,
+    pub(super) action: &'a str,
+    pub(super) ticks: u64,
+}
+
+pub(super) fn conformance_event(spec: ConformanceEventSpec<'_>) -> molten_node_host::error::Result<Event> {
     named_event(EventHeader {
-        profile_ref,
+        profile_ref: spec.profile_ref,
         kind: EventKind::Conformance,
         generation: FIXTURE_GENERATION,
-        subject,
-        action,
-        ticks,
+        subject: spec.subject,
+        action: spec.action,
+        ticks: spec.ticks,
     })
 }
 
 /// The admitted live profile and the admitted deterministic simulation profile, in that order.
 pub(super) fn admitted_profiles() -> molten_node_host::error::Result<[Profile; 2]> {
-    let live_profile = admit_profile(&profile("molten.fabric-time.live", HASH_A, TimeProfileKind::Live, None))?;
-    let simulation_profile = admit_profile(&profile(
-        "molten.fabric-time.simulation",
-        HASH_B,
-        TimeProfileKind::DeterministicSimulation,
-        Some(PROFILE_FAIRNESS_TURNS),
-    ))?;
+    let live_profile = admit_profile(&profile(ProfileSeedSpec {
+        profile_id: "molten.fabric-time.live",
+        profile_ref: HASH_A,
+        kind: TimeProfileKind::Live,
+        fairness_bound_turns: None,
+    }))?;
+    let simulation_profile = admit_profile(&profile(ProfileSeedSpec {
+        profile_id: "molten.fabric-time.simulation",
+        profile_ref: HASH_B,
+        kind: TimeProfileKind::DeterministicSimulation,
+        fairness_bound_turns: Some(PROFILE_FAIRNESS_TURNS),
+    }))?;
     Ok([live_profile, simulation_profile])
 }
 
@@ -200,14 +214,16 @@ pub(super) fn run_report(
         Selection::Live => live_profile_ref.to_string(),
         Selection::DeterministicSimulation | Selection::Both => simulation_profile_ref.to_string(),
     };
-    let initial_state_ref =
-        select_boundary_ref(selection, &live_initial.evidence_ref, &simulation_initial.evidence_ref, "initial-state")?;
-    let terminal_outcome_ref = select_boundary_ref(
-        selection,
-        &live_terminal.evidence_ref,
-        &simulation_terminal.evidence_ref,
-        "terminal-outcome",
-    )?;
+    let initial_state_ref = select_boundary_ref(selection, BoundaryRefSpec {
+        live_ref: &live_initial.evidence_ref,
+        simulation_ref: &simulation_initial.evidence_ref,
+        trace_kind: "initial-state",
+    })?;
+    let terminal_outcome_ref = select_boundary_ref(selection, BoundaryRefSpec {
+        live_ref: &live_terminal.evidence_ref,
+        simulation_ref: &simulation_terminal.evidence_ref,
+        trace_kind: "terminal-outcome",
+    })?;
     let scheduler_trace_ref = trace_for_kinds(&selected_events, &[EventKind::Scheduler], "scheduler-choice-trace")?;
     let entropy_trace_ref = trace_for_kinds(&selected_events, &[EventKind::Entropy], "entropy-stream-trace")?;
     let fault_plan_ref = trace_for_kinds(&selected_events, &[EventKind::Fault, EventKind::ClockAnomaly], "fault-plan")?;

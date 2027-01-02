@@ -9,18 +9,22 @@ struct AdvanceSpec {
     allow_force: bool,
 }
 
+struct CommitSummary<'a> {
+    author: &'a str,
+    message: &'a str,
+}
+
 fn make_commit(
     parents: alloc::vec::Vec<crate::model::ContentDigest>,
     tree_digest: crate::model::ContentDigest,
-    author: &str,
-    message: &str,
+    summary: CommitSummary<'_>,
 ) -> crate::model::CommitRecord {
     crate::model::CommitRecord::new(crate::RevisionDraft {
         parents,
         tree_digest,
-        author: author.to_string(),
+        author: summary.author.to_string(),
         timestamp_epoch: 1_700_000_001,
-        message: message.to_string(),
+        message: summary.message.to_string(),
         git_oid: None,
     })
     .expect("commit")
@@ -34,18 +38,25 @@ fn setup_commit_graph() -> (
 ) {
     let mut sm = crate::state_machine::RepositoryStateMachine::default();
     let tree = crate::model::TreeSnapshot::from_entries(alloc::vec![]).expect("empty tree");
-    let commit1 = make_commit(alloc::vec![], tree.digest.clone(), "alice <alice@onix.dev>", "initial");
-    let commit2 = make_commit(
-        alloc::vec![commit1.commit_digest.clone()],
-        tree.digest.clone(),
-        "alice <alice@onix.dev>",
-        "second",
-    );
-    let diverged = make_commit(alloc::vec![], tree.digest, "mallory <mallory@onix.dev>", "diverged");
+    let commit1 = make_commit(alloc::vec![], tree.digest.clone(), CommitSummary {
+        author: "alice <alice@onix.dev>",
+        message: "initial",
+    });
+    let commit2 = make_commit(alloc::vec![commit1.commit_digest.clone()], tree.digest.clone(), CommitSummary {
+        author: "alice <alice@onix.dev>",
+        message: "second",
+    });
+    let diverged = make_commit(alloc::vec![], tree.digest, CommitSummary {
+        author: "mallory <mallory@onix.dev>",
+        message: "diverged",
+    });
 
-    for (idx, commit) in [(1, &commit1), (2, &commit2), (3, &diverged)] {
-        sm.apply_committed(idx, 1, crate::state_machine::RepositoryCommand::RegisterCommit { commit: commit.clone() })
-            .expect("register commit");
+    for (log_index, commit) in [(1, &commit1), (2, &commit2), (3, &diverged)] {
+        sm.apply_committed(
+            crate::state_machine::LogPosition { log_index, term: 1 },
+            crate::state_machine::RepositoryCommand::RegisterCommit { commit: commit.clone() },
+        )
+        .expect("register commit");
     }
     (sm, commit1, commit2, diverged)
 }
@@ -54,15 +65,21 @@ fn apply_advance(
     sm: &mut crate::state_machine::RepositoryStateMachine,
     spec: AdvanceSpec,
 ) -> Result<crate::state_machine::ApplyReceipt, crate::state_machine::StateError> {
-    sm.apply_committed(spec.log_index, 1, crate::state_machine::RepositoryCommand::AdvanceRef {
-        repo: "OnixResearch/aspen".to_string(),
-        ref_name: spec.ref_name.to_string(),
-        expected_old: spec.expected_old,
-        new_commit: spec.new_commit,
-        proof_bundle: spec.proof_bundle,
-        allow_force: spec.allow_force,
-        touched_paths: alloc::vec![],
-    })
+    sm.apply_committed(
+        crate::state_machine::LogPosition {
+            log_index: spec.log_index,
+            term: 1,
+        },
+        crate::state_machine::RepositoryCommand::AdvanceRef {
+            repo: "OnixResearch/aspen".to_string(),
+            ref_name: spec.ref_name.to_string(),
+            expected_old: spec.expected_old,
+            new_commit: spec.new_commit,
+            proof_bundle: spec.proof_bundle,
+            allow_force: spec.allow_force,
+            touched_paths: alloc::vec![],
+        },
+    )
 }
 
 fn verify_protected_main_denials(
@@ -123,9 +140,12 @@ fn verify_grant_revocation_and_dev_force(
     diverged: &crate::model::CommitRecord,
 ) {
     let revoked_bundle = super::valid_bundle();
-    sm.apply_committed(5, 1, crate::state_machine::RepositoryCommand::RevokeUcanGrant {
-        grant_digest: revoked_bundle.ucan_grant_digest.clone(),
-    })
+    sm.apply_committed(
+        crate::state_machine::LogPosition { log_index: 5, term: 1 },
+        crate::state_machine::RepositoryCommand::RevokeUcanGrant {
+            grant_digest: revoked_bundle.ucan_grant_digest.clone(),
+        },
+    )
     .expect("revoke grant");
     let revoked_err = apply_advance(sm, AdvanceSpec {
         log_index: 6,
@@ -199,29 +219,35 @@ fn protected_path_requires_se_approval() {
     let mut sm = crate::state_machine::RepositoryStateMachine::new(policy);
 
     let err = sm
-        .apply_committed(1, 1, crate::state_machine::RepositoryCommand::AdvanceRef {
-            repo: "OnixResearch/aspen".to_string(),
-            ref_name: "refs/heads/main".to_string(),
-            expected_old: None,
-            new_commit: super::digest("commit-se"),
-            proof_bundle: Some(super::valid_bundle()),
-            allow_force: false,
-            touched_paths: alloc::vec!["cairn-policy/rules.ncl".to_string()],
-        })
+        .apply_committed(
+            crate::state_machine::LogPosition { log_index: 1, term: 1 },
+            crate::state_machine::RepositoryCommand::AdvanceRef {
+                repo: "OnixResearch/aspen".to_string(),
+                ref_name: "refs/heads/main".to_string(),
+                expected_old: None,
+                new_commit: super::digest("commit-se"),
+                proof_bundle: Some(super::valid_bundle()),
+                allow_force: false,
+                touched_paths: alloc::vec!["cairn-policy/rules.ncl".to_string()],
+            },
+        )
         .expect_err("missing SE approval rejected");
     assert!(matches!(err, crate::state_machine::StateError::ProtectedPathApprovalMissing { .. }));
 
     let mut approved = super::valid_bundle();
     approved.se_approval_digest = Some(super::digest("se-approval-1"));
-    sm.apply_committed(1, 1, crate::state_machine::RepositoryCommand::AdvanceRef {
-        repo: "OnixResearch/aspen".to_string(),
-        ref_name: "refs/heads/main".to_string(),
-        expected_old: None,
-        new_commit: super::digest("commit-se"),
-        proof_bundle: Some(approved),
-        allow_force: false,
-        touched_paths: alloc::vec!["cairn-policy/rules.ncl".to_string()],
-    })
+    sm.apply_committed(
+        crate::state_machine::LogPosition { log_index: 1, term: 1 },
+        crate::state_machine::RepositoryCommand::AdvanceRef {
+            repo: "OnixResearch/aspen".to_string(),
+            ref_name: "refs/heads/main".to_string(),
+            expected_old: None,
+            new_commit: super::digest("commit-se"),
+            proof_bundle: Some(approved),
+            allow_force: false,
+            touched_paths: alloc::vec!["cairn-policy/rules.ncl".to_string()],
+        },
+    )
     .expect("SE-approved merge succeeds");
 }
 
@@ -253,12 +279,15 @@ fn unregistered_commit_cannot_bypass_fast_forward_and_bootstrap_ref_cannot_overw
     assert!(matches!(err, crate::state_machine::StateError::NonFastForward { .. }));
 
     let overwrite_err = sm
-        .apply_committed(2, 1, crate::state_machine::RepositoryCommand::BootstrapImportRef {
-            repo: "OnixResearch/aspen".to_string(),
-            ref_name: "refs/heads/main".to_string(),
-            commit_digest: c2,
-            git_oid: "a".repeat(40),
-        })
+        .apply_committed(
+            crate::state_machine::LogPosition { log_index: 2, term: 1 },
+            crate::state_machine::RepositoryCommand::BootstrapImportRef {
+                repo: "OnixResearch/aspen".to_string(),
+                ref_name: "refs/heads/main".to_string(),
+                commit_digest: c2,
+                git_oid: "a".repeat(40),
+            },
+        )
         .expect_err("BootstrapImportRef must fail closed on existing ref");
     assert!(matches!(
         overwrite_err,

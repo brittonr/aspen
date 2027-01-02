@@ -29,14 +29,15 @@ pub fn turn_failure_receipt(input: &TurnFailureInput<'_>) -> Result<TurnFailureR
         diagnostics.push("rollback state differs from before state".to_owned());
     }
     let decision = decision_for(&diagnostics, "pass");
+    let label = molten_preserves_core::view::FieldLabel;
     let mut fields = vec![
         string(LIFECYCLE_TURN_FAILURE_SCHEMA),
-        entity_value(input.entity_kind.as_str(), input.entity_id),
-        text_field("failure-kind", input.failure_kind.as_str()),
-        text_field("cause", input.cause),
-        text_field("before-state-ref", &before_ref),
-        text_field("after-rollback-state-ref", &after_ref),
-        text_field("pending-turn-ref", &pending_turn_ref),
+        entity_value(input.entity_kind, input.entity_id),
+        molten_dataspace_core::datum::labelled_string(label("failure-kind"), input.failure_kind.as_str()),
+        molten_dataspace_core::datum::labelled_string(label("cause"), input.cause),
+        molten_dataspace_core::datum::labelled_string(label("before-state-ref"), &before_ref),
+        molten_dataspace_core::datum::labelled_string(label("after-rollback-state-ref"), &after_ref),
+        molten_dataspace_core::datum::labelled_string(label("pending-turn-ref"), &pending_turn_ref),
         record("pending-turn", vec![pending_turn]),
         refs_field("discarded-actions", &discarded_action_refs),
         refs_field("vat-deltas-discarded", input.vat_delta_refs),
@@ -69,12 +70,13 @@ pub fn scope_cleanup_receipt(input: &ScopeCleanupInput<'_>) -> Result<ScopeClean
         diagnostics.push("cleanup actor does not match lifecycle entity".to_owned());
     }
     let decision = decision_for(&diagnostics, "pass");
+    let label = molten_preserves_core::view::FieldLabel;
     let mut fields = vec![
         string(LIFECYCLE_SCOPE_CLEANUP_SCHEMA),
-        entity_value(input.entity_kind.as_str(), input.entity_id),
-        text_field("cause", input.cause),
-        text_field("before-state-ref", &before_ref),
-        text_field("after-cleanup-state-ref", &after_ref),
+        entity_value(input.entity_kind, input.entity_id),
+        molten_dataspace_core::datum::labelled_string(label("cause"), input.cause),
+        molten_dataspace_core::datum::labelled_string(label("before-state-ref"), &before_ref),
+        molten_dataspace_core::datum::labelled_string(label("after-cleanup-state-ref"), &after_ref),
         refs_field("retracted-assertions", &input.cleanup.assertion_refs),
         refs_field("retracted-subscriptions", &input.cleanup.observer_refs),
         refs_field("dropped-messages", &input.cleanup.message_refs),

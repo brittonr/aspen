@@ -13,6 +13,7 @@ mod snapshot;
 mod tests;
 mod types;
 
+pub use apply::RaftLogPosition;
 pub use breakglass::*;
 pub use types::*;
 
@@ -221,7 +222,10 @@ impl CatalogStateMachine {
     }
 }
 
-fn validate_commitment_hex(hex: &str, label: &str) -> core::result::Result<(), crate::identity::SecretError> {
+fn validate_commitment_hex(
+    hex: &str,
+    label: crate::identity::FieldName<'_>,
+) -> core::result::Result<(), crate::identity::SecretError> {
     let _decoded = crate::identity::encoding::decode_lower_hex_32(hex, label)?;
     Ok(())
 }

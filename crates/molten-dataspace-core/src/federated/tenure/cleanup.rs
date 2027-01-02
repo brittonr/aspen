@@ -5,10 +5,22 @@ use super::machine::*;
 use super::model::*;
 use super::tenure::*;
 
+struct FacetDisconnectCleanup {
+    origin_node: alloc::string::String,
+    facet_id: alloc::string::String,
+    session_generation: u64,
+}
+
+struct FacetLeaseExpiredCleanup {
+    origin_node: alloc::string::String,
+    facet_id: alloc::string::String,
+    now_tick: u64,
+}
+
 impl FederatedState {
     /// Returns the per-facet session fence for `(origin_node, facet_id)` if tracked.
-    pub fn facet_session_fence(&self, origin_node: &str, facet_id: &str) -> Option<FacetSessionFence> {
-        self.facet_sessions.get(&(origin_node.to_owned(), facet_id.to_owned())).copied()
+    pub fn facet_session_fence(&self, facet: FederatedFacetRef<'_>) -> Option<FacetSessionFence> {
+        self.facet_sessions.get(&(facet.origin_node.to_owned(), facet.facet_id.to_owned())).copied()
     }
 
     /// Executes an atomic per-facet cleanup turn (`Disconnect`, `LeaseExpired`, or
@@ -20,12 +32,20 @@ impl FederatedState {
                 origin_node,
                 facet_id,
                 session_generation,
-            } => self.cleanup_facet_disconnect(origin_node, facet_id, session_generation),
+            } => self.cleanup_facet_disconnect(FacetDisconnectCleanup {
+                origin_node,
+                facet_id,
+                session_generation,
+            }),
             FacetCleanupInput::LeaseExpired {
                 origin_node,
                 facet_id,
                 now_tick,
-            } => self.cleanup_facet_lease_expired(origin_node, facet_id, now_tick),
+            } => self.cleanup_facet_lease_expired(FacetLeaseExpiredCleanup {
+                origin_node,
+                facet_id,
+                now_tick,
+            }),
             FacetCleanupInput::AuthorityRevoked {
                 origin_node,
                 facet_id,
@@ -48,12 +68,15 @@ impl FederatedState {
 
     fn cleanup_facet_disconnect(
         &mut self,
-        origin_node: alloc::string::String,
-        facet_id: alloc::string::String,
-        session_generation: u64,
+        cleanup: FacetDisconnectCleanup,
     ) -> Result<FacetCleanupReport, FederatedError> {
-        check_token("origin_node", &origin_node)?;
-        check_token("facet_id", &facet_id)?;
+        let FacetDisconnectCleanup {
+            origin_node,
+            facet_id,
+            session_generation,
+        } = cleanup;
+        check_token(molten_preserves_core::view::FieldLabel("origin_node"), &origin_node)?;
+        check_token(molten_preserves_core::view::FieldLabel("facet_id"), &facet_id)?;
         let keys: alloc::vec::Vec<FederatedAssertionKey> = self
             .assertions
             .iter()
@@ -92,12 +115,15 @@ impl FederatedState {
 
     fn cleanup_facet_lease_expired(
         &mut self,
-        origin_node: alloc::string::String,
-        facet_id: alloc::string::String,
-        now_tick: u64,
+        cleanup: FacetLeaseExpiredCleanup,
     ) -> Result<FacetCleanupReport, FederatedError> {
-        check_token("origin_node", &origin_node)?;
-        check_token("facet_id", &facet_id)?;
+        let FacetLeaseExpiredCleanup {
+            origin_node,
+            facet_id,
+            now_tick,
+        } = cleanup;
+        check_token(molten_preserves_core::view::FieldLabel("origin_node"), &origin_node)?;
+        check_token(molten_preserves_core::view::FieldLabel("facet_id"), &facet_id)?;
         if now_tick < self.logical_tick {
             return Err(FederatedError::TickRegression {
                 current_tick: self.logical_tick,
@@ -153,8 +179,8 @@ impl FederatedState {
             revoked_at_tick,
             reason,
         } = cleanup;
-        check_token("origin_node", &origin_node)?;
-        check_token("facet_id", &facet_id)?;
+        check_token(molten_preserves_core::view::FieldLabel("origin_node"), &origin_node)?;
+        check_token(molten_preserves_core::view::FieldLabel("facet_id"), &facet_id)?;
         let before_keys: alloc::collections::BTreeSet<FederatedAssertionKey> = self
             .assertions
             .keys()

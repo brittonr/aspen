@@ -142,9 +142,9 @@ pub fn validate_filters(filters: &[Filter]) -> Result<()> {
     filters.iter().try_for_each(|filter| {
         let (_, value) = filter.parts();
         if filter.holds_ref() {
-            validate_ref(value, "catalog filter ref")
+            validate_ref(value, molten_preserves_core::view::FieldLabel("catalog filter ref"))
         } else {
-            validate_non_empty(value, "catalog filter value")
+            validate_non_empty(value, molten_preserves_core::view::FieldLabel("catalog filter value"))
         }
     })
 }
@@ -154,7 +154,7 @@ pub fn validate_visibility(visibility: &VisibilityInput) -> Result<()> {
     validate_refs(&visibility.capability_refs, "catalog visibility capability ref")?;
     validate_refs(&visibility.hidden_refs, "catalog visibility hidden ref")?;
     if let Some(redaction_profile_ref) = visibility.redaction_profile_ref.as_ref() {
-        validate_ref(redaction_profile_ref, "catalog redaction profile ref")?;
+        validate_ref(redaction_profile_ref, molten_preserves_core::view::FieldLabel("catalog redaction profile ref"))?;
     }
     Ok(())
 }
@@ -190,8 +190,14 @@ fn matches_filter<V>(summary: &crate::inventory::Summary<V>, filter: &Filter, pu
         }
         Filter::DependencyRef(value_ref) => summary.dependency_refs.contains(value_ref),
         Filter::DependentRef(value_ref) => summary.dependent_refs.contains(value_ref),
-        Filter::ReceiptOperation(operation) => receipt_label_matches(public_text, "operation", operation),
-        Filter::ReceiptDecision(decision) => receipt_label_matches(public_text, "decision", decision),
+        Filter::ReceiptOperation(operation) => receipt_label_matches(public_text, ReceiptFieldQuery {
+            field: "operation",
+            value: operation,
+        }),
+        Filter::ReceiptDecision(decision) => receipt_label_matches(public_text, ReceiptFieldQuery {
+            field: "decision",
+            value: decision,
+        }),
         Filter::TranscriptStatus(status) => public_text.contains(&format!("transcript-status:{status}")),
         Filter::UpgradeStatus(status) => public_text.contains(&format!("upgrade-status:{status}")),
         Filter::Text(term) => !term.is_empty() && public_text.contains(term.as_str()),
@@ -201,10 +207,17 @@ fn matches_filter<V>(summary: &crate::inventory::Summary<V>, filter: &Filter, pu
     }
 }
 
-fn receipt_label_matches(text: &str, field: &str, value: &str) -> bool {
-    receipt_field_matches(text, field, value) || text.contains(&format!("receipt-{field}:{value}"))
+#[derive(Clone, Copy)]
+struct ReceiptFieldQuery<'a> {
+    field: &'a str,
+    value: &'a str,
 }
 
-fn receipt_field_matches(text: &str, field: &str, value: &str) -> bool {
-    text.contains(&format!("<{field} \"{value}\">")) || text.contains(&format!("<{field} {value}"))
+fn receipt_label_matches(text: &str, query: ReceiptFieldQuery<'_>) -> bool {
+    receipt_field_matches(text, query) || text.contains(&format!("receipt-{}:{}", query.field, query.value))
+}
+
+fn receipt_field_matches(text: &str, query: ReceiptFieldQuery<'_>) -> bool {
+    text.contains(&format!("<{} \"{}\">", query.field, query.value))
+        || text.contains(&format!("<{} {}", query.field, query.value))
 }

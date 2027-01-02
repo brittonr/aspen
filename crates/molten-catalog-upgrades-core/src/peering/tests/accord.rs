@@ -10,7 +10,14 @@ use crate::prelude::*;
 #[test]
 fn compatible_loopback_handshake_admits_join_with_capability() {
     let policy = NegotiationPolicy::default();
-    let local = sample_handshake("local", vec![sample_offer("join:gossip", "topic:updates")], Vec::new());
+    let local = sample_handshake(
+        "local",
+        vec![sample_offer(OfferSpec {
+            capability: "join:gossip",
+            scope: "topic:updates",
+        })],
+        Vec::new(),
+    );
     let remote = sample_handshake("remote", Vec::new(), vec![gossip_join("topic:updates")]);
     let agreement = negotiate_peers(&local, &remote, &policy).expect("negotiate");
     assert_eq!(agreement.decision, "pass");
@@ -75,7 +82,14 @@ fn permitted_downgrade_passes_without_diagnostic() {
 
 #[test]
 fn capability_offers_do_not_grant_authority_until_join_is_admitted() {
-    let local = sample_handshake("local", vec![sample_offer("join:jobs", "*")], Vec::new());
+    let local = sample_handshake(
+        "local",
+        vec![sample_offer(OfferSpec {
+            capability: "join:jobs",
+            scope: "*",
+        })],
+        Vec::new(),
+    );
     let remote = sample_handshake("remote", Vec::new(), Vec::new());
     let agreement = negotiate_peers(&local, &remote, &NegotiationPolicy::default()).expect("negotiate");
     assert_eq!(agreement.decision, "pass");
@@ -85,7 +99,10 @@ fn capability_offers_do_not_grant_authority_until_join_is_admitted() {
 
 #[test]
 fn denied_attenuation_does_not_admit_a_matching_join() {
-    let mut offer = sample_offer("join:gossip", "*");
+    let mut offer = sample_offer(OfferSpec {
+        capability: "join:gossip",
+        scope: "*",
+    });
     offer.attenuation = "deny".to_string();
     let local = sample_handshake("local", vec![offer], Vec::new());
     let remote = sample_handshake("remote", Vec::new(), vec![gossip_join("topic:any")]);
@@ -124,7 +141,10 @@ fn too_many_requested_joins_are_denied_by_bound() {
 
 #[test]
 fn parsed_handshake_round_trips_its_fields() {
-    let offers = vec![sample_offer("join:gossip", "topic:updates")];
+    let offers = vec![sample_offer(OfferSpec {
+        capability: "join:gossip",
+        scope: "topic:updates",
+    })];
     let joins = vec![gossip_join("topic:updates")];
     let value = sample_handshake("local", offers.clone(), joins.clone());
     let parsed = parse_handshake(&value).expect("parse");
@@ -138,7 +158,10 @@ fn hegel_negotiation_is_deterministic_and_denied_join_is_safe(tc: hegel::TestCas
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_000_000));
     let should_offer_capability = tc.draw(hegel::generators::booleans());
     let offers = if should_offer_capability {
-        vec![sample_offer("join:gossip", &format!("topic:{salt}"))]
+        vec![sample_offer(OfferSpec {
+            capability: "join:gossip",
+            scope: &format!("topic:{salt}"),
+        })]
     } else {
         Vec::new()
     };
@@ -208,10 +231,15 @@ fn sample_features() -> FeatureVector {
     }
 }
 
-fn sample_offer(capability: &str, scope: &str) -> CapabilityOffer {
+struct OfferSpec<'a> {
+    capability: &'a str,
+    scope: &'a str,
+}
+
+fn sample_offer(spec: OfferSpec<'_>) -> CapabilityOffer {
     CapabilityOffer {
-        capability: capability.to_string(),
-        scope: scope.to_string(),
+        capability: spec.capability.to_string(),
+        scope: spec.scope.to_string(),
         attenuation: "scoped".to_string(),
         expires_at: Some(100),
         policy_refs: Vec::new(),

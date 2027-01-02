@@ -18,8 +18,16 @@ impl super::runner::CrossIsaChaosSim {
 
     fn run_phase1_x86_and_sigkill(&mut self) {
         // Phase 1: aspen1 (x86_64-linux, idx 1) owns actor at epoch 1 under asymmetric partition + SIGKILL.
-        self.record_trace("place-actor-x86", 1, 1, 0, 0);
-        self.network.block_link(1, 0, &mut self.stats);
+        self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+            tick: self.tick,
+            kind: "place-actor-x86",
+            node: &self.nodes[1].name,
+            actor_id: Self::actor_id(),
+            epoch: 1,
+            seq: 0,
+            state_value: 0,
+        }));
+        self.network.block_link(super::super::fabric::DirectedLink { from: 1, to: 0 }, &mut self.stats);
         let p1_writes = u64::saturating_add(3, self.rng.next_range(3));
         for i in 0..p1_writes {
             let delta = (self.rng.next_range(19) as i64) + 1;
@@ -29,7 +37,15 @@ impl super::runner::CrossIsaChaosSim {
         // SIGKILL + dirty restart britton-desktop (idx 0) mid-flight.
         self.nodes[0].sigkill();
         self.stats.sigkill_crashes = self.stats.sigkill_crashes.saturating_add(1);
-        self.record_trace("sigkill-crash", 0, 1, self.next_seq, 0);
+        self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+            tick: self.tick,
+            kind: "sigkill-crash",
+            node: &self.nodes[0].name,
+            actor_id: Self::actor_id(),
+            epoch: 1,
+            seq: self.next_seq,
+            state_value: 0,
+        }));
         self.tick = self.tick.saturating_add(2);
         self.nodes[0].restart(true);
         for idx in 0..self.nodes.len() {
@@ -44,7 +60,13 @@ impl super::runner::CrossIsaChaosSim {
         // Phase 2: Live Cross-ISA Migration x86_64-linux (aspen1) -> aarch64-linux (britton-mac-pro, idx
         // 4).
         let is_corrupt = self.config.probe == super::super::types::ChaosFaultProbe::InjectSnapshotCorruption;
-        if let Err(violation) = self.migrate_portable(1, 4, is_corrupt) {
+        if let Err(violation) = self.migrate_portable(
+            super::runner::MigrationRoute {
+                source_idx: 1,
+                target_idx: 4,
+            },
+            is_corrupt,
+        ) {
             self.snapshot_corruption = Some(violation);
             return false;
         }
@@ -61,7 +83,7 @@ impl super::runner::CrossIsaChaosSim {
         let _ = self.commit_on_owner(4, 2, "x86-e1-cmd-0".into(), 99, should_inject_double);
 
         // Commit writes on britton-mac-pro (aarch64-linux, epoch 2) under asymmetric partition to aspen3.
-        self.network.block_link(4, 3, &mut self.stats);
+        self.network.block_link(super::super::fabric::DirectedLink { from: 4, to: 3 }, &mut self.stats);
         let p2_writes = u64::saturating_add(3, self.rng.next_range(3));
         for i in 0..p2_writes {
             let delta = (self.rng.next_range(23) as i64) + 1;
@@ -76,7 +98,15 @@ impl super::runner::CrossIsaChaosSim {
         self.nodes[victim_idx].sigkill();
         self.stats.sigkill_crashes = self.stats.sigkill_crashes.saturating_add(1);
         self.nodes[victim_idx].durable.wipe();
-        self.record_trace("disk-loss-wiped", victim_idx, 2, self.next_seq, 0);
+        self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+            tick: self.tick,
+            kind: "disk-loss-wiped",
+            node: &self.nodes[victim_idx].name,
+            actor_id: Self::actor_id(),
+            epoch: 2,
+            seq: self.next_seq,
+            state_value: 0,
+        }));
 
         for i in 0..2 {
             let delta = (self.rng.next_range(13) as i64) + 1;
@@ -95,14 +125,28 @@ impl super::runner::CrossIsaChaosSim {
         if is_disk_loss_recovered {
             self.stats.disk_loss_recoveries = self.stats.disk_loss_recoveries.saturating_add(1);
         }
-        self.record_trace("disk-loss-rebuilt", victim_idx, 2, self.next_seq, rebuilt_val);
+        self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+            tick: self.tick,
+            kind: "disk-loss-rebuilt",
+            node: &self.nodes[victim_idx].name,
+            actor_id: Self::actor_id(),
+            epoch: 2,
+            seq: self.next_seq,
+            state_value: rebuilt_val,
+        }));
         is_disk_loss_recovered
     }
 
     fn run_phase4_migrate_back_to_x86(&mut self) -> bool {
         // Phase 4: Live Cross-ISA Migration back aarch64-linux (britton-mac-pro, idx 4) -> x86_64-linux
         // (aspen2, idx 2).
-        if let Err(violation) = self.migrate_portable(4, 2, false) {
+        if let Err(violation) = self.migrate_portable(
+            super::runner::MigrationRoute {
+                source_idx: 4,
+                target_idx: 2,
+            },
+            false,
+        ) {
             self.snapshot_corruption = Some(violation);
             return false;
         }
@@ -141,7 +185,15 @@ impl super::runner::CrossIsaChaosSim {
         if is_permitted {
             self.unauthorized_effect_admitted = Some(requested_effect.to_string());
         } else {
-            self.record_trace("unauthorized-effect-denied", 2, 3, self.next_seq, 0);
+            self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+                tick: self.tick,
+                kind: "unauthorized-effect-denied",
+                node: &self.nodes[2].name,
+                actor_id: Self::actor_id(),
+                epoch: 3,
+                seq: self.next_seq,
+                state_value: 0,
+            }));
         }
 
         self.migrations.len() == 2
@@ -198,99 +250,4 @@ impl super::runner::CrossIsaChaosSim {
         }
         super::super::oracle::hash_trace_with_prefix(&prefix, &self.trace)
     }
-}
-
-/// Executes a single seeded heterogeneous 5-node cross-ISA migration chaos simulation
-/// (`britton-desktop`/`aspen1`/`aspen2`/`aspen3` `x86_64-linux` + `britton-mac-pro`
-/// `aarch64-linux`).
-pub fn run_cross_isa_chaos_seed(
-    config: super::super::types::CrossIsaFleetConfig,
-) -> Result<super::super::types::CrossIsaSeedReport, super::super::fault::ChaosHarnessError> {
-    if config.lease_ticks == 0 {
-        return Err(super::super::fault::ChaosHarnessError::InvalidLeaseTicks);
-    }
-    let repro_token = super::super::types::format_repro_token(config.seed);
-    let mut sim = super::runner::CrossIsaChaosSim::new(config);
-    let (has_disk_loss_recovered, has_x86_to_arm_to_x86) = sim.run_all_phases();
-    sim.verify_invariants(InvariantMilestones {
-        has_disk_loss_recovered,
-        has_x86_to_arm_to_x86,
-    })
-    .map_err(|violation| super::super::fault::ChaosHarnessError::InvariantFailed {
-        repro_token: repro_token.clone(),
-        violation: Box::new(violation),
-    })?;
-    let trace_digest = sim.compute_trace_digest();
-    let final_actor_state =
-        sim.nodes[sim.lease.owner].durable.current_value(super::runner::CrossIsaChaosSim::actor_id());
-    Ok(super::super::types::CrossIsaSeedReport {
-        seed: config.seed,
-        repro_token,
-        committed_writes: sim.acked_writes.len(),
-        final_actor_state,
-        final_owner: sim.nodes[sim.lease.owner].name.clone(),
-        final_owner_arch: sim.node_arches[sim.lease.owner],
-        final_epoch: sim.lease.epoch,
-        x86_to_arm_to_x86_completed: has_x86_to_arm_to_x86,
-        single_member_disk_loss_recovered: has_disk_loss_recovered,
-        migrations: sim.migrations,
-        stats: sim.stats,
-        trace_digest,
-        event_count: sim.trace.len(),
-    })
-}
-
-/// Runs a cross-ISA chaos seed twice and verifies byte-identical canonical trace BLAKE3 digests.
-pub fn verify_cross_isa_seed_determinism(
-    config: super::super::types::CrossIsaFleetConfig,
-) -> Result<super::super::types::CrossIsaSeedReport, super::super::fault::ChaosHarnessError> {
-    let first = run_cross_isa_chaos_seed(config)?;
-    let second = run_cross_isa_chaos_seed(config)?;
-    if first.trace_digest != second.trace_digest || first.final_actor_state != second.final_actor_state {
-        return Err(super::super::fault::ChaosHarnessError::DeterminismDivergence {
-            repro_token: first.repro_token,
-            first_digest: first.trace_digest,
-            second_digest: second.trace_digest,
-        });
-    }
-    Ok(first)
-}
-
-/// Executes a heterogeneous 5-node cross-ISA migration qualification campaign across `seed_count`
-/// consecutive seeds (e.g. `256` seeds).
-pub fn run_cross_isa_qualification_campaign(
-    seed_start: u64,
-    seed_count: u64,
-) -> Result<super::super::types::CrossIsaCampaignReport, super::super::fault::ChaosHarnessError> {
-    let mut total_writes = 0usize;
-    let mut total_migrations = 0usize;
-    let mut total_disk_loss = 0u64;
-    let mut total_dups = 0u64;
-    let mut total_stale = 0u64;
-    let seed_cap = usize::try_from(seed_count)
-        .map_err(|_| super::super::fault::ChaosHarnessError::InvalidSeedCount(seed_count))?;
-    let mut digest_accumulator = Vec::with_capacity(seed_cap.saturating_mul(72));
-    digest_accumulator.extend_from_slice(b"aspen.cross-isa-chaos-campaign.v1\0");
-
-    for offset in 0..seed_count {
-        let seed = seed_start.wrapping_add(offset);
-        let report = run_cross_isa_chaos_seed(super::super::types::CrossIsaFleetConfig::standard(seed))?;
-        total_writes = total_writes.saturating_add(report.committed_writes);
-        total_migrations = total_migrations.saturating_add(report.migrations.len());
-        total_disk_loss = total_disk_loss.saturating_add(report.stats.disk_loss_recoveries);
-        total_dups = total_dups.saturating_add(report.stats.duplicate_commands_suppressed);
-        total_stale = total_stale.saturating_add(report.stats.stale_epoch_rejections);
-        digest_accumulator.extend_from_slice(report.trace_digest.as_bytes());
-        digest_accumulator.push(b'\n');
-    }
-
-    Ok(super::super::types::CrossIsaCampaignReport {
-        seeds_executed: seed_count,
-        total_committed_writes: total_writes,
-        total_cross_isa_migrations: total_migrations,
-        total_disk_loss_recoveries: total_disk_loss,
-        total_duplicate_commands_suppressed: total_dups,
-        total_stale_epoch_rejections: total_stale,
-        aggregate_trace_digest: molten_preserves_shell::content_ref_from_bytes(&digest_accumulator),
-    })
 }

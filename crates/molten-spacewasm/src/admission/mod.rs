@@ -1,4 +1,4 @@
-mod grants;
+pub(crate) mod grants;
 #[cfg(test)]
 mod tests;
 
@@ -6,8 +6,8 @@ pub use self::grants::Credential;
 pub use self::grants::Current;
 pub use self::grants::verify_authority;
 
-pub(crate) fn authority_ref(issuer: &str, holder: &str, policy_json: &str, resource: &str) -> Result<String, String> {
-    grants::authority_ref(issuer, holder, policy_json, resource)
+pub(crate) fn authority_ref(spec: grants::AuthorityRefSpec<'_>) -> Result<String, String> {
+    grants::authority_ref(spec)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

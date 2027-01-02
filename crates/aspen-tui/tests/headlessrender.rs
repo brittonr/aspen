@@ -120,7 +120,7 @@ fn cluster_top_and_actor_inspect_render_deterministically_with_ansi_flush() {
         mandatory_kek_rotation_required: false,
     });
 
-    let mut buf = aspen_tui::canvas::ScreenBuffer::new(100, 14);
+    let mut buf = aspen_tui::canvas::ScreenBuffer::new(aspen_tui::canvas::ScreenSize { width: 100, height: 14 });
     top.render(&mut buf);
     let top_text = buf.render_plain_text();
     assert!(top_text.contains("ASPEN CLUSTER TOP"));
@@ -191,7 +191,7 @@ fn dataspace_watch_view_respects_mid_stream_revocation() {
     }
     assert!(matches!(watch.status(), aspen_tui::views::feed::StreamStatus::Revoked(_)));
 
-    let mut buf = aspen_tui::canvas::ScreenBuffer::new(100, 14);
+    let mut buf = aspen_tui::canvas::ScreenBuffer::new(aspen_tui::canvas::ScreenSize { width: 100, height: 14 });
     watch.render(&mut buf);
     let watch_text = buf.render_plain_text();
     assert!(watch_text.contains("orders/42 asserted"));
@@ -240,7 +240,7 @@ fn trace_debug_view_steps_diffs_and_highlights_first_divergence() {
         }
     );
 
-    let mut buf = aspen_tui::canvas::ScreenBuffer::new(110, 20);
+    let mut buf = aspen_tui::canvas::ScreenBuffer::new(aspen_tui::canvas::ScreenSize { width: 110, height: 20 });
     debugger.render(&mut buf);
     let turn0_screen = buf.render_plain_text();
     assert!(turn0_screen.contains("NETWORK DISABLED"));

@@ -14,14 +14,30 @@ pub(super) struct PutArgs {
     pub(super) server: String,
 }
 
+pub(super) struct RotateArgs<'a> {
+    pub(super) id: &'a str,
+    pub(super) file: &'a std::path::Path,
+    pub(super) server: &'a str,
+}
+
+pub(super) struct RevokeMachineArgs<'a> {
+    pub(super) machine: &'a str,
+    pub(super) reason: Option<&'a str>,
+    pub(super) server: &'a str,
+}
+
+pub(super) struct RestoreMachineArgs<'a> {
+    pub(super) machine: &'a str,
+    pub(super) server: &'a str,
+}
+
 pub(super) fn split_kek(
     kek_file: &std::path::Path,
-    threshold: u8,
-    shares: u8,
+    scheme: molten_vault_core::SplitScheme,
     out_dir: &std::path::Path,
 ) -> core::result::Result<(), String> {
     let kek = crate::load_kek_file(kek_file)?;
-    let summary = crate::write_kek_shares_dir(&kek, threshold, shares, out_dir)?;
+    let summary = crate::write_kek_shares_dir(&kek, scheme, out_dir)?;
     drop(kek);
     println!("{}", serde_json::to_string_pretty(&summary).map_err(|err| err.to_string())?);
     Ok(())
@@ -53,20 +69,16 @@ pub(super) async fn put_secret(args: PutArgs) -> core::result::Result<(), String
     Ok(())
 }
 
-pub(super) async fn rotate_secret(
-    raw_id: &str,
-    file: &std::path::Path,
-    server: &str,
-) -> core::result::Result<(), String> {
-    let id = molten_vault_core::SecretId::parse(raw_id).map_err(|err| format!("invalid --id `{raw_id}`: {err}"))?;
-    let mut plaintext_b64 = read_secret_file_b64(file)?;
+pub(super) async fn rotate_secret(args: RotateArgs<'_>) -> core::result::Result<(), String> {
+    let id = molten_vault_core::SecretId::parse(args.id).map_err(|err| format!("invalid --id `{}`: {err}", args.id))?;
+    let mut plaintext_b64 = read_secret_file_b64(args.file)?;
     let body = serde_json::json!({
         "id": id,
         "plaintext_b64": plaintext_b64,
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
 
-    let client = crate::AuthorityHttpClient::new(server)?;
+    let client = crate::AuthorityHttpClient::new(args.server)?;
     let reply = client.post_json("/v1/secrets/rotate", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
@@ -93,25 +105,21 @@ pub(super) async fn list_secrets(server: &str, is_json: bool) -> core::result::R
     Ok(())
 }
 
-pub(super) async fn revoke_machine(
-    machine: &str,
-    reason: Option<&str>,
-    server: &str,
-) -> core::result::Result<(), String> {
+pub(super) async fn revoke_machine(args: RevokeMachineArgs<'_>) -> core::result::Result<(), String> {
     let body = serde_json::json!({
-        "machine": machine,
-        "reason": reason.unwrap_or("operator revoked"),
+        "machine": args.machine,
+        "reason": args.reason.unwrap_or("operator revoked"),
     });
-    let client = crate::AuthorityHttpClient::new(server)?;
+    let client = crate::AuthorityHttpClient::new(args.server)?;
     let reply = client.post_json("/v1/secrets/revoke-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
     Ok(())
 }
 
-pub(super) async fn restore_machine(machine: &str, server: &str) -> core::result::Result<(), String> {
-    let body = serde_json::json!({ "machine": machine });
-    let client = crate::AuthorityHttpClient::new(server)?;
+pub(super) async fn restore_machine(args: RestoreMachineArgs<'_>) -> core::result::Result<(), String> {
+    let body = serde_json::json!({ "machine": args.machine });
+    let client = crate::AuthorityHttpClient::new(args.server)?;
     let reply = client.post_json("/v1/secrets/restore-machine", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);

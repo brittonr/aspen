@@ -35,12 +35,20 @@ fn compile_choice(choice: &crate::manifest::ChoiceInput, registries: &SymbolRegi
     let mut branches = Vec::with_capacity(choice.branches.len());
     for branch in &choice.branches {
         branches.push(super::GlobalBranch {
-            label: crate::manifest::registry_id(&registries.labels, &branch.label, "branch label")?,
+            label: crate::manifest::registry_id(
+                &registries.labels,
+                &branch.label,
+                molten_preserves_core::view::FieldLabel("branch label"),
+            )?,
             body: compile_script(&branch.steps, registries)?,
         });
     }
     Ok(Global::Choice {
-        decider: crate::manifest::registry_id(&registries.roles, &choice.decider, "choice decider")?,
+        decider: crate::manifest::registry_id(
+            &registries.roles,
+            &choice.decider,
+            molten_preserves_core::view::FieldLabel("choice decider"),
+        )?,
         branches,
     })
 }
@@ -48,10 +56,26 @@ fn compile_choice(choice: &crate::manifest::ChoiceInput, registries: &SymbolRegi
 fn compile_script(steps: &[crate::manifest::CommInput], registries: &SymbolRegistries) -> Result<Global> {
     steps.iter().rev().try_fold(Global::End, |next, step| {
         Ok(Global::Comm {
-            from: crate::manifest::registry_id(&registries.roles, &step.from_role, "comm from role")?,
-            to: crate::manifest::registry_id(&registries.roles, &step.to_role, "comm to role")?,
-            label: crate::manifest::registry_id(&registries.labels, &step.label, "comm label")?,
-            payload_tag: crate::manifest::registry_id(&registries.payloads, &step.payload_tag, "comm payload tag")?,
+            from: crate::manifest::registry_id(
+                &registries.roles,
+                &step.from_role,
+                molten_preserves_core::view::FieldLabel("comm from role"),
+            )?,
+            to: crate::manifest::registry_id(
+                &registries.roles,
+                &step.to_role,
+                molten_preserves_core::view::FieldLabel("comm to role"),
+            )?,
+            label: crate::manifest::registry_id(
+                &registries.labels,
+                &step.label,
+                molten_preserves_core::view::FieldLabel("comm label"),
+            )?,
+            payload_tag: crate::manifest::registry_id(
+                &registries.payloads,
+                &step.payload_tag,
+                molten_preserves_core::view::FieldLabel("comm payload tag"),
+            )?,
             next: Box::new(next),
         })
     })

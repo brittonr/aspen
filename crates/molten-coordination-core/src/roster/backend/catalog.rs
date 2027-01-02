@@ -4,6 +4,8 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
+use crate::roster::columns::*;
+use crate::roster::screening::*;
 pub(super) struct ConsensusEngineDescriptorInput<'a> {
     pub(super) profile_id: &'a str,
     pub(super) profile_version: &'a str,
@@ -121,12 +123,12 @@ pub(super) fn descriptor(
 fn consensus_engine_descriptor_value(
     input: &ConsensusEngineDescriptorInput<'_>,
 ) -> crate::roster::denial::Result<molten_preserves_core::model::PackedValue> {
-    crate::roster::screening::validate_non_empty(input.profile_id, "consensus engine profile")?;
-    crate::roster::screening::validate_non_empty(input.profile_version, "consensus engine profile version")?;
-    crate::roster::screening::validate_non_empty(input.implementation_id, "consensus engine implementation id")?;
-    crate::roster::screening::validate_refs(&input.required_evidence_refs, "consensus engine evidence ref")?;
-    crate::roster::screening::validate_refs(&input.conformance_receipt_refs, "consensus engine conformance ref")?;
-    crate::roster::screening::validate_caveats(&input.caveats)?;
+    validate_non_empty(input.profile_id, RegistryLabel("consensus engine profile"))?;
+    validate_non_empty(input.profile_version, RegistryLabel("consensus engine profile version"))?;
+    validate_non_empty(input.implementation_id, RegistryLabel("consensus engine implementation id"))?;
+    validate_refs(&input.required_evidence_refs, "consensus engine evidence ref")?;
+    validate_refs(&input.conformance_receipt_refs, "consensus engine conformance ref")?;
+    validate_caveats(&input.caveats)?;
     Ok(molten_preserves_core::build::record("consensus-engine-descriptor-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_DESCRIPTOR_SCHEMA),
         molten_preserves_core::build::record("profile", vec![molten_preserves_core::build::string(input.profile_id)]),
@@ -169,24 +171,23 @@ fn consensus_engine_descriptor_value(
 pub fn parse_consensus_engine_descriptor(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineDescriptor> {
-    let fields = crate::roster::columns::record_fields_or(
+    let fields = record_fields_or(
         value,
-        "consensus-engine-descriptor-v1",
+        RegistryLabel("consensus-engine-descriptor-v1"),
         super::CONSENSUS_ENGINE_DESCRIPTOR_FIELD_COUNT,
         "expected <consensus-engine-descriptor-v1 ...>",
     )?;
-    crate::roster::columns::require_schema(
+    require_schema(
         &fields[0],
         super::CONSENSUS_ENGINE_DESCRIPTOR_SCHEMA,
-        "consensus engine descriptor schema",
+        RegistryLabel("consensus engine descriptor schema"),
     )?;
-    let profile_id = crate::roster::columns::record_string(&fields[1], "profile")?;
-    let profile_version = crate::roster::columns::record_string(&fields[2], "version")?;
-    let implementation_id = crate::roster::columns::record_string(&fields[3], "implementation")?;
-    let is_enabled = crate::roster::columns::record_bool(&fields[4], "enabled")?;
-    let supported_read_consistency_modes =
-        crate::roster::columns::parse_string_sequence(&fields[5], "read-consistency")?;
-    crate::roster::screening::validate_read_consistency_support(&supported_read_consistency_modes)?;
+    let profile_id = record_string(&fields[1], "profile")?;
+    let profile_version = record_string(&fields[2], "version")?;
+    let implementation_id = record_string(&fields[3], "implementation")?;
+    let is_enabled = record_bool(&fields[4], "enabled")?;
+    let supported_read_consistency_modes = parse_string_sequence(&fields[5], "read-consistency")?;
+    validate_read_consistency_support(&supported_read_consistency_modes)?;
     let descriptor = super::types::ConsensusEngineDescriptor {
         descriptor_ref: molten_preserves_core::build::canonical_hash(value),
         profile_id,
@@ -194,13 +195,13 @@ pub fn parse_consensus_engine_descriptor(
         implementation_id,
         enabled: is_enabled,
         supported_read_consistency_modes,
-        capabilities: crate::roster::columns::parse_string_sequence(&fields[6], "capabilities")?,
-        currentness_evidence_classes: crate::roster::columns::parse_string_sequence(&fields[7], "currentness")?,
-        membership_capabilities: crate::roster::columns::parse_string_sequence(&fields[8], "membership")?,
-        production_admission_status: crate::roster::columns::record_string(&fields[9], "production-status")?,
-        required_evidence_refs: crate::roster::columns::parse_ref_sequence(&fields[10], "evidence")?,
-        conformance_receipt_refs: crate::roster::columns::parse_ref_sequence(&fields[11], "conformance")?,
-        caveats: crate::roster::columns::parse_string_sequence(&fields[12], "caveats")?,
+        capabilities: parse_string_sequence(&fields[6], "capabilities")?,
+        currentness_evidence_classes: parse_string_sequence(&fields[7], "currentness")?,
+        membership_capabilities: parse_string_sequence(&fields[8], "membership")?,
+        production_admission_status: record_string(&fields[9], "production-status")?,
+        required_evidence_refs: parse_ref_sequence(&fields[10], "evidence")?,
+        conformance_receipt_refs: parse_ref_sequence(&fields[11], "conformance")?,
+        caveats: parse_string_sequence(&fields[12], "caveats")?,
         value: value.clone(),
     };
     validate_engine_descriptor_kernel(&descriptor)?;
@@ -210,29 +211,23 @@ pub fn parse_consensus_engine_descriptor(
 fn validate_engine_descriptor_kernel(
     descriptor: &super::types::ConsensusEngineDescriptor,
 ) -> crate::roster::denial::Result<()> {
-    crate::roster::screening::validate_non_empty(&descriptor.profile_id, "consensus engine profile")?;
-    crate::roster::screening::validate_non_empty(&descriptor.profile_version, "consensus engine profile version")?;
-    crate::roster::screening::validate_non_empty(&descriptor.implementation_id, "consensus engine implementation id")?;
-    crate::roster::screening::validate_string_items(&descriptor.capabilities, "consensus engine capability")?;
-    crate::roster::screening::validate_string_items(
-        &descriptor.currentness_evidence_classes,
-        "consensus engine currentness class",
-    )?;
-    crate::roster::screening::validate_string_items(
-        &descriptor.membership_capabilities,
-        "consensus engine membership capability",
-    )?;
-    crate::roster::screening::validate_caveats(&descriptor.caveats)
+    validate_non_empty(&descriptor.profile_id, RegistryLabel("consensus engine profile"))?;
+    validate_non_empty(&descriptor.profile_version, RegistryLabel("consensus engine profile version"))?;
+    validate_non_empty(&descriptor.implementation_id, RegistryLabel("consensus engine implementation id"))?;
+    validate_string_items(&descriptor.capabilities, "consensus engine capability")?;
+    validate_string_items(&descriptor.currentness_evidence_classes, "consensus engine currentness class")?;
+    validate_string_items(&descriptor.membership_capabilities, "consensus engine membership capability")?;
+    validate_caveats(&descriptor.caveats)
 }
 
 fn consensus_engine_registry_value(
     entries: &[super::types::ConsensusEngineDescriptor],
 ) -> crate::roster::denial::Result<molten_preserves_core::model::PackedValue> {
-    crate::roster::screening::ensure_count_at_most(
-        entries.len(),
-        crate::roster::MAX_RAFT_REFS,
-        "consensus engine registry entries",
-    )?;
+    let limit = CountLimit {
+        actual: entries.len(),
+        maximum: crate::roster::MAX_RAFT_REFS,
+    };
+    ensure_count_at_most(limit, "consensus engine registry entries")?;
     if entries.is_empty() {
         return Err(crate::roster::denial::RegistryError::Denied("consensus engine registry requires entries"));
     }
@@ -251,33 +246,29 @@ fn consensus_engine_registry_value(
 pub fn parse_consensus_engine_registry(
     value: &molten_preserves_core::model::PackedValue,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineRegistry> {
-    let fields = crate::roster::columns::record_fields_or(
+    let fields = record_fields_or(
         value,
-        "consensus-engine-registry-v1",
+        RegistryLabel("consensus-engine-registry-v1"),
         super::CONSENSUS_ENGINE_REGISTRY_FIELD_COUNT,
         "expected <consensus-engine-registry-v1 ...>",
     )?;
-    crate::roster::columns::require_schema(
+    require_schema(
         &fields[0],
         super::CONSENSUS_ENGINE_REGISTRY_SCHEMA,
-        "consensus engine registry schema",
+        RegistryLabel("consensus engine registry schema"),
     )?;
-    let values = crate::roster::columns::field_sequence(&fields[1], "entries")?;
-    crate::roster::screening::ensure_count_at_most(
-        values.len(),
-        crate::roster::MAX_RAFT_REFS,
-        "consensus engine registry entries",
-    )?;
+    let values = field_sequence(&fields[1], "entries")?;
+    let limit = CountLimit {
+        actual: values.len(),
+        maximum: crate::roster::MAX_RAFT_REFS,
+    };
+    ensure_count_at_most(limit, "consensus engine registry entries")?;
     let entries = values
         .iter()
         .map(parse_consensus_engine_descriptor)
         .collect::<crate::roster::denial::Result<Vec<_>>>()?;
     require_unique_engine_keys(&entries)?;
-    crate::roster::columns::require_check(
-        &crate::roster::columns::parse_checks(&fields[2])?,
-        "explicit-engine-registry",
-        "consensus engine registry",
-    )?;
+    require_check(&parse_checks(&fields[2])?, "explicit-engine-registry", RegistryLabel("consensus engine registry"))?;
     Ok(super::types::ConsensusEngineRegistry {
         registry_ref: molten_preserves_core::build::canonical_hash(value),
         entries,

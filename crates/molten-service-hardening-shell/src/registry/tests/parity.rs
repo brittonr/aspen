@@ -42,7 +42,11 @@ fn facade_records_keep_the_pre_extraction_refs() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn facade_summary_scans_rendered_text_for_sensitive_markers() {
-    let secret = bare_lifecycle("fail", "diagnostic", "<secret do-not-render>");
+    let secret = bare_lifecycle(BareLifecycleSpec {
+        operation: "fail",
+        decision: "diagnostic",
+        diagnostic: "<secret do-not-render>",
+    });
     assert_eq!(
         unit_summary(&secret).expect("secret summary"),
         format!(
@@ -50,7 +54,11 @@ fn facade_summary_scans_rendered_text_for_sensitive_markers() {
             golden("lifecycle-secret")
         )
     );
-    let plain = bare_lifecycle("start", "deny", "missing manifest");
+    let plain = bare_lifecycle(BareLifecycleSpec {
+        operation: "start",
+        decision: "deny",
+        diagnostic: "missing manifest",
+    });
     assert_eq!(
         unit_summary(&plain).expect("plain summary"),
         format!("service lifecycle operation=start decision=deny service=svc:web ref={}", golden("lifecycle-deny"))

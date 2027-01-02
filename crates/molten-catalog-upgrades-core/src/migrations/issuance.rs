@@ -41,10 +41,17 @@ pub fn session_receipt_value<V>(plan: &UpgradePlan<V>) -> Result<PackedValue> {
     })
 }
 
+/// Target `(name, artifact_ref)` validated by [`validate_name_pointer_target`].
+#[derive(Clone, Copy, Debug)]
+pub struct NamePointerTarget<'a> {
+    pub name: &'a str,
+    pub artifact_ref: &'a str,
+}
+
 /// Admits a name pointer move before the shell reads the current pointer.
-pub fn validate_name_pointer_target(name: &str, artifact_ref: &str) -> Result<()> {
-    codec::require_non_empty(name, codec::FieldLabel("name pointer name"))?;
-    codec::validate_ref(artifact_ref, "name pointer artifact ref")
+pub fn validate_name_pointer_target(target: NamePointerTarget<'_>) -> Result<()> {
+    codec::require_non_empty(target.name, codec::FieldLabel("name pointer name"))?;
+    codec::validate_ref(target.artifact_ref, codec::FieldLabel("name pointer artifact ref"))
 }
 
 pub fn name_pointer_receipt_value(artifact_ref: &str) -> Result<PackedValue> {
@@ -109,7 +116,7 @@ fn task_operation_receipt<V>(
 
 /// Admits a cleanup target before the shell scans for its holders.
 pub fn validate_cleanup_target(artifact_ref: &str) -> Result<()> {
-    codec::validate_ref(artifact_ref, "cleanup artifact ref")
+    codec::validate_ref(artifact_ref, molten_preserves_core::view::FieldLabel("cleanup artifact ref"))
 }
 
 /// Cleanup of `artifact_ref` passes only when nothing retains it (`diagnostics` names each holder).

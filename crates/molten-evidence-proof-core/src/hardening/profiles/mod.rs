@@ -69,12 +69,19 @@ pub(super) fn scope_issue(scope: &str) -> Option<String> {
 /// The fallible field checks run first, in field order; every other finding is a diagnostic.
 fn validate_profile(profile: &SemanticProfileInput) -> Result<Vec<String>> {
     validate_semantic_profile_id(&profile.profile_id)?;
-    validate_text("profile command surface", &profile.command_surface)?;
+    validate_text(molten_preserves_core::view::FieldLabel("profile command surface"), &profile.command_surface)?;
     let artifacts = &profile.expected_artifacts;
-    artifacts.iter().try_for_each(|artifact| validate_text("profile expected artifact", artifact))?;
-    profile.caveats.iter().try_for_each(|caveat| validate_text("profile caveat", caveat))?;
+    artifacts.iter().try_for_each(|artifact| {
+        validate_text(molten_preserves_core::view::FieldLabel("profile expected artifact"), artifact)
+    })?;
+    profile
+        .caveats
+        .iter()
+        .try_for_each(|caveat| validate_text(molten_preserves_core::view::FieldLabel("profile caveat"), caveat))?;
     let partitions = &profile.excluded_partitions;
-    partitions.iter().try_for_each(|partition| validate_text("profile excluded partition", partition))?;
+    partitions.iter().try_for_each(|partition| {
+        validate_text(molten_preserves_core::view::FieldLabel("profile excluded partition"), partition)
+    })?;
     let mut diagnostics = filter_diagnostics(profile);
     diagnostics.extend(policy_diagnostics(profile));
     diagnostics.extend(artifact_diagnostics(profile));

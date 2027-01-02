@@ -62,26 +62,46 @@ pub const REQUIRED_DENY_CLASSES: &[&str] = &[
     "diagnostic-only-not-pass",
 ];
 
-pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
-    Ok(molten_preserves_core::bounded::ensure_count_at_most(count, maximum, label)?)
+/// Count and upper-bound limit for a bounded traceability collection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct CountLimit<'a> {
+    pub(super) count: usize,
+    pub(super) maximum: usize,
+    pub(super) label: &'a str,
 }
 
-pub(super) fn checked_add_count(left: usize, right: usize, label: &str) -> Result<usize> {
-    left.checked_add(right).ok_or_else(|| KernelError::invalid(format!("{label} count overflow")))
+/// Operands and diagnostic label for checked traceability count arithmetic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct CountOperands<'a> {
+    pub(super) left: usize,
+    pub(super) right: usize,
+    pub(super) label: &'a str,
 }
 
-pub(super) fn checked_mul_count(left: usize, right: usize, label: &str) -> Result<usize> {
-    left.checked_mul(right).ok_or_else(|| KernelError::invalid(format!("{label} count overflow")))
+pub(super) fn ensure_count_at_most(limit: CountLimit<'_>) -> Result<()> {
+    Ok(molten_preserves_core::bounded::ensure_count_at_most(limit.count, limit.maximum, limit.label)?)
+}
+
+pub(super) fn checked_add_count(op: CountOperands<'_>) -> Result<usize> {
+    op.left
+        .checked_add(op.right)
+        .ok_or_else(|| KernelError::invalid(format!("{} count overflow", op.label)))
+}
+
+pub(super) fn checked_mul_count(op: CountOperands<'_>) -> Result<usize> {
+    op.left
+        .checked_mul(op.right)
+        .ok_or_else(|| KernelError::invalid(format!("{} count overflow", op.label)))
 }
 
 pub(super) fn validate_requirement(requirement: &RequirementInput) -> Result<()> {
     validate_requirement_id(&requirement.id)?;
-    validate_text("requirement source", &requirement.source)?;
+    validate_text(molten_preserves_core::view::FieldLabel("requirement source"), &requirement.source)?;
     validate_kind(&requirement.kind)
 }
 
 pub(super) fn validate_requirement_id(id: &str) -> Result<()> {
-    validate_text("requirement id", id)?;
+    validate_text(molten_preserves_core::view::FieldLabel("requirement id"), id)?;
     if id.chars().any(char::is_whitespace) {
         return Err(KernelError::invalid(format!("traceability requirement id {id} must not contain whitespace")));
     }
@@ -124,12 +144,9 @@ pub(super) fn validate_decision(decision: &str) -> Result<()> {
     })
 }
 
-pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    crate::refs::require_non_empty(value, &format!("traceability {label}"))
-}
-
-pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    crate::refs::validate_labeled_ref(reference, label)
+pub(super) fn validate_text(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> Result<()> {
+    let field = format!("traceability {}", label.as_str());
+    crate::refs::require_non_empty(value, molten_preserves_core::view::FieldLabel(&field))
 }
 
 /// The nested diagnostic of a non-canonical ref, or `None` for a canonical one.
@@ -138,13 +155,25 @@ pub(super) fn ref_issue(reference: &str) -> Option<String> {
 }
 
 pub(super) fn validate_ref_list(label: &str, values: &[String], maximum: usize) -> Result<()> {
-    ensure_count_at_most(values.len(), maximum, label)?;
-    values.iter().try_for_each(|value| validate_ref(value, label))
+    ensure_count_at_most(CountLimit {
+        count: values.len(),
+        maximum,
+        label,
+    })?;
+    values
+        .iter()
+        .try_for_each(|value| crate::refs::validate_labeled_ref(value, molten_preserves_core::view::FieldLabel(label)))
 }
 
 pub(super) fn validate_string_list(label: &str, values: &[String], maximum: usize) -> Result<()> {
-    ensure_count_at_most(values.len(), maximum, label)?;
-    values.iter().try_for_each(|value| validate_text(label, value))
+    ensure_count_at_most(CountLimit {
+        count: values.len(),
+        maximum,
+        label,
+    })?;
+    values
+        .iter()
+        .try_for_each(|value| validate_text(molten_preserves_core::view::FieldLabel(label), value))
 }
 
 pub(super) fn validate_obligation_class(class: &str) -> Result<()> {

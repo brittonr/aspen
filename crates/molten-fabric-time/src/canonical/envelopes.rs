@@ -56,22 +56,27 @@ pub fn encode_clock_value_envelope(
     )
 }
 
+struct NamedEnvelopeSpec<'a> {
+    schema: &'a str,
+    record_label: &'a str,
+    description: &'a str,
+}
+
 fn decode_named_envelope(
     bytes: &[u8],
-    schema: &str,
-    record_label: &str,
-    description: &str,
+    spec: NamedEnvelopeSpec<'_>,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
         molten_preserves_shell::kamacite_v2::EnvelopeScope {
-            schema_id: schema,
+            schema_id: spec.schema,
             domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
         },
     )?;
-    if envelope.payload.collect_simple_record(record_label, None).is_none() {
+    if envelope.payload.collect_simple_record(spec.record_label, None).is_none() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "expected canonical fabric-time {description} record inside vein_envelope"
+            "expected canonical fabric-time {} record inside vein_envelope",
+            spec.description
         )));
     }
     Ok(envelope)
@@ -81,7 +86,11 @@ fn decode_named_envelope(
 pub fn decode_clock_value_envelope(
     bytes: &[u8],
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
-    decode_named_envelope(bytes, FABRIC_TIME_VALUE_ENVELOPE_SCHEMA, "fabric-time-value-v1", "value")
+    decode_named_envelope(bytes, NamedEnvelopeSpec {
+        schema: FABRIC_TIME_VALUE_ENVELOPE_SCHEMA,
+        record_label: "fabric-time-value-v1",
+        description: "value",
+    })
 }
 
 /// Encodes a canonical [`Duration`] into a `kamacite-preserves-packed-canonical-v2`
@@ -102,7 +111,11 @@ pub fn encode_duration_envelope(
 pub fn decode_duration_envelope(
     bytes: &[u8],
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
-    decode_named_envelope(bytes, FABRIC_TIME_DURATION_ENVELOPE_SCHEMA, "fabric-time-duration-v1", "duration")
+    decode_named_envelope(bytes, NamedEnvelopeSpec {
+        schema: FABRIC_TIME_DURATION_ENVELOPE_SCHEMA,
+        record_label: "fabric-time-duration-v1",
+        description: "duration",
+    })
 }
 
 /// Encodes a canonical [`Event`] into a `kamacite-preserves-packed-canonical-v2` `vein_envelope`.

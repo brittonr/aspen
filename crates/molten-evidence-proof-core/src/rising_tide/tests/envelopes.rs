@@ -9,17 +9,16 @@ use super::*;
 fn rising_tide_receipt_envelope_round_trips_and_verifies_against_pinned_key() {
     let trusted = test_signing_key(0x11);
     let attacker = test_signing_key(0x22);
-    let receipt = make_signed_receipt(
-        &trusted,
-        "Aspen",
-        "19bf53723",
-        "aspen1",
-        &test_gen_hex("gen-1"),
-        RisingTideProvenanceClass::CrossHostLive,
-        RisingTideStatus::Verified,
-        1_700_000_000,
-        3_600,
-    );
+    let receipt = make_signed_receipt(&trusted, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "19bf53723",
+        host: "aspen1",
+        generation: &test_gen_hex("gen-1"),
+        provenance_class: RisingTideProvenanceClass::CrossHostLive,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1_700_000_000,
+        ttl_secs: 3_600,
+    });
 
     let env = encode_rising_tide_receipt_envelope(&receipt).expect("encode receipt envelope");
     let (decoded, dec_env) =
@@ -29,17 +28,16 @@ fn rising_tide_receipt_envelope_round_trips_and_verifies_against_pinned_key() {
     assert_eq!(dec_env.envelope_digest(), env.envelope_digest());
 
     // Self-signed attacker receipt fails closed against trusted key.
-    let attacker_receipt = make_signed_receipt(
-        &attacker,
-        "Aspen",
-        "19bf53723",
-        "aspen1",
-        &test_gen_hex("gen-1"),
-        RisingTideProvenanceClass::CrossHostLive,
-        RisingTideStatus::Verified,
-        1_700_000_000,
-        3_600,
-    );
+    let attacker_receipt = make_signed_receipt(&attacker, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "19bf53723",
+        host: "aspen1",
+        generation: &test_gen_hex("gen-1"),
+        provenance_class: RisingTideProvenanceClass::CrossHostLive,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1_700_000_000,
+        ttl_secs: 3_600,
+    });
     let attacker_env = encode_rising_tide_receipt_envelope(&attacker_receipt).expect("encode attacker envelope");
     assert!(matches!(
         decode_and_verify_rising_tide_receipt_envelope(attacker_env.canonical_bytes(), &trusted.verifying_key()),

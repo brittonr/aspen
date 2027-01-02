@@ -58,9 +58,9 @@ impl DevEphemeralCa {
         input: &DevEphemeralAnchorInput<'_>,
     ) -> core::result::Result<DevTrustAnchor, TrustDomainDenial> {
         codec::validate_cluster_slug(input.cluster_id)?;
-        codec::validate_canonical_ref(input.state_root_ref, "state_root_ref")?;
-        codec::validate_canonical_ref(input.keyring_ref, "keyring_ref")?;
-        codec::validate_canonical_ref(input.ca_key_ref, "ca_key_ref")?;
+        codec::validate_canonical_ref(input.state_root_ref, crate::wire::FieldLabel("state_root_ref"))?;
+        codec::validate_canonical_ref(input.keyring_ref, crate::wire::FieldLabel("keyring_ref"))?;
+        codec::validate_canonical_ref(input.ca_key_ref, crate::wire::FieldLabel("ca_key_ref"))?;
         if input.state_root_ref == input.keyring_ref {
             return Err(TrustDomainDenial::IsolatedDevStorageRequired);
         }

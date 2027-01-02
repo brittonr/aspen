@@ -185,7 +185,12 @@ fn cases() -> Vec<(&'static str, IoValue)> {
         holder_matches: false,
         ..UcanVerificationChecks::all_pass()
     };
-    let imported = molten_capabilities_shell::imported_token_authority_denial(&r("token"), "node-control");
+    let imported = molten_capabilities_shell::imported_token_authority_denial(
+        molten_capabilities_shell::ImportedTokenDenialInput {
+            token_ref: &r("token"),
+            operation: "node-control",
+        },
+    );
     let mut cases = vec![
         ("capability-token", token_value.expect("token value")),
         (

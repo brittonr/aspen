@@ -75,15 +75,21 @@ pub(super) fn input_with(plan: FaultPlan, commands: Vec<SimulationCommand>) -> S
     }
 }
 
-pub(super) fn fault(kind: &str, operation_id: &str, diagnostic: &str) -> FaultEvent {
+pub(super) struct FaultSpec<'a> {
+    pub(super) kind: &'a str,
+    pub(super) operation_id: &'a str,
+    pub(super) diagnostic: &'a str,
+}
+
+pub(super) fn fault(spec: FaultSpec<'_>) -> FaultEvent {
     FaultEvent {
-        kind: kind.to_string(),
+        kind: spec.kind.to_string(),
         target_kind: "operation".to_string(),
-        target: operation_id.to_string(),
-        operation_id: Some(operation_id.to_string()),
+        target: spec.operation_id.to_string(),
+        operation_id: Some(spec.operation_id.to_string()),
         start_tick: FAULT_START_TICK,
         span_ticks: FAULT_DURATION_TICKS,
-        diagnostic: diagnostic.to_string(),
+        diagnostic: spec.diagnostic.to_string(),
     }
 }
 
@@ -107,18 +113,19 @@ pub(super) fn event_for<'a>(run: &'a SimulationRun, operation_id: &str) -> &'a S
         .expect("event for operation")
 }
 
-pub(super) fn assert_event_outcome(
-    run: &SimulationRun,
-    operation_id: &str,
-    expected_kind: &str,
-    expected_decision: &str,
-    expected_diagnostic: &str,
-) {
-    let event = event_for(run, operation_id);
+pub(super) struct ExpectedEventOutcome<'a> {
+    pub(super) operation_id: &'a str,
+    pub(super) kind: &'a str,
+    pub(super) decision: &'a str,
+    pub(super) diagnostic: &'a str,
+}
+
+pub(super) fn assert_event_outcome(run: &SimulationRun, expected: ExpectedEventOutcome<'_>) {
+    let event = event_for(run, expected.operation_id);
     let recomputed_ref = canonical_ref(&event.value).expect("event canonical ref");
-    assert_eq!(event.kind, expected_kind);
-    assert_eq!(event.decision, expected_decision);
-    assert_eq!(event.diagnostic, expected_diagnostic);
+    assert_eq!(event.kind, expected.kind);
+    assert_eq!(event.decision, expected.decision);
+    assert_eq!(event.diagnostic, expected.diagnostic);
     assert_eq!(event.event_ref, recomputed_ref);
     assert!(run.event_refs.iter().any(|event_ref| event_ref == &event.event_ref));
 }
@@ -134,7 +141,11 @@ fn simulation_is_deterministic_and_parseable() {
     // r[verify molten.testing.distributed_simulation.run_receipts]
     let input = input_with(
         FaultPlan {
-            events: vec![fault(FAULT_DELAY, "op-1", "bounded-delay")],
+            events: vec![fault(FaultSpec {
+                kind: FAULT_DELAY,
+                operation_id: "op-1",
+                diagnostic: "bounded-delay",
+            })],
             caveats: vec!["delay is virtual".to_string()],
         },
         vec![command("op-1")],
@@ -155,11 +166,19 @@ fn simulation_is_deterministic_and_parseable() {
 fn changing_fault_plan_changes_identity() {
     // r[verify molten.testing.distributed_simulation.fault_plan_schema]
     let base = FaultPlan {
-        events: vec![fault(FAULT_DROP, "op-1", "drop-one")],
+        events: vec![fault(FaultSpec {
+            kind: FAULT_DROP,
+            operation_id: "op-1",
+            diagnostic: "drop-one",
+        })],
         caveats: Vec::new(),
     };
     let changed = FaultPlan {
-        events: vec![fault(FAULT_REORDER, "op-1", "reorder-one")],
+        events: vec![fault(FaultSpec {
+            kind: FAULT_REORDER,
+            operation_id: "op-1",
+            diagnostic: "reorder-one",
+        })],
         caveats: Vec::new(),
     };
     let base_ref = canonical_ref(&fault_plan_value(&base).expect("base plan")).expect("base ref");
@@ -183,7 +202,11 @@ fn direct_positive_fault_fixtures_cover_benign_faults() {
     for (fault_kind, operation_id, diagnostic, event_kind) in fixtures {
         let input = input_with(
             FaultPlan {
-                events: vec![fault(fault_kind, operation_id, diagnostic)],
+                events: vec![fault(FaultSpec {
+                    kind: fault_kind,
+                    operation_id,
+                    diagnostic,
+                })],
                 caveats: vec!["direct benign fixture".to_string()],
             },
             vec![command(operation_id)],
@@ -195,13 +218,22 @@ fn direct_positive_fault_fixtures_cover_benign_faults() {
         assert_eq!(first.decision, PASS_DECISION);
         assert_eq!(first.committed_operation_ids, vec![operation_id.to_string()]);
         assert!(first.denied_operation_ids.is_empty());
-        assert_event_outcome(&first, operation_id, event_kind, PASS_DECISION, &expected_diagnostic);
+        assert_event_outcome(&first, ExpectedEventOutcome {
+            operation_id,
+            kind: event_kind,
+            decision: PASS_DECISION,
+            diagnostic: &expected_diagnostic,
+        });
         assert_diagnostic(&first, &expected_diagnostic);
     }
 
     let duplicate_input = input_with(
         FaultPlan {
-            events: vec![fault(FAULT_DUPLICATE, "op-duplicate", "duplicate-delivery")],
+            events: vec![fault(FaultSpec {
+                kind: FAULT_DUPLICATE,
+                operation_id: "op-duplicate",
+                diagnostic: "duplicate-delivery",
+            })],
             caveats: vec!["direct duplicate fixture".to_string()],
         },
         vec![command("op-duplicate")],
@@ -212,13 +244,12 @@ fn direct_positive_fault_fixtures_cover_benign_faults() {
     assert_eq!(duplicate_first.decision, PASS_DECISION);
     assert!(duplicate_first.committed_operation_ids.is_empty());
     assert!(duplicate_first.denied_operation_ids.is_empty());
-    assert_event_outcome(
-        &duplicate_first,
-        "op-duplicate",
-        DUPLICATE_EVENT_KIND,
-        PASS_DECISION,
-        DUPLICATE_SUPPRESSED_DECISION,
-    );
+    assert_event_outcome(&duplicate_first, ExpectedEventOutcome {
+        operation_id: "op-duplicate",
+        kind: DUPLICATE_EVENT_KIND,
+        decision: PASS_DECISION,
+        diagnostic: DUPLICATE_SUPPRESSED_DECISION,
+    });
     assert_diagnostic(&duplicate_first, DUPLICATE_SUPPRESSED_DECISION);
 }
 
@@ -233,11 +264,11 @@ fn direct_negative_fault_fixtures_deny_before_side_effects() {
         }
         let input = input_with(
             FaultPlan {
-                events: vec![fault(
-                    fixture.fault_kind,
-                    fixture.operation_id,
-                    fixture.fault_diagnostic,
-                )],
+                events: vec![fault(FaultSpec {
+                    kind: fixture.fault_kind,
+                    operation_id: fixture.operation_id,
+                    diagnostic: fixture.fault_diagnostic,
+                })],
                 caveats: vec!["direct negative fixture".to_string()],
             },
             vec![candidate],
@@ -248,7 +279,12 @@ fn direct_negative_fault_fixtures_deny_before_side_effects() {
         assert_eq!(first.decision, DENY_DECISION);
         assert!(first.committed_operation_ids.is_empty());
         assert_eq!(first.denied_operation_ids, vec![fixture.operation_id.to_string()]);
-        assert_event_outcome(&first, fixture.operation_id, DENY_EVENT_KIND, DENY_DECISION, fixture.expected_diagnostic);
+        assert_event_outcome(&first, ExpectedEventOutcome {
+            operation_id: fixture.operation_id,
+            kind: DENY_EVENT_KIND,
+            decision: DENY_DECISION,
+            diagnostic: fixture.expected_diagnostic,
+        });
         assert_diagnostic(&first, fixture.expected_diagnostic);
     }
 }

@@ -82,7 +82,10 @@ impl ClusterMemberConfig {
     /// `Voter`, disjoint unique identifiers, and bounded `learners`) and return a canonically
     /// sorted configuration.
     pub fn validate(mut self, binding: &crate::admission::MembershipBinding<'_>) -> crate::denial::Result<Self> {
-        crate::denial::refs::validate_labelled_content_ref(&self.membership_ref, "live Raft membership ref")?;
+        crate::denial::refs::validate_labelled_content_ref(
+            &self.membership_ref,
+            crate::denial::refs::FieldLabel("live Raft membership ref"),
+        )?;
         if self.membership_ref != binding.membership_ref || self.config_epoch != binding.config_epoch {
             return Err(crate::denial::ReplicaError::Denied(
                 "live Raft membership ref or configuration epoch is stale",
@@ -109,19 +112,19 @@ impl ClusterMemberConfig {
 
         let mut unique = alloc::collections::BTreeSet::new();
         for voter in &self.voters {
-            crate::denial::refs::validate_identifier(voter, "live Raft voter id")?;
+            crate::denial::refs::validate_identifier(voter, crate::denial::refs::FieldLabel("live Raft voter id"))?;
             if !unique.insert(voter.as_str()) {
                 return Err(crate::denial::ReplicaError::Denied("live Raft membership contains a duplicate member"));
             }
         }
         for witness in &self.witnesses {
-            crate::denial::refs::validate_identifier(witness, "live Raft witness id")?;
+            crate::denial::refs::validate_identifier(witness, crate::denial::refs::FieldLabel("live Raft witness id"))?;
             if !unique.insert(witness.as_str()) {
                 return Err(crate::denial::ReplicaError::Denied("live Raft membership contains a duplicate member"));
             }
         }
         for learner in &self.learners {
-            crate::denial::refs::validate_identifier(learner, "live Raft learner id")?;
+            crate::denial::refs::validate_identifier(learner, crate::denial::refs::FieldLabel("live Raft learner id"))?;
             if !unique.insert(learner.as_str()) {
                 return Err(crate::denial::ReplicaError::Denied("live Raft membership contains a duplicate member"));
             }
@@ -198,6 +201,13 @@ pub struct LearnerReplicationTracker {
     pub progress: alloc::collections::BTreeMap<alloc::string::String, LearnerProgress>,
 }
 
+/// An append acknowledgement reported by a non-voting learner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LearnerAck {
+    pub match_index: u64,
+    pub leader_commit_index: u64,
+}
+
 impl LearnerReplicationTracker {
     pub fn new_for_learners(learners: &[alloc::string::String], leader_next_index: u64) -> Self {
         let next_index = leader_next_index.max(INITIAL_LOG_INDEX);
@@ -216,15 +226,15 @@ impl LearnerReplicationTracker {
     }
 
     /// Record a successful `AppendEntriesResponse` from a non-voting learner.
-    pub fn record_append_ack(&mut self, learner_id: &str, match_index: u64, leader_commit_index: u64) -> bool {
+    pub fn record_append_ack(&mut self, learner_id: &str, ack: LearnerAck) -> bool {
         let Some(entry) = self.progress.get_mut(learner_id) else {
             return false;
         };
-        if match_index > entry.match_index {
-            entry.match_index = match_index;
+        if ack.match_index > entry.match_index {
+            entry.match_index = ack.match_index;
         }
         entry.next_index = entry.match_index.saturating_add(NEXT_LOG_INDEX_STEP);
-        entry.caught_up = entry.match_index >= leader_commit_index;
+        entry.caught_up = entry.match_index >= ack.leader_commit_index;
         true
     }
 

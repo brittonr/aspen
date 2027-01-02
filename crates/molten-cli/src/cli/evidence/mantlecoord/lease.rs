@@ -2,9 +2,9 @@
 
 pub(super) fn run_lease_pin(args: super::input::LeasePinArgs) -> molten::failures::Result<()> {
     crate::app::shared::safefs::validate_clean_state_root(&args.state_root)?;
-    molten::mantle_coord::validate_safe_stem(&args.lease_id, "lease_id")
+    molten::mantle_coord::validate_safe_stem(&args.lease_id, molten_preserves_core::view::FieldLabel("lease_id"))
         .map_err(|error| crate::app::shared::safefs::invalid(format!("{error}")))?;
-    molten::mantle_coord::validate_safe_stem(&args.host, "host")
+    molten::mantle_coord::validate_safe_stem(&args.host, molten_preserves_core::view::FieldLabel("host"))
         .map_err(|error| crate::app::shared::safefs::invalid(format!("{error}")))?;
     if args.ttl_ms == 0 {
         return Err(crate::app::shared::safefs::invalid("ttl_ms must be greater than zero"));

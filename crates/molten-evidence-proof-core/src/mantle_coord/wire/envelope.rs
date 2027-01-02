@@ -75,7 +75,7 @@ pub fn decode_gc_lease_envelope(
 pub fn encode_gc_plan_envelope(
     plan: &MantleGcPlan,
 ) -> Result<molten_preserves_core::kamacite_v2::VeinEnvelope, MantleCoordError> {
-    validate_blake3_hex(&plan.plan_digest_blake3, "plan_digest_blake3")?;
+    validate_blake3_hex(&plan.plan_digest_blake3, molten_preserves_core::view::FieldLabel("plan_digest_blake3"))?;
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
         envelope_scope(MANTLE_GC_PLAN_SCHEMA),
         gc_plan_to_packed(plan),
@@ -93,7 +93,7 @@ pub fn decode_gc_plan_envelope(
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )?;
     let plan = gc_plan_from_packed(envelope.payload())?;
-    validate_blake3_hex(&plan.plan_digest_blake3, "plan_digest_blake3")?;
+    validate_blake3_hex(&plan.plan_digest_blake3, molten_preserves_core::view::FieldLabel("plan_digest_blake3"))?;
     Ok((plan, envelope))
 }
 

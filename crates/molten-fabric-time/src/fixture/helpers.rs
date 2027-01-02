@@ -67,22 +67,39 @@ pub(super) fn runnable_key(runnable_id: &str, occurrence_sequence: u64) -> Runna
     }
 }
 
+pub(super) struct EntropyStreamSpec<'a> {
+    pub(super) stream_id: &'a str,
+    pub(super) purpose: &'a str,
+    pub(super) mode: EntropyMode,
+    pub(super) explicit_simulation_seed: Option<u64>,
+}
+
+pub(super) struct BoundaryRefSpec<'a> {
+    pub(super) live_ref: &'a str,
+    pub(super) simulation_ref: &'a str,
+    pub(super) trace_kind: &'a str,
+}
+
+pub(super) struct ProfileSeedSpec<'a> {
+    pub(super) profile_id: &'a str,
+    pub(super) profile_ref: &'a str,
+    pub(super) kind: TimeProfileKind,
+    pub(super) fairness_bound_turns: Option<u64>,
+}
+
 pub(super) fn entropy_stream_request(
     profile: &AdmittedTimeProfile,
-    stream_id: &str,
-    purpose: &str,
-    mode: EntropyMode,
-    explicit_simulation_seed: Option<u64>,
+    spec: EntropyStreamSpec<'_>,
 ) -> EntropyStreamRequest {
     EntropyStreamRequest {
         profile_ref: profile.profile_ref.clone(),
-        stream_id: stream_id.to_string(),
-        purpose: purpose.to_string(),
+        stream_id: spec.stream_id.to_string(),
+        purpose: spec.purpose.to_string(),
         capability_ref: HASH_C.to_string(),
         generation: FIXTURE_GENERATION,
-        mode,
-        explicit_simulation_seed,
-        explicit_simulation_seed_ref: explicit_simulation_seed.map(|_| HASH_B.to_string()),
+        mode: spec.mode,
+        explicit_simulation_seed: spec.explicit_simulation_seed,
+        explicit_simulation_seed_ref: spec.explicit_simulation_seed.map(|_| HASH_B.to_string()),
     }
 }
 
@@ -95,14 +112,12 @@ pub(super) fn virtual_value(profile: &AdmittedTimeProfile, ticks: u64) -> TimeVa
 
 pub(super) fn select_boundary_ref(
     selection: Selection,
-    live_ref: &str,
-    simulation_ref: &str,
-    trace_kind: &str,
+    spec: BoundaryRefSpec<'_>,
 ) -> molten_node_host::error::Result<String> {
     match selection {
-        Selection::Live => Ok(live_ref.to_string()),
-        Selection::DeterministicSimulation => Ok(simulation_ref.to_string()),
-        Selection::Both => trace_ref(trace_kind, &[live_ref.to_string(), simulation_ref.to_string()]),
+        Selection::Live => Ok(spec.live_ref.to_string()),
+        Selection::DeterministicSimulation => Ok(spec.simulation_ref.to_string()),
+        Selection::Both => trace_ref(spec.trace_kind, &[spec.live_ref.to_string(), spec.simulation_ref.to_string()]),
     }
 }
 

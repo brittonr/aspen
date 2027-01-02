@@ -5,6 +5,13 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// A single-server voter handoff from an existing voter to a replacement node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VoterHandoff<'a> {
+    pub from_voter: &'a str,
+    pub to_node: &'a str,
+}
+
 impl super::machine::DynamicMembershipState {
     pub const fn config_epoch(&self) -> u64 {
         self.active_config.config_epoch
@@ -135,9 +142,9 @@ impl super::machine::DynamicMembershipState {
     /// - If `to_node` is already a learner: `[PromoteVoter(to), DemoteToLearner(from)]`
     pub fn plan_voter_handoff(
         &self,
-        from_voter: &str,
-        to_node: &str,
+        handoff: VoterHandoff<'_>,
     ) -> Result<Vec<super::types::ConfigChange>, super::fault::ReconfigError> {
+        let VoterHandoff { from_voter, to_node } = handoff;
         super::checks::check_node_id(from_voter)?;
         super::checks::check_node_id(to_node)?;
         if from_voter == to_node {

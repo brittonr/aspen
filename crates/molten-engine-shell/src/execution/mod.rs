@@ -117,17 +117,13 @@ impl SteelOrchestrationRecord {
     /// `kamacite-preserves-packed-canonical-v2` `vein_envelope` via `molten-preserves-core`.
     // r[impl molten.preserves.steel_rust_nickel_blake3_parity]
     pub fn seal_kamacite_v2_preserves_text(
-        schema_id: &str,
-        domain_tag: &str,
+        scope: molten_preserves_shell::kamacite_v2::EnvelopeScope<'_>,
         preserves_text: &str,
     ) -> std::result::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope, super::RuntimeBoundaryError> {
         let payload = molten_preserves_shell::parse_text(preserves_text)
             .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-parse", error.to_string()))?;
-        molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-            molten_preserves_shell::kamacite_v2::EnvelopeScope { schema_id, domain_tag },
-            &payload,
-        )
-        .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-seal", error.to_string()))
+        molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(scope, &payload)
+            .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-seal", error.to_string()))
     }
 
     /// Strictly decodes and verifies a canonical `kamacite-preserves-packed-canonical-v2`
@@ -135,17 +131,10 @@ impl SteelOrchestrationRecord {
     // r[impl molten.preserves.steel_rust_nickel_blake3_parity]
     pub fn decode_kamacite_v2_envelope_bytes(
         bytes: &[u8],
-        expected_schema: &str,
-        expected_domain: &str,
+        scope: molten_preserves_shell::kamacite_v2::EnvelopeScope<'_>,
     ) -> std::result::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope, super::RuntimeBoundaryError> {
-        molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
-            bytes,
-            molten_preserves_shell::kamacite_v2::EnvelopeScope {
-                schema_id: expected_schema,
-                domain_tag: expected_domain,
-            },
-        )
-        .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-decode", error.to_string()))
+        molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(bytes, scope)
+            .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-decode", error.to_string()))
     }
 
     /// Seals this Steel orchestration record into a canonical
@@ -262,16 +251,18 @@ mod tests {
         assert_eq!(sealed.envelope_digest, *core_env.envelope_digest());
 
         // Dictionary keys in unsorted Preserves text canonicalize identically to core PackedDictionary.
+        let corpus_scope = molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: "aspen.kamacite.corpus.v2",
+            domain_tag: "aspen.kamacite.domain.v2",
+        };
         let from_text = super::SteelOrchestrationRecord::seal_kamacite_v2_preserves_text(
-            "aspen.kamacite.corpus.v2",
-            "aspen.kamacite.domain.v2",
+            corpus_scope,
             r#"<world-receipt "aspen.world.receipt.v2" {zeta: 2, alpha: "canonical"} #t>"#,
         )
         .expect("seal from preserves text");
         let decoded = super::SteelOrchestrationRecord::decode_kamacite_v2_envelope_bytes(
             &from_text.canonical_bytes,
-            "aspen.kamacite.corpus.v2",
-            "aspen.kamacite.domain.v2",
+            corpus_scope,
         )
         .expect("decode canonical");
         assert_eq!(decoded.canonical_bytes, from_text.canonical_bytes);
@@ -281,20 +272,15 @@ mod tests {
         let mut with_trailing = from_text.canonical_bytes.clone();
         with_trailing.push(0x00);
         assert!(
-            super::SteelOrchestrationRecord::decode_kamacite_v2_envelope_bytes(
-                &with_trailing,
-                "aspen.kamacite.corpus.v2",
-                "aspen.kamacite.domain.v2",
-            )
-            .is_err()
+            super::SteelOrchestrationRecord::decode_kamacite_v2_envelope_bytes(&with_trailing, corpus_scope).is_err()
         );
+        let wrong_scope = molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: "aspen.wrong.schema",
+            domain_tag: "aspen.kamacite.domain.v2",
+        };
         assert!(
-            super::SteelOrchestrationRecord::decode_kamacite_v2_envelope_bytes(
-                &from_text.canonical_bytes,
-                "aspen.wrong.schema",
-                "aspen.kamacite.domain.v2",
-            )
-            .is_err()
+            super::SteelOrchestrationRecord::decode_kamacite_v2_envelope_bytes(&from_text.canonical_bytes, wrong_scope)
+                .is_err()
         );
     }
 }

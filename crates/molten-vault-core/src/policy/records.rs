@@ -56,13 +56,13 @@ impl EnvelopeCiphertext {
             return Err(crate::identity::SecretError::validation("envelope ciphertext length is out of bounds"));
         }
         let expected_aad = crate::crypto::compute_aad_blake3(id, self.version, &self.dek_nonce);
-        if !crate::identity::encoding::ct_eq_str(&self.aad_blake3, &expected_aad) {
+        if !crate::identity::encoding::ct_eq_str([&self.aad_blake3, &expected_aad]) {
             return Err(crate::identity::SecretError::crypto(
                 "envelope aad_blake3 does not match secret id, version, and dek_nonce",
             ));
         }
         let expected_ct = crate::crypto::compute_ciphertext_blake3(self);
-        if !crate::identity::encoding::ct_eq_str(&self.ciphertext_blake3, &expected_ct) {
+        if !crate::identity::encoding::ct_eq_str([&self.ciphertext_blake3, &expected_ct]) {
             return Err(crate::identity::SecretError::crypto("envelope ciphertext_blake3 commitment mismatch"));
         }
         Ok(())

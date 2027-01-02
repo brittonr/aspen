@@ -12,8 +12,8 @@ use crate::denial::*;
 use crate::prelude::*;
 
 /// `<label "text">`.
-fn text_field(label: &str, text: &str) -> PackedValue {
-    record(label, vec![string(text)])
+fn text_field(label: molten_preserves_core::view::FieldLabel<'_>, text: &str) -> PackedValue {
+    record(label.as_str(), vec![string(text)])
 }
 
 /// `<label ["..." ...]>`: service ids, references or diagnostics, written as given.
@@ -33,14 +33,15 @@ fn u64_field(label: &str, value: u64) -> PackedValue {
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn unit_manifest_value(input: &UnitManifestInput) -> Result<PackedValue> {
     validate_manifest_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-manifest-v1", vec![
         string(SERVICE_MANIFEST_SCHEMA),
-        text_field("service-id", &input.service_id),
-        text_field("owner", &input.owner_authority_ref),
-        text_field("target", &input.target_ref),
+        text_field(label("service-id"), &input.service_id),
+        text_field(label("owner"), &input.owner_authority_ref),
+        text_field(label("target"), &input.target_ref),
         refs_field("requires", &input.dependencies),
         refs_field("provides", &input.provided_assertion_refs),
-        text_field("restart-policy", &input.restart_policy_ref),
+        text_field(label("restart-policy"), &input.restart_policy_ref),
         refs_field("policy", &input.policy_refs),
         refs_field("resource", &input.resource_refs),
         refs_field("effect-profile", &input.effect_profile_refs),
@@ -56,11 +57,12 @@ pub fn unit_manifest_value(input: &UnitManifestInput) -> Result<PackedValue> {
 
 pub fn unit_demand_value(input: &UnitDemandInput) -> Result<PackedValue> {
     validate_demand_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-demand-v1", vec![
         string(SERVICE_DEMAND_SCHEMA),
-        text_field("demand-id", &input.demand_id),
-        text_field("service-id", &input.service_id),
-        text_field("requester", &input.requester_ref),
+        text_field(label("demand-id"), &input.demand_id),
+        text_field(label("service-id"), &input.service_id),
+        text_field(label("requester"), &input.requester_ref),
         optional_ref_field("manifest", input.manifest_ref.as_deref()),
         refs_field("policy", &input.policy_refs),
         passing_checks(&["canonical-demand", "explicit-requester", "startup-admission-required"]),
@@ -69,10 +71,11 @@ pub fn unit_demand_value(input: &UnitDemandInput) -> Result<PackedValue> {
 
 pub fn unit_status_value(input: &UnitStatusInput) -> Result<PackedValue> {
     validate_status_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-status-v1", vec![
         string(SERVICE_STATUS_SCHEMA),
-        text_field("service-id", &input.service_id),
-        text_field("state", &input.state),
+        text_field(label("service-id"), &input.service_id),
+        text_field(label("state"), &input.state),
         optional_ref_field("manifest", input.manifest_ref.as_deref()),
         refs_field("demands", &input.demand_refs),
         refs_field("dependencies", &input.dependency_status_refs),
@@ -89,7 +92,7 @@ pub fn unit_supervisor_value(input: &UnitSupervisorInput) -> Result<PackedValue>
     validate_supervisor_input(input)?;
     Ok(record("service-supervisor-v1", vec![
         string(SERVICE_SUPERVISOR_SCHEMA),
-        text_field("supervisor-id", &input.supervisor_id),
+        text_field(molten_preserves_core::view::FieldLabel("supervisor-id"), &input.supervisor_id),
         refs_field("services", &input.service_ids),
         refs_field("links", &input.link_refs),
         refs_field("monitors", &input.monitor_refs),
@@ -100,12 +103,13 @@ pub fn unit_supervisor_value(input: &UnitSupervisorInput) -> Result<PackedValue>
 
 pub fn unit_link_value(input: &UnitLinkInput) -> Result<PackedValue> {
     validate_link_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-link-v1", vec![
         string(SERVICE_LINK_SCHEMA),
-        text_field("supervisor-id", &input.supervisor_id),
-        text_field("parent-service", &input.parent_service_id),
-        text_field("child-service", &input.child_service_id),
-        text_field("propagation", &input.propagation),
+        text_field(label("supervisor-id"), &input.supervisor_id),
+        text_field(label("parent-service"), &input.parent_service_id),
+        text_field(label("child-service"), &input.child_service_id),
+        text_field(label("propagation"), &input.propagation),
         refs_field("policy", &input.policy_refs),
         passing_checks(&["logical-supervision", "no-os-parentage", "failure-propagation-declared"]),
     ]))
@@ -113,12 +117,13 @@ pub fn unit_link_value(input: &UnitLinkInput) -> Result<PackedValue> {
 
 pub fn unit_monitor_value(input: &UnitMonitorInput) -> Result<PackedValue> {
     validate_monitor_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-monitor-v1", vec![
         string(SERVICE_MONITOR_SCHEMA),
-        text_field("monitor-id", &input.monitor_id),
-        text_field("service-id", &input.service_id),
-        text_field("observer", &input.observer_ref),
-        text_field("notification-policy", &input.notification_policy),
+        text_field(label("monitor-id"), &input.monitor_id),
+        text_field(label("service-id"), &input.service_id),
+        text_field(label("observer"), &input.observer_ref),
+        text_field(label("notification-policy"), &input.notification_policy),
         refs_field("policy", &input.policy_refs),
         passing_checks(&["logical-monitor", "observer-ref-bound", "no-os-parentage"]),
     ]))
@@ -128,7 +133,7 @@ pub fn unit_restart_policy_value(input: &UnitRestartPolicyInput) -> Result<Packe
     validate_restart_policy_input(input)?;
     Ok(record("service-restart-policy-v1", vec![
         string(SERVICE_RESTART_POLICY_SCHEMA),
-        text_field("policy-id", &input.policy_id),
+        text_field(molten_preserves_core::view::FieldLabel("policy-id"), &input.policy_id),
         u64_field("max-attempts", input.max_attempts),
         u64_field("window-steps", input.window_steps),
         u64_field("backoff-steps", input.backoff_steps),
@@ -139,12 +144,13 @@ pub fn unit_restart_policy_value(input: &UnitRestartPolicyInput) -> Result<Packe
 
 pub fn unit_restart_decision_value(input: &UnitRestartDecisionInput) -> Result<PackedValue> {
     validate_restart_decision_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-restart-decision-v1", vec![
         string(SERVICE_RESTART_DECISION_SCHEMA),
-        text_field("decision", &input.decision),
-        text_field("service-id", &input.service_id),
+        text_field(label("decision"), &input.decision),
+        text_field(label("service-id"), &input.service_id),
         optional_ref_field("manifest", input.manifest_ref.as_deref()),
-        text_field("policy", &input.policy_ref),
+        text_field(label("policy"), &input.policy_ref),
         u64_field("attempt", input.attempt),
         u64_field("max-attempts", input.max_attempts),
         u64_field("window-step", input.window_step),
@@ -159,11 +165,12 @@ pub fn unit_restart_decision_value(input: &UnitRestartDecisionInput) -> Result<P
 
 pub fn unit_lifecycle_receipt_value(input: &UnitLifecycleReceiptInput) -> Result<PackedValue> {
     validate_lifecycle_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-lifecycle-receipt-v1", vec![
         string(SERVICE_LIFECYCLE_RECEIPT_SCHEMA),
-        text_field("operation", &input.operation),
-        text_field("decision", &input.decision),
-        text_field("service-id", &input.service_id),
+        text_field(label("operation"), &input.operation),
+        text_field(label("decision"), &input.decision),
+        text_field(label("service-id"), &input.service_id),
         optional_ref_field("manifest", input.manifest_ref.as_deref()),
         optional_ref_field("status", input.status_ref.as_deref()),
         refs_field("authority", &input.authority_refs),
@@ -177,10 +184,11 @@ pub fn unit_lifecycle_receipt_value(input: &UnitLifecycleReceiptInput) -> Result
 
 pub fn unit_cleanup_receipt_value(input: &UnitCleanupReceiptInput) -> Result<PackedValue> {
     validate_cleanup_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-cleanup-receipt-v1", vec![
         string(SERVICE_CLEANUP_RECEIPT_SCHEMA),
-        text_field("decision", &input.decision),
-        text_field("service-id", &input.service_id),
+        text_field(label("decision"), &input.decision),
+        text_field(label("service-id"), &input.service_id),
         optional_ref_field("manifest", input.manifest_ref.as_deref()),
         refs_field("authority", &input.authority_refs),
         refs_field("owned-assertions", &input.owned_assertion_refs),

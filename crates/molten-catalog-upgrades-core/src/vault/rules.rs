@@ -89,9 +89,9 @@ pub(super) fn validate_allowed_uses(values: &[String]) -> Result<()> {
     values.iter().try_for_each(|value| Vocabulary::Purpose.validate(value))
 }
 
-pub(super) fn validate_non_empty(value: &str, label: &str) -> Result<()> {
+pub(super) fn validate_non_empty(value: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     if value.is_empty() {
-        Err(KernelError::invalid_harness(format!("{label} must not be empty")))
+        Err(KernelError::invalid_harness(format!("{} must not be empty", label.as_str())))
     } else {
         Ok(())
     }
@@ -99,10 +99,10 @@ pub(super) fn validate_non_empty(value: &str, label: &str) -> Result<()> {
 
 /// `{label} must be a canonical content ref: ...`, the shell's message for a malformed reference.
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
-pub(super) fn validate_ref(value: &str, label: &str) -> Result<()> {
+pub(super) fn validate_ref(value: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     molten_preserves_core::identity::validate_ref(value).map_err(|error| {
         KernelError::View(molten_preserves_core::view::ViewError::ContentRef {
-            field: label.to_string(),
+            field: label.as_str().to_string(),
             value: value.to_string(),
             error,
         })
@@ -110,12 +110,13 @@ pub(super) fn validate_ref(value: &str, label: &str) -> Result<()> {
 }
 
 pub(super) fn validate_optional_ref(value: Option<&str>, label: &str) -> Result<()> {
-    value.map_or(Ok(()), |value| validate_ref(value, label))
+    value.map_or(Ok(()), |value| validate_ref(value, molten_preserves_core::view::FieldLabel(label)))
 }
 
 pub(super) fn validate_refs(values: &[String], label: &str) -> Result<()> {
     molten_preserves_core::bounded::ensure_count_at_most(values.len(), MAX_SECRET_REFS, label)?;
-    values.iter().try_for_each(|value| validate_ref(value, label))
+    let field_label = molten_preserves_core::view::FieldLabel(label);
+    values.iter().try_for_each(|value| validate_ref(value, field_label))
 }
 
 pub(super) fn validate_diagnostics(values: &[String], label: &str) -> Result<()> {

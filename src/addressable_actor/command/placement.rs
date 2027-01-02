@@ -183,7 +183,13 @@ fn execute_and_abort_pre_effect(
         return Ok(outcome);
     };
     placement
-        .abort_pre_effect_intent(&current.assignment_id, intent_ref, lifecycle)
+        .abort_pre_effect_intent(
+            molten_fabric_membership::PendingIntentTarget {
+                assignment_id: &current.assignment_id,
+                intent_ref,
+            },
+            lifecycle,
+        )
         .map_err(|error| super::invalid(format!("placement refusal left an unresolved intent: {error}")))?;
     Err(super::invalid(format!(
         "placement role effect refused before any native effect; pending intent aborted: {}",

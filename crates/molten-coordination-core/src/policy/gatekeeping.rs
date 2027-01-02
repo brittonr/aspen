@@ -10,13 +10,19 @@ use crate::prelude::*;
 
 const COORDINATION_NAMESPACE_PREFIX: &str = "coordination";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ServiceKey<'a> {
+    pub service: &'a str,
+    pub key: &'a str,
+}
+
 /// The current status of one key of one primitive.
 pub fn status_fact_for(
     state: &crate::committed::ControlState,
     manifest: &crate::charter::ControlServiceManifest,
-    service: &str,
-    key: &str,
+    target: ServiceKey<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    let ServiceKey { service, key } = target;
     match service {
         crate::vocab::SERVICE_LOCK => Ok(state.locks.get(key).map_or_else(
             || molten_preserves_core::build::record("lock-free", vec![molten_preserves_core::build::string(key)]),
@@ -59,16 +65,16 @@ pub fn status_fact_for(
                 molten_preserves_core::build::u64_value(manifest.max_rate_acquisitions),
             ]))
         }
-        other => membership_status_fact(state, manifest, other, key),
+        other => membership_status_fact(state, manifest, ServiceKey { service: other, key }),
     }
 }
 
 fn membership_status_fact(
     state: &crate::committed::ControlState,
     manifest: &crate::charter::ControlServiceManifest,
-    service: &str,
-    key: &str,
+    target: ServiceKey<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    let ServiceKey { service, key } = target;
     match service {
         crate::vocab::SERVICE_ELECTION => Ok(state.elections.get(key).map_or_else(
             || molten_preserves_core::build::record("no-leader", vec![molten_preserves_core::build::string(key)]),

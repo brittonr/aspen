@@ -10,13 +10,13 @@ use crate::prelude::*;
 /// Compares desired state to observed state and produces a plan.
 /// The core never reads logs, clocks, filesystems, or adapters.
 pub fn evaluate_reconcile(input: &ReconcileInput) -> Result<ReconcilePlan> {
-    require_ref(&input.resource_ref, "resource ref")?;
-    validate_non_empty(&input.resource_type, "resource type")?;
+    require_ref(&input.resource_ref, FieldLabel("resource ref"))?;
+    validate_non_empty(&input.resource_type, FieldLabel("resource type"))?;
     if input.generation == 0 {
         return Err(ResourceError::Denied(Denial::ZeroGeneration));
     }
-    require_ref(&input.desired_state_ref, "desired state ref")?;
-    ensure_count_at_most("dependency", input.dependency_refs.len(), MAX_DEPENDENCIES)?;
+    require_ref(&input.desired_state_ref, FieldLabel("desired state ref"))?;
+    ensure_count_at_most("dependency", input.dependency_refs.len(), CountLimit(MAX_DEPENDENCIES))?;
     if input.retry_attempt > MAX_BACKOFF_ATTEMPTS {
         return Ok(ReconcilePlan::TerminalDenial {
             diagnostics: vec![format!("retry budget exhausted after {MAX_BACKOFF_ATTEMPTS} attempts")],

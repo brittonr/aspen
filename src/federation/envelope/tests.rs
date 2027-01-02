@@ -3,8 +3,10 @@ fn reference(label: &str) -> String {
 }
 fn adapter(scope: &crate::node_state::Scope) -> crate::fabric_crypto_identity::IrohEd25519<'_> {
     let profile = crate::fabric_crypto_identity::profile(&crate::fabric_crypto_identity::production_ed25519_profile(
-        reference("federation-test-crypto"),
-        reference("federation-test-entropy"),
+        crate::fabric_crypto_identity::Ed25519ProfileRefs {
+            profile_ref: reference("federation-test-crypto"),
+            entropy_profile_ref: reference("federation-test-entropy"),
+        },
     ))
     .unwrap();
     crate::fabric_crypto_identity::IrohEd25519::new(scope, profile, reference("federation-test-backend")).unwrap()

@@ -199,11 +199,14 @@ fn facade_dependency_boundary_rejects_chorus_import_drift() {
     // r[verify molten.choreography.chorus_design_reference]
     let cargo_lock =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.lock")).expect("read Cargo.lock");
-    let clean = facade_dependency_boundary_diagnostics(
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")),
-        &cargo_lock,
-    );
+    let clean = facade_dependency_boundary_diagnostics(molten_protocol_session_core::conversation::DependencySources {
+        cargo_manifest: include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")),
+        cargo_lock: &cargo_lock,
+    });
     assert!(clean.is_empty());
-    let drift = facade_dependency_boundary_diagnostics("chorus_lib = \"0.1\"", "");
+    let drift = facade_dependency_boundary_diagnostics(molten_protocol_session_core::conversation::DependencySources {
+        cargo_manifest: "chorus_lib = \"0.1\"",
+        cargo_lock: "",
+    });
     assert!(drift.iter().any(|diagnostic| diagnostic.contains("chorus_lib")));
 }

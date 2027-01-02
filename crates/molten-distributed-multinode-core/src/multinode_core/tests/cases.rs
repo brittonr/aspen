@@ -244,15 +244,17 @@ fn generated_command(operation_id: &str) -> crate::distributed_core::SimulationC
     }
 }
 
-pub(super) fn generated_case_with_fault(
-    case_id: &str,
-    invariant: &str,
-    fault_kind: &str,
-    operation_id: &str,
-) -> GeneratedClusterCase {
+pub(super) struct GeneratedFaultCaseSpec<'a> {
+    pub(super) case_id: &'a str,
+    pub(super) invariant: &'a str,
+    pub(super) fault_kind: &'a str,
+    pub(super) operation_id: &'a str,
+}
+
+pub(super) fn generated_case_with_fault(spec: GeneratedFaultCaseSpec<'_>) -> GeneratedClusterCase {
     GeneratedClusterCase {
-        case_id: case_id.to_string(),
-        invariant_name: invariant.to_string(),
+        case_id: spec.case_id.to_string(),
+        invariant_name: spec.invariant.to_string(),
         simulation: crate::distributed_core::SimulationInput {
             topology: cluster_topology(),
             scheduler: crate::distributed_core::SchedulerProfile {
@@ -261,24 +263,24 @@ pub(super) fn generated_case_with_fault(
                 max_ticks: SIMULATION_MAX_TICKS,
             },
             seed: crate::distributed_core::SimulationSeed {
-                id: format!("seed:{case_id}"),
-                entropy_ref: local_ref(&format!("seed:{case_id}")),
+                id: format!("seed:{}", spec.case_id),
+                entropy_ref: local_ref(&format!("seed:{}", spec.case_id)),
             },
             fault_plan: crate::distributed_core::FaultPlan {
                 events: vec![crate::distributed_core::FaultEvent {
-                    kind: fault_kind.to_string(),
+                    kind: spec.fault_kind.to_string(),
                     target_kind: "operation".to_string(),
-                    target: operation_id.to_string(),
-                    operation_id: Some(operation_id.to_string()),
+                    target: spec.operation_id.to_string(),
+                    operation_id: Some(spec.operation_id.to_string()),
                     start_tick: FAULT_START_TICK,
                     span_ticks: FAULT_DURATION_TICKS,
-                    diagnostic: format!("generated:{fault_kind}"),
+                    diagnostic: format!("generated:{}", spec.fault_kind),
                 }],
                 caveats: vec!["generated bounded fault plan".to_string()],
             },
             source_ref: local_ref("source"),
             test_binary_ref: local_ref("test-binary"),
-            commands: vec![generated_command(operation_id)],
+            commands: vec![generated_command(spec.operation_id)],
             child_workflow_refs: vec![local_ref("child")],
             allowed_variance_refs: vec![local_ref("variance:none")],
         },

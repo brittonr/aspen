@@ -34,10 +34,10 @@ pub(super) fn acquire_lease(
         now_tick,
         lease_ttl_ticks,
     } = input;
-    crate::model::validate_identifier("workspace_id", &workspace_id)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("workspace_id"), &workspace_id)?;
     crate::model::validate_repo_name(&repo)?;
     crate::model::validate_ref_name(&base_ref)?;
-    crate::model::validate_identifier("agent_id", &agent_id)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("agent_id"), &agent_id)?;
     if lease_ttl_ticks == 0 {
         return Err(super::StateError::InvalidLeaseTtl { workspace_id });
     }
@@ -94,8 +94,8 @@ pub(super) fn flush_overlay(
         delta,
         new_commit,
     } = input;
-    crate::model::validate_identifier("workspace_id", &workspace_id)?;
-    crate::model::validate_identifier("agent_id", &agent_id)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("workspace_id"), &workspace_id)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("agent_id"), &agent_id)?;
     delta.validate()?;
 
     let Some(lease) = machine.workspaces.get_mut(&workspace_id) else {
@@ -140,14 +140,23 @@ pub(super) fn flush_overlay(
     })
 }
 
+pub(super) struct LeaseReleaseInput {
+    pub workspace_id: alloc::string::String,
+    pub agent_id: alloc::string::String,
+    pub fence_token: u64,
+}
+
 pub(super) fn release_lease(
     machine: &mut super::RepositoryStateMachine,
-    workspace_id: alloc::string::String,
-    agent_id: alloc::string::String,
-    fence_token: u64,
+    input: LeaseReleaseInput,
 ) -> Result<super::ApplyOutcome, super::StateError> {
-    crate::model::validate_identifier("workspace_id", &workspace_id)?;
-    crate::model::validate_identifier("agent_id", &agent_id)?;
+    let LeaseReleaseInput {
+        workspace_id,
+        agent_id,
+        fence_token,
+    } = input;
+    crate::model::validate_identifier(crate::model::IdentifierKind("workspace_id"), &workspace_id)?;
+    crate::model::validate_identifier(crate::model::IdentifierKind("agent_id"), &agent_id)?;
 
     let Some(lease) = machine.workspaces.get_mut(&workspace_id) else {
         return Err(super::StateError::WorkspaceNotFound { workspace_id });

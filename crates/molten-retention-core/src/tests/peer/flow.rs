@@ -103,7 +103,8 @@ fn live_workflow_denies_on_transport_response_and_import_diagnostics() {
 fn live_workflow_flags_a_tampered_response_and_the_import_of_another() {
     let receipts = receipts();
     let mut tampered = exchange(&scope("a"), &CLEAN);
-    let forged_ref = tagged_ref("request", &token("forged"), &tampered.request);
+    let forged_ref =
+        tagged_ref(molten_preserves_core::view::FieldLabel("request"), &token("forged"), &tampered.request);
     tampered.response = with_field(&tampered.response, RESPONSE_LABEL, 6, 1, forged_ref);
     let workflow = workflow_of(&tampered, &receipts, &[]);
     assert_eq!(workflow.decision, "deny");

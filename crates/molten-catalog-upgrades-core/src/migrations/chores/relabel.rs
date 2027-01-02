@@ -9,20 +9,28 @@ use crate::migrations::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// Parameters for [`pending_pointer_value`].
+#[derive(Clone, Copy, Debug)]
+pub struct PendingPointerSpec<'a> {
+    pub plan_ref: &'a str,
+    pub pointer_kind: &'a str,
+    pub artifact_ref: &'a str,
+    pub previous_ref: Option<&'a str>,
+}
+
 /// The pointer a task publishes before its receipt exists: its receipt ref is the task's pending
 /// receipt ref.
-pub fn pending_pointer_value(
-    plan_ref: &str,
-    task: &UpgradeTask,
-    pointer_kind: &str,
-    target: (&str, Option<&str>),
-) -> Result<PackedValue> {
-    let pending_receipt_ref = local_ref("upgrade-pending-receipt", plan_ref, &task.task_id);
+pub fn pending_pointer_value(task: &UpgradeTask, spec: PendingPointerSpec<'_>) -> Result<PackedValue> {
+    let pending_receipt_ref = local_ref(LocalRefSpec {
+        kind: "upgrade-pending-receipt",
+        plan_ref: spec.plan_ref,
+        task_id: &task.task_id,
+    });
     name_pointer_value(&NamePointerInput {
         name: &task.subject,
-        pointer_kind,
-        artifact_ref: target.0,
-        previous_ref: target.1,
+        pointer_kind: spec.pointer_kind,
+        artifact_ref: spec.artifact_ref,
+        previous_ref: spec.previous_ref,
         receipt_ref: &pending_receipt_ref,
     })
 }

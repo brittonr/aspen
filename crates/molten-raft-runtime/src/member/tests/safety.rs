@@ -57,16 +57,16 @@ fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_app
         molten_raft_core::model::ReplicatedEntry {
             index: 1,
             term: 1,
-            request_ref: crate::naming::labeled_ref("req", "1"),
+            request_ref: crate::naming::labeled_ref(crate::naming::RefDomain("req"), "1"),
             command_ref: cmd1_ref,
-            command_schema_ref: crate::naming::labeled_ref("schema", "test.cmd.v1"),
+            command_schema_ref: crate::naming::labeled_ref(crate::naming::RefDomain("schema"), "test.cmd.v1"),
         },
         molten_raft_core::model::ReplicatedEntry {
             index: 2,
             term: 1,
-            request_ref: crate::naming::labeled_ref("req", "2"),
+            request_ref: crate::naming::labeled_ref(crate::naming::RefDomain("req"), "2"),
             command_ref: cmd2_ref,
-            command_schema_ref: crate::naming::labeled_ref("schema", "test.cmd.v1"),
+            command_schema_ref: crate::naming::labeled_ref(crate::naming::RefDomain("schema"), "test.cmd.v1"),
         },
     ];
 
@@ -97,9 +97,9 @@ fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_app
     let missing_entry = molten_raft_core::model::ReplicatedEntry {
         index: 1,
         term: 1,
-        request_ref: crate::naming::labeled_ref("req", "missing"),
-        command_ref: crate::naming::labeled_ref("cmd", "not-in-payloads"),
-        command_schema_ref: crate::naming::labeled_ref("schema", "test.cmd.v1"),
+        request_ref: crate::naming::labeled_ref(crate::naming::RefDomain("req"), "missing"),
+        command_ref: crate::naming::labeled_ref(crate::naming::RefDomain("cmd"), "not-in-payloads"),
+        command_schema_ref: crate::naming::labeled_ref(crate::naming::RefDomain("schema"), "test.cmd.v1"),
     };
     assert!(
         crate::member::looping::apply::committed_entries(&mut driver_b, &[missing_entry]).is_err(),
@@ -141,9 +141,9 @@ fn higher_term_append_entries_persists_entries_before_hard_state_and_halts_on_en
     let entry = molten_raft_core::model::ReplicatedEntry {
         index: 1,
         term: 1,
-        request_ref: crate::naming::labeled_ref("req", "ordered-1"),
+        request_ref: crate::naming::labeled_ref(crate::naming::RefDomain("req"), "ordered-1"),
         command_ref: cmd_ref.clone(),
-        command_schema_ref: crate::naming::labeled_ref("schema", "test.cmd.v1"),
+        command_schema_ref: crate::naming::labeled_ref(crate::naming::RefDomain("schema"), "test.cmd.v1"),
     };
 
     // Case A: persist_entries MUST execute strictly BEFORE save_hard_state.

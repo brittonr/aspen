@@ -113,7 +113,10 @@ pub(in super::super) struct EnvelopeOperationRefInput<'a> {
 }
 
 pub(in super::super) fn envelope_operation_ref(input: EnvelopeOperationRefInput<'_>) -> Result<String> {
-    let scope_ref = crate::dedupe::remote_topic_scope_ref(input.topic, input.to_peer)?;
+    let scope_ref = crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+        topic: input.topic,
+        consumer_peer: input.to_peer,
+    })?;
     let operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref,
         producer: remote_actor_id_parts(input.from_peer, input.from_actor),

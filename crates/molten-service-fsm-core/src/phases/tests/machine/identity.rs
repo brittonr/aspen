@@ -20,20 +20,22 @@ fn assert_drift_changes_lifecycle_evidence(
     assert_ne!(base_receipt.receipt_ref, drifted_receipt.receipt_ref, "receipt ref must change for {label}");
 }
 
-pub(super) fn lifecycle_receipt_value_for_test(
-    transition_ref: &str,
-    decision: &str,
-    diagnostics: &[String],
-    checks: PackedValue,
-) -> PackedValue {
+pub(super) struct LifecycleReceiptTestInput<'a> {
+    pub(super) transition_ref: &'a str,
+    pub(super) decision: &'a str,
+    pub(super) diagnostics: &'a [String],
+    pub(super) checks: PackedValue,
+}
+
+pub(super) fn lifecycle_receipt_value_for_test(input: LifecycleReceiptTestInput<'_>) -> PackedValue {
     let field = |label: &str, text: &str| PackedValue::symbol_record(label, vec![PackedValue::string(text)]);
-    let diagnostics = diagnostics.iter().map(|diagnostic| PackedValue::string(diagnostic)).collect();
+    let diagnostics = input.diagnostics.iter().map(|diagnostic| PackedValue::string(diagnostic)).collect();
     PackedValue::symbol_record("lifecycle-transition-receipt-v1", vec![
         PackedValue::string(molten_preserves_core::schema::LIFECYCLE_TRANSITION_RECEIPT_SCHEMA),
-        field("transition", transition_ref),
-        field("decision", decision),
+        field("transition", input.transition_ref),
+        field("decision", input.decision),
         PackedValue::symbol_record("diagnostics", vec![PackedValue::Sequence(diagnostics)]),
-        checks,
+        input.checks,
     ])
 }
 
@@ -108,35 +110,47 @@ fn lifecycle_receipt_validator_rejects_tampered_evidence_bindings() {
     let checks = crate::phases::values::lifecycle_checks;
 
     let wrong_transition_ref = content_ref_from_bytes(b"wrong-transition");
-    let tampered_transition =
-        lifecycle_receipt_value_for_test(&wrong_transition_ref, &receipt.decision, &receipt.diagnostics, checks());
+    let tampered_transition = lifecycle_receipt_value_for_test(LifecycleReceiptTestInput {
+        transition_ref: &wrong_transition_ref,
+        decision: &receipt.decision,
+        diagnostics: &receipt.diagnostics,
+        checks: checks(),
+    });
     assert_error_contains(
         validate_transition_receipt(&transition.value, &tampered_transition, None)
             .expect_err("wrong transition ref denied"),
         "lifecycle receipt transition ref mismatch",
     );
 
-    let tampered_decision =
-        lifecycle_receipt_value_for_test(&receipt.transition_ref, "pass", &receipt.diagnostics, checks());
+    let tampered_decision = lifecycle_receipt_value_for_test(LifecycleReceiptTestInput {
+        transition_ref: &receipt.transition_ref,
+        decision: "pass",
+        diagnostics: &receipt.diagnostics,
+        checks: checks(),
+    });
     assert_error_contains(
         validate_transition_receipt(&transition.value, &tampered_decision, None).expect_err("wrong decision denied"),
         "lifecycle receipt decision mismatch",
     );
 
-    let tampered_diagnostics =
-        lifecycle_receipt_value_for_test(&receipt.transition_ref, &receipt.decision, &[], checks());
+    let tampered_diagnostics = lifecycle_receipt_value_for_test(LifecycleReceiptTestInput {
+        transition_ref: &receipt.transition_ref,
+        decision: &receipt.decision,
+        diagnostics: &[],
+        checks: checks(),
+    });
     assert_error_contains(
         validate_transition_receipt(&transition.value, &tampered_diagnostics, None)
             .expect_err("dropped diagnostics denied"),
         "lifecycle receipt diagnostics mismatch",
     );
 
-    let tampered_checks = lifecycle_receipt_value_for_test(
-        &receipt.transition_ref,
-        &receipt.decision,
-        &receipt.diagnostics,
-        lifecycle_tampered_checks_value(),
-    );
+    let tampered_checks = lifecycle_receipt_value_for_test(LifecycleReceiptTestInput {
+        transition_ref: &receipt.transition_ref,
+        decision: &receipt.decision,
+        diagnostics: &receipt.diagnostics,
+        checks: lifecycle_tampered_checks_value(),
+    });
     assert_error_contains(
         validate_transition_receipt(&transition.value, &tampered_checks, None).expect_err("tampered checks denied"),
         "lifecycle receipt checks mismatch",

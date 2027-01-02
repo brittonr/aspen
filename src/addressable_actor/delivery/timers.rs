@@ -211,7 +211,9 @@ mod tests {
 
     fn scheduler() -> Scheduler<crate::fabric_time::VirtualClockAdapter> {
         let profile = crate::addressable_actor::delivery::tests::time_profile();
-        let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("virtual clock");
+        let clock =
+            crate::fabric_time::VirtualClockAdapter::new(&profile, crate::fabric_time::SimulationOrigin::default())
+                .expect("virtual clock");
         let mut timers = Scheduler::new(clock, profile.clone());
         timers.context =
             Some(crate::fabric_time::ExtensionClockContext::from_test_snapshot("actor-timer", 1, &profile, vec![]));
@@ -267,7 +269,9 @@ mod tests {
             1
         );
         let profile = timers.profile.clone();
-        let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("clock");
+        let clock =
+            crate::fabric_time::VirtualClockAdapter::new(&profile, crate::fabric_time::SimulationOrigin::default())
+                .expect("clock");
         let mut unbound = Scheduler::new(clock, profile);
         let outcome = unbound.apply_timer_intents(&[intent(3)]).expect("reported denial");
         assert!(outcome.accepted_timer_refs.is_empty());

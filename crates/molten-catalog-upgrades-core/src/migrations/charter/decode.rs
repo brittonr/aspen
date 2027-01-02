@@ -23,7 +23,7 @@ const REQUIRED_PLAN_CHECKS: &[&str] = &[
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_upgrade_plan(value: &PackedValue) -> Result<UpgradePlan> {
     let fields = codec::top_record(value, "upgrade-plan-v1", 12)?;
-    codec::require_schema(&fields[0], UPGRADE_PLAN_SCHEMA, "upgrade plan")?;
+    codec::require_schema(&fields[0], UPGRADE_PLAN_SCHEMA, molten_preserves_core::view::FieldLabel("upgrade plan"))?;
     let session_id = codec::record_string(&fields[1], "session")?;
     let summary = codec::simple_record_fields(&fields[2], "summary", 2)?;
     let initiator = codec::simple_record_fields(&fields[3], "initiator", 2)?;

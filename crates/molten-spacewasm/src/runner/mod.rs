@@ -164,14 +164,17 @@ impl Engine {
             events: Vec::new(),
             budget,
         };
-        engine.event("instantiation", "exact-streamed-module");
+        engine.event(LifecycleEvent {
+            phase: "instantiation",
+            detail: "exact-streamed-module",
+        });
         Ok(engine)
     }
 
-    pub(super) fn event(&mut self, phase: &'static str, detail: &str) {
+    pub(super) fn event(&mut self, event: LifecycleEvent<'_>) {
         self.record_event(super::receipt::EventKind::Lifecycle {
-            phase,
-            detail: detail.into(),
+            phase: event.phase,
+            detail: event.detail.into(),
         });
     }
 
@@ -238,7 +241,15 @@ impl Engine {
 
     pub fn cleanup(mut self) -> Vec<super::receipt::Event> {
         self.release_guest();
-        self.event("cleanup", "remaining-controller-drop-scheduled");
+        self.event(LifecycleEvent {
+            phase: "cleanup",
+            detail: "remaining-controller-drop-scheduled",
+        });
         std::mem::take(&mut self.events)
     }
+}
+
+pub(super) struct LifecycleEvent<'a> {
+    pub(super) phase: &'static str,
+    pub(super) detail: &'a str,
 }

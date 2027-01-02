@@ -31,17 +31,29 @@ pub struct JjSyncReceiptV1 {
     pub op_heads: std::collections::BTreeSet<molten_vcs_core::ContentDigest>,
 }
 
+/// Parameters for [`sync_jj_repo`].
+#[derive(Clone, Copy, Debug)]
+pub struct JjSyncRequest<'a> {
+    pub repo_name: &'a str,
+    pub repo_dir: &'a std::path::Path,
+    pub origin_node: &'a str,
+    pub timestamp_epoch: u64,
+}
+
 /// Captures a repository's `.jj/repo/{op_store,op_heads}` state and working-copy tree into Aspen
 /// CAS + `AppendJjOp`, returning a deterministic [`JjSyncReceiptV1`].
 pub fn sync_jj_repo(
-    repo_name: &str,
-    repo_dir: &std::path::Path,
-    origin_node: &str,
-    timestamp_epoch: u64,
+    request: &JjSyncRequest<'_>,
     store: &mut crate::store::AspenRepositoryStore,
 ) -> Result<JjSyncReceiptV1, crate::store::RepositoryStoreError> {
+    let JjSyncRequest {
+        repo_name,
+        repo_dir,
+        origin_node,
+        timestamp_epoch,
+    } = *request;
     molten_vcs_core::validate_repo_name(repo_name)?;
-    molten_vcs_core::validate_identifier("origin_node", origin_node)?;
+    molten_vcs_core::validate_identifier(molten_vcs_core::IdentifierKind("origin_node"), origin_node)?;
     crate::store::reject_if_symlink(repo_dir)?;
 
     let (op_store_entries, op_store_blobs_captured) = capture_jj_op_store(repo_dir, store)?;
@@ -64,7 +76,7 @@ pub fn sync_jj_repo(
 
     let (view_digest, op_store_digests) = compute_view_digest(&wc_tree_digest, &op_store_entries)?;
     registered_digests.extend(op_store_digests);
-    let op_id = compute_op_id(repo_name, origin_node, &view_digest, (&wc_commit_digest, &parent_ops));
+    let op_id = compute_op_id(OpOrigin { repo_name, origin_node }, &view_digest, (&wc_commit_digest, &parent_ops));
 
     if !registered_digests.is_empty() {
         store.apply_command(molten_vcs_core::RepositoryCommand::RegisterObjects {
@@ -112,7 +124,15 @@ pub fn materialize_jj_op(
         });
     };
     let pseudo_ref = format!("refs/jj/ops/{}", op_id.as_str());
-    crate::git_bridge::export_commit_tree(repo_name, &pseudo_ref, &op.working_copy_commit, target_dir, store)
+    crate::git_bridge::export_commit_tree(
+        molten_vcs_core::RefKey {
+            repo: repo_name,
+            ref_name: &pseudo_ref,
+        },
+        &op.working_copy_commit,
+        target_dir,
+        store,
+    )
 }
 
 fn capture_jj_op_store(
@@ -178,16 +198,20 @@ fn compute_view_digest(
     Ok((molten_vcs_core::ContentDigest::parse(view_hasher.finalize().to_hex().as_str())?, digests))
 }
 
+struct OpOrigin<'a> {
+    repo_name: &'a str,
+    origin_node: &'a str,
+}
+
 fn compute_op_id(
-    repo_name: &str,
-    origin_node: &str,
+    origin: OpOrigin<'_>,
     view_digest: &molten_vcs_core::ContentDigest,
     commit_and_parents: (&molten_vcs_core::ContentDigest, &[molten_vcs_core::ContentDigest]),
 ) -> molten_vcs_core::ContentDigest {
     let (wc_commit_digest, parent_ops) = commit_and_parents;
     let mut op_parts: Vec<&[u8]> = Vec::with_capacity(usize::saturating_add(4, parent_ops.len()));
-    op_parts.push(repo_name.as_bytes());
-    op_parts.push(origin_node.as_bytes());
+    op_parts.push(origin.repo_name.as_bytes());
+    op_parts.push(origin.origin_node.as_bytes());
     op_parts.push(view_digest.as_str().as_bytes());
     op_parts.push(wc_commit_digest.as_str().as_bytes());
     for parent in parent_ops {

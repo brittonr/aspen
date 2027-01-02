@@ -20,13 +20,30 @@ pub(super) fn hash(value: &PackedValue) -> String {
     molten_preserves_core::build::canonical_hash(value)
 }
 
-pub(super) fn manifest(plugin_id: &str, artifact_ref: &str, contracts: &[String], effect: &str) -> PackedValue {
+pub(super) struct ManifestSpec<'a> {
+    pub(super) plugin_id: &'a str,
+    pub(super) artifact_ref: &'a str,
+    pub(super) effect: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ContractSpec<'a> {
+    pub(super) version: &'a str,
+    pub(super) operation: &'a str,
+}
+
+pub(super) struct PrimitiveSpec<'a> {
+    pub(super) operation: &'a str,
+    pub(super) hostcall_ref: &'a str,
+}
+
+pub(super) fn manifest(spec: ManifestSpec<'_>, contracts: &[String]) -> PackedValue {
     plugin_manifest_value(&PluginManifestInput {
-        plugin_id,
-        artifact_ref,
+        plugin_id: spec.plugin_id,
+        artifact_ref: spec.artifact_ref,
         abi: PLUGIN_HOST_ABI_VERSION,
         lifecycle_callbacks: &s(&["init", "start", "health", "stop", "remove"]),
-        effect_manifest_refs: &[r(effect)],
+        effect_manifest_refs: &[r(spec.effect)],
         hostcall_refs: &[storage_read_hostcall_ref()],
         schema_refs: &[r("schema")],
         policy_refs: &[r("policy")],
@@ -55,10 +72,10 @@ fn descriptor_input<'a>(refs: &'a [String; 7], operation: &'a str) -> PluginHost
     }
 }
 
-/// The storage contract with one `operation` descriptor.
-pub(super) fn contract(is_production: bool, version: &str, operation: &str) -> PluginContract {
+/// The storage contract with one `spec.operation` descriptor.
+pub(super) fn contract(is_production: bool, spec: ContractSpec<'_>) -> PluginContract {
     let refs = [
-        r(&format!("{operation}-descriptor")),
+        r(&format!("{}-descriptor", spec.operation)),
         r("input-schema"),
         r("output-schema"),
         r("authority"),
@@ -68,10 +85,10 @@ pub(super) fn contract(is_production: bool, version: &str, operation: &str) -> P
     ];
     let value = plugin_contract_value(&PluginContractInput {
         extension_id: "plugin-extension:storage",
-        version,
+        version: spec.version,
         compatible_host_abi: PLUGIN_HOST_ABI_VERSION,
         lifecycle_callbacks: &s(&["start", "health"]),
-        hostcall_descriptors: &[descriptor_input(&refs, operation)],
+        hostcall_descriptors: &[descriptor_input(&refs, spec.operation)],
         conformance: PluginConformanceInput {
             positive_suite_ref: &r("positive"),
             negative_suite_ref: &r("negative"),
@@ -88,7 +105,14 @@ pub(super) fn contract(is_production: bool, version: &str, operation: &str) -> P
 /// The manifest binding `contract`.
 pub(super) fn bound_manifest(contract: &PluginContract) -> PackedValue {
     let refs = core::slice::from_ref(&contract.contract_ref);
-    manifest("plugin:extension", &r("extension-artifact"), refs, "effect-extension")
+    manifest(
+        ManifestSpec {
+            plugin_id: "plugin:extension",
+            artifact_ref: &r("extension-artifact"),
+            effect: "effect-extension",
+        },
+        refs,
+    )
 }
 
 /// The attenuation of a grant: depth and window vary per test.
@@ -186,10 +210,10 @@ pub(super) fn hostcall(manifest_value: &PackedValue, call: &Call<'_>) -> PackedV
 }
 
 /// A primitive hostcall request.
-pub(super) fn primitive(manifest_value: &PackedValue, operation: &str, hostcall_ref: &str) -> PackedValue {
+pub(super) fn primitive(manifest_value: &PackedValue, spec: PrimitiveSpec<'_>) -> PackedValue {
     hostcall(manifest_value, &Call {
-        operation,
-        hostcall_ref,
+        operation: spec.operation,
+        hostcall_ref: spec.hostcall_ref,
         contracts: &[],
         grants: &[],
         turn: PLUGIN_INITIAL_TURN,

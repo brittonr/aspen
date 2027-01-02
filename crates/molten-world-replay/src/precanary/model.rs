@@ -159,10 +159,22 @@ pub struct ShadowRuntimeSpec {
 impl ShadowRuntimeSpec {
     /// Validate all four shadow-runtime artifact BLAKE3 digests fail-closed.
     pub fn validate(&self) -> Result<(), ShadowCohortError> {
-        validate_hex_64("executable_extent_digest", &self.executable_extent_digest)?;
-        validate_hex_64("spacewasm_module_digest", &self.spacewasm_module_digest)?;
-        validate_hex_64("wasm_policy_digest", &self.wasm_policy_digest)?;
-        validate_hex_64("catalog_upgrade_digest", &self.catalog_upgrade_digest)?;
+        validate_hex_64(HexField {
+            field: "executable_extent_digest",
+            value: &self.executable_extent_digest,
+        })?;
+        validate_hex_64(HexField {
+            field: "spacewasm_module_digest",
+            value: &self.spacewasm_module_digest,
+        })?;
+        validate_hex_64(HexField {
+            field: "wasm_policy_digest",
+            value: &self.wasm_policy_digest,
+        })?;
+        validate_hex_64(HexField {
+            field: "catalog_upgrade_digest",
+            value: &self.catalog_upgrade_digest,
+        })?;
         Ok(())
     }
 }
@@ -243,15 +255,20 @@ pub struct ShadowCohortPlaybackReport {
     pub report_digest: String,
 }
 
-pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowCohortError> {
-    let is_valid = value.len() == BLAKE3_HEX_LEN
-        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+pub(super) struct HexField<'a> {
+    pub(super) field: &'static str,
+    pub(super) value: &'a str,
+}
+
+pub(super) fn validate_hex_64(named: HexField<'_>) -> Result<(), ShadowCohortError> {
+    let is_valid = named.value.len() == BLAKE3_HEX_LEN
+        && named.value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
     if is_valid {
         Ok(())
     } else {
         Err(ShadowCohortError::InvalidDigest {
-            field,
-            value: value.to_string(),
+            field: named.field,
+            value: named.value.to_string(),
         })
     }
 }

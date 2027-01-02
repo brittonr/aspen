@@ -9,10 +9,10 @@ use super::*;
 use crate::datum::*;
 use crate::predicates::*;
 
-fn service_record(name: &str, status: &str) -> RuntimeValue {
+fn service_ready(name: &str) -> RuntimeValue {
     RuntimeValue::new(molten_preserves_core::build::record("service", vec![
         molten_preserves_core::build::string(name),
-        molten_preserves_core::build::string(status),
+        molten_preserves_core::build::string("ready"),
     ]))
 }
 
@@ -110,8 +110,12 @@ fn interest_filter_validates_record_patterns_and_denies_over_bound_or_unauthoriz
         max_subscriptions_per_peer: 2,
         max_assertions_per_peer: 2,
     });
-    let grant_a = FederatedNamespaceGrant::scoped("node-a", "cap:svc-a", 1, 100, vec!["service".into()]);
-    let grant_b = FederatedNamespaceGrant::scoped("node-b", "cap:svc-b", 1, 100, vec!["service".into()]);
+    let validity = GrantValidity {
+        grant_generation: 1,
+        expires_tick: 100,
+    };
+    let grant_a = FederatedNamespaceGrant::scoped("node-a", "cap:svc-a", validity, vec!["service".into()]);
+    let grant_b = FederatedNamespaceGrant::scoped("node-b", "cap:svc-b", validity, vec!["service".into()]);
 
     ds.apply_observe_authorized(&grant_a, FederatedObserver {
         observer_node: "node-a".into(),
@@ -122,7 +126,7 @@ fn interest_filter_validates_record_patterns_and_denies_over_bound_or_unauthoriz
     let notes = ds
         .apply_assert_authorized(
             &grant_b,
-            assertion(("node-b", "db-facet"), (1, 50), Some("cap:svc-b"), service_record("db", "ready")),
+            assertion(("node-b", "db-facet"), (1, 50), Some("cap:svc-b"), service_ready("db")),
         )
         .expect("authorized service assertion admitted");
     assert_eq!(notes.len(), 1);
@@ -147,24 +151,26 @@ fn interest_filter_validates_record_patterns_and_denies_over_bound_or_unauthoriz
 
 fn verify_facet_handoff_and_revoke(ds: &mut FederatedState) {
     let handoff = ds
-        .handoff_facet_session("node-b", "facet-cache", 3, vec![assertion(
-            ("node-b", "facet-cache"),
-            (3, 200),
-            Some("cap:cache"),
-            service_record("cache-v2", "ready"),
-        )])
+        .handoff_facet_session(
+            FederatedFacetRef {
+                origin_node: "node-b",
+                facet_id: "facet-cache",
+            },
+            3,
+            vec![assertion(
+                ("node-b", "facet-cache"),
+                (3, 200),
+                Some("cap:cache"),
+                service_ready("cache-v2"),
+            )],
+        )
         .expect("reconnect-before-expiry handoff");
     assert_eq!(handoff.turn_cause, crate::journal::causality::RuntimeTurnCause::Cleanup);
     assert_eq!(handoff.retracted_stale_keys.len(), 1);
     assert_eq!(handoff.admitted_count, 1);
 
     let old_gen_err = ds
-        .apply_assert(assertion(
-            ("node-b", "facet-cache"),
-            (2, 180),
-            Some("cap:cache"),
-            service_record("cache", "ready"),
-        ))
+        .apply_assert(assertion(("node-b", "facet-cache"), (2, 180), Some("cap:cache"), service_ready("cache")))
         .expect_err("delayed gen 2 frame must be fenced after gen 3 handoff");
     assert!(matches!(old_gen_err, FederatedError::StaleLeaseEpoch {
         min_epoch: 3,
@@ -198,17 +204,12 @@ fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessi
     })
     .expect("register observer");
 
-    ds.apply_assert(assertion(("node-b", "facet-db"), (2, 100), Some("cap:db"), service_record("db", "ready")))
+    ds.apply_assert(assertion(("node-b", "facet-db"), (2, 100), Some("cap:db"), service_ready("db")))
         .expect("assert db 1");
-    ds.apply_assert(assertion(("node-b", "facet-db"), (2, 100), Some("cap:db"), service_record("db-ro", "ready")))
+    ds.apply_assert(assertion(("node-b", "facet-db"), (2, 100), Some("cap:db"), service_ready("db-ro")))
         .expect("assert db 2");
-    ds.apply_assert(assertion(
-        ("node-b", "facet-cache"),
-        (2, 100),
-        Some("cap:cache"),
-        service_record("cache", "ready"),
-    ))
-    .expect("assert cache sibling");
+    ds.apply_assert(assertion(("node-b", "facet-cache"), (2, 100), Some("cap:cache"), service_ready("cache")))
+        .expect("assert cache sibling");
 
     let report = ds
         .apply_facet_cleanup(FacetCleanupInput::Disconnect {
@@ -224,7 +225,7 @@ fn per_facet_cleanup_is_atomic_leaves_sibling_facets_intact_and_fences_old_sessi
     assert_eq!(ds.assertions().len(), 1, "sibling facet-cache must remain live");
 
     let stale_err = ds
-        .apply_assert(assertion(("node-b", "facet-db"), (2, 120), Some("cap:db"), service_record("db", "ready")))
+        .apply_assert(assertion(("node-b", "facet-db"), (2, 120), Some("cap:db"), service_ready("db")))
         .expect_err("stale generation 2 must be fenced");
     assert!(matches!(stale_err, FederatedError::StaleLeaseEpoch {
         min_epoch: 3,
@@ -242,16 +243,15 @@ fn range_bisection_and_signed_digest_anti_entropy_converge_across_asymmetric_par
     let mut node_b = FederatedState::new();
 
     for idx in 0..18u32 {
-        let a =
-            assertion(("node-c", "svc"), (1, 500), Some("cap:c"), service_record(&format!("svc-{idx:02}"), "ready"));
+        let a = assertion(("node-c", "svc"), (1, 500), Some("cap:c"), service_ready(&format!("svc-{idx:02}")));
         node_a.apply_assert(a.clone()).expect("seed a");
         node_b.apply_assert(a).expect("seed b");
     }
 
     node_b
-        .apply_assert(assertion(("node-b", "db"), (1, 500), Some("cap:db"), service_record("db", "ready")))
+        .apply_assert(assertion(("node-b", "db"), (1, 500), Some("cap:db"), service_ready("db")))
         .expect("b db");
-    let doomed = assertion(("node-b", "tmp"), (1, 500), Some("cap:tmp"), service_record("ephemeral", "ready"));
+    let doomed = assertion(("node-b", "tmp"), (1, 500), Some("cap:tmp"), service_ready("ephemeral"));
     node_a.apply_assert(doomed.clone()).expect("a sees ephemeral before revocation");
     node_b.apply_assert(doomed).expect("b sees ephemeral");
     node_b
@@ -289,11 +289,11 @@ fn range_bisection_and_signed_digest_anti_entropy_converge_across_asymmetric_par
     assert_eq!(node_a.assertions().len(), node_b.assertions().len());
     assert_eq!(node_a.assertions().len(), 19, "18 shared + db, minus revoked ephemeral");
     assert!(
-        !node_a.assertions().values().any(|a| a.value == service_record("ephemeral", "ready")),
+        !node_a.assertions().values().any(|a| a.value == service_ready("ephemeral")),
         "revoked assertion must not resurrect during catch-up"
     );
     assert!(
-        node_a.assertions().values().any(|a| a.value == service_record("db", "ready")),
+        node_a.assertions().values().any(|a| a.value == service_ready("db")),
         "live assertion from partitioned peer must converge"
     );
 }

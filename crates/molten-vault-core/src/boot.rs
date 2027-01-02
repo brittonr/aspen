@@ -33,7 +33,10 @@ impl ApprovedUkiHash {
     /// Returns [`crate::identity::SecretError::Validation`] if `raw` is not 64 lowercase hex
     /// characters.
     pub fn parse(raw: &str) -> core::result::Result<Self, crate::identity::SecretError> {
-        let _decoded = crate::identity::encoding::decode_lower_hex_32(raw, "measured UKI BLAKE3 digest")?;
+        let _decoded = crate::identity::encoding::decode_lower_hex_32(
+            raw,
+            crate::identity::FieldName("measured UKI BLAKE3 digest"),
+        )?;
         Ok(Self(alloc::string::String::from(raw)))
     }
 
@@ -42,7 +45,10 @@ impl ApprovedUkiHash {
     /// # Errors
     /// Returns [`crate::identity::SecretError::Validation`] if malformed.
     pub fn validate(&self) -> core::result::Result<(), crate::identity::SecretError> {
-        let _decoded = crate::identity::encoding::decode_lower_hex_32(&self.0, "approved UKI BLAKE3 digest")?;
+        let _decoded = crate::identity::encoding::decode_lower_hex_32(
+            &self.0,
+            crate::identity::FieldName("approved UKI BLAKE3 digest"),
+        )?;
         Ok(())
     }
 
@@ -179,7 +185,7 @@ impl ApprovedUkiPolicy {
         digest: ApprovedUkiHash,
     ) -> core::result::Result<(), crate::identity::SecretError> {
         let machine = machine_id.into();
-        crate::identity::validate_slug("uki_policy.machine", &machine)?;
+        crate::identity::validate_slug(crate::identity::FieldName("uki_policy.machine"), &machine)?;
         digest.validate()?;
         if !self.machines.contains_key(&machine) && (self.machines.len() as u64) >= MAX_APPROVED_UKI_MACHINES {
             return Err(crate::identity::SecretError::validation(alloc::format!(
@@ -211,7 +217,7 @@ impl ApprovedUkiPolicy {
             )));
         }
         for (machine, digests) in &self.machines {
-            crate::identity::validate_slug("uki_policy.machine", machine)?;
+            crate::identity::validate_slug(crate::identity::FieldName("uki_policy.machine"), machine)?;
             if (digests.len() as u64) > MAX_APPROVED_UKIS_PER_MACHINE {
                 return Err(crate::identity::SecretError::validation(alloc::format!(
                     "uki policy for machine `{machine}` exceeds maximum of {MAX_APPROVED_UKIS_PER_MACHINE} digests"
@@ -271,7 +277,7 @@ impl ApprovedUkiPolicy {
 
         let mut matched = 0_u8;
         for approved in approved_list {
-            if crate::identity::encoding::ct_eq_str(approved.as_str(), parsed.as_str()) {
+            if crate::identity::encoding::ct_eq_str([approved.as_str(), parsed.as_str()]) {
                 matched |= 1;
             }
         }

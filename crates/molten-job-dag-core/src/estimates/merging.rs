@@ -51,12 +51,12 @@ fn adjacent_chain_value(chain: &[String]) -> PackedValue {
 fn edge_node<'a, V>(
     node_map: &alloc::collections::BTreeMap<&str, &'a StageNode<V>>,
     node_id: &str,
-    direction: &str,
+    direction: molten_preserves_core::view::FieldLabel<'_>,
 ) -> Result<&'a StageNode<V>> {
     node_map
         .get(node_id)
         .copied()
-        .ok_or_else(|| WorkflowError::rejected(format!("fusion edge {direction} missing node {node_id}")))
+        .ok_or_else(|| WorkflowError::rejected(format!("fusion edge {} missing node {node_id}", direction.as_str())))
 }
 
 /// The fusable adjacent chains of a graph, in plan order, with their records.
@@ -68,8 +68,8 @@ fn adjacent_chains<V>(dag: &WorkflowTopology<V>, order_ids: &[String]) -> Result
     let mut chain_values = Vec::new();
     let mut chains = Vec::new();
     for edge in edges {
-        let from = edge_node(&node_map, &edge.from_node, "from")?;
-        let to = edge_node(&node_map, &edge.to_node, "to")?;
+        let from = edge_node(&node_map, &edge.from_node, molten_preserves_core::view::FieldLabel("from"))?;
+        let to = edge_node(&node_map, &edge.to_node, molten_preserves_core::view::FieldLabel("to"))?;
         if is_fusion_edge_safe(from, to, edge) {
             let chain = vec![from.id.clone(), to.id.clone()];
             push_bounded(&mut chain_values, adjacent_chain_value(&chain), MAX_JOB_EDGES, "job fusion chain values")?;

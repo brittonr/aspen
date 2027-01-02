@@ -30,27 +30,41 @@ fn context(subject: &str, not_before: Option<u64>) -> IoValue {
     .expect("context value")
 }
 
-fn revocation(target_kind: &str, target_ref: &str, effective_at: u64) -> IoValue {
+struct RevocationSpec<'a> {
+    target_kind: &'a str,
+    target_ref: &'a str,
+    effective_at: u64,
+}
+
+struct AdmissionSpec<'a> {
+    context: &'a IoValue,
+    principal: &'a str,
+    capability: &'a str,
+    keys: &'a [String],
+    time: u64,
+}
+
+fn revocation(spec: RevocationSpec<'_>) -> IoValue {
     crate::revocation_value(RevocationValueInput {
-        target_kind,
-        target_ref,
+        target_kind: spec.target_kind,
+        target_ref: spec.target_ref,
         reason: "operator revoke",
-        effective_at,
+        effective_at: spec.effective_at,
         issuer_ref: &r("issuer"),
         evidence_refs: &rs(&["revocation-evidence"]),
     })
     .expect("revocation value")
 }
 
-fn admission(context: &IoValue, principal: &str, capability: &str, keys: &[String], time: u64) -> IoValue {
+fn admission(spec: AdmissionSpec<'_>) -> IoValue {
     let input = ContextAdmissionInput {
-        context_value: context,
-        expected_principal_ref: principal,
-        requested_capability: capability,
+        context_value: spec.context,
+        expected_principal_ref: spec.principal,
+        requested_capability: spec.capability,
         requested_scope: "catalog:public",
-        logical_time: time,
+        logical_time: spec.time,
         minimum_epoch: 1,
-        current_key_refs: keys,
+        current_key_refs: spec.keys,
         revocation_values: &[],
     };
     crate::admit_context(input).expect("admission").receipt.value
@@ -66,6 +80,80 @@ fn bound_assertion(authority_ref: &str) -> RuntimeAssertion {
         .expect("assertion value"),
         facet: None,
     }
+}
+
+fn cleanup_cases(context_ref: &str) -> (IoValue, Vec<(&'static str, IoValue)>) {
+    let assertions = [bound_assertion(context_ref), bound_assertion(&r("other"))];
+    let revoke_context = revocation(RevocationSpec {
+        target_kind: "authority-context",
+        target_ref: context_ref,
+        effective_at: 6,
+    });
+    let (_, cleanup) = crate::cleanup_for_revocation(&assertions, &revoke_context, 6).expect("cleanup");
+    let (_, early) = crate::cleanup_for_revocation(&assertions, &revoke_context, 5).expect("early");
+    let revoke_key = revocation(RevocationSpec {
+        target_kind: "key",
+        target_ref: &r("key-a"),
+        effective_at: 1,
+    });
+    let (_, other_kind) = crate::cleanup_for_revocation(&assertions, &revoke_key, 6).expect("key");
+    (revoke_context, vec![
+        ("cleanup-pass", cleanup.value),
+        ("cleanup-not-effective", early.value),
+        ("cleanup-other-kind", other_kind.value),
+    ])
+}
+
+fn scope_and_live_cases(context: &IoValue, subject: &str, keys: &[String]) -> Vec<(&'static str, IoValue)> {
+    let unrelated = revocation(RevocationSpec {
+        target_kind: "capability",
+        target_ref: &r("unrelated"),
+        effective_at: 1,
+    });
+    let scope = crate::admit_capability_scope(crate::GrantScopeAdmissionInput {
+        context_value: context,
+        requested_capability: "read",
+        requested_scope: "catalog:public",
+        logical_time: 5,
+        revocation_values: &[unrelated],
+    })
+    .expect("capability scope admission");
+    let live_ref = crate::gatekeeper_resolve_live_ref(ContextAdmissionInput {
+        context_value: context,
+        expected_principal_ref: subject,
+        requested_capability: "read",
+        requested_scope: "catalog:public",
+        logical_time: 5,
+        minimum_epoch: 1,
+        current_key_refs: keys,
+        revocation_values: &[],
+    })
+    .expect("live ref");
+    let (mallory, mallory_keys) = (r("mallory"), rs(&["key-a"]));
+    vec![
+        (
+            "admission-pass",
+            admission(AdmissionSpec {
+                context,
+                principal: subject,
+                capability: "read",
+                keys,
+                time: 5,
+            }),
+        ),
+        (
+            "admission-fail",
+            admission(AdmissionSpec {
+                context,
+                principal: &mallory,
+                capability: "write",
+                keys: &mallory_keys,
+                time: 30,
+            }),
+        ),
+        ("capability-scope-admission", scope.receipt.value),
+        ("live-ref", live_ref.value),
+    ]
 }
 
 fn cases() -> molten_node_host::error::Result<Vec<(&'static str, IoValue)>> {
@@ -91,42 +179,16 @@ fn cases() -> molten_node_host::error::Result<Vec<(&'static str, IoValue)>> {
         logical_time: 7,
         diagnostics: &["identity-only", "no-context"],
     })?;
-    let scope = crate::admit_capability_scope(&context, "read", "catalog:public", 5, &[revocation(
-        "capability",
-        &r("unrelated"),
-        1,
-    )])
-    .expect("capability scope admission");
-    let live_ref = crate::gatekeeper_resolve_live_ref(ContextAdmissionInput {
-        context_value: &context,
-        expected_principal_ref: &subject,
-        requested_capability: "read",
-        requested_scope: "catalog:public",
-        logical_time: 5,
-        minimum_epoch: 1,
-        current_key_refs: &keys,
-        revocation_values: &[],
-    })
-    .expect("live ref");
-    let assertions = [bound_assertion(&context_ref), bound_assertion(&r("other"))];
-    let revoke_context = revocation("authority-context", &context_ref, 6);
-    let (_, cleanup) = crate::cleanup_for_revocation(&assertions, &revoke_context, 6).expect("cleanup");
-    let (_, early) = crate::cleanup_for_revocation(&assertions, &revoke_context, 5).expect("early");
-    let (_, other_kind) =
-        crate::cleanup_for_revocation(&assertions, &revocation("key", &r("key-a"), 1), 6).expect("key");
-    Ok(vec![
+    let (revoke_context, cleanups) = cleanup_cases(&context_ref);
+    let mut rows = vec![
         ("identity", identity),
         ("context", context.clone()),
-        ("revocation", revoke_context.clone()),
+        ("revocation", revoke_context),
         ("receipt", receipt),
-        ("admission-pass", admission(&context, &subject, "read", &keys, 5)),
-        ("admission-fail", admission(&context, &r("mallory"), "write", &rs(&["key-a"]), 30)),
-        ("capability-scope-admission", scope.receipt.value),
-        ("live-ref", live_ref.value),
-        ("cleanup-pass", cleanup.value),
-        ("cleanup-not-effective", early.value),
-        ("cleanup-other-kind", other_kind.value),
-    ])
+    ];
+    rows.extend(scope_and_live_cases(&context, &subject, &keys));
+    rows.extend(cleanups);
+    Ok(rows)
 }
 
 // r[verify molten.authority.no_std_capability_authority_kernel]

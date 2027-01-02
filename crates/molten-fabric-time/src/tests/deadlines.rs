@@ -52,7 +52,11 @@ pub(super) fn live_adapter_rejects_simulation_profile() {
 #[test]
 pub(super) fn tick_deadline_expires_exactly_at_its_timeout_on_the_virtual_clock() {
     let profile = simulation_profile();
-    let mut clock = VirtualClockAdapter::new(&profile.profile, TIMER_DEADLINE, WALL_BASE).expect("virtual clock");
+    let mut clock = VirtualClockAdapter::new(&profile.profile, SimulationOrigin {
+        initial_virtual_ticks: TIMER_DEADLINE,
+        wall_base_nanos: WALL_BASE,
+    })
+    .expect("virtual clock");
     let deadline = TickDeadline::after(&mut clock, TIMER_DELAY).expect("deadline inside the clock domain");
 
     clock
@@ -69,7 +73,11 @@ pub(super) fn tick_deadline_expires_exactly_at_its_timeout_on_the_virtual_clock(
 #[test]
 pub(super) fn tick_deadline_denies_a_timeout_past_the_clock_domain() {
     let profile = simulation_profile();
-    let mut clock = VirtualClockAdapter::new(&profile.profile, TIMER_DEADLINE, WALL_BASE).expect("virtual clock");
+    let mut clock = VirtualClockAdapter::new(&profile.profile, SimulationOrigin {
+        initial_virtual_ticks: TIMER_DEADLINE,
+        wall_base_nanos: WALL_BASE,
+    })
+    .expect("virtual clock");
     assert!(TickDeadline::after(&mut clock, u64::MAX - TIMER_DEADLINE).is_ok());
     assert!(TickDeadline::after(&mut clock, u64::MAX - TIMER_DEADLINE + 1).is_err());
 }

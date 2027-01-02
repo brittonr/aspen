@@ -29,12 +29,18 @@ fn context(keys: &[String]) -> PackedValue {
     .expect("context value")
 }
 
-fn revocation(target_kind: &str, target_ref: &str, effective_at: u64) -> PackedValue {
+struct RevocationSpec<'a> {
+    target_kind: &'a str,
+    target_ref: &'a str,
+    effective_at: u64,
+}
+
+fn revocation(spec: RevocationSpec<'_>) -> PackedValue {
     revocation_value(RevocationValueInput {
-        target_kind,
-        target_ref,
+        target_kind: spec.target_kind,
+        target_ref: spec.target_ref,
         reason: "operator revoke",
-        effective_at,
+        effective_at: spec.effective_at,
         issuer_ref: &test_ref("issuer"),
         evidence_refs: &[],
     })
@@ -132,7 +138,12 @@ fn record_parsers_deny_with_the_shell_messages() {
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
 fn revocation_times_outside_u64_render_the_preserves_out_of_range_text() {
-    let value = revocation("key", &test_ref("key"), 3);
+    let target_key = test_ref("key");
+    let value = revocation(RevocationSpec {
+        target_kind: "key",
+        target_ref: &target_key,
+        effective_at: 3,
+    });
     let above = with_field(&value, 3, record("effective-at", vec![PackedValue::from(u128::from(u64::MAX) + 1)]));
     assert_eq!(
         denial(parse_revocation(&above)),
@@ -188,19 +199,44 @@ fn cleanup_removes_only_assertions_bound_to_an_effective_assertion_bound_target(
         ])
     };
     let assertions = vec![bound(&target), bound(&test_ref("other")), string("unbound")];
-    let (remaining, receipt) =
-        cleanup_for_revocation(&assertions, &revocation("authority-context", &target, 4), 4, bound_principal_ref)
-            .expect("cleanup");
+    let (remaining, receipt) = cleanup_for_revocation(
+        &assertions,
+        &revocation(RevocationSpec {
+            target_kind: "authority-context",
+            target_ref: &target,
+            effective_at: 4,
+        }),
+        4,
+        bound_principal_ref,
+    )
+    .expect("cleanup");
     assert_eq!(remaining, assertions[1..].to_vec());
     assert_eq!(receipt.decision, "pass");
     let not_consulted =
         |_: &PackedValue| -> Option<String> { panic!("bound authority read for a non-sweeping revocation") };
-    let (kept, pending) =
-        cleanup_for_revocation(&assertions, &revocation("authority-context", &target, 9), 4, not_consulted)
-            .expect("pending cleanup");
+    let (kept, pending) = cleanup_for_revocation(
+        &assertions,
+        &revocation(RevocationSpec {
+            target_kind: "authority-context",
+            target_ref: &target,
+            effective_at: 9,
+        }),
+        4,
+        not_consulted,
+    )
+    .expect("pending cleanup");
     assert_eq!(kept, assertions);
     assert_eq!(pending.decision, "fail");
-    let (unbound_kind, _) = cleanup_for_revocation(&assertions, &revocation("key", &target, 1), 4, not_consulted)
-        .expect("key revocation cleanup");
+    let (unbound_kind, _) = cleanup_for_revocation(
+        &assertions,
+        &revocation(RevocationSpec {
+            target_kind: "key",
+            target_ref: &target,
+            effective_at: 1,
+        }),
+        4,
+        not_consulted,
+    )
+    .expect("key revocation cleanup");
     assert_eq!(unbound_kind, assertions);
 }

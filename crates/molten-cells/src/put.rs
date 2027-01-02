@@ -58,8 +58,11 @@ pub(super) struct StepInput<'a> {
 
 pub fn put_value_with_chunk_store(root: &Path, input: &PutInput, chunk_store: &dyn CellChunkStore) -> Result<Put> {
     ensure_dirs(root)?;
-    validate_namespace_key(&input.namespace, &input.key)?;
-    require_ref(&input.producer_ref, "typed storage producer ref")?;
+    validate_namespace_key(KeySlot {
+        namespace: &input.namespace,
+        key: &input.key,
+    })?;
+    require_ref(&input.producer_ref, molten_preserves_shell::FieldLabel("typed storage producer ref"))?;
     validate_refs(&input.policy_refs, "typed storage policy ref")?;
     validate_refs(&input.evidence_refs, "typed storage evidence ref")?;
     validate_admission(&input.admission)?;
@@ -79,7 +82,10 @@ pub fn put_value_with_chunk_store(root: &Path, input: &PutInput, chunk_store: &d
     let value_bytes = canonical_bytes(&input.value)?;
     let value_ref = canonical_hash(&input.value)?;
     let payload = payload_parts(root, &value_bytes, chunk_store)?;
-    let storage_key = storage_key_ref(&input.namespace, &input.key)?;
+    let storage_key = storage_key_ref(KeySlot {
+        namespace: &input.namespace,
+        key: &input.key,
+    })?;
     let revision = next_revision(root, &storage_key)?;
     let typed_ref_value = entry_value(EntryInput {
         input,
@@ -128,7 +134,10 @@ pub(super) fn entry_value(input: EntryInput<'_>) -> IoValue {
         handler_profile: STORAGE_HANDLER_PROFILE_REDB,
         policy_refs: &input.input.policy_refs,
         capability_refs: &capability_refs(&input.input.admission),
-        retention_refs: &retention_refs(&input.input.namespace, &input.input.key),
+        retention_refs: &retention_refs(KeySlot {
+            namespace: &input.input.namespace,
+            key: &input.input.key,
+        }),
         provenance_refs: &provenance_refs_for_put(input.input),
         evidence_refs: &input.input.evidence_refs,
         decoder_artifact_refs: &default_decoder_artifact_refs(),

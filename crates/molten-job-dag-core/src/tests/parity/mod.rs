@@ -91,7 +91,8 @@ impl DependencyOracle for KahnOracle {
 }
 
 /// Assert that `actual` equals the base capture's pin for `row`.
-fn pin(row: &str, actual: &str) {
+fn pin(row: molten_preserves_core::view::FieldLabel<'_>, actual: &str) {
+    let row = row.as_str();
     assert_eq!(actual, expected(row), "parity row {row}");
 }
 

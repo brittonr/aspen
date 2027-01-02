@@ -41,7 +41,12 @@ fn bundle_round_trip_is_bounded_and_rejects_duplicates_and_special_entries() {
     const TINY_MAX_PATH_BYTES: u64 = 128;
     let tiny = Policy::bounded("tiny-archive-v1", ReplacementPolicy::NoReplace)
         .expect("tiny policy")
-        .with_bounds(TINY_MAX_MEMBERS, TINY_MAX_MEMBER_BYTES, TINY_MAX_TOTAL_BYTES, TINY_MAX_PATH_BYTES)
+        .with_bounds(PolicyLimits {
+            max_members: TINY_MAX_MEMBERS,
+            max_member_bytes: TINY_MAX_MEMBER_BYTES,
+            max_total_bytes: TINY_MAX_TOTAL_BYTES,
+            max_path_bytes: TINY_MAX_PATH_BYTES,
+        })
         .expect("tiny bounds");
     let oversized_bytes = {
         let mut builder = tar::Builder::new(Vec::new());

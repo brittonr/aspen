@@ -69,10 +69,13 @@ fn admission_checks(admission: &Admission) -> PackedValue {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn plugin_hostcall_receipt_value(input: &HostcallReceiptInput<'_>) -> Result<PackedValue> {
     let manifest = parse_plugin_manifest(input.manifest_value)?;
-    rule::non_empty(input.operation, "plugin hostcall operation")?;
-    rule::reference(input.hostcall_ref, "plugin hostcall ref")?;
-    rule::reference(input.executor_receipt_ref, "plugin hostcall executor ref")?;
-    rule::reference(input.effect_receipt_ref, "plugin hostcall effect ref")?;
+    rule::non_empty(input.operation, molten_preserves_core::view::FieldLabel("plugin hostcall operation"))?;
+    rule::reference(input.hostcall_ref, molten_preserves_core::view::FieldLabel("plugin hostcall ref"))?;
+    rule::reference(
+        input.executor_receipt_ref,
+        molten_preserves_core::view::FieldLabel("plugin hostcall executor ref"),
+    )?;
+    rule::reference(input.effect_receipt_ref, molten_preserves_core::view::FieldLabel("plugin hostcall effect ref"))?;
     rule::references(input.authority_refs, "plugin hostcall authority ref")?;
     admit_grants(input.capability_grants)?;
     rule::references(input.resource_refs, "plugin hostcall resource ref")?;
@@ -81,13 +84,13 @@ pub fn plugin_hostcall_receipt_value(input: &HostcallReceiptInput<'_>) -> Result
     let admission = Admission::of(&manifest, input)?;
     Ok(record("plugin-hostcall-receipt-v1", vec![
         string(PLUGIN_HOSTCALL_RECEIPT_SCHEMA),
-        tagged_text("decision", verdict_of(&admission.diagnostics)),
-        tagged_text("plugin", &manifest.plugin_ref),
-        tagged_text("manifest", &manifest.manifest_ref),
-        tagged_text("operation", input.operation),
-        tagged_text("hostcall", input.hostcall_ref),
-        tagged_text("executor", input.executor_receipt_ref),
-        tagged_text("effect", input.effect_receipt_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&admission.diagnostics)),
+        tagged_text(molten_preserves_core::view::FieldLabel("plugin"), &manifest.plugin_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), &manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("operation"), input.operation),
+        tagged_text(molten_preserves_core::view::FieldLabel("hostcall"), input.hostcall_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("executor"), input.executor_receipt_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("effect"), input.effect_receipt_ref),
         tagged("authority", refs_sequence(input.authority_refs)),
         tagged("capability-grants", refs_sequence(&admission.capability_grant_refs)),
         tagged("resource", refs_sequence(input.resource_refs)),
@@ -101,7 +104,7 @@ pub fn plugin_hostcall_receipt_value(input: &HostcallReceiptInput<'_>) -> Result
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_hostcall_receipt(value: &PackedValue) -> Result<PluginHostcallReceipt> {
     border::check_hostcall_receipt(value)?;
-    let context = "plugin hostcall receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin hostcall receipt");
     let fields = molten_preserves_core::view::simple_record_fields(
         value,
         "plugin-hostcall-receipt-v1",
@@ -112,7 +115,14 @@ pub fn parse_plugin_hostcall_receipt(value: &PackedValue) -> Result<PluginHostca
     for expected in ["declared-hostcall", "operation-ref-bound", "capability-grant-match"] {
         rule::check_present(&checks, expected, context)?;
     }
-    rule::check_status(&checks, "effect-handle-boundary", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "effect-handle-boundary",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let capability_grant_refs = pick::tagged_refs(&fields[9], "capability-grants")?;
     pick::tagged_whole(&fields[11], "evaluation-turn")?;

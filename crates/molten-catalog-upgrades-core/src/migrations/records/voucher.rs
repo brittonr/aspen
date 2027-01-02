@@ -58,7 +58,7 @@ pub fn upgrade_receipt_value(input: &UpgradeReceiptValueInput<'_>) -> Result<Pac
         return Err(KernelError::invalid_harness(format!("unsupported upgrade receipt decision {}", input.decision)));
     }
     codec::require_non_empty(input.session_id, codec::FieldLabel("upgrade receipt session id"))?;
-    codec::validate_ref(input.plan_ref, "upgrade receipt plan ref")?;
+    codec::validate_ref(input.plan_ref, molten_preserves_core::view::FieldLabel("upgrade receipt plan ref"))?;
     codec::REFS.validate_refs(input.refs, "upgrade receipt ref")?;
     Ok(record("upgrade-receipt-v1", vec![
         string(UPGRADE_RECEIPT_SCHEMA),
@@ -75,7 +75,11 @@ pub fn upgrade_receipt_value(input: &UpgradeReceiptValueInput<'_>) -> Result<Pac
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_upgrade_receipt(value: &PackedValue) -> Result<UpgradeReceipt> {
     let fields = codec::top_record(value, "upgrade-receipt-v1", 8)?;
-    codec::require_schema(&fields[0], UPGRADE_RECEIPT_SCHEMA, "upgrade receipt")?;
+    codec::require_schema(
+        &fields[0],
+        UPGRADE_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("upgrade receipt"),
+    )?;
     let session = codec::simple_record_fields(&fields[3], "session", 2)?;
     let task = codec::simple_record_fields(&fields[4], "task", 1)?;
     if codec::parse_checks(&fields[7])?.is_empty() {
@@ -92,8 +96,15 @@ pub fn parse_upgrade_receipt(value: &PackedValue) -> Result<UpgradeReceipt> {
     })
 }
 
-/// Whether `receipt` completes `task_id` of the plan `plan_ref`: a passing receipt for exactly that
-/// plan and task. Check labels never stand in for the decision.
-pub fn receipt_completes_task(receipt: &UpgradeReceipt<impl Sized>, plan_ref: &str, task_id: &str) -> bool {
-    receipt.decision == "pass" && receipt.plan_ref == plan_ref && receipt.task_id.as_deref() == Some(task_id)
+/// `(plan_ref, task_id)` key checked by [`receipt_completes_task`].
+#[derive(Clone, Copy, Debug)]
+pub struct PlanTaskKey<'a> {
+    pub plan_ref: &'a str,
+    pub task_id: &'a str,
+}
+
+/// Whether `receipt` completes `key.task_id` of the plan `key.plan_ref`: a passing receipt for
+/// exactly that plan and task. Check labels never stand in for the decision.
+pub fn receipt_completes_task(receipt: &UpgradeReceipt<impl Sized>, key: PlanTaskKey<'_>) -> bool {
+    receipt.decision == "pass" && receipt.plan_ref == key.plan_ref && receipt.task_id.as_deref() == Some(key.task_id)
 }

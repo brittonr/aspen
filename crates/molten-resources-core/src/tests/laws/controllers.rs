@@ -15,11 +15,16 @@ fn queue_item(terminal: bool) -> WorkQueueItem {
     }
 }
 
-fn completion(claimed_generation: u64, current_generation: u64) -> ReconcileCompletionInput {
+struct GenerationPair {
+    claimed: u64,
+    current: u64,
+}
+
+fn completion(generations: GenerationPair) -> ReconcileCompletionInput {
     ReconcileCompletionInput {
         resource_ref: ref_for("resource"),
-        claimed_generation,
-        current_generation,
+        claimed_generation: generations.claimed,
+        current_generation: generations.current,
         has_admitted_plan: true,
         has_effect_receipts: Vec::new(),
         required_effect_intents: Vec::new(),
@@ -101,7 +106,7 @@ fn terminal_item_cannot_retry() {
 
 #[test]
 fn reconcile_success_requires_effect_receipts() {
-    let mut input = completion(1, 1);
+    let mut input = completion(GenerationPair { claimed: 1, current: 1 });
     input.has_effect_receipts = vec!["receipt-for-eff-1".to_string()];
     input.required_effect_intents = vec!["eff-1".to_string(), "eff-2".to_string()];
     let decision = validate_reconcile_completion(&input);
@@ -111,13 +116,13 @@ fn reconcile_success_requires_effect_receipts() {
 
 #[test]
 fn stale_generation_reconcile_denies() {
-    assert!(!validate_reconcile_completion(&completion(1, 2)).pass);
-    assert!(validate_reconcile_completion(&completion(2, 2)).pass);
+    assert!(!validate_reconcile_completion(&completion(GenerationPair { claimed: 1, current: 2 })).pass);
+    assert!(validate_reconcile_completion(&completion(GenerationPair { claimed: 2, current: 2 })).pass);
 }
 
 #[test]
 fn resource_lifecycle_preflights_required_effect_intents() {
-    let mut input = completion(1, 1);
+    let mut input = completion(GenerationPair { claimed: 1, current: 1 });
     input.has_effect_receipts = vec!["receipt-for-eff".to_string()];
     input.required_effect_intents = vec!["eff".to_string(); MAX_EFFECT_INTENTS];
     let exact = validate_reconcile_completion(&input);

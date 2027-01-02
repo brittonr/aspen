@@ -44,7 +44,8 @@ fn refused_original_ack_is_not_satisfied_by_separately_authorized_terminal_row()
             requested_engine_epoch: 1,
         })
         .expect("retain separately authorized terminal delivery through actual owner");
-    let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, 0, 0).expect("clock");
+    let clock = crate::fabric_time::VirtualClockAdapter::new(&profile, crate::fabric_time::SimulationOrigin::default())
+        .expect("clock");
     let bridge = Bridge::new(local, manifest, policy, profile, clock).expect("delivery bridge");
     let before = bridge.queue_state_ref("actor-queue").expect("queue evidence");
     assert!(bridge.completed_delivery("actor-queue", &token.item_ref).expect("terminal payload row").is_some());

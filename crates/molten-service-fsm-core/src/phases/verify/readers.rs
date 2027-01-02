@@ -71,10 +71,14 @@ pub(crate) fn record_optional_ref(value: &PackedValue, label: &str) -> Result<Op
     Ok(Some(reference))
 }
 
-pub(crate) fn require_schema(value: &PackedValue, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
+pub(crate) fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    field: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let actual = required_string(value, field.as_str())?;
     if actual != expected {
-        return Err(denial(format!("expected {field} schema {expected}, got {actual}")));
+        return Err(denial(format!("expected {} schema {expected}, got {actual}", field.as_str())));
     }
     Ok(())
 }

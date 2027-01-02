@@ -119,12 +119,17 @@ pub(crate) fn committed_epoch(spec: EpochSpec<'_>) -> molten_core::fabric_member
     }
 }
 
+pub(crate) struct PlacementSpec<'a> {
+    pub(crate) uri: &'a str,
+    pub(crate) owner: &'a str,
+    pub(crate) epoch: u64,
+    pub(crate) inc: u64,
+}
+
 pub(crate) fn committed_placement(
-    uri: &str,
-    owner: &str,
-    epoch: u64,
-    inc: u64,
+    spec: PlacementSpec<'_>,
 ) -> TestResult<molten_core::addressable_actor::CommittedEntityPlacement> {
+    let PlacementSpec { uri, owner, epoch, inc } = spec;
     Ok(molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_owned(),
         actor_uri: molten_core::addressable_actor::EntityLocator::parse(uri).map_err(|e| format!("{e:?}"))?,
@@ -153,7 +158,12 @@ pub(crate) fn setup_router(uri: &str) -> TestResult<molten_fabric_execution::clu
             unavailable_nodes: &[],
         }))
         .map_err(|e| e.to_string())?;
-    let p = committed_placement(uri, "node-b", 1, 1)?;
+    let p = committed_placement(PlacementSpec {
+        uri,
+        owner: "node-b",
+        epoch: 1,
+        inc: 1,
+    })?;
     router.admit_committed_actor_placement(p, b"init=ok".to_vec(), 0).map_err(|e| e.to_string())?;
     Ok(router)
 }

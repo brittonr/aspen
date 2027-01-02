@@ -23,19 +23,17 @@ pub fn admit_context(input: ContextAdmissionInput<'_>) -> Result<Admission> {
 /// admission). Its receipt always records `principal-and-key-currentness-not-claimed`, so a pass is
 /// never evidence of caller identity or key currentness.
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]
-pub fn admit_capability_scope(
-    context_value: &IoValue,
-    requested_capability: &str,
-    requested_scope: &str,
-    logical_time: u64,
-    revocation_values: &[IoValue],
-) -> Result<Admission> {
+pub fn admit_capability_scope(input: GrantScopeAdmissionInput<'_>) -> Result<Admission> {
+    let context_value = packed(input.context_value)?;
+    let revocation_values = packed_all(input.revocation_values)?;
     let admission = kernel(molten_capability_authority_core::delegation::admit_grant_scope(
-        &packed(context_value)?,
-        requested_capability,
-        requested_scope,
-        logical_time,
-        &packed_all(revocation_values)?,
+        molten_capability_authority_core::delegation::GrantScopeAdmissionInput {
+            context_value: &context_value,
+            requested_capability: input.requested_capability,
+            requested_scope: input.requested_scope,
+            logical_time: input.logical_time,
+            revocation_values: &revocation_values,
+        },
     ))?;
     admission.try_map_value(|value| to_iovalue(&value))
 }

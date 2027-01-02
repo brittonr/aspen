@@ -35,16 +35,21 @@ pub fn build_ci_test_run_receipt(input: &CiTestRunInput) -> Result<CiTestRunRece
 }
 
 fn validate_ci_input(input: &CiTestRunInput) -> Result<()> {
-    validate_ref(&input.source_ref, "ci source")?;
+    validate_ref(&input.source_ref, molten_preserves_core::view::FieldLabel("ci source"))?;
     crate::hardening::profiles::validate_semantic_profile_id(&input.profile_id)?;
-    validate_text("ci command surface", &input.command_surface)?;
-    validate_ref(&input.nextest_config_ref, "ci nextest config")?;
-    validate_ref(&input.cargo_metadata_ref, "ci cargo metadata")?;
-    validate_ref(&input.binaries_metadata_ref, "ci binaries metadata")?;
-    validate_ref(&input.junit_ref, "ci junit")?;
+    validate_text(molten_preserves_core::view::FieldLabel("ci command surface"), &input.command_surface)?;
+    validate_ref(&input.nextest_config_ref, molten_preserves_core::view::FieldLabel("ci nextest config"))?;
+    validate_ref(&input.cargo_metadata_ref, molten_preserves_core::view::FieldLabel("ci cargo metadata"))?;
+    validate_ref(&input.binaries_metadata_ref, molten_preserves_core::view::FieldLabel("ci binaries metadata"))?;
+    validate_ref(&input.junit_ref, molten_preserves_core::view::FieldLabel("ci junit"))?;
     validate_decision(&input.decision)?;
-    input.diagnostics.iter().try_for_each(|diagnostic| validate_text("ci diagnostic", diagnostic))?;
-    input.caveats.iter().try_for_each(|caveat| validate_text("ci caveat", caveat))
+    input.diagnostics.iter().try_for_each(|diagnostic| {
+        validate_text(molten_preserves_core::view::FieldLabel("ci diagnostic"), diagnostic)
+    })?;
+    input
+        .caveats
+        .iter()
+        .try_for_each(|caveat| validate_text(molten_preserves_core::view::FieldLabel("ci caveat"), caveat))
 }
 
 fn ci_diagnostics(input: &CiTestRunInput) -> Result<Vec<String>> {

@@ -138,15 +138,24 @@ fn named_profiles_bind_conformance_and_capacity() {
     }
 
     assert_eq!(
-        crate::performance::optimization::admit_capacity(&pooling, 0, 0),
+        crate::performance::optimization::admit_capacity(&pooling, crate::performance::optimization::CapacityLoad {
+            running: 0,
+            queued: 0,
+        }),
         crate::performance::model::CapacityDecision::Start
     );
     assert_eq!(
-        crate::performance::optimization::admit_capacity(&pooling, pooling.max_concurrency, 0),
+        crate::performance::optimization::admit_capacity(&pooling, crate::performance::optimization::CapacityLoad {
+            running: pooling.max_concurrency,
+            queued: 0,
+        }),
         crate::performance::model::CapacityDecision::Backpressure
     );
     assert_eq!(
-        crate::performance::optimization::admit_capacity(&pooling, pooling.max_concurrency, pooling.max_queue_depth),
+        crate::performance::optimization::admit_capacity(&pooling, crate::performance::optimization::CapacityLoad {
+            running: pooling.max_concurrency,
+            queued: pooling.max_queue_depth,
+        }),
         crate::performance::model::CapacityDecision::Deny
     );
 }

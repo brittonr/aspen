@@ -2,9 +2,9 @@ use super::*;
 
 /// A channel pointer alone is not admission authority; release evidence, policy, provenance, source
 /// gate, authority, and resource refs admit it.
-pub(super) fn assert_channel_admission_requires_evidence(channel_pointer_ref: String, verified_receipt_ref: String) {
+pub(super) fn assert_channel_admission_requires_evidence(refs: ChannelAdmissionRefs) {
     let channel_only = release_channel_admission_receipt(&ReleaseChannelAdmissionInput {
-        channel_pointer_ref: channel_pointer_ref.clone(),
+        channel_pointer_ref: refs.channel_pointer_ref.clone(),
         release_evidence_refs: Vec::new(),
         policy_refs: Vec::new(),
         provenance_refs: Vec::new(),
@@ -16,8 +16,8 @@ pub(super) fn assert_channel_admission_requires_evidence(channel_pointer_ref: St
     assert_eq!(channel_only.decision, "deny");
     assert!(channel_only.diagnostics.iter().any(|diagnostic| diagnostic.contains("non-authority")));
     let admitted = release_channel_admission_receipt(&ReleaseChannelAdmissionInput {
-        channel_pointer_ref,
-        release_evidence_refs: vec![verified_receipt_ref],
+        channel_pointer_ref: refs.channel_pointer_ref,
+        release_evidence_refs: vec![refs.verified_receipt_ref],
         policy_refs: vec![test_ref("admission-policy")],
         provenance_refs: vec![test_ref("admission-provenance")],
         source_gate_refs: vec![test_ref("admission-source-gate")],
@@ -32,13 +32,29 @@ pub(super) fn assert_channel_admission_requires_evidence(channel_pointer_ref: St
 pub(super) fn release_snapshot_verification_denies_missing_tampered_and_stale_evidence() {
     // r[verify molten.release_snapshots.validation]
     let root = temp_dir("release-snapshot-deny");
-    let base = install_artifact(&root, &test_input("schema", "deny-base", &[])).expect("base artifact");
-    let app = install_artifact(&root, &test_input("steel", "deny-app", std::slice::from_ref(&base.artifact_ref)))
-        .expect("app artifact");
-    let draft = release_snapshot_draft("internal/pilot", "snapshot-deny", &[
-        base.artifact_ref.clone(),
-        app.artifact_ref.clone(),
-    ]);
+    let base = install_artifact(
+        &root,
+        &test_input(InstallFixture {
+            kind: "schema",
+            label: "deny-base",
+            dependency_refs: &[],
+        }),
+    )
+    .expect("base artifact");
+    let app = install_artifact(
+        &root,
+        &test_input(InstallFixture {
+            kind: "steel",
+            label: "deny-app",
+            dependency_refs: std::slice::from_ref(&base.artifact_ref),
+        }),
+    )
+    .expect("app artifact");
+    let draft = release_snapshot_draft(ReleaseDraftSpec {
+        namespace_scope: "internal/pilot",
+        snapshot_id: "snapshot-deny",
+        artifact_refs: &[base.artifact_ref.clone(), app.artifact_ref.clone()],
+    });
     let mut bad_input = release_snapshot_value_input(&root, &draft).expect("valid snapshot input");
     bad_input.artifact_refs = vec![app.artifact_ref.clone()];
     bad_input.stale_evidence_refs = vec![test_ref("stale-evidence")];
@@ -70,17 +86,29 @@ pub(super) fn release_snapshot_verification_denies_missing_tampered_and_stale_ev
 /// A snapshot whose member bytes were overwritten in the artifact index is denied as tampered.
 pub(super) fn assert_tampered_member_denied() {
     let tampered_root = temp_dir("release-snapshot-tampered");
-    let tampered_base =
-        install_artifact(&tampered_root, &test_input("schema", "tamper-base", &[])).expect("tampered base artifact");
+    let tampered_base = install_artifact(
+        &tampered_root,
+        &test_input(InstallFixture {
+            kind: "schema",
+            label: "tamper-base",
+            dependency_refs: &[],
+        }),
+    )
+    .expect("tampered base artifact");
     let tampered_app = install_artifact(
         &tampered_root,
-        &test_input("steel", "tamper-app", std::slice::from_ref(&tampered_base.artifact_ref)),
+        &test_input(InstallFixture {
+            kind: "steel",
+            label: "tamper-app",
+            dependency_refs: std::slice::from_ref(&tampered_base.artifact_ref),
+        }),
     )
     .expect("tampered app artifact");
-    let tampered_draft = release_snapshot_draft("internal/pilot", "snapshot-tampered", &[
-        tampered_base.artifact_ref.clone(),
-        tampered_app.artifact_ref.clone(),
-    ]);
+    let tampered_draft = release_snapshot_draft(ReleaseDraftSpec {
+        namespace_scope: "internal/pilot",
+        snapshot_id: "snapshot-tampered",
+        artifact_refs: &[tampered_base.artifact_ref.clone(), tampered_app.artifact_ref.clone()],
+    });
     let tampered_snapshot = install_release_snapshot(&tampered_root, &ReleaseSnapshotInstallInput {
         snapshot: tampered_draft,
         installer_ref: test_ref("tamper-installer"),
@@ -156,15 +184,34 @@ pub(super) fn large_payloads_use_chunk_refs_and_cleanup_diagnostics_see_pointers
 pub(super) fn hegel_artifact_closure_reverse_edges_and_no_name_identity(tc: hegel::TestCase) {
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_000_000));
     let root = temp_dir("artifact-hegel");
-    let base = install_artifact(&root, &test_input("schema", &format!("base-{salt}"), &[])).expect("base");
+    let base_label = format!("base-{salt}");
+    let middle_label = format!("middle-{salt}");
+    let leaf_label = format!("leaf-{salt}");
+    let base = install_artifact(
+        &root,
+        &test_input(InstallFixture {
+            kind: "schema",
+            label: &base_label,
+            dependency_refs: &[],
+        }),
+    )
+    .expect("base");
     let middle = install_artifact(
         &root,
-        &test_input("steel", &format!("middle-{salt}"), std::slice::from_ref(&base.artifact_ref)),
+        &test_input(InstallFixture {
+            kind: "steel",
+            label: &middle_label,
+            dependency_refs: std::slice::from_ref(&base.artifact_ref),
+        }),
     )
     .expect("middle");
     let leaf = install_artifact(
         &root,
-        &test_input("transcript", &format!("leaf-{salt}"), std::slice::from_ref(&middle.artifact_ref)),
+        &test_input(InstallFixture {
+            kind: "transcript",
+            label: &leaf_label,
+            dependency_refs: std::slice::from_ref(&middle.artifact_ref),
+        }),
     )
     .expect("leaf");
     let closure_one = dependency_closure(&root, std::slice::from_ref(&leaf.artifact_ref)).expect("closure one");
@@ -186,91 +233,4 @@ pub(super) fn hegel_artifact_closure_reverse_edges_and_no_name_identity(tc: hege
     .expect("set name");
     let after_name = read_artifact(&root, &leaf.artifact_ref).expect("read after name").artifact_ref;
     assert_eq!(before_name, after_name);
-}
-
-pub(super) fn test_input(kind: &str, label: &str, dependency_refs: &[String]) -> ArtifactInstallInput {
-    ArtifactInstallInput {
-        kind: kind.to_string(),
-        payload: record("payload", vec![string(label)]),
-        schema_refs: vec![test_ref(&format!("schema-{label}"))],
-        dependency_refs: dependency_refs.to_vec(),
-        effect_manifest_ref: None,
-        policy_refs: vec![test_ref(&format!("policy-{label}"))],
-        evidence_refs: vec![test_ref(&format!("evidence-{label}"))],
-        installer_ref: test_ref(&format!("installer-{label}")),
-        capability_refs: vec![test_ref(&format!("capability-{label}"))],
-    }
-}
-
-pub(super) fn name_view_input(view_kind: &str, name: &str, scope: &str, target_ref: &str) -> ArtifactNameViewInput {
-    ArtifactNameViewInput {
-        view_kind: view_kind.to_string(),
-        name: name.to_string(),
-        scope: scope.to_string(),
-        target_kind: "artifact-ref".to_string(),
-        target_ref: target_ref.to_string(),
-        issuer_ref: test_ref(&format!("issuer-{scope}-{name}")),
-        policy_refs: vec![test_ref(&format!("policy-{scope}-{name}"))],
-        evidence_refs: vec![test_ref(&format!("evidence-{scope}-{name}"))],
-        capability_refs: vec![test_ref(&format!("capability-{scope}-{name}"))],
-        tombstone_ref: None,
-    }
-}
-
-pub(super) fn release_snapshot_draft(
-    namespace_scope: &str,
-    snapshot_id: &str,
-    artifact_refs: &[String],
-) -> ReleaseSnapshotDraftInput {
-    ReleaseSnapshotDraftInput {
-        namespace_scope: namespace_scope.to_string(),
-        snapshot_id: snapshot_id.to_string(),
-        artifact_refs: artifact_refs.to_vec(),
-        artifact_set_ref: Some(test_ref(&format!("artifact-set-{snapshot_id}"))),
-        doc_refs: vec![test_ref(&format!("doc-{snapshot_id}"))],
-        transcript_refs: vec![test_ref(&format!("transcript-{snapshot_id}"))],
-        expected_receipt_refs: vec![test_ref(&format!("receipt-{snapshot_id}"))],
-        policy_refs: vec![test_ref(&format!("policy-{snapshot_id}"))],
-        provenance_refs: vec![test_ref(&format!("provenance-{snapshot_id}"))],
-        source_gate_refs: vec![test_ref(&format!("source-gate-{snapshot_id}"))],
-        resource_refs: vec![test_ref(&format!("resource-{snapshot_id}"))],
-        compatibility_refs: vec![test_ref(&format!("compatibility-{snapshot_id}"))],
-        migration_refs: vec![test_ref(&format!("migration-{snapshot_id}"))],
-        upgrade_session_refs: vec![test_ref(&format!("upgrade-{snapshot_id}"))],
-        rollback_refs: vec![test_ref(&format!("rollback-{snapshot_id}"))],
-        cutover_refs: vec![test_ref(&format!("cutover-{snapshot_id}"))],
-        caveats: vec!["pilot-scope".to_string(), "redaction: internal-only".to_string()],
-        non_claims: vec!["channel names do not grant authority, deployment, or execution".to_string()],
-        redaction_profile_ref: Some(test_ref(&format!("redaction-{snapshot_id}"))),
-        signature_refs: vec![test_ref(&format!("signature-{snapshot_id}"))],
-        stale_evidence_refs: Vec::new(),
-    }
-}
-
-pub(super) fn identity_input<'a>(
-    kind: &'a str,
-    identity_domain: &'a str,
-    payload_ref: &'a str,
-    schema_refs: &'a [String],
-    dependency_summary_refs: &'a [String],
-    policy_refs: &'a [String],
-    provenance_refs: &'a [String],
-) -> ArtifactIdentityInput<'a> {
-    ArtifactIdentityInput {
-        kind,
-        identity_domain,
-        canonical_payload_ref: payload_ref,
-        canonicalizer: PRESERVES_VALUE_CANONICALIZER,
-        artifact_ref: None,
-        schema_refs,
-        dependency_summary_refs,
-        effect_manifest_ref: None,
-        policy_refs,
-        provenance_refs,
-        hash_algorithm: ARTIFACT_IDENTITY_HASH_ALGORITHM,
-    }
-}
-
-pub(super) fn test_ref(label: &str) -> String {
-    canonical_hash(&record("artifact-test-ref", vec![string(label)])).expect("test ref")
 }

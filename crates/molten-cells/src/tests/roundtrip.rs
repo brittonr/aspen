@@ -16,8 +16,15 @@ pub(super) fn preserves_schema_tagged_value_across_put_and_get() {
         admission: Admission::local_fixture("roundtrip"),
     })
     .expect("put value");
-    let get = get_value(&root, "profiles", "alice", Some(&put.schema_ref), &Admission::local_fixture("roundtrip"))
-        .expect("get value");
+    let admission = Admission::local_fixture("roundtrip");
+    let get = get_value(GetValueInput {
+        root: &root,
+        namespace: "profiles",
+        key: "alice",
+        expected_schema_ref: Some(&put.schema_ref),
+        admission: &admission,
+    })
+    .expect("get value");
     assert_eq!(get.value, value);
     assert_eq!(get.storage_ref, put.storage_ref);
     assert_eq!(get.typed_ref.schema_identity_mode, SCHEMA_IDENTITY_MODE_INFERRED_PRESERVES_CLASS);
@@ -67,13 +74,13 @@ pub(super) fn schema_mismatch_is_denied_before_write_or_load() {
         admission: Admission::local_fixture("schema-mismatch"),
     })
     .expect("put inferred");
-    let load_error = get_value(
-        &root,
-        "profiles",
-        "alice",
-        Some(&test_ref("other-schema")),
-        &Admission::local_fixture("schema-mismatch"),
-    )
+    let load_error = get_value(GetValueInput {
+        root: &root,
+        namespace: "profiles",
+        key: "alice",
+        expected_schema_ref: Some(&test_ref("other-schema")),
+        admission: &Admission::local_fixture("schema-mismatch"),
+    })
     .expect_err("wrong load schema denied");
     assert!(load_error.to_string().contains("schema ref"));
     assert!(verify_ref(&root, &put.storage_ref, Some(&put.schema_ref)).is_ok());
@@ -113,10 +120,23 @@ pub(super) fn explicit_and_lazy_migrations_preserve_value_hash_and_trace_refs() 
     assert!(!parsed_recipe.source_gate_refs.is_empty());
     assert!(!parsed_recipe.test_evidence_refs.is_empty());
     assert!(!parsed_recipe.lineage_refs.is_empty());
-    let before_error = get_value(&root, "profiles", "alice", Some(&target_schema_ref), &admission)
-        .expect_err("target schema rejected before migration");
+    let before_error = get_value(GetValueInput {
+        root: &root,
+        namespace: "profiles",
+        key: "alice",
+        expected_schema_ref: Some(&target_schema_ref),
+        admission: &admission,
+    })
+    .expect_err("target schema rejected before migration");
     assert!(before_error.to_string().contains("schema ref"), "{before_error}");
-    let migrated = migrate_value(&root, "profiles", "alice", &recipe, &admission).expect("migrate");
+    let migrated = migrate_value(MigrateValueInput {
+        root: &root,
+        namespace: "profiles",
+        key: "alice",
+        migration_recipe_value: &recipe,
+        admission: &admission,
+    })
+    .expect("migrate");
     assert_eq!(migrated.old_storage_ref, put.storage_ref);
     assert_eq!(migrated.old_value_ref, put.value_ref);
     assert_eq!(migrated.new_value_ref, put.value_ref);
@@ -130,49 +150,18 @@ pub(super) fn explicit_and_lazy_migrations_preserve_value_hash_and_trace_refs() 
     let migration_receipt_text =
         molten_preserves_shell::to_text(&migrated.receipt_value).expect("migration receipt text");
     assert!(migration_receipt_text.contains("migration-phase-receipts"));
-    let loaded =
-        get_value(&root, "profiles", "alice", Some(&target_schema_ref), &admission).expect("load migrated target");
+    let loaded = get_value(GetValueInput {
+        root: &root,
+        namespace: "profiles",
+        key: "alice",
+        expected_schema_ref: Some(&target_schema_ref),
+        admission: &admission,
+    })
+    .expect("load migrated target");
     assert_eq!(loaded.value, value);
     assert_eq!(loaded.typed_ref.schema_ref, target_schema_ref);
 
     assert_lazy_load(&root, &admission);
-}
-
-pub(super) fn assert_lazy_load(root: &Path, admission: &Admission) {
-    let lazy_value = molten_preserves_shell::parse_text("<profile \"bob\" 9>").expect("parse lazy value");
-    let lazy_put = put_value(root, &PutInput {
-        namespace: "profiles".to_string(),
-        key: "bob".to_string(),
-        schema_ref: None,
-        value: lazy_value.clone(),
-        producer_ref: test_ref("producer"),
-        policy_refs: vec![test_ref("policy")],
-        evidence_refs: vec![test_ref("evidence")],
-        admission: admission.clone(),
-    })
-    .expect("put lazy source");
-    let lazy_target_schema_ref = test_ref("profile-v3-schema");
-    let lazy_recipe = migration_recipe_value(&MigrationRecipeInput {
-        source_schema_ref: lazy_put.schema_ref,
-        target_schema_ref: lazy_target_schema_ref.clone(),
-        transformer_ref: test_ref("lazy-transformer"),
-        transformer_kind: "identity".to_string(),
-        mode: "lazy-on-read".to_string(),
-        policy_refs: vec![test_ref("lazy-policy")],
-        evidence_refs: vec![test_ref("lazy-evidence")],
-    })
-    .expect("lazy recipe");
-    let lazy_loaded = get_value_with_migration(MigrationGetInput {
-        root,
-        namespace: "profiles",
-        key: "bob",
-        expected_schema_ref: &lazy_target_schema_ref,
-        migration_recipe_value: &lazy_recipe,
-        admission,
-    })
-    .expect("lazy migration load");
-    assert_eq!(lazy_loaded.value, lazy_value);
-    assert_eq!(lazy_loaded.typed_ref.schema_ref, lazy_target_schema_ref);
 }
 
 #[test]
@@ -201,8 +190,14 @@ pub(super) fn migration_requires_matching_source_schema_and_admitted_recipe() {
         evidence_refs: vec![test_ref("evidence")],
     })
     .expect("wrong source recipe");
-    let error =
-        migrate_value(&root, "profiles", "alice", &wrong_source_recipe, &admission).expect_err("wrong source denied");
+    let error = migrate_value(MigrateValueInput {
+        root: &root,
+        namespace: "profiles",
+        key: "alice",
+        migration_recipe_value: &wrong_source_recipe,
+        admission: &admission,
+    })
+    .expect_err("wrong source denied");
     assert!(error.to_string().contains("source schema"), "{error}");
 
     let error = migration_recipe_value(&MigrationRecipeInput {
@@ -242,21 +237,21 @@ pub(super) fn schema_identity_structural_alias_and_migration_available_integrate
             record("shape", vec![string("field"), string("age"), record("shape", vec![string("u64")])]),
         ]),
     ]);
-    let actual = parsed_id(
-        molten_descriptor::MODE_STRUCTURAL,
-        put.schema_ref.clone(),
-        shape.clone(),
-        "actual-metadata",
-        "actual identity",
-    );
+    let actual = parsed_id(ParsedIdSpec {
+        mode: molten_descriptor::MODE_STRUCTURAL,
+        schema_ref: put.schema_ref.clone(),
+        shape: shape.clone(),
+        metadata_label: "actual-metadata",
+        context: "actual identity",
+    });
     let expected_schema_ref = test_ref("expected-structural-schema");
-    let expected = parsed_id(
-        molten_descriptor::MODE_STRUCTURAL,
-        expected_schema_ref.clone(),
-        shape.clone(),
-        "expected-metadata",
-        "expected identity",
-    );
+    let expected = parsed_id(ParsedIdSpec {
+        mode: molten_descriptor::MODE_STRUCTURAL,
+        schema_ref: expected_schema_ref.clone(),
+        shape: shape.clone(),
+        metadata_label: "expected-metadata",
+        context: "expected identity",
+    });
     let compatibility = compatible(expected, actual, None, "structural compatibility");
     let loaded = get_value_with_schema_compatibility(SchemaCompatibilityGetInput {
         root: &root,

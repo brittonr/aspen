@@ -19,9 +19,16 @@ fn export_refuses_symlink_mode_tree_entries() {
     let commit_digest = store.put_commit(&commit).expect("put commit");
 
     let target = tmp.path().join("export-sym");
-    let err =
-        molten_vcs_shell::export_commit_tree("OnixResearch/sample", "refs/heads/main", &commit_digest, &target, &store)
-            .expect_err("symlink mode must be refused on materialization");
+    let err = molten_vcs_shell::export_commit_tree(
+        molten_vcs_core::RefKey {
+            repo: "OnixResearch/sample",
+            ref_name: "refs/heads/main",
+        },
+        &commit_digest,
+        &target,
+        &store,
+    )
+    .expect_err("symlink mode must be refused on materialization");
     assert!(matches!(err, molten_vcs_shell::RepositoryStoreError::SymlinkRejected { .. }));
 }
 
@@ -111,15 +118,31 @@ fn sync_jj_repo_rejects_symlinked_dot_jj_and_op_store_escape() {
     let repo_1 = tmp.path().join("repo-sym-dot-jj");
     std::fs::create_dir_all(&repo_1).expect("mkdir repo1");
     std::os::unix::fs::symlink(&outside, repo_1.join(".jj")).expect("symlink .jj");
-    let err1 = molten_vcs_shell::sync_jj_repo("OnixResearch/jj-esc1", &repo_1, "node-a", 1_700_000_000, &mut store)
-        .expect_err("symlinked .jj must fail closed");
+    let err1 = molten_vcs_shell::sync_jj_repo(
+        &molten_vcs_shell::JjSyncRequest {
+            repo_name: "OnixResearch/jj-esc1",
+            repo_dir: &repo_1,
+            origin_node: "node-a",
+            timestamp_epoch: 1_700_000_000,
+        },
+        &mut store,
+    )
+    .expect_err("symlinked .jj must fail closed");
     assert!(matches!(err1, molten_vcs_shell::RepositoryStoreError::SymlinkRejected { .. }));
 
     let repo_2 = tmp.path().join("repo-sym-op-store");
     std::fs::create_dir_all(repo_2.join(".jj/repo")).expect("mkdir repo2");
     std::os::unix::fs::symlink(&outside, repo_2.join(".jj/repo/op_store")).expect("symlink op_store");
-    let err2 = molten_vcs_shell::sync_jj_repo("OnixResearch/jj-esc2", &repo_2, "node-a", 1_700_000_001, &mut store)
-        .expect_err("symlinked .jj/repo/op_store must fail closed");
+    let err2 = molten_vcs_shell::sync_jj_repo(
+        &molten_vcs_shell::JjSyncRequest {
+            repo_name: "OnixResearch/jj-esc2",
+            repo_dir: &repo_2,
+            origin_node: "node-a",
+            timestamp_epoch: 1_700_000_001,
+        },
+        &mut store,
+    )
+    .expect_err("symlinked .jj/repo/op_store must fail closed");
     assert!(matches!(err2, molten_vcs_shell::RepositoryStoreError::SymlinkRejected { .. }));
 }
 
@@ -159,8 +182,16 @@ fn tampered_workspace_manifest_fails_closed_without_writing_cas_blobs() {
     std::fs::write(&manifest_path, serde_json::to_vec_pretty(&bad_repo_manifest).expect("encode bad repo"))
         .expect("write bad repo manifest");
 
-    let err_repo = molten_vcs_shell::flush_workspace("ws-tamper", &ws_dir, "tampered repo", 110, &mut store)
-        .expect_err("tampered manifest repo must fail closed");
+    let err_repo = molten_vcs_shell::flush_workspace(
+        &molten_vcs_shell::FlushWorkspaceRequest {
+            workspace_id: "ws-tamper",
+            workspace_dir: &ws_dir,
+            commit_msg: "tampered repo",
+            now_tick: 110,
+        },
+        &mut store,
+    )
+    .expect_err("tampered manifest repo must fail closed");
     assert!(matches!(err_repo, molten_vcs_shell::RepositoryStoreError::InvalidData { .. }));
     assert!(matches!(
         store.get_blob(&secret_digest),
@@ -172,8 +203,16 @@ fn tampered_workspace_manifest_fails_closed_without_writing_cas_blobs() {
     std::fs::write(&manifest_path, serde_json::to_vec_pretty(&bad_commit_manifest).expect("encode bad commit"))
         .expect("write bad commit manifest");
 
-    let err_commit = molten_vcs_shell::flush_workspace("ws-tamper", &ws_dir, "tampered commit", 115, &mut store)
-        .expect_err("tampered manifest base_commit must fail closed");
+    let err_commit = molten_vcs_shell::flush_workspace(
+        &molten_vcs_shell::FlushWorkspaceRequest {
+            workspace_id: "ws-tamper",
+            workspace_dir: &ws_dir,
+            commit_msg: "tampered commit",
+            now_tick: 115,
+        },
+        &mut store,
+    )
+    .expect_err("tampered manifest base_commit must fail closed");
     assert!(matches!(err_commit, molten_vcs_shell::RepositoryStoreError::InvalidData { .. }));
     assert!(matches!(
         store.get_blob(&secret_digest),

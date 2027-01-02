@@ -66,17 +66,23 @@ fn local_only_backend_denies_linearizable_and_lease_and_snapshot_roundtrips() ->
 
     // Deterministic snapshot encode/decode roundtrip.
     let mut machine = super::ReplicatedCoordinationMachine::new();
-    let _ = machine.apply_committed(1, 1, super::CoordinationCommand::AcquireLock {
-        key: "snap-k".to_owned(),
-        owner: "owner-1".to_owned(),
-        lease_ticks: 50,
-        now_tick: 1,
-    });
-    let _ = machine.apply_committed(2, 1, super::CoordinationCommand::ArriveBarrier {
-        barrier_id: "b1".to_owned(),
-        participant_id: "p1".to_owned(),
-        required_participants: 1,
-    });
+    let _ = machine.apply_committed(
+        molten_raft_core::model::LogPosition { index: 1, term: 1 },
+        super::CoordinationCommand::AcquireLock {
+            key: "snap-k".to_owned(),
+            owner: "owner-1".to_owned(),
+            lease_ticks: 50,
+            now_tick: 1,
+        },
+    );
+    let _ = machine.apply_committed(
+        molten_raft_core::model::LogPosition { index: 2, term: 1 },
+        super::CoordinationCommand::ArriveBarrier {
+            barrier_id: "b1".to_owned(),
+            participant_id: "p1".to_owned(),
+            required_participants: 1,
+        },
+    );
     let encoded = machine.encode_snapshot()?;
     let decoded = super::ReplicatedCoordinationMachine::decode_snapshot(&encoded)?;
     assert_eq!(machine, decoded);

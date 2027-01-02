@@ -14,11 +14,22 @@ pub(super) const STATES: [&str; 7] = [
     "demanded", "waiting", "starting", "ready", "degraded", "failed", "stopped",
 ];
 
-pub(super) fn capture_status(manifest_ref: &str, state: &str) -> PackedValue {
+pub(super) struct CaptureStatusSpec<'a> {
+    pub(super) manifest_ref: &'a str,
+    pub(super) state: &'a str,
+}
+
+pub(super) struct BareLifecycleSpec<'a> {
+    pub(super) operation: &'a str,
+    pub(super) decision: &'a str,
+    pub(super) diagnostic: &'a str,
+}
+
+pub(super) fn capture_status(spec: CaptureStatusSpec<'_>) -> PackedValue {
     unit_status_value(&UnitStatusInput {
         service_id: "svc:web".to_string(),
-        state: state.to_string(),
-        manifest_ref: Some(manifest_ref.to_string()),
+        state: spec.state.to_string(),
+        manifest_ref: Some(spec.manifest_ref.to_string()),
         demand_refs: vec![test_ref("demand")],
         dependency_status_refs: vec![test_ref("dep-status")],
         readiness_assertion_refs: vec![test_ref("ready")],
@@ -48,10 +59,10 @@ pub(super) fn deny_decision(policy_ref: &str) -> PackedValue {
     .expect("deny decision")
 }
 
-pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) -> PackedValue {
+pub(super) fn bare_lifecycle(spec: BareLifecycleSpec<'_>) -> PackedValue {
     unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
-        operation: operation.to_string(),
-        decision: decision.to_string(),
+        operation: spec.operation.to_string(),
+        decision: spec.decision.to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: None,
         status_ref: None,
@@ -59,7 +70,7 @@ pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) 
         resource_refs: Vec::new(),
         effect_profile_refs: Vec::new(),
         supervision_refs: Vec::new(),
-        diagnostics: vec![diagnostic.to_string()],
+        diagnostics: vec![spec.diagnostic.to_string()],
     })
     .expect("bare lifecycle")
 }
@@ -102,12 +113,34 @@ pub(super) fn parity_values() -> Vec<(String, PackedValue)> {
         ("lifecycle-pass".to_string(), receipts.lifecycle),
         ("cleanup-pass".to_string(), receipts.cleanup),
         ("restart-decision-deny".to_string(), deny_decision(&aux.restart_ref)),
-        ("lifecycle-deny".to_string(), bare_lifecycle("start", "deny", "missing manifest")),
+        (
+            "lifecycle-deny".to_string(),
+            bare_lifecycle(BareLifecycleSpec {
+                operation: "start",
+                decision: "deny",
+                diagnostic: "missing manifest",
+            }),
+        ),
         ("cleanup-deny".to_string(), deny_cleanup()),
         ("manifest-no-deps".to_string(), unit_manifest_value(&no_deps).expect("no-deps manifest")),
-        ("lifecycle-secret".to_string(), bare_lifecycle("fail", "diagnostic", "<secret do-not-render>")),
+        (
+            "lifecycle-secret".to_string(),
+            bare_lifecycle(BareLifecycleSpec {
+                operation: "fail",
+                decision: "diagnostic",
+                diagnostic: "<secret do-not-render>",
+            }),
+        ),
     ];
-    let statuses = STATES.iter().map(|state| (format!("status-{state}"), capture_status(&core.manifest_ref, state)));
+    let statuses = STATES.iter().map(|state| {
+        (
+            format!("status-{state}"),
+            capture_status(CaptureStatusSpec {
+                manifest_ref: &core.manifest_ref,
+                state,
+            }),
+        )
+    });
     values.extend(statuses);
     values
 }

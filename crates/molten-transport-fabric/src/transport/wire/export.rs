@@ -46,16 +46,39 @@ pub(super) fn validate_metric_sample(
     sample: &MetricSample,
     diagnostics: &mut impl DiagnosticSink,
 ) -> molten_node_host::error::Result<()> {
-    validate_bounded_text(&sample.name, "metric name", MAX_METRIC_NAME_BYTES, diagnostics)?;
+    validate_bounded_text(
+        &sample.name,
+        molten_preserves_shell::FieldLabel("metric name"),
+        MAX_METRIC_NAME_BYTES,
+        diagnostics,
+    )?;
     if !sample.name.bytes().all(is_metric_name_byte) {
         push_diagnostic(diagnostics, "metric name contains unsupported characters")?;
     }
-    validate_status(&sample.kind, &["counter", "gauge", "histogram"], "metric kind")?;
-    validate_bounded_value_count(sample.labels.len(), MAX_METRIC_LABELS, "metric label")?;
+    validate_status(
+        &sample.kind,
+        &["counter", "gauge", "histogram"],
+        molten_preserves_shell::FieldLabel("metric kind"),
+    )?;
+    validate_bounded_value_count(BoundedCount {
+        actual: sample.labels.len(),
+        max_items: MAX_METRIC_LABELS,
+        label: "metric label",
+    })?;
     for (key, value) in &sample.labels {
-        validate_bounded_text(key, "metric label key", MAX_METRIC_LABEL_BYTES, diagnostics)?;
-        validate_bounded_text(value, "metric label value", MAX_METRIC_LABEL_BYTES, diagnostics)?;
-        if label_leaks_sensitive_value(key, value) {
+        validate_bounded_text(
+            key,
+            molten_preserves_shell::FieldLabel("metric label key"),
+            MAX_METRIC_LABEL_BYTES,
+            diagnostics,
+        )?;
+        validate_bounded_text(
+            value,
+            molten_preserves_shell::FieldLabel("metric label value"),
+            MAX_METRIC_LABEL_BYTES,
+            diagnostics,
+        )?;
+        if label_leaks_sensitive_value(LabelPair { key, value }) {
             push_diagnostic(diagnostics, format!("metric label {key} leaks sensitive or high-cardinality data"))?;
         }
     }
@@ -66,9 +89,14 @@ pub(super) fn is_metric_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b':')
 }
 
-pub(super) fn label_leaks_sensitive_value(key: &str, value: &str) -> bool {
-    let key_lower = key.to_ascii_lowercase();
-    let value_lower = value.to_ascii_lowercase();
+pub(super) struct LabelPair<'a> {
+    pub key: &'a str,
+    pub value: &'a str,
+}
+
+pub(super) fn label_leaks_sensitive_value(pair: LabelPair<'_>) -> bool {
+    let key_lower = pair.key.to_ascii_lowercase();
+    let value_lower = pair.value.to_ascii_lowercase();
     key_lower.contains("secret")
         || key_lower.contains("ticket")
         || key_lower.contains("path")

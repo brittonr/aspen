@@ -59,9 +59,20 @@ impl Prepared {
 fn restorable_state() -> crate::failures::Result<super::runtime::CommittedState> {
     let mut world = super::runtime::CommittedState::committed();
     let ready = crate::engine::RuntimeValue::string("ready");
-    let (events, _) = world.runtime.apply_facet_create("producer", "facet:root", None, None)?;
+    let (events, _) = world.runtime.apply_facet_create(crate::engine::FacetCreate {
+        actor: "producer",
+        facet_id: "facet:root",
+        parent: None,
+        stop_handler_ref: None,
+    })?;
     world.history.extend(events.iter().map(crate::engine::RuntimeEvent::to_value));
-    let (events, _) = world.runtime.apply_facet_assert("producer", "facet:root", &ready)?;
+    let (events, _) = world.runtime.apply_facet_assert(
+        crate::engine::FacetTarget {
+            actor: "producer",
+            facet_id: "facet:root",
+        },
+        &ready,
+    )?;
     world.history.extend(events.iter().map(crate::engine::RuntimeEvent::to_value));
     let unresolved = world
         .runtime

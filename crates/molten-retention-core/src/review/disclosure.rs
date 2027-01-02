@@ -132,7 +132,14 @@ impl<'b> ExportScan<'b> {
         if !self.scans_members() {
             return Ok(());
         }
-        crate::review::scrub::collect_sensitive_markers(value, path, &self.bundle.bundle_ref, &mut self.marker_refs)
+        crate::review::scrub::collect_sensitive_markers(
+            value,
+            crate::review::scrub::BundleScanTarget {
+                path,
+                bundle_ref: &self.bundle.bundle_ref,
+            },
+            &mut self.marker_refs,
+        )
     }
 
     /// The disclosure profile record over every marker scanned so far.
@@ -174,16 +181,22 @@ pub fn candidate_bundle_profile_value(
     input: &CandidateBundleProfileValueInput<'_>,
 ) -> crate::failure::Result<PackedValue> {
     crate::vocab::validate_decision(input.decision)?;
-    crate::guard::require_ref(input.bundle_ref, "retention bundle profile bundle ref")?;
+    crate::guard::require_ref(
+        input.bundle_ref,
+        molten_preserves_core::view::FieldLabel("retention bundle profile bundle ref"),
+    )?;
     crate::guard::validate_refs(input.marker_refs, "retention bundle profile marker ref")?;
     crate::guard::validate_diagnostics(input.diagnostics, NOTES_LABEL)?;
     let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_PROFILE_SCHEMA;
     Ok(molten_preserves_core::build::record("retention-candidate-bundle-profile-v1", vec![
         molten_preserves_core::build::string(schema_id),
-        tagged_text("profile", input.profile.as_str()),
-        tagged_text("loss-classification", input.profile.loss_classification()),
-        tagged_text("decision", input.decision),
-        tagged_text("bundle", input.bundle_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("profile"), input.profile.as_str()),
+        tagged_text(
+            molten_preserves_core::view::FieldLabel("loss-classification"),
+            input.profile.loss_classification(),
+        ),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("bundle"), input.bundle_ref),
         tagged_texts("markers", input.marker_refs),
         tagged_texts("diagnostics", input.diagnostics),
         checks_value(&[
@@ -198,13 +211,21 @@ pub fn candidate_bundle_profile_value(
 
 pub fn parse_candidate_bundle_profile(value: &PackedValue) -> crate::failure::Result<CandidateBundleProfile> {
     let message = "expected <retention-candidate-bundle-profile-v1 ...>";
-    let [schema, profile, loss, decision, bundle, markers, diagnostics, checks] =
-        expect_fields(value, "retention-candidate-bundle-profile-v1", 8, message)?
+    let [schema, profile, loss, decision, bundle, markers, diagnostics, checks] = expect_fields(
+        value,
+        molten_preserves_core::view::FieldLabel("retention-candidate-bundle-profile-v1"),
+        8,
+        message,
+    )?
     else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_PROFILE_SCHEMA;
-    require_schema(schema, schema_id, "retention candidate bundle profile schema")?;
+    require_schema(
+        schema,
+        schema_id,
+        molten_preserves_core::view::FieldLabel("retention candidate bundle profile schema"),
+    )?;
     let profile = record_string(profile, "profile")?;
     let parsed_profile = CandidateBundleExportProfile::parse(&profile)?;
     let loss_classification = record_string(loss, "loss-classification")?;
@@ -226,7 +247,7 @@ pub fn parse_candidate_bundle_profile(value: &PackedValue) -> crate::failure::Re
         "plan-apply-execute-still-required",
         "remote-clearance-import-still-required",
     ] {
-        require_check(&checks, name, "retention candidate bundle profile")?;
+        require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate bundle profile"))?;
     }
     Ok(CandidateBundleProfile {
         profile_ref: molten_preserves_core::build::canonical_hash(value),

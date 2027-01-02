@@ -45,7 +45,7 @@ pub(crate) fn tagged_text(value: &PackedValue, label: &str) -> Result<String> {
 /// The content reference in `<label "blake3:...">`.
 pub(crate) fn tagged_ref(value: &PackedValue, label: &str) -> Result<String> {
     let reference = tagged_text(value, label)?;
-    rule::reference(&reference, label)?;
+    rule::reference(&reference, molten_preserves_core::view::FieldLabel(label))?;
     Ok(reference)
 }
 
@@ -69,7 +69,7 @@ pub(crate) fn refs(value: &PackedValue, label: &str) -> Result<Vec<String>> {
     ensure_count_at_most(entries.len(), MAX_PLUGIN_REFS, label)?;
     let read = |entry: &PackedValue| {
         let reference = text(entry, label)?;
-        rule::reference(&reference, label)?;
+        rule::reference(&reference, molten_preserves_core::view::FieldLabel(label))?;
         Ok(reference)
     };
     entries.iter().map(read).collect()
@@ -117,7 +117,12 @@ pub(crate) fn checks(value: &PackedValue) -> Result<Vec<(String, String)>> {
 }
 
 /// The schema id string, which must be `expected`.
-pub(crate) fn schema(value: &PackedValue, expected: &str, context: &str) -> Result<()> {
+pub(crate) fn schema(
+    value: &PackedValue,
+    expected: &str,
+    context: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let context = context.as_str();
     let actual = text(value, context)?;
     if actual == expected {
         return Ok(());
@@ -139,6 +144,6 @@ pub(crate) fn optional_ref(value: &PackedValue, label: &str) -> Result<Option<St
         return Err(KernelError::invalid_harness(format!("expected optional ref for {label}")));
     };
     let reference = text(inner, label)?;
-    rule::reference(&reference, label)?;
+    rule::reference(&reference, molten_preserves_core::view::FieldLabel(label))?;
     Ok(Some(reference))
 }

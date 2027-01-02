@@ -7,7 +7,10 @@ use super::*;
 fn execution_receipt_pairs_stages_past_the_last_stage_receipt_with_none() {
     let request = admission_request();
     let admission = admission_receipt(&request, "pass", &[]);
-    let execution = execution_request(&admission.receipt_ref, "peer-b");
+    let execution = execution_request(ExecTarget {
+        admission_ref: &admission.receipt_ref,
+        target_peer: "peer-b",
+    });
     let stage_receipts = refs(&["stage-a"]);
     let input = ExecutionReceiptValueInput {
         decision: "pass",
@@ -38,11 +41,15 @@ fn execution_receipt_pairs_stages_past_the_last_stage_receipt_with_none() {
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 #[test]
 fn missing_admission_receipt_denies_without_stages() {
-    let execution = execution_request(&content_ref("absent admission"), "peer-b");
+    let execution = execution_request(ExecTarget {
+        admission_ref: &content_ref("absent admission"),
+        target_peer: "peer-b",
+    });
     let value = missing_admission_execution_receipt_value(&execution, "admission unreadable");
     let receipt = fields(&value, "job-execution-receipt-v1", 16);
     assert_eq!(record_string(&receipt[2], "decision").expect("decision"), "deny");
-    let sync_ref = local_ref("missing-execution-sync", &execution.admission_ref);
+    let sync_ref =
+        local_ref("missing-execution-sync", molten_preserves_core::view::FieldLabel(&execution.admission_ref));
     assert_eq!(record_ref(&receipt[6], "sync").expect("sync"), sync_ref);
     assert_eq!(record_string_sequence(&receipt[13], "diagnostics").expect("notes"), ids(&["admission unreadable"]));
     assert!(record_ref_sequence(&receipt[14], "refs").expect("refs").contains(&execution.request_ref));
@@ -57,7 +64,10 @@ fn receipt_bindings_report_each_mismatch() {
     let admission = admission_receipt(&request, "pass", &[]);
     let (mut diagnostics, mut checks) = (Vec::new(), Vec::new());
     check_receipt_bindings(
-        &execution_request(&admission.receipt_ref, "peer-b"),
+        &execution_request(ExecTarget {
+            admission_ref: &admission.receipt_ref,
+            target_peer: "peer-b",
+        }),
         &admission,
         &mut diagnostics,
         &mut checks,
@@ -70,7 +80,10 @@ fn receipt_bindings_report_each_mismatch() {
         job_ref: content_ref("other"),
         ..admission
     };
-    let other = execution_request(&content_ref("elsewhere"), "peer-c");
+    let other = execution_request(ExecTarget {
+        admission_ref: &content_ref("elsewhere"),
+        target_peer: "peer-c",
+    });
     let (mut diagnostics, mut checks) = (Vec::new(), Vec::new());
     check_receipt_bindings(&other, &denied, &mut diagnostics, &mut checks);
     let names = [

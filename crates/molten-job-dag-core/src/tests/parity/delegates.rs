@@ -67,8 +67,13 @@ fn result(request: &WorkerRequest, execution_receipt_ref: &str) -> WorkerResult 
     parse_worker_result_value(&value).expect("worker result")
 }
 
-fn schedule(flow: &Flow, request: &WorkerRequest, receipt_ref: &str, result_ref: &str) -> WorkerScheduleReceipt {
-    let refs = [r("parity-sync-receipt"), result_ref.to_string()];
+struct ScheduleRefs<'a> {
+    receipt_ref: &'a str,
+    result_ref: &'a str,
+}
+
+fn schedule(flow: &Flow, request: &WorkerRequest, refs_in: ScheduleRefs<'_>) -> WorkerScheduleReceipt {
+    let refs = [r("parity-sync-receipt"), refs_in.result_ref.to_string()];
     let value = worker_schedule_receipt_value(WorkerScheduleReceiptValueInput {
         operation: "worker-schedule-local",
         decision: "pass",
@@ -84,8 +89,8 @@ fn schedule(flow: &Flow, request: &WorkerRequest, receipt_ref: &str, result_ref:
         lease_receipt_ref: Some(&r("parity-lease")),
         release_receipt_ref: Some(&r("parity-release")),
         token_ref: Some(&r("parity-token")),
-        worker_receipt_ref: Some(receipt_ref),
-        result_ref: Some(result_ref),
+        worker_receipt_ref: Some(refs_in.receipt_ref),
+        result_ref: Some(refs_in.result_ref),
         diagnostics: &[],
         refs: &refs,
         checks: &[("worker-result-bound", "pass")],
@@ -99,16 +104,16 @@ fn schedule(flow: &Flow, request: &WorkerRequest, receipt_ref: &str, result_ref:
 pub(super) fn worker_records_match_base() {
     let flow = flow();
     let request = request(&flow);
-    pin("worker_request.request_ref", &request.request_ref);
+    pin(molten_preserves_core::view::FieldLabel("worker_request.request_ref"), &request.request_ref);
     let assignment = canonical_hash(&worker_assignment_value(&request, DELIVERY));
-    pin("worker_assignment", &assignment);
+    pin(molten_preserves_core::view::FieldLabel("worker_assignment"), &assignment);
     let received = status(&request, "received", None);
-    pin("worker_status.received", &received);
+    pin(molten_preserves_core::view::FieldLabel("worker_status.received"), &received);
     let execution_receipt_ref = r("parity-execution-receipt");
     let completed = status(&request, "completed", Some(&execution_receipt_ref));
-    pin("worker_status.completed", &completed);
+    pin(molten_preserves_core::view::FieldLabel("worker_status.completed"), &completed);
     let result = result(&request, &execution_receipt_ref);
-    pin("worker_result.result_ref", &result.result_ref);
+    pin(molten_preserves_core::view::FieldLabel("worker_result.result_ref"), &result.result_ref);
     let log_ref = r("parity-delivery-log");
     let pass = WorkerReceiptValueInput {
         decision: "pass",
@@ -122,7 +127,7 @@ pub(super) fn worker_records_match_base() {
         checks: &[("execution-pass", "pass")],
     };
     let receipt_ref = canonical_hash(&worker_receipt_value(pass).expect("worker receipt"));
-    pin("worker_receipt.pass", &receipt_ref);
+    pin(molten_preserves_core::view::FieldLabel("worker_receipt.pass"), &receipt_ref);
     let denied = ids(&["parity worker denied"]);
     let deny = WorkerReceiptValueInput {
         decision: "deny",
@@ -135,7 +140,7 @@ pub(super) fn worker_records_match_base() {
         ..pass
     };
     pin(
-        "worker_receipt.deny_no_request",
+        molten_preserves_core::view::FieldLabel("worker_receipt.deny_no_request"),
         &canonical_hash(&worker_receipt_value(deny).expect("deny receipt")),
     );
 }
@@ -148,8 +153,11 @@ pub(super) fn worker_schedule_and_replay_match_base() {
     let execution_receipt_ref = r("parity-execution-receipt");
     let result = result(&request, &execution_receipt_ref);
     let worker_receipt_ref = expected("worker_receipt.pass");
-    let schedule = schedule(&flow, &request, worker_receipt_ref, &result.result_ref);
-    pin("worker_schedule.receipt_ref", &schedule.receipt_ref);
+    let schedule = schedule(&flow, &request, ScheduleRefs {
+        receipt_ref: worker_receipt_ref,
+        result_ref: &result.result_ref,
+    });
+    pin(molten_preserves_core::view::FieldLabel("worker_schedule.receipt_ref"), &schedule.receipt_ref);
     let stage_order = ids(&["source", "map"]);
     let pass = WorkerScheduleReplayInput {
         schedule: &schedule,
@@ -160,14 +168,23 @@ pub(super) fn worker_schedule_and_replay_match_base() {
         expected_diagnostics: &[],
     };
     let report = validate_worker_schedule_replay(pass).expect("replay");
-    pin(&format!("worker_replay.pass.{}", report.decision), &report.replay_ref);
+    pin(
+        molten_preserves_core::view::FieldLabel(&format!("worker_replay.pass.{}", report.decision)),
+        &report.replay_ref,
+    );
     let reversed = ids(&["map", "source"]);
     let reordered = WorkerScheduleReplayInput {
         expected_stage_order: &reversed,
         ..pass
     };
     let report = validate_worker_schedule_replay(reordered).expect("reordered replay");
-    pin(&format!("worker_replay.reordered.{}", report.decision), &report.replay_ref);
+    pin(
+        molten_preserves_core::view::FieldLabel(&format!("worker_replay.reordered.{}", report.decision)),
+        &report.replay_ref,
+    );
     let report = validate_worker_schedule_replay(WorkerScheduleReplayInput { result: None, ..pass }).expect("replay");
-    pin(&format!("worker_replay.no_result.{}", report.decision), &report.replay_ref);
+    pin(
+        molten_preserves_core::view::FieldLabel(&format!("worker_replay.no_result.{}", report.decision)),
+        &report.replay_ref,
+    );
 }

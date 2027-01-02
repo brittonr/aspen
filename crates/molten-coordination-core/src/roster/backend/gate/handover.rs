@@ -39,12 +39,18 @@ fn consensus_engine_switchover_receipt_for_environment(
         })?;
     let diagnostics = switchover_diagnostics(input, &target_admission);
     crate::roster::screening::ensure_count_at_most(
-        diagnostics.len(),
-        crate::roster::MAX_RAFT_DIAGNOSTICS,
+        crate::roster::screening::CountLimit {
+            actual: diagnostics.len(),
+            maximum: crate::roster::MAX_RAFT_DIAGNOSTICS,
+        },
         "consensus switchover diagnostics",
     )?;
     let decision = super::pass_or_deny(diagnostics.is_empty());
-    let value = consensus_engine_switchover_receipt_value(input, decision, &diagnostics, &target_admission.receipt_ref);
+    let value = consensus_engine_switchover_receipt_value(input, SwitchoverReceiptOutcome {
+        decision,
+        diagnostics: &diagnostics,
+        target_admission_ref: &target_admission.receipt_ref,
+    });
     Ok(super::types::ConsensusEngineSwitchoverReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(&value),
         decision: decision.to_owned(),
@@ -61,16 +67,31 @@ fn validate_switchover_input(
 ) -> crate::roster::denial::Result<()> {
     crate::roster::screening::validate_algorithm_name(&input.source_profile)?;
     crate::roster::screening::validate_algorithm_name(&input.target_profile)?;
-    crate::roster::screening::validate_non_empty(&input.source_version, "source consensus profile version")?;
-    crate::roster::screening::validate_non_empty(&input.target_version, "target consensus profile version")?;
-    crate::roster::screening::require_ref(&input.source_state_ref, "switchover source state ref")?;
-    crate::roster::screening::require_ref(&input.target_bootstrap_state_ref, "switchover target bootstrap state ref")?;
+    crate::roster::screening::validate_non_empty(
+        &input.source_version,
+        crate::roster::screening::RegistryLabel("source consensus profile version"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        &input.target_version,
+        crate::roster::screening::RegistryLabel("target consensus profile version"),
+    )?;
+    crate::roster::screening::require_ref(
+        &input.source_state_ref,
+        crate::roster::screening::RegistryLabel("switchover source state ref"),
+    )?;
+    crate::roster::screening::require_ref(
+        &input.target_bootstrap_state_ref,
+        crate::roster::screening::RegistryLabel("switchover target bootstrap state ref"),
+    )?;
     crate::roster::screening::validate_refs(&input.membership_refs, "switchover membership ref")?;
     crate::roster::screening::validate_refs(&input.placement_refs, "switchover placement ref")?;
     crate::roster::screening::validate_refs(&input.replay_conformance_refs, "switchover replay conformance ref")?;
     crate::roster::screening::validate_refs(&input.currentness_evidence_refs, "switchover currentness ref")?;
     crate::roster::screening::validate_refs(&input.operator_approval_refs, "switchover operator approval ref")?;
-    crate::roster::screening::validate_non_empty(&input.rollback_posture, "switchover rollback posture")
+    crate::roster::screening::validate_non_empty(
+        &input.rollback_posture,
+        crate::roster::screening::RegistryLabel("switchover rollback posture"),
+    )
 }
 
 fn switchover_diagnostics(
@@ -104,15 +125,19 @@ fn switchover_diagnostics(
     diagnostics
 }
 
+struct SwitchoverReceiptOutcome<'a> {
+    decision: &'a str,
+    diagnostics: &'a [String],
+    target_admission_ref: &'a str,
+}
+
 fn consensus_engine_switchover_receipt_value(
     input: &super::types::ConsensusEngineSwitchoverInput,
-    decision: &str,
-    diagnostics: &[String],
-    target_admission_ref: &str,
+    outcome: SwitchoverReceiptOutcome<'_>,
 ) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("consensus-engine-switchover-receipt-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_SWITCHOVER_RECEIPT_SCHEMA),
-        molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),
+        molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(outcome.decision)]),
         molten_preserves_core::build::record("source", vec![
             molten_preserves_core::build::string(&input.source_profile),
             molten_preserves_core::build::string(&input.source_version),
@@ -152,14 +177,14 @@ fn consensus_engine_switchover_receipt_value(
             &input.rollback_posture,
         )]),
         molten_preserves_core::build::record("diagnostics", vec![molten_preserves_core::build::refs_sequence(
-            diagnostics,
+            outcome.diagnostics,
         )]),
         molten_preserves_core::build::checks_value(&[
-            ("target-engine-admitted", decision),
-            ("fencing-epoch-advanced", decision),
+            ("target-engine-admitted", outcome.decision),
+            ("fencing-epoch-advanced", outcome.decision),
             ("replay-conformance-bound", super::pass_or_deny(!input.replay_conformance_refs.is_empty())),
             ("rollback-posture-declared", super::ENGINE_DECISION_PASS),
-            ("target-admission-receipt", super::pass_or_deny(!target_admission_ref.is_empty())),
+            ("target-admission-receipt", super::pass_or_deny(!outcome.target_admission_ref.is_empty())),
         ]),
     ])
 }
@@ -169,27 +194,35 @@ pub fn parse_consensus_engine_switchover_receipt(
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineSwitchoverReceipt> {
     let fields = crate::roster::columns::record_fields_or(
         value,
-        "consensus-engine-switchover-receipt-v1",
+        crate::roster::screening::RegistryLabel("consensus-engine-switchover-receipt-v1"),
         super::CONSENSUS_ENGINE_SWITCHOVER_FIELD_COUNT,
         "expected <consensus-engine-switchover-receipt-v1 ...>",
     )?;
     crate::roster::columns::require_schema(
         &fields[0],
         super::CONSENSUS_ENGINE_SWITCHOVER_RECEIPT_SCHEMA,
-        "consensus switchover schema",
+        crate::roster::screening::RegistryLabel("consensus switchover schema"),
     )?;
     crate::roster::columns::require_check(
         &crate::roster::columns::parse_checks(&fields[15])?,
         "fencing-epoch-advanced",
-        "consensus switchover receipt",
+        crate::roster::screening::RegistryLabel("consensus switchover receipt"),
     )?;
-    let [source_profile, _] =
-        crate::roster::columns::record_fields_or(&fields[2], "source", 2, "expected consensus switchover source")?
+    let [source_profile, _] = crate::roster::columns::record_fields_or(
+        &fields[2],
+        crate::roster::screening::RegistryLabel("source"),
+        2,
+        "expected consensus switchover source",
+    )?
     else {
         return Err(crate::roster::denial::RegistryError::Denied("expected consensus switchover source"));
     };
-    let [target_profile, _] =
-        crate::roster::columns::record_fields_or(&fields[3], "target", 2, "expected consensus switchover target")?
+    let [target_profile, _] = crate::roster::columns::record_fields_or(
+        &fields[3],
+        crate::roster::screening::RegistryLabel("target"),
+        2,
+        "expected consensus switchover target",
+    )?
     else {
         return Err(crate::roster::denial::RegistryError::Denied("expected consensus switchover target"));
     };

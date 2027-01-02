@@ -21,9 +21,9 @@ pub struct AnalysisReceiptValueInput<'a> {
 }
 
 pub fn analysis_receipt_value(input: AnalysisReceiptValueInput<'_>) -> Result<PackedValue> {
-    validate_ref(input.job_ref, "job analysis receipt job ref")?;
-    validate_ref(input.request_ref, "job analysis receipt request ref")?;
-    validate_ref(input.artifact_ref, "job analysis receipt artifact ref")?;
+    validate_ref(input.job_ref, molten_preserves_core::view::FieldLabel("job analysis receipt job ref"))?;
+    validate_ref(input.request_ref, molten_preserves_core::view::FieldLabel("job analysis receipt request ref"))?;
+    validate_ref(input.artifact_ref, molten_preserves_core::view::FieldLabel("job analysis receipt artifact ref"))?;
     let mut checks = input.checks.to_vec();
     checks.push(("canonical-receipt", "pass"));
     Ok(record(input.label, vec![

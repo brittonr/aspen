@@ -153,21 +153,30 @@ pub fn admit(profile: &Profile, endpoints: &Endpoints) -> Result<(), Issue> {
             if !endpoints.contains(endpoint) {
                 return Err(Issue::UnknownFaultEndpoint);
             }
-            admit_disruption(*down_ms, profile.heal_deadline_ms)
+            admit_disruption(DisruptionWindow {
+                duration_ms: *down_ms,
+                heal_deadline_ms: profile.heal_deadline_ms,
+            })
         }
         Mechanism::MajorityStop {
             endpoints: stopped,
             down_ms,
         } => {
             admit_majority(stopped, endpoints)?;
-            admit_disruption(*down_ms, profile.heal_deadline_ms)
+            admit_disruption(DisruptionWindow {
+                duration_ms: *down_ms,
+                heal_deadline_ms: profile.heal_deadline_ms,
+            })
         }
         Mechanism::TemporaryPartition {
             left,
             right,
             duration_ms,
         } => {
-            admit_disruption(*duration_ms, profile.heal_deadline_ms)?;
+            admit_disruption(DisruptionWindow {
+                duration_ms: *duration_ms,
+                heal_deadline_ms: profile.heal_deadline_ms,
+            })?;
             admit_partition(left, right, endpoints)
         }
     }
@@ -265,11 +274,17 @@ fn admit_partition(
     Ok(())
 }
 
-fn admit_disruption(duration_ms: u64, heal_deadline_ms: u64) -> Result<(), Issue> {
-    if duration_ms == 0 {
+#[derive(Clone, Copy)]
+struct DisruptionWindow {
+    duration_ms: u64,
+    heal_deadline_ms: u64,
+}
+
+fn admit_disruption(window: DisruptionWindow) -> Result<(), Issue> {
+    if window.duration_ms == 0 {
         return Err(Issue::InvalidFaultBound);
     }
-    if duration_ms > heal_deadline_ms {
+    if window.duration_ms > window.heal_deadline_ms {
         return Err(Issue::FaultDurationExceedsHealDeadline);
     }
     Ok(())

@@ -32,7 +32,10 @@ fn enqueue_locked(
     store: &mut crate::dedupe::PublicationStore<'_>,
 ) -> crate::failures::Result<super::checks::delivery::EnqueueOutcome> {
     let evidence = observations::ControlEvidence::read(root, &envelope.request)?;
-    let intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
+    let intent = store.read(crate::dedupe::PublicationKey {
+        operation_ref: &envelope.operation_ref,
+        payload_ref: &envelope.request.request_ref,
+    })?;
     let preflight =
         state::decide(envelope, store, intent.as_ref(), &evidence, DedupObservation::Unobserved).or_else(|error| {
             store.quarantine()?;
@@ -64,7 +67,10 @@ fn complete_enqueue(
     evidence: &observations::ControlEvidence,
 ) -> crate::failures::Result<super::checks::delivery::EnqueueOutcome> {
     super::store::storage::import_artifact(root, &delivery.receipt.value)?;
-    let mut intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
+    let mut intent = store.read(crate::dedupe::PublicationKey {
+        operation_ref: &envelope.operation_ref,
+        payload_ref: &envelope.request.request_ref,
+    })?;
     let dedup = match delivery.receipt.decision.as_str() {
         "first" => DedupObservation::First,
         "duplicate" => DedupObservation::Duplicate,
@@ -96,7 +102,10 @@ pub(super) fn reserve(
     envelope: &ControlIngressEnvelope,
 ) -> crate::failures::Result<crate::dedupe::Decision> {
     let evidence = super::trust::mandates::ingress_idempotency_evidence_refs(envelope);
-    let scope_ref = crate::dedupe::remote_topic_scope_ref(&envelope.topic, &envelope.to_node)?;
+    let scope_ref = crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+        topic: &envelope.topic,
+        consumer_peer: &envelope.to_node,
+    })?;
     store.reserve(
         crate::dedupe::CheckRequest {
             scope_profile: crate::dedupe::SCOPE_REMOTE_TOPIC,

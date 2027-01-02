@@ -73,18 +73,20 @@ impl PeerPidfdVerifierPort for PidRaceDetectingPort {
     }
 }
 
-pub(crate) fn base_policy(
-    uid: u32,
-    cgroup: &str,
-    unit: &str,
-    generation: u64,
-) -> molten_core::fabric_transport::LocalPeerAdmissionPolicy {
+pub(crate) struct PeerPolicySpec<'a> {
+    pub(crate) uid: u32,
+    pub(crate) cgroup: &'a str,
+    pub(crate) unit: &'a str,
+    pub(crate) generation: u64,
+}
+
+pub(crate) fn base_policy(spec: PeerPolicySpec<'_>) -> molten_core::fabric_transport::LocalPeerAdmissionPolicy {
     molten_core::fabric_transport::LocalPeerAdmissionPolicy {
         profile_id: molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_PROFILE.to_owned(),
-        allowed_uids: vec![uid],
-        allowed_cgroup_prefixes: vec![cgroup.to_owned()],
-        allowed_units: vec![unit.to_owned()],
-        expected_socket_generation: generation,
+        allowed_uids: vec![spec.uid],
+        allowed_cgroup_prefixes: vec![spec.cgroup.to_owned()],
+        allowed_units: vec![spec.unit.to_owned()],
+        expected_socket_generation: spec.generation,
         requires_pidfd_verification: true,
         enforcement_mode: molten_core::fabric_transport::LocalTransportEnforcementMode::Enforce,
     }

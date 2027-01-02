@@ -98,7 +98,7 @@ pub(in super::super) fn parse_lint_attestation(value: &IoValue) -> Result<Parsed
     let fields = value
         .collect_simple_record("octet-gate-receipt-v1", Some(15))
         .ok_or_else(|| Failure::invalid_harness("expected <octet-gate-receipt-v1 ...>"))?;
-    require_schema(&fields[0], OCTET_GATE_RECEIPT_SCHEMA, "octet gate receipt")?;
+    require_schema(&fields[0], OCTET_GATE_RECEIPT_SCHEMA, molten_preserves_shell::FieldLabel("octet gate receipt"))?;
     let metadata = value_to_iovalue(&fields[11]);
     let metadata_fields = metadata
         .collect_simple_record("metadata", Some(3))
@@ -179,26 +179,22 @@ pub(in super::super) fn optional_string(value: &Value<IoValue>, label: &str) -> 
 }
 
 pub(in super::super) fn is_content_ref(value: &str) -> bool {
-    is_prefixed_blake3_hex_ref(value, BLAKE3_REF_PREFIX) || is_prefixed_blake3_hex_ref(value, B3_REF_PREFIX)
+    is_prefixed_blake3_hex_ref(value, RefPrefix(BLAKE3_REF_PREFIX))
+        || is_prefixed_blake3_hex_ref(value, RefPrefix(B3_REF_PREFIX))
 }
 
-pub(in super::super) fn is_prefixed_blake3_hex_ref(value: &str, prefix: &str) -> bool {
-    value.strip_prefix(prefix).is_some_and(is_lowercase_blake3_hex)
+pub(in super::super) fn is_prefixed_blake3_hex_ref(value: &str, prefix: RefPrefix<'_>) -> bool {
+    value.strip_prefix(prefix.0).is_some_and(is_lowercase_blake3_hex)
 }
 
 pub(in super::super) fn is_lowercase_blake3_hex(value: &str) -> bool {
     value.len() == BLAKE3_HEX_LENGTH && value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-pub(in super::super) fn raw_lint_artifact_value(
-    label: &'static str,
-    schema: &str,
-    name: &str,
-    file: &GateFile,
-) -> IoValue {
-    record(label, vec![
-        string(schema),
-        record("name", vec![string(name)]),
+pub(in super::super) fn raw_lint_artifact_value(meta: RawArtifactMeta<'_>, file: &GateFile) -> IoValue {
+    record(meta.label, vec![
+        string(meta.schema),
+        record("name", vec![string(meta.name)]),
         record("content-ref", vec![string(&file.artifact_ref)]),
         record("content", vec![string(&file.text)]),
         checks_value(&[
@@ -215,16 +211,15 @@ pub(in super::super) fn raw_lint_artifact_value(
 }
 
 pub(in super::super) fn artifact_ledger_entry_value(
-    decision: &str,
-    artifacts_dir: &str,
+    summary: LedgerEntrySummary<'_>,
     imported_refs: &[String],
     diagnostics: &[String],
     checks: &[Check],
 ) -> IoValue {
     record("octet-artifact-ledger-receipt-v1", vec![
         string(molten_preserves_shell::OCTET_ARTIFACT_LEDGER_RECEIPT_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("artifacts-dir", vec![string(artifacts_dir)]),
+        record("decision", vec![string(summary.decision)]),
+        record("artifacts-dir", vec![string(summary.artifacts_dir)]),
         record("imported", vec![sequence(imported_refs.iter().map(string).collect())]),
         record("diagnostics", vec![sequence(diagnostics.iter().map(string).collect())]),
         checks_value(checks),
@@ -257,29 +252,28 @@ pub(in super::super) fn lint_attestation_value(input: LintAttestationInput<'_>) 
 
 pub(in super::super) fn read_required_file(
     artifacts_dir: &Path,
-    name: &'static str,
-    check_name: &'static str,
+    spec: RequiredFileSpec,
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Option<GateFile> {
-    let path = artifacts_dir.join(name);
+    let path = artifacts_dir.join(spec.name);
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) => {
-            push_check(checks, check_name, false);
-            push_diagnostic(diagnostics, format!("missing or unreadable {name}: {error}"));
+            push_check(checks, spec.check_name, false);
+            push_diagnostic(diagnostics, format!("missing or unreadable {}: {error}", spec.name));
             return None;
         }
     };
     let text = match String::from_utf8(bytes.clone()) {
         Ok(text) => text,
         Err(error) => {
-            push_check(checks, check_name, false);
-            push_diagnostic(diagnostics, format!("{name} is not UTF-8 text: {error}"));
+            push_check(checks, spec.check_name, false);
+            push_diagnostic(diagnostics, format!("{} is not UTF-8 text: {error}", spec.name));
             return None;
         }
     };
-    push_check(checks, check_name, true);
+    push_check(checks, spec.check_name, true);
     Some(GateFile {
         artifact_ref: bytes_ref(&bytes),
         text,

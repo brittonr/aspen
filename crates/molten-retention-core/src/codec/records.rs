@@ -35,7 +35,12 @@ pub fn record_ref_sequence(value: &PackedValue, label: &str) -> crate::failure::
 }
 
 /// The schema-id string `expected`.
-pub fn require_schema(value: &PackedValue, expected: &str, label: &str) -> crate::failure::Result<()> {
+pub fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> crate::failure::Result<()> {
+    let label = label.as_str();
     let actual = super::reader::required_string(value, label)?;
     if actual == expected {
         return Ok(());
@@ -45,13 +50,19 @@ pub fn require_schema(value: &PackedValue, expected: &str, label: &str) -> crate
 
 /// `<object "blake3:..." "kind">`.
 pub fn parse_object_value(value: &PackedValue) -> crate::failure::Result<(String, String)> {
-    let [reference, kind] = super::reader::expect_fields(value, "object", 2, "expected object record")? else {
+    let [reference, kind] = super::reader::expect_fields(
+        value,
+        molten_preserves_core::view::FieldLabel("object"),
+        2,
+        "expected object record",
+    )?
+    else {
         return Err(denial("expected object record"));
     };
     let object_ref = super::reader::required_string(reference, "object ref")?;
-    crate::guard::require_ref(&object_ref, "object ref")?;
+    crate::guard::require_ref(&object_ref, molten_preserves_core::view::FieldLabel("object ref"))?;
     let object_kind = super::reader::required_string(kind, "object kind")?;
-    crate::guard::validate_name(&object_kind, "object kind")?;
+    crate::guard::validate_name(&object_kind, molten_preserves_core::view::FieldLabel("object kind"))?;
     Ok((object_ref, object_kind))
 }
 
@@ -60,26 +71,33 @@ pub fn record_optional_ref_with_status(
     value: &PackedValue,
     label: &str,
 ) -> crate::failure::Result<(Option<String>, String)> {
+    let field_label = molten_preserves_core::view::FieldLabel(label);
     let message = format!("expected retention GC audit {label} record");
-    let [link, status] = super::reader::expect_fields(value, label, 2, &message)? else {
+    let [link, status] = super::reader::expect_fields(value, field_label, 2, &message)? else {
         return Err(denial(message));
     };
-    let reference = match super::reader::optional_inner(link, "ref", label)? {
+    let reference = match super::reader::optional_inner(link, "ref", field_label)? {
         Some(inner) => {
             let reference = super::reader::required_string(inner, label)?;
-            crate::guard::require_ref(&reference, label)?;
+            crate::guard::require_ref(&reference, field_label)?;
             Some(reference)
         }
         None => None,
     };
     let status = super::reader::required_string(status, label)?;
-    crate::vocab::validate_audit_step_status(&status, label)?;
+    crate::vocab::validate_audit_step_status(&status, field_label)?;
     Ok((reference, status))
 }
 
 /// The `(name, status)` pairs of `<checks [<check name status> ...]>`.
 pub fn parse_checks(value: &PackedValue) -> crate::failure::Result<Vec<(String, String)>> {
-    let [entries] = super::reader::expect_fields(value, "checks", 1, "expected checks record")? else {
+    let [entries] = super::reader::expect_fields(
+        value,
+        molten_preserves_core::view::FieldLabel("checks"),
+        1,
+        "expected checks record",
+    )?
+    else {
         return Err(denial("expected checks record"));
     };
     let PackedValue::Sequence(entries) = entries else {
@@ -87,7 +105,13 @@ pub fn parse_checks(value: &PackedValue) -> crate::failure::Result<Vec<(String, 
     };
     let mut checks = Vec::new();
     for entry in entries {
-        let [name, status] = super::reader::expect_fields(entry, "check", 2, "expected check record")? else {
+        let [name, status] = super::reader::expect_fields(
+            entry,
+            molten_preserves_core::view::FieldLabel("check"),
+            2,
+            "expected check record",
+        )?
+        else {
             return Err(denial("expected check record"));
         };
         let pair = (
@@ -100,21 +124,26 @@ pub fn parse_checks(value: &PackedValue) -> crate::failure::Result<Vec<(String, 
 }
 
 /// `name` is among `checks` with status `pass`.
-pub fn require_check(checks: &[(String, String)], name: &str, label: &str) -> crate::failure::Result<()> {
+pub fn require_check(
+    checks: &[(String, String)],
+    name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> crate::failure::Result<()> {
     if checks.iter().any(|(check_name, status)| check_name == name && status == "pass") {
         return Ok(());
     }
-    Err(denial(format!("{label} missing pass check {name}")))
+    Err(denial(format!("{} missing pass check {name}", label.as_str())))
 }
 
 /// `<label "blake3:..." value>` whose reference is the identity of the embedded value.
 pub fn embedded_value<'a>(value: &'a PackedValue, label: &str) -> crate::failure::Result<(String, &'a PackedValue)> {
+    let field_label = molten_preserves_core::view::FieldLabel(label);
     let message = format!("expected embedded {label}");
-    let [reference, embedded] = super::reader::expect_fields(value, label, 2, &message)? else {
+    let [reference, embedded] = super::reader::expect_fields(value, field_label, 2, &message)? else {
         return Err(denial(message));
     };
     let value_ref = super::reader::required_string(reference, label)?;
-    crate::guard::require_ref(&value_ref, label)?;
+    crate::guard::require_ref(&value_ref, field_label)?;
     if molten_preserves_core::build::canonical_hash(embedded) != value_ref {
         return Err(denial(format!("embedded {label} ref mismatch")));
     }

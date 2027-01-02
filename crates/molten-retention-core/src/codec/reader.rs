@@ -13,16 +13,17 @@ fn denial(message: impl Into<String>) -> crate::failure::KernelError {
 /// The fields of `<label ...>` with exactly `arity` fields, or `message`.
 pub fn expect_fields<'a>(
     value: &'a PackedValue,
-    label: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
     arity: u64,
     message: &str,
 ) -> crate::failure::Result<&'a [PackedValue]> {
-    value.symbol_record_fields(label, arity).ok_or_else(|| denial(message))
+    value.symbol_record_fields(label.as_str(), arity).ok_or_else(|| denial(message))
 }
 
 /// The single field of `<label value>`.
 pub(super) fn single<'a>(value: &'a PackedValue, label: &str) -> crate::failure::Result<&'a PackedValue> {
-    let fields = expect_fields(value, label, 1, &format!("expected <{label} ...>"))?;
+    let fields =
+        expect_fields(value, molten_preserves_core::view::FieldLabel(label), 1, &format!("expected <{label} ...>"))?;
     fields.first().ok_or_else(|| denial(format!("expected <{label} ...>")))
 }
 
@@ -38,7 +39,7 @@ pub fn record_string(value: &PackedValue, label: &str) -> crate::failure::Result
 /// `<label "blake3:...">`.
 pub fn record_ref(value: &PackedValue, label: &str) -> crate::failure::Result<String> {
     let reference = record_string(value, label)?;
-    crate::guard::require_ref(&reference, label)?;
+    crate::guard::require_ref(&reference, molten_preserves_core::view::FieldLabel(label))?;
     Ok(reference)
 }
 
@@ -55,28 +56,34 @@ pub fn record_pass_bool(value: &PackedValue, label: &str) -> crate::failure::Res
 pub(super) fn optional_inner<'a>(
     value: &'a PackedValue,
     kind: &str,
-    label: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
 ) -> crate::failure::Result<Option<&'a PackedValue>> {
     if value.symbol_record_fields("none", 0).is_some() {
         return Ok(None);
     }
-    let fields = expect_fields(value, "some", 1, &format!("expected optional {kind} for {label}"))?;
+    let fields = expect_fields(
+        value,
+        molten_preserves_core::view::FieldLabel("some"),
+        1,
+        &format!("expected optional {kind} for {}", label.as_str()),
+    )?;
     Ok(fields.first())
 }
 
 /// `<label <none>>` or `<label <some "blake3:...">>`.
 pub fn record_optional_ref(value: &PackedValue, label: &str) -> crate::failure::Result<Option<String>> {
-    let Some(inner) = optional_inner(single(value, label)?, "ref", label)? else {
+    let field_label = molten_preserves_core::view::FieldLabel(label);
+    let Some(inner) = optional_inner(single(value, label)?, "ref", field_label)? else {
         return Ok(None);
     };
     let reference = required_string(inner, label)?;
-    crate::guard::require_ref(&reference, label)?;
+    crate::guard::require_ref(&reference, field_label)?;
     Ok(Some(reference))
 }
 
 /// `<none>` or `<some "text">`.
 pub fn optional_record_string(value: &PackedValue, label: &str) -> crate::failure::Result<Option<String>> {
-    let Some(inner) = optional_inner(value, "string", label)? else {
+    let Some(inner) = optional_inner(value, "string", molten_preserves_core::view::FieldLabel(label))? else {
         return Ok(None);
     };
     required_string(inner, label).map(Some)
@@ -84,7 +91,8 @@ pub fn optional_record_string(value: &PackedValue, label: &str) -> crate::failur
 
 /// `<label <none>>` or `<label <some "text">>`.
 pub fn record_optional_string(value: &PackedValue, label: &str) -> crate::failure::Result<Option<String>> {
-    let fields = expect_fields(value, label, 1, &format!("expected {label} record"))?;
+    let fields =
+        expect_fields(value, molten_preserves_core::view::FieldLabel(label), 1, &format!("expected {label} record"))?;
     let inner = fields.first().ok_or_else(|| denial(format!("expected {label} record")))?;
     optional_record_string(inner, label)
 }
@@ -109,7 +117,8 @@ pub fn record_u64(value: &PackedValue, label: &str) -> crate::failure::Result<u6
 
 /// `<label <none>>` or `<label <some n>>`.
 pub fn record_optional_u64(value: &PackedValue, label: &str) -> crate::failure::Result<Option<u64>> {
-    let Some(inner) = optional_inner(single(value, label)?, "u64", label)? else {
+    let Some(inner) = optional_inner(single(value, label)?, "u64", molten_preserves_core::view::FieldLabel(label))?
+    else {
         return Ok(None);
     };
     required_u64(inner, label).map(Some)

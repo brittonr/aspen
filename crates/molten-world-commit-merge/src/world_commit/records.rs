@@ -156,7 +156,12 @@ pub fn project_revision_artifact_auth_statement(
         .core
         .parents
         .iter()
-        .map(|parent| artifact_ref(molten_core::world_commit::WORLD_COMMIT_ARTIFACT_AUTH_PROFILE, parent.as_str()))
+        .map(|parent| {
+            artifact_ref(ArtifactRefInput {
+                profile: molten_core::world_commit::WORLD_COMMIT_ARTIFACT_AUTH_PROFILE,
+                reference: parent.as_str(),
+            })
+        })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
     Ok(artifact_auth_core::ArtifactStatement {
         schema: artifact_auth_core::STATEMENT_SCHEMA_V1.to_string(),
@@ -164,24 +169,35 @@ pub fn project_revision_artifact_auth_statement(
             domain: WORLD_COMMIT_AUTH_DOMAIN.to_string(),
             purpose: WORLD_COMMIT_AUTH_PURPOSE.to_string(),
             profile_id: molten_core::world_commit::WORLD_COMMIT_ARTIFACT_AUTH_PROFILE.to_string(),
-            subject: artifact_ref(
-                molten_core::world_commit::WORLD_COMMIT_ARTIFACT_AUTH_PROFILE,
-                commit.commit_ref.as_str(),
-            )?,
+            subject: artifact_ref(ArtifactRefInput {
+                profile: molten_core::world_commit::WORLD_COMMIT_ARTIFACT_AUTH_PROFILE,
+                reference: commit.commit_ref.as_str(),
+            })?,
             parents,
-            verifier_context: artifact_ref(WORLD_COMMIT_VERIFIER_CONTEXT_PROFILE, input.verifier_context_ref)?,
+            verifier_context: artifact_ref(ArtifactRefInput {
+                profile: WORLD_COMMIT_VERIFIER_CONTEXT_PROFILE,
+                reference: input.verifier_context_ref,
+            })?,
         },
         producer_id: input.producer_id.to_string(),
         key_id: input.key_id.to_string(),
-        key_identity: artifact_ref(artifact_auth_core::ED25519_PUBLIC_KEY_PROFILE_V1, input.key_identity_ref)?,
+        key_identity: artifact_ref(ArtifactRefInput {
+            profile: artifact_auth_core::ED25519_PUBLIC_KEY_PROFILE_V1,
+            reference: input.key_identity_ref,
+        })?,
     })
 }
 
-fn artifact_ref(profile: &str, reference: &str) -> molten_node_host::error::Result<artifact_auth_core::ArtifactRef> {
+struct ArtifactRefInput<'a> {
+    profile: &'a str,
+    reference: &'a str,
+}
+
+fn artifact_ref(input: ArtifactRefInput<'_>) -> molten_node_host::error::Result<artifact_auth_core::ArtifactRef> {
     Ok(artifact_auth_core::ArtifactRef {
-        profile: profile.to_string(),
+        profile: input.profile.to_string(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.to_string(),
-        digest_hex: molten_preserves_shell::content_ref_hex(reference)?.to_string(),
+        digest_hex: molten_preserves_shell::content_ref_hex(input.reference)?.to_string(),
     })
 }
 

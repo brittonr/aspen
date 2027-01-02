@@ -9,65 +9,102 @@ pub(super) fn local_ref(label: &str) -> String {
     molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn requirement(id: &str, kind: &str, changed: bool) -> RequirementInput {
+pub(super) struct RequirementSpec<'a> {
+    pub(super) id: &'a str,
+    pub(super) kind: &'a str,
+    pub(super) changed: bool,
+}
+
+pub(super) fn requirement(spec: RequirementSpec<'_>) -> RequirementInput {
     RequirementInput {
-        id: id.to_string(),
-        source: format!("cairn/specs/testing-harness/spec.md#{id}"),
-        kind: kind.to_string(),
-        changed,
+        id: spec.id.to_string(),
+        source: format!("cairn/specs/testing-harness/spec.md#{}", spec.id),
+        kind: spec.kind.to_string(),
+        changed: spec.changed,
     }
 }
 
 pub(super) fn artifact(label: &str) -> VerificationArtifact {
-    compatibility_artifact(
-        format!("tests/{label}.rs"),
-        format!("cargo test {label}"),
-        local_ref(label),
-        TargetPresence::Present,
-    )
+    compatibility_artifact(CompatibilityArtifactInput {
+        target: format!("tests/{label}.rs"),
+        command: format!("cargo test {label}"),
+        artifact_ref: local_ref(label),
+        target_presence: TargetPresence::Present,
+    })
 }
 
-pub(super) fn receipt_input(
-    requirement_id: &str,
-    coverage_kind: &str,
-    label: &str,
-    exit_status: i64,
-) -> VerificationRunInput {
+pub(super) struct ReceiptInputSpec<'a> {
+    pub(super) requirement_id: &'a str,
+    pub(super) coverage_kind: &'a str,
+    pub(super) label: &'a str,
+    pub(super) exit_status: i64,
+}
+
+pub(super) fn receipt_input(spec: ReceiptInputSpec<'_>) -> VerificationRunInput {
+    let label = spec.label;
     VerificationRunInput {
-        requirement_id: requirement_id.to_string(),
-        coverage_kind: coverage_kind.to_string(),
+        requirement_id: spec.requirement_id.to_string(),
+        coverage_kind: spec.coverage_kind.to_string(),
         target: format!("tests/{label}.rs"),
         argv: vec!["cargo".to_string(), "test".to_string(), label.to_string()],
         profile_ref: local_ref("profile"),
         toolchain_refs: vec![local_ref("toolchain")],
-        exit_status,
+        exit_status: spec.exit_status,
         stdout_ref: local_ref(&format!("{label}-stdout")),
         stderr_ref: local_ref(&format!("{label}-stderr")),
         artifact_refs: vec![local_ref(&format!("{label}-artifact"))],
     }
 }
 
-pub(super) fn proof_obligation(id: &str, class: &str, subject_ref: &str, decision: &str) -> ObligationInput {
+pub(super) struct ProofObligationSpec<'a> {
+    pub(super) id: &'a str,
+    pub(super) class: &'a str,
+    pub(super) subject_ref: &'a str,
+    pub(super) decision: &'a str,
+}
+
+pub(super) fn proof_obligation(spec: ProofObligationSpec<'_>) -> ObligationInput {
+    let id = spec.id;
     ObligationInput {
         id: id.to_string(),
-        class: class.to_string(),
-        subject_ref: subject_ref.to_string(),
+        class: spec.class.to_string(),
+        subject_ref: spec.subject_ref.to_string(),
         prerequisite_refs: vec![local_ref(&format!("{id}-pre"))],
         receipt_refs: vec![local_ref(&format!("{id}-receipt"))],
-        decision: decision.to_string(),
+        decision: spec.decision.to_string(),
         requirement_ids: vec![REQUIREMENT_ID.to_string()],
-        coverage_kind: Some(if decision == "pass" { "positive" } else { "negative" }.to_string()),
+        coverage_kind: Some(
+            if spec.decision == "pass" {
+                "positive"
+            } else {
+                "negative"
+            }
+            .to_string(),
+        ),
         caveats: vec!["evidence-only".to_string()],
     }
 }
 
-pub(super) fn proof_layer(id: &str, role: &str, subject_ref: &str, child_ids: Vec<String>) -> LayerInput {
+pub(super) struct ProofLayerSpec<'a> {
+    pub(super) id: &'a str,
+    pub(super) role: &'a str,
+    pub(super) subject_ref: &'a str,
+    pub(super) child_ids: Vec<String>,
+}
+
+pub(super) fn proof_layer(spec: ProofLayerSpec<'_>) -> LayerInput {
+    let id = spec.id;
     LayerInput {
         id: id.to_string(),
-        role: role.to_string(),
-        subject_ref: subject_ref.to_string(),
-        decision: if role == "operator-readback" { "deny" } else { "pass" }.to_string(),
-        child_ids,
+        role: spec.role.to_string(),
+        subject_ref: spec.subject_ref.to_string(),
+        decision: if spec.role == "operator-readback" {
+            "deny"
+        } else {
+            "pass"
+        }
+        .to_string(),
+        child_ids: spec.child_ids,
         evidence_refs: vec![local_ref(&format!("{id}-evidence"))],
         caveats: vec!["evidence-only".to_string()],
     }
@@ -88,7 +125,11 @@ pub(super) fn deny_case(class: &str) -> DenyPathCaseInput {
 #[test]
 fn complete_positive_and_negative_coverage_passes() {
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage: vec![CoverageInput {
             requirement_id: REQUIREMENT_ID.to_string(),
             positive: vec![artifact("positive")],
@@ -112,7 +153,11 @@ fn complete_positive_and_negative_coverage_passes() {
 #[test]
 fn missing_negative_coverage_denies_changed_requirement() {
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(NEGATIVE_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: NEGATIVE_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage: vec![CoverageInput {
             requirement_id: NEGATIVE_ID.to_string(),
             positive: vec![artifact("positive-only")],
@@ -129,7 +174,11 @@ fn missing_negative_coverage_denies_changed_requirement() {
 #[test]
 fn stale_requirement_id_is_reported() {
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage: vec![CoverageInput {
             requirement_id: "molten.testing.trace.deleted".to_string(),
             positive: vec![artifact("stale-positive")],
@@ -148,7 +197,11 @@ fn missing_artifact_ref_is_stale() {
     let mut bad = artifact("missing-artifact");
     bad.artifact_present = false;
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "evidence", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "evidence",
+            changed: true,
+        })],
         coverage: vec![CoverageInput {
             requirement_id: REQUIREMENT_ID.to_string(),
             positive: vec![artifact("positive")],
@@ -165,7 +218,11 @@ fn missing_artifact_ref_is_stale() {
 #[test]
 fn documentation_requirement_can_be_exempted() {
     let manifest = build_traceability_manifest(&TraceabilityInput {
-        requirements: vec![requirement(REQUIREMENT_ID, "documentation", true)],
+        requirements: vec![requirement(RequirementSpec {
+            id: REQUIREMENT_ID,
+            kind: "documentation",
+            changed: true,
+        })],
         coverage: vec![CoverageInput {
             requirement_id: REQUIREMENT_ID.to_string(),
             positive: Vec::new(),

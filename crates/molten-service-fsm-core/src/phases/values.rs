@@ -21,16 +21,17 @@ pub(crate) fn denial(message: impl Into<String>) -> KernelError {
     KernelError::Lifecycle(message.into())
 }
 
-pub(crate) fn require_ref(reference: &str, field: &str) -> Result<()> {
+pub(crate) fn require_ref(reference: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     if reference.is_empty() {
-        return Err(denial(format!("{field} must not be empty")));
+        return Err(denial(format!("{} must not be empty", field.as_str())));
     }
-    validate_content_ref(reference).map_err(|_| denial(format!("{field} must be a valid content ref, got {reference}")))
+    validate_content_ref(reference)
+        .map_err(|_| denial(format!("{} must be a valid content ref, got {reference}", field.as_str())))
 }
 
-pub(crate) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+pub(crate) fn validate_non_empty(value: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     if value.is_empty() {
-        return Err(denial(format!("{field} must not be empty")));
+        return Err(denial(format!("{} must not be empty", field.as_str())));
     }
     Ok(())
 }
@@ -61,13 +62,8 @@ pub(crate) fn strings_sequence(values: &[String]) -> PackedValue {
 }
 
 /// `<entity kind id>`.
-pub(crate) fn entity_value(kind: &str, id: &str) -> PackedValue {
-    record("entity", vec![string(kind), string(id)])
-}
-
-/// `<label "text">`.
-pub(crate) fn text_field(label: &str, text: &str) -> PackedValue {
-    record(label, vec![string(text)])
+pub(crate) fn entity_value(kind: super::vocabulary::EntityKind, id: &str) -> PackedValue {
+    record("entity", vec![string(kind.as_str()), string(id)])
 }
 
 /// `<label [ref ...]>`.
@@ -83,7 +79,7 @@ pub(crate) fn logical_step_field(logical_step: u64) -> PackedValue {
 /// The decision, diagnostics, logical step and check trailer every lifecycle receipt ends with.
 pub(crate) fn receipt_trailer(decision: &str, diagnostics: &[String], logical_step: u64) -> [PackedValue; 4] {
     [
-        text_field("decision", decision),
+        molten_dataspace_core::datum::labelled_string(molten_preserves_core::view::FieldLabel("decision"), decision),
         record("diagnostics", vec![strings_sequence(diagnostics)]),
         logical_step_field(logical_step),
         lifecycle_checks(),

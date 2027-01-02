@@ -52,13 +52,22 @@ fn mint_register_witness(
     admit_hold_authority(&claim, &test_verifier(), now_tick).expect("mint register witness")
 }
 
+struct ReleaseWindow {
+    granted_at_tick: u64,
+    expires_at_tick: u64,
+    now_tick: u64,
+}
+
+struct HoldWindow {
+    expires_at_tick: u64,
+    now_tick: u64,
+}
+
 fn mint_release_witness(
     hold_name: &str,
     hold_ref: molten_preserves_core::identity::ContentRef,
     requester: molten_preserves_core::identity::ContentRef,
-    granted_at_tick: u64,
-    expires_at_tick: u64,
-    now_tick: u64,
+    window: ReleaseWindow,
 ) -> VerifiedRetentionAuthorityWitness {
     let claim = HoldAuthorityClaim {
         action: HoldAuthorityAction::ReleaseHold,
@@ -68,13 +77,13 @@ fn mint_release_witness(
         target_hold_ref: Some(hold_ref),
         policy_refs: vec![cref('c')],
         evidence_refs: vec![cref('d')],
-        granted_at_tick,
-        expires_at_tick,
+        granted_at_tick: window.granted_at_tick,
+        expires_at_tick: window.expires_at_tick,
     };
-    admit_hold_authority(&claim, &test_verifier(), now_tick).expect("mint release witness")
+    admit_hold_authority(&claim, &test_verifier(), window.now_tick).expect("mint release witness")
 }
 
-fn hold_request(name: &str, blob_char: char, expires_at_tick: u64, now_tick: u64) -> ContinuitySnapshotHoldRequest {
+fn hold_request(name: &str, blob_char: char, window: HoldWindow) -> ContinuitySnapshotHoldRequest {
     let owner = cref('a');
     ContinuitySnapshotHoldRequest {
         hold_name: name.to_string(),
@@ -90,8 +99,8 @@ fn hold_request(name: &str, blob_char: char, expires_at_tick: u64, now_tick: u64
         owner_ref: owner.clone(),
         policy_refs: vec![cref('c')],
         evidence_refs: vec![cref('d')],
-        expires_at_tick,
-        authority_witness: mint_register_witness(name, owner, now_tick),
+        expires_at_tick: window.expires_at_tick,
+        authority_witness: mint_register_witness(name, owner, window.now_tick),
     }
 }
 
@@ -100,7 +109,10 @@ fn hold_request(name: &str, blob_char: char, expires_at_tick: u64, now_tick: u64
 #[test]
 fn active_continuity_hold_pins_mantle_cas_closure_against_host_gc() {
     let mut ledger = ContinuityHoldLedger::new();
-    let req = hold_request("workspace.alice.snap1", '5', 1_000, 100);
+    let req = hold_request("workspace.alice.snap1", '5', HoldWindow {
+        expires_at_tick: 1_000,
+        now_tick: 100,
+    });
     let reg = ledger.register_hold(&req, 100).expect("register hold");
     assert_eq!(reg.hold_name, "workspace.alice.snap1");
     assert!(reg.receipt_ref.as_str().starts_with("blake3:"));
@@ -156,7 +168,13 @@ fn assert_denied_release(
 fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
     let mut ledger = ContinuityHoldLedger::new();
     let reg = ledger
-        .register_hold(&hold_request("workspace.alice.snap1", '5', 1_000, 100), 100)
+        .register_hold(
+            &hold_request("workspace.alice.snap1", '5', HoldWindow {
+                expires_at_tick: 1_000,
+                now_tick: 100,
+            }),
+            100,
+        )
         .expect("register");
 
     // 0. Unwired authority verifier MUST refuse to mint a witness fail-closed!
@@ -194,11 +212,20 @@ fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
     );
 
     // 3. Stale hold_ref denies fail-closed and preserves pins.
-    let stale_witness = mint_release_witness("workspace.alice.snap1", cref('9'), cref('e'), 120, 400, 130);
+    let stale_witness = mint_release_witness("workspace.alice.snap1", cref('9'), cref('e'), ReleaseWindow {
+        granted_at_tick: 120,
+        expires_at_tick: 400,
+        now_tick: 130,
+    });
     assert_denied_release(&mut ledger, &release_request(cref('9'), Some(stale_witness)), 130, "stale-hold-ref");
 
     // 4. Witness bound to a different hold_ref or expired denies fail-closed.
-    let expired_witness = mint_release_witness("workspace.alice.snap1", reg.hold_ref.clone(), cref('e'), 120, 135, 130);
+    let expired_witness =
+        mint_release_witness("workspace.alice.snap1", reg.hold_ref.clone(), cref('e'), ReleaseWindow {
+            granted_at_tick: 120,
+            expires_at_tick: 135,
+            now_tick: 130,
+        });
     assert_denied_release(
         &mut ledger,
         &release_request(reg.hold_ref.clone(), Some(expired_witness)),
@@ -207,7 +234,11 @@ fn unauthorized_or_stale_hold_release_denies_and_preserves_gc_root_pins() {
     );
 
     // 5. Valid authority witness + exact hold_ref releases and makes blob sweep-eligible.
-    let valid_witness = mint_release_witness("workspace.alice.snap1", reg.hold_ref.clone(), cref('e'), 135, 500, 140);
+    let valid_witness = mint_release_witness("workspace.alice.snap1", reg.hold_ref.clone(), cref('e'), ReleaseWindow {
+        granted_at_tick: 135,
+        expires_at_tick: 500,
+        now_tick: 140,
+    });
     let released = ledger
         .release_hold(&release_request(reg.hold_ref, Some(valid_witness)), 140)
         .expect("authorized release succeeds");
@@ -228,14 +259,20 @@ fn bounded_ttl_prevents_unbounded_gc_root_leakage_and_rejects_raw_paths() {
     ));
 
     let mut ledger = ContinuityHoldLedger::new();
-    let over_ttl = hold_request("too.long", '5', 100 + MAX_CONTINUITY_HOLD_TTL_TICKS + 1, 100);
+    let over_ttl = hold_request("too.long", '5', HoldWindow {
+        expires_at_tick: 100 + MAX_CONTINUITY_HOLD_TTL_TICKS + 1,
+        now_tick: 100,
+    });
     assert!(matches!(
         ledger.register_hold(&over_ttl, 100),
         Err(crate::failure::KernelError::InvalidHarness(ref msg)) if msg.contains("exceeds maximum bounded hold horizon")
     ));
 
     // Registering with a witness minted for a different hold name MUST fail closed.
-    let mut mismatched = hold_request("bounded.hold", '5', 500, 100);
+    let mut mismatched = hold_request("bounded.hold", '5', HoldWindow {
+        expires_at_tick: 500,
+        now_tick: 100,
+    });
     mismatched.authority_witness = mint_register_witness("other.hold", cref('a'), 100);
     assert!(matches!(
         ledger.register_hold(&mismatched, 100),
@@ -243,7 +280,13 @@ fn bounded_ttl_prevents_unbounded_gc_root_leakage_and_rejects_raw_paths() {
     ));
 
     ledger
-        .register_hold(&hold_request("bounded.hold", '5', 500, 100), 100)
+        .register_hold(
+            &hold_request("bounded.hold", '5', HoldWindow {
+                expires_at_tick: 500,
+                now_tick: 100,
+            }),
+            100,
+        )
         .expect("bounded hold registers");
     let expired = ledger.expire_holds(500).expect("expire at tick 500");
     assert_eq!(expired.len(), 1);

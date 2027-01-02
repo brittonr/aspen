@@ -35,11 +35,26 @@ pub struct Admission {
 impl Admission {
     pub fn local_fixture(label: &str) -> Self {
         Self {
-            actor_ref: local_ref("storage-actor", label),
-            capability_ref: local_ref("storage-capability", label),
-            policy_ref: local_ref("storage-policy", label),
-            resource_refs: vec![local_ref("storage-resource", label)],
-            evidence_refs: vec![local_ref("storage-evidence", label)],
+            actor_ref: local_ref(LocalRefTag {
+                kind: "storage-actor",
+                label,
+            }),
+            capability_ref: local_ref(LocalRefTag {
+                kind: "storage-capability",
+                label,
+            }),
+            policy_ref: local_ref(LocalRefTag {
+                kind: "storage-policy",
+                label,
+            }),
+            resource_refs: vec![local_ref(LocalRefTag {
+                kind: "storage-resource",
+                label,
+            })],
+            evidence_refs: vec![local_ref(LocalRefTag {
+                kind: "storage-evidence",
+                label,
+            })],
         }
     }
 }

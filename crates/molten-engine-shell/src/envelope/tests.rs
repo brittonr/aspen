@@ -102,15 +102,21 @@ fn invalid_content_ref_is_rejected() {
     );
 }
 
-fn dto_json(sender: &str, capability: &str, evidence_ref: &str) -> String {
+struct DtoJsonSpec<'a> {
+    sender: &'a str,
+    capability: &'a str,
+    evidence_ref: &'a str,
+}
+
+fn dto_json(spec: DtoJsonSpec<'_>) -> String {
     serde_json::json!({
         "version": 1,
-        "sender": sender,
+        "sender": spec.sender,
         "subject_preserves": "\"molten.runtime.local.subject\"",
         "body_preserves": "\"hello\"",
         "blob_refs": [],
-        "capabilities": [capability],
-        "evidence_refs": [evidence_ref],
+        "capabilities": [spec.capability],
+        "evidence_refs": [spec.evidence_ref],
     })
     .to_string()
 }
@@ -119,18 +125,57 @@ fn dto_json(sender: &str, capability: &str, evidence_ref: &str) -> String {
 #[test]
 fn envelope_wrappers_deserialize_only_through_checked_parsers() {
     let evidence = ref_from_bytes(b"evidence-a");
-    let valid = serde_json::from_str::<EnvelopeDto>(&dto_json("actor:alice", "send:subject", &evidence))
-        .expect("valid wrappers deserialize");
+    let valid = serde_json::from_str::<EnvelopeDto>(&dto_json(DtoJsonSpec {
+        sender: "actor:alice",
+        capability: "send:subject",
+        evidence_ref: &evidence,
+    }))
+    .expect("valid wrappers deserialize");
     assert_eq!(valid.sender.as_str(), "actor:alice");
 
     let oversized_actor = "a".repeat(257);
     let oversized_capability = "c".repeat(513);
     for (json, expected) in [
-        (dto_json("", "send:subject", &evidence), "invalid harness artifact: actor id must not be empty"),
-        (dto_json(&oversized_actor, "send:subject", &evidence), "actor id exceeds"),
-        (dto_json("actor:alice", "", &evidence), "capability must not be empty"),
-        (dto_json("actor:alice", &oversized_capability, &evidence), "capability exceeds"),
-        (dto_json("actor:alice", "send:subject", "not-a-ref"), "content ref must start with blake3:"),
+        (
+            dto_json(DtoJsonSpec {
+                sender: "",
+                capability: "send:subject",
+                evidence_ref: &evidence,
+            }),
+            "invalid harness artifact: actor id must not be empty",
+        ),
+        (
+            dto_json(DtoJsonSpec {
+                sender: &oversized_actor,
+                capability: "send:subject",
+                evidence_ref: &evidence,
+            }),
+            "actor id exceeds",
+        ),
+        (
+            dto_json(DtoJsonSpec {
+                sender: "actor:alice",
+                capability: "",
+                evidence_ref: &evidence,
+            }),
+            "capability must not be empty",
+        ),
+        (
+            dto_json(DtoJsonSpec {
+                sender: "actor:alice",
+                capability: &oversized_capability,
+                evidence_ref: &evidence,
+            }),
+            "capability exceeds",
+        ),
+        (
+            dto_json(DtoJsonSpec {
+                sender: "actor:alice",
+                capability: "send:subject",
+                evidence_ref: "not-a-ref",
+            }),
+            "content ref must start with blake3:",
+        ),
     ] {
         let error = serde_json::from_str::<EnvelopeDto>(&json).expect_err("unchecked wrapper must deny");
         assert!(error.to_string().contains(expected), "{error} lacks {expected}");

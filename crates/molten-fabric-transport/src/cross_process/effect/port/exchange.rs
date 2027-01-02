@@ -34,17 +34,18 @@ pub(super) fn run_exchange(input: ExchangeInput<'_>) -> molten_node_host::error:
     .map_err(|_| molten_node_host::error::Failure::invalid_harness("cross-process effect worker panicked"))?
 }
 
-pub(super) fn matching_exchange_evidence(
-    evidence: &FrameEvidence,
-    request_ref: &str,
-    payload_ref: &str,
-    payload_bytes: u64,
-) -> bool {
+pub(super) struct ExpectedExchange<'a> {
+    pub(super) request_ref: &'a str,
+    pub(super) payload_ref: &'a str,
+    pub(super) payload_bytes: u64,
+}
+
+pub(super) fn matching_exchange_evidence(evidence: &FrameEvidence, expected: ExpectedExchange<'_>) -> bool {
     evidence.role == EndpointParticipantRole::Client
-        && evidence.request_ref == request_ref
-        && evidence.payload_ref == payload_ref
-        && evidence.acknowledgement_ref == payload_ref
-        && evidence.payload_bytes == payload_bytes
+        && evidence.request_ref == expected.request_ref
+        && evidence.payload_ref == expected.payload_ref
+        && evidence.acknowledgement_ref == expected.payload_ref
+        && evidence.payload_bytes == expected.payload_bytes
         && evidence.delivery == DeliveryOutcome::Delivered
         && evidence.retry == RetryDisposition::NotApplicable
         && evidence.automatic_retry_count == 0

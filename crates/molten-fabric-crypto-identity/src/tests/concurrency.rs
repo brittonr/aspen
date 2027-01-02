@@ -15,8 +15,10 @@ fn verify_preserves_mismatched_signer_metadata_and_denies() {
             FirstBootKeyGeneration::Allowed,
         )
         .expect("federation key");
-    let signed_domain =
-        domain(adapter.profile(), KeyPurpose::FederationOrigin, &key.handle.handle.public_key_ref, "inventory");
+    let signed_domain = domain(adapter.profile(), KeyPurpose::FederationOrigin, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "inventory",
+    });
     let signature = adapter
         .sign(&key.handle.handle, &signed_domain, &test_ref("sign-policy"))
         .expect("federation signature");
@@ -62,8 +64,10 @@ fn signing_never_pairs_a_handle_with_a_concurrently_rotated_secret() {
             FirstBootKeyGeneration::Allowed,
         )
         .expect("first key");
-    let signed_domain =
-        domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");
+    let signed_domain = domain(adapter.profile(), KeyPurpose::EvidenceSigning, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "receipt",
+    });
     // Rotate exactly between the admitted observation and the signature.
     file_adapter::seam::set("sign-after-observe", |adapter| {
         let current = adapter
@@ -165,7 +169,10 @@ fn concurrent_revocations_serialize_and_keep_every_record() {
                 .rotate(&rotation_request(adapter_ref, &current.handle.handle, KeyPurpose::TransportEndpoint))
                 .expect("rotate to B");
             adapter_ref
-                .revoke(&rotated.handle.handle, &test_ref("b-revocation"), &test_ref("revocation-policy"))
+                .revoke(&rotated.handle.handle, RevokeRequest {
+                    evidence_ref: &test_ref("b-revocation"),
+                    policy_ref: &test_ref("revocation-policy"),
+                })
                 .expect("revoke B");
             molten_node_host::node_state::publication_seam::clear_before_lock();
             // A's one-shot hook (and its receiver) may already be gone once A has released the lock.
@@ -183,7 +190,10 @@ fn concurrent_revocations_serialize_and_keep_every_record() {
             assert!(done_rx.try_recv().is_err(), "B's revocation must not complete while A holds the lock");
         });
         adapter
-            .revoke(&first.handle.handle, &test_ref("a-revocation"), &test_ref("revocation-policy"))
+            .revoke(&first.handle.handle, RevokeRequest {
+                evidence_ref: &test_ref("a-revocation"),
+                policy_ref: &test_ref("revocation-policy"),
+            })
             .expect("revoke A");
         concurrent.join().expect("concurrent revoker");
     });
@@ -235,7 +245,10 @@ fn a_full_revocation_set_denies_further_revocation_without_breaking_resolution()
         .expect("a full set still resolves the current key");
 
     let denied = adapter
-        .revoke(&key.handle.handle, &test_ref("one-too-many"), &test_ref("revocation-policy"))
+        .revoke(&key.handle.handle, RevokeRequest {
+            evidence_ref: &test_ref("one-too-many"),
+            policy_ref: &test_ref("revocation-policy"),
+        })
         .expect_err("the 65th revocation must be denied before publication");
     assert!(denied.to_string().contains("revocation set is full"), "{denied}");
     assert_eq!(

@@ -91,9 +91,14 @@ pub fn classify_conflict(left: &CommandShape, right: &CommandShape) -> ConflictD
         return ConflictDecision::ConservativeFallback;
     }
     match (point_key(left), point_key(right)) {
-        (Some(left), Some(right)) => independent_keys(left, right),
+        (Some(left), Some(right)) => independent_keys(KeyPair { left, right }),
         _ => ConflictDecision::ConservativeFallback,
     }
+}
+
+struct KeyPair<'a> {
+    left: &'a str,
+    right: &'a str,
 }
 
 /// The single key a point read, write, or delete touches; `None` for every other shape.
@@ -108,8 +113,8 @@ fn point_key(command: &CommandShape) -> Option<&str> {
     }
 }
 
-fn independent_keys(left: &str, right: &str) -> ConflictDecision {
-    if left == right {
+fn independent_keys(pair: KeyPair<'_>) -> ConflictDecision {
+    if pair.left == pair.right {
         ConflictDecision::Conflict
     } else {
         ConflictDecision::Independent

@@ -3,7 +3,14 @@
 
 use super::*;
 
-fn notice(leader: &ReplicaState, to: &str, term: u64, acknowledged_index: u64, acknowledged_term: u64) -> ReplicaEvent {
+#[derive(Clone, Copy)]
+struct NoticeClaim {
+    term: u64,
+    acknowledged_index: u64,
+    acknowledged_term: u64,
+}
+
+fn notice(leader: &ReplicaState, to: &str, claim: NoticeClaim) -> ReplicaEvent {
     ReplicaEvent::Message {
         envelope: ReplicaMessageEnvelope {
             group_binding_ref: leader.profile.group_binding_ref.clone(),
@@ -11,10 +18,10 @@ fn notice(leader: &ReplicaState, to: &str, term: u64, acknowledged_index: u64, a
             from: leader.node_id.clone(),
             to: to.to_owned(),
             message: Message::RebuildRequired {
-                term,
+                term: claim.term,
                 leader_id: leader.node_id.clone(),
-                acknowledged_index,
-                acknowledged_term,
+                acknowledged_index: claim.acknowledged_index,
+                acknowledged_term: claim.acknowledged_term,
                 config_epoch: leader.membership.config_epoch,
                 fencing_epoch: leader.profile.fencing_epoch,
             },
@@ -63,8 +70,14 @@ fn a_member_holding_the_acknowledged_entry_ignores_the_notice() {
         let (mut cohort, _lacking) = cohort_with_a_lost_acknowledgement(voters);
         let leader = cohort.node(LEADER).clone();
         let healthy = cohort.node(WIPED).clone();
-        let held =
-            cohort.apply(WIPED, notice(&leader, WIPED, leader.current_term, FIRST_PROPOSAL_INDEX, leader.current_term));
+        let held = cohort.apply(
+            WIPED,
+            notice(&leader, WIPED, NoticeClaim {
+                term: leader.current_term,
+                acknowledged_index: FIRST_PROPOSAL_INDEX,
+                acknowledged_term: leader.current_term,
+            }),
+        );
         assert!(held.effects.is_empty(), "{voters:?}: a healthy member plans nothing");
         assert_eq!(held.next, healthy, "{voters:?}: a healthy member is never moved into a rebuild");
 
@@ -75,7 +88,14 @@ fn a_member_holding_the_acknowledged_entry_ignores_the_notice() {
         cohort.timeout(WIPED);
         cohort.settle();
         assert!(cohort.node(WIPED).current_term > older, "{voters:?}: the member moved past the notice's term");
-        let stale = cohort.apply(WIPED, notice(&leader, WIPED, older, FIRST_PROPOSAL_INDEX + 1, older));
+        let stale = cohort.apply(
+            WIPED,
+            notice(&leader, WIPED, NoticeClaim {
+                term: older,
+                acknowledged_index: FIRST_PROPOSAL_INDEX + 1,
+                acknowledged_term: older,
+            }),
+        );
         assert!(matches!(stale.next.rejoin, ReplicaRejoin::Voter), "{voters:?}: a notice of an older term is stale");
         assert!(stale.effects.is_empty());
     }
@@ -88,7 +108,14 @@ fn a_member_lacking_the_acknowledged_entry_enters_its_rebuild() {
         let (mut cohort, _lacking) = cohort_with_a_lost_acknowledgement(voters);
         let leader = cohort.node(LEADER).clone();
         let beyond = FIRST_PROPOSAL_INDEX + NEXT_LOG_INDEX_STEP;
-        let lost = cohort.apply(WIPED, notice(&leader, WIPED, leader.current_term, beyond, leader.current_term));
+        let lost = cohort.apply(
+            WIPED,
+            notice(&leader, WIPED, NoticeClaim {
+                term: leader.current_term,
+                acknowledged_index: beyond,
+                acknowledged_term: leader.current_term,
+            }),
+        );
         assert_eq!(
             lost.effects.first(),
             Some(&ReplicaEffect::PersistRebuildMarker {
@@ -114,7 +141,11 @@ fn a_notice_naming_no_acknowledged_entry_is_refused_on_the_wire() {
         (FIRST_PROPOSAL_INDEX, INITIAL_TERM),
         (1, term + 1),
     ] {
-        let ReplicaEvent::Message { envelope } = notice(&leader, NODE_B, term, index, acknowledged_term) else {
+        let ReplicaEvent::Message { envelope } = notice(&leader, NODE_B, NoticeClaim {
+            term,
+            acknowledged_index: index,
+            acknowledged_term,
+        }) else {
             unreachable!("a notice is a message");
         };
         assert!(
@@ -122,7 +153,11 @@ fn a_notice_naming_no_acknowledged_entry_is_refused_on_the_wire() {
             "{index}/{acknowledged_term}"
         );
     }
-    let ReplicaEvent::Message { envelope } = notice(&leader, NODE_B, term, FIRST_PROPOSAL_INDEX, term) else {
+    let ReplicaEvent::Message { envelope } = notice(&leader, NODE_B, NoticeClaim {
+        term,
+        acknowledged_index: FIRST_PROPOSAL_INDEX,
+        acknowledged_term: term,
+    }) else {
         unreachable!("a notice is a message");
     };
     crate::transition::wire::validate_envelope(&envelope, &TestIdentity).expect("a well-formed notice");

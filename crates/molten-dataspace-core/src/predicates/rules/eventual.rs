@@ -98,7 +98,7 @@ impl RuntimePromisePipelineEntry {
     fn to_value(&self) -> PackedValue {
         record("runtime-promise-pipeline-entry-v1", vec![
             u64_value(self.sequence),
-            ref_record("target-ref", &self.target_ref),
+            ref_record(molten_preserves_core::view::FieldLabel("target-ref"), &self.target_ref),
             string(&self.operation),
         ])
     }
@@ -153,7 +153,7 @@ impl RuntimePromiseUseState {
         record("runtime-promise-use-state-v1", vec![
             self.source.to_value(),
             string(self.use_kind.as_str()),
-            ref_record("dependent-call-ref", &self.dependent_call_ref),
+            ref_record(molten_preserves_core::view::FieldLabel("dependent-call-ref"), &self.dependent_call_ref),
             optional_ref_record("admitted-resolution-ref", self.admitted_resolution_ref.as_deref()),
             optional_ref_record("admitted-pipeline-ref", self.admitted_pipeline_ref.as_deref()),
         ])

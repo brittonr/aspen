@@ -2,8 +2,8 @@ use super::*;
 
 pub(super) fn lifecycle_run_diagnostics(input: &LifecycleRunInput) -> molten_node_host::error::Result<Vec<String>> {
     let mut diagnostics = input.diagnostics.clone();
-    collect_lifecycle_text_diagnostic("workflow-id", &input.workflow_id, &mut diagnostics)?;
-    collect_lifecycle_ref_diagnostic("manifest", &input.manifest_ref, &mut diagnostics)?;
+    collect_lifecycle_text_diagnostic(label("workflow-id"), &input.workflow_id, &mut diagnostics)?;
+    collect_lifecycle_ref_diagnostic(label("manifest"), &input.manifest_ref, &mut diagnostics)?;
     push_lifecycle_if(&mut diagnostics, input.ordered_node_ids.is_empty(), "cluster-lifecycle-missing-node-order")?;
     push_lifecycle_if(&mut diagnostics, input.phases.is_empty(), "cluster-lifecycle-missing-phases")?;
     push_lifecycle_if(&mut diagnostics, input.caveats.is_empty(), "cluster-lifecycle-missing-caveats")?;
@@ -33,12 +33,16 @@ fn collect_ordered_lifecycle_nodes(
 ) -> molten_node_host::error::Result<std::collections::BTreeSet<String>> {
     let mut seen = std::collections::BTreeSet::new();
     for node_id in node_ids {
-        collect_lifecycle_text_diagnostic("node-id", node_id, diagnostics)?;
+        collect_lifecycle_text_diagnostic(label("node-id"), node_id, diagnostics)?;
         if !seen.insert(node_id.clone()) {
             push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-duplicate-node-order:{node_id}"))?;
         }
     }
     Ok(seen)
+}
+
+fn label(name: &str) -> molten_preserves_shell::FieldLabel<'_> {
+    molten_preserves_shell::FieldLabel(name)
 }
 
 fn collect_summary_node_diagnostics(
@@ -52,7 +56,7 @@ fn collect_summary_node_diagnostics(
     let has_status = lifecycle_has_phase(input, CLUSTER_LIFECYCLE_PHASE_STATUS);
     let has_stop = lifecycle_has_phase(input, CLUSTER_LIFECYCLE_PHASE_STOP);
     for summary in &input.node_summaries {
-        collect_lifecycle_text_diagnostic("node-summary-id", &summary.node_id, diagnostics)?;
+        collect_lifecycle_text_diagnostic(label("node-summary-id"), &summary.node_id, diagnostics)?;
         if !seen.insert(summary.node_id.clone()) {
             push_lifecycle_diagnostic(
                 diagnostics,
@@ -68,8 +72,8 @@ fn collect_summary_node_diagnostics(
         if summary.manifest_ref != input.manifest_ref {
             push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-stale-manifest:{}", summary.node_id))?;
         }
-        collect_lifecycle_ref_diagnostic("node-manifest", &summary.manifest_ref, diagnostics)?;
-        collect_lifecycle_ref_diagnostic("node-config", &summary.config_ref, diagnostics)?;
+        collect_lifecycle_ref_diagnostic(label("node-manifest"), &summary.manifest_ref, diagnostics)?;
+        collect_lifecycle_ref_diagnostic(label("node-config"), &summary.config_ref, diagnostics)?;
         collect_summary_optional_ref_diagnostics(summary, diagnostics)?;
         if has_init {
             collect_required_optional_summary_ref(summary, "identity", summary.identity_ref.as_deref(), diagnostics)?;
@@ -131,8 +135,8 @@ fn collect_phase_diagnostics(
     phase: &LifecyclePhaseObservation,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> molten_node_host::error::Result<()> {
-    collect_lifecycle_text_diagnostic("phase", &phase.phase, diagnostics)?;
-    collect_lifecycle_decision_diagnostic(&phase.phase, &phase.decision, diagnostics)?;
+    collect_lifecycle_text_diagnostic(label("phase"), &phase.phase, diagnostics)?;
+    collect_lifecycle_decision_diagnostic(label(&phase.phase), &phase.decision, diagnostics)?;
     collect_lifecycle_ref_diagnostics("phase-receipt", &phase.receipt_refs, diagnostics)?;
     if phase.receipt_refs.is_empty() {
         push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-missing-phase-receipts:{}", phase.phase))?;
@@ -146,7 +150,7 @@ fn collect_stop_order_diagnostics(
 ) -> molten_node_host::error::Result<()> {
     let has_stop = lifecycle_has_phase(input, CLUSTER_LIFECYCLE_PHASE_STOP);
     for node_id in &input.stop_order {
-        collect_lifecycle_text_diagnostic("stop-order-node", node_id, diagnostics)?;
+        collect_lifecycle_text_diagnostic(label("stop-order-node"), node_id, diagnostics)?;
     }
     if has_stop && input.stop_order.is_empty() {
         push_lifecycle_diagnostic(diagnostics, "cluster-lifecycle-missing-stop-order")?;
@@ -188,7 +192,7 @@ fn lifecycle_has_phase(input: &LifecycleRunInput, phase_name: &str) -> bool {
 }
 
 fn collect_lifecycle_decision_diagnostic(
-    phase: &str,
+    phase: molten_preserves_shell::FieldLabel<'_>,
     decision: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> molten_node_host::error::Result<()> {
@@ -198,19 +202,20 @@ fn collect_lifecycle_decision_diagnostic(
         | CLUSTER_LIFECYCLE_ALREADY_RUNNING
         | CLUSTER_LIFECYCLE_SKIPPED
         | CLUSTER_LIFECYCLE_UNAVAILABLE => Ok(()),
-        other => {
-            push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-unsupported-decision:{phase}:{other}"))
-        }
+        other => push_lifecycle_diagnostic(
+            diagnostics,
+            format!("cluster-lifecycle-unsupported-decision:{}:{other}", phase.0),
+        ),
     }
 }
 
 fn collect_lifecycle_text_diagnostic(
-    label: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
     value: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> molten_node_host::error::Result<()> {
     if value.trim().is_empty() {
-        push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-missing-{label}"))?;
+        push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-missing-{}", label.0))?;
     }
     Ok(())
 }
@@ -227,7 +232,7 @@ fn collect_lifecycle_ref_diagnostics(
         )));
     }
     for reference in refs {
-        collect_lifecycle_ref_diagnostic(label, reference, diagnostics)?;
+        collect_lifecycle_ref_diagnostic(molten_preserves_shell::FieldLabel(label), reference, diagnostics)?;
     }
     Ok(())
 }
@@ -238,18 +243,18 @@ fn collect_lifecycle_optional_ref_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> molten_node_host::error::Result<()> {
     if let Some(reference) = reference {
-        collect_lifecycle_ref_diagnostic(label, reference, diagnostics)?;
+        collect_lifecycle_ref_diagnostic(molten_preserves_shell::FieldLabel(label), reference, diagnostics)?;
     }
     Ok(())
 }
 
 fn collect_lifecycle_ref_diagnostic(
-    label: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
     reference: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> molten_node_host::error::Result<()> {
     if molten_preserves_shell::validate_content_ref(reference).is_err() {
-        push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-invalid-{label}-ref"))?;
+        push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-invalid-{}-ref", label.0))?;
     }
     Ok(())
 }

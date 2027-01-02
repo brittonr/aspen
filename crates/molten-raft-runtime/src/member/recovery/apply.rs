@@ -31,19 +31,22 @@ pub(super) fn replay_recovered_state_machine(
         let bytes = store.load_snapshot_bytes()?.ok_or_else(|| {
             crate::member::NodeError::Storage("missing persisted snapshot bytes for recovered snapshot".to_owned())
         })?;
-        state_machine
-            .install_snapshot(snap.last_included_index, snap.last_included_term, &bytes)
-            .map_err(crate::member::NodeError::Apply)?;
+        let boundary = molten_raft_core::model::LogPosition {
+            index: snap.last_included_index,
+            term: snap.last_included_term,
+        };
+        state_machine.install_snapshot(boundary, &bytes).map_err(crate::member::NodeError::Apply)?;
         restore_snapshot_fence(identity, snap, replica.current_term, term_fence, highest_fencing_token);
         restored_through = snap.last_included_index;
     }
     let mut replay_term_fence = term_fence.clone();
-    for entry in &replica.log {
-        if entry.index <= restored_through || entry.index > replica.commit_index {
-            continue;
-        }
+    for entry in replica.log.iter().filter(|e| e.index > restored_through && e.index <= replica.commit_index) {
+        let entry_pos = molten_raft_core::model::LogPosition {
+            index: entry.index,
+            term: entry.term,
+        };
         if entry.is_leader_noop() {
-            if let Ok(token) = crate::member::compute_fencing_token(entry.term, entry.index)
+            if let Ok(token) = crate::member::compute_fencing_token(entry_pos)
                 && let Ok(entry_ref) = identity.entry_ref(entry)
             {
                 *highest_fencing_token = (*highest_fencing_token).max(token);
@@ -60,16 +63,19 @@ pub(super) fn replay_recovered_state_machine(
             .as_ref()
             .filter(|f| f.term == entry.term)
             .map(|f| f.token)
-            .map_or_else(|| crate::member::compute_fencing_token(entry.term, entry.index), Ok)?;
+            .map_or_else(|| crate::member::compute_fencing_token(entry_pos), Ok)?;
         let Some(bytes) = payloads.get(&entry.command_ref) else {
             return Err(crate::member::NodeError::Storage(format!(
                 "missing recovered payload for entry {} ({})",
                 entry.index, entry.command_ref
             )));
         };
-        let _ = state_machine
-            .apply(entry.index, entry.term, fence, bytes)
-            .map_err(crate::member::NodeError::Apply)?;
+        let meta = crate::member::ApplyMetadata {
+            log_index: entry.index,
+            term: entry.term,
+            fencing_token: fence,
+        };
+        let _ = state_machine.apply(meta, bytes).map_err(crate::member::NodeError::Apply)?;
     }
     if term_fence.is_none() {
         *term_fence = replay_term_fence;
@@ -103,7 +109,10 @@ pub(in crate::member) fn restore_snapshot_fence(
     } else {
         snapshot.last_included_index
     };
-    let Ok(token) = crate::member::compute_fencing_token(snapshot.last_included_term, term_start_index) else {
+    let Ok(token) = crate::member::compute_fencing_token(molten_raft_core::model::LogPosition {
+        index: term_start_index,
+        term: snapshot.last_included_term,
+    }) else {
         return;
     };
     if token > *highest_fencing_token {
@@ -113,7 +122,10 @@ pub(in crate::member) fn restore_snapshot_fence(
         && term_fence.as_ref().is_none_or(|existing| existing.term < snapshot.last_included_term)
     {
         let commit_receipt_ref = if is_exact_term_start_at_one {
-            let noop = molten_raft_core::model::ReplicatedEntry::leader_noop(1, snapshot.last_included_term);
+            let noop = molten_raft_core::model::ReplicatedEntry::leader_noop(molten_raft_core::model::LogPosition {
+                index: 1,
+                term: snapshot.last_included_term,
+            });
             identity.entry_ref(&noop).unwrap_or_else(|_| snapshot.snapshot_ref.clone())
         } else {
             snapshot.snapshot_ref.clone()

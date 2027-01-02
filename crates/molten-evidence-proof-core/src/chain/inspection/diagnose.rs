@@ -102,15 +102,25 @@ pub fn validate_verified_segment(
         }
     }
     for window in verified_links.windows(2) {
-        diagnostics.extend(adjacent_diagnostic(index, &window[0], &window[1]));
+        diagnostics.extend(adjacent_diagnostic(index, AdjacentLinks {
+            previous_ref: &window[0],
+            next_ref: &window[1],
+        }));
     }
     diagnostics
 }
 
+struct AdjacentLinks<'a> {
+    previous_ref: &'a str,
+    next_ref: &'a str,
+}
+
 /// The `gap` diagnostic of an adjacent pair that is unavailable or not a valid append.
-fn adjacent_diagnostic(index: &ChainIndex, previous_ref: &str, next_ref: &str) -> Option<ChainDiagnostic> {
-    let refs = vec![previous_ref.to_owned(), next_ref.to_owned()];
-    let (Some(previous), Some(next)) = (index.links_by_ref.get(previous_ref), index.links_by_ref.get(next_ref)) else {
+fn adjacent_diagnostic(index: &ChainIndex, pair: AdjacentLinks<'_>) -> Option<ChainDiagnostic> {
+    let refs = vec![pair.previous_ref.to_owned(), pair.next_ref.to_owned()];
+    let (Some(previous), Some(next)) =
+        (index.links_by_ref.get(pair.previous_ref), index.links_by_ref.get(pair.next_ref))
+    else {
         return Some(ChainDiagnostic::new("gap", "verified segment references an unavailable adjacent link", refs));
     };
     let error = validate_append(previous, next).err()?;

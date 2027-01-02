@@ -8,29 +8,25 @@ use crate::denial::*;
 use crate::prelude::*;
 
 /// Denies an empty value. Unlike authority fields, effect fields keep surrounding whitespace.
-pub fn validate_non_empty(value: &str, field: &'static str) -> Result<()> {
+pub fn validate_non_empty(value: &str, field: crate::wire::FieldLabel) -> Result<()> {
     if value.is_empty() {
-        return Err(KernelError::Empty { field });
+        return Err(KernelError::Empty { field: field.0 });
     }
     Ok(())
 }
 
-/// Checks that `value` is a canonical content reference for `field`.
-pub fn require_ref(value: &str, field: &'static str) -> Result<()> {
-    crate::denial::check_ref(value, RefContext::Expected(field))
-}
+pub use crate::denial::expected::require_ref;
+pub use crate::denial::expected::validate_refs;
 
 pub fn require_optional_ref(value: Option<&str>, field: &'static str) -> Result<()> {
-    value.map_or(Ok(()), |value| require_ref(value, field))
+    value.map_or(Ok(()), |value| require_ref(value, crate::wire::FieldLabel(field)))
 }
-
-pub use crate::denial::expected::validate_refs;
 
 /// Checks every reference in order, denying the first that is not canonical or repeats.
 pub fn validate_unique_refs(refs: &[String], field: &'static str) -> Result<()> {
     let mut seen = BTreeSet::new();
     for value in refs {
-        require_ref(value, field)?;
+        require_ref(value, crate::wire::FieldLabel(field))?;
         if !seen.insert(value.as_str()) {
             return Err(KernelError::Duplicate {
                 field,
@@ -80,16 +76,16 @@ pub fn validate_declared_effects(effects: &[DeclaredEffect]) -> Result<()> {
 fn validate_declared_effect(effect: &DeclaredEffect) -> Result<()> {
     validate_effect_id(&effect.effect_id)?;
     validate_operation(&effect.operation)?;
-    require_ref(&effect.input_schema_ref, "declared effect input schema ref")?;
-    require_ref(&effect.output_schema_ref, "declared effect output schema ref")?;
+    require_ref(&effect.input_schema_ref, crate::wire::FieldLabel("declared effect input schema ref"))?;
+    require_ref(&effect.output_schema_ref, crate::wire::FieldLabel("declared effect output schema ref"))?;
     validate_resource_class(&effect.resource_class)?;
     validate_refs(&effect.capability_refs, "declared effect capability ref")?;
     validate_refs(&effect.evidence_refs, "declared effect evidence ref")
 }
 
 pub fn validate_scope(scope: &EffectScope) -> Result<()> {
-    require_ref(&scope.run_ref, "effect scope run ref")?;
-    require_ref(&scope.session_ref, "effect scope session ref")?;
+    require_ref(&scope.run_ref, crate::wire::FieldLabel("effect scope run ref"))?;
+    require_ref(&scope.session_ref, crate::wire::FieldLabel("effect scope session ref"))?;
     require_optional_ref(scope.actor_ref.as_deref(), "effect scope actor ref")?;
     require_optional_ref(scope.turn_ref.as_deref(), "effect scope turn ref")
 }

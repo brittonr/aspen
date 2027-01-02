@@ -28,7 +28,7 @@ pub fn policy_gate_receipt(envelope: &Envelope, required_capability: &str) -> Po
 }
 
 pub fn validate_cairn_receipt_ref(reference: &str) -> core::result::Result<(), RuntimeBoundaryError> {
-    super::delegation::invalid_ref("cairn-receipt", reference)
+    super::delegation::invalid_ref(molten_preserves_core::view::FieldLabel("cairn-receipt"), reference)
 }
 
 pub fn valence_evidence_ref(reference: impl Into<String>, claim: impl Into<String>) -> Result<ValenceEvidenceRef> {

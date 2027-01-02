@@ -98,18 +98,19 @@ struct ResolutionValueInput<'a> {
 fn resolution_value(input: ResolutionValueInput<'_>) -> Result<PackedValue> {
     let mut caveats = input.caveats.to_vec();
     caveats.push(EVIDENCE_ONLY_CAVEAT.to_string());
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("node-profile-config-resolution-v1", vec![
         string(PROFILE_RESOLUTION_SCHEMA),
-        field_string("decision", input.decision),
-        field_string("identity", input.identity_ref),
-        field_string("profile", input.profile_ref),
-        field_string("node-config", input.config_ref),
+        field_string(label("decision"), input.decision),
+        field_string(label("identity"), input.identity_ref),
+        field_string(label("profile"), input.profile_ref),
+        field_string(label("node-config"), input.config_ref),
         record("metadata", vec![
-            field_string("tier", input.tier),
-            field_string("schema-id", input.schema_id),
-            field_string("schema-version", input.schema_version),
-            field_string("source-language", input.source_language),
-            field_string("profile-identity", input.profile_identity),
+            field_string(label("tier"), input.tier),
+            field_string(label("schema-id"), input.schema_id),
+            field_string(label("schema-version"), input.schema_version),
+            field_string(label("source-language"), input.source_language),
+            field_string(label("profile-identity"), input.profile_identity),
         ]),
         field_sequence("accepted-overrides", string_values(input.accepted_overrides)?),
         field_sequence("diagnostics", string_values(input.diagnostics)?),
@@ -117,8 +118,8 @@ fn resolution_value(input: ResolutionValueInput<'_>) -> Result<PackedValue> {
     ]))
 }
 
-fn field_string(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+fn field_string(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> PackedValue {
+    record(label.as_str(), vec![string(value)])
 }
 
 fn field_sequence(label: &str, values: Vec<PackedValue>) -> PackedValue {

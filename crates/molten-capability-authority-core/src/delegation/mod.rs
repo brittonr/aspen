@@ -13,6 +13,7 @@ mod types;
 
 pub use admission::*;
 pub use inputs::*;
+pub use nominal::CurrentnessRequestRefs;
 pub use nominal::admit_context_refs;
 pub use nominal::admit_currentness_request;
 pub use records::*;

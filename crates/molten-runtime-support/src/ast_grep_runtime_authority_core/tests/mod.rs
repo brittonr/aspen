@@ -92,12 +92,18 @@ pub(super) fn build_audit_receipt(input: ScanInput) -> AuditReceipt {
     })
 }
 
-pub(super) fn finding(rule_id: &str, surface: &str, path: &str) -> Finding {
+pub(super) struct FindingSpec<'a> {
+    pub(super) rule_id: &'a str,
+    pub(super) surface: &'a str,
+    pub(super) path: &'a str,
+}
+
+pub(super) fn finding(spec: FindingSpec<'_>) -> Finding {
     Finding {
-        rule_id: rule_id.to_string(),
-        surface: surface.to_string(),
-        path: path.to_string(),
-        message: format!("{rule_id} structural candidate"),
+        rule_id: spec.rule_id.to_string(),
+        surface: spec.surface.to_string(),
+        path: spec.path.to_string(),
+        message: format!("{} structural candidate", spec.rule_id),
     }
 }
 

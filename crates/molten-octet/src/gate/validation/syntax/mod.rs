@@ -18,7 +18,8 @@ pub(super) fn collect_deserializable_types(tokens: &[super::scanner::Token]) -> 
     while idx < tokens.len() {
         if tokens[idx].is_punct('#')
             && tokens.get(idx.saturating_add(1)).is_some_and(|tok| tok.is_punct('['))
-            && let Some(close) = super::scanner::find_matching_delim(tokens, idx.saturating_add(1), '[', ']')
+            && let Some(close) =
+                super::scanner::find_matching_delim(tokens, idx.saturating_add(1), super::scanner::DelimPair::BRACKETS)
         {
             if items::attribute_derives_deserialize(&tokens[idx.saturating_add(2)..close]) {
                 is_deserialize_pending = true;

@@ -2,10 +2,10 @@
 
 fn render_cpu_and_memory(out: &mut JsonBuffer, inv: &super::super::HostAcceleratorInventory) {
     out.push_str(",\"cpu\":{");
-    out.push_kv_str("architecture", &inv.cpu.architecture, true);
+    out.push_kv_str(JsonKey("architecture"), &inv.cpu.architecture, true);
     out.push_kv_u64("logical_cores", u64::from(inv.cpu.logical_cores), false);
     out.push_kv_u64("physical_cores", u64::from(inv.cpu.physical_cores), false);
-    out.push_kv_str("model_name", &inv.cpu.model_name, false);
+    out.push_kv_str(JsonKey("model_name"), &inv.cpu.model_name, false);
     out.push_kv_bool("has_amx", inv.cpu.has_amx);
     out.push_str(",\"banks\":[");
     for (idx, bank) in inv.cpu.banks.iter().enumerate() {
@@ -13,7 +13,7 @@ fn render_cpu_and_memory(out: &mut JsonBuffer, inv: &super::super::HostAccelerat
             out.push(',');
         }
         out.push('{');
-        out.push_kv_str("kind", bank.kind.as_str(), true);
+        out.push_kv_str(JsonKey("kind"), bank.kind.as_str(), true);
         out.push_kv_opt_u64("cluster_id", bank.cluster_id.map(u64::from), false);
         out.push_kv_opt_u64("max_freq_khz", bank.max_freq_khz, false);
         out.push_kv_opt_u64("capacity", bank.capacity.map(u64::from), false);
@@ -45,12 +45,12 @@ fn render_accelerators(out: &mut JsonBuffer, accelerators: &[super::super::Accel
             out.push(',');
         }
         out.push('{');
-        out.push_kv_str("id", &dev.id, true);
-        out.push_kv_str("kind", dev.kind.as_str(), false);
-        out.push_kv_str("vendor", &dev.vendor, false);
-        out.push_kv_str("model", &dev.model, false);
+        out.push_kv_str(JsonKey("id"), &dev.id, true);
+        out.push_kv_str(JsonKey("kind"), dev.kind.as_str(), false);
+        out.push_kv_str(JsonKey("vendor"), &dev.vendor, false);
+        out.push_kv_str(JsonKey("model"), &dev.model, false);
         out.push_kv_opt_str("arch_target", dev.arch_target.as_deref(), false);
-        out.push_kv_str("device_path", &dev.device_path, false);
+        out.push_kv_str(JsonKey("device_path"), &dev.device_path, false);
         out.push_kv_opt_str("render_node", dev.render_node.as_deref(), false);
         out.push_kv_u64("vram_total_bytes", dev.vram_total_bytes, false);
         out.push_kv_u64("vram_used_bytes", dev.vram_used_bytes, false);
@@ -71,10 +71,10 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
             out.push(',');
         }
         out.push('{');
-        out.push_kv_str("name", &link.name, true);
-        out.push_kv_str("kind", link.kind.as_str(), false);
+        out.push_kv_str(JsonKey("name"), &link.name, true);
+        out.push_kv_str(JsonKey("kind"), link.kind.as_str(), false);
         out.push_kv_u64("mtu", u64::from(link.mtu), false);
-        out.push_kv_str("operstate", &link.operstate, false);
+        out.push_kv_str(JsonKey("operstate"), &link.operstate, false);
         out.push_kv_bool("is_up", link.is_up);
         out.push('}');
     }
@@ -86,8 +86,8 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
             out.push(',');
         }
         out.push('{');
-        out.push_kv_str("connector", &disp.connector, true);
-        out.push_kv_str("status", &disp.status, false);
+        out.push_kv_str(JsonKey("connector"), &disp.connector, true);
+        out.push_kv_str(JsonKey("status"), &disp.status, false);
         out.push_kv_bool("is_connected", disp.is_connected);
         out.push('}');
     }
@@ -99,9 +99,9 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
             out.push(',');
         }
         out.push('{');
-        out.push_kv_str("kind", enc.kind.as_str(), true);
-        out.push_kv_str("device_path", &enc.device_path, false);
-        out.push_kv_str("label", &enc.label, false);
+        out.push_kv_str(JsonKey("kind"), enc.kind.as_str(), true);
+        out.push_kv_str(JsonKey("device_path"), &enc.device_path, false);
+        out.push_kv_str(JsonKey("label"), &enc.label, false);
         out.push('}');
     }
     out.push_str("],\"free_storage_mib\":");
@@ -116,14 +116,16 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
 pub(crate) fn render_inventory_json(inv: &super::super::HostAcceleratorInventory) -> String {
     let mut out = JsonBuffer::with_capacity(1_024);
     out.push('{');
-    out.push_kv_str("schema", &inv.schema, true);
-    out.push_kv_str("host_id", &inv.host_id, false);
+    out.push_kv_str(JsonKey("schema"), &inv.schema, true);
+    out.push_kv_str(JsonKey("host_id"), &inv.host_id, false);
     out.push_kv_u64("observed_at", inv.observed_at, false);
     render_cpu_and_memory(&mut out, inv);
     render_accelerators(&mut out, &inv.accelerators);
     render_io_and_encoders(&mut out, inv);
     out.into_string()
 }
+
+pub(crate) struct JsonKey<'a>(pub(crate) &'a str);
 
 pub(crate) struct JsonBuffer {
     inner: String,
@@ -170,12 +172,12 @@ impl JsonBuffer {
         }
     }
 
-    pub(crate) fn push_kv_str(&mut self, key: &str, value: &str, is_first: bool) {
+    pub(crate) fn push_kv_str(&mut self, key: JsonKey<'_>, value: &str, is_first: bool) {
         if !is_first {
             self.inner.push(',');
         }
         self.inner.push('"');
-        self.push_escaped(key);
+        self.push_escaped(key.0);
         self.inner.push_str("\":\"");
         self.push_escaped(value);
         self.inner.push('"');

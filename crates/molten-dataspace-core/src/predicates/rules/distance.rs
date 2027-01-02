@@ -44,7 +44,7 @@ impl RuntimeNearFarRefState {
 
     fn to_value(&self) -> PackedValue {
         record("runtime-near-far-ref-state-v1", vec![
-            ref_record("reference-ref", &self.reference_ref),
+            ref_record(molten_preserves_core::view::FieldLabel("reference-ref"), &self.reference_ref),
             string(self.reference_kind.as_str()),
             bool_value(BooleanAtom::from(self.is_live)),
             string(&self.caller_vat_id),
@@ -74,9 +74,10 @@ impl RuntimeDistributedRefLifetimeState {
     }
 
     fn to_value(&self) -> PackedValue {
+        let label = molten_preserves_core::view::FieldLabel;
         record("runtime-distributed-ref-lifetime-state-v1", vec![
-            ref_record("far-ref", &self.far_ref),
-            ref_record("session-ref", &self.session_ref),
+            ref_record(label("far-ref"), &self.far_ref),
+            ref_record(label("session-ref"), &self.session_ref),
             optional_ref_record("replacement-ref", self.replacement_ref.as_deref()),
             bool_value(BooleanAtom::from(self.is_session_live)),
             bool_value(BooleanAtom::from(self.is_handoff_admitted)),
@@ -92,7 +93,12 @@ pub type DistributedRefLifetimeResult = RuntimePredicateResult;
 pub fn evaluate_near_far_refs(state: &RuntimeNearFarRefState) -> NearFarRefsResult {
     let diagnostics = validate_near_far_refs(state);
     let call_ref = state.call_ref();
-    let input_value = keyed_input("runtime-predicate-near-far-refs-input-v1", "call-ref", &call_ref, state.to_value());
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-near-far-refs-input-v1",
+        key_label: "call-ref",
+        key: &call_ref,
+        state: state.to_value(),
+    });
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: NEAR_FAR_REFS_PREDICATE,
         input_value,
@@ -105,12 +111,12 @@ pub fn evaluate_near_far_refs(state: &RuntimeNearFarRefState) -> NearFarRefsResu
 pub fn evaluate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeState) -> DistributedRefLifetimeResult {
     let diagnostics = validate_distributed_ref_lifetime(state);
     let lifetime_ref = state.lifetime_ref();
-    let input_value = keyed_input(
-        "runtime-predicate-distributed-ref-lifetime-input-v1",
-        "lifetime-ref",
-        &lifetime_ref,
-        state.to_value(),
-    );
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-distributed-ref-lifetime-input-v1",
+        key_label: "lifetime-ref",
+        key: &lifetime_ref,
+        state: state.to_value(),
+    });
     let candidates = [state.far_ref.as_str(), state.session_ref.as_str()]
         .into_iter()
         .chain(state.replacement_ref.as_deref());
@@ -125,7 +131,7 @@ pub fn evaluate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeSt
 
 fn validate_near_far_refs(state: &RuntimeNearFarRefState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(8);
-    diagnostics.extend(noncanonical_diagnostic(&state.reference_ref, "reference-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(&state.reference_ref, DiagnosticCode("reference-ref-noncanonical")));
     if state.caller_vat_id.is_empty() {
         diagnostics.push("caller-vat-id-empty".to_string());
     }
@@ -153,18 +159,38 @@ fn validate_near_far_refs(state: &RuntimeNearFarRefState) -> Vec<String> {
 
 fn validate_lifetime_refs(state: &RuntimeDistributedRefLifetimeState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(24);
-    diagnostics.extend(noncanonical_diagnostic(&state.far_ref, "distributed-ref-far-ref-noncanonical"));
-    diagnostics.extend(noncanonical_diagnostic(&state.session_ref, "distributed-ref-session-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(&state.far_ref, DiagnosticCode("distributed-ref-far-ref-noncanonical")));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.session_ref,
+        DiagnosticCode("distributed-ref-session-ref-noncanonical"),
+    ));
     if let Some(replacement_ref) = state.replacement_ref.as_deref() {
-        diagnostics.extend(noncanonical_diagnostic(replacement_ref, "distributed-ref-replacement-ref-noncanonical"));
+        diagnostics.extend(noncanonical_diagnostic(
+            replacement_ref,
+            DiagnosticCode("distributed-ref-replacement-ref-noncanonical"),
+        ));
     }
-    diagnostics.extend(validate_sorted_content_refs(&state.pending_call_refs, "distributed-ref", "pending-call"));
+    diagnostics.extend(validate_sorted_content_refs(
+        &state.pending_call_refs,
+        molten_preserves_core::view::RecordField {
+            record: "distributed-ref",
+            field: "pending-call",
+        },
+    ));
     diagnostics.extend(validate_sorted_content_refs(
         &state.failed_pending_call_refs,
-        "distributed-ref",
-        "failed-pending-call",
+        molten_preserves_core::view::RecordField {
+            record: "distributed-ref",
+            field: "failed-pending-call",
+        },
     ));
-    diagnostics.extend(validate_sorted_content_refs(&state.attempted_use_refs, "distributed-ref", "attempted-use"));
+    diagnostics.extend(validate_sorted_content_refs(
+        &state.attempted_use_refs,
+        molten_preserves_core::view::RecordField {
+            record: "distributed-ref",
+            field: "attempted-use",
+        },
+    ));
     diagnostics
 }
 

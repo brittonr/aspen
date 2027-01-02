@@ -125,10 +125,10 @@ pub fn push_filter(filters: &mut impl VecSink<Filter>, filter: Filter) -> Result
 pub fn push_optional_text_filter(
     filters: &mut impl VecSink<Filter>,
     args: &[PackedValue],
-    arg_name: &str,
+    arg_name: molten_preserves_core::view::FieldLabel<'_>,
     prefix: &str,
 ) -> Result<()> {
-    match optional_arg_string(args, arg_name) {
+    match optional_arg_string(args, arg_name.as_str()) {
         Some(value) => push_filter(filters, Filter::Text(format!("{prefix}:{value}"))),
         None => Ok(()),
     }

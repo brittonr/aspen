@@ -43,8 +43,11 @@ pub fn read_control_registry(
     let mut diagnostics = read_evidence_diagnostics(input);
     super::screening::validate_refs(&input.authority_refs, "raft read authority ref")?;
     super::screening::validate_refs(&input.resource_refs, "raft read resource ref")?;
-    let target =
-        super::standing::find_entry(state, &input.namespace, &input.name).map(|entry| entry.target_ref.clone());
+    let target = super::standing::find_entry(state, super::standing::RegistryEntryKey {
+        namespace: &input.namespace,
+        name: &input.name,
+    })
+    .map(|entry| entry.target_ref.clone());
     if target.is_none() {
         diagnostics.push("control registry entry not found".to_owned());
     }
@@ -169,12 +172,16 @@ fn read_receipt_value(input: &ReadReceiptValueInput<'_>) -> molten_preserves_cor
 pub(crate) fn read_receipt_fields(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<ReadReceiptFields> {
-    let fields =
-        super::columns::record_fields_or(value, "raft-read-receipt-v2", 15, "expected <raft-read-receipt-v2 ...>")?;
+    let fields = super::columns::record_fields_or(
+        value,
+        crate::roster::screening::RegistryLabel("raft-read-receipt-v2"),
+        15,
+        "expected <raft-read-receipt-v2 ...>",
+    )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::RAFT_READ_RECEIPT_SCHEMA,
-        "raft read receipt schema",
+        crate::roster::screening::RegistryLabel("raft read receipt schema"),
     )?;
     Ok(ReadReceiptFields {
         group_ref: super::columns::record_ref(&fields[2], "group")?,

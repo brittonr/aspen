@@ -4,6 +4,7 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use super::records::*;
+use super::*;
 use crate::datum::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -38,15 +39,6 @@ pub enum RuntimeStep {
     },
 }
 
-/// `<{label} actor value <{ref_label} "blake3:...">>`.
-fn actor_value(label: &str, actor: &str, value: &RuntimeValue, ref_label: &str) -> PackedValue {
-    record(label, vec![
-        string(actor),
-        value.as_packed().clone(),
-        value_ref_record(ref_label, value),
-    ])
-}
-
 impl RuntimeStep {
     pub fn to_value(&self) -> PackedValue {
         match self {
@@ -56,11 +48,24 @@ impl RuntimeStep {
                 body.as_packed().clone(),
                 value_ref_record("body-ref", body),
             ]),
-            RuntimeStep::Observe { actor, pattern } => {
-                actor_value("runtime-step-observe-v1", actor, pattern, "pattern-ref")
-            }
-            RuntimeStep::Assert { actor, value } => actor_value("runtime-step-assert-v1", actor, value, "value-ref"),
-            RuntimeStep::Retract { actor, value } => actor_value("runtime-step-retract-v1", actor, value, "value-ref"),
+            RuntimeStep::Observe { actor, pattern } => actor_value(ActorValueRecord {
+                label: "runtime-step-observe-v1",
+                actor,
+                value: pattern,
+                ref_label: "pattern-ref",
+            }),
+            RuntimeStep::Assert { actor, value } => actor_value(ActorValueRecord {
+                label: "runtime-step-assert-v1",
+                actor,
+                value,
+                ref_label: "value-ref",
+            }),
+            RuntimeStep::Retract { actor, value } => actor_value(ActorValueRecord {
+                label: "runtime-step-retract-v1",
+                actor,
+                value,
+                ref_label: "value-ref",
+            }),
             RuntimeStep::Clock { actor } => record("runtime-step-clock-v1", vec![string(actor)]),
             RuntimeStep::Random { actor, upper } => {
                 record("runtime-step-random-v1", vec![string(actor), u64_value(*upper)])

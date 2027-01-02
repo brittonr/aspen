@@ -50,7 +50,15 @@ fn setup_recovery_workspace(
     let dir = tempfile::tempdir().expect("tempdir");
     let shares_dir = dir.path().join("shares");
     std::fs::create_dir_all(&shares_dir).expect("create shares dir");
-    let split_summary = crate::persist::write_kek_shares_dir(kek, 2, 4, &shares_dir).expect("split 2-of-4 KEK shares");
+    let split_summary = crate::persist::write_kek_shares_dir(
+        kek,
+        molten_vault_core::SplitScheme {
+            threshold_k: 2,
+            total_n: 4,
+        },
+        &shares_dir,
+    )
+    .expect("split 2-of-4 KEK shares");
     assert_eq!(split_summary.share_files.len(), 4);
 
     let anchor = molten_vault_core::SealedLocalRecoveryAnchor {
@@ -162,7 +170,12 @@ fn local_break_glass_runner_hardware_console_enforces_single_use_challenge_and_d
         .expect("first recovery succeeds");
 
     let challenge = runner
-        .issue_console_challenge("yubikey-5c-primary", "/dev/ttyS0", 1_700_000_090_000, 60_000)
+        .issue_console_challenge(ConsoleChallengeRequest {
+            key_id: "yubikey-5c-primary",
+            local_console_tty: "/dev/ttyS0",
+            now_ms: 1_700_000_090_000,
+            ttl_ms: 60_000,
+        })
         .expect("challenge issues");
     let sig = vec![0x77; 64];
     let oracle = TestHardwareOracle {

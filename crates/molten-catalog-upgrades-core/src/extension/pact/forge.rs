@@ -53,49 +53,67 @@ pub fn plugin_contract_value(input: &PluginContractInput<'_>) -> Result<PackedVa
     let hostcalls = descriptors.iter().map(descriptor_value).collect::<Result<Vec<_>>>()?;
     Ok(record("plugin-extension-contract-v1", vec![
         string(PLUGIN_EXTENSION_CONTRACT_SCHEMA),
-        tagged_text("extension-id", input.extension_id),
-        tagged_text("version", input.version),
-        tagged_text("host-abi", input.compatible_host_abi),
+        tagged_text(molten_preserves_core::view::FieldLabel("extension-id"), input.extension_id),
+        tagged_text(molten_preserves_core::view::FieldLabel("version"), input.version),
+        tagged_text(molten_preserves_core::view::FieldLabel("host-abi"), input.compatible_host_abi),
         tagged("lifecycle", texts(input.lifecycle_callbacks)),
         tagged("hostcalls", sequence(hostcalls)),
         conformance_value(&input.conformance)?,
         tagged("policy", refs_sequence(input.policy_refs)),
         tagged("supply-chain", refs_sequence(input.supply_chain_refs)),
-        tagged_text("profile", profile_name(input.production_profile)),
+        tagged_text(molten_preserves_core::view::FieldLabel("profile"), profile_name(input.production_profile)),
         checks_value(&CONTRACT_CHECKS),
     ]))
 }
 
 fn descriptor_value(input: &PluginHostcallDescriptorInput<'_>) -> Result<PackedValue> {
-    rule::non_empty(input.operation, "plugin extension hostcall operation")?;
-    rule::reference(input.descriptor_ref, "plugin extension hostcall descriptor ref")?;
-    rule::reference(input.input_schema_ref, "plugin extension input schema ref")?;
-    rule::reference(input.output_schema_ref, "plugin extension output schema ref")?;
+    rule::non_empty(input.operation, molten_preserves_core::view::FieldLabel("plugin extension hostcall operation"))?;
+    rule::reference(
+        input.descriptor_ref,
+        molten_preserves_core::view::FieldLabel("plugin extension hostcall descriptor ref"),
+    )?;
+    rule::reference(
+        input.input_schema_ref,
+        molten_preserves_core::view::FieldLabel("plugin extension input schema ref"),
+    )?;
+    rule::reference(
+        input.output_schema_ref,
+        molten_preserves_core::view::FieldLabel("plugin extension output schema ref"),
+    )?;
     rule::non_empty_references(input.authority_refs, "plugin extension authority refs")?;
     rule::non_empty_references(input.resource_refs, "plugin extension resource refs")?;
     rule::non_empty_references(input.effect_manifest_refs, "plugin extension effect manifest refs")?;
     rule::replay_class(input.replay_class)?;
     rule::references(input.error_class_refs, "plugin extension error class refs")?;
     Ok(record("hostcall-descriptor", vec![
-        tagged_text("operation", input.operation),
-        tagged_text("descriptor", input.descriptor_ref),
-        tagged_text("input-schema", input.input_schema_ref),
-        tagged_text("output-schema", input.output_schema_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("operation"), input.operation),
+        tagged_text(molten_preserves_core::view::FieldLabel("descriptor"), input.descriptor_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("input-schema"), input.input_schema_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("output-schema"), input.output_schema_ref),
         tagged("authority", refs_sequence(input.authority_refs)),
         tagged("resource", refs_sequence(input.resource_refs)),
         tagged("effects", refs_sequence(input.effect_manifest_refs)),
-        tagged_text("replay", input.replay_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("replay"), input.replay_class),
         tagged("errors", refs_sequence(input.error_class_refs)),
     ]))
 }
 
 fn conformance_value(input: &PluginConformanceInput<'_>) -> Result<PackedValue> {
-    rule::reference(input.positive_suite_ref, "plugin extension positive conformance ref")?;
-    rule::reference(input.negative_suite_ref, "plugin extension negative conformance ref")?;
-    rule::reference(input.property_suite_ref, "plugin extension property conformance ref")?;
+    rule::reference(
+        input.positive_suite_ref,
+        molten_preserves_core::view::FieldLabel("plugin extension positive conformance ref"),
+    )?;
+    rule::reference(
+        input.negative_suite_ref,
+        molten_preserves_core::view::FieldLabel("plugin extension negative conformance ref"),
+    )?;
+    rule::reference(
+        input.property_suite_ref,
+        molten_preserves_core::view::FieldLabel("plugin extension property conformance ref"),
+    )?;
     Ok(record("conformance", vec![
-        tagged_text("positive", input.positive_suite_ref),
-        tagged_text("negative", input.negative_suite_ref),
-        tagged_text("property", input.property_suite_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("positive"), input.positive_suite_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("negative"), input.negative_suite_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("property"), input.property_suite_ref),
     ]))
 }

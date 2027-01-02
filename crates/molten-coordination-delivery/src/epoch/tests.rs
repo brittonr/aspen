@@ -24,7 +24,13 @@ fn assert_zero_and_overflow_denials(guard: &mut FenceGuard, fence1: FenceToken) 
         Err(FenceError::EmptyField("lease_ticks"))
     ));
     assert!(matches!(
-        guard.complete("jobs-q", "item-2", "worker-c", fence1, u64::MAX),
+        guard.complete(CompleteClaimInput {
+            queue_id: "jobs-q",
+            item_ref: "item-2",
+            consumer_id: "worker-c",
+            fence: fence1,
+            now_tick: u64::MAX,
+        }),
         Err(FenceError::ClaimNotFound { .. })
     ));
     assert_eq!(guard.logical_tick(), 135);
@@ -82,7 +88,13 @@ fn fence_guard_blocks_stale_workers_after_lease_takeover() {
         .expect("worker-b takes over");
 
     assert_eq!(
-        guard.complete("jobs-q", "item-1", "worker-a", fence1, 130),
+        guard.complete(CompleteClaimInput {
+            queue_id: "jobs-q",
+            item_ref: "item-1",
+            consumer_id: "worker-a",
+            fence: fence1,
+            now_tick: 130,
+        }),
         Err(FenceError::StaleFence {
             queue_id: "jobs-q".into(),
             item_ref: "item-1".into(),
@@ -91,9 +103,24 @@ fn fence_guard_blocks_stale_workers_after_lease_takeover() {
         })
     );
 
-    let done = guard.complete("jobs-q", "item-1", "worker-b", fence2, 135).expect("worker-b completes");
+    let done = guard
+        .complete(CompleteClaimInput {
+            queue_id: "jobs-q",
+            item_ref: "item-1",
+            consumer_id: "worker-b",
+            fence: fence2,
+            now_tick: 135,
+        })
+        .expect("worker-b completes");
     assert_eq!(done.consumer_id, "worker-b");
-    assert!(guard.active_claim("jobs-q", "item-1").is_none());
+    assert!(
+        guard
+            .active_claim(FencedItemKey {
+                queue_id: "jobs-q",
+                item_ref: "item-1",
+            })
+            .is_none()
+    );
 
     assert_zero_and_overflow_denials(&mut guard, fence1);
 }

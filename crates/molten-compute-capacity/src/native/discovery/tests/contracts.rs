@@ -84,7 +84,11 @@ fn fleet_gres_projection_matches_kiln_strict_schema_across_hardware_profiles() {
     let mut snap = hybrid_fleet_snapshot();
     snap.free_storage_mib = Some(123_456);
     snap.cgroup_v2_delegated = true;
-    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:fleet"), 3, 1_700_000_000).expect("probe");
+    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:fleet"), ObservationStamp {
+        revision: 3,
+        observed_at: 1_700_000_000,
+    })
+    .expect("probe");
     assert_eq!(probed.inventory.free_storage_mib, 123_456);
     assert!(probed.inventory.cgroup_v2_delegated);
     let pres = probed.inventory.to_preserves().expect("encode preserves");

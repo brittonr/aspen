@@ -19,6 +19,7 @@ mod tests;
 
 pub use self::catalog::*;
 pub use self::model::*;
+pub use self::parser::ObservationStamp;
 pub use self::parser::probe_from_snapshot;
 pub use self::raw::*;
 
@@ -142,13 +143,16 @@ impl<T: crate::ports::ComputeTimePort> LiveHostHardwareProbe<T> {
         snapshot: &HostSysfsSnapshot,
     ) -> molten_transport_fabric::fabric::BoundaryResult<ProbedHostResources> {
         let observed_at = self.time.now_ticks()?;
-        let revision = self.next_revision;
-        let mut probed = probe_from_snapshot(snapshot, &self.config, revision, observed_at)?;
+        let stamp = ObservationStamp {
+            revision: self.next_revision,
+            observed_at,
+        };
+        let mut probed = probe_from_snapshot(snapshot, &self.config, stamp)?;
         let digest =
             derive_topology_digest(&probed.inventory).map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
         if self.last_topology_digest.as_deref().is_some_and(|prev| prev != digest) {
             self.config.topology_generation = self.config.topology_generation.saturating_add(1);
-            probed = probe_from_snapshot(snapshot, &self.config, revision, observed_at)?;
+            probed = probe_from_snapshot(snapshot, &self.config, stamp)?;
         }
         self.next_revision = self.next_revision.saturating_add(1);
         self.last_topology_digest = Some(digest);

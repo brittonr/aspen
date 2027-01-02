@@ -114,10 +114,12 @@ pub fn deduplicate_world_mesh_delivery(
     validate_dedup_request(request)?;
 
     let topic = format!("world-mesh:{}:{}:term-{}", request.world_id, request.branch_id, request.raft_term);
-    let scope_ref = crate::remote_topic_scope_ref(&topic, request.consumer_node).map_err(|err| {
-        WorldReplicationDedupError::StoreFailure {
-            reason: err.to_string(),
-        }
+    let scope_ref = crate::remote_topic_scope_ref(crate::RemoteTopicScope {
+        topic: &topic,
+        consumer_peer: request.consumer_node,
+    })
+    .map_err(|err| WorldReplicationDedupError::StoreFailure {
+        reason: err.to_string(),
     })?;
     let evidence_refs = vec![
         request.head_claim_ref.to_string(),
@@ -145,20 +147,23 @@ pub fn deduplicate_world_mesh_delivery(
     classify_dedup_decision(request.raft_commit_index, decision)
 }
 
+#[derive(Clone, Copy)]
+struct Field(&'static str);
+
 fn validate_dedup_request(request: &WorldReplicationDedupRequest<'_>) -> Result<(), WorldReplicationDedupError> {
-    validate_id("world_id", request.world_id)?;
-    validate_id("branch_id", request.branch_id)?;
-    validate_id("producer_node", request.producer_node)?;
-    validate_id("consumer_node", request.consumer_node)?;
+    validate_id(Field("world_id"), request.world_id)?;
+    validate_id(Field("branch_id"), request.branch_id)?;
+    validate_id(Field("producer_node"), request.producer_node)?;
+    validate_id(Field("consumer_node"), request.consumer_node)?;
     if request.raft_term == 0 || request.raft_commit_index == 0 {
         return Err(WorldReplicationDedupError::InvalidRaftCoordinates {
             raft_term: request.raft_term,
             raft_commit_index: request.raft_commit_index,
         });
     }
-    validate_ref("artifact_ref", request.artifact_ref)?;
-    validate_ref("head_claim_ref", request.head_claim_ref)?;
-    validate_ref("evidence_proof_ref", request.evidence_proof_ref)?;
+    validate_ref(Field("artifact_ref"), request.artifact_ref)?;
+    validate_ref(Field("head_claim_ref"), request.head_claim_ref)?;
+    validate_ref(Field("evidence_proof_ref"), request.evidence_proof_ref)?;
     if request.policy_refs.len() > MAX_POLICY_REFS {
         return Err(WorldReplicationDedupError::PolicyRefLimitExceeded {
             count: request.policy_refs.len(),
@@ -166,7 +171,7 @@ fn validate_dedup_request(request: &WorldReplicationDedupRequest<'_>) -> Result<
         });
     }
     for policy_ref in request.policy_refs {
-        validate_ref("policy_ref", policy_ref)?;
+        validate_ref(Field("policy_ref"), policy_ref)?;
     }
     Ok(())
 }
@@ -209,22 +214,22 @@ fn classify_dedup_decision(
     }
 }
 
-fn validate_id(field: &'static str, value: &str) -> Result<(), WorldReplicationDedupError> {
+fn validate_id(field: Field, value: &str) -> Result<(), WorldReplicationDedupError> {
     let is_valid = !value.is_empty()
         && value.len() <= MAX_REPLICATION_ID_LEN
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(WorldReplicationDedupError::InvalidIdentifier {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
     Ok(())
 }
 
-fn validate_ref(field: &'static str, value: &str) -> Result<(), WorldReplicationDedupError> {
+fn validate_ref(field: Field, value: &str) -> Result<(), WorldReplicationDedupError> {
     molten_preserves_shell::validate_content_ref(value).map_err(|_| WorldReplicationDedupError::InvalidContentRef {
-        field,
+        field: field.0,
         value: value.to_string(),
     })
 }

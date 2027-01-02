@@ -9,14 +9,13 @@ impl super::SecretCatalog {
     pub fn authorize_fetch(
         &mut self,
         id: &crate::identity::SecretId,
-        machine: &str,
-        unit: &str,
+        requester: super::FetchRequester<'_>,
         now_ms: u64,
     ) -> core::result::Result<super::AuthorizedFetch, crate::identity::SecretError> {
         self.authorize_fetch_with_capability(&super::FetchAuthorizationInput {
             id,
-            machine,
-            unit,
+            machine: requester.machine,
+            unit: requester.unit,
             capability_token: None,
             capability_key: None,
             now_ms,
@@ -34,7 +33,7 @@ impl super::SecretCatalog {
         input: &super::FetchAuthorizationInput<'_>,
     ) -> core::result::Result<super::AuthorizedFetch, crate::identity::SecretError> {
         input.id.validate()?;
-        crate::identity::validate_slug("machine", input.machine)?;
+        crate::identity::validate_slug(crate::identity::FieldName("machine"), input.machine)?;
         crate::identity::validate_unit_name(input.unit)?;
 
         let verified_capability = self.verify_optional_capability(input)?;
@@ -77,49 +76,35 @@ impl super::SecretCatalog {
     }
 
     /// Record an external fetch denial (e.g. peer machine identity spoofing).
-    pub fn record_external_fetch_denial(
-        &mut self,
-        id: Option<crate::identity::SecretId>,
-        machine: &str,
-        unit: Option<&str>,
-        reason: &str,
-        now_ms: u64,
-    ) {
+    pub fn record_external_fetch_denial(&mut self, input: super::FetchDenialInput<'_>) {
         self.push_audit(crate::journal::SecretAuditEvent {
             seq: 0,
-            timestamp_ms: now_ms,
+            timestamp_ms: input.now_ms,
             action: crate::journal::SecretAuditAction::Fetch,
             outcome: crate::journal::SecretAuditOutcome::Denied {
-                reason: alloc::string::String::from(reason),
+                reason: alloc::string::String::from(input.reason),
             },
-            secret_id: id,
+            secret_id: input.id,
             version: None,
-            machine: Some(alloc::string::String::from(machine)),
-            unit: unit.map(alloc::string::String::from),
+            machine: Some(alloc::string::String::from(input.machine)),
+            unit: input.unit.map(alloc::string::String::from),
             actor: None,
         });
     }
 
     /// Record an explicit measured-UKI boot-hash attestation denial in the audit log.
-    pub fn record_uki_attestation_denial(
-        &mut self,
-        id: Option<crate::identity::SecretId>,
-        machine: &str,
-        unit: Option<&str>,
-        reason: &str,
-        now_ms: u64,
-    ) {
+    pub fn record_uki_attestation_denial(&mut self, input: super::FetchDenialInput<'_>) {
         self.push_audit(crate::journal::SecretAuditEvent {
             seq: 0,
-            timestamp_ms: now_ms,
+            timestamp_ms: input.now_ms,
             action: crate::journal::SecretAuditAction::UkiAttestationDenied,
             outcome: crate::journal::SecretAuditOutcome::Denied {
-                reason: alloc::string::String::from(reason),
+                reason: alloc::string::String::from(input.reason),
             },
-            secret_id: id,
+            secret_id: input.id,
             version: None,
-            machine: Some(alloc::string::String::from(machine)),
-            unit: unit.map(alloc::string::String::from),
+            machine: Some(alloc::string::String::from(input.machine)),
+            unit: input.unit.map(alloc::string::String::from),
             actor: None,
         });
     }
@@ -129,7 +114,7 @@ impl super::SecretCatalog {
         input: &super::FetchAuthorizationInput<'_>,
     ) -> core::result::Result<crate::policy::SecretRecord, crate::identity::SecretError> {
         if self.revoked_machines.contains_key(input.machine) {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "machine_revoked", input.now_ms);
+            self.record_fetch_denial(input, "machine_revoked");
             return Err(crate::identity::SecretError::MachineRevoked(alloc::format!(
                 "machine `{}` is revoked",
                 input.machine
@@ -137,7 +122,7 @@ impl super::SecretCatalog {
         }
         let key = input.id.canonical_string();
         let Some(record) = self.entries.get(&key).cloned() else {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "secret_not_found", input.now_ms);
+            self.record_fetch_denial(input, "secret_not_found");
             return Err(crate::identity::SecretError::NotFound(alloc::format!("secret `{key}` not found")));
         };
         let is_machine_allowed = match &input.id.scope {
@@ -145,14 +130,14 @@ impl super::SecretCatalog {
             crate::identity::SecretScope::Shared => record.acl.allowed_machines.contains(input.machine),
         };
         if !is_machine_allowed {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "machine_not_authorized", input.now_ms);
+            self.record_fetch_denial(input, "machine_not_authorized");
             return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
                 "machine `{}` is not authorized for `{key}`",
                 input.machine
             )));
         }
         if !record.acl.allowed_units.contains(input.unit) {
-            self.record_fetch_denial(input.id, input.machine, input.unit, "unit_not_authorized", input.now_ms);
+            self.record_fetch_denial(input, "unit_not_authorized");
             return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
                 "unit `{}` is not authorized for `{key}`",
                 input.unit
@@ -169,13 +154,7 @@ impl super::SecretCatalog {
             return Ok(None);
         };
         let Some(key) = input.capability_key else {
-            self.record_fetch_denial(
-                input.id,
-                input.machine,
-                input.unit,
-                "capability_authority_unconfigured",
-                input.now_ms,
-            );
+            self.record_fetch_denial(input, "capability_authority_unconfigured");
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "capability token presented but capability authority key is not configured",
             )));
@@ -190,31 +169,24 @@ impl super::SecretCatalog {
         }) {
             Ok(verified) => Ok(Some(verified)),
             Err(err) => {
-                self.record_fetch_denial(input.id, input.machine, input.unit, "capability_token_invalid", input.now_ms);
+                self.record_fetch_denial(input, "capability_token_invalid");
                 Err(err)
             }
         }
     }
 
-    fn record_fetch_denial(
-        &mut self,
-        id: &crate::identity::SecretId,
-        machine: &str,
-        unit: &str,
-        reason: &str,
-        now_ms: u64,
-    ) {
+    fn record_fetch_denial(&mut self, input: &super::FetchAuthorizationInput<'_>, reason: &str) {
         self.push_audit(crate::journal::SecretAuditEvent {
             seq: 0,
-            timestamp_ms: now_ms,
+            timestamp_ms: input.now_ms,
             action: crate::journal::SecretAuditAction::Fetch,
             outcome: crate::journal::SecretAuditOutcome::Denied {
                 reason: alloc::string::String::from(reason),
             },
-            secret_id: Some(id.clone()),
+            secret_id: Some(input.id.clone()),
             version: None,
-            machine: Some(alloc::string::String::from(machine)),
-            unit: Some(alloc::string::String::from(unit)),
+            machine: Some(alloc::string::String::from(input.machine)),
+            unit: Some(alloc::string::String::from(input.unit)),
             actor: None,
         });
     }

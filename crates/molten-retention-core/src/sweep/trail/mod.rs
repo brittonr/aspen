@@ -90,26 +90,38 @@ pub fn audit_gc_execution<S: crate::port::Store + ?Sized>(
 
 fn validate_audit_value_input(input: &AuditValueInput<'_>) -> crate::failure::Result<()> {
     validate_decision(input.decision)?;
-    validate_name(input.subsystem, "retention GC audit subsystem")?;
+    validate_name(input.subsystem, molten_preserves_core::view::FieldLabel("retention GC audit subsystem"))?;
     validate_action(input.action)?;
-    require_ref(input.object_ref, "retention GC audit object ref")?;
-    validate_name(input.object_kind, "retention GC audit object kind")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention GC audit object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention GC audit object kind"))?;
     validate_class(input.retention_class)?;
     require_optional_ref(input.plan_ref, "retention GC audit plan ref")?;
-    validate_audit_step_status(input.plan_decision, "retention GC audit plan decision")?;
+    validate_audit_step_status(
+        input.plan_decision,
+        molten_preserves_core::view::FieldLabel("retention GC audit plan decision"),
+    )?;
     require_optional_ref(input.apply_ref, "retention GC audit apply ref")?;
-    validate_audit_step_status(input.apply_decision, "retention GC audit apply decision")?;
-    require_ref(input.execution_ref, "retention GC audit execution ref")?;
+    validate_audit_step_status(
+        input.apply_decision,
+        molten_preserves_core::view::FieldLabel("retention GC audit apply decision"),
+    )?;
+    require_ref(input.execution_ref, molten_preserves_core::view::FieldLabel("retention GC audit execution ref"))?;
     validate_decision(input.execution_decision)?;
     require_optional_ref(input.retention_receipt_ref, "retention GC audit receipt ref")?;
-    validate_audit_step_status(input.retention_receipt_decision, "retention GC audit receipt decision")?;
+    validate_audit_step_status(
+        input.retention_receipt_decision,
+        molten_preserves_core::view::FieldLabel("retention GC audit receipt decision"),
+    )?;
     require_optional_ref(input.tombstone_ref, "retention GC audit tombstone ref")?;
-    validate_audit_step_status(input.tombstone_status, "retention GC audit tombstone status")
+    validate_audit_step_status(
+        input.tombstone_status,
+        molten_preserves_core::view::FieldLabel("retention GC audit tombstone status"),
+    )
 }
 
 /// `<label <none|some ref> "status">`.
-fn linked(label: &str, reference: Option<&str>, status: &str) -> PackedValue {
-    molten_preserves_core::build::record(label, vec![
+fn linked(label: molten_preserves_core::view::FieldLabel<'_>, reference: Option<&str>, status: &str) -> PackedValue {
+    molten_preserves_core::build::record(label.as_str(), vec![
         molten_preserves_core::build::optional_ref_value(reference),
         molten_preserves_core::build::string(status),
     ])
@@ -121,20 +133,27 @@ pub fn audit_value(input: &AuditValueInput<'_>) -> crate::failure::Result<Packed
     let is_tombstone_bound = !is_destructive_action(input.action) || input.tombstone_ref.is_some();
     Ok(molten_preserves_core::build::record("retention-gc-audit-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_AUDIT_SCHEMA),
-        tagged_text("decision", input.decision),
-        tagged_text("mode", "audit"),
-        tagged_text("subsystem", input.subsystem),
-        tagged_text("action", input.action),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
-        linked("plan", input.plan_ref, input.plan_decision),
-        linked("apply", input.apply_ref, input.apply_decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("mode"), "audit"),
+        tagged_text(molten_preserves_core::view::FieldLabel("subsystem"), input.subsystem),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
+        linked(molten_preserves_core::view::FieldLabel("plan"), input.plan_ref, input.plan_decision),
+        linked(molten_preserves_core::view::FieldLabel("apply"), input.apply_ref, input.apply_decision),
         molten_preserves_core::build::record("execution", vec![
             molten_preserves_core::build::string(input.execution_ref),
             molten_preserves_core::build::string(input.execution_decision),
         ]),
-        linked("retention-receipt", input.retention_receipt_ref, input.retention_receipt_decision),
-        linked("tombstone", input.tombstone_ref, input.tombstone_status),
+        linked(
+            molten_preserves_core::view::FieldLabel("retention-receipt"),
+            input.retention_receipt_ref,
+            input.retention_receipt_decision,
+        ),
+        linked(molten_preserves_core::view::FieldLabel("tombstone"), input.tombstone_ref, input.tombstone_status),
         tagged_texts("diagnostics", input.diagnostics),
         checks_value(&[
             ("audit-is-not-authority", "pass"),
@@ -152,11 +171,12 @@ pub fn audit_value(input: &AuditValueInput<'_>) -> crate::failure::Result<Packed
 /// `<execution "blake3:..." "pass|deny">`.
 fn parse_execution_link(value: &PackedValue) -> crate::failure::Result<(String, String)> {
     let message = "expected retention GC audit execution record";
-    let [reference, decision] = expect_fields(value, "execution", 2, message)? else {
+    let [reference, decision] = expect_fields(value, molten_preserves_core::view::FieldLabel("execution"), 2, message)?
+    else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     let execution_ref = required_string(reference, "retention GC audit execution ref")?;
-    require_ref(&execution_ref, "retention GC audit execution ref")?;
+    require_ref(&execution_ref, molten_preserves_core::view::FieldLabel("retention GC audit execution ref"))?;
     let execution_decision = required_string(decision, "retention GC audit execution decision")?;
     validate_decision(&execution_decision)?;
     Ok((execution_ref, execution_decision))
@@ -165,7 +185,7 @@ fn parse_execution_link(value: &PackedValue) -> crate::failure::Result<(String, 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn parse_gc_audit(value: &PackedValue) -> crate::failure::Result<GcAudit> {
     let message = "expected <retention-gc-audit-v1 ...>";
-    let fields = expect_fields(value, "retention-gc-audit-v1", 14, message)?;
+    let fields = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-gc-audit-v1"), 14, message)?;
     let (heading, rest) = crate::sweep::parse_heading(fields, &crate::sweep::HeadingSpec {
         artifact: "audit",
         schema: molten_preserves_core::schema::RETENTION_GC_AUDIT_SCHEMA,
@@ -182,9 +202,17 @@ pub fn parse_gc_audit(value: &PackedValue) -> crate::failure::Result<GcAudit> {
     let (tombstone_ref, tombstone_status) = record_optional_ref_with_status(tombstone, "tombstone")?;
     let diagnostics = record_string_sequence(notes, "diagnostics")?;
     let checks = parse_checks(checks)?;
-    require_check(&checks, "audit-is-not-authority", "retention GC audit")?;
-    require_check(&checks, "normal-admission-still-required", "retention GC audit")?;
-    require_check(&checks, "remote-clearance-import-still-required", "retention GC audit")?;
+    require_check(&checks, "audit-is-not-authority", molten_preserves_core::view::FieldLabel("retention GC audit"))?;
+    require_check(
+        &checks,
+        "normal-admission-still-required",
+        molten_preserves_core::view::FieldLabel("retention GC audit"),
+    )?;
+    require_check(
+        &checks,
+        "remote-clearance-import-still-required",
+        molten_preserves_core::view::FieldLabel("retention GC audit"),
+    )?;
     Ok(GcAudit {
         audit_ref: molten_preserves_core::build::canonical_hash(value),
         decision: heading.decision,
@@ -214,7 +242,7 @@ pub fn read_gc_audit<S: crate::port::Store + ?Sized>(
     store: &S,
     audit_ref: &str,
 ) -> crate::sweep::StoreResult<GcAudit, S> {
-    require_ref(audit_ref, "retention GC audit ref")?;
+    require_ref(audit_ref, molten_preserves_core::view::FieldLabel("retention GC audit ref"))?;
     let value = crate::port::fetch(store, crate::port::Directory::GcAudits, audit_ref)?;
     let audit = parse_gc_audit(&value)?;
     if audit.audit_ref != audit_ref {

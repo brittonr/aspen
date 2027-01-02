@@ -59,7 +59,10 @@ pub struct PluginRemovalReceipt {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn plugin_health_receipt_value(input: &HealthReceiptInput<'_>) -> Result<PackedValue> {
     let manifest = parse_plugin_manifest(input.manifest_value)?;
-    rule::reference(input.lifecycle_receipt_ref, "plugin health lifecycle receipt ref")?;
+    rule::reference(
+        input.lifecycle_receipt_ref,
+        molten_preserves_core::view::FieldLabel("plugin health lifecycle receipt ref"),
+    )?;
     rule::references(input.service_refs, "plugin health service ref")?;
     rule::health_status(input.health_status)?;
     rule::diagnostics(input.diagnostics)?;
@@ -76,11 +79,11 @@ pub fn plugin_health_receipt_value(input: &HealthReceiptInput<'_>) -> Result<Pac
     };
     Ok(record("plugin-health-receipt-v1", vec![
         string(PLUGIN_HEALTH_RECEIPT_SCHEMA),
-        tagged_text("decision", decision),
-        tagged_text("plugin", &manifest.plugin_ref),
-        tagged_text("manifest", &manifest.manifest_ref),
-        tagged_text("lifecycle", input.lifecycle_receipt_ref),
-        tagged_text("status", input.health_status),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("plugin"), &manifest.plugin_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), &manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("lifecycle"), input.lifecycle_receipt_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("status"), input.health_status),
         tagged("services", refs_sequence(input.service_refs)),
         tagged("diagnostics", texts(&diagnostics)),
         checks_value(&[
@@ -94,12 +97,26 @@ pub fn plugin_health_receipt_value(input: &HealthReceiptInput<'_>) -> Result<Pac
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_health_receipt(value: &PackedValue) -> Result<PluginHealthReceipt> {
-    let context = "plugin health receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin health receipt");
     let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-health-receipt-v1", 9)?;
     pick::schema(&fields[0], PLUGIN_HEALTH_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[8])?;
-    rule::check_status(&checks, "canonical-health", PLUGIN_DECISION_PASS, context)?;
-    rule::check_status(&checks, "failed-health-isolated", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "canonical-health",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "failed-health-isolated",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[7], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
@@ -118,7 +135,10 @@ pub fn parse_plugin_health_receipt(value: &PackedValue) -> Result<PluginHealthRe
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn plugin_removal_receipt_value(input: &RemovalReceiptInput<'_>) -> Result<PackedValue> {
     let manifest = parse_plugin_manifest(input.manifest_value)?;
-    rule::reference(input.lifecycle_receipt_ref, "plugin removal lifecycle receipt ref")?;
+    rule::reference(
+        input.lifecycle_receipt_ref,
+        molten_preserves_core::view::FieldLabel("plugin removal lifecycle receipt ref"),
+    )?;
     rule::references(input.owned_service_refs, "plugin removal service ref")?;
     rule::references(input.assertion_refs, "plugin removal assertion ref")?;
     rule::references(input.handle_refs, "plugin removal handle ref")?;
@@ -138,10 +158,10 @@ pub fn plugin_removal_receipt_value(input: &RemovalReceiptInput<'_>) -> Result<P
     let [has_services, has_assertions, has_handles, has_catalog] = cleanup;
     Ok(record("plugin-removal-receipt-v1", vec![
         string(PLUGIN_REMOVAL_RECEIPT_SCHEMA),
-        tagged_text("decision", verdict_of(&diagnostics)),
-        tagged_text("plugin", &manifest.plugin_ref),
-        tagged_text("manifest", &manifest.manifest_ref),
-        tagged_text("lifecycle", input.lifecycle_receipt_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
+        tagged_text(molten_preserves_core::view::FieldLabel("plugin"), &manifest.plugin_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), &manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("lifecycle"), input.lifecycle_receipt_ref),
         tagged("services", refs_sequence(input.owned_service_refs)),
         tagged("assertions", refs_sequence(input.assertion_refs)),
         tagged("handles", refs_sequence(input.handle_refs)),
@@ -160,11 +180,18 @@ pub fn plugin_removal_receipt_value(input: &RemovalReceiptInput<'_>) -> Result<P
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_removal_receipt(value: &PackedValue) -> Result<PluginRemovalReceipt> {
-    let context = "plugin removal receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin removal receipt");
     let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-removal-receipt-v1", 11)?;
     pick::schema(&fields[0], PLUGIN_REMOVAL_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[10])?;
-    rule::check_status(&checks, "canonical-removal", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "canonical-removal",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     rule::check_present(&checks, "complete-cleanup", context)?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[9], "diagnostics")?;

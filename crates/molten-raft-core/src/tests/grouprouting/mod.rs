@@ -16,7 +16,7 @@ fn reconfig_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_roll
 
     // First config change: AddLearner(aspen2) at log index 10, term 2.
     let transition = mem
-        .propose(10, 2, crate::reconfig::ConfigChange::AddLearner("aspen2".into()))
+        .propose(LogPosition { index: 10, term: 2 }, crate::reconfig::ConfigChange::AddLearner("aspen2".into()))
         .expect("first config change admitted");
     assert_eq!(transition.previous_epoch, 1);
     assert_eq!(transition.new_epoch, 2);
@@ -25,7 +25,7 @@ fn reconfig_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_roll
 
     // Any second config change before index 10 commits MUST be rejected (Raft §4.1).
     let overlap_err = mem
-        .propose(11, 2, crate::reconfig::ConfigChange::PromoteVoter("aspen2".into()))
+        .propose(LogPosition { index: 11, term: 2 }, crate::reconfig::ConfigChange::PromoteVoter("aspen2".into()))
         .expect_err("overlapping config change must be rejected");
     assert_eq!(overlap_err, crate::reconfig::ReconfigError::PendingChangeInFlight {
         pending_index: 10,
@@ -46,7 +46,7 @@ fn reconfig_4_1_rejects_overlapping_uncommitted_config_changes_and_supports_roll
     assert_eq!(mem.role_of("aspen2"), None);
 
     // After rollback, a new config change at index 10 (term 3) is admitted cleanly.
-    mem.propose(10, 3, crate::reconfig::ConfigChange::AddLearner("aspen2".into()))
+    mem.propose(LogPosition { index: 10, term: 3 }, crate::reconfig::ConfigChange::AddLearner("aspen2".into()))
         .expect("re-propose after rollback");
     let committed = mem.commit(10).expect("commit pending change").expect("committed entry");
     assert_eq!(committed.log_index, 10);
@@ -65,16 +65,17 @@ fn reconfig_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
     )
     .expect("valid 3-voter HA membership");
 
+    let pos = LogPosition { index: 1, term: 1 };
     // Refuses demoting or removing a voter when voting cohort would drop below min_safe_voters (3).
     assert_eq!(
-        mem.propose(1, 1, crate::reconfig::ConfigChange::DemoteToLearner("aspen3".into())),
+        mem.propose(pos, crate::reconfig::ConfigChange::DemoteToLearner("aspen3".into())),
         Err(crate::reconfig::ReconfigError::QuorumWouldDropBelowMinimum {
             current_voters: 3,
             min_voters: 3,
         })
     );
     assert_eq!(
-        mem.propose(1, 1, crate::reconfig::ConfigChange::RemoveMember("aspen3".into())),
+        mem.propose(pos, crate::reconfig::ConfigChange::RemoveMember("aspen3".into())),
         Err(crate::reconfig::ReconfigError::QuorumWouldDropBelowMinimum {
             current_voters: 3,
             min_voters: 3,
@@ -83,11 +84,11 @@ fn reconfig_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
 
     // Refuses PromoteVoter on unknown node or existing voter.
     assert_eq!(
-        mem.propose(1, 1, crate::reconfig::ConfigChange::PromoteVoter("ghost".into())),
+        mem.propose(pos, crate::reconfig::ConfigChange::PromoteVoter("ghost".into())),
         Err(crate::reconfig::ReconfigError::UnknownMember("ghost".into()))
     );
     assert_eq!(
-        mem.propose(1, 1, crate::reconfig::ConfigChange::PromoteVoter("aspen1".into())),
+        mem.propose(pos, crate::reconfig::ConfigChange::PromoteVoter("aspen1".into())),
         Err(crate::reconfig::ReconfigError::NotLearner {
             node_id: "aspen1".into(),
             role: MemberRole::Voter,
@@ -96,7 +97,7 @@ fn reconfig_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
 
     // Refuses AddLearner on existing member.
     assert_eq!(
-        mem.propose(1, 1, crate::reconfig::ConfigChange::AddLearner("aspen1".into())),
+        mem.propose(pos, crate::reconfig::ConfigChange::AddLearner("aspen1".into())),
         Err(crate::reconfig::ReconfigError::AlreadyMember {
             node_id: "aspen1".into(),
             role: MemberRole::Voter,
@@ -112,15 +113,15 @@ fn reconfig_4_1_rejects_shrinking_below_quorum_and_invalid_role_transitions() {
     )
     .expect("1 voter + 2 witnesses");
     assert_eq!(
-        single_voter_with_witnesses.propose(1, 1, crate::reconfig::ConfigChange::DemoteToLearner("aspen1".into())),
+        single_voter_with_witnesses.propose(pos, crate::reconfig::ConfigChange::DemoteToLearner("aspen1".into())),
         Err(crate::reconfig::ReconfigError::NoEligibleLeaderWouldRemain)
     );
     assert_eq!(
-        single_voter_with_witnesses.propose(1, 1, crate::reconfig::ConfigChange::RemoveMember("aspen1".into())),
+        single_voter_with_witnesses.propose(pos, crate::reconfig::ConfigChange::RemoveMember("aspen1".into())),
         Err(crate::reconfig::ReconfigError::NoEligibleLeaderWouldRemain)
     );
     assert_eq!(
-        single_voter_with_witnesses.propose(1, 1, crate::reconfig::ConfigChange::DemoteToLearner("witness1".into())),
+        single_voter_with_witnesses.propose(pos, crate::reconfig::ConfigChange::DemoteToLearner("witness1".into())),
         Err(crate::reconfig::ReconfigError::NotVoter {
             node_id: "witness1".into(),
             role: MemberRole::Witness,
@@ -138,7 +139,12 @@ fn reconfig_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at
     .expect("3-voter cluster");
 
     // Planner produces the exact expand-before-shrink single-server sequence.
-    let plan = mem.plan_voter_handoff("aspen3", "aspen2").expect("handoff plan");
+    let plan = mem
+        .plan_voter_handoff(crate::reconfig::VoterHandoff {
+            from_voter: "aspen3",
+            to_node: "aspen2",
+        })
+        .expect("handoff plan");
     assert_eq!(plan, vec![
         crate::reconfig::ConfigChange::AddLearner("aspen2".into()),
         crate::reconfig::ConfigChange::PromoteVoter("aspen2".into()),
@@ -146,7 +152,7 @@ fn reconfig_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at
     ]);
 
     // Step 1: AddLearner(aspen2)
-    let step1 = mem.propose(10, 2, plan[0].clone()).expect("add aspen2 learner");
+    let step1 = mem.propose(LogPosition { index: 10, term: 2 }, plan[0].clone()).expect("add aspen2 learner");
     assert_eq!(step1.previous_voting_count, 3);
     assert_eq!(step1.new_voting_count, 3);
     assert_eq!(step1.new_quorum, 2);
@@ -155,16 +161,19 @@ fn reconfig_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at
 
     // PromoteVoter before catch-up MUST fail closed by default (zero opt-in required).
     assert_eq!(
-        mem.propose(11, 2, plan[1].clone()),
+        mem.propose(LogPosition { index: 11, term: 2 }, plan[1].clone()),
         Err(crate::reconfig::ReconfigError::LearnerNotCaughtUp("aspen2".into()))
     );
 
     // Learner catches up to commit index 10.
-    assert!(mem.learner_tracker_mut().record_append_ack("aspen2", 10, 10));
+    assert!(mem.learner_tracker_mut().record_append_ack("aspen2", LearnerAck {
+        match_index: 10,
+        leader_commit_index: 10,
+    }));
     assert!(mem.learner_tracker().is_caught_up("aspen2"));
 
     // Step 2: PromoteVoter(aspen2) -> 4 voters (quorum 3); intersects 3-voter quorum (2+3 > 4).
-    let step2 = mem.propose(11, 2, plan[1].clone()).expect("promote aspen2");
+    let step2 = mem.propose(LogPosition { index: 11, term: 2 }, plan[1].clone()).expect("promote aspen2");
     assert_eq!(step2.previous_voting_count, 3);
     assert_eq!(step2.new_voting_count, 4);
     assert_eq!(step2.previous_quorum, 2);
@@ -173,7 +182,7 @@ fn reconfig_4_1_zero_downtime_voter_handoff_aspen3_to_aspen2_preserves_quorum_at
     mem.commit(11).expect("commit PromoteVoter");
 
     // Step 3: DemoteToLearner(aspen3) -> 3 voters (quorum 2); intersects 4-voter quorum (3+2 > 4).
-    let step3 = mem.propose(12, 2, plan[2].clone()).expect("demote aspen3");
+    let step3 = mem.propose(LogPosition { index: 12, term: 2 }, plan[2].clone()).expect("demote aspen3");
     assert_eq!(step3.previous_voting_count, 4);
     assert_eq!(step3.new_voting_count, 3);
     assert_eq!(step3.previous_quorum, 3);

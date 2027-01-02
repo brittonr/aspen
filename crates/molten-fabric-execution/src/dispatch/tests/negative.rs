@@ -89,7 +89,13 @@ fn uncommitted_advisory_placement_dedup_conflict_and_uncertain_effect_deny_fail_
 fn stale_incarnation_split_brain_writes_and_corrupted_snapshot_wake_deny_fail_closed() {
     let mut router = super::mesh::setup_orders_cluster();
     let mut handler = super::mesh::OrderCartHandler::default();
-    let epoch_2 = super::mesh::committed_epoch(2, 2, 11, &["node-a", "node-c"], &["node-b"]);
+    let epoch_2 = super::mesh::committed_epoch(super::mesh::EpochSpec {
+        membership_epoch: 2,
+        placement_epoch: 2,
+        fencing_token: 11,
+        active_nodes: &["node-a", "node-c"],
+        unavailable_nodes: &["node-b"],
+    });
     let mut replay_handler = super::mesh::OrderCartHandler::default();
     router
         .failover_actor_with_raft_epoch(

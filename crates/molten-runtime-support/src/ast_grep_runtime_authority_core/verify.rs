@@ -18,10 +18,12 @@ pub(super) fn audit_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>)
     checks.push(check(
         "non-claims-bound",
         missing_non_claims,
-        "receipt binds authority, replay, sealed-repro, UCAN, distributed-safety, and release non-claims",
+        CheckSuccess("receipt binds authority, replay, sealed-repro, UCAN, distributed-safety, and release non-claims"),
     ));
     checks
 }
+
+struct IdentityLabel<'a>(&'a str);
 
 /// Profile validity, the tool identity, and the rule-bundle and scan-scope identities recomputed
 /// from the measured rule and source bytes, plus the run identity.
@@ -30,7 +32,7 @@ fn identity_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>) -> Vec<
         check(
             "ast-grep-profile-valid",
             validate_profile(&input.profile).diagnostics,
-            "profile satisfies runtime-authority audit contract",
+            CheckSuccess("profile satisfies runtime-authority audit contract"),
         ),
         check(
             "ast-grep-tool-bound",
@@ -38,25 +40,25 @@ fn identity_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>) -> Vec<
                 !input.ast_grep_version.starts_with(AST_GREP_TOOL_PREFIX),
                 format!("tool version {:?} must start with {AST_GREP_TOOL_PREFIX:?}", input.ast_grep_version),
             ),
-            "ast-grep tool version is bound",
+            CheckSuccess("ast-grep tool version is bound"),
         ),
         check(
             "rule-bundle-blake3-bound",
             measured_identity_diagnostics(
-                "rule bundle identity",
+                IdentityLabel("rule bundle identity"),
                 &input.rule_bundle_hash,
                 rule_bundle_hash(&input.profile, measurement.rule_sources),
             ),
-            "rule bundle identity equals the BLAKE3 identity of the measured rule YAML bytes",
+            CheckSuccess("rule bundle identity equals the BLAKE3 identity of the measured rule YAML bytes"),
         ),
         check(
             "scan-scope-blake3-bound",
             measured_identity_diagnostics(
-                "scan scope identity",
+                IdentityLabel("scan scope identity"),
                 &input.scan_scope_hash,
                 scan_scope_hash(measurement.scanned_sources),
             ),
-            "scan scope identity equals the BLAKE3 identity of the measured scanned sources",
+            CheckSuccess("scan scope identity equals the BLAKE3 identity of the measured scanned sources"),
         ),
         check(
             "evidence-gate-run-bound",
@@ -64,16 +66,17 @@ fn identity_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>) -> Vec<
                 !is_content_ref(&input.evidence_gate_run_ref),
                 format!("evidence-gate run identity {:?} is not a content ref", input.evidence_gate_run_ref),
             ),
-            "runtime or evidence-gate run identity is a content ref",
+            CheckSuccess("runtime or evidence-gate run identity is a content ref"),
         ),
     ]
 }
 
 fn measured_identity_diagnostics(
-    label: &str,
+    label: IdentityLabel<'_>,
     supplied: &str,
     measured: molten_node_host::error::Result<String>,
 ) -> Vec<String> {
+    let label = label.0;
     match measured {
         Err(error) => vec![format!("{label} {supplied:?} cannot be measured: {error}")],
         Ok(measured) if measured != supplied => {
@@ -125,18 +128,20 @@ fn finding_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>) -> Vec<R
         check(
             "findings-reference-known-rules",
             unknown_rule_diagnostics,
-            "all structural findings reference declared rules",
+            CheckSuccess("all structural findings reference declared rules"),
         ),
         check(
             "blocking-findings-absent",
             blocking_diagnostics,
-            "blocking structural rules have no findings in converted scopes",
+            CheckSuccess("blocking structural rules have no findings in converted scopes"),
         ),
         check(
             "findings-are-structural-candidates",
             candidate_diagnostics,
-            "findings name declared surfaces and scanned repository-relative paths; they are candidate structural \
-             evidence only",
+            CheckSuccess(
+                "findings name declared surfaces and scanned repository-relative paths; they are candidate structural \
+                 evidence only",
+            ),
         ),
     ]
 }

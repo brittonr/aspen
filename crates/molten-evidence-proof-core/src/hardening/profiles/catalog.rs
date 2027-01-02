@@ -64,21 +64,23 @@ pub fn semantic_profile_row(input: ProfileRowInput<'_>) -> SemanticProfileInput 
     }
 }
 
-const fn deterministic(
+struct DeterministicProfileSpec {
     profile_id: &'static str,
     evidence_scope: &'static str,
     filter_expression: &'static str,
     cost_class: &'static str,
     caveats: &'static [&'static str],
-) -> ProfileRowInput<'static> {
+}
+
+const fn deterministic(spec: DeterministicProfileSpec) -> ProfileRowInput<'static> {
     ProfileRowInput {
-        profile_id,
-        evidence_scope,
-        filter_expression,
+        profile_id: spec.profile_id,
+        evidence_scope: spec.evidence_scope,
+        filter_expression: spec.filter_expression,
         retry_policy: "zero-retry",
         expected_junit_path: "",
-        cost_class,
-        caveats,
+        cost_class: spec.cost_class,
+        caveats: spec.caveats,
         excluded_partitions: REQUIRED_DETERMINISTIC_EXCLUSIONS,
         platform_required: false,
         platform_available: true,
@@ -89,43 +91,45 @@ const fn deterministic(
 const SUBSYSTEM_ROWS: &[ProfileRowInput<'static>] = &[
     ProfileRowInput {
         expected_junit_path: "target/nextest/fast-core/junit.xml",
-        ..deterministic(
-            "fast-core",
-            "unit",
-            "package(molten) & test(/hardening|bounded|preserves|profile|receipt/) & not test(/live|vm|dogfood|soak|exploratory/)",
-            "fast",
-            &["deterministic profile excludes live, VM, exploratory, retry-only, and diagnostic-only tests"],
-        )
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "fast-core",
+            evidence_scope: "unit",
+            filter_expression: "package(molten) & test(/hardening|bounded|preserves|profile|receipt/) & not test(/live|vm|dogfood|soak|exploratory/)",
+            cost_class: "fast",
+            caveats: &["deterministic profile excludes live, VM, exploratory, retry-only, and diagnostic-only tests"],
+        })
     },
     ProfileRowInput {
         expected_junit_path: "target/nextest/harness/junit.xml",
-        ..deterministic(
-            "harness",
-            "integration",
-            "package(molten) & test(/harness|replay|repro|gate|receipt/) & not test(/live|vm|dogfood|soak|exploratory/)",
-            "moderate",
-            &["harness receipts are evidence-only and exclude live/VM diagnostics from deterministic pass evidence"],
-        )
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "harness",
+            evidence_scope: "integration",
+            filter_expression: "package(molten) & test(/harness|replay|repro|gate|receipt/) & not test(/live|vm|dogfood|soak|exploratory/)",
+            cost_class: "moderate",
+            caveats: &[
+                "harness receipts are evidence-only and exclude live/VM diagnostics from deterministic pass evidence",
+            ],
+        })
     },
     ProfileRowInput {
         expected_junit_path: "target/nextest/cli/junit.xml",
-        ..deterministic(
-            "cli",
-            "cli",
-            "package(molten) & test(/cli|cliharness|command|receipt/) & not test(/live|vm|dogfood|soak|exploratory/)",
-            "moderate",
-            &["CLI rendered output remains diagnostic unless bound to canonical artifacts"],
-        )
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "cli",
+            evidence_scope: "cli",
+            filter_expression: "package(molten) & test(/cli|cliharness|command|receipt/) & not test(/live|vm|dogfood|soak|exploratory/)",
+            cost_class: "moderate",
+            caveats: &["CLI rendered output remains diagnostic unless bound to canonical artifacts"],
+        })
     },
     ProfileRowInput {
         expected_junit_path: "target/nextest/distributed-simulation/junit.xml",
-        ..deterministic(
-            "distributed-simulation",
-            "integration",
-            "package(molten) & test(/distributed|simulation|fault|two_peer|remote/) & not test(/live|vm|dogfood|soak|exploratory/)",
-            "moderate",
-            &["simulation evidence covers deterministic model faults, not live transport behavior"],
-        )
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "distributed-simulation",
+            evidence_scope: "integration",
+            filter_expression: "package(molten) & test(/distributed|simulation|fault|two_peer|remote/) & not test(/live|vm|dogfood|soak|exploratory/)",
+            cost_class: "moderate",
+            caveats: &["simulation evidence covers deterministic model faults, not live transport behavior"],
+        })
     },
 ];
 
@@ -135,40 +139,56 @@ const PLATFORM_AND_AGGREGATE_ROWS: &[ProfileRowInput<'static>] = &[
         expected_junit_path: "target/nextest/vm-platform/junit.xml",
         excluded_partitions: &[],
         platform_required: true,
-        ..deterministic("vm-platform", "vm", "package(molten) & test(/vm|nixos|platform/)", "platform", &[
-            "VM evidence is platform integration evidence and availability is host-dependent",
-        ])
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "vm-platform",
+            evidence_scope: "vm",
+            filter_expression: "package(molten) & test(/vm|nixos|platform/)",
+            cost_class: "platform",
+            caveats: &["VM evidence is platform integration evidence and availability is host-dependent"],
+        })
     },
     ProfileRowInput {
         expected_junit_path: "target/nextest/dogfood-soak/junit.xml",
         excluded_partitions: &[],
-        ..deterministic("dogfood-soak", "dogfood", "package(molten) & test(/dogfood|soak|release/)", "soak", &[
-            "dogfood soak evidence is operator-readiness evidence only",
-        ])
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "dogfood-soak",
+            evidence_scope: "dogfood",
+            filter_expression: "package(molten) & test(/dogfood|soak|release/)",
+            cost_class: "soak",
+            caveats: &["dogfood soak evidence is operator-readiness evidence only"],
+        })
     },
     ProfileRowInput {
         expected_junit_path: "target/nextest/ci/junit.xml",
         excluded_partitions: &[],
-        ..deterministic("ci", "integration", "package(molten)", "moderate", &[
-            "CI profile aggregates evidence and does not replace subsystem receipts",
-        ])
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "ci",
+            evidence_scope: "integration",
+            filter_expression: "package(molten)",
+            cost_class: "moderate",
+            caveats: &["CI profile aggregates evidence and does not replace subsystem receipts"],
+        })
     },
     ProfileRowInput {
         expected_junit_path: "target/nextest/deterministic/junit.xml",
-        ..deterministic(
-            "deterministic",
-            "integration",
-            "package(molten) & not test(/live|vm|dogfood|soak|exploratory/)",
-            "moderate",
-            &["deterministic aggregate excludes non-replayable evidence partitions"],
-        )
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "deterministic",
+            evidence_scope: "integration",
+            filter_expression: "package(molten) & not test(/live|vm|dogfood|soak|exploratory/)",
+            cost_class: "moderate",
+            caveats: &["deterministic aggregate excludes non-replayable evidence partitions"],
+        })
     },
     ProfileRowInput {
         expected_junit_path: "target/nextest/exploratory/junit.xml",
         retry_policy: "retry-pass",
         excluded_partitions: &[],
-        ..deterministic("exploratory", "exemption", "package(molten)", "moderate", &[
-            "exploratory retry success is diagnostic-only and cannot satisfy deterministic pass evidence",
-        ])
+        ..deterministic(DeterministicProfileSpec {
+            profile_id: "exploratory",
+            evidence_scope: "exemption",
+            filter_expression: "package(molten)",
+            cost_class: "moderate",
+            caveats: &["exploratory retry success is diagnostic-only and cannot satisfy deterministic pass evidence"],
+        })
     },
 ];

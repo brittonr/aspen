@@ -68,8 +68,14 @@ fn lifecycle_diagnostics(input: &LifecycleReceiptInput<'_>, is_declared_callback
 pub fn plugin_lifecycle_receipt_value(input: &LifecycleReceiptInput<'_>) -> Result<PackedValue> {
     let manifest = parse_plugin_manifest(input.manifest_value)?;
     rule::lifecycle_operation(input.operation)?;
-    rule::reference(input.permission_receipt_ref, "plugin permission receipt ref")?;
-    rule::reference(input.executor_receipt_ref, "plugin executor receipt ref")?;
+    rule::reference(
+        input.permission_receipt_ref,
+        molten_preserves_core::view::FieldLabel("plugin permission receipt ref"),
+    )?;
+    rule::reference(
+        input.executor_receipt_ref,
+        molten_preserves_core::view::FieldLabel("plugin executor receipt ref"),
+    )?;
     rule::references(input.authority_refs, "plugin lifecycle authority ref")?;
     rule::references(input.resource_refs, "plugin lifecycle resource ref")?;
     rule::references(input.effect_receipt_refs, "plugin lifecycle effect ref")?;
@@ -78,11 +84,11 @@ pub fn plugin_lifecycle_receipt_value(input: &LifecycleReceiptInput<'_>) -> Resu
     let diagnostics = lifecycle_diagnostics(input, is_declared_callback)?;
     Ok(record("plugin-lifecycle-receipt-v1", vec![
         string(PLUGIN_LIFECYCLE_RECEIPT_SCHEMA),
-        tagged_text("operation", input.operation),
-        tagged_text("decision", verdict_of(&diagnostics)),
-        tagged_text("plugin", &manifest.plugin_ref),
-        tagged_text("manifest", &manifest.manifest_ref),
-        tagged_text("executor", input.executor_receipt_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("operation"), input.operation),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
+        tagged_text(molten_preserves_core::view::FieldLabel("plugin"), &manifest.plugin_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), &manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("executor"), input.executor_receipt_ref),
         tagged("authority", refs_sequence(input.authority_refs)),
         tagged("resource", refs_sequence(input.resource_refs)),
         tagged("effects", refs_sequence(input.effect_receipt_refs)),
@@ -101,12 +107,26 @@ pub fn plugin_lifecycle_receipt_value(input: &LifecycleReceiptInput<'_>) -> Resu
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_lifecycle_receipt(value: &PackedValue) -> Result<PluginLifecycleReceipt> {
-    let context = "plugin lifecycle receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin lifecycle receipt");
     let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-lifecycle-receipt-v1", 11)?;
     pick::schema(&fields[0], PLUGIN_LIFECYCLE_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[10])?;
-    rule::check_status(&checks, "canonical-lifecycle", PLUGIN_DECISION_PASS, context)?;
-    rule::check_status(&checks, "executor-boundary", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "canonical-lifecycle",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "executor-boundary",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     let decision = pick::tagged_decision(&fields[2], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[9], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
@@ -134,8 +154,8 @@ pub fn plugin_host_abi_result_value(input: &HostAbiResultInput<'_>) -> Result<Pa
     }
     Ok(record("plugin-host-abi-result-v1", vec![
         string(PLUGIN_HOST_ABI_RESULT_SCHEMA),
-        tagged_text("abi", PLUGIN_HOST_ABI_SCHEMA),
-        tagged_text("status", input.status),
+        tagged_text(molten_preserves_core::view::FieldLabel("abi"), PLUGIN_HOST_ABI_SCHEMA),
+        tagged_text(molten_preserves_core::view::FieldLabel("status"), input.status),
         tagged("payload", optional_ref_value(input.payload_ref)),
         tagged("error", optional_ref_value(input.error)),
         checks_value(&[

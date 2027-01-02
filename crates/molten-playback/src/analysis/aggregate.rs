@@ -22,7 +22,7 @@ fn parse_replay_rollup_fields(
     require_schema_value(
         &fields[REPLAY_ROLLUP_SCHEMA_INDEX],
         DETERMINISTIC_REPLAY_ROLLUP_SCHEMA,
-        "deterministic replay rollup",
+        molten_preserves_shell::FieldLabel("deterministic replay rollup"),
     )?;
     let decision = record_string_value(&fields[REPLAY_ROLLUP_DECISION_INDEX], "decision")?;
     validate_replay_decision(&decision)?;

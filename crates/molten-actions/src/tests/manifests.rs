@@ -5,8 +5,18 @@ fn same_kind_handles_in_one_scope_are_disambiguated_by_refs() {
     let scope = scope(Some(fake_ref("actor-a")));
     let policy_ref = fake_ref("policy");
     let capability_ref = fake_ref("capability");
-    let (binding_a, handle_a, resource_a) = storage_pair(&scope, &policy_ref, &capability_ref, "a");
-    let (binding_b, handle_b, _) = storage_pair(&scope, &policy_ref, &capability_ref, "b");
+    let (binding_a, handle_a, resource_a) = storage_pair(StoragePairSpec {
+        scope: &scope,
+        policy_ref: &policy_ref,
+        capability_ref: &capability_ref,
+        suffix: "a",
+    });
+    let (binding_b, handle_b, _) = storage_pair(StoragePairSpec {
+        scope: &scope,
+        policy_ref: &policy_ref,
+        capability_ref: &capability_ref,
+        suffix: "b",
+    });
 
     assert_ne!(
         molten_preserves_shell::canonical_hash(&handle_a).unwrap(),
@@ -35,7 +45,10 @@ fn same_kind_handles_in_one_scope_are_disambiguated_by_refs() {
 
 #[test]
 fn effect_manifest_profiles_admit_declared_operations() {
-    let (manifest, profile, request) = manifest_profile_and_request("storage.read", "read");
+    let (manifest, profile, request) = manifest_profile_and_request(EffectOpSpec {
+        effect_id: "storage.read",
+        operation: "read",
+    });
     let parsed_manifest = parse_effect_manifest(&manifest).expect("parse manifest");
     let declared = parsed_manifest.declared_effects.first().expect("declared effect");
     assert_eq!(declared.resource_class, "hostcall");
@@ -66,7 +79,10 @@ fn effect_manifest_profiles_admit_declared_operations() {
 
 #[test]
 fn effect_requests_deny_missing_declared_capabilities() {
-    let (manifest, profile, _) = manifest_profile_and_request("storage.write", "write");
+    let (manifest, profile, _) = manifest_profile_and_request(EffectOpSpec {
+        effect_id: "storage.write",
+        operation: "write",
+    });
     let artifact_ref = parse_effect_manifest(&manifest).expect("manifest").artifact_ref;
     let request = effect_request_value(&EffectRequestInput {
         artifact_ref,
@@ -86,7 +102,10 @@ fn effect_requests_deny_missing_declared_capabilities() {
 
 #[test]
 fn handler_profile_admission_denies_stale_context_and_schema_mismatch() {
-    let (manifest, profile, _) = manifest_profile_and_request("dataspace.assert", "assert");
+    let (manifest, profile, _) = manifest_profile_and_request(EffectOpSpec {
+        effect_id: "dataspace.assert",
+        operation: "assert",
+    });
     let parsed_manifest = parse_effect_manifest(&manifest).expect("parse manifest");
     let parsed_profile = parse_handler_profile(&profile).expect("parse profile");
     let stale = admit_handler_profile_for_manifest(HandlerProfileAdmissionInput {
@@ -127,7 +146,10 @@ fn handler_profile_admission_denies_stale_context_and_schema_mismatch() {
 
 #[test]
 fn effect_profile_replay_binding_denies_profile_drift_without_compatibility() {
-    let (manifest, profile, _) = manifest_profile_and_request("job.run", "run");
+    let (manifest, profile, _) = manifest_profile_and_request(EffectOpSpec {
+        effect_id: "job.run",
+        operation: "run",
+    });
     let parsed_manifest = parse_effect_manifest(&manifest).expect("parse manifest");
     let parsed_profile = parse_handler_profile(&profile).expect("parse profile");
     let admission = admit_handler_profile_for_manifest(HandlerProfileAdmissionInput {

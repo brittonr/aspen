@@ -18,15 +18,19 @@ struct ParsedCommitMeta {
     message: String,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct CommitTarget<'a> {
+    pub(super) repo_name: &'a str,
+    pub(super) commit_oid: &'a str,
+}
+
 pub(super) fn import_single_commit(
-    repo_name: &str,
+    target: CommitTarget<'_>,
     git_dir: &std::path::Path,
-    commit_oid: &str,
     tracker: &mut ImportTracker<'_>,
 ) -> Result<SingleCommitStats, crate::store::RepositoryStoreError> {
-    let meta = parse_commit_metadata(repo_name, git_dir, commit_oid, tracker.store)?;
-    let (entries, blobs_added, registered_digests) =
-        import_commit_tree_entries(repo_name, git_dir, commit_oid, tracker)?;
+    let meta = parse_commit_metadata(target, git_dir, tracker.store)?;
+    let (entries, blobs_added, registered_digests) = import_commit_tree_entries(target, git_dir, tracker)?;
 
     let tree = molten_vcs_core::TreeSnapshot::from_entries(entries)?;
     let tree_digest = tracker.store.put_tree(&tree)?;
@@ -38,10 +42,16 @@ pub(super) fn import_single_commit(
         author: meta.author,
         timestamp_epoch: meta.timestamp_epoch,
         message: meta.message,
-        git_oid: Some(commit_oid.to_string()),
+        git_oid: Some(target.commit_oid.to_string()),
     })?;
     let commit_digest = tracker.store.put_commit(&commit)?;
-    tracker.store.record_git_mapping(repo_name, commit_oid, &commit_digest)?;
+    tracker.store.record_git_mapping(
+        crate::store::GitOidKey {
+            repo: target.repo_name,
+            git_oid: target.commit_oid,
+        },
+        &commit_digest,
+    )?;
 
     if !registered_digests.is_empty() {
         tracker.store.apply_command(molten_vcs_core::RepositoryCommand::RegisterObjects {
@@ -57,11 +67,11 @@ pub(super) fn import_single_commit(
 }
 
 fn parse_commit_metadata(
-    repo_name: &str,
+    target: CommitTarget<'_>,
     git_dir: &std::path::Path,
-    commit_oid: &str,
     store: &crate::store::AspenRepositoryStore,
 ) -> Result<ParsedCommitMeta, crate::store::RepositoryStoreError> {
+    let CommitTarget { repo_name, commit_oid } = target;
     let meta_raw = super::process::run_git(
         git_dir,
         &["show", "-s", "--format=%P%x00%an <%ae>%x00%at%x00%B", commit_oid],
@@ -93,7 +103,11 @@ fn parse_commit_metadata(
     let mut parents = Vec::with_capacity(parent_oids.len());
     for parent_git_oid in parent_oids {
         molten_vcs_core::validate_git_oid(parent_git_oid)?;
-        let Some(parent_aspen) = store.lookup_aspen_by_git(repo_name, parent_git_oid)? else {
+        let Some(parent_aspen) = store.lookup_aspen_by_git(crate::store::GitOidKey {
+            repo: repo_name,
+            git_oid: parent_git_oid,
+        })?
+        else {
             return Err(crate::store::RepositoryStoreError::InvalidData {
                 context: format!("resolve parent {parent_git_oid} of {commit_oid}"),
                 message: "parent commit not yet imported".to_string(),
@@ -119,14 +133,14 @@ fn parse_commit_metadata(
 }
 
 fn import_commit_tree_entries(
-    repo_name: &str,
+    target: CommitTarget<'_>,
     git_dir: &std::path::Path,
-    commit_oid: &str,
     tracker: &mut ImportTracker<'_>,
 ) -> Result<
     (Vec<molten_vcs_core::TreeEntry>, u64, Vec<molten_vcs_core::ContentDigest>),
     crate::store::RepositoryStoreError,
 > {
+    let CommitTarget { repo_name, commit_oid } = target;
     let ls_tree_raw =
         super::process::run_git(git_dir, &["ls-tree", "-r", "-z", commit_oid], super::process::MAX_GIT_META_BYTES)?;
     let ls_tree_count = ls_tree_raw.split(|b| *b == 0).filter(|r| !r.is_empty()).count();
@@ -156,7 +170,13 @@ fn import_commit_tree_entries(
                 actual: stored_digest,
             });
         }
-        tracker.store.record_git_mapping(repo_name, &blob_oid, &stored_digest)?;
+        tracker.store.record_git_mapping(
+            crate::store::GitOidKey {
+                repo: repo_name,
+                git_oid: &blob_oid,
+            },
+            &stored_digest,
+        )?;
         if tracker.seen_blobs.insert(stored_digest.clone()) {
             blobs_added = blobs_added.saturating_add(1);
             registered_digests.push(stored_digest.clone());

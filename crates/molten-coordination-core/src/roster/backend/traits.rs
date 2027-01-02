@@ -121,9 +121,16 @@ impl ControlPlaneConsensusEngine for RaftControlPlaneEngine {
     }
 }
 
-pub fn unsupported_consensus_capability(engine_profile: &str, capability: &str) -> crate::roster::denial::Result<()> {
+/// Parameters for reporting an unsupported consensus engine capability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsupportedCapabilityInput<'a> {
+    pub engine_profile: &'a str,
+    pub capability: &'a str,
+}
+
+pub fn unsupported_consensus_capability(input: UnsupportedCapabilityInput<'_>) -> crate::roster::denial::Result<()> {
     Err(crate::roster::denial::RegistryError::UnsupportedCapability {
-        engine: engine_profile.to_owned(),
-        capability: capability.to_owned(),
+        engine: input.engine_profile.to_owned(),
+        capability: input.capability.to_owned(),
     })
 }

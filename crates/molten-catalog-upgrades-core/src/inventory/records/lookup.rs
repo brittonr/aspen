@@ -33,7 +33,7 @@ struct Outcome {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn resolve_short_id(input: &ShortIdInput, visible_candidates: Vec<String>) -> Result<ShortIdResolution> {
     validate_visibility(&input.visibility)?;
-    validate_non_empty(&input.prefix, "catalog short id prefix")?;
+    validate_non_empty(&input.prefix, molten_preserves_core::view::FieldLabel("catalog short id prefix"))?;
     let query_ref = canonical_hash(&short_id_query(&input.prefix, &input.visibility)?);
     let prefix = classify(&input.prefix);
     let candidates = matching(&prefix, visible_candidates, &input.prefix, input.min_chars);
@@ -44,10 +44,24 @@ pub fn resolve_short_id(input: &ShortIdInput, visible_candidates: Vec<String>) -
         ("ambiguity-denial", if candidates.len() <= 1 { "pass" } else { "fail" }),
         ("visible-candidates-only", "pass"),
     ];
-    let result =
-        result_value(&query_ref, outcome.decision, core::slice::from_ref(&value), &outcome.diagnostics, &checks)?;
+    let result = result_value(
+        ResultHeader {
+            query_ref: &query_ref,
+            decision: outcome.decision,
+        },
+        core::slice::from_ref(&value),
+        &outcome.diagnostics,
+        &checks,
+    )?;
     let result_ref = canonical_hash(&result);
-    let receipt_value = resolution_receipt(&query_ref, &result_ref, &candidates, &outcome)?;
+    let receipt_value = resolution_receipt(
+        ResolutionRefs {
+            query_ref: &query_ref,
+            result_ref: &result_ref,
+        },
+        &candidates,
+        &outcome,
+    )?;
     Ok(ShortIdResolution {
         prefix: input.prefix.clone(),
         full_ref: outcome.full_ref,
@@ -149,12 +163,12 @@ fn minimum_status(prefix: &Prefix<'_>, min_chars: usize) -> &'static str {
 }
 
 fn resolution_value(prefix: &str, candidates: &[String], outcome: &Outcome) -> Result<PackedValue> {
-    validate_non_empty(prefix, "catalog short id prefix")?;
+    validate_non_empty(prefix, molten_preserves_core::view::FieldLabel("catalog short id prefix"))?;
     if let Some(full_ref) = outcome.full_ref.as_deref() {
-        validate_ref(full_ref, "catalog short id full ref")?;
+        validate_ref(full_ref, molten_preserves_core::view::FieldLabel("catalog short id full ref"))?;
     }
     validate_refs(candidates, "catalog short id candidate ref")?;
-    validate_decision(outcome.decision, "catalog")?;
+    validate_decision(outcome.decision, molten_preserves_core::view::FieldLabel("catalog"))?;
     Ok(record("short-id-resolution-v1", vec![
         string(CATALOG_SHORT_ID_SCHEMA),
         record("prefix", vec![string(prefix)]),
@@ -170,22 +184,22 @@ fn resolution_value(prefix: &str, candidates: &[String], outcome: &Outcome) -> R
     ]))
 }
 
-fn resolution_receipt(
-    query_ref: &str,
-    result_ref: &str,
-    candidates: &[String],
-    outcome: &Outcome,
-) -> Result<PackedValue> {
+struct ResolutionRefs<'a> {
+    query_ref: &'a str,
+    result_ref: &'a str,
+}
+
+fn resolution_receipt(pair: ResolutionRefs<'_>, candidates: &[String], outcome: &Outcome) -> Result<PackedValue> {
     let label = "catalog short-id refs";
     let mut refs = Vec::new();
     molten_preserves_core::bounded::extend(&mut refs, candidates, MAX_CATALOG_REFS, label)?;
-    molten_preserves_core::bounded::push(&mut refs, query_ref.to_string(), MAX_CATALOG_REFS, label)?;
-    molten_preserves_core::bounded::push(&mut refs, result_ref.to_string(), MAX_CATALOG_REFS, label)?;
+    molten_preserves_core::bounded::push(&mut refs, pair.query_ref.to_string(), MAX_CATALOG_REFS, label)?;
+    molten_preserves_core::bounded::push(&mut refs, pair.result_ref.to_string(), MAX_CATALOG_REFS, label)?;
     receipt_value(&ReceiptValueInput {
         operation: "short-id",
         decision: outcome.decision,
-        query_ref,
-        result_ref: Some(result_ref),
+        query_ref: pair.query_ref,
+        result_ref: Some(pair.result_ref),
         refs: &refs,
         diagnostics: &outcome.diagnostics,
         checks: &[

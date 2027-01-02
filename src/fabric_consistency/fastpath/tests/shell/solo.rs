@@ -175,7 +175,7 @@ impl<B: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default> Tr
         self.term = self.term.saturating_add(1);
         leader.clone_into(&mut self.leader);
         let index = self.next_index();
-        self.log.push(Entry::leader_noop(index, self.term));
+        self.log.push(Entry::leader_noop(molten_raft_core::model::LogPosition { index, term: self.term }));
         self.observe();
     }
 

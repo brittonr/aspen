@@ -19,6 +19,7 @@ pub(super) fn string(value: impl AsRef<str>) -> IoValue {
     molten_preserves_shell::string(value.as_ref())
 }
 
+pub use molten_coordination_core::dedup::ControlCommandScopeInput;
 pub use molten_coordination_core::dedup::OperationIdInput;
 pub use molten_coordination_core::dedup::SCOPE_ACTOR_TURN;
 pub use molten_coordination_core::dedup::SCOPE_CONTROL_COMMAND;
@@ -26,6 +27,7 @@ pub use molten_coordination_core::dedup::SCOPE_JOB_WORKER;
 pub use molten_coordination_core::dedup::SCOPE_PROTOCOL_SESSION;
 pub use molten_coordination_core::dedup::SCOPE_REMOTE_TOPIC;
 pub use molten_coordination_core::dedup::SCOPE_SERVICE_LIFECYCLE;
+pub use molten_coordination_core::dedup::ScopeRefInput;
 
 pub(super) const STORE_FILE: &str = "delivery-idempotency.redb";
 pub(super) const STORE_WINDOWS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("delivery_windows_v1");

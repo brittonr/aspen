@@ -49,7 +49,11 @@ pub fn ucan_verification_receipt(input: &UcanVerificationInput) -> Result<UcanVe
 
 pub fn parse_ucan_verification_receipt_value(value: &PackedValue) -> Result<UcanVerificationReceipt> {
     let receipt = simple_record_fields(value, "ucan-verification-receipt-v1", UCAN_VERIFICATION_RECEIPT_ARITY)?;
-    require_supported_schema(&receipt[0], UCAN_VERIFICATION_RECEIPT_SCHEMA, "UCAN verification schema")?;
+    require_supported_schema(
+        &receipt[0],
+        UCAN_VERIFICATION_RECEIPT_SCHEMA,
+        crate::wire::FieldLabel("UCAN verification schema"),
+    )?;
     let decision = labelled_string(&receipt[1], "decision")?;
     if !matches!(decision.as_str(), DECISION_PASS | DECISION_DENY) {
         return Err(KernelError::Unsupported {
@@ -87,23 +91,23 @@ fn ucan_verification_receipt_value(
 ) -> PackedValue {
     record("ucan-verification-receipt-v1", vec![
         string(UCAN_VERIFICATION_RECEIPT_SCHEMA),
-        text_field("decision", decision),
+        text_field(crate::wire::RecordTag("decision"), decision),
         strings_field("diagnostics", diagnostics),
-        text_field("compact-token-ref", &input.compact_token_ref),
-        text_field("proofset-ref", &input.proofset_ref),
+        text_field(crate::wire::RecordTag("compact-token-ref"), &input.compact_token_ref),
+        text_field(crate::wire::RecordTag("proofset-ref"), &input.proofset_ref),
         strings_field("proof-refs", &input.proof_refs),
         strings_field("verification-key-refs", &input.verification_key_refs),
         strings_field("caveat-decision-refs", &input.caveat_decision_refs),
         strings_field("revocation-fact-refs", &input.revocation_fact_refs),
         strings_field("replay-fact-refs", &input.replay_fact_refs),
         strings_field("derived-grant-refs", &input.derived_grant_refs),
-        text_field("request-ref", &input.request_ref),
-        text_field("holder-ref", &input.holder_ref),
-        text_field("session-ref", &input.session_ref),
-        text_field("context-ref", &input.context_ref),
-        text_field("resource-ref", &input.resource_ref),
-        text_field("ability", &input.ability),
-        text_field("scope", &input.scope),
+        text_field(crate::wire::RecordTag("request-ref"), &input.request_ref),
+        text_field(crate::wire::RecordTag("holder-ref"), &input.holder_ref),
+        text_field(crate::wire::RecordTag("session-ref"), &input.session_ref),
+        text_field(crate::wire::RecordTag("context-ref"), &input.context_ref),
+        text_field(crate::wire::RecordTag("resource-ref"), &input.resource_ref),
+        text_field(crate::wire::RecordTag("ability"), &input.ability),
+        text_field(crate::wire::RecordTag("scope"), &input.scope),
         ucan_checks_value(input, decision),
     ])
 }

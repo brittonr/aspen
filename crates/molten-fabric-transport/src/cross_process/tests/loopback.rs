@@ -11,7 +11,13 @@ pub(super) async fn live_listener_and_client_exchange_one_bounded_frame_and_clea
     assert_eq!(listener.admission(), EndpointAdmissionState::fully_active());
     let endpoint = listener.handoff().clone();
     let timeout = std::time::Duration::from_secs(TEST_TIMEOUT_SECONDS);
-    let server = listener.accept_one_frame(SESSION_REF, REQUEST_REF, timeout);
+    let server = listener.accept_one_frame(
+        FrameExchangeRefs {
+            session_ref: SESSION_REF,
+            request_ref: REQUEST_REF,
+        },
+        timeout,
+    );
     let client = exchange_frame(client_input(endpoint), PAYLOAD, timeout);
     let (server, client) = tokio::join!(server, client);
     let received = server.expect("server exchange");
@@ -74,7 +80,13 @@ pub(super) async fn client_preflight_denies_wrong_protocol_and_oversized_payload
 pub(super) async fn listener_accept_timeout_is_bounded_and_does_not_publish_a_false_session() {
     let mut listener = listener().await.expect("cross-process listener");
     let error = listener
-        .accept_one(SESSION_REF, REQUEST_REF, std::time::Duration::from_millis(ACCEPT_TIMEOUT_MILLISECONDS))
+        .accept_one(
+            FrameExchangeRefs {
+                session_ref: SESSION_REF,
+                request_ref: REQUEST_REF,
+            },
+            std::time::Duration::from_millis(ACCEPT_TIMEOUT_MILLISECONDS),
+        )
         .await
         .expect_err("accept without a client must time out");
     assert!(error.to_string().contains("accept timed out"));
@@ -145,7 +157,11 @@ pub(super) async fn registered_effect_port_routes_a_live_frame_without_consumer_
     let setup = setup_commands(&session_id, &stream_id);
     for (request_ref, operation, command) in setup {
         port.register(request_ref.to_string(), command, None).expect("register setup effect");
-        let effect = effect_request(&binding, operation, request_ref, 0);
+        let effect = effect_request(&binding, EffectCall {
+            operation,
+            request_ref,
+            accounted_bytes: 0,
+        });
         let output = port.route_effect(&binding, &effect).expect("route setup effect");
         assert!(output.output_ref.starts_with("blake3:"));
     }
@@ -170,7 +186,11 @@ pub(super) async fn registered_effect_port_routes_a_live_frame_without_consumer_
     );
     port.register(REQUEST_REF.to_string(), send, Some(PAYLOAD.to_vec()))
         .expect("register live send effect");
-    let effect = effect_request(&binding, "send-frame", REQUEST_REF, payload_bytes);
+    let effect = effect_request(&binding, EffectCall {
+        operation: "send-frame",
+        request_ref: REQUEST_REF,
+        accounted_bytes: payload_bytes,
+    });
     let output = port.route_effect(&binding, &effect).expect("route live send effect");
     assert!(output.output_ref.starts_with("blake3:"));
     assert_eq!(port.adapter().state().sessions[SESSION_REF].inflight_bytes, 0);
@@ -187,7 +207,13 @@ pub(super) async fn registered_effect_port_routes_a_live_frame_without_consumer_
 /// Accepts the one effect-port frame, then drains and closes the listener on operator request.
 pub(super) async fn accept_one_and_drain(mut listener: Listener) -> (FrameEvidence, ListenerCleanup) {
     let frame = listener
-        .accept_one(SESSION_REF, REQUEST_REF, std::time::Duration::from_secs(TEST_TIMEOUT_SECONDS))
+        .accept_one(
+            FrameExchangeRefs {
+                session_ref: SESSION_REF,
+                request_ref: REQUEST_REF,
+            },
+            std::time::Duration::from_secs(TEST_TIMEOUT_SECONDS),
+        )
         .await
         .expect("effect-port listener frame");
     let cleanup = listener

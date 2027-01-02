@@ -44,17 +44,23 @@ pub fn class_profile_value(input: &ClassProfileInput) -> crate::failure::Result<
     let diagnostics = profile_diagnostics(input)?;
     Ok(molten_preserves_core::build::record("retention-class-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_CLASS_SCHEMA),
-        tagged_text("class", &input.class_name),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), &input.class_name),
         tagged("minimum-age-seconds", molten_preserves_core::build::u64_value(input.minimum_age_seconds)),
         tagged("maximum-age-seconds", optional_u64_value(input.maximum_age_seconds)),
-        tagged_text("deletion-authority", &input.deletion_authority_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("deletion-authority"), &input.deletion_authority_ref),
         tagged_texts("policy", &input.policy_refs),
         tagged(
             "capabilities",
             molten_preserves_core::build::sequence(vec![
-                tagged_text("secret-redaction-hook", pass_or_deny(input.has_secret_redaction_hook)),
-                tagged_text("remote-gc-plan", pass_or_deny(input.has_remote_gc_plan)),
-                tagged_text("compaction", pass_or_deny(input.can_compact)),
+                tagged_text(
+                    molten_preserves_core::view::FieldLabel("secret-redaction-hook"),
+                    pass_or_deny(input.has_secret_redaction_hook),
+                ),
+                tagged_text(
+                    molten_preserves_core::view::FieldLabel("remote-gc-plan"),
+                    pass_or_deny(input.has_remote_gc_plan),
+                ),
+                tagged_text(molten_preserves_core::view::FieldLabel("compaction"), pass_or_deny(input.can_compact)),
             ]),
         ),
         tagged_texts("diagnostics", &diagnostics),
@@ -79,11 +85,15 @@ pub fn parse_class_profile(value: &PackedValue) -> crate::failure::Result<ClassP
         _capabilities,
         diagnostics,
         checks,
-    ] = expect_fields(value, "retention-class-v1", 9, message)?
+    ] = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-class-v1"), 9, message)?
     else {
         return Err(invalid(message));
     };
-    require_schema(schema, molten_preserves_core::schema::RETENTION_CLASS_SCHEMA, "retention class schema")?;
+    require_schema(
+        schema,
+        molten_preserves_core::schema::RETENTION_CLASS_SCHEMA,
+        molten_preserves_core::view::FieldLabel("retention class schema"),
+    )?;
     let class_name = record_string(class, "class")?;
     let minimum_age_seconds = record_u64(minimum, "minimum-age-seconds")?;
     let maximum_age_seconds = record_optional_u64(maximum, "maximum-age-seconds")?;
@@ -91,7 +101,11 @@ pub fn parse_class_profile(value: &PackedValue) -> crate::failure::Result<ClassP
     let policy_refs = record_ref_sequence(policy, "policy")?;
     let diagnostics = record_string_sequence(diagnostics, "diagnostics")?;
     validate_class(&class_name)?;
-    require_check(&parse_checks(checks)?, "mutable-name-not-gc-proof", "retention class profile")?;
+    require_check(
+        &parse_checks(checks)?,
+        "mutable-name-not-gc-proof",
+        molten_preserves_core::view::FieldLabel("retention class profile"),
+    )?;
     Ok(ClassProfile {
         profile_ref: molten_preserves_core::build::canonical_hash(value),
         class_name,
@@ -117,7 +131,10 @@ fn profile_diagnostics(input: &ClassProfileInput) -> crate::failure::Result<Vec<
 
 fn validate_profile_input(input: &ClassProfileInput) -> crate::failure::Result<()> {
     validate_class(&input.class_name)?;
-    require_ref(&input.deletion_authority_ref, "retention deletion authority ref")?;
+    require_ref(
+        &input.deletion_authority_ref,
+        molten_preserves_core::view::FieldLabel("retention deletion authority ref"),
+    )?;
     validate_refs(&input.policy_refs, "retention class policy ref")?;
     if input.policy_refs.is_empty() {
         return Err(invalid("retention class profile requires policy refs"));

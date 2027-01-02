@@ -3,17 +3,25 @@
 use super::super::*;
 use super::*;
 
-fn sample_replay(replay_id: &str, schema: &str, host: &str, repo: &str, time_ms: u64) -> FlakeReplayRecord {
+struct ReplayFixture<'a> {
+    replay_id: &'a str,
+    schema: &'a str,
+    host: &'a str,
+    repo: &'a str,
+    time_ms: u64,
+}
+
+fn sample_replay(spec: ReplayFixture<'_>) -> FlakeReplayRecord {
     FlakeReplayRecord {
-        replay_id: alloc::string::String::from(replay_id),
-        schema: alloc::string::String::from(schema),
-        host: alloc::string::String::from(host),
-        repo: alloc::string::String::from(repo),
+        replay_id: alloc::string::String::from(spec.replay_id),
+        schema: alloc::string::String::from(spec.schema),
+        host: alloc::string::String::from(spec.host),
+        repo: alloc::string::String::from(spec.repo),
         rev: alloc::string::String::from("076dea2d4"),
         target: alloc::string::String::from(".#checks.x86_64-linux.ci"),
-        bundle_blake3: hex_digest(replay_id),
+        bundle_blake3: hex_digest(spec.replay_id),
         iroh_blob_ticket: alloc::string::String::from("blobaaabbbccc123456"),
-        fabric_time_ms: time_ms,
+        fabric_time_ms: spec.time_ms,
         non_claims: alloc::vec![alloc::string::String::from(
             "bundle digest indexed; remote fetch not verified"
         )],
@@ -23,8 +31,20 @@ fn sample_replay(replay_id: &str, schema: &str, host: &str, repo: &str, time_ms:
 #[test]
 fn flake_replay_record_and_index_validate_filter_and_reject_malformed_inputs() {
     let mut index = FlakeReplayIndex::new();
-    let r1 = sample_replay("replay-001", FLAKE_REPLAY_V1_SCHEMA, "aspen1", "OnixResearch/mantle", 2_000);
-    let mut r2 = sample_replay("debug-002", DEBUG_SNAPSHOT_V1_SCHEMA, "britton-desktop", "OnixResearch/aspen", 1_500);
+    let r1 = sample_replay(ReplayFixture {
+        replay_id: "replay-001",
+        schema: FLAKE_REPLAY_V1_SCHEMA,
+        host: "aspen1",
+        repo: "OnixResearch/mantle",
+        time_ms: 2_000,
+    });
+    let mut r2 = sample_replay(ReplayFixture {
+        replay_id: "debug-002",
+        schema: DEBUG_SNAPSHOT_V1_SCHEMA,
+        host: "britton-desktop",
+        repo: "OnixResearch/aspen",
+        time_ms: 1_500,
+    });
     r2.iroh_blob_ticket = alloc::string::String::from("iroh://node1/blob/deadbeef");
 
     index.insert(r1.clone()).expect("insert r1");
@@ -53,20 +73,44 @@ fn flake_replay_record_and_index_validate_filter_and_reject_malformed_inputs() {
     assert_eq!(index.index_digest_blake3(), index_rev.index_digest_blake3());
     assert_eq!(index.index_digest_blake3().len(), 64);
 
-    let bad_schema = sample_replay("replay-bad", "mantle.unknown.v9", "aspen1", "repo", 1_000);
+    let bad_schema = sample_replay(ReplayFixture {
+        replay_id: "replay-bad",
+        schema: "mantle.unknown.v9",
+        host: "aspen1",
+        repo: "repo",
+        time_ms: 1_000,
+    });
     assert!(matches!(bad_schema.validate(), Err(MantleCoordError::InvalidSchema { .. })));
-    let colliding_kiln_schema = sample_replay("replay-kiln", "mantle.flake-replay.v1", "aspen1", "repo", 1_000);
+    let colliding_kiln_schema = sample_replay(ReplayFixture {
+        replay_id: "replay-kiln",
+        schema: "mantle.flake-replay.v1",
+        host: "aspen1",
+        repo: "repo",
+        time_ms: 1_000,
+    });
     assert!(matches!(colliding_kiln_schema.validate(), Err(MantleCoordError::InvalidSchema { .. })));
 
     for bad_id in ["", ".", "..", ".hidden", "../escape", "a/b", "bad id"] {
-        let bad = sample_replay(bad_id, FLAKE_REPLAY_V1_SCHEMA, "aspen1", "repo", 1_000);
+        let bad = sample_replay(ReplayFixture {
+            replay_id: bad_id,
+            schema: FLAKE_REPLAY_V1_SCHEMA,
+            host: "aspen1",
+            repo: "repo",
+            time_ms: 1_000,
+        });
         assert!(
             matches!(bad.validate(), Err(MantleCoordError::InvalidSafeStem { .. })),
             "expected InvalidSafeStem for `{bad_id}`"
         );
     }
 
-    let mut bad_hash = sample_replay("replay-hash", FLAKE_REPLAY_V1_SCHEMA, "aspen1", "repo", 1_000);
+    let mut bad_hash = sample_replay(ReplayFixture {
+        replay_id: "replay-hash",
+        schema: FLAKE_REPLAY_V1_SCHEMA,
+        host: "aspen1",
+        repo: "repo",
+        time_ms: 1_000,
+    });
     bad_hash.bundle_blake3 = alloc::string::String::from("not-a-blake3-hash");
     assert!(matches!(bad_hash.validate(), Err(MantleCoordError::InvalidHexDigest { .. })));
 
@@ -78,7 +122,13 @@ fn flake_replay_record_and_index_validate_filter_and_reject_malformed_inputs() {
         "blob abc",
         "iroh://a\0b",
     ] {
-        let mut bad = sample_replay("replay-ticket", FLAKE_REPLAY_V1_SCHEMA, "aspen1", "repo", 1_000);
+        let mut bad = sample_replay(ReplayFixture {
+            replay_id: "replay-ticket",
+            schema: FLAKE_REPLAY_V1_SCHEMA,
+            host: "aspen1",
+            repo: "repo",
+            time_ms: 1_000,
+        });
         bad.iroh_blob_ticket = alloc::string::String::from(bad_ticket);
         assert!(
             matches!(bad.validate(), Err(MantleCoordError::InvalidIrohTicket { .. })),
@@ -86,11 +136,23 @@ fn flake_replay_record_and_index_validate_filter_and_reject_malformed_inputs() {
         );
     }
 
-    let mut blank_nc = sample_replay("replay-blank-nc", FLAKE_REPLAY_V1_SCHEMA, "aspen1", "repo", 1_000);
+    let mut blank_nc = sample_replay(ReplayFixture {
+        replay_id: "replay-blank-nc",
+        schema: FLAKE_REPLAY_V1_SCHEMA,
+        host: "aspen1",
+        repo: "repo",
+        time_ms: 1_000,
+    });
     blank_nc.non_claims = alloc::vec![alloc::string::String::from("   ")];
     assert!(matches!(blank_nc.validate(), Err(MantleCoordError::BlankNonClaim { index: 0 })));
 
-    let mut bad_host = sample_replay("replay-bad-host", FLAKE_REPLAY_V1_SCHEMA, "aspen\n1", "repo", 1_000);
+    let mut bad_host = sample_replay(ReplayFixture {
+        replay_id: "replay-bad-host",
+        schema: FLAKE_REPLAY_V1_SCHEMA,
+        host: "aspen\n1",
+        repo: "repo",
+        time_ms: 1_000,
+    });
     assert!(matches!(bad_host.validate(), Err(MantleCoordError::EmptyField("host"))));
     bad_host.host = alloc::string::String::from("aspen1");
     bad_host.target = alloc::string::String::from("   ");
@@ -99,26 +161,41 @@ fn flake_replay_record_and_index_validate_filter_and_reject_malformed_inputs() {
 
 #[test]
 fn malformed_leases_candidate_roots_protected_paths_and_trailing_slashes_fail_closed() {
-    let mut bad_lease = sample_lease("bad-lease", &["/nix/store/aaa"], 1_000, 5_000);
+    let mut bad_lease = sample_lease("bad-lease", &["/nix/store/aaa"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 5_000,
+    });
     bad_lease.schema = alloc::string::String::from("wrong.schema.v0");
     let empty_plan = sample_plan(&[], 2_000);
     assert!(!evaluate_gc_plan_safety(&empty_plan, core::slice::from_ref(&bad_lease), &[], &[]).is_allowed());
 
-    let inverted_lease = sample_lease("inverted", &["/nix/store/aaa"], 5_000, 1_000);
+    let inverted_lease = sample_lease("inverted", &["/nix/store/aaa"], LeaseWindow {
+        created_at_ms: 5_000,
+        expires_at_ms: 1_000,
+    });
     assert!(!evaluate_gc_plan_safety(&empty_plan, core::slice::from_ref(&inverted_lease), &[], &[]).is_allowed());
 
-    let zero_ttl_lease = sample_lease("zero-ttl", &["/nix/store/aaa"], 5_000, 5_000);
+    let zero_ttl_lease = sample_lease("zero-ttl", &["/nix/store/aaa"], LeaseWindow {
+        created_at_ms: 5_000,
+        expires_at_ms: 5_000,
+    });
     assert!(zero_ttl_lease.validate().is_err());
     assert!(!evaluate_gc_plan_safety(&empty_plan, core::slice::from_ref(&zero_ttl_lease), &[], &[]).is_allowed());
 
-    let future_created_lease = sample_lease("skewed-clock", &["/nix/store/skewed"], 5_000, 10_000);
+    let future_created_lease = sample_lease("skewed-clock", &["/nix/store/skewed"], LeaseWindow {
+        created_at_ms: 5_000,
+        expires_at_ms: 10_000,
+    });
     assert!(future_created_lease.is_active(2_000));
     let skewed_plan = sample_plan(&["/nix/store/skewed"], 2_000);
     assert!(
         !evaluate_gc_plan_safety(&skewed_plan, core::slice::from_ref(&future_created_lease), &[], &[]).is_allowed()
     );
 
-    let unsafe_lease = sample_lease("unsafe-pin", &["/nix/store/../etc/passwd"], 1_000, 5_000);
+    let unsafe_lease = sample_lease("unsafe-pin", &["/nix/store/../etc/passwd"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 5_000,
+    });
     assert!(!evaluate_gc_plan_safety(&empty_plan, core::slice::from_ref(&unsafe_lease), &[], &[]).is_allowed());
 
     let bad_candidates = alloc::vec![alloc::string::String::from("relative/candidate")];
@@ -127,7 +204,10 @@ fn malformed_leases_candidate_roots_protected_paths_and_trailing_slashes_fail_cl
     let bad_protected = alloc::vec![alloc::string::String::from("/nix/store/../tcb")];
     assert!(!evaluate_gc_plan_safety(&empty_plan, &[], &[], &bad_protected).is_allowed());
 
-    let lease = sample_lease("slash-lease", &["/nix/store/aaa-pkg/"], 1_000, 5_000);
+    let lease = sample_lease("slash-lease", &["/nix/store/aaa-pkg/"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 5_000,
+    });
     let plan_with_slash = sample_plan(&["/nix/store/aaa-pkg"], 2_000);
     let dec = evaluate_gc_plan_safety(&plan_with_slash, core::slice::from_ref(&lease), &[], &[]);
     assert!(!dec.is_allowed());
@@ -152,14 +232,23 @@ fn kamacite_mantle_gc_lease_and_flake_replay_record_parity() {
 
     // MantleGcLease is directly the Kamacite domain type (zero hand-forked shadow struct).
     let lease: kamacite_core::fleet_domain_types::MantleGcLease =
-        sample_lease("kamacite-lease-1", &["/nix/store/aaa"], 1_000, 5_000);
+        sample_lease("kamacite-lease-1", &["/nix/store/aaa"], LeaseWindow {
+            created_at_ms: 1_000,
+            expires_at_ms: 5_000,
+        });
     assert!(lease.validate().is_ok());
     assert!(lease.is_active(2_000));
     assert!(lease.is_expired(5_000));
 
     // FlakeReplayRecord converts losslessly to/from KamaciteFlakeReplayRecord with bit-identical
     // envelopes.
-    let record = sample_replay("kamacite-replay-1", FLAKE_REPLAY_V1_SCHEMA, "aspen1", "OnixResearch/aspen", 3_000);
+    let record = sample_replay(ReplayFixture {
+        replay_id: "kamacite-replay-1",
+        schema: FLAKE_REPLAY_V1_SCHEMA,
+        host: "aspen1",
+        repo: "OnixResearch/aspen",
+        time_ms: 3_000,
+    });
     let kamacite = KamaciteFlakeReplayRecord::try_from(&record).expect("valid record converts to Kamacite");
     assert_eq!(kamacite.bundle_blake3.as_str(), record.bundle_blake3.as_str());
     assert_eq!(FlakeReplayRecord::from(&kamacite), record);

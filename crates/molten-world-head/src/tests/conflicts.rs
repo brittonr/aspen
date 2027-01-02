@@ -56,8 +56,14 @@ fn signer_role_and_authority_come_from_trusted_policy_and_authority_port() {
 #[test]
 fn competing_plans_are_stored_as_a_stable_conflict_set() {
     // r[verify molten.world_heads.conflicts]
-    let left = admitted_plan("left", "left-claim");
-    let right = admitted_plan("right", "right-claim");
+    let left = admitted_plan(PlanFixture {
+        successor: "left",
+        claim_label: "left-claim",
+    });
+    let right = admitted_plan(PlanFixture {
+        successor: "right",
+        claim_label: "right-claim",
+    });
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("temporary state root");
     let root =
         molten_node_host::node_state::DirectoryRoot::from_dir(temporary.try_clone().expect("clone temporary root"));
@@ -90,8 +96,14 @@ fn conflict_reads_accept_the_record_limit_and_deny_one_past() {
     let storage = root.namespace(molten_node_host::node_state::NamespaceKind::Storage).expect("storage namespace");
     let mut store = LocalTipLedger::open(&storage).expect("world-head store");
     let plans = [
-        admitted_plan("left", "left-claim"),
-        admitted_plan("right", "right-claim"),
+        admitted_plan(PlanFixture {
+            successor: "left",
+            claim_label: "left-claim",
+        }),
+        admitted_plan(PlanFixture {
+            successor: "right",
+            claim_label: "right-claim",
+        }),
     ];
     let (conflict, canonical) =
         record_tip_conflict(&mut store, &plans, molten_core::world_head::MAX_WORLD_HEAD_CONFLICTS)
@@ -117,10 +129,15 @@ fn conflict_reads_accept_the_record_limit_and_deny_one_past() {
     );
 }
 
-fn admitted_plan(successor: &str, claim_label: &str) -> molten_core::world_head::TipTransitionPlan {
-    let claim = advance_claim(successor);
+struct PlanFixture<'a> {
+    successor: &'a str,
+    claim_label: &'a str,
+}
+
+fn admitted_plan(fixture: PlanFixture<'_>) -> molten_core::world_head::TipTransitionPlan {
+    let claim = advance_claim(fixture.successor);
     let request = molten_core::world_head::TipPlanRequest {
-        claim_ref: molten_core::world_head::WorldHeadClaimRef::new(reference(claim_label)).expect("claim ref"),
+        claim_ref: molten_core::world_head::WorldHeadClaimRef::new(reference(fixture.claim_label)).expect("claim ref"),
         claim,
         current: Some(molten_core::world_head::TipState {
             branch_id: branch(),

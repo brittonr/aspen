@@ -18,7 +18,11 @@ fn ci_gate_requires_traceability_and_zero_retry_pass() {
     let matrix = build_ci_matrix(default_ci_profiles()).expect("matrix");
     let traceability = traceability_manifest();
     let metadata = metadata(PROFILE_FAST);
-    let mut run = profile_run(PROFILE_FAST, metadata.metadata_ref.clone(), traceability.manifest_ref.clone());
+    let mut run = profile_run(ProfileRunSpec {
+        profile_id: PROFILE_FAST,
+        metadata_ref: &metadata.metadata_ref,
+        traceability_ref: &traceability.manifest_ref,
+    });
     run.retry_attempts = 1;
     let gate = evaluate_ci_gate(&CiGateInput {
         matrix: &matrix,
@@ -39,7 +43,11 @@ fn ci_gate_rejects_missing_negative_coverage_and_unavailable_pass() {
     let matrix = build_ci_matrix(default_ci_profiles()).expect("matrix");
     let traceability = traceability_manifest();
     let metadata = metadata(PROFILE_VM_FAULT);
-    let mut run = profile_run(PROFILE_VM_FAULT, metadata.metadata_ref.clone(), traceability.manifest_ref.clone());
+    let mut run = profile_run(ProfileRunSpec {
+        profile_id: PROFILE_VM_FAULT,
+        metadata_ref: &metadata.metadata_ref,
+        traceability_ref: &traceability.manifest_ref,
+    });
     run.negative_coverage = false;
     run.unavailable = true;
     run.required_for_release = true;

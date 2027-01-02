@@ -76,7 +76,13 @@ fn applied_entries(transition: &ReplicaTransition) -> Vec<ReplicatedEntry> {
 fn an_election_win_durably_appends_a_current_term_noop_before_replicating_it() {
     let (leader, _follower) = support::elect_node_a();
     let noop = leader.log.last().expect("leader no-op");
-    assert_eq!(*noop, ReplicatedEntry::leader_noop(support::LEADER_NOOP_INDEX, leader.current_term));
+    assert_eq!(
+        *noop,
+        ReplicatedEntry::leader_noop(LogPosition {
+            index: support::LEADER_NOOP_INDEX,
+            term: leader.current_term,
+        })
+    );
     assert_eq!(noop.kind(), EntryKind::LeaderNoop);
     assert_eq!(leader.match_index.get(support::NODE_A), Some(&support::LEADER_NOOP_INDEX));
     assert_eq!(leader.next_index.get(support::NODE_B), Some(&support::LEADER_NOOP_INDEX));

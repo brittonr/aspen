@@ -4,8 +4,8 @@ pub fn connectivity_probe_receipt(
     input: &ConnectivityProbeInput,
 ) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
-    validate_text(&input.source_node, "source node", &mut diagnostics)?;
-    validate_text(&input.target_node, "target node", &mut diagnostics)?;
+    validate_text(&input.source_node, molten_preserves_shell::FieldLabel("source node"), &mut diagnostics)?;
+    validate_text(&input.target_node, molten_preserves_shell::FieldLabel("target node"), &mut diagnostics)?;
     collect_ref_diagnostics(std::slice::from_ref(&input.expected_endpoint_ref), "expected endpoint", &mut diagnostics)?;
     if let Some(observed) = &input.observed_endpoint_ref {
         collect_ref_diagnostics(std::slice::from_ref(observed), "observed endpoint", &mut diagnostics)?;
@@ -73,8 +73,12 @@ pub fn connectivity_probe_receipt(
 
 pub fn port_mapping_receipt(input: &PortMappingInput) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
-    validate_status(&input.mode, &["probe", "mutate"], "port mapping mode")?;
-    validate_bounded_value_count(input.available_protocols.len(), MAX_NETWORK_OBSERVATIONS, "available protocol")?;
+    validate_status(&input.mode, &["probe", "mutate"], molten_preserves_shell::FieldLabel("port mapping mode"))?;
+    validate_bounded_value_count(BoundedCount {
+        actual: input.available_protocols.len(),
+        max_items: MAX_NETWORK_OBSERVATIONS,
+        label: "available protocol",
+    })?;
     let is_protocol_available = input.available_protocols.iter().any(|protocol| protocol == &input.protocol);
     if !is_protocol_available {
         push_diagnostic(&mut diagnostics, "requested port mapping protocol unavailable")?;
@@ -135,12 +139,12 @@ pub fn port_mapping_receipt(input: &PortMappingInput) -> molten_node_host::error
 
 pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
-    validate_text(&input.node, "watcher node", &mut diagnostics)?;
-    validate_text(&input.interface_state, "interface state", &mut diagnostics)?;
-    validate_text(&input.address_state, "address state", &mut diagnostics)?;
-    validate_text(&input.default_route, "default route", &mut diagnostics)?;
-    validate_text(&input.relay_state, "relay state", &mut diagnostics)?;
-    validate_text(&input.endpoint_state, "endpoint state", &mut diagnostics)?;
+    validate_text(&input.node, molten_preserves_shell::FieldLabel("watcher node"), &mut diagnostics)?;
+    validate_text(&input.interface_state, molten_preserves_shell::FieldLabel("interface state"), &mut diagnostics)?;
+    validate_text(&input.address_state, molten_preserves_shell::FieldLabel("address state"), &mut diagnostics)?;
+    validate_text(&input.default_route, molten_preserves_shell::FieldLabel("default route"), &mut diagnostics)?;
+    validate_text(&input.relay_state, molten_preserves_shell::FieldLabel("relay state"), &mut diagnostics)?;
+    validate_text(&input.endpoint_state, molten_preserves_shell::FieldLabel("endpoint state"), &mut diagnostics)?;
     if input.retained_event_count > input.observed_event_count {
         push_diagnostic(&mut diagnostics, "retained watcher event count exceeds observed event count")?;
     }
@@ -184,11 +188,15 @@ pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> molten_node_host::
 
 pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> molten_node_host::error::Result<MetricsSnapshotDecision> {
     let mut diagnostics = Vec::new();
-    validate_text(&input.node, "metrics node", &mut diagnostics)?;
+    validate_text(&input.node, molten_preserves_shell::FieldLabel("metrics node"), &mut diagnostics)?;
     collect_ref_diagnostics(std::slice::from_ref(&input.scrape_ref), "scrape", &mut diagnostics)?;
     collect_ref_diagnostics(&input.policy_refs, "policy", &mut diagnostics)?;
     collect_ref_diagnostics(&input.redaction_refs, "redaction", &mut diagnostics)?;
-    validate_bounded_value_count(input.samples.len(), MAX_METRIC_SAMPLES, "metric sample")?;
+    validate_bounded_value_count(BoundedCount {
+        actual: input.samples.len(),
+        max_items: MAX_METRIC_SAMPLES,
+        label: "metric sample",
+    })?;
     let openmetrics = render_openmetrics(input, &mut diagnostics)?;
     if openmetrics.len() > MAX_OPENMETRICS_BYTES {
         push_diagnostic(&mut diagnostics, "OpenMetrics snapshot exceeds byte bound")?;
@@ -235,7 +243,11 @@ pub fn external_diagnostics_bridge_receipt(
     input: &ExternalDiagnosticsBridgeInput,
 ) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
-    validate_status(&input.mode, &["push", "remote-request"], "external diagnostics mode")?;
+    validate_status(
+        &input.mode,
+        &["push", "remote-request"],
+        molten_preserves_shell::FieldLabel("external diagnostics mode"),
+    )?;
     if !input.enabled {
         push_diagnostic(&mut diagnostics, "external diagnostics bridge disabled by default")?;
     } else {
@@ -257,27 +269,21 @@ pub fn external_diagnostics_bridge_receipt(
         "deny"
     }
     .to_string();
+    let enabled_text = if input.enabled { "true" } else { "false" };
+    let rec = |label: &'static str, value| molten_preserves_shell::record(label, vec![value]);
     let receipt_value = molten_preserves_shell::record("external-diagnostics-bridge-receipt-v1", vec![
         molten_preserves_shell::string(EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA),
-        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
-        molten_preserves_shell::record("mode", vec![molten_preserves_shell::string(&input.mode)]),
-        molten_preserves_shell::record("enabled", vec![molten_preserves_shell::string(if input.enabled {
-            "true"
-        } else {
-            "false"
-        })]),
-        molten_preserves_shell::record("target-service", vec![optional_string_value(
-            input.target_service_ref.as_deref(),
-        )]),
-        molten_preserves_shell::record("capability", vec![refs_value(&input.capability_refs)?]),
-        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
-        molten_preserves_shell::record("redaction-policy", vec![refs_value(&input.redaction_policy_refs)?]),
-        molten_preserves_shell::record("api-secret-provenance", vec![optional_string_value(
-            input.api_secret_provenance_ref.as_deref(),
-        )]),
-        molten_preserves_shell::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
-        molten_preserves_shell::record("expiry", vec![optional_string_value(input.expiry_ref.as_deref())]),
-        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        rec("decision", molten_preserves_shell::string(&decision)),
+        rec("mode", molten_preserves_shell::string(&input.mode)),
+        rec("enabled", molten_preserves_shell::string(enabled_text)),
+        rec("target-service", optional_string_value(input.target_service_ref.as_deref())),
+        rec("capability", refs_value(&input.capability_refs)?),
+        rec("policy", refs_value(&input.policy_refs)?),
+        rec("redaction-policy", refs_value(&input.redaction_policy_refs)?),
+        rec("api-secret-provenance", optional_string_value(input.api_secret_provenance_ref.as_deref())),
+        rec("operator-evidence", refs_value(&input.operator_evidence_refs)?),
+        rec("expiry", optional_string_value(input.expiry_ref.as_deref())),
+        rec("diagnostics", strings_value(&diagnostics)?),
         checks_value(&[
             ("disabled-by-default", pass_fail(!input.enabled || decision == "pass")),
             ("secret-redacted", "pass"),

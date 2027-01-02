@@ -30,7 +30,7 @@ pub fn execution_gate_parts<S: crate::port::Store + ?Sized>(
         push_note(&mut parts.diagnostics, "retention-gc-execute-apply-missing", EXECUTION_DIAGNOSTICS)?;
         return Ok(parts);
     };
-    require_ref(apply_ref, "retention GC execution apply ref")?;
+    require_ref(apply_ref, molten_preserves_core::view::FieldLabel("retention GC execution apply ref"))?;
     let apply = match crate::sweep::commit::read_gc_apply(store, apply_ref) {
         Ok(apply) => apply,
         Err(error) => {

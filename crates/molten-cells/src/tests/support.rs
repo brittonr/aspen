@@ -76,23 +76,21 @@ pub(super) fn put_value(root: &Path, input: &PutInput) -> Result<Put> {
     put_value_with_chunk_store(root, input, &InMemoryCellChunkStore::default())
 }
 
-pub(super) fn get_value(
-    root: &Path,
-    namespace: &str,
-    key: &str,
-    expected_schema_ref: Option<&str>,
-    admission: &Admission,
-) -> Result<Get> {
-    get_value_with_chunk_store(
-        GetValueInput {
-            root,
-            namespace,
-            key,
-            expected_schema_ref,
-            admission,
-        },
-        &InMemoryCellChunkStore::default(),
-    )
+pub(super) struct ParsedIdSpec<'a> {
+    pub(super) mode: &'a str,
+    pub(super) schema_ref: String,
+    pub(super) shape: IoValue,
+    pub(super) metadata_label: &'a str,
+    pub(super) context: &'a str,
+}
+
+pub(super) struct SchemaPair<'a> {
+    pub(super) from_schema_ref: &'a str,
+    pub(super) to_schema_ref: &'a str,
+}
+
+pub(super) fn get_value(input: GetValueInput<'_>) -> Result<Get> {
+    get_value_with_chunk_store(input, &InMemoryCellChunkStore::default())
 }
 
 pub(super) fn get_value_with_schema_compatibility(input: SchemaCompatibilityGetInput<'_>) -> Result<Get> {
@@ -103,27 +101,49 @@ pub(super) fn get_value_with_migration(input: MigrationGetInput<'_>) -> Result<G
     get_value_with_migration_and_chunk_store(input, &InMemoryCellChunkStore::default())
 }
 
-pub(super) fn migrate_value(
-    root: &Path,
-    namespace: &str,
-    key: &str,
-    migration_recipe_value: &IoValue,
-    admission: &Admission,
-) -> Result<Migrate> {
-    migrate_value_with_chunk_store(
-        MigrateValueInput {
-            root,
-            namespace,
-            key,
-            migration_recipe_value,
-            admission,
-        },
-        &InMemoryCellChunkStore::default(),
-    )
+pub(super) fn migrate_value(input: MigrateValueInput<'_>) -> Result<Migrate> {
+    migrate_value_with_chunk_store(input, &InMemoryCellChunkStore::default())
 }
 
 pub(super) fn verify_ref(root: &Path, storage_ref: &str, expected_schema_ref: Option<&str>) -> Result<Verify> {
     verify_ref_with_chunk_store(root, storage_ref, expected_schema_ref, &InMemoryCellChunkStore::default())
+}
+
+pub(super) fn assert_lazy_load(root: &Path, admission: &Admission) {
+    let lazy_value = molten_preserves_shell::parse_text("<profile \"bob\" 9>").expect("parse lazy value");
+    let lazy_put = put_value(root, &PutInput {
+        namespace: "profiles".to_string(),
+        key: "bob".to_string(),
+        schema_ref: None,
+        value: lazy_value.clone(),
+        producer_ref: test_ref("producer"),
+        policy_refs: vec![test_ref("policy")],
+        evidence_refs: vec![test_ref("evidence")],
+        admission: admission.clone(),
+    })
+    .expect("put lazy source");
+    let lazy_target_schema_ref = test_ref("profile-v3-schema");
+    let lazy_recipe = migration_recipe_value(&MigrationRecipeInput {
+        source_schema_ref: lazy_put.schema_ref,
+        target_schema_ref: lazy_target_schema_ref.clone(),
+        transformer_ref: test_ref("lazy-transformer"),
+        transformer_kind: "identity".to_string(),
+        mode: "lazy-on-read".to_string(),
+        policy_refs: vec![test_ref("lazy-policy")],
+        evidence_refs: vec![test_ref("lazy-evidence")],
+    })
+    .expect("lazy recipe");
+    let lazy_loaded = get_value_with_migration(MigrationGetInput {
+        root,
+        namespace: "profiles",
+        key: "bob",
+        expected_schema_ref: &lazy_target_schema_ref,
+        migration_recipe_value: &lazy_recipe,
+        admission,
+    })
+    .expect("lazy migration load");
+    assert_eq!(lazy_loaded.value, lazy_value);
+    assert_eq!(lazy_loaded.typed_ref.schema_ref, lazy_target_schema_ref);
 }
 
 pub(super) fn default_typed_ref_checks() -> &'static [&'static str] {

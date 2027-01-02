@@ -1,9 +1,13 @@
 //! Control-command scopes and operation ids: deterministic derivation and the delivery denials.
 
 fn input(sequence: u64) -> crate::dedup::OperationIdInput {
+    let group_ref = crate::scripted::fixture_ref("group");
     crate::dedup::OperationIdInput {
-        scope_ref: crate::dedup::control_command_scope_ref(&crate::scripted::fixture_ref("group"), "session")
-            .expect("scope"),
+        scope_ref: crate::dedup::control_command_scope_ref(crate::dedup::ControlCommandScopeInput {
+            group_ref: &group_ref,
+            client_session: "session",
+        })
+        .expect("scope"),
         producer: "session".to_owned(),
         consumer: "coordination:lock:key".to_owned(),
         sequence,
@@ -17,12 +21,28 @@ fn input(sequence: u64) -> crate::dedup::OperationIdInput {
 #[test]
 fn operation_ids_are_deterministic_and_bound_to_scope_and_sequence() {
     let group = crate::scripted::fixture_ref("group");
-    let scope = crate::dedup::control_command_scope_ref(&group, "session").expect("scope");
+    let scope = crate::dedup::control_command_scope_ref(crate::dedup::ControlCommandScopeInput {
+        group_ref: &group,
+        client_session: "session",
+    })
+    .expect("scope");
+    let scope_name = format!("{group}:session");
     assert_eq!(
         scope,
-        crate::dedup::scope_ref(crate::dedup::SCOPE_CONTROL_COMMAND, &format!("{group}:session")).expect("scope ref")
+        crate::dedup::scope_ref(crate::dedup::ScopeRefInput {
+            profile: crate::dedup::SCOPE_CONTROL_COMMAND,
+            scope_name: &scope_name,
+        })
+        .expect("scope ref")
     );
-    assert_ne!(scope, crate::dedup::control_command_scope_ref(&group, "other").expect("other scope"));
+    assert_ne!(
+        scope,
+        crate::dedup::control_command_scope_ref(crate::dedup::ControlCommandScopeInput {
+            group_ref: &group,
+            client_session: "other",
+        })
+        .expect("other scope")
+    );
     let first = crate::dedup::derive_operation_id(input(1)).expect("operation id");
     assert_eq!(first, crate::dedup::derive_operation_id(input(1)).expect("same operation id"));
     assert_ne!(
@@ -35,9 +55,18 @@ fn operation_ids_are_deterministic_and_bound_to_scope_and_sequence() {
 // r[verify molten.coordination.no_std_coordination_and_registry_kernel]
 #[test]
 fn malformed_scopes_names_and_refs_are_denied_with_the_delivery_messages() {
-    let unknown = crate::dedup::scope_ref("global", "anything").expect_err("unknown profile");
+    let unknown = crate::dedup::scope_ref(crate::dedup::ScopeRefInput {
+        profile: "global",
+        scope_name: "anything",
+    })
+    .expect_err("unknown profile");
     assert_eq!(unknown.to_string(), "unsupported delivery scope profile global");
-    let blank = crate::dedup::control_command_scope_ref(&crate::scripted::fixture_ref("group"), "").map(|_| ());
+    let group_ref = crate::scripted::fixture_ref("group");
+    let blank = crate::dedup::control_command_scope_ref(crate::dedup::ControlCommandScopeInput {
+        group_ref: &group_ref,
+        client_session: "",
+    })
+    .map(|_| ());
     assert!(blank.is_ok(), "the scope name still carries the group ref");
     let producer = crate::dedup::derive_operation_id(crate::dedup::OperationIdInput {
         producer: " ".to_owned(),

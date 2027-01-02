@@ -54,16 +54,21 @@ pub struct RecoveryMarker {
     pub sealed_commands: usize,
 }
 
+struct SealedCounts {
+    base_commands: usize,
+    recovered: usize,
+}
+
 impl RecoveryMarker {
-    fn sealing(base_view: u64, base_commands: usize, recovered: usize) -> Self {
+    fn sealing(base_view: u64, counts: SealedCounts) -> Self {
         Self {
-            kind: if recovered == 0 {
+            kind: if counts.recovered == 0 {
                 MarkerKind::NoOp
             } else {
                 MarkerKind::Recovery
             },
             base_view,
-            sealed_commands: base_commands.saturating_add(recovered),
+            sealed_commands: counts.base_commands.saturating_add(counts.recovered),
         }
     }
 
@@ -126,7 +131,10 @@ pub fn plan_recovery(
         reports.iter().map(|report| report.accepted.as_slice()).collect();
     let ordered = extend_supported(&logs, base_log, threshold);
     Ok(RecoveryPlan {
-        marker: RecoveryMarker::sealing(base_view, base_log.len(), ordered.len()),
+        marker: RecoveryMarker::sealing(base_view, SealedCounts {
+            base_commands: base_log.len(),
+            recovered: ordered.len(),
+        }),
         ordered,
     })
 }
@@ -153,7 +161,12 @@ pub fn verify_plan(
     if next_supported(&logs, &recovered, threshold).is_some() {
         return Err(crate::succession::RecoveryIssue::RecoveryIncomplete);
     }
-    if plan.marker != RecoveryMarker::sealing(base_view, evidence.base_log.len(), plan.ordered.len()) {
+    if plan.marker
+        != RecoveryMarker::sealing(base_view, SealedCounts {
+            base_commands: evidence.base_log.len(),
+            recovered: plan.ordered.len(),
+        })
+    {
         return Err(crate::succession::RecoveryIssue::MarkerMismatch);
     }
     Ok(())

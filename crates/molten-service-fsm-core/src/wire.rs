@@ -24,6 +24,45 @@ pub(crate) fn as_u64(value: &PackedValue) -> Option<Result<u64, String>> {
     Some(integer.to_u64().ok_or_else(|| format!("The value {} is out of range", integer.to_decimal_string())))
 }
 
+/// Validates a Preserves string value as a canonical content ref under `field`.
+pub(crate) fn checked_ref(
+    value: &PackedValue,
+    field: &str,
+    make_err: fn(String) -> crate::denial::KernelError,
+    check_ref: fn(&str, molten_preserves_core::view::FieldLabel<'_>) -> crate::denial::Result<()>,
+) -> crate::denial::Result<String> {
+    let reference = value
+        .as_str()
+        .map(ToOwned::to_owned)
+        .ok_or_else(|| make_err(format!("expected string for {field}")))?;
+    check_ref(&reference, molten_preserves_core::view::FieldLabel(field))?;
+    Ok(reference)
+}
+
+/// Validates an optional content reference when present.
+pub(crate) fn checked_optional_ref(
+    reference: Option<&str>,
+    field: &str,
+    check_ref: fn(&str, molten_preserves_core::view::FieldLabel<'_>) -> crate::denial::Result<()>,
+) -> crate::denial::Result<()> {
+    reference.map_or(Ok(()), |reference| check_ref(reference, molten_preserves_core::view::FieldLabel(field)))
+}
+
+/// Validates a schema string field against `expected`.
+pub(crate) fn checked_schema(
+    value: &PackedValue,
+    expected: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+    make_err: fn(String) -> crate::denial::KernelError,
+) -> crate::denial::Result<()> {
+    let actual = value.as_str().ok_or_else(|| make_err(format!("expected string for {}", label.as_str())))?;
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(make_err(format!("expected {expected} for {}, got {actual}", label.as_str())))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use molten_preserves_core::model::*;

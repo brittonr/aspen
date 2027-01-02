@@ -29,14 +29,20 @@ fn sample_grant(kind: &str, amount: u64, expires_at: Option<u64>) -> Result<Pack
     })
 }
 
-fn consume(grant_value: &PackedValue, amount: u64, logical_time: u64, is_revoked: bool) -> ResourceDecision {
+struct TestConsume {
+    amount: u64,
+    logical_time: u64,
+    is_revoked: bool,
+}
+
+fn consume(grant_value: &PackedValue, spec: TestConsume) -> ResourceDecision {
     consume_resource(&ConsumeInput {
         grant_value,
         prior_consumptions: &[],
-        amount,
-        logical_time,
+        amount: spec.amount,
+        logical_time: spec.logical_time,
         sequence: 0,
-        is_revoked,
+        is_revoked: spec.is_revoked,
     })
     .expect("consume")
 }

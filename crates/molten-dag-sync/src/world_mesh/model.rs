@@ -8,6 +8,7 @@ pub use error::ReplicationFailure;
 pub use ports::DedupeDeliveryOutcome;
 pub use ports::DedupeLedgerPort;
 pub use ports::EvidenceProofPort;
+pub use ports::HeadQuery;
 pub use ports::LinearizableHeadPort;
 
 const BLAKE3_HEX_LEN: usize = 64;
@@ -113,7 +114,7 @@ impl LinearizableHeadAnchor {
     /// Returns [`ReplicationFailure`] on any schema, quorum, coordinate, or digest violation.
     pub fn validate(&self) -> Result<(), ReplicationFailure> {
         let expected = self.compute_claim_digest()?;
-        validate_hex_64("claim_digest", &self.claim_digest)?;
+        validate_hex_64(molten_preserves_shell::FieldLabel("claim_digest"), &self.claim_digest)?;
         if self.claim_digest != expected {
             return Err(ReplicationFailure::HeadClaimDigestMismatch {
                 expected,
@@ -130,8 +131,8 @@ impl LinearizableHeadAnchor {
                 schema: self.schema.clone(),
             });
         }
-        validate_identifier("world_id", &self.world_id)?;
-        validate_identifier("branch_id", &self.branch_id)?;
+        validate_identifier(molten_preserves_shell::FieldLabel("world_id"), &self.world_id)?;
+        validate_identifier(molten_preserves_shell::FieldLabel("branch_id"), &self.branch_id)?;
         if self.raft_term == 0 || self.raft_commit_index == 0 {
             return Err(ReplicationFailure::InvalidRaftCoordinates {
                 term: self.raft_term,
@@ -152,16 +153,16 @@ impl LinearizableHeadAnchor {
         }
         let mut seen = std::collections::BTreeSet::new();
         for node_id in &self.quorum_node_ids {
-            validate_identifier("quorum_node_id", node_id)?;
+            validate_identifier(molten_preserves_shell::FieldLabel("quorum_node_id"), node_id)?;
             if !seen.insert(node_id.clone()) {
                 return Err(ReplicationFailure::DuplicateQuorumNode {
                     node_id: node_id.clone(),
                 });
             }
         }
-        validate_hex_64("head_commit_digest", &self.head_commit_digest)?;
-        validate_hex_64("prolly_root_digest", &self.prolly_root_digest)?;
-        validate_hex_64("witness_ref", &self.witness_ref)?;
+        validate_hex_64(molten_preserves_shell::FieldLabel("head_commit_digest"), &self.head_commit_digest)?;
+        validate_hex_64(molten_preserves_shell::FieldLabel("prolly_root_digest"), &self.prolly_root_digest)?;
+        validate_hex_64(molten_preserves_shell::FieldLabel("witness_ref"), &self.witness_ref)?;
         Ok(seen.into_iter().collect())
     }
 }
@@ -183,8 +184,8 @@ impl ReplicatedArtifact {
     /// Returns [`ReplicationFailure`] on malformed digests, invalid schema, or parent bound
     /// overflow.
     pub fn validate(&self) -> Result<(), ReplicationFailure> {
-        validate_hex_64("artifact.digest", &self.digest)?;
-        validate_identifier("artifact.schema_id", &self.schema_id)?;
+        validate_hex_64(molten_preserves_shell::FieldLabel("artifact.digest"), &self.digest)?;
+        validate_identifier(molten_preserves_shell::FieldLabel("artifact.schema_id"), &self.schema_id)?;
         if self.parent_digests.len() > super::MAX_ARTIFACT_PARENTS {
             return Err(ReplicationFailure::ParentCountExceeded {
                 artifact_digest: self.digest.clone(),
@@ -193,7 +194,7 @@ impl ReplicatedArtifact {
             });
         }
         for parent in &self.parent_digests {
-            validate_hex_64("artifact.parent_digest", parent)?;
+            validate_hex_64(molten_preserves_shell::FieldLabel("artifact.parent_digest"), parent)?;
         }
         Ok(())
     }
@@ -219,25 +220,31 @@ pub struct ReplicationReceipt {
     pub canonical_record: crate::CanonicalGraphEntry,
 }
 
-pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ReplicationFailure> {
+pub(super) fn validate_hex_64(
+    field: molten_preserves_shell::FieldLabel<'static>,
+    value: &str,
+) -> Result<(), ReplicationFailure> {
     let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
         return Err(ReplicationFailure::InvalidDigest {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
     Ok(())
 }
 
-pub(super) fn validate_identifier(field: &'static str, value: &str) -> Result<(), ReplicationFailure> {
+pub(super) fn validate_identifier(
+    field: molten_preserves_shell::FieldLabel<'static>,
+    value: &str,
+) -> Result<(), ReplicationFailure> {
     let is_valid = !value.is_empty()
         && value.len() <= super::MAX_IDENTIFIER_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(ReplicationFailure::InvalidIdentifier {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }

@@ -91,11 +91,11 @@ fn node_state_root_reacquisition_finding_is_blocking_and_fails_the_receipt() {
     // r[verify molten.node.cap_std_regression_gate]
     let profile = profile();
     let rule_bundle_hash = default_rule_bundle_hash(&profile);
-    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(
-        "node-state-root-reacquisition",
-        "node-state-adapters",
-        "src/node/daemon/live/inbound.rs",
-    )]));
+    let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(FindingSpec {
+        rule_id: "node-state-root-reacquisition",
+        surface: "node-state-adapters",
+        path: "src/node/daemon/live/inbound.rs",
+    })]));
 
     assert!(!receipt.valid());
     assert_eq!(receipt.decision, RECEIPT_DECISION_INVALID);

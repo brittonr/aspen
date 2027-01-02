@@ -43,7 +43,10 @@ impl HardwareBreakGlass {
                 actual: self.schema.clone(),
             });
         }
-        super::crypto::validate_blake3_hex(&self.candidate_generation_blake3, "candidate_generation_blake3")?;
+        super::crypto::validate_blake3_hex(
+            &self.candidate_generation_blake3,
+            molten_preserves_core::view::FieldLabel("candidate_generation_blake3"),
+        )?;
         if !super::ALLOWED_BREAK_GLASS_APPROVER_KINDS.contains(&self.approver_kind.as_str()) {
             return Err(super::RisingTideError::InvalidBreakGlass(alloc::format!(
                 "unsupported approver_kind `{}` (allowed: {})",
@@ -51,14 +54,17 @@ impl HardwareBreakGlass {
                 super::ALLOWED_BREAK_GLASS_APPROVER_KINDS.join(", ")
             )));
         }
-        super::crypto::require_non_empty(&self.reason, "reason")?;
+        super::crypto::require_non_empty(&self.reason, molten_preserves_core::view::FieldLabel("reason"))?;
         super::crypto::validate_non_claims(&self.non_claims)?;
         if self.expires_at_unix_secs < self.issued_at_unix_secs {
             return Err(super::RisingTideError::InvalidBreakGlass(alloc::string::String::from(
                 "expires_at_unix_secs must be >= issued_at_unix_secs",
             )));
         }
-        super::crypto::require_non_empty(&self.signer_key_id, "signer_key_id")?;
+        super::crypto::require_non_empty(
+            &self.signer_key_id,
+            molten_preserves_core::view::FieldLabel("signer_key_id"),
+        )?;
         Ok(())
     }
 

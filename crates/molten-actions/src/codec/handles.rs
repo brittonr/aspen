@@ -34,20 +34,8 @@ pub fn parse_dynamic_operation_record(value: &IoValue) -> Result<DynamicOperatio
         .try_map_value(|_| Ok(value.clone()))
 }
 
-pub fn handle_cleanup_receipt_value(
-    handle_ref: &str,
-    action: &str,
-    live_usability: LiveUsability,
-    artifact_retention: ArtifactRetention,
-    evidence_refs: &[String],
-) -> Result<IoValue> {
-    build(molten_capability_authority_core::actions::handle_cleanup_receipt_value(
-        handle_ref,
-        action,
-        live_usability,
-        artifact_retention,
-        evidence_refs,
-    ))
+pub fn handle_cleanup_receipt_value(input: HandleCleanupReceiptInput<'_>) -> Result<IoValue> {
+    build(molten_capability_authority_core::actions::handle_cleanup_receipt_value(input))
 }
 
 pub fn parse_handle_cleanup_receipt(value: &IoValue) -> Result<HandleCleanupReceipt> {

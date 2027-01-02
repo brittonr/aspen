@@ -108,7 +108,14 @@ fn load_metadata_defers_blob_reads_and_on_demand_loaders_verify_blake3() -> Resu
         ..super::PersistedHardState::default()
     };
 
-    store.save_genesis_seed_parts(7, 2, &seed_ref, &seed_bytes, &hard_state)?;
+    store.save_genesis_seed_parts(
+        super::GenesisSeedParts {
+            position: molten_raft_core::model::LogPosition { index: 7, term: 2 },
+            application_state_ref: &seed_ref,
+            bytes: &seed_bytes,
+        },
+        &hard_state,
+    )?;
     store.persist_snapshot(&snapshot, &snap_bytes, super::LogSuffixRetention::TruncateSuffix, &hard_state)?;
 
     let meta = store.load_metadata()?;

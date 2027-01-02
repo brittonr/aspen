@@ -113,32 +113,34 @@ pub(super) fn vote_response(state: &ReplicaState, is_granted: bool) -> Message {
     }
 }
 
-pub(super) fn append_response(
-    state: &ReplicaState,
-    is_success: bool,
-    request_prev_log_index: u64,
-    match_index: u64,
-    conflict_index: u64,
-) -> Message {
+#[derive(Clone, Copy)]
+pub(super) struct AppendResponseFields {
+    pub(super) is_success: bool,
+    pub(super) request_prev_log_index: u64,
+    pub(super) match_index: u64,
+    pub(super) conflict_index: u64,
+}
+
+pub(super) fn append_response(state: &ReplicaState, fields: AppendResponseFields) -> Message {
     Message::AppendResponse {
         term: state.current_term,
         follower_id: state.node_id.clone(),
-        success: is_success,
-        request_prev_log_index,
-        match_index,
-        conflict_index,
+        success: fields.is_success,
+        request_prev_log_index: fields.request_prev_log_index,
+        match_index: fields.match_index,
+        conflict_index: fields.conflict_index,
         config_epoch: state.membership.config_epoch,
         fencing_epoch: state.profile.fencing_epoch,
     }
 }
 
-pub(super) fn candidate_log_is_up_to_date(state: &ReplicaState, candidate_index: u64, candidate_term: u64) -> bool {
-    candidate_term > last_log_term(state)
-        || (candidate_term == last_log_term(state) && candidate_index >= last_log_index(state))
+pub(super) fn candidate_log_is_up_to_date(state: &ReplicaState, candidate: LogPosition) -> bool {
+    candidate.term > last_log_term(state)
+        || (candidate.term == last_log_term(state) && candidate.index >= last_log_index(state))
 }
 
-pub(super) fn previous_log_matches(state: &ReplicaState, index: u64, term: u64) -> bool {
-    term_at(state, index) == Some(term)
+pub(super) fn previous_log_matches(state: &ReplicaState, previous: LogPosition) -> bool {
+    term_at(state, previous.index) == Some(previous.term)
 }
 
 pub(super) fn term_at(state: &ReplicaState, index: u64) -> Option<u64> {
@@ -182,11 +184,17 @@ pub(super) fn next_conflict_index(state: &ReplicaState) -> crate::denial::Result
         .ok_or(crate::denial::ReplicaError::Overflow("Raft conflict index overflow"))
 }
 
-pub(super) fn entries_in_range(state: &ReplicaState, exclusive_start: u64, inclusive_end: u64) -> Vec<ReplicatedEntry> {
+#[derive(Clone, Copy)]
+pub(super) struct IndexRange {
+    pub(super) exclusive_start: u64,
+    pub(super) inclusive_end: u64,
+}
+
+pub(super) fn entries_in_range(state: &ReplicaState, range: IndexRange) -> Vec<ReplicatedEntry> {
     state
         .log
         .iter()
-        .filter(|entry| entry.index > exclusive_start && entry.index <= inclusive_end)
+        .filter(|entry| entry.index > range.exclusive_start && entry.index <= range.inclusive_end)
         .cloned()
         .collect()
 }

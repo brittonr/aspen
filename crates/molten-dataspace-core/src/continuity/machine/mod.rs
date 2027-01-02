@@ -113,6 +113,14 @@ pub struct ContinuityReplica {
     pub(super) federated: FederatedState,
 }
 
+/// Session key coordinates for querying a Continuity replica's session fence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionFenceQuery<'a> {
+    pub namespace_id: &'a str,
+    pub origin_node: &'a str,
+    pub owner_session: &'a str,
+}
+
 impl ContinuityReplica {
     pub fn new() -> Self {
         Self::default()
@@ -122,14 +130,9 @@ impl ContinuityReplica {
         self.logical_tick
     }
 
-    pub fn session_fence(
-        &self,
-        namespace_id: &str,
-        origin_node: &str,
-        owner_session: &str,
-    ) -> Option<ContinuitySessionFence> {
+    pub fn session_fence(&self, query: SessionFenceQuery<'_>) -> Option<ContinuitySessionFence> {
         self.session_fences
-            .get(&(namespace_id.to_string(), origin_node.to_string(), owner_session.to_string()))
+            .get(&(query.namespace_id.to_string(), query.origin_node.to_string(), query.owner_session.to_string()))
             .copied()
     }
 
@@ -148,10 +151,10 @@ impl ContinuityReplica {
     /// explicit collection capacity ceiling.
     pub fn admit_peer_grant(&mut self, grant: ContinuityPeerGrant, now_tick: u64) -> Result<(), ContinuityError> {
         self.advance_tick(now_tick)?;
-        check_continuity_token("peer_node", &grant.peer_node)?;
-        check_continuity_token("owner_session", &grant.owner_session)?;
-        check_continuity_token("namespace_id", &grant.namespace_id)?;
-        check_continuity_token("capability_id", &grant.capability_id)?;
+        check_continuity_token(molten_preserves_core::view::FieldLabel("peer_node"), &grant.peer_node)?;
+        check_continuity_token(molten_preserves_core::view::FieldLabel("owner_session"), &grant.owner_session)?;
+        check_continuity_token(molten_preserves_core::view::FieldLabel("namespace_id"), &grant.namespace_id)?;
+        check_continuity_token(molten_preserves_core::view::FieldLabel("capability_id"), &grant.capability_id)?;
         if !self.namespaces.contains_key(&grant.namespace_id) {
             return Err(ContinuityError::UnknownNamespace(grant.namespace_id));
         }
@@ -189,25 +192,29 @@ impl ContinuityReplica {
         envelope: &ContinuityAssertionEnvelope,
         now_tick: u64,
     ) -> Result<ContinuityAdmitOutcome, Box<ContinuityDenialReceipt>> {
+        let denial_ctx = DenialContext {
+            namespace_id: &envelope.namespace_id,
+            origin_node: authenticated_sender,
+        };
         let validated = self
             .validate_assertion_admission(authenticated_sender, envelope, now_tick)
-            .map_err(|err| Box::new(denial_from_err(&envelope.namespace_id, authenticated_sender, err)))?;
+            .map_err(|err| Box::new(denial_from_err(denial_ctx, err)))?;
         let key = (envelope.namespace_id.clone(), envelope.origin_node.clone(), envelope.owner_session.clone());
         let assertion = FederatedAssertion {
             origin_node: envelope.origin_node.clone(),
-            facet_id: namespace_facet_id(&envelope.namespace_id, &envelope.owner_session),
+            facet_id: namespace_facet_id(NamespaceSession {
+                namespace_id: &envelope.namespace_id,
+                owner_session: &envelope.owner_session,
+            }),
             lease_epoch: envelope.lease_epoch,
             lease_expires_tick: envelope.lease_expires_tick,
             capability_id: Some(envelope.capability_id.clone()),
             value: validated.value.clone(),
         };
-        let notifications = self.federated.apply_assert(assertion).map_err(|err| {
-            Box::new(denial_from_err(
-                &envelope.namespace_id,
-                authenticated_sender,
-                ContinuityError::FederatedFault(format!("{err}")),
-            ))
-        })?;
+        let notifications = self
+            .federated
+            .apply_assert(assertion)
+            .map_err(|err| Box::new(denial_from_err(denial_ctx, ContinuityError::FederatedFault(format!("{err}")))))?;
         self.record_active_session_fence(key, envelope);
         Ok(ContinuityAdmitOutcome {
             assertion_ref: validated.value.value_ref().to_string(),

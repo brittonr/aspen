@@ -10,11 +10,16 @@ struct Holder {
     authority: String,
 }
 
-fn holder(policy: &str, authority: &str) -> Holder {
+struct HolderPolicy<'a> {
+    policy: &'a str,
+    authority: &'a str,
+}
+
+fn holder(binding: HolderPolicy<'_>) -> Holder {
     Holder {
         peer: token("peer"),
-        policy: policy.to_string(),
-        authority: authority.to_string(),
+        policy: binding.policy.to_string(),
+        authority: binding.authority.to_string(),
     }
 }
 
@@ -59,7 +64,10 @@ fn cleared(store: &MemoryStore, fx: &Fixture, holder: &Holder, refs: &[String]) 
 #[test]
 fn admitted_grants_cover_their_remote_and_peer() {
     let fx = fixture();
-    let peer = holder(&token("policy"), &token("authority"));
+    let peer = holder(HolderPolicy {
+        policy: &token("policy"),
+        authority: &token("authority"),
+    });
     let mut store = MemoryStore::default();
     let reference = granted(&mut store, &grant(&fx, &peer));
     assert_eq!(cleared(&store, &fx, &peer, std::slice::from_ref(&reference)), ClearanceAdmission {
@@ -73,7 +81,10 @@ fn admitted_grants_cover_their_remote_and_peer() {
 #[test]
 fn failed_stale_revoked_and_retaining_grants_are_named() {
     let fx = fixture();
-    let peer = holder(&token("policy"), &token("authority"));
+    let peer = holder(HolderPolicy {
+        policy: &token("policy"),
+        authority: &token("authority"),
+    });
     let mut store = MemoryStore::default();
     let input = RemoteGcClearanceInput {
         decision: "deny",
@@ -97,10 +108,16 @@ fn failed_stale_revoked_and_retaining_grants_are_named() {
 #[test]
 fn policy_and_authority_bindings_must_match_the_cited_refs() {
     let fx = fixture();
-    let peer = holder(&token("policy"), &token("other-authority"));
+    let peer = holder(HolderPolicy {
+        policy: &token("policy"),
+        authority: &token("other-authority"),
+    });
     let mut store = MemoryStore::default();
     let reference = granted(&mut store, &grant(&fx, &peer));
-    let unbound = holder(&token("other-policy"), &token("other-authority"));
+    let unbound = holder(HolderPolicy {
+        policy: &token("other-policy"),
+        authority: &token("other-authority"),
+    });
     let remote = &fx.remote[0];
     assert_eq!(cleared(&store, &fx, &unbound, &[reference]).diagnostics, [
         format!("remote-clearance-policy-mismatch:{remote}"),
@@ -113,7 +130,10 @@ fn policy_and_authority_bindings_must_match_the_cited_refs() {
 #[test]
 fn out_of_scope_and_unreadable_grants_are_named() {
     let fx = fixture();
-    let peer = holder(&token("policy"), &token("authority"));
+    let peer = holder(HolderPolicy {
+        policy: &token("policy"),
+        authority: &token("authority"),
+    });
     let mut store = MemoryStore::default();
     let input = RemoteGcClearanceInput {
         action: ACTION_TOMBSTONE,
@@ -180,7 +200,10 @@ fn remote_copies_need_a_plan_and_a_matching_grant() {
     let fx = fixture();
     let mut store = MemoryStore::default();
     let local = admitted_evidence(&mut store, &fx);
-    let peer = holder(&local.policy_refs[0], &local.authority_refs[0]);
+    let peer = holder(HolderPolicy {
+        policy: &local.policy_refs[0],
+        authority: &local.authority_refs[0],
+    });
     let plan = EvidenceAdmissionInput {
         remote_refs: &fx.remote,
         ..fx.admission(ADMISSION_KIND_REMOTE_GC)

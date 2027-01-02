@@ -14,18 +14,29 @@ use crate::failure::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-fn pin(name: &str, value: &PackedValue, expected: &str) {
-    assert_eq!(hash(value), expected, "{name}");
+fn pin(name: molten_preserves_core::view::FieldLabel<'_>, value: &PackedValue, expected: &str) {
+    assert_eq!(hash(value), expected, "{}", name.as_str());
 }
 
 fn plain() -> PackedValue {
-    manifest("plugin:parity", &r("artifact"), &[], "effect")
+    manifest(
+        ManifestSpec {
+            plugin_id: "plugin:parity",
+            artifact_ref: &r("artifact"),
+            effect: "effect",
+        },
+        &[],
+    )
 }
 
 #[test]
 fn manifest_and_primitive_refs_match_the_shell() {
     let plain = plain();
-    pin("manifest", &plain, "blake3:df0d9d5963ecd10d560f7e3c95465522d79da2adaf3459e3e38c577bcaf0ea81");
+    pin(
+        molten_preserves_core::view::FieldLabel("manifest"),
+        &plain,
+        "blake3:df0d9d5963ecd10d560f7e3c95465522d79da2adaf3459e3e38c577bcaf0ea81",
+    );
     let expected = "blake3:fff6a7399ff4a7e87c9dc6cec5ac2c4de0e2f749128660e16d15c2a48018847f";
     assert_eq!(parsed(&plain).plugin_ref, expected);
     let storage = "blake3:989b73f61f8ed7df9746f6be8137194d1984efde6281cc8e7fa72312a41a52cb";
@@ -87,7 +98,7 @@ fn permission_and_lifecycle_receipts_match_the_shell() {
         ),
     ];
     for (name, value, expected) in pins {
-        pin(name, &value, &format!("blake3:{expected}"));
+        pin(molten_preserves_core::view::FieldLabel(name), &value, &format!("blake3:{expected}"));
     }
 }
 
@@ -105,18 +116,24 @@ fn primitive_hostcall_receipts_match_the_shell() {
     let pins = [
         (
             "pass",
-            primitive(&plain, "storage.read", &storage),
+            primitive(&plain, PrimitiveSpec {
+                operation: "storage.read",
+                hostcall_ref: &storage,
+            }),
             "23ba829dc104b2f22e8441688228bbe19bb72c8b9817490e4c2f69f7f05b1cfb",
         ),
         (
             "ambient",
-            primitive(&plain, "network.open", &network_open_hostcall_ref()),
+            primitive(&plain, PrimitiveSpec {
+                operation: "network.open",
+                hostcall_ref: &network_open_hostcall_ref(),
+            }),
             "69451ff1ab9b23ed66707fb736e9edf94b095555b48bb8602ac65e670f48b111",
         ),
         ("binding", binding, "b8b2966b0e9f56f44ad2fd6a62e9f285a650086dae4f38c2c5201554abd075d9"),
     ];
     for (name, value, expected) in pins {
-        pin(name, &value, &format!("blake3:{expected}"));
+        pin(molten_preserves_core::view::FieldLabel(name), &value, &format!("blake3:{expected}"));
     }
 }
 
@@ -145,8 +162,22 @@ fn upgrade(old: &PackedValue, new: &PackedValue, cleanup: &[String]) -> PackedVa
 #[test]
 fn health_removal_and_swap_receipts_match_the_shell() {
     let plain = plain();
-    let next = manifest("plugin:parity", &r("artifact-2"), &[], "effect");
-    let renamed = manifest("plugin:renamed", &r("artifact-2"), &[], "effect");
+    let next = manifest(
+        ManifestSpec {
+            plugin_id: "plugin:parity",
+            artifact_ref: &r("artifact-2"),
+            effect: "effect",
+        },
+        &[],
+    );
+    let renamed = manifest(
+        ManifestSpec {
+            plugin_id: "plugin:renamed",
+            artifact_ref: &r("artifact-2"),
+            effect: "effect",
+        },
+        &[],
+    );
     let pins = [
         (
             "healthy",
@@ -185,7 +216,7 @@ fn health_removal_and_swap_receipts_match_the_shell() {
         ),
     ];
     for (name, value, expected) in pins {
-        pin(name, &value, &format!("blake3:{expected}"));
+        pin(molten_preserves_core::view::FieldLabel(name), &value, &format!("blake3:{expected}"));
     }
 }
 
@@ -199,9 +230,17 @@ fn host_abi_results_match_the_shell() {
         })
     };
     let ok = abi("ok", Some(&r("payload")), None).expect("ok");
-    pin("abi-ok", &ok, "blake3:420bb5b049e3d798cddcaf448c661d78a265884b31b0d18f58d0ac0160e43e4a");
+    pin(
+        molten_preserves_core::view::FieldLabel("abi-ok"),
+        &ok,
+        "blake3:420bb5b049e3d798cddcaf448c661d78a265884b31b0d18f58d0ac0160e43e4a",
+    );
     let error = abi("error", None, Some("boom")).expect("error");
-    pin("abi-error", &error, "blake3:574f4a7bf41caea26f568db333435305a1769b6cfa9b69d6c1bb8249e222d82a");
+    pin(
+        molten_preserves_core::view::FieldLabel("abi-error"),
+        &error,
+        "blake3:574f4a7bf41caea26f568db333435305a1769b6cfa9b69d6c1bb8249e222d82a",
+    );
     let denials = [
         (abi("ok", None, Some("boom")), "successful plugin ABI result must not carry an error"),
         (abi("error", None, None), "error plugin ABI result requires an error message"),
@@ -216,13 +255,13 @@ fn host_abi_results_match_the_shell() {
 fn install_receipts_match_the_shell() {
     let trace = trace();
     pin(
-        "install-pass",
+        molten_preserves_core::view::FieldLabel("install-pass"),
         &trace.install.value,
         "blake3:7f47f67ddf48f9272198965e78cdde7d514804ecd937bc763f7f3972d4da7483",
     );
     let missing = parsed(&plain());
     pin(
-        "install-missing",
+        molten_preserves_core::view::FieldLabel("install-missing"),
         &install_value(&missing, false),
         "blake3:2cd773c21e22eea1a5066525ecfea53c11e43d405ab5c27222ff0d0095034b92",
     );
@@ -230,7 +269,14 @@ fn install_receipts_match_the_shell() {
 
 #[test]
 fn summaries_name_each_artifact_or_deny() {
-    let value = manifest("plugin:parity", &r("artifact"), &[], "effect");
+    let value = manifest(
+        ManifestSpec {
+            plugin_id: "plugin:parity",
+            artifact_ref: &r("artifact"),
+            effect: "effect",
+        },
+        &[],
+    );
     let expected = "plugin manifest ref=blake3:df0d9d5963ecd10d560f7e3c95465522d79da2adaf3459e3e38c577bcaf0ea81 \
                     id=plugin:parity artifact=blake3:e068dc010bf492707f7e8d896457770f24703784cfe76bd785f8b76cc010bbf3 \
                     hostcalls=1 lifecycle=5 (summary is non-normative)";

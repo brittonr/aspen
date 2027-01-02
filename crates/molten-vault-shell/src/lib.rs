@@ -107,7 +107,7 @@ impl AuthorityPeerMap {
     /// # Errors
     /// Returns a diagnostic if `machine` is not a valid slug.
     pub fn insert(&mut self, endpoint_id: ::iroh::EndpointId, machine: String) -> core::result::Result<(), String> {
-        molten_vault_core::validate_slug("peer_map.machine", &machine)
+        molten_vault_core::validate_slug(molten_vault_core::FieldName("peer_map.machine"), &machine)
             .map_err(|err| format!("invalid peer-map machine `{machine}`: {err}"))?;
         self.peers.insert(endpoint_id, machine);
         Ok(())

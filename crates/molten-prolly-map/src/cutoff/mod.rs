@@ -145,9 +145,18 @@ pub fn verify_short_circuit_receipt(receipt: &ShortCircuitReceipt) -> TreeEngine
 fn compute_receipt_digest(receipt: &ShortCircuitReceipt) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(PROLLY_EARLY_CUTOFF_DOMAIN_V1.as_bytes());
-    update_text(&mut hasher, "schema", &receipt.schema);
-    update_text(&mut hasher, "prior_root_ref", &receipt.prior_root_ref);
-    update_text(&mut hasher, "next_root_ref", &receipt.next_root_ref);
+    update_text(&mut hasher, TextField {
+        label: "schema",
+        value: &receipt.schema,
+    });
+    update_text(&mut hasher, TextField {
+        label: "prior_root_ref",
+        value: &receipt.prior_root_ref,
+    });
+    update_text(&mut hasher, TextField {
+        label: "next_root_ref",
+        value: &receipt.next_root_ref,
+    });
     update_u64(&mut hasher, "total_next_blocks", receipt.total_next_blocks);
     update_u64(&mut hasher, "shared_unchanged_blocks", receipt.shared_unchanged_blocks);
     update_u64(&mut hasher, "changed_blocks_to_sync", receipt.changed_blocks_to_sync);
@@ -157,20 +166,31 @@ fn compute_receipt_digest(receipt: &ShortCircuitReceipt) -> String {
     update_u64(&mut hasher, "history_independent_verified", u64::from(receipt.history_independent_verified));
     update_u64(&mut hasher, "reused_len", receipt.reused_node_refs.len() as u64);
     for node_ref in &receipt.reused_node_refs {
-        update_text(&mut hasher, "reused", node_ref);
+        update_text(&mut hasher, TextField {
+            label: "reused",
+            value: node_ref,
+        });
     }
     update_u64(&mut hasher, "delta_len", receipt.delta_node_refs.len() as u64);
     for node_ref in &receipt.delta_node_refs {
-        update_text(&mut hasher, "delta", node_ref);
+        update_text(&mut hasher, TextField {
+            label: "delta",
+            value: node_ref,
+        });
     }
     hasher.finalize().to_hex().to_string()
 }
 
-fn update_text(hasher: &mut blake3::Hasher, label: &str, value: &str) {
-    hasher.update(&(label.len() as u64).to_le_bytes());
-    hasher.update(label.as_bytes());
-    hasher.update(&(value.len() as u64).to_le_bytes());
-    hasher.update(value.as_bytes());
+struct TextField<'a> {
+    label: &'a str,
+    value: &'a str,
+}
+
+fn update_text(hasher: &mut blake3::Hasher, field: TextField<'_>) {
+    hasher.update(&(field.label.len() as u64).to_le_bytes());
+    hasher.update(field.label.as_bytes());
+    hasher.update(&(field.value.len() as u64).to_le_bytes());
+    hasher.update(field.value.as_bytes());
 }
 
 fn update_u64(hasher: &mut blake3::Hasher, label: &str, value: u64) {

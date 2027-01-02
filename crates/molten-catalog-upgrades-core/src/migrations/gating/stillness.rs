@@ -28,8 +28,14 @@ pub fn evaluate_upgrade_no_mutation_boundary(
     input: &UpgradeMutationBoundaryInput<'_>,
 ) -> Result<UpgradeMutationBoundaryDecision> {
     codec::require_non_empty(input.operation, codec::FieldLabel("upgrade no-mutation operation"))?;
-    codec::validate_ref(input.before_state_ref, "upgrade no-mutation before state ref")?;
-    codec::validate_ref(input.after_state_ref, "upgrade no-mutation after state ref")?;
+    codec::validate_ref(
+        input.before_state_ref,
+        molten_preserves_core::view::FieldLabel("upgrade no-mutation before state ref"),
+    )?;
+    codec::validate_ref(
+        input.after_state_ref,
+        molten_preserves_core::view::FieldLabel("upgrade no-mutation after state ref"),
+    )?;
     if input.decision != "pass" && input.decision != "deny" {
         return Err(KernelError::invalid_harness(format!(
             "unsupported upgrade no-mutation decision {}",
@@ -53,11 +59,17 @@ pub fn evaluate_upgrade_no_mutation_boundary(
     })
 }
 
+/// Context passed to [`bind_denial_boundary`].
+#[derive(Clone, Copy, Debug)]
+pub struct DenialBoundaryContext<'a> {
+    pub operation: &'a str,
+    pub before_state_ref: &'a str,
+}
+
 /// For a denied `outcome`, binds the state snapshot refs before and after (`after_state_ref` reads
 /// it only then) into `refs` and the boundary's diagnostics and check into `outcome`.
 pub fn bind_denial_boundary<E>(
-    operation: &str,
-    before_state_ref: &str,
+    ctx: DenialBoundaryContext<'_>,
     outcome: &mut TaskOutcome,
     refs: &mut impl VecSink<String>,
     after_state_ref: impl FnOnce() -> core::result::Result<String, E>,
@@ -69,12 +81,12 @@ where
         return Ok(());
     }
     let after_state_ref = after_state_ref()?;
-    codec::push(refs, before_state_ref.to_string(), MAX_UPGRADE_REFS, "upgrade denial state refs")?;
+    codec::push(refs, ctx.before_state_ref.to_string(), MAX_UPGRADE_REFS, "upgrade denial state refs")?;
     codec::push(refs, after_state_ref.clone(), MAX_UPGRADE_REFS, "upgrade denial state refs")?;
     let boundary = evaluate_upgrade_no_mutation_boundary(&UpgradeMutationBoundaryInput {
-        operation,
+        operation: ctx.operation,
         decision: outcome.decision,
-        before_state_ref,
+        before_state_ref: ctx.before_state_ref,
         after_state_ref: &after_state_ref,
     })?;
     for diagnostic in boundary.diagnostics {

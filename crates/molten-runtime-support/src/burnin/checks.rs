@@ -2,16 +2,20 @@ use super::*;
 
 pub fn resource_envelope_value(input: &ResourceEnvelopeInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("scenario", input.scenario)?;
-    validate_metric_bound("queue depth", input.queue_depth, input.max_queue_depth)?;
-    validate_metric_bound("receipt bytes", input.receipt_bytes, input.max_receipt_bytes)?;
-    validate_metric_bound("store bytes", input.store_bytes, input.max_store_bytes)?;
-    validate_metric_bound("delivery latency ms", input.delivery_latency_ms, input.max_delivery_latency_ms)?;
-    validate_metric_bound("recovery time ms", input.recovery_time_ms, input.max_recovery_time_ms)?;
+    validate_text_field(FieldLabel("scenario"), input.scenario)?;
+    for (label, actual, maximum) in [
+        ("queue depth", input.queue_depth, input.max_queue_depth),
+        ("receipt bytes", input.receipt_bytes, input.max_receipt_bytes),
+        ("store bytes", input.store_bytes, input.max_store_bytes),
+        ("delivery latency ms", input.delivery_latency_ms, input.max_delivery_latency_ms),
+        ("recovery time ms", input.recovery_time_ms, input.max_recovery_time_ms),
+    ] {
+        validate_metric_bound(label, MetricBound { actual, maximum })?;
+    }
     validate_ref_slice("resource pressure", input.pressure_refs)?;
     validate_ref_slice("resource denial", input.denial_refs)?;
-    validate_pass_category("resource pressure", input.pressure_refs, input.decision)?;
-    validate_pass_category("resource denial", input.denial_refs, input.decision)?;
+    validate_pass_category(FieldLabel("resource pressure"), input.pressure_refs, Decision(input.decision))?;
+    validate_pass_category(FieldLabel("resource denial"), input.denial_refs, Decision(input.decision))?;
     validate_pass_caveats(input.caveats, input.decision)?;
     Ok(record("prod-soak-resource-envelope-v1", vec![
         string(RESOURCE_ENVELOPE_SCHEMA),
@@ -40,27 +44,27 @@ pub fn resource_envelope_value(input: &ResourceEnvelopeInput<'_>) -> Result<IoVa
             MAX_TEXT_FIELDS,
         )?)]),
         record("checks", vec![sequence(vec![
-            check_value("queue-depth-bound", "pass"),
-            check_value("receipt-growth-bound", "pass"),
-            check_value("store-growth-bound", "pass"),
-            check_value("delivery-latency-bound", "pass"),
-            check_value("recovery-time-bound", "pass"),
-            check_value("resource-pressure-denial-bound", "pass"),
+            check_value("queue-depth-bound", CheckStatus("pass")),
+            check_value("receipt-growth-bound", CheckStatus("pass")),
+            check_value("store-growth-bound", CheckStatus("pass")),
+            check_value("delivery-latency-bound", CheckStatus("pass")),
+            check_value("recovery-time-bound", CheckStatus("pass")),
+            check_value("resource-pressure-denial-bound", CheckStatus("pass")),
         ])]),
     ]))
 }
 
 pub fn fault_case_value(input: &FaultCaseInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("scenario", input.scenario)?;
+    validate_text_field(FieldLabel("scenario"), input.scenario)?;
     validate_fault_kind(input.fault_kind)?;
-    validate_text_field("injection", input.injection)?;
-    validate_text_field("expected outcome", input.expected_outcome)?;
+    validate_text_field(FieldLabel("injection"), input.injection)?;
+    validate_text_field(FieldLabel("expected outcome"), input.expected_outcome)?;
     validate_ref_slice("fault evidence", input.evidence_refs)?;
     validate_ref_slice("fault denial", input.denial_refs)?;
-    validate_text_field("replay status", input.replay_status)?;
-    validate_pass_category("fault evidence", input.evidence_refs, input.decision)?;
-    validate_pass_fault_denials(input.expected_outcome, input.denial_refs, input.decision)?;
+    validate_text_field(FieldLabel("replay status"), input.replay_status)?;
+    validate_pass_category(FieldLabel("fault evidence"), input.evidence_refs, Decision(input.decision))?;
+    validate_pass_fault_denials(input.expected_outcome, input.denial_refs, Decision(input.decision))?;
     validate_pass_caveats(input.caveats, input.decision)?;
     Ok(record("prod-soak-fault-case-v1", vec![
         string(FAULT_CASE_SCHEMA),
@@ -79,23 +83,23 @@ pub fn fault_case_value(input: &FaultCaseInput<'_>) -> Result<IoValue> {
         )?)]),
         record("caveats", vec![sequence(string_values("fault caveat", input.caveats, MAX_TEXT_FIELDS)?)]),
         record("checks", vec![sequence(vec![
-            check_value("fault-kind-covered", "pass"),
-            check_value("fault-evidence-bound", "pass"),
+            check_value("fault-kind-covered", CheckStatus("pass")),
+            check_value("fault-evidence-bound", CheckStatus("pass")),
             check_value(
                 "deny-before-side-effects-bound",
-                status(denial_required(input.expected_outcome) && input.denial_refs.is_empty()),
+                CheckStatus(status(denial_required(input.expected_outcome) && input.denial_refs.is_empty())),
             ),
-            check_value("fault-evidence-does-not-grant-authority", "pass"),
+            check_value("fault-evidence-does-not-grant-authority", CheckStatus("pass")),
         ])]),
     ]))
 }
 
 pub fn fault_matrix_value(input: &FaultMatrixInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("scenario", input.scenario)?;
+    validate_text_field(FieldLabel("scenario"), input.scenario)?;
     validate_ref_slice("fault case", input.fault_case_refs)?;
     validate_fault_kinds(input.fault_kinds)?;
-    validate_pass_category("fault case", input.fault_case_refs, input.decision)?;
+    validate_pass_category(FieldLabel("fault case"), input.fault_case_refs, Decision(input.decision))?;
     validate_fault_matrix_coverage(input.fault_kinds, input.decision)?;
     validate_pass_caveats(input.caveats, input.decision)?;
     Ok(record("prod-soak-fault-matrix-v1", vec![
@@ -116,25 +120,31 @@ pub fn fault_matrix_value(input: &FaultMatrixInput<'_>) -> Result<IoValue> {
             MAX_TEXT_FIELDS,
         )?)]),
         record("checks", vec![sequence(vec![
-            check_value("network-transport-fault-matrix", "pass"),
-            check_value("required-fault-kinds-covered", status(missing_required_faults(input.fault_kinds).is_some())),
-            check_value("fault-cases-bound", status(input.fault_case_refs.is_empty())),
-            check_value("simulated-faults-marked-diagnostic", "pass"),
+            check_value("network-transport-fault-matrix", CheckStatus("pass")),
+            check_value(
+                "required-fault-kinds-covered",
+                CheckStatus(status(missing_required_faults(input.fault_kinds).is_some())),
+            ),
+            check_value("fault-cases-bound", CheckStatus(status(input.fault_case_refs.is_empty()))),
+            check_value("simulated-faults-marked-diagnostic", CheckStatus("pass")),
         ])]),
     ]))
 }
 
-pub(super) fn validate_metric_bound(label: &str, actual: u64, maximum: u64) -> Result<()> {
-    if actual > maximum {
-        Err(Failure::invalid_harness(format!("prod soak {label} {actual} exceeds bound {maximum}")))
+pub(super) fn validate_metric_bound(label: &str, bound: MetricBound) -> Result<()> {
+    if bound.actual > bound.maximum {
+        Err(Failure::invalid_harness(format!(
+            "prod soak {label} {} exceeds bound {}",
+            bound.actual, bound.maximum
+        )))
     } else {
         Ok(())
     }
 }
 
-pub(super) fn validate_pass_category(label: &str, refs: &[String], decision: &str) -> Result<()> {
-    if decision == "pass" && refs.is_empty() {
-        Err(Failure::invalid_harness(format!("passing prod soak run requires at least one {label} ref")))
+pub(super) fn validate_pass_category(label: FieldLabel<'_>, refs: &[String], decision: Decision<'_>) -> Result<()> {
+    if decision.0 == "pass" && refs.is_empty() {
+        Err(Failure::invalid_harness(format!("passing prod soak run requires at least one {} ref", label.0)))
     } else {
         Ok(())
     }
@@ -148,8 +158,12 @@ pub(super) fn validate_pass_caveats(caveats: &[String], decision: &str) -> Resul
     }
 }
 
-pub(super) fn validate_fault_profile_refs(fault_profile: &str, fault_refs: &[String], decision: &str) -> Result<()> {
-    if decision == "pass" && fault_profile != "none" && fault_refs.is_empty() {
+pub(super) fn validate_fault_profile_refs(
+    fault_profile: &str,
+    fault_refs: &[String],
+    decision: Decision<'_>,
+) -> Result<()> {
+    if decision.0 == "pass" && fault_profile != "none" && fault_refs.is_empty() {
         Err(Failure::invalid_harness("passing prod soak run with non-none fault profile requires fault refs"))
     } else {
         Ok(())
@@ -159,9 +173,9 @@ pub(super) fn validate_fault_profile_refs(fault_profile: &str, fault_refs: &[Str
 pub(super) fn validate_pass_fault_denials(
     expected_outcome: &str,
     denial_refs: &[String],
-    decision: &str,
+    decision: Decision<'_>,
 ) -> Result<()> {
-    if decision == "pass" && denial_required(expected_outcome) && denial_refs.is_empty() {
+    if decision.0 == "pass" && denial_required(expected_outcome) && denial_refs.is_empty() {
         Err(Failure::invalid_harness("passing prod soak deny-before-side-effects fault requires denial refs"))
     } else {
         Ok(())
@@ -219,9 +233,9 @@ fn missing_required_faults(kinds: &[String]) -> Option<Vec<String>> {
     if missing.is_empty() { None } else { Some(missing) }
 }
 
-pub(super) fn validate_text_field(label: &str, value: &str) -> Result<()> {
+pub(super) fn validate_text_field(label: FieldLabel<'_>, value: &str) -> Result<()> {
     if value.trim().is_empty() {
-        Err(Failure::invalid_harness(format!("prod soak {label} must not be empty")))
+        Err(Failure::invalid_harness(format!("prod soak {} must not be empty", label.0)))
     } else {
         Ok(())
     }
@@ -264,14 +278,14 @@ pub(super) fn string_values(label: &str, values: &[String], maximum: usize) -> R
     }
     let mut output = Vec::with_capacity(values.len());
     for value in values {
-        validate_text_field(label, value)?;
+        validate_text_field(FieldLabel(label), value)?;
         output.push(string(value));
     }
     Ok(output)
 }
 
-pub(super) fn check_value(name: &'static str, status: &'static str) -> IoValue {
-    record("check", vec![string(name), string(status)])
+pub(super) fn check_value(name: &'static str, status: CheckStatus) -> IoValue {
+    record("check", vec![string(name), string(status.0)])
 }
 
 pub(super) fn status(is_problem: bool) -> &'static str {

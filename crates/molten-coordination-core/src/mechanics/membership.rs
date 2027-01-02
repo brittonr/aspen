@@ -20,8 +20,11 @@ pub(super) fn prepare_election(
         ));
     }
     let lease = super::body::payload_lease_expiry(lease_payload.as_ref(), now)?;
-    let (state, claim) =
-        super::claim_fencing_token(committed, request, crate::vocab::SERVICE_ELECTION, &leader, lease)?;
+    let (state, claim) = super::claim_fencing_token(committed, request, super::FencingTokenGrant {
+        service: crate::vocab::SERVICE_ELECTION,
+        owner: &leader,
+        lease_expires_at: lease,
+    })?;
     Ok(super::PreparedMutation {
         state,
         status_fact: molten_preserves_core::build::record("leader", vec![

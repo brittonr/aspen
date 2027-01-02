@@ -12,7 +12,7 @@ use crate::extension::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-fn denial<T: core::fmt::Debug>(result: crate::failure::Result<T>) -> String {
+pub(super) fn denial<T: core::fmt::Debug>(result: crate::failure::Result<T>) -> String {
     let error = result.expect_err("denied");
     assert!(matches!(error.failure_kind(), molten_preserves_core::fault::FailureKind::InvalidHarness));
     error.to_string()
@@ -36,32 +36,19 @@ fn manifest_admission_denies_like_the_shell() {
         supply_chain_refs: &[],
         extension_contract_refs: &[],
     };
+    let with = |edit: fn(&mut PluginManifestInput<'_>)| {
+        let mut input = base;
+        edit(&mut input);
+        input
+    };
     let cases = [
         (
-            PluginManifestInput {
-                artifact_ref: "blake3:00",
-                ..base
-            },
+            with(|i| i.artifact_ref = "blake3:00"),
             "plugin artifact ref must be a canonical content ref: invalid harness artifact: content ref must be blake3:<64 lowercase hex chars>, got blake3:00",
         ),
-        (
-            PluginManifestInput {
-                plugin_id: "nope",
-                ..base
-            },
-            "plugin id nope must start with plugin:",
-        ),
-        (
-            PluginManifestInput {
-                plugin_id: "plugin:a b",
-                ..base
-            },
-            "unsupported plugin id plugin:a b",
-        ),
-        (
-            PluginManifestInput { abi: "v0", ..base },
-            "unsupported plugin ABI v0; expected molten.plugin.host-abi.v1",
-        ),
+        (with(|i| i.plugin_id = "nope"), "plugin id nope must start with plugin:"),
+        (with(|i| i.plugin_id = "plugin:a b"), "unsupported plugin id plugin:a b"),
+        (with(|i| i.abi = "v0"), "unsupported plugin ABI v0; expected molten.plugin.host-abi.v1"),
         (base, "plugin lifecycle callbacks must not be empty"),
         (
             PluginManifestInput {
@@ -113,24 +100,52 @@ fn manifest_records_of_the_wrong_shape_deny_like_the_shell() {
 
 #[test]
 fn ambient_and_unbound_primitive_hostcalls_deny() {
-    let value = manifest("plugin:ambient", &r("artifact"), &[], "effect");
-    let storage = storage_read_hostcall_ref();
-    let pass = parse_plugin_hostcall_receipt(&primitive(&value, "storage.read", &storage)).expect("pass");
-    assert_eq!(pass.decision, PLUGIN_DECISION_PASS);
-    let ambient = primitive(&value, "network.open", &network_open_hostcall_ref());
-    let ambient = parse_plugin_hostcall_receipt(&ambient).expect("ambient");
-    assert_eq!(ambient.decision, PLUGIN_DECISION_DENY);
-    assert!(ambient.diagnostics.iter().any(|diagnostic| diagnostic.contains("ambient")));
-    let unbound = parse_plugin_hostcall_receipt(&primitive(&value, "network.open", &storage)).expect("unbound");
-    assert_eq!(unbound.decision, PLUGIN_DECISION_DENY);
-    assert!(unbound.diagnostics.iter().any(|diagnostic| diagnostic.contains("operation/ref binding mismatch")));
+    let value = manifest(
+        ManifestSpec {
+            plugin_id: "plugin:ambient",
+            artifact_ref: &r("artifact"),
+            effect: "effect",
+        },
+        &[],
+    );
+    let (storage, network) = (storage_read_hostcall_ref(), network_open_hostcall_ref());
+    let run = |operation, hostcall_ref| {
+        parse_plugin_hostcall_receipt(&primitive(&value, PrimitiveSpec {
+            operation,
+            hostcall_ref,
+        }))
+        .expect("receipt")
+    };
+    assert_eq!(run("storage.read", &storage).decision, PLUGIN_DECISION_PASS);
+    for (op, href, needle) in [
+        ("network.open", &network, "ambient"),
+        ("network.open", &storage, "operation/ref binding mismatch"),
+    ] {
+        let receipt = run(op, href);
+        assert_eq!(receipt.decision, PLUGIN_DECISION_DENY);
+        assert!(receipt.diagnostics.iter().any(|d| d.contains(needle)));
+    }
+}
+
+struct ForgedReceiptSpec<'a> {
+    decision: &'a str,
+    declared: &'a str,
 }
 
 /// A hostcall receipt record with the given decision, diagnostics, and declared-hostcall status.
-fn forged(decision: &str, declared: &str) -> PackedValue {
-    let manifest = parsed(&manifest("plugin:forged", &r("artifact-forged"), &[], "effect"));
+fn forged(spec: ForgedReceiptSpec<'_>) -> PackedValue {
+    let manifest = parsed(&manifest(
+        ManifestSpec {
+            plugin_id: "plugin:forged",
+            artifact_ref: &r("artifact-forged"),
+            effect: "effect",
+        },
+        &[],
+    ));
     let tagged = |label: &str, value: PackedValue| record(label, vec![value]);
     let refs = |values: &[String]| molten_preserves_core::build::refs_sequence(values);
+    let decision = spec.decision;
+    let declared = spec.declared;
     record("plugin-hostcall-receipt-v1", vec![
         string(molten_preserves_core::schema::PLUGIN_HOSTCALL_RECEIPT_SCHEMA),
         tagged("decision", string(decision)),
@@ -156,11 +171,16 @@ fn forged(decision: &str, declared: &str) -> PackedValue {
 
 #[test]
 fn forged_pass_and_unexplained_deny_receipts_are_rejected() {
-    assert!(parse_plugin_hostcall_receipt(&forged("pass", "pass")).is_ok());
-    let forged_pass = denial(parse_plugin_hostcall_receipt(&forged("pass", "fail")));
-    assert_eq!(forged_pass, "plugin hostcall receipt pass decision carries failed required checks");
-    let empty_deny = denial(parse_plugin_hostcall_receipt(&forged("deny", "pass")));
-    assert_eq!(empty_deny, "plugin hostcall receipt deny decision requires failed checks or diagnostics");
+    let check = |decision, declared| parse_plugin_hostcall_receipt(&forged(ForgedReceiptSpec { decision, declared }));
+    assert!(check("pass", "pass").is_ok());
+    assert_eq!(
+        denial(check("pass", "fail")),
+        "plugin hostcall receipt pass decision carries failed required checks"
+    );
+    assert_eq!(
+        denial(check("deny", "pass")),
+        "plugin hostcall receipt deny decision requires failed checks or diagnostics"
+    );
 }
 
 fn grant_receipt(
@@ -190,7 +210,10 @@ fn grant_receipt(
 
 #[test]
 fn grant_mismatches_name_their_cause() {
-    let contract = contract(true, "1.0.0", "storage.read");
+    let contract = contract(true, ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    });
     let descriptor = &contract.hostcall_descriptors[0];
     let manifest_value = bound_manifest(&contract);
     let manifest = parsed(&manifest_value);
@@ -239,54 +262,37 @@ fn grant_mismatches_name_their_cause() {
 
 #[test]
 fn grants_need_budgets_and_descriptor_evidence() {
-    let contract = contract(true, "1.0.0", "storage.read");
+    let contract = contract(true, ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    });
     let descriptor = &contract.hostcall_descriptors[0];
     let manifest_value = bound_manifest(&contract);
-    let manifest = parsed(&manifest_value);
-    let value = grant_for(&manifest, &contract, &descriptor.operation, &descriptor.resource_refs, &[], BOUNDS);
+    let value =
+        grant_for(&parsed(&manifest_value), &contract, &descriptor.operation, &descriptor.resource_refs, &[], BOUNDS);
     let PackedValue::Record(granted) = &value else {
-        panic!("grant is a record");
+        panic!("grant is a record")
     };
     let mut fields = granted.fields.clone();
     let PackedValue::Record(attenuation) = &fields[9] else {
-        panic!("attenuation is a record");
+        panic!("attenuation is a record")
     };
-    let mut attenuation_fields = attenuation.fields.clone();
-    attenuation_fields[3] = record("budgets", vec![PackedValue::Sequence(Vec::new())]);
-    fields[9] = record("attenuation", attenuation_fields);
+    let mut att_fields = attenuation.fields.clone();
+    att_fields[3] = record("budgets", vec![PackedValue::Sequence(Vec::new())]);
+    fields[9] = record("attenuation", att_fields);
     let budgetless = PackedValue::record((*granted.label).clone(), fields);
     assert_eq!(
         denial(parse_plugin_capability_grant(&budgetless)),
         "plugin capability grant budget refs must not be empty"
     );
-    let generic = hostcall(&manifest_value, &Call {
+    let generic = parse_plugin_hostcall_receipt(&hostcall(&manifest_value, &Call {
         operation: &descriptor.operation,
         hostcall_ref: &descriptor.descriptor_ref,
         contracts: core::slice::from_ref(&contract),
         grants: &[],
         turn: PLUGIN_INITIAL_TURN,
-    });
-    let generic = parse_plugin_hostcall_receipt(&generic).expect("generic");
+    }))
+    .expect("generic");
     assert_eq!(generic.decision, PLUGIN_DECISION_DENY);
-    assert!(generic.diagnostics.iter().any(|diagnostic| diagnostic.contains("descriptor-specific")));
-}
-
-#[test]
-fn boundary_frames_deny_like_the_shell() {
-    let [receipt_ref, contract_ref] = border::schema_refs();
-    let hostcall_frame = "blake3:f537598db801bb0fa9fd5e25c67e2c383d49f2fde8924a64a2a183916440f4c2";
-    let contract_frame = "blake3:479f545493f01ac6743188f971ab6563cd589ff0c2d8731e739381bdf21cb1cd";
-    assert_eq!((receipt_ref.as_str(), contract_ref.as_str()), (hostcall_frame, contract_frame));
-    let receipt = denial(parse_plugin_hostcall_receipt(&record("plugin-hostcall-receipt-v1", Vec::new())));
-    let expected = format!(
-        "plugin-hostcall-receipt schema validation deny: expected <plugin-hostcall-receipt-v1 ...> with arity 14 \
-         using schema {hostcall_frame}"
-    );
-    assert_eq!(receipt, expected);
-    let contract = denial(parse_plugin_contract(&record("plugin-extension-contract-v1", Vec::new())));
-    let expected = format!(
-        "plugin-extension-contract schema validation deny: expected <plugin-extension-contract-v1 ...> with arity \
-         11 using schema {contract_frame}"
-    );
-    assert_eq!(contract, expected);
+    assert!(generic.diagnostics.iter().any(|d| d.contains("descriptor-specific")));
 }

@@ -105,8 +105,10 @@ pub fn run_distinct_process_listener_child(run_directory: &std::path::Path) -> c
         let (request_ref, _payload) = read_input(run_directory)?;
         let frame = listener
             .accept_one(
-                SESSION_REF,
-                &request_ref,
+                crate::fabric_transport::FrameExchangeRefs {
+                    session_ref: SESSION_REF,
+                    request_ref: &request_ref,
+                },
                 std::time::Duration::from_millis(DEFAULT_DISTINCT_PROCESS_TIMEOUT_MS),
             )
             .await?;

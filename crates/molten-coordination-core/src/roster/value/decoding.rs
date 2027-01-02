@@ -7,14 +7,23 @@ use crate::prelude::*;
 pub(crate) fn parse_raft_log_entry(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<super::types::RaftLogEntry> {
-    let fields = super::columns::record_fields_or(value, "raft-log-entry-v1", 9, "expected <raft-log-entry-v1 ...>")?;
+    let fields = super::columns::record_fields_or(
+        value,
+        crate::roster::screening::RegistryLabel("raft-log-entry-v1"),
+        9,
+        "expected <raft-log-entry-v1 ...>",
+    )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::RAFT_LOG_ENTRY_SCHEMA,
-        "raft log entry schema",
+        crate::roster::screening::RegistryLabel("raft log entry schema"),
     )?;
     let command = super::columns::record_value(&fields[6], "command")?;
-    super::columns::require_check(&super::columns::parse_checks(&fields[8])?, "append-consistency", "raft log entry")?;
+    super::columns::require_check(
+        &super::columns::parse_checks(&fields[8])?,
+        "append-consistency",
+        crate::roster::screening::RegistryLabel("raft log entry"),
+    )?;
     Ok(super::types::RaftLogEntry {
         entry_ref: molten_preserves_core::build::canonical_hash(value),
         group_ref: super::columns::record_ref(&fields[1], "group")?,
@@ -31,12 +40,16 @@ pub(crate) fn parse_raft_log_entry(
 pub(crate) fn parse_commit_receipt(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<super::types::RaftCommitReceipt> {
-    let fields =
-        super::columns::record_fields_or(value, "raft-commit-receipt-v2", 11, "expected <raft-commit-receipt-v2 ...>")?;
+    let fields = super::columns::record_fields_or(
+        value,
+        crate::roster::screening::RegistryLabel("raft-commit-receipt-v2"),
+        11,
+        "expected <raft-commit-receipt-v2 ...>",
+    )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::RAFT_COMMIT_RECEIPT_SCHEMA,
-        "raft commit receipt schema",
+        crate::roster::screening::RegistryLabel("raft commit receipt schema"),
     )?;
     Ok(super::types::RaftCommitReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(value),
@@ -55,14 +68,14 @@ pub(crate) fn parse_registry_receipt(
 ) -> super::denial::Result<super::types::ControlRegistryReceipt> {
     let fields = super::columns::record_fields_or(
         value,
-        "control-registry-receipt-v1",
+        crate::roster::screening::RegistryLabel("control-registry-receipt-v1"),
         15,
         "expected <control-registry-receipt-v1 ...>",
     )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::CONTROL_REGISTRY_RECEIPT_SCHEMA,
-        "control registry receipt schema",
+        crate::roster::screening::RegistryLabel("control registry receipt schema"),
     )?;
     Ok(super::types::ControlRegistryReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(value),
@@ -82,19 +95,19 @@ pub(crate) fn parse_predicate_receipt(
 ) -> super::denial::Result<super::types::RaftPredicateReceipt> {
     let fields = super::columns::record_fields_or(
         value,
-        "raft-predicate-receipt-v2",
+        crate::roster::screening::RegistryLabel("raft-predicate-receipt-v2"),
         9,
         "expected <raft-predicate-receipt-v2 ...>",
     )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::RAFT_PREDICATE_RECEIPT_SCHEMA,
-        "raft predicate receipt schema",
+        crate::roster::screening::RegistryLabel("raft predicate receipt schema"),
     )?;
     super::columns::require_check(
         &super::columns::parse_checks(&fields[8])?,
         super::IN_PROCESS_REGISTRY_CHECK,
-        "raft predicate receipt",
+        crate::roster::screening::RegistryLabel("raft predicate receipt"),
     )?;
     Ok(super::types::RaftPredicateReceipt {
         predicate_ref: molten_preserves_core::build::canonical_hash(value),

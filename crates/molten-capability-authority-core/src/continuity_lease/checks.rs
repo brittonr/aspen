@@ -114,7 +114,10 @@ fn validate_ports_namespace_and_ops(
     if !is_valid_namespace(&parent.namespace_prefix) || !is_valid_namespace(&request.namespace_scope) {
         return Err(ContinuityLeaseDenialKind::InvalidNamespaceScope);
     }
-    if !namespace_is_attenuated(&request.namespace_scope, &parent.namespace_prefix) {
+    if !namespace_is_attenuated(NamespaceAttenuation {
+        child: &request.namespace_scope,
+        parent_prefix: &parent.namespace_prefix,
+    }) {
         return Err(ContinuityLeaseDenialKind::NamespaceScopeEscalation);
     }
 
@@ -170,7 +173,13 @@ fn is_valid_namespace(scope: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'_'))
 }
 
-fn namespace_is_attenuated(child: &str, parent_prefix: &str) -> bool {
+struct NamespaceAttenuation<'a> {
+    child: &'a str,
+    parent_prefix: &'a str,
+}
+
+fn namespace_is_attenuated(input: NamespaceAttenuation<'_>) -> bool {
+    let NamespaceAttenuation { child, parent_prefix } = input;
     if child == parent_prefix {
         return true;
     }

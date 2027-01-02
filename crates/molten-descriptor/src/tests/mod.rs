@@ -1,5 +1,6 @@
 use super::*;
 
+mod properties;
 mod support;
 use self::support::*;
 
@@ -21,8 +22,18 @@ fn structural_fingerprint_ignores_record_field_order() {
 #[test]
 fn unique_schemas_need_exact_ref_alias_or_migration_even_with_same_shape() {
     let shape = parse_text(r#"<shape "record" "id" [<shape "field" "value" <shape "string">>]>"#).expect("shape");
-    let expected = identity(MODE_UNIQUE, "user-id", &shape, None);
-    let actual = identity(MODE_UNIQUE, "order-id", &shape, None);
+    let expected = identity(IdentityFixture {
+        mode: MODE_UNIQUE,
+        label: "user-id",
+        shape: &shape,
+        brand_ref: None,
+    });
+    let actual = identity(IdentityFixture {
+        mode: MODE_UNIQUE,
+        label: "order-id",
+        shape: &shape,
+        brand_ref: None,
+    });
     let mismatch = compatibility_decision_value(&CompatibilityInput {
         expected: expected.clone(),
         actual: actual.clone(),
@@ -83,8 +94,18 @@ fn unique_schemas_need_exact_ref_alias_or_migration_even_with_same_shape() {
 #[test]
 fn structural_and_branded_compatibility_are_explicit() {
     let shape = parse_text(r#"<shape "sequence" <shape "string">>"#).expect("shape");
-    let left = identity(MODE_STRUCTURAL, "left", &shape, None);
-    let right = identity(MODE_STRUCTURAL, "right", &shape, None);
+    let left = identity(IdentityFixture {
+        mode: MODE_STRUCTURAL,
+        label: "left",
+        shape: &shape,
+        brand_ref: None,
+    });
+    let right = identity(IdentityFixture {
+        mode: MODE_STRUCTURAL,
+        label: "right",
+        shape: &shape,
+        brand_ref: None,
+    });
     let structural = compatibility_decision_value(&CompatibilityInput {
         expected: left,
         actual: right,
@@ -98,8 +119,18 @@ fn structural_and_branded_compatibility_are_explicit() {
     assert_eq!(parse_admission(&structural).expect("parse structural").decision, DECISION_STRUCTURAL_MATCH);
 
     let brand = test_ref("brand");
-    let branded_left = identity(MODE_BRANDED_STRUCTURAL, "brand-left", &shape, Some(brand.clone()));
-    let branded_right = identity(MODE_BRANDED_STRUCTURAL, "brand-right", &shape, Some(brand));
+    let branded_left = identity(IdentityFixture {
+        mode: MODE_BRANDED_STRUCTURAL,
+        label: "brand-left",
+        shape: &shape,
+        brand_ref: Some(brand.clone()),
+    });
+    let branded_right = identity(IdentityFixture {
+        mode: MODE_BRANDED_STRUCTURAL,
+        label: "brand-right",
+        shape: &shape,
+        brand_ref: Some(brand),
+    });
     let branded = compatibility_decision_value(&CompatibilityInput {
         expected: branded_left,
         actual: branded_right,
@@ -116,10 +147,20 @@ fn structural_and_branded_compatibility_are_explicit() {
 #[test]
 fn compatibility_helpers_cover_storage_protocol_effect_and_policy_contracts() {
     let shape = parse_text(r#"<shape "record" "event" [<shape "field" "payload" <shape "bytes">>]>"#).expect("shape");
-    let expected = identity(MODE_UNIQUE, "expected-event", &shape, None);
-    let actual = identity(MODE_UNIQUE, "actual-event", &shape, None);
+    let expected = identity(IdentityFixture {
+        mode: MODE_UNIQUE,
+        label: "expected-event",
+        shape: &shape,
+        brand_ref: None,
+    });
+    let actual = identity(IdentityFixture {
+        mode: MODE_UNIQUE,
+        label: "actual-event",
+        shape: &shape,
+        brand_ref: None,
+    });
     for (scope, admits) in [
-        ("storage", admits_storage as fn(&IoValue, &str, &str) -> Result<bool>),
+        ("storage", admits_storage as fn(&IoValue, SchemaComparison<'_>) -> Result<bool>),
         ("protocol", admits_protocol_payload),
         ("effect", admits_effect_schema),
         ("policy", admits_policy_contract_schema),
@@ -146,7 +187,13 @@ fn compatibility_helpers_cover_storage_protocol_effect_and_policy_contracts() {
         })
         .expect("compatibility");
         assert_eq!(parse_admission(&compatibility).expect("parse compatibility").decision, DECISION_ADMITTED_ALIAS);
-        assert!(admits(&compatibility, &expected.schema_ref, &actual.schema_ref).expect("admitted"));
+        assert!(
+            admits(&compatibility, SchemaComparison {
+                expected_schema_ref: &expected.schema_ref,
+                actual_schema_ref: &actual.schema_ref,
+            })
+            .expect("admitted")
+        );
         let receipt = admission_receipt_value(scope, &compatibility).expect("receipt");
         assert_eq!(parse_admission_receipt(&receipt).expect("parse receipt").decision, "pass");
     }
@@ -157,7 +204,12 @@ fn registry_search_finds_matching_fingerprints() {
     let root = temp_dir("schema-registry");
     let store = InMemoryArtifactChunkStore::default();
     let shape = parse_text(r#"<shape "string">"#).expect("shape");
-    let identity = identity(MODE_STRUCTURAL, "search", &shape, None);
+    let identity = identity(IdentityFixture {
+        mode: MODE_STRUCTURAL,
+        label: "search",
+        shape: &shape,
+        brand_ref: None,
+    });
     let installed = molten_artifacts::install_artifact_with_chunk_store(
         root.path(),
         &molten_artifacts::ArtifactInstallInput {
@@ -191,7 +243,12 @@ fn registry_search_finds_matching_fingerprints() {
         &store,
     )
     .expect("install schema");
-    let identity = identity_with_schema(MODE_STRUCTURAL, &schema_artifact.artifact_ref, &shape, None);
+    let identity = identity_with_schema(SchemaIdentityFixture {
+        mode: MODE_STRUCTURAL,
+        schema_ref: &schema_artifact.artifact_ref,
+        shape: &shape,
+        brand_ref: None,
+    });
     let installed = molten_artifacts::install_artifact_with_chunk_store(
         root.path(),
         &molten_artifacts::ArtifactInstallInput {
@@ -214,46 +271,4 @@ fn registry_search_finds_matching_fingerprints() {
             .expect("search");
     assert_eq!(matches.len(), 1);
     assert_eq!(matches[0].identity_ref, identity.identity_ref);
-}
-
-#[hegel::test(test_cases = 16)]
-fn hegel_fingerprint_and_compatibility_invariants(tc: hegel::TestCase) {
-    let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_000_000));
-    let shape = record("shape", vec![
-        string("record"),
-        string(format!("profile-{salt}")),
-        sequence(vec![
-            record("shape", vec![string("field"), string("name"), record("shape", vec![string("string")])]),
-            record("shape", vec![string("field"), string("age"), record("shape", vec![string("u64")])]),
-        ]),
-    ]);
-    let (_, _, first_fp) = structural_fingerprint(&shape).expect("first fp");
-    let (_, _, second_fp) = structural_fingerprint(&shape).expect("second fp");
-    assert_eq!(first_fp, second_fp);
-    let expected = identity(MODE_STRUCTURAL, &format!("expected-{salt}"), &shape, None);
-    let actual = identity(MODE_STRUCTURAL, &format!("actual-{salt}"), &shape, None);
-    let compatibility = compatibility_decision_value(&CompatibilityInput {
-        expected: expected.clone(),
-        actual: actual.clone(),
-        alias: None,
-        migration_ref: None,
-        policy_refs: vec![test_ref(&format!("policy-{salt}"))],
-        evidence_refs: vec![test_ref(&format!("evidence-{salt}"))],
-        deny_by_policy: false,
-    })
-    .expect("compatibility");
-    let parsed = parse_admission(&compatibility).expect("parse compatibility");
-    assert_eq!(parsed.decision, DECISION_STRUCTURAL_MATCH);
-    assert!(admits_storage(&compatibility, &expected.schema_ref, &actual.schema_ref).expect("admits"));
-    let denied = compatibility_decision_value(&CompatibilityInput {
-        expected,
-        actual,
-        alias: None,
-        migration_ref: None,
-        policy_refs: vec![test_ref(&format!("policy-{salt}"))],
-        evidence_refs: vec![test_ref(&format!("evidence-{salt}"))],
-        deny_by_policy: true,
-    })
-    .expect("denied compatibility");
-    assert_eq!(parse_admission(&denied).expect("parse denied").decision, DECISION_DENIED_BY_POLICY);
 }

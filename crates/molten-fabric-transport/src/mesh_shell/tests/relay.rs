@@ -2,27 +2,29 @@
 
 use super::*;
 
-pub(super) fn make_resolver(
-    reader: &str,
-    scope: &str,
-    epoch: u64,
-    is_loopback_allowed: bool,
-) -> (EncryptedSignedHintLookup, OperatorRelayUrl) {
+pub(super) struct ResolverSpec<'a> {
+    pub(super) reader: &'a str,
+    pub(super) scope: &'a str,
+    pub(super) epoch: u64,
+    pub(super) is_loopback_allowed: bool,
+}
+
+pub(super) fn make_resolver(spec: ResolverSpec<'_>) -> (EncryptedSignedHintLookup, OperatorRelayUrl) {
     let (allowlist, relay_url) = make_operator_allowlist();
     let lookup = EncryptedSignedHintLookup::new(HintResolverConfig {
         profile: make_relay_descriptor(),
         allowlist,
         address_policy: AddressClassPolicy {
-            loopback: if is_loopback_allowed {
+            loopback: if spec.is_loopback_allowed {
                 LoopbackAddressPolicy::ExplicitLocalTestOnly
             } else {
                 LoopbackAddressPolicy::Prohibited
             },
         },
         cluster_id: ClusterId::new("cluster-aspen").expect("cluster"),
-        recipient_scope: RecipientScopeId::new(scope).expect("scope"),
-        reader_member_id: MemberId::new(reader).expect("reader"),
-        initial_epoch: MembershipEpoch::new(epoch).expect("epoch"),
+        recipient_scope: RecipientScopeId::new(spec.scope).expect("scope"),
+        reader_member_id: MemberId::new(spec.reader).expect("reader"),
+        initial_epoch: MembershipEpoch::new(spec.epoch).expect("epoch"),
     })
     .expect("hint lookup");
     (lookup, relay_url)
@@ -83,7 +85,12 @@ async fn encrypted_hint_resolves_live_endpoint_by_id_and_enforces_operation_auth
 }
 
 fn provisioned_east_resolver() -> (EncryptedSignedHintLookup, ScopeSecretKey) {
-    let (lookup, _) = make_resolver("member-client", "scope-east", 1, true);
+    let (lookup, _) = make_resolver(ResolverSpec {
+        reader: "member-client",
+        scope: "scope-east",
+        epoch: 1,
+        is_loopback_allowed: true,
+    });
     let scope_key = ScopeSecretKey::from_bytes([0xABu8; 32]).expect("scope key");
     let mut recipients = std::collections::BTreeSet::new();
     recipients.insert(MemberId::new("member-client").expect("m"));

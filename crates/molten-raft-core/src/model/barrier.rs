@@ -37,26 +37,49 @@ pub enum EntryKind {
     Malformed,
 }
 
+/// A `(index, term)` coordinate in a Raft log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogPosition {
+    pub index: u64,
+    pub term: u64,
+}
+
+/// Inputs for a dynamic §4.1 membership configuration log entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigChangeEntryInput {
+    pub position: LogPosition,
+    pub request_ref: String,
+    pub config_ref: String,
+}
+
+/// The content refs carried by a client proposal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProposalRefs<'a> {
+    pub request_ref: &'a str,
+    pub command_ref: &'a str,
+    pub command_schema_ref: &'a str,
+}
+
 impl super::ReplicatedEntry {
-    /// The no-op a leader appends at `index` when it wins `term`.
-    pub fn leader_noop(index: u64, term: u64) -> Self {
+    /// The no-op a leader appends at `position` when it wins a term.
+    pub fn leader_noop(position: LogPosition) -> Self {
         Self {
-            index,
-            term,
+            index: position.index,
+            term: position.term,
             request_ref: LEADER_NOOP_REQUEST_REF.into(),
             command_ref: LEADER_NOOP_COMMAND_REF.into(),
             command_schema_ref: LEADER_NOOP_COMMAND_SCHEMA_REF.into(),
         }
     }
 
-    /// A dynamic §4.1 membership configuration log entry at `(index, term)` binding `config_ref`.
+    /// A dynamic §4.1 membership configuration log entry binding `config_ref`.
     // r[impl molten.consensus.dynamic_membership_and_multiraft]
-    pub fn config_change(index: u64, term: u64, request_ref: String, config_ref: String) -> Self {
+    pub fn config_change(input: ConfigChangeEntryInput) -> Self {
         Self {
-            index,
-            term,
-            request_ref,
-            command_ref: config_ref,
+            index: input.position.index,
+            term: input.position.term,
+            request_ref: input.request_ref,
+            command_ref: input.config_ref,
             command_schema_ref: CONFIG_CHANGE_COMMAND_SCHEMA_REF.into(),
         }
     }
@@ -101,11 +124,11 @@ impl super::ReplicatedEntry {
 }
 
 /// Whether a client proposal names a ref reserved for the leader no-op or dynamic configuration.
-pub fn uses_reserved_noop_ref(request_ref: &str, command_ref: &str, command_schema_ref: &str) -> bool {
-    request_ref == LEADER_NOOP_REQUEST_REF
-        || command_ref == LEADER_NOOP_COMMAND_REF
-        || command_schema_ref == LEADER_NOOP_COMMAND_SCHEMA_REF
-        || request_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF
-        || command_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF
-        || command_schema_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF
+pub fn uses_reserved_noop_ref(refs: ProposalRefs<'_>) -> bool {
+    refs.request_ref == LEADER_NOOP_REQUEST_REF
+        || refs.command_ref == LEADER_NOOP_COMMAND_REF
+        || refs.command_schema_ref == LEADER_NOOP_COMMAND_SCHEMA_REF
+        || refs.request_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF
+        || refs.command_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF
+        || refs.command_schema_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF
 }

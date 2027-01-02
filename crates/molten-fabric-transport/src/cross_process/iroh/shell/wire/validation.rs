@@ -23,7 +23,13 @@ pub(in crate::cross_process::quic) fn finalize_successful_session(
     session = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::BeginCleanup)
         .map_err(|issues| validation_error("cross-process session cleanup", &issues))?
         .next;
-    let cleanup_evidence_ref = cleanup_ref(session_ref, descriptor_ref, session.identity.generation);
+    let cleanup_evidence_ref = cleanup_ref(
+        CleanupIdentityRefs {
+            identity_ref: session_ref,
+            descriptor_ref,
+        },
+        session.identity.generation,
+    );
     session = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::CompleteCleanup {
         cleanup_evidence_ref: cleanup_evidence_ref.clone(),
     })
@@ -59,8 +65,13 @@ pub(in crate::cross_process::quic) fn finalize_failed_session(
     session = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::BeginCleanup)
         .map_err(|issues| validation_error("cross-process failed-session cleanup", &issues))?
         .next;
-    let cleanup_evidence_ref =
-        cleanup_ref(&session.identity.session_ref, &session.identity.descriptor_ref, session.identity.generation);
+    let cleanup_evidence_ref = cleanup_ref(
+        CleanupIdentityRefs {
+            identity_ref: &session.identity.session_ref,
+            descriptor_ref: &session.identity.descriptor_ref,
+        },
+        session.identity.generation,
+    );
     session = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::CompleteCleanup {
         cleanup_evidence_ref,
     })
@@ -163,7 +174,10 @@ pub(in crate::cross_process::quic) fn validate_client_input(
     payload: &[u8],
 ) -> molten_node_host::error::Result<()> {
     molten_preserves_shell::validate_content_ref(input.capability.capability_ref())?;
-    validate_exchange_refs(&input.session_ref, &input.request_ref)?;
+    validate_exchange_refs(FrameExchangeRefs {
+        session_ref: &input.session_ref,
+        request_ref: &input.request_ref,
+    })?;
     if payload.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("cross-process payload must not be empty"));
     }
@@ -176,9 +190,8 @@ pub(in crate::cross_process::quic) fn validate_client_input(
 }
 
 pub(in crate::cross_process::quic) fn validate_exchange_refs(
-    session_ref: &str,
-    request_ref: &str,
+    refs: FrameExchangeRefs<'_>,
 ) -> molten_node_host::error::Result<()> {
-    molten_preserves_shell::validate_content_ref(session_ref)?;
-    molten_preserves_shell::validate_content_ref(request_ref)
+    molten_preserves_shell::validate_content_ref(refs.session_ref)?;
+    molten_preserves_shell::validate_content_ref(refs.request_ref)
 }

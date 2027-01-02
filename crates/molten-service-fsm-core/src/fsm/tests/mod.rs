@@ -18,7 +18,13 @@ fn refs(label: &str) -> Vec<String> {
 }
 
 pub(super) fn state(name: &str, startup: Option<String>, lock: Option<String>) -> State {
-    let state_ref = state_ref(name, startup.as_deref(), lock.as_deref(), 0, 0);
+    let state_ref = state_ref(StateRefInput {
+        state_name: name,
+        startup_ref: startup.as_deref(),
+        service_lock_ref: lock.as_deref(),
+        heartbeat_count: 0,
+        restart_count: 0,
+    });
     State {
         state_name: name.to_string(),
         state_ref,

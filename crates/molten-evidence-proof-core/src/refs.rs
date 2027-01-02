@@ -28,16 +28,17 @@ fn ref_diagnostic(value: &str, error: RefError) -> String {
 }
 
 /// Refuses a blank field with the kernel's `<field> must not be empty` diagnostic.
-pub fn require_non_empty(value: &str, field: &str) -> Result<()> {
+pub fn require_non_empty(value: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     if value.trim().is_empty() {
-        Err(KernelError::invalid(format!("{field} must not be empty")))
+        Err(KernelError::invalid(format!("{} must not be empty", field.as_str())))
     } else {
         Ok(())
     }
 }
 
 /// Validates a canonical `blake3:` ref under a domain label.
-pub(crate) fn validate_labeled_ref(reference: &str, label: &str) -> Result<()> {
-    validate_content_ref(reference)
-        .map_err(|error| KernelError::invalid(format!("invalid {label} ref {reference}: {}", error.nested())))
+pub(crate) fn validate_labeled_ref(reference: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
+    validate_content_ref(reference).map_err(|error| {
+        KernelError::invalid(format!("invalid {} ref {reference}: {}", label.as_str(), error.nested()))
+    })
 }

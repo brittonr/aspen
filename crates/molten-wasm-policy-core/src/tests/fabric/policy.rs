@@ -116,7 +116,13 @@ fn cumulative_budgets_enforce_fuel_memory_bytes_calls_and_host_deadline() {
     let mut ledger = crate::fabric::budget::Ledger::new(limits).expect("valid limits");
 
     assert_eq!(
-        ledger.commit_outbound_hostcall(100, 513).expect_err("single call cap").class,
+        ledger
+            .commit_outbound_hostcall(crate::fabric::budget::HostcallCharge {
+                fuel_units: 100,
+                payload_bytes: 513,
+            })
+            .expect_err("single call cap")
+            .class,
         crate::fabric::DenialClass::HostcallByteBudgetExceeded
     );
     assert_eq!(ledger.hostcalls_used(), 0);
@@ -139,16 +145,38 @@ fn cumulative_budgets_enforce_fuel_memory_bytes_calls_and_host_deadline() {
     );
     assert_eq!(ledger.memory_used_bytes(), 3_000);
 
-    ledger.commit_outbound_hostcall(400, 500).expect("call 1");
-    ledger.commit_outbound_hostcall(400, 500).expect("call 2");
+    ledger
+        .commit_outbound_hostcall(crate::fabric::budget::HostcallCharge {
+            fuel_units: 400,
+            payload_bytes: 500,
+        })
+        .expect("call 1");
+    ledger
+        .commit_outbound_hostcall(crate::fabric::budget::HostcallCharge {
+            fuel_units: 400,
+            payload_bytes: 500,
+        })
+        .expect("call 2");
     assert_eq!(ledger.cumulative_hostcall_bytes(), 1_000);
     assert_eq!(ledger.hostcalls_used(), 2);
     assert_eq!(
-        ledger.commit_outbound_hostcall(100, 1).expect_err("exceeds cumulative bytes").class,
+        ledger
+            .commit_outbound_hostcall(crate::fabric::budget::HostcallCharge {
+                fuel_units: 100,
+                payload_bytes: 1,
+            })
+            .expect_err("exceeds cumulative bytes")
+            .class,
         crate::fabric::DenialClass::HostcallByteBudgetExceeded
     );
     assert_eq!(
-        ledger.commit_outbound_hostcall(100, 0).expect_err("exceeds call count").class,
+        ledger
+            .commit_outbound_hostcall(crate::fabric::budget::HostcallCharge {
+                fuel_units: 100,
+                payload_bytes: 0,
+            })
+            .expect_err("exceeds call count")
+            .class,
         crate::fabric::DenialClass::HostcallCountExceeded
     );
     assert_eq!(ledger.charge_fuel(201).expect_err("exceeds fuel").class, crate::fabric::DenialClass::FuelExhausted);

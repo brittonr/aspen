@@ -20,7 +20,10 @@ impl<'a> IrohEd25519<'a> {
                 "production crypto profile does not admit capability-file keys",
             ));
         }
-        require_blake3_ref("crypto file backend", &backend_ref)?;
+        require_blake3_ref(LabeledRef {
+            label: "crypto file backend",
+            value: &backend_ref,
+        })?;
         match namespace.kind() {
             molten_node_host::node_state::NamespaceKind::Identity
             | molten_node_host::node_state::NamespaceKind::Secrets => {}
@@ -63,7 +66,10 @@ impl<'a> IrohEd25519<'a> {
         policy_ref: &str,
         permit_first_boot_generation: bool,
     ) -> molten_node_host::error::Result<CurrentKey> {
-        require_blake3_ref("key resolution policy", policy_ref)?;
+        require_blake3_ref(LabeledRef {
+            label: "key resolution policy",
+            value: policy_ref,
+        })?;
         let path = key_path(purpose)?;
         let Some(observed) = self.observe_record(&path)? else {
             // A revoked purpose never silently mints a replacement; rotation is the only successor path.
@@ -150,13 +156,13 @@ impl<'a> IrohEd25519<'a> {
     ) -> molten_node_host::error::Result<ResolvedProductionKey> {
         let public_key = record.secret_key.public();
         let public_key_ref = molten_preserves_shell::content_ref_from_bytes(public_key.as_bytes());
-        let currentness_evidence_ref = currentness_evidence_ref(
-            &self.profile.profile.profile_ref,
+        let currentness_evidence_ref = currentness_evidence_ref(CurrentnessEvidenceInput {
+            profile_ref: &self.profile.profile.profile_ref,
             purpose,
-            record.generation,
-            &public_key_ref,
-            &self.backend_ref,
-        )?;
+            generation: record.generation,
+            public_key_ref: &public_key_ref,
+            backend_ref: &self.backend_ref,
+        })?;
         let handle = key_handle(KeyHandleInput {
             profile: &self.profile,
             purpose,
@@ -214,7 +220,10 @@ impl<'a> IrohEd25519<'a> {
         statement: &artifact_auth_core::ArtifactStatement,
         policy_ref: &str,
     ) -> molten_node_host::error::Result<ExactArtifactAuthSignature> {
-        require_blake3_ref("artifact-auth signing policy", policy_ref)?;
+        require_blake3_ref(LabeledRef {
+            label: "artifact-auth signing policy",
+            value: policy_ref,
+        })?;
         let current = self.current_key(requested_handle.purpose, policy_ref, false)?;
         require_current_handle(requested_handle, &current.resolved.handle.handle)?;
         if statement.scope.profile_id != self.profile.profile.profile_id {
@@ -257,34 +266,29 @@ impl<'a> IrohEd25519<'a> {
         public_key: &str,
         input: VerificationInput<'_>,
     ) -> molten_node_host::error::Result<VerificationOutcome> {
-        let VerificationInput {
-            expected_domain,
-            signature,
-            signer_currentness,
-            signer_generation,
-            policy_ref,
-        } = input;
-        require_blake3_ref("verification policy", policy_ref)?;
-        require_canonical_domain(&self.profile, expected_domain)?;
-        require_canonical_signature(signature)?;
+        require_blake3_ref(LabeledRef {
+            label: "verification policy",
+            value: input.policy_ref,
+        })?;
+        require_canonical_domain(&self.profile, input.expected_domain)?;
+        require_canonical_signature(input.signature)?;
         let public_key = iroh::PublicKey::from_str(public_key)
             .map_err(|_| molten_node_host::error::Failure::invalid_harness("verification public key is malformed"))?;
         let public_key_ref = molten_preserves_shell::content_ref_from_bytes(public_key.as_bytes());
-        let parsed_signature = iroh::Signature::try_from(signature.signature.as_slice()).ok();
-        let is_crypto_passed = public_key_ref == expected_domain.domain.signer_public_ref
+        let parsed_signature = iroh::Signature::try_from(input.signature.signature.as_slice()).ok();
+        let is_crypto_passed = public_key_ref == input.expected_domain.domain.signer_public_ref
             && parsed_signature
                 .as_ref()
-                .is_some_and(|parsed| public_key.verify(&expected_domain.bytes, parsed).is_ok());
-        let observed = signature.metadata.clone();
+                .is_some_and(|parsed| public_key.verify(&input.expected_domain.bytes, parsed).is_ok());
         let request = VerificationRequest {
-            operation_id: format!("verify-{}", expected_domain.domain.purpose.as_str()),
+            operation_id: format!("verify-{}", input.expected_domain.domain.purpose.as_str()),
             profile_ref: self.profile.profile.profile_ref.clone(),
-            expected_domain: expected_domain.domain.clone(),
-            observed,
+            expected_domain: input.expected_domain.domain.clone(),
+            observed: input.signature.metadata.clone(),
             cryptographic_verification_passed: is_crypto_passed,
-            signer_currentness,
-            signer_generation,
-            policy_ref: policy_ref.to_string(),
+            signer_currentness: input.signer_currentness,
+            signer_generation: input.signer_generation,
+            policy_ref: input.policy_ref.to_string(),
         };
         verification_outcome(evaluate_verification(&self.profile.profile, &request))
     }

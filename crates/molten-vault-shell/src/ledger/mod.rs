@@ -5,6 +5,9 @@
 mod mutations;
 mod queries;
 
+pub use mutations::AuthorizeOpenRequest;
+pub use mutations::SealForPutRequest;
+
 /// Health snapshot reported by `GET /v1/secrets/health`.
 #[derive(Clone)]
 #[derive(Debug)]

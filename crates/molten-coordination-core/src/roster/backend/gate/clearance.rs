@@ -28,8 +28,10 @@ pub fn decide_consensus_engine_production_admission(input: &Input<'_>) -> crate:
         )),
     }
     crate::roster::screening::ensure_count_at_most(
-        diagnostics.len(),
-        crate::roster::MAX_RAFT_DIAGNOSTICS,
+        crate::roster::screening::CountLimit {
+            actual: diagnostics.len(),
+            maximum: crate::roster::MAX_RAFT_DIAGNOSTICS,
+        },
         "production admission diagnostics",
     )?;
     let decision = super::pass_or_deny(diagnostics.is_empty());

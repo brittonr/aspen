@@ -128,9 +128,11 @@ async fn start_bound_live_node(state_root: &std::path::Path, topic: &str) -> Liv
     let identity_namespace = node_state.identity().expect("identity namespace");
     let transport_secret = crate::fabric_crypto_identity::load_transport_secret_for(
         &identity_namespace,
-        &identity.endpoint_id,
-        &identity.secret_ref,
-        &identity.backend_ref,
+        crate::fabric_crypto_identity::TransportSecretLookup {
+            expected_endpoint_id: &identity.endpoint_id,
+            expected_handle_ref: &identity.secret_ref,
+            backend_ref: &identity.backend_ref,
+        },
     )
     .expect("load admitted transport secret");
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();

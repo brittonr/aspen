@@ -17,7 +17,12 @@ pub fn record_value(input: &RecordInput<'_>) -> Result<IoValue> {
 
 /// A reviewed record whose refs are derived from `artifact_ref` and this build's toolchain version.
 pub fn synthetic_reviewed_record(artifact_ref: &str) -> Result<IoValue> {
-    let value = molten_evidence_proof_core::origin::synthetic_reviewed_record(artifact_ref, env!("CARGO_PKG_VERSION"));
+    let value = molten_evidence_proof_core::origin::synthetic_reviewed_record(
+        molten_evidence_proof_core::origin::SyntheticReviewedInput {
+            artifact_ref,
+            toolchain_version: env!("CARGO_PKG_VERSION"),
+        },
+    );
     unpack(kernel(value)?)
 }
 

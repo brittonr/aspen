@@ -70,7 +70,7 @@ pub(super) fn validate_replica_state(
 /// retained refs plus the applied log entries, restricted to (last_applied - W, last_applied].
 // r[impl molten.consensus.bounded_request_dedup]
 fn validate_completed_requests(state: &ReplicaState) -> crate::denial::Result<()> {
-    let floor = request_window_floor(state.last_applied, state.profile.request_retention_entries);
+    let floor = request_window_floor(state.last_applied, RetentionWindow(state.profile.request_retention_entries));
     let mut expected = alloc::collections::BTreeMap::new();
     if let Some(snapshot) = &state.snapshot {
         expected.extend(
@@ -108,7 +108,7 @@ fn validate_pending_reads(state: &ReplicaState) -> crate::denial::Result<()> {
         return Err(crate::denial::ReplicaError::Denied("only a Raft leader may retain pending reads"));
     }
     for (request_ref, pending) in &state.pending_reads {
-        validate_content_ref(request_ref, "Raft pending read ref")?;
+        validate_content_ref(request_ref, crate::denial::refs::FieldLabel("Raft pending read ref"))?;
         let has_header_mismatch = request_ref != &pending.request_ref
             || pending.term != state.current_term
             || pending.required_index > state.commit_index;
@@ -134,7 +134,7 @@ fn validate_snapshot(
         (&snapshot.membership_ref, "Raft snapshot membership ref"),
         (&snapshot.application_state_ref, "Raft snapshot application state ref"),
     ] {
-        validate_content_ref(reference, label)?;
+        validate_content_ref(reference, crate::denial::refs::FieldLabel(label))?;
     }
     let is_membership_bound = match state.engine_profile {
         EngineProfile::Static(_) => {
@@ -162,10 +162,10 @@ fn validate_snapshot(
 /// (last_included_index - W, last_included_index].
 // r[impl molten.consensus.bounded_request_dedup]
 fn validate_snapshot_requests(snapshot: &ReplicaSnapshot, window: u64) -> crate::denial::Result<()> {
-    let floor = request_window_floor(snapshot.last_included_index, window);
+    let floor = request_window_floor(snapshot.last_included_index, RetentionWindow(window));
     let mut indices = alloc::collections::BTreeSet::new();
     for (request_ref, index) in &snapshot.completed_requests {
-        validate_content_ref(request_ref, "Raft snapshot completed request ref")?;
+        validate_content_ref(request_ref, crate::denial::refs::FieldLabel("Raft snapshot completed request ref"))?;
         if *index <= floor || *index > snapshot.last_included_index || !indices.insert(*index) {
             return Err(crate::denial::ReplicaError::Denied(
                 "Raft snapshot completed request is outside its duplicate window",
@@ -182,7 +182,10 @@ fn validate_election_timer(
     if state.election_timer_sequence == 0 {
         return Err(crate::denial::ReplicaError::Denied("Raft election timer sequence must be positive"));
     }
-    validate_content_ref(&state.active_election_timer_ref, "Raft active election timer ref")?;
+    validate_content_ref(
+        &state.active_election_timer_ref,
+        crate::denial::refs::FieldLabel("Raft active election timer ref"),
+    )?;
     if state.active_election_timer_ref != support::election_timer_ref(state, identity)? {
         return Err(crate::denial::ReplicaError::Denied("Raft active election timer ref does not match state"));
     }
@@ -207,6 +210,6 @@ pub(super) fn ensure_running(state: &ReplicaState) -> crate::denial::Result<()> 
     Ok(())
 }
 
-pub(super) fn validate_content_ref(value: &str, label: &'static str) -> crate::denial::Result<()> {
+pub(super) fn validate_content_ref(value: &str, label: crate::denial::refs::FieldLabel) -> crate::denial::Result<()> {
     crate::denial::refs::validate_labelled_content_ref(value, label)
 }

@@ -210,14 +210,18 @@ pub(super) fn named_field_value(
     Ok(fields[0].clone())
 }
 
+pub(super) struct ArtifactRefInput<'a> {
+    pub profile: &'a str,
+    pub reference: &'a str,
+}
+
 pub(super) fn artifact_ref(
-    profile: &str,
-    reference: &str,
+    input: ArtifactRefInput<'_>,
 ) -> molten_node_host::error::Result<artifact_auth_core::ArtifactRef> {
     Ok(artifact_auth_core::ArtifactRef {
-        profile: profile.to_string(),
+        profile: input.profile.to_string(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.to_string(),
-        digest_hex: molten_preserves_shell::content_ref_hex(reference)?.to_string(),
+        digest_hex: molten_preserves_shell::content_ref_hex(input.reference)?.to_string(),
     })
 }
 

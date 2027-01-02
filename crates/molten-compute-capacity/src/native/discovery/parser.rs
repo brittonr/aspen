@@ -7,6 +7,18 @@ mod offer;
 #[path = "parser/cpu.rs"]
 mod proc;
 
+/// Monotonic revision and observation tick for one snapshot parse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ObservationStamp {
+    pub revision: u64,
+    pub observed_at: u64,
+}
+
+pub(super) struct FallbackToken<'a> {
+    pub(super) raw: &'a str,
+    pub(super) fallback: &'a str,
+}
+
 /// Deterministically parse a [`HostSysfsSnapshot`] into a validated canonical
 /// `molten.compute.offer.v1` and [`HostAcceleratorInventory`].
 ///
@@ -14,15 +26,17 @@ mod proc;
 pub fn probe_from_snapshot(
     snapshot: &super::snapshot::HostSysfsSnapshot,
     config: &super::ProbeConfig,
-    revision: u64,
-    observed_at: u64,
+    stamp: ObservationStamp,
 ) -> molten_transport_fabric::fabric::BoundaryResult<super::ProbedHostResources> {
-    if revision == 0 || config.offer_ttl_ticks == 0 || config.topology_generation == 0 {
+    if stamp.revision == 0 || config.offer_ttl_ticks == 0 || config.topology_generation == 0 {
         return Err(molten_transport_fabric::fabric::BoundaryError::malformed(
             "probe requires positive revision, topology_generation, and offer_ttl_ticks",
         ));
     }
-    let host_id = sanitize_token(&snapshot.host_id, "unknown-host");
+    let host_id = sanitize_token(FallbackToken {
+        raw: &snapshot.host_id,
+        fallback: "unknown-host",
+    });
     let cpu = self::proc::parse_cpu_topology(snapshot);
     let (mut memory, raw_mem_total) = self::host::parse_meminfo(&snapshot.meminfo)?;
     let (accelerators, mut hardware_encoders) = self::accelerators::parse_devices(snapshot, raw_mem_total);
@@ -34,7 +48,7 @@ pub fn probe_from_snapshot(
     let inventory = super::HostAcceleratorInventory {
         schema: String::from(super::INVENTORY_SCHEMA),
         host_id,
-        observed_at,
+        observed_at: stamp.observed_at,
         cpu,
         memory,
         accelerators,
@@ -47,7 +61,7 @@ pub fn probe_from_snapshot(
 
     let inventory_record = inventory.to_preserves().map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let inventory_ref = inventory_record.reference;
-    let offer = self::offer::build_canonical_entry(&inventory, &inventory_ref, config, revision, observed_at)?;
+    let offer = self::offer::build_canonical_entry(&inventory, &inventory_ref, config, stamp)?;
 
     Ok(super::ProbedHostResources {
         offer,
@@ -56,9 +70,9 @@ pub fn probe_from_snapshot(
     })
 }
 
-fn sanitize_token(raw: &str, fallback: &str) -> String {
+fn sanitize_token(input: FallbackToken<'_>) -> String {
     let mut cleaned = String::new();
-    for ch in raw.trim().chars() {
+    for ch in input.raw.trim().chars() {
         if ch.is_ascii_control() {
             continue;
         }
@@ -68,7 +82,7 @@ fn sanitize_token(raw: &str, fallback: &str) -> String {
         cleaned.push(ch);
     }
     if cleaned.is_empty() {
-        String::from(fallback)
+        String::from(input.fallback)
     } else {
         cleaned
     }

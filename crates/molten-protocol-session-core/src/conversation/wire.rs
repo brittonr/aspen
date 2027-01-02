@@ -52,8 +52,13 @@ pub(crate) fn optional_ref_value(reference: Option<&str>) -> Value {
 }
 
 /// The fields of `<label ...>` with exactly `arity` fields, or `expected` as the refusal.
-pub(crate) fn simple_record<'a>(value: &'a Value, label: &str, arity: u64, expected: &str) -> Result<&'a [Value]> {
-    value.symbol_record_fields(label, arity).ok_or_else(|| KernelError::artifact(expected))
+pub(crate) fn simple_record<'a>(
+    value: &'a Value,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+    arity: u64,
+    expected: &str,
+) -> Result<&'a [Value]> {
+    value.symbol_record_fields(label.as_str(), arity).ok_or_else(|| KernelError::artifact(expected))
 }
 
 pub(crate) fn is_record(value: &Value, label: &str, arity: u64) -> bool {
@@ -78,10 +83,17 @@ pub(crate) fn as_sequence(value: &Value) -> Option<&[Value]> {
 
 /// The bounded sequence inside `<label [...]>`.
 pub(crate) fn field_sequence<'a>(value: &'a Value, label: &str) -> Result<&'a [Value]> {
-    let fields = simple_record(value, label, 1, &format!("expected <{label} [...]>"))?;
+    let fields =
+        simple_record(value, molten_preserves_core::view::FieldLabel(label), 1, &format!("expected <{label} [...]>"))?;
     let values =
         as_sequence(&fields[0]).ok_or_else(|| KernelError::artifact(format!("expected sequence for {label}")))?;
-    crate::rules::ensure_count_at_most(values.len(), MAX_PROTOCOL_ITEMS, label)?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: values.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        label,
+    )?;
     Ok(values)
 }
 
@@ -97,47 +109,61 @@ pub(crate) fn parse_checks(value: &Value) -> Result<Vec<(String, String)>> {
     let values = field_sequence(value, "checks")?;
     let mut checks = Vec::with_capacity(values.len());
     for check in values {
-        let fields = simple_record(check, "check", 2, "expected protocol check")?;
+        let fields =
+            simple_record(check, molten_preserves_core::view::FieldLabel("check"), 2, "expected protocol check")?;
         checks.push((required_string(&fields[0], "check name")?, required_string(&fields[1], "check status")?));
     }
     Ok(checks)
 }
 
-pub(crate) fn require_check(checks: &[(String, String)], name: &str, label: &str) -> Result<()> {
+pub(crate) fn require_check(
+    checks: &[(String, String)],
+    name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
     if checks.iter().any(|(check, status)| check == name && status == "pass") {
         return Ok(());
     }
-    Err(KernelError::artifact(format!("missing passing check {name} for {label}")))
+    Err(KernelError::artifact(format!("missing passing check {name} for {}", label.as_str())))
 }
 
 /// The single field of `<label VALUE>`.
 pub(crate) fn record_value(value: &Value, label: &str) -> Result<Value> {
-    let fields = simple_record(value, label, 1, &format!("expected <{label} VALUE>"))?;
+    let fields =
+        simple_record(value, molten_preserves_core::view::FieldLabel(label), 1, &format!("expected <{label} VALUE>"))?;
     Ok(fields[0].clone())
 }
 
 pub(crate) fn record_string(value: &Value, label: &str) -> Result<String> {
-    let fields = simple_record(value, label, 1, &format!("expected <{label} STRING>"))?;
+    let fields =
+        simple_record(value, molten_preserves_core::view::FieldLabel(label), 1, &format!("expected <{label} STRING>"))?;
     required_string(&fields[0], label)
 }
 
 pub(crate) fn record_ref(value: &Value, label: &str) -> Result<String> {
     let reference = record_string(value, label)?;
-    crate::rules::require_ref(&reference, label)?;
+    crate::rules::require_ref(&reference, molten_preserves_core::view::FieldLabel(label))?;
     Ok(reference)
 }
 
 pub(crate) fn record_optional_ref(value: &Value, label: &str) -> Result<Option<String>> {
-    let fields = simple_record(value, label, 1, &format!("expected <{label} OPTION>"))?;
+    let fields =
+        simple_record(value, molten_preserves_core::view::FieldLabel(label), 1, &format!("expected <{label} OPTION>"))?;
     if is_record(&fields[0], "none", 0) {
         return Ok(None);
     }
-    let some = simple_record(&fields[0], "some", 1, &format!("expected optional ref for {label}"))?;
+    let some = simple_record(
+        &fields[0],
+        molten_preserves_core::view::FieldLabel("some"),
+        1,
+        &format!("expected optional ref for {label}"),
+    )?;
     Ok(Some(required_ref(&some[0], label)?))
 }
 
 pub(crate) fn record_u64(value: &Value, label: &str) -> Result<u64> {
-    let fields = simple_record(value, label, 1, &format!("expected <{label} U64>"))?;
+    let fields =
+        simple_record(value, molten_preserves_core::view::FieldLabel(label), 1, &format!("expected <{label} U64>"))?;
     required_u64(&fields[0], label)
 }
 
@@ -212,11 +238,16 @@ pub(crate) fn negated(bytes: &[u8]) -> Vec<u8> {
 
 pub(crate) fn required_ref(value: &Value, label: &str) -> Result<String> {
     let reference = required_string(value, label)?;
-    crate::rules::require_ref(&reference, label)?;
+    crate::rules::require_ref(&reference, molten_preserves_core::view::FieldLabel(label))?;
     Ok(reference)
 }
 
-pub(crate) fn require_schema(value: &Value, expected: &str, label: &str) -> Result<()> {
+pub(crate) fn require_schema(
+    value: &Value,
+    expected: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let label = label.as_str();
     let actual = required_string(value, label)?;
     if actual == expected {
         return Ok(());

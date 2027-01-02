@@ -42,8 +42,13 @@ pub(super) fn effect_evidence(input: EffectEvidenceInput<'_>) -> Result<EffectEv
 }
 
 pub(super) fn scope_parts(input: &EffectEvidenceInput<'_>) -> Result<ScopeParts> {
-    let manifest =
-        effect_manifest_value(input.producer_ref, input.namespace, input.schema_ref, &[input.operation.to_string()])?;
+    let operations = [input.operation.to_string()];
+    let manifest = effect_manifest_value(EffectManifestInput {
+        producer_ref: input.producer_ref,
+        namespace: input.namespace,
+        schema_ref: input.schema_ref,
+        operations: &operations,
+    })?;
     let manifest = canonical_hash(&manifest)?;
     let run = canonical_hash(&record("typed-storage-run", vec![string(input.namespace), string(input.schema_ref)]))?;
     let session = canonical_hash(&record("typed-storage-session", vec![

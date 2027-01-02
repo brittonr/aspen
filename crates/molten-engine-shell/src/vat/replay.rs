@@ -71,38 +71,23 @@ pub fn run_vat_authority_graph_fixture() -> Result<VatDebugFixture> {
         types::sequence([root_ref.clone(), helper_ref.clone(), proxy_ref.clone()].iter().map(types::string).collect()),
         types::sequence(
             [
-                authority_edge_value(&helper_ref, &root_ref, "holds"),
-                authority_edge_value(&proxy_ref, &helper_ref, "attenuates"),
+                authority_edge_value(AuthorityEdge {
+                    from_ref: &helper_ref,
+                    to_ref: &root_ref,
+                    edge_kind: "holds",
+                }),
+                authority_edge_value(AuthorityEdge {
+                    from_ref: &proxy_ref,
+                    to_ref: &helper_ref,
+                    edge_kind: "attenuates",
+                }),
             ]
             .to_vec(),
         ),
         types::sequence([proxy_ref.clone()].iter().map(types::string).collect()),
     ]);
     let graph_ref = types::canonical_hash(&graph)?;
-    let receipts = vec![
-        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
-            kind: "vat-authority-graph-inspect-receipt-v1",
-            schema: types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
-            decision: "pass",
-            subject_ref: &graph_ref,
-            evidence_refs: sorted_refs(vec![root_ref.clone(), helper_ref.clone(), proxy_ref.clone()]),
-            diagnostics: vec![
-                "authority-graph-readable".to_string(),
-                "proxy-chain-visible".to_string(),
-            ],
-        }),
-        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
-            kind: "vat-authority-graph-inspect-receipt-v1",
-            schema: types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
-            decision: "deny",
-            subject_ref: &graph_ref,
-            evidence_refs: vec![proxy_ref],
-            diagnostics: vec![
-                "inspection-authority-missing".to_string(),
-                "redacted-edge-not-disclosed".to_string(),
-            ],
-        }),
-    ];
+    let receipts = authority_graph_receipts(&graph_ref, &[root_ref, helper_ref, proxy_ref]);
     let diagnostics = debug_diagnostics(&receipts)?;
     let value = types::record("vat-authority-graph-fixture-v1", vec![
         types::string(types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA),
@@ -118,6 +103,33 @@ pub fn run_vat_authority_graph_fixture() -> Result<VatDebugFixture> {
         receipts,
         diagnostics,
     })
+}
+
+fn authority_graph_receipts(graph_ref: &str, object_refs: &[String; 3]) -> Vec<IoValue> {
+    vec![
+        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
+            kind: "vat-authority-graph-inspect-receipt-v1",
+            schema: types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
+            decision: "pass",
+            subject_ref: graph_ref,
+            evidence_refs: sorted_refs(object_refs.to_vec()),
+            diagnostics: vec![
+                "authority-graph-readable".to_string(),
+                "proxy-chain-visible".to_string(),
+            ],
+        }),
+        self::replay::vat_debug_receipt_value(self::replay::VatDebugReceiptInput {
+            kind: "vat-authority-graph-inspect-receipt-v1",
+            schema: types::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA,
+            decision: "deny",
+            subject_ref: graph_ref,
+            evidence_refs: vec![object_refs[2].clone()],
+            diagnostics: vec![
+                "inspection-authority-missing".to_string(),
+                "redacted-edge-not-disclosed".to_string(),
+            ],
+        }),
+    ]
 }
 
 pub fn run_vat_portable_storage_fixture() -> Result<VatDebugFixture> {
@@ -246,54 +258,4 @@ fn case_run(case: RunCase) -> Result<types::VatReplayRun> {
         RunCase::State => input.state_marker = "state:diverged",
     }
     vat_replay_run(input)
-}
-
-pub(super) struct Objects {
-    pub(super) root_ref: String,
-    pub(super) helper_ref: String,
-}
-
-pub(super) struct Inputs {
-    pub(super) initial_state_ref: String,
-    pub(super) input_ref: String,
-}
-
-pub(super) struct Effects {
-    pub(super) effect_request_ref: String,
-    pub(super) effect_response_ref: String,
-    pub(super) random_request_ref: String,
-    pub(super) random_response_ref: String,
-}
-
-pub(super) struct Tail {
-    pub(super) policy_decision_ref: String,
-    pub(super) final_state_hash: String,
-    pub(super) trace_ref: String,
-}
-
-pub(super) fn objects() -> Result<Objects> {
-    let root = VatObjectRef::new(types::LOCAL_VAT_ID, types::ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
-    let root_ref = root.object_ref()?;
-    let helper =
-        VatObjectRef::new(types::LOCAL_VAT_ID, types::HELPER_OBJECT_ID, VatReferenceKind::Near, vec![root_ref.clone()]);
-    let helper_ref = helper.object_ref()?;
-    Ok(Objects { root_ref, helper_ref })
-}
-
-pub(super) fn inputs(run_input: &RunInput, objects: &Objects) -> Result<Inputs> {
-    let initial_state = types::record("vat-replay-initial-state-v1", vec![
-        types::string(run_input.seed),
-        types::sequence([objects.root_ref.clone(), objects.helper_ref.clone()].iter().map(types::string).collect()),
-    ]);
-    let initial_state_ref = types::canonical_hash(&initial_state)?;
-    let input = types::record("vat-replay-input-v1", vec![
-        types::string(run_input.input_message),
-        types::record("sender-ref", vec![types::string(&objects.root_ref)]),
-        types::record("target-ref", vec![types::string(&objects.helper_ref)]),
-    ]);
-    let input_ref = types::canonical_hash(&input)?;
-    Ok(Inputs {
-        initial_state_ref,
-        input_ref,
-    })
 }

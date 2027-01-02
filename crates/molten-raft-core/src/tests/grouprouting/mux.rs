@@ -58,8 +58,7 @@ fn assert_schedules_kiln_and_isolation(router: &mut crate::multiraft::GroupRoute
     router
         .propose_config_change(
             crate::multiraft::ConsensusGroupId::KilnFleet,
-            1,
-            1,
+            LogPosition { index: 1, term: 1 },
             crate::reconfig::ConfigChange::AddLearner("node-d".into()),
         )
         .expect("kiln-fleet add learner");

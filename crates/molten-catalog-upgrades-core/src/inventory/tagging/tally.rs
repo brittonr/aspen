@@ -56,7 +56,11 @@ pub(super) fn rollup_labels(value: &PackedValue) -> Labels {
     let Some((fields, layout)) = matching_layout(value, "deterministic-replay-rollup-v1", &ROLLUP_LAYOUTS) else {
         return Ok(None);
     };
-    require_schema(&fields[0], DETERMINISTIC_REPLAY_ROLLUP_SCHEMA, "deterministic replay rollup")?;
+    require_schema(
+        &fields[0],
+        DETERMINISTIC_REPLAY_ROLLUP_SCHEMA,
+        molten_preserves_core::view::FieldLabel("deterministic replay rollup"),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
     let [total, pass, deny] = counts(fields)?;
     let mut labels = vec![
@@ -75,7 +79,11 @@ pub(super) fn index_labels(value: &PackedValue) -> Labels {
     let Some((fields, layout)) = matching_layout(value, "deterministic-replay-index-v1", &INDEX_LAYOUTS) else {
         return Ok(None);
     };
-    require_schema(&fields[0], DETERMINISTIC_REPLAY_INDEX_SCHEMA, "deterministic replay index")?;
+    require_schema(
+        &fields[0],
+        DETERMINISTIC_REPLAY_INDEX_SCHEMA,
+        molten_preserves_core::view::FieldLabel("deterministic replay index"),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
     let [total, pass, deny] = counts(fields)?;
     let raw_receipt_count = record_u64(&fields[5], "raw-receipt-count")?;
@@ -91,13 +99,25 @@ pub(super) fn index_labels(value: &PackedValue) -> Labels {
         format!("replay-index-rollups:{rollup_count}"),
     ];
     labels.extend(divergence_labels(&fields[layout.divergence], "replay-index-divergence")?);
-    labels.extend(prefixed_ref_labels(&fields[7], "receipt-refs", "replay-index-receipt")?);
-    labels.extend(prefixed_ref_labels(&fields[8], "rollup-refs", "replay-index-rollup")?);
+    labels.extend(prefixed_ref_labels(
+        &fields[7],
+        molten_preserves_core::view::FieldLabel("receipt-refs"),
+        "replay-index-receipt",
+    )?);
+    labels.extend(prefixed_ref_labels(
+        &fields[8],
+        molten_preserves_core::view::FieldLabel("rollup-refs"),
+        "replay-index-rollup",
+    )?);
     labels.extend(identity_ref_labels(fields, layout, "replay-index-identity")?);
-    labels.extend(prefixed_ref_labels(&fields[layout.report_refs], "report-refs", "replay-index-report")?);
+    labels.extend(prefixed_ref_labels(
+        &fields[layout.report_refs],
+        molten_preserves_core::view::FieldLabel("report-refs"),
+        "replay-index-report",
+    )?);
     labels.extend(prefixed_ref_labels(
         &fields[layout.final_state_refs],
-        "final-state-refs",
+        molten_preserves_core::view::FieldLabel("final-state-refs"),
         "replay-index-final-state",
     )?);
     Ok(Some(labels))
@@ -135,8 +155,12 @@ fn identity_ref_labels(fields: &[PackedValue], layout: &Layout, prefix: &str) ->
     Ok(labels)
 }
 
-fn prefixed_ref_labels(field: &PackedValue, label: &str, prefix: &str) -> crate::failure::Result<Vec<String>> {
-    let refs = record_ref_sequence(field, label)?;
+fn prefixed_ref_labels(
+    field: &PackedValue,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+    prefix: &str,
+) -> crate::failure::Result<Vec<String>> {
+    let refs = record_ref_sequence(field, label.as_str())?;
     Ok(refs.into_iter().map(|reference| format!("{prefix}:{reference}")).collect())
 }
 

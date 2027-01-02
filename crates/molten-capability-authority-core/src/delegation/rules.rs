@@ -37,48 +37,56 @@ pub fn validate_revocation_target(target_kind: &str) -> Result<()> {
 }
 
 pub fn validate_grant(capability: &Grant) -> Result<()> {
-    validate_non_empty(&capability.capability, "authority capability")?;
-    validate_non_empty(&capability.scope, "authority capability scope")?;
-    validate_non_empty(&capability.attenuation, "authority capability attenuation")
+    validate_non_empty(&capability.capability, crate::wire::FieldLabel("authority capability"))?;
+    validate_non_empty(&capability.scope, crate::wire::FieldLabel("authority capability scope"))?;
+    validate_non_empty(&capability.attenuation, crate::wire::FieldLabel("authority capability attenuation"))
+}
+
+/// Requested capability, operation, and scope checked against a [`Grant`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RequestedGrantAction<'a> {
+    pub capability: &'a str,
+    pub operation: &'a str,
+    pub scope: &'a str,
+}
+
+/// Requested capability and operation matched against a grant's capability name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RequestedGrantOp<'a> {
+    pub capability: &'a str,
+    pub operation: &'a str,
 }
 
 /// Denies a value that is empty or only whitespace.
-pub fn validate_non_empty(value: &str, field: &'static str) -> Result<()> {
+pub fn validate_non_empty(value: &str, field: crate::wire::FieldLabel) -> Result<()> {
     if value.trim().is_empty() {
-        return Err(KernelError::Empty { field });
+        return Err(KernelError::Empty { field: field.0 });
     }
     Ok(())
 }
 
-/// Checks that `reference` is a canonical content reference for `field`.
-pub fn require_ref(reference: &str, field: &'static str) -> Result<()> {
-    crate::denial::check_ref(reference, RefContext::Expected(field))
-}
-
+pub use crate::denial::expected::require_ref;
 pub use crate::denial::expected::validate_refs;
 
 /// Whether `capability` admits the requested capability and operation on the requested scope.
-pub fn grant_allows_current_action(
-    capability: &Grant,
-    requested_capability: &str,
-    requested_operation: &str,
-    requested_scope: &str,
-) -> bool {
-    grant_name_matches(&capability.capability, requested_capability, requested_operation)
-        && (capability.scope == requested_scope || capability.scope == WILDCARD)
+pub fn grant_allows_current_action(capability: &Grant, action: RequestedGrantAction<'_>) -> bool {
+    grant_name_matches(&capability.capability, RequestedGrantOp {
+        capability: action.capability,
+        operation: action.operation,
+    }) && (capability.scope == action.scope || capability.scope == WILDCARD)
         && attenuation_allows(&capability.attenuation)
 }
 
 /// A capability name matches the wildcard, the requested capability or operation, or the exact
 /// `{capability}:{operation}` pair.
-pub fn grant_name_matches(capability: &str, requested_capability: &str, requested_operation: &str) -> bool {
+pub fn grant_name_matches(capability: &str, requested: RequestedGrantOp<'_>) -> bool {
     let is_operation_pair = capability
-        .strip_prefix(requested_capability)
+        .strip_prefix(requested.capability)
         .and_then(|rest| rest.strip_prefix(':'))
-        .is_some_and(|operation| operation == requested_operation);
+        .is_some_and(|operation| operation == requested.operation);
     capability == WILDCARD
-        || capability == requested_capability
-        || capability == requested_operation
+        || capability == requested.capability
+        || capability == requested.operation
         || is_operation_pair
 }
 

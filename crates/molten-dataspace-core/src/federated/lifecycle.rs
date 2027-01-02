@@ -12,13 +12,13 @@ use crate::prelude::*;
 impl FederatedState {
     /// Renew lease expiry for every live assertion belonging to `(origin_node, facet_id)` at
     /// `lease_epoch`.
-    pub fn renew_facet_lease(
-        &mut self,
-        origin_node: &str,
-        facet_id: &str,
-        lease_epoch: u64,
-        new_expires_tick: u64,
-    ) -> Result<u64, FederatedError> {
+    pub fn renew_facet_lease(&mut self, renewal: FacetLeaseRenewal<'_>) -> Result<u64, FederatedError> {
+        let FacetLeaseRenewal {
+            origin_node,
+            facet_id,
+            lease_epoch,
+            new_expires_tick,
+        } = renewal;
         if new_expires_tick <= self.logical_tick {
             return Err(FederatedError::LeaseAlreadyExpired {
                 now_tick: self.logical_tick,
@@ -34,7 +34,7 @@ impl FederatedState {
                 presented_epoch: lease_epoch,
             });
         }
-        if let Some(fence) = self.facet_session_fence(origin_node, facet_id)
+        if let Some(fence) = self.facet_session_fence(FederatedFacetRef { origin_node, facet_id })
             && fence.is_stale(lease_epoch)
         {
             return Err(FederatedError::StaleLeaseEpoch {
@@ -114,7 +114,7 @@ impl FederatedState {
         &mut self,
         tombstone: RevocationTombstone,
     ) -> Result<Vec<FederatedNotification>, FederatedError> {
-        check_token("revoked_by_node", &tombstone.revoked_by_node)?;
+        check_token(molten_preserves_core::view::FieldLabel("revoked_by_node"), &tombstone.revoked_by_node)?;
         if let Some(existing) = self.tombstones.get(&tombstone.subject)
             && tombstone.revocation_epoch < existing.revocation_epoch
         {
@@ -247,11 +247,10 @@ impl FederatedState {
     /// deterministic turn without ghost assertions.
     pub fn handoff_facet_session(
         &mut self,
-        origin_node: &str,
-        facet_id: &str,
+        facet: FederatedFacetRef<'_>,
         new_generation: u64,
         replacement_assertions: Vec<FederatedAssertion>,
     ) -> Result<FacetHandoffReport, FederatedError> {
-        super::transfer::execute_facet_handoff(self, origin_node, facet_id, new_generation, replacement_assertions)
+        super::transfer::execute_facet_handoff(self, facet, new_generation, replacement_assertions)
     }
 }

@@ -58,13 +58,13 @@ pub(crate) fn record_u64(value: &PackedValue, label: &'static str) -> Result<u64
 }
 
 /// The schema string a record carries in its first field must be `expected`.
-pub(crate) fn require_schema(value: &PackedValue, expected: &'static str, field: &'static str) -> Result<()> {
-    let actual = required_string(value, field)?;
+pub(crate) fn require_schema(value: &PackedValue, expected: &'static str, field: FieldLabel) -> Result<()> {
+    let actual = required_string(value, field.0)?;
     if actual == expected {
         return Ok(());
     }
     Err(ResourceError::Decode(DecodeError::SchemaMismatch {
-        field,
+        field: field.0,
         expected,
         actual,
     }))
@@ -106,7 +106,7 @@ pub(crate) fn parse_optional_ref_record(value: &PackedValue, label: &'static str
         return Err(ResourceError::Decode(DecodeError::OptionalRefShape { label }));
     };
     let reference = required_string(inner, label)?;
-    require_ref(&reference, label)?;
+    require_ref(&reference, FieldLabel(label))?;
     Ok(Some(reference))
 }
 
@@ -124,7 +124,7 @@ pub(crate) fn parse_ref_sequence(value: &PackedValue, label: &'static str) -> Re
         .iter()
         .map(|item| {
             let reference = required_string(item, label)?;
-            require_ref(&reference, label)?;
+            require_ref(&reference, FieldLabel(label))?;
             Ok(reference)
         })
         .collect()

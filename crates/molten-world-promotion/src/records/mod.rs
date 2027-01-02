@@ -91,20 +91,36 @@ pub fn parse_reservation(bytes: &[u8]) -> molten_node_host::error::Result<Rollou
 }
 
 pub fn canonical_attempt(record: &RolloutAttemptRecord) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
-    canonical_attempt_record(ATTEMPT_RECORD, WORLD_RELEASE_ATTEMPT_SCHEMA, record)
+    canonical_attempt_record(
+        AttemptRecordHeader {
+            label: ATTEMPT_RECORD,
+            schema: WORLD_RELEASE_ATTEMPT_SCHEMA,
+        },
+        record,
+    )
 }
 
 pub fn canonical_observation(record: &RolloutAttemptRecord) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
-    canonical_attempt_record(OBSERVATION_RECORD, WORLD_RELEASE_OBSERVATION_SCHEMA, record)
+    canonical_attempt_record(
+        AttemptRecordHeader {
+            label: OBSERVATION_RECORD,
+            schema: WORLD_RELEASE_OBSERVATION_SCHEMA,
+        },
+        record,
+    )
+}
+
+struct AttemptRecordHeader {
+    label: &'static str,
+    schema: &'static str,
 }
 
 fn canonical_attempt_record(
-    label: &'static str,
-    schema: &'static str,
+    header: AttemptRecordHeader,
     record: &RolloutAttemptRecord,
 ) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
-    canonical(molten_preserves_shell::record(label, vec![
-        molten_preserves_shell::string(schema),
+    canonical(molten_preserves_shell::record(header.label, vec![
+        molten_preserves_shell::string(header.schema),
         named("reservation-ref", string(record.reservation_ref.as_str())),
         named("attempt-ref", string(record.attempt_ref.as_str())),
         named("state", string(record.state.as_str())),

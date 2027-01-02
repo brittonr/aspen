@@ -63,7 +63,10 @@ pub fn resolve_canonical_port_binding(
     let descriptor_ref = molten_preserves_shell::canonical_hash(&descriptor_value)?;
     let registry_value = port_registry_value(&registry)?;
     let registry_ref = molten_preserves_shell::canonical_hash(&registry_value)?;
-    let binding_value = port_binding_value(&binding, &descriptor_ref, &registry_ref);
+    let binding_value = port_binding_value(&binding, PortBindingRefs {
+        descriptor_ref: &descriptor_ref,
+        registry_ref: &registry_ref,
+    });
     let binding_ref = molten_preserves_shell::canonical_hash(&binding_value)?;
     Ok(CanonicalPortBinding {
         binding,

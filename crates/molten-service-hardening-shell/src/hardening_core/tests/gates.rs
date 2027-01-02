@@ -15,8 +15,12 @@ pub(super) fn rail_record(label: &'static str, fields: Vec<IoValue>) -> IoValue 
     molten_preserves_shell::record(label, fields)
 }
 
-pub(super) fn text(label: &'static str, value: &str) -> IoValue {
-    rail_record(label, vec![molten_preserves_shell::string(value)])
+pub(super) fn field(label: &'static str) -> molten_preserves_shell::FieldLabel<'static> {
+    molten_preserves_shell::FieldLabel(label)
+}
+
+pub(super) fn text(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    rail_record(label.0, vec![molten_preserves_shell::string(value)])
 }
 
 pub(super) fn items(label: &'static str, values: Vec<IoValue>) -> IoValue {
@@ -44,33 +48,33 @@ pub(super) fn assert_parity(kernel: &IoValue, kernel_ref: &str, rail: &IoValue) 
 fn rail_boundary_gate(input: &BoundaryCoverageGateInput, gate: &BoundaryCoverageGate) -> IoValue {
     let required = |item: &BoundaryRequirementInput| {
         rail_record("boundary-requirement", vec![
-            text("class", &item.class),
-            text("polarity", &item.polarity),
-            text("requirement", &item.requirement_id),
+            text(field("class"), &item.class),
+            text(field("polarity"), &item.polarity),
+            text(field("requirement"), &item.requirement_id),
         ])
     };
     let observed = |item: &BoundaryObservationInput| {
         rail_record("boundary-observation", vec![
-            text("class", &item.class),
-            text("polarity", &item.polarity),
-            text("requirement", &item.requirement_id),
-            text("evidence-ref", &item.evidence_ref),
+            text(field("class"), &item.class),
+            text(field("polarity"), &item.polarity),
+            text(field("requirement"), &item.requirement_id),
+            text(field("evidence-ref"), &item.evidence_ref),
         ])
     };
     let exemption = |item: &BoundaryCoverageExemptionInput| {
         rail_record("boundary-exemption", vec![
-            text("class", &item.class),
-            text("reason", &item.reason),
-            text("evidence-ref", &item.evidence_ref),
-            text("scope", &item.scope),
-            text("caveat", &item.caveat),
+            text(field("class"), &item.class),
+            text(field("reason"), &item.reason),
+            text(field("evidence-ref"), &item.evidence_ref),
+            text(field("scope"), &item.scope),
+            text(field("caveat"), &item.caveat),
         ])
     };
     rail_record("boundary-coverage-gate-v1", vec![
         molten_preserves_shell::string("molten.testing.boundary-coverage-gate.v1"),
-        text("decision", &gate.decision),
-        text("report-ref", &input.report_ref),
-        text("suite-ref", &input.suite_ref),
+        text(field("decision"), &gate.decision),
+        text(field("report-ref"), &input.report_ref),
+        text(field("suite-ref"), &input.suite_ref),
         items("required", input.required.iter().map(required).collect()),
         items("observed", input.observed.iter().map(observed).collect()),
         texts("observed-classes", &gate.observed_classes),
@@ -115,28 +119,28 @@ fn boundary_coverage_gate_bytes_match_the_rail_encoding() {
 fn rail_evidence_matrix(input: &MatrixInput, manifest: &MatrixManifest) -> IoValue {
     let entry = |item: &MatrixEntryInput| {
         rail_record("entry", vec![
-            text("requirement", &item.requirement_id),
-            text("coverage-kind", &item.coverage_kind),
-            text("evidence-scope", &item.evidence_scope),
-            text("target", &item.target),
-            text("command", &item.command),
+            text(field("requirement"), &item.requirement_id),
+            text(field("coverage-kind"), &item.coverage_kind),
+            text(field("evidence-scope"), &item.evidence_scope),
+            text(field("target"), &item.target),
+            text(field("command"), &item.command),
             texts("artifact-refs", &item.artifact_refs),
-            text("receipt-ref", item.receipt_ref.as_deref().unwrap_or("none")),
+            text(field("receipt-ref"), item.receipt_ref.as_deref().unwrap_or("none")),
             texts("caveats", &item.caveats),
         ])
     };
     let exemption = |item: &MatrixExemptionInput| {
         rail_record("exemption", vec![
-            text("requirement", &item.requirement_id),
-            text("reason", &item.reason),
-            text("evidence-ref", &item.evidence_ref),
-            text("scope", &item.scope),
-            text("review-note", &item.review_note),
+            text(field("requirement"), &item.requirement_id),
+            text(field("reason"), &item.reason),
+            text(field("evidence-ref"), &item.evidence_ref),
+            text(field("scope"), &item.scope),
+            text(field("review-note"), &item.review_note),
         ])
     };
     rail_record("evidence-matrix-v1", vec![
         molten_preserves_shell::string("molten.testing.evidence-matrix.v1"),
-        text("decision", &manifest.decision),
+        text(field("decision"), &manifest.decision),
         items("entries", input.entries.iter().map(entry).collect()),
         items("exemptions", input.exemptions.iter().map(exemption).collect()),
         texts("missing-positive", &manifest.missing_positive),
@@ -148,7 +152,10 @@ fn rail_evidence_matrix(input: &MatrixInput, manifest: &MatrixManifest) -> IoVal
 
 #[test]
 fn evidence_matrix_manifest_bytes_match_the_rail_encoding() {
-    let mut unreceipted = matrix_entry(SECOND_REQUIREMENT_ID, "positive");
+    let mut unreceipted = matrix_entry(MatrixEntrySpec {
+        id: SECOND_REQUIREMENT_ID,
+        kind: "positive",
+    });
     unreceipted.receipt_ref = None;
     let input = MatrixInput {
         requirements: vec![
@@ -156,8 +163,14 @@ fn evidence_matrix_manifest_bytes_match_the_rail_encoding() {
             requirement(SECOND_REQUIREMENT_ID, true),
         ],
         entries: vec![
-            matrix_entry(REQUIREMENT_ID, "positive"),
-            matrix_entry(REQUIREMENT_ID, "negative"),
+            matrix_entry(MatrixEntrySpec {
+                id: REQUIREMENT_ID,
+                kind: "positive",
+            }),
+            matrix_entry(MatrixEntrySpec {
+                id: REQUIREMENT_ID,
+                kind: "negative",
+            }),
             unreceipted,
         ],
         exemptions: vec![MatrixExemptionInput {
@@ -197,14 +210,14 @@ fn ci_test_run_receipt_bytes_match_the_rail_encoding() {
         let receipt = build_ci_test_run_receipt(&input).expect("ci receipt");
         let rail = rail_record("ci-test-run-receipt-v1", vec![
             molten_preserves_shell::string("molten.testing.ci-test-run-receipt.v1"),
-            text("decision", &receipt.decision),
-            text("source-ref", &input.source_ref),
-            text("profile-id", &input.profile_id),
-            text("command-surface", &input.command_surface),
-            text("nextest-config-ref", &input.nextest_config_ref),
-            text("cargo-metadata-ref", &input.cargo_metadata_ref),
-            text("binaries-metadata-ref", &input.binaries_metadata_ref),
-            text("junit-ref", &input.junit_ref),
+            text(field("decision"), &receipt.decision),
+            text(field("source-ref"), &input.source_ref),
+            text(field("profile-id"), &input.profile_id),
+            text(field("command-surface"), &input.command_surface),
+            text(field("nextest-config-ref"), &input.nextest_config_ref),
+            text(field("cargo-metadata-ref"), &input.cargo_metadata_ref),
+            text(field("binaries-metadata-ref"), &input.binaries_metadata_ref),
+            text(field("junit-ref"), &input.junit_ref),
             rail_record("counts", vec![
                 count("total", input.counts.total),
                 count("passed", input.counts.passed),

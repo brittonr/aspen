@@ -137,7 +137,10 @@ pub fn admit_auto_containment_policy(
         return Err(ContainmentWitnessError::HardwareAttestationStaleOrFuture);
     }
 
-    let value = build_admission_value(request, &cap_receipt.receipt_ref, hw_witness.attestation_digest_ref());
+    let value = build_admission_value(request, AdmissionRefs {
+        capability_receipt_ref: &cap_receipt.receipt_ref,
+        attestation_digest_ref: hw_witness.attestation_digest_ref(),
+    });
     let witness_ref = molten_preserves_core::build::canonical_hash(&value);
 
     let witness = AutoContainmentPolicyWitness {
@@ -167,10 +170,14 @@ pub fn admit_auto_containment_policy(
     Ok((witness, receipt))
 }
 
+struct AdmissionRefs<'a> {
+    capability_receipt_ref: &'a str,
+    attestation_digest_ref: &'a str,
+}
+
 fn build_admission_value(
     request: &AutoContainmentPolicyRequest,
-    capability_receipt_ref: &str,
-    attestation_digest_ref: &str,
+    refs: AdmissionRefs<'_>,
 ) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("auto-containment-policy-authority-witness-v1", alloc::vec![
         molten_preserves_core::build::string(AUTO_CONTAINMENT_POLICY_RECEIPT_SCHEMA),
@@ -181,10 +188,10 @@ fn build_admission_value(
             &request.authority_request.holder_ref
         )]),
         molten_preserves_core::build::record("capability-receipt-ref", alloc::vec![
-            molten_preserves_core::build::string(capability_receipt_ref)
+            molten_preserves_core::build::string(refs.capability_receipt_ref)
         ]),
         molten_preserves_core::build::record("attestation-digest-ref", alloc::vec![
-            molten_preserves_core::build::string(attestation_digest_ref)
+            molten_preserves_core::build::string(refs.attestation_digest_ref)
         ]),
         molten_preserves_core::build::record("forbids-bpf-loader-mutation", alloc::vec![
             molten_preserves_core::build::true_value()

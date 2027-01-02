@@ -68,12 +68,12 @@ fn policy_rebase_changes_derivation_id_while_pinning_state_and_effect_log() {
 // r[verify derive.aspen.trace_drv]
 #[test]
 fn preserves_round_trip_and_content_ref_constructor_succeed() {
-    let drv = TraceDerivationV1::from_content_refs(
-        &format!("blake3:{}", hex_of('a')),
-        &format!("blake3:{}", hex_of('b')),
-        &format!("blake3:{}", hex_of('c')),
-        &format!("blake3:{}", hex_of('d')),
-    )
+    let drv = TraceDerivationV1::from_content_refs(&TraceContentRefs {
+        initial_state_ref: &format!("blake3:{}", hex_of('a')),
+        policy_tree_ref: &format!("blake3:{}", hex_of('b')),
+        handler_profile_ref: &format!("blake3:{}", hex_of('c')),
+        effect_log_ref: &format!("blake3:{}", hex_of('d')),
+    })
     .expect("from_content_refs");
 
     let encoded = drv.to_preserves();

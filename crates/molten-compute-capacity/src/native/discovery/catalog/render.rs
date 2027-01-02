@@ -14,7 +14,10 @@ fn project_accelerators(
             break;
         }
         let fallback_id = format!("accel-{idx}");
-        let device_id = super::classify::sanitize_public_token(&dev.id, &fallback_id);
+        let device_id = super::classify::sanitize_public_token(super::classify::FallbackToken {
+            raw: &dev.id,
+            fallback: &fallback_id,
+        });
         if !seen_device_ids.insert(device_id.clone()) {
             continue;
         }
@@ -115,10 +118,19 @@ fn project_peer_links(
         } else {
             link.mtu.min(super::MAX_FLEET_MTU_BYTES)
         };
-        let sanitized_name = super::classify::sanitize_public_token(&link.name, "link");
-        let mut peer_host = super::classify::sanitize_public_token(&format!("iface:{sanitized_name}"), "iface:link");
+        let sanitized_name = super::classify::sanitize_public_token(super::classify::FallbackToken {
+            raw: &link.name,
+            fallback: "link",
+        });
+        let mut peer_host = super::classify::sanitize_public_token(super::classify::FallbackToken {
+            raw: &format!("iface:{sanitized_name}"),
+            fallback: "iface:link",
+        });
         if peer_host == host_id {
-            peer_host = super::classify::sanitize_public_token(&format!("peer:{sanitized_name}"), "peer:link");
+            peer_host = super::classify::sanitize_public_token(super::classify::FallbackToken {
+                raw: &format!("peer:{sanitized_name}"),
+                fallback: "peer:link",
+            });
         }
         if peer_host == host_id {
             continue;
@@ -140,7 +152,10 @@ fn project_single_view(
     seen_view_ids: &mut std::collections::BTreeSet<String>,
 ) -> Option<super::FleetResourceViewSummary> {
     let fallback_id = format!("view-{idx}");
-    let id = super::classify::sanitize_public_token(&view.id, &fallback_id);
+    let id = super::classify::sanitize_public_token(super::classify::FallbackToken {
+        raw: &view.id,
+        fallback: &fallback_id,
+    });
     if !seen_view_ids.insert(id.clone()) {
         return None;
     }
@@ -151,7 +166,10 @@ fn project_single_view(
             break;
         }
         let fallback_pool = format!("pool-{pidx}");
-        let sanitized_pool = super::classify::sanitize_public_token(pool_id, &fallback_pool);
+        let sanitized_pool = super::classify::sanitize_public_token(super::classify::FallbackToken {
+            raw: pool_id,
+            fallback: &fallback_pool,
+        });
         if seen_pools.insert(sanitized_pool.clone()) {
             backing_pools.push(sanitized_pool);
         }
@@ -210,7 +228,10 @@ pub fn project_fleet_gres_offer(
     deductions: molten_node_host::compute_agent::ReservationDeductions,
     epoch: FleetGresOfferEpoch,
 ) -> super::FleetResourceOfferV1 {
-    let host_id = super::classify::sanitize_public_token(&inventory.host_id, "unknown-host");
+    let host_id = super::classify::sanitize_public_token(super::classify::FallbackToken {
+        raw: &inventory.host_id,
+        fallback: "unknown-host",
+    });
     let effective_revision = epoch.revision.max(1);
     let effective_generation = epoch.topology_generation.max(1);
     let accelerators = project_accelerators(inventory, effective_generation);

@@ -181,9 +181,9 @@ impl WireFrame {
             .into_iter()
             .map(|cob| {
                 crate::model::validate_repo_name(&cob.repo)?;
-                crate::model::validate_identifier("cob_type", &cob.cob_type)?;
-                crate::model::validate_identifier("object_id", &cob.object_id)?;
-                crate::model::validate_identifier("actor_id", &cob.actor_id)?;
+                crate::model::validate_identifier(crate::model::IdentifierKind("cob_type"), &cob.cob_type)?;
+                crate::model::validate_identifier(crate::model::IdentifierKind("object_id"), &cob.object_id)?;
+                crate::model::validate_identifier(crate::model::IdentifierKind("actor_id"), &cob.actor_id)?;
                 if cob.payload_json.len() > super::MAX_COB_PAYLOAD_BYTES {
                     return Err(crate::model::ModelError::PayloadTooLarge {
                         kind: "cob_payload_json".to_string(),
@@ -195,10 +195,10 @@ impl WireFrame {
             })
             .collect::<Result<alloc::collections::BTreeMap<_, _>, crate::model::ModelError>>()?;
         for lease in self.workspaces.values() {
-            crate::model::validate_identifier("workspace_id", &lease.workspace_id)?;
+            crate::model::validate_identifier(crate::model::IdentifierKind("workspace_id"), &lease.workspace_id)?;
             crate::model::validate_repo_name(&lease.repo)?;
             crate::model::validate_ref_name(&lease.base_ref)?;
-            crate::model::validate_identifier("agent_id", &lease.agent_id)?;
+            crate::model::validate_identifier(crate::model::IdentifierKind("agent_id"), &lease.agent_id)?;
             lease.accumulated_delta.validate()?;
         }
         // Sanity-check commit_parents & jj_ops size bounds on decode.

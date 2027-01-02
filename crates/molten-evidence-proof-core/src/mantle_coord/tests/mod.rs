@@ -9,14 +9,20 @@ pub(super) fn hex_digest(label: &str) -> alloc::string::String {
     alloc::string::String::from(blake3::hash(label.as_bytes()).to_hex().as_str())
 }
 
-pub(super) fn sample_lease(lease_id: &str, pinned: &[&str], created_at_ms: u64, expires_at_ms: u64) -> MantleGcLease {
+#[derive(Clone, Copy)]
+pub(super) struct LeaseWindow {
+    pub(super) created_at_ms: u64,
+    pub(super) expires_at_ms: u64,
+}
+
+pub(super) fn sample_lease(lease_id: &str, pinned: &[&str], window: LeaseWindow) -> MantleGcLease {
     MantleGcLease {
         schema: alloc::string::String::from(MANTLE_GC_LEASE_SCHEMA),
         lease_id: alloc::string::String::from(lease_id),
         host: alloc::string::String::from("aspen1"),
         pinned_store_paths: pinned.iter().map(|s| alloc::string::String::from(*s)).collect(),
-        created_at_ms,
-        expires_at_ms,
+        created_at_ms: window.created_at_ms,
+        expires_at_ms: window.expires_at_ms,
     }
 }
 
@@ -35,8 +41,14 @@ pub(super) fn sample_plan(evict: &[&str], fabric_time_ms: u64) -> MantleGcPlan {
 
 #[test]
 fn allow_when_evict_paths_are_disjoint_and_deterministic_digest_is_stable() {
-    let lease_a = sample_lease("build-a", &["/nix/store/aaa-active-build"], 1_000, 10_000);
-    let lease_b = sample_lease("build-b", &["/nix/store/bbb-other-build"], 1_000, 10_000);
+    let lease_a = sample_lease("build-a", &["/nix/store/aaa-active-build"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 10_000,
+    });
+    let lease_b = sample_lease("build-b", &["/nix/store/bbb-other-build"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 10_000,
+    });
     let candidates = alloc::vec![alloc::string::String::from("/nix/store/ccc-rising-tide-candidate")];
     let protected = alloc::vec![
         alloc::string::String::from("/etc/onixos/fleet-tcb-ca-path"),
@@ -71,7 +83,10 @@ fn allow_when_evict_paths_are_disjoint_and_deterministic_digest_is_stable() {
 
 #[test]
 fn unexpired_lease_denies_exact_and_subtree_overlap_while_expired_lease_allows() {
-    let lease = sample_lease("build-1", &["/nix/store/aaa-pkg"], 1_000, 5_000);
+    let lease = sample_lease("build-1", &["/nix/store/aaa-pkg"], LeaseWindow {
+        created_at_ms: 1_000,
+        expires_at_ms: 5_000,
+    });
 
     let exact_plan = sample_plan(&["/nix/store/aaa-pkg", "/nix/store/zzz-ok"], 4_999);
     let exact_dec = evaluate_gc_plan_safety(&exact_plan, core::slice::from_ref(&lease), &[], &[]);

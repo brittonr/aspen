@@ -31,7 +31,8 @@ pub(super) fn build_initial_group_state(
             }
             molten_raft_core::admission::validate_profile(&profile, voter_count)?;
             let voters: Vec<String> = cfg.initial_voters.iter().cloned().collect();
-            let membership_ref = crate::naming::labeled_ref("molten-raft-membership", &voters.join(","));
+            let membership_ref =
+                crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-membership"), &voters.join(","));
             let binding = molten_raft_core::admission::MembershipBinding {
                 membership_ref: &membership_ref,
                 config_epoch: 1,
@@ -169,18 +170,30 @@ pub(super) fn validate_scoped_frame_ingress(
 fn build_replica_profile(cfg: &super::types::GroupConfig) -> molten_raft_core::model::ReplicaProfile {
     let group_label = format!("{}:{}", cfg.routing_key.redb_table_namespace(), cfg.group_name);
     molten_raft_core::model::ReplicaProfile {
-        profile_ref: crate::naming::labeled_ref("profile", &group_label),
-        group_binding_ref: crate::naming::labeled_ref("molten-raft-group", &group_label),
+        profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("profile"), &group_label),
+        group_binding_ref: crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-group"), &group_label),
         service_generation: cfg.routing_key.generation,
-        protocol_ref: crate::naming::labeled_ref("protocol", cfg.routing_key.profile_id()),
-        durable_log_ref: crate::naming::labeled_ref("durable-log", &format!("{group_label}:{}", cfg.node_id)),
-        snapshot_store_ref: crate::naming::labeled_ref("snapshot-store", &format!("{group_label}:{}", cfg.node_id)),
-        timer_profile_ref: crate::naming::labeled_ref("timer", &group_label),
-        entropy_profile_ref: crate::naming::labeled_ref("entropy", &format!("{group_label}:{}", cfg.node_id)),
-        placement_ref: crate::naming::labeled_ref("placement", &format!("{group_label}:{}", cfg.node_id)),
-        fencing_ref: crate::naming::labeled_ref("fencing", &group_label),
-        supervision_ref: crate::naming::labeled_ref("supervision", &group_label),
-        resource_profile_ref: crate::naming::labeled_ref("resource", &group_label),
+        protocol_ref: crate::naming::labeled_ref(crate::naming::RefDomain("protocol"), cfg.routing_key.profile_id()),
+        durable_log_ref: crate::naming::labeled_ref(
+            crate::naming::RefDomain("durable-log"),
+            &format!("{group_label}:{}", cfg.node_id),
+        ),
+        snapshot_store_ref: crate::naming::labeled_ref(
+            crate::naming::RefDomain("snapshot-store"),
+            &format!("{group_label}:{}", cfg.node_id),
+        ),
+        timer_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("timer"), &group_label),
+        entropy_profile_ref: crate::naming::labeled_ref(
+            crate::naming::RefDomain("entropy"),
+            &format!("{group_label}:{}", cfg.node_id),
+        ),
+        placement_ref: crate::naming::labeled_ref(
+            crate::naming::RefDomain("placement"),
+            &format!("{group_label}:{}", cfg.node_id),
+        ),
+        fencing_ref: crate::naming::labeled_ref(crate::naming::RefDomain("fencing"), &group_label),
+        supervision_ref: crate::naming::labeled_ref(crate::naming::RefDomain("supervision"), &group_label),
+        resource_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("resource"), &group_label),
         fencing_epoch: cfg.fencing_epoch.max(1),
         heartbeat_ticks: MULTIRAFT_HEARTBEAT_TICKS,
         election_min_ticks: MULTIRAFT_ELECTION_MIN_TICKS,

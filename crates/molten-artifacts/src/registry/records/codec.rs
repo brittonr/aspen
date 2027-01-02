@@ -5,7 +5,7 @@ pub fn artifact_value(input: ArtifactValueInput<'_>) -> Result<IoValue> {
     validate_refs(input.schema_refs, "artifact schema ref")?;
     validate_refs(input.dependency_refs, "artifact dependency ref")?;
     if let Some(effect_manifest_ref) = input.effect_manifest_ref {
-        validate_ref(effect_manifest_ref, "artifact effect manifest ref")?;
+        validate_ref(effect_manifest_ref, molten_preserves_shell::FieldLabel("artifact effect manifest ref"))?;
     }
     validate_refs(input.policy_refs, "artifact policy ref")?;
     validate_refs(input.evidence_refs, "artifact evidence ref")?;
@@ -56,9 +56,17 @@ pub fn parse_artifact_identity_receipt(value: &IoValue) -> Result<ArtifactIdenti
     let fields = value
         .collect_simple_record("artifact-identity-receipt-v1", Some(15))
         .ok_or_else(|| Failure::invalid_harness("expected <artifact-identity-receipt-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_IDENTITY_RECEIPT_SCHEMA, "artifact identity receipt")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::ARTIFACT_IDENTITY_RECEIPT_SCHEMA,
+        molten_preserves_shell::FieldLabel("artifact identity receipt"),
+    )?;
     let checks = parse_checks(&fields[14])?;
-    require_check(&checks, "identity-is-not-authority", "artifact identity receipt")?;
+    require_check(
+        &checks,
+        "identity-is-not-authority",
+        molten_preserves_shell::FieldLabel("artifact identity receipt"),
+    )?;
     let diagnostics = record_strings(&fields[13], "diagnostics")?;
     Ok(ArtifactIdentityReceipt {
         receipt_ref: canonical_hash(value)?,
@@ -73,15 +81,19 @@ pub fn parse_artifact_value(value: &IoValue) -> Result<ArtifactRecord> {
     let fields = value
         .collect_simple_record("artifact-v1", Some(10))
         .ok_or_else(|| Failure::invalid_harness("expected <artifact-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_SCHEMA, "artifact")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::ARTIFACT_SCHEMA,
+        molten_preserves_shell::FieldLabel("artifact"),
+    )?;
     let kind = record_string(&fields[1], "kind")?;
     let domain = record_string(&fields[2], "domain")?;
     if domain != domain_for_kind(&kind) {
         return Err(Failure::invalid_harness(format!("artifact domain {domain} does not match kind {kind}")));
     }
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "domain-separated-identity", "artifact")?;
-    require_check(&checks, "names-are-metadata", "artifact")?;
+    require_check(&checks, "domain-separated-identity", molten_preserves_shell::FieldLabel("artifact"))?;
+    require_check(&checks, "names-are-metadata", molten_preserves_shell::FieldLabel("artifact"))?;
     Ok(ArtifactRecord {
         artifact_ref: canonical_hash(value)?,
         kind,

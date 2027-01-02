@@ -26,11 +26,17 @@ impl ReplicatedCoordinationStateMachine {
 }
 
 impl RaftStateMachine for ReplicatedCoordinationStateMachine {
-    fn apply(&self, log_index: u64, term: u64, _fencing_token: u64, payload: &[u8]) -> Result<Vec<u8>, String> {
+    fn apply(&self, meta: crate::member::ApplyMetadata, payload: &[u8]) -> Result<Vec<u8>, String> {
         let cmd: crate::coordination::CoordinationCommand =
             serde_json::from_slice(payload).map_err(|err| format!("decode coordination command: {err}"))?;
         let mut guard = self.inner.lock().map_err(|_| "coordination state lock poisoned".to_owned())?;
-        let applied = guard.apply_committed(log_index, term, cmd);
+        let applied = guard.apply_committed(
+            molten_raft_core::model::LogPosition {
+                index: meta.log_index,
+                term: meta.term,
+            },
+            cmd,
+        );
         serde_json::to_vec(&applied).map_err(|err| format!("encode coordination outcome: {err}"))
     }
 
@@ -39,12 +45,7 @@ impl RaftStateMachine for ReplicatedCoordinationStateMachine {
         guard.encode_snapshot()
     }
 
-    fn install_snapshot(
-        &self,
-        _last_included_index: u64,
-        _last_included_term: u64,
-        bytes: &[u8],
-    ) -> Result<(), String> {
+    fn install_snapshot(&self, _boundary: molten_raft_core::model::LogPosition, bytes: &[u8]) -> Result<(), String> {
         let restored = super::ReplicatedCoordinationMachine::decode_snapshot(bytes)?;
         let mut guard = self.inner.lock().map_err(|_| "coordination state lock poisoned".to_owned())?;
         *guard = restored;

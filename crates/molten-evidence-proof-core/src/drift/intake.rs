@@ -14,8 +14,14 @@ pub(super) struct NormalizedInput {
 }
 
 pub(super) fn normalize_input(input: &ComparisonInput) -> Result<NormalizedInput> {
-    validate_text("left workflow", &input.left.workflow)?;
-    validate_text("right workflow", &input.right.workflow)?;
+    crate::refs::require_non_empty(
+        &input.left.workflow,
+        molten_preserves_core::view::FieldLabel("drift left workflow"),
+    )?;
+    crate::refs::require_non_empty(
+        &input.right.workflow,
+        molten_preserves_core::view::FieldLabel("drift right workflow"),
+    )?;
     if input.left.workflow != input.right.workflow {
         return Err(KernelError::invalid(format!(
             "drift summaries compare different workflows: {} vs {}",
@@ -66,7 +72,7 @@ fn variance_map(
     }
     let mut map = alloc::collections::BTreeMap::new();
     for variance in variances {
-        validate_text("variance path", &variance.path)?;
+        crate::refs::require_non_empty(&variance.path, molten_preserves_core::view::FieldLabel("drift variance path"))?;
         validate_variance_reason(&variance.reason)?;
         if !left_fields.contains_key(&variance.path) && !right_fields.contains_key(&variance.path) {
             return Err(KernelError::invalid(format!(
@@ -82,8 +88,8 @@ fn variance_map(
 }
 
 pub(super) fn validate_field(field: &ReceiptField) -> Result<()> {
-    validate_text("field path", &field.path)?;
-    validate_text("field value", &field.value)?;
+    crate::refs::require_non_empty(&field.path, molten_preserves_core::view::FieldLabel("drift field path"))?;
+    crate::refs::require_non_empty(&field.value, molten_preserves_core::view::FieldLabel("drift field value"))?;
     if field.is_ref {
         crate::refs::validate_content_ref(&field.value).map_err(|error| {
             KernelError::invalid(format!("invalid drift field ref {}: {}", field.path, error.nested()))
@@ -97,8 +103,4 @@ fn validate_variance_reason(reason: &str) -> Result<()> {
         "runtime-path" | "diagnostic-log" | "store-path" | "temporary-root" | "rendered-output" => Ok(()),
         other => Err(KernelError::invalid(format!("unsupported drift variance reason {other}"))),
     }
-}
-
-pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    crate::refs::require_non_empty(value, &format!("drift {label}"))
 }

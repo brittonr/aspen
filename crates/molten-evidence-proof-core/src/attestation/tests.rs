@@ -10,13 +10,24 @@ fn receipt_value() -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("gate-receipt-placeholder", vec![molten_preserves_core::build::string("ok")])
 }
 
-fn sealed_receipt(signer: &str, root: &str, key: &str) -> molten_preserves_core::model::PackedValue {
+struct SealSpec<'a> {
+    signer: &'a str,
+    root: &'a str,
+    key: &'a str,
+}
+
+struct KeySpec<'a> {
+    key_id: &'a str,
+    material: &'a str,
+}
+
+fn sealed_receipt(spec: SealSpec<'_>) -> molten_preserves_core::model::PackedValue {
     sign_receipt(&SignReceiptInput {
         receipt: &receipt_value(),
-        signer,
+        signer: spec.signer,
         purpose: PASS_EVIDENCE_PURPOSE,
-        trust_root: root,
-        key,
+        trust_root: spec.root,
+        key: spec.key,
         parents: &[],
     })
     .expect("sign receipt")
@@ -29,12 +40,12 @@ fn message<T: core::fmt::Debug>(result: Result<T, KernelError>) -> String {
     }
 }
 
-fn key(key_id: &str, material: &str) -> SignedReceiptKey {
+fn key(spec: KeySpec<'_>) -> SignedReceiptKey {
     let value = signed_receipt_key_value(&SignedReceiptKeyInput {
-        key_id,
+        key_id: spec.key_id,
         signer: "release-signer",
         trust_root: "release-root",
-        key: material,
+        key: spec.material,
         generation: 1,
         predecessor_ref: None,
     })
@@ -44,13 +55,33 @@ fn key(key_id: &str, material: &str) -> SignedReceiptKey {
 
 #[test]
 fn verification_binds_purpose_key_signer_and_subject() {
-    let signed = sealed_receipt("local", "root", "key");
-    let verified = verify_signed_receipt(&signed, PASS_EVIDENCE_PURPOSE, "root", "key").expect("verify receipt");
+    let signed = sealed_receipt(SealSpec {
+        signer: "local",
+        root: "root",
+        key: "key",
+    });
+    let verified = verify_signed_receipt(&signed, &ReceiptVerificationScope {
+        required_purpose: PASS_EVIDENCE_PURPOSE,
+        trust_root: "root",
+        key: "key",
+    })
+    .expect("verify receipt");
     assert_eq!(verified.subject_ref, molten_preserves_core::build::canonical_hash(&receipt_value()));
     assert_eq!(verified.envelope_ref, molten_preserves_core::build::canonical_hash(&signed));
-    assert!(message(verify_signed_receipt(&signed, "diagnostic", "root", "key")).contains("purpose"));
+    assert!(
+        message(verify_signed_receipt(&signed, &ReceiptVerificationScope {
+            required_purpose: "diagnostic",
+            trust_root: "root",
+            key: "key",
+        }))
+        .contains("purpose")
+    );
     assert_eq!(
-        message(verify_signed_receipt(&signed, PASS_EVIDENCE_PURPOSE, "root", "wrong")),
+        message(verify_signed_receipt(&signed, &ReceiptVerificationScope {
+            required_purpose: PASS_EVIDENCE_PURPOSE,
+            trust_root: "root",
+            key: "wrong",
+        })),
         "signed receipt signature verification failed"
     );
     let wrong_signer = verify_signed_receipt_with_policy(&signed, &VerifySignedReceiptPolicy {
@@ -65,7 +96,11 @@ fn verification_binds_purpose_key_signer_and_subject() {
 
 #[test]
 fn tampered_subject_is_refused() {
-    let signed = sealed_receipt("local", "root", "key");
+    let signed = sealed_receipt(SealSpec {
+        signer: "local",
+        root: "root",
+        key: "key",
+    });
     let molten_preserves_core::model::PackedValue::Record(mut envelope) = signed else {
         panic!("signed receipt is a record");
     };
@@ -77,8 +112,12 @@ fn tampered_subject_is_refused() {
     ]);
     let tampered = molten_preserves_core::model::PackedValue::Record(envelope);
     assert!(
-        message(verify_signed_receipt(&tampered, PASS_EVIDENCE_PURPOSE, "root", "key"))
-            .starts_with("signed receipt subject ref mismatch")
+        message(verify_signed_receipt(&tampered, &ReceiptVerificationScope {
+            required_purpose: PASS_EVIDENCE_PURPOSE,
+            trust_root: "root",
+            key: "key",
+        }))
+        .starts_with("signed receipt subject ref mismatch")
     );
 }
 
@@ -100,8 +139,15 @@ fn keyring_policy<'a>(
 
 #[test]
 fn keyring_enforces_current_unrevoked_keys() {
-    let signed = sealed_receipt("release-signer", "release-root", "release-key");
-    let current = key("release-key-1", "release-key");
+    let signed = sealed_receipt(SealSpec {
+        signer: "release-signer",
+        root: "release-root",
+        key: "release-key",
+    });
+    let current = key(KeySpec {
+        key_id: "release-key-1",
+        material: "release-key",
+    });
     let keys = vec![current.clone()];
     let verified =
         verify_signed_receipt_with_keyring_policy(&signed, &keyring_policy(&keys, &[])).expect("current key");
@@ -117,7 +163,13 @@ fn keyring_enforces_current_unrevoked_keys() {
     let revoked = verify_signed_receipt_with_keyring_policy(&signed, &keyring_policy(&keys, &revocations));
     assert!(message(revoked).contains("revoked"));
 
-    let twins = vec![current, key("release-key-2", "release-key")];
+    let twins = vec![
+        current,
+        key(KeySpec {
+            key_id: "release-key-2",
+            material: "release-key",
+        }),
+    ];
     assert_eq!(
         message(verify_signed_receipt_with_keyring_policy(&signed, &keyring_policy(&twins, &[]))),
         "signed receipt keyring matched 2 current keys; specify --key-ref or --key-id"
@@ -130,8 +182,26 @@ fn signature_identity_is_blake3_over_canonical_bytes_and_material() {
     let mut material = molten_preserves_core::writer::encode_canonical(&receipt);
     material.extend_from_slice(b"s\0p\0r\0k");
     assert_eq!(
-        signature_for(&receipt, "s", "p", "r", "k"),
+        signature_for(&receipt, &SignatureInput {
+            signer: "s",
+            purpose: "p",
+            trust_root: "r",
+            key: "k",
+        }),
         molten_preserves_core::identity::ContentRef::of_bytes(&material).into_string()
     );
-    assert_ne!(signature_for(&receipt, "s", "p", "r", "k"), signature_for(&receipt, "s", "p", "r", "k2"));
+    assert_ne!(
+        signature_for(&receipt, &SignatureInput {
+            signer: "s",
+            purpose: "p",
+            trust_root: "r",
+            key: "k",
+        }),
+        signature_for(&receipt, &SignatureInput {
+            signer: "s",
+            purpose: "p",
+            trust_root: "r",
+            key: "k2",
+        })
+    );
 }

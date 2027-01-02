@@ -37,7 +37,7 @@ struct DecisionRecord<'a> {
 fn guard_refs(snapshot: &GuardSnapshot<'_>) -> Result<Vec<String>> {
     let mut count = 0_usize;
     for reference in snapshot.refs.into_iter().flatten() {
-        rule::reference(reference, "plugin lifecycle FSM guard ref")?;
+        rule::reference(reference, molten_preserves_core::view::FieldLabel("plugin lifecycle FSM guard ref"))?;
         count = count.saturating_add(1);
         ensure_count_at_most(count, MAX_PLUGIN_REFS, "plugin lifecycle FSM guard refs")?;
     }
@@ -45,17 +45,17 @@ fn guard_refs(snapshot: &GuardSnapshot<'_>) -> Result<Vec<String>> {
 }
 
 fn decision_value(input: &DecisionRecord<'_>) -> Result<PackedValue> {
-    rule::reference(input.manifest_ref, "plugin lifecycle FSM manifest ref")?;
+    rule::reference(input.manifest_ref, molten_preserves_core::view::FieldLabel("plugin lifecycle FSM manifest ref"))?;
     rule::references(input.guard_refs, "plugin lifecycle FSM guard ref")?;
     Ok(record("plugin-lifecycle-fsm-decision-v1", vec![
         string(PLUGIN_LIFECYCLE_FSM_DECISION_SCHEMA),
-        tagged_text("decision", input.decision),
-        tagged_text("prior-state", input.prior_state.as_str()),
-        tagged_text("event", input.event.as_str()),
-        tagged_text("next-state", input.next_state.as_str()),
-        tagged_text("manifest", input.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("prior-state"), input.prior_state.as_str()),
+        tagged_text(molten_preserves_core::view::FieldLabel("event"), input.event.as_str()),
+        tagged_text(molten_preserves_core::view::FieldLabel("next-state"), input.next_state.as_str()),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), input.manifest_ref),
         tagged("guards", refs_sequence(input.guard_refs)),
-        tagged_text("side-effect", input.side_effect_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("side-effect"), input.side_effect_class),
         tagged("authority-closed", bool_value(BooleanAtom::from(input.is_authority_closed))),
         tagged("diagnostics", texts(input.diagnostics)),
         checks_value(&DECISION_CHECKS),
@@ -69,7 +69,7 @@ pub(super) fn transition_decision(
     snapshot: &GuardSnapshot<'_>,
     diagnostics: Vec<String>,
 ) -> Result<PluginLifecycleStateDecision> {
-    rule::reference(manifest_ref, "plugin lifecycle FSM manifest ref")?;
+    rule::reference(manifest_ref, molten_preserves_core::view::FieldLabel("plugin lifecycle FSM manifest ref"))?;
     let facts = &snapshot.facts;
     let prior_state = table::prior_state(kind, snapshot);
     let event = table::event_of(kind);

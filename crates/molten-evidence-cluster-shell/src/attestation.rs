@@ -67,6 +67,14 @@ pub struct SignedWorldMeshProof {
     pub signed_envelope: preserves::IOValue,
 }
 
+/// Signing and verification identity/key context for world-mesh evidence proofs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WorldMeshSigningContext<'a> {
+    pub signer: &'a str,
+    pub trust_root: &'a str,
+    pub key: &'a str,
+}
+
 /// Seal a [`WorldMeshProofPayload`] into a signed canonical Preserves evidence proof using
 /// `molten-evidence-proof-core`.
 ///
@@ -78,9 +86,7 @@ pub struct SignedWorldMeshProof {
 // r[impl aspen.w9.dag_sync_raft_mesh]
 pub fn seal_world_mesh_proof(
     payload: &WorldMeshProofPayload,
-    signer: &str,
-    trust_root: &str,
-    key: &str,
+    signing: &WorldMeshSigningContext<'_>,
     parents: &[String],
 ) -> Result<SignedWorldMeshProof, WorldMeshProofError> {
     let payload_value = encode_payload_value(payload)?;
@@ -90,10 +96,10 @@ pub fn seal_world_mesh_proof(
         })?;
     let signed_envelope = crate::proofs::sign_receipt(&crate::proofs::SignReceiptInput {
         receipt: &payload_value,
-        signer,
+        signer: signing.signer,
         purpose: crate::proofs::PASS_EVIDENCE_PURPOSE,
-        trust_root,
-        key,
+        trust_root: signing.trust_root,
+        key: signing.key,
         parents,
     })
     .map_err(|err| WorldMeshProofError::SigningFailed {
@@ -117,9 +123,7 @@ pub fn seal_world_mesh_proof(
 pub fn verify_world_mesh_proof(
     signed_envelope: &preserves::IOValue,
     expected_payload: &WorldMeshProofPayload,
-    expected_signer: &str,
-    trust_root: &str,
-    key: &str,
+    expected: &WorldMeshSigningContext<'_>,
 ) -> Result<crate::proofs::SignedReceipt, WorldMeshProofError> {
     let expected_value = encode_payload_value(expected_payload)?;
     let expected_subject_ref = molten_preserves_shell::canonical_hash(&expected_value).map_err(|err| {
@@ -130,9 +134,9 @@ pub fn verify_world_mesh_proof(
 
     crate::proofs::verify_signed_receipt_with_policy(signed_envelope, &crate::proofs::VerifySignedReceiptPolicy {
         required_purpose: crate::proofs::PASS_EVIDENCE_PURPOSE,
-        trust_root,
-        key,
-        expected_signer: Some(expected_signer),
+        trust_root: expected.trust_root,
+        key: expected.key,
+        expected_signer: Some(expected.signer),
         expected_subject_ref: Some(&expected_subject_ref),
     })
     .map_err(|err| WorldMeshProofError::VerificationFailed {
@@ -141,17 +145,18 @@ pub fn verify_world_mesh_proof(
 }
 
 fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<preserves::IOValue, WorldMeshProofError> {
-    validate_id("world_id", &payload.world_id)?;
-    validate_id("branch_id", &payload.branch_id)?;
+    let label = molten_preserves_shell::FieldLabel;
+    validate_id(label("world_id"), &payload.world_id)?;
+    validate_id(label("branch_id"), &payload.branch_id)?;
     if payload.raft_term == 0 || payload.raft_commit_index == 0 {
         return Err(WorldMeshProofError::InvalidRaftCoordinates {
             raft_term: payload.raft_term,
             raft_commit_index: payload.raft_commit_index,
         });
     }
-    validate_ref("head_claim_ref", &payload.head_claim_ref)?;
-    validate_ref("world_commit_ref", &payload.world_commit_ref)?;
-    validate_ref("prolly_root_ref", &payload.prolly_root_ref)?;
+    validate_ref(label("head_claim_ref"), &payload.head_claim_ref)?;
+    validate_ref(label("world_commit_ref"), &payload.world_commit_ref)?;
+    validate_ref(label("prolly_root_ref"), &payload.prolly_root_ref)?;
     if payload.replicated_artifact_refs.is_empty() {
         return Err(WorldMeshProofError::EmptyArtifactRefs);
     }
@@ -164,7 +169,7 @@ fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<preserves::IO
 
     let mut canonical_refs = Vec::new();
     for artifact_ref in &payload.replicated_artifact_refs {
-        validate_ref("replicated_artifact_ref", artifact_ref)?;
+        validate_ref(label("replicated_artifact_ref"), artifact_ref)?;
         crate::bounded::push(&mut canonical_refs, artifact_ref.clone(), MAX_PROOF_ARTIFACT_REFS, "mesh proof artifact")
             .map_err(|_| WorldMeshProofError::ArtifactRefLimitExceeded {
                 count: canonical_refs.len().saturating_add(1),
@@ -192,22 +197,22 @@ fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<preserves::IO
     ]))
 }
 
-fn validate_id(field: &'static str, value: &str) -> Result<(), WorldMeshProofError> {
+fn validate_id(field: molten_preserves_shell::FieldLabel<'static>, value: &str) -> Result<(), WorldMeshProofError> {
     let is_valid = !value.is_empty()
         && value.len() <= MAX_IDENTIFIER_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(WorldMeshProofError::InvalidIdentifier {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
     Ok(())
 }
 
-fn validate_ref(field: &'static str, value: &str) -> Result<(), WorldMeshProofError> {
+fn validate_ref(field: molten_preserves_shell::FieldLabel<'static>, value: &str) -> Result<(), WorldMeshProofError> {
     molten_preserves_shell::validate_content_ref(value).map_err(|_| WorldMeshProofError::InvalidContentRef {
-        field,
+        field: field.0,
         value: value.to_string(),
     })
 }

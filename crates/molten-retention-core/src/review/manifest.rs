@@ -96,7 +96,7 @@ pub fn candidate_bundle(
     let (object, filters) = scope_fields(&explain.filters());
     let value = molten_preserves_core::build::record("retention-candidate-bundle-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_SCHEMA),
-        tagged_text("explain", &explain.explain_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("explain"), &explain.explain_ref),
         object,
         filters,
         tagged_texts("gc-plans", &explain.gc_plan_refs),
@@ -123,7 +123,10 @@ fn validate_bundle_parts(
     artifact_refs: &[String],
     diagnostics: &[String],
 ) -> crate::failure::Result<()> {
-    crate::guard::require_ref(&explain.explain_ref, "retention bundle explain ref")?;
+    crate::guard::require_ref(
+        &explain.explain_ref,
+        molten_preserves_core::view::FieldLabel("retention bundle explain ref"),
+    )?;
     validate_explain_parts(&explain.filters(), &explain.lists(), &explain.diagnostics)?;
     crate::guard::validate_refs(artifact_refs, "retention bundle artifact ref")?;
     crate::guard::validate_diagnostics(diagnostics, "retention bundle diagnostics")
@@ -145,12 +148,12 @@ pub fn parse_candidate_bundle(value: &PackedValue) -> crate::failure::Result<Can
         artifacts,
         diagnostics,
         checks,
-    ] = expect_fields(value, "retention-candidate-bundle-v1", 13, message)?
+    ] = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-candidate-bundle-v1"), 13, message)?
     else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_SCHEMA;
-    require_schema(schema, schema_id, "retention candidate bundle schema")?;
+    require_schema(schema, schema_id, molten_preserves_core::view::FieldLabel("retention candidate bundle schema"))?;
     let explain_ref = record_ref(explain, "explain")?;
     let scope = parse_scope(object, filters, &BUNDLE_LABELS)?;
     let gc_plan_refs = record_ref_sequence(plans, "gc-plans")?;
@@ -169,7 +172,7 @@ pub fn parse_candidate_bundle(value: &PackedValue) -> crate::failure::Result<Can
         "plan-apply-execute-still-required",
         "remote-clearance-import-still-required",
     ] {
-        require_check(&checks, name, "retention candidate bundle")?;
+        require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate bundle"))?;
     }
     Ok(CandidateBundle {
         bundle_ref: molten_preserves_core::build::canonical_hash(value),
@@ -235,16 +238,19 @@ pub(crate) fn parse_scope(
     filters: &PackedValue,
     labels: &ScopeLabels,
 ) -> crate::failure::Result<ParsedScope> {
-    let [reference, kind] = expect_fields(object, "object", 2, labels.object)? else {
+    let [reference, kind] = expect_fields(object, molten_preserves_core::view::FieldLabel("object"), 2, labels.object)?
+    else {
         return Err(crate::failure::KernelError::invalid_harness(labels.object));
     };
     let object_ref = required_string(reference, labels.object_ref)?;
-    crate::guard::require_ref(&object_ref, labels.object_ref)?;
+    crate::guard::require_ref(&object_ref, molten_preserves_core::view::FieldLabel(labels.object_ref))?;
     let object_kind = optional_record_string(kind, labels.object_kind)?;
-    object_kind
-        .as_deref()
-        .map_or(Ok(()), |kind| crate::guard::validate_name(kind, labels.object_kind))?;
-    let [class, action, subsystem] = expect_fields(filters, "filters", 3, labels.filters)? else {
+    object_kind.as_deref().map_or(Ok(()), |kind| {
+        crate::guard::validate_name(kind, molten_preserves_core::view::FieldLabel(labels.object_kind))
+    })?;
+    let [class, action, subsystem] =
+        expect_fields(filters, molten_preserves_core::view::FieldLabel("filters"), 3, labels.filters)?
+    else {
         return Err(crate::failure::KernelError::invalid_harness(labels.filters));
     };
     let retention_class = record_optional_string(class, "class")?;
@@ -252,9 +258,9 @@ pub(crate) fn parse_scope(
     let action = record_optional_string(action, "action")?;
     action.as_deref().map_or(Ok(()), crate::vocab::validate_action)?;
     let subsystem = record_optional_string(subsystem, "subsystem")?;
-    subsystem
-        .as_deref()
-        .map_or(Ok(()), |subsystem| crate::guard::validate_name(subsystem, labels.subsystem))?;
+    subsystem.as_deref().map_or(Ok(()), |subsystem| {
+        crate::guard::validate_name(subsystem, molten_preserves_core::view::FieldLabel(labels.subsystem))
+    })?;
     Ok(ParsedScope {
         object_ref,
         object_kind,

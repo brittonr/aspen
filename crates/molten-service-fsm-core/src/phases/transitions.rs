@@ -16,15 +16,16 @@ use crate::prelude::*;
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn transition_value(input: &TransitionInput) -> Result<PackedValue> {
     validate_transition_input(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("lifecycle-transition-v1", vec![
         string(LIFECYCLE_TRANSITION_SCHEMA),
-        entity_value(input.entity_kind.as_str(), &input.entity_id),
+        entity_value(input.entity_kind, &input.entity_id),
         record("state", vec![
-            text_field("from", input.from_state.as_str()),
-            text_field("to", input.to_state.as_str()),
+            molten_dataspace_core::datum::labelled_string(label("from"), input.from_state.as_str()),
+            molten_dataspace_core::datum::labelled_string(label("to"), input.to_state.as_str()),
         ]),
-        text_field("action", input.action.as_str()),
-        text_field("cause", &input.cause),
+        molten_dataspace_core::datum::labelled_string(label("action"), input.action.as_str()),
+        molten_dataspace_core::datum::labelled_string(label("cause"), &input.cause),
         refs_field("policy", &input.policy_refs),
         refs_field("resources", &input.resource_refs),
         refs_field("evidence", &input.evidence_refs),
@@ -48,7 +49,11 @@ pub fn transition_receipt(input: &TransitionInput) -> Result<TransitionReceipt> 
     let transition = transition_record(input)?;
     let diagnostics = transition_diagnostics(input);
     let decision = decision_for(&diagnostics, "pass");
-    let value = transition_receipt_value(&transition.transition_ref, decision, &diagnostics);
+    let value = transition_receipt_value(TransitionReceiptFields {
+        transition_ref: &transition.transition_ref,
+        decision,
+        diagnostics: &diagnostics,
+    });
     Ok(TransitionReceipt {
         receipt_ref: canonical_hash(&value),
         transition_ref: transition.transition_ref,
@@ -58,12 +63,19 @@ pub fn transition_receipt(input: &TransitionInput) -> Result<TransitionReceipt> 
     })
 }
 
-pub(crate) fn transition_receipt_value(transition_ref: &str, decision: &str, diagnostics: &[String]) -> PackedValue {
+pub(crate) struct TransitionReceiptFields<'a> {
+    pub(crate) transition_ref: &'a str,
+    pub(crate) decision: &'a str,
+    pub(crate) diagnostics: &'a [String],
+}
+
+pub(crate) fn transition_receipt_value(input: TransitionReceiptFields<'_>) -> PackedValue {
+    let label = molten_preserves_core::view::FieldLabel;
     record("lifecycle-transition-receipt-v1", vec![
         string(LIFECYCLE_TRANSITION_RECEIPT_SCHEMA),
-        text_field("transition", transition_ref),
-        text_field("decision", decision),
-        record("diagnostics", vec![strings_sequence(diagnostics)]),
+        molten_dataspace_core::datum::labelled_string(label("transition"), input.transition_ref),
+        molten_dataspace_core::datum::labelled_string(label("decision"), input.decision),
+        record("diagnostics", vec![strings_sequence(input.diagnostics)]),
         lifecycle_checks(),
     ])
 }
@@ -71,12 +83,13 @@ pub(crate) fn transition_receipt_value(transition_ref: &str, decision: &str, dia
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn trace_event(input: &TransitionInput) -> Result<TraceEvent> {
     let transition = transition_record(input)?;
+    let label = molten_preserves_core::view::FieldLabel;
     let value = record("lifecycle-trace-event-v1", vec![
         string(LIFECYCLE_TRACE_EVENT_SCHEMA),
-        text_field("transition", &transition.transition_ref),
-        entity_value(input.entity_kind.as_str(), &input.entity_id),
-        text_field("action", input.action.as_str()),
-        text_field("cause", &input.cause),
+        molten_dataspace_core::datum::labelled_string(label("transition"), &transition.transition_ref),
+        entity_value(input.entity_kind, &input.entity_id),
+        molten_dataspace_core::datum::labelled_string(label("action"), input.action.as_str()),
+        molten_dataspace_core::datum::labelled_string(label("cause"), &input.cause),
         refs_field("policy", &input.policy_refs),
         logical_step_field(input.logical_step),
         lifecycle_checks(),

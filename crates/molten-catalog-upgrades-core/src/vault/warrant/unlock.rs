@@ -56,12 +56,15 @@ pub struct DecryptReceipt {
 }
 
 fn validate_input(input: &DecryptReceiptInput) -> Result<()> {
-    validate_ref(&input.encrypted_ref, "decrypt encrypted ref")?;
-    validate_ref(&input.requester_ref, "decrypt requester ref")?;
+    validate_ref(&input.encrypted_ref, molten_preserves_core::view::FieldLabel("decrypt encrypted ref"))?;
+    validate_ref(&input.requester_ref, molten_preserves_core::view::FieldLabel("decrypt requester ref"))?;
     Vocabulary::Purpose.validate(&input.purpose)?;
     validate_optional_ref(input.plaintext_ref.as_deref(), "decrypt plaintext ref")?;
-    validate_ref(&input.commitment_ref, "decrypt commitment ref")?;
-    validate_ref(&input.expected_commitment_ref, "decrypt expected commitment ref")?;
+    validate_ref(&input.commitment_ref, molten_preserves_core::view::FieldLabel("decrypt commitment ref"))?;
+    validate_ref(
+        &input.expected_commitment_ref,
+        molten_preserves_core::view::FieldLabel("decrypt expected commitment ref"),
+    )?;
     validate_optional_ref(input.reveal_receipt_ref.as_deref(), "decrypt reveal receipt ref")?;
     validate_refs(&input.authority_refs, "decrypt authority ref")?;
     validate_refs(&input.policy_refs, "decrypt policy ref")?;
@@ -112,15 +115,30 @@ pub fn decrypt_receipt_value(input: &DecryptReceiptInput) -> Result<PackedValue>
 
 pub fn parse_decrypt_receipt(value: &PackedValue) -> Result<DecryptReceipt> {
     let fields = fields_of(value, "decrypt-receipt-v1", 10)?;
-    require_schema(&fields[0], SECRET_DECRYPT_RECEIPT_SCHEMA, "decrypt receipt")?;
+    require_schema(
+        &fields[0],
+        SECRET_DECRYPT_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("decrypt receipt"),
+    )?;
     let decision = read_decision(&fields[1])?;
-    let encrypted_ref = read_ref(&fields[2], "encrypted-ref", "decrypt encrypted ref")?;
-    let requester_ref = read_ref(&fields[3], "requester", "decrypt requester ref")?;
-    let purpose = read_string(&fields[4], "purpose", "decrypt purpose")?;
+    let encrypted_ref =
+        read_ref(&fields[2], "encrypted-ref", molten_preserves_core::view::FieldLabel("decrypt encrypted ref"))?;
+    let requester_ref =
+        read_ref(&fields[3], "requester", molten_preserves_core::view::FieldLabel("decrypt requester ref"))?;
+    let purpose = read_string(&fields[4], "purpose", molten_preserves_core::view::FieldLabel("decrypt purpose"))?;
     Vocabulary::Purpose.validate(&purpose)?;
-    let plaintext_ref = read_optional_ref(&fields[5], "plaintext-ref", "decrypt plaintext ref")?;
-    let commitment_ref = read_ref(&fields[6], "commitment", "decrypt commitment")?;
-    let reveal_receipt_ref = read_optional_ref(&fields[7], "reveal-receipt", "decrypt reveal receipt ref")?;
+    let plaintext_ref = read_optional_ref(
+        &fields[5],
+        "plaintext-ref",
+        molten_preserves_core::view::FieldLabel("decrypt plaintext ref"),
+    )?;
+    let commitment_ref =
+        read_ref(&fields[6], "commitment", molten_preserves_core::view::FieldLabel("decrypt commitment"))?;
+    let reveal_receipt_ref = read_optional_ref(
+        &fields[7],
+        "reveal-receipt",
+        molten_preserves_core::view::FieldLabel("decrypt reveal receipt ref"),
+    )?;
     let diagnostics = read_diagnostics(&fields[8])?;
     require_checks(&fields[9], if decision == "pass" { &PASS_CHECKS } else { &DENY_CHECKS })?;
     Ok(DecryptReceipt {

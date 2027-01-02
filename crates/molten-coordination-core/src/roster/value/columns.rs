@@ -17,11 +17,11 @@ pub(crate) fn record_fields<'a>(
 /// The fields of `<label ...>`, denied with the fixed `message` when the shape differs.
 pub(crate) fn record_fields_or<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
-    label: &str,
+    label: super::screening::RegistryLabel,
     arity: u64,
     message: &'static str,
 ) -> super::denial::Result<&'a [molten_preserves_core::model::PackedValue]> {
-    value.symbol_record_fields(label, arity).ok_or(super::denial::RegistryError::Denied(message))
+    value.symbol_record_fields(label.0, arity).ok_or(super::denial::RegistryError::Denied(message))
 }
 
 fn single_field<'a>(
@@ -46,7 +46,7 @@ pub(crate) fn record_ref(
     label: &'static str,
 ) -> super::denial::Result<String> {
     let reference = record_string(value, label)?;
-    super::screening::require_ref(&reference, label)?;
+    super::screening::require_ref(&reference, crate::roster::screening::RegistryLabel(label))?;
     Ok(reference)
 }
 
@@ -111,7 +111,13 @@ pub(crate) fn parse_ref_sequence(
     label: &'static str,
 ) -> super::denial::Result<Vec<String>> {
     let values = field_sequence(value, label)?;
-    super::screening::ensure_count_at_most(values.len(), super::MAX_RAFT_REFS, label)?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: values.len(),
+            maximum: super::MAX_RAFT_REFS,
+        },
+        label,
+    )?;
     values.iter().map(|item| required_ref(item, label)).collect()
 }
 
@@ -120,7 +126,13 @@ pub(crate) fn parse_string_sequence(
     label: &'static str,
 ) -> super::denial::Result<Vec<String>> {
     let values = field_sequence(value, label)?;
-    super::screening::ensure_count_at_most(values.len(), super::MAX_RAFT_REFS, label)?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: values.len(),
+            maximum: super::MAX_RAFT_REFS,
+        },
+        label,
+    )?;
     values.iter().map(|item| required_string(item, label)).collect()
 }
 
@@ -150,12 +162,20 @@ pub(crate) fn parse_checks(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<Vec<(String, String)>> {
     let values = field_sequence(value, "checks")?;
-    super::screening::ensure_count_at_most(values.len(), super::MAX_RAFT_COMMANDS, "raft checks")?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: values.len(),
+            maximum: super::MAX_RAFT_COMMANDS,
+        },
+        "raft checks",
+    )?;
     values.iter().map(parse_check).collect()
 }
 
 fn parse_check(check: &molten_preserves_core::model::PackedValue) -> super::denial::Result<(String, String)> {
-    let [name, status] = record_fields_or(check, "check", 2, "expected raft check")? else {
+    let [name, status] =
+        record_fields_or(check, crate::roster::screening::RegistryLabel("check"), 2, "expected raft check")?
+    else {
         return Err(super::denial::RegistryError::Denied("expected raft check"));
     };
     Ok((required_string(name, "check name")?, required_string(status, "check status")?))
@@ -164,25 +184,28 @@ fn parse_check(check: &molten_preserves_core::model::PackedValue) -> super::deni
 pub(crate) fn require_check(
     checks: &[(String, String)],
     name: &'static str,
-    context: &'static str,
+    context: super::screening::RegistryLabel,
 ) -> super::denial::Result<()> {
     if checks.iter().any(|(check, status)| check == name && status == "pass") {
         return Ok(());
     }
-    Err(super::denial::RegistryError::MissingCheck { context, name })
+    Err(super::denial::RegistryError::MissingCheck {
+        context: context.0,
+        name,
+    })
 }
 
 pub(crate) fn require_schema(
     value: &molten_preserves_core::model::PackedValue,
     expected: &'static str,
-    field: &'static str,
+    field: super::screening::RegistryLabel,
 ) -> super::denial::Result<()> {
-    let actual = required_string(value, field)?;
+    let actual = required_string(value, field.0)?;
     if actual == expected {
         return Ok(());
     }
     Err(super::denial::RegistryError::SchemaMismatch {
-        field,
+        field: field.0,
         expected,
         actual,
     })
@@ -193,7 +216,7 @@ pub(crate) fn required_ref(
     field: &'static str,
 ) -> super::denial::Result<String> {
     let reference = required_string(value, field)?;
-    super::screening::require_ref(&reference, field)?;
+    super::screening::require_ref(&reference, crate::roster::screening::RegistryLabel(field))?;
     Ok(reference)
 }
 
@@ -238,9 +261,14 @@ pub(crate) fn parse_receipt_envelope<T>(
     spec: &ReceiptEnvelopeSpec,
     parse_extra: impl FnOnce(&[molten_preserves_core::model::PackedValue]) -> super::denial::Result<T>,
 ) -> super::denial::Result<ParsedReceiptEnvelope<T>> {
-    let fields = record_fields_or(value, spec.label, spec.arity, spec.shape_error)?;
-    require_schema(&fields[0], spec.schema, spec.schema_field)?;
-    require_check(&parse_checks(&fields[spec.checks_index])?, spec.required_check, spec.check_context)?;
+    let fields =
+        record_fields_or(value, crate::roster::screening::RegistryLabel(spec.label), spec.arity, spec.shape_error)?;
+    require_schema(&fields[0], spec.schema, crate::roster::screening::RegistryLabel(spec.schema_field))?;
+    require_check(
+        &parse_checks(&fields[spec.checks_index])?,
+        spec.required_check,
+        crate::roster::screening::RegistryLabel(spec.check_context),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
     let extra = parse_extra(fields)?;
     let diagnostics = parse_string_sequence(&fields[spec.diagnostics_index], "diagnostics")?;

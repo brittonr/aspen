@@ -25,7 +25,10 @@ pub(crate) fn store_chain_fork_record<S: ChainArtifactStore>(
 ) -> ChainResult<String, S> {
     let value = chain_fork_record_value(input);
     let parsed = parse_chain_fork_record(&value)?;
-    import_expecting(store, &value, &parsed.evidence_ref, "fork evidence")?;
+    import_expecting(store, &value, ExpectedImport {
+        expected_ref: &parsed.evidence_ref,
+        what: "fork evidence",
+    })?;
     Ok(parsed.evidence_ref)
 }
 
@@ -36,7 +39,10 @@ pub(super) fn store_chain_predicate_receipt<S: ChainArtifactStore>(
 ) -> ChainResult<String, S> {
     let value = chain_predicate_receipt_value(input);
     let parsed = parse_chain_predicate_receipt(&value)?;
-    import_expecting(store, &value, &parsed.receipt_ref, "chain predicate receipt")?;
+    import_expecting(store, &value, ExpectedImport {
+        expected_ref: &parsed.receipt_ref,
+        what: "chain predicate receipt",
+    })?;
     Ok(parsed.receipt_ref)
 }
 

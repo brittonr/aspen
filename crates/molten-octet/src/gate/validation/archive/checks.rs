@@ -75,12 +75,10 @@ pub(in crate::verdict) fn expected_metadata_for_command(
     let workspace_config = load_workspace_lint_config(&workspace.manifest, &workspace.manifest_path)?;
     let effective = parse_effective_command(command, &workspace_config)?;
     let config_hash = current_config_hash(&workspace.files, &effective.scope_args, &effective.cargo_check_args)?;
-    let profile_hash = current_profile_hash(
-        &effective.scope_args,
-        &effective.cargo_check_args,
-        &effective.output_format,
-        &config_hash,
-    )?;
+    let profile_hash = current_profile_hash(&effective.scope_args, &effective.cargo_check_args, ProfileHashTarget {
+        output_format: &effective.output_format,
+        config_hash: &config_hash,
+    })?;
     Ok(ExpectedMetadata {
         config_hash,
         profile_hash,

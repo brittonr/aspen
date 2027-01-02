@@ -30,8 +30,14 @@ pub fn control_apply_report_value(
     input: ApplyReportValueInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     crate::checks::validate_decision(input.decision)?;
-    crate::refcheck::validate_ref(input.manifest_ref, "coordination apply report manifest ref")?;
-    crate::refcheck::validate_ref(input.final_state_ref, "coordination apply report state ref")?;
+    crate::refcheck::validate_ref(
+        input.manifest_ref,
+        crate::refcheck::FieldLabel("coordination apply report manifest ref"),
+    )?;
+    crate::refcheck::validate_ref(
+        input.final_state_ref,
+        crate::refcheck::FieldLabel("coordination apply report state ref"),
+    )?;
     crate::refcheck::validate_refs(input.receipt_refs, "coordination apply report receipt ref")?;
     crate::refcheck::validate_refs(input.assertion_refs, "coordination apply report assertion ref")?;
     crate::refcheck::validate_refs(input.evidence_refs, "coordination apply report evidence ref")?;
@@ -62,7 +68,7 @@ pub fn parse_control_apply_report(
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_APPLY_REPORT_SCHEMA,
-        "coordination apply report schema",
+        crate::refcheck::FieldLabel("coordination apply report schema"),
     )?;
     let decision = crate::values::record_string(&fields[1], "decision")?;
     crate::checks::validate_decision(&decision)?;
@@ -74,7 +80,7 @@ pub fn parse_control_apply_report(
     crate::values::require_check(
         &crate::values::parse_checks(&fields[7])?,
         "control-plane-apply-batch",
-        "coordination apply report",
+        crate::refcheck::FieldLabel("coordination apply report"),
     )?;
     Ok(ControlApplyReport {
         report_ref: crate::values::canonical_hash(value),

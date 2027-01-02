@@ -25,15 +25,20 @@ fn optional_refs_admit_none_some_and_a_bare_string() {
 
 #[test]
 fn a_non_canonical_ref_is_denied_with_the_nested_reference_failure() {
-    let denied = codec::validate_ref("blake3:short", "upgrade plan ref").expect_err("short digest");
+    let denied = codec::validate_ref("blake3:short", molten_preserves_core::view::FieldLabel("upgrade plan ref"))
+        .expect_err("short digest");
     let message = denied.to_string();
     let expected_prefix =
         "upgrade plan ref must be a canonical content ref, got blake3:short: invalid harness artifact: ";
     assert!(message.starts_with(expected_prefix), "{message}");
     assert!(message.ends_with(", got blake3:short"), "{message}");
-    let empty = codec::validate_ref("", "upgrade plan ref").expect_err("empty");
+    let empty =
+        codec::validate_ref("", molten_preserves_core::view::FieldLabel("upgrade plan ref")).expect_err("empty");
     assert_eq!(empty.to_string(), "upgrade plan ref cannot be empty");
-    assert_eq!(codec::validate_ref(&test_ref("plan"), "upgrade plan ref"), Ok(()));
+    assert_eq!(
+        codec::validate_ref(&test_ref("plan"), molten_preserves_core::view::FieldLabel("upgrade plan ref")),
+        Ok(())
+    );
 }
 
 #[test]

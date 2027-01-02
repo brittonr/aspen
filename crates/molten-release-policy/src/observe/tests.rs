@@ -4,11 +4,16 @@ const REVISION: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 const CHECKSUM: &str = "c00d04008994fed635a52323bbe1dd8c0947292183585ddf8f1090615fafc3c6";
 
-fn registry_row(name: &str, version: &str) -> crate::declared::RegistryDependencyRow {
+struct RegistryPackage<'a> {
+    name: &'a str,
+    version: &'a str,
+}
+
+fn registry_row(package: RegistryPackage<'_>) -> crate::declared::RegistryDependencyRow {
     crate::declared::RegistryDependencyRow {
-        manifest_dependency: name.to_owned(),
-        package_name: name.to_owned(),
-        package_version: version.to_owned(),
+        manifest_dependency: package.name.to_owned(),
+        package_name: package.name.to_owned(),
+        package_version: package.version.to_owned(),
         source_kind: "crates-io".to_owned(),
         source_coordinate: CRATES_IO.to_owned(),
         checksum: CHECKSUM.to_owned(),
@@ -45,7 +50,14 @@ fn registry_observation_reads_table_and_string_requirements_with_lock_identity()
     ))
     .expect("lock parses");
 
-    let marble = registry_dependency_observation(&registry_row("marble", "16.0.2"), &manifest, &lock);
+    let marble = registry_dependency_observation(
+        &registry_row(RegistryPackage {
+            name: "marble",
+            version: "16.0.2",
+        }),
+        &manifest,
+        &lock,
+    );
     assert_eq!(marble.manifest_table, Some(molten_core::release_dependency::ManifestTable::Dependencies));
     assert_eq!(marble.manifest_version_requirement.as_deref(), Some("=16.0.2"));
     assert!(marble.is_manifest_optional);
@@ -53,7 +65,14 @@ fn registry_observation_reads_table_and_string_requirements_with_lock_identity()
     assert_eq!(marble.lock_source_coordinate.as_deref(), Some(CRATES_IO));
     assert_eq!(marble.lock_checksum.as_deref(), Some(CHECKSUM));
 
-    let art = registry_dependency_observation(&registry_row("art", "1.0.0"), &manifest, &lock);
+    let art = registry_dependency_observation(
+        &registry_row(RegistryPackage {
+            name: "art",
+            version: "1.0.0",
+        }),
+        &manifest,
+        &lock,
+    );
     assert_eq!(art.manifest_table, Some(molten_core::release_dependency::ManifestTable::DevDependencies));
     assert_eq!(art.manifest_version_requirement.as_deref(), Some("=1.0.0"));
     assert!(!art.is_manifest_optional);

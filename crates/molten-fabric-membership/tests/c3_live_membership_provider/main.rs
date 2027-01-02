@@ -101,7 +101,10 @@ fn verify_probe_authentication_denials(
             membership_epoch_hint: 1,
             observed_at_ticks: 110,
             kind: molten_fabric_membership::live_mesh::PeerProbeKind::JoinIntent {
-                descriptor: fixtures::descriptor("rogue-node", "zone-z")?,
+                descriptor: fixtures::descriptor(fixtures::NodeFixture {
+                    node_id: "rogue-node",
+                    zone: "zone-z",
+                })?,
             },
             credential_ref: fixtures::b3_ref("cred-rogue")?,
             shared_secret: "rogue-secret",

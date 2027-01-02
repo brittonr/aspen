@@ -121,9 +121,9 @@ fn result_refs<V>(input: &WorkerResultValueInput<'_, V>) -> Result<Vec<String>> 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn worker_receipt_value<V>(input: WorkerReceiptValueInput<'_, V>) -> Result<PackedValue> {
     validate_worker_decision(input.decision)?;
-    validate_ref(input.assignment_ref, "job worker assignment ref")?;
+    validate_ref(input.assignment_ref, molten_preserves_core::view::FieldLabel("job worker assignment ref"))?;
     validate_refs(input.status_refs, "job worker status ref")?;
-    validate_ref(input.result_ref, "job worker result ref")?;
+    validate_ref(input.result_ref, molten_preserves_core::view::FieldLabel("job worker result ref"))?;
     validate_optional_ref(input.execution_receipt_ref, "job worker execution receipt ref")?;
     validate_optional_ref(input.delivery_log_ref, "job worker delivery log ref")?;
     let request_ref = input.request.map(|request| request.request_ref.as_str());
@@ -174,7 +174,7 @@ pub fn worker_stage_receipts(stage_order: &[String], receipt_refs: &[String]) ->
     let mut stage_receipts = Vec::with_capacity(stage_order.len().min(receipt_refs.len()));
     for (stage_id, receipt_ref) in stage_order.iter().zip(receipt_refs.iter()) {
         validate_node_id(stage_id)?;
-        validate_ref(receipt_ref, "job worker stage receipt ref")?;
+        validate_ref(receipt_ref, molten_preserves_core::view::FieldLabel("job worker stage receipt ref"))?;
         push_bounded(
             &mut stage_receipts,
             (stage_id.clone(), receipt_ref.clone()),
@@ -189,7 +189,7 @@ fn validate_stage_receipt_refs(stage_receipts: &[(String, String)]) -> Result<()
     ensure_count_at_most(stage_receipts.len(), MAX_JOB_NODES, STAGE_RECEIPTS_LABEL)?;
     for (stage_id, receipt_ref) in stage_receipts {
         validate_node_id(stage_id)?;
-        validate_ref(receipt_ref, "job worker stage receipt ref")?;
+        validate_ref(receipt_ref, molten_preserves_core::view::FieldLabel("job worker stage receipt ref"))?;
     }
     Ok(())
 }

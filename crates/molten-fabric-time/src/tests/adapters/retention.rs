@@ -5,7 +5,10 @@ use super::*;
 pub(super) fn concrete_delivery_rejects_tokens_before_publication() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
         for is_resume in [false, true] {
-            let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+            let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SlotBounds {
+                active_slots: SINGLE_SLOT,
+                ready_slots: SINGLE_SLOT,
+            });
             let key = key("publication-order", 1);
             let harness = Harness::new(&admitted.profile, GENERATION, std::slice::from_ref(&key));
             harness.wake(&key, 0);
@@ -54,7 +57,7 @@ pub(super) fn concrete_delivery_rejects_tokens_before_publication() {
                 }
             );
             harness.consume(&key);
-            harness.usage(1, 1);
+            harness.usage(ExpectedUsage { active: 1, ready: 1 });
         }
     }
 }
@@ -64,7 +67,10 @@ pub(super) fn concrete_delivery_rejects_tokens_before_publication() {
 pub(super) fn stale_prepared_delivery_cannot_unpark_or_queue_a_reused_slot() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
         for overload in [SchedulerOverloadPolicy::Reject, SchedulerOverloadPolicy::Backpressure] {
-            let admitted = profile(kind, overload, SINGLE_SLOT, SINGLE_SLOT);
+            let admitted = profile(kind, overload, SlotBounds {
+                active_slots: SINGLE_SLOT,
+                ready_slots: SINGLE_SLOT,
+            });
             let old = key("same-name", 1);
             let intermediate = key("same-name", 2);
             let fresh = key("same-name", 3);
@@ -117,8 +123,10 @@ pub(super) fn stale_prepared_delivery_cannot_unpark_or_queue_a_reused_slot() {
 // r[verify molten.audit_f11.validation]
 #[test]
 pub(super) fn deferred_simulation_token_does_not_resolve_after_slot_reuse() {
-    let admitted =
-        profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+    let admitted = profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SlotBounds {
+        active_slots: SINGLE_SLOT,
+        ready_slots: SINGLE_SLOT,
+    });
     let mut owner = SchedulerRuntime::activate(
         context(&admitted.profile, GENERATION),
         admitted.profile.clone(),
@@ -169,7 +177,10 @@ pub(super) fn deferred_simulation_token_does_not_resolve_after_slot_reuse() {
 #[test]
 pub(super) fn occurrence_issuance_exhaustion_preserves_state_and_never_delivers() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
-        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, TWO_SLOTS, TWO_SLOTS);
+        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SlotBounds {
+            active_slots: TWO_SLOTS,
+            ready_slots: TWO_SLOTS,
+        });
         let current = key("current", 1);
         let harness = Harness::new(&admitted.profile, GENERATION, std::slice::from_ref(&current));
         harness.wake(&current, 0);
@@ -231,8 +242,10 @@ pub(super) fn post_commit_uncertainty_is_not_denial_or_automatic_retry() {
             Err(molten_transport_fabric::fabric::BoundaryError::uncertain("acknowledgement lost after delivery"))
         }
     }
-    let admitted =
-        profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+    let admitted = profile(TimeProfileKind::DeterministicSimulation, SchedulerOverloadPolicy::Reject, SlotBounds {
+        active_slots: SINGLE_SLOT,
+        ready_slots: SINGLE_SLOT,
+    });
     let key = key("uncertain", 1);
     // One committed effect is consumed before the duplicate command is attempted.
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);

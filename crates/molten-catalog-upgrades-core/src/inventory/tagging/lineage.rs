@@ -64,7 +64,11 @@ fn provenance_receipt_labels(value: &PackedValue) -> Labels {
 }
 
 fn receipt_head(fields: &[PackedValue]) -> crate::failure::Result<ReceiptHead> {
-    require_schema(&fields[0], PROVENANCE_RECEIPT_SCHEMA, "provenance receipt")?;
+    require_schema(
+        &fields[0],
+        PROVENANCE_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("provenance receipt"),
+    )?;
     Ok(ReceiptHead {
         decision: record_string(&fields[1], "decision")?,
         operation: record_string(&fields[2], "operation")?,

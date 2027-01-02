@@ -33,7 +33,10 @@ pub fn run_supervision_suite(suite: &SupervisionSuite) -> Result<SupervisionRun>
     let monitor_refs = monitors.iter().map(|monitor| monitor.monitor_ref.clone()).collect::<Vec<_>>();
     let failure_status = failure_status_value(suite, &failure_ref, &monitor_refs)?;
     let failure_status_ref = canonical_hash(&failure_status);
-    let monitor_notifications = monitor_notification_values(&monitors, suite, &failure_ref, &failure_status_ref);
+    let monitor_notifications = monitor_notification_values(&monitors, suite, MonitorNotificationRefs {
+        failure_ref: &failure_ref,
+        failure_status_ref: &failure_status_ref,
+    });
     let notification_refs = monitor_notifications.iter().map(canonical_hash).collect::<Vec<_>>();
     let supervision_refs = supervision_refs(suite, &monitor_refs, &notification_refs)?;
     let failure_lifecycle = failure_lifecycle_receipt(suite, &failure_status_ref, &supervision_refs)?;
@@ -42,8 +45,12 @@ pub fn run_supervision_suite(suite: &SupervisionSuite) -> Result<SupervisionRun>
     let restart_decision_ref = canonical_hash(&restart_decision);
     let scheduled_demands = scheduled_demands(suite, &restart_evaluation)?;
     let cleanup = evaluate_cleanup(suite, &restart_evaluation, &restart_decision_ref)?;
-    let final_statuses =
-        final_status_values(suite, &failure_ref, &restart_evaluation, &restart_decision_ref, &monitor_refs)?;
+    let final_statuses = final_status_values(suite, FinalStatusInput {
+        failure_ref: &failure_ref,
+        restart: &restart_evaluation,
+        restart_decision_ref: &restart_decision_ref,
+        monitor_refs: &monitor_refs,
+    })?;
     let statuses = status_values(failure_status, final_statuses)?;
     let mut run = SupervisionRun {
         suite_ref: suite.suite_ref.clone(),
@@ -100,10 +107,11 @@ fn ordered_monitors(suite: &SupervisionSuite) -> Result<Vec<UnitMonitor>> {
 }
 
 fn failure_marker_value(suite: &SupervisionSuite) -> PackedValue {
+    let field = molten_preserves_core::view::FieldLabel;
     record("service-failure-v1", vec![
         string(SERVICE_FAILURE_MARKER_SCHEMA),
-        string_field("service-id", &suite.manifest.service_id),
-        string_field("manifest", &suite.manifest.manifest_ref),
+        string_field(field("service-id"), &suite.manifest.service_id),
+        string_field(field("manifest"), &suite.manifest.manifest_ref),
         refs_field("prior-lifecycle", &suite.evidence.prior_lifecycle_refs),
         refs_field("effect-log", &suite.evidence.effect_log_refs),
         passing_checks(&["canonical-service-failure", "logical-supervision", "replay-bound"]),
@@ -136,22 +144,27 @@ fn failure_status_value(suite: &SupervisionSuite, failure_ref: &str, monitor_ref
     supervision_status_value(suite, "failed", vec![failure_ref.to_string()], suite.restart_attempt, monitor_refs)
 }
 
+struct MonitorNotificationRefs<'a> {
+    failure_ref: &'a str,
+    failure_status_ref: &'a str,
+}
+
 fn monitor_notification_values(
     monitors: &[UnitMonitor],
     suite: &SupervisionSuite,
-    failure_ref: &str,
-    failure_status_ref: &str,
+    refs: MonitorNotificationRefs<'_>,
 ) -> Vec<PackedValue> {
+    let field = molten_preserves_core::view::FieldLabel;
     monitors
         .iter()
         .map(|monitor| {
             record("service-monitor-notification-v1", vec![
                 string(SERVICE_MONITOR_NOTIFICATION_SCHEMA),
-                string_field("service-id", &suite.manifest.service_id),
-                string_field("monitor", &monitor.monitor_ref),
-                string_field("observer", &monitor.observer_ref),
-                string_field("failure", failure_ref),
-                string_field("status", failure_status_ref),
+                string_field(field("service-id"), &suite.manifest.service_id),
+                string_field(field("monitor"), &monitor.monitor_ref),
+                string_field(field("observer"), &monitor.observer_ref),
+                string_field(field("failure"), refs.failure_ref),
+                string_field(field("status"), refs.failure_status_ref),
                 passing_checks(&["monitor-order-bound", "logical-notification", "failure-bound"]),
             ])
         })

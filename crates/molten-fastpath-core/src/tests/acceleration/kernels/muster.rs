@@ -40,11 +40,13 @@ fn scope(node_count: usize) -> Scope {
     }
 }
 
-fn ack(index: usize, position: usize, prefix: &[&str]) -> Ack {
+struct AckPos(usize);
+
+fn ack(index: usize, position: AckPos, prefix: &[&str]) -> Ack {
     let operation = crate::tests::support::operation(COMMAND);
     Ack {
         acknowledgement: crate::tests::support::acknowledgement(crate::tests::support::replica(index), &operation),
-        position,
+        position: position.0,
         prefix: prefix.iter().map(|command| crate::tests::support::operation(command)).collect(),
     }
 }
@@ -76,9 +78,9 @@ fn check_split(node_count: usize, state: u32) {
         .iter()
         .map(|(index, position)| {
             if *position == 1 {
-                ack(*index, 1, &[])
+                ack(*index, AckPos(1), &[])
             } else {
-                ack(*index, 2, &["put-x"])
+                ack(*index, AckPos(2), &["put-x"])
             }
         })
         .collect();
@@ -111,12 +113,30 @@ fn every_three_and_five_replica_prefix_split_fast_commits_exactly_with_a_propose
 fn divergent_prefixes_fall_back_unless_the_proposer_group_is_a_superquorum() {
     let five = crate::tests::support::FIVE_NODES;
     let quorums = crate::tests::support::quorums(five);
-    let rival = |index| ack(index, 2, &["put-x"]);
-    let three_two = vec![ack(0, 1, &[]), ack(1, 1, &[]), ack(2, 1, &[]), rival(3), rival(4)];
+    let rival = |index| ack(index, AckPos(2), &["put-x"]);
+    let three_two = vec![
+        ack(0, AckPos(1), &[]),
+        ack(1, AckPos(1), &[]),
+        ack(2, AckPos(1), &[]),
+        rival(3),
+        rival(4),
+    ];
     assert_eq!(collect(scope(five), three_two).decide(quorums), Decision::Fallback(Reason::Conflict));
-    let four_one = vec![ack(0, 1, &[]), ack(1, 1, &[]), ack(2, 1, &[]), ack(3, 1, &[]), rival(4)];
+    let four_one = vec![
+        ack(0, AckPos(1), &[]),
+        ack(1, AckPos(1), &[]),
+        ack(2, AckPos(1), &[]),
+        ack(3, AckPos(1), &[]),
+        rival(4),
+    ];
     assert_eq!(collect(scope(five), four_one).decide(quorums), Decision::FastCommitted);
-    let without_proposer = vec![rival(0), ack(1, 1, &[]), ack(2, 1, &[]), ack(3, 1, &[]), ack(4, 1, &[])];
+    let without_proposer = vec![
+        rival(0),
+        ack(1, AckPos(1), &[]),
+        ack(2, AckPos(1), &[]),
+        ack(3, AckPos(1), &[]),
+        ack(4, AckPos(1), &[]),
+    ];
     let missing = Decision::Fallback(Reason::MissingProposerAcknowledgement);
     assert_eq!(collect(scope(five), without_proposer).decide(quorums), missing);
 }
@@ -126,7 +146,7 @@ fn divergent_prefixes_fall_back_unless_the_proposer_group_is_a_superquorum() {
 fn mixed_views_missing_promises_and_an_unavailable_original_path_fall_back() {
     let three = crate::tests::support::THREE_NODES;
     let quorums = crate::tests::support::quorums(three);
-    let all = || (0..three).map(|index| ack(index, 1, &[])).collect::<Vec<_>>();
+    let all = || (0..three).map(|index| ack(index, AckPos(1), &[])).collect::<Vec<_>>();
     let mut stale = all();
     stale[2].acknowledgement.acceleration_view = 0;
     assert_eq!(collect(scope(three), stale).decide(quorums), Decision::Fallback(Reason::MixedView));
@@ -153,15 +173,15 @@ fn attempts_bind_both_paths_and_refuse_outsiders_foreign_and_changed_acknowledge
     narrow.fanout_bound = 2;
     assert_eq!(Collector::new(narrow), Err(Issue::FanoutBoundExceeded));
     let mut collector = Collector::new(scope(three)).expect("bind attempt");
-    assert_eq!(collector.observe_ack(ack(three, 1, &[])), Err(Issue::UnknownReplica));
-    let mut foreign = ack(1, 1, &[]);
+    assert_eq!(collector.observe_ack(ack(three, AckPos(1), &[])), Err(Issue::UnknownReplica));
+    let mut foreign = ack(1, AckPos(1), &[]);
     foreign.acknowledgement.operation = crate::tests::support::operation("put-b");
     assert_eq!(collector.observe_ack(foreign), Err(Issue::OperationMismatch));
     let recorded = crate::acceleration::muster::AckObservation::Recorded;
-    assert_eq!(collector.observe_ack(ack(1, 1, &[])), Ok(recorded));
+    assert_eq!(collector.observe_ack(ack(1, AckPos(1), &[])), Ok(recorded));
     let duplicate = crate::acceleration::muster::AckObservation::Duplicate;
-    assert_eq!(collector.observe_ack(ack(1, 1, &[])), Ok(duplicate));
-    assert_eq!(collector.observe_ack(ack(1, 2, &["put-x"])), Err(Issue::ConflictingAcknowledgement));
+    assert_eq!(collector.observe_ack(ack(1, AckPos(1), &[])), Ok(duplicate));
+    assert_eq!(collector.observe_ack(ack(1, AckPos(2), &["put-x"])), Err(Issue::ConflictingAcknowledgement));
 }
 
 /// Five replica logs acknowledge, one behind a rival command, and the fast commit converges once.

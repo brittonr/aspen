@@ -13,7 +13,13 @@ fn contradictory_boundary_plan(
 ) -> (MessagePlan<'static>, ReplicatedEntry) {
     let template = crate::tests::support::started_state(crate::tests::support::NODE_B);
     let snapshot = peer_snapshot(&template, RECOVERY_TERM);
-    let contradictory = entry(SNAPSHOT_INDEX, RECOVERY_TERM, "contradictory-committed");
+    let contradictory = entry(
+        LogPosition {
+            index: SNAPSHOT_INDEX,
+            term: RECOVERY_TERM,
+        },
+        "contradictory-committed",
+    );
     let recorded = crate::tests::support::test_ref("recovery-committed-request");
     assert_eq!(snapshot.completed_requests.get(&recorded), Some(&1));
     assert_ne!(contradictory.request_ref, recorded);
@@ -29,7 +35,13 @@ fn contradictory_boundary_plan(
             last_log_index: SUFFIX_INDEX,
             entries: vec![
                 contradictory.clone(),
-                entry(SUFFIX_INDEX, RECOVERY_TERM, "contradictory-second"),
+                entry(
+                    LogPosition {
+                        index: SUFFIX_INDEX,
+                        term: RECOVERY_TERM,
+                    },
+                    "contradictory-second",
+                ),
             ],
             snapshot: None,
             is_complete: true,
@@ -51,8 +63,20 @@ fn assert_divergence_denied(mut plan: MessagePlan<'_>) {
 #[test]
 fn a_same_term_committed_copy_with_another_request_fails_closed_before_any_rewrite() {
     let faulty = vec![
-        entry(SNAPSHOT_INDEX, OLDER_TERM, "contradiction-faulty-first"),
-        entry(SUFFIX_INDEX, OLDER_TERM, "contradiction-faulty-second"),
+        entry(
+            LogPosition {
+                index: SNAPSHOT_INDEX,
+                term: OLDER_TERM,
+            },
+            "contradiction-faulty-first",
+        ),
+        entry(
+            LogPosition {
+                index: SUFFIX_INDEX,
+                term: OLDER_TERM,
+            },
+            "contradiction-faulty-second",
+        ),
     ];
     let (plan, _contradictory) = contradictory_boundary_plan(faulty, true);
     assert!(matches!(
@@ -69,7 +93,13 @@ fn a_restart_holding_the_contradictory_boundary_fails_closed_while_committed_evi
     let (_, contradictory) = contradictory_boundary_plan(Vec::new(), false);
     let restarted = vec![
         contradictory,
-        entry(SUFFIX_INDEX, RECOVERY_TERM, "contradictory-second"),
+        entry(
+            LogPosition {
+                index: SUFFIX_INDEX,
+                term: RECOVERY_TERM,
+            },
+            "contradictory-second",
+        ),
     ];
     // While C reports R2 as committed, committed evidence contradicts A's snapshot: fail closed.
     let (plan, _) = contradictory_boundary_plan(restarted.clone(), true);

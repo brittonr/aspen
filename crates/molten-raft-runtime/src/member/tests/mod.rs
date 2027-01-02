@@ -3,16 +3,17 @@ mod safety;
 
 use molten_raft_core::identity::ReplicaIdentity as _;
 
-fn snapshot_at(index: u64, term: u64) -> molten_raft_core::model::ReplicaSnapshot {
+fn snapshot_at(position: molten_raft_core::model::LogPosition) -> molten_raft_core::model::ReplicaSnapshot {
+    let molten_raft_core::model::LogPosition { index, term } = position;
     molten_raft_core::model::ReplicaSnapshot {
-        snapshot_ref: crate::naming::labeled_ref("snapshot", &format!("{term}:{index}")),
-        group_binding_ref: crate::naming::labeled_ref("group", "test"),
-        membership_ref: crate::naming::labeled_ref("membership", "test"),
+        snapshot_ref: crate::naming::labeled_ref(crate::naming::RefDomain("snapshot"), &format!("{term}:{index}")),
+        group_binding_ref: crate::naming::labeled_ref(crate::naming::RefDomain("group"), "test"),
+        membership_ref: crate::naming::labeled_ref(crate::naming::RefDomain("membership"), "test"),
         config_epoch: 1,
         fencing_epoch: 1,
         last_included_index: index,
         last_included_term: term,
-        application_state_ref: crate::naming::labeled_ref("app", &format!("{term}:{index}")),
+        application_state_ref: crate::naming::labeled_ref(crate::naming::RefDomain("app"), &format!("{term}:{index}")),
         completed_requests: std::collections::BTreeMap::new(),
     }
 }
@@ -20,15 +21,16 @@ fn snapshot_at(index: u64, term: u64) -> molten_raft_core::model::ReplicaSnapsho
 #[test]
 fn restore_snapshot_fence_populates_exact_noop_fence_for_genesis_snapshot() -> Result<(), String> {
     let identity = crate::naming::ClusterNodeIdentity;
-    let snap = snapshot_at(1, 3);
+    let pos = molten_raft_core::model::LogPosition { index: 1, term: 3 };
+    let snap = snapshot_at(pos);
     let mut term_fence = None;
     let mut highest = 0;
 
     super::recovery::apply::restore_snapshot_fence(&identity, &snap, 3, &mut term_fence, &mut highest);
 
-    let expected_token = super::compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
+    let expected_token = super::compute_fencing_token(pos).map_err(|err| err.to_string())?;
     let expected_ref = identity
-        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(1, 3))
+        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(pos))
         .map_err(|err| format!("{err:?}"))?;
     assert_eq!(highest, expected_token);
     assert_eq!(
@@ -46,15 +48,16 @@ fn restore_snapshot_fence_populates_exact_noop_fence_for_genesis_snapshot() -> R
 #[test]
 fn restore_snapshot_fence_resolves_term_one_snapshot_past_index_one() -> Result<(), String> {
     let identity = crate::naming::ClusterNodeIdentity;
-    let snap = snapshot_at(7, 1);
+    let snap = snapshot_at(molten_raft_core::model::LogPosition { index: 7, term: 1 });
     let mut term_fence = None;
     let mut highest = 0;
 
     super::recovery::apply::restore_snapshot_fence(&identity, &snap, 1, &mut term_fence, &mut highest);
 
-    let expected_token = super::compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
+    let noop_pos = molten_raft_core::model::LogPosition { index: 1, term: 1 };
+    let expected_token = super::compute_fencing_token(noop_pos).map_err(|err| err.to_string())?;
     let expected_ref = identity
-        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(1, 1))
+        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(noop_pos))
         .map_err(|err| format!("{err:?}"))?;
     assert_eq!(highest, expected_token);
     assert_eq!(
@@ -72,9 +75,10 @@ fn restore_snapshot_fence_resolves_term_one_snapshot_past_index_one() -> Result<
 #[test]
 fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_highest() -> Result<(), String> {
     let identity = crate::naming::ClusterNodeIdentity;
-    let existing_token = super::compute_fencing_token(2, 6).map_err(|err| err.to_string())?;
+    let pos = molten_raft_core::model::LogPosition { index: 6, term: 2 };
+    let existing_token = super::compute_fencing_token(pos).map_err(|err| err.to_string())?;
     let existing_ref = identity
-        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(6, 2))
+        .entry_ref(&molten_raft_core::model::ReplicatedEntry::leader_noop(pos))
         .map_err(|err| format!("{err:?}"))?;
     let existing = super::TermFence {
         term: 2,
@@ -85,7 +89,8 @@ fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_h
     let mut term_fence = Some(existing.clone());
     let mut highest = existing_token;
 
-    super::recovery::apply::restore_snapshot_fence(&identity, &snapshot_at(12, 2), 2, &mut term_fence, &mut highest);
+    let later = snapshot_at(molten_raft_core::model::LogPosition { index: 12, term: 2 });
+    super::recovery::apply::restore_snapshot_fence(&identity, &later, 2, &mut term_fence, &mut highest);
 
     assert_eq!(term_fence, Some(existing));
     assert_eq!(highest, existing_token);
@@ -98,9 +103,11 @@ fn restore_snapshot_fence_older_term_raises_highest_without_setting_stale_curren
     let mut term_fence = None;
     let mut highest = 0;
 
-    super::recovery::apply::restore_snapshot_fence(&identity, &snapshot_at(5, 1), 2, &mut term_fence, &mut highest);
+    let older = snapshot_at(molten_raft_core::model::LogPosition { index: 5, term: 1 });
+    super::recovery::apply::restore_snapshot_fence(&identity, &older, 2, &mut term_fence, &mut highest);
 
-    let expected_token = super::compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
+    let expected_token = super::compute_fencing_token(molten_raft_core::model::LogPosition { index: 1, term: 1 })
+        .map_err(|err| err.to_string())?;
     assert_eq!(highest, expected_token);
     assert!(term_fence.is_none());
     Ok(())
@@ -109,14 +116,16 @@ fn restore_snapshot_fence_older_term_raises_highest_without_setting_stale_curren
 #[test]
 fn restore_snapshot_fence_is_monotonic_for_non_genesis_higher_term_snapshot() -> Result<(), String> {
     let identity = crate::naming::ClusterNodeIdentity;
-    let snap = snapshot_at(10, 2);
+    let snap_pos = molten_raft_core::model::LogPosition { index: 10, term: 2 };
+    let high_pos = molten_raft_core::model::LogPosition { index: 1, term: 3 };
+    let snap = snapshot_at(snap_pos);
     let mut term_fence = None;
-    let mut highest = super::compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
+    let mut highest = super::compute_fencing_token(high_pos).map_err(|err| err.to_string())?;
 
     super::recovery::apply::restore_snapshot_fence(&identity, &snap, 2, &mut term_fence, &mut highest);
 
-    let snap_token = super::compute_fencing_token(2, 10).map_err(|err| err.to_string())?;
-    assert_eq!(highest, super::compute_fencing_token(3, 1).map_err(|err| err.to_string())?);
+    let snap_token = super::compute_fencing_token(snap_pos).map_err(|err| err.to_string())?;
+    assert_eq!(highest, super::compute_fencing_token(high_pos).map_err(|err| err.to_string())?);
     assert_eq!(
         term_fence,
         Some(super::TermFence {
@@ -216,10 +225,7 @@ impl super::RaftStorageBackend for FaultStore {
 
     fn save_genesis_seed_parts(
         &self,
-        _snapshot_index: u64,
-        _snapshot_term: u64,
-        _application_state_ref: &str,
-        _bytes: &[u8],
+        _seed: crate::storage::GenesisSeedParts<'_>,
         _hard_state: &crate::storage::PersistedHardState,
     ) -> Result<(), super::NodeError> {
         Ok(())
@@ -265,7 +271,8 @@ impl FaultStateMachine {
 }
 
 impl super::RaftStateMachine for FaultStateMachine {
-    fn apply(&self, log_index: u64, _term: u64, _fencing_token: u64, payload: &[u8]) -> Result<Vec<u8>, String> {
+    fn apply(&self, meta: crate::member::ApplyMetadata, payload: &[u8]) -> Result<Vec<u8>, String> {
+        let log_index = meta.log_index;
         if self.fail_at_index == Some(log_index) {
             return Err(format!("injected apply failure at index {log_index}"));
         }
@@ -279,12 +286,7 @@ impl super::RaftStateMachine for FaultStateMachine {
         Ok(Vec::new())
     }
 
-    fn install_snapshot(
-        &self,
-        _last_included_index: u64,
-        _last_included_term: u64,
-        _bytes: &[u8],
-    ) -> Result<(), String> {
+    fn install_snapshot(&self, _boundary: molten_raft_core::model::LogPosition, _bytes: &[u8]) -> Result<(), String> {
         Ok(())
     }
 }

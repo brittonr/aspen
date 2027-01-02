@@ -75,7 +75,13 @@ fn verify_perpetual_and_overflow_grants(replica: &mut ContinuityReplica) {
 
     let mut cap_replica = ContinuityReplica::new();
     cap_replica
-        .admit_namespace(ContinuityNamespaceDescriptor::standard(NS_PERSONAL, "onix-mesh-ext", 1, "cap.scope", 600))
+        .admit_namespace(ContinuityNamespaceDescriptor::standard(StandardNamespaceInput {
+            namespace_id: NS_PERSONAL,
+            owning_extension: "onix-mesh-ext",
+            active_generation: 1,
+            capability_scope: "cap.scope",
+            max_lease_ttl_ticks: 600,
+        }))
         .expect("admit ns");
     for idx in 0..MAX_CONTINUITY_GRANTS {
         cap_replica
@@ -104,7 +110,10 @@ fn spoofed_origin_unauthenticated_retraction_u64_max_fence_and_perpetual_grants_
         NS_PERSONAL,
         ("rats-terminal", "sess-rats", "cap-rats"),
         (1, 1, 400),
-        packed_record("WorkspaceContinuityAssertion", "victim-ws"),
+        packed_record(PackedRecordSpec {
+            label: "WorkspaceContinuityAssertion",
+            payload: "victim-ws",
+        }),
     );
 
     let spoof_err = replica

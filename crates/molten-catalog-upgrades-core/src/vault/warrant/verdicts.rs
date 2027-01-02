@@ -32,7 +32,10 @@ pub struct SecretRedactionGateInput<'a> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn evaluate_secret_access_binding(input: SecretAccessBindingInput<'_>) -> Result<SecretStateDecision> {
     if let Some(expected_plaintext_ref) = input.expected_plaintext_ref {
-        validate_ref(expected_plaintext_ref, "secret access expected plaintext ref")?;
+        validate_ref(
+            expected_plaintext_ref,
+            molten_preserves_core::view::FieldLabel("secret access expected plaintext ref"),
+        )?;
     }
     let Some(reveal) = input.reveal else {
         let diagnostics = bounded_diagnostics(vec![SECRET_ACCESS_REVEAL_MISSING.to_string()], ACCESS_LABEL)?;
@@ -100,8 +103,14 @@ fn decrypt_binding_diagnostics(
 }
 
 pub fn evaluate_secret_redaction_gate(input: SecretRedactionGateInput<'_>) -> Result<SecretStateDecision> {
-    validate_ref(input.required_source_ref, "secret redaction required source ref")?;
-    validate_ref(input.required_output_ref, "secret redaction required output ref")?;
+    validate_ref(
+        input.required_source_ref,
+        molten_preserves_core::view::FieldLabel("secret redaction required source ref"),
+    )?;
+    validate_ref(
+        input.required_output_ref,
+        molten_preserves_core::view::FieldLabel("secret redaction required output ref"),
+    )?;
     let mut diagnostics = Vec::new();
     let transform = input.transform;
     let is_transform_mismatch = transform.decision != "pass"

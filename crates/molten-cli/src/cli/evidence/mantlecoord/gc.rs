@@ -11,7 +11,7 @@ fn prepare_gc_state_dirs(
     args: &super::input::GcPlanCheckArgs,
 ) -> molten::failures::Result<(GcStateDirs, Option<std::fs::File>)> {
     crate::app::shared::safefs::validate_clean_state_root(&args.state_root)?;
-    molten::mantle_coord::validate_safe_stem(&args.host, "host")
+    molten::mantle_coord::validate_safe_stem(&args.host, molten_preserves_core::view::FieldLabel("host"))
         .map_err(|error| crate::app::shared::safefs::invalid(format!("{error}")))?;
     let leases = super::io::validate_state_subdir(&args.state_root, super::input::LEASES_SUBDIR)?;
     let fences = super::io::validate_state_subdir(&args.state_root, super::input::GC_FENCES_SUBDIR)?;
@@ -228,16 +228,19 @@ pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molte
                     fence_path.display()
                 )));
             }
-            molten::mantle_coord::validate_blake3_hex(&state.last_plan_digest_blake3, "last_plan_digest_blake3")
-                .map_err(|error| {
-                    crate::app::shared::safefs::invalid(format!(
-                        "host GC fence `{}` invalid: {error}",
-                        fence_path.display()
-                    ))
-                })?;
+            molten::mantle_coord::validate_blake3_hex(
+                &state.last_plan_digest_blake3,
+                molten_preserves_core::view::FieldLabel("last_plan_digest_blake3"),
+            )
+            .map_err(|error| {
+                crate::app::shared::safefs::invalid(format!(
+                    "host GC fence `{}` invalid: {error}",
+                    fence_path.display()
+                ))
+            })?;
             molten::mantle_coord::validate_blake3_hex(
                 &state.last_decision_digest_blake3,
-                "last_decision_digest_blake3",
+                molten_preserves_core::view::FieldLabel("last_decision_digest_blake3"),
             )
             .map_err(|error| {
                 crate::app::shared::safefs::invalid(format!(

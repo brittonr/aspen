@@ -3,25 +3,31 @@ use super::*;
 #[test]
 fn operation_profile_thresholds_are_profile_specific() {
     // r[verify molten.provenance_state_proof.profile_thresholds]
-    let low_risk = operation_profile_threshold("install", molten_evidence_proof_core::origin::PROFILE_NODE_CONTROL);
+    let low_risk = operation_profile_threshold(OperationProfile {
+        operation: "install",
+        profile: molten_evidence_proof_core::origin::PROFILE_NODE_CONTROL,
+    });
     assert_eq!(low_risk.minimum_trust_state, TRUST_STATE_REVIEWED);
     assert!(!low_risk.reproducible_build_verification_required);
 
-    let sensitive = operation_profile_threshold(
-        molten_evidence_proof_core::origin::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
-        molten_evidence_proof_core::origin::PROFILE_NODE_CONTROL,
-    );
+    let sensitive = operation_profile_threshold(OperationProfile {
+        operation: molten_evidence_proof_core::origin::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+        profile: molten_evidence_proof_core::origin::PROFILE_NODE_CONTROL,
+    });
     assert_eq!(sensitive.minimum_trust_state, TRUST_STATE_REPRODUCIBLE_VERIFIED);
     assert!(sensitive.reproducible_build_verification_required);
 
-    let local = operation_profile_threshold("run-fixture", molten_evidence_proof_core::origin::PROFILE_LOCAL_TEST);
+    let local = operation_profile_threshold(OperationProfile {
+        operation: "run-fixture",
+        profile: molten_evidence_proof_core::origin::PROFILE_LOCAL_TEST,
+    });
     assert_eq!(local.minimum_trust_state, TRUST_STATE_SANDBOX_ONLY);
 }
 
 #[test]
 fn sensitive_operations_require_stronger_provenance_than_reviewed() {
     // r[verify molten.provenance_state_proof.profile_thresholds]
-    let artifact_ref = synthetic_ref("artifact", "sensitive").expect("artifact ref");
+    let artifact_ref = synthetic_ref(RefKind("artifact"), "sensitive").expect("artifact ref");
     let reviewed = synthetic_reviewed_record(&artifact_ref).expect("reviewed record");
     let denied = evaluate(&EvaluationInput {
         operation: "install-policy-artifact",
@@ -35,10 +41,10 @@ fn sensitive_operations_require_stronger_provenance_than_reviewed() {
     assert_eq!(denied.decision, "deny");
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic.contains("requires stronger provenance")));
 
-    let source_refs = vec![synthetic_ref("source", "policy-trusted").expect("source ref")];
-    let toolchain_refs = vec![synthetic_ref("toolchain", "policy-trusted").expect("toolchain ref")];
-    let dependency_ref = synthetic_ref("deps", "policy-trusted").expect("deps ref");
-    let builder_ref = synthetic_ref("builder", "policy-trusted").expect("builder ref");
+    let source_refs = vec![synthetic_ref(RefKind("source"), "policy-trusted").expect("source ref")];
+    let toolchain_refs = vec![synthetic_ref(RefKind("toolchain"), "policy-trusted").expect("toolchain ref")];
+    let dependency_ref = synthetic_ref(RefKind("deps"), "policy-trusted").expect("deps ref");
+    let builder_ref = synthetic_ref(RefKind("builder"), "policy-trusted").expect("builder ref");
     let policy = record_value(&RecordInput {
         artifact_ref: &artifact_ref,
         trust_state: TRUST_STATE_POLICY_TRUSTED,
@@ -68,14 +74,14 @@ fn sensitive_operations_require_stronger_provenance_than_reviewed() {
 #[test]
 fn provenance_receipts_do_not_replace_node_job_or_remote_gates() {
     // r[verify molten.provenance_state_proof.evidence_only_boundary]
-    let provenance_ref = synthetic_ref("provenance-receipt", "boundary").expect("provenance ref");
-    let authority_ref = synthetic_ref("authority", "boundary").expect("authority ref");
-    let policy_ref = synthetic_ref("policy", "boundary").expect("policy ref");
-    let resource_ref = synthetic_ref("resource", "boundary").expect("resource ref");
-    let source_gate_ref = synthetic_ref("source-gate", "boundary").expect("source gate ref");
-    let transport_ref = synthetic_ref("transport", "boundary").expect("transport ref");
-    let retention_ref = synthetic_ref("retention", "boundary").expect("retention ref");
-    let execution_ref = synthetic_ref("execution", "boundary").expect("execution ref");
+    let provenance_ref = synthetic_ref(RefKind("provenance-receipt"), "boundary").expect("provenance ref");
+    let authority_ref = synthetic_ref(RefKind("authority"), "boundary").expect("authority ref");
+    let policy_ref = synthetic_ref(RefKind("policy"), "boundary").expect("policy ref");
+    let resource_ref = synthetic_ref(RefKind("resource"), "boundary").expect("resource ref");
+    let source_gate_ref = synthetic_ref(RefKind("source-gate"), "boundary").expect("source gate ref");
+    let transport_ref = synthetic_ref(RefKind("transport"), "boundary").expect("transport ref");
+    let retention_ref = synthetic_ref(RefKind("retention"), "boundary").expect("retention ref");
+    let execution_ref = synthetic_ref(RefKind("execution"), "boundary").expect("execution ref");
 
     let node = evaluate_advisory_boundary(&AdvisoryBoundaryInput {
         operation: "node-install",
@@ -141,7 +147,7 @@ fn provenance_receipts_do_not_replace_node_job_or_remote_gates() {
 #[hegel::test(test_cases = 16)]
 fn hegel_provenance_hash_only_denied_and_trust_monotonicity(tc: hegel::TestCase) {
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(1_000_000));
-    let artifact_ref = synthetic_ref("artifact", &format!("hegel-{salt}")).expect("artifact ref");
+    let artifact_ref = synthetic_ref(RefKind("artifact"), &format!("hegel-{salt}")).expect("artifact ref");
     let hash_only = evaluate(&EvaluationInput {
         operation: "install",
         profile: "node-control",

@@ -25,15 +25,13 @@ pub struct FacetHandoffReport {
 
 pub(super) fn execute_facet_handoff(
     state: &mut FederatedState,
-    origin_node: &str,
-    facet_id: &str,
+    facet: FederatedFacetRef<'_>,
     new_generation: u64,
     replacement_assertions: Vec<FederatedAssertion>,
 ) -> Result<FacetHandoffReport, FederatedError> {
-    let existing_fence =
-        validate_handoff_request(state, origin_node, facet_id, new_generation, &replacement_assertions)?;
-    let facet_key = (origin_node.to_owned(), facet_id.to_owned());
-    let stale_keys = collect_stale_handoff_keys(state, origin_node, facet_id, &replacement_assertions);
+    let existing_fence = validate_handoff_request(state, facet, new_generation, &replacement_assertions)?;
+    let facet_key = (facet.origin_node.to_owned(), facet.facet_id.to_owned());
+    let stale_keys = collect_stale_handoff_keys(state, facet, &replacement_assertions);
 
     let mut removed = Vec::with_capacity(stale_keys.len());
     for key in &stale_keys {
@@ -58,8 +56,8 @@ pub(super) fn execute_facet_handoff(
 
     Ok(FacetHandoffReport {
         turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
-        origin_node: origin_node.to_owned(),
-        facet_id: facet_id.to_owned(),
+        origin_node: facet.origin_node.to_owned(),
+        facet_id: facet.facet_id.to_owned(),
         previous_generation: existing_fence.active_generation,
         new_generation,
         retracted_stale_keys: stale_keys,
@@ -70,13 +68,13 @@ pub(super) fn execute_facet_handoff(
 
 fn validate_handoff_request(
     state: &FederatedState,
-    origin_node: &str,
-    facet_id: &str,
+    facet: FederatedFacetRef<'_>,
     new_generation: u64,
     replacement_assertions: &[FederatedAssertion],
 ) -> Result<FacetSessionFence, FederatedError> {
-    check_token("origin_node", origin_node)?;
-    check_token("facet_id", facet_id)?;
+    let FederatedFacetRef { origin_node, facet_id } = facet;
+    check_token(molten_preserves_core::view::FieldLabel("origin_node"), origin_node)?;
+    check_token(molten_preserves_core::view::FieldLabel("facet_id"), facet_id)?;
     let facet_key = (origin_node.to_owned(), facet_id.to_owned());
     let existing_fence = state.facet_sessions.get(&facet_key).copied().unwrap_or_default();
     let min_required = existing_fence.active_generation.max(existing_fence.fenced_through_generation.unwrap_or(0));
@@ -122,8 +120,7 @@ fn validate_handoff_request(
 
 fn collect_stale_handoff_keys(
     state: &FederatedState,
-    origin_node: &str,
-    facet_id: &str,
+    facet: FederatedFacetRef<'_>,
     replacement_assertions: &[FederatedAssertion],
 ) -> Vec<FederatedAssertionKey> {
     let replacement_value_refs: alloc::collections::BTreeSet<String> =
@@ -132,7 +129,9 @@ fn collect_stale_handoff_keys(
         .assertions
         .iter()
         .filter(|(k, _)| {
-            k.origin_node == origin_node && k.facet_id == facet_id && !replacement_value_refs.contains(&k.value_ref)
+            k.origin_node == facet.origin_node
+                && k.facet_id == facet.facet_id
+                && !replacement_value_refs.contains(&k.value_ref)
         })
         .map(|(k, _)| k.clone())
         .collect()

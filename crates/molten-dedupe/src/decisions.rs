@@ -20,13 +20,13 @@ pub(super) fn first_decision(
         .sequence
         .checked_add(1)
         .ok_or_else(|| Failure::invalid_harness("delivery sequence overflow"))?;
-    let updated_window = parse_window(&window_value(
-        input.scope_profile,
-        input.scope_ref,
+    let updated_window = parse_window(&window_value(WindowValueInput {
+        scope_profile: input.scope_profile,
+        scope_ref: input.scope_ref,
         next_sequence,
-        window.lowest_retained,
-        input.policy_refs,
-    )?)?;
+        lowest_retained: window.lowest_retained,
+        retention_refs: input.policy_refs,
+    })?)?;
     let receipt_value = idempotency_receipt_value(IdempotencyReceiptValueInput {
         decision: "first",
         operation_ref: &operation.operation_ref,

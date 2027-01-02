@@ -43,15 +43,20 @@ pub fn admit_context_refs<V>(context: &super::super::Context<V>) -> crate::denia
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurrentnessRequestRefs<'a> {
+    pub requested_principal_ref: &'a str,
+    pub requested_operation: &'a str,
+    pub current_key_refs: &'a [String],
+}
+
 pub fn admit_currentness_request(
-    requested_principal_ref: &str,
-    requested_operation: &str,
-    current_key_refs: &[String],
+    request: CurrentnessRequestRefs<'_>,
 ) -> crate::denial::Result<AdmittedCurrentnessRequest> {
     Ok(AdmittedCurrentnessRequest {
-        principal: admit_role!(Principal, requested_principal_ref).map_err(reference_error)?,
-        operation: admit_role!(Operation, requested_operation).map_err(reference_error)?,
-        current_keys: admit_many(current_key_refs, |value| admit_role!(Key, value))?,
+        principal: admit_role!(Principal, request.requested_principal_ref).map_err(reference_error)?,
+        operation: admit_role!(Operation, request.requested_operation).map_err(reference_error)?,
+        current_keys: admit_many(request.current_key_refs, |value| admit_role!(Key, value))?,
     })
 }
 

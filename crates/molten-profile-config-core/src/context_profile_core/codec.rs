@@ -23,9 +23,9 @@ pub(super) fn required_ref_diagnostics(requirements: &OperationRequirements, ref
 pub(super) fn value(input: &Input, decision: &str, diagnostics: &[String]) -> Result<IoValue> {
     Ok(record("context-profile-v1", vec![
         string(CONTEXT_PROFILE_SCHEMA),
-        field_string("decision", decision),
-        field_string("profile-id", &input.profile_id),
-        field_string("profile-tier", &input.profile_tier),
+        field_string(molten_preserves_shell::FieldLabel("decision"), decision),
+        field_string(molten_preserves_shell::FieldLabel("profile-id"), &input.profile_id),
+        field_string(molten_preserves_shell::FieldLabel("profile-tier"), &input.profile_tier),
         ref_set_value("refs", &input.refs)?,
         field_sequence("allowed-operations", string_values(&input.allowed_operations)?),
         field_sequence("diagnostics", string_values(diagnostics)?),
@@ -53,9 +53,9 @@ pub(super) fn expansion_value(input: ExpansionValueInput<'_>) -> Result<IoValue>
     } = input;
     Ok(record("context-profile-expansion-v1", vec![
         string(CONTEXT_EXPANSION_SCHEMA),
-        field_string("decision", decision),
-        field_string("profile-ref", profile_ref),
-        field_string("operation", &requirements.operation),
+        field_string(molten_preserves_shell::FieldLabel("decision"), decision),
+        field_string(molten_preserves_shell::FieldLabel("profile-ref"), profile_ref),
+        field_string(molten_preserves_shell::FieldLabel("operation"), &requirements.operation),
         requirement_value(requirements),
         ref_set_value("overrides", &override_ref_set(overrides))?,
         ref_set_value("expanded-refs", expanded_refs)?,
@@ -108,8 +108,8 @@ pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     molten_preserves_shell::record(label, fields)
 }
 
-pub(super) fn field_string(label: &'static str, value: &str) -> IoValue {
-    record(label, vec![string(value)])
+pub(super) fn field_string(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    record(label.0, vec![string(value)])
 }
 
 pub(super) fn field_sequence(label: &'static str, values: Vec<IoValue>) -> IoValue {
@@ -121,53 +121,36 @@ pub(super) fn string(value: &str) -> IoValue {
 }
 
 pub(super) fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
-    ensure_diagnostic_bound(values.len())?;
-    Ok(values.iter().map(|value| string(value)).collect())
+    crate::bounded::string_values::<MAX_DIAGNOSTICS>(values, "context diagnostics")
 }
 
 pub(super) fn bool_value(value: bool) -> IoValue {
     molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
-pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
+pub(super) fn validate_ref(reference: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     crate::bounded::validate_ref(reference, label)
 }
 
 pub(super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {
-    ensure_ref_bound(refs.len(), label)?;
+    crate::bounded::ensure_within::<MAX_REFS>(refs.len(), label)?;
     for reference in refs {
-        validate_ref(reference, label)?;
+        validate_ref(reference, molten_preserves_shell::FieldLabel(label))?;
     }
     Ok(())
 }
 
 pub(super) fn ref_list_diagnostics(label: &str, refs: &[String]) -> Result<Vec<String>> {
-    ensure_ref_bound(refs.len(), label)?;
+    crate::bounded::ensure_within::<MAX_REFS>(refs.len(), label)?;
     let mut diagnostics = Vec::with_capacity(refs.len());
     for reference in refs {
-        if let Err(error) = validate_ref(reference, label) {
+        if let Err(error) = validate_ref(reference, molten_preserves_shell::FieldLabel(label)) {
             diagnostics.push(format!("stale-ref:{label}:{reference}:{error}"));
         }
     }
     Ok(diagnostics)
 }
 
-pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
+pub(super) fn validate_text(label: molten_preserves_shell::FieldLabel<'_>, value: &str) -> Result<()> {
     crate::bounded::validate_text(label, value)
-}
-
-pub(super) fn ensure_ref_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_REFS, label)
-}
-
-pub(super) fn ensure_scope_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_SCOPES, label)
-}
-
-pub(super) fn ensure_caveat_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_CAVEATS, label)
-}
-
-pub(super) fn ensure_diagnostic_bound(count: usize) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_DIAGNOSTICS, "context diagnostics")
 }

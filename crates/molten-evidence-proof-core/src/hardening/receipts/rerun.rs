@@ -14,7 +14,7 @@ const REPLAY_ROLES: [&str; 3] = ["fresh", "replay", "fresh-rerun"];
 // r[impl molten.testing.replay_smoke.fresh_rerun]
 // r[impl molten.testing.replay_smoke.non_replayable_excluded]
 pub fn build_replay_smoke_gate(input: &ReplaySmokeInput) -> Result<ReplaySmokeGate> {
-    validate_text("replay smoke suite id", &input.suite_id)?;
+    validate_text(molten_preserves_core::view::FieldLabel("replay smoke suite id"), &input.suite_id)?;
     if !matches!(
         input.eligibility.as_str(),
         "deterministic" | "exploratory" | "live-only" | "vm-unavailable" | "diagnostic-only"
@@ -31,7 +31,7 @@ pub fn build_replay_smoke_gate(input: &ReplaySmokeInput) -> Result<ReplaySmokeGa
         }
     }
     for caveat in &input.diagnostic_caveats {
-        validate_text("replay smoke caveat", caveat)?;
+        validate_text(molten_preserves_core::view::FieldLabel("replay smoke caveat"), caveat)?;
     }
     let mut diagnostics = if input.eligibility == "deterministic" {
         replay_deterministic_diagnostics(input)?
@@ -105,9 +105,11 @@ fn validate_replay_run(run: &ReplaySmokeRunInput) -> Result<()> {
     if !REPLAY_ROLES.contains(&run.role.as_str()) {
         return Err(KernelError::invalid(format!("unsupported replay smoke role {}", run.role)));
     }
-    validate_ref(&run.report_ref, "replay report")?;
-    validate_ref(&run.final_state_ref, "replay final state")?;
-    validate_ref(&run.effect_log_ref, "replay effect log")?;
-    validate_ref(&run.trace_ref, "replay trace")?;
-    run.diagnostics.iter().try_for_each(|diagnostic| validate_text("replay run diagnostic", diagnostic))
+    validate_ref(&run.report_ref, molten_preserves_core::view::FieldLabel("replay report"))?;
+    validate_ref(&run.final_state_ref, molten_preserves_core::view::FieldLabel("replay final state"))?;
+    validate_ref(&run.effect_log_ref, molten_preserves_core::view::FieldLabel("replay effect log"))?;
+    validate_ref(&run.trace_ref, molten_preserves_core::view::FieldLabel("replay trace"))?;
+    run.diagnostics.iter().try_for_each(|diagnostic| {
+        validate_text(molten_preserves_core::view::FieldLabel("replay run diagnostic"), diagnostic)
+    })
 }

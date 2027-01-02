@@ -130,12 +130,16 @@ pub fn validate_version(version: u16) -> Result<()> {
     )))
 }
 
-fn validate_nonempty_token(label: &str, value: &str, max_bytes: usize) -> Result<()> {
+fn validate_nonempty_token(
+    label: molten_preserves_core::view::FieldLabel<'_>,
+    value: &str,
+    max_bytes: usize,
+) -> Result<()> {
     if value.is_empty() {
-        return Err(KernelError::Envelope(format!("{label} must not be empty")));
+        return Err(KernelError::Envelope(format!("{} must not be empty", label.as_str())));
     }
     if value.len() > max_bytes {
-        return Err(KernelError::Envelope(format!("{label} exceeds {max_bytes} bytes")));
+        return Err(KernelError::Envelope(format!("{} exceeds {max_bytes} bytes", label.as_str())));
     }
     Ok(())
 }

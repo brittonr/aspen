@@ -61,7 +61,11 @@ fn step_budget_action(
             } else {
                 None
             };
-            match (ledger.commit_outbound_hostcall(fuel, bytes), expected_err) {
+            let charge = molten_wasm_policy_core::fabric::budget::HostcallCharge {
+                fuel_units: fuel,
+                payload_bytes: bytes,
+            };
+            match (ledger.commit_outbound_hostcall(charge), expected_err) {
                 (Ok(()), None) => {}
                 (Err(denial), Some(expected)) => {
                     assert_eq!(denial.class, expected);

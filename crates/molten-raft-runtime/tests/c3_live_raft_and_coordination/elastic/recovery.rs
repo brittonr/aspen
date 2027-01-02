@@ -16,7 +16,7 @@ fn verify_static_profile_reconfig_denied() -> TestResult<bool> {
         .map_err(|e| e.to_string())?;
     let static_reconfig = host.propose_reconfig(
         molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId::ControlPlane,
-        molten_raft_runtime::labeled_ref("req", "static-deny"),
+        molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), "static-deny"),
         molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::AddLearner(NODE_D.to_owned()),
         &auth_for(molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId::ControlPlane),
     );
@@ -48,7 +48,7 @@ fn setup_rebuilding_member_with_two_reports() -> TestResult<molten_raft_runtime:
         .group_state(molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId::Dataspace)
         .ok_or("missing dataspace")?
         .clone();
-    let round = molten_raft_runtime::labeled_ref("rebuild-round", "d-1");
+    let round = molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("rebuild-round"), "d-1");
     let rebuilding = molten_raft_runtime::molten_raft_core::transition::begin_rebuild(
         &base,
         molten_raft_runtime::molten_raft_core::model::RebuildCause::EmptyStart,
@@ -65,7 +65,10 @@ fn setup_rebuilding_member_with_two_reports() -> TestResult<molten_raft_runtime:
             term,
             peer_id: from.to_owned(),
             round_ref: round.clone(),
-            observation_ref: molten_raft_runtime::labeled_ref("obs", &format!("{from}-{term}")),
+            observation_ref: molten_raft_runtime::labeled_ref(
+                molten_raft_runtime::RefDomain("obs"),
+                &format!("{from}-{term}"),
+            ),
             from_index: u64::MAX,
             last_log_index: 10,
             commit_index: 10,
@@ -106,7 +109,7 @@ fn setup_rebuilding_member_with_two_reports() -> TestResult<molten_raft_runtime:
 fn build_node_a_removal_entry() -> molten_raft_runtime::molten_raft_core::reconfig::ConfigLogEntry {
     let c_auth_3 = molten_raft_runtime::molten_raft_core::reconfig::MembershipConfig {
         config_epoch: 2,
-        config_ref: molten_raft_runtime::labeled_ref("cfg", "c-auth-3"),
+        config_ref: molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("cfg"), "c-auth-3"),
         voters: std::collections::BTreeSet::from([NODE_B.to_owned(), NODE_C.to_owned(), NODE_D.to_owned()]),
         witnesses: std::collections::BTreeSet::new(),
         learners: std::collections::BTreeSet::new(),
@@ -121,13 +124,12 @@ fn build_node_a_removal_entry() -> molten_raft_runtime::molten_raft_core::reconf
 
 fn removal_attestation(
     voter_id: &str,
-    commit_index: u64,
-    reported_term: u64,
+    position: molten_raft_runtime::molten_raft_core::model::LogPosition,
 ) -> molten_raft_runtime::molten_raft_core::reconfig::CommittedRemovalAttestation {
     molten_raft_runtime::molten_raft_core::reconfig::CommittedRemovalAttestation {
         voter_id: voter_id.to_owned(),
-        commit_index,
-        reported_term,
+        commit_index: position.index,
+        reported_term: position.term,
     }
 }
 
@@ -138,7 +140,16 @@ fn verify_removal_proof_fencing(
     let subset_proof = molten_raft_runtime::molten_raft_core::reconfig::CommittedRemovalProof::QuorumReports {
         removed_voter: NODE_A.to_owned(),
         removal_entry: Box::new(removal_entry.clone()),
-        attestations: vec![removal_attestation(NODE_B, 10, 4), removal_attestation(NODE_C, 10, 5)],
+        attestations: vec![
+            removal_attestation(NODE_B, molten_raft_runtime::molten_raft_core::model::LogPosition {
+                index: 10,
+                term: 4,
+            }),
+            removal_attestation(NODE_C, molten_raft_runtime::molten_raft_core::model::LogPosition {
+                index: 10,
+                term: 5,
+            }),
+        ],
     };
     let subset_denied = molten_raft_runtime::molten_raft_core::transition::apply_replica_event(
         rebuilding,
@@ -159,9 +170,18 @@ fn verify_removal_proof_fencing(
         removed_voter: NODE_A.to_owned(),
         removal_entry: Box::new(removal_entry),
         attestations: vec![
-            removal_attestation(NODE_A, 9, 4),
-            removal_attestation(NODE_B, 10, 4),
-            removal_attestation(NODE_C, 10, 5),
+            removal_attestation(NODE_A, molten_raft_runtime::molten_raft_core::model::LogPosition {
+                index: 9,
+                term: 4,
+            }),
+            removal_attestation(NODE_B, molten_raft_runtime::molten_raft_core::model::LogPosition {
+                index: 10,
+                term: 4,
+            }),
+            removal_attestation(NODE_C, molten_raft_runtime::molten_raft_core::model::LogPosition {
+                index: 10,
+                term: 5,
+            }),
         ],
     };
     let fenced = molten_raft_runtime::molten_raft_core::transition::apply_replica_event(

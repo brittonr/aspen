@@ -66,7 +66,7 @@ pub fn validate_probe_results(probes: &[LifecycleProbe], current_generation: u64
     }
     let mut status_refs = Vec::with_capacity(probes.len());
     for probe in probes {
-        require_ref(&probe.probe_evidence_ref, "probe evidence ref")?;
+        require_ref(&probe.probe_evidence_ref, molten_preserves_core::view::FieldLabel("probe evidence ref"))?;
         if probe.observed_generation > current_generation {
             return Err(denial(format!(
                 "probe observed generation {} exceeds current {}",
@@ -74,7 +74,7 @@ pub fn validate_probe_results(probes: &[LifecycleProbe], current_generation: u64
             )));
         }
         if let Some(status_ref) = &probe.status_condition_ref {
-            require_ref(status_ref, "status condition ref")?;
+            require_ref(status_ref, molten_preserves_core::view::FieldLabel("status condition ref"))?;
             status_refs.push(status_ref.clone());
         }
     }
@@ -104,7 +104,7 @@ pub fn evaluate_readiness(probe: &LifecycleProbe, current_generation: u64) -> Re
     if probe.kind != ProbeKind::Readiness {
         return Err(denial(format!("expected readiness probe but got {:?}", probe.kind)));
     }
-    require_ref(&probe.probe_evidence_ref, "readiness probe evidence ref")?;
+    require_ref(&probe.probe_evidence_ref, molten_preserves_core::view::FieldLabel("readiness probe evidence ref"))?;
     if probe.observed_generation != current_generation {
         return Err(denial(format!(
             "readiness probe observed generation {} != current {}",

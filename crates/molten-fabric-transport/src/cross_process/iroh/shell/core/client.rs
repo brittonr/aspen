@@ -254,7 +254,12 @@ pub(in crate::cross_process::quic) fn finish_client_exchange(
         remote_transport_identity_ref: &exchange.remote_transport_identity_ref,
         frame: exchange.frame,
     })?;
-    evidence.cleanup_evidence_ref =
-        cleanup_ref(&evidence.cleanup_evidence_ref, &input.endpoint.descriptor_ref, input.protocol.generation);
+    evidence.cleanup_evidence_ref = cleanup_ref(
+        CleanupIdentityRefs {
+            identity_ref: &evidence.cleanup_evidence_ref,
+            descriptor_ref: &input.endpoint.descriptor_ref,
+        },
+        input.protocol.generation,
+    );
     Ok(evidence)
 }

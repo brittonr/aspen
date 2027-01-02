@@ -76,19 +76,25 @@ fn admission(request: &Packed, plan: &Packed, fetched: Vec<String>) -> RemoteExe
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 pub(super) fn remote_execution_records_match_base() {
     let descriptor = descriptor_value();
-    pin("remote.descriptor", &canonical_hash(&descriptor));
+    pin(molten_preserves_core::view::FieldLabel("remote.descriptor"), &canonical_hash(&descriptor));
     let request = request_value(&descriptor);
-    pin("remote.request", &canonical_hash(&request));
+    pin(molten_preserves_core::view::FieldLabel("remote.request"), &canonical_hash(&request));
     let parsed = parse_remote_execution_request(&request).expect("parse remote request");
-    pin("remote.request.request_ref", &parsed.request_ref);
+    pin(molten_preserves_core::view::FieldLabel("remote.request.request_ref"), &parsed.request_ref);
     let missing = closure_plan(&descriptor, vec![remote("root")], vec![remote("dependency")]);
-    pin("remote.plan.missing_dep.plan_ref", &missing.plan_ref);
+    pin(molten_preserves_core::view::FieldLabel("remote.plan.missing_dep.plan_ref"), &missing.plan_ref);
     let present = closure_plan(&descriptor, vec![remote("root"), remote("dependency")], Vec::new());
-    pin("remote.plan.all_present.plan_ref", &present.plan_ref);
+    pin(molten_preserves_core::view::FieldLabel("remote.plan.all_present.plan_ref"), &present.plan_ref);
     let extra = closure_plan(&descriptor, Vec::new(), vec![remote("dependency"), remote("extra")]);
-    pin("remote.plan.sender_extra.plan_ref", &extra.plan_ref);
+    pin(molten_preserves_core::view::FieldLabel("remote.plan.sender_extra.plan_ref"), &extra.plan_ref);
     let pass = admission(&request, &missing.value, vec![remote("dependency")]);
-    pin(&format!("remote.admission.pass.{}", pass.decision), &pass.receipt_ref);
+    pin(
+        molten_preserves_core::view::FieldLabel(&format!("remote.admission.pass.{}", pass.decision)),
+        &pass.receipt_ref,
+    );
     let deny = admission(&request, &missing.value, Vec::new());
-    pin(&format!("remote.admission.unfetched.{}", deny.decision), &deny.receipt_ref);
+    pin(
+        molten_preserves_core::view::FieldLabel(&format!("remote.admission.unfetched.{}", deny.decision)),
+        &deny.receipt_ref,
+    );
 }

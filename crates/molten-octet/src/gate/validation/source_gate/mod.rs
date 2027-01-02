@@ -39,13 +39,12 @@ pub(in super::super) fn validate_source_gate_against(
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
     let setup = prepare_source_validation(input, workspace, &mut checks, &mut diagnostics)?;
-    let requirement_value = source_check_requirement_value(
-        &input.consumer,
-        &input.subject_ref,
-        &setup.source_scope,
-        setup.expected.as_ref(),
-        &checks,
-    );
+    let target = SourceCheckTarget {
+        consumer: &input.consumer,
+        subject_ref: &input.subject_ref,
+    };
+    let requirement_value =
+        source_check_requirement_value(target, &setup.source_scope, setup.expected.as_ref(), &checks);
     let requirement_ref = canonical_hash(&requirement_value)?;
     let parsed = parse_source_receipt(input.receipt_value.as_ref(), &mut checks, &mut diagnostics);
     let validation_refs = validate_source_receipt(

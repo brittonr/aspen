@@ -24,19 +24,27 @@ pub fn admit_export(exported: super::model::ProfileExport) -> super::model::Resu
 }
 
 pub fn validate(profile: &super::model::Profile) -> super::model::Result<()> {
-    let mut blockers = alloc::vec::Vec::new();
-    blockers.extend(check_equal("profile id", &profile.profile_id, PERFORMANCE_PROFILE_ID));
+    let mut blockers = alloc::vec::Vec::with_capacity(16);
+    blockers.extend(check_equal(FieldExpectation {
+        label: "profile id",
+        actual: &profile.profile_id,
+        expected: PERFORMANCE_PROFILE_ID,
+    }));
     if profile.evidence_role != super::model::EvidenceRole::RecordedOnly {
         blockers.push("performance profile evidence role must remain recorded-only".to_string());
     }
-    blockers.extend(check_equal(
-        "component profile id",
-        &profile.component_profile_id,
-        PERFORMANCE_COMPONENT_PROFILE_ID,
-    ));
-    blockers.extend(check_equal("Sightglass revision", &profile.sightglass.revision, SIGHTGLASS_REVISION));
-    blockers.extend(check_equal("Sightglass runner", &profile.sightglass.runner, SIGHTGLASS_RUNNER));
-    blockers.extend(check_equal("Sightglass raw schema", &profile.sightglass.raw_schema, SIGHTGLASS_RAW_SCHEMA));
+    for (label, actual, expected) in [
+        ("component profile id", profile.component_profile_id.as_str(), PERFORMANCE_COMPONENT_PROFILE_ID),
+        ("Sightglass revision", profile.sightglass.revision.as_str(), SIGHTGLASS_REVISION),
+        ("Sightglass runner", profile.sightglass.runner.as_str(), SIGHTGLASS_RUNNER),
+        ("Sightglass raw schema", profile.sightglass.raw_schema.as_str(), SIGHTGLASS_RAW_SCHEMA),
+    ] {
+        blockers.extend(check_equal(FieldExpectation {
+            label,
+            actual,
+            expected,
+        }));
+    }
     if profile.phases != super::model::Phase::ALL {
         blockers.push(
             "performance profile must retain separate compilation, instantiation, and execution phases".to_string(),
@@ -73,7 +81,7 @@ pub fn validate(profile: &super::model::Profile) -> super::model::Result<()> {
 
 /// The comparison constants and optimization caps must equal the reviewed deterministic profile.
 fn validate_reviewed_limits(profile: &super::model::Profile) -> alloc::vec::Vec<alloc::string::String> {
-    let mut blockers = alloc::vec::Vec::new();
+    let mut blockers = alloc::vec::Vec::with_capacity(16);
     let comparison = &profile.comparison;
     let has_matching_scale = comparison.parts_per_million == PARTS_PER_MILLION
         && comparison.basis_points == BASIS_POINTS
@@ -99,12 +107,20 @@ fn validate_reviewed_limits(profile: &super::model::Profile) -> alloc::vec::Vec<
 }
 
 fn validate_export(exported: &super::model::ProfileExport) -> super::model::Result<()> {
-    let mut blockers = alloc::vec::Vec::new();
-    blockers.extend(check_equal("schema id", &exported.schema_id, PERFORMANCE_PROFILE_SCHEMA));
+    let mut blockers = alloc::vec::Vec::with_capacity(16);
+    blockers.extend(check_equal(FieldExpectation {
+        label: "schema id",
+        actual: &exported.schema_id,
+        expected: PERFORMANCE_PROFILE_SCHEMA,
+    }));
     if exported.schema_version != PERFORMANCE_PROFILE_SCHEMA_VERSION {
         blockers.push("performance profile schema version is unsupported".to_string());
     }
-    blockers.extend(check_equal("source language", &exported.source_language, PERFORMANCE_PROFILE_SOURCE_LANGUAGE));
+    blockers.extend(check_equal(FieldExpectation {
+        label: "source language",
+        actual: &exported.source_language,
+        expected: PERFORMANCE_PROFILE_SOURCE_LANGUAGE,
+    }));
     if !blockers.is_empty() {
         return Err(super::model::Denial::from_blockers(blockers));
     }
@@ -125,7 +141,7 @@ fn validate_suite(
     suite: &super::model::BenchmarkSuite,
     expected: SuiteExpectation<'_>,
 ) -> alloc::vec::Vec<alloc::string::String> {
-    let mut blockers = alloc::vec::Vec::new();
+    let mut blockers = alloc::vec::Vec::with_capacity(16);
     if suite.lane != expected.lane || suite.suite_id != expected.suite_id {
         blockers.push(alloc::format!("{} performance suite identity is stale", expected.lane.as_str()));
     }
@@ -178,6 +194,13 @@ fn validate_suite(
     blockers
 }
 
-fn check_equal(label: &str, actual: &str, expected: &str) -> Option<alloc::string::String> {
-    (actual != expected).then(|| alloc::format!("performance profile {label} must equal {expected}"))
+struct FieldExpectation<'a> {
+    label: &'a str,
+    actual: &'a str,
+    expected: &'a str,
+}
+
+fn check_equal(check: FieldExpectation<'_>) -> Option<alloc::string::String> {
+    (check.actual != check.expected)
+        .then(|| alloc::format!("performance profile {} must equal {}", check.label, check.expected))
 }

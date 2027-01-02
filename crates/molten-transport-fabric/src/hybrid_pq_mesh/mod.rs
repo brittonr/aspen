@@ -169,8 +169,10 @@ impl HybridPqMeshSessionGate {
         let (tx_key, rx_key) = derive_session_keys(
             exchange,
             (&x25519_shared_secret, &ml_kem_1024_shared_secret),
-            &transcript_ref,
-            bundle_proof_ref,
+            SessionKeyRefs {
+                transcript_ref: &transcript_ref,
+                bundle_proof_ref,
+            },
             matches!(role, PeerHandshakeRole::Initiator),
         )?;
         self.record_lms_leaf_high_water(exchange)?;
@@ -252,11 +254,15 @@ fn verify_wire_signature_digests(
     Ok(())
 }
 
+struct SessionKeyRefs<'a> {
+    transcript_ref: &'a str,
+    bundle_proof_ref: &'a str,
+}
+
 fn derive_session_keys(
     exchange: &MeshHybridPqWireExchange,
     secrets: (&RedactedMeshKey32, &RedactedMeshKey32),
-    transcript_ref: &str,
-    bundle_proof_ref: &str,
+    refs: SessionKeyRefs<'_>,
     is_initiator: bool,
 ) -> Result<(RedactedMeshKey32, RedactedMeshKey32), Box<HybridPqDenialReceipt>> {
     let (x25519_shared_secret, ml_kem_1024_shared_secret) = secrets;
@@ -269,8 +275,8 @@ fn derive_session_keys(
                 remote_endpoint_id: &exchange.responder_endpoint_id,
                 protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN,
                 protocol_version: exchange.protocol_version,
-                transcript_ref,
-                bundle_proof_ref,
+                transcript_ref: refs.transcript_ref,
+                bundle_proof_ref: refs.bundle_proof_ref,
             },
         )
         .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?,

@@ -57,7 +57,13 @@ pub fn gate_lifecycle_with_diagnostics(
     extra_diagnostics: Vec<String>,
     projector: &impl crate::choreography::Projector,
 ) -> Result<LifecycleGate> {
-    crate::rules::ensure_count_at_most(extra_diagnostics.len(), MAX_PROTOCOL_ITEMS, "protocol gate extra diagnostics")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: extra_diagnostics.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        "protocol gate extra diagnostics",
+    )?;
     let parsed = parse_gate_evidence(input)?;
     let mut diagnostics = checks::gate_diagnostics(&parsed, projector)?;
     diagnostics.extend(extra_diagnostics);
@@ -102,15 +108,26 @@ pub fn gate_lifecycle_with_diagnostics(
 pub fn parse_lifecycle_gate_receipt(value: &Value) -> Result<super::kinds::LifecycleGateReceipt> {
     let fields = simple_record(
         value,
-        "protocol-session-gate-receipt-v1",
+        molten_preserves_core::view::FieldLabel("protocol-session-gate-receipt-v1"),
         11,
         "expected <protocol-session-gate-receipt-v1 ...>",
     )?;
-    require_schema(&fields[0], PROTOCOL_SESSION_GATE_RECEIPT_SCHEMA, "protocol session gate receipt schema")?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_SESSION_GATE_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol session gate receipt schema"),
+    )?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "protocol-session-gate-is-not-authority", "protocol session gate receipt")?;
+    require_check(
+        &checks,
+        "protocol-session-gate-is-not-authority",
+        molten_preserves_core::view::FieldLabel("protocol session gate receipt"),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
-    crate::rules::validate_gate_decision(&decision, "protocol session gate decision")?;
+    crate::rules::validate_gate_decision(
+        &decision,
+        molten_preserves_core::view::FieldLabel("protocol session gate decision"),
+    )?;
     let session_ids = parse_string_sequence(&fields[4], "sessions")?;
     for session_id in &session_ids {
         crate::rules::validate_conversation_id(session_id)?;
@@ -170,10 +187,34 @@ pub fn exchange_summary(value: &Value) -> Result<String> {
 }
 
 fn parse_gate_evidence(input: LifecycleGateInput) -> Result<GateEvidence> {
-    crate::rules::ensure_count_at_most(input.initial_states.len(), MAX_PROTOCOL_ITEMS, "protocol gate initial states")?;
-    crate::rules::ensure_count_at_most(input.operation_receipts.len(), MAX_PROTOCOL_STEPS, "protocol gate operations")?;
-    crate::rules::ensure_count_at_most(input.messages.len(), MAX_PROTOCOL_STEPS, "protocol gate messages")?;
-    crate::rules::ensure_count_at_most(input.next_states.len(), MAX_PROTOCOL_STEPS, "protocol gate next states")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: input.initial_states.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        "protocol gate initial states",
+    )?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: input.operation_receipts.len(),
+            maximum: MAX_PROTOCOL_STEPS,
+        },
+        "protocol gate operations",
+    )?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: input.messages.len(),
+            maximum: MAX_PROTOCOL_STEPS,
+        },
+        "protocol gate messages",
+    )?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: input.next_states.len(),
+            maximum: MAX_PROTOCOL_STEPS,
+        },
+        "protocol gate next states",
+    )?;
     Ok(GateEvidence {
         install: super::admit::parse_install_receipt(&input.install_receipt)?,
         initial_states: parse_all(&input.initial_states, super::admit::parse_dialog_state)?,
@@ -194,7 +235,13 @@ fn collect_dialog_ids(states: &[DialogState]) -> Result<Vec<String>> {
             sessions.push(state.session_id.clone());
         }
     }
-    crate::rules::ensure_count_at_most(sessions.len(), MAX_PROTOCOL_ITEMS, "protocol gate sessions")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: sessions.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        "protocol gate sessions",
+    )?;
     Ok(sessions)
 }
 
@@ -203,7 +250,10 @@ fn state_refs(states: &[DialogState]) -> Vec<String> {
 }
 
 fn gate_receipt_value(input: &GateReceiptValueInput<'_>) -> Result<Value> {
-    crate::rules::validate_gate_decision(input.decision, "protocol session gate receipt decision")?;
+    crate::rules::validate_gate_decision(
+        input.decision,
+        molten_preserves_core::view::FieldLabel("protocol session gate receipt decision"),
+    )?;
     crate::rules::validate_refs(input.initial_state_refs, "protocol gate initial state ref")?;
     crate::rules::validate_refs(input.operation_refs, "protocol gate operation ref")?;
     crate::rules::validate_refs(input.message_refs, "protocol gate message ref")?;

@@ -33,7 +33,7 @@ fn validators_accept_members() {
     assert_eq!(validate_pin_source(SOURCE_OPERATOR_HOLD), Ok(()));
     assert_eq!(validate_admission_kind(ADMISSION_KIND_REMOTE_GC), Ok(()));
     assert_eq!(validate_decision("deny"), Ok(()));
-    assert_eq!(validate_audit_step_status("not-required", "step"), Ok(()));
+    assert_eq!(validate_audit_step_status("not-required", molten_preserves_core::view::FieldLabel("step")), Ok(()));
 }
 
 #[test]
@@ -44,7 +44,10 @@ fn validators_name_rejected_values_with_shell_messages() {
         (validate_action("shred"), "unsupported retention action shred"),
         (validate_admission_kind("vibe"), "unsupported retention admission kind vibe"),
         (validate_decision("maybe"), "unsupported retention admission decision maybe"),
-        (validate_audit_step_status("unknown", "plan step"), "unsupported plan step: unknown"),
+        (
+            validate_audit_step_status("unknown", molten_preserves_core::view::FieldLabel("plan step")),
+            "unsupported plan step: unknown",
+        ),
     ];
     for (result, message) in rejected {
         assert_eq!(result, Err(KernelError::invalid_harness(message)));

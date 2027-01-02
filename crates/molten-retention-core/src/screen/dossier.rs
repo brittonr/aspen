@@ -97,7 +97,10 @@ pub fn destructive_evidence_value(input: &DestructiveEvidence) -> crate::failure
         tagged_texts("reference-index", &input.reference_index_refs),
         tagged_texts("remote-gc", &input.remote_gc_refs),
         tagged_texts("remote-clearance", &input.remote_clearance_refs),
-        tagged_text("reference-index-complete", pass_or_deny(input.is_reference_index_complete)),
+        tagged_text(
+            molten_preserves_core::view::FieldLabel("reference-index-complete"),
+            pass_or_deny(input.is_reference_index_complete),
+        ),
         crate::codec::shapes::checks_value(&[
             ("requester-bound", pass_or_deny(input.requester_ref.is_some())),
             ("policy-bound", pass_or_deny(!input.policy_refs.is_empty())),
@@ -116,7 +119,8 @@ pub fn destructive_evidence_value(input: &DestructiveEvidence) -> crate::failure
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn parse_destructive_evidence(value: &PackedValue) -> crate::failure::Result<DestructiveEvidence> {
     let message = "expected <retention-evidence-summary-v1 ...>";
-    let fields = expect_fields(value, "retention-evidence-summary-v1", 12, message)?;
+    let fields =
+        expect_fields(value, molten_preserves_core::view::FieldLabel("retention-evidence-summary-v1"), 12, message)?;
     let [
         requester,
         policy,
@@ -155,14 +159,14 @@ pub fn parse_destructive_evidence(value: &PackedValue) -> crate::failure::Result
 /// `<requester <none>>` or `<requester "blake3:...">`.
 fn parse_requester(value: &PackedValue) -> crate::failure::Result<Option<String>> {
     let message = "expected retention evidence requester";
-    let [inner] = expect_fields(value, "requester", 1, message)? else {
+    let [inner] = expect_fields(value, molten_preserves_core::view::FieldLabel("requester"), 1, message)? else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     if inner.symbol_record_fields("none", 0).is_some() {
         return Ok(None);
     }
     let requester_ref = required_string(inner, "retention evidence requester")?;
-    require_ref(&requester_ref, "retention evidence requester")?;
+    require_ref(&requester_ref, molten_preserves_core::view::FieldLabel("retention evidence requester"))?;
     Ok(Some(requester_ref))
 }
 

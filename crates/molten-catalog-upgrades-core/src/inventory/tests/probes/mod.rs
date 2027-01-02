@@ -14,11 +14,16 @@ use molten_preserves_core::model::*;
 use crate::inventory::tests::fixtures::*;
 use crate::inventory::*;
 
-/// Asserts `value` is the captured value `value_hex` and `probe` labels it `labels`
+pub struct LabelPin<'a> {
+    pub value_hex: &'a str,
+    pub labels: &'a str,
+}
+
+/// Asserts `value` is the captured value `pin.value_hex` and `probe` labels it `pin.labels`
 /// (`|`-separated).
-pub fn assert_labels(probe: Probe, value: &PackedValue, value_hex: &str, labels: &str) {
-    let expected = labels.split('|').map(str::to_string).collect::<Vec<_>>();
-    assert_eq!((canonical_hash(value), probe(value)), (blake(value_hex), Ok(Some(expected))));
+pub fn assert_labels(probe: Probe, value: &PackedValue, pin: LabelPin<'_>) {
+    let expected = pin.labels.split('|').map(str::to_string).collect::<Vec<_>>();
+    assert_eq!((canonical_hash(value), probe(value)), (blake(pin.value_hex), Ok(Some(expected))));
 }
 
 pub fn checks(names: &[&str]) -> PackedValue {

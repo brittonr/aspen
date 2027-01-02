@@ -87,7 +87,7 @@ pub fn build_artifact(input: &Input) -> Result<Artifact> {
     let mut diagnostics = validate(input)?;
     diagnostics.sort();
     diagnostics.dedup();
-    ensure_diagnostic_bound(diagnostics.len())?;
+    crate::bounded::ensure_within::<MAX_DIAGNOSTICS>(diagnostics.len(), "context diagnostics")?;
     let decision = if diagnostics.is_empty() {
         DECISION_PASS
     } else {
@@ -116,7 +116,7 @@ pub fn expand(profile: &Input, requirements: &OperationRequirements, overrides: 
     diagnostics.extend(required_ref_diagnostics(requirements, &expanded_refs));
     diagnostics.sort();
     diagnostics.dedup();
-    ensure_diagnostic_bound(diagnostics.len())?;
+    crate::bounded::ensure_within::<MAX_DIAGNOSTICS>(diagnostics.len(), "context diagnostics")?;
     let decision = if diagnostics.is_empty() {
         DECISION_PASS
     } else {
@@ -141,24 +141,28 @@ pub fn expand(profile: &Input, requirements: &OperationRequirements, overrides: 
     })
 }
 
-pub fn evaluate_authorization_use(
-    profile_ref: &str,
-    requested_operation: &str,
-    expanded_authority_refs: &[String],
-) -> Result<AuthorizationUse> {
-    validate_ref(profile_ref, "context profile")?;
-    validate_text("requested operation", requested_operation)?;
-    validate_ref_list("expanded authority", expanded_authority_refs)?;
+/// Inputs for evaluating whether a context profile ref is used as authorization.
+#[derive(Debug, Clone, Copy)]
+pub struct AuthorizationUseInput<'a> {
+    pub profile_ref: &'a str,
+    pub requested_operation: &'a str,
+    pub expanded_authority_refs: &'a [String],
+}
+
+pub fn evaluate_authorization_use(input: AuthorizationUseInput<'_>) -> Result<AuthorizationUse> {
+    validate_ref(input.profile_ref, molten_preserves_shell::FieldLabel("context profile"))?;
+    validate_text(molten_preserves_shell::FieldLabel("requested operation"), input.requested_operation)?;
+    validate_ref_list("expanded authority", input.expanded_authority_refs)?;
     let mut diagnostics = vec!["context-profile-is-not-authority".to_string()];
-    if expanded_authority_refs.is_empty() {
-        diagnostics.push(format!("missing-expanded-authority:{requested_operation}"));
+    if input.expanded_authority_refs.is_empty() {
+        diagnostics.push(format!("missing-expanded-authority:{}", input.requested_operation));
     }
     let value = record("context-profile-authorization-use-v1", vec![
         string(CONTEXT_AUTHORIZATION_SCHEMA),
-        field_string("decision", DECISION_DENY),
-        field_string("profile-ref", profile_ref),
-        field_string("requested-operation", requested_operation),
-        field_sequence("expanded-authority-refs", string_values(expanded_authority_refs)?),
+        field_string(molten_preserves_shell::FieldLabel("decision"), DECISION_DENY),
+        field_string(molten_preserves_shell::FieldLabel("profile-ref"), input.profile_ref),
+        field_string(molten_preserves_shell::FieldLabel("requested-operation"), input.requested_operation),
+        field_sequence("expanded-authority-refs", string_values(input.expanded_authority_refs)?),
         field_sequence("diagnostics", string_values(&diagnostics)?),
         field_sequence("caveats", string_values(&[EVIDENCE_ONLY_CAVEAT.to_string()])?),
     ]);
@@ -170,21 +174,21 @@ pub fn evaluate_authorization_use(
 }
 
 pub(super) fn validate(input: &Input) -> Result<Vec<String>> {
-    validate_text("context profile id", &input.profile_id)?;
+    validate_text(molten_preserves_shell::FieldLabel("context profile id"), &input.profile_id)?;
     let mut diagnostics = Vec::with_capacity(input.allowed_operations.len().saturating_add(1));
     diagnostics.extend(validate_tier(&input.profile_tier));
     diagnostics.extend(validate_ref_set(&input.refs)?);
-    ensure_scope_bound(input.allowed_operations.len(), "allowed operations")?;
+    crate::bounded::ensure_within::<MAX_SCOPES>(input.allowed_operations.len(), "allowed operations")?;
     let mut seen = OrderedSet::new();
     for operation in &input.allowed_operations {
-        validate_text("allowed operation", operation)?;
+        validate_text(molten_preserves_shell::FieldLabel("allowed operation"), operation)?;
         if !seen.insert(operation.clone()) {
             diagnostics.push(format!("duplicate-operation-scope:{operation}"));
         }
     }
-    ensure_caveat_bound(input.caveats.len(), "context caveats")?;
+    crate::bounded::ensure_within::<MAX_CAVEATS>(input.caveats.len(), "context caveats")?;
     for caveat in &input.caveats {
-        validate_text("context caveat", caveat)?;
+        validate_text(molten_preserves_shell::FieldLabel("context caveat"), caveat)?;
     }
     Ok(diagnostics)
 }
@@ -214,7 +218,7 @@ pub(super) fn validate_ref_set(refs: &RefSet) -> Result<Vec<String>> {
 }
 
 pub(super) fn validate_requirements(requirements: &OperationRequirements) -> Result<()> {
-    validate_text("operation", &requirements.operation)
+    validate_text(molten_preserves_shell::FieldLabel("operation"), &requirements.operation)
 }
 
 pub(super) fn validate_overrides(overrides: &OverrideInput) -> Result<Vec<String>> {

@@ -16,17 +16,12 @@ pub(super) struct SpyQuarantinePort {
 }
 
 impl UnitQuarantinePort for SpyQuarantinePort {
-    fn quarantine_unit(
-        &mut self,
-        unit_name: &str,
-        cgroup_path: &str,
-        authority_ref: &str,
-    ) -> Result<UnitQuarantineReceipt, String> {
-        self.quarantined_units.push(unit_name.to_owned());
+    fn quarantine_unit(&mut self, request: QuarantineUnitRequest<'_>) -> Result<UnitQuarantineReceipt, String> {
+        self.quarantined_units.push(request.unit_name.to_owned());
         Ok(UnitQuarantineReceipt {
-            unit_name: unit_name.to_owned(),
-            cgroup_path: cgroup_path.to_owned(),
-            authority_ref: authority_ref.to_owned(),
+            unit_name: request.unit_name.to_owned(),
+            cgroup_path: request.cgroup_path.to_owned(),
+            authority_ref: request.authority_ref.to_owned(),
             is_frozen_and_network_isolated: true,
             mutated_bpf_loader_state: self.mutate_bpf_loader,
             quarantine_receipt_ref: WINDOW_REF.to_owned(),

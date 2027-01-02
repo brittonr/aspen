@@ -89,7 +89,11 @@ fn facade_denials_keep_the_invalid_harness_class_and_message() {
     let error = parse_handshake(&molten_preserves_shell::record("peer-handshake-v0", Vec::new())).expect_err("label");
     assert!(matches!(error, molten_node_host::error::Failure::InvalidHarness(_)));
     assert_eq!(error.to_string(), "invalid harness artifact: expected <peer-handshake-v1 ...>");
-    let error = record_as_authority_denial("blake3:00", "publish").expect_err("ref");
+    let error = record_as_authority_denial(SessionDenialRequest {
+        session_ref: "blake3:00",
+        operation: "publish",
+    })
+    .expect_err("ref");
     assert_eq!(
         error.to_string(),
         "invalid harness artifact: content ref must be blake3:<64 lowercase hex chars>, got blake3:00"
@@ -132,10 +136,20 @@ fn transition_receipt_text_binds_state_event_and_guards() {
 
 #[test]
 fn facade_values_hash_to_the_pinned_kernel_refs() {
-    let denial = record_as_authority_denial(&test_ref("session"), "publish").expect("denial");
+    let session_ref = test_ref("session");
+    let denial = record_as_authority_denial(SessionDenialRequest {
+        session_ref: &session_ref,
+        operation: "publish",
+    })
+    .expect("denial");
     assert_eq!(denial.receipt_ref, PINNED_SESSION_DENIAL_REF);
     assert_eq!(molten_preserves_shell::canonical_hash(&denial.value).expect("hash"), PINNED_SESSION_DENIAL_REF);
-    let bundle = handoff::as_authority_denial(&test_ref("bundle"), "retention-delete").expect("bundle denial");
+    let bundle_ref = test_ref("bundle");
+    let bundle = handoff::as_authority_denial(handoff::BundleDenialRequest {
+        bundle_ref: &bundle_ref,
+        operation: "retention-delete",
+    })
+    .expect("bundle denial");
     assert_eq!(bundle.receipt_ref, PINNED_BUNDLE_DENIAL_REF);
     assert_eq!(molten_preserves_shell::canonical_hash(&bundle.value).expect("hash"), PINNED_BUNDLE_DENIAL_REF);
 }

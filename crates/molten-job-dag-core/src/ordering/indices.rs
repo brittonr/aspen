@@ -15,12 +15,12 @@ pub(super) struct GraphIndex {
 fn node_position(
     node_index: &alloc::collections::BTreeMap<String, u64>,
     node_id: &str,
-    direction: &str,
+    direction: molten_preserves_core::view::FieldLabel<'_>,
 ) -> Result<u64> {
     node_index
         .get(node_id)
         .copied()
-        .ok_or_else(|| WorkflowError::rejected(format!("trellis edge {direction} unknown node {node_id}")))
+        .ok_or_else(|| WorkflowError::rejected(format!("trellis edge {} unknown node {node_id}", direction.as_str())))
 }
 
 pub(super) fn index_graph<V>(nodes: &[StageNode<V>], edges: &[StageEdge]) -> Result<GraphIndex> {
@@ -42,8 +42,8 @@ pub(super) fn index_graph<V>(nodes: &[StageNode<V>], edges: &[StageEdge]) -> Res
     }
     let mut mapped_edges = Vec::with_capacity(edges.len());
     for edge in edges {
-        let from = node_position(&node_index, &edge.from_node, "from")?;
-        let to = node_position(&node_index, &edge.to_node, "to")?;
+        let from = node_position(&node_index, &edge.from_node, molten_preserves_core::view::FieldLabel("from"))?;
+        let to = node_position(&node_index, &edge.to_node, molten_preserves_core::view::FieldLabel("to"))?;
         push_bounded(&mut mapped_edges, (from, to), MAX_JOB_EDGES, "trellis edges")?;
     }
     mapped_edges.sort();

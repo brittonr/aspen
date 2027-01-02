@@ -20,17 +20,20 @@ fn golden(label: &str) -> &'static str {
 }
 
 /// Asserts `actual` against the golden captured under `label`.
-pub(super) fn check(label: &str, actual: &str) {
-    assert_eq!(actual, golden(label), "parity {label}");
+pub(super) fn check(label: molten_preserves_core::view::FieldLabel<'_>, actual: &str) {
+    assert_eq!(actual, golden(label.as_str()), "parity {}", label.as_str());
 }
 
 pub(super) fn check_ref(label: &str, value: &PackedValue) {
-    check(label, &canonical_hash(value));
+    check(molten_preserves_core::view::FieldLabel(label), &canonical_hash(value));
 }
 
 /// Asserts the denial renders the shell's `Failure` text.
 pub(super) fn check_error<T: core::fmt::Debug>(label: &str, result: crate::denial::Result<T>) {
-    check(label, &result.expect_err("expected denial").shell_display());
+    check(
+        molten_preserves_core::view::FieldLabel(label),
+        &result.expect_err("expected denial").shell_display(),
+    );
 }
 
 /// Asserts the gate decision, counts, diagnostics and receipt identity of `report`.
@@ -46,7 +49,9 @@ pub(super) fn check_gate(label: &str, report: &PackedValue) {
         gate.cleanup_count,
         gate.diagnostics
     );
-    check(&format!("{label}.gate"), &rendered);
+    let gate_label = format!("{label}.gate");
+    check(molten_preserves_core::view::FieldLabel(&gate_label), &rendered);
     let receipt = parse_supervision_gate_receipt(&gate.value).expect("receipt");
-    check(&format!("{label}.gate.receipt"), &receipt.receipt_ref);
+    let receipt_label = format!("{label}.gate.receipt");
+    check(molten_preserves_core::view::FieldLabel(&receipt_label), &receipt.receipt_ref);
 }

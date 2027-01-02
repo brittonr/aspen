@@ -56,7 +56,11 @@ pub(super) fn fake_ref_value(label: &str) -> IoValue {
 pub(super) fn mismatched_idempotency_receipt(root: &Path) -> IoValue {
     const MISMATCH_SEQUENCE: u64 = 1;
     let store_root = root.join("mismatched-idempotency");
-    let scope = crate::dedupe::remote_topic_scope_ref("other-services", "peer:b").expect("mismatch scope");
+    let scope = crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+        topic: "other-services",
+        consumer_peer: "peer:b",
+    })
+    .expect("mismatch scope");
     let policy_refs = vec![fake_ref("mismatch-policy")];
     let evidence_refs = vec![fake_ref("mismatch-evidence")];
     let result_ref = fake_ref("mismatch-result");
@@ -80,8 +84,11 @@ pub(super) fn mismatched_idempotency_receipt(root: &Path) -> IoValue {
 }
 
 pub(super) fn duplicate_receipt_without_prior(delivery: &Delivery) -> IoValue {
-    let scope = crate::dedupe::remote_topic_scope_ref(&delivery.envelope.topic, &delivery.envelope.to_peer)
-        .expect("delivery scope");
+    let scope = crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+        topic: &delivery.envelope.topic,
+        consumer_peer: &delivery.envelope.to_peer,
+    })
+    .expect("delivery scope");
     record("delivery-idempotency-receipt-v1", vec![
         string(crate::codec::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA),
         record("decision", vec![string("duplicate")]),

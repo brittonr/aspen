@@ -32,7 +32,10 @@ pub fn iroh_experiment_adoption_fixture() -> Result<IrohExperimentAdoptionFixtur
         evidence_refs: std::slice::from_ref(&evidence_ref),
     })?;
     let locator_denial = crate::federation_hints::reject_locator_import(&locator)?;
-    let traversal = adoption_traversal(&subject_ref, &evidence_ref)?;
+    let traversal = adoption_traversal(AdoptionTraversalInput {
+        subject_ref: &subject_ref,
+        evidence_ref: &evidence_ref,
+    })?;
     let digest = adoption_digest(std::slice::from_ref(&evidence_ref))?;
     let traversal_receipt_ref = molten_preserves_shell::canonical_hash(&traversal.receipt_value)?;
     let digest_receipt_ref = molten_preserves_shell::canonical_hash(&digest.receipt_value)?;
@@ -82,14 +85,16 @@ pub fn iroh_experiment_adoption_fixture() -> Result<IrohExperimentAdoptionFixtur
     })
 }
 
+pub(super) struct AdoptionTraversalInput<'a> {
+    pub(super) subject_ref: &'a str,
+    pub(super) evidence_ref: &'a str,
+}
+
 /// A one-root, metadata-only deterministic traversal of the adoption subject.
-pub(super) fn adoption_traversal(
-    subject_ref: &str,
-    evidence_ref: &str,
-) -> Result<crate::remote_traversal::TraversalPlan> {
+pub(super) fn adoption_traversal(input: AdoptionTraversalInput<'_>) -> Result<crate::remote_traversal::TraversalPlan> {
     let descriptor = crate::remote_traversal::TraversalDescriptor {
         traversal_kind: "artifact-closure".to_string(),
-        root_refs: vec![subject_ref.to_string()],
+        root_refs: vec![input.subject_ref.to_string()],
         visited_refs: Vec::new(),
         order: "lexicographic".to_string(),
         filters: Vec::new(),
@@ -97,7 +102,7 @@ pub(super) fn adoption_traversal(
         resource_bound: 1,
         replay_bound: 1,
         policy_refs: vec![adoption_fixture_ref("policy")],
-        evidence_refs: vec![evidence_ref.to_string()],
+        evidence_refs: vec![input.evidence_ref.to_string()],
     };
     crate::remote_traversal::plan_traversal(&descriptor, &crate::remote_traversal::LocalInventorySummary {
         verified_refs: Vec::new(),

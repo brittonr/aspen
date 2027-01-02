@@ -160,7 +160,14 @@ pub fn verify_rollout_grant(
     }
     let grant = authority.grant()?;
     let canonical = super::canonical_rollout_permit(&grant)?;
-    verify(trusted_signer, &authority.signer, &authority.signature, &canonical.bytes)?;
+    verify(
+        SignatureCheck {
+            trusted_signer,
+            signer: &authority.signer,
+            signature: &authority.signature,
+        },
+        &canonical.bytes,
+    )?;
     Ok(grant)
 }
 
@@ -192,22 +199,35 @@ pub(super) fn verify_closure(
         return Err(molten_node_host::error::Failure::invalid_harness("promotion intent closure exceeds its bound"));
     }
     let canonical = super::canonical_intent_closure(closure)?;
-    verify(trusted_signer, &closure.signer, &closure.signature, &canonical.bytes)
+    verify(
+        SignatureCheck {
+            trusted_signer,
+            signer: &closure.signer,
+            signature: &closure.signature,
+        },
+        &canonical.bytes,
+    )
 }
 
-fn verify(trusted_signer: &str, signer: &str, signature: &str, message: &[u8]) -> molten_node_host::error::Result<()> {
-    if signer != trusted_signer {
+struct SignatureCheck<'a> {
+    trusted_signer: &'a str,
+    signer: &'a str,
+    signature: &'a str,
+}
+
+fn verify(check: SignatureCheck<'_>, message: &[u8]) -> molten_node_host::error::Result<()> {
+    if check.signer != check.trusted_signer {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "promotion signer does not match the trusted operator key",
         ));
     }
-    let key_bytes = decode_hex(signer, 32)?;
+    let key_bytes = decode_hex(check.signer, 32)?;
     let mut key_array = [0_u8; 32];
     key_array.copy_from_slice(&key_bytes);
     let key = ed25519_dalek::VerifyingKey::from_bytes(&key_array).map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("promotion signer key is invalid: {error}"))
     })?;
-    let signature_bytes = decode_hex(signature, 64)?;
+    let signature_bytes = decode_hex(check.signature, 64)?;
     let signature = ed25519_dalek::Signature::from_slice(&signature_bytes).map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("promotion signature is invalid: {error}"))
     })?;

@@ -90,11 +90,13 @@ pub(crate) fn setup_continuity_replica(
     replica
         .admit_namespace(
             molten_node_host::continuity_dataspace::ContinuityNamespaceDescriptor::standard(
-                NS_PERSONAL,
-                "onix-mesh-ext",
-                1,
-                "cap.continuity.personal",
-                900,
+                molten_node_host::continuity_dataspace::StandardNamespaceInput {
+                    namespace_id: NS_PERSONAL,
+                    owning_extension: "onix-mesh-ext",
+                    active_generation: 1,
+                    capability_scope: "cap.continuity.personal",
+                    max_lease_ttl_ticks: 900,
+                },
             )
             .with_authority_node(AUTHORITY_NODE),
         )

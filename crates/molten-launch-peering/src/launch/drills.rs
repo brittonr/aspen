@@ -2,7 +2,7 @@ use super::*;
 
 pub fn backup_restore_drill_value(input: &BackupRestoreDrillInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("backup restore drill name", input.drill_name)?;
+    validate_text_field(Label("backup restore drill name"), input.drill_name)?;
     validate_diagnostics(input.diagnostics)?;
     for (label, refs) in [
         ("ledger", input.ledger_refs),
@@ -14,7 +14,7 @@ pub fn backup_restore_drill_value(input: &BackupRestoreDrillInput<'_>) -> Result
         ("restore verification", input.restore_verification_refs),
         ("tamper denial", input.tamper_denial_refs),
     ] {
-        require_pass_refs(label, refs, input.decision)?;
+        require_pass_refs(label, refs, Decision(input.decision))?;
     }
     Ok(record("prod-ops-backup-restore-drill-v1", vec![
         string(PROD_OPS_BACKUP_RESTORE_DRILL_SCHEMA),
@@ -51,7 +51,7 @@ pub fn backup_restore_drill_value(input: &BackupRestoreDrillInput<'_>) -> Result
 
 pub fn upgrade_rollback_drill_value(input: &UpgradeRollbackDrillInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("upgrade rollback plan", input.plan_name)?;
+    validate_text_field(Label("upgrade rollback plan"), input.plan_name)?;
     validate_diagnostics(input.diagnostics)?;
     for (label, refs) in [
         ("migration", input.migration_refs),
@@ -60,7 +60,7 @@ pub fn upgrade_rollback_drill_value(input: &UpgradeRollbackDrillInput<'_>) -> Re
         ("irreversible exclusion", input.irreversible_exclusion_refs),
         ("post rollback", input.post_rollback_refs),
     ] {
-        require_pass_refs(label, refs, input.decision)?;
+        require_pass_refs(label, refs, Decision(input.decision))?;
     }
     Ok(record("prod-ops-upgrade-rollback-drill-v1", vec![
         string(PROD_OPS_UPGRADE_ROLLBACK_DRILL_SCHEMA),
@@ -83,13 +83,20 @@ pub fn upgrade_rollback_drill_value(input: &UpgradeRollbackDrillInput<'_>) -> Re
 
 pub fn observability_slo_value(input: &ObservabilitySloInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("observability snapshot name", input.snapshot_name)?;
+    validate_text_field(Label("observability snapshot name"), input.snapshot_name)?;
     validate_diagnostics(input.diagnostics)?;
-    require_pass_refs("adapter health", input.adapter_health_refs, input.decision)?;
-    require_pass_refs("control loop", input.control_loop_refs, input.decision)?;
-    require_pass_refs("source gate freshness", input.source_gate_freshness_refs, input.decision)?;
-    require_pass_refs("live transport", input.live_transport_refs, input.decision)?;
-    require_pass_metric_bound("queue depth", input.queue_depth, input.max_queue_depth, input.decision)?;
+    require_pass_refs("adapter health", input.adapter_health_refs, Decision(input.decision))?;
+    require_pass_refs("control loop", input.control_loop_refs, Decision(input.decision))?;
+    require_pass_refs("source gate freshness", input.source_gate_freshness_refs, Decision(input.decision))?;
+    require_pass_refs("live transport", input.live_transport_refs, Decision(input.decision))?;
+    require_pass_metric_bound(
+        "queue depth",
+        MetricBound {
+            actual: input.queue_depth,
+            maximum: input.max_queue_depth,
+        },
+        Decision(input.decision),
+    )?;
     Ok(record("prod-ops-observability-slo-v1", vec![
         string(PROD_OPS_OBSERVABILITY_SLO_SCHEMA),
         decision_field(input.decision),
@@ -108,18 +115,18 @@ pub fn observability_slo_value(input: &ObservabilitySloInput<'_>) -> Result<IoVa
             check_value("adapter-health-bound", pass_check(input.adapter_health_refs.is_empty())),
             check_value("queue-depth-within-slo", pass_check(input.queue_depth > input.max_queue_depth)),
             check_value("control-loop-liveness-bound", pass_check(input.control_loop_refs.is_empty())),
-            check_value("logs-auxiliary-receipts-canonical", "pass"),
+            check_value("logs-auxiliary-receipts-canonical", CheckStatus::PASS),
         ]),
     ]))
 }
 
 pub fn runbook_check_value(input: &RunbookCheckInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("runbook name", input.runbook_name)?;
-    validate_text_field("runbook operation", input.operation)?;
+    validate_text_field(Label("runbook name"), input.runbook_name)?;
+    validate_text_field(Label("runbook operation"), input.operation)?;
     validate_diagnostics(input.diagnostics)?;
-    require_pass_refs("canonical artifact", input.canonical_artifact_refs, input.decision)?;
-    require_pass_refs("denial fixture", input.denial_fixture_refs, input.decision)?;
+    require_pass_refs("canonical artifact", input.canonical_artifact_refs, Decision(input.decision))?;
+    require_pass_refs("denial fixture", input.denial_fixture_refs, Decision(input.decision))?;
     Ok(record("prod-ops-runbook-check-v1", vec![
         string(PROD_OPS_RUNBOOK_CHECK_SCHEMA),
         decision_field(input.decision),
@@ -132,18 +139,18 @@ pub fn runbook_check_value(input: &RunbookCheckInput<'_>) -> Result<IoValue> {
         checks_field(vec![
             check_value("canonical-receipts-not-terminal-output", pass_check(input.canonical_artifact_refs.is_empty())),
             check_value("denial-path-covered", pass_check(input.denial_fixture_refs.is_empty())),
-            check_value("logs-auxiliary-only", "pass"),
+            check_value("logs-auxiliary-only", CheckStatus::PASS),
         ]),
     ]))
 }
 
 pub fn threat_model_value(input: &ThreatModelInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("threat model name", input.model_name)?;
+    validate_text_field(Label("threat model name"), input.model_name)?;
     validate_text_slice("threat entry", input.threat_entries)?;
     validate_diagnostics(input.diagnostics)?;
-    require_pass_texts("threat entry", input.threat_entries, input.decision)?;
-    require_pass_refs("mapped gate", input.mapped_gate_refs, input.decision)?;
+    require_pass_texts("threat entry", input.threat_entries, Decision(input.decision))?;
+    require_pass_refs("mapped gate", input.mapped_gate_refs, Decision(input.decision))?;
     require_pass_coverage(
         "threat model mapping",
         &[
@@ -152,7 +159,7 @@ pub fn threat_model_value(input: &ThreatModelInput<'_>) -> Result<IoValue> {
             input.negative_suite_refs,
             input.unresolved_risk_refs,
         ],
-        input.decision,
+        Decision(input.decision),
     )?;
     if is_pass(input.decision) && !input.unresolved_risk_refs.is_empty() {
         require_non_empty_refs("pilot consequence", input.pilot_consequence_refs)?;
@@ -189,12 +196,12 @@ pub fn threat_model_value(input: &ThreatModelInput<'_>) -> Result<IoValue> {
 
 pub fn security_drill_value(input: &SecurityDrillInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_allowed_text("security drill kind", input.drill_kind, SECURITY_DRILL_KINDS)?;
-    validate_text_field("security drill scenario", input.scenario)?;
+    validate_allowed_text(Label("security drill kind"), input.drill_kind, SECURITY_DRILL_KINDS)?;
+    validate_text_field(Label("security drill scenario"), input.scenario)?;
     validate_diagnostics(input.diagnostics)?;
-    require_pass_refs("pass evidence", input.pass_evidence_refs, input.decision)?;
-    require_pass_refs("denial", input.denial_refs, input.decision)?;
-    require_pass_refs("cleanup", input.cleanup_refs, input.decision)?;
+    require_pass_refs("pass evidence", input.pass_evidence_refs, Decision(input.decision))?;
+    require_pass_refs("denial", input.denial_refs, Decision(input.decision))?;
+    require_pass_refs("cleanup", input.cleanup_refs, Decision(input.decision))?;
     Ok(record("prod-security-drill-v1", vec![
         string(PROD_SECURITY_DRILL_SCHEMA),
         decision_field(input.decision),
@@ -210,18 +217,18 @@ pub fn security_drill_value(input: &SecurityDrillInput<'_>) -> Result<IoValue> {
                 pass_check(input.denial_refs.is_empty()),
             ),
             check_value("cleanup-actions-bound", pass_check(input.cleanup_refs.is_empty())),
-            check_value("drill-receipt-does-not-grant-authority", "pass"),
+            check_value("drill-receipt-does-not-grant-authority", CheckStatus::PASS),
         ]),
     ]))
 }
 
 pub fn redaction_audit_value(input: &RedactionAuditInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("redaction audit name", input.audit_name)?;
+    validate_text_field(Label("redaction audit name"), input.audit_name)?;
     validate_diagnostics(input.diagnostics)?;
-    require_pass_refs("surface", input.surface_refs, input.decision)?;
-    require_pass_refs("redaction", input.redaction_refs, input.decision)?;
-    require_pass_refs("plaintext denial", input.plaintext_denial_refs, input.decision)?;
+    require_pass_refs("surface", input.surface_refs, Decision(input.decision))?;
+    require_pass_refs("redaction", input.redaction_refs, Decision(input.decision))?;
+    require_pass_refs("plaintext denial", input.plaintext_denial_refs, Decision(input.decision))?;
     Ok(record("prod-security-redaction-audit-v1", vec![
         string(PROD_SECURITY_REDACTION_AUDIT_SCHEMA),
         decision_field(input.decision),
@@ -241,7 +248,7 @@ pub fn redaction_audit_value(input: &RedactionAuditInput<'_>) -> Result<IoValue>
 
 pub fn supply_chain_review_value(input: &SupplyChainReviewInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("supply chain review name", input.review_name)?;
+    validate_text_field(Label("supply chain review name"), input.review_name)?;
     validate_diagnostics(input.diagnostics)?;
     for (label, refs) in [
         ("release", input.release_refs),
@@ -252,7 +259,7 @@ pub fn supply_chain_review_value(input: &SupplyChainReviewInput<'_>) -> Result<I
         ("sensitive artifact", input.sensitive_artifact_refs),
         ("mismatch denial", input.mismatch_denial_refs),
     ] {
-        require_pass_refs(label, refs, input.decision)?;
+        require_pass_refs(label, refs, Decision(input.decision))?;
     }
     Ok(record("prod-security-supply-chain-review-v1", vec![
         string(PROD_SECURITY_SUPPLY_CHAIN_REVIEW_SCHEMA),

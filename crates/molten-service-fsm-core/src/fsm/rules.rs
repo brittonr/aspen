@@ -143,8 +143,13 @@ pub(super) fn next_state(state: &State, event: &Event) -> State {
     } else {
         state.restart_count
     };
-    let state_ref =
-        state_ref(state_name, startup_ref.as_deref(), service_lock_ref.as_deref(), heartbeat_count, restart_count);
+    let state_ref = state_ref(StateRefInput {
+        state_name,
+        startup_ref: startup_ref.as_deref(),
+        service_lock_ref: service_lock_ref.as_deref(),
+        heartbeat_count,
+        restart_count,
+    });
     State {
         state_name: state_name.to_string(),
         state_ref,

@@ -12,8 +12,10 @@ pub fn consensus_engine_epoch_gate(
     validate_epoch_gate_input(input)?;
     let diagnostics = epoch_gate_diagnostics(input);
     crate::roster::screening::ensure_count_at_most(
-        diagnostics.len(),
-        crate::roster::MAX_RAFT_DIAGNOSTICS,
+        crate::roster::screening::CountLimit {
+            actual: diagnostics.len(),
+            maximum: crate::roster::MAX_RAFT_DIAGNOSTICS,
+        },
         "consensus engine epoch diagnostics",
     )?;
     let decision = super::pass_or_deny(diagnostics.is_empty());
@@ -27,7 +29,10 @@ pub fn consensus_engine_epoch_gate(
 }
 
 fn validate_epoch_gate_input(input: &super::types::ConsensusEngineEpochGateInput) -> crate::roster::denial::Result<()> {
-    crate::roster::screening::validate_non_empty(&input.operation, "consensus engine epoch gate operation")?;
+    crate::roster::screening::validate_non_empty(
+        &input.operation,
+        crate::roster::screening::RegistryLabel("consensus engine epoch gate operation"),
+    )?;
     crate::roster::screening::validate_algorithm_name(&input.active_profile)?;
     crate::roster::screening::validate_algorithm_name(&input.presented_profile)?;
     crate::roster::screening::require_optional_ref(

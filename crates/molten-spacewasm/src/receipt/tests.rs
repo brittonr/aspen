@@ -1,10 +1,17 @@
 use super::*;
 
-fn event(binding: &str, sequence: u64, kind: EventKind, spent: u64) -> Event {
+struct EventFixture<'a> {
+    binding: &'a str,
+    sequence: u64,
+    kind: EventKind,
+    spent: u64,
+}
+
+fn event(spec: EventFixture<'_>) -> Event {
     Event {
-        kind,
-        binding: binding.into(),
-        sequence,
+        kind: spec.kind,
+        binding: spec.binding.into(),
+        sequence: spec.sequence,
         resource: Resource {
             interpreter_bytes: 0,
             interpreter_peak: 0,
@@ -12,7 +19,7 @@ fn event(binding: &str, sequence: u64, kind: EventKind, spent: u64) -> Event {
             ir_peak: 0,
             stack_bytes: 0,
             linear_bytes: 0,
-            instruction_bound: spent,
+            instruction_bound: spec.spent,
         },
     }
 }
@@ -32,26 +39,46 @@ fn early_finish_distinguishes_grant_and_cumulative_work() {
         effects: reference,
     };
     let identity = binding.identity().unwrap();
-    let prior = crate::continuation::SegmentPlan::new(7, 8, 24, 0)
-        .unwrap()
-        .observe(8, crate::continuation::SegmentEnd::OutOfFuel)
-        .unwrap();
-    let finished = crate::continuation::SegmentPlan::new(9, 8, 24, 8)
-        .unwrap()
-        .observe(2, crate::continuation::SegmentEnd::Finished)
-        .unwrap();
+    let prior = crate::continuation::SegmentPlan::new(crate::continuation::SegmentPlanInput {
+        logical_turn: 7,
+        segment_ceiling: 8,
+        total_ceiling: 24,
+        prior_spent: 0,
+    })
+    .unwrap()
+    .observe(8, crate::continuation::SegmentEnd::OutOfFuel)
+    .unwrap();
+    let finished = crate::continuation::SegmentPlan::new(crate::continuation::SegmentPlanInput {
+        logical_turn: 9,
+        segment_ceiling: 8,
+        total_ceiling: 24,
+        prior_spent: 8,
+    })
+    .unwrap()
+    .observe(2, crate::continuation::SegmentEnd::Finished)
+    .unwrap();
     let mut events = [
-        event(&identity, 0, EventKind::Segment(prior), 8),
-        event(
-            &identity,
-            1,
-            EventKind::Lifecycle {
+        event(EventFixture {
+            binding: &identity,
+            sequence: 0,
+            kind: EventKind::Segment(prior),
+            spent: 8,
+        }),
+        event(EventFixture {
+            binding: &identity,
+            sequence: 1,
+            kind: EventKind::Lifecycle {
                 phase: "yield",
                 detail: "out-of-fuel".into(),
             },
-            8,
-        ),
-        event(&identity, 2, EventKind::Segment(finished), 10),
+            spent: 8,
+        }),
+        event(EventFixture {
+            binding: &identity,
+            sequence: 2,
+            kind: EventKind::Segment(finished),
+            spent: 10,
+        }),
     ];
     assert!(validate_events(&events, &identity).is_ok());
     let encoded = events[2].value();
@@ -80,13 +107,27 @@ fn early_finish_distinguishes_grant_and_cumulative_work() {
 // r[verify molten.spacewasm_core.resources]
 #[test]
 fn last_segment_uses_only_remaining_fuel() {
-    let plan = crate::continuation::SegmentPlan::new(9, 8, 10, 8).unwrap();
+    let plan = crate::continuation::SegmentPlan::new(crate::continuation::SegmentPlanInput {
+        logical_turn: 9,
+        segment_ceiling: 8,
+        total_ceiling: 10,
+        prior_spent: 8,
+    })
+    .unwrap();
     assert_eq!(plan.grant(), 2);
     let end = crate::continuation::SegmentEnd::OutOfFuel;
     let observed = plan.observe(2, end).unwrap();
     assert_eq!(observed.prior_spent(), 8);
     assert_eq!(observed.post_spent(), 10);
-    assert_eq!(crate::continuation::SegmentPlan::new(10, 8, 10, 10), Err(crate::continuation::Failure::TotalFuel));
+    assert_eq!(
+        crate::continuation::SegmentPlan::new(crate::continuation::SegmentPlanInput {
+            logical_turn: 10,
+            segment_ceiling: 8,
+            total_ceiling: 10,
+            prior_spent: 10,
+        }),
+        Err(crate::continuation::Failure::TotalFuel)
+    );
     for invalid in [0, 1, 3] {
         assert!(matches!(plan.observe(invalid, end), Err(crate::continuation::Failure::Proof(_))));
     }

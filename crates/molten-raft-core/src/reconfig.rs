@@ -32,6 +32,7 @@ mod types;
 pub use fault::*;
 pub use logops::*;
 pub use machine::*;
+pub use plan::*;
 pub use rebuild::*;
 pub use replay::*;
 pub use rounds::*;

@@ -24,8 +24,10 @@ pub fn consensus_placement_report(
 fn validate_placement_input(input: &super::ConsensusPlacementInput) -> crate::roster::denial::Result<()> {
     crate::roster::screening::validate_group_id(&input.group_id)?;
     crate::roster::screening::ensure_count_at_most(
-        input.admitted_members.len(),
-        crate::roster::MAX_RAFT_MEMBERS,
+        crate::roster::screening::CountLimit {
+            actual: input.admitted_members.len(),
+            maximum: crate::roster::MAX_RAFT_MEMBERS,
+        },
         "consensus placement admitted members",
     )?;
     crate::roster::screening::validate_refs(&input.candidate_members, "consensus placement candidate member ref")?;
@@ -33,7 +35,7 @@ fn validate_placement_input(input: &super::ConsensusPlacementInput) -> crate::ro
     crate::roster::screening::validate_refs(&input.fault_domain_refs, "consensus placement fault domain ref")?;
     crate::roster::screening::require_ref(
         &input.fault_domain_policy_ref,
-        "consensus placement fault-domain policy ref",
+        crate::roster::screening::RegistryLabel("consensus placement fault-domain policy ref"),
     )?;
     crate::roster::screening::validate_refs(&input.membership_refs, "consensus placement membership ref")?;
     crate::roster::screening::validate_refs(&input.placement_policy_refs, "consensus placement policy ref")?;
@@ -50,14 +52,14 @@ pub fn parse_consensus_placement_report(
 ) -> crate::roster::denial::Result<super::ConsensusPlacementReport> {
     let fields = crate::roster::columns::record_fields_or(
         value,
-        "consensus-placement-report-v1",
+        crate::roster::screening::RegistryLabel("consensus-placement-report-v1"),
         super::CONSENSUS_PLACEMENT_FIELD_COUNT,
         "expected <consensus-placement-report-v1 ...>",
     )?;
     crate::roster::columns::require_schema(
         &fields[0],
         super::CONSENSUS_PLACEMENT_REPORT_SCHEMA,
-        "consensus placement schema",
+        crate::roster::screening::RegistryLabel("consensus placement schema"),
     )?;
     let decision = crate::roster::columns::record_string(&fields[1], "decision")?;
     let group_id = crate::roster::columns::record_string(&fields[2], "group")?;
@@ -66,7 +68,7 @@ pub fn parse_consensus_placement_report(
     crate::roster::columns::require_check(
         &crate::roster::columns::parse_checks(&fields[12])?,
         "placement-evidence-bound",
-        "consensus placement report",
+        crate::roster::screening::RegistryLabel("consensus placement report"),
     )?;
     Ok(super::ConsensusPlacementReport {
         report_ref: molten_preserves_core::build::canonical_hash(value),

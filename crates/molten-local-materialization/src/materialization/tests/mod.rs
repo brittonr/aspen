@@ -11,12 +11,12 @@ const SMALL_MAX_PATH_BYTES: u64 = 128;
 fn policy(replacement: ReplacementPolicy) -> Policy {
     Policy::bounded("test-bundle-v1", replacement)
         .expect("base policy")
-        .with_bounds(
-            u64::try_from(SMALL_MAX_MEMBERS).expect("member bound fits u64"),
-            SMALL_MAX_MEMBER_BYTES,
-            SMALL_MAX_TOTAL_BYTES,
-            SMALL_MAX_PATH_BYTES,
-        )
+        .with_bounds(PolicyLimits {
+            max_members: u64::try_from(SMALL_MAX_MEMBERS).expect("member bound fits u64"),
+            max_member_bytes: SMALL_MAX_MEMBER_BYTES,
+            max_total_bytes: SMALL_MAX_TOTAL_BYTES,
+            max_path_bytes: SMALL_MAX_PATH_BYTES,
+        })
         .expect("bounded policy")
 }
 

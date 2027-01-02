@@ -8,15 +8,17 @@ pub(super) const DEPENDENCY_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 pub(super) const DEMANDER_REF: &str = "scope:demander-a";
 pub(super) const OTHER_DEMANDER_REF: &str = "scope:demander-b";
 
-pub(super) fn demand(
-    service_ref: &str,
-    kind: crate::dataspace::ServiceDemandKind,
-    demander_ref: &str,
-) -> crate::dataspace::ServiceDemandAssertion {
+pub(super) struct DemandSpec<'a> {
+    pub(super) service_ref: &'a str,
+    pub(super) kind: crate::dataspace::ServiceDemandKind,
+    pub(super) demander_ref: &'a str,
+}
+
+pub(super) fn demand(spec: DemandSpec<'_>) -> crate::dataspace::ServiceDemandAssertion {
     crate::dataspace::ServiceDemandAssertion {
-        service_ref: service_ref.to_string(),
-        kind,
-        demander_ref: demander_ref.to_string(),
+        service_ref: spec.service_ref.to_string(),
+        kind: spec.kind,
+        demander_ref: spec.demander_ref.to_string(),
         operation_identity: "operation:demand-a".to_string(),
     }
 }
@@ -52,11 +54,11 @@ pub(super) fn dependency_state(demands: &crate::dataspace::ServiceDemandSet) -> 
 #[test]
 fn dependency_gated_demand_waits_for_the_declared_dependencies() {
     // r[verify molten.runtime_spine.demand_assertion_lifetime]
-    let demands = demand_set(&[demand(
-        SERVICE_REF,
-        crate::dataspace::ServiceDemandKind::DependencyGated,
-        DEMANDER_REF,
-    )]);
+    let demands = demand_set(&[demand(DemandSpec {
+        service_ref: SERVICE_REF,
+        kind: crate::dataspace::ServiceDemandKind::DependencyGated,
+        demander_ref: DEMANDER_REF,
+    })]);
     let waiting = dependency_state(&demands);
     assert_eq!(waiting.demanded_service_refs, vec![SERVICE_REF.to_string()]);
     assert!(waiting.force_run_refs.is_empty());
@@ -79,11 +81,11 @@ fn dependency_gated_demand_waits_for_the_declared_dependencies() {
 #[test]
 fn force_run_demand_bypasses_the_ordering_by_declaration() {
     // r[verify molten.runtime_spine.demand_assertion_lifetime]
-    let demands = demand_set(&[demand(
-        SERVICE_REF,
-        crate::dataspace::ServiceDemandKind::ForceRun,
-        DEMANDER_REF,
-    )]);
+    let demands = demand_set(&[demand(DemandSpec {
+        service_ref: SERVICE_REF,
+        kind: crate::dataspace::ServiceDemandKind::ForceRun,
+        demander_ref: DEMANDER_REF,
+    })]);
     let state = dependency_state(&demands);
     assert_eq!(state.force_run_refs, vec![SERVICE_REF.to_string()]);
     let admitted = evaluate_service_dependencies(&state);
@@ -98,11 +100,11 @@ fn force_run_demand_bypasses_the_ordering_by_declaration() {
 #[test]
 fn withdrawing_the_only_demand_allows_shutdown_and_another_demander_prevents_it() {
     // r[verify molten.runtime_spine.demand_assertion_lifetime]
-    let demanded = demand_set(&[demand(
-        SERVICE_REF,
-        crate::dataspace::ServiceDemandKind::DependencyGated,
-        DEMANDER_REF,
-    )]);
+    let demanded = demand_set(&[demand(DemandSpec {
+        service_ref: SERVICE_REF,
+        kind: crate::dataspace::ServiceDemandKind::DependencyGated,
+        demander_ref: DEMANDER_REF,
+    })]);
     let shutdown = RuntimeServiceDependenciesState {
         shutdown_refs: vec![SERVICE_REF.to_string()],
         ..dependency_state(&demanded)
@@ -118,8 +120,16 @@ fn withdrawing_the_only_demand_allows_shutdown_and_another_demander_prevents_it(
     );
 
     let two_demanders = demand_set(&[
-        demand(SERVICE_REF, crate::dataspace::ServiceDemandKind::DependencyGated, DEMANDER_REF),
-        demand(SERVICE_REF, crate::dataspace::ServiceDemandKind::DependencyGated, OTHER_DEMANDER_REF),
+        demand(DemandSpec {
+            service_ref: SERVICE_REF,
+            kind: crate::dataspace::ServiceDemandKind::DependencyGated,
+            demander_ref: DEMANDER_REF,
+        }),
+        demand(DemandSpec {
+            service_ref: SERVICE_REF,
+            kind: crate::dataspace::ServiceDemandKind::DependencyGated,
+            demander_ref: OTHER_DEMANDER_REF,
+        }),
     ]);
     let still_demanded = RuntimeServiceDependenciesState {
         shutdown_refs: vec![SERVICE_REF.to_string()],
@@ -140,11 +150,11 @@ fn withdrawing_the_only_demand_allows_shutdown_and_another_demander_prevents_it(
 #[test]
 fn an_unverified_provider_never_satisfies_demand() {
     // r[verify molten.runtime_spine.demand_assertion_lifetime]
-    let demands = demand_set(&[demand(
-        SERVICE_REF,
-        crate::dataspace::ServiceDemandKind::DependencyGated,
-        DEMANDER_REF,
-    )]);
+    let demands = demand_set(&[demand(DemandSpec {
+        service_ref: SERVICE_REF,
+        kind: crate::dataspace::ServiceDemandKind::DependencyGated,
+        demander_ref: DEMANDER_REF,
+    })]);
     let state = dependency_state(&demands);
     assert!(state.ready_service_refs.is_empty());
     let denied = evaluate_service_dependencies(&state);

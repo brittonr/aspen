@@ -14,8 +14,16 @@ pub fn request_response_manifest_value() -> Result<Value> {
     let request_schema = synthetic_ref("request-schema");
     let response_schema = synthetic_ref("response-schema");
     let global = super::super::admit::choreography_script_value(&[
-        comm("client", "server", "request"),
-        comm("server", "client", "response"),
+        comm(CommSpec {
+            from_role: "client",
+            to_role: "server",
+            label: "request",
+        }),
+        comm(CommSpec {
+            from_role: "server",
+            to_role: "client",
+            label: "response",
+        }),
     ])?;
     super::super::admit::exchange_manifest_value(&super::super::kinds::ExchangeManifestInput {
         protocol_id: "proto:request-response".to_string(),
@@ -50,7 +58,12 @@ pub fn request_response_lifecycle(
     let gates = || (vec![authority_ref.clone()], vec![resource_ref.clone()]);
     let start = |role: &str| {
         let (authority_refs, resource_refs) = gates();
-        super::start_dialog(&install, role, "session:request-response:1", authority_refs, resource_refs)
+        super::start_dialog(&install, super::StartDialogInput {
+            role,
+            session_id: "session:request-response:1",
+            authority_refs,
+            resource_refs,
+        })
     };
     let client0 = start("client")?;
     let server0 = start("server")?;
@@ -83,12 +96,18 @@ pub fn request_response_lifecycle(
     })
 }
 
-fn comm(from_role: &str, to_role: &str, label: &str) -> CommInput {
+struct CommSpec<'a> {
+    from_role: &'a str,
+    to_role: &'a str,
+    label: &'a str,
+}
+
+fn comm(spec: CommSpec<'_>) -> CommInput {
     CommInput {
-        from_role: from_role.to_string(),
-        to_role: to_role.to_string(),
-        label: label.to_string(),
-        payload_tag: label.to_string(),
+        from_role: spec.from_role.to_string(),
+        to_role: spec.to_role.to_string(),
+        label: spec.label.to_string(),
+        payload_tag: spec.label.to_string(),
     }
 }
 

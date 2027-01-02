@@ -81,7 +81,10 @@ fn transport_secret_is_only_resolved_for_current_transport_handle() {
     assert!(denied.to_string().contains("transport-purpose"));
 
     adapter
-        .revoke(&key.handle.handle, &test_ref("transport-revocation"), &test_ref("revocation-policy"))
+        .revoke(&key.handle.handle, RevokeRequest {
+            evidence_ref: &test_ref("transport-revocation"),
+            policy_ref: &test_ref("revocation-policy"),
+        })
         .expect("revoke transport key");
     let revoked = adapter
         .load_transport_secret(&key.handle.handle)
@@ -101,8 +104,10 @@ fn artifact_auth_shell_signs_and_verifies_exact_statement_without_admitting_auth
     let adapter = adapter(&namespace);
     let key = resolve_key(&adapter, KeyPurpose::EvidenceSigning, "generation-policy", FirstBootKeyGeneration::Allowed)
         .expect("evidence key");
-    let signed_domain =
-        domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");
+    let signed_domain = domain(adapter.profile(), KeyPurpose::EvidenceSigning, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "receipt",
+    });
     let legacy_signature =
         sign_evidence_payload(&adapter, &key.handle.handle, &signed_domain, &test_ref("legacy-sign-policy"))
             .expect("legacy evidence signature");
@@ -163,8 +168,10 @@ fn artifact_auth_shell_rejects_tamper_wrong_preimage_key_currentness_and_false_p
     let adapter = adapter(&namespace);
     let key = resolve_key(&adapter, KeyPurpose::EvidenceSigning, "generation-policy", FirstBootKeyGeneration::Allowed)
         .expect("evidence key");
-    let signed_domain =
-        domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");
+    let signed_domain = domain(adapter.profile(), KeyPurpose::EvidenceSigning, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "receipt",
+    });
     let legacy_signature =
         sign_evidence_payload(&adapter, &key.handle.handle, &signed_domain, &test_ref("legacy-sign-policy"))
             .expect("legacy evidence signature");

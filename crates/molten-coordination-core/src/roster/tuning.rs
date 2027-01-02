@@ -81,10 +81,16 @@ pub fn leaderless_experimental_algorithm_profile_input(
 pub fn validate_cluster_consensus_config(config: &ClusterConsensusConfig) -> super::denial::Result<()> {
     super::screening::validate_algorithm_name(&config.algorithm_profile)?;
     if let Some(profile_version) = &config.profile_version {
-        super::screening::validate_non_empty(profile_version, "cluster consensus profile version")?;
+        super::screening::validate_non_empty(
+            profile_version,
+            crate::roster::screening::RegistryLabel("cluster consensus profile version"),
+        )?;
     }
     if let Some(placement_ref) = &config.placement_ref {
-        super::screening::require_ref(placement_ref, "cluster consensus placement ref")?;
+        super::screening::require_ref(
+            placement_ref,
+            crate::roster::screening::RegistryLabel("cluster consensus placement ref"),
+        )?;
     }
     super::screening::validate_refs(&config.required_evidence_refs, "cluster consensus required evidence ref")
 }
@@ -100,7 +106,12 @@ pub fn consensus_algorithm_profile_from_cluster_config(
         super::CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL => {
             leaderless_algorithm_profile_from_cluster_config(input, config)
         }
-        value => return Err(super::screening::unsupported("consensus algorithm profile", value)),
+        value => {
+            return Err(super::screening::unsupported(
+                crate::roster::screening::RegistryLabel("consensus algorithm profile"),
+                value,
+            ));
+        }
     };
     validate_consensus_algorithm_profile(&profile)?;
     Ok(profile)
@@ -141,9 +152,18 @@ fn leaderless_algorithm_profile_from_cluster_config(
 pub(crate) fn validate_consensus_algorithm_profile(
     profile: &ConsensusAlgorithmProfileInput,
 ) -> super::denial::Result<()> {
-    super::screening::validate_non_empty(&profile.algorithm_profile, "consensus algorithm profile")?;
-    super::screening::validate_non_empty(&profile.admitted_profile_version, "consensus profile version")?;
-    super::screening::validate_non_empty(&profile.quorum_rule, "consensus quorum rule")?;
+    super::screening::validate_non_empty(
+        &profile.algorithm_profile,
+        crate::roster::screening::RegistryLabel("consensus algorithm profile"),
+    )?;
+    super::screening::validate_non_empty(
+        &profile.admitted_profile_version,
+        crate::roster::screening::RegistryLabel("consensus profile version"),
+    )?;
+    super::screening::validate_non_empty(
+        &profile.quorum_rule,
+        crate::roster::screening::RegistryLabel("consensus quorum rule"),
+    )?;
     super::screening::validate_read_consistency_support(&profile.read_consistency_support)?;
     if !profile
         .read_consistency_support
@@ -159,11 +179,14 @@ pub(crate) fn validate_consensus_algorithm_profile(
         .placement_ref
         .as_deref()
         .ok_or(super::denial::RegistryError::Denied("consensus manifest requires placement ref"))?;
-    super::screening::require_ref(placement, "consensus placement ref")?;
+    super::screening::require_ref(placement, crate::roster::screening::RegistryLabel("consensus placement ref"))?;
     match profile.algorithm_profile.as_str() {
         super::CONSENSUS_PROFILE_RAFT => validate_raft_consensus_profile(profile),
         super::CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL => validate_leaderless_consensus_profile(profile),
-        value => Err(super::screening::unsupported("consensus algorithm profile", value)),
+        value => Err(super::screening::unsupported(
+            crate::roster::screening::RegistryLabel("consensus algorithm profile"),
+            value,
+        )),
     }
 }
 

@@ -59,8 +59,9 @@ fn phases_event_kinds_and_text_are_closed_vocabularies() {
     assert_eq!(validate_phase("paused").expect_err("phase").to_string(), "unsupported protocol phase paused");
     assert!(validate_event_kind(EVENT_CLOSE).is_ok());
     assert!(validate_event_kind("reset").is_err());
-    assert!(validate_text("protocol id", "x").is_ok());
-    assert_eq!(validate_text("protocol id", "  ").expect_err("blank").to_string(), "protocol id must not be empty");
+    let label = molten_preserves_core::view::FieldLabel("protocol id");
+    assert!(validate_text(label, "x").is_ok());
+    assert_eq!(validate_text(label, "  ").expect_err("blank").to_string(), "protocol id must not be empty");
     let mut close = input(1);
     close.event.event_kind = EVENT_CLOSE.to_string();
     assert_eq!(next_phase(&close), PHASE_CLOSED);

@@ -82,14 +82,17 @@ pub(crate) fn validate_parsed_plan<V>(plan: &UpgradePlan<V>) -> Result<()> {
 }
 
 fn validate_body(body: &PlanBody<'_>) -> Result<()> {
-    codec::validate_ref(body.initiator_ref, "upgrade initiator ref")?;
+    codec::validate_ref(body.initiator_ref, molten_preserves_core::view::FieldLabel("upgrade initiator ref"))?;
     codec::require_non_empty_refs(body.capability_refs, "upgrade capability refs")?;
     codec::require_non_empty_refs(body.affected_refs, "upgrade affected refs")?;
     codec::require_non_empty_refs(body.impact_refs, "upgrade impact refs")?;
     codec::REFS.validate_refs(body.rollback_refs, "upgrade rollback ref")?;
     codec::require_non_empty_refs(body.policy_refs, "upgrade policy refs")?;
     codec::require_non_empty_refs(body.evidence_refs, "upgrade evidence refs")?;
-    validate_external_workflow_non_claims(body.reason, body.summary)?;
+    validate_external_workflow_non_claims(WorkflowClaimText {
+        reason: body.reason,
+        summary: body.summary,
+    })?;
     validate_compatibility(body.compatibility)
 }
 
@@ -111,8 +114,13 @@ fn validate_tasks<'a>(tasks: impl Iterator<Item = (&'a str, Result<()>)>) -> Res
     }
 }
 
-fn validate_external_workflow_non_claims(reason: &str, summary: &str) -> Result<()> {
-    let claim = format!("{reason}\n{summary}").to_ascii_lowercase();
+struct WorkflowClaimText<'a> {
+    reason: &'a str,
+    summary: &'a str,
+}
+
+fn validate_external_workflow_non_claims(text: WorkflowClaimText<'_>) -> Result<()> {
+    let claim = format!("{}\n{}", text.reason, text.summary).to_ascii_lowercase();
     match FORBIDDEN_CLAIMS.iter().find(|forbidden| claim.contains(**forbidden)) {
         Some(forbidden) => Err(KernelError::invalid_harness(format!(
             "upgrade sessions are coordination evidence only and do not replace external workflows or claim UCM compatibility: {forbidden}"

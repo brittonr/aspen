@@ -97,17 +97,14 @@ pub(super) fn read_required_inputs(
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> InputFiles {
+    let mut read = |name, check_name| {
+        read_required_file(artifacts_dir, RequiredFileSpec { name, check_name }, checks, diagnostics)
+    };
     InputFiles {
-        command: read_required_file(artifacts_dir, COMMAND_NAME, "command-artifact-present", checks, diagnostics),
-        status_file: read_required_file(artifacts_dir, STATUS_NAME, "status-artifact-present", checks, diagnostics),
-        summary: read_required_file(artifacts_dir, SUMMARY_NAME, "summary-artifact-present", checks, diagnostics),
-        object_corpus: read_required_file(
-            artifacts_dir,
-            OBJECT_CORPUS_RECEIPT_NAME,
-            "object-corpus-artifact-present",
-            checks,
-            diagnostics,
-        ),
+        command: read(COMMAND_NAME, "command-artifact-present"),
+        status_file: read(STATUS_NAME, "status-artifact-present"),
+        summary: read(SUMMARY_NAME, "summary-artifact-present"),
+        object_corpus: read(OBJECT_CORPUS_RECEIPT_NAME, "object-corpus-artifact-present"),
     }
 }
 
@@ -192,13 +189,16 @@ pub(super) fn push_outcome_checks(
 pub fn synthetic_clean_lint_receipt_for_tests() -> Result<IoValue> {
     let object_corpus_ref = canonical_hash(&record("octet-test-ref", vec![string("object-corpus")]))?;
     let fingerprint_ref = canonical_hash(&record("octet-test-ref", vec![string("fingerprint")]))?;
-    synthetic_clean_lint_receipt_with_refs(&object_corpus_ref, &fingerprint_ref, &Ok(built_workspace()))
+    let refs = SyntheticEvidenceRefs {
+        object_corpus_ref: &object_corpus_ref,
+        fingerprint_ref: &fingerprint_ref,
+    };
+    synthetic_clean_lint_receipt_with_refs(refs, &Ok(built_workspace()))
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(super) fn synthetic_clean_lint_receipt_with_refs(
-    object_corpus_ref: &str,
-    fingerprint_ref: &str,
+    refs: SyntheticEvidenceRefs<'_>,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
 ) -> Result<IoValue> {
     let metadata = expected_metadata_for_command(DEFAULT_GATE_COMMAND, workspace)
@@ -219,8 +219,8 @@ pub(super) fn synthetic_clean_lint_receipt_with_refs(
         status_ref: Some(&status_ref),
         summary_ref: Some(&summary_ref),
         structured_findings_ref: Some(&findings_ref),
-        object_corpus_ref: Some(object_corpus_ref),
-        fingerprint_evidence_ref: Some(fingerprint_ref),
+        object_corpus_ref: Some(refs.object_corpus_ref),
+        fingerprint_evidence_ref: Some(refs.fingerprint_ref),
         config_hash: Some(&metadata.config_hash),
         profile_hash: Some(&metadata.profile_hash),
         toolchain: Some("nightly-test-toolchain"),

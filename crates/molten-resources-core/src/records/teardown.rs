@@ -65,7 +65,7 @@ fn validate_deletion_gate_facts(input: &DeletionGateInput) -> Result<()> {
         ("deletion gate retention policy refs", input.retention_policy_refs.len(), MAX_EVIDENCE_REFS),
         ("deletion gate deletion authority refs", input.deletion_authority_refs.len(), MAX_EVIDENCE_REFS),
     ] {
-        ensure_count_at_most(subject, count, maximum)?;
+        ensure_count_at_most(subject, count, CountLimit(maximum))?;
     }
     let facts = core::iter::once(input.resource_ref.as_str())
         .chain(

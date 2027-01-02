@@ -5,7 +5,9 @@
 use crate::lineage_meta::*;
 
 fn synthetic_ref(kind: &str, label: &str) -> crate::failures::Result<String> {
-    Ok(molten_evidence_proof_core::origin::synthetic_ref(kind, label))
+    Ok(molten_evidence_proof_core::origin::synthetic_ref(
+        molten_evidence_proof_core::origin::SyntheticRefSpec { kind, label },
+    ))
 }
 
 #[test]

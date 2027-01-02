@@ -14,13 +14,20 @@ pub(super) fn validate_checkpoint_verify_receipt<S: ChainArtifactStore>(
     value: &molten_preserves_core::model::PackedValue,
     input: &ChainCheckpointInput,
 ) -> ChainResult<(), S> {
-    let receipt = codec::fields::record(value, "chain-verify-receipt-v1", 11, NOT_A_VERIFY_RECEIPT)?;
+    let receipt = codec::fields::record(value, codec::fields::RecordShape {
+        label: "chain-verify-receipt-v1",
+        arity: 11,
+        missing: NOT_A_VERIFY_RECEIPT,
+    })?;
     codec::fields::require_schema(
         &receipt[0],
         molten_preserves_core::schema::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA,
-        "chain verify receipt schema",
+        molten_preserves_core::view::FieldLabel("chain verify receipt schema"),
     )?;
-    let decision = codec::fields::record_string(&receipt[1], "decision", "chain verify decision")?;
+    let decision = codec::fields::record_string(&receipt[1], molten_preserves_core::view::RecordField {
+        record: "decision",
+        field: "chain verify decision",
+    })?;
     if decision != "pass" {
         return Err(invalid(format!("checkpoint verify receipt decision must be pass, got {decision}")).into());
     }

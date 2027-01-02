@@ -11,14 +11,14 @@ const GRANT_ARITY: u64 = 13;
 const CONSUMPTION_ARITY: u64 = 6;
 
 pub fn resource_grant_value(input: &ResourceGrantInput) -> Result<PackedValue> {
-    require_ref(&input.subject_ref, "resource grant subject ref")?;
-    validate_non_empty(&input.scope, "resource grant scope")?;
+    require_ref(&input.subject_ref, FieldLabel("resource grant subject ref"))?;
+    validate_non_empty(&input.scope, FieldLabel("resource grant scope"))?;
     validate_resource_kind(&input.kind)?;
     require_refs(&input.revocation_refs, "resource grant revocation ref")?;
     require_refs(&input.policy_refs, "resource grant policy ref")?;
     require_refs(&input.evidence_refs, "resource grant evidence ref")?;
     if let Some(parent_ref) = input.parent_ref.as_deref() {
-        require_ref(parent_ref, "resource grant parent ref")?;
+        require_ref(parent_ref, FieldLabel("resource grant parent ref"))?;
     }
     Ok(record(GRANT_LABEL, vec![
         string(molten_preserves_core::schema::RESOURCE_GRANT_SCHEMA),
@@ -46,7 +46,11 @@ pub fn resource_grant_value(input: &ResourceGrantInput) -> Result<PackedValue> {
 
 pub fn parse_resource_grant(value: &PackedValue) -> Result<ResourceGrant> {
     let fields = record_fields(value, GRANT_LABEL, GRANT_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::RESOURCE_GRANT_SCHEMA, "resource grant schema")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::RESOURCE_GRANT_SCHEMA,
+        FieldLabel("resource grant schema"),
+    )?;
     let Some([not_before, expires_at]) = fields[7].symbol_record_fields("validity", 2) else {
         return Err(ResourceError::Decode(DecodeError::MissingValidity));
     };
@@ -91,7 +95,10 @@ pub fn consume_resource(input: &ConsumeInput<'_>) -> Result<ResourceDecision> {
     };
     let consumed = if blocker.is_none() { input.amount } else { 0 };
     let remaining = grant.amount.saturating_sub(already.saturating_add(consumed));
-    let consumption_ref = canonical_hash(&resource_consumption_value(&grant, consumed, input.sequence));
+    let consumption_ref = canonical_hash(&resource_consumption_value(&grant, ConsumptionValueInput {
+        amount: consumed,
+        sequence_number: input.sequence,
+    }));
     let receipt_value = resource_receipt_value(&ReceiptValueInput {
         operation: "consume",
         decision,
@@ -150,13 +157,20 @@ fn consumption_blocker(
     .find_map(|(applies, blocker)| applies.then_some(blocker))
 }
 
-pub fn resource_consumption_value(grant: &ResourceGrant, amount: u64, sequence_number: u64) -> PackedValue {
+/// Consumption amount and sequence coordinates for [`resource_consumption_value`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConsumptionValueInput {
+    pub amount: u64,
+    pub sequence_number: u64,
+}
+
+pub fn resource_consumption_value(grant: &ResourceGrant, input: ConsumptionValueInput) -> PackedValue {
     record(CONSUMPTION_LABEL, vec![
         string(molten_preserves_core::schema::RESOURCE_CONSUMPTION_SCHEMA),
         record("grant", vec![string(&grant.grant_ref)]),
         record("kind", vec![string(&grant.kind)]),
-        record("amount", vec![u64_value(amount)]),
-        record("sequence", vec![u64_value(sequence_number)]),
+        record("amount", vec![u64_value(input.amount)]),
+        record("sequence", vec![u64_value(input.sequence_number)]),
         checks_value(&[("deterministic-consumption", "pass"), ("no-silent-drop", "pass")]),
     ])
 }
@@ -166,7 +180,7 @@ pub fn parse_consumption(value: &PackedValue) -> Result<ResourceConsumption> {
     require_schema(
         &fields[0],
         molten_preserves_core::schema::RESOURCE_CONSUMPTION_SCHEMA,
-        "resource consumption schema",
+        FieldLabel("resource consumption schema"),
     )?;
     Ok(ResourceConsumption {
         grant_ref: record_string(&fields[1], "grant")?,

@@ -76,7 +76,13 @@ impl FederatedState {
                 origin_node,
                 facet_id,
                 value,
-            } => self.apply_retract(&origin_node, &facet_id, &value),
+            } => self.apply_retract(
+                FederatedFacetRef {
+                    origin_node: &origin_node,
+                    facet_id: &facet_id,
+                },
+                &value,
+            ),
             FederatedOperation::Observe(observer) => self.apply_observe(observer),
             FederatedOperation::Unobserve {
                 observer_node,
@@ -96,7 +102,12 @@ impl FederatedState {
                 lease_epoch,
                 new_expires_tick,
             } => {
-                self.renew_facet_lease(&origin_node, &facet_id, lease_epoch, new_expires_tick)?;
+                self.renew_facet_lease(FacetLeaseRenewal {
+                    origin_node: &origin_node,
+                    facet_id: &facet_id,
+                    lease_epoch,
+                    new_expires_tick,
+                })?;
                 Ok(Vec::new())
             }
             FederatedOperation::Revoke(tombstone) => self.apply_revocation(tombstone),
@@ -133,7 +144,13 @@ impl FederatedState {
         if was_visible {
             Ok(Vec::new())
         } else {
-            Ok(self.notify_newly_visible(&origin_node, &origin_facet, &value))
+            Ok(self.notify_newly_visible(
+                FederatedFacetRef {
+                    origin_node: &origin_node,
+                    facet_id: &origin_facet,
+                },
+                &value,
+            ))
         }
     }
 
@@ -141,10 +158,10 @@ impl FederatedState {
         &self,
         assertion: &FederatedAssertion,
     ) -> Result<FederatedAssertionKey, FederatedError> {
-        check_token("origin_node", &assertion.origin_node)?;
-        check_token("facet_id", &assertion.facet_id)?;
+        check_token(molten_preserves_core::view::FieldLabel("origin_node"), &assertion.origin_node)?;
+        check_token(molten_preserves_core::view::FieldLabel("facet_id"), &assertion.facet_id)?;
         if let Some(cap) = assertion.capability_id.as_deref() {
-            check_token("capability_id", cap)?;
+            check_token(molten_preserves_core::view::FieldLabel("capability_id"), cap)?;
         }
         if assertion.lease_expires_tick <= self.logical_tick {
             return Err(FederatedError::LeaseAlreadyExpired {
@@ -161,8 +178,10 @@ impl FederatedState {
                 presented_epoch: assertion.lease_epoch,
             });
         }
-        if let Some(fence) = self.facet_session_fence(&assertion.origin_node, &assertion.facet_id)
-            && fence.is_stale(assertion.lease_epoch)
+        if let Some(fence) = self.facet_session_fence(FederatedFacetRef {
+            origin_node: &assertion.origin_node,
+            facet_id: &assertion.facet_id,
+        }) && fence.is_stale(assertion.lease_epoch)
         {
             return Err(FederatedError::StaleLeaseEpoch {
                 origin_node: assertion.origin_node.clone(),
@@ -194,20 +213,15 @@ impl FederatedState {
         Ok(key)
     }
 
-    fn notify_newly_visible(
-        &self,
-        origin_node: &str,
-        origin_facet: &str,
-        value: &RuntimeValue,
-    ) -> Vec<FederatedNotification> {
+    fn notify_newly_visible(&self, origin: FederatedFacetRef<'_>, value: &RuntimeValue) -> Vec<FederatedNotification> {
         self.observers
             .iter()
             .filter(|observer| crate::dataspace::staging::observe_value_matches(&observer.pattern, value))
             .map(|observer| FederatedNotification::Asserted {
                 observer_node: observer.observer_node.clone(),
                 observer_facet: observer.facet_id.clone(),
-                origin_node: origin_node.to_owned(),
-                origin_facet: origin_facet.to_owned(),
+                origin_node: origin.origin_node.to_owned(),
+                origin_facet: origin.facet_id.to_owned(),
                 value: value.clone(),
             })
             .collect()
@@ -217,13 +231,12 @@ impl FederatedState {
     /// other owner still asserts `value`.
     pub fn apply_retract(
         &mut self,
-        origin_node: &str,
-        facet_id: &str,
+        facet: FederatedFacetRef<'_>,
         value: &RuntimeValue,
     ) -> Result<Vec<FederatedNotification>, FederatedError> {
         let key = FederatedAssertionKey {
-            origin_node: origin_node.to_owned(),
-            facet_id: facet_id.to_owned(),
+            origin_node: facet.origin_node.to_owned(),
+            facet_id: facet.facet_id.to_owned(),
             value_ref: value.value_ref().to_owned(),
         };
         let removed = self.assertions.remove(&key).ok_or(FederatedError::AssertionNotFound(key))?;

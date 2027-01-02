@@ -25,43 +25,55 @@ type TransitionInput<'a> = super::kinds::EndpointTransitionInput<'a>;
 
 const PROTOCOL_MESSAGE_SCHEMA: &str = molten_preserves_core::schema::PROTOCOL_MESSAGE_SCHEMA;
 
-/// The initial state of `role` in a session of a passing install.
-pub fn start_dialog(
-    install: &super::kinds::InstallReceipt,
-    role: &str,
-    session_id: &str,
-    authority_refs: Vec<String>,
-    resource_refs: Vec<String>,
-) -> Result<DialogState> {
+/// Parameters for [`start_dialog`].
+#[derive(Clone, Debug)]
+pub struct StartDialogInput<'a> {
+    pub role: &'a str,
+    pub session_id: &'a str,
+    pub authority_refs: Vec<String>,
+    pub resource_refs: Vec<String>,
+}
+
+/// The initial state of `input.role` in a session of a passing install.
+pub fn start_dialog(install: &super::kinds::InstallReceipt, input: StartDialogInput<'_>) -> Result<DialogState> {
     if install.decision != "pass" {
         return Err(KernelError::artifact("cannot start session from denied protocol install"));
     }
-    crate::rules::validate_conversation_id(session_id)?;
-    crate::rules::validate_refs(&authority_refs, "protocol session authority ref")?;
-    crate::rules::validate_refs(&resource_refs, "protocol session resource ref")?;
-    let endpoint = endpoint_for_role(&install.endpoints, role)?;
+    crate::rules::validate_conversation_id(input.session_id)?;
+    crate::rules::validate_refs(&input.authority_refs, "protocol session authority ref")?;
+    crate::rules::validate_refs(&input.resource_refs, "protocol session resource ref")?;
+    let endpoint = endpoint_for_role(&install.endpoints, input.role)?;
     let local_value = super::admit::local_state_value(&endpoint.local_state)?;
     let state_value = super::admit::dialog_state_value(&super::kinds::DialogStateInput {
         protocol_ref: install.manifest.manifest_ref.clone(),
-        session_id: session_id.to_string(),
-        role: role.to_string(),
+        session_id: input.session_id.to_string(),
+        role: input.role.to_string(),
         sequence: 0,
         endpoint: endpoint.value.clone(),
         local_state: local_value,
         seen_message_refs: Vec::new(),
-        authority_refs,
-        resource_refs,
+        authority_refs: input.authority_refs,
+        resource_refs: input.resource_refs,
     })?;
     super::admit::parse_dialog_state(&state_value)
 }
 
 pub fn exchange_message_value(input: &super::kinds::ExchangeMessageInput) -> Result<Value> {
-    crate::rules::require_ref(&input.protocol_ref, "protocol message protocol ref")?;
+    crate::rules::require_ref(
+        &input.protocol_ref,
+        molten_preserves_core::view::FieldLabel("protocol message protocol ref"),
+    )?;
     crate::rules::validate_conversation_id(&input.session_id)?;
-    crate::rules::validate_name(&input.from_role, "protocol message from role")?;
-    crate::rules::validate_name(&input.to_role, "protocol message to role")?;
-    crate::rules::validate_name(&input.label, "protocol message label")?;
-    crate::rules::validate_name(&input.payload_tag, "protocol message payload tag")?;
+    crate::rules::validate_name(
+        &input.from_role,
+        molten_preserves_core::view::FieldLabel("protocol message from role"),
+    )?;
+    crate::rules::validate_name(&input.to_role, molten_preserves_core::view::FieldLabel("protocol message to role"))?;
+    crate::rules::validate_name(&input.label, molten_preserves_core::view::FieldLabel("protocol message label"))?;
+    crate::rules::validate_name(
+        &input.payload_tag,
+        molten_preserves_core::view::FieldLabel("protocol message payload tag"),
+    )?;
     crate::rules::validate_refs(&input.evidence_refs, "protocol message evidence ref")?;
     Ok(record("protocol-message-v1", vec![
         string(PROTOCOL_MESSAGE_SCHEMA),
@@ -79,10 +91,19 @@ pub fn exchange_message_value(input: &super::kinds::ExchangeMessageInput) -> Res
 }
 
 pub fn parse_exchange_message(value: &Value) -> Result<ExchangeMessage> {
-    let fields = simple_record(value, "protocol-message-v1", 11, "expected <protocol-message-v1 ...>")?;
-    require_schema(&fields[0], PROTOCOL_MESSAGE_SCHEMA, "protocol message schema")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("protocol-message-v1"),
+        11,
+        "expected <protocol-message-v1 ...>",
+    )?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_MESSAGE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol message schema"),
+    )?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "projected-action", "protocol message")?;
+    require_check(&checks, "projected-action", molten_preserves_core::view::FieldLabel("protocol message"))?;
     let protocol_ref = record_ref(&fields[1], "protocol")?;
     let session_id = record_string(&fields[2], "session")?;
     crate::rules::validate_conversation_id(&session_id)?;
@@ -186,18 +207,27 @@ pub fn receive_exchange_message(input: super::kinds::ReceiveStepInput) -> Result
 }
 
 pub fn choose_branch(input: super::kinds::BranchOperationInput) -> Result<OperationRun> {
-    branch_operation("branch", input, "branch transition missing next local state")
+    branch_operation(
+        molten_preserves_core::view::FieldLabel("branch"),
+        input,
+        "branch transition missing next local state",
+    )
 }
 
 pub fn offer_branch(input: super::kinds::BranchOperationInput) -> Result<OperationRun> {
-    branch_operation("offer", input, "offer transition missing next local state")
+    branch_operation(
+        molten_preserves_core::view::FieldLabel("offer"),
+        input,
+        "offer transition missing next local state",
+    )
 }
 
 fn branch_operation(
-    operation: &str,
+    operation: molten_preserves_core::view::FieldLabel<'_>,
     input: super::kinds::BranchOperationInput,
     missing_next: &str,
 ) -> Result<OperationRun> {
+    let operation = operation.as_str();
     let state = super::admit::parse_dialog_state(&input.state)?;
     let gates = OperationGates::new(&input.authority_refs, &input.resource_refs, &input.carrier_refs);
     let diagnostics = admission_diagnostics(&input.authority_refs, &input.resource_refs)?;

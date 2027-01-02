@@ -123,9 +123,13 @@ pub fn admit_restore_grant(
     if !verifier.is_authority_verifier_wired() {
         return Err(super::RestoreAdmissionError::UnwiredAuthorityVerifier);
     }
-    require_blake3_ref(&claim.commit_ref, "commit_ref")?;
-    require_blake3_ref(&claim.requester_ref, "requester_ref")?;
-    require_blake3_ref(&claim.authority_grant_ref, "authority_grant_ref")?;
+    for (raw, field) in [
+        (claim.commit_ref.as_str(), "commit_ref"),
+        (claim.requester_ref.as_str(), "requester_ref"),
+        (claim.authority_grant_ref.as_str(), "authority_grant_ref"),
+    ] {
+        require_blake3_ref(Blake3RefField { raw, field })?;
+    }
     if claim.namespace_id.trim().is_empty() {
         return Err(super::RestoreAdmissionError::EmptyField("namespace_id"));
     }
@@ -177,9 +181,13 @@ pub fn admit_restore_schema(
     if !verifier.is_schema_verifier_wired() {
         return Err(super::RestoreAdmissionError::UnwiredSchemaVerifier);
     }
-    require_blake3_ref(&claim.commit_ref, "commit_ref")?;
-    require_blake3_ref(&claim.profile_ref, "profile_ref")?;
-    require_blake3_ref(&claim.schema_digest_ref, "schema_digest_ref")?;
+    for (raw, field) in [
+        (claim.commit_ref.as_str(), "commit_ref"),
+        (claim.profile_ref.as_str(), "profile_ref"),
+        (claim.schema_digest_ref.as_str(), "schema_digest_ref"),
+    ] {
+        require_blake3_ref(Blake3RefField { raw, field })?;
+    }
     if claim.schema_id.trim().is_empty() {
         return Err(super::RestoreAdmissionError::EmptyField("schema_id"));
     }
@@ -203,8 +211,13 @@ pub fn admit_restore_schema(
     })
 }
 
-fn require_blake3_ref(raw: &str, field: &'static str) -> Result<(), super::RestoreAdmissionError> {
-    molten_preserves_core::identity::ContentRef::parse(raw)
+struct Blake3RefField<'a> {
+    raw: &'a str,
+    field: &'static str,
+}
+
+fn require_blake3_ref(input: Blake3RefField<'_>) -> Result<(), super::RestoreAdmissionError> {
+    molten_preserves_core::identity::ContentRef::parse(input.raw)
         .map(|_| ())
-        .map_err(|_| super::RestoreAdmissionError::InvalidContentRef(field))
+        .map_err(|_| super::RestoreAdmissionError::InvalidContentRef(input.field))
 }

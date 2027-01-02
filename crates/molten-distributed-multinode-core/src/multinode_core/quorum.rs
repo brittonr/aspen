@@ -4,25 +4,25 @@ pub(super) fn collect_topology_profile_diagnostics(
     profile: &TopologyProfile,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    collect_required_text_diagnostic("topology-profile-id", &profile.id, diagnostics)?;
-    collect_required_text_diagnostic("topology-profile-scope", &profile.evidence_scope, diagnostics)?;
+    collect_required_text_diagnostic(field("topology-profile-id"), &profile.id, diagnostics)?;
+    collect_required_text_diagnostic(field("topology-profile-scope"), &profile.evidence_scope, diagnostics)?;
     push_if(diagnostics, profile.roles.is_empty(), "topology-profile-missing-roles")?;
     push_if(diagnostics, profile.allowed_links.is_empty(), "topology-profile-missing-links")?;
     push_if(diagnostics, profile.required_receipt_kinds.is_empty(), "topology-profile-missing-required-receipts")?;
     push_if(diagnostics, profile.caveats.is_empty(), "topology-profile-missing-caveats")?;
     let mut role_nodes = OrderedSet::new();
     for profile_role in &profile.roles {
-        collect_required_text_diagnostic("topology-role-node", &profile_role.node_id, diagnostics)?;
-        collect_required_text_diagnostic("topology-role", &profile_role.role, diagnostics)?;
+        collect_required_text_diagnostic(field("topology-role-node"), &profile_role.node_id, diagnostics)?;
+        collect_required_text_diagnostic(field("topology-role"), &profile_role.role, diagnostics)?;
         validate_membership(&profile_role.membership, diagnostics)?;
         if !role_nodes.insert(profile_role.node_id.as_str()) {
             push_diagnostic(diagnostics, format!("duplicate-topology-role-node:{}", profile_role.node_id))?;
         }
     }
     for profile_link in &profile.allowed_links {
-        collect_required_text_diagnostic("topology-link-from", &profile_link.from, diagnostics)?;
-        collect_required_text_diagnostic("topology-link-to", &profile_link.to, diagnostics)?;
-        collect_required_text_diagnostic("topology-link-topic", &profile_link.topic, diagnostics)?;
+        collect_required_text_diagnostic(field("topology-link-from"), &profile_link.from, diagnostics)?;
+        collect_required_text_diagnostic(field("topology-link-to"), &profile_link.to, diagnostics)?;
+        collect_required_text_diagnostic(field("topology-link-topic"), &profile_link.topic, diagnostics)?;
     }
     Ok(())
 }
@@ -89,7 +89,7 @@ pub(super) fn collect_node_summary_diagnostics(
     summary: &NodeSummary,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    collect_required_text_diagnostic("node-summary-node", &summary.node_id, diagnostics)?;
+    collect_required_text_diagnostic(field("node-summary-node"), &summary.node_id, diagnostics)?;
     if summary.topology_ref != input.topology_ref {
         push_diagnostic(diagnostics, format!("node-summary-topology-mismatch:{}", summary.node_id))?;
     }
@@ -115,7 +115,7 @@ pub(super) fn collect_node_summary_diagnostics(
     push_if(diagnostics, summary.diagnostic_log_refs.is_empty(), "node-summary-missing-diagnostic-logs")?;
     let mut node_commits = OrderedSet::new();
     for commit in &summary.semantic_commits {
-        collect_required_text_diagnostic("semantic-commit-operation", &commit.operation_id, diagnostics)?;
+        collect_required_text_diagnostic(field("semantic-commit-operation"), &commit.operation_id, diagnostics)?;
         collect_invalid_ref_diagnostics("semantic commit", std::slice::from_ref(&commit.commit_ref), diagnostics)?;
         if !node_commits.insert(commit.operation_id.as_str()) {
             push_diagnostic(diagnostics, format!("duplicate-node-semantic-commit:{}", commit.operation_id))?;
@@ -129,7 +129,7 @@ pub(super) fn collect_equality_class_diagnostics(
     equality: &ReconciliationEqualityClass,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    collect_required_text_diagnostic("equality-class", &equality.name, diagnostics)?;
+    collect_required_text_diagnostic(field("equality-class"), &equality.name, diagnostics)?;
     collect_invalid_ref_diagnostics("equality class", &equality.refs, diagnostics)?;
     collect_invalid_optional_ref_diagnostics("equality variance", equality.variance_ref.as_deref(), diagnostics)?;
     let distinct_refs = equality.refs.iter().map(String::as_str).collect::<OrderedSet<_>>();
@@ -150,9 +150,9 @@ pub(super) fn collect_process_plan_collisions(
     let mut state_roots = OrderedMap::<&str, &str>::new();
     let mut transports = OrderedMap::<&str, &str>::new();
     for node in &input.nodes {
-        collect_required_text_diagnostic("local node", &node.node_id, diagnostics)?;
-        collect_required_text_diagnostic("local state root", &node.state_root_handle, diagnostics)?;
-        collect_required_text_diagnostic("local transport", &node.transport_handle, diagnostics)?;
+        collect_required_text_diagnostic(field("local node"), &node.node_id, diagnostics)?;
+        collect_required_text_diagnostic(field("local state root"), &node.state_root_handle, diagnostics)?;
+        collect_required_text_diagnostic(field("local transport"), &node.transport_handle, diagnostics)?;
         if !nodes.insert(node.node_id.as_str()) {
             push_diagnostic(diagnostics, format!("local-plan-duplicate-node:{}", node.node_id))?;
         }
@@ -216,12 +216,12 @@ pub(super) fn collect_vm_fault_support_diagnostics(
     case: &VmFaultSupportCase,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    collect_required_text_diagnostic("fault-kind", &case.fault_kind, diagnostics)?;
-    collect_required_text_diagnostic("fault-capability", &case.required_capability, diagnostics)?;
-    collect_required_text_diagnostic("fault-target", &case.target, diagnostics)?;
-    collect_required_text_diagnostic("fault-command-profile", &case.command_profile, diagnostics)?;
-    collect_required_text_diagnostic("fault-expected-outcome", &case.expected_outcome, diagnostics)?;
-    collect_required_text_diagnostic("fault-host-support", &case.host_support, diagnostics)?;
+    collect_required_text_diagnostic(field("fault-kind"), &case.fault_kind, diagnostics)?;
+    collect_required_text_diagnostic(field("fault-capability"), &case.required_capability, diagnostics)?;
+    collect_required_text_diagnostic(field("fault-target"), &case.target, diagnostics)?;
+    collect_required_text_diagnostic(field("fault-command-profile"), &case.command_profile, diagnostics)?;
+    collect_required_text_diagnostic(field("fault-expected-outcome"), &case.expected_outcome, diagnostics)?;
+    collect_required_text_diagnostic(field("fault-host-support"), &case.host_support, diagnostics)?;
     collect_invalid_ref_diagnostics("fault preflight", &case.preflight_refs, diagnostics)?;
     collect_invalid_ref_diagnostics("fault injection", &case.injection_refs, diagnostics)?;
     collect_invalid_ref_diagnostics("fault child", &case.child_refs, diagnostics)?;
@@ -247,10 +247,18 @@ pub(super) fn collect_vm_fault_support_diagnostics(
 }
 
 pub(super) fn scenario_fixture_value(fixture: &ScenarioFixture) -> Result<IoValue> {
-    crate::ensure_count_at_most(fixture.expected_artifact_kinds.len(), MAX_MULTINODE_ITEMS, "fixture artifacts")?;
-    crate::ensure_count_at_most(fixture.receipt_refs.len(), MAX_MULTINODE_ITEMS, "fixture receipts")?;
-    crate::ensure_count_at_most(fixture.variance_refs.len(), MAX_MULTINODE_ITEMS, "fixture variance")?;
-    crate::ensure_count_at_most(fixture.diagnostic_log_refs.len(), MAX_MULTINODE_ITEMS, "fixture logs")?;
+    crate::ensure_count_at_most(
+        fixture.expected_artifact_kinds.len(),
+        crate::MaxCount(MAX_MULTINODE_ITEMS),
+        "fixture artifacts",
+    )?;
+    crate::ensure_count_at_most(fixture.receipt_refs.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "fixture receipts")?;
+    crate::ensure_count_at_most(fixture.variance_refs.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "fixture variance")?;
+    crate::ensure_count_at_most(
+        fixture.diagnostic_log_refs.len(),
+        crate::MaxCount(MAX_MULTINODE_ITEMS),
+        "fixture logs",
+    )?;
     Ok(record("multinode-scenario-fixture-v1", vec![
         string(MULTINODE_SCENARIO_FIXTURE_SCHEMA),
         record("id", vec![string(&fixture.scenario_id)]),

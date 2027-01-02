@@ -213,8 +213,7 @@ impl GroupRouter {
     pub fn propose_config_change(
         &mut self,
         group_id: super::types::ConsensusGroupId,
-        log_index: u64,
-        term: u64,
+        position: crate::model::LogPosition,
         change: crate::reconfig::ConfigChange,
     ) -> Result<crate::reconfig::MembershipTransition, super::fault::GroupRouterError> {
         let entry = self.groups.get_mut(&group_id).ok_or(super::fault::GroupRouterError::UnknownGroup(group_id))?;
@@ -229,7 +228,7 @@ impl GroupRouter {
             .as_mut()
             .or(entry.state.dynamic_membership.as_mut())
             .ok_or(super::fault::GroupRouterError::DynamicMembershipUnavailable(group_id))?;
-        Ok(membership.propose(log_index, term, change)?)
+        Ok(membership.propose(position, change)?)
     }
 
     /// Commit a pending §4.1 configuration change strictly inside a dynamic `group_id`.

@@ -167,17 +167,17 @@ pub fn derive_quorums(node_count: u32) -> Option<DerivedQuorums> {
 pub fn validate_profile(profile: &FastPathModelProfile) -> ProfileAdmission {
     let quorums = u32::try_from(profile.node_count).ok().and_then(derive_quorums);
     let scalar_issues = [
-        text_issue(&profile.profile_id, "profile id"),
-        text_issue(&profile.base_model_ref, "base model ref"),
-        text_issue(&profile.conflict_contract_ref, "conflict contract ref"),
+        text_issue(&profile.profile_id, FieldName("profile id")),
+        text_issue(&profile.base_model_ref, FieldName("base model ref")),
+        text_issue(&profile.conflict_contract_ref, FieldName("conflict contract ref")),
         source_issue(&profile.source),
         (profile.fault_model != CRASH_FAULT_MODEL).then_some(ProfileIssue::UnsupportedFaultModel),
         (!matches!(profile.node_count, THREE_NODE_COUNT | FIVE_NODE_COUNT))
             .then_some(ProfileIssue::UnsupportedNodeCount),
-        bound_issue(profile.max_commands, MAX_MODEL_COMMANDS, "commands"),
-        bound_issue(profile.max_keys, MAX_MODEL_KEYS, "keys"),
-        bound_issue(profile.max_views, MAX_MODEL_VIEWS, "views"),
-        bound_issue(profile.max_steps, MAX_MODEL_STEPS, "steps"),
+        bound_issue(profile.max_commands, MaxBound(MAX_MODEL_COMMANDS), "commands"),
+        bound_issue(profile.max_keys, MaxBound(MAX_MODEL_KEYS), "keys"),
+        bound_issue(profile.max_views, MaxBound(MAX_MODEL_VIEWS), "views"),
+        bound_issue(profile.max_steps, MaxBound(MAX_MODEL_STEPS), "steps"),
         selection_issue(profile.selection),
         quorums.is_none().then_some(ProfileIssue::ImpossibleQuorum),
     ];
@@ -192,12 +192,16 @@ pub fn validate_profile(profile: &FastPathModelProfile) -> ProfileAdmission {
     ProfileAdmission { quorums, issues }
 }
 
-fn text_issue(value: &str, field: &'static str) -> Option<ProfileIssue> {
-    value.trim().is_empty().then_some(ProfileIssue::EmptyField(field))
+struct FieldName(&'static str);
+
+struct MaxBound(usize);
+
+fn text_issue(value: &str, field: FieldName) -> Option<ProfileIssue> {
+    value.trim().is_empty().then_some(ProfileIssue::EmptyField(field.0))
 }
 
-fn bound_issue(value: usize, maximum: usize, field: &'static str) -> Option<ProfileIssue> {
-    (value == 0 || value > maximum).then_some(ProfileIssue::BoundExceeded(field))
+fn bound_issue(value: usize, maximum: MaxBound, field: &'static str) -> Option<ProfileIssue> {
+    (value == 0 || value > maximum.0).then_some(ProfileIssue::BoundExceeded(field))
 }
 
 fn source_issue(source: &SourceCohort) -> Option<ProfileIssue> {

@@ -165,12 +165,20 @@ fn bridges_cleanly_to_durable_v1_and_enforces_capabilities() {
 
     // Zero lease TTL must be rejected fail-closed.
     assert!(matches!(
-        rt.to_durable_schedule_v1(0, RisingTideCatchUpPolicy::RunLatestOnce, 3),
+        rt.to_durable_schedule_v1(DurableScheduleBridgeOptions {
+            lease_ttl_ticks: 0,
+            catch_up: RisingTideCatchUpPolicy::RunLatestOnce,
+            fence_term: 3,
+        }),
         Err(RisingTideError::InvalidSchedule(_))
     ));
 
     let durable = rt
-        .to_durable_schedule_v1(600, RisingTideCatchUpPolicy::RunLatestOnce, 3)
+        .to_durable_schedule_v1(DurableScheduleBridgeOptions {
+            lease_ttl_ticks: 600,
+            catch_up: RisingTideCatchUpPolicy::RunLatestOnce,
+            fence_term: 3,
+        })
         .expect("bridge to DurableScheduleV1");
     assert_eq!(durable.schema, RISING_TIDE_DURABLE_SCHEDULE_SCHEMA);
     assert_eq!(durable.fence_term, 3);

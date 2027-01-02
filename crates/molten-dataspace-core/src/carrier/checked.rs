@@ -30,7 +30,11 @@ checked_string_deserialize!(ActorId);
 impl ActorId {
     pub fn parse(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
-        super::validate_nonempty_token("actor id", &value, super::MAX_ACTOR_ID_BYTES)?;
+        super::validate_nonempty_token(
+            molten_preserves_core::view::FieldLabel("actor id"),
+            &value,
+            super::MAX_ACTOR_ID_BYTES,
+        )?;
         Ok(Self(value))
     }
 
@@ -53,7 +57,11 @@ checked_string_deserialize!(Capability);
 impl Capability {
     pub fn parse(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
-        super::validate_nonempty_token("capability", &value, super::MAX_CAPABILITY_BYTES)?;
+        super::validate_nonempty_token(
+            molten_preserves_core::view::FieldLabel("capability"),
+            &value,
+            super::MAX_CAPABILITY_BYTES,
+        )?;
         Ok(Self(value))
     }
 

@@ -2,7 +2,7 @@
 
 pub(super) fn run_replay_record(args: super::input::ReplayRecordArgs) -> molten::failures::Result<()> {
     crate::app::shared::safefs::validate_clean_state_root(&args.state_root)?;
-    molten::mantle_coord::validate_safe_stem(&args.replay_id, "replay_id")
+    molten::mantle_coord::validate_safe_stem(&args.replay_id, molten_preserves_core::view::FieldLabel("replay_id"))
         .map_err(|error| crate::app::shared::safefs::invalid(format!("{error}")))?;
 
     let non_claims = if args.non_claims.is_empty() {

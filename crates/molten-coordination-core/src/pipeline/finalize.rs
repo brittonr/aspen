@@ -76,7 +76,10 @@ fn success_parts<C>(
     let (state, snapshot) = committed;
     let proposal_ref = &success.proposal.commit_receipt.receipt_ref;
     let base = if token.is_some() {
-        crate::gatekeeping::status_fact_for(state, &runtime.manifest, &request.service, &request.key)?
+        crate::gatekeeping::status_fact_for(state, &runtime.manifest, crate::gatekeeping::ServiceKey {
+            service: &request.service,
+            key: &request.key,
+        })?
     } else {
         transition.status_fact.clone()
     };
@@ -85,7 +88,10 @@ fn success_parts<C>(
         crate::gatekeeping::active_engine_epoch(),
         &base,
     );
-    let assertion = super::observe::status_assertion_for(request, &fact, &snapshot.state_ref, proposal_ref)?;
+    let assertion = super::observe::status_assertion_for(request, &fact, super::observe::StatusAssertionRefs {
+        state_ref: &snapshot.state_ref,
+        control_plane_receipt_ref: proposal_ref,
+    })?;
     let assertion_refs = vec![assertion.assertion_ref.clone()];
     let output_refs = crate::gatekeeping::transition_output_refs(core::slice::from_ref(&fact))?;
     let token_ref = token.as_ref().map(|item| item.token_ref.as_str());

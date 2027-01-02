@@ -59,14 +59,28 @@ pub(super) fn registered_direct_stream_ordinary_route_cannot_report_socket_compl
     let (session_id, stream_id) = effect_port_ids();
     for (request_ref, operation, command) in setup_commands(&session_id, &stream_id).into_iter().take(2) {
         port.register(request_ref.to_string(), command, None).expect("register control setup");
-        port.route_effect(&binding, &effect_request(&binding, operation, request_ref, 0))
-            .expect("route control setup");
+        port.route_effect(
+            &binding,
+            &effect_request(&binding, EffectCall {
+                operation,
+                request_ref,
+                accounted_bytes: 0,
+            }),
+        )
+        .expect("route control setup");
     }
     let (request_ref, operation, command) = setup_commands(&session_id, &stream_id)[2].clone();
     port.register(request_ref.to_string(), command, None).expect("register direct stream");
     let before = port.adapter().state().clone();
     let error = port
-        .route_effect(&binding, &effect_request(&binding, operation, request_ref, 0))
+        .route_effect(
+            &binding,
+            &effect_request(&binding, EffectCall {
+                operation,
+                request_ref,
+                accounted_bytes: 0,
+            }),
+        )
         .expect_err("ordinary routing cannot complete a protected stream without a service");
     assert_eq!(
         error,
@@ -109,8 +123,15 @@ pub(super) async fn registered_direct_stream_crossed_operation_denies_before_con
     let (session_id, stream_id) = effect_port_ids();
     for (setup_ref, setup_operation, setup_command) in setup_commands(&session_id, &stream_id).into_iter().take(2) {
         port.register(setup_ref.to_string(), setup_command, None).expect("register control setup");
-        port.route_effect(&binding, &effect_request(&binding, setup_operation, setup_ref, 0))
-            .expect("route control setup");
+        port.route_effect(
+            &binding,
+            &effect_request(&binding, EffectCall {
+                operation: setup_operation,
+                request_ref: setup_ref,
+                accounted_bytes: 0,
+            }),
+        )
+        .expect("route control setup");
     }
     let (request_ref, operation, command) = setup_commands(&session_id, &stream_id)[2].clone();
     port.register(request_ref.to_string(), command, None).expect("register direct stream");
@@ -120,7 +141,11 @@ pub(super) async fn registered_direct_stream_crossed_operation_denies_before_con
     let error = port
         .proxy_stream(
             &binding,
-            &effect_request(&binding, operation, request_ref, 0),
+            &effect_request(&binding, EffectCall {
+                operation,
+                request_ref,
+                accounted_bytes: 0,
+            }),
             request,
             &mut UnreachableProtectedService,
             cancellation,
@@ -138,12 +163,23 @@ pub(super) async fn dropped_registered_direct_stream_request_cannot_dispatch_aga
     let (session_id, stream_id) = effect_port_ids();
     for (setup_ref, setup_operation, setup_command) in setup_commands(&session_id, &stream_id).into_iter().take(2) {
         port.register(setup_ref.to_string(), setup_command, None).expect("register control setup");
-        port.route_effect(&binding, &effect_request(&binding, setup_operation, setup_ref, 0))
-            .expect("route control setup");
+        port.route_effect(
+            &binding,
+            &effect_request(&binding, EffectCall {
+                operation: setup_operation,
+                request_ref: setup_ref,
+                accounted_bytes: 0,
+            }),
+        )
+        .expect("route control setup");
     }
     let (request_ref, operation, command) = setup_commands(&session_id, &stream_id)[2].clone();
     port.register(request_ref.to_string(), command, None).expect("register direct stream");
-    let effect = effect_request(&binding, operation, request_ref, 0);
+    let effect = effect_request(&binding, EffectCall {
+        operation,
+        request_ref,
+        accounted_bytes: 0,
+    });
     let (_owner, cancellation) = tokio::sync::watch::channel(false);
     let mut service = UnreachableProtectedService;
     let started = std::time::Instant::now();

@@ -46,7 +46,10 @@ fn hegel_raft_control_registry_generated_logs_match_after_each_commit(tc: hegel:
     let mut left = super::support::fresh_runtime();
     let mut right = super::support::fresh_runtime();
     for (index, sequence) in (0..command_count).zip(super::support::RAFT_TEST_INITIAL_SEQUENCE..) {
-        let command = super::support::command_for_receipt_index(&format!("scope-{index}"), &format!("target-{index}"));
+        let command = super::support::command_for_receipt_index(super::support::ReceiptIndexCommand {
+            name: &format!("scope-{index}"),
+            target_label: &format!("target-{index}"),
+        });
         let envelope = super::support::envelope_for(&left, "client:generated-raft-log", sequence, command);
         let left_result = propose(&mut left, &envelope);
         let right_result = propose(&mut right, &envelope);
@@ -61,14 +64,13 @@ fn hegel_raft_control_registry_generated_logs_match_after_each_commit(tc: hegel:
 fn duplicate_proof_envelope(
     runtime: &crate::roster::ControlRegistryRuntime,
     sequence: u64,
-    scope: &str,
-    target: &str,
+    entry: super::support::ReceiptIndexCommand<'_>,
 ) -> molten_preserves_core::model::PackedValue {
     super::support::envelope_for(
         runtime,
         "client:duplicate-proof",
         sequence,
-        super::support::command_for_receipt_index(scope, target),
+        super::support::command_for_receipt_index(entry),
     )
 }
 
@@ -92,7 +94,10 @@ fn raft_control_registry_duplicate_and_negative_inputs_do_not_advance() {
     // r[verify molten.consensus_state_machine_proof.duplicate_client_sequence]
     let mut runtime = super::support::fresh_runtime();
     let first_sequence = super::support::RAFT_TEST_INITIAL_SEQUENCE;
-    let first_envelope = duplicate_proof_envelope(&runtime, first_sequence, "duplicate-scope", "duplicate-target-v1");
+    let first_envelope = duplicate_proof_envelope(&runtime, first_sequence, super::support::ReceiptIndexCommand {
+        name: "duplicate-scope",
+        target_label: "duplicate-target-v1",
+    });
     let first = propose(&mut runtime, &first_envelope);
     assert_eq!(first.decision, super::support::RAFT_DECISION_PASS);
     let after_first = super::support::RuntimeMark::of(&runtime);
@@ -103,7 +108,10 @@ fn raft_control_registry_duplicate_and_negative_inputs_do_not_advance() {
     assert_eq!(replay.registry_receipt.receipt_ref, first.registry_receipt.receipt_ref);
     after_first.assert_all_unchanged(&runtime);
 
-    let conflicting = duplicate_proof_envelope(&runtime, first_sequence, "duplicate-scope", "duplicate-target-v2");
+    let conflicting = duplicate_proof_envelope(&runtime, first_sequence, super::support::ReceiptIndexCommand {
+        name: "duplicate-scope",
+        target_label: "duplicate-target-v2",
+    });
     let conflict = propose(&mut runtime, &conflicting);
     assert!(conflict.duplicate);
     assert_eq!(conflict.decision, super::support::RAFT_DECISION_DENY);
@@ -113,7 +121,10 @@ fn raft_control_registry_duplicate_and_negative_inputs_do_not_advance() {
     let diagnostics = conflict.registry_receipt.diagnostics.join(";");
     assert!(diagnostics.contains("conflicting duplicate client sequence"));
 
-    let second_envelope = duplicate_proof_envelope(&runtime, first_sequence + 1, "later-scope", "later-target");
+    let second_envelope = duplicate_proof_envelope(&runtime, first_sequence + 1, super::support::ReceiptIndexCommand {
+        name: "later-scope",
+        target_label: "later-target",
+    });
     assert_eq!(propose(&mut runtime, &second_envelope).decision, super::support::RAFT_DECISION_PASS);
     let after_second = super::support::RuntimeMark::of(&runtime);
     assert_old_sequences_replay_or_deny(&mut runtime, &first_envelope, &first, &after_second);
@@ -150,12 +161,17 @@ fn assert_old_sequences_replay_or_deny(
     let old_conflict = duplicate_proof_envelope(
         runtime,
         super::support::RAFT_TEST_INITIAL_SEQUENCE,
-        "duplicate-scope",
-        "duplicate-target-v3",
+        super::support::ReceiptIndexCommand {
+            name: "duplicate-scope",
+            target_label: "duplicate-target-v3",
+        },
     );
     assert_duplicate_denied_without_advance(runtime, &old_conflict, mark);
     let stale_unseen =
-        duplicate_proof_envelope(runtime, STALE_RAFT_SEQUENCE_BEFORE_INITIAL, "stale-scope", "stale-target");
+        duplicate_proof_envelope(runtime, STALE_RAFT_SEQUENCE_BEFORE_INITIAL, super::support::ReceiptIndexCommand {
+            name: "stale-scope",
+            target_label: "stale-target",
+        });
     assert_duplicate_denied_without_advance(runtime, &stale_unseen, mark);
 }
 

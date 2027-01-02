@@ -73,9 +73,10 @@ where
     D: DedupeLedgerPort,
 {
     input.claimed_anchor.validate()?;
-    let observed_anchor = ports
-        .head
-        .observe_linearizable_head(&input.claimed_anchor.world_id, &input.claimed_anchor.branch_id)?;
+    let observed_anchor = ports.head.observe_linearizable_head(super::HeadQuery {
+        world_id: &input.claimed_anchor.world_id,
+        branch_id: &input.claimed_anchor.branch_id,
+    })?;
     observed_anchor.validate()?;
     projection::enforce_linearizable_head(input.claimed_anchor, &observed_anchor)?;
 
@@ -211,18 +212,24 @@ pub fn verify_bundle_receipt(receipt: &super::ReplicationReceipt) -> Result<(), 
             schema: receipt.schema.clone(),
         });
     }
-    super::model::validate_identifier("world_id", &receipt.world_id)?;
-    super::model::validate_identifier("branch_id", &receipt.branch_id)?;
+    super::model::validate_identifier(molten_preserves_shell::FieldLabel("world_id"), &receipt.world_id)?;
+    super::model::validate_identifier(molten_preserves_shell::FieldLabel("branch_id"), &receipt.branch_id)?;
     if receipt.raft_term == 0 || receipt.raft_commit_index == 0 {
         return Err(super::ReplicationFailure::InvalidRaftCoordinates {
             term: receipt.raft_term,
             commit_index: receipt.raft_commit_index,
         });
     }
-    super::model::validate_hex_64("head_claim_digest", &receipt.head_claim_digest)?;
-    super::model::validate_hex_64("head_commit_digest", &receipt.head_commit_digest)?;
-    super::model::validate_hex_64("prolly_root_digest", &receipt.prolly_root_digest)?;
-    super::model::validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
+    super::model::validate_hex_64(molten_preserves_shell::FieldLabel("head_claim_digest"), &receipt.head_claim_digest)?;
+    super::model::validate_hex_64(
+        molten_preserves_shell::FieldLabel("head_commit_digest"),
+        &receipt.head_commit_digest,
+    )?;
+    super::model::validate_hex_64(
+        molten_preserves_shell::FieldLabel("prolly_root_digest"),
+        &receipt.prolly_root_digest,
+    )?;
+    super::model::validate_hex_64(molten_preserves_shell::FieldLabel("receipt_digest"), &receipt.receipt_digest)?;
     if receipt.verified_evidence_proof_digests.is_empty() {
         return Err(super::ReplicationFailure::MissingEvidenceProof);
     }

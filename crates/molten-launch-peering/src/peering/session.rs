@@ -23,9 +23,7 @@ pub fn apply_transition(input: &TransitionInput) -> molten_node_host::error::Res
 }
 
 pub fn record_as_authority_denial(
-    session_ref: &str,
-    operation: &str,
+    request: molten_catalog_upgrades_core::peering::SessionDenialRequest<'_>,
 ) -> molten_node_host::error::Result<TransitionReceipt> {
-    molten_catalog_upgrades_core::peering::record_as_authority_denial(session_ref, operation)?
-        .try_map_value(super::shell_value)
+    molten_catalog_upgrades_core::peering::record_as_authority_denial(request)?.try_map_value(super::shell_value)
 }

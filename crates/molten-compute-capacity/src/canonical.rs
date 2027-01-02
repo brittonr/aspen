@@ -82,19 +82,24 @@ fn strings(values: &[String]) -> preserves::IOValue {
     molten_preserves_shell::sequence(values.iter().map(molten_preserves_shell::string).collect())
 }
 
-fn token(value: &str, name: &str) -> Result<()> {
-    if value.is_empty()
-        || value.len() > molten_core::compute_capacity::MAX_TEXT
-        || value.bytes().any(|byte| byte.is_ascii_control())
+struct NamedField<'a> {
+    value: &'a str,
+    label: &'a str,
+}
+
+fn token(field: NamedField<'_>) -> Result<()> {
+    if field.value.is_empty()
+        || field.value.len() > molten_core::compute_capacity::MAX_TEXT
+        || field.value.bytes().any(|byte| byte.is_ascii_control())
     {
-        return Err(invalid(format!("{name} is not a bounded nonempty token")));
+        return Err(invalid(format!("{} is not a bounded nonempty token", field.label)));
     }
     Ok(())
 }
 
-fn ref_token(value: &str, name: &str) -> Result<()> {
-    molten_preserves_shell::ContentRef::parse(value)
-        .map_err(|_| invalid(format!("{name} is not a canonical content reference")))?;
+fn ref_token(field: NamedField<'_>) -> Result<()> {
+    molten_preserves_shell::ContentRef::parse(field.value)
+        .map_err(|_| invalid(format!("{} is not a canonical content reference", field.label)))?;
     Ok(())
 }
 
@@ -103,11 +108,8 @@ fn bounded(values: &[String], name: &str, refs: bool) -> Result<()> {
         return Err(invalid(format!("{name} exceeds capacity bound")));
     }
     for value in values {
-        if refs {
-            ref_token(value, name)?
-        } else {
-            token(value, name)?
-        }
+        let field = NamedField { value, label: name };
+        if refs { ref_token(field)? } else { token(field)? }
     }
     Ok(())
 }

@@ -50,59 +50,51 @@ impl ReplicatedCoordinationMachine {
 
     #[must_use]
     pub fn snapshot_view(&self) -> super::outcomes::CoordinationSnapshotView {
-        let locks = self
-            .core
-            .locks
-            .iter()
-            .map(|(k, v)| {
-                (k.clone(), (v.owner.clone(), super::types::WireFenceToken::from(v.fence), v.lease_expires_tick))
-            })
-            .collect();
-        let elections = self
-            .core
-            .elections
-            .iter()
-            .map(|(k, v)| {
-                (k.clone(), (v.leader.clone(), super::types::WireFenceToken::from(v.fence), v.lease_expires_tick))
-            })
-            .collect();
+        let locks = self.core.locks.iter().map(|(k, v)| {
+            (k.clone(), (v.owner.clone(), super::types::WireFenceToken::from(v.fence), v.lease_expires_tick))
+        });
+        let elections = self.core.elections.iter().map(|(k, v)| {
+            (k.clone(), (v.leader.clone(), super::types::WireFenceToken::from(v.fence), v.lease_expires_tick))
+        });
         super::outcomes::CoordinationSnapshotView {
             last_applied_index: self.core.last_applied_index,
             last_applied_term: self.core.last_applied_term,
             logical_tick: self.core.logical_tick,
-            locks,
+            locks: locks.collect(),
             counters: self.core.counters.clone(),
-            elections,
+            elections: elections.collect(),
             services: self.services.clone(),
             barriers: self.barriers.clone(),
             jobs: self.jobs.clone(),
         }
     }
 
-    /// Deterministically apply one committed Raft log entry `(log_index, term, command)`.
+    /// Deterministically apply one committed Raft log entry `(position, command)`.
     pub fn apply_committed(
         &mut self,
-        log_index: u64,
-        term: u64,
+        position: molten_raft_core::model::LogPosition,
         cmd: super::types::CoordinationCommand,
     ) -> super::outcomes::AppliedCoordinationResult {
+        type Cmd = super::types::CoordinationCommand;
         match cmd {
-            super::types::CoordinationCommand::ExpireTick { now_tick } => {
-                self.apply_expire_tick(log_index, term, now_tick)
-            }
-            super::types::CoordinationCommand::ArriveBarrier {
+            Cmd::ExpireTick { now_tick } => self.apply_expire_tick(position, now_tick),
+            Cmd::ArriveBarrier {
                 barrier_id,
                 participant_id,
                 required_participants,
-            } => self.apply_barrier(log_index, term, barrier_id, participant_id, required_participants),
-            super::types::CoordinationCommand::RegisterService {
+            } => self.apply_barrier(position, super::extensions::BarrierArrival {
+                barrier_id,
+                participant_id,
+                required_participants,
+            }),
+            Cmd::RegisterService {
                 service_id,
                 instance_id,
                 endpoint_ref,
                 metadata,
                 lease_ticks,
                 now_tick,
-            } => self.apply_register_service(log_index, term, super::extensions::ServiceRegistrationInput {
+            } => self.apply_register_service(position, super::extensions::ServiceRegistrationInput {
                 service_id,
                 instance_id,
                 endpoint_ref,
@@ -110,86 +102,98 @@ impl ReplicatedCoordinationMachine {
                 lease_ticks,
                 now_tick,
             }),
-            super::types::CoordinationCommand::DeregisterService {
+            Cmd::DeregisterService {
                 service_id,
                 instance_id,
                 fence,
-            } => self.apply_deregister_service(log_index, term, &service_id, &instance_id, fence),
-            super::types::CoordinationCommand::ClaimJobOwnership {
+            } => self.apply_deregister_service(position, super::extensions::DeregisterServiceInput {
+                service_id: &service_id,
+                instance_id: &instance_id,
+                fence,
+            }),
+            Cmd::ClaimJobOwnership { .. } | Cmd::AdvanceJobStage { .. } | Cmd::ReleaseJobOwnership { .. } => {
+                self.apply_job_command(position, cmd)
+            }
+            core_cmd => self.apply_core_command(position, core_cmd),
+        }
+    }
+
+    fn apply_job_command(
+        &mut self,
+        position: molten_raft_core::model::LogPosition,
+        cmd: super::types::CoordinationCommand,
+    ) -> super::outcomes::AppliedCoordinationResult {
+        type Cmd = super::types::CoordinationCommand;
+        match cmd {
+            Cmd::ClaimJobOwnership {
                 job_id,
                 owner_id,
                 dag_epoch,
                 lease_ticks,
                 now_tick,
-            } => self.apply_claim_job(log_index, term, super::extensions::JobClaimInput {
+            } => self.apply_claim_job(position, super::extensions::JobClaimInput {
                 job_id,
                 owner_id,
                 dag_epoch,
                 lease_ticks,
                 now_tick,
             }),
-            super::types::CoordinationCommand::AdvanceJobStage {
+            Cmd::AdvanceJobStage {
                 job_id,
                 owner_id,
                 fence,
                 stage_ref,
             } => self.apply_advance_job_stage(super::extensions::AdvanceJobStageInput {
-                log_index,
-                term,
+                log_index: position.index,
+                term: position.term,
                 job_id: &job_id,
                 owner_id: &owner_id,
                 fence,
                 stage_ref,
             }),
-            super::types::CoordinationCommand::ReleaseJobOwnership {
+            Cmd::ReleaseJobOwnership {
                 job_id,
                 owner_id,
                 fence,
-            } => self.apply_release_job(log_index, term, &job_id, &owner_id, fence),
-            core_cmd => self.apply_core_command(log_index, term, core_cmd),
+            } => self.apply_release_job(position, super::extensions::ReleaseJobInput {
+                job_id: &job_id,
+                owner_id: &owner_id,
+                fence,
+            }),
+            other => self.apply_core_command(position, other),
         }
     }
 
     fn apply_expire_tick(
         &mut self,
-        log_index: u64,
-        term: u64,
+        position: molten_raft_core::model::LogPosition,
         now_tick: u64,
     ) -> super::outcomes::AppliedCoordinationResult {
-        let core_res = self.core.apply_committed(
-            log_index,
-            term,
-            molten_coordination_core::replicated::ReplicatedControlCommand::ExpireTick { now_tick },
-        );
-        let core_expired = match core_res {
-            Ok(molten_coordination_core::replicated::ReplicatedControlOutcome::TickExpired(summary)) => {
-                summary.total_expired()
-            }
+        let cmd = molten_coordination_core::replicated::ReplicatedControlCommand::ExpireTick { now_tick };
+        let core_expired = match self.core.apply_committed(core_position(position), cmd) {
+            Ok(molten_coordination_core::replicated::ReplicatedControlOutcome::TickExpired(s)) => s.total_expired(),
             Ok(_) => 0,
-            Err(err) => {
-                return super::outcomes::AppliedCoordinationResult::Denied(super::mapping::map_core_error(err));
-            }
+            Err(err) => return super::outcomes::AppliedCoordinationResult::Denied(super::mapping::map_core_error(err)),
         };
-        let extra_expired = self.reap_extra_leases(now_tick);
+        let total_expired = core_expired.saturating_add(self.reap_extra_leases(now_tick));
         super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::TickExpired {
             now_tick,
-            total_expired: core_expired.saturating_add(extra_expired),
+            total_expired,
         })
     }
 
     fn apply_core_command(
         &mut self,
-        log_index: u64,
-        term: u64,
+        position: molten_raft_core::model::LogPosition,
         core_cmd: super::types::CoordinationCommand,
     ) -> super::outcomes::AppliedCoordinationResult {
         let mapped = super::mapping::map_to_core_command(core_cmd);
-        match self.core.apply_committed(log_index, term, mapped) {
+        match self.core.apply_committed(core_position(position), mapped) {
             Ok(outcome) => {
                 super::outcomes::AppliedCoordinationResult::Applied(super::mapping::map_core_outcome(outcome))
             }
             Err(err) => {
-                self.advance_applied_markers(log_index, term);
+                self.advance_applied_markers(position);
                 super::outcomes::AppliedCoordinationResult::Denied(super::mapping::map_core_error(err))
             }
         }
@@ -223,26 +227,25 @@ impl ReplicatedCoordinationMachine {
         })
     }
 
-    pub(super) fn advance_applied_markers(&mut self, log_index: u64, term: u64) {
-        if log_index > self.core.last_applied_index {
-            self.core.last_applied_index = log_index;
+    pub(super) fn advance_applied_markers(&mut self, position: molten_raft_core::model::LogPosition) {
+        if position.index > self.core.last_applied_index {
+            self.core.last_applied_index = position.index;
         }
-        if term > self.core.last_applied_term {
-            self.core.last_applied_term = term;
+        if position.term > self.core.last_applied_term {
+            self.core.last_applied_term = position.term;
         }
     }
 
     pub(super) fn mint_extra_fence(
         &mut self,
         resource: &str,
-        term: u64,
-        log_index: u64,
+        position: molten_raft_core::model::LogPosition,
     ) -> super::types::WireFenceToken {
         let sequence = self.extra_sequence;
         self.extra_sequence = self.extra_sequence.saturating_add(1);
         let token = super::types::WireFenceToken {
-            term,
-            log_index,
+            term: position.term,
+            log_index: position.index,
             sequence,
         };
         self.extra_fences.insert(resource.to_owned(), token);
@@ -268,20 +271,27 @@ impl ReplicatedCoordinationMachine {
 
     fn reap_extra_leases(&mut self, now_tick: u64) -> u64 {
         let mut expired = 0_u64;
-        self.services.retain(|_, entry| {
-            let is_active = entry.lease_expires_tick > now_tick;
-            if !is_active {
+        self.services.retain(|_, e| {
+            e.lease_expires_tick > now_tick || {
                 expired = expired.saturating_add(1);
+                false
             }
-            is_active
         });
-        self.jobs.retain(|_, entry| {
-            let is_active = entry.lease_expires_tick > now_tick;
-            if !is_active {
+        self.jobs.retain(|_, e| {
+            e.lease_expires_tick > now_tick || {
                 expired = expired.saturating_add(1);
+                false
             }
-            is_active
         });
         expired
+    }
+}
+
+const fn core_position(
+    position: molten_raft_core::model::LogPosition,
+) -> molten_coordination_core::replicated::LogEntryPosition {
+    molten_coordination_core::replicated::LogEntryPosition {
+        log_index: position.index,
+        term: position.term,
     }
 }

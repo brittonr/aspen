@@ -21,16 +21,46 @@ struct CommittedTail {
 impl CommittedTail {
     fn new() -> Self {
         let template = crate::tests::support::started_state(crate::tests::support::NODE_B);
-        let tail = entry(COMMITTED_TAIL_INDEX, RECOVERY_TERM, "committed-tail");
+        let tail = entry(
+            LogPosition {
+                index: COMMITTED_TAIL_INDEX,
+                term: RECOVERY_TERM,
+            },
+            "committed-tail",
+        );
         Self {
             local: vec![
-                entry(SNAPSHOT_INDEX, OLDER_TERM, "faulty-first"),
-                entry(SUFFIX_INDEX, OLDER_TERM, "faulty-second"),
+                entry(
+                    LogPosition {
+                        index: SNAPSHOT_INDEX,
+                        term: OLDER_TERM,
+                    },
+                    "faulty-first",
+                ),
+                entry(
+                    LogPosition {
+                        index: SUFFIX_INDEX,
+                        term: OLDER_TERM,
+                    },
+                    "faulty-second",
+                ),
                 tail.clone(),
             ],
             committed: vec![
-                entry(SNAPSHOT_INDEX, RECOVERY_TERM, "recovery-committed"),
-                entry(SUFFIX_INDEX, RECOVERY_TERM, "committed-second"),
+                entry(
+                    LogPosition {
+                        index: SNAPSHOT_INDEX,
+                        term: RECOVERY_TERM,
+                    },
+                    "recovery-committed",
+                ),
+                entry(
+                    LogPosition {
+                        index: SUFFIX_INDEX,
+                        term: RECOVERY_TERM,
+                    },
+                    "committed-second",
+                ),
                 tail,
             ],
             snapshot: peer_snapshot(&template, RECOVERY_TERM),
@@ -124,12 +154,36 @@ fn a_faulty_higher_term_boundary_is_repaired_from_the_verified_committed_copy_an
     // B's faulty log is (1, term 3), (2, term 3); A has a snapshot through (1, term 2) and C has
     // committed (1, term 2), (2, term 2). Rewriting only index 2 would leave terms 3, 2.
     let committed = vec![
-        entry(SNAPSHOT_INDEX, RECOVERY_TERM, "recovery-committed"),
-        entry(SUFFIX_INDEX, RECOVERY_TERM, "reversed-committed-second"),
+        entry(
+            LogPosition {
+                index: SNAPSHOT_INDEX,
+                term: RECOVERY_TERM,
+            },
+            "recovery-committed",
+        ),
+        entry(
+            LogPosition {
+                index: SUFFIX_INDEX,
+                term: RECOVERY_TERM,
+            },
+            "reversed-committed-second",
+        ),
     ];
     let faulty = vec![
-        entry(SNAPSHOT_INDEX, FAULTY_HIGHER_TERM, "reversed-faulty-first"),
-        entry(SUFFIX_INDEX, FAULTY_HIGHER_TERM, "reversed-faulty-second"),
+        entry(
+            LogPosition {
+                index: SNAPSHOT_INDEX,
+                term: FAULTY_HIGHER_TERM,
+            },
+            "reversed-faulty-first",
+        ),
+        entry(
+            LogPosition {
+                index: SUFFIX_INDEX,
+                term: FAULTY_HIGHER_TERM,
+            },
+            "reversed-faulty-second",
+        ),
     ];
     let (mut plan, snapshot) = committed_log_plan(faulty, &committed, "reversed-term-observation");
     assert!(matches!(
@@ -146,10 +200,28 @@ fn a_faulty_uncommitted_same_term_boundary_is_repaired_when_committed_evidence_a
     // A's snapshot and C's committed log agree on R1 at (1, term 2); B's uncommitted boundary
     // entry has term 2 but request R2 (a local storage fault), and its index-2 entry is correct.
     let committed = vec![
-        entry(SNAPSHOT_INDEX, RECOVERY_TERM, "recovery-committed"),
-        entry(SUFFIX_INDEX, RECOVERY_TERM, "agreed-committed-second"),
+        entry(
+            LogPosition {
+                index: SNAPSHOT_INDEX,
+                term: RECOVERY_TERM,
+            },
+            "recovery-committed",
+        ),
+        entry(
+            LogPosition {
+                index: SUFFIX_INDEX,
+                term: RECOVERY_TERM,
+            },
+            "agreed-committed-second",
+        ),
     ];
-    let faulty_boundary = entry(SNAPSHOT_INDEX, RECOVERY_TERM, "same-term-faulty-boundary");
+    let faulty_boundary = entry(
+        LogPosition {
+            index: SNAPSHOT_INDEX,
+            term: RECOVERY_TERM,
+        },
+        "same-term-faulty-boundary",
+    );
     let (mut plan, snapshot) =
         committed_log_plan(vec![faulty_boundary, committed[1].clone()], &committed, "agreed-committed-observation");
     assert_repaired_and_admitted(&mut plan, &snapshot, &committed);

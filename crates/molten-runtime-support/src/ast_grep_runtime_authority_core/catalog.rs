@@ -112,54 +112,83 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
     ]
 }
 
+struct InventoryRuleSpec<'a> {
+    id: &'a str,
+    category: &'a str,
+    pattern_summary: &'a str,
+}
+
+struct BlockingRuleSpec<'a> {
+    id: &'a str,
+    category: &'a str,
+    pattern_summary: &'a str,
+    positive_fixture: &'a str,
+    negative_fixture: &'a str,
+}
+
+pub(super) struct CheckSuccess<'a>(pub(super) &'a str);
+
 pub(super) fn inventory_rules() -> Vec<AuditRule> {
-    vec![
-        inventory_rule("ambient-filesystem-call", "ambient-filesystem", "std::fs::*"),
-        inventory_rule("ambient-process-command", "ambient-process", "std::process::Command::new"),
-        inventory_rule("ambient-network-bind", "ambient-network", "std::net::TcpListener::bind"),
-        inventory_rule("ambient-clock-now", "ambient-clock", "std::time::SystemTime::now"),
-        inventory_rule("ambient-random-thread-rng", "ambient-random", "rand::thread_rng"),
-        inventory_rule("credential-env-var", "credential-access", "std::env::var"),
-        inventory_rule("plugin-dynamic-load", "plugin-loading", "libloading::Library::new"),
-        inventory_rule("unsafe-block", "unsafe-hotspot", "unsafe block"),
-        inventory_rule("panic-bypass", "panic-hotspot", "panic!"),
-        inventory_rule("direct-authority-bypass", "direct-authority-bypass", "AuthorityBypass::admit"),
-        blocking_rule(
-            "store-ambient-filesystem-call",
-            "ambient-filesystem",
-            "std::fs/fs child calls and ambient root reacquisition in converted stores",
-            STORE_POSITIVE_FIXTURE_PATH,
-            STORE_NEGATIVE_FIXTURE_PATH,
-        ),
-        blocking_rule(
-            "test-ambient-temp-workspace",
-            "ambient-filesystem",
-            "predictable ambient temp roots and broad prefix cleanup in converted test helpers",
-            TEST_WORKSPACE_POSITIVE_FIXTURE_PATH,
-            TEST_WORKSPACE_NEGATIVE_FIXTURE_PATH,
-        ),
-        blocking_rule(
-            "materialization-ambient-output",
-            "ambient-filesystem",
-            "ambient descendant I/O and generic archive unpack in converted materializers",
-            MATERIALIZATION_POSITIVE_FIXTURE_PATH,
-            MATERIALIZATION_NEGATIVE_FIXTURE_PATH,
-        ),
-        blocking_rule(
-            "node-state-ambient-filesystem-call",
-            "ambient-filesystem",
-            "ambient descendant I/O in converted node-state daemon, identity, and target-job paths",
-            NODE_STATE_POSITIVE_FIXTURE_PATH,
-            NODE_STATE_NEGATIVE_FIXTURE_PATH,
-        ),
-        blocking_rule(
-            "node-state-root-reacquisition",
-            "direct-authority-bypass",
-            "ambient DirectoryRoot/Scope reopening in inner node and target-job paths",
-            NODE_STATE_POSITIVE_FIXTURE_PATH,
-            NODE_STATE_CARRIED_NEGATIVE_FIXTURE_PATH,
-        ),
-    ]
+    let inventory = [
+        ("ambient-filesystem-call", "ambient-filesystem", "std::fs::*"),
+        ("ambient-process-command", "ambient-process", "std::process::Command::new"),
+        ("ambient-network-bind", "ambient-network", "std::net::TcpListener::bind"),
+        ("ambient-clock-now", "ambient-clock", "std::time::SystemTime::now"),
+        ("ambient-random-thread-rng", "ambient-random", "rand::thread_rng"),
+        ("credential-env-var", "credential-access", "std::env::var"),
+        ("plugin-dynamic-load", "plugin-loading", "libloading::Library::new"),
+        ("unsafe-block", "unsafe-hotspot", "unsafe block"),
+        ("panic-bypass", "panic-hotspot", "panic!"),
+        ("direct-authority-bypass", "direct-authority-bypass", "AuthorityBypass::admit"),
+    ];
+    let blocking = [
+        BlockingRuleSpec {
+            id: "store-ambient-filesystem-call",
+            category: "ambient-filesystem",
+            pattern_summary: "std::fs/fs child calls and ambient root reacquisition in converted stores",
+            positive_fixture: STORE_POSITIVE_FIXTURE_PATH,
+            negative_fixture: STORE_NEGATIVE_FIXTURE_PATH,
+        },
+        BlockingRuleSpec {
+            id: "test-ambient-temp-workspace",
+            category: "ambient-filesystem",
+            pattern_summary: "predictable ambient temp roots and broad prefix cleanup in converted test helpers",
+            positive_fixture: TEST_WORKSPACE_POSITIVE_FIXTURE_PATH,
+            negative_fixture: TEST_WORKSPACE_NEGATIVE_FIXTURE_PATH,
+        },
+        BlockingRuleSpec {
+            id: "materialization-ambient-output",
+            category: "ambient-filesystem",
+            pattern_summary: "ambient descendant I/O and generic archive unpack in converted materializers",
+            positive_fixture: MATERIALIZATION_POSITIVE_FIXTURE_PATH,
+            negative_fixture: MATERIALIZATION_NEGATIVE_FIXTURE_PATH,
+        },
+        BlockingRuleSpec {
+            id: "node-state-ambient-filesystem-call",
+            category: "ambient-filesystem",
+            pattern_summary: "ambient descendant I/O in converted node-state daemon, identity, and target-job paths",
+            positive_fixture: NODE_STATE_POSITIVE_FIXTURE_PATH,
+            negative_fixture: NODE_STATE_NEGATIVE_FIXTURE_PATH,
+        },
+        BlockingRuleSpec {
+            id: "node-state-root-reacquisition",
+            category: "direct-authority-bypass",
+            pattern_summary: "ambient DirectoryRoot/Scope reopening in inner node and target-job paths",
+            positive_fixture: NODE_STATE_POSITIVE_FIXTURE_PATH,
+            negative_fixture: NODE_STATE_CARRIED_NEGATIVE_FIXTURE_PATH,
+        },
+    ];
+    inventory
+        .into_iter()
+        .map(|(id, category, pattern_summary)| {
+            inventory_rule(InventoryRuleSpec {
+                id,
+                category,
+                pattern_summary,
+            })
+        })
+        .chain(blocking.into_iter().map(blocking_rule))
+        .collect()
 }
 
 fn surface(id: &str, scan_scopes: &[&str]) -> AuditSurface {
@@ -169,37 +198,31 @@ fn surface(id: &str, scan_scopes: &[&str]) -> AuditSurface {
     }
 }
 
-fn inventory_rule(id: &str, category: &str, pattern_summary: &str) -> AuditRule {
+fn inventory_rule(spec: InventoryRuleSpec<'_>) -> AuditRule {
     AuditRule {
-        id: id.to_string(),
-        category: category.to_string(),
-        pattern_summary: pattern_summary.to_string(),
+        id: spec.id.to_string(),
+        category: spec.category.to_string(),
+        pattern_summary: spec.pattern_summary.to_string(),
         posture: RulePosture::Inventory,
-        rule_path: rule_path(id),
+        rule_path: rule_path(spec.id),
         positive_fixture: Some(POSITIVE_FIXTURE_PATH.to_string()),
         negative_fixture: Some(NEGATIVE_FIXTURE_PATH.to_string()),
     }
 }
 
-fn blocking_rule(
-    id: &str,
-    category: &str,
-    pattern_summary: &str,
-    positive_fixture: &str,
-    negative_fixture: &str,
-) -> AuditRule {
+fn blocking_rule(spec: BlockingRuleSpec<'_>) -> AuditRule {
     // r[impl molten.chunk_store.cap_std_regression_gate]
     // r[impl molten.testing.cap_std_regression_gate]
     // r[impl molten.filesystem_materialization.regression_gate]
     // r[impl molten.node.cap_std_regression_gate]
     AuditRule {
-        id: id.to_string(),
-        category: category.to_string(),
-        pattern_summary: pattern_summary.to_string(),
+        id: spec.id.to_string(),
+        category: spec.category.to_string(),
+        pattern_summary: spec.pattern_summary.to_string(),
         posture: RulePosture::Blocking,
-        rule_path: rule_path(id),
-        positive_fixture: Some(positive_fixture.to_string()),
-        negative_fixture: Some(negative_fixture.to_string()),
+        rule_path: rule_path(spec.id),
+        positive_fixture: Some(spec.positive_fixture.to_string()),
+        negative_fixture: Some(spec.negative_fixture.to_string()),
     }
 }
 
@@ -242,11 +265,11 @@ fn diagnostics_or(success: &str, diagnostics: &[String]) -> String {
     }
 }
 
-pub(super) fn check(name: &str, diagnostics: Vec<String>, success: &str) -> ReceiptCheck {
+pub(super) fn check(name: &str, diagnostics: Vec<String>, success: CheckSuccess<'_>) -> ReceiptCheck {
     ReceiptCheck {
         name: name.to_string(),
         passed: diagnostics.is_empty(),
-        diagnostic: diagnostics_or(success, &diagnostics),
+        diagnostic: diagnostics_or(success.0, &diagnostics),
     }
 }
 

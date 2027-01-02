@@ -58,9 +58,9 @@ pub fn validate_event_kind(kind: &str) -> Result<()> {
     }
 }
 
-pub fn validate_text(label: &str, value: &str) -> Result<()> {
+pub fn validate_text(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> Result<()> {
     if value.trim().is_empty() {
-        Err(KernelError::artifact(format!("{label} must not be empty")))
+        Err(KernelError::artifact(format!("{} must not be empty", label.as_str())))
     } else {
         Ok(())
     }

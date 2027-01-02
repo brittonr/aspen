@@ -24,21 +24,15 @@ impl PlaybackChunkStore for InMemoryChunkStore {
         Ok(ChunkPut { manifest_ref })
     }
 
-    fn range_read(
-        &self,
-        _chunk_root: &Path,
-        manifest_ref: &str,
-        offset_bytes: u64,
-        length_bytes: u64,
-    ) -> Result<ChunkRangeRead> {
+    fn range_read(&self, _chunk_root: &Path, manifest_ref: &str, range: ByteRange) -> Result<ChunkRangeRead> {
         let bytes = self.read_object(manifest_ref)?;
-        let start = usize::try_from(offset_bytes).unwrap_or(bytes.len()).min(bytes.len());
-        let len = usize::try_from(length_bytes).unwrap_or(bytes.len());
+        let start = usize::try_from(range.offset_bytes).unwrap_or(bytes.len()).min(bytes.len());
+        let len = usize::try_from(range.length_bytes).unwrap_or(bytes.len());
         let end = start.saturating_add(len).min(bytes.len());
         let slice = bytes[start..end].to_vec();
         let receipt_value = record("chunk-range-read-receipt-v1", vec![
             string(manifest_ref),
-            u64_value(offset_bytes),
+            u64_value(range.offset_bytes),
             u64_value(slice.len() as u64),
         ]);
         Ok(ChunkRangeRead {
@@ -64,7 +58,12 @@ fn replay_snapshots_and_logs_are_manifest_backed_for_partial_debug_fetch() {
     assert!(bundle.debug_range_receipt_ref.as_ref().expect("range receipt").starts_with("blake3:"));
     let effect_log_bytes = store.read_object(&bundle.effect_log_manifest_ref).expect("read effect log");
     assert!(parse_canonical_bytes(&effect_log_bytes).is_ok());
-    let range = store.range_read(root, first_divergence_manifest_ref, 0, 16).expect("partial divergence range");
+    let range = store
+        .range_read(root, first_divergence_manifest_ref, ByteRange {
+            offset_bytes: 0,
+            length_bytes: 16,
+        })
+        .expect("partial divergence range");
     assert_eq!(range.bytes.len(), 16);
     let text = to_text(&bundle.value).expect("render bundle");
     assert!(text.contains("partial-divergence-debug-fetch"));

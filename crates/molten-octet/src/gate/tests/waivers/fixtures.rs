@@ -92,65 +92,122 @@ pub(super) fn write_artifacts(dir: &Path, status: impl AsRef<str>, summary: &str
 }
 
 pub(super) fn warning_status_json() -> String {
-    status_json("warning-only", 3, 3, 0, 1, SUPPORTED_OCTET_TOOL_VERSION, current_metadata())
+    status_json(StatusJsonSpec {
+        status: "warning-only",
+        total_findings: 3,
+        warning_findings: 3,
+        error_findings: 0,
+        autofixable_findings: 1,
+        tool_version: SUPPORTED_OCTET_TOOL_VERSION,
+        metadata: current_metadata(),
+    })
 }
 
 pub(super) fn clean_status_json() -> String {
-    status_json("clean", 0, 0, 0, 0, SUPPORTED_OCTET_TOOL_VERSION, current_metadata())
+    status_json(StatusJsonSpec {
+        status: "clean",
+        total_findings: 0,
+        warning_findings: 0,
+        error_findings: 0,
+        autofixable_findings: 0,
+        tool_version: SUPPORTED_OCTET_TOOL_VERSION,
+        metadata: current_metadata(),
+    })
 }
 
 pub(super) fn noncritical_status_json(total: u64) -> String {
-    status_json("warning-only", total, total, 0, 0, SUPPORTED_OCTET_TOOL_VERSION, current_metadata())
+    status_json(StatusJsonSpec {
+        status: "warning-only",
+        total_findings: total,
+        warning_findings: total,
+        error_findings: 0,
+        autofixable_findings: 0,
+        tool_version: SUPPORTED_OCTET_TOOL_VERSION,
+        metadata: current_metadata(),
+    })
 }
 
 pub(super) fn critical_status_json() -> String {
-    status_json("warning-only", 1, 1, 0, 0, SUPPORTED_OCTET_TOOL_VERSION, current_metadata())
+    status_json(StatusJsonSpec {
+        status: "warning-only",
+        total_findings: 1,
+        warning_findings: 1,
+        error_findings: 0,
+        autofixable_findings: 0,
+        tool_version: SUPPORTED_OCTET_TOOL_VERSION,
+        metadata: current_metadata(),
+    })
 }
 
 pub(super) fn stale_status_json() -> String {
-    status_json("clean", 0, 0, 0, 0, SUPPORTED_OCTET_TOOL_VERSION, ExpectedMetadata {
-        config_hash: "b3:stale-config".to_string(),
-        profile_hash: "b3:stale-profile".to_string(),
+    status_json(StatusJsonSpec {
+        status: "clean",
+        total_findings: 0,
+        warning_findings: 0,
+        error_findings: 0,
+        autofixable_findings: 0,
+        tool_version: SUPPORTED_OCTET_TOOL_VERSION,
+        metadata: ExpectedMetadata {
+            config_hash: "b3:stale-config".to_string(),
+            profile_hash: "b3:stale-profile".to_string(),
+        },
     })
 }
 
 pub(super) fn unsupported_tool_version_status_json() -> String {
-    status_json("clean", 0, 0, 0, 0, "9.9.9", current_metadata())
+    status_json(StatusJsonSpec {
+        status: "clean",
+        total_findings: 0,
+        warning_findings: 0,
+        error_findings: 0,
+        autofixable_findings: 0,
+        tool_version: "9.9.9",
+        metadata: current_metadata(),
+    })
 }
 
 pub(super) fn current_metadata() -> ExpectedMetadata {
     expected_metadata_for_command(COMMAND_TEXT, &capture_workspace()).expect("compute current octet metadata")
 }
 
-pub(super) fn status_json(
-    status: &str,
-    total_findings: u64,
-    warning_findings: u64,
-    error_findings: u64,
-    autofixable_findings: u64,
-    tool_version: &str,
-    metadata: ExpectedMetadata,
-) -> String {
+pub(super) struct StatusJsonSpec<'a> {
+    pub(super) status: &'a str,
+    pub(super) total_findings: u64,
+    pub(super) warning_findings: u64,
+    pub(super) error_findings: u64,
+    pub(super) autofixable_findings: u64,
+    pub(super) tool_version: &'a str,
+    pub(super) metadata: ExpectedMetadata,
+}
+
+pub(super) fn status_json(spec: StatusJsonSpec<'_>) -> String {
     format!(
         r#"{{
-  "status": "{status}",
+  "status": "{}",
   "exit_code": 0,
   "output_format": "human",
   "metadata": {{
 "tool_name": "cargo-octet",
-"tool_version": "{tool_version}",
+"tool_version": "{}",
 "rustc_version": "rustc 1.96.0-nightly",
 "toolchain": "nightly-2026-03-21-x86_64-unknown-linux-gnu",
 "profile_hash": "{}",
 "config_hash": "{}"
   }},
-  "total_findings": {total_findings},
-  "warning_findings": {warning_findings},
-  "error_findings": {error_findings},
-  "autofixable_findings": {autofixable_findings},
+  "total_findings": {},
+  "warning_findings": {},
+  "error_findings": {},
+  "autofixable_findings": {},
   "cargo_process_exit": {{"classification": "success", "code": 0}}
 }}"#,
-        metadata.profile_hash, metadata.config_hash
+        spec.status,
+        spec.tool_version,
+        spec.metadata.profile_hash,
+        spec.metadata.config_hash,
+        spec.total_findings,
+        spec.warning_findings,
+        spec.error_findings,
+        spec.autofixable_findings,
     )
 }
 

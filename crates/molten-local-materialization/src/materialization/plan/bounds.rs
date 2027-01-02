@@ -91,6 +91,21 @@ pub struct Policy {
     pub reserved_top_level_names: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyLimits {
+    pub max_members: u64,
+    pub max_member_bytes: u64,
+    pub max_total_bytes: u64,
+    pub max_path_bytes: u64,
+}
+
+pub(in crate::materialization) struct CheckedLimits {
+    pub max_members: usize,
+    pub max_member_bytes: u64,
+    pub max_total_bytes: u64,
+    pub max_path_bytes: usize,
+}
+
 impl Policy {
     pub fn bounded(profile: &str, replacement: ReplacementPolicy) -> molten_node_host::error::Result<Self> {
         validate_profile(profile)?;
@@ -105,25 +120,34 @@ impl Policy {
         })
     }
 
-    pub fn with_bounds(
-        mut self,
-        max_members: u64,
-        max_member_bytes: u64,
-        max_total_bytes: u64,
-        max_path_bytes: u64,
-    ) -> molten_node_host::error::Result<Self> {
-        let max_members = molten_preserves_core::bounded::Count::to_usize(max_members, "materialization member bound")?;
+    pub fn with_bounds(mut self, limits: PolicyLimits) -> molten_node_host::error::Result<Self> {
+        let max_members =
+            molten_preserves_core::bounded::Count::to_usize(limits.max_members, "materialization member bound")?;
         let max_path_bytes =
-            molten_preserves_core::bounded::Count::to_usize(max_path_bytes, "materialization path byte bound")?;
-        validate_bounds(max_members, max_member_bytes, max_total_bytes, max_path_bytes)?;
+            molten_preserves_core::bounded::Count::to_usize(limits.max_path_bytes, "materialization path byte bound")?;
+        validate_bounds(CheckedLimits {
+            max_members,
+            max_member_bytes: limits.max_member_bytes,
+            max_total_bytes: limits.max_total_bytes,
+            max_path_bytes,
+        })?;
         self.max_members = max_members;
-        self.max_member_bytes = max_member_bytes;
-        self.max_total_bytes = max_total_bytes;
+        self.max_member_bytes = limits.max_member_bytes;
+        self.max_total_bytes = limits.max_total_bytes;
         self.max_path_bytes = max_path_bytes;
         Ok(self)
     }
 
     pub fn parse_path(&self, value: &str) -> molten_node_host::error::Result<Path> {
         Path::parse_within(value, self.max_path_bytes)
+    }
+
+    pub(in crate::materialization) const fn checked_limits(&self) -> CheckedLimits {
+        CheckedLimits {
+            max_members: self.max_members,
+            max_member_bytes: self.max_member_bytes,
+            max_total_bytes: self.max_total_bytes,
+            max_path_bytes: self.max_path_bytes,
+        }
     }
 }

@@ -6,7 +6,12 @@ fn snapshot_input(final_cursor: u64) -> InformerValidationInput {
     InformerValidationInput {
         initial_list_ref: ref_for("list"),
         starting_cursor: RevisionCursor::new(0),
-        watch_events: vec![watch_event(1, 0, 1, "body")],
+        watch_events: vec![watch_event(WatchEventSpec {
+            generation: 1,
+            prior: 0,
+            next: 1,
+            body: "body",
+        })],
         final_cursor: RevisionCursor::new(final_cursor),
         snapshot: InformerSnapshot {
             initial_list_ref: ref_for("list"),
@@ -39,8 +44,21 @@ fn selector(is_cross_scope: bool, label_keys: &[&str]) -> WatchSelector {
 
 #[test]
 fn ordered_watch_events_advance_cursor() {
-    let refs = validate_watch_events(&[watch_event(1, 0, 1, "body-1"), watch_event(2, 1, 2, "body-2")])
-        .expect("ordered events");
+    let refs = validate_watch_events(&[
+        watch_event(WatchEventSpec {
+            generation: 1,
+            prior: 0,
+            next: 1,
+            body: "body-1",
+        }),
+        watch_event(WatchEventSpec {
+            generation: 2,
+            prior: 1,
+            next: 2,
+            body: "body-2",
+        }),
+    ])
+    .expect("ordered events");
     assert_eq!(refs, [ref_for("body-1"), ref_for("body-2")]);
 }
 
@@ -51,7 +69,20 @@ fn empty_watch_stream_is_admitted() {
 
 #[test]
 fn cursor_gap_denies() {
-    let result = validate_watch_events(&[watch_event(1, 0, 1, "body-1"), watch_event(2, 3, 4, "body-2")]);
+    let result = validate_watch_events(&[
+        watch_event(WatchEventSpec {
+            generation: 1,
+            prior: 0,
+            next: 1,
+            body: "body-1",
+        }),
+        watch_event(WatchEventSpec {
+            generation: 2,
+            prior: 3,
+            next: 4,
+            body: "body-2",
+        }),
+    ]);
     assert!(matches!(result, Err(ResourceError::Denied(Denial::CursorGap { .. }))));
 }
 

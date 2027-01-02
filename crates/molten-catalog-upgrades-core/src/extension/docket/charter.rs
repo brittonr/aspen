@@ -64,7 +64,7 @@ const MANIFEST_CHECKS: [(&str, &str); 10] = [
 /// The id, artifact, ABI, and lifecycle rules, and the non-empty declared ref lists.
 fn admit(input: &PluginManifestInput<'_>) -> Result<()> {
     rule::plugin_id(input.plugin_id)?;
-    rule::reference(input.artifact_ref, "plugin artifact ref")?;
+    rule::reference(input.artifact_ref, molten_preserves_core::view::FieldLabel("plugin artifact ref"))?;
     rule::abi(input.abi)?;
     rule::lifecycle_callbacks(input.lifecycle_callbacks)?;
     rule::non_empty_references(input.effect_manifest_refs, "plugin effect manifest refs")?;
@@ -82,9 +82,9 @@ pub fn plugin_manifest_value(input: &PluginManifestInput<'_>) -> Result<PackedVa
     admit(input)?;
     Ok(record("plugin-manifest-v1", vec![
         string(PLUGIN_MANIFEST_SCHEMA),
-        tagged_text("plugin-id", input.plugin_id),
-        tagged_text("artifact", input.artifact_ref),
-        tagged_text("abi", input.abi),
+        tagged_text(molten_preserves_core::view::FieldLabel("plugin-id"), input.plugin_id),
+        tagged_text(molten_preserves_core::view::FieldLabel("artifact"), input.artifact_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("abi"), input.abi),
         tagged("lifecycle", texts(input.lifecycle_callbacks)),
         tagged("effects", refs_sequence(input.effect_manifest_refs)),
         tagged("hostcalls", refs_sequence(input.hostcall_refs)),
@@ -108,11 +108,26 @@ pub fn parse_plugin_manifest(value: &PackedValue) -> Result<PluginManifest> {
              {PLUGIN_MANIFEST_CONTRACTS_ARITY}, got {field_count}"
         )));
     }
-    pick::schema(&fields[0], PLUGIN_MANIFEST_SCHEMA, "plugin manifest")?;
+    let context = molten_preserves_core::view::FieldLabel("plugin manifest");
+    pick::schema(&fields[0], PLUGIN_MANIFEST_SCHEMA, context)?;
     let declared = Declared::read(fields)?;
     let checks = pick::checks(&fields[field_count.saturating_sub(1)])?;
-    rule::check_status(&checks, "artifact-backed", PLUGIN_DECISION_PASS, "plugin manifest")?;
-    rule::check_status(&checks, "no-ambient-authority", PLUGIN_DECISION_PASS, "plugin manifest")?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "artifact-backed",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "no-ambient-authority",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     admit(&declared.input())?;
     Ok(declared.into_manifest(value, checks))
 }
@@ -173,7 +188,10 @@ impl Declared {
     fn into_manifest(self, value: &PackedValue, checks: Vec<(String, String)>) -> PluginManifest {
         PluginManifest {
             manifest_ref: canonical_hash(value),
-            plugin_ref: plugin_identity_ref(&self.plugin_id, &self.artifact_ref),
+            plugin_ref: plugin_identity_ref(PluginIdentity {
+                plugin_id: &self.plugin_id,
+                artifact_ref: &self.artifact_ref,
+            }),
             plugin_id: self.plugin_id,
             artifact_ref: self.artifact_ref,
             abi: self.abi,
@@ -191,9 +209,14 @@ impl Declared {
     }
 }
 
+struct PluginIdentity<'a> {
+    plugin_id: &'a str,
+    artifact_ref: &'a str,
+}
+
 /// The identity of a plugin id bound to its artifact.
-fn plugin_identity_ref(plugin_id: &str, artifact_ref: &str) -> String {
-    canonical_hash(&record("plugin-identity-v1", vec![string(plugin_id), string(artifact_ref)]))
+fn plugin_identity_ref(identity: PluginIdentity<'_>) -> String {
+    canonical_hash(&record("plugin-identity-v1", vec![string(identity.plugin_id), string(identity.artifact_ref)]))
 }
 
 /// The ref a manifest declares for the primitive hostcall `operation`.

@@ -51,25 +51,28 @@ pub(super) fn suppressed_decision(
 
 pub(super) fn read_or_create_window(
     db: &redb::Database,
-    scope_profile: &str,
-    scope_ref: &str,
+    scope: ScopeRefInput<'_>,
     retention_refs: &[String],
 ) -> Result<Window> {
     let read_txn = db.begin_read().map_err(store_error)?;
     let windows = read_txn.open_table(STORE_WINDOWS).map_err(store_error)?;
-    if let Some(bytes) = windows.get(scope_ref).map_err(store_error)? {
-        let value = molten_preserves_shell::parse_canonical_bytes(bytes.value())?;
-        return parse_window(&value);
+    if let Some(bytes) = windows.get(scope.scope_name).map_err(store_error)? {
+        return parse_window(&molten_preserves_shell::parse_canonical_bytes(bytes.value())?);
     }
-    drop(windows);
-    drop(read_txn);
-    let value = window_value(scope_profile, scope_ref, 1, 1, retention_refs)?;
+    drop((windows, read_txn));
+    let value = window_value(WindowValueInput {
+        scope_profile: scope.profile,
+        scope_ref: scope.scope_name,
+        next_sequence: 1,
+        lowest_retained: 1,
+        retention_refs,
+    })?;
     let window = parse_window(&value)?;
     let write_txn = db.begin_write().map_err(store_error)?;
     {
         let bytes = molten_preserves_shell::canonical_bytes(&window.value)?;
         let mut windows = write_txn.open_table(STORE_WINDOWS).map_err(store_error)?;
-        windows.insert(scope_ref, bytes.as_slice()).map_err(store_error)?;
+        windows.insert(scope.scope_name, bytes.as_slice()).map_err(store_error)?;
     }
     write_txn.commit().map_err(store_error)?;
     Ok(window)
@@ -136,9 +139,9 @@ pub(super) fn store_raw_receipt(db: &redb::Database, receipt_ref: &str, receipt_
 pub(super) fn dedup_entry_value(input: DedupEntryValueInput<'_>) -> Result<IoValue> {
     validate_refs(input.evidence_refs, "delivery dedup evidence ref")?;
     if let Some(result_ref) = input.semantic_result_ref {
-        require_ref(result_ref, "delivery dedup semantic result ref")?;
+        require_ref(result_ref, molten_preserves_shell::FieldLabel("delivery dedup semantic result ref"))?;
     }
-    require_ref(input.first_receipt_ref, "delivery dedup first receipt ref")?;
+    require_ref(input.first_receipt_ref, molten_preserves_shell::FieldLabel("delivery dedup first receipt ref"))?;
     Ok(record("dedup-entry-v1", vec![
         string(molten_preserves_shell::DELIVERY_DEDUP_ENTRY_SCHEMA),
         record("dedup-key", vec![string(input.dedup_key)]),
@@ -170,14 +173,14 @@ pub(super) struct DedupEntryValueInput<'a> {
 
 pub(super) fn idempotency_receipt_value(input: IdempotencyReceiptValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    require_ref(input.operation_ref, "delivery idempotency operation ref")?;
-    require_ref(input.scope_ref, "delivery idempotency scope ref")?;
-    require_ref(input.window_ref, "delivery idempotency window ref")?;
+    require_ref(input.operation_ref, molten_preserves_shell::FieldLabel("delivery idempotency operation ref"))?;
+    require_ref(input.scope_ref, molten_preserves_shell::FieldLabel("delivery idempotency scope ref"))?;
+    require_ref(input.window_ref, molten_preserves_shell::FieldLabel("delivery idempotency window ref"))?;
     if let Some(prior) = input.prior_receipt_ref {
-        require_ref(prior, "delivery idempotency prior receipt ref")?;
+        require_ref(prior, molten_preserves_shell::FieldLabel("delivery idempotency prior receipt ref"))?;
     }
     if let Some(result) = input.semantic_result_ref {
-        require_ref(result, "delivery idempotency semantic result ref")?;
+        require_ref(result, molten_preserves_shell::FieldLabel("delivery idempotency semantic result ref"))?;
     }
     validate_side_effect(input.side_effect)?;
     validate_diagnostics(input.diagnostics)?;
@@ -224,36 +227,32 @@ pub(super) fn dedup_key_ref(operation: &OperationId) -> Result<String> {
 }
 
 pub(super) fn validate_operation_input(input: &OperationIdInput) -> Result<()> {
-    require_ref(&input.scope_ref, "delivery operation scope ref")?;
-    validate_name(&input.producer, "delivery operation producer")?;
-    validate_name(&input.consumer, "delivery operation consumer")?;
-    validate_name(&input.intent, "delivery operation intent")?;
-    require_ref(&input.payload_ref, "delivery operation payload ref")?;
+    require_ref(&input.scope_ref, molten_preserves_shell::FieldLabel("delivery operation scope ref"))?;
+    validate_name(&input.producer, molten_preserves_shell::FieldLabel("delivery operation producer"))?;
+    validate_name(&input.consumer, molten_preserves_shell::FieldLabel("delivery operation consumer"))?;
+    validate_name(&input.intent, molten_preserves_shell::FieldLabel("delivery operation intent"))?;
+    require_ref(&input.payload_ref, molten_preserves_shell::FieldLabel("delivery operation payload ref"))?;
     validate_refs(&input.policy_refs, "delivery operation policy ref")?;
-    ensure_count_at_most(input.policy_refs.len(), MAX_REFS, "delivery operation policy refs")
+    ensure_count_at_most(input.policy_refs.len(), CountBound(MAX_REFS), "delivery operation policy refs")
 }
 
 pub(super) fn validate_scope_profile(profile: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(
-        profile,
-        &[
-            SCOPE_ACTOR_TURN,
-            SCOPE_SERVICE_LIFECYCLE,
-            SCOPE_PROTOCOL_SESSION,
-            SCOPE_REMOTE_TOPIC,
-            SCOPE_JOB_WORKER,
-            SCOPE_CONTROL_COMMAND,
-        ],
-        molten_preserves_shell::FieldLabel("delivery scope profile"),
-    )
+    let scopes = [
+        SCOPE_ACTOR_TURN,
+        SCOPE_SERVICE_LIFECYCLE,
+        SCOPE_PROTOCOL_SESSION,
+        SCOPE_REMOTE_TOPIC,
+        SCOPE_JOB_WORKER,
+        SCOPE_CONTROL_COMMAND,
+    ];
+    let label = molten_preserves_shell::FieldLabel("delivery scope profile");
+    molten_preserves_shell::validate_vocabulary(profile, &scopes, label)
 }
 
 pub(super) fn validate_decision(decision: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(
-        decision,
-        &["first", "duplicate", "conflict", "stale", "gap", "retry", "deny"],
-        molten_preserves_shell::FieldLabel("idempotency decision"),
-    )
+    let values = ["first", "duplicate", "conflict", "stale", "gap", "retry", "deny"];
+    let label = molten_preserves_shell::FieldLabel("idempotency decision");
+    molten_preserves_shell::validate_vocabulary(decision, &values, label)
 }
 
 pub(super) fn validate_side_effect(side_effect: &str) -> Result<()> {
@@ -262,38 +261,33 @@ pub(super) fn validate_side_effect(side_effect: &str) -> Result<()> {
 }
 
 pub(super) fn validate_diagnostics(diagnostics: &[String]) -> Result<()> {
-    ensure_count_at_most(diagnostics.len(), MAX_DIAGNOSTICS, "delivery diagnostics")?;
-    for diagnostic in diagnostics {
-        validate_name(diagnostic, "delivery diagnostic")?;
-    }
-    Ok(())
+    ensure_count_at_most(diagnostics.len(), CountBound(MAX_DIAGNOSTICS), "delivery diagnostics")?;
+    diagnostics
+        .iter()
+        .try_for_each(|d| validate_name(d, molten_preserves_shell::FieldLabel("delivery diagnostic")))
 }
 
-pub(super) fn validate_name(value: &str, label: &str) -> Result<()> {
+pub(super) fn validate_name(value: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     if value.trim().is_empty() || value.contains('\0') || value.len() > MAX_SCOPE_NAME_LEN {
-        return Err(Failure::invalid_harness(format!("invalid {label} {value:?}")));
+        return Err(Failure::invalid_harness(format!("invalid {} {value:?}", label.0)));
     }
     Ok(())
 }
 
 pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
-    ensure_count_at_most(refs.len(), MAX_REFS, label)?;
-    for reference in refs {
-        require_ref(reference, label)?;
-    }
-    Ok(())
+    ensure_count_at_most(refs.len(), CountBound(MAX_REFS), label)?;
+    refs.iter()
+        .try_for_each(|reference| require_ref(reference, molten_preserves_shell::FieldLabel(label)))
 }
 
-pub(super) fn require_ref(reference: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::validate_content_ref_styled(
-        reference,
-        molten_preserves_shell::FieldLabel(label),
-        molten_preserves_shell::ContentRefErrorStyle::UnsupportedField,
-    )
+pub(super) fn require_ref(reference: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
+    let style = molten_preserves_shell::ContentRefErrorStyle::UnsupportedField;
+    molten_preserves_shell::validate_content_ref_styled(reference, label, style)
 }
 
-pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    (actual <= maximum)
+pub(super) fn ensure_count_at_most(actual: usize, maximum: CountBound, label: &str) -> Result<()> {
+    let bound = maximum.0;
+    (actual <= bound)
         .then_some(())
-        .ok_or_else(|| Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
+        .ok_or_else(|| Failure::invalid_harness(format!("{label} count {actual} exceeds bound {bound}")))
 }

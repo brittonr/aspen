@@ -5,7 +5,9 @@
 //! `preserves-boundary-schema-artifact-v1` value describing this contract.
 
 use molten_preserves_core::model::*;
+use molten_preserves_core::view::*;
 
+use crate::codec::shapes::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -88,11 +90,11 @@ impl FieldKind {
 fn artifact_value() -> PackedValue {
     let fields = FIELDS.iter().map(|(label, kind)| field_value(label, *kind)).collect();
     molten_preserves_core::build::record("preserves-boundary-schema-artifact-v1", vec![
-        crate::codec::shapes::tagged_text("family", FAMILY),
-        crate::codec::shapes::tagged_text("version", VERSION),
-        crate::codec::shapes::tagged_text("preserves-schema-version", SCHEMA_SPEC_VERSION),
-        crate::codec::shapes::tagged_text("record-label", RECORD_LABEL),
-        crate::codec::shapes::tagged_text("schema-id", molten_preserves_core::schema::RETENTION_RECEIPT_SCHEMA),
+        tagged_text(FieldLabel("family"), FAMILY),
+        tagged_text(FieldLabel("version"), VERSION),
+        tagged_text(FieldLabel("preserves-schema-version"), SCHEMA_SPEC_VERSION),
+        tagged_text(FieldLabel("record-label"), RECORD_LABEL),
+        tagged_text(FieldLabel("schema-id"), molten_preserves_core::schema::RETENTION_RECEIPT_SCHEMA),
         crate::codec::shapes::tagged("arity", molten_preserves_core::build::u64_value(ARITY)),
         crate::codec::shapes::tagged("fields", molten_preserves_core::build::sequence(fields)),
     ])
@@ -101,8 +103,8 @@ fn artifact_value() -> PackedValue {
 fn field_value(label: &str, kind: FieldKind) -> PackedValue {
     let constraints = kind.constraints().iter().map(molten_preserves_core::build::string);
     molten_preserves_core::build::record("field", vec![
-        crate::codec::shapes::tagged_text("label", label),
-        crate::codec::shapes::tagged_text("kind", kind.name()),
+        tagged_text(FieldLabel("label"), label),
+        tagged_text(FieldLabel("kind"), kind.name()),
         crate::codec::shapes::tagged("constraints", molten_preserves_core::build::sequence(constraints.collect())),
     ])
 }
@@ -117,19 +119,20 @@ impl Contract {
         crate::failure::KernelError::invalid_harness(format!("{FAMILY} schema validation deny: {detail}"))
     }
 
-    fn deny_field(&self, label: &str, expected: &str) -> crate::failure::KernelError {
-        self.deny(&format!("field {label} expected {expected} using schema {}", self.schema_ref))
+    fn deny_field(&self, label: FieldLabel<'_>, expected: &str) -> crate::failure::KernelError {
+        self.deny(&format!("field {} expected {expected} using schema {}", label.as_str(), self.schema_ref))
     }
 
     fn deny_ref(
         &self,
-        label: &str,
+        label: FieldLabel<'_>,
         value: &str,
         error: molten_preserves_core::identity::RefError,
     ) -> crate::failure::KernelError {
         let failure = crate::failure::KernelError::invalid_harness(format!("{error}, got {value}")).failure_text();
         self.deny(&format!(
-            "field {label} expected canonical content ref string using schema {}: {failure}",
+            "field {} expected canonical content ref string using schema {}: {failure}",
+            label.as_str(),
             self.schema_ref
         ))
     }
@@ -145,22 +148,23 @@ impl Contract {
 
     fn single<'a>(&self, value: &'a PackedValue, label: &str) -> crate::failure::Result<&'a PackedValue> {
         let fields = self.fields(value, label, 1)?;
-        fields.first().ok_or_else(|| self.deny_field(label, "record"))
+        fields.first().ok_or_else(|| self.deny_field(FieldLabel(label), "record"))
     }
 
     fn text<'a>(&self, value: &'a PackedValue, label: &str) -> crate::failure::Result<&'a str> {
-        value.as_str().ok_or_else(|| self.deny_field(label, "string"))
+        value.as_str().ok_or_else(|| self.deny_field(FieldLabel(label), "string"))
     }
 
     fn items<'a>(&self, value: &'a PackedValue, label: &str) -> crate::failure::Result<&'a [PackedValue]> {
         molten_preserves_core::view::required_sequence_field(value, label)
-            .map_err(|_| self.deny_field(label, "sequence"))
+            .map_err(|_| self.deny_field(FieldLabel(label), "sequence"))
     }
 
     fn content_ref<'a>(&self, value: &'a PackedValue, label: &str) -> crate::failure::Result<&'a str> {
-        let reference = value.as_str().ok_or_else(|| self.deny_field(label, "canonical content ref string"))?;
+        let reference =
+            value.as_str().ok_or_else(|| self.deny_field(FieldLabel(label), "canonical content ref string"))?;
         molten_preserves_core::identity::validate_ref(reference)
-            .map_err(|error| self.deny_ref(label, reference, error))?;
+            .map_err(|error| self.deny_ref(FieldLabel(label), reference, error))?;
         Ok(reference)
     }
 }
@@ -194,19 +198,16 @@ fn check_field(contract: &Contract, value: &PackedValue, label: &str, kind: Fiel
         }
         FieldKind::StableIdRecord => {
             let text = contract.text(contract.single(value, label)?, label)?;
-            molten_preserves_core::view::validate_stable_id(text, molten_preserves_core::view::FieldLabel(label))
-                .map_err(|error| {
-                    let failure = crate::failure::KernelError::from(error).failure_text();
-                    contract.deny(&format!(
-                        "field {label} expected stable id using schema {}: {failure}",
-                        contract.schema_ref
-                    ))
-                })
+            molten_preserves_core::view::validate_stable_id(text, FieldLabel(label)).map_err(|error| {
+                let failure = crate::failure::KernelError::from(error).failure_text();
+                contract
+                    .deny(&format!("field {label} expected stable id using schema {}: {failure}", contract.schema_ref))
+            })
         }
         FieldKind::ObjectRecord => {
             let fields = contract.fields(value, label, 2)?;
             let (Some(reference), Some(kind)) = (fields.first(), fields.get(1)) else {
-                return Err(contract.deny_field(label, "object-ref-and-kind"));
+                return Err(contract.deny_field(FieldLabel(label), "object-ref-and-kind"));
             };
             contract.content_ref(reference, label)?;
             contract.text(kind, label).map(|_| ())
@@ -256,33 +257,32 @@ fn check_ref_sequence(
 }
 
 fn check_optional_ref(contract: &Contract, value: &PackedValue, label: &str) -> crate::failure::Result<()> {
+    let field_label = FieldLabel(label);
     match molten_preserves_core::identity::decode_optional_ref(value) {
         Ok(_) => Ok(()),
         Err(molten_preserves_core::identity::OptionalRefError::Shape) => {
-            Err(contract.deny_field(label, "<none> or <some content-ref>"))
+            Err(contract.deny_field(field_label, "<none> or <some content-ref>"))
         }
         Err(molten_preserves_core::identity::OptionalRefError::NotString) => {
-            Err(contract.deny_field(label, "canonical content ref string"))
+            Err(contract.deny_field(field_label, "canonical content ref string"))
         }
         Err(molten_preserves_core::identity::OptionalRefError::InvalidRef(error)) => {
             let text = value
                 .symbol_record_fields(molten_preserves_core::identity::SOME_LABEL, 1)
                 .and_then(<[_]>::first)
                 .and_then(PackedValue::as_str)
-                .ok_or_else(|| contract.deny_field(label, "<none> or <some content-ref>"))?;
-            Err(contract.deny_ref(label, text, error))
+                .ok_or_else(|| contract.deny_field(field_label, "<none> or <some content-ref>"))?;
+            Err(contract.deny_ref(field_label, text, error))
         }
     }
 }
 
 fn check_checks(contract: &Contract, value: &PackedValue, label: &str) -> crate::failure::Result<()> {
+    let field_label = FieldLabel(label);
     let mut seen = alloc::collections::BTreeSet::new();
     for item in contract.items(value, label)? {
-        let [name, status] = item
-            .symbol_record_fields("check", 2)
-            .ok_or_else(|| contract.deny_field(label, "<check string string>"))?
-        else {
-            return Err(contract.deny_field(label, "<check string string>"));
+        let Some([name, status]) = item.symbol_record_fields("check", 2) else {
+            return Err(contract.deny_field(field_label, "<check string string>"));
         };
         let name = contract.text(name, "check name")?;
         let status = contract.text(status, "check status")?;

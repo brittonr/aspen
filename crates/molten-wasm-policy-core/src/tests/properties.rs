@@ -20,7 +20,10 @@ fn hegel_capacity_starts_then_backpressures_then_denies(tc: hegel::TestCase) {
     optimization.max_queue_depth = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(64));
     let running = tc.draw(hegel::generators::integers::<u32>().min_value(0).max_value(32));
     let queued = tc.draw(hegel::generators::integers::<u32>().min_value(0).max_value(128));
-    let decision = crate::performance::optimization::admit_capacity(&optimization, running, queued);
+    let decision = crate::performance::optimization::admit_capacity(
+        &optimization,
+        crate::performance::optimization::CapacityLoad { running, queued },
+    );
     let expected = if running < optimization.max_concurrency {
         crate::performance::model::CapacityDecision::Start
     } else if queued < optimization.max_queue_depth {

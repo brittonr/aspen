@@ -85,13 +85,27 @@ mod tests {
 
     use super::*;
 
-    fn v6(ip: &str, flowinfo: u32, scope_id: u32) -> std::net::SocketAddr {
-        std::net::SocketAddr::V6(std::net::SocketAddrV6::new(ip.parse().expect("ipv6"), 7000, flowinfo, scope_id))
+    struct V6Scope {
+        flowinfo: u32,
+        scope_id: u32,
+    }
+
+    fn v6(ip: &str, scope: V6Scope) -> std::net::SocketAddr {
+        std::net::SocketAddr::V6(std::net::SocketAddrV6::new(
+            ip.parse().expect("ipv6"),
+            7000,
+            scope.flowinfo,
+            scope.scope_id,
+        ))
     }
 
     // r[verify molten.fabric_transport.ip_hint_domain]
     #[test]
     fn exchanged_hints_admit_only_unscoped_unicast_addresses() {
+        let unscoped = V6Scope {
+            flowinfo: 0,
+            scope_id: 0,
+        };
         let cases = [
             (
                 std::net::SocketAddr::V4(std::net::SocketAddrV4::new(std::net::Ipv4Addr::new(192, 0, 2, 7), 7000)),
@@ -106,15 +120,33 @@ mod tests {
                 std::net::SocketAddr::V4(std::net::SocketAddrV4::new(std::net::Ipv4Addr::new(224, 0, 0, 1), 7000)),
                 Err(IpHintIssue::Multicast),
             ),
-            (v6("2001:db8::7", 0, 0), Ok(())),
-            (v6("fd00::7", 0, 0), Ok(())),
-            (v6("::1", 0, 0), Ok(())),
-            (v6("::", 0, 0), Err(IpHintIssue::Unspecified)),
-            (v6("ff02::1", 0, 0), Err(IpHintIssue::Multicast)),
-            (v6("fe80::7", 0, 0), Err(IpHintIssue::LinkLocal)),
-            (v6("fe80::7", 0, 2), Err(IpHintIssue::NonzeroScope)),
-            (v6("2001:db8::7", 0, 2), Err(IpHintIssue::NonzeroScope)),
-            (v6("2001:db8::7", 9, 0), Err(IpHintIssue::NonzeroFlowinfo)),
+            (v6("2001:db8::7", V6Scope { ..unscoped }), Ok(())),
+            (v6("fd00::7", V6Scope { ..unscoped }), Ok(())),
+            (v6("::1", V6Scope { ..unscoped }), Ok(())),
+            (v6("::", V6Scope { ..unscoped }), Err(IpHintIssue::Unspecified)),
+            (v6("ff02::1", V6Scope { ..unscoped }), Err(IpHintIssue::Multicast)),
+            (v6("fe80::7", V6Scope { ..unscoped }), Err(IpHintIssue::LinkLocal)),
+            (
+                v6("fe80::7", V6Scope {
+                    scope_id: 2,
+                    ..unscoped
+                }),
+                Err(IpHintIssue::NonzeroScope),
+            ),
+            (
+                v6("2001:db8::7", V6Scope {
+                    scope_id: 2,
+                    ..unscoped
+                }),
+                Err(IpHintIssue::NonzeroScope),
+            ),
+            (
+                v6("2001:db8::7", V6Scope {
+                    flowinfo: 9,
+                    ..unscoped
+                }),
+                Err(IpHintIssue::NonzeroFlowinfo),
+            ),
         ];
         for (address, expected) in cases {
             assert_eq!(admit_ip_hint(&address), expected, "{address}");

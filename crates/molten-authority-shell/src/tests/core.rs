@@ -50,9 +50,10 @@ fn context_admits_scoped_capability_and_denies_attenuation_mismatch() {
         evidence_refs: &[ref_for("evidence")],
     })
     .expect("context");
-    let pass = admit_with_key(&context_value, &subject, "read", "catalog:public", 1, &[]).expect("admit");
+    let req = TestAdmit::for_principal(&context_value, &subject);
+    let pass = admit_with_key(req).expect("admit");
     assert_eq!(pass.decision, "pass");
-    let fail = admit_with_key(&context_value, &subject, "write", "catalog:public", 1, &[]).expect("deny");
+    let fail = admit_with_key(req.capability("write")).expect("deny");
     assert_eq!(fail.decision, "fail");
 }
 
@@ -85,11 +86,11 @@ fn revocation_retracts_dependent_assertions_and_denies_future_effects() {
         evidence_refs: &[],
     })
     .expect("revocation");
-    let before = admit_with_key(&context_value, &subject, "effect:clock", "actor:a", 4, &[]).expect("before revoke");
+    let base = TestAdmit::for_principal(&context_value, &subject).capability("effect:clock").scope("actor:a");
+    let before = admit_with_key(base.at(4)).expect("before revoke");
     assert_eq!(before.decision, "pass");
     let after =
-        admit_with_key(&context_value, &subject, "effect:clock", "actor:a", 5, std::slice::from_ref(&revocation_value))
-            .expect("after revoke");
+        admit_with_key(base.at(5).with_revocations(std::slice::from_ref(&revocation_value))).expect("after revoke");
     assert_eq!(after.decision, "fail");
     let assertion = RuntimeAssertion {
         actor: "authority".to_string(),
@@ -124,7 +125,8 @@ fn expiry_and_gatekeeper_live_refs_are_enforced() {
         evidence_refs: &[],
     })
     .expect("context");
-    let early = admit_with_key(&context_value, &subject, "resolve", "service:db", 1, &[]).expect("early");
+    let base = TestAdmit::for_principal(&context_value, &subject).capability("resolve").scope("service:db");
+    let early = admit_with_key(base.at(1)).expect("early");
     assert_eq!(early.decision, "fail");
     let key_refs = [ref_for("key")];
     let live = gatekeeper_resolve_live_ref(ContextAdmissionInput {
@@ -139,7 +141,7 @@ fn expiry_and_gatekeeper_live_refs_are_enforced() {
     })
     .expect("live ref");
     assert_eq!(live.scope, "service:db");
-    let expired = admit_with_key(&context_value, &subject, "resolve", "service:db", 5, &[]).expect("expired");
+    let expired = admit_with_key(base.at(5)).expect("expired");
     assert_eq!(expired.decision, "fail");
 }
 
@@ -166,8 +168,8 @@ fn key_rotation_preserves_historical_replay_but_not_current_delegation() {
     .expect("old context");
     let context = parse_context(&context_value).expect("context");
     let old_key_refs = [old_key.clone()];
-    let historical =
-        admit_as(&context_value, &subject, &old_key_refs, "sign", "receipt", 1, &[]).expect("historical admission");
+    let base = TestAdmit::for_principal(&context_value, &subject).capability("sign").scope("receipt");
+    let historical = admit_as(&old_key_refs, base.at(1)).expect("historical admission");
     replay_verify_receipt(&historical.receipt, &context_value).expect("historical replay");
     let new_key_refs = [new_key];
     let revoke_old_key = revocation_value(RevocationValueInput {
@@ -179,8 +181,8 @@ fn key_rotation_preserves_historical_replay_but_not_current_delegation() {
         evidence_refs: &new_key_refs,
     })
     .expect("rotate");
-    let current = admit_as(&context_value, &subject, &old_key_refs, "sign", "receipt", 2, &[revoke_old_key])
-        .expect("current denied");
+    let revocations = [revoke_old_key];
+    let current = admit_as(&old_key_refs, base.at(2).with_revocations(&revocations)).expect("current denied");
     assert_eq!(current.decision, "fail");
     assert_eq!(historical.receipt.context_ref.as_deref(), Some(context.context_ref.as_str()));
 }
@@ -216,22 +218,11 @@ fn storage_remote_catalog_contexts_share_admission_path() {
         evidence_refs: &[],
     })
     .expect("context");
+    let base = TestAdmit::for_principal(&context_value, &subject).at(0);
     assert_eq!(
-        admit_with_key(&context_value, &subject, "storage:read", "store:typed", 0, &[])
-            .expect("storage")
-            .decision,
+        admit_with_key(base.capability("storage:read").scope("store:typed")).expect("storage").decision,
         "pass"
     );
-    assert_eq!(
-        admit_with_key(&context_value, &subject, "remote-sync:pull", "catalog:public", 0, &[])
-            .expect("remote")
-            .decision,
-        "pass"
-    );
-    assert_eq!(
-        admit_with_key(&context_value, &subject, "catalog:visible", "catalog:public", 0, &[])
-            .expect("catalog")
-            .decision,
-        "pass"
-    );
+    assert_eq!(admit_with_key(base.capability("remote-sync:pull")).expect("remote").decision, "pass");
+    assert_eq!(admit_with_key(base.capability("catalog:visible")).expect("catalog").decision, "pass");
 }

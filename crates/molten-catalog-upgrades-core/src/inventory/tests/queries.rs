@@ -23,27 +23,33 @@ fn refs(result: &QueryResult) -> (String, String, String) {
     (result.query_ref.clone(), result.result_ref.clone(), canonical_hash(&result.receipt_value))
 }
 
-fn pinned(query: &str, result: &str, receipt: &str) -> (String, String, String) {
-    (blake(query), blake(result), blake(receipt))
+struct PinnedTriple<'a> {
+    query: &'a str,
+    result: &'a str,
+    receipt: &'a str,
+}
+
+fn pinned(triple: PinnedTriple<'_>) -> (String, String, String) {
+    (blake(triple.query), blake(triple.result), blake(triple.receipt))
 }
 
 #[test]
 fn empty_list_results_match_capture() {
     assert_eq!(
         refs(&empty_list(None, VisibilityInput::default())),
-        pinned(
-            "89a1355b6d5e257e3fabcf560c54397906d2354afb48c56d68e6f63fb53f838b",
-            "f3359e20f37edc9f0ca540b7fea74d8f466869e646cb2ca4999b8c44d6a31225",
-            "51852654130385f32a57a3f2a7e2dc22afe8b8e183365e60bba909b2a53c3491",
-        )
+        pinned(PinnedTriple {
+            query: "89a1355b6d5e257e3fabcf560c54397906d2354afb48c56d68e6f63fb53f838b",
+            result: "f3359e20f37edc9f0ca540b7fea74d8f466869e646cb2ca4999b8c44d6a31225",
+            receipt: "51852654130385f32a57a3f2a7e2dc22afe8b8e183365e60bba909b2a53c3491"
+        })
     );
     assert_eq!(
         refs(&empty_list(Some("doc"), full_visibility())),
-        pinned(
-            "1c4848927db0065ca5412e49109fb692a120660f64cca24945226ae8a4c9b827",
-            "287b2004223db5d678ba4abb8322c1f6d8b62607c0642e6d7f321f422a924a20",
-            "aafcc4ff630e7bea678d981bcc743ecfdd59348b20ad76fbf9b3fd7bd95afcf3",
-        )
+        pinned(PinnedTriple {
+            query: "1c4848927db0065ca5412e49109fb692a120660f64cca24945226ae8a4c9b827",
+            result: "287b2004223db5d678ba4abb8322c1f6d8b62607c0642e6d7f321f422a924a20",
+            receipt: "aafcc4ff630e7bea678d981bcc743ecfdd59348b20ad76fbf9b3fd7bd95afcf3"
+        })
     );
 }
 
@@ -60,11 +66,11 @@ fn search_with_every_filter_kind_matches_capture() {
     let result = crate::inventory::finish_query("search", &query, Vec::new(), Vec::new()).expect("finish search");
     assert_eq!(
         refs(&result),
-        pinned(
-            "d5259203442143dd1ea18e4398b6509f6696c9e2dbca6f4e74470885c7ba132f",
-            "236f6bb195f1909257bc4478345b9b27722826519e3fa389da2323b5dcc7c95d",
-            "cc0cff672117f4dd3c6a9c59f4c6b8dfdf3d03265d351fdd3651896352fcf102",
-        )
+        pinned(PinnedTriple {
+            query: "d5259203442143dd1ea18e4398b6509f6696c9e2dbca6f4e74470885c7ba132f",
+            result: "236f6bb195f1909257bc4478345b9b27722826519e3fa389da2323b5dcc7c95d",
+            receipt: "cc0cff672117f4dd3c6a9c59f4c6b8dfdf3d03265d351fdd3651896352fcf102"
+        })
     );
 }
 
@@ -111,11 +117,11 @@ fn empty_chunk_store_status_matches_capture() {
     assert_eq!(canonical_hash(&status), blake("06e22f3e20cd14cef893e07da3bace452a7dfd8f6c101b9906c23522a5bc1096"));
     assert_eq!(
         refs(&result),
-        pinned(
-            "7ca44e72050d39716ad138eba6a1972d3e6a3bf18d08292df1e8ad29fb5e4c5c",
-            "a90143e683b0813a11794befb3b5170f9fe08a05a457a803e36f46fe76d5089f",
-            "8ccc26cb56179dc4441730d1ae240d9de21ea0b1ae32b31f5bf709aacb5bbc98",
-        )
+        pinned(PinnedTriple {
+            query: "7ca44e72050d39716ad138eba6a1972d3e6a3bf18d08292df1e8ad29fb5e4c5c",
+            result: "a90143e683b0813a11794befb3b5170f9fe08a05a457a803e36f46fe76d5089f",
+            receipt: "8ccc26cb56179dc4441730d1ae240d9de21ea0b1ae32b31f5bf709aacb5bbc98"
+        })
     );
     assert_eq!(
         crate::inventory::summary(&status).expect("chunk summary"),
@@ -125,8 +131,24 @@ fn empty_chunk_store_status_matches_capture() {
 
 #[test]
 fn dedup_ratio_is_basis_points_of_total_refs() {
-    assert_eq!((records::stock::dedup_ratio_bps(0, 0), records::stock::dedup_ratio_bps(4, 1)), (Ok(0), Ok(2500)));
-    let overflow = records::stock::dedup_ratio_bps(1, usize::MAX).expect_err("ratio overflow");
+    assert_eq!(
+        (
+            records::stock::dedup_ratio_bps(DedupCounts {
+                total_chunk_refs: 0,
+                dedup_hits: 0
+            }),
+            records::stock::dedup_ratio_bps(DedupCounts {
+                total_chunk_refs: 4,
+                dedup_hits: 1
+            })
+        ),
+        (Ok(0), Ok(2500))
+    );
+    let overflow = records::stock::dedup_ratio_bps(DedupCounts {
+        total_chunk_refs: 1,
+        dedup_hits: usize::MAX,
+    })
+    .expect_err("ratio overflow");
     assert_eq!(overflow.to_string(), "chunk catalog dedup ratio overflow");
 }
 

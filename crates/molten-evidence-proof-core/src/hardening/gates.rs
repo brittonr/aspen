@@ -16,8 +16,8 @@ type Covered = alloc::collections::BTreeSet<String>;
 // r[impl molten.testing.boundary_coverage.positive_negative]
 // r[impl molten.testing.boundary_coverage.exemptions]
 pub fn build_boundary_coverage_gate(input: &BoundaryCoverageGateInput) -> Result<BoundaryCoverageGate> {
-    validate_ref(&input.report_ref, "boundary report")?;
-    validate_ref(&input.suite_ref, "boundary suite")?;
+    validate_ref(&input.report_ref, molten_preserves_core::view::FieldLabel("boundary report"))?;
+    validate_ref(&input.suite_ref, molten_preserves_core::view::FieldLabel("boundary suite"))?;
     ensure_bound(input.required.len(), "boundary requirements")?;
     ensure_bound(input.observed.len(), "boundary observations")?;
     ensure_bound(input.exemptions.len(), "boundary exemptions")?;
@@ -25,7 +25,10 @@ pub fn build_boundary_coverage_gate(input: &BoundaryCoverageGateInput) -> Result
     let mut observed = Covered::new();
     for item in &input.observed {
         diagnostics.extend(validate_boundary_observation(item)?);
-        observed.insert(boundary_key(&item.class, &item.polarity));
+        observed.insert(boundary_key(BoundaryKey {
+            class: &item.class,
+            polarity: &item.polarity,
+        }));
     }
     let mut exemptions = Covered::new();
     for item in &input.exemptions {
@@ -35,7 +38,10 @@ pub fn build_boundary_coverage_gate(input: &BoundaryCoverageGateInput) -> Result
     let mut missing = Vec::with_capacity(input.required.len());
     for requirement in &input.required {
         validate_boundary_requirement(requirement)?;
-        let key = boundary_key(&requirement.class, &requirement.polarity);
+        let key = boundary_key(BoundaryKey {
+            class: &requirement.class,
+            polarity: &requirement.polarity,
+        });
         if observed.contains(&key) || exemptions.contains(&requirement.class) {
             continue;
         }
@@ -134,8 +140,8 @@ fn missing_coverage(
 
 fn validate_boundary_observation(item: &BoundaryObservationInput) -> Result<Vec<String>> {
     validate_boundary_polarity(&item.polarity)?;
-    validate_text("boundary requirement id", &item.requirement_id)?;
-    let stale = validate_ref(&item.evidence_ref, "boundary evidence")
+    validate_text(molten_preserves_core::view::FieldLabel("boundary requirement id"), &item.requirement_id)?;
+    let stale = validate_ref(&item.evidence_ref, molten_preserves_core::view::FieldLabel("boundary evidence"))
         .err()
         .map(|error| format!("stale-evidence-ref:{}:{}", item.class, error.nested()));
     Ok(boundary_class_issue(&item.class).into_iter().chain(stale).collect())
@@ -146,18 +152,19 @@ fn validate_boundary_requirement(item: &BoundaryRequirementInput) -> Result<()> 
         return Err(KernelError::invalid(issue));
     }
     validate_boundary_polarity(&item.polarity)?;
-    validate_text("boundary requirement id", &item.requirement_id)
+    validate_text(molten_preserves_core::view::FieldLabel("boundary requirement id"), &item.requirement_id)
 }
 
 fn validate_boundary_exemption(item: &BoundaryCoverageExemptionInput) -> Result<Vec<String>> {
-    validate_text("boundary exemption reason", &item.reason)?;
-    validate_text("boundary exemption scope", &item.scope)?;
-    validate_text("boundary exemption caveat", &item.caveat)?;
+    validate_text(molten_preserves_core::view::FieldLabel("boundary exemption reason"), &item.reason)?;
+    validate_text(molten_preserves_core::view::FieldLabel("boundary exemption scope"), &item.scope)?;
+    validate_text(molten_preserves_core::view::FieldLabel("boundary exemption caveat"), &item.caveat)?;
     let caveat_issue =
         (item.caveat != "diagnostic-only").then(|| format!("exemption-caveat-not-diagnostic-only:{}", item.class));
-    let evidence_issue = validate_ref(&item.evidence_ref, "boundary exemption evidence")
-        .err()
-        .map(|error| format!("exemption-without-evidence:{}:{}", item.class, error.nested()));
+    let evidence_issue =
+        validate_ref(&item.evidence_ref, molten_preserves_core::view::FieldLabel("boundary exemption evidence"))
+            .err()
+            .map(|error| format!("exemption-without-evidence:{}:{}", item.class, error.nested()));
     Ok([boundary_class_issue(&item.class), caveat_issue, evidence_issue].into_iter().flatten().collect())
 }
 
@@ -172,14 +179,19 @@ fn validate_boundary_polarity(polarity: &str) -> Result<()> {
     }
 }
 
-fn boundary_key(class: &str, polarity: &str) -> String {
-    format!("{polarity}:{class}")
+struct BoundaryKey<'a> {
+    class: &'a str,
+    polarity: &'a str,
+}
+
+fn boundary_key(key: BoundaryKey<'_>) -> String {
+    format!("{}:{}", key.polarity, key.class)
 }
 
 fn requirement_map(requirements: &[crate::conformance::RequirementInput]) -> Result<Requirements> {
     let mut output = Requirements::new();
     for requirement in requirements {
-        validate_text("requirement id", &requirement.id)?;
+        validate_text(molten_preserves_core::view::FieldLabel("requirement id"), &requirement.id)?;
         if output.insert(requirement.id.clone(), requirement.clone()).is_some() {
             return Err(KernelError::invalid(format!("duplicate requirement {}", requirement.id)));
         }
@@ -189,11 +201,14 @@ fn requirement_map(requirements: &[crate::conformance::RequirementInput]) -> Res
 
 /// The fallible field checks run first, in field order; every other finding is a diagnostic.
 fn validate_matrix_entry(entry: &MatrixEntryInput, requirements: &Requirements) -> Result<Vec<String>> {
-    validate_text("matrix requirement id", &entry.requirement_id)?;
-    validate_text("matrix target", &entry.target)?;
-    validate_text("matrix command", &entry.command)?;
+    validate_text(molten_preserves_core::view::FieldLabel("matrix requirement id"), &entry.requirement_id)?;
+    validate_text(molten_preserves_core::view::FieldLabel("matrix target"), &entry.target)?;
+    validate_text(molten_preserves_core::view::FieldLabel("matrix command"), &entry.command)?;
     ensure_ref_bound(entry.artifact_refs.len(), "matrix artifact")?;
-    entry.caveats.iter().try_for_each(|caveat| validate_text("matrix caveat", caveat))?;
+    entry
+        .caveats
+        .iter()
+        .try_for_each(|caveat| validate_text(molten_preserves_core::view::FieldLabel("matrix caveat"), caveat))?;
     let id = &entry.requirement_id;
     let kind = &entry.coverage_kind;
     let findings = [
@@ -201,12 +216,13 @@ fn validate_matrix_entry(entry: &MatrixEntryInput, requirements: &Requirements) 
         (!matches!(kind.as_str(), "positive" | "negative")).then(|| format!("unsupported-coverage-kind:{kind}")),
         super::profiles::scope_issue(&entry.evidence_scope),
         entry.artifact_refs.is_empty().then(|| format!("missing-artifact-ref:{id}")),
-        entry.receipt_ref.as_ref().and_then(|reference| stale_ref_diagnostic(reference, "matrix receipt")),
+        entry.receipt_ref.as_ref().and_then(|reference| {
+            stale_ref_diagnostic(reference, molten_preserves_core::view::FieldLabel("matrix receipt"))
+        }),
     ];
-    let stale = entry
-        .artifact_refs
-        .iter()
-        .filter_map(|reference| stale_ref_diagnostic(reference, "matrix artifact"));
+    let stale = entry.artifact_refs.iter().filter_map(|reference| {
+        stale_ref_diagnostic(reference, molten_preserves_core::view::FieldLabel("matrix artifact"))
+    });
     let placeholders = entry
         .artifact_refs
         .iter()
@@ -217,15 +233,15 @@ fn validate_matrix_entry(entry: &MatrixEntryInput, requirements: &Requirements) 
 }
 
 fn validate_matrix_exemption(exemption: &MatrixExemptionInput, requirements: &Requirements) -> Result<Vec<String>> {
-    validate_text("matrix exemption requirement", &exemption.requirement_id)?;
-    validate_text("matrix exemption reason", &exemption.reason)?;
-    validate_text("matrix exemption scope", &exemption.scope)?;
-    validate_text("matrix exemption review note", &exemption.review_note)?;
+    validate_text(molten_preserves_core::view::FieldLabel("matrix exemption requirement"), &exemption.requirement_id)?;
+    validate_text(molten_preserves_core::view::FieldLabel("matrix exemption reason"), &exemption.reason)?;
+    validate_text(molten_preserves_core::view::FieldLabel("matrix exemption scope"), &exemption.scope)?;
+    validate_text(molten_preserves_core::view::FieldLabel("matrix exemption review note"), &exemption.review_note)?;
     let id = &exemption.requirement_id;
     let reference = &exemption.evidence_ref;
     let findings = [
         (!requirements.contains_key(id)).then(|| format!("stale-exemption-requirement:{id}")),
-        stale_ref_diagnostic(reference, "matrix exemption evidence"),
+        stale_ref_diagnostic(reference, molten_preserves_core::view::FieldLabel("matrix exemption evidence")),
         is_placeholder_ref(reference).then(|| format!("placeholder-ref:{id}:{reference}")),
     ];
     Ok(findings.into_iter().flatten().collect())

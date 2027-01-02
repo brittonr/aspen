@@ -47,10 +47,10 @@ pub fn plugin_fixture_report_value(input: &PluginFixtureReportInput<'_>) -> Resu
     ];
     let mut fields = Vec::with_capacity(refs.len().saturating_add(2));
     fields.push(string(PLUGIN_FIXTURE_REPORT_SCHEMA));
-    fields.push(tagged_text("decision", PLUGIN_DECISION_PASS));
+    fields.push(tagged_text(molten_preserves_core::view::FieldLabel("decision"), PLUGIN_DECISION_PASS));
     for (label, reference) in refs {
-        rule::reference(reference, "plugin fixture report ref")?;
-        fields.push(tagged_text(label, reference));
+        rule::reference(reference, molten_preserves_core::view::FieldLabel("plugin fixture report ref"))?;
+        fields.push(tagged_text(molten_preserves_core::view::FieldLabel(label), reference));
     }
     Ok(record("plugin-fixture-report-v1", fields))
 }

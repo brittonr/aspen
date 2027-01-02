@@ -1,5 +1,14 @@
 //! Input parameter structs for local break-glass recovery execution.
 
+/// Request parameters for issuing a single-use local console recovery challenge.
+#[derive(Clone, Copy, Debug)]
+pub struct ConsoleChallengeRequest<'a> {
+    pub key_id: &'a str,
+    pub local_console_tty: &'a str,
+    pub now_ms: u64,
+    pub ttl_ms: u64,
+}
+
 /// Request to execute offline `2-of-4` share recovery from local share files.
 #[derive(Clone, Debug)]
 pub struct LocalOfflineShareRecoveryInput {

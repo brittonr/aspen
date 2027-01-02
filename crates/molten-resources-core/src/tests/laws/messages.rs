@@ -66,11 +66,37 @@ fn count_and_generation_refusals_keep_their_text() {
 
 #[test]
 fn watch_refusals_keep_their_text() {
-    let gap = validate_watch_events(&[watch_event(1, 0, 1, "a"), watch_event(2, 3, 4, "b")]).expect_err("gap");
+    let gap = validate_watch_events(&[
+        watch_event(WatchEventSpec {
+            generation: 1,
+            prior: 0,
+            next: 1,
+            body: "a",
+        }),
+        watch_event(WatchEventSpec {
+            generation: 2,
+            prior: 3,
+            next: 4,
+            body: "b",
+        }),
+    ])
+    .expect_err("gap");
     assert_eq!(gap.to_string(), "cursor gap between event 1 -> 4: expected prior 1 but got 3");
-    let stalled = validate_watch_events(&[watch_event(1, 2, 2, "a")]).expect_err("stalled");
+    let stalled = validate_watch_events(&[watch_event(WatchEventSpec {
+        generation: 1,
+        prior: 2,
+        next: 2,
+        body: "a",
+    })])
+    .expect_err("stalled");
     assert_eq!(stalled.to_string(), "watch event 0 has non-advancing cursor: 2 -> 2");
-    let zero = validate_watch_events(&[watch_event(0, 0, 1, "a")]).expect_err("zero generation");
+    let zero = validate_watch_events(&[watch_event(WatchEventSpec {
+        generation: 0,
+        prior: 0,
+        next: 1,
+        body: "a",
+    })])
+    .expect_err("zero generation");
     assert_eq!(zero.to_string(), "watch event 0 has zero generation");
     let stale = validate_cursor_freshness(RevisionCursor::new(4), RevisionCursor::new(9)).expect_err("stale");
     assert_eq!(stale.to_string(), "stale cursor 4 before retained window start 9, must relist");

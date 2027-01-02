@@ -155,23 +155,21 @@ pub(in crate::verdict) fn current_config_hash(
 pub(in crate::verdict) fn current_profile_hash(
     scope_args: &[String],
     cargo_check_args: &[String],
-    output_format: &str,
-    config_hash: &str,
+    target: ProfileHashTarget<'_>,
 ) -> std::result::Result<String, String> {
-    let payload = lint_profile_hash_payload(scope_args, cargo_check_args, output_format, config_hash)?;
+    let payload = lint_profile_hash_payload(scope_args, cargo_check_args, target)?;
     Ok(b3_full_hash(&payload))
 }
 
 pub(in crate::verdict) fn lint_profile_hash_payload(
     scope_args: &[String],
     cargo_check_args: &[String],
-    output_format: &str,
-    config_hash: &str,
+    target: ProfileHashTarget<'_>,
 ) -> std::result::Result<String, String> {
     serde_json::to_string(&LintProfileHashPayload {
         cargo_check_args,
-        config_hash,
-        output_format,
+        config_hash: target.config_hash,
+        output_format: target.output_format,
         scope_args,
     })
     .map_err(|error| format!("serialize Octet profile hash payload: {error}"))

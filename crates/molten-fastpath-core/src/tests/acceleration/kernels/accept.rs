@@ -55,9 +55,14 @@ fn put(key: &str) -> Command {
     crate::tests::acceleration::fixtures::put(key)
 }
 
-fn conflicting_put(command_ref: &str, key: &str) -> Command {
-    crate::tests::acceleration::fixtures::command(command_ref, crate::commute::CommandShape::Put {
-        key: key.to_owned(),
+struct ConflictingPutSpec<'a> {
+    command_ref: &'a str,
+    key: &'a str,
+}
+
+fn conflicting_put(spec: ConflictingPutSpec<'_>) -> Command {
+    crate::tests::acceleration::fixtures::command(spec.command_ref, crate::commute::CommandShape::Put {
+        key: spec.key.to_owned(),
         value_ref: "other-value".to_owned(),
     })
 }
@@ -91,7 +96,10 @@ fn acknowledgement_requires_the_durable_record_of_the_staged_acceptance() {
 fn withheld_commands_keep_their_position_in_every_later_prefix() {
     let mut log = open(crate::tests::acceleration::fixtures::inflight_bound());
     let first = put("a");
-    let rival = conflicting_put("put-a-again", "a");
+    let rival = conflicting_put(ConflictingPutSpec {
+        command_ref: "put-a-again",
+        key: "a",
+    });
     let other = put("b");
     admit(&mut log, &first);
     let (_, withheld) = admit(&mut log, &rival);
@@ -104,7 +112,10 @@ fn withheld_commands_keep_their_position_in_every_later_prefix() {
     assert_eq!(acknowledgement.prefix, vec![operation_of(&first), operation_of(&rival)]);
     log.observe_committed(&operation_of(&first));
     log.observe_committed(&operation_of(&rival));
-    let later = conflicting_put("put-a-later", "a");
+    let later = conflicting_put(ConflictingPutSpec {
+        command_ref: "put-a-later",
+        key: "a",
+    });
     assert_eq!(acknowledged(admit(&mut log, &later).1).position, 4);
 }
 

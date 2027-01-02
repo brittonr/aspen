@@ -107,7 +107,10 @@ pub(in crate::transition) fn handle_request(transition: &mut MessagePlan<'_>, in
         && can_vote_in(state, input.term)
         && is_vote_free_for(state, input.term, &input.candidate_id)
         && !holds_fresh_leader(state, &input.candidate_id)
-        && support::candidate_log_is_up_to_date(state, input.last_log_index, input.last_log_term);
+        && support::candidate_log_is_up_to_date(state, LogPosition {
+            index: input.last_log_index,
+            term: input.last_log_term,
+        });
     transition.effects.push(support::send_effect(state, input.from, Message::PreVoteResponse {
         term: input.term,
         voter_id: state.node_id.clone(),
@@ -210,7 +213,7 @@ pub(in crate::transition) fn validate(state: &ReplicaState) -> crate::denial::Re
     let Some(round) = &state.pre_vote else {
         return Ok(());
     };
-    validation::validate_content_ref(&round.round_ref, "Raft pre-vote round ref")?;
+    validation::validate_content_ref(&round.round_ref, crate::denial::refs::FieldLabel("Raft pre-vote round ref"))?;
     let is_valid = state.role == ReplicaRole::Follower
         && state.leader_id.is_none()
         && matches!(state.rejoin, ReplicaRejoin::Voter | ReplicaRejoin::VoteFenced { .. })

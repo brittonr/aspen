@@ -224,7 +224,11 @@ impl FederatedDataspaceShell {
             )?;
         }
         let wire_items: Vec<WireAssertion> = replacements.iter().map(WireAssertion::from_core).collect();
-        let report = self.state.handoff_facet_session(origin_node, facet_id, new_generation, replacements)?;
+        let report = self.state.handoff_facet_session(
+            molten_dataspace_core::federated::FederatedFacetRef { origin_node, facet_id },
+            new_generation,
+            replacements,
+        )?;
         const MAX_GOSSIP_BATCH_ACTIONS: usize = 4_096;
         let mut gossip_actions = Vec::with_capacity(wire_items.len());
         for wire in wire_items {

@@ -124,10 +124,15 @@ fn health(healthy: bool) -> Observation {
     Observation::FastHealth { healthy }
 }
 
-fn resource(inflight_fast_attempts: u32, fast_resource_permille: u32) -> Observation {
+struct ResourceLoad {
+    inflight_fast_attempts: u32,
+    fast_resource_permille: u32,
+}
+
+fn resource(load: ResourceLoad) -> Observation {
     Observation::Resource {
-        inflight_fast_attempts,
-        fast_resource_permille,
+        inflight_fast_attempts: load.inflight_fast_attempts,
+        fast_resource_permille: load.fast_resource_permille,
     }
 }
 
@@ -149,7 +154,14 @@ fn committed() -> Observation {
 
 /// Records two fresh health, resource, and base-latency samples at ticks `NOW - 10 ..= NOW - 5`.
 fn fill_required(window: &mut Window) {
-    let required = [health(true), resource(1, 100), base(BASE_LATENCY)];
+    let required = [
+        health(true),
+        resource(ResourceLoad {
+            inflight_fast_attempts: 1,
+            fast_resource_permille: 100,
+        }),
+        base(BASE_LATENCY),
+    ];
     for (tick, observation) in (NOW - 10..).zip(required.iter().chain(required.iter())) {
         record(window, tick, *observation);
     }

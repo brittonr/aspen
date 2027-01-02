@@ -43,8 +43,18 @@ fn rail_aggregate(manifest: &AggregateManifest, required: &[String]) -> IoValue 
 fn aggregate_proof_manifest_bytes_match_the_rail_encoding() {
     let subject = local_ref("subject");
     let obligations = vec![
-        proof_obligation("validation", "input-validation", &subject, "pass"),
-        proof_obligation("negative", "fail-closed-negative", &subject, "deny"),
+        proof_obligation(ProofObligationSpec {
+            id: "validation",
+            class: "input-validation",
+            subject_ref: &subject,
+            decision: "pass",
+        }),
+        proof_obligation(ProofObligationSpec {
+            id: "negative",
+            class: "fail-closed-negative",
+            subject_ref: &subject,
+            decision: "deny",
+        }),
     ];
     for required in [vec!["validation".to_string(), "negative".to_string()], vec![
         "replay".to_string(),
@@ -90,12 +100,32 @@ fn rail_layered(manifest: &LayeredManifest) -> IoValue {
 #[test]
 fn layered_proof_manifest_bytes_match_the_rail_encoding() {
     let subject = local_ref("layered-subject");
-    let mut readback = proof_layer("readback", "operator-readback", &subject, vec!["release".to_string()]);
+    let mut readback = proof_layer(ProofLayerSpec {
+        id: "readback",
+        role: "operator-readback",
+        subject_ref: &subject,
+        child_ids: vec!["release".to_string()],
+    });
     readback.decision = "pass".to_string();
     let passing = vec![
-        proof_layer("release", "release", &subject, vec!["gate".to_string()]),
-        proof_layer("gate", "gate", &subject, vec!["core".to_string()]),
-        proof_layer("core", "pure-core", &subject, Vec::new()),
+        proof_layer(ProofLayerSpec {
+            id: "release",
+            role: "release",
+            subject_ref: &subject,
+            child_ids: vec!["gate".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "gate",
+            role: "gate",
+            subject_ref: &subject,
+            child_ids: vec!["core".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "core",
+            role: "pure-core",
+            subject_ref: &subject,
+            child_ids: Vec::new(),
+        }),
     ];
     for layers in [passing, vec![readback]] {
         let manifest = build_layered_manifest(&LayeredInput {

@@ -49,13 +49,13 @@ impl super::SecretAuthorityService {
         }) {
             return resp;
         }
-        match self.store.authorize_and_open(
-            &id,
-            effective_machine,
-            &parsed.unit,
-            parsed.capability_token.as_deref(),
+        match self.store.authorize_and_open(crate::AuthorizeOpenRequest {
+            id: &id,
+            machine: effective_machine,
+            unit: &parsed.unit,
+            capability_token: parsed.capability_token.as_deref(),
             now_ms,
-        ) {
+        }) {
             Ok((authorized, plaintext)) => encode_authorized_response(&authorized, plaintext),
             Err(err) => crate::AuthorityResponse::from_secret_error(&err),
         }
@@ -71,13 +71,13 @@ impl super::SecretAuthorityService {
     ) -> Result<&'a str, crate::AuthorityResponse> {
         match (verified_machine, requested_machine) {
             (Some(verified), Some(requested)) if verified != requested => {
-                self.store.record_external_fetch_denial(
-                    Some(id.clone()),
-                    verified,
-                    Some(unit),
-                    "machine_identity_mismatch",
+                self.store.record_external_fetch_denial(molten_vault_core::FetchDenialInput {
+                    id: Some(id.clone()),
+                    machine: verified,
+                    unit: Some(unit),
+                    reason: "machine_identity_mismatch",
                     now_ms,
-                );
+                });
                 Err(crate::AuthorityResponse::error(
                     403,
                     "secret_machine_spoof",
@@ -98,23 +98,23 @@ impl super::SecretAuthorityService {
                 let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
                     machine: String::from(input.effective_machine),
                 };
-                self.store.record_uki_attestation_denial(
-                    Some(input.id.clone()),
-                    input.effective_machine,
-                    Some(input.unit),
-                    denial.reason_code(),
-                    input.now_ms,
-                );
+                self.store.record_uki_attestation_denial(molten_vault_core::FetchDenialInput {
+                    id: Some(input.id.clone()),
+                    machine: input.effective_machine,
+                    unit: Some(input.unit),
+                    reason: denial.reason_code(),
+                    now_ms: input.now_ms,
+                });
                 crate::AuthorityResponse::error(403, "secret_uki_attestation_denied", denial.to_string())
             })?;
         if let Err(denial) = self.uki_policy.verify(input.effective_machine, effective_uki) {
-            self.store.record_uki_attestation_denial(
-                Some(input.id.clone()),
-                input.effective_machine,
-                Some(input.unit),
-                denial.reason_code(),
-                input.now_ms,
-            );
+            self.store.record_uki_attestation_denial(molten_vault_core::FetchDenialInput {
+                id: Some(input.id.clone()),
+                machine: input.effective_machine,
+                unit: Some(input.unit),
+                reason: denial.reason_code(),
+                now_ms: input.now_ms,
+            });
             return Err(crate::AuthorityResponse::error(403, "secret_uki_attestation_denied", denial.to_string()));
         }
         Ok(())

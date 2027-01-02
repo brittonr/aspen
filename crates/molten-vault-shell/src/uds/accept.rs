@@ -168,25 +168,25 @@ async fn serve_unix_connection(
             match policy.authorize(&cred) {
                 Ok(principal) => Ok(principal.to_owned()),
                 Err(reason) => {
-                    service.store().record_external_fetch_denial(
-                        None,
-                        &format!("uid-{}", cred.uid),
-                        None,
-                        "peercred_uid_unauthorized",
-                        service.now_ms(),
-                    );
+                    service.store().record_external_fetch_denial(molten_vault_core::FetchDenialInput {
+                        id: None,
+                        machine: &format!("uid-{}", cred.uid),
+                        unit: None,
+                        reason: "peercred_uid_unauthorized",
+                        now_ms: service.now_ms(),
+                    });
                     Err(reason)
                 }
             }
         }
         Err(err) => {
-            service.store().record_external_fetch_denial(
-                None,
-                "unix-unknown",
-                None,
-                "peercred_unavailable",
-                service.now_ms(),
-            );
+            service.store().record_external_fetch_denial(molten_vault_core::FetchDenialInput {
+                id: None,
+                machine: "unix-unknown",
+                unit: None,
+                reason: "peercred_unavailable",
+                now_ms: service.now_ms(),
+            });
             Err(format!("cannot read SO_PEERCRED: {err}"))
         }
     };

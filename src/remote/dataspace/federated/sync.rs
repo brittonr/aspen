@@ -44,7 +44,13 @@ impl FederatedDataspaceShell {
                 )
                 .map_err(|err| FederatedShellError::FrameCodec(format!("{err}")))?;
                 let value = molten_dataspace_core::datum::RuntimeValue::new(packed);
-                let notes = self.state.apply_retract(&origin_node, &facet_id, &value)?;
+                let notes = self.state.apply_retract(
+                    molten_dataspace_core::federated::FederatedFacetRef {
+                        origin_node: &origin_node,
+                        facet_id: &facet_id,
+                    },
+                    &value,
+                )?;
                 Ok(vec![FederatedShellAction::Notifications(notes)])
             }
             FederatedGossipFrame::Revoke(wire) => {

@@ -1,7 +1,7 @@
 use super::super::*;
 
 pub fn read_receipt_with_root(root: &CapabilityArtifactRoot, receipt_ref: &str) -> Result<ArtifactReceipt> {
-    validate_ref(receipt_ref, "artifact receipt ref")?;
+    validate_ref(receipt_ref, lbl("artifact receipt ref"))?;
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let receipts = read_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
@@ -35,7 +35,7 @@ pub fn parse_artifact_receipt(value: &IoValue) -> Result<ArtifactReceipt> {
     let fields = value
         .collect_simple_record("artifact-receipt-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <artifact-receipt-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_RECEIPT_SCHEMA, "artifact receipt")?;
+    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_RECEIPT_SCHEMA, lbl("artifact receipt"))?;
     let checks = parse_checks(&fields[7])?;
     if checks.is_empty() {
         return Err(Failure::invalid_harness("artifact receipt missing checks"));
@@ -100,18 +100,26 @@ pub(in super::super) fn store_derived_indexes_in_tx(
             .insert(dependency_ref.as_str(), canonical_bytes(&refs_value(&existing))?.as_slice())
             .map_err(index_error)?;
     }
-    insert_str_index(write_txn, INDEX_KIND, "kind", &artifact.kind, &artifact.artifact_ref)?;
+    let artifact_ref = &artifact.artifact_ref;
+    let idx = |table, index_name, indexed_ref| {
+        insert_str_index(write_txn, table, StrIndexEntry {
+            index_name,
+            indexed_ref,
+            artifact_ref,
+        })
+    };
+    idx(INDEX_KIND, "kind", &artifact.kind)?;
     for schema_ref in &artifact.schema_refs {
-        insert_str_index(write_txn, INDEX_SCHEMA, "schema", schema_ref, &artifact.artifact_ref)?;
+        idx(INDEX_SCHEMA, "schema", schema_ref)?;
     }
     if let Some(effect_manifest_ref) = artifact.effect_manifest_ref.as_ref() {
-        insert_str_index(write_txn, INDEX_EFFECT, "effect", effect_manifest_ref, &artifact.artifact_ref)?;
+        idx(INDEX_EFFECT, "effect", effect_manifest_ref)?;
     }
     for policy_ref in &artifact.policy_refs {
-        insert_str_index(write_txn, INDEX_POLICY, "policy", policy_ref, &artifact.artifact_ref)?;
+        idx(INDEX_POLICY, "policy", policy_ref)?;
     }
     for evidence_ref in &artifact.evidence_refs {
-        insert_str_index(write_txn, INDEX_EVIDENCE, "evidence", evidence_ref, &artifact.artifact_ref)?;
+        idx(INDEX_EVIDENCE, "evidence", evidence_ref)?;
     }
     Ok(())
 }
@@ -119,17 +127,15 @@ pub(in super::super) fn store_derived_indexes_in_tx(
 pub(in super::super) fn insert_str_index(
     write_txn: &redb::WriteTransaction,
     table_definition: TableDef<&str, &str>,
-    index_name: &str,
-    indexed_ref: &str,
-    artifact_ref: &str,
+    entry: StrIndexEntry<'_>,
 ) -> Result<()> {
     let key = canonical_hash(&record("artifact-semantic-index-key", vec![
-        string(index_name),
-        string(indexed_ref),
-        string(artifact_ref),
+        string(entry.index_name),
+        string(entry.indexed_ref),
+        string(entry.artifact_ref),
     ]))?;
     let mut table = write_txn.open_table(table_definition).map_err(index_error)?;
-    table.insert(key.as_str(), artifact_ref).map_err(index_error)?;
+    table.insert(key.as_str(), entry.artifact_ref).map_err(index_error)?;
     Ok(())
 }
 
@@ -157,7 +163,13 @@ pub(in super::super) fn compute_closure_refs(
     let db = ensure_index_tables(root)?;
     let mut closure = std::collections::BTreeSet::new();
     let mut missing = std::collections::BTreeSet::new();
-    ensure_count_at_most(roots.len(), MAX_ARTIFACT_REF_LIST, "artifact closure roots")?;
+    ensure_count_at_most(
+        CountLimit {
+            count: roots.len(),
+            maximum: MAX_ARTIFACT_REF_LIST,
+        },
+        "artifact closure roots",
+    )?;
     let mut stack = roots.to_vec();
     while let Some(current) = stack.pop() {
         if closure.contains(&current) || missing.contains(&current) {
@@ -167,7 +179,14 @@ pub(in super::super) fn compute_closure_refs(
             let read_txn = db.begin_read().map_err(index_error)?;
             let artifacts = read_txn.open_table(INDEX_ARTIFACTS).map_err(index_error)?;
             if artifacts.get(current.as_str()).map_err(index_error)?.is_none() {
-                checked_count_sum(missing.len(), 1, MAX_ARTIFACT_REF_LIST, "artifact closure missing refs")?;
+                checked_count_sum(
+                    SumLimit {
+                        left: missing.len(),
+                        right: 1,
+                        maximum: MAX_ARTIFACT_REF_LIST,
+                    },
+                    "artifact closure missing refs",
+                )?;
                 missing.insert(current.clone());
                 Vec::new()
             } else {
@@ -180,7 +199,14 @@ pub(in super::super) fn compute_closure_refs(
             }
         };
         if !missing.contains(&current) {
-            checked_count_sum(closure.len(), 1, MAX_ARTIFACT_REF_LIST, "artifact closure refs")?;
+            checked_count_sum(
+                SumLimit {
+                    left: closure.len(),
+                    right: 1,
+                    maximum: MAX_ARTIFACT_REF_LIST,
+                },
+                "artifact closure refs",
+            )?;
             closure.insert(current);
         }
         for dependency in deps {
@@ -210,11 +236,11 @@ pub(in super::super) struct NamePointerValueInput<'a> {
 }
 
 pub(in super::super) fn artifact_receipt_value(input: &ArtifactReceiptValueInput<'_>) -> Result<IoValue> {
-    validate_non_empty(input.operation, "artifact receipt operation")?;
+    validate_non_empty(input.operation, lbl("artifact receipt operation"))?;
     if !matches!(input.decision, "pass" | "deny") {
         return Err(Failure::invalid_harness(format!("unsupported artifact receipt decision {}", input.decision)));
     }
-    validate_ref(input.subject_ref, "artifact receipt subject ref")?;
+    validate_ref(input.subject_ref, lbl("artifact receipt subject ref"))?;
     validate_refs(input.refs, "artifact receipt ref")?;
     Ok(record("artifact-receipt-v1", vec![
         string(molten_preserves_shell::ARTIFACT_RECEIPT_SCHEMA),
@@ -226,68 +252,4 @@ pub(in super::super) fn artifact_receipt_value(input: &ArtifactReceiptValueInput
         record("diagnostics", vec![sequence(input.diagnostics.iter().map(string).collect())]),
         checks_value_from_pairs(input.checks),
     ]))
-}
-
-pub(in super::super) struct NormalizedDependencyEdges {
-    pub(in super::super) edges: Vec<ArtifactDependencyEdge>,
-    pub(in super::super) duplicate_refs: Vec<String>,
-}
-
-pub(in super::super) struct DependencyTargetInput<'a> {
-    pub(in super::super) target_ref: &'a str,
-    pub(in super::super) target_kind: &'a str,
-    pub(in super::super) relation: &'a str,
-    pub(in super::super) required: bool,
-    pub(in super::super) evidence_refs: &'a [String],
-}
-
-pub(in super::super) fn push_dependency_edge(
-    edges: &mut impl molten_preserves_core::bounded::VecSink<ArtifactDependencyEdge>,
-    artifact: &ArtifactRecord,
-    input: DependencyTargetInput<'_>,
-) -> Result<()> {
-    let DependencyTargetInput {
-        target_ref,
-        target_kind,
-        relation,
-        required,
-        evidence_refs,
-    } = input;
-    let edge = dependency_edge(DependencyEdgeInput {
-        source_ref: &artifact.artifact_ref,
-        target_ref,
-        target_kind,
-        relation,
-        required,
-        scope: &artifact.kind,
-        evidence_refs,
-    })?;
-    push_bounded(edges, edge, MAX_ARTIFACT_RECORDS, "artifact dependency edges")
-}
-
-pub(in super::super) fn dependency_edge(input: DependencyEdgeInput<'_>) -> Result<ArtifactDependencyEdge> {
-    let value = dependency_edge_value(input)?;
-    let edge_ref = canonical_hash(&value)?;
-    Ok(ArtifactDependencyEdge {
-        edge_ref,
-        source_ref: input.source_ref.to_string(),
-        target_ref: input.target_ref.to_string(),
-        target_kind: input.target_kind.to_string(),
-        relation: input.relation.to_string(),
-        required: input.required,
-        scope: input.scope.to_string(),
-        evidence_refs: input.evidence_refs.to_vec(),
-        value,
-    })
-}
-
-#[derive(Clone, Copy)]
-pub(in super::super) struct DependencyEdgeInput<'a> {
-    pub(in super::super) source_ref: &'a str,
-    pub(in super::super) target_ref: &'a str,
-    pub(in super::super) target_kind: &'a str,
-    pub(in super::super) relation: &'a str,
-    pub(in super::super) required: bool,
-    pub(in super::super) scope: &'a str,
-    pub(in super::super) evidence_refs: &'a [String],
 }

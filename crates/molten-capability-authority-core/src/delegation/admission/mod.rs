@@ -40,13 +40,16 @@ struct DecisionReceiptInput<'a> {
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]
 // r[impl molten.authority.no_std_capability_authority_kernel]
 pub fn grant_currentness<V>(input: GrantCurrentnessInput<'_, V>) -> Result<GrantCurrentness> {
-    validate_non_empty(input.requested_principal_ref, "authority requested principal ref")?;
-    validate_non_empty(input.requested_capability, "authority requested capability")?;
-    validate_non_empty(input.requested_operation, "authority requested operation")?;
-    validate_non_empty(input.requested_scope, "authority requested scope")?;
+    validate_non_empty(input.requested_principal_ref, crate::wire::FieldLabel("authority requested principal ref"))?;
+    validate_non_empty(input.requested_capability, crate::wire::FieldLabel("authority requested capability"))?;
+    validate_non_empty(input.requested_operation, crate::wire::FieldLabel("authority requested operation"))?;
+    validate_non_empty(input.requested_scope, crate::wire::FieldLabel("authority requested scope"))?;
     let context_refs = admit_context_refs(input.context)?;
-    let request_refs =
-        admit_currentness_request(input.requested_principal_ref, input.requested_operation, input.current_key_refs)?;
+    let request_refs = admit_currentness_request(CurrentnessRequestRefs {
+        requested_principal_ref: input.requested_principal_ref,
+        requested_operation: input.requested_operation,
+        current_key_refs: input.current_key_refs,
+    })?;
     let mut diagnostics = Vec::with_capacity(AUTHORITY_CURRENTNESS_DIAGNOSTIC_CAPACITY);
     let is_key_stale = context_refs.keys.iter().any(|key| !request_refs.current_keys.contains(key));
     // A context must name its signing keys, and every one of them must be current: one current key
@@ -108,15 +111,16 @@ pub fn admit_context(input: ContextAdmissionInput<'_>) -> Result<Admission> {
 /// receipt always records `principal-and-key-currentness-not-claimed`, so a pass is never evidence
 /// of caller identity or key currentness.
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]
-pub fn admit_grant_scope(
-    context_value: &PackedValue,
-    requested_capability: &str,
-    requested_scope: &str,
-    logical_time: u64,
-    revocation_values: &[PackedValue],
-) -> Result<Admission> {
-    validate_non_empty(requested_capability, "authority requested capability")?;
-    validate_non_empty(requested_scope, "authority requested scope")?;
+pub fn admit_grant_scope(input: GrantScopeAdmissionInput<'_>) -> Result<Admission> {
+    let GrantScopeAdmissionInput {
+        context_value,
+        requested_capability,
+        requested_scope,
+        logical_time,
+        revocation_values,
+    } = input;
+    validate_non_empty(requested_capability, crate::wire::FieldLabel("authority requested capability"))?;
+    validate_non_empty(requested_scope, crate::wire::FieldLabel("authority requested scope"))?;
     let context = parse_context(context_value)?;
     let revocations = parse_revocations(revocation_values)?;
     let mut diagnostics = Vec::with_capacity(AUTHORITY_CURRENTNESS_DIAGNOSTIC_CAPACITY);
@@ -166,12 +170,11 @@ pub fn revocation_hits_context<V, W>(revocation: &Revocation<V>, context: &Conte
 /// in check order.
 fn scope_diagnostics<V>(check: &ScopeCheck<'_, V>) -> impl Iterator<Item = String> {
     let is_capability_denied = !check.context.capabilities.iter().any(|capability| {
-        grant_allows_current_action(
-            capability,
-            check.requested_capability,
-            check.requested_operation,
-            check.requested_scope,
-        )
+        grant_allows_current_action(capability, RequestedGrantAction {
+            capability: check.requested_capability,
+            operation: check.requested_operation,
+            scope: check.requested_scope,
+        })
     });
     let is_premature = check.context.not_before.is_some_and(|not_before| check.logical_time < not_before);
     let is_expired = check.context.expires_at.is_some_and(|expires_at| check.logical_time >= expires_at);

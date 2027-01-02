@@ -28,7 +28,7 @@ impl SecretScope {
     pub fn validate(&self) -> core::result::Result<(), SecretError> {
         match self {
             Self::Shared => Ok(()),
-            Self::Machine(machine) => validate_slug("scope.machine", machine),
+            Self::Machine(machine) => validate_slug(FieldName("scope.machine"), machine),
         }
     }
 
@@ -50,7 +50,7 @@ impl SecretScope {
             return Ok(Self::Shared);
         }
         if let Some(machine) = raw.strip_prefix("machine:") {
-            validate_slug("scope.machine", machine)?;
+            validate_slug(FieldName("scope.machine"), machine)?;
             return Ok(Self::Machine(alloc::string::String::from(machine)));
         }
         Err(SecretError::validation("scope must be `shared` or `machine:<name>`"))
@@ -97,8 +97,8 @@ impl SecretId {
     /// Returns [`SecretError::Validation`] on invalid slugs, empty components, or path traversal.
     pub fn validate(&self) -> core::result::Result<(), SecretError> {
         self.scope.validate()?;
-        validate_slug("artifact", &self.artifact)?;
-        validate_slug("file", &self.file)?;
+        validate_slug(FieldName("artifact"), &self.artifact)?;
+        validate_slug(FieldName("file"), &self.file)?;
         Ok(())
     }
 
@@ -208,12 +208,17 @@ impl core::fmt::Display for SecretError {
     }
 }
 
+/// Domain field label passed to [`validate_slug`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FieldName<'a>(pub &'a str);
+
 /// Validate a strict ASCII slug (`[a-zA-Z0-9._-]`, non-empty, `<= 128` bytes, no leading `.`, no
 /// `..`, no `/` or `\`).
 ///
 /// # Errors
 /// Returns [`SecretError::Validation`] on any violation.
-pub fn validate_slug(field: &str, value: &str) -> core::result::Result<(), SecretError> {
+pub fn validate_slug(field: FieldName<'_>, value: &str) -> core::result::Result<(), SecretError> {
+    let field = field.0;
     if value.is_empty() || (value.len() as u64) > MAX_SLUG_BYTES {
         return Err(SecretError::validation(alloc::format!("{field} must be 1..={MAX_SLUG_BYTES} ASCII bytes")));
     }

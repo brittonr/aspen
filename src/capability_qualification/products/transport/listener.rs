@@ -60,8 +60,16 @@ async fn accept(
     should_withhold: bool,
 ) -> crate::failures::Result<(&'static str, Option<crate::fabric_transport::FrameEvidence>, String)> {
     if !should_withhold {
+        let session_ref = super::fixture::session_ref();
+        let request_ref = super::fixture::request_ref();
         let received = listener
-            .accept_one_frame(&super::fixture::session_ref(), &super::fixture::request_ref(), super::EXCHANGE_TIMEOUT)
+            .accept_one_frame(
+                crate::fabric_transport::FrameExchangeRefs {
+                    session_ref: &session_ref,
+                    request_ref: &request_ref,
+                },
+                super::EXCHANGE_TIMEOUT,
+            )
             .await?;
         let payload_ref = received.evidence.payload_ref.clone();
         return Ok(("delivered", Some(received.evidence), payload_ref));

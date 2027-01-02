@@ -64,18 +64,24 @@ impl core::fmt::Debug for FrostPartialSignatureSubmission {
     }
 }
 
+/// Signing context verified by [`FrostSignatureVerifierPort::verify_and_aggregate`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FrostSigningContext<'a> {
+    pub group_commitment_blake3: &'a str,
+    pub action_digest_blake3: &'a str,
+}
+
 /// Cryptographic verification port for externally produced FROST `2-of-4` partial and aggregated
 /// signatures.
 pub trait FrostSignatureVerifierPort {
-    /// Verify that all supplied partial signatures belong to `group_commitment_blake3`, sign
-    /// `action_digest_blake3`, and aggregate to a valid FROST group signature digest.
+    /// Verify that all supplied partial signatures belong to `ctx.group_commitment_blake3`, sign
+    /// `ctx.action_digest_blake3`, and aggregate to a valid FROST group signature digest.
     ///
     /// # Errors
     /// Returns [`crate::identity::SecretError::Unauthorized`] on any cryptographic failure.
     fn verify_and_aggregate(
         &self,
-        group_commitment_blake3: &str,
-        action_digest_blake3: &str,
+        ctx: FrostSigningContext<'_>,
         submissions: &[FrostPartialSignatureSubmission],
     ) -> core::result::Result<alloc::string::String, crate::identity::SecretError>;
 }
@@ -126,7 +132,10 @@ pub fn verify_frost_root_quorum(
     request: &FrostRootQuorumRequest<'_>,
 ) -> core::result::Result<FrostRootQuorumReceipt, crate::identity::SecretError> {
     policy.validate()?;
-    let _ = crate::identity::encoding::decode_lower_hex_32(request.action_digest_blake3, "frost.action_digest_blake3")?;
+    let _ = crate::identity::encoding::decode_lower_hex_32(
+        request.action_digest_blake3,
+        crate::identity::FieldName("frost.action_digest_blake3"),
+    )?;
 
     if request.submissions.len() < usize::from(policy.threshold_k) {
         return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
@@ -136,37 +145,18 @@ pub fn verify_frost_root_quorum(
         )));
     }
 
-    let mut seen_slots = alloc::collections::BTreeSet::new();
-    let mut seen_indices = alloc::collections::BTreeSet::new();
-    let mut participating_slots = alloc::vec::Vec::with_capacity(request.submissions.len());
-    let mut participating_indices = alloc::vec::Vec::with_capacity(request.submissions.len());
-
-    for sub in request.submissions {
-        validate_frost_submission(policy, ports.attestation_verifier, sub, request)?;
-        if !seen_slots.insert(sub.domain_slot) {
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "duplicate custody domain `{}` in FROST quorum",
-                sub.domain_slot.as_str()
-            )));
-        }
-        if !seen_indices.insert(sub.shard_index) {
-            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
-                "duplicate shard index {} in FROST quorum",
-                sub.shard_index
-            )));
-        }
-        participating_slots.push(sub.domain_slot);
-        participating_indices.push(sub.shard_index);
-    }
+    let (participating_slots, participating_indices) = collect_frost_participants(policy, ports, request)?;
 
     let aggregated_signature_digest_blake3 = ports.frost_verifier.verify_and_aggregate(
-        &policy.group_commitment_blake3,
-        request.action_digest_blake3,
+        FrostSigningContext {
+            group_commitment_blake3: &policy.group_commitment_blake3,
+            action_digest_blake3: request.action_digest_blake3,
+        },
         request.submissions,
     )?;
     let _ = crate::identity::encoding::decode_lower_hex_32(
         &aggregated_signature_digest_blake3,
-        "frost.aggregated_signature_digest_blake3",
+        crate::identity::FieldName("frost.aggregated_signature_digest_blake3"),
     )?;
 
     let receipt_ref = compute_frost_quorum_receipt_ref(&FrostReceiptDigestInput {
@@ -191,6 +181,36 @@ pub fn verify_frost_root_quorum(
     })
 }
 
+fn collect_frost_participants(
+    policy: &super::RootCustodyDomainPolicy,
+    ports: &FrostQuorumVerifierPorts<'_>,
+    request: &FrostRootQuorumRequest<'_>,
+) -> core::result::Result<(alloc::vec::Vec<super::CustodyDomainSlot>, alloc::vec::Vec<u8>), crate::identity::SecretError>
+{
+    let mut seen_slots = alloc::collections::BTreeSet::new();
+    let mut seen_indices = alloc::collections::BTreeSet::new();
+    let mut participating_slots = alloc::vec::Vec::with_capacity(request.submissions.len());
+    let mut participating_indices = alloc::vec::Vec::with_capacity(request.submissions.len());
+    for sub in request.submissions {
+        validate_frost_submission(policy, ports.attestation_verifier, sub, request)?;
+        if !seen_slots.insert(sub.domain_slot) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
+                "duplicate custody domain `{}` in FROST quorum",
+                sub.domain_slot.as_str()
+            )));
+        }
+        if !seen_indices.insert(sub.shard_index) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
+                "duplicate shard index {} in FROST quorum",
+                sub.shard_index
+            )));
+        }
+        participating_slots.push(sub.domain_slot);
+        participating_indices.push(sub.shard_index);
+    }
+    Ok((participating_slots, participating_indices))
+}
+
 fn validate_frost_submission(
     policy: &super::RootCustodyDomainPolicy,
     attestation_verifier: &dyn super::HardwareAttestationVerifierPort,
@@ -210,12 +230,12 @@ fn validate_frost_submission(
             expected_index
         )));
     }
-    if !crate::identity::encoding::ct_eq_str(&sub.group_commitment_blake3, &policy.group_commitment_blake3) {
+    if !crate::identity::encoding::ct_eq_str([&sub.group_commitment_blake3, &policy.group_commitment_blake3]) {
         return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
             "FROST share group commitment mismatch",
         )));
     }
-    if !crate::identity::encoding::ct_eq_str(&sub.action_digest_blake3, request.action_digest_blake3) {
+    if !crate::identity::encoding::ct_eq_str([&sub.action_digest_blake3, request.action_digest_blake3]) {
         return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
             "FROST share action digest mismatch",
         )));

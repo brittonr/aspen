@@ -50,11 +50,10 @@ impl LiveRosterSource {
                     .to_owned(),
             });
         }
-        super::quorum::validate_commit_proof(
-            &initial_epoch.commit_proof,
-            initial_epoch.membership_epoch,
-            initial_epoch.placement_epoch,
-        )?;
+        super::quorum::validate_commit_proof(&initial_epoch.commit_proof, super::quorum::ExpectedEpochs {
+            membership_epoch: initial_epoch.membership_epoch,
+            placement_epoch: initial_epoch.placement_epoch,
+        })?;
         if initial_epoch.view.members.len() > MAX_LIVE_MESH_MEMBERS {
             return Err(super::types::LiveMeshError::InvalidLivenessConfig {
                 reason: format!("initial membership view exceeds maximum live mesh capacity ({MAX_LIVE_MESH_MEMBERS})"),
@@ -189,7 +188,12 @@ impl LiveRosterSource {
             if silence < self.liveness.suspect_after_ticks {
                 continue;
             }
-            let event_ref = canonical_tick_event_ref(&node_id, now_ticks, silence)?;
+            let event_ref =
+                super::keyring::digests::canonical_tick_event_ref(super::keyring::digests::LivenessTickInput {
+                    node_id: &node_id,
+                    now_ticks,
+                    silence_ticks: silence,
+                })?;
             let class = if silence >= self.liveness.unavailable_after_ticks {
                 crate::FailureObservationClass::Unavailable
             } else {
@@ -233,13 +237,13 @@ impl LiveRosterSource {
         let base_membership_epoch = self.authoritative_epoch.membership_epoch;
         let target_membership_epoch = base_membership_epoch.saturating_add(1);
         let target_placement_epoch = self.authoritative_epoch.placement_epoch.saturating_add(1);
-        let proposal_digest_ref = super::keyring::canonical_proposal_digest(
+        let proposal_digest_ref = super::keyring::canonical_proposal_digest(super::keyring::ProposalHashInput {
             base_membership_epoch,
             target_membership_epoch,
             target_placement_epoch,
             observed_at_ticks,
-            &kind,
-        )?;
+            kind: &kind,
+        })?;
         Ok(super::types::EpochTransitionProposal {
             proposal_digest_ref,
             base_membership_epoch,
@@ -282,19 +286,4 @@ impl MembershipPlacementProvider for LiveRosterSource {
             required_compatibility_ref: self.required_compatibility_ref.clone(),
         })
     }
-}
-
-fn canonical_tick_event_ref(
-    node_id: &str,
-    now_ticks: u64,
-    silence: u64,
-) -> Result<String, super::types::LiveMeshError> {
-    let val = molten_preserves_shell::record("live-mesh-liveness-tick-v1", vec![
-        molten_preserves_shell::string(node_id),
-        molten_preserves_shell::u64_value(now_ticks),
-        molten_preserves_shell::u64_value(silence),
-    ]);
-    molten_preserves_shell::canonical_hash(&val).map_err(|err| super::types::LiveMeshError::InvalidLivenessConfig {
-        reason: format!("hash liveness tick: {err}"),
-    })
 }

@@ -5,9 +5,20 @@ use super::*;
 const BLAKE3_HEX_LEN: usize = 64;
 const MAX_SAFE_STEM_LEN: usize = 128;
 
+/// Two normalized store paths checked for exact or ancestor/descendant overlap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct StorePathPair<'a> {
+    pub(super) left: &'a str,
+    pub(super) right: &'a str,
+}
+
 /// Validates a safe filename stem (no path separators, no leading dot, no `..`, ASCII
 /// `[A-Za-z0-9._-]`).
-pub fn validate_safe_stem(value: &str, field: &'static str) -> Result<(), MantleCoordError> {
+pub fn validate_safe_stem(
+    value: &str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
+) -> Result<(), MantleCoordError> {
+    let field = field.as_str();
     if value.is_empty() {
         return Err(MantleCoordError::InvalidSafeStem {
             field,
@@ -35,7 +46,11 @@ pub fn validate_safe_stem(value: &str, field: &'static str) -> Result<(), Mantle
 }
 
 /// Validates a strict 64-character lowercase hex BLAKE3 digest.
-pub fn validate_blake3_hex(value: &str, field: &'static str) -> Result<(), MantleCoordError> {
+pub fn validate_blake3_hex(
+    value: &str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
+) -> Result<(), MantleCoordError> {
+    let field = field.as_str();
     if value.len() != BLAKE3_HEX_LEN {
         return Err(MantleCoordError::InvalidHexDigest {
             field,
@@ -53,7 +68,10 @@ pub fn validate_blake3_hex(value: &str, field: &'static str) -> Result<(), Mantl
 
 /// Validates a Mantle/Nix store or system path: must be absolute, non-root, free of NUL/control
 /// bytes, and free of `.` / `..` / empty segments.
-pub fn validate_store_path(path: &str, field: &'static str) -> Result<(), MantleCoordError> {
+pub fn validate_store_path(
+    path: &str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
+) -> Result<(), MantleCoordError> {
     normalize_and_validate_store_path(path, field).map(|_| ())
 }
 
@@ -82,8 +100,9 @@ pub fn validate_iroh_blob_ticket(ticket: &str) -> Result<(), MantleCoordError> {
 
 pub(super) fn normalize_and_validate_store_path(
     path: &str,
-    field: &'static str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
 ) -> Result<alloc::string::String, MantleCoordError> {
+    let field = field.as_str();
     if path.is_empty() {
         return Err(MantleCoordError::InvalidStorePath {
             field,
@@ -134,20 +153,34 @@ pub(super) fn normalize_and_validate_store_path(
 
 /// Returns `true` when two normalized absolute paths are equal or one is an ancestor of the other
 /// on a `/` component boundary.
-pub(super) fn store_paths_overlap(left: &str, right: &str) -> bool {
-    if left == right {
+pub(super) fn store_paths_overlap(pair: StorePathPair<'_>) -> bool {
+    if pair.left == pair.right {
         return true;
     }
-    is_path_prefix(left, right) || is_path_prefix(right, left)
+    is_path_prefix(PathPrefixCheck {
+        ancestor: pair.left,
+        descendant: pair.right,
+    }) || is_path_prefix(PathPrefixCheck {
+        ancestor: pair.right,
+        descendant: pair.left,
+    })
 }
 
-fn is_path_prefix(ancestor: &str, descendant: &str) -> bool {
-    descendant.strip_prefix(ancestor).is_some_and(|rest| rest.starts_with('/'))
+struct PathPrefixCheck<'a> {
+    ancestor: &'a str,
+    descendant: &'a str,
 }
 
-pub(super) fn require_non_empty_clean(value: &str, field: &'static str) -> Result<(), MantleCoordError> {
+fn is_path_prefix(check: PathPrefixCheck<'_>) -> bool {
+    check.descendant.strip_prefix(check.ancestor).is_some_and(|rest| rest.starts_with('/'))
+}
+
+pub(super) fn require_non_empty_clean(
+    value: &str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
+) -> Result<(), MantleCoordError> {
     if value.trim().is_empty() || value.bytes().any(|byte| byte == 0 || byte < 0x20 || byte == 0x7f) {
-        Err(MantleCoordError::EmptyField(field))
+        Err(MantleCoordError::EmptyField(field.as_str()))
     } else {
         Ok(())
     }

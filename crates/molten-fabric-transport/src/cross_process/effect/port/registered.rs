@@ -145,26 +145,22 @@ impl Registered {
         let evidence = match exchange {
             Ok(evidence) => evidence,
             Err(_error) => {
-                let failed = fail_canonical_session(
-                    self.control.adapter_mut(),
+                return self.fail_route_session(
+                    effect,
                     &operation_id,
                     &session_id,
                     TransportFailureClass::AdapterFailure,
-                )
-                .map_err(molten_transport_fabric::fabric::BoundaryError::transport)?;
-                return Ok(output(effect, failed.transition_ref));
+                );
             }
         };
         self.latest_frame_evidence = Some(evidence.clone());
-        if !matching_exchange_evidence(&evidence, &effect.request_ref, &payload_ref, payload_bytes) {
-            let failed = fail_canonical_session(
-                self.control.adapter_mut(),
-                &operation_id,
-                &session_id,
-                TransportFailureClass::MalformedInput,
-            )
-            .map_err(molten_transport_fabric::fabric::BoundaryError::transport)?;
-            return Ok(output(effect, failed.transition_ref));
+        let expected = ExpectedExchange {
+            request_ref: &effect.request_ref,
+            payload_ref: &payload_ref,
+            payload_bytes,
+        };
+        if !matching_exchange_evidence(&evidence, expected) {
+            return self.fail_route_session(effect, &operation_id, &session_id, TransportFailureClass::MalformedInput);
         }
         let acknowledged = self.control.adapter_mut().execute_command(&TransportCommand::AcknowledgeFrame {
             operation_id,
@@ -173,6 +169,18 @@ impl Registered {
             payload_bytes,
         })?;
         Ok(output(effect, acknowledged.transition_ref))
+    }
+
+    fn fail_route_session(
+        &mut self,
+        effect: &molten_core::system_extension::TypedEffectRequest,
+        operation_id: &str,
+        session_id: &ScopedTransportId,
+        failure_class: TransportFailureClass,
+    ) -> molten_transport_fabric::fabric::BoundaryResult<ChannelEffectOutput> {
+        let failed = fail_canonical_session(self.control.adapter_mut(), operation_id, session_id, failure_class)
+            .map_err(molten_transport_fabric::fabric::BoundaryError::transport)?;
+        Ok(output(effect, failed.transition_ref))
     }
 
     fn remove_payload(&mut self, request_ref: &str) -> molten_transport_fabric::fabric::BoundaryResult<Vec<u8>> {

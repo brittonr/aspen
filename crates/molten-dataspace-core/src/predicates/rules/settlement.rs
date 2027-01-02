@@ -54,9 +54,10 @@ pub fn evaluate_promise_state_transition(
         diagnostics.push("pending-promise-mutated-without-resolution".to_string());
     }
     let (before_ref, after_ref) = (before.promise_ref(), after.promise_ref());
+    let label = molten_preserves_core::view::FieldLabel;
     let input_value = record("runtime-predicate-promise-state-input-v1", vec![
-        ref_record("before-ref", &before_ref),
-        ref_record("after-ref", &after_ref),
+        ref_record(label("before-ref"), &before_ref),
+        ref_record(label("after-ref"), &after_ref),
         before.to_value(),
         after.to_value(),
     ]);
@@ -72,9 +73,10 @@ pub fn evaluate_promise_state_transition(
 pub fn evaluate_promise_pipeline(state: &RuntimePromisePipelineState) -> PromisePipelineResult {
     let diagnostics = validate_promise_pipeline(state);
     let (pipeline_ref, source_ref) = (state.pipeline_ref(), state.source.promise_ref());
+    let label = molten_preserves_core::view::FieldLabel;
     let input_value = record("runtime-predicate-promise-pipeline-input-v1", vec![
-        ref_record("pipeline-ref", &pipeline_ref),
-        ref_record("source-promise-ref", &source_ref),
+        ref_record(label("pipeline-ref"), &pipeline_ref),
+        ref_record(label("source-promise-ref"), &source_ref),
         state.to_value(),
     ]);
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
@@ -90,9 +92,10 @@ pub fn evaluate_promise_pipeline(state: &RuntimePromisePipelineState) -> Promise
 pub fn evaluate_promise_use(state: &RuntimePromiseUseState) -> PromiseUseResult {
     let diagnostics = validate_promise_use(state);
     let (use_ref, source_ref) = (state.use_ref(), state.source.promise_ref());
+    let label = molten_preserves_core::view::FieldLabel;
     let input_value = record("runtime-predicate-promise-use-input-v1", vec![
-        ref_record("use-ref", &use_ref),
-        ref_record("source-promise-ref", &source_ref),
+        ref_record(label("use-ref"), &use_ref),
+        ref_record(label("source-promise-ref"), &source_ref),
         state.to_value(),
     ]);
     let mut state_refs = canonical_state_refs(use_ref, []);
@@ -136,7 +139,8 @@ fn validate_promise_pipeline(state: &RuntimePromisePipelineState) -> Vec<String>
         if entry.operation.is_empty() {
             has_empty_operation = true;
         }
-        diagnostics.extend(noncanonical_diagnostic(&entry.target_ref, "pipeline-target-ref-noncanonical"));
+        diagnostics
+            .extend(noncanonical_diagnostic(&entry.target_ref, DiagnosticCode("pipeline-target-ref-noncanonical")));
     }
     if has_duplicate_sequence {
         diagnostics.push("pipeline-forwarding-sequence-duplicate".to_string());
@@ -152,13 +156,21 @@ fn validate_promise_pipeline(state: &RuntimePromisePipelineState) -> Vec<String>
 
 fn validate_promise_use(state: &RuntimePromiseUseState) -> Vec<String> {
     let mut diagnostics = validate_promise_shape(&state.source, "source");
-    diagnostics
-        .extend(noncanonical_diagnostic(&state.dependent_call_ref, "promise-use-dependent-call-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.dependent_call_ref,
+        DiagnosticCode("promise-use-dependent-call-ref-noncanonical"),
+    ));
     if let Some(admitted_resolution_ref) = state.admitted_resolution_ref.as_deref() {
-        diagnostics.extend(noncanonical_diagnostic(admitted_resolution_ref, "promise-use-resolution-ref-noncanonical"));
+        diagnostics.extend(noncanonical_diagnostic(
+            admitted_resolution_ref,
+            DiagnosticCode("promise-use-resolution-ref-noncanonical"),
+        ));
     }
     if let Some(admitted_pipeline_ref) = state.admitted_pipeline_ref.as_deref() {
-        diagnostics.extend(noncanonical_diagnostic(admitted_pipeline_ref, "promise-use-pipeline-ref-noncanonical"));
+        diagnostics.extend(noncanonical_diagnostic(
+            admitted_pipeline_ref,
+            DiagnosticCode("promise-use-pipeline-ref-noncanonical"),
+        ));
     }
     diagnostics.extend(match state.use_kind {
         RuntimePromiseUseKind::ResolvedValue => validate_resolved_promise_use(state),
@@ -217,7 +229,13 @@ pub(crate) fn validate_promise_shape(state: &RuntimePromiseState, label: &str) -
             if state.reason.as_deref().is_none_or(str::is_empty) {
                 diagnostics.push(format!("{label}-broken-reason-missing"));
             }
-            diagnostics.extend(validate_sorted_content_refs(&state.caused_by, label, "causal-failure"));
+            diagnostics.extend(validate_sorted_content_refs(
+                &state.caused_by,
+                molten_preserves_core::view::RecordField {
+                    record: label,
+                    field: "causal-failure",
+                },
+            ));
         }
         RuntimePromiseStatus::Cancelled | RuntimePromiseStatus::TimedOut => {
             if state.value_ref.is_some() || !state.caused_by.is_empty() {

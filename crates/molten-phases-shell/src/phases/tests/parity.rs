@@ -63,10 +63,15 @@ fn every_lifecycle_record_keeps_the_expected_ref_through_the_facade() {
     }
 }
 
-fn with_field(value: &IoValue, label: &'static str, arity: usize, index: usize, field: IoValue) -> IoValue {
-    let fields = value.collect_simple_record(label, Some(arity)).expect("record");
+struct RecordSlot {
+    arity: usize,
+    index: usize,
+}
+
+fn with_field(value: &IoValue, label: &'static str, slot: RecordSlot, field: IoValue) -> IoValue {
+    let fields = value.collect_simple_record(label, Some(slot.arity)).expect("record");
     let mut items: Vec<IoValue> = fields.fields_iter().map(molten_preserves_shell::value_to_iovalue).collect();
-    items[index] = field;
+    items[slot.index] = field;
     molten_preserves_shell::record(label, items)
 }
 
@@ -123,7 +128,12 @@ fn malformed_iovalue_transitions_deny_with_the_expected_messages() {
     let (transition, receipt) = spawn_values();
     assert_denial("transition.label", &molten_preserves_shell::record("other", Vec::new()), &receipt, None);
     for (case, index, field) in transition_cases() {
-        assert_denial(case, &with_field(&transition, "lifecycle-transition-v1", 11, index, field), &receipt, None);
+        assert_denial(
+            case,
+            &with_field(&transition, "lifecycle-transition-v1", RecordSlot { arity: 11, index }, field),
+            &receipt,
+            None,
+        );
     }
 }
 
@@ -143,7 +153,7 @@ fn malformed_iovalue_receipts_deny_with_the_expected_messages() {
     ];
     assert_denial("receipt.label", &transition, &record(label, Vec::new()), None);
     for (case, index, field) in cases {
-        assert_denial(case, &transition, &with_field(&receipt, label, 5, index, field), None);
+        assert_denial(case, &transition, &with_field(&receipt, label, RecordSlot { arity: 5, index }, field), None);
     }
     assert_denial("receipt.hash", &transition, &receipt, Some(&cref(b"other")));
     let other = transition_value(&transitions::transition_inputs().remove(1).1).expect("other transition");

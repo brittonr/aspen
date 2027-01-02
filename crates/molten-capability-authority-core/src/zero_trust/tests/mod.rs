@@ -22,6 +22,12 @@ pub(super) struct TestHwAttestationOracle {
     pub secret_tag: [u8; 4],
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct AttestationClock {
+    pub(super) attested_at_secs: u64,
+    pub(super) now_secs: u64,
+}
+
 impl TestHwAttestationOracle {
     pub(super) fn sign(&self, root: HardwareAttestationRootKind, digest: &str) -> alloc::vec::Vec<u8> {
         let mut out = self.secret_tag.to_vec();
@@ -34,17 +40,16 @@ impl TestHwAttestationOracle {
         &self,
         root: HardwareAttestationRootKind,
         digest: &str,
-        attested_at_secs: u64,
-        now_secs: u64,
+        clock: AttestationClock,
     ) -> VerifiedHardwareAttestationWitness {
         let ev = UntrustedHardwareAttestationEvidence {
             root_kind: root,
             cohort_ref: "prod-cohort-1".to_string(),
             request_digest_ref: digest.to_string(),
             attestation_payload_bytes: self.sign(root, digest),
-            attested_at_secs,
+            attested_at_secs: clock.attested_at_secs,
         };
-        verify_hardware_attestation_evidence(self, &ev, digest, now_secs).expect("valid oracle attestation mints")
+        verify_hardware_attestation_evidence(self, &ev, digest, clock.now_secs).expect("valid oracle attestation mints")
     }
 }
 
@@ -144,12 +149,22 @@ impl LoweredDecisionGatePort for DivergentLoweredEvaluator {
     }
 }
 
+pub(super) struct SampleGrantSpec<'a> {
+    pub(super) ability: &'a str,
+    pub(super) holder_ref: &'a str,
+    pub(super) policy_ref: &'a str,
+    pub(super) at_tick: u64,
+}
+
 pub(super) fn sample_grant_pair(
-    ability: &str,
-    holder_ref: &str,
-    policy_ref: &str,
-    at_tick: u64,
+    spec: SampleGrantSpec<'_>,
 ) -> (crate::credential::tokens::GrantProofset, crate::credential::tokens::GrantRequest) {
+    let SampleGrantSpec {
+        ability,
+        holder_ref,
+        policy_ref,
+        at_tick,
+    } = spec;
     let token = crate::credential::tokens::GrantToken {
         token_kind: "authority-token".to_string(),
         issuer_ref: b3('1'),

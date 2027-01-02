@@ -3,10 +3,15 @@
 use crate::actions::*;
 use crate::tests::support::*;
 
-fn declared(effect_id: &str, operation: &str) -> DeclaredEffect {
+struct DeclaredSpec<'a> {
+    effect_id: &'a str,
+    operation: &'a str,
+}
+
+fn declared(spec: DeclaredSpec<'_>) -> DeclaredEffect {
     DeclaredEffect {
-        effect_id: effect_id.to_string(),
-        operation: operation.to_string(),
+        effect_id: spec.effect_id.to_string(),
+        operation: spec.operation.to_string(),
         input_schema_ref: test_ref("input-schema"),
         output_schema_ref: test_ref("output-schema"),
         resource_class: "default".to_string(),
@@ -44,11 +49,36 @@ fn vocabularies_and_declared_effects_deny_with_shell_messages() {
     assert!(validate_handler_profile("replay").is_ok());
     let profile = validate_handler_profile("ambient").expect_err("unknown profile");
     assert_eq!(profile.to_string(), "unsupported effect handler profile ambient");
-    assert!(validate_declared_effects(&[declared("clock", "now"), declared("clock", "sleep")]).is_ok());
-    let duplicate = validate_declared_effects(&[declared("clock", "now"), declared("clock", "now")])
-        .expect_err("duplicate declared effect");
+    assert!(
+        validate_declared_effects(&[
+            declared(DeclaredSpec {
+                effect_id: "clock",
+                operation: "now",
+            }),
+            declared(DeclaredSpec {
+                effect_id: "clock",
+                operation: "sleep",
+            }),
+        ])
+        .is_ok()
+    );
+    let duplicate = validate_declared_effects(&[
+        declared(DeclaredSpec {
+            effect_id: "clock",
+            operation: "now",
+        }),
+        declared(DeclaredSpec {
+            effect_id: "clock",
+            operation: "now",
+        }),
+    ])
+    .expect_err("duplicate declared effect");
     assert_eq!(duplicate.to_string(), "duplicate declared effect clock operation now");
-    let malformed = validate_declared_effects(&[declared("Clock", "now")]).expect_err("uppercase id");
+    let malformed = validate_declared_effects(&[declared(DeclaredSpec {
+        effect_id: "Clock",
+        operation: "now",
+    })])
+    .expect_err("uppercase id");
     assert_eq!(malformed.to_string(), "effect id Clock must use lowercase ascii, digits, or effect separators");
     let empty = validate_declared_effects(&[]).expect_err("no effects");
     assert_eq!(empty.to_string(), "effect manifest must declare at least one effect");
@@ -69,9 +99,27 @@ fn attenuation_never_widens_scope_operations_transfer_or_expiry() {
     assert!(validate_operation_subset(&parent, &["read".to_string()]).is_ok());
     let widened = validate_operation_subset(&parent, &["delete".to_string()]).expect_err("new operation");
     assert_eq!(widened.to_string(), "attenuated effect handle operation delete is not in parent operation set");
-    assert!(validate_transfer_attenuation(TRANSFER_REMOTE_PROXY, TRANSFER_LOCAL_ONLY).is_ok());
-    assert!(validate_transfer_attenuation(TRANSFER_LOCAL_ONLY, TRANSFER_ATTENUATED_DELEGATION).is_err());
-    assert!(validate_transfer_attenuation(TRANSFER_ATTENUATED_DELEGATION, TRANSFER_REMOTE_PROXY).is_err());
+    assert!(
+        validate_transfer_attenuation(TransferAttenuation {
+            parent: TRANSFER_REMOTE_PROXY,
+            child: TRANSFER_LOCAL_ONLY,
+        })
+        .is_ok()
+    );
+    assert!(
+        validate_transfer_attenuation(TransferAttenuation {
+            parent: TRANSFER_LOCAL_ONLY,
+            child: TRANSFER_ATTENUATED_DELEGATION,
+        })
+        .is_err()
+    );
+    assert!(
+        validate_transfer_attenuation(TransferAttenuation {
+            parent: TRANSFER_ATTENUATED_DELEGATION,
+            child: TRANSFER_REMOTE_PROXY,
+        })
+        .is_err()
+    );
     assert!(validate_expiry_attenuation(Some(10), Some(9)).is_ok());
     assert!(validate_expiry_attenuation(None, None).is_ok());
     assert!(validate_expiry_attenuation(Some(10), Some(11)).is_err());
@@ -83,22 +131,49 @@ fn attenuation_never_widens_scope_operations_transfer_or_expiry() {
 #[test]
 fn support_diagnostics_follow_manifest_order() {
     let manifest = manifest(vec![
-        declared("clock", "now"),
-        declared("blob", "put"),
-        declared("net", "get"),
+        declared(DeclaredSpec {
+            effect_id: "clock",
+            operation: "now",
+        }),
+        declared(DeclaredSpec {
+            effect_id: "blob",
+            operation: "put",
+        }),
+        declared(DeclaredSpec {
+            effect_id: "net",
+            operation: "get",
+        }),
     ]);
-    let mut mismatched = declared("blob", "put");
+    let mut mismatched = declared(DeclaredSpec {
+        effect_id: "blob",
+        operation: "put",
+    });
     mismatched.resource_class = "bulk".to_string();
-    let supported = [declared("net", "get"), mismatched];
+    let supported = [
+        declared(DeclaredSpec {
+            effect_id: "net",
+            operation: "get",
+        }),
+        mismatched,
+    ];
     assert_eq!(effect_support_diagnostics(&manifest, &supported), [
         "handler profile does not support declared effect clock operation now",
         "handler profile schema/resource/capability mismatch for effect blob operation put",
     ]);
     let both = [
-        declared("blob", "put"),
+        declared(DeclaredSpec {
+            effect_id: "blob",
+            operation: "put",
+        }),
         supported[1].clone(),
-        declared("clock", "now"),
-        declared("net", "get"),
+        declared(DeclaredSpec {
+            effect_id: "clock",
+            operation: "now",
+        }),
+        declared(DeclaredSpec {
+            effect_id: "net",
+            operation: "get",
+        }),
     ];
     assert!(effect_support_diagnostics(&manifest, &both).is_empty());
 }

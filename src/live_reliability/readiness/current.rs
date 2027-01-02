@@ -26,6 +26,37 @@ fn admit_source(
     crate::daemon_core::admit_startup_source_gate_with_root(root)
 }
 
+fn verify_active_node_lock(
+    root: &crate::node_state::DirectoryRoot,
+    binding: &crate::kernel::NodeRunBinding,
+    startup_receipt_ref: &str,
+) -> crate::failures::Result<String> {
+    let lock = artifact(root, "control/node.lock.preserves")?;
+    let fields = lock
+        .collect_simple_record("node-control-lock-v2", Some(7))
+        .ok_or_else(|| denied("missing canonical active node lock"))?;
+    if crate::codec::required_string_field(&fields[0], "node lock schema")? != crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2
+    {
+        return Err(denied("wrong active node lock schema"));
+    }
+    let state = crate::codec::record_string_field(&fields[1], crate::codec::RecordField {
+        record: "state-root",
+        field: "lock state root",
+    })?;
+    let startup_ref = crate::codec::record_string_field(&fields[2], crate::codec::RecordField {
+        record: "startup",
+        field: "lock startup",
+    })?;
+    let run_ref = crate::codec::record_string_field(&fields[6], crate::codec::RecordField {
+        record: "run",
+        field: "lock current run",
+    })?;
+    if state != binding.state_root_ref || startup_ref != startup_receipt_ref || run_ref != binding.run_ref {
+        return Err(denied("active node lock does not bind current run"));
+    }
+    Ok(run_ref)
+}
+
 /// The source token authenticates an immutable signed Nix store cohort. The local trust selection
 /// must remain byte-identical; changed selections require full source admission, never cached
 /// trust.
@@ -55,29 +86,7 @@ pub fn read_with_admitted_source(
     if binding.startup_receipt_ref != startup.receipt_ref {
         return Err(denied("stale current-run startup"));
     }
-    let lock = artifact(root, "control/node.lock.preserves")?;
-    let fields = lock
-        .collect_simple_record("node-control-lock-v2", Some(7))
-        .ok_or_else(|| denied("missing canonical active node lock"))?;
-    if crate::codec::required_string_field(&fields[0], "node lock schema")? != crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2
-    {
-        return Err(denied("wrong active node lock schema"));
-    }
-    let state = crate::codec::record_string_field(&fields[1], crate::codec::RecordField {
-        record: "state-root",
-        field: "lock state root",
-    })?;
-    let startup_ref = crate::codec::record_string_field(&fields[2], crate::codec::RecordField {
-        record: "startup",
-        field: "lock startup",
-    })?;
-    let run_ref = crate::codec::record_string_field(&fields[6], crate::codec::RecordField {
-        record: "run",
-        field: "lock current run",
-    })?;
-    if state != binding.state_root_ref || startup_ref != startup.receipt_ref || run_ref != binding.run_ref {
-        return Err(denied("active node lock does not bind current run"));
-    }
+    let run_ref = verify_active_node_lock(root, &binding, &startup.receipt_ref)?;
     let completion = optional(root, "control/current-run-shutdown.preserves")?
         .as_ref()
         .map(crate::kernel::parse_node_run_shutdown_observation)

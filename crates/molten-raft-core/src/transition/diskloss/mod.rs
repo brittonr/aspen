@@ -48,7 +48,10 @@ pub fn begin_rebuild(
     round_ref: String,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaState> {
-    crate::denial::refs::validate_labelled_content_ref(&round_ref, "Raft rebuild round ref")?;
+    crate::denial::refs::validate_labelled_content_ref(
+        &round_ref,
+        crate::denial::refs::FieldLabel("Raft rebuild round ref"),
+    )?;
     let mut next = state.clone();
     enter(&mut next, cause, round_ref);
     validation::validate_replica_state(&next, identity)?;
@@ -218,7 +221,10 @@ pub(super) fn validate(state: &ReplicaState) -> crate::denial::Result<()> {
     let ReplicaRejoin::Rebuilding(rebuild) = &state.rejoin else {
         return Ok(());
     };
-    crate::denial::refs::validate_labelled_content_ref(&rebuild.round_ref, "Raft rebuild round ref")?;
+    crate::denial::refs::validate_labelled_content_ref(
+        &rebuild.round_ref,
+        crate::denial::refs::FieldLabel("Raft rebuild round ref"),
+    )?;
     if state.leader_id.is_some() && rebuild.fence_term().is_none() {
         return Err(crate::denial::ReplicaError::Denied("a Raft member before its rebuild fence follows no leader"));
     }

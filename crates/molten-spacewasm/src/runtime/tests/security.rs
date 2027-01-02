@@ -3,21 +3,38 @@
 use super::super::*;
 use crate::guest_sdk::EffectBackend;
 
-fn snapshot_wire_header(actor_id: &str, mod_ref: &str, pages: u32) -> Vec<u8> {
+struct SnapshotHeaderSpec<'a> {
+    actor_id: &'a str,
+    mod_ref: &'a str,
+    pages: u32,
+}
+
+struct SnapshotMemSpec<'a> {
+    actor_id: &'a str,
+    mod_ref: &'a str,
+    mem: &'a [u8],
+    mem_ref: &'a str,
+}
+
+fn snapshot_wire_header(spec: SnapshotHeaderSpec<'_>) -> Vec<u8> {
     let mut buf = Vec::new();
     buf.extend_from_slice(super::super::codec::SNAPSHOT_WIRE_MAGIC);
     super::super::codec::write_len_str(&mut buf, PORTABLE_SNAPSHOT_SCHEMA_V1).unwrap();
-    super::super::codec::write_len_str(&mut buf, actor_id).unwrap();
+    super::super::codec::write_len_str(&mut buf, spec.actor_id).unwrap();
     buf.push(PortableArch::X86_64Linux.tag_byte());
-    super::super::codec::write_len_str(&mut buf, mod_ref).unwrap();
-    buf.extend_from_slice(&pages.to_le_bytes());
+    super::super::codec::write_len_str(&mut buf, spec.mod_ref).unwrap();
+    buf.extend_from_slice(&spec.pages.to_le_bytes());
     buf
 }
 
-fn snapshot_wire_with_mem(actor_id: &str, mod_ref: &str, mem: &[u8], mem_ref: &str) -> Vec<u8> {
-    let mut buf = snapshot_wire_header(actor_id, mod_ref, 1);
-    super::super::codec::write_len_bytes(&mut buf, mem).unwrap();
-    super::super::codec::write_len_str(&mut buf, mem_ref).unwrap();
+fn snapshot_wire_with_mem(spec: SnapshotMemSpec<'_>) -> Vec<u8> {
+    let mut buf = snapshot_wire_header(SnapshotHeaderSpec {
+        actor_id: spec.actor_id,
+        mod_ref: spec.mod_ref,
+        pages: 1,
+    });
+    super::super::codec::write_len_bytes(&mut buf, spec.mem).unwrap();
+    super::super::codec::write_len_str(&mut buf, spec.mem_ref).unwrap();
     buf
 }
 
@@ -27,14 +44,24 @@ fn b1_n1_n3_wire_decoder_rejects_oom_counts_unsorted_keys_and_non_lowercase_hex(
     let mem_ref = molten_preserves_shell::content_ref_from_bytes(&mem);
     let mod_ref = molten_preserves_shell::content_ref_from_bytes(b"mod-b1");
 
-    let mut crafted_globals = snapshot_wire_with_mem("actor-oom", &mod_ref, &mem, &mem_ref);
+    let mut crafted_globals = snapshot_wire_with_mem(SnapshotMemSpec {
+        actor_id: "actor-oom",
+        mod_ref: &mod_ref,
+        mem: &mem,
+        mem_ref: &mem_ref,
+    });
     crafted_globals.extend_from_slice(&u32::MAX.to_le_bytes());
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&crafted_globals, 4),
         Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("globals count")
     ));
 
-    let mut crafted_keys = snapshot_wire_with_mem("actor-oom", &mod_ref, &mem, &mem_ref);
+    let mut crafted_keys = snapshot_wire_with_mem(SnapshotMemSpec {
+        actor_id: "actor-oom",
+        mod_ref: &mod_ref,
+        mem: &mem,
+        mem_ref: &mem_ref,
+    });
     crafted_keys.extend_from_slice(&0u32.to_le_bytes());
     crafted_keys.extend_from_slice(&0u64.to_le_bytes());
     crafted_keys.extend_from_slice(&u32::MAX.to_le_bytes());
@@ -43,7 +70,11 @@ fn b1_n1_n3_wire_decoder_rejects_oom_counts_unsorted_keys_and_non_lowercase_hex(
         Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("idempotency keys count")
     ));
 
-    let bad_pages = snapshot_wire_header("actor-oom", &mod_ref, 99);
+    let bad_pages = snapshot_wire_header(SnapshotHeaderSpec {
+        actor_id: "actor-oom",
+        mod_ref: &mod_ref,
+        pages: 99,
+    });
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&bad_pages, 4),
         Err(WasmtimeHostError::MemoryPagesExceeded {
@@ -52,14 +83,23 @@ fn b1_n1_n3_wire_decoder_rejects_oom_counts_unsorted_keys_and_non_lowercase_hex(
         })
     ));
 
-    let mut bad_mem_len = snapshot_wire_header("actor-oom", &mod_ref, 1);
+    let mut bad_mem_len = snapshot_wire_header(SnapshotHeaderSpec {
+        actor_id: "actor-oom",
+        mod_ref: &mod_ref,
+        pages: 1,
+    });
     bad_mem_len.extend_from_slice(&128u32.to_le_bytes());
     assert!(matches!(
         PortableActorSnapshotV1::from_canonical_bytes(&bad_mem_len, 4),
         Err(WasmtimeHostError::InvalidSnapshot(msg)) if msg.contains("declared linear memory length")
     ));
 
-    let mut unsorted_keys = snapshot_wire_with_mem("actor-unsorted", &mod_ref, &mem, &mem_ref);
+    let mut unsorted_keys = snapshot_wire_with_mem(SnapshotMemSpec {
+        actor_id: "actor-unsorted",
+        mod_ref: &mod_ref,
+        mem: &mem,
+        mem_ref: &mem_ref,
+    });
     unsorted_keys.extend_from_slice(&0u32.to_le_bytes());
     unsorted_keys.extend_from_slice(&0u64.to_le_bytes());
     unsorted_keys.extend_from_slice(&2u32.to_le_bytes());
@@ -202,6 +242,18 @@ fn b3_n2_oob_effect_buffers_prevent_backend_side_effects_and_oob_read_never_allo
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
 
     // N2: Huge or OOB read_linear_memory fails closed before allocating.
-    assert!(matches!(host.read_linear_memory(0, u64::MAX), Err(WasmtimeHostError::MemoryOutOfBounds(_))));
-    assert!(matches!(host.read_linear_memory(65_530, 16), Err(WasmtimeHostError::MemoryOutOfBounds(_))));
+    assert!(matches!(
+        host.read_linear_memory(LinearMemoryRange {
+            offset_bytes: 0,
+            length_bytes: u64::MAX
+        }),
+        Err(WasmtimeHostError::MemoryOutOfBounds(_))
+    ));
+    assert!(matches!(
+        host.read_linear_memory(LinearMemoryRange {
+            offset_bytes: 65_530,
+            length_bytes: 16
+        }),
+        Err(WasmtimeHostError::MemoryOutOfBounds(_))
+    ));
 }

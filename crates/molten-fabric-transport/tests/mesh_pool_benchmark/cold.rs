@@ -91,5 +91,49 @@ pub(super) async fn run_echo(
     srv_task.await.map_err(|x| x.to_string())??;
     client.close().await;
     server.close().await;
-    super::metrics(&samples, total_us, u64::try_from(frames).map_err(|x| x.to_string())?, 0)
+    metrics(MetricsInput {
+        samples: &samples,
+        total_us,
+        handshakes: u64::try_from(frames).map_err(|x| x.to_string())?,
+        pool_hits: 0,
+    })
+}
+
+pub(super) struct ScaledRatio {
+    pub(super) numerator: u64,
+    pub(super) denominator: u64,
+    pub(super) scale: u128,
+}
+
+pub(super) fn ratio(spec: ScaledRatio) -> super::BenchResult<u64> {
+    let n = u128::from(spec.numerator).checked_mul(spec.scale).ok_or_else(|| "mul".to_owned())?;
+    u64::try_from(n.checked_div(u128::from(spec.denominator.max(1))).ok_or_else(|| "div".to_owned())?)
+        .map_err(|x| x.to_string())
+}
+
+pub(super) struct MetricsInput<'a> {
+    pub(super) samples: &'a [u64],
+    pub(super) total_us: u64,
+    pub(super) handshakes: u64,
+    pub(super) pool_hits: u64,
+}
+
+pub(super) fn metrics(input: MetricsInput<'_>) -> super::BenchResult<super::ModeMetrics> {
+    let mut s = input.samples.to_vec();
+    s.sort_unstable();
+    let p50 = *s.get(s.len().saturating_mul(50).div_ceil(100).saturating_sub(1)).ok_or_else(|| "p50".to_owned())?;
+    let p99 = *s.get(s.len().saturating_mul(99).div_ceil(100).saturating_sub(1)).ok_or_else(|| "p99".to_owned())?;
+    let count = u64::try_from(input.samples.len()).map_err(|x| x.to_string())?;
+    Ok(super::ModeMetrics {
+        total_us: input.total_us,
+        p50_us: p50,
+        p99_us: p99,
+        throughput_fps_x100: ratio(ScaledRatio {
+            numerator: count,
+            denominator: input.total_us,
+            scale: 100_000_000,
+        })?,
+        handshakes: input.handshakes,
+        pool_hits: input.pool_hits,
+    })
 }

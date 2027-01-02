@@ -209,22 +209,34 @@ impl RisingTideReceipt {
                 actual: self.schema.clone(),
             });
         }
-        super::crypto::require_non_empty(&self.repo, "repo")?;
-        super::crypto::require_non_empty(&self.git_rev, "git_rev")?;
-        super::crypto::require_non_empty(&self.host, "host")?;
-        super::crypto::require_non_empty(&self.arch, "arch")?;
-        super::crypto::validate_blake3_hex(&self.generation_blake3, "generation_blake3")?;
+        super::crypto::require_non_empty(&self.repo, molten_preserves_core::view::FieldLabel("repo"))?;
+        super::crypto::require_non_empty(&self.git_rev, molten_preserves_core::view::FieldLabel("git_rev"))?;
+        super::crypto::require_non_empty(&self.host, molten_preserves_core::view::FieldLabel("host"))?;
+        super::crypto::require_non_empty(&self.arch, molten_preserves_core::view::FieldLabel("arch"))?;
+        super::crypto::validate_blake3_hex(
+            &self.generation_blake3,
+            molten_preserves_core::view::FieldLabel("generation_blake3"),
+        )?;
         if let Some(profile) = self.profile.as_deref() {
-            super::crypto::require_non_empty(profile, "profile")?;
+            super::crypto::require_non_empty(profile, molten_preserves_core::view::FieldLabel("profile"))?;
         }
         if let Some(digest) = self.replay_digest_blake3.as_deref() {
-            super::crypto::validate_blake3_hex(digest, "replay_digest_blake3")?;
+            super::crypto::validate_blake3_hex(
+                digest,
+                molten_preserves_core::view::FieldLabel("replay_digest_blake3"),
+            )?;
         }
         if let Some(digest) = self.guest_image_closure_digest.as_deref() {
-            super::crypto::validate_blake3_hex(digest, "guest_image_closure_digest")?;
+            super::crypto::validate_blake3_hex(
+                digest,
+                molten_preserves_core::view::FieldLabel("guest_image_closure_digest"),
+            )?;
         }
         super::crypto::validate_non_claims(&self.non_claims)?;
-        super::crypto::require_non_empty(&self.signer_key_id, "signer_key_id")?;
+        super::crypto::require_non_empty(
+            &self.signer_key_id,
+            molten_preserves_core::view::FieldLabel("signer_key_id"),
+        )?;
         Ok(())
     }
 

@@ -71,12 +71,13 @@ fn planner_rejects_unsafe_duplicate_reserved_and_over_bound_members() {
     assert!(plan_payloads(&policy, &[oversized]).is_err());
     let hard_ceiling = Policy::bounded("hard-ceiling-test-v1", ReplacementPolicy::NoReplace)
         .expect("hard-ceiling base policy")
-        .with_bounds(
-            u64::try_from(HARD_MAX_MATERIALIZATION_MEMBERS.saturating_add(1)).expect("member bound fits u64"),
-            DEFAULT_MAX_MATERIALIZATION_MEMBER_BYTES,
-            DEFAULT_MAX_MATERIALIZATION_TOTAL_BYTES,
-            u64::try_from(DEFAULT_MAX_MATERIALIZATION_PATH_BYTES).expect("path bound fits u64"),
-        );
+        .with_bounds(PolicyLimits {
+            max_members: u64::try_from(HARD_MAX_MATERIALIZATION_MEMBERS.saturating_add(1))
+                .expect("member bound fits u64"),
+            max_member_bytes: DEFAULT_MAX_MATERIALIZATION_MEMBER_BYTES,
+            max_total_bytes: DEFAULT_MAX_MATERIALIZATION_TOTAL_BYTES,
+            max_path_bytes: u64::try_from(DEFAULT_MAX_MATERIALIZATION_PATH_BYTES).expect("path bound fits u64"),
+        });
     assert!(hard_ceiling.is_err());
 }
 

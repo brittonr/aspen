@@ -6,21 +6,22 @@ mod cases;
 
 use super::*;
 
-pub(super) fn register_interval(
-    registry: &mut DurableScheduleLedger,
-    schedule_id: &str,
-    target_job: &str,
-    catch_up: CatchUpPolicy,
-) {
+pub(super) struct IntervalFixture<'a> {
+    pub(super) schedule_id: &'a str,
+    pub(super) target_job: &'a str,
+    pub(super) catch_up: CatchUpPolicy,
+}
+
+pub(super) fn register_interval(registry: &mut DurableScheduleLedger, fixture: IntervalFixture<'_>) {
     registry
         .register(
             DurableScheduleV1::new_interval(IntervalSpec {
-                schedule_id: schedule_id.to_owned(),
-                target_job: target_job.to_owned(),
+                schedule_id: fixture.schedule_id.to_owned(),
+                target_job: fixture.target_job.to_owned(),
                 every_ticks: 60,
                 first_due_tick: 60,
                 lease_ttl_ticks: 20,
-                catch_up,
+                catch_up: fixture.catch_up,
             })
             .expect("valid interval schedule"),
         )

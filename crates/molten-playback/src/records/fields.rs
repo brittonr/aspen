@@ -93,15 +93,25 @@ pub(super) fn divergence_counts_value(counts: &OrderedMap<String, u64>) -> IoVal
     )
 }
 
-pub(super) fn require_schema_value(value: &PreservesValue<IoValue>, schema: &str, label: &str) -> Result<()> {
-    let actual = required_string_value(value, label)?;
+pub(super) fn require_schema_value(
+    value: &PreservesValue<IoValue>,
+    schema: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
+    let actual = required_string_value(value, label.0)?;
     if actual == schema {
         Ok(())
     } else {
         Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "{label} schema mismatch: expected {schema}, got {actual}"
+            "{} schema mismatch: expected {schema}, got {actual}",
+            label.0
         )))
     }
+}
+
+pub(super) struct IndexInputCounts {
+    pub(super) raw_count: usize,
+    pub(super) rollup_count: usize,
 }
 
 pub(super) fn record_string_value(value: &PreservesValue<IoValue>, label: &'static str) -> Result<String> {

@@ -16,6 +16,10 @@ pub use model::ClaimFenceToken;
 pub use model::ClaimRequest;
 pub use model::FencedClaim;
 pub use model::OwnershipPhase;
+pub use registry::CompleteClaimRequest;
+pub use registry::FailClaimRequest;
+pub use registry::FencedHolder;
 pub use registry::FencedOwnershipTable;
+pub use registry::RenewClaimRequest;
 
 pub const JOB_FENCED_CLAIM_SCHEMA: &str = "aspen.job-dag.fenced-claim.v1";

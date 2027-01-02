@@ -77,22 +77,36 @@ impl TaskCompletion for Completed {
     }
 }
 
+pub(super) struct TaskSpec<'a> {
+    pub(super) task_id: &'a str,
+    pub(super) kind: &'a str,
+}
+
+pub(super) struct PlanPin<'a> {
+    pub(super) validation_ref: &'a str,
+    pub(super) expected_ref: &'a str,
+}
+
+pub(super) struct ReceiptTaskContext<'a> {
+    pub(super) task_id: &'a str,
+    pub(super) snapshot_ref: &'a str,
+}
+
 pub(super) fn task(
-    task_id: &str,
-    kind: &str,
+    spec: TaskSpec<'_>,
     refs: (Option<String>, Option<String>),
     pre: &[&str],
     post: &[&str],
 ) -> UpgradeTaskInput {
     UpgradeTaskInput {
-        task_id: task_id.to_string(),
-        kind: kind.to_string(),
-        subject: format!("{task_id}-subject"),
+        task_id: spec.task_id.to_string(),
+        kind: spec.kind.to_string(),
+        subject: format!("{}-subject", spec.task_id),
         from_ref: refs.0,
         to_ref: refs.1,
         precondition_refs: pre.iter().map(|label| test_ref(label)).collect(),
         postcondition_refs: post.iter().map(|label| test_ref(label)).collect(),
-        reversible: !matches!(kind, "migrate-storage" | "cleanup"),
+        reversible: !matches!(spec.kind, "migrate-storage" | "cleanup"),
     }
 }
 
@@ -126,42 +140,99 @@ pub(super) fn plan_input(tasks: Vec<UpgradeTaskInput>, rollback_refs: Vec<String
 
 pub(super) fn surface_tasks() -> Vec<UpgradeTaskInput> {
     vec![
-        task("artifact", "replace-artifact", both(), &["artifact-review"], &[]),
-        task("schema", "migrate-schema", both(), &["schema-policy"], &["schema-receipt"]),
-        task("policy", "update-policy", both(), &["policy-evidence"], &[]),
-        task("bridge", "install-protocol-bridge", both(), &[], &["bridge-gate"]),
-        task("docs", "update-docs", (None, None), &[], &[]),
-        task("transcript", "transcript-rerun", (None, None), &["replay-pass"], &[]),
-        task("cutover", "cutover", both(), &[], &[]),
+        task(
+            TaskSpec {
+                task_id: "artifact",
+                kind: "replace-artifact",
+            },
+            both(),
+            &["artifact-review"],
+            &[],
+        ),
+        task(
+            TaskSpec {
+                task_id: "schema",
+                kind: "migrate-schema",
+            },
+            both(),
+            &["schema-policy"],
+            &["schema-receipt"],
+        ),
+        task(
+            TaskSpec {
+                task_id: "policy",
+                kind: "update-policy",
+            },
+            both(),
+            &["policy-evidence"],
+            &[],
+        ),
+        task(
+            TaskSpec {
+                task_id: "bridge",
+                kind: "install-protocol-bridge",
+            },
+            both(),
+            &[],
+            &["bridge-gate"],
+        ),
+        task(
+            TaskSpec {
+                task_id: "docs",
+                kind: "update-docs",
+            },
+            (None, None),
+            &[],
+            &[],
+        ),
+        task(
+            TaskSpec {
+                task_id: "transcript",
+                kind: "transcript-rerun",
+            },
+            (None, None),
+            &["replay-pass"],
+            &[],
+        ),
+        task(
+            TaskSpec {
+                task_id: "cutover",
+                kind: "cutover",
+            },
+            both(),
+            &[],
+            &[],
+        ),
     ]
 }
 
 /// Builds the plan with the recorded validation ref, asserts its ref, and parses it back.
-pub(super) fn pinned_plan(input: &UpgradePlanInput, validation_ref: &str, expected_ref: &str) -> UpgradePlan {
+pub(super) fn pinned_plan(input: &UpgradePlanInput, pin: PlanPin<'_>) -> UpgradePlan {
     let value =
-        crate::migrations::upgrade_plan_value(input, &mut FixedGate::passing(validation_ref)).expect("plan value");
-    assert_eq!(canonical_hash(&value), expected_ref);
+        crate::migrations::upgrade_plan_value(input, &mut FixedGate::passing(pin.validation_ref)).expect("plan value");
+    assert_eq!(canonical_hash(&value), pin.expected_ref);
     crate::migrations::parse_upgrade_plan(&value).expect("parse plan")
 }
 
-/// The ref of the receipt executing `task_id`; a denial binds the recorded state snapshot ref
+/// The ref of the receipt executing `ctx.task_id`; a denial binds the recorded state snapshot ref
 /// before and after.
-pub(super) fn task_receipt_ref(
-    plan: &UpgradePlan,
-    task_id: &str,
-    mut outcome: TaskOutcome,
-    snapshot_ref: &str,
-) -> String {
-    let task = plan.task(task_id).expect("task");
+pub(super) fn task_receipt_ref(plan: &UpgradePlan, ctx: ReceiptTaskContext<'_>, mut outcome: TaskOutcome) -> String {
+    let task = plan.task(ctx.task_id).expect("task");
     let mut refs = crate::migrations::task_refs(task);
     let operation = if task.kind == "cutover" {
         "cutover"
     } else {
         task.kind.as_str()
     };
-    crate::migrations::bind_denial_boundary(operation, snapshot_ref, &mut outcome, &mut refs, || {
-        Ok::<_, KernelError>(snapshot_ref.to_string())
-    })
+    crate::migrations::bind_denial_boundary(
+        crate::migrations::DenialBoundaryContext {
+            operation,
+            before_state_ref: ctx.snapshot_ref,
+        },
+        &mut outcome,
+        &mut refs,
+        || Ok::<_, KernelError>(ctx.snapshot_ref.to_string()),
+    )
     .expect("denial boundary");
     canonical_hash(&crate::migrations::task_receipt_value(plan, task, &outcome, &refs).expect("receipt"))
 }

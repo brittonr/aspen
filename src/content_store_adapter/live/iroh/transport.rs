@@ -96,9 +96,11 @@ pub async fn publish_chunks(
     }
     let secret_key = crate::fabric_crypto_identity::load_transport_secret_for(
         identity.namespace,
-        identity.endpoint_id,
-        identity.handle_ref,
-        identity.backend_ref,
+        crate::fabric_crypto_identity::TransportSecretLookup {
+            expected_endpoint_id: identity.endpoint_id,
+            expected_handle_ref: identity.handle_ref,
+            backend_ref: identity.backend_ref,
+        },
     )?;
     let blob_root = crate::node_state::DirectoryRoot::from_dir(root.root().try_clone_dir()?).chunk_store()?;
     let max_blob_bytes = u64::try_from(crate::blocks::DEFAULT_MAX_BLOB_BYTES)
@@ -170,27 +172,14 @@ pub struct StreamGetInput<'a> {
 }
 
 // r[impl molten.content_store_adapter.verify_before_available]
-// r[impl molten.content_store_adapter.live_sim_conformance]
-#[cfg_attr(
-    any(feature = "profiler", feature = "profiler-disabled"),
-    flux_profiler::timed("molten_iroh_stream_get")
-)]
-pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<RemoteExecution> {
-    let StreamGetInput {
-        profile,
-        publication,
-        command,
-        generation,
-        retained,
-        ..
-    } = input;
-    if profile.class != ContentAdapterClass::IrohBlobs {
+fn begin_stream(input: StreamGetInput<'_>) -> crate::failures::Result<ContentPartialState> {
+    if input.profile.class != ContentAdapterClass::IrohBlobs {
         return Err(crate::failures::Failure::invalid_harness("live Iroh get requires iroh-blobs adapter profile"));
     }
     let preflight = preflight_content_operation(
-        profile,
-        &publication.manifest,
-        command,
+        input.profile,
+        &input.publication.manifest,
+        input.command,
         molten_core::content_store_adapter::ContentBacklog {
             active_operations: 0,
             queued_bytes: 0,
@@ -202,10 +191,25 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<
             preflight.issues
         )));
     }
-    let mut state =
-        begin_partial_state(profile, &publication.manifest, command, generation, retained).map_err(|issues| {
+    begin_partial_state(input.profile, &input.publication.manifest, input.command, input.generation, input.retained)
+        .map_err(|issues| {
             crate::failures::Failure::invalid_harness(format!("live Iroh partial state denied: {issues:?}"))
-        })?;
+        })
+}
+
+// r[impl molten.content_store_adapter.live_sim_conformance]
+#[cfg_attr(
+    any(feature = "profiler", feature = "profiler-disabled"),
+    flux_profiler::timed("molten_iroh_stream_get")
+)]
+pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<RemoteExecution> {
+    let StreamGetInput {
+        profile,
+        publication,
+        command,
+        ..
+    } = input;
+    let mut state = begin_stream(input)?;
     let client = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
         .bind()

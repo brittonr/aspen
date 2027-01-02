@@ -36,59 +36,55 @@ fn assert_staleness_and_substitution_denials(
         RisingTideProvenanceClass::FreshPhysicalHost,
     ];
     let wrong_gen = test_gen_hex("old-gen");
-    let stale_gen = make_signed_receipt(
-        key,
-        "Aspen",
-        "ba34236e6",
-        "aspen1",
-        &wrong_gen,
-        RisingTideProvenanceClass::FreshPhysicalHost,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
+    let stale_gen = make_signed_receipt(key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "aspen1",
+        generation: &wrong_gen,
+        provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
     let gen_deny = eval_aspen(generation, &required, &[vm.clone(), stale_gen], 1200, &trusted);
     assert!(!gen_deny.allowed);
     assert_eq!(gen_deny.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
     assert!(gen_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::GenerationMismatch));
 
-    let stale_rev = make_signed_receipt(
-        key,
-        "Aspen",
-        "000000000",
-        "aspen1",
+    let stale_rev = make_signed_receipt(key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "000000000",
+        host: "aspen1",
         generation,
-        RisingTideProvenanceClass::FreshPhysicalHost,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
+        provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
     let rev_deny = eval_aspen(generation, &required, &[vm.clone(), stale_rev], 1200, &trusted);
     assert!(!rev_deny.allowed);
     assert!(rev_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::GitRevMismatch));
 
-    let unit = make_signed_receipt(
-        key,
-        "Aspen",
-        "ba34236e6",
-        "aspen1",
+    let unit = make_signed_receipt(key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "aspen1",
         generation,
-        RisingTideProvenanceClass::LoopbackUnit,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
-    let cassette = make_signed_receipt(
-        key,
-        "Aspen",
-        "ba34236e6",
-        "aspen1",
+        provenance_class: RisingTideProvenanceClass::LoopbackUnit,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
+    let cassette = make_signed_receipt(key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "aspen1",
         generation,
-        RisingTideProvenanceClass::CassetteReplay,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
+        provenance_class: RisingTideProvenanceClass::CassetteReplay,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
     let sub_deny = eval_aspen(generation, &required, &[vm.clone(), unit, cassette], 1200, &trusted);
     assert!(!sub_deny.allowed);
     assert_eq!(sub_deny.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
@@ -111,32 +107,30 @@ fn assert_status_and_trust_denials(
         RisingTideProvenanceClass::DeterministicChaosControlVm,
         RisingTideProvenanceClass::FreshPhysicalHost,
     ];
-    let na_phys = make_signed_receipt(
-        key,
-        "Aspen",
-        "ba34236e6",
-        "britton-mac-pro",
+    let na_phys = make_signed_receipt(key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "britton-mac-pro",
         generation,
-        RisingTideProvenanceClass::FreshPhysicalHost,
-        RisingTideStatus::NotApplicable,
-        1000,
-        600,
-    );
+        provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
+        status: RisingTideStatus::NotApplicable,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
     let na_deny = eval_aspen(generation, &required, &[vm.clone(), na_phys], 1200, &trusted);
     assert!(!na_deny.allowed);
     assert!(na_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::StatusNotVerified));
 
-    let failed_phys = make_signed_receipt(
-        key,
-        "Aspen",
-        "ba34236e6",
-        "aspen1",
+    let failed_phys = make_signed_receipt(key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "aspen1",
         generation,
-        RisingTideProvenanceClass::FreshPhysicalHost,
-        RisingTideStatus::Failed,
-        1000,
-        600,
-    );
+        provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
+        status: RisingTideStatus::Failed,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
     assert!(!eval_aspen(generation, &required, &[vm.clone(), failed_phys], 1200, &trusted).allowed);
 
     let mut forged = phys.clone();
@@ -177,28 +171,26 @@ fn gate_enforces_staleness_substitution_not_applicable_and_signatures() {
         RisingTideProvenanceClass::DeterministicChaosControlVm,
         RisingTideProvenanceClass::FreshPhysicalHost,
     ];
-    let vm = make_signed_receipt(
-        &key,
-        "Aspen",
-        "ba34236e6",
-        "britton-desktop",
-        &generation,
-        RisingTideProvenanceClass::DeterministicChaosControlVm,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
-    let phys = make_signed_receipt(
-        &key,
-        "Aspen",
-        "ba34236e6",
-        "aspen1",
-        &generation,
-        RisingTideProvenanceClass::FreshPhysicalHost,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
+    let vm = make_signed_receipt(&key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "britton-desktop",
+        generation: &generation,
+        provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
+    let phys = make_signed_receipt(&key, SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "ba34236e6",
+        host: "aspen1",
+        generation: &generation,
+        provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
 
     let allow = eval_aspen(&generation, &required, &[vm.clone(), phys.clone()], 1600, &trusted);
     assert!(allow.allowed);
@@ -222,17 +214,16 @@ fn gate_newer_failed_receipt_supersedes_older_verified_receipt() {
     let trusted = [key.verifying_key()];
     let required = [RisingTideProvenanceClass::FreshPhysicalHost];
     let mk = |host: &str, status: RisingTideStatus, ts: u64| {
-        make_signed_receipt(
-            &key,
-            "Aspen",
-            "ba34236e6",
+        make_signed_receipt(&key, SignedReceiptSpec {
+            repo: "Aspen",
+            git_rev: "ba34236e6",
             host,
-            &generation,
-            RisingTideProvenanceClass::FreshPhysicalHost,
+            generation: &generation,
+            provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
             status,
-            ts,
-            600,
-        )
+            recorded_at_unix_secs: ts,
+            ttl_secs: 600,
+        })
     };
     let older_verified = mk("aspen1", RisingTideStatus::Verified, 1000);
     let newer_failed = mk("aspen1", RisingTideStatus::Failed, 1100);

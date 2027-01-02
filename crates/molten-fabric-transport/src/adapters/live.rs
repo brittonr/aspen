@@ -87,24 +87,12 @@ impl IrohAdapter {
         let (echoed, remote_transport_identity_ref) = match network {
             Ok(result) => result,
             Err(error) => {
-                let failure = TransportCommand::FailSession {
-                    operation_id: operation_id.to_string(),
-                    session_id: session_id.clone(),
-                    class: TransportFailureClass::AdapterFailure,
-                    delivery_definitive: false,
-                };
-                let _failure_evidence = self.execute(&failure)?;
+                self.fail_loopback_session(operation_id, &session_id, TransportFailureClass::AdapterFailure)?;
                 return Err(error);
             }
         };
         if echoed != payload {
-            let failure = TransportCommand::FailSession {
-                operation_id: operation_id.to_string(),
-                session_id: session_id.clone(),
-                class: TransportFailureClass::MalformedInput,
-                delivery_definitive: false,
-            };
-            let _failure_evidence = self.execute(&failure)?;
+            self.fail_loopback_session(operation_id, &session_id, TransportFailureClass::MalformedInput)?;
             return Err(molten_node_host::error::Failure::invalid_harness("live Iroh loopback payload mismatch"));
         }
         let echoed_payload_ref = blake3_ref(&echoed);
@@ -120,6 +108,21 @@ impl IrohAdapter {
             echoed_payload_ref,
             remote_transport_identity_ref,
         })
+    }
+
+    fn fail_loopback_session(
+        &mut self,
+        operation_id: &str,
+        session_id: &ScopedTransportId,
+        class: TransportFailureClass,
+    ) -> molten_node_host::error::Result<()> {
+        let _failure_evidence = self.execute(&TransportCommand::FailSession {
+            operation_id: operation_id.to_string(),
+            session_id: session_id.clone(),
+            class,
+            delivery_definitive: false,
+        })?;
+        Ok(())
     }
 }
 

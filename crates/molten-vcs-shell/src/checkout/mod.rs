@@ -9,6 +9,7 @@ mod model;
 mod walk;
 
 pub use model::FlushWorkspaceReceiptV1;
+pub use model::FlushWorkspaceRequest;
 pub use model::LeaseProvisionRequest;
 pub use model::MAX_WORKSPACE_MANIFEST_BYTES;
 pub use model::ReapWorkspacesReceiptV1;
@@ -40,12 +41,16 @@ pub fn create_workspace_with_id(
         lease_ttl_ticks: _,
         dir: workspace_dir,
     } = *request;
-    molten_vcs_core::validate_identifier("workspace_id", workspace_id)?;
+    molten_vcs_core::validate_identifier(molten_vcs_core::IdentifierKind("workspace_id"), workspace_id)?;
     molten_vcs_core::validate_repo_name(repo_name)?;
     molten_vcs_core::validate_ref_name(ref_name)?;
-    molten_vcs_core::validate_identifier("agent_id", agent_id)?;
+    molten_vcs_core::validate_identifier(molten_vcs_core::IdentifierKind("agent_id"), agent_id)?;
 
-    let Some(ref_rec) = store.state().get_ref(repo_name, ref_name) else {
+    let target = molten_vcs_core::RefKey {
+        repo: repo_name,
+        ref_name,
+    };
+    let Some(ref_rec) = store.state().get_ref(target) else {
         return Err(crate::store::RepositoryStoreError::RefNotFound {
             repo: repo_name.to_string(),
             ref_name: ref_name.to_string(),
@@ -57,7 +62,7 @@ pub fn create_workspace_with_id(
 
     let (fence_token, expires_at_tick) = acquire_workspace_lease(workspace_id, request, &base_commit_digest, store)?;
 
-    crate::git_bridge::export_commit_tree(repo_name, ref_name, &base_commit_digest, workspace_dir, store)?;
+    crate::git_bridge::export_commit_tree(target, &base_commit_digest, workspace_dir, store)?;
 
     let manifest = WorkspaceManifest {
         schema: "aspen.vcs.workspace-manifest.v1".to_string(),
@@ -84,13 +89,16 @@ pub fn create_workspace_with_id(
 /// [`molten_vcs_core::OverlayDelta`], enforces lease validity & fence token in
 /// [`RepositoryStateMachine`], and records a new [`molten_vcs_core::CommitRecord`].
 pub fn flush_workspace(
-    workspace_id: &str,
-    workspace_dir: &std::path::Path,
-    commit_msg: &str,
-    now_tick: u64,
+    request: &FlushWorkspaceRequest<'_>,
     store: &mut crate::store::AspenRepositoryStore,
 ) -> Result<FlushWorkspaceReceiptV1, crate::store::RepositoryStoreError> {
-    molten_vcs_core::validate_identifier("workspace_id", workspace_id)?;
+    let FlushWorkspaceRequest {
+        workspace_id,
+        workspace_dir,
+        commit_msg,
+        now_tick,
+    } = *request;
+    molten_vcs_core::validate_identifier(molten_vcs_core::IdentifierKind("workspace_id"), workspace_id)?;
     crate::store::reject_if_symlink(workspace_dir)?;
 
     let (lease, authoritative_base_tree) = load_and_verify_lease(workspace_id, workspace_dir, now_tick, store)?;
@@ -189,7 +197,10 @@ fn load_and_verify_lease(
             message: err.to_string(),
         })?;
     if manifest.workspace_id != workspace_id {
-        return Err(manifest_mismatch("workspace_id", &manifest.workspace_id, workspace_id));
+        return Err(crate::store::RepositoryStoreError::InvalidData {
+            context: "workspace manifest check".to_string(),
+            message: format!("manifest workspace_id `{}` != authoritative `{workspace_id}`", manifest.workspace_id),
+        });
     }
 
     let lease = store
@@ -205,7 +216,13 @@ fn load_and_verify_lease(
     verify_lease_against_manifest(workspace_id, &lease, &manifest, now_tick)?;
     let authoritative_base_tree = store.get_commit(&lease.base_commit)?.tree_digest;
     if manifest.base_tree != authoritative_base_tree {
-        return Err(manifest_mismatch("base_tree", manifest.base_tree.as_str(), authoritative_base_tree.as_str()));
+        return Err(crate::store::RepositoryStoreError::InvalidData {
+            context: "workspace manifest check".to_string(),
+            message: format!(
+                "manifest base_tree `{}` != authoritative `{authoritative_base_tree}`",
+                manifest.base_tree
+            ),
+        });
     }
     Ok((lease, authoritative_base_tree))
 }
@@ -243,19 +260,21 @@ fn verify_lease_against_manifest(
         }));
     }
     if manifest.repo != lease.repo {
-        return Err(manifest_mismatch("repo", &manifest.repo, &lease.repo));
+        return Err(crate::store::RepositoryStoreError::InvalidData {
+            context: "workspace manifest check".to_string(),
+            message: format!("manifest repo `{}` != authoritative `{}`", manifest.repo, lease.repo),
+        });
     }
     if manifest.base_commit != lease.base_commit {
-        return Err(manifest_mismatch("base_commit", manifest.base_commit.as_str(), lease.base_commit.as_str()));
+        return Err(crate::store::RepositoryStoreError::InvalidData {
+            context: "workspace manifest check".to_string(),
+            message: format!(
+                "manifest base_commit `{}` != authoritative `{}`",
+                manifest.base_commit, lease.base_commit
+            ),
+        });
     }
     Ok(())
-}
-
-fn manifest_mismatch(field: &str, actual: &str, expected: &str) -> crate::store::RepositoryStoreError {
-    crate::store::RepositoryStoreError::InvalidData {
-        context: "workspace manifest check".to_string(),
-        message: format!("manifest {field} `{actual}` != authoritative `{expected}`"),
-    }
 }
 
 /// Expires all active workspace leases whose `expires_at_tick <= now_tick`.

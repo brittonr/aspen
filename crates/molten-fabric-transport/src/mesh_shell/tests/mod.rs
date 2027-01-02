@@ -62,24 +62,26 @@ pub(super) fn direct_lan_config(max_ingress_conns: u32, io_timeout_ms: u64) -> P
     }
 }
 
-pub(super) async fn bind_admitted_pair(
-    srv_seed: u8,
-    cli_seed: u8,
-    max_conns: u32,
-    io_timeout_ms: u64,
-) -> (IrohPeerMesh, IrohPeerMesh) {
+pub(super) struct AdmittedPairSpec {
+    pub(super) srv_seed: u8,
+    pub(super) cli_seed: u8,
+    pub(super) max_conns: u32,
+    pub(super) io_timeout_ms: u64,
+}
+
+pub(super) async fn bind_admitted_pair(spec: AdmittedPairSpec) -> (IrohPeerMesh, IrohPeerMesh) {
     let server = IrohPeerMesh::bind(
         loopback_zero(),
-        make_capability(srv_seed, "srv"),
-        direct_lan_config(max_conns, io_timeout_ms),
+        make_capability(spec.srv_seed, "srv"),
+        direct_lan_config(spec.max_conns, spec.io_timeout_ms),
         None,
     )
     .await
     .expect("bind server");
     let client = IrohPeerMesh::bind(
         loopback_zero(),
-        make_capability(cli_seed, "cli"),
-        direct_lan_config(max_conns, io_timeout_ms),
+        make_capability(spec.cli_seed, "cli"),
+        direct_lan_config(spec.max_conns, spec.io_timeout_ms),
         None,
     )
     .await

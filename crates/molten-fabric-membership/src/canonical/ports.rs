@@ -61,7 +61,11 @@ impl ExtensionPlacementContext {
         service_id: &str,
         generation: u64,
     ) -> molten_node_host::error::Result<()> {
-        self.admit_scope(profile, FABRIC_PLACEMENT_PORT_ID, service_id, generation)?;
+        self.admit_scope(profile, ScopeCheck {
+            port_id: FABRIC_PLACEMENT_PORT_ID,
+            service_id,
+            generation,
+        })?;
         if view.admitted.profile.profile_ref != self.source_profile_ref {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "placement view uses a substituted membership source profile",
@@ -75,7 +79,11 @@ impl ExtensionPlacementContext {
         profile: &Profile,
         assignment: &RoleAssignment,
     ) -> molten_node_host::error::Result<()> {
-        self.admit_scope(profile, FABRIC_ASSIGNMENT_PORT_ID, &assignment.service_id, assignment.service_generation)?;
+        self.admit_scope(profile, ScopeCheck {
+            port_id: FABRIC_ASSIGNMENT_PORT_ID,
+            service_id: &assignment.service_id,
+            generation: assignment.service_generation,
+        })?;
         let issues = validate_assignment(assignment);
         if !issues.is_empty() {
             return Err(validation_error("extension assignment", &issues));
@@ -83,31 +91,32 @@ impl ExtensionPlacementContext {
         Ok(())
     }
 
-    fn admit_scope(
-        &self,
-        profile: &Profile,
-        port_id: &str,
-        service_id: &str,
-        generation: u64,
-    ) -> molten_node_host::error::Result<()> {
+    fn admit_scope(&self, profile: &Profile, check: ScopeCheck<'_>) -> molten_node_host::error::Result<()> {
         if self.profile_id != profile.profile.profile_id {
             return Err(molten_node_host::error::Failure::invalid_harness("membership profile substitution denied"));
         }
-        if !self.bound_ports.iter().any(|bound| bound == port_id) {
+        if !self.bound_ports.iter().any(|bound| bound == check.port_id) {
             return Err(molten_node_host::error::Failure::invalid_harness(format!(
-                "membership or placement port {port_id} is not bound to the system extension"
+                "membership or placement port {} is not bound to the system extension",
+                check.port_id
             )));
         }
-        if self.service_id != service_id {
+        if self.service_id != check.service_id {
             return Err(molten_node_host::error::Failure::invalid_harness("membership service identity mismatch"));
         }
-        if self.generation != generation {
+        if self.generation != check.generation {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "membership or placement operation uses a stale service generation",
             ));
         }
         Ok(())
     }
+}
+
+struct ScopeCheck<'a> {
+    port_id: &'a str,
+    service_id: &'a str,
+    generation: u64,
 }
 
 fn check_bound_port<H: MembershipHostDescriptor>(

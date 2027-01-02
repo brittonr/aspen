@@ -61,8 +61,7 @@ pub(super) struct TestFrostVerifier {
 impl FrostSignatureVerifierPort for TestFrostVerifier {
     fn verify_and_aggregate(
         &self,
-        _group_commitment_blake3: &str,
-        _action_digest_blake3: &str,
+        _ctx: crate::FrostSigningContext<'_>,
         submissions: &[crate::FrostPartialSignatureSubmission],
     ) -> core::result::Result<alloc::string::String, crate::SecretError> {
         if !self.accept || submissions.len() < 2 {
@@ -72,6 +71,14 @@ impl FrostSignatureVerifierPort for TestFrostVerifier {
         }
         Ok(alloc::string::String::from(AGG_SIG_HEX))
     }
+}
+
+pub(super) struct ConsoleChallengeSpec<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) generation: u64,
+    pub(super) key_id: &'a str,
+    pub(super) tty: &'a str,
+    pub(super) nonce: &'a [u8; 32],
 }
 
 pub(super) struct TestHardwareConsoleOracle {
@@ -84,21 +91,14 @@ impl TestHardwareConsoleOracle {
         blake3::derive_key("test-only-yubikey-public-key", &self.device_private_key)
     }
 
-    pub(super) fn sign_challenge(
-        &self,
-        node_id: &str,
-        generation: u64,
-        key_id: &str,
-        tty: &str,
-        nonce: &[u8; 32],
-    ) -> alloc::vec::Vec<u8> {
+    pub(super) fn sign_challenge(&self, spec: ConsoleChallengeSpec<'_>) -> alloc::vec::Vec<u8> {
         let mut h = blake3::Hasher::new_keyed(&self.device_private_key);
         h.update(b"test-only-yubikey-assertion\0");
-        h.update(node_id.as_bytes());
-        h.update(&generation.to_le_bytes());
-        h.update(key_id.as_bytes());
-        h.update(tty.as_bytes());
-        h.update(nonce);
+        h.update(spec.node_id.as_bytes());
+        h.update(&spec.generation.to_le_bytes());
+        h.update(spec.key_id.as_bytes());
+        h.update(spec.tty.as_bytes());
+        h.update(spec.nonce);
         h.finalize().as_bytes().to_vec()
     }
 }
@@ -115,13 +115,13 @@ impl HardwareAssertionVerifierPort for TestHardwareConsoleOracle {
         if !crate::identity::encoding::ct_eq_bytes(input.public_key_bytes, &self.public_key()) {
             return Err(crate::SecretError::Unauthorized(alloc::string::String::from("hardware public key mismatch")));
         }
-        let expected = self.sign_challenge(
-            input.node_id,
-            input.generation,
-            input.key_id,
-            input.local_console_tty,
-            input.challenge_nonce,
-        );
+        let expected = self.sign_challenge(ConsoleChallengeSpec {
+            node_id: input.node_id,
+            generation: input.generation,
+            key_id: input.key_id,
+            tty: input.local_console_tty,
+            nonce: input.challenge_nonce,
+        });
         if input.signature_bytes == expected.as_slice() {
             Ok(())
         } else {

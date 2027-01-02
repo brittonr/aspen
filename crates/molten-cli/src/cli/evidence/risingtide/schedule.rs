@@ -174,8 +174,11 @@ pub(super) fn run_schedule_due(args: super::input::ScheduleDueArgs) -> molten::f
         None => crate::app::shared::safefs::current_unix_secs()?,
     };
     if let Some(ref generation) = args.generation_blake3 {
-        molten::rising_tide::validate_blake3_hex(generation, "generation_blake3")
-            .map_err(|error| crate::app::shared::safefs::invalid(format!("{error}")))?;
+        molten::rising_tide::validate_blake3_hex(
+            generation,
+            molten_preserves_core::view::FieldLabel("generation_blake3"),
+        )
+        .map_err(|error| crate::app::shared::safefs::invalid(format!("{error}")))?;
     }
 
     let host_caps = molten::rising_tide::HostCapabilityProfile {

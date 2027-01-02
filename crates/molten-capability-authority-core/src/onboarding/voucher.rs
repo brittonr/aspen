@@ -61,9 +61,9 @@ impl JoinToken {
             config_epoch: input.config_epoch,
             expires_at_epoch: input.expires_at_epoch,
         })?;
-        codec::validate_canonical_join_ref(input.nonce_blake3, "nonce_blake3")?;
-        codec::validate_canonical_join_ref(input.issuer_ref, "issuer_ref")?;
-        codec::validate_canonical_join_ref(input.cluster_secret_ref, "cluster_secret_ref")?;
+        codec::validate_canonical_join_ref(input.nonce_blake3, crate::wire::FieldLabel("nonce_blake3"))?;
+        codec::validate_canonical_join_ref(input.issuer_ref, crate::wire::FieldLabel("issuer_ref"))?;
+        codec::validate_canonical_join_ref(input.cluster_secret_ref, crate::wire::FieldLabel("cluster_secret_ref"))?;
 
         let digest_blake3 = codec::compute_bound_digest(&codec::BoundDigestInputs {
             wire_domain: input.wire_domain,
@@ -155,9 +155,9 @@ impl JoinToken {
             config_epoch,
             expires_at_epoch,
         })?;
-        codec::validate_canonical_join_ref(nonce_blake3, "nonce_blake3")?;
-        codec::validate_canonical_join_ref(issuer_ref, "issuer_ref")?;
-        codec::validate_canonical_join_ref(digest_blake3, "digest_blake3")?;
+        codec::validate_canonical_join_ref(nonce_blake3, crate::wire::FieldLabel("nonce_blake3"))?;
+        codec::validate_canonical_join_ref(issuer_ref, crate::wire::FieldLabel("issuer_ref"))?;
+        codec::validate_canonical_join_ref(digest_blake3, crate::wire::FieldLabel("digest_blake3"))?;
 
         Ok(Self {
             token_id: String::from(token_id),
@@ -190,10 +190,10 @@ impl JoinToken {
             config_epoch: self.config_epoch,
             expires_at_epoch: self.expires_at_epoch,
         })?;
-        codec::validate_canonical_join_ref(&self.nonce_blake3, "nonce_blake3")?;
-        codec::validate_canonical_join_ref(&self.issuer_ref, "issuer_ref")?;
-        codec::validate_canonical_join_ref(&self.digest_blake3, "digest_blake3")?;
-        codec::validate_canonical_join_ref(context.cluster_secret_ref, "cluster_secret_ref")?;
+        codec::validate_canonical_join_ref(&self.nonce_blake3, crate::wire::FieldLabel("nonce_blake3"))?;
+        codec::validate_canonical_join_ref(&self.issuer_ref, crate::wire::FieldLabel("issuer_ref"))?;
+        codec::validate_canonical_join_ref(&self.digest_blake3, crate::wire::FieldLabel("digest_blake3"))?;
+        codec::validate_canonical_join_ref(context.cluster_secret_ref, crate::wire::FieldLabel("cluster_secret_ref"))?;
 
         if self.wire_domain != context.expected_wire_domain {
             return Err(JoinTokenDenial::WireDomainMismatch);
@@ -229,7 +229,10 @@ impl JoinToken {
             issuer_ref: &self.issuer_ref,
             cluster_secret_ref: context.cluster_secret_ref,
         });
-        if !crate::wire::constant_time_eq_str(&self.digest_blake3, &expected) {
+        if !crate::wire::constant_time_eq_str(crate::wire::TextPair {
+            left: &self.digest_blake3,
+            right: &expected,
+        }) {
             return Err(JoinTokenDenial::DigestVerificationFailed);
         }
         Ok(())

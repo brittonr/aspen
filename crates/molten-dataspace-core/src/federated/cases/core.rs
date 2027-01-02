@@ -6,10 +6,15 @@ use super::*;
 use crate::datum::*;
 use crate::predicates::*;
 
-fn service_val(service: &str, host: &str) -> RuntimeValue {
+struct ServiceVal<'a> {
+    service: &'a str,
+    host: &'a str,
+}
+
+fn service_val(spec: ServiceVal<'_>) -> RuntimeValue {
     RuntimeValue::new(molten_preserves_core::build::record("service-ready", vec![
-        molten_preserves_core::build::string(service),
-        molten_preserves_core::build::string(host),
+        molten_preserves_core::build::string(spec.service),
+        molten_preserves_core::build::string(spec.host),
     ]))
 }
 
@@ -42,9 +47,18 @@ fn federated_state_retracts_all_facets_atomically_on_peer_disconnect_and_lease_e
         .expect("register observer");
     assert!(initial_obs.is_empty());
 
-    let v_a = service_val("build-cache", "aspen3");
-    let v_b = service_val("gpu-worker", "aspen3");
-    let shared = service_val("shared-dns", "cluster");
+    let v_a = service_val(ServiceVal {
+        service: "build-cache",
+        host: "aspen3",
+    });
+    let v_b = service_val(ServiceVal {
+        service: "gpu-worker",
+        host: "aspen3",
+    });
+    let shared = service_val(ServiceVal {
+        service: "shared-dns",
+        host: "cluster",
+    });
 
     assert_eq!(assert_service(&mut ds, ("aspen3", "facet-1"), 100, v_a.clone()), 1);
     assert_service(&mut ds, ("aspen3", "facet-2"), 100, v_b);
@@ -110,7 +124,10 @@ fn federated_state_revocation_tombstones_block_stale_gossip_resurrection() {
         lease_epoch: 3,
         lease_expires_tick: 500,
         capability_id: Some("cap:vault-read-01".into()),
-        value: service_val("vault-grant", "aspen2"),
+        value: service_val(ServiceVal {
+            service: "vault-grant",
+            host: "aspen2",
+        }),
     };
     ds.apply_assert(cap_assertion.clone()).expect("initial capability assert");
 
@@ -172,7 +189,10 @@ fn federated_state_blocks_u64_max_replay_after_disconnect_and_fails_closed_on_to
         lease_epoch: u64::MAX,
         lease_expires_tick: 500,
         capability_id: None,
-        value: service_val("edge-svc", "aspen3"),
+        value: service_val(ServiceVal {
+            service: "edge-svc",
+            host: "aspen3",
+        }),
     };
     ds.apply_assert(max_epoch_assertion.clone()).expect("assert at u64::MAX");
     let notes = ds.retract_peer_session("aspen3");
@@ -212,7 +232,10 @@ fn federated_state_blocks_u64_max_replay_after_disconnect_and_fails_closed_on_to
         lease_epoch: 1,
         lease_expires_tick: 500,
         capability_id: Some("cap:revoked-overflow".into()),
-        value: service_val("compromised-svc", "aspen2"),
+        value: service_val(ServiceVal {
+            service: "compromised-svc",
+            host: "aspen2",
+        }),
     };
     let err = ds
         .merge_gossip(vec![overflow_tombstone], vec![revoked_assertion])

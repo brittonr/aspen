@@ -77,7 +77,7 @@ pub fn default_ci_profiles() -> Vec<CiProfile> {
 }
 
 pub fn build_ci_matrix(profiles: Vec<CiProfile>) -> Result<CiMatrix> {
-    crate::ensure_count_at_most(profiles.len(), MAX_DISTRIBUTED_PROFILES, "distributed CI profiles")?;
+    crate::ensure_count_at_most(profiles.len(), crate::MaxCount(MAX_DISTRIBUTED_PROFILES), "distributed CI profiles")?;
     let diagnostics = matrix_diagnostics(&profiles)?;
     let decision = if diagnostics.is_empty() {
         PASS_DECISION
@@ -123,13 +123,13 @@ pub fn evaluate_ci_gate(input: &CiGateInput<'_>) -> Result<CiGate> {
     }
     .to_string();
     let metadata_refs = input.metadata.iter().map(|metadata| metadata.metadata_ref.clone()).collect::<Vec<_>>();
-    let value = ci_gate_value(
-        &decision,
-        &input.matrix.matrix_ref,
-        &input.traceability_manifest.manifest_ref,
-        &metadata_refs,
-        &diagnostics,
-    )?;
+    let value = ci_gate_value(&CiGateValueInput {
+        decision: &decision,
+        matrix_ref: &input.matrix.matrix_ref,
+        traceability_ref: &input.traceability_manifest.manifest_ref,
+        metadata_refs: &metadata_refs,
+        diagnostics: &diagnostics,
+    })?;
     let gate_ref = canonical_ref(&value)?;
     Ok(CiGate {
         decision,
@@ -143,7 +143,7 @@ pub fn evaluate_ci_gate(input: &CiGateInput<'_>) -> Result<CiGate> {
 }
 
 pub fn evaluate_composite_fault_suite(cases: &[CompositeFaultCase]) -> Result<CompositeFaultSuite> {
-    crate::ensure_count_at_most(cases.len(), MAX_DISTRIBUTED_PROFILES, "composite fault cases")?;
+    crate::ensure_count_at_most(cases.len(), crate::MaxCount(MAX_DISTRIBUTED_PROFILES), "composite fault cases")?;
     let mut diagnostics = Vec::new();
     if cases.is_empty() {
         diagnostics.push_bounded("composite-suite-empty".to_string())?;
@@ -221,10 +221,10 @@ pub(crate) fn matrix_diagnostics(profiles: &[CiProfile]) -> Result<Vec<String>> 
 }
 
 pub(crate) fn validate_profile(profile: &CiProfile, diagnostics: &mut impl DiagnosticSink) -> Result<()> {
-    validate_text("distributed profile id", &profile.id)?;
-    validate_text("distributed profile purpose", &profile.purpose)?;
-    validate_text("distributed profile command", &profile.command)?;
-    validate_text("distributed profile evidence scope", &profile.evidence_scope)?;
+    validate_text(field("distributed profile id"), &profile.id)?;
+    validate_text(field("distributed profile purpose"), &profile.purpose)?;
+    validate_text(field("distributed profile command"), &profile.command)?;
+    validate_text(field("distributed profile evidence scope"), &profile.evidence_scope)?;
     validate_cost_class(&profile.cost_class)?;
     validate_release_status(&profile.release_review_status)?;
     if profile.expected_artifact_kinds.is_empty() {

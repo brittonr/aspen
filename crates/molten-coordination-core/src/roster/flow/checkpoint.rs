@@ -8,7 +8,10 @@ pub fn snapshot_control_registry(
     input: &super::types::RaftSnapshotInput,
 ) -> super::denial::Result<super::types::RaftSnapshot> {
     let state = super::standing::parse_control_registry_state(&input.state)?;
-    super::screening::require_ref(&input.group_ref, "raft snapshot group ref")?;
+    super::screening::require_ref(
+        &input.group_ref,
+        crate::roster::screening::RegistryLabel("raft snapshot group ref"),
+    )?;
     super::screening::validate_refs(&input.log_refs, "raft snapshot log ref")?;
     let content_ref = state.state_ref.clone();
     let session_refs =
@@ -44,11 +47,16 @@ pub fn snapshot_control_registry(
 pub fn parse_raft_snapshot(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<super::types::RaftSnapshot> {
-    let fields = super::columns::record_fields_or(value, "raft-snapshot-v1", 10, "expected <raft-snapshot-v1 ...>")?;
+    let fields = super::columns::record_fields_or(
+        value,
+        crate::roster::screening::RegistryLabel("raft-snapshot-v1"),
+        10,
+        "expected <raft-snapshot-v1 ...>",
+    )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::RAFT_SNAPSHOT_SCHEMA,
-        "raft snapshot schema",
+        crate::roster::screening::RegistryLabel("raft snapshot schema"),
     )?;
     let state = super::standing::parse_control_registry_state(&super::columns::record_value(&fields[6], "state")?)?;
     let state_ref = super::columns::record_ref(&fields[4], "state-ref")?;
@@ -59,7 +67,7 @@ pub fn parse_raft_snapshot(
     super::columns::require_check(
         &super::columns::parse_checks(&fields[9])?,
         "snapshot-state-integrity",
-        "raft snapshot",
+        crate::roster::screening::RegistryLabel("raft snapshot"),
     )?;
     Ok(super::types::RaftSnapshot {
         snapshot_ref: molten_preserves_core::build::canonical_hash(value),
@@ -76,7 +84,13 @@ pub fn recover_control_registry(
     input: &super::types::RaftRecoveryInput,
 ) -> super::denial::Result<super::types::RaftRecoveryReceipt> {
     let snapshot = parse_raft_snapshot(&input.snapshot)?;
-    super::screening::ensure_count_at_most(input.log_entries.len(), super::MAX_RAFT_ENTRIES, "recovery log entries")?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: input.log_entries.len(),
+            maximum: super::MAX_RAFT_ENTRIES,
+        },
+        "recovery log entries",
+    )?;
     let mut diagnostics = Vec::with_capacity(input.log_entries.len().saturating_add(1));
     if snapshot.group_ref != input.group_ref {
         diagnostics.push("snapshot group does not match recovery group".to_owned());

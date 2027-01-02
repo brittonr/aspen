@@ -11,21 +11,13 @@ const RR_GATE: &str = "blake3:f52e1ee6f368303e60994d762bc99e89ec63e5dcef59b280cd
 const RR_GATE_DENIED: &str = "blake3:fc1929d6b5295b55895cb43dd149e34b21bab0c9ab08a781e3d92fd5b2dcb4d8";
 
 fn gate_input(lifecycle: &RequestResponseLifecycle) -> LifecycleGateInput {
-    let operations = &lifecycle.operations;
+    let ops = &lifecycle.operations;
     LifecycleGateInput {
         install_receipt: lifecycle.install.value.clone(),
-        initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
-        operation_receipts: operations.iter().map(|operation| operation.receipt.value.clone()).collect(),
-        messages: operations
-            .iter()
-            .filter_map(|operation| operation.message.as_ref())
-            .map(|m| m.value.clone())
-            .collect(),
-        next_states: operations
-            .iter()
-            .filter_map(|operation| operation.next_state.as_ref())
-            .map(|state| state.value.clone())
-            .collect(),
+        initial_states: lifecycle.initial_states.iter().map(|s| s.value.clone()).collect(),
+        operation_receipts: ops.iter().map(|op| op.receipt.value.clone()).collect(),
+        messages: ops.iter().filter_map(|op| op.message.as_ref().map(|m| m.value.clone())).collect(),
+        next_states: ops.iter().filter_map(|op| op.next_state.as_ref().map(|s| s.value.clone())).collect(),
     }
 }
 
@@ -60,9 +52,17 @@ fn a_projector_that_disagrees_with_the_install_denies_the_gate() {
             .any(|diagnostic| diagnostic == "protocol install receipt does not replay from manifest")
     );
     let rejected = install_exchange_manifest_value(&lifecycle.manifest_value, &TableProjector(None)).expect("install");
-    assert_eq!(rejected.decision, "deny");
-    assert_eq!(rejected.diagnostics, vec!["trellis projectability rejected protocol".to_string()]);
-    assert!(start_dialog(&rejected, "client", "session:x", Vec::new(), Vec::new()).is_err());
+    assert_eq!(
+        (rejected.decision.as_str(), rejected.diagnostics.as_slice()),
+        ("deny", &["trellis projectability rejected protocol".to_string()][..])
+    );
+    let dialog = StartDialogInput {
+        role: "client",
+        session_id: "session:x",
+        authority_refs: Vec::new(),
+        resource_refs: Vec::new(),
+    };
+    assert!(start_dialog(&rejected, dialog).is_err());
 }
 
 #[test]
@@ -94,13 +94,7 @@ fn operations_off_the_projected_path_deny_without_a_next_state() {
     })
     .expect("replay");
     assert_eq!(replay.decision, "deny");
-    assert!(
-        replay
-            .receipt
-            .diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic == "duplicate protocol message replay")
-    );
+    assert!(replay.receipt.diagnostics.iter().any(|d| d == "duplicate protocol message replay"));
 }
 
 #[test]
@@ -120,7 +114,14 @@ fn generated_linear_protocols_replay_through_the_gate(tc: hegel::TestCase) {
     let steps = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(4));
     let roles = ["client", "server"];
     let script = (0..steps)
-        .map(|index| comm(roles[index % 2], roles[(index + 1) % 2], "request", "request"))
+        .map(|index| {
+            comm(CommSpec {
+                from_role: roles[index % 2],
+                to_role: roles[(index + 1) % 2],
+                label: "request",
+                payload_tag: "request",
+            })
+        })
         .collect::<Vec<_>>();
     let payloads = vec![crate::manifest::PayloadInput {
         tag: "request".to_string(),
@@ -139,7 +140,15 @@ fn generated_linear_protocols_replay_through_the_gate(tc: hegel::TestCase) {
     .expect("manifest");
     let install = install_exchange_manifest_value(&manifest, &ScriptProjector).expect("install");
     let gates = || (vec![content_ref('a')], vec![content_ref('b')]);
-    let start = |role| start_dialog(&install, role, "session:generated", gates().0, gates().1);
+    let start = |role| {
+        let (authority_refs, resource_refs) = gates();
+        start_dialog(&install, StartDialogInput {
+            role,
+            session_id: "session:generated",
+            authority_refs,
+            resource_refs,
+        })
+    };
     let mut states = [start("client").expect("client"), start("server").expect("server")];
     let mut input = LifecycleGateInput {
         install_receipt: install.value.clone(),
@@ -220,9 +229,16 @@ fn payload_access_releases_the_ref_only_to_its_owner_with_evidence() {
 
 #[test]
 fn dependency_boundary_reports_each_chorus_marker_case_insensitively() {
-    assert!(facade_dependency_boundary_diagnostics("[dependencies]\nserde = \"1\"", "").is_empty());
-    let diagnostics = facade_dependency_boundary_diagnostics("CHORUS_LIB = \"0.1\"", "name = \"chorus-http\"");
-    assert_eq!(diagnostics, vec![
+    let clean = DependencySources {
+        cargo_manifest: "[dependencies]\nserde = \"1\"",
+        cargo_lock: "",
+    };
+    assert!(facade_dependency_boundary_diagnostics(clean).is_empty());
+    let dirty = DependencySources {
+        cargo_manifest: "CHORUS_LIB = \"0.1\"",
+        cargo_lock: "name = \"chorus-http\"",
+    };
+    assert_eq!(facade_dependency_boundary_diagnostics(dirty), vec![
         "protocol facade dependency boundary forbids ChoRus dependency marker chorus_lib".to_string(),
         "protocol facade dependency boundary forbids ChoRus dependency marker chorus-http".to_string(),
     ]);

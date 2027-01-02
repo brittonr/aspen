@@ -1,10 +1,15 @@
 use super::*;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SimulationOrigin {
+    pub initial_virtual_ticks: u64,
+    pub wall_base_nanos: u64,
+}
+
 impl VirtualClockAdapter {
     pub fn new(
         profile: &super::AdmittedTimeProfile,
-        initial_virtual_ticks: u64,
-        wall_base_nanos: u64,
+        origin: SimulationOrigin,
     ) -> molten_node_host::error::Result<Self> {
         if profile.kind != super::TimeProfileKind::DeterministicSimulation {
             return Err(molten_node_host::error::Failure::invalid_harness(
@@ -13,9 +18,9 @@ impl VirtualClockAdapter {
         }
         Ok(Self {
             profile_ref: profile.profile_ref.clone(),
-            virtual_ticks: initial_virtual_ticks,
+            virtual_ticks: origin.initial_virtual_ticks,
             logical_position: 0,
-            wall_base_nanos,
+            wall_base_nanos: origin.wall_base_nanos,
             wall_offset_nanos: 0,
             observation_sequence: 0,
             wall_uncertainty_nanos: 0,
@@ -114,6 +119,16 @@ pub struct AdapterConformanceObservation {
     pub entropy_bound_rejected: bool,
 }
 
+fn schedule_conformance_probe(
+    profile: &super::AdmittedTimeProfile,
+    ctx: molten_core::fabric_time::TimerScheduleContext,
+    input: TimerRequestInput<'_>,
+    label: &str,
+) -> molten_node_host::error::Result<super::TimerState> {
+    let request = conformance_timer_request(input);
+    super::schedule_timer(profile, ctx, &request).map_err(|error| core_error(label, error))
+}
+
 // r[impl molten.modularity.fabric_boundary.adapters.clock]
 // r[impl molten.fabric_time.live_sim_parity]
 pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
@@ -133,20 +148,20 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
     let deadline = start
         .checked_add(step_ticks)
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("conformance deadline overflow"))?;
-    let request = conformance_timer_request(TimerRequestInput {
-        profile,
-        service_id,
-        generation,
-        domain: adapter.timer_domain(),
-        deadline_ticks: deadline,
-        sequence: 0,
-    });
+    let domain = adapter.timer_domain();
     let ctx = molten_core::fabric_time::TimerScheduleContext {
         active_generation: generation,
         active_timer_slots: 0,
     };
-    let timer = super::schedule_timer(profile, ctx, &request)
-        .map_err(|error| core_error("schedule conformance timer", error))?;
+    let base = TimerRequestInput {
+        profile,
+        service_id,
+        generation,
+        domain,
+        deadline_ticks: deadline,
+        sequence: 0,
+    };
+    let timer = schedule_conformance_probe(profile, ctx, base, "schedule conformance timer")?;
     let observed = adapter.await_ticks(deadline)?;
     let poll = molten_core::fabric_time::TimerPollInput {
         active_generation: generation,
@@ -155,44 +170,33 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
     };
     let fired = super::poll_timer(&timer, poll).map_err(|error| core_error("poll conformance timer", error))?;
 
-    let stale_request = conformance_timer_request(TimerRequestInput {
-        profile,
-        service_id,
-        generation,
-        domain: adapter.timer_domain(),
-        deadline_ticks: deadline,
-        sequence: 1,
-    });
-    let stale_timer = super::schedule_timer(profile, ctx, &stale_request)
-        .map_err(|error| core_error("schedule stale probe", error))?;
-    let stale = super::poll_timer(&stale_timer, molten_core::fabric_time::TimerPollInput {
+    let stale_timer =
+        schedule_conformance_probe(profile, ctx, TimerRequestInput { sequence: 1, ..base }, "schedule stale probe")?;
+    let stale_poll = molten_core::fabric_time::TimerPollInput {
         active_generation: generation.saturating_add(1),
-        now_ticks: observed,
-        delivery_slots: 1,
-    })
-    .map_err(|error| core_error("poll stale probe", error))?;
+        ..poll
+    };
+    let stale = super::poll_timer(&stale_timer, stale_poll).map_err(|error| core_error("poll stale probe", error))?;
 
-    let cancel_request = conformance_timer_request(TimerRequestInput {
+    let cancel_timer_state = schedule_conformance_probe(
         profile,
-        service_id,
-        generation,
-        domain: adapter.timer_domain(),
-        deadline_ticks: deadline,
-        sequence: CANCELLATION_TIMER_SEQUENCE,
-    });
-    let cancel_timer_state = super::schedule_timer(profile, ctx, &cancel_request)
-        .map_err(|error| core_error("schedule cancellation probe", error))?;
+        ctx,
+        TimerRequestInput {
+            sequence: CANCELLATION_TIMER_SEQUENCE,
+            ..base
+        },
+        "schedule cancellation probe",
+    )?;
     let cancelled =
         super::cancel_timer(&cancel_timer_state, generation).map_err(|error| core_error("cancel probe", error))?;
     let is_cancellation_prevented_delivery =
         matches!(super::poll_timer(&cancelled.next, poll), Err(super::TimerError::TerminalTimer(_)));
-
     let (scheduler_selected, scheduler_cancellation_recorded) =
         run_scheduler_conformance(profile, service_id, generation)?;
     let is_entropy_bound_rejected = run_entropy_conformance(profile, generation)?;
 
     Ok(AdapterConformanceObservation {
-        domain: adapter.timer_domain(),
+        domain,
         timer_action: fired.action,
         delivery_count: fired.delivery_count,
         stale_generation_discarded: stale.action == super::TimerAction::DiscardedStaleGeneration,

@@ -2,17 +2,17 @@ use super::*;
 
 pub fn deployment_profile_value(input: &DeploymentProfileInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("profile name", input.profile_name)?;
+    validate_text_field(Label("profile name"), input.profile_name)?;
     validate_profile_metadata(input)?;
     validate_diagnostics(input.diagnostics)?;
-    require_pass_refs("state layout", input.state_layout_refs, input.decision)?;
-    require_pass_refs("required adapter", input.required_adapter_refs, input.decision)?;
-    require_pass_refs("source gate", input.source_gate_refs, input.decision)?;
-    require_pass_refs("resource limit", input.resource_limit_refs, input.decision)?;
-    require_pass_refs("redaction setting", input.redaction_setting_refs, input.decision)?;
-    require_pass_refs("live transport", input.live_transport_refs, input.decision)?;
-    require_pass_refs("startup expectation", input.startup_expectation_refs, input.decision)?;
-    require_pass_refs("shutdown expectation", input.shutdown_expectation_refs, input.decision)?;
+    require_pass_refs("state layout", input.state_layout_refs, Decision(input.decision))?;
+    require_pass_refs("required adapter", input.required_adapter_refs, Decision(input.decision))?;
+    require_pass_refs("source gate", input.source_gate_refs, Decision(input.decision))?;
+    require_pass_refs("resource limit", input.resource_limit_refs, Decision(input.decision))?;
+    require_pass_refs("redaction setting", input.redaction_setting_refs, Decision(input.decision))?;
+    require_pass_refs("live transport", input.live_transport_refs, Decision(input.decision))?;
+    require_pass_refs("startup expectation", input.startup_expectation_refs, Decision(input.decision))?;
+    require_pass_refs("shutdown expectation", input.shutdown_expectation_refs, Decision(input.decision))?;
     Ok(record("prod-ops-deployment-profile-v1", vec![
         string(PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA),
         decision_field(input.decision),
@@ -43,9 +43,9 @@ pub fn deployment_profile_value(input: &DeploymentProfileInput<'_>) -> Result<Io
                         || input.live_transport_refs.is_empty(),
                 ),
             ),
-            check_value("profile-metadata-bound", "pass"),
-            check_value("profile-receipt-does-not-grant-authority", "pass"),
-            check_value("profile-metadata-does-not-grant-subsystem-trust", "pass"),
+            check_value("profile-metadata-bound", CheckStatus::PASS),
+            check_value("profile-receipt-does-not-grant-authority", CheckStatus::PASS),
+            check_value("profile-metadata-does-not-grant-subsystem-trust", CheckStatus::PASS),
         ]),
     ]))
 }

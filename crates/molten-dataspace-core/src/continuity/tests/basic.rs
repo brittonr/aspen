@@ -21,7 +21,15 @@ fn admitted_continuity_assertions_replicate_across_heterogeneous_peers_and_answe
         ("onix-darwin", "sess-darwin", "cap-darwin", "LeaseRequestAssertion", "opaque-lease-ref"),
     ];
     for (idx, (node, sess, cap, label, body)) in cases.into_iter().enumerate() {
-        let env = peer_envelope(NS_PERSONAL, (node, sess, cap), (1, 1, 500), packed_record(label, body));
+        let env = peer_envelope(
+            NS_PERSONAL,
+            (node, sess, cap),
+            (1, 1, 500),
+            packed_record(PackedRecordSpec {
+                label: label,
+                payload: body,
+            }),
+        );
         let outcome = replica.admit_assertion(node, &env, 10 + idx as u64).expect("admit continuity assertion");
         assert!(outcome.assertion_ref.starts_with("blake3:"));
         if label == "ClipboardAssertion" {
@@ -53,17 +61,41 @@ fn cross_namespace_undeclared_schema_and_noncanonical_assertions_deny_without_mu
     let before_hash = replica.state_hash();
     let tile = ("tile-desktop", "sess-tile", "cap-tile");
 
-    let wrong_ns = peer_envelope(NS_WORK, tile, (1, 1, 500), packed_record("ClipboardAssertion", "cross-ns"));
+    let wrong_ns = peer_envelope(
+        NS_WORK,
+        tile,
+        (1, 1, 500),
+        packed_record(PackedRecordSpec {
+            label: "ClipboardAssertion",
+            payload: "cross-ns",
+        }),
+    );
     let ns_err = replica.admit_assertion("tile-desktop", &wrong_ns, 10).expect_err("cross-namespace must deny");
     assert_eq!(ns_err.reason_code, "unauthorized-namespace");
     assert!(ns_err.receipt_ref.starts_with("blake3:"));
 
-    let mut bad_schema = peer_envelope(NS_PERSONAL, tile, (1, 1, 500), packed_record("ClipboardAssertion", "ok"));
+    let mut bad_schema = peer_envelope(
+        NS_PERSONAL,
+        tile,
+        (1, 1, 500),
+        packed_record(PackedRecordSpec {
+            label: "ClipboardAssertion",
+            payload: "ok",
+        }),
+    );
     bad_schema.schema_ref = "evil.undeclared.schema.v9".to_string();
     let schema_err = replica.admit_assertion("tile-desktop", &bad_schema, 10).expect_err("undeclared schema must deny");
     assert_eq!(schema_err.reason_code, "undeclared-schema-ref");
 
-    let bad_label = peer_envelope(NS_PERSONAL, tile, (1, 1, 500), packed_record("WaylandSurfaceWindow", "forbidden"));
+    let bad_label = peer_envelope(
+        NS_PERSONAL,
+        tile,
+        (1, 1, 500),
+        packed_record(PackedRecordSpec {
+            label: "WaylandSurfaceWindow",
+            payload: "forbidden",
+        }),
+    );
     let label_err = replica.admit_assertion("tile-desktop", &bad_label, 10).expect_err("undeclared label must deny");
     assert_eq!(label_err.reason_code, "undeclared-record-kind");
 
@@ -71,7 +103,10 @@ fn cross_namespace_undeclared_schema_and_noncanonical_assertions_deny_without_mu
     annotated.extend_from_slice(&molten_preserves_core::writer::encode_canonical(
         &molten_preserves_core::build::string("ann"),
     ));
-    annotated.extend_from_slice(&packed_record("ClipboardAssertion", "annotated"));
+    annotated.extend_from_slice(&packed_record(PackedRecordSpec {
+        label: "ClipboardAssertion",
+        payload: "annotated",
+    }));
     let ann_env = peer_envelope(NS_PERSONAL, tile, (1, 1, 500), annotated);
     let ann_err = replica.admit_assertion("tile-desktop", &ann_env, 10).expect_err("annotated bytes must deny");
     assert_eq!(ann_err.reason_code, "noncanonical-or-oversized-payload");
@@ -99,13 +134,19 @@ fn live_and_simulated_partition_reconciliation_converge_to_identical_state_hash(
         NS_PERSONAL,
         ("tile-desktop", "sess-tile", "cap-tile"),
         (1, 1, 300),
-        packed_record("ClipboardAssertion", "shared-clip"),
+        packed_record(PackedRecordSpec {
+            label: "ClipboardAssertion",
+            payload: "shared-clip",
+        }),
     ));
     let ev_ws = ContinuityReplicationEvent::Assert(peer_envelope(
         NS_PERSONAL,
         ("rats-terminal", "sess-rats", "cap-rats"),
         (1, 1, 300),
-        packed_record("WorkspaceContinuityAssertion", "shared-ws"),
+        packed_record(PackedRecordSpec {
+            label: "WorkspaceContinuityAssertion",
+            payload: "shared-ws",
+        }),
     ));
     let ev_disc = ContinuityReplicationEvent::OwnerDisconnect(ContinuityDisconnectInput {
         namespace_id: NS_PERSONAL.to_string(),

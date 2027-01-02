@@ -112,6 +112,7 @@ pub(super) mod shapes {
     pub use super::traits::ConsensusEngineSnapshot;
     pub use super::traits::ControlPlaneConsensusEngine;
     pub use super::traits::RaftControlPlaneEngine;
+    pub use super::traits::UnsupportedCapabilityInput;
     pub use super::types::*;
 }
 

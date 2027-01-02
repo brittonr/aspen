@@ -28,7 +28,7 @@ pub(super) fn merged_caveats(sources: &[SourceInput]) -> Result<Vec<String>> {
             caveats.insert(caveat.clone());
         }
     }
-    ensure_caveat_bound(caveats.len(), "effective config merged caveats")?;
+    crate::bounded::ensure_within::<MAX_CAVEATS>(caveats.len(), "effective config merged caveats")?;
     Ok(caveats.into_iter().collect())
 }
 
@@ -63,7 +63,7 @@ pub(super) fn field_map(fields: &[Field]) -> Result<OrderedMap<String, Field>> {
 pub(super) fn value(input: &Input, decision: &str, diagnostics: &[String], fields: &[Field]) -> Result<IoValue> {
     Ok(record("effective-config-readback-v1", vec![
         string(EFFECTIVE_CONFIG_SCHEMA),
-        field_string("decision", decision),
+        field_string(molten_preserves_shell::FieldLabel("decision"), decision),
         field_sequence("profile-refs", string_values(&input.profile_refs)?),
         record("release-mode", vec![bool_value(input.release_mode)]),
         field_sequence("fields", field_values(fields)?),
@@ -75,9 +75,9 @@ pub(super) fn value(input: &Input, decision: &str, diagnostics: &[String], field
 pub(super) fn diff_value(left: &Readback, right: &Readback, decision: &str, diagnostics: &[String]) -> Result<IoValue> {
     Ok(record("effective-config-diff-v1", vec![
         string(EFFECTIVE_CONFIG_DIFF_SCHEMA),
-        field_string("decision", decision),
-        field_string("left-ref", &left.fingerprint_ref),
-        field_string("right-ref", &right.fingerprint_ref),
+        field_string(molten_preserves_shell::FieldLabel("decision"), decision),
+        field_string(molten_preserves_shell::FieldLabel("left-ref"), &left.fingerprint_ref),
+        field_string(molten_preserves_shell::FieldLabel("right-ref"), &right.fingerprint_ref),
         field_sequence("diagnostics", string_values(diagnostics)?),
         field_sequence("caveats", string_values(&[EVIDENCE_ONLY_CAVEAT.to_string()])?),
     ]))
@@ -88,10 +88,13 @@ fn field_values(fields: &[Field]) -> Result<Vec<IoValue>> {
         .iter()
         .map(|field| {
             Ok(record("field", vec![
-                field_string("name", &field.field),
-                field_string("value", &field.value),
-                field_string("selected-source-class", &field.selected_source_class),
-                field_string("selected-source-ref", field.selected_source_ref.as_deref().unwrap_or(NONE_REF)),
+                field_string(molten_preserves_shell::FieldLabel("name"), &field.field),
+                field_string(molten_preserves_shell::FieldLabel("value"), &field.value),
+                field_string(molten_preserves_shell::FieldLabel("selected-source-class"), &field.selected_source_class),
+                field_string(
+                    molten_preserves_shell::FieldLabel("selected-source-ref"),
+                    field.selected_source_ref.as_deref().unwrap_or(NONE_REF),
+                ),
                 field_sequence("caveats", string_values(&field.caveats)?),
                 field_sequence("traces", source_values(&field.traces)?),
             ]))
@@ -104,10 +107,13 @@ fn source_values(sources: &[SourceInput]) -> Result<Vec<IoValue>> {
         .iter()
         .map(|source| {
             Ok(record("source", vec![
-                field_string("field", &source.field),
-                field_string("value", &source.value),
-                field_string("source-class", &source.source_class),
-                field_string("source-ref", source.source_ref.as_deref().unwrap_or(NONE_REF)),
+                field_string(molten_preserves_shell::FieldLabel("field"), &source.field),
+                field_string(molten_preserves_shell::FieldLabel("value"), &source.value),
+                field_string(molten_preserves_shell::FieldLabel("source-class"), &source.source_class),
+                field_string(
+                    molten_preserves_shell::FieldLabel("source-ref"),
+                    source.source_ref.as_deref().unwrap_or(NONE_REF),
+                ),
                 record("admitted-override", vec![bool_value(source.admitted_override)]),
                 field_sequence("caveats", string_values(&source.caveats)?),
             ]))
@@ -119,8 +125,8 @@ pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     molten_preserves_shell::record(label, fields)
 }
 
-pub(super) fn field_string(label: &'static str, value: &str) -> IoValue {
-    record(label, vec![string(value)])
+pub(super) fn field_string(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    record(label.0, vec![string(value)])
 }
 
 pub(super) fn field_sequence(label: &'static str, values: Vec<IoValue>) -> IoValue {
@@ -132,42 +138,23 @@ pub(super) fn string(value: &str) -> IoValue {
 }
 
 pub(super) fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
-    ensure_diagnostic_bound(values.len())?;
-    Ok(values.iter().map(|value| string(value)).collect())
+    crate::bounded::string_values::<MAX_DIAGNOSTICS>(values, "effective config diagnostics")
 }
 
 fn bool_value(value: bool) -> IoValue {
     molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
-pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
+pub(super) fn validate_ref(reference: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     crate::bounded::validate_ref(reference, label)
 }
 
-pub(super) fn stale_ref_diagnostic(reference: &str, label: &str) -> Option<String> {
-    validate_ref(reference, label).err().map(|error| format!("stale-ref:{label}:{reference}:{error}"))
+pub(super) fn stale_ref_diagnostic(reference: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Option<String> {
+    validate_ref(reference, label)
+        .err()
+        .map(|error| format!("stale-ref:{}:{reference}:{error}", label.0))
 }
 
-pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
+pub(super) fn validate_text(label: molten_preserves_shell::FieldLabel<'_>, value: &str) -> Result<()> {
     crate::bounded::validate_text(label, value)
-}
-
-pub(super) fn ensure_ref_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_PROFILE_REFS, label)
-}
-
-pub(super) fn ensure_source_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_SOURCES, label)
-}
-
-pub(super) fn ensure_field_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_FIELDS, label)
-}
-
-pub(super) fn ensure_caveat_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_CAVEATS, label)
-}
-
-pub(super) fn ensure_diagnostic_bound(count: usize) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_DIAGNOSTICS, "effective config diagnostics")
 }

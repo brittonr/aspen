@@ -16,21 +16,31 @@ fn git_import_export_and_corrupted_cas_blob_fails_closed() {
     assert_eq!(receipt.cobs_imported, 1);
 
     let aspen_head = store
-        .lookup_aspen_by_git("OnixResearch/sample", &head_oid)
+        .lookup_aspen_by_git(molten_vcs_shell::GitOidKey {
+            repo: "OnixResearch/sample",
+            git_oid: &head_oid,
+        })
         .expect("lookup aspen")
         .expect("head mapped");
     assert_eq!(store.lookup_git_by_aspen("OnixResearch/sample", &aspen_head).expect("lookup git"), Some(head_oid));
 
     let cob = store
-        .read_indexed_cob("OnixResearch/sample", "cairn.change", "chg-001")
+        .read_indexed_cob(molten_vcs_core::CobKey {
+            repo: "OnixResearch/sample",
+            cob_type: "cairn.change",
+            object_id: "chg-001",
+        })
         .expect("read cob")
         .expect("cob present");
     assert_eq!(cob.epoch, 1);
     assert_eq!(cob.actor_id, "z6MkCreatorNode");
 
+    let main_ref = molten_vcs_core::RefKey {
+        repo: "OnixResearch/sample",
+        ref_name: "refs/heads/main",
+    };
     let export_ok = tmp.path().join("export-ok");
-    let exp_receipt = molten_vcs_shell::export_git_ref("OnixResearch/sample", "refs/heads/main", &export_ok, &store)
-        .expect("export valid tree");
+    let exp_receipt = molten_vcs_shell::export_git_ref(main_ref, &export_ok, &store).expect("export valid tree");
     assert_eq!(exp_receipt.files_exported, 3);
     for rel in ["README.md", "src/lib.rs", "src/extra.txt"] {
         assert_eq!(
@@ -45,7 +55,7 @@ fn git_import_export_and_corrupted_cas_blob_fails_closed() {
     std::fs::write(&blob_path, b"TAMPERED CORRUPT DATA").expect("corrupt blob on disk");
 
     let export_bad = tmp.path().join("export-bad");
-    let err = molten_vcs_shell::export_git_ref("OnixResearch/sample", "refs/heads/main", &export_bad, &store)
+    let err = molten_vcs_shell::export_git_ref(main_ref, &export_bad, &store)
         .expect_err("corrupted CAS blob must fail closed");
     assert!(matches!(err, molten_vcs_shell::RepositoryStoreError::IntegrityMismatch {
         object_kind: "blob",
@@ -57,7 +67,7 @@ fn git_import_export_and_corrupted_cas_blob_fails_closed() {
     drop(store);
     let reopened = molten_vcs_shell::AspenRepositoryStore::open(&store_dir).expect("reopen store");
     assert_eq!(reopened.state().state_digest(), expected_digest);
-    assert!(reopened.read_indexed_ref("OnixResearch/sample", "refs/heads/main").expect("read ref").is_some());
+    assert!(reopened.read_indexed_ref(main_ref).expect("read ref").is_some());
 }
 
 #[test]
@@ -80,15 +90,25 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
     std::fs::write(ws_dir.join("src/added.rs"), b"pub const ADDED: bool = true;\n").expect("add file");
     std::fs::remove_file(ws_dir.join("src/extra.txt")).expect("delete extra");
 
-    let flush = molten_vcs_shell::flush_workspace("ws-1", &ws_dir, "agent overlay edit", 1_020, &mut store)
-        .expect("flush workspace");
+    let flush = molten_vcs_shell::flush_workspace(
+        &molten_vcs_shell::FlushWorkspaceRequest {
+            workspace_id: "ws-1",
+            workspace_dir: &ws_dir,
+            commit_msg: "agent overlay edit",
+            now_tick: 1_020,
+        },
+        &mut store,
+    )
+    .expect("flush workspace");
     assert_eq!(flush.upserts_count, 2);
     assert_eq!(flush.deletes_count, 1);
 
     let verify_dir = tmp.path().join("verify-flushed");
     molten_vcs_shell::export_commit_tree(
-        "OnixResearch/sample",
-        "refs/heads/main",
+        molten_vcs_core::RefKey {
+            repo: "OnixResearch/sample",
+            ref_name: "refs/heads/main",
+        },
         &flush.new_commit,
         &verify_dir,
         &store,
@@ -101,8 +121,16 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
     );
     assert!(!verify_dir.join("src/extra.txt").exists());
 
-    let expired_err = molten_vcs_shell::flush_workspace("ws-1", &ws_dir, "late flush", 1_060, &mut store)
-        .expect_err("expired lease flush must fail closed");
+    let expired_err = molten_vcs_shell::flush_workspace(
+        &molten_vcs_shell::FlushWorkspaceRequest {
+            workspace_id: "ws-1",
+            workspace_dir: &ws_dir,
+            commit_msg: "late flush",
+            now_tick: 1_060,
+        },
+        &mut store,
+    )
+    .expect_err("expired lease flush must fail closed");
     assert!(matches!(
         expired_err,
         molten_vcs_shell::RepositoryStoreError::State(molten_vcs_core::StateError::WorkspaceLeaseExpired { .. })
@@ -116,8 +144,16 @@ fn cow_workspace_create_edit_flush_and_expired_or_stale_fence_fails_closed() {
         crate::support::provision_sample_workspace(&ws_dir_2, 1_070, &mut store).expect("reacquire workspace");
     assert_eq!(manifest_2.fence_token, 2);
 
-    let stale_err = molten_vcs_shell::flush_workspace("ws-1", &ws_dir, "stale agent flush", 1_080, &mut store)
-        .expect_err("stale fence must fail closed");
+    let stale_err = molten_vcs_shell::flush_workspace(
+        &molten_vcs_shell::FlushWorkspaceRequest {
+            workspace_id: "ws-1",
+            workspace_dir: &ws_dir,
+            commit_msg: "stale agent flush",
+            now_tick: 1_080,
+        },
+        &mut store,
+    )
+    .expect_err("stale fence must fail closed");
     assert!(matches!(
         stale_err,
         molten_vcs_shell::RepositoryStoreError::State(molten_vcs_core::StateError::StaleFenceToken {
@@ -140,9 +176,16 @@ fn jj_sync_captures_op_store_and_materializes_working_copy() {
 
     let store_dir = tmp.path().join("aspen-store");
     let mut store = molten_vcs_shell::AspenRepositoryStore::open(&store_dir).expect("open store");
-    let sync =
-        molten_vcs_shell::sync_jj_repo("OnixResearch/jj-demo", &repo_dir, "britton-desktop", 1_700_000_100, &mut store)
-            .expect("jj sync");
+    let sync = molten_vcs_shell::sync_jj_repo(
+        &molten_vcs_shell::JjSyncRequest {
+            repo_name: "OnixResearch/jj-demo",
+            repo_dir: &repo_dir,
+            origin_node: "britton-desktop",
+            timestamp_epoch: 1_700_000_100,
+        },
+        &mut store,
+    )
+    .expect("jj sync");
     assert_eq!(sync.op_store_blobs_captured, 2);
     assert_eq!(sync.working_copy_files_captured, 1);
     assert_eq!(sync.op_heads.len(), 1);

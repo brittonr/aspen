@@ -58,14 +58,16 @@ pub(super) fn runtime_at(ticks: u64) -> TestRuntime {
     crate::machine::ControlRuntime::build(&manifest, &group, TestClock::at(ticks), ()).expect("runtime")
 }
 
-pub(super) fn request(
-    service: &str,
-    operation: &str,
-    key: &str,
-    session: &str,
-    sequence: u64,
-    payload: Option<molten_preserves_core::model::PackedValue>,
-) -> molten_preserves_core::model::PackedValue {
+pub(super) struct RequestSpec<'a> {
+    pub(super) service: &'a str,
+    pub(super) operation: &'a str,
+    pub(super) key: &'a str,
+    pub(super) session: &'a str,
+    pub(super) sequence: u64,
+    pub(super) payload: Option<molten_preserves_core::model::PackedValue>,
+}
+
+pub(super) fn request(spec: RequestSpec<'_>) -> molten_preserves_core::model::PackedValue {
     let auth = vec![crate::scripted::fixture_ref("kernel-authority")];
     let resources = vec![crate::scripted::fixture_ref("kernel-resource")];
     let policies = vec![crate::scripted::fixture_ref("kernel-policy")];
@@ -75,12 +77,12 @@ pub(super) fn request(
         policy_refs: &policies,
     };
     crate::scripted::fixture_request(crate::scripted::FixtureRequestInput {
-        service,
-        operation,
-        key,
-        client_session: session,
-        sequence,
-        payload,
+        service: spec.service,
+        operation: spec.operation,
+        key: spec.key,
+        client_session: spec.session,
+        sequence: spec.sequence,
+        payload: spec.payload,
         refs: &refs,
     })
     .expect("request")

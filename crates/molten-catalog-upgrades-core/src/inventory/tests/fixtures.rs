@@ -52,12 +52,15 @@ pub fn all_filters() -> Vec<Filter> {
     ]
 }
 
-pub fn arg(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+pub fn arg(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> PackedValue {
+    record(label.as_str(), vec![string(value)])
 }
 
 pub fn args(pairs: &[(&str, &str)]) -> Vec<PackedValue> {
-    pairs.iter().map(|(label, value)| arg(label, value)).collect()
+    pairs
+        .iter()
+        .map(|(label, value)| arg(molten_preserves_core::view::FieldLabel(label), value))
+        .collect()
 }
 
 /// The capture's `catalog.search` arguments: every filter kind, visibility, a root, and an
@@ -74,11 +77,14 @@ pub fn search_args() -> Vec<PackedValue> {
         ("dependent-ref", "f-dependent"),
     ];
     let mut values = vec![
-        arg("ref", &test_ref("f-ref")),
-        arg("kind", "doc"),
-        arg("ledger-kind", "ledger"),
+        arg(molten_preserves_core::view::FieldLabel("ref"), &test_ref("f-ref")),
+        arg(molten_preserves_core::view::FieldLabel("kind"), "doc"),
+        arg(molten_preserves_core::view::FieldLabel("ledger-kind"), "ledger"),
     ];
-    values.extend(refs.iter().map(|(label, name)| arg(label, &test_ref(name))));
+    values.extend(
+        refs.iter()
+            .map(|(label, name)| arg(molten_preserves_core::view::FieldLabel(label), &test_ref(name))),
+    );
     values.extend(args(&[
         ("receipt-operation", "apply"),
         ("receipt-decision", "pass"),
@@ -86,9 +92,9 @@ pub fn search_args() -> Vec<PackedValue> {
         ("upgrade-status", "planned"),
         ("text", "needle"),
     ]));
-    values.push(arg("hidden-ref", &test_ref("hidden")));
-    values.push(arg("redaction-profile-ref", &test_ref("redaction")));
-    values.push(arg("root", &test_ref("root")));
+    values.push(arg(molten_preserves_core::view::FieldLabel("hidden-ref"), &test_ref("hidden")));
+    values.push(arg(molten_preserves_core::view::FieldLabel("redaction-profile-ref"), &test_ref("redaction")));
+    values.push(arg(molten_preserves_core::view::FieldLabel("root"), &test_ref("root")));
     values.push(record("include-dependencies", vec![molten_preserves_core::build::false_value()]));
     values
 }

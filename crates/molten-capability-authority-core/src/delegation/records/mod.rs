@@ -18,17 +18,17 @@ use crate::wire::*;
 // r[impl molten.authority.no_std_capability_authority_kernel]
 pub fn identity_value(input: IdentityValueInput<'_>) -> Result<PackedValue> {
     validate_identity_type(input.identity_type)?;
-    validate_non_empty(input.id, "authority identity id")?;
-    validate_non_empty(input.display_name, "authority identity display name")?;
+    validate_non_empty(input.id, crate::wire::FieldLabel("authority identity id"))?;
+    validate_non_empty(input.display_name, crate::wire::FieldLabel("authority identity display name"))?;
     validate_refs(input.key_refs, "authority identity key ref")?;
     validate_refs(input.parent_refs, "authority identity parent ref")?;
     validate_refs(input.metadata_refs, "authority identity metadata ref")?;
     Ok(record("authority-identity-v1", vec![
         string(AUTHORITY_IDENTITY_SCHEMA),
         record("identity", vec![
-            text_field("type", input.identity_type),
-            text_field("id", input.id),
-            text_field("display-name", input.display_name),
+            text_field(crate::wire::RecordTag("type"), input.identity_type),
+            text_field(crate::wire::RecordTag("id"), input.id),
+            text_field(crate::wire::RecordTag("display-name"), input.display_name),
         ]),
         strings_field("keys", input.key_refs),
         strings_field("parents", input.parent_refs),
@@ -38,9 +38,11 @@ pub fn identity_value(input: IdentityValueInput<'_>) -> Result<PackedValue> {
 }
 
 pub fn parse_identity(value: &PackedValue) -> Result<Identity> {
-    let fields = fields_or(value, "authority-identity-v1", 6, "expected <authority-identity-v1 ...>")?;
-    require_schema(&fields[0], AUTHORITY_IDENTITY_SCHEMA, "authority identity schema")?;
-    let identity = fields_or(&fields[1], "identity", 3, "authority identity missing identity field")?;
+    let fields =
+        fields_or(value, crate::wire::RecordTag("authority-identity-v1"), 6, "expected <authority-identity-v1 ...>")?;
+    require_schema(&fields[0], AUTHORITY_IDENTITY_SCHEMA, crate::wire::FieldLabel("authority identity schema"))?;
+    let identity =
+        fields_or(&fields[1], crate::wire::RecordTag("identity"), 3, "authority identity missing identity field")?;
     require_check(&checks(&fields[5])?, "identity-alone-grants-no-authority")?;
     Ok(Identity {
         identity_ref: canonical_hash(value),
@@ -55,7 +57,7 @@ pub fn parse_identity(value: &PackedValue) -> Result<Identity> {
 }
 
 pub fn context_value(input: ContextValueInput<'_>) -> Result<PackedValue> {
-    require_ref(input.subject_ref, "authority context subject ref")?;
+    require_ref(input.subject_ref, crate::wire::FieldLabel("authority context subject ref"))?;
     input.capabilities.iter().try_for_each(validate_grant)?;
     validate_refs(input.delegation_refs, "authority context delegation ref")?;
     validate_refs(input.revocation_refs, "authority context revocation ref")?;
@@ -65,7 +67,7 @@ pub fn context_value(input: ContextValueInput<'_>) -> Result<PackedValue> {
     let capabilities = input.capabilities.iter().map(grant_value).collect();
     Ok(record("authority-context-v1", vec![
         string(AUTHORITY_CONTEXT_SCHEMA),
-        text_field("subject", input.subject_ref),
+        text_field(crate::wire::RecordTag("subject"), input.subject_ref),
         record("capabilities", vec![sequence(capabilities)]),
         strings_field("delegations", input.delegation_refs),
         record("validity", vec![
@@ -85,9 +87,10 @@ pub fn context_value(input: ContextValueInput<'_>) -> Result<PackedValue> {
 }
 
 pub fn parse_context(value: &PackedValue) -> Result<Context> {
-    let fields = fields_or(value, "authority-context-v1", 10, "expected <authority-context-v1 ...>")?;
-    require_schema(&fields[0], AUTHORITY_CONTEXT_SCHEMA, "authority context schema")?;
-    let validity = fields_or(&fields[4], "validity", 2, "authority context missing validity")?;
+    let fields =
+        fields_or(value, crate::wire::RecordTag("authority-context-v1"), 10, "expected <authority-context-v1 ...>")?;
+    require_schema(&fields[0], AUTHORITY_CONTEXT_SCHEMA, crate::wire::FieldLabel("authority context schema"))?;
+    let validity = fields_or(&fields[4], crate::wire::RecordTag("validity"), 2, "authority context missing validity")?;
     require_check(&checks(&fields[9])?, "revocation-checked-at-admission")?;
     Ok(Context {
         context_ref: canonical_hash(value),
@@ -106,28 +109,33 @@ pub fn parse_context(value: &PackedValue) -> Result<Context> {
 
 pub fn revocation_value(input: RevocationValueInput<'_>) -> Result<PackedValue> {
     validate_revocation_target(input.target_kind)?;
-    require_ref(input.target_ref, "authority revocation target ref")?;
-    validate_non_empty(input.reason, "authority revocation reason")?;
-    require_ref(input.issuer_ref, "authority revocation issuer ref")?;
+    require_ref(input.target_ref, crate::wire::FieldLabel("authority revocation target ref"))?;
+    validate_non_empty(input.reason, crate::wire::FieldLabel("authority revocation reason"))?;
+    require_ref(input.issuer_ref, crate::wire::FieldLabel("authority revocation issuer ref"))?;
     validate_refs(input.evidence_refs, "authority revocation evidence ref")?;
     Ok(record("authority-revocation-v1", vec![
         string(AUTHORITY_REVOCATION_SCHEMA),
         record("target", vec![
-            text_field("kind", input.target_kind),
-            text_field("ref", input.target_ref),
+            text_field(crate::wire::RecordTag("kind"), input.target_kind),
+            text_field(crate::wire::RecordTag("ref"), input.target_ref),
         ]),
-        text_field("reason", input.reason),
+        text_field(crate::wire::RecordTag("reason"), input.reason),
         record("effective-at", vec![u64_value(input.effective_at)]),
-        text_field("issuer", input.issuer_ref),
+        text_field(crate::wire::RecordTag("issuer"), input.issuer_ref),
         strings_field("evidence", input.evidence_refs),
         passing_checks(&["revocation-target-bound", "authority-cleanup-required"]),
     ]))
 }
 
 pub fn parse_revocation(value: &PackedValue) -> Result<Revocation> {
-    let fields = fields_or(value, "authority-revocation-v1", 7, "expected <authority-revocation-v1 ...>")?;
-    require_schema(&fields[0], AUTHORITY_REVOCATION_SCHEMA, "authority revocation schema")?;
-    let target = fields_or(&fields[1], "target", 2, "authority revocation missing target")?;
+    let fields = fields_or(
+        value,
+        crate::wire::RecordTag("authority-revocation-v1"),
+        7,
+        "expected <authority-revocation-v1 ...>",
+    )?;
+    require_schema(&fields[0], AUTHORITY_REVOCATION_SCHEMA, crate::wire::FieldLabel("authority revocation schema"))?;
+    let target = fields_or(&fields[1], crate::wire::RecordTag("target"), 2, "authority revocation missing target")?;
     require_check(&checks(&fields[6])?, "authority-cleanup-required")?;
     Ok(Revocation {
         revocation_ref: canonical_hash(value),
@@ -148,12 +156,12 @@ pub fn parse_revocations(values: &[PackedValue]) -> Result<Vec<Revocation>> {
 pub fn receipt_value(input: ReceiptValueInput<'_>) -> PackedValue {
     record("authority-receipt-v1", vec![
         string(AUTHORITY_RECEIPT_SCHEMA),
-        text_field("operation", input.operation),
-        text_field("decision", input.decision),
+        text_field(crate::wire::RecordTag("operation"), input.operation),
+        text_field(crate::wire::RecordTag("decision"), input.decision),
         record("authority-context", vec![optional_ref_value(input.context_ref)]),
         record("request", vec![
-            text_field("capability", input.capability),
-            text_field("scope", input.scope),
+            text_field(crate::wire::RecordTag("capability"), input.capability),
+            text_field(crate::wire::RecordTag("scope"), input.scope),
             record("logical-time", vec![u64_value(input.logical_time)]),
         ]),
         record("diagnostics", vec![refs_sequence(input.diagnostics)]),
@@ -168,9 +176,9 @@ pub fn receipt_value(input: ReceiptValueInput<'_>) -> PackedValue {
 
 pub fn grant_value(capability: &Grant) -> PackedValue {
     record("capability", vec![
-        text_field("name", &capability.capability),
-        text_field("scope", &capability.scope),
-        text_field("attenuation", &capability.attenuation),
+        text_field(crate::wire::RecordTag("name"), &capability.capability),
+        text_field(crate::wire::RecordTag("scope"), &capability.scope),
+        text_field(crate::wire::RecordTag("attenuation"), &capability.attenuation),
     ])
 }
 
@@ -180,7 +188,7 @@ pub fn grant_ref(subject_ref: &str, capability: &Grant) -> String {
 }
 
 fn parse_grant(value: &PackedValue) -> Result<Grant> {
-    let fields = fields_or(value, "capability", 3, "expected authority capability")?;
+    let fields = fields_or(value, crate::wire::RecordTag("capability"), 3, "expected authority capability")?;
     let capability = Grant {
         capability: record_string(&fields[0], "name")?,
         scope: record_string(&fields[1], "scope")?,

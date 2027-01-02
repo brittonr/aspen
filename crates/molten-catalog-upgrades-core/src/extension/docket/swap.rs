@@ -75,17 +75,17 @@ impl Compatibility {
 pub fn plugin_upgrade_receipt_value(input: &UpgradeReceiptInput<'_>) -> Result<PackedValue> {
     let old_manifest = parse_plugin_manifest(input.old_manifest_value)?;
     let new_manifest = parse_plugin_manifest(input.new_manifest_value)?;
-    rule::reference(input.rollback_ref, "plugin upgrade rollback ref")?;
+    rule::reference(input.rollback_ref, molten_preserves_core::view::FieldLabel("plugin upgrade rollback ref"))?;
     rule::references(input.cleanup_refs, "plugin upgrade cleanup ref")?;
     rule::diagnostics(input.diagnostics)?;
     let compatibility = Compatibility::of(&old_manifest, &new_manifest, input);
     let diagnostics = compatibility.diagnostics(input.diagnostics)?;
     Ok(record("plugin-upgrade-receipt-v1", vec![
         string(PLUGIN_UPGRADE_RECEIPT_SCHEMA),
-        tagged_text("decision", verdict_of(&diagnostics)),
-        tagged_text("old-manifest", &old_manifest.manifest_ref),
-        tagged_text("new-manifest", &new_manifest.manifest_ref),
-        tagged_text("rollback", input.rollback_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
+        tagged_text(molten_preserves_core::view::FieldLabel("old-manifest"), &old_manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("new-manifest"), &new_manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("rollback"), input.rollback_ref),
         tagged("cleanup", refs_sequence(input.cleanup_refs)),
         tagged("diagnostics", texts(&diagnostics)),
         checks_value(&[
@@ -100,11 +100,18 @@ pub fn plugin_upgrade_receipt_value(input: &UpgradeReceiptInput<'_>) -> Result<P
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_upgrade_receipt(value: &PackedValue) -> Result<PluginUpgradeReceipt> {
-    let context = "plugin upgrade receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin upgrade receipt");
     let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-upgrade-receipt-v1", 8)?;
     pick::schema(&fields[0], PLUGIN_UPGRADE_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[7])?;
-    rule::check_status(&checks, "canonical-upgrade", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "canonical-upgrade",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[6], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;

@@ -16,7 +16,12 @@ struct LocalPeerFixture {
 fn sample_local_peer_fixture() -> LocalPeerFixture {
     let holder_ref = b3('a');
     let policy_ref = b3('b');
-    let (proofset, cap_req) = sample_grant_pair("fabric-control", &holder_ref, &policy_ref, 100);
+    let (proofset, cap_req) = sample_grant_pair(SampleGrantSpec {
+        ability: "fabric-control",
+        holder_ref: &holder_ref,
+        policy_ref: &policy_ref,
+        at_tick: 100,
+    });
     let proofset_ref = molten_preserves_core::build::canonical_hash(
         &crate::credential::tokens::grant_proofset_value(&proofset).expect("encode proofset"),
     );
@@ -111,7 +116,12 @@ fn assert_local_peer_denials(fixture: LocalPeerFixture) {
     );
 
     // Negative 5: Proofset holder_ref mismatch denies fail-closed.
-    let (other_proofset, other_req) = sample_grant_pair("fabric-control", &b3('e'), &b3('b'), 100);
+    let (other_proofset, other_req) = sample_grant_pair(SampleGrantSpec {
+        ability: "fabric-control",
+        holder_ref: &b3('e'),
+        policy_ref: &b3('b'),
+        at_tick: 100,
+    });
     assert_eq!(
         admit_local_unix_peer(&fixture.policy, &LocalPeerRequest {
             observation: fixture.obs,

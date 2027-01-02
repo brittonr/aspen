@@ -31,7 +31,12 @@ impl super::SecretAuthorityService {
         };
         let reason = parsed.reason.as_deref().unwrap_or("operator revoked");
         let effective_actor = actor.unwrap_or(self.default_actor.as_str());
-        match self.store.revoke_machine(&parsed.machine, effective_actor, reason, now_ms) {
+        match self.store.revoke_machine(molten_vault_core::RevokeMachineInput {
+            machine: &parsed.machine,
+            actor: effective_actor,
+            reason,
+            now_ms,
+        }) {
             Ok(record) => crate::AuthorityResponse::ok(serde_json::json!({
                 "machine": record.machine,
                 "revoked": true,
@@ -57,7 +62,11 @@ impl super::SecretAuthorityService {
             }
         };
         let effective_actor = actor.unwrap_or(self.default_actor.as_str());
-        match self.store.restore_machine(&parsed.machine, effective_actor, now_ms) {
+        match self.store.restore_machine(molten_vault_core::RestoreMachineInput {
+            machine: &parsed.machine,
+            actor: effective_actor,
+            now_ms,
+        }) {
             Ok(was_revoked) => crate::AuthorityResponse::ok(serde_json::json!({
                 "machine": parsed.machine,
                 "restored": true,

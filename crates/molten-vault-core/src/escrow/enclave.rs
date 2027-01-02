@@ -115,10 +115,10 @@ pub fn verify_hardware_attestation(
             "hardware attestation verifier port is not hardware-backed (fail-closed)",
         )));
     }
-    crate::identity::validate_slug("attestation.cohort_ref", &evidence.cohort_ref)?;
+    crate::identity::validate_slug(crate::identity::FieldName("attestation.cohort_ref"), &evidence.cohort_ref)?;
     let _ = crate::identity::encoding::decode_lower_hex_32(
         &evidence.request_digest_blake3,
-        "attestation.request_digest_blake3",
+        crate::identity::FieldName("attestation.request_digest_blake3"),
     )?;
     if evidence.attestation_payload_bytes.is_empty()
         || (evidence.attestation_payload_bytes.len() as u64) > super::MAX_ATTESTATION_PAYLOAD_BYTES
@@ -127,7 +127,7 @@ pub fn verify_hardware_attestation(
             "hardware attestation payload length is out of bounds",
         )));
     }
-    if !crate::identity::encoding::ct_eq_str(&evidence.request_digest_blake3, expected_request_digest_hex) {
+    if !crate::identity::encoding::ct_eq_str([&evidence.request_digest_blake3, expected_request_digest_hex]) {
         return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
             "hardware attestation request digest does not match request",
         )));
@@ -188,7 +188,7 @@ pub fn validate_ephemeral_lease_request(
     request: &EphemeralLeaseRequest,
     attestation_verifier: &dyn HardwareAttestationVerifierPort,
 ) -> core::result::Result<VerifiedHardwareAttestation, crate::identity::SecretError> {
-    crate::identity::validate_slug("lease.principal", &request.principal)?;
+    crate::identity::validate_slug(crate::identity::FieldName("lease.principal"), &request.principal)?;
     if request.is_standing_credential {
         return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
             "standing credentials are forbidden under zero-trust ephemeral lease policy",

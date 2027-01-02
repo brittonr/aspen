@@ -23,22 +23,22 @@ fn sample_test_config_and_replica(
         rebuild_on_empty: false,
         relay_policy: crate::network::MeshRelayPolicy::Disabled,
     };
-    let group_binding_ref = crate::naming::labeled_ref("group", &config.group_name);
-    let membership_ref = crate::naming::labeled_ref("membership", &config.group_name);
+    let group_binding_ref = crate::naming::labeled_ref(crate::naming::RefDomain("group"), &config.group_name);
+    let membership_ref = crate::naming::labeled_ref(crate::naming::RefDomain("membership"), &config.group_name);
     let profile = molten_raft_core::model::ReplicaProfile {
-        profile_ref: crate::naming::labeled_ref("profile", &config.group_name),
+        profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("profile"), &config.group_name),
         group_binding_ref,
         service_generation: crate::member::SERVICE_GENERATION,
-        protocol_ref: crate::naming::labeled_ref("protocol", "raft-v1"),
-        durable_log_ref: crate::naming::labeled_ref("log", &config.group_name),
-        snapshot_store_ref: crate::naming::labeled_ref("snapshot-store", &config.group_name),
-        timer_profile_ref: crate::naming::labeled_ref("timer", &config.group_name),
-        entropy_profile_ref: crate::naming::labeled_ref("entropy", &config.group_name),
-        placement_ref: crate::naming::labeled_ref("placement", &config.group_name),
-        fencing_ref: crate::naming::labeled_ref("fencing", &config.group_name),
+        protocol_ref: crate::naming::labeled_ref(crate::naming::RefDomain("protocol"), "raft-v1"),
+        durable_log_ref: crate::naming::labeled_ref(crate::naming::RefDomain("log"), &config.group_name),
+        snapshot_store_ref: crate::naming::labeled_ref(crate::naming::RefDomain("snapshot-store"), &config.group_name),
+        timer_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("timer"), &config.group_name),
+        entropy_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("entropy"), &config.group_name),
+        placement_ref: crate::naming::labeled_ref(crate::naming::RefDomain("placement"), &config.group_name),
+        fencing_ref: crate::naming::labeled_ref(crate::naming::RefDomain("fencing"), &config.group_name),
         fencing_epoch: crate::member::FENCING_EPOCH,
-        supervision_ref: crate::naming::labeled_ref("supervision", &config.group_name),
-        resource_profile_ref: crate::naming::labeled_ref("resource", &config.group_name),
+        supervision_ref: crate::naming::labeled_ref(crate::naming::RefDomain("supervision"), &config.group_name),
+        resource_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("resource"), &config.group_name),
         heartbeat_ticks: crate::member::HEARTBEAT_TICKS,
         election_min_ticks: crate::member::ELECTION_MIN_TICKS,
         election_max_ticks: crate::member::ELECTION_MAX_TICKS,
@@ -90,7 +90,7 @@ pub(super) fn test_driver(
         config,
         local_addr,
         tick_ms: 50,
-        command_schema_ref: crate::naming::labeled_ref("schema", "test.cmd.v1"),
+        command_schema_ref: crate::naming::labeled_ref(crate::naming::RefDomain("schema"), "test.cmd.v1"),
         identity,
         replica,
         store,

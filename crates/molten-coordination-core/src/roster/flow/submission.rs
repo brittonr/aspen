@@ -207,8 +207,10 @@ fn proposal_diagnostics(
     super::screening::validate_refs(&envelope.resource_refs, "proposal resource ref")?;
     super::screening::validate_refs(&envelope.evidence_refs, "proposal evidence ref")?;
     super::screening::ensure_count_at_most(
-        diagnostics.len(),
-        super::MAX_RAFT_DIAGNOSTICS,
+        crate::roster::screening::CountLimit {
+            actual: diagnostics.len(),
+            maximum: super::MAX_RAFT_DIAGNOSTICS,
+        },
         "raft proposal diagnostics",
     )?;
     Ok(diagnostics)

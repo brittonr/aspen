@@ -10,7 +10,7 @@ use crate::prelude::*;
 const OUTPUT_REQUEST_ARITY: u64 = 8;
 
 pub fn output_request_value(input: OutputRequestValueInput<'_>) -> Result<PackedValue> {
-    validate_ref(input.dag_ref, "job output request dag ref")?;
+    validate_ref(input.dag_ref, molten_preserves_core::view::FieldLabel("job output request dag ref"))?;
     validate_node_ids(input.roots)?;
     validate_request_materialization(input.materialization)?;
     validate_refs(input.policy_refs, "job output request policy ref")?;
@@ -31,7 +31,11 @@ pub fn output_request_value(input: OutputRequestValueInput<'_>) -> Result<Packed
 /// Parse an output request bound to the graph `expected_dag_ref`.
 pub fn parse_output_request_value(value: &PackedValue, expected_dag_ref: &str) -> Result<OutputRequest> {
     let fields = top_record(value, "job-output-request-v1", OUTPUT_REQUEST_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_OUTPUT_REQUEST_SCHEMA, "job output request")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_DAG_OUTPUT_REQUEST_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job output request"),
+    )?;
     let dag_ref = record_ref(&fields[1], "dag")?;
     if dag_ref != expected_dag_ref {
         return Err(WorkflowError::rejected(format!(

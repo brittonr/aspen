@@ -24,13 +24,13 @@ async fn apply_revocation_file(
 pub async fn run_child_server(cfg_path: &std::path::Path) -> TestResult<()> {
     let raw = std::fs::read(cfg_path).map_err(|e| e.to_string())?;
     let cfg: super::ChildServerConfig = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
-    let pool_cfg = direct_lan_config(
-        cfg.max_frame_bytes,
-        cfg.max_ingress_connections,
-        cfg.max_per_peer_inflight_ops,
-        cfg.initial_generation,
-        cfg.io_timeout_ms,
-    )?;
+    let pool_cfg = direct_lan_config(DirectLanSpec {
+        max_frame_bytes: cfg.max_frame_bytes,
+        max_ingress_conns: cfg.max_ingress_connections,
+        max_per_peer_ops: cfg.max_per_peer_inflight_ops,
+        generation: cfg.initial_generation,
+        io_timeout_ms: cfg.io_timeout_ms,
+    })?;
     let server = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
         loopback_zero(),
         make_capability(cfg.seed, &cfg.tag)?,

@@ -21,8 +21,16 @@ pub fn check_evidence_bundle_value(
     let schema = read_verified_schema(&fields[0])?;
     let window_ref = read_verified_ref(&fields[1], "window_ref")?;
     let plan_ref = read_verified_ref(&fields[2], "plan_ref")?;
-    let unit = validate_redacted_field("redacted_unit_name", &read_str(&fields[3], "redacted_unit_name")?)?;
-    let cgroup = validate_redacted_field("redacted_cgroup_class", &read_str(&fields[4], "redacted_cgroup_class")?)?;
+    let raw_unit = read_str(&fields[3], "redacted_unit_name")?;
+    let unit = validate_redacted_field(NamedValue {
+        field: "redacted_unit_name",
+        value: &raw_unit,
+    })?;
+    let raw_cgroup = read_str(&fields[4], "redacted_cgroup_class")?;
+    let cgroup = validate_redacted_field(NamedValue {
+        field: "redacted_cgroup_class",
+        value: &raw_cgroup,
+    })?;
     let trigger_class = read_non_empty_str(&fields[5], "trigger_class")?;
     let observed_digest_ref = read_optional_ref(&fields[6], "observed_digest_ref")?;
     let expected_digest_ref = read_optional_ref(&fields[7], "expected_digest_ref")?;
@@ -69,7 +77,10 @@ fn read_verified_ref(
     name: &'static str,
 ) -> Result<String, super::types::EvidenceBundleError> {
     let raw = read_str(field, name)?;
-    validate_ref(name, &raw)?;
+    validate_ref(NamedValue {
+        field: name,
+        value: &raw,
+    })?;
     Ok(raw)
 }
 
@@ -81,7 +92,10 @@ fn read_optional_ref(
     if raw == "none" {
         Ok(None)
     } else {
-        validate_ref(name, &raw)?;
+        validate_ref(NamedValue {
+            field: name,
+            value: &raw,
+        })?;
         Ok(Some(raw))
     }
 }
@@ -128,20 +142,23 @@ fn check_confidentiality_and_slo(
     Ok(confidentiality_contract_ref)
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str) -> Result<(), super::types::EvidenceBundleError> {
-    if molten_preserves_shell::validate_content_ref(value).is_err() {
+pub(super) struct NamedValue<'a> {
+    pub(super) field: &'static str,
+    pub(super) value: &'a str,
+}
+
+pub(super) fn validate_ref(named: NamedValue<'_>) -> Result<(), super::types::EvidenceBundleError> {
+    if molten_preserves_shell::validate_content_ref(named.value).is_err() {
         return Err(super::types::EvidenceBundleError::InvalidDigestRef {
-            field,
-            value: value.to_owned(),
+            field: named.field,
+            value: named.value.to_owned(),
         });
     }
     Ok(())
 }
 
-pub(super) fn validate_redacted_field(
-    field: &'static str,
-    raw: &str,
-) -> Result<String, super::types::EvidenceBundleError> {
+pub(super) fn validate_redacted_field(named: NamedValue<'_>) -> Result<String, super::types::EvidenceBundleError> {
+    let NamedValue { field, value: raw } = named;
     if raw.is_empty() {
         return Err(super::types::EvidenceBundleError::EmptyField(field));
     }

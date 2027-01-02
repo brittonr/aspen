@@ -100,15 +100,20 @@ fn recovers(chosen: &[(usize, Operation)], recovered: &[Operation]) -> bool {
     chosen.iter().all(|(position, command)| recovered.get(position - 1) == Some(command))
 }
 
-/// Multisets of `pick_count` indices below `bound`, as non-decreasing index vectors.
-fn multisets(bound: usize, pick_count: usize) -> Vec<Vec<usize>> {
+struct MultisetSpec {
+    bound: usize,
+    pick_count: usize,
+}
+
+/// Multisets of `spec.pick_count` indices below `spec.bound`, as non-decreasing index vectors.
+fn multisets(spec: MultisetSpec) -> Vec<Vec<usize>> {
     let mut all: Vec<Vec<usize>> = vec![Vec::new()];
-    for _ in 0..pick_count {
+    for _ in 0..spec.pick_count {
         all = all
             .iter()
             .flat_map(|prefix| {
                 let start = prefix.last().copied().unwrap_or(0);
-                (start..bound).map(move |next| {
+                (start..spec.bound).map(move |next| {
                     let mut longer = prefix.clone();
                     longer.push(next);
                     longer

@@ -94,7 +94,10 @@ pub fn plugin_negotiation_receipt_value(input: &PluginNegotiationInput<'_>) -> R
     rule::references(input.required_contract_refs, "plugin extension required contract refs")?;
     rule::references(input.optional_contract_refs, "plugin extension optional contract refs")?;
     rule::references(input.host_supported_contract_refs, "plugin extension host supported refs")?;
-    rule::reference(input.host_feature_snapshot_ref, "plugin extension host feature snapshot ref")?;
+    rule::reference(
+        input.host_feature_snapshot_ref,
+        molten_preserves_core::view::FieldLabel("plugin extension host feature snapshot ref"),
+    )?;
     let mut diagnostics = Vec::new();
     let mut selected_refs = Vec::new();
     negotiate_required(input, &mut selected_refs, &mut diagnostics)?;
@@ -107,8 +110,8 @@ pub fn plugin_negotiation_receipt_value(input: &PluginNegotiationInput<'_>) -> R
     });
     Ok(record("plugin-extension-negotiation-receipt-v1", vec![
         string(PLUGIN_EXTENSION_NEGOTIATION_RECEIPT_SCHEMA),
-        tagged_text("decision", verdict_of(&diagnostics)),
-        tagged_text("manifest", &input.manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), &input.manifest.manifest_ref),
         tagged("required", refs_sequence(input.required_contract_refs)),
         tagged("optional", refs_sequence(input.optional_contract_refs)),
         tagged("host-supported", refs_sequence(input.host_supported_contract_refs)),
@@ -126,12 +129,19 @@ pub fn plugin_negotiation_receipt_value(input: &PluginNegotiationInput<'_>) -> R
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_negotiation_receipt(value: &PackedValue) -> Result<PluginNegotiationReceipt> {
-    let context = "plugin extension negotiation receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin extension negotiation receipt");
     let label = "plugin-extension-negotiation-receipt-v1";
     let fields = molten_preserves_core::view::simple_record_fields(value, label, PLUGIN_NEGOTIATION_RECEIPT_ARITY)?;
     pick::schema(&fields[0], PLUGIN_EXTENSION_NEGOTIATION_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[8])?;
-    rule::check_status(&checks, "fail-closed-negotiation", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "fail-closed-negotiation",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[7], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;

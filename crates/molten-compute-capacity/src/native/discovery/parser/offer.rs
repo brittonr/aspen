@@ -28,7 +28,10 @@ fn build_host_ram_pool_and_view(
     };
     let view = molten_core::compute_capacity::View {
         id: String::from("view:host-cpu-ram"),
-        device_id: super::sanitize_token(&format!("host:{}", inv.host_id), "host:unknown"),
+        device_id: super::sanitize_token(super::FallbackToken {
+            raw: &format!("host:{}", inv.host_id),
+            fallback: "host:unknown",
+        }),
         partition_id: None,
         granularity: molten_core::compute_capacity::Granularity::Partition,
         backing_pools: vec![String::from("pool:host-ram")],
@@ -186,10 +189,12 @@ pub(super) fn build_canonical_entry(
     inv: &super::super::HostAcceleratorInventory,
     inventory_ref: &str,
     config: &super::super::ProbeConfig,
-    revision: u64,
-    observed_at: u64,
+    stamp: super::ObservationStamp,
 ) -> molten_transport_fabric::fabric::BoundaryResult<molten_core::compute_capacity::Offer> {
-    let authority_id = super::sanitize_token(&config.authority_id, "authority:local");
+    let authority_id = super::sanitize_token(super::FallbackToken {
+        raw: &config.authority_id,
+        fallback: "authority:local",
+    });
     let (ram_pool, ram_view) = build_host_ram_pool_and_view(inv, &authority_id);
     let (accel_pools, accel_views) = build_accelerator_pools_and_views(&inv.accelerators, &authority_id);
     let mut pools = Vec::with_capacity(1usize.saturating_add(accel_pools.len()));
@@ -203,15 +208,21 @@ pub(super) fn build_canonical_entry(
     let offer = molten_core::compute_capacity::Offer {
         schema: String::from(molten_core::compute_capacity::OFFER_SCHEMA),
         host_id: inv.host_id.clone(),
-        host_incarnation: super::sanitize_token(&config.host_incarnation, "host-inc-1"),
-        device_incarnation: super::sanitize_token(&config.device_incarnation, "dev-inc-1"),
+        host_incarnation: super::sanitize_token(super::FallbackToken {
+            raw: &config.host_incarnation,
+            fallback: "host-inc-1",
+        }),
+        device_incarnation: super::sanitize_token(super::FallbackToken {
+            raw: &config.device_incarnation,
+            fallback: "dev-inc-1",
+        }),
         provider_profile_ref: inventory_ref.to_string(),
         source_profile_ref: inventory_ref.to_string(),
-        revision,
+        revision: stamp.revision,
         topology_generation: config.topology_generation,
-        observed_at,
+        observed_at: stamp.observed_at,
         observation_charge_cursor: None,
-        expires_at: observed_at.saturating_add(config.offer_ttl_ticks),
+        expires_at: stamp.observed_at.saturating_add(config.offer_ttl_ticks),
         health: molten_core::compute_capacity::Health::Healthy,
         label_authority: config.label_authority,
         compatibility: molten_core::compute_capacity::Compatibility {

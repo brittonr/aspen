@@ -63,9 +63,7 @@ pub struct ForensicRetentionHoldReceipt {
 pub trait UnitQuarantinePort {
     fn quarantine_unit(
         &mut self,
-        unit_name: &str,
-        cgroup_path: &str,
-        authority_ref: &str,
+        request: super::executor::QuarantineUnitRequest<'_>,
     ) -> Result<UnitQuarantineReceipt, String>;
 }
 

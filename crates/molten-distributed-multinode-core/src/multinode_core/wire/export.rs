@@ -155,18 +155,23 @@ pub(crate) fn local_multiprocess_run_value(
     ]))
 }
 
+pub(crate) struct LocalMultiprocessExecutableRunValueInput<'a> {
+    pub(crate) input: &'a LocalMultiprocessExecutableRunInput,
+    pub(crate) plan_ref: &'a str,
+    pub(crate) run_ref: &'a str,
+    pub(crate) decision: &'a str,
+    pub(crate) diagnostics: &'a [String],
+}
+
 pub(crate) fn local_multiprocess_executable_run_value(
-    input: &LocalMultiprocessExecutableRunInput,
-    plan_ref: &str,
-    run_ref: &str,
-    decision: &str,
-    diagnostics: &[String],
+    spec: &LocalMultiprocessExecutableRunValueInput<'_>,
 ) -> Result<IoValue> {
+    let input = spec.input;
     Ok(record("local-multiprocess-executable-run-v1", vec![
         string(LOCAL_MULTIPROCESS_EXECUTABLE_RUN_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("plan", vec![string(plan_ref)]),
-        record("run", vec![string(run_ref)]),
+        record("decision", vec![string(spec.decision)]),
+        record("plan", vec![string(spec.plan_ref)]),
+        record("run", vec![string(spec.run_ref)]),
         record("startup", vec![refs_sequence(&input.startup_refs)]),
         record("workflow", vec![refs_sequence(&input.workflow_refs)]),
         record("shutdown", vec![refs_sequence(&input.shutdown_refs)]),
@@ -175,10 +180,10 @@ pub(crate) fn local_multiprocess_executable_run_value(
         record("child-timed-out", vec![bool_value(input.child_timed_out)]),
         record("orphaned-processes", vec![strings_sequence(&input.orphaned_processes)]),
         record("cleanup-succeeded", vec![bool_value(input.cleanup_succeeded)]),
-        record("diagnostics", vec![strings_sequence(diagnostics)]),
+        record("diagnostics", vec![strings_sequence(spec.diagnostics)]),
         record("caveats", vec![strings_sequence(&input.caveats)]),
         checks_value(&[
-            ("thin-shell-observations-bound", status(decision == PASS_DECISION)),
+            ("thin-shell-observations-bound", status(spec.decision == PASS_DECISION)),
             ("stale-ticket-denies", status(input.ticket_status == TICKET_STATUS_CURRENT)),
             ("orphaned-process-denies", status(input.orphaned_processes.is_empty())),
             ("local-evidence-not-vm-evidence", PASS_DECISION),

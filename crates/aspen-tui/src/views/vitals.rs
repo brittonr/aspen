@@ -76,15 +76,13 @@ impl ClusterTopView {
 
         let (ebpf_label, ebpf_style) = self.ebpf_status_badge();
         buf.write_str(
-            1,
-            1,
+            crate::canvas::CellPos { col: 1, row: 1 },
             &format!("Nodes: {} | eBPF: {ebpf_label} | {}", self.nodes.len(), self.status_line),
             ebpf_style,
         );
         buf.write_divider(2);
         buf.write_str(
-            1,
-            3,
+            crate::canvas::CellPos { col: 1, row: 3 },
             "NODE             ROLE      TERM  COMMIT  PEERS  ACTORS  LEASES  KEK",
             crate::canvas::CellStyle::PLAIN,
         );
@@ -139,7 +137,7 @@ impl ClusterTopView {
             } else {
                 crate::canvas::CellStyle::PLAIN
             };
-            buf.write_str(1, row, &line, style);
+            buf.write_str(crate::canvas::CellPos { col: 1, row }, &line, style);
             row = row.saturating_add(1);
         }
         row
@@ -151,14 +149,18 @@ impl ClusterTopView {
         }
         buf.write_divider(row);
         row = row.saturating_add(1);
-        buf.write_str(1, row, "Recent observe frames:", crate::canvas::CellStyle::MUTED);
+        buf.write_str(
+            crate::canvas::CellPos { col: 1, row },
+            "Recent observe frames:",
+            crate::canvas::CellStyle::MUTED,
+        );
         row = row.saturating_add(1);
         for frame in self.recent_frames.iter().rev() {
             if row >= buf.height() {
                 break;
             }
             let line = format!("#{} [{}ms] {}", frame.sequence, frame.recorded_at_ms, frame.payload);
-            buf.write_str(1, row, &line, crate::canvas::CellStyle::PLAIN);
+            buf.write_str(crate::canvas::CellPos { col: 1, row }, &line, crate::canvas::CellStyle::PLAIN);
             row = row.saturating_add(1);
         }
     }

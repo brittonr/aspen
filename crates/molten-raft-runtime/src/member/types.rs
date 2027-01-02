@@ -106,16 +106,24 @@ impl std::fmt::Display for NodeError {
 
 impl std::error::Error for NodeError {}
 
+/// Log coordinates and fencing token passed to [`RaftStateMachine::apply`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ApplyMetadata {
+    pub log_index: u64,
+    pub term: u64,
+    pub fencing_token: u64,
+}
+
 /// Replicated state-machine callbacks invoked in strict Raft commit order.
 pub trait RaftStateMachine: Send + Sync + 'static {
     /// Apply one committed client command payload and return an opaque response payload.
-    fn apply(&self, log_index: u64, term: u64, fencing_token: u64, payload: &[u8]) -> Result<Vec<u8>, String>;
+    fn apply(&self, meta: ApplyMetadata, payload: &[u8]) -> Result<Vec<u8>, String>;
 
     /// Capture a consistent snapshot image of the local state machine.
     fn create_snapshot(&self) -> Result<Vec<u8>, String>;
 
     /// Atomically replace local state machine state from a verified snapshot image.
-    fn install_snapshot(&self, last_included_index: u64, last_included_term: u64, bytes: &[u8]) -> Result<(), String>;
+    fn install_snapshot(&self, boundary: molten_raft_core::model::LogPosition, bytes: &[u8]) -> Result<(), String>;
 }
 
 /// Configuration for starting one [`super::ConsensusNode`] voter.
@@ -214,7 +222,8 @@ pub struct NodeTelemetry {
 }
 
 /// Monotonic fencing token encoding `(term << 32) | log_index`, bounded and checked.
-pub fn compute_fencing_token(term: u64, index: u64) -> Result<u64, NodeError> {
+pub fn compute_fencing_token(position: molten_raft_core::model::LogPosition) -> Result<u64, NodeError> {
+    let molten_raft_core::model::LogPosition { index, term } = position;
     if term == 0 || term > u64::from(u32::MAX) || index > u64::from(u32::MAX) {
         return Err(NodeError::Apply(format!("fencing token components out of u32 bounds: term={term} index={index}")));
     }

@@ -150,8 +150,9 @@ impl ScheduleCadence {
         self.first_slot_at_or_after(after_tick.checked_add(1)?)
     }
 
-    /// Exact number of scheduled slots in the inclusive window `[start_tick, end_tick]`.
-    pub fn count_slots_in_range(&self, start_tick: u64, end_tick: u64) -> u64 {
+    /// Exact number of scheduled slots in the inclusive window `range`.
+    pub fn count_slots_in_range(&self, range: std::ops::RangeInclusive<u64>) -> u64 {
+        let (start_tick, end_tick) = (*range.start(), *range.end());
         if start_tick > end_tick {
             return 0;
         }

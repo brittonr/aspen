@@ -2,7 +2,15 @@ use super::*;
 
 fn verify_disconnect_and_rotation(replica: &mut ContinuityReplica) {
     let tile = ("tile-desktop", "sess-tile", "cap-tile");
-    let clip = peer_envelope(NS_PERSONAL, tile, (1, 1, 400), packed_record("ClipboardAssertion", "clip-1"));
+    let clip = peer_envelope(
+        NS_PERSONAL,
+        tile,
+        (1, 1, 400),
+        packed_record(PackedRecordSpec {
+            label: "ClipboardAssertion",
+            payload: "clip-1",
+        }),
+    );
     replica.admit_assertion("tile-desktop", &clip, 10).expect("admit clip");
     let disc = replica
         .retract_owner_disconnect(
@@ -26,7 +34,15 @@ fn verify_disconnect_and_rotation(replica: &mut ContinuityReplica) {
     let stale_err = replica.admit_assertion("tile-desktop", &clip, 25).expect_err("delayed stale frame must reject");
     assert_eq!(stale_err.reason_code, "stale-generation");
 
-    let clip_g2 = peer_envelope(NS_PERSONAL, tile, (2, 2, 400), packed_record("ClipboardAssertion", "clip-g2"));
+    let clip_g2 = peer_envelope(
+        NS_PERSONAL,
+        tile,
+        (2, 2, 400),
+        packed_record(PackedRecordSpec {
+            label: "ClipboardAssertion",
+            payload: "clip-g2",
+        }),
+    );
     replica.admit_assertion("tile-desktop", &clip_g2, 30).expect("gen 2 admits");
     let rot = replica
         .retract_generation_rotation(
@@ -46,7 +62,15 @@ fn verify_disconnect_and_rotation(replica: &mut ContinuityReplica) {
         replica.admit_assertion("tile-desktop", &clip_g2, 36).expect_err("gen 2 fenced").reason_code,
         "stale-generation"
     );
-    let clip_g3 = peer_envelope(NS_PERSONAL, tile, (3, 3, 400), packed_record("ClipboardAssertion", "clip-g3"));
+    let clip_g3 = peer_envelope(
+        NS_PERSONAL,
+        tile,
+        (3, 3, 400),
+        packed_record(PackedRecordSpec {
+            label: "ClipboardAssertion",
+            payload: "clip-g3",
+        }),
+    );
     replica.admit_assertion("tile-desktop", &clip_g3, 37).expect("gen 3 admits");
 }
 
@@ -68,7 +92,15 @@ fn verify_authority_loss_and_expiry(replica: &mut ContinuityReplica) {
         )
         .expect("authority loss retracts");
     assert_eq!(auth_loss.receipt.trigger, ContinuityRetractionTrigger::AuthorityLoss);
-    let rev_retry = peer_envelope(NS_PERSONAL, tile, (4, 4, 400), packed_record("ClipboardAssertion", "clip-g4"));
+    let rev_retry = peer_envelope(
+        NS_PERSONAL,
+        tile,
+        (4, 4, 400),
+        packed_record(PackedRecordSpec {
+            label: "ClipboardAssertion",
+            payload: "clip-g4",
+        }),
+    );
     assert_eq!(
         replica
             .admit_assertion("tile-desktop", &rev_retry, 41)
@@ -81,7 +113,10 @@ fn verify_authority_loss_and_expiry(replica: &mut ContinuityReplica) {
         NS_PERSONAL,
         ("rats-terminal", "sess-rats", "cap-rats"),
         (1, 1, 100),
-        packed_record("WorkspaceContinuityAssertion", "ws-1"),
+        packed_record(PackedRecordSpec {
+            label: "WorkspaceContinuityAssertion",
+            payload: "ws-1",
+        }),
     );
     replica.admit_assertion("rats-terminal", &ws, 50).expect("admit ws");
     let expired = replica.expire_leases(100).expect("expire leases at tick 100");
@@ -117,7 +152,15 @@ fn disconnect_rotation_authority_loss_and_lease_expiry_retract_and_reject_stale_
 fn revocation_at_denylist_capacity_prunes_stale_removes_grant_and_denies_reassert() {
     let mut replica = setup_replica();
     let rats = ("rats-terminal", "sess-rats", "cap-rats");
-    let ws = peer_envelope(NS_PERSONAL, rats, (1, 1, 500), packed_record("WorkspaceContinuityAssertion", "live-ws"));
+    let ws = peer_envelope(
+        NS_PERSONAL,
+        rats,
+        (1, 1, 500),
+        packed_record(PackedRecordSpec {
+            label: "WorkspaceContinuityAssertion",
+            payload: "live-ws",
+        }),
+    );
     replica.admit_assertion("rats-terminal", &ws, 10).expect("admit live ws");
 
     for idx in 0..MAX_CONTINUITY_REVOKED_CAPABILITIES {
@@ -143,8 +186,15 @@ fn revocation_at_denylist_capacity_prunes_stale_removes_grant_and_denies_reasser
     assert_eq!(outcome.receipt.retracted_assertion_refs.len(), 1);
     assert_eq!(replica.active_assertion_count(NS_PERSONAL), 0);
 
-    let retry =
-        peer_envelope(NS_PERSONAL, rats, (2, 2, 500), packed_record("WorkspaceContinuityAssertion", "resurrected-ws"));
+    let retry = peer_envelope(
+        NS_PERSONAL,
+        rats,
+        (2, 2, 500),
+        packed_record(PackedRecordSpec {
+            label: "WorkspaceContinuityAssertion",
+            payload: "resurrected-ws",
+        }),
+    );
     let err = replica
         .admit_assertion("rats-terminal", &retry, 25)
         .expect_err("re-assert after revocation must deny");

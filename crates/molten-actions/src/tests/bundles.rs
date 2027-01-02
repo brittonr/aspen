@@ -117,13 +117,13 @@ fn check_dynamic(seed: &Seed) {
 }
 
 fn check_cleanup(child: &IoValue) {
-    let cleanup = handle_cleanup_receipt_value(
-        &molten_preserves_shell::canonical_hash(child).expect("child ref"),
-        "revoke-live-cache",
-        LiveUsability::Revoked,
-        ArtifactRetention::Preserve,
-        &[fake_ref("cleanup-evidence")],
-    )
+    let cleanup = handle_cleanup_receipt_value(HandleCleanupReceiptInput {
+        handle_ref: &molten_preserves_shell::canonical_hash(child).expect("child ref"),
+        action: "revoke-live-cache",
+        live_usability: LiveUsability::Revoked,
+        artifact_retention: ArtifactRetention::Preserve,
+        evidence_refs: &[fake_ref("cleanup-evidence")],
+    })
     .expect("cleanup receipt");
     let parsed_cleanup = parse_handle_cleanup_receipt(&cleanup).expect("parse cleanup");
     assert!(!parsed_cleanup.live_usable);

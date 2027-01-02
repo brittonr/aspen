@@ -39,7 +39,8 @@ pub fn parse_plugin_capability_grant(value: &PackedValue) -> Result<PluginCapabi
         "plugin-capability-grant-v1",
         PLUGIN_CAPABILITY_GRANT_ARITY,
     )?;
-    pick::schema(&fields[0], PLUGIN_CAPABILITY_GRANT_SCHEMA, "plugin capability grant")?;
+    let context = molten_preserves_core::view::FieldLabel("plugin capability grant");
+    pick::schema(&fields[0], PLUGIN_CAPABILITY_GRANT_SCHEMA, context)?;
     let grant = read_fields(value, fields)?;
     let checks = pick::checks(&fields[12])?;
     for expected in [
@@ -47,7 +48,14 @@ pub fn parse_plugin_capability_grant(value: &PackedValue) -> Result<PluginCapabi
         "typed-capability-ref",
         "no-ambient-authority",
     ] {
-        rule::check_status(&checks, expected, PLUGIN_DECISION_PASS, "plugin capability grant")?;
+        rule::check_status(
+            &checks,
+            rule::ExpectedCheck {
+                name: expected,
+                status: PLUGIN_DECISION_PASS,
+            },
+            context,
+        )?;
     }
     admit(&input_of(&grant))?;
     Ok(grant)

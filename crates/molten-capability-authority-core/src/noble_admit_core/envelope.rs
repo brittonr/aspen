@@ -31,9 +31,9 @@ pub struct SourceGateTrustClaims {
 impl SourceGateTrustClaims {
     /// Validates structural invariants of the claims before sealing or admission.
     pub fn validate(&self) -> Result<(), super::fault::NobleAdmitError> {
-        validate_clean_non_empty(&self.host, "host")?;
-        validate_clean_abs_path(&self.molten_bin_path, "molten_bin_path")?;
-        validate_clean_abs_path(&self.fleet_tcb_ca_dir, "fleet_tcb_ca_dir")?;
+        validate_clean_non_empty(&self.host, crate::wire::FieldLabel("host"))?;
+        validate_clean_abs_path(&self.molten_bin_path, crate::wire::FieldLabel("molten_bin_path"))?;
+        validate_clean_abs_path(&self.fleet_tcb_ca_dir, crate::wire::FieldLabel("fleet_tcb_ca_dir"))?;
         validate_signature_bytes(&self.signature)?;
         Ok(())
     }
@@ -151,7 +151,7 @@ impl StoreAnchorAttestationClaims {
             .symbol_record_fields("store-anchor-attestation-v1", 4)
             .ok_or(super::fault::NobleAdmitError::MalformedClaim("expected store-anchor-attestation-v1 record"))?;
         let store_anchor_label = req_str(&fields[0], "store_anchor_label")?;
-        validate_clean_non_empty(&store_anchor_label, "store_anchor_label")?;
+        validate_clean_non_empty(&store_anchor_label, crate::wire::FieldLabel("store_anchor_label"))?;
         let attested_public_key_bytes = req_bytes32(&fields[1], "attested_public_key_bytes")?;
         let parent_signer_pubkey = req_bytes32(&fields[2], "parent_signer_pubkey")?;
         let signature = req_byte_vec(&fields[3], "signature")?;
@@ -185,7 +185,7 @@ pub fn seal_source_gate_trust_envelope(
 pub fn seal_store_anchor_attestation_envelope(
     claims: &StoreAnchorAttestationClaims,
 ) -> Result<molten_preserves_core::kamacite_v2::VeinEnvelope, super::fault::NobleAdmitError> {
-    validate_clean_non_empty(&claims.store_anchor_label, "store_anchor_label")?;
+    validate_clean_non_empty(&claims.store_anchor_label, crate::wire::FieldLabel("store_anchor_label"))?;
     validate_signature_bytes(&claims.signature)?;
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
         molten_preserves_core::kamacite_v2::EnvelopeScope {
@@ -196,17 +196,17 @@ pub fn seal_store_anchor_attestation_envelope(
     )?)
 }
 
-fn validate_clean_non_empty(value: &str, field: &'static str) -> Result<(), super::fault::NobleAdmitError> {
+fn validate_clean_non_empty(value: &str, field: crate::wire::FieldLabel) -> Result<(), super::fault::NobleAdmitError> {
     if value.trim().is_empty() || value.bytes().any(|byte| byte == 0 || byte < 0x20 || byte == 0x7f) {
-        return Err(super::fault::NobleAdmitError::MalformedClaim(field));
+        return Err(super::fault::NobleAdmitError::MalformedClaim(field.0));
     }
     Ok(())
 }
 
-fn validate_clean_abs_path(path: &str, field: &'static str) -> Result<(), super::fault::NobleAdmitError> {
+fn validate_clean_abs_path(path: &str, field: crate::wire::FieldLabel) -> Result<(), super::fault::NobleAdmitError> {
     validate_clean_non_empty(path, field)?;
     if !path.starts_with('/') || path.split('/').any(|seg| seg == "..") {
-        return Err(super::fault::NobleAdmitError::MalformedClaim(field));
+        return Err(super::fault::NobleAdmitError::MalformedClaim(field.0));
     }
     Ok(())
 }

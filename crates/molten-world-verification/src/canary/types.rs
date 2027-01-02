@@ -111,11 +111,21 @@ impl ActiveStateSnapshot {
     /// # Errors
     /// Returns [`ShadowUpgradeGateError`] on invalid identifier or BLAKE3 digest.
     pub fn validate(&self) -> Result<(), ShadowUpgradeGateError> {
-        super::sealing::validate_id("world_id", &self.world_id)?;
-        super::sealing::validate_hex_64("prolly_root_digest", &self.prolly_root_digest)?;
-        super::sealing::validate_hex_64("executable_extent_digest", &self.executable_extent_digest)?;
-        super::sealing::validate_hex_64("spacewasm_module_digest", &self.spacewasm_module_digest)?;
-        super::sealing::validate_id("catalog_ref", &self.catalog_ref)?;
+        super::sealing::validate_id(super::sealing::NamedField {
+            field: "world_id",
+            value: &self.world_id,
+        })?;
+        for (field, value) in [
+            ("prolly_root_digest", self.prolly_root_digest.as_str()),
+            ("executable_extent_digest", self.executable_extent_digest.as_str()),
+            ("spacewasm_module_digest", self.spacewasm_module_digest.as_str()),
+        ] {
+            super::sealing::validate_hex_64(super::sealing::NamedField { field, value })?;
+        }
+        super::sealing::validate_id(super::sealing::NamedField {
+            field: "catalog_ref",
+            value: &self.catalog_ref,
+        })?;
         Ok(())
     }
 }

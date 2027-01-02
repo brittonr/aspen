@@ -179,7 +179,10 @@ impl Engine {
         }
         let _grant = self.capabilities.admit(request.operation, request.resource)?;
         let effective_timeout_ms = self.budget.validate_host_deadline_ms(request.requested_timeout_ms)?;
-        self.budget.commit_outbound_hostcall(request.fuel_cost, payload_len_bytes)?;
+        self.budget.commit_outbound_hostcall(super::budget::HostcallCharge {
+            fuel_units: request.fuel_cost,
+            payload_bytes: payload_len_bytes,
+        })?;
         self.state = State::Reserved {
             sequence: request.sequence,
             request_ref: computed_ref.clone(),
@@ -209,14 +212,12 @@ impl Engine {
             match replay::validate_canonical_output(response_bytes, self.budget.limits().max_single_hostcall_bytes) {
                 Ok(reference) => reference,
                 Err(denial) => {
-                    self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
-                    self.state = poisoned_outcome(token, PoisonReason::NonCanonicalHostResponse).0;
+                    self.set_poisoned(&token, PoisonReason::NonCanonicalHostResponse);
                     return Err(denial);
                 }
             };
         if let Err(denial) = self.budget.commit_response_bytes(response_len_bytes) {
-            self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
-            self.state = poisoned_outcome(token, PoisonReason::PostReservationHostFailure).0;
+            self.set_poisoned(&token, PoisonReason::PostReservationHostFailure);
             return Err(denial);
         }
         self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
@@ -238,10 +239,22 @@ impl Engine {
         reason: PoisonReason,
     ) -> super::Result<RecordedEffectEntry> {
         self.verify_active_reservation(&token)?;
-        let (next_state, entry) = poisoned_outcome(token, reason);
+        self.set_poisoned(&token, reason);
+        Ok(RecordedEffectEntry {
+            fence: token.fence,
+            sequence: token.sequence,
+            operation: token.operation,
+            request_ref: token.request_ref,
+            outcome: HostcallOutcome::Uncertain { reason },
+        })
+    }
+    fn set_poisoned(&mut self, token: &ReservationToken, reason: PoisonReason) {
         self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
-        self.state = next_state;
-        Ok(entry)
+        self.state = State::Poisoned {
+            sequence: token.sequence,
+            request_ref: token.request_ref.clone(),
+            reason,
+        };
     }
     fn ensure_ready_for_reservation(&self) -> super::Result<()> {
         match &self.state {
@@ -279,21 +292,4 @@ impl Engine {
             )),
         }
     }
-}
-
-fn poisoned_outcome(token: ReservationToken, reason: PoisonReason) -> (State, RecordedEffectEntry) {
-    (
-        State::Poisoned {
-            sequence: token.sequence,
-            request_ref: token.request_ref.clone(),
-            reason,
-        },
-        RecordedEffectEntry {
-            fence: token.fence,
-            sequence: token.sequence,
-            operation: token.operation,
-            request_ref: token.request_ref,
-            outcome: HostcallOutcome::Uncertain { reason },
-        },
-    )
 }

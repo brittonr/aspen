@@ -33,7 +33,10 @@ fn hegel_recorded_clock_responses_never_regress_or_exhaust_logical_time(tc: hege
         tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_000_000))
     };
     let recorded = draw_recorded_clock_value(&tc, logical_time);
-    let mut state = determinism_state_with_counters(logical_time, 0);
+    let mut state = determinism_state_with_counters(DeterminismCounters {
+        logical_time,
+        effect_sequence: 0,
+    });
     let request = state
         .begin_effect_for_step(&RuntimeStep::Clock {
             actor: "clock-actor".into(),
@@ -113,4 +116,114 @@ fn hegel_force_run_outranks_dependency_gated_in_every_order(tc: hegel::TestCase)
         Vec::new()
     };
     assert_eq!(demands.force_run_service_refs(), expected);
+}
+
+#[test]
+fn facet_stop_notifies_observers_when_the_last_owner_retracts() {
+    // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
+    let ready = determinism_ready_value();
+    let pattern = determinism_exact_pattern(&ready);
+    let mut state = RuntimeState::new(DETERMINISM_SEED);
+    let parent = FacetTarget {
+        actor: "actor-1",
+        facet_id: "facet:parent",
+    };
+    let child = FacetTarget {
+        actor: "actor-1",
+        facet_id: "facet:child",
+    };
+    let root = FacetTarget {
+        actor: "actor-1",
+        facet_id: "facet:root",
+    };
+    state.apply_step(&RuntimeStep::Observe {
+        actor: "watcher".into(),
+        pattern: pattern.clone(),
+    });
+    state
+        .apply_facet_create(FacetCreate {
+            actor: "actor-1",
+            facet_id: "facet:parent",
+            parent: None,
+            stop_handler_ref: None,
+        })
+        .expect("parent");
+    state
+        .apply_facet_create(FacetCreate {
+            actor: "actor-1",
+            facet_id: "facet:child",
+            parent: Some("facet:parent"),
+            stop_handler_ref: None,
+        })
+        .expect("child");
+    state.apply_facet_observe(child, &pattern).expect("stopping observer");
+    state.apply_facet_assert(parent, &ready).expect("parent assertion");
+    state.apply_facet_assert(child, &ready).expect("child assertion");
+
+    let (events, _) = state.apply_facet_stop(parent).expect("stop");
+    assert_eq!(determinism_retraction_notices(&events), vec![&RuntimeEvent::AssertionRetractionObserved {
+        observer: "watcher".to_string(),
+        owner: "actor-1".to_string(),
+        value: ready.clone(),
+    }]);
+    assert!(state.snapshot().assertions.is_empty());
+
+    let mut shared = RuntimeState::new(DETERMINISM_SEED);
+    shared.apply_step(&RuntimeStep::Observe {
+        actor: "watcher".into(),
+        pattern,
+    });
+    shared.apply_step(&RuntimeStep::Assert {
+        actor: "other-owner".into(),
+        value: ready.clone(),
+    });
+    shared
+        .apply_facet_create(FacetCreate {
+            actor: "actor-1",
+            facet_id: "facet:root",
+            parent: None,
+            stop_handler_ref: None,
+        })
+        .expect("facet");
+    shared.apply_facet_assert(root, &ready).expect("facet assertion");
+    let (shared_events, _) = shared.apply_facet_stop(root).expect("stop");
+    assert!(determinism_retraction_notices(&shared_events).is_empty(), "another owner keeps the value visible");
+}
+
+#[test]
+fn force_run_demand_outranks_dependency_gated_in_any_order() {
+    // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
+    let demand_assertion = |kind: ServiceDemandKind, operation: &str| RuntimeAssertion {
+        actor: DETERMINISM_DEMANDER_REF.to_string(),
+        value: ServiceDemandAssertion {
+            service_ref: DETERMINISM_SERVICE_REF.to_string(),
+            kind,
+            demander_ref: DETERMINISM_DEMANDER_REF.to_string(),
+            operation_identity: operation.to_string(),
+        }
+        .to_assertion_value(),
+        facet: None,
+    };
+    let gated = demand_assertion(ServiceDemandKind::DependencyGated, "operation:gated");
+    let forced = demand_assertion(ServiceDemandKind::ForceRun, "operation:forced");
+    for assertions in [[gated.clone(), forced.clone()], [forced.clone(), gated.clone()]] {
+        let demands = ServiceDemandSet::derive(&assertions).expect("demand set");
+        assert_eq!(demands.force_run_service_refs(), vec![DETERMINISM_SERVICE_REF.to_string()]);
+        assert_eq!(demands.live_demand_count(DETERMINISM_SERVICE_REF), 1);
+    }
+
+    let mut state = RuntimeState::new(DETERMINISM_SEED);
+    for assertion in [&gated, &forced] {
+        state.apply_step(&RuntimeStep::Assert {
+            actor: assertion.actor.clone(),
+            value: assertion.value.clone(),
+        });
+    }
+    let live = state.live_assertions().iter().cloned().collect::<Vec<_>>();
+    let demands = ServiceDemandSet::derive(&live).expect("live demand set");
+    assert_eq!(demands.force_run_service_refs(), vec![DETERMINISM_SERVICE_REF.to_string()]);
+
+    let gated_only = ServiceDemandSet::derive(std::slice::from_ref(&gated)).expect("gated demand set");
+    assert!(gated_only.force_run_service_refs().is_empty());
+    assert_eq!(gated_only.demanded_service_refs(), vec![DETERMINISM_SERVICE_REF.to_string()]);
 }

@@ -34,11 +34,79 @@ pub(super) fn optional_ref(value: Option<&str>) -> IoValue {
     molten_preserves_shell::optional_ref_value(value)
 }
 
-pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    if actual <= maximum {
+#[derive(Clone, Copy)]
+pub(super) struct CountBound {
+    pub(super) actual: usize,
+    pub(super) maximum: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct SourceCheckTarget<'a> {
+    pub(super) consumer: &'a str,
+    pub(super) subject_ref: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct RootManifestFiles<'a> {
+    pub(super) cargo: &'a str,
+    pub(super) dylint: &'a str,
+}
+
+#[cfg(any(test, feature = "test-fixtures"))]
+#[derive(Clone, Copy)]
+pub(super) struct SyntheticEvidenceRefs<'a> {
+    pub(super) object_corpus_ref: &'a str,
+    pub(super) fingerprint_ref: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ReviewWindow<'a> {
+    pub(super) profile: &'a str,
+    pub(super) as_of: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct FindingKeyInput<'a> {
+    pub(super) lint: &'a str,
+    pub(super) crate_name: &'a str,
+    pub(super) location: &'a str,
+    pub(super) config_hash: &'a str,
+    pub(super) tool_version: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct RefPrefix<'a>(pub(super) &'a str);
+
+#[derive(Clone, Copy)]
+pub(super) struct RawArtifactMeta<'a> {
+    pub(super) label: &'static str,
+    pub(super) schema: &'a str,
+    pub(super) name: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct LedgerEntrySummary<'a> {
+    pub(super) decision: &'a str,
+    pub(super) artifacts_dir: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct RequiredFileSpec {
+    pub(super) name: &'static str,
+    pub(super) check_name: &'static str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ProfileHashTarget<'a> {
+    pub(super) output_format: &'a str,
+    pub(super) config_hash: &'a str,
+}
+
+pub(super) fn ensure_count_at_most(bound: CountBound, label: &str) -> Result<()> {
+    if bound.actual <= bound.maximum {
         return Ok(());
     }
-    Err(Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
+    Err(Failure::invalid_harness(format!("{label} count {} exceeds bound {}", bound.actual, bound.maximum)))
 }
 
 pub(super) fn insert_bounded<K: Ord, V>(
@@ -53,7 +121,7 @@ pub(super) fn insert_bounded<K: Ord, V>(
             .len()
             .checked_add(1)
             .ok_or_else(|| Failure::invalid_harness(format!("{label} count overflow")))?;
-        ensure_count_at_most(total, maximum, label)?;
+        ensure_count_at_most(CountBound { actual: total, maximum }, label)?;
     }
     values.insert(key, value);
     Ok(())

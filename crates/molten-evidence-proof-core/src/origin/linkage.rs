@@ -27,10 +27,18 @@ pub fn evaluate_build_verification_binding<V, W>(
         is_bound: false,
         diagnostics,
     };
-    let bound = ensure_ref_bound(receipts.len(), super::MAX_PROVENANCE_REFS, "provenance build verification receipts")
-        .and_then(|()| {
-            ensure_ref_bound(record.build_record_refs.len(), super::MAX_PROVENANCE_REFS, "provenance build record ref")
-        });
+    let bound = ensure_ref_bound(RefBound {
+        len: receipts.len(),
+        max: super::MAX_PROVENANCE_REFS,
+        context: "provenance build verification receipts",
+    })
+    .and_then(|()| {
+        ensure_ref_bound(RefBound {
+            len: record.build_record_refs.len(),
+            max: super::MAX_PROVENANCE_REFS,
+            context: "provenance build record ref",
+        })
+    });
     if let Err(error) = bound {
         return unbound(vec![error.nested()]);
     }

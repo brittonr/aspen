@@ -17,30 +17,37 @@ pub struct RuntimeRecordedEffectTransition {
     pub response: RuntimeEvent,
 }
 
-fn effect_response(
+struct EffectResponseSpec {
     effect: RuntimeEffect,
     actor: String,
     sequence: u64,
     upper: Option<u64>,
     value: u64,
-) -> RuntimeEvent {
+}
+
+fn effect_response(spec: EffectResponseSpec) -> RuntimeEvent {
     RuntimeEvent::EffectResponse {
-        effect,
-        actor,
-        sequence,
-        upper,
-        value,
+        effect: spec.effect,
+        actor: spec.actor,
+        sequence: spec.sequence,
+        upper: spec.upper,
+        value: spec.value,
     }
 }
 
+struct RandomStepInput {
+    rng_state: u64,
+    upper: u64,
+}
+
 /// One step of the deterministic xorshift64* profile; not cryptographic and not ambient entropy.
-fn deterministic_random_step(rng_state: u64, upper: u64) -> (u64, u64) {
-    let mut next_state = rng_state;
+fn deterministic_random_step(input: RandomStepInput) -> (u64, u64) {
+    let mut next_state = input.rng_state;
     next_state ^= next_state >> RANDOM_XORSHIFT_RIGHT_A;
     next_state ^= next_state << RANDOM_XORSHIFT_LEFT_B;
     next_state ^= next_state >> RANDOM_XORSHIFT_RIGHT_C;
     let mixed = next_state.wrapping_mul(RANDOM_XORSHIFT_MULTIPLIER);
-    let value = if upper == 0 { 0 } else { mixed % upper };
+    let value = if input.upper == 0 { 0 } else { mixed % input.upper };
     (next_state, value)
 }
 
@@ -57,49 +64,80 @@ pub(crate) fn next_restorable_counter(current: u64, counter: &str) -> Result<u64
     })
 }
 
-/// The admitted random value range is `0..upper`; an empty range admits no value.
-fn validate_random_value(upper: u64, value: u64) -> Result<()> {
-    if value < upper {
-        return Ok(());
-    }
-    Err(KernelError::Effect(format!("random effect value {value} is outside the admitted range 0..{upper}")))
+struct RandomRangeCheck {
+    upper: u64,
+    value: u64,
 }
 
-fn recorded_clock(
-    before: &RuntimeSnapshot,
-    actor: &str,
+/// The admitted random value range is `0..upper`; an empty range admits no value.
+fn validate_random_value(check: RandomRangeCheck) -> Result<()> {
+    if check.value < check.upper {
+        return Ok(());
+    }
+    Err(KernelError::Effect(format!(
+        "random effect value {} is outside the admitted range 0..{}",
+        check.value, check.upper
+    )))
+}
+
+struct RecordedClockInput<'a> {
+    actor: &'a str,
     sequence: u64,
     upper: Option<u64>,
     value: u64,
-) -> Result<RuntimeRecordedEffectTransition> {
-    if value < before.logical_time {
+}
+
+fn recorded_clock(before: &RuntimeSnapshot, input: RecordedClockInput<'_>) -> Result<RuntimeRecordedEffectTransition> {
+    if input.value < before.logical_time {
         return Err(KernelError::Effect(format!(
-            "recorded clock value {value} regresses logical time {}",
-            before.logical_time
+            "recorded clock value {} regresses logical time {}",
+            input.value, before.logical_time
         )));
     }
     let mut after = before.clone();
-    after.logical_time = next_restorable_counter(value, "logical time")?;
+    after.logical_time = next_restorable_counter(input.value, "logical time")?;
     Ok(RuntimeRecordedEffectTransition {
         after,
-        response: effect_response(RuntimeEffect::Clock, actor.to_string(), sequence, upper, value),
+        response: effect_response(EffectResponseSpec {
+            effect: RuntimeEffect::Clock,
+            actor: input.actor.to_string(),
+            sequence: input.sequence,
+            upper: input.upper,
+            value: input.value,
+        }),
     })
+}
+
+struct RecordedRandomInput<'a> {
+    actor: &'a str,
+    sequence: u64,
+    upper: u64,
+    value: u64,
 }
 
 fn recorded_random(
     before: &RuntimeSnapshot,
-    actor: &str,
-    sequence: u64,
-    upper: u64,
-    value: u64,
+    input: RecordedRandomInput<'_>,
 ) -> Result<RuntimeRecordedEffectTransition> {
-    validate_random_value(upper, value)?;
+    validate_random_value(RandomRangeCheck {
+        upper: input.upper,
+        value: input.value,
+    })?;
     let mut after = before.clone();
-    let (next_state, _ignored_local_value) = deterministic_random_step(after.rng_state, upper);
+    let (next_state, _ignored_local_value) = deterministic_random_step(RandomStepInput {
+        rng_state: after.rng_state,
+        upper: input.upper,
+    });
     after.rng_state = next_state;
     Ok(RuntimeRecordedEffectTransition {
         after,
-        response: effect_response(RuntimeEffect::Random, actor.to_string(), sequence, Some(upper), value),
+        response: effect_response(EffectResponseSpec {
+            effect: RuntimeEffect::Random,
+            actor: input.actor.to_string(),
+            sequence: input.sequence,
+            upper: Some(input.upper),
+            value: input.value,
+        }),
     })
 }
 
@@ -116,13 +154,23 @@ pub fn recorded_effect_response_transition(
             actor,
             sequence,
             upper,
-        } => recorded_clock(before, actor, *sequence, *upper, value),
+        } => recorded_clock(before, RecordedClockInput {
+            actor,
+            sequence: *sequence,
+            upper: *upper,
+            value,
+        }),
         RuntimeEvent::EffectRequest {
             effect: RuntimeEffect::Random,
             actor,
             sequence,
             upper: Some(upper),
-        } => recorded_random(before, actor, *sequence, *upper, value),
+        } => recorded_random(before, RecordedRandomInput {
+            actor,
+            sequence: *sequence,
+            upper: *upper,
+            value,
+        }),
         RuntimeEvent::EffectRequest {
             effect: RuntimeEffect::Random,
             upper: None,
@@ -165,7 +213,13 @@ impl RuntimeState {
         };
         Ok(vec![
             request,
-            effect_response(RuntimeEffect::Clock, actor.to_string(), sequence, None, value),
+            effect_response(EffectResponseSpec {
+                effect: RuntimeEffect::Clock,
+                actor: actor.to_string(),
+                sequence,
+                upper: None,
+                value,
+            }),
         ])
     }
 
@@ -174,8 +228,11 @@ impl RuntimeState {
     pub(crate) fn local_random_events(&mut self, actor: &str, upper: u64) -> Result<Vec<RuntimeEvent>> {
         let sequence = self.effect_sequence;
         let next_sequence = next_restorable_counter(sequence, "effect sequence")?;
-        let (next_state, value) = deterministic_random_step(self.rng_state, upper);
-        validate_random_value(upper, value)?;
+        let (next_state, value) = deterministic_random_step(RandomStepInput {
+            rng_state: self.rng_state,
+            upper,
+        });
+        validate_random_value(RandomRangeCheck { upper, value })?;
         self.effect_sequence = next_sequence;
         self.rng_state = next_state;
         let request = RuntimeEvent::EffectRequest {
@@ -186,7 +243,13 @@ impl RuntimeState {
         };
         Ok(vec![
             request,
-            effect_response(RuntimeEffect::Random, actor.to_string(), sequence, Some(upper), value),
+            effect_response(EffectResponseSpec {
+                effect: RuntimeEffect::Random,
+                actor: actor.to_string(),
+                sequence,
+                upper: Some(upper),
+                value,
+            }),
         ])
     }
 

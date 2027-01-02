@@ -9,8 +9,18 @@ use crate::prelude::*;
 /// Binds a checkpoint input to the index: prior checkpoint, anchor and head links, and freshness.
 pub fn validate_checkpoint_against_index(index: &ChainIndex, input: &ChainCheckpointInput) -> Result<()> {
     validate_checkpoint_prior(index, input)?;
-    require_chain_link(index, &input.chain, &input.anchor_link_ref, "checkpoint anchor link")?;
-    require_chain_link(index, &input.chain, &input.head_ref, "checkpoint head")?;
+    require_chain_link(
+        index,
+        &input.chain,
+        &input.anchor_link_ref,
+        molten_preserves_core::view::FieldLabel("checkpoint anchor link"),
+    )?;
+    require_chain_link(
+        index,
+        &input.chain,
+        &input.head_ref,
+        molten_preserves_core::view::FieldLabel("checkpoint head"),
+    )?;
     let heads = index.heads_for_chain(&input.chain);
     if heads == [input.head_ref.clone()] {
         Ok(())
@@ -57,14 +67,21 @@ pub fn validate_checkpoint_is_head(index: &ChainIndex, checkpoint: &ChainCheckpo
     Ok(())
 }
 
-fn require_chain_link(index: &ChainIndex, chain: &ChainScope, link_ref: &str, label: &str) -> Result<()> {
+fn require_chain_link(
+    index: &ChainIndex,
+    chain: &ChainScope,
+    link_ref: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
     let Some(link) = index.links_by_ref.get(link_ref) else {
-        return Err(KernelError::invalid(format!("{label} {link_ref} is unavailable in ledger")));
+        return Err(KernelError::invalid(format!("{} {link_ref} is unavailable in ledger", label.as_str())));
     };
     if &link.chain != chain {
         return Err(KernelError::invalid(format!(
-            "{label} {link_ref} belongs to {:?}, expected {:?}",
-            link.chain, chain
+            "{} {link_ref} belongs to {:?}, expected {:?}",
+            label.as_str(),
+            link.chain,
+            chain
         )));
     }
     Ok(())
@@ -98,15 +115,19 @@ fn validate_checkpoint_prior(index: &ChainIndex, input: &ChainCheckpointInput) -
             "prior checkpoint {prior_checkpoint_ref} already has an accepted successor"
         )));
     }
-    ensure_link_descends_from(index, &input.chain, &input.head_ref, &prior.head_ref)
+    ensure_link_descends_from(index, &input.chain, DescentPair {
+        descendant_ref: &input.head_ref,
+        ancestor_ref: &prior.head_ref,
+    })
 }
 
-fn ensure_link_descends_from(
-    index: &ChainIndex,
-    chain: &ChainScope,
-    descendant_ref: &str,
-    ancestor_ref: &str,
-) -> Result<()> {
+struct DescentPair<'a> {
+    descendant_ref: &'a str,
+    ancestor_ref: &'a str,
+}
+
+fn ensure_link_descends_from(index: &ChainIndex, chain: &ChainScope, pair: DescentPair<'_>) -> Result<()> {
+    let (descendant_ref, ancestor_ref) = (pair.descendant_ref, pair.ancestor_ref);
     let ancestor = index.links_by_ref.get(ancestor_ref).ok_or_else(|| {
         KernelError::invalid(format!("prior checkpoint head {ancestor_ref} is unavailable in ledger"))
     })?;

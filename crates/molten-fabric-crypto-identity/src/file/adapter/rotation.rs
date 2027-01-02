@@ -94,11 +94,17 @@ impl<'a> IrohEd25519<'a> {
     }
 }
 
-pub fn production_ed25519_profile(profile_ref: String, entropy_profile_ref: String) -> CryptoAdapterProfile {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ed25519ProfileRefs {
+    pub profile_ref: String,
+    pub entropy_profile_ref: String,
+}
+
+pub fn production_ed25519_profile(refs: Ed25519ProfileRefs) -> CryptoAdapterProfile {
     CryptoAdapterProfile {
         schema: CRYPTO_ADAPTER_PROFILE_SCHEMA.to_string(),
         profile_id: "molten.crypto.ed25519-iroh.v1".to_string(),
-        profile_ref,
+        profile_ref: refs.profile_ref,
         class: CryptoProfileClass::Production,
         algorithm: CryptoAlgorithm::Ed25519Iroh,
         backend_classes: vec![
@@ -113,7 +119,7 @@ pub fn production_ed25519_profile(profile_ref: String, entropy_profile_ref: Stri
             KeyPurpose::EvidenceSigning,
             KeyPurpose::Authority,
         ],
-        entropy_profile_ref: Some(entropy_profile_ref),
+        entropy_profile_ref: Some(refs.entropy_profile_ref),
         domain_version: "v1".to_string(),
         allow_key_sharing: false,
         sharing_policy_ref: None,
@@ -165,21 +171,24 @@ pub fn transport_endpoint_material(
     record_bytes: &[u8],
     backend_ref: &str,
 ) -> molten_node_host::error::Result<TransportEndpointKeyMaterial> {
-    require_blake3_ref("transport identity backend", backend_ref)?;
+    require_blake3_ref(LabeledRef {
+        label: "transport identity backend",
+        value: backend_ref,
+    })?;
     let key_record = decode_key_record(record_bytes)?;
     let public_key = key_record.secret_key.public();
     let public_key_ref = molten_preserves_shell::content_ref_from_bytes(public_key.as_bytes());
-    let profile = profile(&production_ed25519_profile(
-        molten_preserves_shell::content_ref_from_bytes(NODE_TRANSPORT_PROFILE_LABEL),
-        molten_preserves_shell::content_ref_from_bytes(NODE_TRANSPORT_ENTROPY_LABEL),
-    ))?;
-    let currentness_ref = currentness_evidence_ref(
-        &profile.profile.profile_ref,
-        KeyPurpose::TransportEndpoint,
-        key_record.generation,
-        &public_key_ref,
+    let profile = profile(&production_ed25519_profile(Ed25519ProfileRefs {
+        profile_ref: molten_preserves_shell::content_ref_from_bytes(NODE_TRANSPORT_PROFILE_LABEL),
+        entropy_profile_ref: molten_preserves_shell::content_ref_from_bytes(NODE_TRANSPORT_ENTROPY_LABEL),
+    }))?;
+    let currentness_ref = currentness_evidence_ref(CurrentnessEvidenceInput {
+        profile_ref: &profile.profile.profile_ref,
+        purpose: KeyPurpose::TransportEndpoint,
+        generation: key_record.generation,
+        public_key_ref: &public_key_ref,
         backend_ref,
-    )?;
+    })?;
     let handle = key_handle(KeyHandleInput {
         profile: &profile,
         purpose: KeyPurpose::TransportEndpoint,
@@ -199,11 +208,16 @@ pub fn transport_endpoint_material(
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TransportSecretLookup<'a> {
+    pub expected_endpoint_id: &'a str,
+    pub expected_handle_ref: &'a str,
+    pub backend_ref: &'a str,
+}
+
 pub fn load_transport_secret_for(
     namespace: &molten_node_host::node_state::Scope,
-    expected_endpoint_id: &str,
-    expected_handle_ref: &str,
-    backend_ref: &str,
+    lookup: TransportSecretLookup<'_>,
 ) -> molten_node_host::error::Result<iroh::SecretKey> {
     let observation = namespace.observe_file(&transport_key_path()?)?;
     let molten_node_host::node_state::FileObservation::Regular(file) = observation else {
@@ -211,8 +225,8 @@ pub fn load_transport_secret_for(
     };
     require_restricted_permission(permission_status(&file))?;
     let bytes = file.read_bounded(molten_node_host::node_state::MAX_NODE_SECRET_BYTES)?;
-    let material = transport_endpoint_material(&bytes, backend_ref)?;
-    if material.endpoint_id != expected_endpoint_id || material.handle_ref != expected_handle_ref {
+    let material = transport_endpoint_material(&bytes, lookup.backend_ref)?;
+    if material.endpoint_id != lookup.expected_endpoint_id || material.handle_ref != lookup.expected_handle_ref {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "persisted transport key does not match admitted node identity",
         ));

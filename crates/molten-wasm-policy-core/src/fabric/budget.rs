@@ -134,6 +134,13 @@ pub struct Ledger {
     hostcalls_used: u32,
 }
 
+/// Fuel and payload-byte charge for one outbound hostcall.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HostcallCharge {
+    pub fuel_units: u64,
+    pub payload_bytes: u64,
+}
+
 impl Ledger {
     pub fn new(limits: Limits) -> super::Result<Self> {
         limits.validate()?;
@@ -208,9 +215,9 @@ impl Ledger {
     }
 
     /// Atomically checks and commits one outbound hostcall's fuel, payload bytes, and call count.
-    pub fn commit_outbound_hostcall(&mut self, fuel_units: u64, payload_bytes: u64) -> super::Result<()> {
-        let next_fuel = self.checked_fuel_total(fuel_units)?;
-        let next_bytes = self.checked_hostcall_bytes(payload_bytes)?;
+    pub fn commit_outbound_hostcall(&mut self, charge: HostcallCharge) -> super::Result<()> {
+        let next_fuel = self.checked_fuel_total(charge.fuel_units)?;
+        let next_bytes = self.checked_hostcall_bytes(charge.payload_bytes)?;
         let next_count = self
             .hostcalls_used
             .checked_add(1)

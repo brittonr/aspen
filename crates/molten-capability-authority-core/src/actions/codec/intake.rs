@@ -17,19 +17,19 @@ const HANDLER_PROFILE_ADMISSION_RECEIPT_FIELD_COUNT: u64 = 12;
 // r[impl molten.authority.no_std_capability_authority_kernel]
 pub fn effect_binding_receipt_value(input: &EffectBindingReceiptInput) -> Result<PackedValue> {
     validate_decision(&input.decision)?;
-    require_ref(&input.manifest_ref, "effect binding manifest ref")?;
-    require_ref(&input.handler_profile_ref, "effect binding profile ref")?;
-    require_ref(&input.request_ref, "effect binding request ref")?;
+    require_ref(&input.manifest_ref, crate::wire::FieldLabel("effect binding manifest ref"))?;
+    require_ref(&input.handler_profile_ref, crate::wire::FieldLabel("effect binding profile ref"))?;
+    require_ref(&input.request_ref, crate::wire::FieldLabel("effect binding request ref"))?;
     validate_effect_id(&input.effect_id)?;
     validate_operation(&input.operation)?;
     validate_handler_profile(&input.handler_profile)?;
     validate_refs(&input.evidence_refs, "effect binding evidence ref")?;
     Ok(record("effect-binding-receipt-v1", vec![
         string(EFFECT_BINDING_RECEIPT_SCHEMA),
-        text_field("decision", &input.decision),
-        text_field("manifest", &input.manifest_ref),
+        text_field(crate::wire::RecordTag("decision"), &input.decision),
+        text_field(crate::wire::RecordTag("manifest"), &input.manifest_ref),
         record("handler-profile", vec![string(&input.handler_profile_ref), string(&input.handler_profile)]),
-        text_field("request", &input.request_ref),
+        text_field(crate::wire::RecordTag("request"), &input.request_ref),
         record("effect", vec![string(&input.effect_id), string(&input.operation)]),
         strings_field("diagnostics", &input.diagnostics),
         strings_field("evidence", &input.evidence_refs),
@@ -44,8 +44,12 @@ pub fn effect_binding_receipt_value(input: &EffectBindingReceiptInput) -> Result
 
 pub fn parse_effect_binding_receipt(value: &PackedValue) -> Result<EffectBindingReceipt> {
     let fields = fields(value, "effect-binding-receipt-v1", 9)?;
-    require_supported_schema(&fields[0], EFFECT_BINDING_RECEIPT_SCHEMA, "effect binding receipt schema")?;
-    let decision = record_text(&fields[1], "decision", "effect binding decision")?;
+    require_supported_schema(
+        &fields[0],
+        EFFECT_BINDING_RECEIPT_SCHEMA,
+        crate::wire::FieldLabel("effect binding receipt schema"),
+    )?;
+    let decision = record_text(&fields[1], crate::wire::RecordTag("decision"), "effect binding decision")?;
     validate_decision(&decision)?;
     let handler_profile = super::read::fields(&fields[3], "handler-profile", 2)?;
     let effect = super::read::fields(&fields[5], "effect", 2)?;
@@ -60,9 +64,9 @@ pub fn parse_effect_binding_receipt(value: &PackedValue) -> Result<EffectBinding
     Ok(EffectBindingReceipt {
         receipt_ref: canonical_hash(value),
         decision,
-        manifest_ref: record_ref(&fields[2], "manifest", "effect binding manifest ref")?,
+        manifest_ref: record_ref(&fields[2], crate::wire::RecordTag("manifest"), "effect binding manifest ref")?,
         handler_profile_ref: required_ref(&handler_profile[0], "effect binding handler profile ref")?,
-        request_ref: record_ref(&fields[4], "request", "effect binding request ref")?,
+        request_ref: record_ref(&fields[4], crate::wire::RecordTag("request"), "effect binding request ref")?,
         effect_id,
         operation,
         handler_profile: profile,
@@ -120,8 +124,11 @@ pub fn admit_handler_profile_for_manifest(
     validate_declared_effects(&input.supported_effects)?;
     validate_effect_determinism_class(&input.determinism_class)?;
     validate_effect_replay_class(&input.replay_class)?;
-    require_ref(&input.current_policy_ref, "handler profile admission current policy ref")?;
-    require_ref(&input.current_capability_context_ref, "handler profile admission current capability context ref")?;
+    require_ref(&input.current_policy_ref, crate::wire::FieldLabel("handler profile admission current policy ref"))?;
+    require_ref(
+        &input.current_capability_context_ref,
+        crate::wire::FieldLabel("handler profile admission current capability context ref"),
+    )?;
     validate_refs(&input.evidence_refs, "handler profile admission evidence ref")?;
     let diagnostics = handler_profile_admission_diagnostics(&manifest, &profile, HandlerProfileCurrentness {
         supported_effects: &input.supported_effects,
@@ -156,8 +163,12 @@ pub fn admit_handler_profile_for_manifest(
 pub fn parse_handler_profile_admission_receipt(value: &PackedValue) -> Result<HandlerProfileAdmissionReceipt> {
     let fields = fields(value, "handler-profile-admission-receipt-v1", HANDLER_PROFILE_ADMISSION_RECEIPT_FIELD_COUNT)?;
     let schema_field = "handler profile admission receipt schema";
-    require_supported_schema(&fields[0], HANDLER_PROFILE_ADMISSION_RECEIPT_SCHEMA, schema_field)?;
-    let decision = record_text(&fields[1], "decision", "handler profile admission decision")?;
+    require_supported_schema(
+        &fields[0],
+        HANDLER_PROFILE_ADMISSION_RECEIPT_SCHEMA,
+        crate::wire::FieldLabel(schema_field),
+    )?;
+    let decision = record_text(&fields[1], crate::wire::RecordTag("decision"), "handler profile admission decision")?;
     validate_decision(&decision)?;
     let profile = super::read::fields(&fields[3], "handler-profile", 2)?;
     let policy = super::read::fields(&fields[7], "policy", 2)?;
@@ -166,12 +177,20 @@ pub fn parse_handler_profile_admission_receipt(value: &PackedValue) -> Result<Ha
     Ok(HandlerProfileAdmissionReceipt {
         receipt_ref: canonical_hash(value),
         decision,
-        manifest_ref: record_ref(&fields[2], "manifest", "handler profile admission manifest ref")?,
+        manifest_ref: record_ref(
+            &fields[2],
+            crate::wire::RecordTag("manifest"),
+            "handler profile admission manifest ref",
+        )?,
         handler_profile_ref: required_ref(&profile[0], "handler profile admission profile ref")?,
         handler_profile: required_text(&profile[1], "handler profile admission profile")?,
         supported_effect_count: supported_effect_count(&fields[4])?,
-        determinism_class: record_text(&fields[5], "determinism", "handler profile determinism class")?,
-        replay_class: record_text(&fields[6], "replay", "handler profile replay class")?,
+        determinism_class: record_text(
+            &fields[5],
+            crate::wire::RecordTag("determinism"),
+            "handler profile determinism class",
+        )?,
+        replay_class: record_text(&fields[6], crate::wire::RecordTag("replay"), "handler profile replay class")?,
         policy_ref: required_ref(&policy[0], "handler profile admission policy ref")?,
         capability_context_ref: required_ref(&policy[1], "handler profile admission capability context ref")?,
         resource_refs: record_refs(&fields[8], "resources")?,
@@ -188,24 +207,27 @@ fn handler_profile_admission_receipt_value<V>(
     supported_effects: &[DeclaredEffect],
 ) -> Result<PackedValue> {
     validate_decision(&receipt.decision)?;
-    require_ref(&receipt.manifest_ref, "handler profile admission manifest ref")?;
-    require_ref(&receipt.handler_profile_ref, "handler profile admission profile ref")?;
+    require_ref(&receipt.manifest_ref, crate::wire::FieldLabel("handler profile admission manifest ref"))?;
+    require_ref(&receipt.handler_profile_ref, crate::wire::FieldLabel("handler profile admission profile ref"))?;
     validate_handler_profile(&receipt.handler_profile)?;
     validate_declared_effects(supported_effects)?;
     validate_effect_determinism_class(&receipt.determinism_class)?;
     validate_effect_replay_class(&receipt.replay_class)?;
-    require_ref(&receipt.policy_ref, "handler profile admission policy ref")?;
-    require_ref(&receipt.capability_context_ref, "handler profile admission capability context ref")?;
+    require_ref(&receipt.policy_ref, crate::wire::FieldLabel("handler profile admission policy ref"))?;
+    require_ref(
+        &receipt.capability_context_ref,
+        crate::wire::FieldLabel("handler profile admission capability context ref"),
+    )?;
     validate_refs(&receipt.resource_refs, "handler profile admission resource ref")?;
     validate_refs(&receipt.evidence_refs, "handler profile admission evidence ref")?;
     Ok(record("handler-profile-admission-receipt-v1", vec![
         string(HANDLER_PROFILE_ADMISSION_RECEIPT_SCHEMA),
-        text_field("decision", &receipt.decision),
-        text_field("manifest", &receipt.manifest_ref),
+        text_field(crate::wire::RecordTag("decision"), &receipt.decision),
+        text_field(crate::wire::RecordTag("manifest"), &receipt.manifest_ref),
         record("handler-profile", vec![string(&receipt.handler_profile_ref), string(&receipt.handler_profile)]),
         record("supported-effects", vec![sequence(supported_effects.iter().map(declared_effect_value).collect())]),
-        text_field("determinism", &receipt.determinism_class),
-        text_field("replay", &receipt.replay_class),
+        text_field(crate::wire::RecordTag("determinism"), &receipt.determinism_class),
+        text_field(crate::wire::RecordTag("replay"), &receipt.replay_class),
         record("policy", vec![string(&receipt.policy_ref), string(&receipt.capability_context_ref)]),
         strings_field("resources", &receipt.resource_refs),
         strings_field("diagnostics", &receipt.diagnostics),

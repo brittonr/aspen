@@ -1,3 +1,12 @@
+/// Aspen `blake3:<64-hex>` content references for constructing a [`TraceDerivationV1`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TraceContentRefs<'a> {
+    pub initial_state_ref: &'a str,
+    pub policy_tree_ref: &'a str,
+    pub handler_profile_ref: &'a str,
+    pub effect_log_ref: &'a str,
+}
+
 /// Wire-compatible `mantle.vcs.commit-derivation.v1` record for a Molten vat/dataspace replay log.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TraceDerivationV1 {
@@ -48,25 +57,32 @@ impl TraceDerivationV1 {
         let effect_log_hash = effect_log_hash.into();
 
         super::hash::validate_parent_tree_ids(&parent_tree_ids)?;
-        super::hash::validate_blake3_hex("initial_state_hash", &initial_state_hash)?;
-        super::hash::validate_blake3_hex("policy_tree_hash", &policy_tree_hash)?;
-        super::hash::validate_blake3_hex("handler_profile_hash", &handler_profile_hash)?;
-        super::hash::validate_blake3_hex("effect_log_hash", &effect_log_hash)?;
-
-        let recipe_digest = super::hash::compute_trace_recipe_digest(
+        super::hash::validate_blake3_hex(
+            molten_preserves_shell::FieldLabel("initial_state_hash"),
             &initial_state_hash,
-            &policy_tree_hash,
+        )?;
+        super::hash::validate_blake3_hex(molten_preserves_shell::FieldLabel("policy_tree_hash"), &policy_tree_hash)?;
+        super::hash::validate_blake3_hex(
+            molten_preserves_shell::FieldLabel("handler_profile_hash"),
             &handler_profile_hash,
-            &effect_log_hash,
-        );
+        )?;
+        super::hash::validate_blake3_hex(molten_preserves_shell::FieldLabel("effect_log_hash"), &effect_log_hash)?;
+
+        let recipe_digest = super::hash::compute_trace_recipe_digest(&super::hash::TraceRecipeInput {
+            initial_state_hash: &initial_state_hash,
+            policy_tree_hash: &policy_tree_hash,
+            handler_profile_hash: &handler_profile_hash,
+            effect_log_hash: &effect_log_hash,
+        });
         let tool_closure_digest = super::hash::compute_tool_closure_digest(&handler_profile_hash);
-        let derivation_id = super::hash::compute_mantle_commit_derivation_id(
-            super::COMMIT_DERIVATION_SCHEMA_V1,
-            &parent_tree_ids,
-            super::MOLTEN_TRACE_DERIVATION_MODE,
-            &recipe_digest,
-            &tool_closure_digest,
-        );
+        let derivation_id =
+            super::hash::compute_mantle_commit_derivation_id(&super::hash::MantleCommitDerivationInput {
+                schema_version: super::COMMIT_DERIVATION_SCHEMA_V1,
+                parent_tree_ids: &parent_tree_ids,
+                mode: super::MOLTEN_TRACE_DERIVATION_MODE,
+                recipe_digest: &recipe_digest,
+                tool_closure_digest: &tool_closure_digest,
+            });
 
         Ok(Self {
             schema_version: super::COMMIT_DERIVATION_SCHEMA_V1.to_string(),
@@ -83,16 +99,21 @@ impl TraceDerivationV1 {
     }
 
     /// Construct a `TraceDerivationV1` from Aspen `blake3:<64-hex>` content references.
-    pub fn from_content_refs(
-        initial_state_ref: &str,
-        policy_tree_ref: &str,
-        handler_profile_ref: &str,
-        effect_log_ref: &str,
-    ) -> Result<Self, super::fault::TraceDerivationError> {
-        let initial_state_hash = super::hash::strip_content_ref("initial_state_hash", initial_state_ref)?;
-        let policy_tree_hash = super::hash::strip_content_ref("policy_tree_hash", policy_tree_ref)?;
-        let handler_profile_hash = super::hash::strip_content_ref("handler_profile_hash", handler_profile_ref)?;
-        let effect_log_hash = super::hash::strip_content_ref("effect_log_hash", effect_log_ref)?;
+    pub fn from_content_refs(refs: &TraceContentRefs<'_>) -> Result<Self, super::fault::TraceDerivationError> {
+        let initial_state_hash = super::hash::strip_content_ref(
+            molten_preserves_shell::FieldLabel("initial_state_hash"),
+            refs.initial_state_ref,
+        )?;
+        let policy_tree_hash = super::hash::strip_content_ref(
+            molten_preserves_shell::FieldLabel("policy_tree_hash"),
+            refs.policy_tree_ref,
+        )?;
+        let handler_profile_hash = super::hash::strip_content_ref(
+            molten_preserves_shell::FieldLabel("handler_profile_hash"),
+            refs.handler_profile_ref,
+        )?;
+        let effect_log_hash =
+            super::hash::strip_content_ref(molten_preserves_shell::FieldLabel("effect_log_hash"), refs.effect_log_ref)?;
         Self::new(initial_state_hash, policy_tree_hash, handler_profile_hash, effect_log_hash)
     }
 
@@ -127,20 +148,32 @@ impl TraceDerivationV1 {
             });
         }
         super::hash::validate_parent_tree_ids(&self.parent_tree_ids)?;
-        super::hash::validate_blake3_hex("initial_state_hash", &self.initial_state_hash)?;
-        super::hash::validate_blake3_hex("policy_tree_hash", &self.policy_tree_hash)?;
-        super::hash::validate_blake3_hex("handler_profile_hash", &self.handler_profile_hash)?;
-        super::hash::validate_blake3_hex("effect_log_hash", &self.effect_log_hash)?;
-        super::hash::validate_blake3_hex("recipe_digest", &self.recipe_digest)?;
-        super::hash::validate_blake3_hex("tool_closure_digest", &self.tool_closure_digest)?;
-        super::hash::validate_blake3_hex("derivation_id", &self.derivation_id)?;
-
-        let expected_recipe = super::hash::compute_trace_recipe_digest(
+        super::hash::validate_blake3_hex(
+            molten_preserves_shell::FieldLabel("initial_state_hash"),
             &self.initial_state_hash,
+        )?;
+        super::hash::validate_blake3_hex(
+            molten_preserves_shell::FieldLabel("policy_tree_hash"),
             &self.policy_tree_hash,
+        )?;
+        super::hash::validate_blake3_hex(
+            molten_preserves_shell::FieldLabel("handler_profile_hash"),
             &self.handler_profile_hash,
-            &self.effect_log_hash,
-        );
+        )?;
+        super::hash::validate_blake3_hex(molten_preserves_shell::FieldLabel("effect_log_hash"), &self.effect_log_hash)?;
+        super::hash::validate_blake3_hex(molten_preserves_shell::FieldLabel("recipe_digest"), &self.recipe_digest)?;
+        super::hash::validate_blake3_hex(
+            molten_preserves_shell::FieldLabel("tool_closure_digest"),
+            &self.tool_closure_digest,
+        )?;
+        super::hash::validate_blake3_hex(molten_preserves_shell::FieldLabel("derivation_id"), &self.derivation_id)?;
+
+        let expected_recipe = super::hash::compute_trace_recipe_digest(&super::hash::TraceRecipeInput {
+            initial_state_hash: &self.initial_state_hash,
+            policy_tree_hash: &self.policy_tree_hash,
+            handler_profile_hash: &self.handler_profile_hash,
+            effect_log_hash: &self.effect_log_hash,
+        });
         if self.recipe_digest != expected_recipe {
             return Err(super::fault::TraceDerivationError::RecipeDigestMismatch {
                 expected: self.recipe_digest.clone(),
@@ -156,13 +189,14 @@ impl TraceDerivationV1 {
             });
         }
 
-        let expected_derivation_id = super::hash::compute_mantle_commit_derivation_id(
-            &self.schema_version,
-            &self.parent_tree_ids,
-            &self.mode,
-            &self.recipe_digest,
-            &self.tool_closure_digest,
-        );
+        let expected_derivation_id =
+            super::hash::compute_mantle_commit_derivation_id(&super::hash::MantleCommitDerivationInput {
+                schema_version: &self.schema_version,
+                parent_tree_ids: &self.parent_tree_ids,
+                mode: &self.mode,
+                recipe_digest: &self.recipe_digest,
+                tool_closure_digest: &self.tool_closure_digest,
+            });
         if self.derivation_id != expected_derivation_id {
             return Err(super::fault::TraceDerivationError::DerivationIdMismatch {
                 expected: self.derivation_id.clone(),

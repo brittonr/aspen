@@ -24,9 +24,13 @@ impl<'a> FrameEvaluator<'a> {
 
     fn collect_admission_diagnostics(&mut self) -> molten_node_host::error::Result<()> {
         collect_alpn_diagnostic(&self.input.alpn, &mut self.diagnostics).ok();
-        validate_text(&self.input.peer, "frame peer", &mut self.diagnostics)?;
-        validate_text(&self.input.node, "frame node", &mut self.diagnostics)?;
-        validate_text(&self.input.stream_id, "frame stream", &mut self.diagnostics)?;
+        validate_text(&self.input.peer, molten_preserves_shell::FieldLabel("frame peer"), &mut self.diagnostics)?;
+        validate_text(&self.input.node, molten_preserves_shell::FieldLabel("frame node"), &mut self.diagnostics)?;
+        validate_text(
+            &self.input.stream_id,
+            molten_preserves_shell::FieldLabel("frame stream"),
+            &mut self.diagnostics,
+        )?;
         collect_ref_diagnostics(
             std::slice::from_ref(&self.input.limit_profile_ref),
             "limit profile",
@@ -153,8 +157,18 @@ pub fn evaluate_service_session(
     input: &ServiceSessionInput,
 ) -> molten_node_host::error::Result<ServiceSessionDecision> {
     let mut diagnostics = Vec::new();
-    validate_bounded_text(&input.service_id, "service id", MAX_SERVICE_ID_BYTES, &mut diagnostics)?;
-    validate_bounded_text(&input.operation_id, "operation id", MAX_OPERATION_ID_BYTES, &mut diagnostics)?;
+    validate_bounded_text(
+        &input.service_id,
+        molten_preserves_shell::FieldLabel("service id"),
+        MAX_SERVICE_ID_BYTES,
+        &mut diagnostics,
+    )?;
+    validate_bounded_text(
+        &input.operation_id,
+        molten_preserves_shell::FieldLabel("operation id"),
+        MAX_OPERATION_ID_BYTES,
+        &mut diagnostics,
+    )?;
     validate_interaction_kind(&input.interaction_kind, &mut diagnostics)?;
     validate_path_kind(&input.path_kind, &mut diagnostics)?;
     collect_ref_diagnostics(std::slice::from_ref(&input.request_ref), "request", &mut diagnostics)?;
@@ -189,13 +203,21 @@ pub fn network_diagnostics_report(
 ) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = input.diagnostics.clone();
     ensure_string_count(&diagnostics, MAX_DIAGNOSTICS, "network diagnostics")?;
-    validate_status(&input.udp_status, &["pass", "deny", "degraded", "unavailable"], "UDP status")?;
+    validate_status(
+        &input.udp_status,
+        &["pass", "deny", "degraded", "unavailable"],
+        molten_preserves_shell::FieldLabel("UDP status"),
+    )?;
     validate_status(
         &input.direct_path_status,
         &["pass", "deny", "degraded", "relay-only", "unavailable"],
-        "direct path status",
+        molten_preserves_shell::FieldLabel("direct path status"),
     )?;
-    validate_bounded_value_count(input.port_map_protocols.len(), MAX_NETWORK_OBSERVATIONS, "port map protocol")?;
+    validate_bounded_value_count(BoundedCount {
+        actual: input.port_map_protocols.len(),
+        max_items: MAX_NETWORK_OBSERVATIONS,
+        label: "port map protocol",
+    })?;
     collect_ref_diagnostics(&input.interface_refs, "interface snapshot", &mut diagnostics)?;
     collect_ref_diagnostics(&input.route_refs, "route snapshot", &mut diagnostics)?;
     if !input.live_observations_recorded {

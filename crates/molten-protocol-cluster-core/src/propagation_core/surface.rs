@@ -39,13 +39,13 @@ pub struct EventualReceipt {
 pub fn eventual_manifest_value(manifest: &EventualManifest) -> IoValue {
     molten_preserves_shell::record("eventual-surface-manifest-v1", vec![
         string(EVENTUAL_SURFACE_SCHEMA),
-        field("scope", &manifest.scope),
-        field("carrier", &manifest.carrier),
-        field("payload-schema", &manifest.payload_schema),
-        field("idempotency-key-ref", &manifest.idempotency_key_ref),
-        field("merge-law", &manifest.merge_law),
-        field("tombstone-policy", &manifest.tombstone_policy),
-        field("anti-entropy-policy", &manifest.anti_entropy_policy),
+        field(molten_preserves_shell::FieldLabel("scope"), &manifest.scope),
+        field(molten_preserves_shell::FieldLabel("carrier"), &manifest.carrier),
+        field(molten_preserves_shell::FieldLabel("payload-schema"), &manifest.payload_schema),
+        field(molten_preserves_shell::FieldLabel("idempotency-key-ref"), &manifest.idempotency_key_ref),
+        field(molten_preserves_shell::FieldLabel("merge-law"), &manifest.merge_law),
+        field(molten_preserves_shell::FieldLabel("tombstone-policy"), &manifest.tombstone_policy),
+        field(molten_preserves_shell::FieldLabel("anti-entropy-policy"), &manifest.anti_entropy_policy),
         list_field("replay-evidence-refs", &manifest.replay_evidence_refs),
         list_field("authority-refs", &manifest.authority_refs),
     ])
@@ -81,29 +81,32 @@ pub fn validate_eventual(input: &EventualInput) -> Result<EventualReceipt> {
 
 pub fn anti_entropy_status_assertion(input: &EventualInput) -> IoValue {
     molten_preserves_shell::record("eventual-surface-status-v1", vec![
-        field("scope", &input.manifest.scope),
+        field(molten_preserves_shell::FieldLabel("scope"), &input.manifest.scope),
         list_field("delivered-refs", &input.delivered_refs),
         list_field("merged-refs", &input.merged_refs),
         list_field("missing-refs", &input.missing_refs),
-        field("authoritative", if input.claims_authority { "false-denied" } else { "no" }),
+        field(
+            molten_preserves_shell::FieldLabel("authoritative"),
+            if input.claims_authority { "false-denied" } else { "no" },
+        ),
     ])
 }
 
 fn receipt_value(decision: &str, diagnostics: &[String], input: &EventualInput) -> IoValue {
     molten_preserves_shell::record("eventual-surface-receipt-v1", vec![
         string(EVENTUAL_SURFACE_RECEIPT_SCHEMA),
-        field("decision", decision),
-        field("scope", &input.manifest.scope),
-        field("carrier", &input.manifest.carrier),
+        field(molten_preserves_shell::FieldLabel("decision"), decision),
+        field(molten_preserves_shell::FieldLabel("scope"), &input.manifest.scope),
+        field(molten_preserves_shell::FieldLabel("carrier"), &input.manifest.carrier),
         list_field("delivered-refs", &input.delivered_refs),
         list_field("merged-refs", &input.merged_refs),
         list_field("diagnostics", diagnostics),
-        field("boundary", "propagation-not-consensus-or-authority"),
+        field(molten_preserves_shell::FieldLabel("boundary"), "propagation-not-consensus-or-authority"),
     ])
 }
 
-fn field(label: &'static str, value: &str) -> IoValue {
-    molten_preserves_shell::record(label, vec![string(value)])
+fn field(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    molten_preserves_shell::record(label.0, vec![string(value)])
 }
 
 fn list_field(label: &'static str, values: &[String]) -> IoValue {

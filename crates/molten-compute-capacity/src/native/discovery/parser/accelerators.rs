@@ -44,15 +44,20 @@ fn parse_amd_drm_card(
     (device, encoder)
 }
 
+struct AppleCompat<'a> {
+    card: &'a str,
+    device_tree: &'a str,
+}
+
 fn build_apple_drm_device(
     idx: usize,
     card: &super::super::snapshot::DrmCardSnapshot,
-    compat_l: &str,
-    dt_l: &str,
+    compat: AppleCompat<'_>,
     raw_mem_total: u64,
 ) -> super::super::AcceleratorDevice {
     let unified_budget = raw_mem_total.saturating_mul(3) / 4;
-    let model = if compat_l.contains("t6022") || dt_l.contains("t6022") || compat_l.contains("g14d") {
+    let model = if compat.card.contains("t6022") || compat.device_tree.contains("t6022") || compat.card.contains("g14d")
+    {
         String::from("Apple G14D GPU (M2 Ultra)")
     } else {
         String::from("Apple Silicon AGX GPU")
@@ -93,7 +98,15 @@ fn parse_drm_cards(
             devices.push(device);
             encoders.push(encoder);
         } else if drv_l.contains("asahi") || compat_l.contains("apple,agx") || compat_l.contains("g14") {
-            devices.push(build_apple_drm_device(idx, card, &compat_l, &dt_l, raw_mem_total));
+            devices.push(build_apple_drm_device(
+                idx,
+                card,
+                AppleCompat {
+                    card: &compat_l,
+                    device_tree: &dt_l,
+                },
+                raw_mem_total,
+            ));
         }
     }
     (devices, encoders)

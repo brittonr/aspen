@@ -85,13 +85,13 @@ pub fn parse_control_state_snapshot(
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_STATE_SNAPSHOT_SCHEMA,
-        "coordination state schema",
+        crate::refcheck::FieldLabel("coordination state schema"),
     )?;
     let retention_refs = crate::values::record_ref_sequence(&fields[10], "retention")?;
     crate::values::require_check(
         &crate::values::parse_checks(&fields[11])?,
         "deterministic-state-order",
-        "coordination state",
+        crate::refcheck::FieldLabel("coordination state"),
     )?;
     Ok(ControlStateSnapshot {
         state_ref: crate::values::canonical_hash(value),

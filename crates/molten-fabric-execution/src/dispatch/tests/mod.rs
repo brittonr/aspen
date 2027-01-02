@@ -1,6 +1,8 @@
 //! Unit tests for [`super::ClusterActorRouter`].
 
+mod checks;
 mod failover;
+mod isolation;
 mod mesh;
 mod migration;
 mod negative;
@@ -56,23 +58,5 @@ impl ClusterActorHandler for AccumulatorHandler {
             output_ref: super::digest::blake3_ref(&new_state),
             new_state,
         })
-    }
-}
-
-pub(super) fn exec_req<'a>(
-    actor_id: &'a str,
-    node_id: &'a str,
-    presented_epoch: u64,
-    command_id: &'a str,
-    payload: &'a [u8],
-    now_tick: u64,
-) -> ActorInvocationRequest<'a> {
-    ActorInvocationRequest {
-        actor_id,
-        node_id,
-        presented_epoch,
-        command_id,
-        payload,
-        now_tick,
     }
 }

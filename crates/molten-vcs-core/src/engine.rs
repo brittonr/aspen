@@ -15,6 +15,9 @@ mod workspace;
 
 pub use commands::*;
 pub use fault::*;
+pub use queries::CobKey;
+pub use queries::LogPosition;
+pub use queries::RefKey;
 pub use records::*;
 
 /// Current snapshot schema version embedded in canonical Preserves envelopes.
@@ -83,12 +86,8 @@ impl RepositoryStateMachine {
     /// Applies one committed Raft log entry atomically.
     ///
     /// On error, the state machine is guaranteed to remain unmodified.
-    pub fn apply_committed(
-        &mut self,
-        log_index: u64,
-        term: u64,
-        cmd: RepositoryCommand,
-    ) -> Result<ApplyReceipt, StateError> {
+    pub fn apply_committed(&mut self, pos: LogPosition, cmd: RepositoryCommand) -> Result<ApplyReceipt, StateError> {
+        let LogPosition { log_index, term } = pos;
         if log_index == 0 || log_index <= self.last_applied_index {
             return Err(StateError::StaleLogIndex {
                 last_applied: self.last_applied_index,
@@ -106,11 +105,11 @@ impl RepositoryStateMachine {
             RepositoryCommand::AcquireWorkspaceLease { .. }
             | RepositoryCommand::FlushWorkspaceOverlay { .. }
             | RepositoryCommand::ReleaseWorkspaceLease { .. }
-            | RepositoryCommand::ExpireWorkspaceLeases { .. } => self.apply_workspace_command(log_index, term, cmd)?,
+            | RepositoryCommand::ExpireWorkspaceLeases { .. } => self.apply_workspace_command(pos, cmd)?,
             RepositoryCommand::AppendJjOp { .. } | RepositoryCommand::UpsertCob { .. } => {
-                self.apply_collab_command(log_index, term, cmd)?
+                self.apply_collab_command(pos, cmd)?
             }
-            other => self.apply_ref_or_policy_command(log_index, term, other)?,
+            other => self.apply_ref_or_policy_command(pos, other)?,
         };
 
         self.last_applied_index = log_index;
@@ -126,8 +125,7 @@ impl RepositoryStateMachine {
 
     fn apply_ref_or_policy_command(
         &mut self,
-        log_index: u64,
-        term: u64,
+        pos: LogPosition,
         cmd: RepositoryCommand,
     ) -> Result<ApplyOutcome, StateError> {
         match cmd {
@@ -146,7 +144,7 @@ impl RepositoryStateMachine {
                 ref_name,
                 commit_digest,
                 git_oid,
-            } => mutations::refs::bootstrap_import_ref(self, log_index, term, mutations::refs::BootstrapImportInput {
+            } => mutations::refs::bootstrap_import_ref(self, pos, mutations::refs::BootstrapImportInput {
                 repo,
                 ref_name,
                 commit_digest,
@@ -160,7 +158,7 @@ impl RepositoryStateMachine {
                 proof_bundle,
                 allow_force,
                 touched_paths,
-            } => mutations::refs::advance_ref(self, log_index, term, mutations::refs::RefAdvanceInput {
+            } => mutations::refs::advance_ref(self, pos, mutations::refs::RefAdvanceInput {
                 repo,
                 ref_name,
                 expected_old,
@@ -169,16 +167,11 @@ impl RepositoryStateMachine {
                 is_force_allowed: allow_force,
                 touched_paths,
             }),
-            other => self.apply_collab_command(log_index, term, other),
+            other => self.apply_collab_command(pos, other),
         }
     }
 
-    fn apply_collab_command(
-        &mut self,
-        log_index: u64,
-        term: u64,
-        cmd: RepositoryCommand,
-    ) -> Result<ApplyOutcome, StateError> {
+    fn apply_collab_command(&mut self, pos: LogPosition, cmd: RepositoryCommand) -> Result<ApplyOutcome, StateError> {
         match cmd {
             RepositoryCommand::AppendJjOp {
                 repo,
@@ -187,7 +180,7 @@ impl RepositoryStateMachine {
                 view_digest,
                 working_copy_commit,
                 origin_node,
-            } => mutations::collab::append_jj_op(self, log_index, term, mutations::collab::JjOpAppendInput {
+            } => mutations::collab::append_jj_op(self, pos, mutations::collab::JjOpAppendInput {
                 repo,
                 op_id,
                 parent_ops,
@@ -203,7 +196,7 @@ impl RepositoryStateMachine {
                 expected_epoch,
                 payload_digest,
                 payload_json,
-            } => mutations::collab::upsert_cob(self, log_index, term, mutations::collab::CobUpsertInput {
+            } => mutations::collab::upsert_cob(self, pos, mutations::collab::CobUpsertInput {
                 repo,
                 cob_type,
                 object_id,
@@ -212,14 +205,13 @@ impl RepositoryStateMachine {
                 payload_digest,
                 payload_json,
             }),
-            other => self.apply_workspace_command(log_index, term, other),
+            other => self.apply_workspace_command(pos, other),
         }
     }
 
     fn apply_workspace_command(
         &mut self,
-        log_index: u64,
-        term: u64,
+        pos: LogPosition,
         cmd: RepositoryCommand,
     ) -> Result<ApplyOutcome, StateError> {
         match cmd {
@@ -259,9 +251,13 @@ impl RepositoryStateMachine {
                 workspace_id,
                 agent_id,
                 fence_token,
-            } => workspace::release_lease(self, workspace_id, agent_id, fence_token),
+            } => workspace::release_lease(self, workspace::LeaseReleaseInput {
+                workspace_id,
+                agent_id,
+                fence_token,
+            }),
             RepositoryCommand::ExpireWorkspaceLeases { now_tick } => Ok(workspace::expire_leases(self, now_tick)),
-            other => self.apply_ref_or_policy_command(log_index, term, other),
+            other => self.apply_ref_or_policy_command(pos, other),
         }
     }
 }

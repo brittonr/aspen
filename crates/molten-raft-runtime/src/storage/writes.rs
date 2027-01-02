@@ -3,6 +3,15 @@
 
 use redb::ReadableTable;
 
+/// Borrowed genesis seed fields persisted atomically by
+/// [`super::RedbLogStore::save_genesis_seed_parts`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GenesisSeedParts<'a> {
+    pub position: molten_raft_core::model::LogPosition,
+    pub application_state_ref: &'a str,
+    pub bytes: &'a [u8],
+}
+
 /// Whether log entries beyond a persisted snapshot boundary are retained or truncated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
@@ -43,10 +52,14 @@ impl super::RedbLogStore {
         hard_state: &super::PersistedHardState,
     ) -> Result<(), crate::member::NodeError> {
         self.save_genesis_seed_parts(
-            seed.snapshot_index,
-            seed.snapshot_term,
-            &seed.application_state_ref,
-            &seed.bytes,
+            GenesisSeedParts {
+                position: molten_raft_core::model::LogPosition {
+                    index: seed.snapshot_index,
+                    term: seed.snapshot_term,
+                },
+                application_state_ref: &seed.application_state_ref,
+                bytes: &seed.bytes,
+            },
             hard_state,
         )
     }
@@ -54,12 +67,15 @@ impl super::RedbLogStore {
     /// Atomically persist a verified genesis seed snapshot from borrowed bytes without cloning.
     pub fn save_genesis_seed_parts(
         &self,
-        snapshot_index: u64,
-        snapshot_term: u64,
-        application_state_ref: &str,
-        bytes: &[u8],
+        seed: GenesisSeedParts<'_>,
         hard_state: &super::PersistedHardState,
     ) -> Result<(), crate::member::NodeError> {
+        let GenesisSeedParts {
+            position,
+            application_state_ref,
+            bytes,
+        } = seed;
+        let (snapshot_index, snapshot_term) = (position.index, position.term);
         if crate::naming::content_ref_bytes(bytes) != application_state_ref {
             return Err(crate::member::NodeError::Storage(
                 "genesis seed bytes do not match application_state_ref".to_owned(),

@@ -202,7 +202,12 @@ pub(in super::super) fn replay_scheduler_retention(
 pub(super) fn live_retention_denials_release_targets_and_preserve_state() {
     const ACTIVE_LIMIT: u64 = 1;
     for overload in [SchedulerOverloadPolicy::Reject, SchedulerOverloadPolicy::Backpressure] {
-        let mut requested = profile("retention-denial", HASH_A, TimeProfileKind::Live, None);
+        let mut requested = profile(ProfileSeedSpec {
+            profile_id: "retention-denial",
+            profile_ref: HASH_A,
+            kind: TimeProfileKind::Live,
+            fairness_bound_turns: None,
+        });
         requested.max_runnables = ACTIVE_LIMIT;
         requested.max_scheduler_queue_depth = ACTIVE_LIMIT;
         requested.max_scheduler_concurrency = ACTIVE_LIMIT;

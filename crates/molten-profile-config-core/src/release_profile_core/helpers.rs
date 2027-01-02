@@ -1,11 +1,15 @@
 use super::*;
 
+pub(super) const fn lbl(text: &str) -> molten_preserves_shell::FieldLabel<'_> {
+    molten_preserves_shell::FieldLabel(text)
+}
+
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     molten_preserves_shell::record(label, fields)
 }
 
-pub(super) fn field_string(label: &'static str, value: &str) -> IoValue {
-    record(label, vec![string(value)])
+pub(super) fn field_string(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    record(label.0, vec![string(value)])
 }
 
 pub(super) fn field_sequence(label: &'static str, values: Vec<IoValue>) -> IoValue {
@@ -17,36 +21,19 @@ pub(super) fn string(value: &str) -> IoValue {
 }
 
 pub(super) fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
-    ensure_diagnostic_bound(values.len())?;
-    Ok(values.iter().map(|value| string(value)).collect())
+    crate::bounded::string_values::<MAX_DIAGNOSTICS>(values, "release profile diagnostics")
 }
 
 pub(super) fn bool_value(value: bool) -> IoValue {
     molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
-pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
+pub(super) fn validate_ref(reference: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     crate::bounded::validate_ref(reference, label)
 }
 
-pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
+pub(super) fn validate_text(label: molten_preserves_shell::FieldLabel<'_>, value: &str) -> Result<()> {
     crate::bounded::validate_text(label, value)
-}
-
-pub(super) fn ensure_ref_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_REFS, label)
-}
-
-pub(super) fn ensure_hash_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_HASHES, label)
-}
-
-pub(super) fn ensure_caveat_bound(count: usize, label: &str) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_CAVEATS, label)
-}
-
-pub(super) fn ensure_diagnostic_bound(count: usize) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_DIAGNOSTICS, "release profile diagnostics")
 }
 
 #[cfg(test)]

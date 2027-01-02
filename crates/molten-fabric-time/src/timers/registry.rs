@@ -151,7 +151,7 @@ fn evaluate_schedule_cadence(
     if latest_due < schedule.next_due_tick {
         return Ok(());
     }
-    let total_in_window = schedule.cadence.count_slots_in_range(schedule.next_due_tick, latest_due);
+    let total_in_window = schedule.cadence.count_slots_in_range(schedule.next_due_tick..=latest_due);
     let next_future = schedule.cadence.next_slot_after(now_tick).unwrap_or_else(|| now_tick.saturating_add(1));
 
     if schedule.catch_up == super::CatchUpPolicy::SkipMissed && latest_due != now_tick {

@@ -3,6 +3,7 @@
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 
 use molten_preserves_core::model::*;
+use molten_preserves_core::view::*;
 
 use super::aid::*;
 use crate::extension::*;
@@ -10,38 +11,45 @@ use crate::extension::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-fn pin(name: &str, value: &PackedValue, expected: &str) {
-    assert_eq!(hash(value), format!("blake3:{expected}"), "{name}");
+fn pin(name: FieldLabel<'_>, value: &PackedValue, expected: &str) {
+    assert_eq!(hash(value), format!("blake3:{expected}"), "{}", name.as_str());
 }
 
 #[test]
 fn contracts_and_grants_match_the_shell() {
-    let production = contract(true, "1.0.0", "storage.read");
-    pin(
-        "contract-production",
-        &production.value,
-        "c7d0dc30fe30e418a6f3907fe934613b21732040ae8516702c479c96c5939580",
-    );
-    let development = contract(false, "1.0.0", "storage.read");
-    pin(
-        "contract-development",
-        &development.value,
-        "d64f6377c06f95a8a5355348467fdb22a5b8af4c8216f35038e83bd6a07dde1a",
-    );
+    let spec = ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    };
+    let (production, development) = (contract(true, spec), contract(false, spec));
     let manifest_value = bound_manifest(&production);
-    pin(
-        "manifest-bound",
-        &manifest_value,
-        "30778e0238b39de842cf5eab810f93e6ee587cdd23a49ddb81bb9a775436ac8b",
-    );
     let manifest = parsed(&manifest_value);
     let granted = grant(&manifest, &production, &[], 16);
-    pin("grant", &granted.value, "6eab7cc45dc91f3d9f8f56f0c1f86a1dfb7778cba4b5c995e54e76d9b30e991a");
+    let revoked = grant(&manifest, &production, &[r("revocation")], 16);
+    for (name, value, expected) in [
+        (
+            "contract-production",
+            &production.value,
+            "c7d0dc30fe30e418a6f3907fe934613b21732040ae8516702c479c96c5939580",
+        ),
+        (
+            "contract-development",
+            &development.value,
+            "d64f6377c06f95a8a5355348467fdb22a5b8af4c8216f35038e83bd6a07dde1a",
+        ),
+        (
+            "manifest-bound",
+            &manifest_value,
+            "30778e0238b39de842cf5eab810f93e6ee587cdd23a49ddb81bb9a775436ac8b",
+        ),
+        ("grant", &granted.value, "6eab7cc45dc91f3d9f8f56f0c1f86a1dfb7778cba4b5c995e54e76d9b30e991a"),
+        ("grant-revoked", &revoked.value, "1f91ebbba7f813a5161642cebbd4e7c6096d062190d051837d7b85d441ce5b46"),
+    ] {
+        pin(FieldLabel(name), value, expected);
+    }
     assert_eq!(granted.typed_ref.as_str(), granted.grant_ref);
     assert_eq!(classify_plugin_reference_value(&granted.value), PluginReferenceRole::CapabilityGrant);
     assert_eq!(classify_plugin_reference_value(&manifest_value), PluginReferenceRole::OtherArtifact);
-    let revoked = grant(&manifest, &production, &[r("revocation")], 16);
-    pin("grant-revoked", &revoked.value, "1f91ebbba7f813a5161642cebbd4e7c6096d062190d051837d7b85d441ce5b46");
 }
 
 fn contract_call(
@@ -62,7 +70,10 @@ fn contract_call(
 
 #[test]
 fn contract_hostcalls_match_the_shell() {
-    let production = contract(true, "1.0.0", "storage.read");
+    let production = contract(true, ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    });
     let manifest_value = bound_manifest(&production);
     let manifest = parsed(&manifest_value);
     let granted = grant(&manifest, &production, &[], 16);
@@ -97,7 +108,7 @@ fn contract_hostcalls_match_the_shell() {
         ),
     ];
     for (name, value, expected) in pins {
-        pin(name, &value, expected);
+        pin(FieldLabel(name), &value, expected);
     }
 }
 
@@ -124,7 +135,10 @@ fn negotiation(manifest: &PluginManifest, contract: &PluginContract, ask: Ask<'_
 
 #[test]
 fn negotiation_receipts_match_the_shell_and_fail_closed() {
-    let production = contract(true, "1.0.0", "storage.read");
+    let production = contract(true, ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    });
     let manifest = parsed(&bound_manifest(&production));
     let refs = core::slice::from_ref(&production.contract_ref);
     let ask = |required, optional, supported, is_omission_allowed| Ask {
@@ -161,10 +175,13 @@ fn negotiation_receipts_match_the_shell_and_fail_closed() {
     ];
     for (name, ask, decision, expected) in cases {
         let value = negotiation(&manifest, &production, ask);
-        pin(name, &value, expected);
+        pin(FieldLabel(name), &value, expected);
         assert_eq!(parse_plugin_negotiation_receipt(&value).expect(name).decision, decision, "{name}");
     }
-    let development = contract(false, "1.0.0", "storage.read");
+    let development = contract(false, ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    });
     let manifest = parsed(&bound_manifest(&development));
     let dev_refs = core::slice::from_ref(&development.contract_ref);
     let receipt = negotiation(&manifest, &development, ask(dev_refs, &[], dev_refs, true));
@@ -191,33 +208,34 @@ fn compatibility(old: &PluginContract, new: &PluginContract, cleanup: &[String])
 
 #[test]
 fn compatibility_receipts_match_the_shell_and_deny_regressions() {
-    let old = contract(true, "1.0.0", "storage.read");
+    let mk = |prod, version, operation| contract(prod, ContractSpec { version, operation });
+    let old = mk(true, "1.0.0", "storage.read");
     let cleanup = [r("cleanup")];
     let cases = [
         (
             "pass",
-            contract(true, "1.1.0", "storage.read"),
+            mk(true, "1.1.0", "storage.read"),
             &cleanup[..],
             PLUGIN_DECISION_PASS,
             "aec2cebc672e62f6e9a25531c1469f176869e815bfb5245f7f481079cb614d0c",
         ),
         (
             "downgrade",
-            contract(true, "0.9.0", "storage.read"),
+            mk(true, "0.9.0", "storage.read"),
             &cleanup[..],
             PLUGIN_DECISION_DENY,
             "cb3ad97d7b6c0f335de88258b0dd6b4b12833dc31b5d54ec0acdbcaed9e69494",
         ),
         (
             "removed",
-            contract(true, "1.1.0", "storage.write"),
+            mk(true, "1.1.0", "storage.write"),
             &[][..],
             PLUGIN_DECISION_DENY,
             "c92057dc8e75e11ae01eb645922d0d19c0f87632418ba750a1cefcc53eb86255",
         ),
         (
             "development",
-            contract(false, "1.0.0", "storage.read"),
+            mk(false, "1.0.0", "storage.read"),
             &cleanup[..],
             PLUGIN_DECISION_DENY,
             "081be8476b3163a37330467f5cc18257789b0d591eb4af835b5514faa9bd05d6",
@@ -225,16 +243,26 @@ fn compatibility_receipts_match_the_shell_and_deny_regressions() {
     ];
     for (name, new, cleanup, decision, expected) in cases {
         let receipt = compatibility(&old, &new, cleanup);
-        pin(name, &receipt.value, expected);
+        pin(FieldLabel(name), &receipt.value, expected);
         assert_eq!(receipt.decision, decision, "{name}");
     }
-    let removed = compatibility(&old, &contract(true, "1.1.0", "storage.write"), &cleanup);
+    let removed = compatibility(
+        &old,
+        &contract(true, ContractSpec {
+            version: "1.1.0",
+            operation: "storage.write",
+        }),
+        &cleanup,
+    );
     assert!(removed.diagnostics.iter().any(|diagnostic| diagnostic.contains("removes required hostcall")));
 }
 
 #[test]
 fn contract_parse_rejects_duplicate_descriptors_and_bad_profiles() {
-    let production = contract(true, "1.0.0", "storage.read");
+    let production = contract(true, ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    });
     let PackedValue::Record(record) = &production.value else {
         panic!("contract is a record");
     };
@@ -249,5 +277,11 @@ fn contract_parse_rejects_duplicate_descriptors_and_bad_profiles() {
     fields[5] = molten_preserves_core::build::record("hostcalls", vec![PackedValue::Sequence(doubled)]);
     let duplicated = PackedValue::record((*record.label).clone(), fields);
     assert!(parse_plugin_contract(&duplicated).is_err());
-    assert!(contract(true, "0.1.0-beta", "storage.read").production_profile);
+    assert!(
+        contract(true, ContractSpec {
+            version: "0.1.0-beta",
+            operation: "storage.read"
+        })
+        .production_profile
+    );
 }

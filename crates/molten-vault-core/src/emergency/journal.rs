@@ -77,7 +77,7 @@ impl BreakGlassLocalAuditReceipt {
             )));
         }
         let expected = self.compute_digest_hex();
-        if !crate::identity::encoding::ct_eq_str(&self.receipt_digest_blake3, &expected) {
+        if !crate::identity::encoding::ct_eq_str([&self.receipt_digest_blake3, &expected]) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                 "break-glass local audit receipt digest verification failed (tampered receipt)",
             )));

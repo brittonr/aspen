@@ -46,13 +46,19 @@ pub struct FacadeStep {
 /// Evaluates one facade operation without shell effects and records its receipt inputs.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
 pub fn evaluate_facade_step(input: FacadeStepInput) -> Result<FacadeStep> {
-    crate::rules::validate_name(&input.operation, "protocol facade operation")?;
-    crate::rules::validate_name(&input.label, "protocol facade label")?;
+    crate::rules::validate_name(
+        &input.operation,
+        molten_preserves_core::view::FieldLabel("protocol facade operation"),
+    )?;
+    crate::rules::validate_name(&input.label, molten_preserves_core::view::FieldLabel("protocol facade label"))?;
     if let Some(peer) = &input.peer {
-        crate::rules::validate_name(peer, "protocol facade peer")?;
+        crate::rules::validate_name(peer, molten_preserves_core::view::FieldLabel("protocol facade peer"))?;
     }
     if let Some(payload_tag) = &input.payload_tag {
-        crate::rules::validate_name(payload_tag, "protocol facade payload tag")?;
+        crate::rules::validate_name(
+            payload_tag,
+            molten_preserves_core::view::FieldLabel("protocol facade payload tag"),
+        )?;
     }
     crate::rules::validate_refs(&input.evidence_refs, "protocol facade evidence ref")?;
     let state = super::super::admit::parse_dialog_state(&input.state)?;
@@ -106,17 +112,38 @@ struct TransitionRecord<'a> {
 }
 
 fn transition_value(input: &TransitionRecord<'_>) -> Result<Value> {
-    crate::rules::validate_gate_decision(input.decision, "protocol facade transition decision")?;
-    crate::rules::validate_name(input.operation, "protocol facade transition operation")?;
-    crate::rules::require_ref(&input.prior.protocol_ref, "protocol facade transition protocol ref")?;
+    crate::rules::validate_gate_decision(
+        input.decision,
+        molten_preserves_core::view::FieldLabel("protocol facade transition decision"),
+    )?;
+    crate::rules::validate_name(
+        input.operation,
+        molten_preserves_core::view::FieldLabel("protocol facade transition operation"),
+    )?;
+    crate::rules::require_ref(
+        &input.prior.protocol_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade transition protocol ref"),
+    )?;
     crate::rules::validate_conversation_id(&input.prior.session_id)?;
-    crate::rules::validate_name(&input.prior.role, "protocol facade transition role")?;
-    crate::rules::require_ref(&input.prior.state_ref, "protocol facade transition prior state ref")?;
+    crate::rules::validate_name(
+        &input.prior.role,
+        molten_preserves_core::view::FieldLabel("protocol facade transition role"),
+    )?;
+    crate::rules::require_ref(
+        &input.prior.state_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade transition prior state ref"),
+    )?;
     if let Some(message_ref) = input.message_ref {
-        crate::rules::require_ref(message_ref, "protocol facade transition message ref")?;
+        crate::rules::require_ref(
+            message_ref,
+            molten_preserves_core::view::FieldLabel("protocol facade transition message ref"),
+        )?;
     }
     if let Some(next_state_ref) = input.next_state_ref {
-        crate::rules::require_ref(next_state_ref, "protocol facade transition next state ref")?;
+        crate::rules::require_ref(
+            next_state_ref,
+            molten_preserves_core::view::FieldLabel("protocol facade transition next state ref"),
+        )?;
     }
     crate::rules::validate_refs(input.receipt_input_refs, "protocol facade transition receipt input ref")?;
     Ok(record("protocol-facade-transition-v1", vec![

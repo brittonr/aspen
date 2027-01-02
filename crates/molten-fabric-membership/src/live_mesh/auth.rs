@@ -3,9 +3,10 @@
 // r[impl molten.fabric_membership.live_liveness_and_epoch_placement]
 
 #[path = "auth/digests.rs"]
-mod digests;
+pub(super) mod digests;
 
 pub use self::digests::EpochDigestInput;
+pub use self::digests::ProposalHashInput;
 pub use self::digests::canonical_epoch_digest;
 pub use self::digests::canonical_proposal_digest;
 

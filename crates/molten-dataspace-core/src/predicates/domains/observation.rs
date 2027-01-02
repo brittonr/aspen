@@ -70,8 +70,8 @@ pub fn evaluate_assertion_visibility(
     visible_owner_refs.sort();
     let owners: Vec<&String> = live_owner_ids.iter().collect();
     let input_value = record("runtime-predicate-assertion-visibility-input-v1", vec![
-        ref_record("snapshot-ref", &snapshot.snapshot_ref()),
-        ref_record("assertion-value-ref", assertion_value.value_ref()),
+        ref_record(molten_preserves_core::view::FieldLabel("snapshot-ref"), &snapshot.snapshot_ref()),
+        ref_record(molten_preserves_core::view::FieldLabel("assertion-value-ref"), assertion_value.value_ref()),
         refs_sequence(&owners),
     ]);
     let receipt = build_receipt(ReceiptInput {
@@ -105,7 +105,7 @@ pub fn evaluate_pattern_match(pattern: &RuntimePattern, value: &RuntimeValue) ->
     let input_value: PackedValue = record("runtime-predicate-pattern-input-v1", vec![
         pattern.to_value(),
         value.as_packed().clone(),
-        ref_record("value-ref", value.value_ref()),
+        ref_record(molten_preserves_core::view::FieldLabel("value-ref"), value.value_ref()),
     ]);
     let receipt = build_receipt(ReceiptInput {
         predicate: PRESERVES_PATTERN_PREDICATE,
@@ -136,7 +136,7 @@ pub fn evaluate_observe_initial_delivery(
     }
     delivered_assertion_refs.sort();
     let input_value = record("runtime-predicate-observe-delivery-input-v1", vec![
-        ref_record("snapshot-ref", &snapshot.snapshot_ref()),
+        ref_record(molten_preserves_core::view::FieldLabel("snapshot-ref"), &snapshot.snapshot_ref()),
         observer.to_value(),
         refs_sequence(&delivered_assertion_refs),
     ]);

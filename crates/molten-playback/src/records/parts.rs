@@ -35,7 +35,10 @@ struct StateRefs {
 
 pub(super) fn run_parts(variant: ReplayFixtureVariant) -> Result<ReplayRunParts> {
     let choices = run_choices(variant);
-    let identity = run_identity_value(choices.scenario_label, choices.policy_ref);
+    let identity = run_identity_value(RunIdentitySpec {
+        scenario_label: choices.scenario_label,
+        policy_ref: choices.policy_ref,
+    });
     let identity_ref = canonical_hash(&identity)?;
     let effects = effect_refs(&choices, &identity_ref)?;
     let outputs = output_refs(&choices, &effects)?;
@@ -213,15 +216,20 @@ fn turn_journal_value(effects: &EffectRefs, outputs: &OutputRefs, states: &State
     ])
 }
 
-fn run_identity_value(scenario_label: &'static str, policy_ref: &'static str) -> IoValue {
+struct RunIdentitySpec {
+    scenario_label: &'static str,
+    policy_ref: &'static str,
+}
+
+fn run_identity_value(spec: RunIdentitySpec) -> IoValue {
     record("deterministic-run-identity-v1", vec![
         string(DETERMINISTIC_RUN_IDENTITY_SCHEMA),
-        record("scenario", vec![string(scenario_label)]),
+        record("scenario", vec![string(spec.scenario_label)]),
         record("artifact-ref", vec![string(DEFAULT_ARTIFACT_REF)]),
         record("dependency-closure-ref", vec![string(DEFAULT_CLOSURE_REF)]),
         record("initial-state-ref", vec![string(DEFAULT_INITIAL_STATE_REF)]),
         sequence(vec![string(DEFAULT_SCHEMA_REF)]),
-        sequence(vec![string(policy_ref)]),
+        sequence(vec![string(spec.policy_ref)]),
         sequence(vec![string(DEFAULT_CAPABILITY_REF)]),
         sequence(vec![string(DEFAULT_REVOCATION_REF)]),
         record("handler-profile-ref", vec![string(DEFAULT_HANDLER_PROFILE_REF)]),

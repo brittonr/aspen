@@ -26,7 +26,7 @@ pub fn build_verification_readback<V>(manifest: &TraceabilityManifest<V>) -> Res
 pub fn render_verification_readback(readback: &VerificationReadback) -> Result<String> {
     let mut lines = vec![format!("proof-readback decision={}", readback.decision)];
     for caveat in &readback.caveats {
-        validate_text("readback caveat", caveat)?;
+        validate_text(molten_preserves_core::view::FieldLabel("readback caveat"), caveat)?;
         lines.push(format!("caveat: {caveat}"));
     }
     for entry in &readback.entries {
@@ -67,7 +67,7 @@ fn receipt_refs(evidence: &[VerificationArtifact]) -> Vec<String> {
 fn artifact_refs_for_entry(entry: &TraceabilityEntry) -> Result<Vec<String>> {
     let mut refs = alloc::collections::BTreeSet::new();
     for artifact_ref in entry.positive.iter().chain(&entry.negative).flat_map(|evidence| &evidence.artifact_refs) {
-        validate_ref(artifact_ref, "readback artifact")?;
+        crate::refs::validate_labeled_ref(artifact_ref, molten_preserves_core::view::FieldLabel("readback artifact"))?;
         refs.insert(artifact_ref.clone());
     }
     Ok(refs.into_iter().collect())

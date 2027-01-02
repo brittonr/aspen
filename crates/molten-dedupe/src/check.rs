@@ -87,11 +87,11 @@ fn check_request(
 
 pub(super) fn validated_check_operation(input: CheckRequest<'_>) -> Result<OperationId> {
     validate_scope_profile(input.scope_profile)?;
-    require_ref(input.scope_ref, "delivery scope ref")?;
+    require_ref(input.scope_ref, molten_preserves_shell::FieldLabel("delivery scope ref"))?;
     validate_refs(input.policy_refs, "delivery policy ref")?;
     validate_refs(input.evidence_refs, "delivery evidence ref")?;
     if let Some(result_ref) = input.semantic_result_ref {
-        require_ref(result_ref, "delivery semantic result ref")?;
+        require_ref(result_ref, molten_preserves_shell::FieldLabel("delivery semantic result ref"))?;
     }
     derive_operation_id(OperationIdInput {
         scope_ref: input.scope_ref.to_owned(),
@@ -112,7 +112,11 @@ pub(super) fn check_operation_in_store(
 ) -> Result<Decision> {
     let dedup_key = dedup_key_ref(&operation)?;
     let existing_entry = read_entry_from_store(db, &dedup_key)?;
-    let current_window = read_or_create_window(db, input.scope_profile, input.scope_ref, input.policy_refs)?;
+    let scope = ScopeRefInput {
+        profile: input.scope_profile,
+        scope_name: input.scope_ref,
+    };
+    let current_window = read_or_create_window(db, scope, input.policy_refs)?;
     let law = classify_idempotency_decision(DecisionLawInput {
         operation: &operation,
         window: &current_window,
@@ -144,7 +148,7 @@ pub(super) fn check_operation_in_store(
 }
 
 pub fn read_idempotency_receipt(root: &std::path::Path, receipt_ref: &str) -> Result<IoValue> {
-    require_ref(receipt_ref, "delivery idempotency receipt ref")?;
+    require_ref(receipt_ref, molten_preserves_shell::FieldLabel("delivery idempotency receipt ref"))?;
     let db = ensure_store_tables(root)?;
     let read_txn = db.begin_read().map_err(store_error)?;
     let table = read_txn.open_table(STORE_RECEIPTS).map_err(store_error)?;
@@ -174,13 +178,14 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
     require_schema(
         &fields[0],
         molten_preserves_shell::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA,
-        "delivery idempotency receipt schema",
+        molten_preserves_shell::FieldLabel("delivery idempotency receipt schema"),
     )?;
     let decision = record_string(&fields[1], "decision")?;
     validate_decision(&decision)?;
     let side_effect = record_string(&fields[7], "side-effect")?;
     validate_side_effect(&side_effect)?;
-    require_check(&parse_checks(&fields[9])?, "dedup-before-commit", "delivery idempotency receipt")?;
+    let label = molten_preserves_shell::FieldLabel("delivery idempotency receipt");
+    require_check(&parse_checks(&fields[9])?, "dedup-before-commit", label)?;
     Ok(Receipt {
         receipt_ref: molten_preserves_shell::canonical_hash(value)?,
         decision,
@@ -199,8 +204,10 @@ pub fn parse_dedup_entry(value: &IoValue) -> Result<DedupEntry> {
     let fields = value
         .collect_simple_record("dedup-entry-v1", Some(13))
         .ok_or_else(|| Failure::invalid_harness("expected <dedup-entry-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::DELIVERY_DEDUP_ENTRY_SCHEMA, "delivery dedup entry schema")?;
-    require_check(&parse_checks(&fields[12])?, "first-receipt-bound", "delivery dedup entry")?;
+    let schema_label = molten_preserves_shell::FieldLabel("delivery dedup entry schema");
+    require_schema(&fields[0], molten_preserves_shell::DELIVERY_DEDUP_ENTRY_SCHEMA, schema_label)?;
+    let check_label = molten_preserves_shell::FieldLabel("delivery dedup entry");
+    require_check(&parse_checks(&fields[12])?, "first-receipt-bound", check_label)?;
     Ok(DedupEntry {
         entry_ref: molten_preserves_shell::canonical_hash(value)?,
         dedup_key: record_ref(&fields[1], "dedup-key")?,
@@ -268,9 +275,10 @@ pub fn summary(value: &IoValue) -> Result<String> {
         require_schema(
             &fields[0],
             molten_preserves_shell::DELIVERY_RETRY_RECEIPT_SCHEMA,
-            "delivery retry receipt schema",
+            molten_preserves_shell::FieldLabel("delivery retry receipt schema"),
         )?;
-        require_check(&parse_checks(&fields[6])?, "retry-before-side-effects", "delivery retry receipt")?;
+        let label = molten_preserves_shell::FieldLabel("delivery retry receipt");
+        require_check(&parse_checks(&fields[6])?, "retry-before-side-effects", label)?;
         return Ok(format!(
             "delivery retry receipt ref={} operation={} scope={} retry_after_sequence={} diagnostics={}",
             molten_preserves_shell::canonical_hash(value)?,

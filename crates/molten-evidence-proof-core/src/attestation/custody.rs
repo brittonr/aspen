@@ -32,26 +32,26 @@ pub fn verify_signed_receipt_with_keyring_policy(
 }
 
 pub fn parse_signed_receipt_key(value: &molten_preserves_core::model::PackedValue) -> Result<SignedReceiptKey> {
-    let fields = crate::lineage::codec::fields::record(
-        value,
-        "signed-receipt-key-v1",
-        6,
-        "expected <signed-receipt-key-v1 ...>",
-    )?;
-    require_schema(
-        &fields[0],
-        "signed receipt key schema",
-        "signed receipt key",
-        molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA,
-    )?;
-    let identity =
-        crate::lineage::codec::fields::record(&fields[1], "identity", 3, "signed receipt key missing identity record")?;
-    let key_fields = crate::lineage::codec::fields::record(
-        &fields[2],
-        "verification-key",
-        2,
-        "signed receipt key missing verification-key record",
-    )?;
+    let fields = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "signed-receipt-key-v1",
+        arity: 6,
+        missing: "expected <signed-receipt-key-v1 ...>",
+    })?;
+    require_schema(&fields[0], SchemaSpec {
+        field: "signed receipt key schema",
+        what: "signed receipt key",
+        expected: molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA,
+    })?;
+    let identity = crate::lineage::codec::fields::record(&fields[1], crate::lineage::codec::fields::RecordShape {
+        label: "identity",
+        arity: 3,
+        missing: "signed receipt key missing identity record",
+    })?;
+    let key_fields = crate::lineage::codec::fields::record(&fields[2], crate::lineage::codec::fields::RecordShape {
+        label: "verification-key",
+        arity: 2,
+        missing: "signed receipt key missing verification-key record",
+    })?;
     let algorithm = crate::lineage::codec::fields::required_string(&key_fields[0], "signed receipt key algorithm")?;
     if algorithm != super::SIGNATURE_ALGORITHM {
         return Err(KernelError::invalid(format!(
@@ -59,14 +59,16 @@ pub fn parse_signed_receipt_key(value: &molten_preserves_core::model::PackedValu
             super::SIGNATURE_ALGORITHM
         )));
     }
-    let status =
-        crate::lineage::codec::fields::record(&fields[3], "status", 2, "signed receipt key missing status record")?;
-    let predecessor = crate::lineage::codec::fields::record(
-        &fields[4],
-        "predecessor",
-        1,
-        "signed receipt key missing predecessor record",
-    )?;
+    let status = crate::lineage::codec::fields::record(&fields[3], crate::lineage::codec::fields::RecordShape {
+        label: "status",
+        arity: 2,
+        missing: "signed receipt key missing status record",
+    })?;
+    let predecessor = crate::lineage::codec::fields::record(&fields[4], crate::lineage::codec::fields::RecordShape {
+        label: "predecessor",
+        arity: 1,
+        missing: "signed receipt key missing predecessor record",
+    })?;
     let checks = parse_signed_checks(&fields[5])?;
     for name in ["key-id-bound", "key-material-bound", "key-record-is-evidence-only"] {
         require_signed_check(&checks, name)?;
@@ -81,7 +83,7 @@ pub fn parse_signed_receipt_key(value: &molten_preserves_core::model::PackedValu
         generation: required_u64(&status[1], "signed receipt key generation")?,
         predecessor_ref: crate::lineage::codec::fields::optional_ref(
             &predecessor[0],
-            "signed receipt key predecessor",
+            molten_preserves_core::view::FieldLabel("signed receipt key predecessor"),
             "expected <some ref> or <none> for signed receipt key predecessor",
         )?,
     })
@@ -90,30 +92,26 @@ pub fn parse_signed_receipt_key(value: &molten_preserves_core::model::PackedValu
 pub fn parse_signed_receipt_key_revocation(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Result<SignedReceiptKeyRevocation> {
-    let fields = crate::lineage::codec::fields::record(
-        value,
-        "signed-receipt-key-revocation-v1",
-        5,
-        "expected <signed-receipt-key-revocation-v1 ...>",
-    )?;
-    require_schema(
-        &fields[0],
-        "signed receipt key revocation schema",
-        "signed receipt key revocation",
-        molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA,
-    )?;
-    let key_fields = crate::lineage::codec::fields::record(
-        &fields[1],
-        "key",
-        4,
-        "signed receipt key revocation missing key record",
-    )?;
-    let superseded = crate::lineage::codec::fields::record(
-        &fields[3],
-        "superseded-by",
-        1,
-        "signed receipt key revocation missing superseded-by record",
-    )?;
+    let fields = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "signed-receipt-key-revocation-v1",
+        arity: 5,
+        missing: "expected <signed-receipt-key-revocation-v1 ...>",
+    })?;
+    require_schema(&fields[0], SchemaSpec {
+        field: "signed receipt key revocation schema",
+        what: "signed receipt key revocation",
+        expected: molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA,
+    })?;
+    let key_fields = crate::lineage::codec::fields::record(&fields[1], crate::lineage::codec::fields::RecordShape {
+        label: "key",
+        arity: 4,
+        missing: "signed receipt key revocation missing key record",
+    })?;
+    let superseded = crate::lineage::codec::fields::record(&fields[3], crate::lineage::codec::fields::RecordShape {
+        label: "superseded-by",
+        arity: 1,
+        missing: "signed receipt key revocation missing superseded-by record",
+    })?;
     let checks = parse_signed_checks(&fields[4])?;
     for name in [
         "key-ref-bound",
@@ -131,10 +129,13 @@ pub fn parse_signed_receipt_key_revocation(
             &key_fields[3],
             "signed receipt revoked key trust root",
         )?,
-        reason: required_record_string(&fields[2], "reason", "signed receipt key revocation reason")?,
+        reason: required_record_string(&fields[2], molten_preserves_core::view::RecordField {
+            record: "reason",
+            field: "signed receipt key revocation reason",
+        })?,
         superseded_by: crate::lineage::codec::fields::optional_ref(
             &superseded[0],
-            "signed receipt key superseded-by ref",
+            molten_preserves_core::view::FieldLabel("signed receipt key superseded-by ref"),
             "expected <some ref> or <none> for signed receipt key superseded-by ref",
         )?,
     })
@@ -178,7 +179,11 @@ fn select_key<'a>(
 ) -> Result<&'a SignedReceiptKey> {
     let mut matches = Vec::with_capacity(policy.keys.len().min(super::MAX_SIGNED_KEY_RECORDS));
     for key in policy.keys.iter().filter(|key| key_matches(envelope, policy, key)) {
-        require_room(matches.len(), super::MAX_SIGNED_KEY_RECORDS, "signed receipt keyring matches")?;
+        require_room(RoomBound {
+            current: matches.len(),
+            maximum: super::MAX_SIGNED_KEY_RECORDS,
+            label: "signed receipt keyring matches",
+        })?;
         matches.push(key);
     }
     if matches.is_empty() {
@@ -226,15 +231,19 @@ fn eligible_key<'a>(
     for key in matches {
         match blocked_reason(policy, key) {
             Some(reason) => {
-                require_room(
-                    blocked_reasons.len(),
-                    super::MAX_SIGNED_KEY_RECORDS,
-                    "signed receipt keyring blocked key diagnostics",
-                )?;
+                require_room(RoomBound {
+                    current: blocked_reasons.len(),
+                    maximum: super::MAX_SIGNED_KEY_RECORDS,
+                    label: "signed receipt keyring blocked key diagnostics",
+                })?;
                 blocked_reasons.push(reason);
             }
             None => {
-                require_room(eligible.len(), super::MAX_SIGNED_KEY_RECORDS, "signed receipt keyring eligible keys")?;
+                require_room(RoomBound {
+                    current: eligible.len(),
+                    maximum: super::MAX_SIGNED_KEY_RECORDS,
+                    label: "signed receipt keyring eligible keys",
+                })?;
                 eligible.push(key);
             }
         }

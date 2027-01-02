@@ -16,47 +16,108 @@ fn taint(key: &str, effect: TaintEffect) -> Taint {
 
 #[test]
 fn placement_fits_admitted_capacity() {
-    let mut request = placement_request(amounts(100, 1024), Some(capacity(500, 4096)));
-    request.limits = amounts(200, 2048);
+    let mut request = placement_request(
+        amounts(CpuMem {
+            cpu_millis: 100,
+            memory_bytes: 1024,
+        }),
+        Some(capacity(CpuMem {
+            cpu_millis: 500,
+            memory_bytes: 4096,
+        })),
+    );
+    request.limits = amounts(CpuMem {
+        cpu_millis: 200,
+        memory_bytes: 2048,
+    });
     let decision = evaluate_placement_fit(&request).expect("placement fit");
     assert_eq!(decision.decision, "pass");
-    assert_eq!(decision.quota_consumed, Some(amounts(400, 3072)));
+    assert_eq!(
+        decision.quota_consumed,
+        Some(amounts(CpuMem {
+            cpu_millis: 400,
+            memory_bytes: 3072
+        }))
+    );
 }
 
 #[test]
 fn over_quota_placement_denies() {
-    let decision =
-        evaluate_placement_fit(&placement_request(amounts(1000, 10000), Some(capacity(100, 512)))).expect("fit");
+    let decision = evaluate_placement_fit(&placement_request(
+        amounts(CpuMem {
+            cpu_millis: 1000,
+            memory_bytes: 10000,
+        }),
+        Some(capacity(CpuMem {
+            cpu_millis: 100,
+            memory_bytes: 512,
+        })),
+    ))
+    .expect("fit");
     assert_eq!(decision.decision, "deny");
     assert_eq!(decision.quota_consumed, None);
 }
 
 #[test]
 fn missing_capacity_evidence_defers() {
-    let decision = evaluate_placement_fit(&placement_request(amounts(1, 1), None)).expect("fit");
+    let decision = evaluate_placement_fit(&placement_request(
+        amounts(CpuMem {
+            cpu_millis: 1,
+            memory_bytes: 1,
+        }),
+        None,
+    ))
+    .expect("fit");
     assert_eq!(decision.decision, "defer");
     assert_eq!(decision.diagnostics, ["missing capacity evidence"]);
 }
 
 #[test]
 fn request_over_its_own_limit_is_refused() {
-    let mut request = placement_request(amounts(10, 1), Some(capacity(100, 100)));
-    request.limits = amounts(5, 1);
+    let mut request = placement_request(
+        amounts(CpuMem {
+            cpu_millis: 10,
+            memory_bytes: 1,
+        }),
+        Some(capacity(CpuMem {
+            cpu_millis: 100,
+            memory_bytes: 100,
+        })),
+    );
+    request.limits = amounts(CpuMem {
+        cpu_millis: 5,
+        memory_bytes: 1,
+    });
     assert_eq!(evaluate_placement_fit(&request), over_limit("cpu"));
-    request.limits = amounts(10, 0);
+    request.limits = amounts(CpuMem {
+        cpu_millis: 10,
+        memory_bytes: 0,
+    });
     assert_eq!(evaluate_placement_fit(&request), over_limit("memory"));
 }
 
 #[test]
 fn tainted_target_without_toleration_denied() {
-    let request = placement_request(amounts(100, 512), None);
+    let request = placement_request(
+        amounts(CpuMem {
+            cpu_millis: 100,
+            memory_bytes: 512,
+        }),
+        None,
+    );
     let props = vec![("taint.no-schedule".to_string(), "production".to_string())];
     assert_eq!(evaluate_placement(&request, &props).decision, "deny");
 }
 
 #[test]
 fn tainted_target_with_matching_toleration_passes() {
-    let mut request = placement_request(amounts(100, 512), None);
+    let mut request = placement_request(
+        amounts(CpuMem {
+            cpu_millis: 100,
+            memory_bytes: 512,
+        }),
+        None,
+    );
     request.tolerations = vec![Toleration {
         key: "production".to_string(),
         operator: TolerationOperator::Equal,
@@ -97,7 +158,13 @@ fn resource_lifecycle_preflights_placement_constraints() {
         operator: ConstraintOperator::In,
         values: vec!["east".to_string()],
     };
-    let mut request = placement_request(amounts(1, 1), None);
+    let mut request = placement_request(
+        amounts(CpuMem {
+            cpu_millis: 1,
+            memory_bytes: 1,
+        }),
+        None,
+    );
     request.constraints = vec![preferred.clone(); MAX_CONSTRAINTS];
     let exact = evaluate_placement(&request, &[]);
     assert_eq!(exact.decision, "pass");

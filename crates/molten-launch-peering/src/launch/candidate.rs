@@ -2,7 +2,7 @@ use super::*;
 
 pub fn boundary_negative_suite_value(input: &BoundaryNegativeSuiteInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("boundary negative suite name", input.suite_name)?;
+    validate_text_field(Label("boundary negative suite name"), input.suite_name)?;
     validate_diagnostics(input.diagnostics)?;
     for (label, refs) in [
         ("Preserves parser", input.preserves_parser_refs),
@@ -14,7 +14,7 @@ pub fn boundary_negative_suite_value(input: &BoundaryNegativeSuiteInput<'_>) -> 
         ("plugin hostcall", input.plugin_hostcall_refs),
         ("malformed denial", input.malformed_denial_refs),
     ] {
-        require_pass_refs(label, refs, input.decision)?;
+        require_pass_refs(label, refs, Decision(input.decision))?;
     }
     Ok(record("prod-security-boundary-negative-suite-v1", vec![
         string(PROD_SECURITY_BOUNDARY_NEGATIVE_SUITE_SCHEMA),
@@ -42,8 +42,8 @@ pub fn boundary_negative_suite_value(input: &BoundaryNegativeSuiteInput<'_>) -> 
 
 pub fn incident_response_drill_value(input: &IncidentResponseDrillInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_allowed_text("incident kind", input.incident_kind, INCIDENT_KINDS)?;
-    validate_text_field("incident response scenario", input.scenario)?;
+    validate_allowed_text(Label("incident kind"), input.incident_kind, INCIDENT_KINDS)?;
+    validate_text_field(Label("incident response scenario"), input.scenario)?;
     validate_diagnostics(input.diagnostics)?;
     for (label, refs) in [
         ("detection", input.detection_refs),
@@ -51,7 +51,7 @@ pub fn incident_response_drill_value(input: &IncidentResponseDrillInput<'_>) -> 
         ("recovery", input.recovery_refs),
         ("next step", input.next_step_refs),
     ] {
-        require_pass_refs(label, refs, input.decision)?;
+        require_pass_refs(label, refs, Decision(input.decision))?;
     }
     Ok(record("prod-security-incident-response-drill-v1", vec![
         string(PROD_SECURITY_DRILL_SCHEMA),
@@ -76,8 +76,8 @@ pub fn incident_response_drill_value(input: &IncidentResponseDrillInput<'_>) -> 
 
 pub fn security_readiness_report_value(input: &SecurityReadinessReportInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("security readiness report name", input.report_name)?;
-    validate_text_field("pilot recommendation", input.pilot_recommendation)?;
+    validate_text_field(Label("security readiness report name"), input.report_name)?;
+    validate_text_field(Label("pilot recommendation"), input.pilot_recommendation)?;
     validate_diagnostics(input.diagnostics)?;
     for (label, refs) in [
         ("threat model", input.threat_model_refs),
@@ -87,7 +87,7 @@ pub fn security_readiness_report_value(input: &SecurityReadinessReportInput<'_>)
         ("boundary suite", input.boundary_suite_refs),
         ("incident response", input.incident_response_refs),
     ] {
-        require_pass_refs(label, refs, input.decision)?;
+        require_pass_refs(label, refs, Decision(input.decision))?;
     }
     if is_pass(input.decision)
         && !input.unresolved_risk_refs.is_empty()
@@ -116,25 +116,25 @@ pub fn security_readiness_report_value(input: &SecurityReadinessReportInput<'_>)
                 "drills-and-negative-suites-bound",
                 pass_check(input.drill_refs.is_empty() || input.boundary_suite_refs.is_empty()),
             ),
-            check_value("pilot-scope-recommendation-explicit", "pass"),
+            check_value("pilot-scope-recommendation-explicit", CheckStatus::PASS),
         ]),
     ]))
 }
 
 pub fn pilot_decision_value(input: &PilotDecisionInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;
-    validate_text_field("pilot scope", input.scope)?;
+    validate_text_field(Label("pilot scope"), input.scope)?;
     validate_text_slice("allowed workload", input.allowed_workloads)?;
     validate_text_slice("denied workload", input.denied_workloads)?;
     validate_text_slice("rollback trigger", input.rollback_triggers)?;
     validate_text_slice("stop condition", input.stop_conditions)?;
     validate_text_slice("pilot caveat", input.caveats)?;
     validate_diagnostics(input.diagnostics)?;
-    require_pass_texts("allowed workload", input.allowed_workloads, input.decision)?;
-    require_pass_texts("denied workload", input.denied_workloads, input.decision)?;
-    require_pass_texts("rollback trigger", input.rollback_triggers, input.decision)?;
-    require_pass_texts("stop condition", input.stop_conditions, input.decision)?;
-    require_pass_refs("operator review", input.operator_review_refs, input.decision)?;
+    require_pass_texts("allowed workload", input.allowed_workloads, Decision(input.decision))?;
+    require_pass_texts("denied workload", input.denied_workloads, Decision(input.decision))?;
+    require_pass_texts("rollback trigger", input.rollback_triggers, Decision(input.decision))?;
+    require_pass_texts("stop condition", input.stop_conditions, Decision(input.decision))?;
+    require_pass_refs("operator review", input.operator_review_refs, Decision(input.decision))?;
     if is_pass(input.decision) && input.scope == BROAD_PRODUCTION_SCOPE && !input.caveats.is_empty() {
         return Err(Failure::invalid_harness(
             "pilot decision with evidence-only caveats cannot claim broad production scope",
@@ -174,7 +174,7 @@ impl<'a> ReleaseGate<'a> {
 
     pub(super) fn validate(&self) -> Result<()> {
         validate_decision(self.input.decision)?;
-        validate_text_field("candidate", self.input.candidate)?;
+        validate_text_field(Label("candidate"), self.input.candidate)?;
         validate_content_ref(self.input.source_ref)?;
         validate_source_gate_status(self.input.source_gate_status)?;
         validate_text_slice("source gate caveat", self.input.source_gate_caveats)?;
@@ -200,7 +200,14 @@ impl<'a> ReleaseGate<'a> {
 
     fn require_candidate_bound_evidence(&self) -> Result<()> {
         for (label, bindings) in self.evidence_groups() {
-            validate_candidate_evidence(label, bindings, self.input.source_ref, self.input.decision)?;
+            validate_candidate_evidence(
+                CandidateCheck {
+                    label,
+                    expected_source_ref: self.input.source_ref,
+                    decision: self.input.decision,
+                },
+                bindings,
+            )?;
         }
         Ok(())
     }
@@ -243,12 +250,12 @@ impl<'a> ReleaseGate<'a> {
     fn checks(&self) -> Vec<IoValue> {
         vec![
             check_value("full-validation-matrix-bound", pass_check(self.has_validation_matrix_gap())),
-            check_value("all-evidence-candidate-bound", "pass"),
+            check_value("all-evidence-candidate-bound", CheckStatus::PASS),
             check_value("source-gate-current-or-limited", pass_check(self.has_source_gate_limiter())),
             check_value("bundle-promotion-export-bound", pass_check(self.has_release_bundle_gap())),
             check_value("pilot-decision-bound", pass_check(self.input.pilot_decision_evidence.is_empty())),
-            check_value("declared-binding-does-not-prove-external-artifact-truth", "pass"),
-            check_value("release-candidate-receipt-does-not-grant-authority", "pass"),
+            check_value("declared-binding-does-not-prove-external-artifact-truth", CheckStatus::PASS),
+            check_value("release-candidate-receipt-does-not-grant-authority", CheckStatus::PASS),
         ]
     }
 

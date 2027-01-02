@@ -3,19 +3,31 @@ use super::*;
 const MATCHING_REVISION: &str = "89675cd4f585f837323c049e4a25f7b94c903038";
 const DRIFT_REVISION: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-fn file(path: &str, contents: &str, release_scoped: bool) -> FileRecord {
+struct FileSpec<'a> {
+    path: &'a str,
+    contents: &'a str,
+    is_release_scoped: bool,
+}
+
+struct PinSpec<'a> {
+    dependency: &'a str,
+    cargo_revision: &'a str,
+    nix_revision: &'a str,
+}
+
+fn file(spec: FileSpec<'_>) -> FileRecord {
     FileRecord {
-        path: path.to_string(),
-        contents: contents.to_string(),
-        release_scoped,
+        path: spec.path.to_string(),
+        contents: spec.contents.to_string(),
+        release_scoped: spec.is_release_scoped,
     }
 }
 
-fn pin(dependency: &str, cargo_revision: &str, nix_revision: &str) -> SourcePinRecord {
+fn pin(spec: PinSpec<'_>) -> SourcePinRecord {
     SourcePinRecord {
-        dependency: dependency.to_string(),
-        cargo_revision: cargo_revision.to_string(),
-        nix_revision: nix_revision.to_string(),
+        dependency: spec.dependency.to_string(),
+        cargo_revision: spec.cargo_revision.to_string(),
+        nix_revision: spec.nix_revision.to_string(),
     }
 }
 
@@ -28,10 +40,22 @@ fn pin(dependency: &str, cargo_revision: &str, nix_revision: &str) -> SourcePinR
 fn accepts_relocatable_pinned_inputs() {
     let report = build_report(&Input {
         files: vec![
-            file("flake.nix", "url = \"path:../cairn\"\nprofile_block_context=16", true),
-            file("rust-toolchain.toml", "channel = \"nightly-2026-05-26\"", true),
+            file(FileSpec {
+                path: "flake.nix",
+                contents: "url = \"path:../cairn\"\nprofile_block_context=16",
+                is_release_scoped: true,
+            }),
+            file(FileSpec {
+                path: "rust-toolchain.toml",
+                contents: "channel = \"nightly-2026-05-26\"",
+                is_release_scoped: true,
+            }),
         ],
-        source_pins: vec![pin("basalt", MATCHING_REVISION, MATCHING_REVISION)],
+        source_pins: vec![pin(PinSpec {
+            dependency: "basalt",
+            cargo_revision: MATCHING_REVISION,
+            nix_revision: MATCHING_REVISION,
+        })],
     })
     .expect("config report");
     assert_eq!(report.decision, DECISION_PASS);
@@ -42,11 +66,27 @@ fn accepts_relocatable_pinned_inputs() {
 fn denies_home_paths_floating_toolchain_and_pin_drift() {
     let report = build_report(&Input {
         files: vec![
-            file(".pre-commit-config.yaml", "path:/home/brittonr/git/cairn", true),
-            file("rust-toolchain.toml", "channel = \"nightly\"", true),
-            file("release-profile.ncl", "release_ref = \"blake3:000000000000\"", true),
+            file(FileSpec {
+                path: ".pre-commit-config.yaml",
+                contents: "path:/home/brittonr/git/cairn",
+                is_release_scoped: true,
+            }),
+            file(FileSpec {
+                path: "rust-toolchain.toml",
+                contents: "channel = \"nightly\"",
+                is_release_scoped: true,
+            }),
+            file(FileSpec {
+                path: "release-profile.ncl",
+                contents: "release_ref = \"blake3:000000000000\"",
+                is_release_scoped: true,
+            }),
         ],
-        source_pins: vec![pin("basalt", MATCHING_REVISION, DRIFT_REVISION)],
+        source_pins: vec![pin(PinSpec {
+            dependency: "basalt",
+            cargo_revision: MATCHING_REVISION,
+            nix_revision: DRIFT_REVISION,
+        })],
     })
     .expect("config report");
     assert_eq!(report.decision, DECISION_DENY);

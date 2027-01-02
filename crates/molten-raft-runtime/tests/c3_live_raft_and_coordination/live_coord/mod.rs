@@ -117,7 +117,7 @@ async fn verify_two_of_three_and_stale_fence(
 ) -> TestResult<(bool, bool)> {
     let linear = node_a
         .read(
-            molten_raft_runtime::labeled_ref("mp-read", "linear-2of3"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-read"), "linear-2of3"),
             molten_raft_runtime::molten_raft_core::model::ReadMode::Linearizable,
             timeout,
         )
@@ -130,7 +130,7 @@ async fn verify_two_of_three_and_stale_fence(
 
     let _ = node_a
         .execute(
-            molten_raft_runtime::labeled_ref("mp-req", "expire"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-req"), "expire"),
             molten_raft_runtime::CoordinationCommand::ExpireTick { now_tick: 120 },
             timeout,
         )
@@ -138,7 +138,7 @@ async fn verify_two_of_three_and_stale_fence(
         .map_err(|e| e.to_string())?;
     let (_, lock_b) = node_a
         .execute(
-            molten_raft_runtime::labeled_ref("mp-req", "lock-b"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-req"), "lock-b"),
             molten_raft_runtime::CoordinationCommand::AcquireLock {
                 key: "k-mp".to_owned(),
                 owner: "client-b".to_owned(),
@@ -157,7 +157,7 @@ async fn verify_two_of_three_and_stale_fence(
 
     let stale_err = node_a
         .execute(
-            molten_raft_runtime::labeled_ref("mp-req", "stale-a"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-req"), "stale-a"),
             molten_raft_runtime::CoordinationCommand::RenewLock {
                 key: "k-mp".to_owned(),
                 owner: "client-a".to_owned(),
@@ -190,7 +190,7 @@ async fn distinct_process_3node_live_raft_quorum_failover_and_quorum_loss_refusa
     let (_, lock_a) = cluster
         .node_a
         .execute(
-            molten_raft_runtime::labeled_ref("mp-req", "lock-a"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-req"), "lock-a"),
             molten_raft_runtime::CoordinationCommand::AcquireLock {
                 key: "k-mp".to_owned(),
                 owner: "client-a".to_owned(),
@@ -209,7 +209,7 @@ async fn distinct_process_3node_live_raft_quorum_failover_and_quorum_loss_refusa
     let lease_err = cluster
         .node_a
         .read(
-            molten_raft_runtime::labeled_ref("mp-read", "lease-deny"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-read"), "lease-deny"),
             molten_raft_runtime::molten_raft_core::model::ReadMode::Lease,
             timeout,
         )

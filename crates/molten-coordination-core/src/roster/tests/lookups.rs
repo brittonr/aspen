@@ -3,24 +3,31 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
+struct RegistryReadSpec<'a> {
+    mode: &'a str,
+    name: &'a str,
+}
+
 fn registry_read<'a>(
     runtime: &'a crate::roster::ControlRegistryRuntime,
-    mode: &str,
-    name: &str,
+    spec: RegistryReadSpec<'_>,
 ) -> crate::roster::ControlRegistryReadInput<'a> {
     crate::roster::ControlRegistryReadInput {
         runtime,
-        read_consistency_mode: mode.to_owned(),
+        read_consistency_mode: spec.mode.to_owned(),
         namespace: "protocol".to_owned(),
-        name: name.to_owned(),
+        name: spec.name.to_owned(),
         authority_refs: super::support::auth(),
         resource_refs: super::support::resources(),
     }
 }
 
 fn committed_read(runtime: &crate::roster::ControlRegistryRuntime, name: &str) -> crate::roster::RaftReadReceipt {
-    crate::roster::read_control_registry(&registry_read(runtime, crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED, name))
-        .expect("committed read")
+    crate::roster::read_control_registry(&registry_read(runtime, RegistryReadSpec {
+        mode: crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED,
+        name,
+    }))
+    .expect("committed read")
 }
 
 fn read_receipt_check(read: &crate::roster::RaftReadReceipt, name: &str) -> String {
@@ -53,7 +60,10 @@ fn local_committed_read_binds_the_instance_committed_state() {
     assert_eq!(first_fields.group_ref, runtime.manifest.manifest_ref);
     assert!(first_fields.committed_read_predicate_ref.is_some());
 
-    let command = super::support::command_for_receipt_index("committed-read", "committed-read-target");
+    let command = super::support::command_for_receipt_index(super::support::ReceiptIndexCommand {
+        name: "committed-read",
+        target_label: "committed-read-target",
+    });
     let envelope = super::support::envelope_for(
         &runtime,
         "client:committed-read",
@@ -87,11 +97,10 @@ fn local_committed_read_binds_the_instance_committed_state() {
 fn local_stale_reads_are_non_authoritative() {
     // r[verify molten.consensus.read_consistency_modes]
     let runtime = super::support::fixture_runtime();
-    let local_stale = crate::roster::read_control_registry(&registry_read(
-        &runtime,
-        crate::vocab::READ_CONSISTENCY_LOCAL_STALE,
-        "proto:request-response",
-    ))
+    let local_stale = crate::roster::read_control_registry(&registry_read(&runtime, RegistryReadSpec {
+        mode: crate::vocab::READ_CONSISTENCY_LOCAL_STALE,
+        name: "proto:request-response",
+    }))
     .expect("local stale read");
     assert_eq!(local_stale.decision, super::support::RAFT_DECISION_PASS);
     assert_eq!(local_stale.read_consistency_mode, crate::vocab::READ_CONSISTENCY_LOCAL_STALE);
@@ -107,9 +116,11 @@ fn local_stale_reads_are_non_authoritative() {
             .is_none()
     );
 
-    let unknown_mode =
-        crate::roster::read_control_registry(&registry_read(&runtime, "eventual", "proto:request-response"))
-            .expect_err("unknown read mode denied");
+    let unknown_mode = crate::roster::read_control_registry(&registry_read(&runtime, RegistryReadSpec {
+        mode: "eventual",
+        name: "proto:request-response",
+    }))
+    .expect_err("unknown read mode denied");
     assert_eq!(unknown_mode.to_string(), "unsupported raft read consistency mode eventual");
 }
 

@@ -16,33 +16,34 @@ fn test_gen_hex(label: &str) -> alloc::string::String {
     alloc::string::String::from(blake3::hash(label.as_bytes()).to_hex().as_str())
 }
 
-fn make_signed_receipt(
-    key: &ed25519_dalek::SigningKey,
-    repo: &str,
-    git_rev: &str,
-    host: &str,
-    generation: &str,
+struct SignedReceiptSpec<'a> {
+    repo: &'a str,
+    git_rev: &'a str,
+    host: &'a str,
+    generation: &'a str,
     provenance_class: RisingTideProvenanceClass,
     status: RisingTideStatus,
     recorded_at_unix_secs: u64,
     ttl_secs: u64,
-) -> RisingTideReceipt {
+}
+
+fn make_signed_receipt(key: &ed25519_dalek::SigningKey, spec: SignedReceiptSpec<'_>) -> RisingTideReceipt {
     let mut receipt = RisingTideReceipt {
         schema: alloc::string::String::from(RISING_TIDE_RECEIPT_SCHEMA),
-        repo: alloc::string::String::from(repo),
-        git_rev: alloc::string::String::from(git_rev),
-        host: alloc::string::String::from(host),
+        repo: alloc::string::String::from(spec.repo),
+        git_rev: alloc::string::String::from(spec.git_rev),
+        host: alloc::string::String::from(spec.host),
         arch: alloc::string::String::from("x86_64-linux"),
-        generation_blake3: alloc::string::String::from(generation),
-        provenance_class,
-        status,
+        generation_blake3: alloc::string::String::from(spec.generation),
+        provenance_class: spec.provenance_class,
+        status: spec.status,
         profile: Some(alloc::string::String::from("aspen-rising-tide-v1")),
         replay_digest_blake3: Some(test_gen_hex("replay-digest")),
         guest_image_closure_digest: Some(test_gen_hex("guest-closure")),
         non_claims: alloc::vec![alloc::string::String::from("does not claim WAN multi-region failover")],
-        recorded_at_unix_secs,
+        recorded_at_unix_secs: spec.recorded_at_unix_secs,
         fabric_logical_tick: 42,
-        ttl_secs,
+        ttl_secs: spec.ttl_secs,
         signer_key_id: alloc::string::String::new(),
         signature_hex: alloc::string::String::new(),
     };

@@ -67,9 +67,12 @@ pub(super) fn validate_scope(value: &str) -> core::result::Result<(), TrustDomai
     Ok(())
 }
 
-pub(super) fn validate_canonical_ref(value: &str, field: &'static str) -> core::result::Result<(), TrustDomainDenial> {
+pub(super) fn validate_canonical_ref(
+    value: &str,
+    field: crate::wire::FieldLabel,
+) -> core::result::Result<(), TrustDomainDenial> {
     if validate_ref(value).is_err() {
-        return Err(TrustDomainDenial::InvalidCanonicalRef { field });
+        return Err(TrustDomainDenial::InvalidCanonicalRef { field: field.0 });
     }
     Ok(())
 }
@@ -166,8 +169,8 @@ pub(super) fn parse_wire_token<'a>(
     if expires_at_secs == 0 {
         return Err(TrustDomainDenial::MalformedWireToken("expires_at_secs must be > 0"));
     }
-    validate_canonical_ref(nonce_ref, "nonce_ref")?;
-    validate_canonical_ref(digest_blake3, "digest_blake3")?;
+    validate_canonical_ref(nonce_ref, crate::wire::FieldLabel("nonce_ref"))?;
+    validate_canonical_ref(digest_blake3, crate::wire::FieldLabel("digest_blake3"))?;
 
     Ok(ParsedWireToken {
         cluster_id,

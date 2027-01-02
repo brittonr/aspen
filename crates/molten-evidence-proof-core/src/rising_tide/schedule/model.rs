@@ -17,6 +17,15 @@ pub struct RisingTideSchedule {
     pub last_receipt_blake3: Option<alloc::string::String>,
 }
 
+/// Raft lease fencing parameters for projecting a [`RisingTideSchedule`] into
+/// [`DurableScheduleV1`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DurableScheduleBridgeOptions {
+    pub lease_ttl_ticks: u64,
+    pub catch_up: RisingTideCatchUpPolicy,
+    pub fence_term: u64,
+}
+
 impl RisingTideSchedule {
     pub fn validate(&self) -> Result<(), crate::rising_tide::RisingTideError> {
         if self.schema != crate::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA {
@@ -25,18 +34,24 @@ impl RisingTideSchedule {
                 actual: self.schema.clone(),
             });
         }
-        crate::surge::crypto::require_non_empty(&self.schedule_id, "schedule_id")?;
-        crate::surge::crypto::require_non_empty(&self.profile, "profile")?;
+        crate::surge::crypto::require_non_empty(
+            &self.schedule_id,
+            molten_preserves_core::view::FieldLabel("schedule_id"),
+        )?;
+        crate::surge::crypto::require_non_empty(&self.profile, molten_preserves_core::view::FieldLabel("profile"))?;
         if self.interval_secs == 0 {
             return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                 "interval_secs must be greater than zero",
             )));
         }
         if let Some(arch) = self.required_arch.as_deref() {
-            crate::surge::crypto::require_non_empty(arch, "required_arch")?;
+            crate::surge::crypto::require_non_empty(arch, molten_preserves_core::view::FieldLabel("required_arch"))?;
         }
         if let Some(receipt_ref) = self.last_receipt_blake3.as_deref() {
-            crate::surge::crypto::validate_blake3_hex(receipt_ref, "last_receipt_blake3")?;
+            crate::surge::crypto::validate_blake3_hex(
+                receipt_ref,
+                molten_preserves_core::view::FieldLabel("last_receipt_blake3"),
+            )?;
         }
         Ok(())
     }
@@ -46,12 +61,10 @@ impl RisingTideSchedule {
     /// `fence_index = generation_fence`), catch-up policy, and capability requirements.
     pub fn to_durable_schedule_v1(
         &self,
-        lease_ttl_ticks: u64,
-        catch_up: RisingTideCatchUpPolicy,
-        fence_term: u64,
+        options: DurableScheduleBridgeOptions,
     ) -> Result<DurableScheduleV1, crate::rising_tide::RisingTideError> {
         self.validate()?;
-        if lease_ttl_ticks == 0 {
+        if options.lease_ttl_ticks == 0 {
             return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                 "lease_ttl_ticks must be greater than zero",
             )));
@@ -69,9 +82,9 @@ impl RisingTideSchedule {
             target_job: self.profile.clone(),
             every_ticks: self.interval_secs,
             next_due_tick: self.next_due_unix_secs,
-            lease_ttl_ticks,
-            catch_up,
-            fence_term,
+            lease_ttl_ticks: options.lease_ttl_ticks,
+            catch_up: options.catch_up,
+            fence_term: options.fence_term,
             fence_index: self.generation_fence,
             holder_node: self.last_claimed_by.clone(),
             last_receipt_ref: self.last_receipt_blake3.clone(),
@@ -169,8 +182,14 @@ impl DurableScheduleV1 {
                 actual: self.schema.clone(),
             });
         }
-        crate::surge::crypto::require_non_empty(&self.schedule_id, "schedule_id")?;
-        crate::surge::crypto::require_non_empty(&self.target_job, "target_job")?;
+        crate::surge::crypto::require_non_empty(
+            &self.schedule_id,
+            molten_preserves_core::view::FieldLabel("schedule_id"),
+        )?;
+        crate::surge::crypto::require_non_empty(
+            &self.target_job,
+            molten_preserves_core::view::FieldLabel("target_job"),
+        )?;
         if self.every_ticks == 0 {
             return Err(crate::rising_tide::RisingTideError::InvalidSchedule(alloc::string::String::from(
                 "every_ticks must be greater than zero",
@@ -182,7 +201,10 @@ impl DurableScheduleV1 {
             )));
         }
         if let Some(receipt_ref) = self.last_receipt_ref.as_deref() {
-            crate::surge::crypto::validate_blake3_hex(receipt_ref, "last_receipt_ref")?;
+            crate::surge::crypto::validate_blake3_hex(
+                receipt_ref,
+                molten_preserves_core::view::FieldLabel("last_receipt_ref"),
+            )?;
         }
         Ok(())
     }

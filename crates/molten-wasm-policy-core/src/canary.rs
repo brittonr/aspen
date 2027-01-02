@@ -67,17 +67,32 @@ pub fn admit_shadow_upgrade(
     candidate: &ShadowUpgradeCandidate,
     expected_profile_id: &str,
 ) -> Result<ShadowAdmissionReceipt, ShadowAdmissionError> {
-    validate_identifier("declared_world", &candidate.declared_world)?;
-    validate_identifier("declared_profile_id", &candidate.declared_profile_id)?;
-    validate_identifier("expected_profile_id", expected_profile_id)?;
+    validate_identifier(NamedField {
+        field: "declared_world",
+        value: &candidate.declared_world,
+    })?;
+    validate_identifier(NamedField {
+        field: "declared_profile_id",
+        value: &candidate.declared_profile_id,
+    })?;
+    validate_identifier(NamedField {
+        field: "expected_profile_id",
+        value: expected_profile_id,
+    })?;
     if candidate.declared_profile_id != expected_profile_id {
         return Err(ShadowAdmissionError::ProfileMismatch {
             expected: expected_profile_id.to_string(),
             declared: candidate.declared_profile_id.clone(),
         });
     }
-    validate_hex_64("target_extent_digest", &candidate.target_extent_digest)?;
-    validate_hex_64("spacewasm_module_digest", &candidate.spacewasm_module_digest)?;
+    validate_hex_64(NamedField {
+        field: "target_extent_digest",
+        value: &candidate.target_extent_digest,
+    })?;
+    validate_hex_64(NamedField {
+        field: "spacewasm_module_digest",
+        value: &candidate.spacewasm_module_digest,
+    })?;
     if candidate.max_memory_pages == 0 || candidate.memory_pages > candidate.max_memory_pages {
         return Err(ShadowAdmissionError::MemoryPagesExceeded {
             requested: candidate.memory_pages,
@@ -124,13 +139,19 @@ fn admit_capabilities(
 
     let mut granted = alloc::collections::BTreeSet::new();
     for cap in &candidate.granted_capabilities {
-        validate_identifier("granted_capability", cap)?;
+        validate_identifier(NamedField {
+            field: "granted_capability",
+            value: cap,
+        })?;
         granted.insert(cap.as_str());
     }
 
     let mut required = alloc::collections::BTreeSet::new();
     for cap in &candidate.required_capabilities {
-        validate_identifier("required_capability", cap)?;
+        validate_identifier(NamedField {
+            field: "required_capability",
+            value: cap,
+        })?;
         if !granted.contains(cap.as_str()) {
             return Err(ShadowAdmissionError::CapabilityNotGranted {
                 capability: cap.clone(),
@@ -151,11 +172,26 @@ pub fn verify_shadow_admission(receipt: &ShadowAdmissionReceipt) -> Result<(), S
             schema: receipt.schema.clone(),
         });
     }
-    validate_identifier("declared_world", &receipt.declared_world)?;
-    validate_identifier("declared_profile_id", &receipt.declared_profile_id)?;
-    validate_hex_64("target_extent_digest", &receipt.target_extent_digest)?;
-    validate_hex_64("spacewasm_module_digest", &receipt.spacewasm_module_digest)?;
-    validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
+    validate_identifier(NamedField {
+        field: "declared_world",
+        value: &receipt.declared_world,
+    })?;
+    validate_identifier(NamedField {
+        field: "declared_profile_id",
+        value: &receipt.declared_profile_id,
+    })?;
+    validate_hex_64(NamedField {
+        field: "target_extent_digest",
+        value: &receipt.target_extent_digest,
+    })?;
+    validate_hex_64(NamedField {
+        field: "spacewasm_module_digest",
+        value: &receipt.spacewasm_module_digest,
+    })?;
+    validate_hex_64(NamedField {
+        field: "receipt_digest",
+        value: &receipt.receipt_digest,
+    })?;
     if receipt.max_memory_pages == 0 || receipt.memory_pages > receipt.max_memory_pages {
         return Err(ShadowAdmissionError::MemoryPagesExceeded {
             requested: receipt.memory_pages,
@@ -204,26 +240,34 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowAdmissionError> {
-    let is_valid =
-        value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+struct NamedField<'a> {
+    field: &'static str,
+    value: &'a str,
+}
+
+fn validate_hex_64(input: NamedField<'_>) -> Result<(), ShadowAdmissionError> {
+    let is_valid = input.value.len() == BLAKE3_HEX_LEN
+        && input.value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
         return Err(ShadowAdmissionError::InvalidDigest {
-            field,
-            value: value.to_string(),
+            field: input.field,
+            value: input.value.to_string(),
         });
     }
     Ok(())
 }
 
-fn validate_identifier(field: &'static str, value: &str) -> Result<(), ShadowAdmissionError> {
-    let is_valid = !value.is_empty()
-        && value.len() <= MAX_SHADOW_WASM_ID_BYTES
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
+fn validate_identifier(input: NamedField<'_>) -> Result<(), ShadowAdmissionError> {
+    let is_valid = !input.value.is_empty()
+        && input.value.len() <= MAX_SHADOW_WASM_ID_BYTES
+        && input
+            .value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(ShadowAdmissionError::InvalidIdentifier {
-            field,
-            value: value.to_string(),
+            field: input.field,
+            value: input.value.to_string(),
         });
     }
     Ok(())

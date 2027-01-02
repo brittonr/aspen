@@ -20,6 +20,11 @@ pub(super) struct CrossIsaChaosSim {
     pub(super) snapshot_corruption: Option<super::super::fault::InvariantViolation>,
 }
 
+pub(super) struct MigrationRoute {
+    pub(super) source_idx: usize,
+    pub(super) target_idx: usize,
+}
+
 impl CrossIsaChaosSim {
     pub(super) fn new(config: super::super::types::CrossIsaFleetConfig) -> Self {
         let nodes = super::super::types::HETEROGENEOUS_FLEET_5
@@ -56,19 +61,6 @@ impl CrossIsaChaosSim {
         "actor-portable-wasm"
     }
 
-    pub(super) fn record_trace(&mut self, kind: &'static str, node_idx: usize, epoch: u64, seq: u64, state_value: i64) {
-        let node = self.nodes[node_idx].name.clone();
-        self.trace.push(super::super::types::ChaosTraceEvent {
-            tick: self.tick,
-            kind,
-            node,
-            actor_id: Self::actor_id().to_string(),
-            epoch,
-            seq,
-            state_value,
-        });
-    }
-
     pub(super) fn record_ownership(&mut self, node_idx: usize, epoch: u64) {
         self.ownership_log.push(super::super::journal::ActiveOwnershipObservation {
             tick: self.tick,
@@ -92,7 +84,15 @@ impl CrossIsaChaosSim {
     ) -> bool {
         if presented_epoch != self.lease.epoch || owner_idx != self.lease.owner || !self.nodes[owner_idx].alive {
             self.stats.stale_epoch_rejections = self.stats.stale_epoch_rejections.saturating_add(1);
-            self.record_trace("stale-epoch-rejected", owner_idx, presented_epoch, self.next_seq, 0);
+            self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+                tick: self.tick,
+                kind: "stale-epoch-rejected",
+                node: &self.nodes[owner_idx].name,
+                actor_id: Self::actor_id(),
+                epoch: presented_epoch,
+                seq: self.next_seq,
+                state_value: 0,
+            }));
             return false;
         }
         if self.tick >= self.lease.expires_at {
@@ -102,10 +102,22 @@ impl CrossIsaChaosSim {
         if is_already_applied && !allow_dup_probe {
             self.stats.duplicate_commands_suppressed = self.stats.duplicate_commands_suppressed.saturating_add(1);
             let cur = self.nodes[owner_idx].durable.current_value(Self::actor_id());
-            self.record_trace("duplicate-suppressed", owner_idx, presented_epoch, self.next_seq, cur);
+            self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+                tick: self.tick,
+                kind: "duplicate-suppressed",
+                node: &self.nodes[owner_idx].name,
+                actor_id: Self::actor_id(),
+                epoch: presented_epoch,
+                seq: self.next_seq,
+                state_value: cur,
+            }));
             return true;
         }
+        self.apply_and_replicate_write(owner_idx, presented_epoch, command_id, delta);
+        true
+    }
 
+    fn apply_and_replicate_write(&mut self, owner_idx: usize, presented_epoch: u64, command_id: String, delta: i64) {
         self.record_ownership(owner_idx, presented_epoch);
         self.side_effect_ledger.push((command_id.clone(), self.nodes[owner_idx].name.clone()));
         let prior = self.nodes[owner_idx].durable.current_value(Self::actor_id());
@@ -142,16 +154,23 @@ impl CrossIsaChaosSim {
             delta,
             expected_after_value: after,
         });
-        self.record_trace("write-committed", owner_idx, presented_epoch, seq, after);
-        true
+        self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+            tick: self.tick,
+            kind: "write-committed",
+            node: &self.nodes[owner_idx].name,
+            actor_id: Self::actor_id(),
+            epoch: presented_epoch,
+            seq,
+            state_value: after,
+        }));
     }
 
     pub(super) fn migrate_portable(
         &mut self,
-        source_idx: usize,
-        target_idx: usize,
+        route: MigrationRoute,
         corrupt_snapshot: bool,
     ) -> Result<(), super::super::fault::InvariantViolation> {
+        let MigrationRoute { source_idx, target_idx } = route;
         let source_val = self.nodes[source_idx].durable.current_value(Self::actor_id());
         let source_seq = self.nodes[source_idx].durable.last_seq();
         let keys = self.nodes[source_idx].durable.applied_commands.clone();
@@ -186,7 +205,15 @@ impl CrossIsaChaosSim {
             expires_at: self.tick.saturating_add(self.config.lease_ticks),
         };
         self.record_ownership(target_idx, new_epoch);
-        self.record_trace("cross-isa-migrate", target_idx, new_epoch, source_seq, verified_val);
+        self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
+            tick: self.tick,
+            kind: "cross-isa-migrate",
+            node: &self.nodes[target_idx].name,
+            actor_id: Self::actor_id(),
+            epoch: new_epoch,
+            seq: source_seq,
+            state_value: verified_val,
+        }));
         self.migrations.push(super::super::types::CrossIsaMigrationHop {
             from_node: self.nodes[source_idx].name.clone(),
             from_arch: self.node_arches[source_idx],

@@ -26,11 +26,15 @@ pub fn content_ref_bytes(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
+/// Domain prefix separating canonical content references derived by [`labeled_ref`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RefDomain<'a>(pub &'a str);
+
 /// Derive a domain-separated canonical `blake3:<64-hex>` reference from `(domain, label)`.
 #[must_use]
-pub fn labeled_ref(domain: &str, label: &str) -> String {
+pub fn labeled_ref(domain: RefDomain<'_>, label: &str) -> String {
     molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record("molten-raft-ref-v1", vec![
-        molten_preserves_core::build::string(domain),
+        molten_preserves_core::build::string(domain.0),
         molten_preserves_core::build::string(label),
     ]))
 }

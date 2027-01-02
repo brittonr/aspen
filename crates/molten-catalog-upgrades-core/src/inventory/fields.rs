@@ -19,20 +19,21 @@ mod rules {
     #[allow(unused_imports)]
     use crate::prelude::*;
 
-    pub fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+    pub fn validate_non_empty(value: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
         if value.is_empty() {
-            return Err(KernelError::invalid_harness(format!("{field} must not be empty")));
+            return Err(KernelError::invalid_harness(format!("{} must not be empty", field.as_str())));
         }
         Ok(())
     }
 
     // r[impl molten.runtime_spine.canonical_content_refs.migration]
     /// A non-empty canonical `blake3:` content reference.
-    pub fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
+    pub fn validate_ref(value_ref: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
         validate_non_empty(value_ref, field)?;
         molten_preserves_core::identity::validate_ref(value_ref).map_err(|error| {
             KernelError::invalid_harness(format!(
-                "{field} must be a canonical content ref, got {value_ref}: {}{error}, got {value_ref}",
+                "{} must be a canonical content ref, got {value_ref}: {}{error}, got {value_ref}",
+                field.as_str(),
                 molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX
             ))
         })
@@ -40,14 +41,15 @@ mod rules {
 
     pub fn validate_refs(refs: &[String], field: &str) -> Result<()> {
         molten_preserves_core::bounded::ensure_count_at_most(refs.len(), crate::inventory::MAX_CATALOG_REFS, field)?;
-        refs.iter().try_for_each(|value_ref| validate_ref(value_ref, field))
+        let field_label = molten_preserves_core::view::FieldLabel(field);
+        refs.iter().try_for_each(|value_ref| validate_ref(value_ref, field_label))
     }
 
-    pub fn validate_decision(decision: &str, context: &str) -> Result<()> {
+    pub fn validate_decision(decision: &str, context: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
         if matches!(decision, "pass" | "deny") {
             return Ok(());
         }
-        Err(KernelError::invalid_harness(format!("unsupported {context} decision {decision}")))
+        Err(KernelError::invalid_harness(format!("unsupported {} decision {decision}", context.as_str())))
     }
 }
 
@@ -67,7 +69,7 @@ pub fn required_string(value: &PackedValue, field: &str) -> Result<String> {
 
 pub fn required_ref(value: &PackedValue, field: &str) -> Result<String> {
     let text = required_string(value, field)?;
-    validate_ref(&text, field)?;
+    validate_ref(&text, molten_preserves_core::view::FieldLabel(field))?;
     Ok(text)
 }
 
@@ -163,15 +165,20 @@ mod composite {
     /// Requires check names only: this establishes record shape, not verification. Statuses,
     /// including a constant `pass` on a denial label, are producer-described; admission uses
     /// the decision and bound refs.
-    pub fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-        Ok(molten_preserves_core::codec::require_check(
-            checks,
-            expected,
-            molten_preserves_core::view::FieldLabel(context),
-        )?)
+    pub fn require_check(
+        checks: &[String],
+        expected: &str,
+        context: molten_preserves_core::view::FieldLabel<'_>,
+    ) -> Result<()> {
+        Ok(molten_preserves_core::codec::require_check(checks, expected, context)?)
     }
 
-    pub fn require_schema(value: &PackedValue, expected: &str, context: &str) -> Result<()> {
+    pub fn require_schema(
+        value: &PackedValue,
+        expected: &str,
+        context: molten_preserves_core::view::FieldLabel<'_>,
+    ) -> Result<()> {
+        let context = context.as_str();
         let actual = required_string(value, context)?;
         if actual == expected {
             return Ok(());

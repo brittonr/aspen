@@ -73,7 +73,7 @@ pub fn route(request: &Request, release_snapshot_kind: &str) -> Result<Route> {
         "view_receipts" | "show_receipt" | "search_receipts" => graph_input(request).map(Route::Receipts),
         "catalog.short_id" | "short_id_resolve" => short_id_route(request),
         "show_release_snapshot" if optional_arg_string(&request.args, "reference").is_some() => view_route(request),
-        tool => search_route(request, tool, release_snapshot_kind),
+        tool => search_route(request, tool, molten_preserves_core::view::FieldLabel(release_snapshot_kind)),
     }
 }
 
@@ -116,14 +116,18 @@ fn short_id_route(request: &Request) -> Result<Route> {
     }))
 }
 
-fn search_route(request: &Request, tool: &str, release_snapshot_kind: &str) -> Result<Route> {
+fn search_route(
+    request: &Request,
+    tool: &str,
+    release_snapshot_kind: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<Route> {
     let args = &request.args;
     let filters = match tool {
         "search_by_schema" => required_filter(args, "schema-ref", Filter::SchemaRef)?,
         "search_by_effect" => required_filter(args, "effect-ref", Filter::EffectRef)?,
         "list_upgrade_sessions" => defaulted_filters(args, Filter::UpgradeStatus("planned".to_string()))?,
         "search_transcripts" => defaulted_filters(args, Filter::TranscriptStatus("pass".to_string()))?,
-        "show_release_snapshot" => release_snapshot_filters(args, release_snapshot_kind)?,
+        "show_release_snapshot" => release_snapshot_filters(args, release_snapshot_kind.as_str())?,
         "list_provenance" | "search_provenance" => provenance_filters(args)?,
         "search_retention_gc" => labelled_filters(args, "retention-gc:", &RETENTION_ARGS)?,
         "search_replay_evidence" => labelled_filters(args, "deterministic-replay:", &REPLAY_ARGS)?,
@@ -161,17 +165,42 @@ fn defaulted_filters(args: &[PackedValue], default: Filter) -> Result<Vec<Filter
 fn release_snapshot_filters(args: &[PackedValue], release_snapshot_kind: &str) -> Result<Vec<Filter>> {
     let mut filters = filters_from_args(args)?;
     push_filter(&mut filters, Filter::ArtifactKind(release_snapshot_kind.to_string()))?;
-    push_optional_text_filter(&mut filters, args, "namespace", "release-snapshot-namespace")?;
-    push_optional_text_filter(&mut filters, args, "snapshot-id", "release-snapshot-id")?;
-    push_optional_text_filter(&mut filters, args, "caveat", "release-snapshot-caveat")?;
+    push_optional_text_filter(
+        &mut filters,
+        args,
+        molten_preserves_core::view::FieldLabel("namespace"),
+        "release-snapshot-namespace",
+    )?;
+    push_optional_text_filter(
+        &mut filters,
+        args,
+        molten_preserves_core::view::FieldLabel("snapshot-id"),
+        "release-snapshot-id",
+    )?;
+    push_optional_text_filter(
+        &mut filters,
+        args,
+        molten_preserves_core::view::FieldLabel("caveat"),
+        "release-snapshot-caveat",
+    )?;
     Ok(filters)
 }
 
 fn provenance_filters(args: &[PackedValue]) -> Result<Vec<Filter>> {
     let mut filters = filters_from_args(args)?;
     push_filter(&mut filters, Filter::Text("provenance:".to_string()))?;
-    push_optional_text_filter(&mut filters, args, "trust-state", "provenance-trust-state")?;
-    push_optional_text_filter(&mut filters, args, "decision", "provenance-decision")?;
+    push_optional_text_filter(
+        &mut filters,
+        args,
+        molten_preserves_core::view::FieldLabel("trust-state"),
+        "provenance-trust-state",
+    )?;
+    push_optional_text_filter(
+        &mut filters,
+        args,
+        molten_preserves_core::view::FieldLabel("decision"),
+        "provenance-decision",
+    )?;
     Ok(filters)
 }
 
@@ -179,7 +208,7 @@ fn labelled_filters(args: &[PackedValue], marker: &str, labels: &[(&str, &str)])
     let mut filters = filters_from_args(args)?;
     push_filter(&mut filters, Filter::Text(marker.to_string()))?;
     for (arg_name, prefix) in labels {
-        push_optional_text_filter(&mut filters, args, arg_name, prefix)?;
+        push_optional_text_filter(&mut filters, args, molten_preserves_core::view::FieldLabel(arg_name), prefix)?;
     }
     Ok(filters)
 }

@@ -45,13 +45,12 @@ impl super::SecretAuthorityService {
             Ok(ver) => ver,
             Err(err) => return crate::AuthorityResponse::error(500, "secret_store", err),
         };
-        let envelope = match self.build_envelope_for_put(
-            &id,
+        let envelope = match self.build_envelope_for_put(&id, EnvelopeBuildInput {
             next_version,
-            parsed.plaintext_b64.take(),
-            parsed.envelope.take(),
+            plaintext_b64: parsed.plaintext_b64.take(),
+            envelope: parsed.envelope.take(),
             now_ms,
-        ) {
+        }) {
             Ok(env) => env,
             Err(resp) => return resp,
         };
@@ -123,29 +122,31 @@ impl super::SecretAuthorityService {
     fn build_envelope_for_put(
         &self,
         id: &molten_vault_core::SecretId,
-        next_version: u64,
-        plaintext_b64: Option<String>,
-        envelope: Option<molten_vault_core::EnvelopeCiphertext>,
-        now_ms: u64,
+        input: EnvelopeBuildInput,
     ) -> core::result::Result<molten_vault_core::EnvelopeCiphertext, crate::AuthorityResponse> {
-        match (plaintext_b64, envelope) {
+        match (input.plaintext_b64, input.envelope) {
             (Some(mut b64), None) => {
                 let decoded = super::payload::decode_plaintext_b64(&b64);
                 zeroize::Zeroize::zeroize(&mut b64);
                 let plaintext = decoded?;
                 let sealed = self
                     .store
-                    .seal_for_put(id, next_version, plaintext.as_bytes(), now_ms)
+                    .seal_for_put(crate::SealForPutRequest {
+                        id,
+                        version: input.next_version,
+                        plaintext: plaintext.as_bytes(),
+                        now_ms: input.now_ms,
+                    })
                     .map_err(|err| crate::AuthorityResponse::from_secret_error(&err));
                 drop(plaintext);
                 sealed
             }
             (None, Some(envelope)) => {
                 envelope.validate(id).map_err(|err| crate::AuthorityResponse::from_secret_error(&err))?;
-                if envelope.version != next_version {
+                if envelope.version != input.next_version {
                     return Err(crate::AuthorityResponse::from_secret_error(
                         &molten_vault_core::SecretError::VersionMismatch {
-                            expected: next_version,
+                            expected: input.next_version,
                             provided: envelope.version,
                         },
                     ));
@@ -167,4 +168,11 @@ impl super::SecretAuthorityService {
             )),
         }
     }
+}
+
+struct EnvelopeBuildInput {
+    next_version: u64,
+    plaintext_b64: Option<String>,
+    envelope: Option<molten_vault_core::EnvelopeCiphertext>,
+    now_ms: u64,
 }

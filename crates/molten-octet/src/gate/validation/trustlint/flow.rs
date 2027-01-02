@@ -39,7 +39,21 @@ pub(super) fn analyze_function(
             state.untrusted_payload_vars.insert(name.clone());
         }
     }
-    analyze_block(file_label, &function.symbol, function.body, &mut state, findings);
+    analyze_block(
+        ScanLocation {
+            file_label,
+            symbol: &function.symbol,
+        },
+        function.body,
+        &mut state,
+        findings,
+    );
+}
+
+#[derive(Clone, Copy)]
+struct ScanLocation<'a> {
+    file_label: &'a str,
+    symbol: &'a str,
 }
 
 struct BlockScanFrame<'a> {
@@ -56,7 +70,8 @@ fn find_next_nested_block<'a>(
     while *scan_idx < stmt.len() {
         let idx = *scan_idx;
         if stmt[idx].is_punct('{')
-            && let Some(close) = super::super::scanner::find_matching_delim(stmt, idx, '{', '}')
+            && let Some(close) =
+                super::super::scanner::find_matching_delim(stmt, idx, super::super::scanner::DelimPair::BRACES)
         {
             *scan_idx = close.saturating_add(1);
             return Some((&stmt[idx.saturating_add(1)..close], stmt[idx].line));
@@ -67,12 +82,17 @@ fn find_next_nested_block<'a>(
 }
 
 fn build_block_frame<'a>(
-    file_label: &str,
-    symbol: &str,
+    loc: ScanLocation<'_>,
     inner_tokens: &'a [super::super::scanner::Token],
 ) -> std::result::Result<BlockScanFrame<'a>, SelfReferentialPubkeyFinding> {
     let stmts = super::super::syntax::split_top_level(inner_tokens, ';').map_err(|exceeded| {
-        bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.max_items)
+        bound_exceeded_finding(BoundExceededSpec {
+            file_label: loc.file_label,
+            symbol: loc.symbol,
+            line: exceeded.line,
+            kind: exceeded.kind,
+            max_items: exceeded.max_items,
+        })
     })?;
     Ok(BlockScanFrame {
         stmts,
@@ -83,13 +103,12 @@ fn build_block_frame<'a>(
 }
 
 fn analyze_block(
-    file_label: &str,
-    symbol: &str,
+    loc: ScanLocation<'_>,
     tokens: &[super::super::scanner::Token],
     state: &mut TaintState,
     findings: &mut FindingSink,
 ) {
-    let Ok(initial) = build_block_frame(file_label, symbol, tokens).map_err(|f| findings.push(f)) else {
+    let Ok(initial) = build_block_frame(loc, tokens).map_err(|f| findings.push(f)) else {
         return;
     };
     let mut stack = Vec::with_capacity(MAX_BLOCK_NESTING_DEPTH);
@@ -109,23 +128,23 @@ fn analyze_block(
         }
         if !frame.is_stmt_analyzed {
             if stmt.first().is_some_and(|tok| tok.is_ident("let")) {
-                process_let_statement(file_label, symbol, stmt, state, findings);
+                process_let_statement(loc, stmt, state, findings);
             }
-            scan_calls_in_tokens(file_label, symbol, stmt, state, findings);
+            scan_calls_in_tokens(loc, stmt, state, findings);
             frame.is_stmt_analyzed = true;
         }
         if let Some((inner_tokens, line)) = find_next_nested_block(stmt, &mut frame.scan_idx) {
             if stack.len() >= MAX_BLOCK_NESTING_DEPTH {
-                findings.push(bound_exceeded_finding(
-                    file_label,
-                    symbol,
+                findings.push(bound_exceeded_finding(BoundExceededSpec {
+                    file_label: loc.file_label,
+                    symbol: loc.symbol,
                     line,
-                    "block_nesting_depth",
-                    MAX_BLOCK_NESTING_DEPTH,
-                ));
+                    kind: "block_nesting_depth",
+                    max_items: MAX_BLOCK_NESTING_DEPTH,
+                }));
                 return;
             }
-            match build_block_frame(file_label, symbol, inner_tokens) {
+            match build_block_frame(loc, inner_tokens) {
                 Ok(child) => stack.push(child),
                 Err(finding) => {
                     findings.push(finding);
@@ -141,8 +160,7 @@ fn analyze_block(
 }
 
 fn process_let_statement(
-    file_label: &str,
-    symbol: &str,
+    loc: ScanLocation<'_>,
     stmt: &[super::super::scanner::Token],
     state: &mut TaintState,
     findings: &mut FindingSink,
@@ -155,7 +173,13 @@ fn process_let_statement(
     let bound_names = match super::super::syntax::extract_bound_identifiers(pat) {
         Ok(names) => names,
         Err(exceeded) => {
-            findings.push(bound_exceeded_finding(file_label, symbol, exceeded.line, exceeded.kind, exceeded.max_items));
+            findings.push(bound_exceeded_finding(BoundExceededSpec {
+                file_label: loc.file_label,
+                symbol: loc.symbol,
+                line: exceeded.line,
+                kind: exceeded.kind,
+                max_items: exceeded.max_items,
+            }));
             return;
         }
     };
@@ -189,8 +213,7 @@ fn process_let_statement(
 }
 
 fn scan_calls_in_tokens(
-    file_label: &str,
-    symbol: &str,
+    loc: ScanLocation<'_>,
     tokens: &[super::super::scanner::Token],
     state: &TaintState,
     findings: &mut FindingSink,
@@ -199,12 +222,13 @@ fn scan_calls_in_tokens(
     while idx < tokens.len() {
         let is_call_open = idx > 0 && tokens[idx].is_punct('(');
         if is_call_open
-            && let Some(close_paren) = super::super::scanner::find_matching_delim(tokens, idx, '(', ')')
+            && let Some(close_paren) =
+                super::super::scanner::find_matching_delim(tokens, idx, super::super::scanner::DelimPair::PARENS)
             && let Some(callee) = tokens[idx.saturating_sub(1)].as_ident()
         {
             let site = CallSite {
-                file_label,
-                symbol,
+                file_label: loc.file_label,
+                symbol: loc.symbol,
                 tokens,
                 callee_idx: idx.saturating_sub(1),
                 callee,
@@ -245,13 +269,13 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
     let args = match super::super::syntax::split_top_level(site.args, ',') {
         Ok(args) => args,
         Err(exceeded) => {
-            findings.push(bound_exceeded_finding(
-                site.file_label,
-                site.symbol,
-                exceeded.line,
-                exceeded.kind,
-                exceeded.max_items,
-            ));
+            findings.push(bound_exceeded_finding(BoundExceededSpec {
+                file_label: site.file_label,
+                symbol: site.symbol,
+                line: exceeded.line,
+                kind: exceeded.kind,
+                max_items: exceeded.max_items,
+            }));
             return;
         }
     };

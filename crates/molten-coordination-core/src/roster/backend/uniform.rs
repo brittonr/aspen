@@ -65,10 +65,22 @@ pub fn normalized_raft_read_receipt_value(
 fn validate_engine_receipt_input(input: &ConsensusEngineReceiptValueInput<'_>) -> crate::roster::denial::Result<()> {
     crate::roster::screening::validate_decision(input.decision)?;
     crate::roster::screening::validate_algorithm_name(input.engine_profile)?;
-    crate::roster::screening::validate_non_empty(input.profile_version, "consensus engine receipt profile version")?;
-    crate::roster::screening::validate_non_empty(input.receipt_kind, "consensus engine receipt kind")?;
-    crate::roster::screening::require_ref(input.group_ref, "consensus engine receipt group ref")?;
-    crate::roster::screening::require_ref(input.operation_ref, "consensus engine receipt operation ref")?;
+    crate::roster::screening::validate_non_empty(
+        input.profile_version,
+        crate::roster::screening::RegistryLabel("consensus engine receipt profile version"),
+    )?;
+    crate::roster::screening::validate_non_empty(
+        input.receipt_kind,
+        crate::roster::screening::RegistryLabel("consensus engine receipt kind"),
+    )?;
+    crate::roster::screening::require_ref(
+        input.group_ref,
+        crate::roster::screening::RegistryLabel("consensus engine receipt group ref"),
+    )?;
+    crate::roster::screening::require_ref(
+        input.operation_ref,
+        crate::roster::screening::RegistryLabel("consensus engine receipt operation ref"),
+    )?;
     crate::roster::screening::require_optional_ref(input.state_ref, "consensus engine receipt state ref")?;
     crate::roster::screening::require_optional_ref(input.currentness_ref, "consensus engine receipt currentness ref")?;
     crate::roster::screening::require_optional_ref(input.source_receipt_ref, "consensus engine source receipt ref")?;
@@ -120,14 +132,14 @@ pub fn parse_consensus_engine_receipt(
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineReceipt> {
     let fields = crate::roster::columns::record_fields_or(
         value,
-        "consensus-engine-receipt-v1",
+        crate::roster::screening::RegistryLabel("consensus-engine-receipt-v1"),
         super::CONSENSUS_ENGINE_RECEIPT_FIELD_COUNT,
         "expected <consensus-engine-receipt-v1 ...>",
     )?;
     crate::roster::columns::require_schema(
         &fields[0],
         super::CONSENSUS_ENGINE_RECEIPT_SCHEMA,
-        "consensus engine receipt schema",
+        crate::roster::screening::RegistryLabel("consensus engine receipt schema"),
     )?;
     let receipt_kind = crate::roster::columns::record_string(&fields[1], "kind")?;
     let decision = crate::roster::columns::record_string(&fields[2], "decision")?;

@@ -6,16 +6,22 @@ pub enum DedupeDeliveryOutcome {
     Duplicate,
 }
 
+/// Target `(world_id, branch_id)` query for [`LinearizableHeadPort::observe_linearizable_head`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HeadQuery<'a> {
+    pub world_id: &'a str,
+    pub branch_id: &'a str,
+}
+
 /// Explicit effect port for observing the Raft-linearizable world head.
 pub trait LinearizableHeadPort {
-    /// Observe the current linearizable `CanonicalTipClaim` head for `(world_id, branch_id)`.
+    /// Observe the current linearizable `CanonicalTipClaim` head for `query`.
     ///
     /// # Errors
     /// Fails closed if the Raft head cannot be observed or verified.
     fn observe_linearizable_head(
         &mut self,
-        world_id: &str,
-        branch_id: &str,
+        query: HeadQuery<'_>,
     ) -> Result<super::LinearizableHeadAnchor, super::ReplicationFailure>;
 }
 

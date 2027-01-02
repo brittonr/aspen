@@ -66,16 +66,20 @@ fn replicates_deterministically_with_early_cutoff_dedupe_and_verified_receipt() 
     Ok(())
 }
 
+struct RaftCoords {
+    term: u64,
+    commit_index: u64,
+}
+
 fn sealed_anchor(
-    raft_term: u64,
-    raft_commit_index: u64,
+    coords: RaftCoords,
     quorum: &[&str],
 ) -> Result<super::LinearizableHeadAnchor, super::ReplicationFailure> {
     super::LinearizableHeadAnchor::new_sealed(super::LinearizableHeadAnchorInput {
         world_id: "world-prod-1".into(),
         branch_id: "main".into(),
-        raft_term,
-        raft_commit_index,
+        raft_term: coords.term,
+        raft_commit_index: coords.commit_index,
         quorum_node_ids: quorum.iter().map(|node| (*node).into()).collect(),
         head_commit_digest: helpers::hex_digest("world-commit-42"),
         prolly_root_digest: helpers::hex_digest("prolly-root-42"),
@@ -87,7 +91,13 @@ fn sealed_anchor(
 // r[verify aspen.w9.dag_sync_raft_mesh]
 fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Result<(), super::ReplicationFailure> {
     assert_eq!(
-        sealed_anchor(7, 42, &["node-a", "node-b"]),
+        sealed_anchor(
+            RaftCoords {
+                term: 7,
+                commit_index: 42
+            },
+            &["node-a", "node-b"]
+        ),
         Err(super::ReplicationFailure::InsufficientQuorum {
             required: 3,
             observed: 2
@@ -95,7 +105,13 @@ fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Resu
     );
 
     let observed = helpers::fixture_anchor()?;
-    let stale_term = sealed_anchor(6, 42, &["node-a", "node-b", "node-c"])?;
+    let stale_term = sealed_anchor(
+        RaftCoords {
+            term: 6,
+            commit_index: 42,
+        },
+        &["node-a", "node-b", "node-c"],
+    )?;
     let artifacts = helpers::fixture_artifacts();
     let mut head = helpers::MockHeadPort {
         anchor: observed.clone(),
@@ -115,7 +131,13 @@ fn rejects_stale_raft_term_index_tampered_head_and_insufficient_quorum() -> Resu
         })
     );
 
-    let stale_index = sealed_anchor(7, 41, &["node-a", "node-b", "node-c"])?;
+    let stale_index = sealed_anchor(
+        RaftCoords {
+            term: 7,
+            commit_index: 41,
+        },
+        &["node-a", "node-b", "node-c"],
+    )?;
     assert_eq!(
         run_bundle_transfer(&stale_index, &artifacts, &[], super::TransferPorts {
             head: &mut head,

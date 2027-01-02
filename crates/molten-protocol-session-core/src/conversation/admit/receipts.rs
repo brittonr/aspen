@@ -57,7 +57,12 @@ fn parse_registry(value: &Value, label: &str) -> Result<Vec<RegistryEntry>> {
     let values = field_sequence(value, label)?;
     let mut entries = Vec::with_capacity(values.len());
     for entry in values {
-        let fields = simple_record(entry, "entry", 2, "expected protocol registry entry")?;
+        let fields = simple_record(
+            entry,
+            molten_preserves_core::view::FieldLabel("entry"),
+            2,
+            "expected protocol registry entry",
+        )?;
         entries.push(RegistryEntry {
             name: required_string(&fields[0], "registry entry name")?,
             id: u32::try_from(required_u64(&fields[1], "registry entry id")?)
@@ -68,8 +73,17 @@ fn parse_registry(value: &Value, label: &str) -> Result<Vec<RegistryEntry>> {
 }
 
 pub fn parse_install_receipt(value: &Value) -> Result<InstallReceipt> {
-    let fields = simple_record(value, "protocol-install-receipt-v1", 12, "expected <protocol-install-receipt-v1 ...>")?;
-    require_schema(&fields[0], PROTOCOL_INSTALL_RECEIPT_SCHEMA, "protocol install receipt schema")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("protocol-install-receipt-v1"),
+        12,
+        "expected <protocol-install-receipt-v1 ...>",
+    )?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_INSTALL_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol install receipt schema"),
+    )?;
     let manifest_value = record_value(&fields[2], "manifest")?;
     let endpoints = field_sequence(&fields[6], "endpoints")?
         .iter()
@@ -91,9 +105,12 @@ pub fn parse_install_receipt(value: &Value) -> Result<InstallReceipt> {
 }
 
 pub fn dialog_state_value(input: &super::super::kinds::DialogStateInput) -> Result<Value> {
-    crate::rules::require_ref(&input.protocol_ref, "protocol session protocol ref")?;
+    crate::rules::require_ref(
+        &input.protocol_ref,
+        molten_preserves_core::view::FieldLabel("protocol session protocol ref"),
+    )?;
     crate::rules::validate_conversation_id(&input.session_id)?;
-    crate::rules::validate_name(&input.role, "protocol session role")?;
+    crate::rules::validate_name(&input.role, molten_preserves_core::view::FieldLabel("protocol session role"))?;
     let endpoint = super::parse_role_projection(&input.endpoint)?;
     let _local_state = super::parse_local_state(&input.local_state)?;
     if endpoint.protocol_ref != input.protocol_ref {
@@ -125,10 +142,19 @@ pub fn dialog_state_value(input: &super::super::kinds::DialogStateInput) -> Resu
 }
 
 pub fn parse_dialog_state(value: &Value) -> Result<DialogState> {
-    let fields = simple_record(value, "protocol-session-state-v1", 11, "expected <protocol-session-state-v1 ...>")?;
-    require_schema(&fields[0], PROTOCOL_SESSION_STATE_SCHEMA, "protocol session state schema")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("protocol-session-state-v1"),
+        11,
+        "expected <protocol-session-state-v1 ...>",
+    )?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_SESSION_STATE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol session state schema"),
+    )?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "projected-local-state", "protocol session state")?;
+    require_check(&checks, "projected-local-state", molten_preserves_core::view::FieldLabel("protocol session state"))?;
     let protocol_ref = record_ref(&fields[1], "protocol")?;
     let session_id = record_string(&fields[2], "session")?;
     crate::rules::validate_conversation_id(&session_id)?;

@@ -119,23 +119,27 @@ mod primitives {
         Ok(parsed)
     }
 
-    pub fn require_check(checks: &[(String, String)], expected: &str, context: &str) -> crate::denial::Result<()> {
+    pub fn require_check(
+        checks: &[(String, String)],
+        expected: &str,
+        context: crate::refcheck::FieldLabel<'_>,
+    ) -> crate::denial::Result<()> {
         if checks.iter().any(|(name, _)| name == expected) {
             return Ok(());
         }
-        Err(invalid!("{context} missing {expected} check"))
+        Err(invalid!("{} missing {expected} check", context.0))
     }
 
     pub fn require_schema(
         value: &molten_preserves_core::model::PackedValue,
         expected: &str,
-        context: &str,
+        context: crate::refcheck::FieldLabel<'_>,
     ) -> crate::denial::Result<()> {
-        let actual = required_string(value, context)?;
+        let actual = required_string(value, context.0)?;
         if actual == expected {
             return Ok(());
         }
-        Err(invalid!("unsupported {context} schema {actual}; expected {expected}"))
+        Err(invalid!("unsupported {} schema {actual}; expected {expected}", context.0))
     }
 }
 
@@ -160,7 +164,7 @@ mod fields {
 
     pub fn record_ref(value: &molten_preserves_core::model::PackedValue, label: &str) -> crate::denial::Result<String> {
         let reference = record_string(value, label)?;
-        crate::refcheck::validate_ref(&reference, label)?;
+        crate::refcheck::validate_ref(&reference, crate::refcheck::FieldLabel(label))?;
         Ok(reference)
     }
 
@@ -172,7 +176,7 @@ mod fields {
             return Ok(None);
         };
         let reference = required_string(&inner, label)?;
-        crate::refcheck::validate_ref(&reference, label)?;
+        crate::refcheck::validate_ref(&reference, crate::refcheck::FieldLabel(label))?;
         Ok(Some(reference))
     }
 

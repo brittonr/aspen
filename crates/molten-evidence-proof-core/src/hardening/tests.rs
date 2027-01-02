@@ -25,10 +25,15 @@ fn ci_input(decision: &str, counts: CiTestCounts) -> CiTestRunInput {
     }
 }
 
-fn run(role: &str, report: &str) -> ReplaySmokeRunInput {
+struct SmokeRunSpec<'a> {
+    role: &'a str,
+    report: &'a str,
+}
+
+fn run(spec: SmokeRunSpec<'_>) -> ReplaySmokeRunInput {
     ReplaySmokeRunInput {
-        role: role.to_owned(),
-        report_ref: local_ref(report),
+        role: spec.role.to_owned(),
+        report_ref: local_ref(spec.report),
         final_state_ref: local_ref("final"),
         effect_log_ref: local_ref("effects"),
         trace_ref: local_ref("trace"),
@@ -120,9 +125,32 @@ fn replay_smoke_detects_divergent_reruns() {
         variance: Vec::new(),
         diagnostic_caveats: Vec::new(),
     };
-    let same = build_replay_smoke_gate(&input(vec![run("fresh", "r"), run("replay", "r"), run("fresh-rerun", "r")]));
+    let same = build_replay_smoke_gate(&input(vec![
+        run(SmokeRunSpec {
+            role: "fresh",
+            report: "r",
+        }),
+        run(SmokeRunSpec {
+            role: "replay",
+            report: "r",
+        }),
+        run(SmokeRunSpec {
+            role: "fresh-rerun",
+            report: "r",
+        }),
+    ]));
     assert_eq!(same.expect("gate").decision, "pass");
-    let diverged = build_replay_smoke_gate(&input(vec![run("fresh", "r"), run("replay", "other")])).expect("gate");
+    let diverged = build_replay_smoke_gate(&input(vec![
+        run(SmokeRunSpec {
+            role: "fresh",
+            report: "r",
+        }),
+        run(SmokeRunSpec {
+            role: "replay",
+            report: "other",
+        }),
+    ]))
+    .expect("gate");
     assert_eq!(diverged.diagnostics, ["missing-replay-role:fresh-rerun", "report-ref-mismatch:replay"]);
 }
 

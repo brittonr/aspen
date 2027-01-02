@@ -5,16 +5,19 @@ use super::*;
 #[test]
 pub(super) fn resume_and_yield_at_the_active_limit_before_host_wakes() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
-        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SINGLE_SLOT, SINGLE_SLOT);
+        let admitted = profile(kind, SchedulerOverloadPolicy::Reject, SlotBounds {
+            active_slots: SINGLE_SLOT,
+            ready_slots: SINGLE_SLOT,
+        });
         let key = key("resumed", 1);
         let harness = Harness::new(&admitted.profile, GENERATION, std::slice::from_ref(&key));
         let backing = harness.owner.lock().expect("owner").backing_capacity();
         harness.wake(&key, 0);
-        harness.usage(1, 1);
+        harness.usage(ExpectedUsage { active: 1, ready: 1 });
         harness.choose(&key).expect("choose initial work");
-        harness.usage(1, 0);
+        harness.usage(ExpectedUsage { active: 1, ready: 0 });
         harness.command(SchedulerCommand::Block { key: key.clone() }).expect("block");
-        harness.usage(1, 0);
+        harness.usage(ExpectedUsage { active: 1, ready: 0 });
         let running = harness.snapshot();
         assert!(matches!(harness.owner.lock().expect("owner").release(), Err(SchedulerRuntimeError::Admission(_))));
         assert_eq!(harness.snapshot(), running);
@@ -38,15 +41,15 @@ pub(super) fn resume_and_yield_at_the_active_limit_before_host_wakes() {
         assert_eq!(resumed_row.enqueue_sequence, blocked.0.next_enqueue_sequence);
         assert_eq!(resumed_row.priority, RESUME_PRIORITY);
         assert_eq!(resumed_row.wait_turns, 0);
-        harness.usage(1, 1);
+        harness.usage(ExpectedUsage { active: 1, ready: 1 });
         harness.choose(&key).expect("select resumed occurrence");
-        harness.usage(1, 0);
+        harness.usage(ExpectedUsage { active: 1, ready: 0 });
         assert_eq!(
             harness.command(SchedulerCommand::Yield { key: key.clone() }).expect("yield at active limit"),
             SchedulerAction::Yielded
         );
         harness.consume(&key);
-        harness.usage(1, 1);
+        harness.usage(ExpectedUsage { active: 1, ready: 1 });
         let transition = SchedulerTransition {
             next: harness.snapshot().0,
             action: SchedulerAction::Yielded,
@@ -67,7 +70,10 @@ fn assert_saturated_overload_case(
     canonical: &str,
     is_resume: bool,
 ) {
-    let admitted = profile(kind, overload, TWO_SLOTS, SINGLE_SLOT);
+    let admitted = profile(kind, overload, SlotBounds {
+        active_slots: TWO_SLOTS,
+        ready_slots: SINGLE_SLOT,
+    });
     let key = key("owner", 1);
     let queued = self::key("queued", 2);
     let harness = Harness::new(&admitted.profile, GENERATION, &[key.clone(), queued.clone()]);
@@ -77,7 +83,7 @@ fn assert_saturated_overload_case(
         harness.command(SchedulerCommand::Block { key: key.clone() }).expect("block owner");
     }
     harness.wake(&queued, RESUME_PRIORITY);
-    harness.usage(2, 1);
+    harness.usage(ExpectedUsage { active: 2, ready: 1 });
     let before = harness.snapshot();
     let backing = harness.owner.lock().expect("owner").backing_capacity();
     let command = if is_resume {
@@ -110,7 +116,7 @@ fn assert_saturated_overload_case(
         }
     );
     harness.command(SchedulerCommand::Cancel { key: queued }).expect("explicitly free Ready space");
-    harness.usage(1, 0);
+    harness.usage(ExpectedUsage { active: 1, ready: 0 });
     assert_eq!(
         harness.command(command).expect("explicit later admission"),
         if is_resume {
@@ -120,7 +126,7 @@ fn assert_saturated_overload_case(
         }
     );
     harness.consume(&key);
-    harness.usage(1, 1);
+    harness.usage(ExpectedUsage { active: 1, ready: 1 });
     assert_eq!(
         harness
             .snapshot()
@@ -156,7 +162,7 @@ fn exercise_retained_sequence(harness: &Harness, backing: (usize, usize), sequen
     assert_eq!(harness.owner.lock().expect("owner").next_occurrence_sequence().expect("next issuance"), sequence);
     harness.register(&fresh);
     harness.wake(&fresh, 0);
-    harness.usage(1, 1);
+    harness.usage(ExpectedUsage { active: 1, ready: 1 });
     if sequence >= 3 {
         let old = key("reused-logical-name", 1);
         let before = harness.snapshot();
@@ -196,7 +202,7 @@ fn exercise_retained_sequence(harness: &Harness, backing: (usize, usize), sequen
         }
     }
     harness.no_delivery();
-    harness.usage(0, 0);
+    harness.usage(ExpectedUsage { active: 0, ready: 0 });
     let snapshot = harness.snapshot();
     assert!(
         snapshot
@@ -218,7 +224,10 @@ fn exercise_retained_sequence(harness: &Harness, backing: (usize, usize), sequen
 pub(super) fn terminal_retention_reuses_backing_across_completion_cancel_and_cleanup() {
     for kind in [TimeProfileKind::Live, TimeProfileKind::DeterministicSimulation] {
         for overload in [SchedulerOverloadPolicy::Reject, SchedulerOverloadPolicy::Backpressure] {
-            let admitted = profile(kind, overload, SINGLE_SLOT, SINGLE_SLOT);
+            let admitted = profile(kind, overload, SlotBounds {
+                active_slots: SINGLE_SLOT,
+                ready_slots: SINGLE_SLOT,
+            });
             let harness = Harness::new(&admitted.profile, GENERATION, &[]);
             let backing = harness.owner.lock().expect("owner").backing_capacity();
             for sequence in 1..=18 {

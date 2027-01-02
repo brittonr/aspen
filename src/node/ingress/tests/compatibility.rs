@@ -41,7 +41,10 @@ fn legacy_dedup_with_exact_inbox_repairs_observation_without_fabricated_intent()
     let mut store = crate::dedupe::PublicationStore::open(&delivery).expect("journal");
     assert!(
         store
-            .read(&case.envelope.operation_ref, &case.envelope.request.request_ref)
+            .read(crate::dedupe::PublicationKey {
+                operation_ref: &case.envelope.operation_ref,
+                payload_ref: &case.envelope.request.request_ref,
+            })
             .expect("read legacy intent")
             .is_none()
     );

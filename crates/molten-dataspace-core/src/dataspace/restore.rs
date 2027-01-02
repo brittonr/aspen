@@ -31,24 +31,30 @@ impl RuntimeSnapshot {
         }
         for assertion in &self.assertions {
             if let Some(facet) = &assertion.facet {
-                self.require_running_facet(&assertion.actor, facet)?;
+                self.require_running_facet(FacetTarget {
+                    actor: &assertion.actor,
+                    facet_id: facet,
+                })?;
             }
         }
         for observer in &self.observers {
             if let Some(facet) = &observer.facet {
-                self.require_running_facet(&observer.actor, facet)?;
+                self.require_running_facet(FacetTarget {
+                    actor: &observer.actor,
+                    facet_id: facet,
+                })?;
             }
         }
         Ok(())
     }
 
     fn validate_facet_entry(&self, key: &str, facet: &RuntimeFacet) -> Result<()> {
-        validate_facet_token("facet id", key)?;
+        validate_facet_token(molten_preserves_core::view::FieldLabel("facet id"), key)?;
         if key != facet.facet_id {
             return Err(snapshot_error("runtime snapshot facet key mismatch"));
         }
         if let Some(handler) = &facet.stop_handler_ref {
-            validate_facet_token("facet stop handler", handler)?;
+            validate_facet_token(molten_preserves_core::view::FieldLabel("facet stop handler"), handler)?;
         }
         self.validate_facet_ancestry(key, facet)
     }
@@ -73,9 +79,12 @@ impl RuntimeSnapshot {
         Ok(())
     }
 
-    fn require_running_facet(&self, actor: &str, id: &str) -> Result<()> {
-        let facet = self.facets.get(id).ok_or_else(|| snapshot_error("runtime snapshot scope facet missing"))?;
-        if facet.actor != actor || facet.state != RuntimeFacetState::Running {
+    fn require_running_facet(&self, target: FacetTarget<'_>) -> Result<()> {
+        let facet = self
+            .facets
+            .get(target.facet_id)
+            .ok_or_else(|| snapshot_error("runtime snapshot scope facet missing"))?;
+        if facet.actor != target.actor || facet.state != RuntimeFacetState::Running {
             return Err(snapshot_error("runtime snapshot scope facet ownership/state mismatch"));
         }
         Ok(())

@@ -34,9 +34,9 @@ fn admission_bound_refs<V>(input: &AdmissionReceiptValueInput<'_, V>) -> Vec<Str
 /// verdict, a malformed ref, or an invalid stage id.
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn admission_receipt_value<V>(input: AdmissionReceiptValueInput<'_, V>) -> Result<PackedValue> {
-    validate_non_empty(input.operation, "job admission receipt operation")?;
+    validate_non_empty(input.operation, molten_preserves_core::view::FieldLabel("job admission receipt operation"))?;
     validate_decision(input.decision)?;
-    validate_ref(input.plan_ref, "job admission receipt plan ref")?;
+    validate_ref(input.plan_ref, molten_preserves_core::view::FieldLabel("job admission receipt plan ref"))?;
     validate_refs(input.closure_refs, "job admission receipt closure ref")?;
     validate_refs(input.authority_receipt_refs, "job admission authority receipt ref")?;
     validate_refs(input.source_gate_validation_refs, "job admission source gate validation ref")?;
@@ -67,7 +67,11 @@ pub fn admission_receipt_value<V>(input: AdmissionReceiptValueInput<'_, V>) -> R
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn parse_admission_receipt_value(value: &PackedValue) -> Result<AdmissionReceipt> {
     let fields = top_record(value, "job-admission-receipt-v1", ADMISSION_RECEIPT_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_ADMISSION_RECEIPT_SCHEMA, "job admission receipt")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_ADMISSION_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job admission receipt"),
+    )?;
     let checks = parse_checks(&fields[14])?;
     require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("job admission receipt"))?;
     Ok(AdmissionReceipt {

@@ -9,12 +9,12 @@ use crate::prelude::*;
 /// Admits the move request before its impact set is computed.
 pub fn validate_name_move<G>(input: &NameMovePlanInput<G>) -> Result<()> {
     codec::require_non_empty(&input.name, codec::FieldLabel("upgrade name"))?;
-    codec::validate_ref(&input.from_ref, "name move from ref")?;
-    codec::validate_ref(&input.to_ref, "name move to ref")?;
+    codec::validate_ref(&input.from_ref, molten_preserves_core::view::FieldLabel("name move from ref"))?;
+    codec::validate_ref(&input.to_ref, molten_preserves_core::view::FieldLabel("name move to ref"))?;
     codec::REFS.validate_refs(&input.capability_refs, "upgrade capability ref")?;
     codec::REFS.validate_refs(&input.policy_refs, "upgrade policy ref")?;
     codec::REFS.validate_refs(&input.evidence_refs, "upgrade evidence ref")?;
-    codec::validate_ref(&input.initiator_ref, "upgrade initiator ref")
+    codec::validate_ref(&input.initiator_ref, molten_preserves_core::view::FieldLabel("upgrade initiator ref"))
 }
 
 /// The plan input of a name move whose dependency impact set is `impact_refs`.

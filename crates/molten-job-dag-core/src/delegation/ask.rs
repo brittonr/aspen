@@ -11,12 +11,15 @@ const WORKER_REQUEST_ARITY: u64 = 13;
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn worker_request_value(input: WorkerRequestValueInput<'_>) -> Result<PackedValue> {
-    validate_ref(input.job_ref, "job worker request job ref")?;
-    validate_non_empty(input.target_peer, "job worker target peer")?;
+    validate_ref(input.job_ref, molten_preserves_core::view::FieldLabel("job worker request job ref"))?;
+    validate_non_empty(input.target_peer, molten_preserves_core::view::FieldLabel("job worker target peer"))?;
     validate_node_ids(input.stage_ids)?;
-    validate_ref(input.sync_ref, "job worker sync receipt ref")?;
-    validate_ref(input.admission_ref, "job worker admission receipt ref")?;
-    validate_ref(input.execution_request_ref, "job worker execution request ref")?;
+    validate_ref(input.sync_ref, molten_preserves_core::view::FieldLabel("job worker sync receipt ref"))?;
+    validate_ref(input.admission_ref, molten_preserves_core::view::FieldLabel("job worker admission receipt ref"))?;
+    validate_ref(
+        input.execution_request_ref,
+        molten_preserves_core::view::FieldLabel("job worker execution request ref"),
+    )?;
     validate_refs(input.authority_refs, "job worker authority ref")?;
     validate_refs(input.resource_refs, "job worker resource ref")?;
     validate_refs(input.peer_bootstrap_refs, "job worker peer bootstrap ref")?;
@@ -54,7 +57,11 @@ pub fn parse_worker_request_value(
 ) -> Result<WorkerRequest> {
     reject_worker_ambient_tokens(value, order)?;
     let fields = top_record(value, "job-worker-request-v1", WORKER_REQUEST_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_WORKER_REQUEST_SCHEMA, "job worker request")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_WORKER_REQUEST_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job worker request"),
+    )?;
     let checks = parse_checks(&fields[12])?;
     require_check(&checks, "target-admission-required", molten_preserves_core::view::FieldLabel("job worker request"))?;
     require_check(

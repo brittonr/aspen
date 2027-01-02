@@ -56,21 +56,48 @@ pub(super) fn optional_run_metrics_value(metrics: Option<&RunMetrics>) -> IoValu
     }
 }
 
+pub(super) struct ArtifactRefField<'a> {
+    pub(super) name: &'a str,
+    pub(super) content_ref: &'a str,
+}
+
+pub(super) struct PriorityEntry<'a> {
+    pub(super) rank: u64,
+    pub(super) name: &'a str,
+    pub(super) rationale: &'a str,
+}
+
+pub(super) struct BoundedCountEntry<'a> {
+    pub(super) name: &'a str,
+    pub(super) count: u64,
+    pub(super) max_rows: usize,
+    pub(super) label: &'a str,
+}
+
 pub(super) fn artifact_ref_values(metrics: &RunMetrics) -> Vec<IoValue> {
     let mut artifacts = vec![
-        artifact_ref_value(STATUS_NAME, &metrics.status_ref),
-        artifact_ref_value(SUMMARY_NAME, &metrics.summary_ref),
+        artifact_ref_value(ArtifactRefField {
+            name: STATUS_NAME,
+            content_ref: &metrics.status_ref,
+        }),
+        artifact_ref_value(ArtifactRefField {
+            name: SUMMARY_NAME,
+            content_ref: &metrics.summary_ref,
+        }),
     ];
     if let Some(object_corpus_ref) = metrics.object_corpus_ref.as_ref() {
-        artifacts.push(artifact_ref_value(OBJECT_CORPUS_RECEIPT_NAME, object_corpus_ref));
+        artifacts.push(artifact_ref_value(ArtifactRefField {
+            name: OBJECT_CORPUS_RECEIPT_NAME,
+            content_ref: object_corpus_ref,
+        }));
     }
     artifacts
 }
 
-pub(super) fn artifact_ref_value(name: &str, content_ref: &str) -> IoValue {
+pub(super) fn artifact_ref_value(field: ArtifactRefField<'_>) -> IoValue {
     record("artifact", vec![
-        record("name", vec![string(name)]),
-        record("content-ref", vec![string(content_ref)]),
+        record("name", vec![string(field.name)]),
+        record("content-ref", vec![string(field.content_ref)]),
     ])
 }
 
@@ -114,40 +141,43 @@ pub(super) fn source_scope_classification_value(classification: &SourceScopeClas
 }
 
 pub(super) fn priority_order_values() -> Vec<IoValue> {
-    vec![
-        priority_value(
-            1,
-            "critical-deny-classes",
-            "remove or review panic, unwrap, ambient time, unbounded loops, and source-gate sentinels before other warning classes",
-        ),
-        priority_value(
-            2,
-            "resource-bounds",
-            "add explicit bounds for collection growth, queues, reports, and execution loops on evidence paths",
-        ),
-        priority_value(
-            3,
-            "api-shape",
-            "replace high-arity builders and raw refs with input structs and typed validation helpers",
-        ),
-        priority_value(
-            4,
-            "module-splits",
-            "split main, job_dag, and node_runtime shells without changing canonical refs",
-        ),
-        priority_value(
-            5,
-            "style-autofix",
-            "drain import/path/bool naming findings after safety and evidence blockers are under control",
-        ),
+    [
+        PriorityEntry {
+            rank: 1,
+            name: "critical-deny-classes",
+            rationale: "remove or review panic, unwrap, ambient time, unbounded loops, and source-gate sentinels before other warning classes",
+        },
+        PriorityEntry {
+            rank: 2,
+            name: "resource-bounds",
+            rationale: "add explicit bounds for collection growth, queues, reports, and execution loops on evidence paths",
+        },
+        PriorityEntry {
+            rank: 3,
+            name: "api-shape",
+            rationale: "replace high-arity builders and raw refs with input structs and typed validation helpers",
+        },
+        PriorityEntry {
+            rank: 4,
+            name: "module-splits",
+            rationale: "split main, job_dag, and node_runtime shells without changing canonical refs",
+        },
+        PriorityEntry {
+            rank: 5,
+            name: "style-autofix",
+            rationale: "drain import/path/bool naming findings after safety and evidence blockers are under control",
+        },
     ]
+    .into_iter()
+    .map(priority_value)
+    .collect()
 }
 
-pub(super) fn priority_value(rank: u64, name: &str, rationale: &str) -> IoValue {
+pub(super) fn priority_value(entry: PriorityEntry<'_>) -> IoValue {
     record("priority", vec![
-        record("rank", vec![u64_value(rank)]),
-        record("name", vec![string(name)]),
-        record("rationale", vec![string(rationale)]),
+        record("rank", vec![u64_value(entry.rank)]),
+        record("name", vec![string(entry.name)]),
+        record("rationale", vec![string(entry.rationale)]),
     ])
 }
 
@@ -227,17 +257,11 @@ pub(super) fn sorted_metric_entries(counts: Map<String, u64>, max_entries: usize
     entries
 }
 
-pub(super) fn insert_count_bounded(
-    counts: &mut Map<String, u64>,
-    name: &str,
-    count: u64,
-    max_rows: usize,
-    label: &str,
-) -> Result<()> {
-    if !counts.contains_key(name) && counts.len() >= max_rows {
-        return Err(Failure::invalid_harness(format!("{label} count section exceeds row bound")));
+pub(super) fn insert_count_bounded(counts: &mut Map<String, u64>, entry: BoundedCountEntry<'_>) -> Result<()> {
+    if !counts.contains_key(entry.name) && counts.len() >= entry.max_rows {
+        return Err(Failure::invalid_harness(format!("{} count section exceeds row bound", entry.label)));
     }
-    counts.insert(name.to_string(), count);
+    counts.insert(entry.name.to_string(), entry.count);
     Ok(())
 }
 

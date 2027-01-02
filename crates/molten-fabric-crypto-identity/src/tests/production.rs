@@ -11,28 +11,31 @@ pub(super) fn test_ref(label: &str) -> String {
 }
 
 pub(super) fn test_profile() -> Profile {
-    crate::profile(&production_ed25519_profile(test_ref("production-profile"), test_ref("os-csprng-entropy")))
-        .expect("production profile")
+    crate::profile(&production_ed25519_profile(Ed25519ProfileRefs {
+        profile_ref: test_ref("production-profile"),
+        entropy_profile_ref: test_ref("os-csprng-entropy"),
+    }))
+    .expect("production profile")
 }
 
 pub(super) fn adapter<'a>(namespace: &'a molten_node_host::node_state::Scope) -> IrohEd25519<'a> {
     IrohEd25519::new(namespace, test_profile(), test_ref("capability-file-backend")).expect("file adapter")
 }
 
-pub(super) fn domain(
-    profile: &Profile,
-    purpose: KeyPurpose,
-    public_key_ref: &str,
-    payload_label: &str,
-) -> DomainEnvelope {
+pub(super) struct DomainFixture<'a> {
+    pub public_key_ref: &'a str,
+    pub payload_label: &'a str,
+}
+
+pub(super) fn domain(profile: &Profile, purpose: KeyPurpose, fixture: DomainFixture<'_>) -> DomainEnvelope {
     signature_domain(profile, &SignatureDomain {
         schema: SIGNATURE_DOMAIN_SCHEMA.to_string(),
         domain_id: format!("{}-domain", purpose.as_str()),
         domain_version: profile.profile.domain_version.clone(),
         purpose,
         payload_schema: "canonical-preserves-payload-v1".to_string(),
-        payload_ref: test_ref(payload_label),
-        signer_public_ref: public_key_ref.to_string(),
+        payload_ref: test_ref(fixture.payload_label),
+        signer_public_ref: fixture.public_key_ref.to_string(),
         verifier_context_ref: test_ref("verifier-context"),
     })
     .expect("canonical domain")
@@ -89,8 +92,10 @@ fn production_sign_verify_binds_domain_and_denies_wrong_purpose_or_payload() {
     let adapter = adapter(&namespace);
     let key = resolve_key(&adapter, KeyPurpose::FederationOrigin, "generation-policy", FirstBootKeyGeneration::Allowed)
         .expect("federation key");
-    let signed_domain =
-        domain(adapter.profile(), key.handle.handle.purpose, &key.handle.handle.public_key_ref, "inventory");
+    let signed_domain = domain(adapter.profile(), key.handle.handle.purpose, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "inventory",
+    });
     let signature = sign_federation_payload(&adapter, &key.handle.handle, &signed_domain, &test_ref("sign-policy"))
         .expect("production federation signature");
     let verify_policy_ref = test_ref("verify-policy");
@@ -152,19 +157,19 @@ fn assert_cross_purpose_and_tampered_payload_denied(
     key: &ResolvedProductionKey,
     verify_input: VerificationInput<'_>,
 ) {
-    let wrong_domain =
-        domain(adapter.profile(), KeyPurpose::Delegation, &key.handle.handle.public_key_ref, "inventory");
+    let wrong_domain = domain(adapter.profile(), KeyPurpose::Delegation, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "inventory",
+    });
     let wrong_purpose = adapter
         .sign(&key.handle.handle, &wrong_domain, &test_ref("sign-policy"))
         .expect_err("cross-purpose signing denied");
     assert!(wrong_purpose.to_string().contains("PurposeMismatch"));
 
-    let tampered_domain = domain(
-        adapter.profile(),
-        key.handle.handle.purpose,
-        &key.handle.handle.public_key_ref,
-        "tampered-inventory",
-    );
+    let tampered_domain = domain(adapter.profile(), key.handle.handle.purpose, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "tampered-inventory",
+    });
     let tampered = adapter
         .verify(&key.public_key, VerificationInput {
             expected_domain: &tampered_domain,
@@ -228,8 +233,10 @@ fn rotation_fences_stale_handle_and_restart_resolves_new_generation() {
             .public_key
     );
 
-    let stale_domain =
-        domain(adapter.profile(), KeyPurpose::EvidenceSigning, &first.handle.handle.public_key_ref, "receipt");
+    let stale_domain = domain(adapter.profile(), KeyPurpose::EvidenceSigning, DomainFixture {
+        public_key_ref: &first.handle.handle.public_key_ref,
+        payload_label: "receipt",
+    });
     let stale = adapter
         .sign(&first.handle.handle, &stale_domain, &test_ref("sign-policy"))
         .expect_err("stale handle denied");
@@ -249,8 +256,10 @@ fn evidence_signature_wrapper_consumes_only_canonical_outcomes() {
     let adapter = adapter(&namespace);
     let key = resolve_key(&adapter, KeyPurpose::EvidenceSigning, "generation-policy", FirstBootKeyGeneration::Allowed)
         .expect("evidence key");
-    let signed_domain =
-        domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");
+    let signed_domain = domain(adapter.profile(), KeyPurpose::EvidenceSigning, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "receipt",
+    });
     let signature = sign_evidence_payload(&adapter, &key.handle.handle, &signed_domain, &test_ref("sign-policy"))
         .expect("evidence signature");
     let verified = adapter
@@ -267,7 +276,10 @@ fn evidence_signature_wrapper_consumes_only_canonical_outcomes() {
 
     let revocation_ref = test_ref("evidence-key-revocation");
     let revoked = adapter
-        .revoke(&key.handle.handle, &revocation_ref, &test_ref("revocation-policy"))
+        .revoke(&key.handle.handle, RevokeRequest {
+            evidence_ref: &revocation_ref,
+            policy_ref: &test_ref("revocation-policy"),
+        })
         .expect("revoke evidence key");
     assert_eq!(revoked.status.currentness, Some(KeyCurrentness::Revoked));
     let revoked_status =

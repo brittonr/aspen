@@ -73,10 +73,12 @@ pub(super) struct SummaryMetrics {
     pub(super) parsed_findings: u64,
 }
 
+pub(super) struct SectionHeader<'a>(pub(super) &'a str);
+
 pub(super) fn parse_summary_metrics(text: &str) -> Result<SummaryMetrics> {
-    let by_crate = parse_count_section(text, "By crate:")?;
-    let by_effect = parse_count_section(text, "By effect:")?;
-    let by_lint = parse_count_section(text, "By lint:")?;
+    let by_crate = parse_count_section(text, SectionHeader("By crate:"))?;
+    let by_effect = parse_count_section(text, SectionHeader("By effect:"))?;
+    let by_lint = parse_count_section(text, SectionHeader("By lint:"))?;
     let findings = parse_index_findings(text)?;
     let parsed_findings = findings.iter().map(|finding| finding.count).sum::<u64>();
     let mut by_file = Map::new();
@@ -95,7 +97,7 @@ pub(super) fn parse_summary_metrics(text: &str) -> Result<SummaryMetrics> {
     })
 }
 
-pub(super) fn parse_count_section(text: &str, header: &str) -> Result<Map<String, u64>> {
+pub(super) fn parse_count_section(text: &str, header: SectionHeader<'_>) -> Result<Map<String, u64>> {
     let mut values = Map::new();
     let mut is_parsing_section = false;
     for (line_index, line) in text.lines().enumerate() {
@@ -103,7 +105,7 @@ pub(super) fn parse_count_section(text: &str, header: &str) -> Result<Map<String
             return Err(Failure::invalid_harness("octet summary exceeds line bound"));
         }
         let trimmed = line.trim();
-        if trimmed == header {
+        if trimmed == header.0 {
             is_parsing_section = true;
             continue;
         }
@@ -117,7 +119,13 @@ pub(super) fn parse_count_section(text: &str, header: &str) -> Result<Map<String
         let Some(name) = parts.next() else { continue };
         let Some(count_text) = parts.next() else { continue };
         if let Ok(count) = count_text.parse::<u64>() {
-            insert_count_bounded(&mut values, name, count, MAX_METRIC_ROWS, header)?;
+            let entry = BoundedCountEntry {
+                name,
+                count,
+                max_rows: MAX_METRIC_ROWS,
+                label: header.0,
+            };
+            insert_count_bounded(&mut values, entry)?;
         }
     }
     Ok(values)

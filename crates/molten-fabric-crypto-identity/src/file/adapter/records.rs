@@ -85,8 +85,14 @@ fn parse_key_revocation(value: &preserves::IOValue) -> molten_node_host::error::
         evidence_ref: text(3, "evidence ref")?,
         policy_ref: text(4, "policy ref")?,
     };
-    require_blake3_ref("revoked key handle", &revocation.handle_ref)?;
-    require_blake3_ref("revoked public key", &revocation.public_key_ref)?;
+    require_blake3_ref(LabeledRef {
+        label: "revoked key handle",
+        value: &revocation.handle_ref,
+    })?;
+    require_blake3_ref(LabeledRef {
+        label: "revoked public key",
+        value: &revocation.public_key_ref,
+    })?;
     Ok(revocation)
 }
 

@@ -15,7 +15,7 @@ impl super::CatalogStateMachine {
     ) -> core::result::Result<crate::ledger::AuthorizedFetch, crate::identity::SecretError> {
         input.id.validate()?;
         super::validate_principal_label(input.principal)?;
-        crate::identity::validate_slug("machine", input.machine)?;
+        crate::identity::validate_slug(crate::identity::FieldName("machine"), input.machine)?;
         crate::identity::validate_unit_name(input.unit)?;
 
         if let Some(min_index) = input.min_log_index
@@ -114,13 +114,13 @@ impl super::CatalogStateMachine {
         reason: &str,
         error: crate::identity::SecretError,
     ) -> core::result::Result<T, crate::identity::SecretError> {
-        self.catalog.record_external_fetch_denial(
-            Some(input.id.clone()),
-            input.machine,
-            Some(input.unit),
+        self.catalog.record_external_fetch_denial(crate::ledger::FetchDenialInput {
+            id: Some(input.id.clone()),
+            machine: input.machine,
+            unit: Some(input.unit),
             reason,
-            input.now_ms,
-        );
+            now_ms: input.now_ms,
+        });
         Err(error)
     }
 }

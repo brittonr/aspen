@@ -64,10 +64,13 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
             None
         };
         if let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) {
-            match self
-                .state_machine
-                .install_snapshot(snapshot.last_included_index, snapshot.last_included_term, bytes)
-            {
+            match self.state_machine.install_snapshot(
+                molten_raft_core::model::LogPosition {
+                    index: snapshot.last_included_index,
+                    term: snapshot.last_included_term,
+                },
+                bytes,
+            ) {
                 Ok(()) => {
                     self.seeded = true;
                     self.snapshots_installed = self.snapshots_installed.saturating_add(1);

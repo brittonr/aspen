@@ -31,7 +31,14 @@ const DISTINCT_REFS: RefRule = RefRule {
     is_unique: true,
 };
 
-pub(super) fn field(judge: &Judge, value: &PackedValue, label: &str, kind: FieldKind, schema_id: &str) -> Result<()> {
+pub(super) fn field(
+    judge: &Judge,
+    value: &PackedValue,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+    kind: FieldKind,
+    schema_id: &str,
+) -> Result<()> {
+    let label = label.as_str();
     match kind {
         FieldKind::SchemaId => schema(judge, value, schema_id),
         FieldKind::ChecksRecord => checks(judge, judge.single(value, label)?, label),
@@ -79,7 +86,7 @@ fn stable_id(judge: &Judge, value: &PackedValue, label: &str) -> Result<()> {
 
 fn whole(judge: &Judge, value: &PackedValue, label: &str) -> Result<()> {
     let PackedValue::SignedInteger(integer) = value else {
-        return Err(judge.deny_field(label, "u64"));
+        return Err(judge.deny_field(molten_preserves_core::view::FieldLabel(label), "u64"));
     };
     if integer.to_u64().is_some() {
         return Ok(());
@@ -125,7 +132,7 @@ fn checks(judge: &Judge, value: &PackedValue, label: &str) -> Result<()> {
     let mut seen = alloc::collections::BTreeSet::new();
     for item in judge.items(value, label)? {
         let Some([name, status]) = item.symbol_record_fields("check", 2) else {
-            return Err(judge.deny_field(label, "<check string string>"));
+            return Err(judge.deny_field(molten_preserves_core::view::FieldLabel(label), "<check string string>"));
         };
         let name = judge.text(name, "check name")?;
         let status = judge.text(status, "check status")?;
@@ -140,7 +147,7 @@ fn checks(judge: &Judge, value: &PackedValue, label: &str) -> Result<()> {
 
 fn conformance(judge: &Judge, value: &PackedValue, label: &str) -> Result<()> {
     let Some([positive, negative, property]) = value.symbol_record_fields(label, 3) else {
-        return Err(judge.deny_field(label, "conformance record"));
+        return Err(judge.deny_field(molten_preserves_core::view::FieldLabel(label), "conformance record"));
     };
     judge.content_ref(judge.single(positive, "positive")?, "positive")?;
     judge.content_ref(judge.single(negative, "negative")?, "negative")?;
@@ -165,7 +172,7 @@ fn descriptor(judge: &Judge, value: &PackedValue) -> Result<String> {
     let label = "hostcall-descriptor";
     let fields = value
         .symbol_record_fields(label, PLUGIN_HOSTCALL_DESCRIPTOR_ARITY)
-        .ok_or_else(|| judge.deny_field(label, "hostcall descriptor"))?;
+        .ok_or_else(|| judge.deny_field(molten_preserves_core::view::FieldLabel(label), "hostcall descriptor"))?;
     let operation = judge.text(judge.single(&fields[0], "operation")?, "operation")?;
     OperationId::parse(operation)
         .map_err(|error| judge.deny_nested("hostcall operation expected operation id", error.into()))?;

@@ -50,23 +50,26 @@ fn build_validated_profile_and_membership(
         return Err(crate::member::NodeError::Config(format!("preferred_leader '{pref}' is not in voter set")));
     }
 
-    let group_binding_ref = crate::naming::labeled_ref("molten-raft-group", &config.group_name);
-    let membership_ref = crate::naming::labeled_ref("molten-raft-membership", &voter_list.join(","));
-    let command_schema_ref = crate::naming::labeled_ref("molten-raft-command-schema", &config.command_schema);
+    let group_binding_ref =
+        crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-group"), &config.group_name);
+    let membership_ref =
+        crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-membership"), &voter_list.join(","));
+    let command_schema_ref =
+        crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-command-schema"), &config.command_schema);
 
     let profile = molten_raft_core::model::ReplicaProfile {
-        profile_ref: crate::naming::labeled_ref("profile", &config.group_name),
+        profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("profile"), &config.group_name),
         group_binding_ref,
         service_generation: crate::member::SERVICE_GENERATION,
-        protocol_ref: crate::naming::labeled_ref("protocol", "molten-raft-runtime-v1"),
-        durable_log_ref: crate::naming::labeled_ref("durable-log", &config.node_id),
-        snapshot_store_ref: crate::naming::labeled_ref("snapshot-store", &config.node_id),
-        timer_profile_ref: crate::naming::labeled_ref("timer", &config.group_name),
-        entropy_profile_ref: crate::naming::labeled_ref("entropy", &config.node_id),
-        placement_ref: crate::naming::labeled_ref("placement", &config.node_id),
-        fencing_ref: crate::naming::labeled_ref("fencing", &config.group_name),
-        supervision_ref: crate::naming::labeled_ref("supervision", &config.group_name),
-        resource_profile_ref: crate::naming::labeled_ref("resource", &config.group_name),
+        protocol_ref: crate::naming::labeled_ref(crate::naming::RefDomain("protocol"), "molten-raft-runtime-v1"),
+        durable_log_ref: crate::naming::labeled_ref(crate::naming::RefDomain("durable-log"), &config.node_id),
+        snapshot_store_ref: crate::naming::labeled_ref(crate::naming::RefDomain("snapshot-store"), &config.node_id),
+        timer_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("timer"), &config.group_name),
+        entropy_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("entropy"), &config.node_id),
+        placement_ref: crate::naming::labeled_ref(crate::naming::RefDomain("placement"), &config.node_id),
+        fencing_ref: crate::naming::labeled_ref(crate::naming::RefDomain("fencing"), &config.group_name),
+        supervision_ref: crate::naming::labeled_ref(crate::naming::RefDomain("supervision"), &config.group_name),
+        resource_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("resource"), &config.group_name),
         fencing_epoch: crate::member::FENCING_EPOCH,
         heartbeat_ticks: crate::member::HEARTBEAT_TICKS,
         election_min_ticks: crate::member::ELECTION_MIN_TICKS,
@@ -163,8 +166,10 @@ fn hydrate_replica_from_hard_state(
         let flags = populate_hard_state_fields(config, replica, loaded, hard);
         rebuild_completed_requests_and_timer(replica, identity)?;
         if let Some(cause) = rebuild_cause {
-            let round_ref =
-                crate::naming::labeled_ref("rebuild", &format!("{}-{}", config.node_id, replica.current_term));
+            let round_ref = crate::naming::labeled_ref(
+                crate::naming::RefDomain("rebuild"),
+                &format!("{}-{}", config.node_id, replica.current_term),
+            );
             *replica = molten_raft_core::transition::begin_rebuild(replica, cause.into(), round_ref, identity)
                 .map_err(|err| crate::member::NodeError::Storage(format!("resume rebuild: {err:?}")))?;
         } else {
@@ -179,7 +184,7 @@ fn hydrate_replica_from_hard_state(
         crate::member::BootstrapMode::GenesisSeed { is_seed } => (is_seed, is_seed),
     };
     if config.rebuild_on_empty {
-        let round_ref = crate::naming::labeled_ref("rebuild-empty", &config.node_id);
+        let round_ref = crate::naming::labeled_ref(crate::naming::RefDomain("rebuild-empty"), &config.node_id);
         *replica = molten_raft_core::transition::begin_rebuild(
             replica,
             molten_raft_core::model::RebuildCause::EmptyStart,

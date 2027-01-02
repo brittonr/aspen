@@ -38,8 +38,16 @@ pub fn validate_operation_subset(parent: &[String], child: &[String]) -> Result<
     }
 }
 
+/// Parent and child transfer policies checked for monotonic attenuation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransferAttenuation<'a> {
+    pub parent: &'a str,
+    pub child: &'a str,
+}
+
 /// A local-only parent stays local-only, and attenuated delegation never becomes a remote proxy.
-pub fn validate_transfer_attenuation(parent: &str, child: &str) -> Result<()> {
+pub fn validate_transfer_attenuation(input: TransferAttenuation<'_>) -> Result<()> {
+    let TransferAttenuation { parent, child } = input;
     validate_transfer(parent)?;
     validate_transfer(child)?;
     match parent {

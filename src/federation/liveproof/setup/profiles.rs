@@ -2,8 +2,10 @@ pub fn crypto(
     scope: &crate::node_state::Scope,
 ) -> crate::failures::Result<crate::fabric_crypto_identity::IrohEd25519<'_>> {
     let profile = crate::fabric_crypto_identity::profile(&crate::fabric_crypto_identity::production_ed25519_profile(
-        super::transport::reference("federated-pull-live-ed25519"),
-        super::transport::reference("system-entropy-v1"),
+        crate::fabric_crypto_identity::Ed25519ProfileRefs {
+            profile_ref: super::transport::reference("federated-pull-live-ed25519"),
+            entropy_profile_ref: super::transport::reference("system-entropy-v1"),
+        },
     ))?;
     crate::fabric_crypto_identity::IrohEd25519::new(
         scope,

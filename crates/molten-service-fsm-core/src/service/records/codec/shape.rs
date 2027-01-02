@@ -19,12 +19,13 @@ pub(super) fn labelled_fields<'a>(value: &'a PackedValue, label: &str, arity: u6
 
 pub(super) fn parse_unit_id_sequence(value: &PackedValue, label: &str) -> Result<Vec<String>> {
     let values = field_sequence(value, label)?;
-    ensure_count_at_most(values.len(), MAX_SERVICE_IDS, label)?;
+    ensure_count_at_most(values.len(), MaxCount(MAX_SERVICE_IDS), label)?;
+    let field = molten_preserves_core::view::FieldLabel(label);
     values
         .iter()
         .map(|value| {
             let service_id = required_string(value, label)?;
-            validate_unit_id(&service_id, label)?;
+            validate_unit_id(&service_id, field)?;
             Ok(service_id)
         })
         .collect()
@@ -32,13 +33,13 @@ pub(super) fn parse_unit_id_sequence(value: &PackedValue, label: &str) -> Result
 
 pub(super) fn parse_ref_sequence(value: &PackedValue, label: &str) -> Result<Vec<String>> {
     let values = field_sequence(value, label)?;
-    ensure_count_at_most(values.len(), MAX_SERVICE_REFS, label)?;
+    ensure_count_at_most(values.len(), MaxCount(MAX_SERVICE_REFS), label)?;
     values.iter().map(|value| required_ref(value, label)).collect()
 }
 
 pub(super) fn parse_string_sequence(value: &PackedValue, label: &str) -> Result<Vec<String>> {
     let values = field_sequence(value, label)?;
-    ensure_count_at_most(values.len(), MAX_SERVICE_DIAGNOSTICS, label)?;
+    ensure_count_at_most(values.len(), MaxCount(MAX_SERVICE_DIAGNOSTICS), label)?;
     values.iter().map(|value| required_string(value, label)).collect()
 }
 
@@ -61,7 +62,7 @@ fn field_sequence<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [Packed
 /// The `(name, status)` pairs of `<checks [<check name status> ...]>`.
 pub(super) fn parse_checks(value: &PackedValue) -> Result<Vec<(String, String)>> {
     let values = field_sequence(value, "checks")?;
-    ensure_count_at_most(values.len(), MAX_SERVICE_CHECKS, "service checks")?;
+    ensure_count_at_most(values.len(), MaxCount(MAX_SERVICE_CHECKS), "service checks")?;
     values.iter().map(parse_check).collect()
 }
 
@@ -72,11 +73,15 @@ fn parse_check(check: &PackedValue) -> Result<(String, String)> {
     Ok((required_string(name, "check name")?, required_string(status, "check status")?))
 }
 
-pub(super) fn require_check(checks: &[(String, String)], name: &str, context: &str) -> Result<()> {
+pub(super) fn require_check(
+    checks: &[(String, String)],
+    name: &str,
+    context: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
     if molten_preserves_core::view::has_passing_check(checks, name) {
         Ok(())
     } else {
-        Err(denied(format!("{context} missing passing {name} check")))
+        Err(denied(format!("{} missing passing {name} check", context.as_str())))
     }
 }
 
@@ -86,7 +91,7 @@ pub(super) fn record_string(value: &PackedValue, label: &str) -> Result<String> 
 
 pub(super) fn record_ref(value: &PackedValue, label: &str) -> Result<String> {
     let reference = record_string(value, label)?;
-    require_ref(&reference, label)?;
+    require_ref(&reference, molten_preserves_core::view::FieldLabel(label))?;
     Ok(reference)
 }
 
@@ -110,12 +115,16 @@ pub(super) fn record_u64(value: &PackedValue, label: &str) -> Result<u64> {
         .map_err(|error| denied(format!("u64 out of range for {label}: {error}")))
 }
 
-pub(super) fn require_schema(value: &PackedValue, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
+pub(super) fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    field: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let actual = required_string(value, field.as_str())?;
     if actual == expected {
         Ok(())
     } else {
-        Err(denied(format!("expected {field} {expected}, got {actual}")))
+        Err(denied(format!("expected {} {expected}, got {actual}", field.as_str())))
     }
 }
 
@@ -128,7 +137,7 @@ fn single_field<'a>(value: &'a PackedValue, label: &str) -> Result<&'a PackedVal
 
 fn required_ref(value: &PackedValue, field: &str) -> Result<String> {
     let reference = required_string(value, field)?;
-    require_ref(&reference, field)?;
+    require_ref(&reference, molten_preserves_core::view::FieldLabel(field))?;
     Ok(reference)
 }
 

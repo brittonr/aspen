@@ -34,13 +34,18 @@ impl ContinuityReplica {
         let (pattern_val, _parsed) = self.prepare_query(input, false)?;
         let observer = FederatedObserver {
             observer_node: input.peer_node.to_string(),
-            facet_id: namespace_facet_id(input.namespace_id, input.owner_session),
+            facet_id: namespace_facet_id(NamespaceSession {
+                namespace_id: input.namespace_id,
+                owner_session: input.owner_session,
+            }),
             pattern: pattern_val,
         };
         let notifications = self.federated.apply_observe(observer).map_err(|err| {
             Box::new(denial_from_err(
-                input.namespace_id,
-                input.peer_node,
+                DenialContext {
+                    namespace_id: input.namespace_id,
+                    origin_node: input.peer_node,
+                },
                 ContinuityError::FederatedFault(format!("{err}")),
             ))
         })?;
@@ -62,8 +67,10 @@ impl ContinuityReplica {
             {
                 if results.len() >= MAX_FEDERATED_ASSERTIONS {
                     return Err(Box::new(denial_from_err(
-                        input.namespace_id,
-                        input.peer_node,
+                        DenialContext {
+                            namespace_id: input.namespace_id,
+                            origin_node: input.peer_node,
+                        },
                         ContinuityError::FederatedFault(String::from("lens query result bound exceeded")),
                     )));
                 }
@@ -209,13 +216,15 @@ impl ContinuityReplica {
         input: ContinuityQueryInput<'_>,
         is_lens: bool,
     ) -> Result<(crate::datum::RuntimeValue, crate::predicates::RuntimePattern), Box<ContinuityDenialReceipt>> {
-        self.advance_tick(input.now_tick)
-            .map_err(|err| Box::new(denial_from_err(input.namespace_id, input.peer_node, err)))?;
-        let (namespace, grant) = self
-            .lookup_query_scope(input, is_lens)
-            .map_err(|err| Box::new(denial_from_err(input.namespace_id, input.peer_node, err)))?;
+        let ctx = DenialContext {
+            namespace_id: input.namespace_id,
+            origin_node: input.peer_node,
+        };
+        self.advance_tick(input.now_tick).map_err(|err| Box::new(denial_from_err(ctx, err)))?;
+        let (namespace, grant) =
+            self.lookup_query_scope(input, is_lens).map_err(|err| Box::new(denial_from_err(ctx, err)))?;
         super::helpers::validate_query_pattern(&namespace, &grant, input.pattern_bytes)
-            .map_err(|err| Box::new(denial_from_err(input.namespace_id, input.peer_node, err)))
+            .map_err(|err| Box::new(denial_from_err(ctx, err)))
     }
 
     fn lookup_query_scope(

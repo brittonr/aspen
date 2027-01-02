@@ -4,14 +4,18 @@ mod caps;
 
 use base64::Engine;
 
-async fn post_fetch(
-    client: &crate::AuthorityHttpClient,
-    id: &str,
-    unit: &str,
-    machine: &str,
-) -> crate::AuthorityClientReply {
+struct FetchSpec<'a> {
+    id: &'a str,
+    unit: &'a str,
+    machine: &'a str,
+}
+
+async fn post_fetch(client: &crate::AuthorityHttpClient, spec: FetchSpec<'_>) -> crate::AuthorityClientReply {
     client
-        .post_json("/v1/secrets/fetch", &serde_json::json!({ "id": id, "unit": unit, "machine": machine }))
+        .post_json(
+            "/v1/secrets/fetch",
+            &serde_json::json!({ "id": spec.id, "unit": spec.unit, "machine": spec.machine }),
+        )
         .await
         .expect("fetch")
 }
@@ -30,7 +34,12 @@ async fn assert_rotate_revoke_and_restore(client: &crate::AuthorityHttpClient, s
     assert_eq!(rot_reply.status, 200);
     assert_eq!(rot_reply.body["version"], 2);
 
-    let fetch_v2 = post_fetch(client, "shared/postgres/password", "postgres.service", "aspen3").await;
+    let fetch_v2 = post_fetch(client, FetchSpec {
+        id: "shared/postgres/password",
+        unit: "postgres.service",
+        machine: "aspen3",
+    })
+    .await;
     assert_eq!(fetch_v2.status, 200);
     assert_eq!(fetch_v2.body["version"], 2);
     assert_eq!(super::decode_b64(&fetch_v2.body, "plaintext_b64"), secret_v2);
@@ -41,7 +50,12 @@ async fn assert_rotate_revoke_and_restore(client: &crate::AuthorityHttpClient, s
         .expect("revoke");
     assert_eq!(revoke.status, 200);
 
-    let revoked_fetch = post_fetch(client, "shared/postgres/password", "postgres.service", "aspen2").await;
+    let revoked_fetch = post_fetch(client, FetchSpec {
+        id: "shared/postgres/password",
+        unit: "postgres.service",
+        machine: "aspen2",
+    })
+    .await;
     assert_eq!(revoked_fetch.status, 403);
     assert!(revoked_fetch.body.get("plaintext_b64").is_none());
 
@@ -52,7 +66,12 @@ async fn assert_rotate_revoke_and_restore(client: &crate::AuthorityHttpClient, s
     assert_eq!(restore.status, 200);
     assert_eq!(restore.body["was_revoked"], true);
 
-    let restored_fetch = post_fetch(client, "shared/postgres/password", "postgres.service", "aspen2").await;
+    let restored_fetch = post_fetch(client, FetchSpec {
+        id: "shared/postgres/password",
+        unit: "postgres.service",
+        machine: "aspen2",
+    })
+    .await;
     assert_eq!(restored_fetch.status, 200);
     assert_eq!(super::decode_b64(&restored_fetch.body, "plaintext_b64"), secret_v2);
 }
@@ -106,16 +125,31 @@ async fn http_authority_lifecycle_restart_zero_plaintext_and_audit() {
     let commit_v1 = put_reply.body["commitment"].as_str().expect("commitment").to_owned();
     assert!(commit_v1.starts_with("blake3:"));
 
-    let fetch_v1 = post_fetch(&client, "shared/postgres/password", "postgres.service", "aspen2").await;
+    let fetch_v1 = post_fetch(&client, FetchSpec {
+        id: "shared/postgres/password",
+        unit: "postgres.service",
+        machine: "aspen2",
+    })
+    .await;
     assert_eq!((fetch_v1.status, fetch_v1.body["version"].as_u64()), (200, Some(1)));
     assert_eq!(fetch_v1.body["commitment"], commit_v1);
     assert_eq!(super::decode_b64(&fetch_v1.body, "plaintext_b64"), secret_v1);
     assert_eq!(fetch_v1.body["reveal_receipt"]["decision"], "pass");
 
-    let bad_unit = post_fetch(&client, "shared/postgres/password", "nginx.service", "aspen2").await;
+    let bad_unit = post_fetch(&client, FetchSpec {
+        id: "shared/postgres/password",
+        unit: "nginx.service",
+        machine: "aspen2",
+    })
+    .await;
     assert_eq!(bad_unit.status, 403);
     assert!(bad_unit.body.get("plaintext_b64").is_none());
-    let bad_machine = post_fetch(&client, "shared/postgres/password", "postgres.service", "rogue").await;
+    let bad_machine = post_fetch(&client, FetchSpec {
+        id: "shared/postgres/password",
+        unit: "postgres.service",
+        machine: "rogue",
+    })
+    .await;
     assert_eq!(bad_machine.status, 403);
     assert!(bad_machine.body.get("plaintext_b64").is_none());
 
@@ -131,7 +165,12 @@ async fn http_authority_lifecycle_restart_zero_plaintext_and_audit() {
     assert!(!super::scan_dir_for_substring(&state_dir, kek.as_bytes()));
 
     let (server2, client2, _store2) = super::spawn_http_authority(&state_dir, &kek_file).await;
-    let reloaded = post_fetch(&client2, "shared/postgres/password", "postgres.service", "aspen2").await;
+    let reloaded = post_fetch(&client2, FetchSpec {
+        id: "shared/postgres/password",
+        unit: "postgres.service",
+        machine: "aspen2",
+    })
+    .await;
     assert_eq!((reloaded.status, reloaded.body["version"].as_u64()), (200, Some(2)));
     assert_eq!(super::decode_b64(&reloaded.body, "plaintext_b64"), secret_v2);
     assert_audit_events_present(&client2).await;

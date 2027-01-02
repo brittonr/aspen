@@ -37,8 +37,14 @@ impl VatCapabilitySliceEntry {
                 field: "resource_scope",
             });
         }
-        super::digest::validate_blake3_hex("policy_rule_digest", &self.policy_rule_digest)?;
-        super::digest::validate_blake3_hex("revocation_epoch_digest", &self.revocation_epoch_digest)?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "policy_rule_digest",
+            value: &self.policy_rule_digest,
+        })?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "revocation_epoch_digest",
+            value: &self.revocation_epoch_digest,
+        })?;
         Ok(())
     }
 }
@@ -67,7 +73,10 @@ impl VatCapabilityFootprintDigest {
         let vat_id = vat_id.into();
         let policy_tree_hash = policy_tree_hash.into();
         super::digest::validate_vat_id(&vat_id)?;
-        super::digest::validate_blake3_hex("policy_tree_hash", &policy_tree_hash)?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "policy_tree_hash",
+            value: &policy_tree_hash,
+        })?;
         if entries.len() > super::MAX_VAT_CAPABILITIES {
             return Err(super::error::RuleRecutFailure::CapabilityLimitExceeded {
                 count: entries.len(),
@@ -93,8 +102,14 @@ impl VatCapabilityFootprintDigest {
     /// Validate structural invariants of this digest record.
     pub fn validate(&self) -> Result<(), super::error::RuleRecutFailure> {
         super::digest::validate_vat_id(&self.vat_id)?;
-        super::digest::validate_blake3_hex("policy_tree_hash", &self.policy_tree_hash)?;
-        super::digest::validate_blake3_hex("surface_digest", &self.surface_digest)?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "policy_tree_hash",
+            value: &self.policy_tree_hash,
+        })?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "surface_digest",
+            value: &self.surface_digest,
+        })?;
         if self.capability_count > super::MAX_VAT_CAPABILITIES {
             return Err(super::error::RuleRecutFailure::CapabilityLimitExceeded {
                 count: self.capability_count,
@@ -135,7 +150,10 @@ impl VatBaselineState {
     ) -> Result<Self, super::error::RuleRecutFailure> {
         surface.validate()?;
         let final_state_hash = final_state_hash.into();
-        super::digest::validate_blake3_hex("final_state_hash", &final_state_hash)?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "final_state_hash",
+            value: &final_state_hash,
+        })?;
         Ok(Self {
             vat_id: surface.vat_id.clone(),
             surface,
@@ -153,7 +171,10 @@ impl VatBaselineState {
                 surface_vat: self.surface.vat_id.clone(),
             });
         }
-        super::digest::validate_blake3_hex("final_state_hash", &self.final_state_hash)?;
+        super::digest::validate_blake3_hex(super::digest::HexField {
+            field: "final_state_hash",
+            value: &self.final_state_hash,
+        })?;
         Ok(())
     }
 }

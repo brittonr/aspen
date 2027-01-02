@@ -41,21 +41,35 @@ pub(super) fn parse_text(source: &str) -> Result<IoValue> {
     molten_preserves_shell::parse_text(source)
 }
 
-pub(super) fn identity(mode: &str, label: &str, shape: &IoValue, brand_ref: Option<String>) -> Identity {
-    identity_with_schema(mode, &test_ref(&format!("schema-{label}")), shape, brand_ref)
+pub(super) struct IdentityFixture<'a> {
+    pub mode: &'a str,
+    pub label: &'a str,
+    pub shape: &'a IoValue,
+    pub brand_ref: Option<String>,
 }
 
-pub(super) fn identity_with_schema(
-    mode: &str,
-    schema_ref: &str,
-    shape: &IoValue,
-    brand_ref: Option<String>,
-) -> Identity {
+pub(super) struct SchemaIdentityFixture<'a> {
+    pub mode: &'a str,
+    pub schema_ref: &'a str,
+    pub shape: &'a IoValue,
+    pub brand_ref: Option<String>,
+}
+
+pub(super) fn identity(fixture: IdentityFixture<'_>) -> Identity {
+    identity_with_schema(SchemaIdentityFixture {
+        mode: fixture.mode,
+        schema_ref: &test_ref(&format!("schema-{}", fixture.label)),
+        shape: fixture.shape,
+        brand_ref: fixture.brand_ref,
+    })
+}
+
+pub(super) fn identity_with_schema(fixture: SchemaIdentityFixture<'_>) -> Identity {
     let value = identity_value(&IdentityInput {
-        mode: mode.to_string(),
-        schema_ref: schema_ref.to_string(),
-        shape: shape.clone(),
-        brand_ref,
+        mode: fixture.mode.to_string(),
+        schema_ref: fixture.schema_ref.to_string(),
+        shape: fixture.shape.clone(),
+        brand_ref: fixture.brand_ref,
         metadata_refs: vec![test_ref("metadata")],
         policy_refs: vec![test_ref("policy")],
         evidence_refs: vec![test_ref("evidence")],

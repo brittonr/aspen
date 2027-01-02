@@ -74,7 +74,13 @@ pub fn build_registries(roles: &[String], labels: &[String], payloads: &[Payload
 }
 
 fn registry_entries(names: &[String], label: &str) -> Result<Vec<RegistryEntry>> {
-    crate::rules::ensure_count_at_most(names.len(), crate::rules::MAX_PROTOCOL_ITEMS, label)?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: names.len(),
+            maximum: crate::rules::MAX_PROTOCOL_ITEMS,
+        },
+        label,
+    )?;
     let mut entries = Vec::with_capacity(names.len());
     for (index, name) in names.iter().enumerate() {
         entries.push(RegistryEntry {
@@ -87,12 +93,16 @@ fn registry_entries(names: &[String], label: &str) -> Result<Vec<RegistryEntry>>
 }
 
 /// The id registered for `name`.
-pub fn registry_id(entries: &[RegistryEntry], name: &str, label: &str) -> Result<u32> {
+pub fn registry_id(
+    entries: &[RegistryEntry],
+    name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<u32> {
     entries
         .iter()
         .find(|entry| entry.name == name)
         .map(|entry| entry.id)
-        .ok_or_else(|| KernelError::artifact(format!("missing {label} registry entry {name}")))
+        .ok_or_else(|| KernelError::artifact(format!("missing {} registry entry {name}", label.as_str())))
 }
 
 /// The name registered under `id`.

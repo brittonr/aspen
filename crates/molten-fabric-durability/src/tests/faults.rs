@@ -163,7 +163,14 @@ fn a_failed_synchronization_quarantines_and_a_successful_retry_does_not_clear_it
     assert_eq!(adapter.health(), AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown));
     assert_eq!(adapter.state().durable_log.len(), 1, "no durable acknowledgement for the uncertain record");
     assert!(adapter.read_log(super::live::FIRST_SEQUENCE).is_err(), "a quarantined adapter refuses reads");
-    assert!(adapter.scan_log(super::live::FIRST_SEQUENCE, 1).is_err());
+    assert!(
+        adapter
+            .scan_log(molten_core::fabric_durability::LogScanRequest {
+                start_sequence: super::live::FIRST_SEQUENCE,
+                max_records: 1,
+            })
+            .is_err()
+    );
     assert!(adapter.status().is_ok(), "status stays readable");
     disk.fail_syncs(crate::tests::SyncFailureMode::Normal);
     adapter

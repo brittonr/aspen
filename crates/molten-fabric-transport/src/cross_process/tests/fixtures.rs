@@ -184,21 +184,26 @@ pub(super) fn effect_binding(profile: &Profile) -> molten_transport_fabric::fabr
 }
 
 #[cfg(test)]
+pub(super) struct EffectCall<'a> {
+    pub(super) operation: &'a str,
+    pub(super) request_ref: &'a str,
+    pub(super) accounted_bytes: u64,
+}
+
+#[cfg(test)]
 pub(super) fn effect_request(
     binding: &molten_transport_fabric::fabric::CanonicalPortBinding,
-    operation: &str,
-    request_ref: &str,
-    accounted_bytes: u64,
+    call: EffectCall<'_>,
 ) -> molten_core::system_extension::TypedEffectRequest {
     molten_core::system_extension::TypedEffectRequest {
         target: molten_core::system_extension::EffectTarget::FabricPort(binding.binding.key.clone()),
-        operation: operation.to_string(),
+        operation: call.operation.to_string(),
         input_schema_ref: TRANSPORT_COMMAND_SCHEMA.to_string(),
         output_schema_ref: TRANSPORT_EVENT_SCHEMA.to_string(),
-        request_ref: request_ref.to_string(),
+        request_ref: call.request_ref.to_string(),
         generation: molten_core::system_extension::Generation::new(GENERATION),
         incarnation: molten_core::system_extension::Incarnation::new(0),
-        accounted_bytes,
+        accounted_bytes: call.accounted_bytes,
     }
 }
 

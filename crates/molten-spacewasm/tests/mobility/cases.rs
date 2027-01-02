@@ -21,7 +21,11 @@ fn run_source_phase(
         key: "ledger/balance".into(),
         value: 110u64.to_le_bytes().to_vec(),
     })?;
-    let turn1 = source_host.execute_turn_idempotent("cmd-1", "step_turn", 10)?;
+    let turn1 = source_host.execute_turn_idempotent(molten_spacewasm::wasmtime_host::IdempotentTurnRequest {
+        command_id: "cmd-1",
+        export_name: "step_turn",
+        arg: 10,
+    })?;
     assert_eq!(turn1.return_value, 110);
     assert!(!turn1.deduplicated);
     assert_eq!(turn1.committed_seq, 1);
@@ -31,12 +35,20 @@ fn run_source_phase(
         metric: "actor.balance".into(),
         value: 135,
     })?;
-    let turn2 = source_host.execute_turn_idempotent("cmd-2", "step_turn", 25)?;
+    let turn2 = source_host.execute_turn_idempotent(molten_spacewasm::wasmtime_host::IdempotentTurnRequest {
+        command_id: "cmd-2",
+        export_name: "step_turn",
+        arg: 25,
+    })?;
     assert_eq!(turn2.return_value, 135);
     assert!(!turn2.deduplicated);
     assert_eq!(turn2.committed_seq, 2);
 
-    let turn2_dup = source_host.execute_turn_idempotent("cmd-2", "step_turn", 25)?;
+    let turn2_dup = source_host.execute_turn_idempotent(molten_spacewasm::wasmtime_host::IdempotentTurnRequest {
+        command_id: "cmd-2",
+        export_name: "step_turn",
+        arg: 25,
+    })?;
     assert!(turn2_dup.deduplicated);
     assert_eq!(turn2_dup.committed_seq, 2);
     assert_eq!(shared_backend.snapshot_counts(), Ok((2, 1, 1)));
@@ -65,7 +77,11 @@ fn verify_source_guards(
     load_effect_request(source_host, &molten_spacewasm::guest_sdk::EffectRequest::BlobPut {
         payload: b"unauthorized".to_vec(),
     })?;
-    let denied = source_host.execute_turn_idempotent("cmd-denied", "step_turn", 999);
+    let denied = source_host.execute_turn_idempotent(molten_spacewasm::wasmtime_host::IdempotentTurnRequest {
+        command_id: "cmd-denied",
+        export_name: "step_turn",
+        arg: 999,
+    });
     assert!(matches!(
         denied,
         Err(molten_spacewasm::wasmtime_host::WasmtimeHostError::EffectDenied(
@@ -95,22 +111,45 @@ fn verify_restored_host(
 ) -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(target_host.host_arch(), molten_spacewasm::wasmtime_host::PortableArch::Aarch64Linux);
 
-    let mem_header = target_host.read_linear_memory(0, 24)?;
+    let mem_header = target_host.read_linear_memory(molten_spacewasm::wasmtime_host::LinearMemoryRange {
+        offset_bytes: 0,
+        length_bytes: 24,
+    })?;
     assert_eq!(i64::from_le_bytes(mem_header[0..8].try_into()?), 135);
     assert_eq!(i64::from_le_bytes(mem_header[8..16].try_into()?), 2);
     assert_eq!(i64::from_le_bytes(mem_header[16..24].try_into()?), 25);
     assert_eq!(target_host.call_export_i64("read_turn_count", 0)?.0, 2);
     assert_eq!(target_host.call_export_i64("read_f64_gauge_bits", 0)?.0, 2.0f64.to_bits() as i64);
 
-    assert!(target_host.execute_turn_idempotent("cmd-1", "step_turn", 10)?.deduplicated);
-    assert!(target_host.execute_turn_idempotent("cmd-2", "step_turn", 25)?.deduplicated);
+    assert!(
+        target_host
+            .execute_turn_idempotent(molten_spacewasm::wasmtime_host::IdempotentTurnRequest {
+                command_id: "cmd-1",
+                export_name: "step_turn",
+                arg: 10,
+            })?
+            .deduplicated
+    );
+    assert!(
+        target_host
+            .execute_turn_idempotent(molten_spacewasm::wasmtime_host::IdempotentTurnRequest {
+                command_id: "cmd-2",
+                export_name: "step_turn",
+                arg: 25,
+            })?
+            .deduplicated
+    );
     assert_eq!(shared_backend.snapshot_counts(), Ok((2, 1, 1)));
 
     load_effect_request(target_host, &molten_spacewasm::guest_sdk::EffectRequest::EmitTelemetry {
         metric: "actor.post_migration".into(),
         value: 175,
     })?;
-    let turn3 = target_host.execute_turn_idempotent("cmd-3", "step_turn", 40)?;
+    let turn3 = target_host.execute_turn_idempotent(molten_spacewasm::wasmtime_host::IdempotentTurnRequest {
+        command_id: "cmd-3",
+        export_name: "step_turn",
+        arg: 40,
+    })?;
     assert_eq!(turn3.return_value, 175);
     assert!(!turn3.deduplicated);
     assert_eq!(turn3.committed_seq, 3);

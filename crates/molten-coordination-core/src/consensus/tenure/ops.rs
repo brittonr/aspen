@@ -74,8 +74,11 @@ pub(in crate::consensus) fn apply_acquire_exclusive_lease(
         lease_ticks,
         now_tick,
     } = params;
-    crate::consensus::fencing::require_non_empty(&key, kind.key_field())?;
-    crate::consensus::fencing::require_non_empty(&holder, kind.acquire_holder_field())?;
+    crate::consensus::fencing::require_non_empty(&key, crate::consensus::fencing::FieldName(kind.key_field()))?;
+    crate::consensus::fencing::require_non_empty(
+        &holder,
+        crate::consensus::fencing::FieldName(kind.acquire_holder_field()),
+    )?;
     if lease_ticks == 0 {
         return Err(crate::consensus::fault::ReplicatedControlError::InvalidField(kind.lease_ticks_field()));
     }
@@ -87,7 +90,13 @@ pub(in crate::consensus) fn apply_acquire_exclusive_lease(
     if let Some((existing_holder, _, existing_expiry)) = lease_entry(state, kind, &key)
         && existing_expiry > now_tick
     {
-        return Err(kind.held_by_other(key, existing_holder.to_owned(), existing_expiry));
+        return Err(kind.held_by_other(
+            super::LeaseOwner {
+                key,
+                holder: existing_holder.to_owned(),
+            },
+            existing_expiry,
+        ));
     }
     if live_other_lease_count(state, kind, &key, now_tick) >= crate::consensus::MAX_REPLICATED_RESOURCES {
         return Err(crate::consensus::fault::ReplicatedControlError::CapacityExceeded(kind.capacity_label()));
@@ -99,7 +108,7 @@ pub(in crate::consensus) fn apply_acquire_exclusive_lease(
     state.reap_expired(now_tick);
 
     let resource = kind.resource_key(&key);
-    let fence = state.mint_fence(&resource, log_index, term)?;
+    let fence = state.mint_fence(&resource, crate::consensus::types::LogEntryPosition { log_index, term })?;
     match kind {
         super::ExclusiveLeaseKind::Lock => {
             state.locks.insert(key.clone(), crate::consensus::types::ReplicatedLockEntry {
@@ -116,7 +125,7 @@ pub(in crate::consensus) fn apply_acquire_exclusive_lease(
             });
         }
     }
-    Ok(kind.granted(key, holder, fence, lease_expires_tick))
+    Ok(kind.granted(super::LeaseOwner { key, holder }, fence, lease_expires_tick))
 }
 
 pub(in crate::consensus) fn apply_renew_exclusive_lease(
@@ -131,8 +140,8 @@ pub(in crate::consensus) fn apply_renew_exclusive_lease(
         lease_ticks,
         now_tick,
     } = params;
-    crate::consensus::fencing::require_non_empty(&key, kind.key_field())?;
-    crate::consensus::fencing::require_non_empty(&holder, kind.holder_field())?;
+    crate::consensus::fencing::require_non_empty(&key, crate::consensus::fencing::FieldName(kind.key_field()))?;
+    crate::consensus::fencing::require_non_empty(&holder, crate::consensus::fencing::FieldName(kind.holder_field()))?;
     if lease_ticks == 0 {
         return Err(crate::consensus::fault::ReplicatedControlError::InvalidField(kind.lease_ticks_field()));
     }
@@ -166,18 +175,18 @@ pub(in crate::consensus) fn apply_renew_exclusive_lease(
             }
         }
     }
-    Ok(kind.granted(key, holder, fence, lease_expires_tick))
+    Ok(kind.granted(super::LeaseOwner { key, holder }, fence, lease_expires_tick))
 }
 
 pub(in crate::consensus) fn apply_release_exclusive_lease(
     state: &mut crate::consensus::ReplicatedControlState,
     kind: super::ExclusiveLeaseKind,
-    key: alloc::string::String,
-    holder: alloc::string::String,
+    owner: super::LeaseOwner,
     fence: crate::consensus::types::RaftFenceToken,
 ) -> Result<crate::consensus::types::ReplicatedControlOutcome, crate::consensus::fault::ReplicatedControlError> {
-    crate::consensus::fencing::require_non_empty(&key, kind.key_field())?;
-    crate::consensus::fencing::require_non_empty(&holder, kind.holder_field())?;
+    let super::LeaseOwner { key, holder } = owner;
+    crate::consensus::fencing::require_non_empty(&key, crate::consensus::fencing::FieldName(kind.key_field()))?;
+    crate::consensus::fencing::require_non_empty(&holder, crate::consensus::fencing::FieldName(kind.holder_field()))?;
     let resource = kind.resource_key(&key);
     state.check_exact_hwm(&resource, fence)?;
     validate_active_lease(state, &ActiveCheck {
@@ -197,7 +206,7 @@ pub(in crate::consensus) fn apply_release_exclusive_lease(
             state.elections.remove(&key);
         }
     }
-    Ok(kind.released(key, holder, fence))
+    Ok(kind.released(super::LeaseOwner { key, holder }, fence))
 }
 
 struct ActiveCheck<'a> {

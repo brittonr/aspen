@@ -6,8 +6,11 @@ use super::fixtures::*;
 #[test]
 fn fleet_profile_britton_desktop_p150a_x2() {
     let snap = britton_desktop_snapshot();
-    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:britton-desktop"), 1, 1_000)
-        .expect("britton-desktop probe");
+    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:britton-desktop"), ObservationStamp {
+        revision: 1,
+        observed_at: 1_000,
+    })
+    .expect("britton-desktop probe");
     assert_eq!(probed.inventory.cpu.architecture, "x86_64-linux");
     assert_eq!(probed.inventory.cpu.logical_cores, 32);
     assert_eq!(probed.inventory.cpu.physical_cores, 16);
@@ -40,7 +43,10 @@ fn fleet_aspen1_and_aspen2_strix_halo_8060s_with_rdma() {
         let snap = HostSysfsSnapshot {
             host_id: String::from(host),
             architecture: String::from("x86_64-linux"),
-            meminfo: meminfo_gb(128, 112),
+            meminfo: meminfo_gb(MeminfoGib {
+                total_gib: 128,
+                avail_gib: 112,
+            }),
             cpuinfo: String::from(
                 "processor\t: 0\nmodel name\t: AMD RYZEN AI MAX+ 395 w/ Radeon 8060S\nflags\t\t: avx512f\n",
             ),
@@ -88,8 +94,11 @@ fn fleet_aspen1_and_aspen2_strix_halo_8060s_with_rdma() {
             ..HostSysfsSnapshot::default()
         };
 
-        let probed = probe_from_snapshot(&snap, &ProbeConfig::new(format!("authority:{host}")), 1, 2_000)
-            .expect("strix halo probe");
+        let probed = probe_from_snapshot(&snap, &ProbeConfig::new(format!("authority:{host}")), ObservationStamp {
+            revision: 1,
+            observed_at: 2_000,
+        })
+        .expect("strix halo probe");
         assert_eq!(probed.offer.compatibility.backend.as_deref(), Some("rocm-vulkan"));
         assert_eq!(probed.offer.compatibility.topology.as_deref(), Some("strix-halo-unified"));
         assert!(probed.inventory.accelerators.iter().any(|a| {
@@ -112,7 +121,10 @@ fn fleet_profile_aspen3_strix_halo_xdna2_and_hotplug_rtx5080() {
     let snap = HostSysfsSnapshot {
         host_id: String::from("aspen3"),
         architecture: String::from("x86_64-linux"),
-        meminfo: meminfo_gb(128, 104),
+        meminfo: meminfo_gb(MeminfoGib {
+            total_gib: 128,
+            avail_gib: 104,
+        }),
         cpuinfo: String::from("processor\t: 0\nmodel name\t: AMD RYZEN AI MAX+ 395 w/ Radeon 8060S\n"),
         has_kfd: true,
         drm_cards: vec![DrmCardSnapshot {
@@ -149,7 +161,11 @@ fn fleet_profile_aspen3_strix_halo_xdna2_and_hotplug_rtx5080() {
         ..HostSysfsSnapshot::default()
     };
 
-    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:aspen3"), 1, 3_000).expect("aspen3 probe");
+    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:aspen3"), ObservationStamp {
+        revision: 1,
+        observed_at: 3_000,
+    })
+    .expect("aspen3 probe");
     assert_eq!(probed.offer.compatibility.backend.as_deref(), Some("rocm-cuda-hybrid"));
     assert_eq!(probed.offer.compatibility.topology.as_deref(), Some("strix-halo-xdna2-egpu"));
 
@@ -174,8 +190,11 @@ fn fleet_profile_aspen3_strix_halo_xdna2_and_hotplug_rtx5080() {
 #[test]
 fn fleet_profile_britton_mac_pro_m2_ultra_pe_banks_amx_g14d_and_avd() {
     let snap = mac_pro_snapshot();
-    let probed =
-        probe_from_snapshot(&snap, &ProbeConfig::new("authority:britton-mac-pro"), 1, 4_000).expect("mac pro probe");
+    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:britton-mac-pro"), ObservationStamp {
+        revision: 1,
+        observed_at: 4_000,
+    })
+    .expect("mac pro probe");
     assert_eq!(probed.inventory.cpu.architecture, "aarch64-linux");
     assert_eq!(probed.inventory.cpu.logical_cores, 24);
     assert_eq!(probed.inventory.cpu.model_name, "Apple M2 Ultra");
@@ -220,10 +239,20 @@ fn probe_fails_closed_on_zero_meminfo_and_does_not_misclassify_apple_drm_or_unre
         meminfo: String::from("MemTotal: 0 kB\n"),
         ..HostSysfsSnapshot::default()
     };
-    assert!(probe_from_snapshot(&zero_mem, &ProbeConfig::new("authority:bad"), 1, 100).is_err());
+    assert!(
+        probe_from_snapshot(&zero_mem, &ProbeConfig::new("authority:bad"), ObservationStamp {
+            revision: 1,
+            observed_at: 100
+        },)
+        .is_err()
+    );
 
     let snap = apple_drm_and_unreadable_ib_snapshot();
-    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:mac"), 1, 500).expect("probe");
+    let probed = probe_from_snapshot(&snap, &ProbeConfig::new("authority:mac"), ObservationStamp {
+        revision: 1,
+        observed_at: 500,
+    })
+    .expect("probe");
     assert!(probed.inventory.host_id.len() <= molten_core::compute_capacity::MAX_TEXT);
     assert_eq!(
         probed.inventory.accelerators.len(),

@@ -64,7 +64,7 @@ async fn distinct_process_multiplexed_framing_stream_isolation_and_non_quorum_he
     let child_cfg = default_child_cfg(dir.path(), 0x11, "mux-srv", vec![0x12], ChildFaultSpec::Normal);
     let server = spawn_child_server(dir.path(), child_cfg).await?;
     let client =
-        std::sync::Arc::new(bind_client_mesh(0x12, "mux-cli", direct_lan_config(65_536, 4, 32, 1, 3_000)?).await?);
+        std::sync::Arc::new(bind_client_mesh(0x12, "mux-cli", direct_lan_config(DirectLanSpec::STANDARD)?).await?);
     client.admit_peer(admit_entry(server.endpoint_id, "mux-srv")).map_err(|e| e.to_string())?;
     let target = server.target();
 
@@ -204,7 +204,16 @@ async fn verify_slow_peer_and_saturation(
         .map_err(|e| e.to_string())?;
     assert_eq!(healthy_after.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
 
-    let excess_peer = bind_client_mesh(0x18, "iso-cli-c", direct_lan_config(65_536, 4, 8, 1, 500)?).await?;
+    let excess_peer = bind_client_mesh(
+        0x18,
+        "iso-cli-c",
+        direct_lan_config(DirectLanSpec {
+            max_per_peer_ops: 8,
+            io_timeout_ms: 500,
+            ..DirectLanSpec::STANDARD
+        })?,
+    )
+    .await?;
     excess_peer.admit_peer(admit_entry(server.endpoint_id, "iso-srv")).map_err(|e| e.to_string())?;
     let sat_res = excess_peer
         .send_request(
@@ -246,7 +255,7 @@ async fn distinct_process_sibling_cancellation_and_slow_peer_backpressure_isolat
     let target = server.target();
 
     let client =
-        std::sync::Arc::new(bind_client_mesh(0x16, "iso-cli-a", direct_lan_config(65_536, 4, 32, 1, 3_000)?).await?);
+        std::sync::Arc::new(bind_client_mesh(0x16, "iso-cli-a", direct_lan_config(DirectLanSpec::STANDARD)?).await?);
     client.admit_peer(admit_entry(server.endpoint_id, "iso-srv")).map_err(|e| e.to_string())?;
 
     let cancel_outcome = verify_sibling_stream_cancellation(&client, &target).await?;

@@ -6,11 +6,17 @@
 use crate::prelude::*;
 use crate::roster::*;
 
-fn admission(algorithm_profile: &str, profile_version: &str, environment: &str) -> ConsensusEngineAdmissionInput {
+struct AdmissionSpec<'a> {
+    algorithm_profile: &'a str,
+    profile_version: &'a str,
+    environment: &'a str,
+}
+
+fn admission(spec: AdmissionSpec<'_>) -> ConsensusEngineAdmissionInput {
     ConsensusEngineAdmissionInput {
-        algorithm_profile: algorithm_profile.to_owned(),
-        profile_version: profile_version.to_owned(),
-        requested_environment: environment.to_owned(),
+        algorithm_profile: spec.algorithm_profile.to_owned(),
+        profile_version: spec.profile_version.to_owned(),
+        requested_environment: spec.environment.to_owned(),
         requested_read_consistency: crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED.to_owned(),
         required_capabilities: vec![
             ENGINE_CAPABILITY_PROPOSAL.to_owned(),
@@ -34,7 +40,13 @@ fn engine_registry_admission_and_runtime_selection_are_fail_closed() {
     let registry = default_consensus_engine_registry().expect("engine registry");
     assert_eq!(registry.entries.len(), DEFAULT_CONSENSUS_ENGINE_REGISTRY_LEN);
     assert_eq!(parse_consensus_engine_registry(&registry.value).expect("reparse"), registry);
-    let raft = |environment| admission(CONSENSUS_PROFILE_RAFT, CONSENSUS_PROFILE_VERSION_RAFT, environment);
+    let raft = |environment| {
+        admission(AdmissionSpec {
+            algorithm_profile: CONSENSUS_PROFILE_RAFT,
+            profile_version: CONSENSUS_PROFILE_VERSION_RAFT,
+            environment,
+        })
+    };
     let production = admit_diagnostics(&registry, &raft(CONSENSUS_ENVIRONMENT_PRODUCTION));
     assert!(production.contains("not admitted for production runtime"));
 
@@ -61,23 +73,35 @@ fn engine_registry_admission_and_runtime_selection_are_fail_closed() {
 
     let denials = [
         (
-            admission("unknown-profile", "unknown-v1", CONSENSUS_ENVIRONMENT_PRODUCTION),
+            admission(AdmissionSpec {
+                algorithm_profile: "unknown-profile",
+                profile_version: "unknown-v1",
+                environment: CONSENSUS_ENVIRONMENT_PRODUCTION,
+            }),
             "unsupported consensus engine profile",
         ),
         (
-            admission("disabled-fixture-engine", "disabled-fixture-v1", CONSENSUS_ENVIRONMENT_PRODUCTION),
+            admission(AdmissionSpec {
+                algorithm_profile: "disabled-fixture-engine",
+                profile_version: "disabled-fixture-v1",
+                environment: CONSENSUS_ENVIRONMENT_PRODUCTION,
+            }),
             "disabled",
         ),
         (
-            admission(
-                CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL,
-                CONSENSUS_PROFILE_VERSION_LEADERLESS_EXPERIMENTAL,
-                CONSENSUS_ENVIRONMENT_PRODUCTION,
-            ),
+            admission(AdmissionSpec {
+                algorithm_profile: CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL,
+                profile_version: CONSENSUS_PROFILE_VERSION_LEADERLESS_EXPERIMENTAL,
+                environment: CONSENSUS_ENVIRONMENT_PRODUCTION,
+            }),
             "not admitted for production",
         ),
         (
-            admission(CONSENSUS_PROFILE_RAFT, "wrong-version", CONSENSUS_ENVIRONMENT_PRODUCTION),
+            admission(AdmissionSpec {
+                algorithm_profile: CONSENSUS_PROFILE_RAFT,
+                profile_version: "wrong-version",
+                environment: CONSENSUS_ENVIRONMENT_PRODUCTION,
+            }),
             "version mismatch",
         ),
     ];
@@ -131,7 +155,10 @@ fn normalized_receipts_switchover_and_epoch_gates_cover_safe_and_unsafe_paths() 
     // r[verify molten.consensus.engine_switchover_receipts]
     // r[verify molten.consensus.engine_switchover_fencing]
     let mut runtime = super::support::fresh_runtime();
-    let command = super::support::command_for_receipt_index("normalized", "normalized-target");
+    let command = super::support::command_for_receipt_index(super::support::ReceiptIndexCommand {
+        name: "normalized",
+        target_label: "normalized-target",
+    });
     let envelope = super::support::envelope_for(
         &runtime,
         "client:normalized",
@@ -186,12 +213,27 @@ fn normalized_receipts_switchover_and_epoch_gates_cover_safe_and_unsafe_paths() 
     assert_eq!(production_switchover.decision, ENGINE_DECISION_DENY);
     assert!(production_switchover.diagnostics.join(";").contains("target engine admission denied"));
 
-    assert_unsafe_switchover_and_stale_epochs_denied(&runtime.state.state_ref, next_epoch, &switchover.receipt_ref);
+    assert_unsafe_switchover_and_stale_epochs_denied(UnsafeSwitchoverSpec {
+        state_ref: &runtime.state.state_ref,
+        next_epoch,
+        activation_receipt_ref: &switchover.receipt_ref,
+    });
+}
+
+struct UnsafeSwitchoverSpec<'a> {
+    state_ref: &'a str,
+    next_epoch: u64,
+    activation_receipt_ref: &'a str,
 }
 
 /// An unsafe switchover is denied, a writer on the old epoch is fenced, and the target engine
 /// cannot serve a linearizable read before activation.
-fn assert_unsafe_switchover_and_stale_epochs_denied(state_ref: &str, next_epoch: u64, activation_receipt_ref: &str) {
+fn assert_unsafe_switchover_and_stale_epochs_denied(spec: UnsafeSwitchoverSpec<'_>) {
+    let UnsafeSwitchoverSpec {
+        state_ref,
+        next_epoch,
+        activation_receipt_ref,
+    } = spec;
     let unsafe_switchover = consensus_engine_switchover_receipt(&ConsensusEngineSwitchoverInput {
         source_profile: CONSENSUS_PROFILE_RAFT.to_owned(),
         source_version: CONSENSUS_PROFILE_VERSION_RAFT.to_owned(),

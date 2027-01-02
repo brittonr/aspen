@@ -35,18 +35,24 @@ fn demand(manifest_ref: &str) -> IoValue {
     .expect("demand")
 }
 
+struct StatusRecordSpec<'a> {
+    manifest_ref: &'a str,
+    demand_ref: &'a str,
+    state: Option<&'a str>,
+}
+
 /// The shared fixture status (`ready`) when `state` is `None`, else the capture status in `state`.
-fn status_record(manifest_ref: &str, demand_ref: &str, state: Option<&str>) -> IoValue {
-    let is_captured = state.is_some();
+fn status_record(spec: StatusRecordSpec<'_>) -> IoValue {
+    let is_captured = spec.state.is_some();
     let refs = |label: &str| if is_captured { vec![test_ref(label)] } else { Vec::new() };
     unit_status_value(&UnitStatusInput {
         service_id: "svc:web".to_string(),
-        state: state.unwrap_or("ready").to_string(),
-        manifest_ref: Some(manifest_ref.to_string()),
+        state: spec.state.unwrap_or("ready").to_string(),
+        manifest_ref: Some(spec.manifest_ref.to_string()),
         demand_refs: vec![if is_captured {
             test_ref("demand")
         } else {
-            demand_ref.to_string()
+            spec.demand_ref.to_string()
         }],
         dependency_status_refs: vec![test_ref("dep-status")],
         readiness_assertion_refs: vec![test_ref("ready")],
@@ -122,26 +128,38 @@ fn decision(manifest_ref: Option<&str>, policy_ref: &str) -> IoValue {
     .expect("restart decision")
 }
 
-fn lifecycle(manifest_ref: &str, status_ref: &str, monitor_ref: &str) -> IoValue {
+struct LifecycleRefs<'a> {
+    manifest_ref: &'a str,
+    status_ref: &'a str,
+    monitor_ref: &'a str,
+}
+
+fn lifecycle(refs: LifecycleRefs<'_>) -> IoValue {
     unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
         operation: "ready".to_string(),
         decision: "pass".to_string(),
         service_id: "svc:web".to_string(),
-        manifest_ref: Some(manifest_ref.to_string()),
-        status_ref: Some(status_ref.to_string()),
+        manifest_ref: Some(refs.manifest_ref.to_string()),
+        status_ref: Some(refs.status_ref.to_string()),
         authority_refs: vec![test_ref("authority-receipt")],
         resource_refs: vec![test_ref("resource-receipt")],
         effect_profile_refs: vec![test_ref("effect")],
-        supervision_refs: vec![monitor_ref.to_string()],
+        supervision_refs: vec![refs.monitor_ref.to_string()],
         diagnostics: Vec::new(),
     })
     .expect("lifecycle")
 }
 
-pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) -> IoValue {
+pub(super) struct BareLifecycleSpec<'a> {
+    pub(super) operation: &'a str,
+    pub(super) decision: &'a str,
+    pub(super) diagnostic: &'a str,
+}
+
+pub(super) fn bare_lifecycle(spec: BareLifecycleSpec<'_>) -> IoValue {
     unit_lifecycle_receipt_value(&UnitLifecycleReceiptInput {
-        operation: operation.to_string(),
-        decision: decision.to_string(),
+        operation: spec.operation.to_string(),
+        decision: spec.decision.to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: None,
         status_ref: None,
@@ -149,7 +167,7 @@ pub(super) fn bare_lifecycle(operation: &str, decision: &str, diagnostic: &str) 
         resource_refs: Vec::new(),
         effect_profile_refs: Vec::new(),
         supervision_refs: Vec::new(),
-        diagnostics: vec![diagnostic.to_string()],
+        diagnostics: vec![spec.diagnostic.to_string()],
     })
     .expect("bare lifecycle")
 }
@@ -184,7 +202,12 @@ pub(super) fn parity_values() -> Vec<(String, IoValue)> {
     let manifest = unit_manifest_value(&manifest_input()).expect("manifest");
     let manifest_ref = canonical_hash(&manifest);
     let demand = demand(&manifest_ref);
-    let status = status_record(&manifest_ref, &canonical_hash(&demand), None);
+    let demand_ref = canonical_hash(&demand);
+    let status = status_record(StatusRecordSpec {
+        manifest_ref: &manifest_ref,
+        demand_ref: &demand_ref,
+        state: None,
+    });
     let [supervisor, link, monitor] = supervision();
     let restart = restart_policy();
     let restart_ref = canonical_hash(&restart);
@@ -193,7 +216,11 @@ pub(super) fn parity_values() -> Vec<(String, IoValue)> {
     let mut values = vec![
         (
             "lifecycle-pass".to_string(),
-            lifecycle(&manifest_ref, &canonical_hash(&status), &canonical_hash(&monitor)),
+            lifecycle(LifecycleRefs {
+                manifest_ref: &manifest_ref,
+                status_ref: &canonical_hash(&status),
+                monitor_ref: &canonical_hash(&monitor),
+            }),
         ),
         ("manifest".to_string(), manifest),
         ("demand".to_string(), demand),
@@ -205,17 +232,38 @@ pub(super) fn parity_values() -> Vec<(String, IoValue)> {
         ("restart-decision-pass".to_string(), decision(Some(&manifest_ref), &restart_ref)),
         ("cleanup-pass".to_string(), cleanup(Some(&manifest_ref))),
         ("restart-decision-deny".to_string(), decision(None, &restart_ref)),
-        ("lifecycle-deny".to_string(), bare_lifecycle("start", "deny", "missing manifest")),
+        (
+            "lifecycle-deny".to_string(),
+            bare_lifecycle(BareLifecycleSpec {
+                operation: "start",
+                decision: "deny",
+                diagnostic: "missing manifest",
+            }),
+        ),
         ("cleanup-deny".to_string(), cleanup(None)),
         ("manifest-no-deps".to_string(), unit_manifest_value(&no_deps).expect("no-deps manifest")),
-        ("lifecycle-secret".to_string(), bare_lifecycle("fail", "diagnostic", "<secret do-not-render>")),
+        (
+            "lifecycle-secret".to_string(),
+            bare_lifecycle(BareLifecycleSpec {
+                operation: "fail",
+                decision: "diagnostic",
+                diagnostic: "<secret do-not-render>",
+            }),
+        ),
     ];
     let states = [
         "demanded", "waiting", "starting", "ready", "degraded", "failed", "stopped",
     ];
-    let statuses = states
-        .iter()
-        .map(|state| (format!("status-{state}"), status_record(&manifest_ref, "", Some(state))));
+    let statuses = states.iter().map(|state| {
+        (
+            format!("status-{state}"),
+            status_record(StatusRecordSpec {
+                manifest_ref: &manifest_ref,
+                demand_ref: "",
+                state: Some(state),
+            }),
+        )
+    });
     values.extend(statuses);
     values
 }

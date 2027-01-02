@@ -69,7 +69,13 @@ fn expected_holder_and_remote_must_match_the_request() {
 fn tampered_response_is_imported_as_a_denial_naming_the_failure() {
     let request = request_value(&scope("a"));
     let response = respond_to_request(&request, &CLEAN).expect("response").value;
-    let forged = with_field(&response, RESPONSE_LABEL, 6, 1, tagged_ref("request", &token("forged"), &request));
+    let forged = with_field(
+        &response,
+        RESPONSE_LABEL,
+        6,
+        1,
+        tagged_ref(molten_preserves_core::view::FieldLabel("request"), &token("forged"), &request),
+    );
     let deny = molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string("deny")]);
     let flipped = with_field(&response, RESPONSE_LABEL, 6, 2, deny);
     let cases = [
@@ -102,17 +108,19 @@ fn response_and_embedded_parsers_deny_with_the_shell_messages() {
     assert_eq!(validate_remote_gc_clearance_workflow_scope(&parsed, &foreign), Err(scope_mismatch.clone()));
     assert_eq!(remote_gc_clearance_response_value(&parsed, &foreign, "pass", &[]), Err(scope_mismatch));
     assert_eq!(validate_remote_gc_clearance_workflow_scope(&parsed, &clearance), Ok(()));
-    let forged = tagged_ref("clearance", &token("forged"), &clearance.value);
+    let forged = tagged_ref(molten_preserves_core::view::FieldLabel("clearance"), &token("forged"), &clearance.value);
     assert_eq!(parse_embedded_remote_clearance(&forged), Err(denial("embedded remote clearance ref mismatch")));
-    let genuine = tagged_ref("clearance", &clearance.clearance_ref, &clearance.value);
+    let genuine =
+        tagged_ref(molten_preserves_core::view::FieldLabel("clearance"), &clearance.clearance_ref, &clearance.value);
     assert_eq!(parse_embedded_remote_clearance(&genuine), Ok(clearance));
     let import = import_of(&request, &response.value).import;
-    let forged_import = tagged_ref("import", &token("forged"), &import.value);
+    let forged_import = tagged_ref(molten_preserves_core::view::FieldLabel("import"), &token("forged"), &import.value);
     let import_mismatch = denial("embedded remote clearance import ref mismatch");
     assert_eq!(parse_embedded_remote_clearance_import(&forged_import), Err(import_mismatch));
     let import_shape = denial("expected embedded remote clearance import");
     assert_eq!(parse_embedded_remote_clearance_import(&request), Err(import_shape));
-    let embedded_request = tagged_ref("request", &parsed.request_ref, &request);
+    let embedded_request =
+        tagged_ref(molten_preserves_core::view::FieldLabel("request"), &parsed.request_ref, &request);
     assert_eq!(parse_embedded_remote_clearance_request(&embedded_request), Ok(parsed));
 }
 

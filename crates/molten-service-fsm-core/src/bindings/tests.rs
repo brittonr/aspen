@@ -18,7 +18,13 @@ fn refs(label: &str) -> Vec<String> {
 fn required_adapters() -> Vec<NodeAdapterBinding> {
     REQUIRED_RUNTIME_ADAPTERS
         .iter()
-        .map(|adapter| node_adapter_binding(adapter, &local_ref(&format!("adapter-{adapter}"))).expect("adapter"))
+        .map(|adapter| {
+            node_adapter_binding(NodeAdapterBindingInput {
+                name: adapter,
+                profile_ref: &local_ref(&format!("adapter-{adapter}")),
+            })
+            .expect("adapter")
+        })
         .collect()
 }
 
@@ -100,19 +106,32 @@ fn config_denies_missing_adapters_and_bad_refs_with_shell_messages() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn adapters_require_a_plain_name_and_canonical_profile_ref() {
-    let binding = node_adapter_binding("plugin-host", &local_ref("profile")).expect("binding");
+    let binding = node_adapter_binding(NodeAdapterBindingInput {
+        name: "plugin-host",
+        profile_ref: &local_ref("profile"),
+    })
+    .expect("binding");
     assert_eq!(binding.name, "plugin-host");
     assert_eq!(binding.profile_ref, local_ref("profile"));
     assert_eq!(
-        shell_message(node_adapter_binding("", &local_ref("x"))),
+        shell_message(node_adapter_binding(NodeAdapterBindingInput {
+            name: "",
+            profile_ref: &local_ref("x"),
+        })),
         "invalid harness artifact: node adapter name cannot be empty"
     );
     assert_eq!(
-        shell_message(node_adapter_binding("bad name", &local_ref("x"))),
+        shell_message(node_adapter_binding(NodeAdapterBindingInput {
+            name: "bad name",
+            profile_ref: &local_ref("x"),
+        })),
         "invalid harness artifact: node adapter name bad name must use ascii alphanumeric, '-', or '_'"
     );
     assert_eq!(
-        shell_message(node_adapter_binding("ledger", "")),
+        shell_message(node_adapter_binding(NodeAdapterBindingInput {
+            name: "ledger",
+            profile_ref: "",
+        })),
         "invalid harness artifact: node adapter profile ref cannot be empty"
     );
 }

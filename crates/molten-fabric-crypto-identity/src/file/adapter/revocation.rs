@@ -1,16 +1,27 @@
 use super::*;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RevokeRequest<'a> {
+    pub evidence_ref: &'a str,
+    pub policy_ref: &'a str,
+}
+
 impl IrohEd25519<'_> {
     // r[impl molten.crypto_identity.rotation_revocation]
     pub fn revoke(
         &self,
         handle: &OpaqueKeyHandle,
-        revocation_evidence_ref: &str,
-        policy_ref: &str,
+        request: RevokeRequest<'_>,
     ) -> molten_node_host::error::Result<StatusReadback> {
-        require_blake3_ref("revocation evidence", revocation_evidence_ref)?;
-        require_blake3_ref("revocation policy", policy_ref)?;
-        let current = self.current_key(handle.purpose, policy_ref, false)?;
+        require_blake3_ref(LabeledRef {
+            label: "revocation evidence",
+            value: request.evidence_ref,
+        })?;
+        require_blake3_ref(LabeledRef {
+            label: "revocation policy",
+            value: request.policy_ref,
+        })?;
+        let current = self.current_key(handle.purpose, request.policy_ref, false)?;
         require_current_handle(handle, &current.resolved.handle.handle)?;
         let marker_path = revocation_path(handle.purpose)?;
         // Reading, extending and publishing the revocation set is one update under the set's lock, so
@@ -33,8 +44,8 @@ impl IrohEd25519<'_> {
                 handle_ref: handle.handle_ref.clone(),
                 public_key_ref: handle.public_key_ref.clone(),
                 generation: handle.generation,
-                evidence_ref: revocation_evidence_ref.to_string(),
-                policy_ref: policy_ref.to_string(),
+                evidence_ref: request.evidence_ref.to_string(),
+                policy_ref: request.policy_ref.to_string(),
             });
         }
         self.namespace.write_restricted(
@@ -46,7 +57,7 @@ impl IrohEd25519<'_> {
             &current.resolved.handle.handle,
             current.resolved.permission_status,
             KeyCurrentness::Revoked,
-            vec![revocation_evidence_ref.to_string()],
+            vec![request.evidence_ref.to_string()],
         )
     }
 }

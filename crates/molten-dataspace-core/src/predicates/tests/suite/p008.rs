@@ -30,7 +30,11 @@ fn snapshot_receipt_labels_readable_assertions_against_the_admitted_set() {
     assert!(admitted.receipt.checks.iter().any(|check| check == readable_label));
     assert!(!admitted.receipt.checks.iter().any(|check| check == "readable-assertions-subset-claimed"));
     for check in &admitted.receipt.checks {
-        parse_snapshot_authority_check(&admitted.receipt.predicate, check).expect("v2 receipt check parses");
+        parse_snapshot_authority_check(SnapshotAuthorityCheckLabel {
+            predicate: &admitted.receipt.predicate,
+            label: check,
+        })
+        .expect("v2 receipt check parses");
     }
 }
 
@@ -53,14 +57,40 @@ fn legacy_snapshot_receipt_label_parses_only_as_an_alias_in_v1_receipts() {
     let v2 = "molten.trellis-runtime.snapshot-authority.v2";
     let legacy = "readable-assertions-subset-claimed";
     assert_eq!(
-        parse_snapshot_authority_check(v1, legacy).expect("v1 alias parses"),
+        parse_snapshot_authority_check(SnapshotAuthorityCheckLabel {
+            predicate: v1,
+            label: legacy
+        })
+        .expect("v1 alias parses"),
         SnapshotAuthorityCheck::ReadableAssertionsSubsetAdmitted
     );
-    assert!(parse_snapshot_authority_check(v2, legacy).is_err());
+    assert!(
+        parse_snapshot_authority_check(SnapshotAuthorityCheckLabel {
+            predicate: v2,
+            label: legacy
+        })
+        .is_err()
+    );
     assert_eq!(
-        parse_snapshot_authority_check(v2, "readable-assertions-subset-admitted").expect("v2 label parses"),
+        parse_snapshot_authority_check(SnapshotAuthorityCheckLabel {
+            predicate: v2,
+            label: "readable-assertions-subset-admitted",
+        })
+        .expect("v2 label parses"),
         SnapshotAuthorityCheck::ReadableAssertionsSubsetAdmitted
     );
-    assert!(parse_snapshot_authority_check("molten.trellis-runtime.object-authority.v1", legacy).is_err());
-    assert!(parse_snapshot_authority_check(v1, "readable-assertions-subset-anything").is_err());
+    assert!(
+        parse_snapshot_authority_check(SnapshotAuthorityCheckLabel {
+            predicate: "molten.trellis-runtime.object-authority.v1",
+            label: legacy,
+        })
+        .is_err()
+    );
+    assert!(
+        parse_snapshot_authority_check(SnapshotAuthorityCheckLabel {
+            predicate: v1,
+            label: "readable-assertions-subset-anything",
+        })
+        .is_err()
+    );
 }

@@ -14,55 +14,106 @@ fn policy(strategy: RestartStrategy, restart_window: Option<RestartWindow>) -> S
     }
 }
 
-fn decide(policy: &SupervisorPolicy, restart_count_in_window: u64, logical_step: u64) -> SupervisorDecisionReceipt {
+struct DecideStep {
+    restart_count_in_window: u64,
+    logical_step: u64,
+}
+
+fn decide(policy: &SupervisorPolicy, step: DecideStep) -> SupervisorDecisionReceipt {
     let failure_ref = content_ref_from_bytes(b"child-failure");
     supervisor_decision_receipt(&SupervisorDecisionInput {
         policy,
         child_id: "child",
         child_failure_ref: &failure_ref,
-        restart_count_in_window,
-        logical_step,
+        restart_count_in_window: step.restart_count_in_window,
+        logical_step: step.logical_step,
         evidence_refs: &[],
     })
     .expect("supervisor decision")
 }
 
-fn window(start_step: u64, end_step: u64, max_restarts: u64) -> Option<RestartWindow> {
-    Some(RestartWindow {
-        start_step,
-        end_step,
-        max_restarts,
-    })
-}
-
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn supervisor_restart_strategies_and_windows_are_deterministic() {
-    let restart = decide(&policy(RestartStrategy::OneForOne, None), 0, 10);
+    let restart = decide(&policy(RestartStrategy::OneForOne, None), DecideStep {
+        restart_count_in_window: 0,
+        logical_step: 10,
+    });
     assert_eq!(restart.decision, "restart");
     assert!(restart.diagnostics.is_empty());
 
-    let denied = decide(&policy(RestartStrategy::Bounded, window(0, 20, 2)), 2, 10);
+    let bounded_window = Some(RestartWindow {
+        start_step: 0,
+        end_step: 20,
+        max_restarts: 2,
+    });
+    let denied = decide(&policy(RestartStrategy::Bounded, bounded_window.clone()), DecideStep {
+        restart_count_in_window: 2,
+        logical_step: 10,
+    });
     assert_eq!(denied.decision, "deny");
     assert_eq!(denied.diagnostics, vec!["restart budget exhausted".to_owned()]);
 
     let cases = [
         (policy(RestartStrategy::Never, None), 0, "restart strategy never denies restart"),
-        (policy(RestartStrategy::Bounded, window(0, 5, 2)), 0, "restart outside logical-time window"),
-        (policy(RestartStrategy::Bounded, window(11, 20, 2)), 0, "restart outside logical-time window"),
+        (
+            policy(
+                RestartStrategy::Bounded,
+                Some(RestartWindow {
+                    start_step: 0,
+                    end_step: 5,
+                    max_restarts: 2,
+                }),
+            ),
+            0,
+            "restart outside logical-time window",
+        ),
+        (
+            policy(
+                RestartStrategy::Bounded,
+                Some(RestartWindow {
+                    start_step: 11,
+                    end_step: 20,
+                    max_restarts: 2,
+                }),
+            ),
+            0,
+            "restart outside logical-time window",
+        ),
         (policy(RestartStrategy::Bounded, None), 0, "bounded restart strategy requires restart window"),
     ];
     for (policy, count, expected) in cases {
-        assert_eq!(decide(&policy, count, 10).diagnostics, vec![expected.to_owned()]);
+        assert_eq!(
+            decide(&policy, DecideStep {
+                restart_count_in_window: count,
+                logical_step: 10
+            })
+            .diagnostics,
+            vec![expected.to_owned()]
+        );
     }
-    assert_eq!(decide(&policy(RestartStrategy::Bounded, window(0, 20, 2)), 1, 10).decision, "restart");
+    assert_eq!(
+        decide(&policy(RestartStrategy::Bounded, bounded_window), DecideStep {
+            restart_count_in_window: 1,
+            logical_step: 10
+        })
+        .decision,
+        "restart"
+    );
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn supervisor_inputs_fail_closed() {
     let failure_ref = content_ref_from_bytes(b"child-failure");
-    let inverted = policy(RestartStrategy::Bounded, window(5, 4, 1));
+    let inverted = policy(
+        RestartStrategy::Bounded,
+        Some(RestartWindow {
+            start_step: 5,
+            end_step: 4,
+            max_restarts: 1,
+        }),
+    );
     let input = SupervisorDecisionInput {
         policy: &inverted,
         child_id: "child",

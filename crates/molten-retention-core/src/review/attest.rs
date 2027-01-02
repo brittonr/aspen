@@ -157,17 +157,23 @@ pub fn candidate_bundle_verify(
     diagnostics: &[String],
 ) -> crate::failure::Result<CandidateBundleVerify> {
     crate::vocab::validate_decision(decision)?;
-    crate::guard::require_ref(&bundle.bundle_ref, "retention bundle verify bundle ref")?;
-    crate::guard::require_ref(&bundle.explain_ref, "retention bundle verify explain ref")?;
+    crate::guard::require_ref(
+        &bundle.bundle_ref,
+        molten_preserves_core::view::FieldLabel("retention bundle verify bundle ref"),
+    )?;
+    crate::guard::require_ref(
+        &bundle.explain_ref,
+        molten_preserves_core::view::FieldLabel("retention bundle verify explain ref"),
+    )?;
     crate::guard::validate_refs(&bundle.artifact_refs, "retention bundle verify artifact ref")?;
     crate::guard::validate_refs(file_refs, "retention bundle verify file ref")?;
     crate::guard::validate_diagnostics(diagnostics, NOTES_LABEL)?;
     let (object, filters) = scope_fields(&bundle.filters());
     let value = molten_preserves_core::build::record("retention-candidate-bundle-verify-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_VERIFY_SCHEMA),
-        tagged_text("decision", decision),
-        tagged_text("bundle", &bundle.bundle_ref),
-        tagged_text("explain", &bundle.explain_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("bundle"), &bundle.bundle_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("explain"), &bundle.explain_ref),
         object,
         filters,
         tagged_texts("artifacts", &bundle.artifact_refs),
@@ -197,12 +203,21 @@ pub fn parse_candidate_bundle_verify(value: &PackedValue) -> crate::failure::Res
         files,
         diagnostics,
         checks,
-    ] = expect_fields(value, "retention-candidate-bundle-verify-v1", 10, message)?
+    ] = expect_fields(
+        value,
+        molten_preserves_core::view::FieldLabel("retention-candidate-bundle-verify-v1"),
+        10,
+        message,
+    )?
     else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_VERIFY_SCHEMA;
-    require_schema(schema, schema_id, "retention candidate bundle verify schema")?;
+    require_schema(
+        schema,
+        schema_id,
+        molten_preserves_core::view::FieldLabel("retention candidate bundle verify schema"),
+    )?;
     let decision = record_string(decision, "decision")?;
     crate::vocab::validate_decision(&decision)?;
     let bundle_ref = record_ref(bundle, "bundle")?;
@@ -219,7 +234,7 @@ pub fn parse_candidate_bundle_verify(value: &PackedValue) -> crate::failure::Res
         "plan-apply-execute-still-required",
         "remote-clearance-import-still-required",
     ] {
-        require_check(&checks, name, "retention candidate bundle verify")?;
+        require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate bundle verify"))?;
     }
     Ok(CandidateBundleVerify {
         verify_ref: molten_preserves_core::build::canonical_hash(value),

@@ -91,7 +91,10 @@ fn unauthenticated_revoked_and_uncommitted_advisory_observations_are_refused_fai
         membership_epoch_hint: 1,
         observed_at_ticks: 110,
         kind: super::PeerProbeKind::JoinIntent {
-            descriptor: fixtures::node_descriptor("rogue-node", "zone-z"),
+            descriptor: fixtures::node_descriptor(fixtures::NodeFixture {
+                node_id: "rogue-node",
+                zone: "zone-z",
+            }),
         },
         credential_ref: fixtures::blake3_ref("cred-rogue"),
         shared_secret: "rogue-secret-material-0000",

@@ -19,13 +19,13 @@ pub(in crate::adapters) fn load_state(
         }
         for item in table.iter().map_err(adapter_error)? {
             let (sequence, bytes) = item.map_err(adapter_error)?;
-            let (record, durable_bytes) = decode_log_record(
-                sequence.value(),
-                bytes.value(),
+            let (record, durable_bytes) = decode_log_record(LogRecordDecodeInput {
+                sequence: sequence.value(),
+                bytes: bytes.value(),
                 profile,
-                state.durable_bytes,
-                state.descriptor.quota_bytes,
-            )?;
+                durable_bytes: state.durable_bytes,
+                quota_bytes: state.descriptor.quota_bytes,
+            })?;
             state.durable_bytes = durable_bytes;
             state.durable_log.push(record);
         }
@@ -58,8 +58,14 @@ pub(in crate::adapters) fn load_state(
 
 fn insert_ordered_entry(state: &mut DurableState, key: &[u8], bytes: &[u8]) -> molten_node_host::error::Result<()> {
     let value = decode_versioned_value(bytes)?;
-    state.durable_bytes = checked_adapter_add(state.durable_bytes, byte_count(key.len())?)?;
-    state.durable_bytes = checked_adapter_add(state.durable_bytes, byte_count(value.value.len())?)?;
+    state.durable_bytes = checked_adapter_add(ByteAddition {
+        base_bytes: state.durable_bytes,
+        added_bytes: byte_count(key.len())?,
+    })?;
+    state.durable_bytes = checked_adapter_add(ByteAddition {
+        base_bytes: state.durable_bytes,
+        added_bytes: byte_count(value.value.len())?,
+    })?;
     state.ordered.insert(key.to_vec(), value);
     Ok(())
 }

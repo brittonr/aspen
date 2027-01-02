@@ -16,7 +16,10 @@ pub(super) fn insert_bounded<T: Ord>(values: &mut Set<T>, value: T, maximum: usi
 }
 
 pub(super) fn direct_dependents(registry_root: &Path, artifact_ref: &str) -> Result<Vec<String>> {
-    molten_catalog_upgrades_core::inventory::validate_ref(artifact_ref, "catalog dependent ref")?;
+    molten_catalog_upgrades_core::inventory::validate_ref(
+        artifact_ref,
+        molten_preserves_core::view::FieldLabel("catalog dependent ref"),
+    )?;
     let mut dependents = Vec::new();
     for artifact in crate::objects::list_entries(registry_root, None)? {
         if artifact.dependency_refs.iter().any(|dependency| dependency == artifact_ref) {
@@ -112,7 +115,10 @@ pub(super) fn resolve_short_id(
     input: &ShortIdInput,
 ) -> Result<ShortIdResolution> {
     molten_catalog_upgrades_core::inventory::validate_visibility(&input.visibility)?;
-    molten_catalog_upgrades_core::inventory::validate_non_empty(&input.prefix, "catalog short id prefix")?;
+    molten_catalog_upgrades_core::inventory::validate_non_empty(
+        &input.prefix,
+        molten_preserves_core::view::FieldLabel("catalog short id prefix"),
+    )?;
     let candidates = visible_candidate_refs(registry_root, ledger_root, &input.visibility)?;
     Ok(molten_catalog_upgrades_core::inventory::resolve_short_id(input, candidates)?)
 }

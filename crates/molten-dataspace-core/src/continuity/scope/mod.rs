@@ -74,10 +74,22 @@ impl Default for ContinuityShapeBounds {
 impl ContinuityShapeBounds {
     pub const fn clamped(self) -> Self {
         Self {
-            max_bytes: clamp_nonzero(self.max_bytes, MAX_CONTINUITY_ASSERTION_BYTES),
-            max_depth: clamp_nonzero(self.max_depth, MAX_CONTINUITY_ASSERTION_DEPTH),
-            max_nodes: clamp_nonzero(self.max_nodes, MAX_CONTINUITY_ASSERTION_NODES),
-            max_container_items: clamp_nonzero(self.max_container_items, MAX_CONTINUITY_ASSERTION_ITEMS),
+            max_bytes: clamp_nonzero(ClampBound {
+                value: self.max_bytes,
+                ceiling: MAX_CONTINUITY_ASSERTION_BYTES,
+            }),
+            max_depth: clamp_nonzero(ClampBound {
+                value: self.max_depth,
+                ceiling: MAX_CONTINUITY_ASSERTION_DEPTH,
+            }),
+            max_nodes: clamp_nonzero(ClampBound {
+                value: self.max_nodes,
+                ceiling: MAX_CONTINUITY_ASSERTION_NODES,
+            }),
+            max_container_items: clamp_nonzero(ClampBound {
+                value: self.max_container_items,
+                ceiling: MAX_CONTINUITY_ASSERTION_ITEMS,
+            }),
         }
     }
 
@@ -92,8 +104,27 @@ impl ContinuityShapeBounds {
     }
 }
 
-const fn clamp_nonzero(value: u64, ceiling: u64) -> u64 {
-    if value == 0 || value > ceiling { ceiling } else { value }
+struct ClampBound {
+    value: u64,
+    ceiling: u64,
+}
+
+const fn clamp_nonzero(bound: ClampBound) -> u64 {
+    if bound.value == 0 || bound.value > bound.ceiling {
+        bound.ceiling
+    } else {
+        bound.value
+    }
+}
+
+/// Inputs for constructing a standard Continuity namespace descriptor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StandardNamespaceInput<'a> {
+    pub namespace_id: &'a str,
+    pub owning_extension: &'a str,
+    pub active_generation: u64,
+    pub capability_scope: &'a str,
+    pub max_lease_ttl_ticks: u64,
 }
 
 /// Workload-neutral Continuity dataspace namespace descriptor.
@@ -113,25 +144,19 @@ pub struct ContinuityNamespaceDescriptor {
 impl ContinuityNamespaceDescriptor {
     /// Builds a standard Continuity namespace allowing `onix.mesh.aspen.assertion.v1` and all four
     /// canonical Continuity assertion families under bounded packed Preserves ceilings.
-    pub fn standard(
-        namespace_id: impl Into<String>,
-        owning_extension: impl Into<String>,
-        active_generation: u64,
-        capability_scope: impl Into<String>,
-        max_lease_ttl_ticks: u64,
-    ) -> Self {
+    pub fn standard(input: StandardNamespaceInput<'_>) -> Self {
         let mut allowed_schema_refs = alloc::collections::BTreeSet::new();
         allowed_schema_refs.insert(CONTINUITY_ASSERTION_SCHEMA_REF.to_string());
         Self {
-            namespace_id: namespace_id.into(),
-            owning_extension: owning_extension.into(),
-            active_generation,
-            capability_scope: capability_scope.into(),
+            namespace_id: input.namespace_id.to_string(),
+            owning_extension: input.owning_extension.to_string(),
+            active_generation: input.active_generation,
+            capability_scope: input.capability_scope.to_string(),
             authority_nodes: alloc::collections::BTreeSet::new(),
             allowed_schema_refs,
             allowed_record_kinds: ContinuityAssertionKind::ALL.into_iter().collect(),
             shape_bounds: ContinuityShapeBounds::default(),
-            max_lease_ttl_ticks,
+            max_lease_ttl_ticks: input.max_lease_ttl_ticks,
         }
     }
 

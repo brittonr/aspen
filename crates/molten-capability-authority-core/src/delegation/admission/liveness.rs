@@ -23,10 +23,10 @@ pub fn gatekeeper_resolve_live_ref(input: ContextAdmissionInput<'_>) -> Result<L
     let evidence_refs = vec![admission.receipt.receipt_ref];
     let value = record("authority-live-ref-v1", vec![
         string(AUTHORITY_LIVE_REF_SCHEMA),
-        text_field("authority-context", &context.context_ref),
-        text_field("scope", input.requested_scope),
-        text_field("capability", input.requested_capability),
-        text_field("attenuation", "scoped"),
+        text_field(crate::wire::RecordTag("authority-context"), &context.context_ref),
+        text_field(crate::wire::RecordTag("scope"), input.requested_scope),
+        text_field(crate::wire::RecordTag("capability"), input.requested_capability),
+        text_field(crate::wire::RecordTag("attenuation"), "scoped"),
         record("expires-at", vec![molten_preserves_core::codec::optional_u64_value(expires_at)]),
         strings_field("evidence", &evidence_refs),
         passing_checks(&["gatekeeper-resolution", "scoped-live-ref", "expiry-bound"]),

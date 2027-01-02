@@ -39,11 +39,11 @@ pub struct RedactionMarker {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn redaction_marker_value(input: &RedactionMarkerInput) -> Result<PackedValue> {
     Vocabulary::RedactionReason.validate(&input.reason)?;
-    validate_ref(&input.commitment_ref, "redaction marker commitment")?;
-    validate_ref(&input.schema_ref, "redaction marker schema")?;
-    validate_ref(&input.path_ref, "redaction marker path")?;
+    validate_ref(&input.commitment_ref, molten_preserves_core::view::FieldLabel("redaction marker commitment"))?;
+    validate_ref(&input.schema_ref, molten_preserves_core::view::FieldLabel("redaction marker schema"))?;
+    validate_ref(&input.path_ref, molten_preserves_core::view::FieldLabel("redaction marker path"))?;
     validate_refs(&input.policy_refs, "redaction marker policy")?;
-    validate_ref(&input.receipt_ref, "redaction marker receipt")?;
+    validate_ref(&input.receipt_ref, molten_preserves_core::view::FieldLabel("redaction marker receipt"))?;
     Ok(record("redaction-marker-v1", vec![
         string(SECRET_REDACTION_MARKER_SCHEMA),
         record("reason", vec![string(&input.reason)]),
@@ -58,14 +58,19 @@ pub fn redaction_marker_value(input: &RedactionMarkerInput) -> Result<PackedValu
 
 pub fn parse_redaction_marker(value: &PackedValue) -> Result<RedactionMarker> {
     let fields = fields_of(value, "redaction-marker-v1", 8)?;
-    require_schema(&fields[0], SECRET_REDACTION_MARKER_SCHEMA, "redaction marker")?;
-    let reason = read_string(&fields[1], "reason", "redaction reason")?;
+    require_schema(
+        &fields[0],
+        SECRET_REDACTION_MARKER_SCHEMA,
+        molten_preserves_core::view::FieldLabel("redaction marker"),
+    )?;
+    let reason = read_string(&fields[1], "reason", molten_preserves_core::view::FieldLabel("redaction reason"))?;
     Vocabulary::RedactionReason.validate(&reason)?;
-    let commitment_ref = read_ref(&fields[2], "commitment", "redaction commitment")?;
-    let schema_ref = read_ref(&fields[3], "schema", "redaction schema")?;
-    let path_ref = read_ref(&fields[4], "path", "redaction path")?;
-    let policy_refs = read_refs(&fields[5], "policy", "redaction policy")?;
-    let receipt_ref = read_ref(&fields[6], "receipt", "redaction receipt")?;
+    let commitment_ref =
+        read_ref(&fields[2], "commitment", molten_preserves_core::view::FieldLabel("redaction commitment"))?;
+    let schema_ref = read_ref(&fields[3], "schema", molten_preserves_core::view::FieldLabel("redaction schema"))?;
+    let path_ref = read_ref(&fields[4], "path", molten_preserves_core::view::FieldLabel("redaction path"))?;
+    let policy_refs = read_refs(&fields[5], "policy", molten_preserves_core::view::FieldLabel("redaction policy"))?;
+    let receipt_ref = read_ref(&fields[6], "receipt", molten_preserves_core::view::FieldLabel("redaction receipt"))?;
     require_checks(&fields[7], &CHECKS)?;
     Ok(RedactionMarker {
         marker_ref: canonical_hash(value),

@@ -96,3 +96,21 @@ impl<V> Clone for ContextAdmissionInput<'_, V> {
 }
 
 impl<V> Copy for ContextAdmissionInput<'_, V> {}
+
+/// Inputs for grant-scope admission via [`admit_grant_scope`].
+#[derive(Debug)]
+pub struct GrantScopeAdmissionInput<'a, V = PackedValue> {
+    pub context_value: &'a V,
+    pub requested_capability: &'a str,
+    pub requested_scope: &'a str,
+    pub logical_time: u64,
+    pub revocation_values: &'a [V],
+}
+
+impl<V> Clone for GrantScopeAdmissionInput<'_, V> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<V> Copy for GrantScopeAdmissionInput<'_, V> {}

@@ -50,15 +50,18 @@ pub(super) fn compute_bound_digest(inputs: &BoundDigestInputs<'_>) -> String {
     domain_ref(BOUND_JOIN_TOKEN_DOMAIN, &bytes).into_string()
 }
 
-pub(super) fn validate_bound_slug(value: &str, reason: &'static str) -> core::result::Result<(), JoinTokenDenial> {
+pub(super) fn validate_bound_slug(
+    value: &str,
+    reason: crate::wire::FieldLabel,
+) -> core::result::Result<(), JoinTokenDenial> {
     let has_invalid_length = value.is_empty() || value.len() > crate::join_token::MAX_JOIN_IDENTIFIER_BYTES;
     let has_invalid_dots = value.starts_with('.') || value.contains("..");
     if has_invalid_length || has_invalid_dots {
-        return Err(JoinTokenDenial::InvalidField(reason));
+        return Err(JoinTokenDenial::InvalidField(reason.0));
     }
     let is_valid = value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b':'));
     if !is_valid {
-        return Err(JoinTokenDenial::InvalidField(reason));
+        return Err(JoinTokenDenial::InvalidField(reason.0));
     }
     Ok(())
 }
@@ -85,17 +88,17 @@ pub(super) fn validate_wire_domain(value: &str) -> core::result::Result<(), Join
 
 pub(super) fn validate_canonical_join_ref(
     value: &str,
-    reason: &'static str,
+    reason: crate::wire::FieldLabel,
 ) -> core::result::Result<(), JoinTokenDenial> {
     if validate_ref(value).is_err() {
-        return Err(JoinTokenDenial::InvalidField(reason));
+        return Err(JoinTokenDenial::InvalidField(reason.0));
     }
     Ok(())
 }
 
 pub(super) fn validate_bound_fields(fields: &BoundFieldsView<'_>) -> core::result::Result<(), JoinTokenDenial> {
-    validate_bound_slug(fields.token_id, "invalid token_id")?;
-    validate_bound_slug(fields.audience, "invalid audience")?;
+    validate_bound_slug(fields.token_id, crate::wire::FieldLabel("invalid token_id"))?;
+    validate_bound_slug(fields.audience, crate::wire::FieldLabel("invalid audience"))?;
     validate_target_endpoint(fields.target_endpoint)?;
     validate_wire_domain(fields.wire_domain)?;
     if fields.config_epoch == 0 {

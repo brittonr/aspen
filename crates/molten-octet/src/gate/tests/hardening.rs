@@ -23,8 +23,12 @@ pub(super) fn metadata_payloads_match_pinned_canonical_field_order() {
         lint_config_hash_payload(&files, &scope_args, &cargo_check_args).expect("Octet config payload"),
         EXPECTED_OCTET_CONFIG_PAYLOAD
     );
+    let target = ProfileHashTarget {
+        output_format: "human",
+        config_hash: "b3:config",
+    };
     assert_eq!(
-        lint_profile_hash_payload(&scope_args, &cargo_check_args, "human", "b3:config").expect("Octet profile payload"),
+        lint_profile_hash_payload(&scope_args, &cargo_check_args, target).expect("Octet profile payload"),
         EXPECTED_OCTET_PROFILE_PAYLOAD
     );
 }

@@ -25,14 +25,14 @@ pub(super) fn composite_fault_suite_value(
 }
 
 pub(super) fn generated_case_promotion_diagnostics(input: &GeneratedCasePromotionInput) -> Result<Vec<String>> {
-    validate_text("promotion case id", &input.case_id)?;
-    validate_text("promotion invariant", &input.invariant_name)?;
-    validate_ref(&input.seed_ref, "promotion seed")?;
-    validate_ref(&input.topology_ref, "promotion topology")?;
-    validate_ref(&input.scheduler_ref, "promotion scheduler")?;
-    validate_ref(&input.fault_plan_ref, "promotion fault plan")?;
+    validate_text(field("promotion case id"), &input.case_id)?;
+    validate_text(field("promotion invariant"), &input.invariant_name)?;
+    validate_ref(&input.seed_ref, field("promotion seed"))?;
+    validate_ref(&input.topology_ref, field("promotion topology"))?;
+    validate_ref(&input.scheduler_ref, field("promotion scheduler"))?;
+    validate_ref(&input.fault_plan_ref, field("promotion fault plan"))?;
     validate_ref_slice("promotion command", &input.command_refs)?;
-    validate_ref(&input.replay_ref, "promotion replay")?;
+    validate_ref(&input.replay_ref, field("promotion replay"))?;
     validate_ref_slice("promotion diagnostic", &input.diagnostic_refs)?;
     validate_strings("promotion profile", &input.profile_eligibility, MAX_DISTRIBUTED_TEXT)?;
     validate_ref_slice("promotion traceability", &input.traceability_refs)?;

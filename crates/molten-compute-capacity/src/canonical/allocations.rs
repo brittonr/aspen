@@ -54,15 +54,24 @@ fn validate_allocation(allocation: &molten_core::compute_capacity::Allocation) -
         (&allocation.operation_id, "operation id"),
         (&allocation.attempt_id, "attempt id"),
     ] {
-        token(value, name)?;
+        token(NamedField { value, label: name })?;
     }
     if let Some(id) = &allocation.serving_allocation_id {
-        token(id, "serving allocation id")?;
+        token(NamedField {
+            value: id,
+            label: "serving allocation id",
+        })?;
     }
     if let Some(backend_ref) = &allocation.activation_backend_ref {
-        token(backend_ref, "activation backend ref")?;
+        token(NamedField {
+            value: backend_ref,
+            label: "activation backend ref",
+        })?;
     }
-    ref_token(&allocation.grant_ref, "grant ref")?;
+    ref_token(NamedField {
+        value: &allocation.grant_ref,
+        label: "grant ref",
+    })?;
     bounded(&allocation.authority_ids, "authority ids", false)?;
     if allocation.authority_ids.len() != allocation.claims.len()
         || allocation.authority_ids.iter().any(|id| id.is_empty())
@@ -74,7 +83,10 @@ fn validate_allocation(allocation: &molten_core::compute_capacity::Allocation) -
         return Err(invalid("allocation claims repeat a physical pool"));
     }
     for claim in &allocation.claims {
-        token(&claim.pool_id, "claim pool id")?;
+        token(NamedField {
+            value: &claim.pool_id,
+            label: "claim pool id",
+        })?;
         if claim.quantity == 0 {
             return Err(invalid("claim quantity must be positive"));
         }

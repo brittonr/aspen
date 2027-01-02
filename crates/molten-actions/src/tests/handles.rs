@@ -16,10 +16,23 @@ pub(super) fn scope(actor_ref: Option<String>) -> EffectScope {
     }
 }
 
-pub(super) fn declared_effect(effect_id: &str, operation: &str) -> DeclaredEffect {
+#[derive(Clone, Copy)]
+pub(super) struct EffectOpSpec<'a> {
+    pub(super) effect_id: &'a str,
+    pub(super) operation: &'a str,
+}
+
+pub(super) struct StoragePairSpec<'a> {
+    pub(super) scope: &'a EffectScope,
+    pub(super) policy_ref: &'a str,
+    pub(super) capability_ref: &'a str,
+    pub(super) suffix: &'a str,
+}
+
+pub(super) fn declared_effect(spec: EffectOpSpec<'_>) -> DeclaredEffect {
     DeclaredEffect {
-        effect_id: effect_id.to_string(),
-        operation: operation.to_string(),
+        effect_id: spec.effect_id.to_string(),
+        operation: spec.operation.to_string(),
         input_schema_ref: fake_ref("input-schema"),
         output_schema_ref: fake_ref("output-schema"),
         resource_class: "hostcall".to_string(),
@@ -28,13 +41,13 @@ pub(super) fn declared_effect(effect_id: &str, operation: &str) -> DeclaredEffec
     }
 }
 
-pub(super) fn manifest_profile_and_request(effect_id: &str, operation: &str) -> (IoValue, IoValue, IoValue) {
+pub(super) fn manifest_profile_and_request(spec: EffectOpSpec<'_>) -> (IoValue, IoValue, IoValue) {
     let artifact_ref = fake_ref("artifact");
     let manifest = effect_manifest_value(&EffectManifestInput {
         artifact_kind: "wasm".to_string(),
         artifact_ref: artifact_ref.clone(),
         executor_kind: "wasm".to_string(),
-        declared_effects: vec![declared_effect(effect_id, operation)],
+        declared_effects: vec![declared_effect(spec)],
         policy_refs: vec![fake_ref("policy")],
         evidence_refs: vec![fake_ref("manifest-evidence")],
     })
@@ -50,8 +63,8 @@ pub(super) fn manifest_profile_and_request(effect_id: &str, operation: &str) -> 
     .expect("handler profile");
     let request = effect_request_value(&EffectRequestInput {
         artifact_ref,
-        effect_id: effect_id.to_string(),
-        operation: operation.to_string(),
+        effect_id: spec.effect_id.to_string(),
+        operation: spec.operation.to_string(),
         handler_profile: HANDLER_PROFILE_LOCAL.to_string(),
         input_ref: fake_ref("input"),
         capability_refs: vec![fake_ref("capability")],
@@ -101,12 +114,13 @@ pub(super) fn binding_and_handle(operation: &str) -> (IoValue, IoValue, EffectSc
     (binding, handle, scope, policy_ref, capability_ref)
 }
 
-pub(super) fn storage_pair(
-    scope: &EffectScope,
-    policy_ref: &str,
-    capability_ref: &str,
-    suffix: &str,
-) -> (IoValue, IoValue, Vec<String>) {
+pub(super) fn storage_pair(spec: StoragePairSpec<'_>) -> (IoValue, IoValue, Vec<String>) {
+    let StoragePairSpec {
+        scope,
+        policy_ref,
+        capability_ref,
+        suffix,
+    } = spec;
     let resource_refs = vec![fake_ref(&format!("resource-{suffix}"))];
     let binding = handler_binding_value(&HandlerBindingInput {
         profile: "local".to_string(),
@@ -143,7 +157,10 @@ pub(super) fn storage_pair(
 
 #[test]
 fn effect_manifest_profile_request_and_response_roundtrip() {
-    let (manifest, profile, request) = manifest_profile_and_request("dataspace.send", "send");
+    let (manifest, profile, request) = manifest_profile_and_request(EffectOpSpec {
+        effect_id: "dataspace.send",
+        operation: "send",
+    });
     let parsed_manifest = parse_effect_manifest(&manifest).expect("parse manifest");
     assert_eq!(parsed_manifest.declared_effects[0].effect_id, "dataspace.send");
     assert_eq!(parsed_manifest.executor_kind, "wasm");
@@ -167,7 +184,10 @@ fn effect_manifest_profile_request_and_response_roundtrip() {
 
 #[test]
 fn effect_binding_receipt_denies_undeclared_effects() {
-    let (manifest, profile, request) = manifest_profile_and_request("dataspace.send", "send");
+    let (manifest, profile, request) = manifest_profile_and_request(EffectOpSpec {
+        effect_id: "dataspace.send",
+        operation: "send",
+    });
     let pass = admit_effect_request(&manifest, &profile, &request, &[fake_ref("admission-evidence")])
         .expect("admit declared effect");
     assert_eq!(pass.decision, "pass");
@@ -197,8 +217,14 @@ fn effect_manifest_rejects_duplicate_and_malformed_effect_ids() {
         artifact_ref: artifact_ref.clone(),
         executor_kind: "steel".to_string(),
         declared_effects: vec![
-            declared_effect("storage.read", "read"),
-            declared_effect("storage.read", "read"),
+            declared_effect(EffectOpSpec {
+                effect_id: "storage.read",
+                operation: "read",
+            }),
+            declared_effect(EffectOpSpec {
+                effect_id: "storage.read",
+                operation: "read",
+            }),
         ],
         policy_refs: vec![fake_ref("policy")],
         evidence_refs: vec![fake_ref("manifest-evidence")],
@@ -209,7 +235,10 @@ fn effect_manifest_rejects_duplicate_and_malformed_effect_ids() {
         artifact_kind: "steel".to_string(),
         artifact_ref,
         executor_kind: "steel".to_string(),
-        declared_effects: vec![declared_effect("Storage.Read", "read")],
+        declared_effects: vec![declared_effect(EffectOpSpec {
+            effect_id: "Storage.Read",
+            operation: "read",
+        })],
         policy_refs: vec![fake_ref("policy")],
         evidence_refs: vec![fake_ref("manifest-evidence")],
     })

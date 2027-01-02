@@ -3,6 +3,7 @@
 
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
+use molten_preserves_core::view::*;
 
 use crate::inventory::tests::fixtures::*;
 use crate::inventory::*;
@@ -37,7 +38,7 @@ fn assert_case(case: Case) {
 }
 
 fn min_length(value: PackedValue) -> Vec<PackedValue> {
-    vec![arg("prefix", "0123"), record("min-length", vec![value])]
+    vec![arg(FieldLabel("prefix"), "0123"), record("min-length", vec![value])]
 }
 
 fn big_integer() -> PackedValue {
@@ -72,12 +73,12 @@ fn refused_and_answered_calls_match_capture() {
             "ce749adee4cf637686d30947414fafe04eb1e27151b08dbe3edfbada9720e3d5",
             "d0d75bdae215c1a7986b2149a78b4ea5bb55aa3a8e28151c0be1e89c3701580f",
         ]),
-        case("list_dependents", vec![arg("reference", &test_ref("x"))], [
+        case("list_dependents", vec![arg(FieldLabel("reference"), &test_ref("x"))], [
             "2761bf93bcada388ecabe02ecede08cd3706948a65c634377b1f1c1e05cf4ab6",
             "103db289e86dfb8c615803f0119d6cddad6c0c6ab0d51d9521e99edd300c5757",
             "948137618e367e2ddd1bdf9a3cfb169cf7683fc814cefa55b4c21dc72fea0292",
         ]),
-        case("show_receipt", vec![arg("reference", &test_ref("x"))], [
+        case("show_receipt", vec![arg(FieldLabel("reference"), &test_ref("x"))], [
             "1fe322dc9ce0889bb40b7452e95e1b959ab944fae6c7622490a1a74c33848495",
             "d961bf5089f47f1c6014e1f97be2234cb0f2c49110e7b6a56742393c686c0f77",
             "a17f6738ff18d48885b3f01194d3f13f81e91c957b965e69df68eb87614a3799",
@@ -89,21 +90,21 @@ fn refused_and_answered_calls_match_capture() {
 #[test]
 fn search_tools_match_capture() {
     let retention_args = vec![
-        arg("stage", "audit"),
-        arg("object-ref", &test_ref("object")),
-        arg("subsystem", "chunk-gc"),
-        arg("decision", "pass"),
-        arg("plan-ref", &test_ref("plan")),
-        arg("apply-ref", &test_ref("apply")),
-        arg("execution-ref", &test_ref("exec")),
+        arg(FieldLabel("stage"), "audit"),
+        arg(FieldLabel("object-ref"), &test_ref("object")),
+        arg(FieldLabel("subsystem"), "chunk-gc"),
+        arg(FieldLabel("decision"), "pass"),
+        arg(FieldLabel("plan-ref"), &test_ref("plan")),
+        arg(FieldLabel("apply-ref"), &test_ref("apply")),
+        arg(FieldLabel("execution-ref"), &test_ref("exec")),
     ];
     let cases = [
-        case("search_by_schema", vec![arg("schema-ref", &test_ref("schema"))], [
+        case("search_by_schema", vec![arg(FieldLabel("schema-ref"), &test_ref("schema"))], [
             "92e2ae04490cfd174128c5978b5fe435e1d84ba22a488ce6d17a02c23aed946e",
             "9acb2ca3dd02b399ff9f84f84f6d3fdb28015fa10cc4b870007a455aa6baa3cf",
             "945739f1b30935fbfcd03d7851122b0d456fa627dcd928866c7e438a0294d7ff",
         ]),
-        case("search_by_effect", vec![arg("effect-ref", &test_ref("effect"))], [
+        case("search_by_effect", vec![arg(FieldLabel("effect-ref"), &test_ref("effect"))], [
             "2047f9ab23538c037b891d046c355bc5151f48fcd8fe87d397b8775137125d72",
             "3d01ca2fff17d30febde2ab2ea5d1a2f8fe5c88137e5473ea65a66301aa845c8",
             "57dc5dd538676a3c1bff302613bf9f06f1c50f830cf1f81b93afffeea5eba676",
@@ -184,11 +185,18 @@ fn failed_calls_keep_denial_diagnostics() {
             "368424c44a9ccf889199fadc5761276708c54e5e7ac8371e17aa1b5104a44d42",
             "b0dfe8d956b852c2bf5eee88847b61905e70e7b7ce1df29a9dfb995e08fd9334",
         ]),
-        case("catalog.view", vec![arg("reference", &test_ref("x")), arg("payload", "yes")], [
-            "6b7b21794e753783ace17d37ce339d449f7472042f84915f8e422ea2ae944a54",
-            "29404e67950634e19521e50c67b4c0705016c54acc4deaae12decd39ceeb319b",
-            "9f313923fc9d24ebd7b6c0d19bac73776ff8e92cf0793fe2a8fa4beec6bff68c",
-        ]),
+        case(
+            "catalog.view",
+            vec![
+                arg(FieldLabel("reference"), &test_ref("x")),
+                arg(FieldLabel("payload"), "yes"),
+            ],
+            [
+                "6b7b21794e753783ace17d37ce339d449f7472042f84915f8e422ea2ae944a54",
+                "29404e67950634e19521e50c67b4c0705016c54acc4deaae12decd39ceeb319b",
+                "9f313923fc9d24ebd7b6c0d19bac73776ff8e92cf0793fe2a8fa4beec6bff68c",
+            ],
+        ),
         case("catalog.short_id", min_length(string("x")), [
             "f80e27f0acb6ac3ee0178b90b75eebe3c6b1921ea2bb40fe140c62554aa7f946",
             "66ddc0cbd47ec393551866709bc047067954dc45325da457a96dcb7c12b5e144",
@@ -209,11 +217,18 @@ fn failed_calls_keep_denial_diagnostics() {
             "82f0dca5a2bc6aa2066c627c1fa2949d976b0554d0e521f2b915b24d05e0a7cc",
             "2c9f61636a18dee4140749f1cbaf8ac95e7b9f01807b56fbefae6ed0783c3891",
         ]),
-        case("catalog.deps", vec![arg("reference", &test_ref("x")), arg("transitive", "yes")], [
-            "a2712ff0cc7a7765e66c32ba34ccbd70d0f0e64249904cd7b90441a69001200d",
-            "064505595f9e0ee5b12e178232be6ea7993b68d3ec79f5e131a73452fa2b1a78",
-            "eca078d6f112389df69c5a3f6c560529f65db48e67bb800efe7dda606db9501a",
-        ]),
+        case(
+            "catalog.deps",
+            vec![
+                arg(FieldLabel("reference"), &test_ref("x")),
+                arg(FieldLabel("transitive"), "yes"),
+            ],
+            [
+                "a2712ff0cc7a7765e66c32ba34ccbd70d0f0e64249904cd7b90441a69001200d",
+                "064505595f9e0ee5b12e178232be6ea7993b68d3ec79f5e131a73452fa2b1a78",
+                "eca078d6f112389df69c5a3f6c560529f65db48e67bb800efe7dda606db9501a",
+            ],
+        ),
         case("search_by_schema", Vec::new(), [
             "b0813a1aea2a18587520e6f894a50f0b7fd5ec21c6263116abbc72f8b51debe0",
             "2ee1e50f4e1cc6499c6bd447e81f7caa6e2c352168d25bd6e5d18ad1246067c2",

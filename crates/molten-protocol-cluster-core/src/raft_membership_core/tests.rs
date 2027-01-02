@@ -2,7 +2,11 @@ use super::*;
 
 #[test]
 fn preflight_passes_with_quorum_and_source_evidence() {
-    let request = request("raft-membership", "voter", true);
+    let request = request(RequestSpec {
+        scope: "raft-membership",
+        role: "voter",
+        is_complete: true,
+    });
     let preflight = preflight(&request).expect("preflight");
     assert_eq!(preflight.decision, "pass");
     let commit = commit(&request, &preflight).expect("commit");
@@ -11,7 +15,11 @@ fn preflight_passes_with_quorum_and_source_evidence() {
 
 #[test]
 fn connected_peer_only_and_missing_source_gate_deny() {
-    let request = request("node-control", "voter", false);
+    let request = request(RequestSpec {
+        scope: "node-control",
+        role: "voter",
+        is_complete: false,
+    });
     let preflight = preflight(&request).expect("preflight");
     assert_eq!(preflight.decision, "deny");
     assert!(preflight.diagnostics.iter().any(|diagnostic| diagnostic.contains("insufficient")));
@@ -22,7 +30,11 @@ fn connected_peer_only_and_missing_source_gate_deny() {
 // r[verify molten.runtime_spine.admission_and_capability_hardening]
 #[test]
 fn commit_rejects_passing_preflight_for_another_request() {
-    let request = request("raft-membership", "voter", true);
+    let request = request(RequestSpec {
+        scope: "raft-membership",
+        role: "voter",
+        is_complete: true,
+    });
     let mut other_peer = request.clone();
     other_peer.target_peer_ref = test_ref("other-peer");
     let other_preflight = preflight(&other_peer).expect("other preflight");
@@ -48,7 +60,11 @@ fn commit_rejects_passing_preflight_for_another_request() {
 // r[verify molten.runtime_spine.admission_and_capability_hardening]
 #[test]
 fn commit_rejects_forged_preflight_digest_and_non_canonical_refs() {
-    let request = request("raft-membership", "voter", true);
+    let request = request(RequestSpec {
+        scope: "raft-membership",
+        role: "voter",
+        is_complete: true,
+    });
     let mut forged = preflight(&request).expect("preflight");
     forged.receipt_ref = test_ref("forged-receipt");
     let denied = commit(&request, &forged).expect("commit");
@@ -65,7 +81,11 @@ fn commit_rejects_forged_preflight_digest_and_non_canonical_refs() {
 // r[verify molten.runtime_spine.admission_and_capability_hardening]
 #[test]
 fn commit_binds_every_evidence_category_of_the_request() {
-    let request = request("raft-membership", "voter", true);
+    let request = request(RequestSpec {
+        scope: "raft-membership",
+        role: "voter",
+        is_complete: true,
+    });
     let preflight = preflight(&request).expect("preflight");
     let other = vec![test_ref("other-evidence")];
     let mutations: [fn(&mut ChangeRequest, Vec<String>); 10] = [
@@ -93,18 +113,22 @@ fn commit_binds_every_evidence_category_of_the_request() {
 // r[verify molten.runtime_spine.admission_and_capability_hardening]
 #[test]
 fn commit_rejects_a_v1_preflight_without_request_digest() {
-    let request = request("raft-membership", "voter", true);
+    let request = request(RequestSpec {
+        scope: "raft-membership",
+        role: "voter",
+        is_complete: true,
+    });
     let v1_value = molten_preserves_shell::record(RAFT_MEMBERSHIP_RECEIPT_V1_LABEL, vec![
         string("molten.raft-membership-preflight-receipt.v1"),
-        field("decision", "pass"),
-        field("group-ref", &request.group_ref),
-        field("target-peer-ref", &request.target_peer_ref),
-        field("target-session-ref", &request.target_session_ref),
-        field("requested-role", &request.requested_role),
-        field("configuration-ref", &request.configuration_ref),
+        field(molten_preserves_shell::FieldLabel("decision"), "pass"),
+        field(molten_preserves_shell::FieldLabel("group-ref"), &request.group_ref),
+        field(molten_preserves_shell::FieldLabel("target-peer-ref"), &request.target_peer_ref),
+        field(molten_preserves_shell::FieldLabel("target-session-ref"), &request.target_session_ref),
+        field(molten_preserves_shell::FieldLabel("requested-role"), &request.requested_role),
+        field(molten_preserves_shell::FieldLabel("configuration-ref"), &request.configuration_ref),
         list_field("quorum-safety-refs", &request.quorum_safety_refs),
         list_field("diagnostics", &[]),
-        field("boundary", "peer-connectivity-is-not-membership"),
+        field(molten_preserves_shell::FieldLabel("boundary"), "peer-connectivity-is-not-membership"),
     ]);
     let v1 = Receipt {
         decision: "pass".to_string(),
@@ -120,8 +144,14 @@ fn commit_rejects_a_v1_preflight_without_request_digest() {
     assert_eq!(commit(&request, &v2).expect("v2 commit").decision, "pass");
 }
 
-fn request(scope: &str, role: &str, complete: bool) -> ChangeRequest {
-    let present = if complete {
+struct RequestSpec<'a> {
+    scope: &'a str,
+    role: &'a str,
+    is_complete: bool,
+}
+
+fn request(spec: RequestSpec<'_>) -> ChangeRequest {
+    let present = if spec.is_complete {
         vec![test_ref("evidence")]
     } else {
         Vec::new()
@@ -130,9 +160,9 @@ fn request(scope: &str, role: &str, complete: bool) -> ChangeRequest {
         group_ref: test_ref("group"),
         target_peer_ref: test_ref("peer"),
         target_session_ref: test_ref("session"),
-        requested_role: role.to_string(),
+        requested_role: spec.role.to_string(),
         configuration_ref: test_ref("configuration"),
-        peer_session_scope: scope.to_string(),
+        peer_session_scope: spec.scope.to_string(),
         authority_refs: present.clone(),
         policy_refs: present.clone(),
         resource_refs: present.clone(),

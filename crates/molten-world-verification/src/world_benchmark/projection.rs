@@ -148,7 +148,12 @@ fn project_dataset(dataset: DatasetView) -> molten_node_host::error::Result<Perf
         shape: match dataset.shape.as_str() {
             "synthetic" => PerfDatasetShape::Synthetic,
             "downstream-shaped" => PerfDatasetShape::DownstreamShaped,
-            _ => return Err(invalid_value("dataset shape", &dataset.shape)),
+            _ => {
+                return Err(invalid_value(InvalidValueContext {
+                    kind: "dataset shape",
+                    value: &dataset.shape,
+                }));
+            }
         },
         preparation: preparation(&dataset.preparation)?,
         logical_bytes: dataset.logical_bytes,
@@ -166,7 +171,10 @@ fn preparation(value: &str) -> molten_node_host::error::Result<PerfPreparation> 
     match value {
         "cold" => Ok(PerfPreparation::Cold),
         "declared-warm" => Ok(PerfPreparation::DeclaredWarm),
-        _ => Err(invalid_value("preparation", value)),
+        _ => Err(invalid_value(InvalidValueContext {
+            kind: "preparation",
+            value,
+        })),
     }
 }
 
@@ -174,7 +182,7 @@ fn class(value: &str) -> molten_node_host::error::Result<PerfClass> {
     match value {
         "logical" => Ok(PerfClass::Logical),
         "opaque-exact-snapshot" => Ok(PerfClass::OpaqueExactSnapshot),
-        _ => Err(invalid_value("class", value)),
+        _ => Err(invalid_value(InvalidValueContext { kind: "class", value })),
     }
 }
 
@@ -189,7 +197,10 @@ fn operation(value: &str) -> molten_node_host::error::Result<PerfOperation> {
         "replication" => Ok(PerfOperation::Replication),
         "retention-plan" => Ok(PerfOperation::RetentionPlan),
         "snapshot-share" => Ok(PerfOperation::SnapshotShare),
-        _ => Err(invalid_value("operation", value)),
+        _ => Err(invalid_value(InvalidValueContext {
+            kind: "operation",
+            value,
+        })),
     }
 }
 
@@ -197,9 +208,17 @@ fn metric(value: &str) -> molten_node_host::error::Result<PerfMetricKind> {
     PerfMetricKind::ALL
         .into_iter()
         .find(|kind| kind.as_str() == value)
-        .ok_or_else(|| invalid_value("metric", value))
+        .ok_or_else(|| invalid_value(InvalidValueContext { kind: "metric", value }))
 }
 
-fn invalid_value(kind: &str, value: &str) -> molten_node_host::error::Failure {
-    molten_node_host::error::Failure::invalid_harness(format!("unknown world benchmark {kind}: {value}"))
+struct InvalidValueContext<'a> {
+    kind: &'a str,
+    value: &'a str,
+}
+
+fn invalid_value(context: InvalidValueContext<'_>) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!(
+        "unknown world benchmark {}: {}",
+        context.kind, context.value
+    ))
 }

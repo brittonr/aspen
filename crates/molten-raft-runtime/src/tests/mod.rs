@@ -17,7 +17,7 @@ impl KvStateMachine {
 }
 
 impl RaftStateMachine for KvStateMachine {
-    fn apply(&self, _log_index: u64, _term: u64, _fencing_token: u64, payload: &[u8]) -> Result<Vec<u8>, String> {
+    fn apply(&self, _meta: crate::member::ApplyMetadata, payload: &[u8]) -> Result<Vec<u8>, String> {
         let pair: (String, String) =
             serde_json::from_slice(payload).map_err(|err| format!("decode kv command: {err}"))?;
         let mut map = self.entries.lock().map_err(|_| "kv lock poisoned".to_owned())?;
@@ -30,12 +30,7 @@ impl RaftStateMachine for KvStateMachine {
         serde_json::to_vec(&*map).map_err(|err| format!("encode kv snapshot: {err}"))
     }
 
-    fn install_snapshot(
-        &self,
-        _last_included_index: u64,
-        _last_included_term: u64,
-        bytes: &[u8],
-    ) -> Result<(), String> {
+    fn install_snapshot(&self, _boundary: molten_raft_core::model::LogPosition, bytes: &[u8]) -> Result<(), String> {
         let restored: std::collections::BTreeMap<String, String> =
             serde_json::from_slice(bytes).map_err(|err| format!("decode kv snapshot: {err}"))?;
         let mut map = self.entries.lock().map_err(|_| "kv lock poisoned".to_owned())?;
@@ -107,7 +102,7 @@ fn tampered_wire_frame_is_rejected_as_unauthenticated() -> Result<(), String> {
     let wrong_key = crate::ClusterKey::from_secret(&[0x22_u8; 32]).map_err(|e| e.to_string())?;
     let frame = crate::protocol::WireFrame {
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {
-            group_binding_ref: crate::labeled_ref("group", "g"),
+            group_binding_ref: crate::labeled_ref(crate::RefDomain("group"), "g"),
             service_generation: 1,
             from: "voter-a".to_owned(),
             to: "voter-b".to_owned(),

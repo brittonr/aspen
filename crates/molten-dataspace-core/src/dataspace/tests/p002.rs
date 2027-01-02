@@ -156,22 +156,44 @@ fn retracting_an_unheld_assertion_rolls_back_before_commit() {
     assert_eq!(state.snapshot(), before);
 }
 
+fn actor1_facet(facet_id: &str) -> FacetTarget<'_> {
+    FacetTarget {
+        actor: "actor-1",
+        facet_id,
+    }
+}
+
+fn create_parent_and_child(state: &mut RuntimeState) {
+    state
+        .apply_facet_create(FacetCreate {
+            actor: "actor-1",
+            facet_id: "facet:parent",
+            parent: None,
+            stop_handler_ref: Some("handler:parent"),
+        })
+        .expect("create parent facet");
+    state
+        .apply_facet_create(FacetCreate {
+            actor: "actor-1",
+            facet_id: "facet:child",
+            parent: Some("facet:parent"),
+            stop_handler_ref: Some("handler:child"),
+        })
+        .expect("create child facet");
+}
+
 #[test]
 fn facet_stop_orders_children_before_parent_and_runs_handlers_last() {
     // r[verify molten.runtime_spine.facet_owner_scopes]
     let parent_value = RuntimeValue::string("parent.ready");
     let child_value = RuntimeValue::string("child.ready");
     let mut state = RuntimeState::new(1);
-    state
-        .apply_facet_create("actor-1", "facet:parent", None, Some("handler:parent"))
-        .expect("create parent facet");
-    state
-        .apply_facet_create("actor-1", "facet:child", Some("facet:parent"), Some("handler:child"))
-        .expect("create child facet");
-    state.apply_facet_assert("actor-1", "facet:parent", &parent_value).expect("assert parent state");
-    state.apply_facet_assert("actor-1", "facet:child", &child_value).expect("assert child state");
+    create_parent_and_child(&mut state);
+    let (parent, child) = (actor1_facet("facet:parent"), actor1_facet("facet:child"));
+    state.apply_facet_assert(parent, &parent_value).expect("assert parent state");
+    state.apply_facet_assert(child, &child_value).expect("assert child state");
 
-    let (events, receipt) = state.apply_facet_stop("actor-1", "facet:parent").expect("stop parent facet");
+    let (events, receipt) = state.apply_facet_stop(parent).expect("stop parent facet");
 
     assert_eq!(receipt.decision, PredicateDecision::Pass);
     let (facet_events, turn_record) = events.split_at(6);
@@ -218,13 +240,33 @@ fn stopped_facet_denies_late_assertions_observers_and_children() {
     let value = RuntimeValue::string("service.ready");
     let pattern = RuntimeValue::new(RuntimePattern::exact(value.clone()).to_value());
     let mut state = RuntimeState::new(1);
-    state.apply_facet_create("actor-1", "facet:parent", None, None).expect("create parent facet");
-    state.apply_facet_stop("actor-1", "facet:parent").expect("stop parent facet");
+    let parent = FacetTarget {
+        actor: "actor-1",
+        facet_id: "facet:parent",
+    };
+    state
+        .apply_facet_create(FacetCreate {
+            actor: "actor-1",
+            facet_id: "facet:parent",
+            parent: None,
+            stop_handler_ref: None,
+        })
+        .expect("create parent facet");
+    state.apply_facet_stop(parent).expect("stop parent facet");
 
-    assert!(state.apply_facet_assert("actor-1", "facet:parent", &value).is_err());
-    assert!(state.apply_facet_observe("actor-1", "facet:parent", &pattern).is_err());
-    assert!(state.apply_facet_create("actor-1", "facet:child", Some("facet:parent"), None).is_err());
-    assert!(state.apply_facet_stop("actor-1", "facet:parent").is_err());
+    assert!(state.apply_facet_assert(parent, &value).is_err());
+    assert!(state.apply_facet_observe(parent, &pattern).is_err());
+    assert!(
+        state
+            .apply_facet_create(FacetCreate {
+                actor: "actor-1",
+                facet_id: "facet:child",
+                parent: Some("facet:parent"),
+                stop_handler_ref: None,
+            })
+            .is_err()
+    );
+    assert!(state.apply_facet_stop(parent).is_err());
     assert_eq!(
         state.snapshot().facets.get("facet:parent").map(|facet| facet.state),
         Some(crate::journal::RuntimeFacetState::Stopped)
@@ -238,15 +280,11 @@ fn crash_cleanup_removes_facet_state_without_running_handlers() {
     let child_value = RuntimeValue::string("child.ready");
     let pattern = RuntimeValue::new(RuntimePattern::wildcard("subject").to_value());
     let mut state = RuntimeState::new(1);
-    state
-        .apply_facet_create("actor-1", "facet:parent", None, Some("handler:parent"))
-        .expect("create parent facet");
-    state
-        .apply_facet_create("actor-1", "facet:child", Some("facet:parent"), Some("handler:child"))
-        .expect("create child facet");
-    state.apply_facet_assert("actor-1", "facet:parent", &parent_value).expect("assert parent state");
-    state.apply_facet_assert("actor-1", "facet:child", &child_value).expect("assert child state");
-    state.apply_facet_observe("actor-1", "facet:child", &pattern).expect("observe in child facet");
+    create_parent_and_child(&mut state);
+    let (parent, child) = (actor1_facet("facet:parent"), actor1_facet("facet:child"));
+    state.apply_facet_assert(parent, &parent_value).expect("assert parent state");
+    state.apply_facet_assert(child, &child_value).expect("assert child state");
+    state.apply_facet_observe(child, &pattern).expect("observe in child facet");
 
     let cleanup = state.cleanup_actor_scope("actor-1");
 

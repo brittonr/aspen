@@ -12,11 +12,11 @@ use crate::wire::*;
 /// The fields of `<{label} ...>` with exactly `arity` fields, denied with the fixed `denial`.
 pub(super) fn fields_or<'a>(
     value: &'a PackedValue,
-    label: &str,
+    label: RecordTag<'_>,
     arity: u64,
     denial: &'static str,
 ) -> Result<&'a [PackedValue]> {
-    value.symbol_record_fields(label, arity).ok_or(KernelError::Denied(denial))
+    value.symbol_record_fields(label.0, arity).ok_or(KernelError::Denied(denial))
 }
 
 /// The string in `<{label} "...">`.
@@ -40,7 +40,7 @@ pub(super) fn ref_sequence(value: &PackedValue, label: &'static str) -> Result<V
         .iter()
         .map(|item| {
             let reference = required_text(item, label)?;
-            require_ref(&reference, label)?;
+            require_ref(&reference, crate::wire::FieldLabel(label))?;
             Ok(reference)
         })
         .collect()
@@ -62,7 +62,7 @@ pub(super) fn checks(value: &PackedValue) -> Result<Vec<(String, String)>> {
     field_sequence(value, "checks")?
         .iter()
         .map(|check| {
-            let fields = fields_or(check, "check", 2, "expected authority check")?;
+            let fields = fields_or(check, crate::wire::RecordTag("check"), 2, "expected authority check")?;
             Ok((required_text(&fields[0], "check name")?, required_text(&fields[1], "check status")?))
         })
         .collect()
@@ -76,7 +76,8 @@ pub(super) fn require_check(checks: &[(String, String)], name: &'static str) -> 
 }
 
 /// Denies a schema string other than `expected` as `expected {field} {expected}, got {actual}`.
-pub(super) fn require_schema(value: &PackedValue, expected: &'static str, field: &'static str) -> Result<()> {
+pub(super) fn require_schema(value: &PackedValue, expected: &'static str, field: FieldLabel) -> Result<()> {
+    let field = field.0;
     let actual = required_text(value, field)?;
     if actual == expected {
         return Ok(());

@@ -3,6 +3,23 @@
 
 use super::types::ClusterActorHandler;
 
+/// Inputs for failing over an actor onto a healthy target node after lease expiry or drain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorHandoverRequest<'a> {
+    pub actor_id: &'a str,
+    pub target_node: &'a str,
+    pub now_tick: u64,
+}
+
+/// Inputs for a graceful drain and failback between two healthy nodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DrainFailbackRequest<'a> {
+    pub actor_id: &'a str,
+    pub source_node: &'a str,
+    pub target_node: &'a str,
+    pub now_tick: u64,
+}
+
 pub(super) struct TransferOwnershipPlan<'a> {
     pub(super) actor_id: &'a str,
     pub(super) current: &'a super::types::ActorPlacementLease,
@@ -17,11 +34,14 @@ impl super::broker::ClusterActorRouter {
     /// and advancing `placement_epoch` monotonically.
     pub fn failover_actor<H: ClusterActorHandler>(
         &mut self,
-        actor_id: &str,
-        target_node: &str,
-        now_tick: u64,
+        request: ActorHandoverRequest<'_>,
         replay_handler: &mut H,
     ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
+        let ActorHandoverRequest {
+            actor_id,
+            target_node,
+            now_tick,
+        } = request;
         self.ensure_not_quarantined(actor_id)?;
         self.require_healthy_node(target_node)?;
         let current = self.require_lease(actor_id)?.clone();
@@ -57,12 +77,15 @@ impl super::broker::ClusterActorRouter {
     /// rejoins healthy, guaranteeing zero duplicate side effects and monotonic epoch fencing.
     pub fn drain_and_failback<H: ClusterActorHandler>(
         &mut self,
-        actor_id: &str,
-        source_node: &str,
-        target_node: &str,
-        now_tick: u64,
+        request: DrainFailbackRequest<'_>,
         replay_handler: &mut H,
     ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
+        let DrainFailbackRequest {
+            actor_id,
+            source_node,
+            target_node,
+            now_tick,
+        } = request;
         self.ensure_not_quarantined(actor_id)?;
         if source_node == target_node {
             return Err(super::fault::ClusterRouterError::SameSourceAndTargetNode(source_node.to_string()));
@@ -135,13 +158,13 @@ impl super::broker::ClusterActorRouter {
                 state_bytes,
             },
         );
-        let lease = super::digest::build_lease(
+        let lease = super::digest::build_lease(super::digest::LeaseSpec {
             actor_id,
-            plan.target_node,
-            plan.new_epoch,
-            plan.now_tick,
-            self.lease_span_ticks,
-        );
+            owner_node: plan.target_node,
+            placement_epoch: plan.new_epoch,
+            granted_tick: plan.now_tick,
+            lease_span_ticks: self.lease_span_ticks,
+        });
         self.leases.insert(actor_id.to_string(), lease.clone());
         Ok(super::types::FailoverReceipt {
             actor_id: actor_id.to_string(),
@@ -240,6 +263,7 @@ impl super::broker::ClusterActorRouter {
         let last_entry = log.last();
         let seq_bytes = snapshot.last_seq.to_le_bytes();
         let actor_bytes = plan.actor_id.as_bytes();
+        let fallback = |domain, extra: &[u8]| super::digest::domain_ref(domain, &[actor_bytes, extra]);
         Err(self.record_quarantine_capsule(super::digest::QuarantineCapsuleInput {
             actor_id: plan.actor_id,
             node_id: plan.target_node,
@@ -250,22 +274,15 @@ impl super::broker::ClusterActorRouter {
             reason,
             expected_state_ref: snapshot.state_ref.clone(),
             actual_state_ref: verified_state_ref,
-            input_ref: last_entry.map_or_else(
-                || super::digest::blake3_ref(&snapshot.state_bytes),
-                |e| super::digest::blake3_ref(&e.payload),
-            ),
-            effect_request_ref: last_entry.map_or_else(
-                || super::digest::domain_ref("aspen.snapshot-effect-request.v1", &[actor_bytes, &seq_bytes]),
-                |e| e.effect_ref.clone(),
-            ),
+            input_ref: super::digest::blake3_ref(last_entry.map_or(&snapshot.state_bytes, |e| &e.payload)),
+            effect_request_ref: last_entry
+                .map_or_else(|| fallback("aspen.snapshot-effect-request.v1", &seq_bytes), |e| e.effect_ref.clone()),
             effect_response_ref: last_entry.map_or_else(
-                || super::digest::domain_ref("aspen.snapshot-effect-response.v1", &[actor_bytes, &seq_bytes]),
+                || fallback("aspen.snapshot-effect-response.v1", &seq_bytes),
                 |e| e.effect_response_ref.clone(),
             ),
-            output_ref: last_entry.map_or_else(
-                || super::digest::domain_ref("aspen.snapshot-output.v1", &[actor_bytes, &snapshot.state_bytes]),
-                |e| e.output_ref.clone(),
-            ),
+            output_ref: last_entry
+                .map_or_else(|| fallback("aspen.snapshot-output.v1", &snapshot.state_bytes), |e| e.output_ref.clone()),
             replayed_log_len: replayed,
         }))
     }

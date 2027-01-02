@@ -13,8 +13,8 @@ use crate::prelude::*;
 
 // r[impl molten.authority.no_std_capability_authority_kernel]
 pub fn effect_manifest_value(input: &EffectManifestInput) -> Result<PackedValue> {
-    validate_non_empty(&input.artifact_kind, "effect manifest artifact kind")?;
-    require_ref(&input.artifact_ref, "effect manifest artifact ref")?;
+    validate_non_empty(&input.artifact_kind, crate::wire::FieldLabel("effect manifest artifact kind"))?;
+    require_ref(&input.artifact_ref, crate::wire::FieldLabel("effect manifest artifact ref"))?;
     validate_executor_kind(&input.executor_kind)?;
     validate_declared_effects(&input.declared_effects)?;
     validate_refs(&input.policy_refs, "effect manifest policy ref")?;
@@ -23,7 +23,7 @@ pub fn effect_manifest_value(input: &EffectManifestInput) -> Result<PackedValue>
     Ok(record("effect-manifest-v1", vec![
         string(EFFECT_MANIFEST_SCHEMA),
         record("artifact", vec![string(&input.artifact_kind), string(&input.artifact_ref)]),
-        text_field("executor", &input.executor_kind),
+        text_field(crate::wire::RecordTag("executor"), &input.executor_kind),
         record("effects", vec![sequence(effects)]),
         strings_field("policy", &input.policy_refs),
         strings_field("evidence", &input.evidence_refs),
@@ -38,7 +38,7 @@ pub fn effect_manifest_value(input: &EffectManifestInput) -> Result<PackedValue>
 
 pub fn parse_effect_manifest(value: &PackedValue) -> Result<EffectManifest> {
     let fields = fields(value, "effect-manifest-v1", 7)?;
-    require_supported_schema(&fields[0], EFFECT_MANIFEST_SCHEMA, "effect manifest schema")?;
+    require_supported_schema(&fields[0], EFFECT_MANIFEST_SCHEMA, crate::wire::FieldLabel("effect manifest schema"))?;
     let artifact = super::read::fields(&fields[1], "artifact", 2)?;
     let executor = super::read::fields(&fields[2], "executor", 1)?;
     let artifact_kind = required_text(&artifact[0], "effect manifest artifact kind")?;
@@ -67,13 +67,13 @@ pub fn handler_profile_value(input: &HandlerProfileInput) -> Result<PackedValue>
     validate_handler_profile(&input.profile)?;
     validate_refs(&input.handler_binding_refs, "handler profile binding ref")?;
     validate_unique_refs(&input.handler_binding_refs, "handler profile binding ref")?;
-    require_ref(&input.policy_ref, "handler profile policy ref")?;
-    require_ref(&input.capability_context_ref, "handler profile capability context ref")?;
+    require_ref(&input.policy_ref, crate::wire::FieldLabel("handler profile policy ref"))?;
+    require_ref(&input.capability_context_ref, crate::wire::FieldLabel("handler profile capability context ref"))?;
     validate_refs(&input.resource_refs, "handler profile resource ref")?;
     validate_refs(&input.evidence_refs, "handler profile evidence ref")?;
     Ok(record("handler-profile-v1", vec![
         string(EFFECT_HANDLER_PROFILE_SCHEMA),
-        text_field("profile", &input.profile),
+        text_field(crate::wire::RecordTag("profile"), &input.profile),
         strings_field("handler-bindings", &input.handler_binding_refs),
         record("policy", vec![string(&input.policy_ref), string(&input.capability_context_ref)]),
         strings_field("resources", &input.resource_refs),
@@ -88,8 +88,12 @@ pub fn handler_profile_value(input: &HandlerProfileInput) -> Result<PackedValue>
 
 pub fn parse_handler_profile(value: &PackedValue) -> Result<HandlerProfile> {
     let fields = fields(value, "handler-profile-v1", 7)?;
-    require_supported_schema(&fields[0], EFFECT_HANDLER_PROFILE_SCHEMA, "handler profile schema")?;
-    let profile = record_text(&fields[1], "profile", "handler profile")?;
+    require_supported_schema(
+        &fields[0],
+        EFFECT_HANDLER_PROFILE_SCHEMA,
+        crate::wire::FieldLabel("handler profile schema"),
+    )?;
+    let profile = record_text(&fields[1], crate::wire::RecordTag("profile"), "handler profile")?;
     validate_handler_profile(&profile)?;
     let policy = super::read::fields(&fields[3], "policy", 2)?;
     let checks = passed_checks(&fields[6])?;
@@ -108,19 +112,19 @@ pub fn parse_handler_profile(value: &PackedValue) -> Result<HandlerProfile> {
 }
 
 pub fn effect_request_value(input: &EffectRequestInput) -> Result<PackedValue> {
-    require_ref(&input.artifact_ref, "effect request artifact ref")?;
+    require_ref(&input.artifact_ref, crate::wire::FieldLabel("effect request artifact ref"))?;
     validate_effect_id(&input.effect_id)?;
     validate_operation(&input.operation)?;
     validate_handler_profile(&input.handler_profile)?;
-    require_ref(&input.input_ref, "effect request input ref")?;
+    require_ref(&input.input_ref, crate::wire::FieldLabel("effect request input ref"))?;
     validate_refs(&input.capability_refs, "effect request capability ref")?;
     validate_refs(&input.evidence_refs, "effect request evidence ref")?;
     Ok(record("effect-request-v1", vec![
         string(EFFECT_REQUEST_SCHEMA),
-        text_field("artifact", &input.artifact_ref),
+        text_field(crate::wire::RecordTag("artifact"), &input.artifact_ref),
         record("effect", vec![string(&input.effect_id), string(&input.operation)]),
-        text_field("handler-profile", &input.handler_profile),
-        text_field("input", &input.input_ref),
+        text_field(crate::wire::RecordTag("handler-profile"), &input.handler_profile),
+        text_field(crate::wire::RecordTag("input"), &input.input_ref),
         strings_field("capabilities", &input.capability_refs),
         strings_field("evidence", &input.evidence_refs),
         passing_checks(&[
@@ -133,23 +137,24 @@ pub fn effect_request_value(input: &EffectRequestInput) -> Result<PackedValue> {
 
 pub fn parse_effect_request(value: &PackedValue) -> Result<EffectRequest> {
     let fields = fields(value, "effect-request-v1", 8)?;
-    require_supported_schema(&fields[0], EFFECT_REQUEST_SCHEMA, "effect request schema")?;
+    require_supported_schema(&fields[0], EFFECT_REQUEST_SCHEMA, crate::wire::FieldLabel("effect request schema"))?;
     let effect = super::read::fields(&fields[2], "effect", 2)?;
     let effect_id = required_text(&effect[0], "effect request effect id")?;
     let operation = required_text(&effect[1], "effect request operation")?;
     validate_effect_id(&effect_id)?;
     validate_operation(&operation)?;
-    let handler_profile = record_text(&fields[3], "handler-profile", "effect request handler profile")?;
+    let handler_profile =
+        record_text(&fields[3], crate::wire::RecordTag("handler-profile"), "effect request handler profile")?;
     validate_handler_profile(&handler_profile)?;
     let checks = passed_checks(&fields[7])?;
     require_checks(&checks, &["canonical-effect-request"], "effect request")?;
     Ok(EffectRequest {
         request_ref: canonical_hash(value),
-        artifact_ref: record_ref(&fields[1], "artifact", "effect request artifact ref")?,
+        artifact_ref: record_ref(&fields[1], crate::wire::RecordTag("artifact"), "effect request artifact ref")?,
         effect_id,
         operation,
         handler_profile,
-        input_ref: record_ref(&fields[4], "input", "effect request input ref")?,
+        input_ref: record_ref(&fields[4], crate::wire::RecordTag("input"), "effect request input ref")?,
         capability_refs: record_refs(&fields[5], "capabilities")?,
         evidence_refs: record_refs(&fields[6], "evidence")?,
         checks,
@@ -159,13 +164,13 @@ pub fn parse_effect_request(value: &PackedValue) -> Result<EffectRequest> {
 
 pub fn effect_response_value(input: &EffectResponseInput) -> Result<PackedValue> {
     validate_decision(&input.decision)?;
-    require_ref(&input.request_ref, "effect response request ref")?;
+    require_ref(&input.request_ref, crate::wire::FieldLabel("effect response request ref"))?;
     require_optional_ref(input.output_ref.as_deref(), "effect response output ref")?;
     validate_refs(&input.evidence_refs, "effect response evidence ref")?;
     Ok(record("effect-response-v1", vec![
         string(EFFECT_RESPONSE_SCHEMA),
-        text_field("request", &input.request_ref),
-        text_field("decision", &input.decision),
+        text_field(crate::wire::RecordTag("request"), &input.request_ref),
+        text_field(crate::wire::RecordTag("decision"), &input.decision),
         record("output", vec![optional_ref_value(input.output_ref.as_deref())]),
         strings_field("diagnostics", &input.diagnostics),
         strings_field("evidence", &input.evidence_refs),
@@ -175,14 +180,14 @@ pub fn effect_response_value(input: &EffectResponseInput) -> Result<PackedValue>
 
 pub fn parse_effect_response(value: &PackedValue) -> Result<EffectResponse> {
     let fields = fields(value, "effect-response-v1", 7)?;
-    require_supported_schema(&fields[0], EFFECT_RESPONSE_SCHEMA, "effect response schema")?;
-    let decision = record_text(&fields[2], "decision", "effect response decision")?;
+    require_supported_schema(&fields[0], EFFECT_RESPONSE_SCHEMA, crate::wire::FieldLabel("effect response schema"))?;
+    let decision = record_text(&fields[2], crate::wire::RecordTag("decision"), "effect response decision")?;
     validate_decision(&decision)?;
     let checks = passed_checks(&fields[6])?;
     require_checks(&checks, &["canonical-effect-response"], "effect response")?;
     Ok(EffectResponse {
         response_ref: canonical_hash(value),
-        request_ref: record_ref(&fields[1], "request", "effect response request ref")?,
+        request_ref: record_ref(&fields[1], crate::wire::RecordTag("request"), "effect response request ref")?,
         decision,
         output_ref: record_optional_ref(&fields[3], "output")?,
         diagnostics: record_texts(&fields[4], "diagnostics")?,

@@ -18,7 +18,11 @@ pub fn parse_record(value: &molten_preserves_core::model::PackedValue) -> Result
             (fields, None)
         }
     };
-    require_schema(&fields[0], molten_preserves_core::schema::PROVENANCE_RECORD_SCHEMA, "provenance record")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::PROVENANCE_RECORD_SCHEMA,
+        molten_preserves_core::view::FieldLabel("provenance record"),
+    )?;
     let trust_state = record_string(&fields[2], "trust-state")?;
     validate_trust_state(&trust_state)?;
     Ok(Record {
@@ -47,7 +51,7 @@ pub fn parse_build_record(value: &molten_preserves_core::model::PackedValue) -> 
     require_schema(
         &fields[0],
         molten_preserves_core::schema::PROVENANCE_BUILD_RECORD_SCHEMA,
-        "provenance build record",
+        molten_preserves_core::view::FieldLabel("provenance build record"),
     )?;
     let build_params = record_build_params_sequence(&fields[5], "build-params")?;
     Ok(BuildRecord {
@@ -73,7 +77,7 @@ pub fn parse_build_verification_receipt(
     require_schema(
         &fields[0],
         molten_preserves_core::schema::PROVENANCE_BUILD_VERIFY_RECEIPT_SCHEMA,
-        "provenance build verification receipt",
+        molten_preserves_core::view::FieldLabel("provenance build verification receipt"),
     )?;
     let decision = record_string(&fields[1], "decision")?;
     if !matches!(decision.as_str(), "pass" | "deny") {
@@ -114,7 +118,11 @@ pub fn summary(value: &molten_preserves_core::model::PackedValue) -> Result<Stri
     let receipt = crate::packed::fields(value, "provenance-receipt-v1", 10)
         .or_else(|| crate::packed::fields(value, "provenance-receipt-v1", 9));
     if let Some(fields) = receipt {
-        require_schema(&fields[0], molten_preserves_core::schema::PROVENANCE_RECEIPT_SCHEMA, "provenance receipt")?;
+        require_schema(
+            &fields[0],
+            molten_preserves_core::schema::PROVENANCE_RECEIPT_SCHEMA,
+            molten_preserves_core::view::FieldLabel("provenance receipt"),
+        )?;
         return Ok(format!(
             "provenance receipt decision={} operation={} artifact={}",
             record_string(&fields[1], "decision")?,
@@ -126,7 +134,7 @@ pub fn summary(value: &molten_preserves_core::model::PackedValue) -> Result<Stri
         require_schema(
             &fields[0],
             molten_preserves_core::schema::PROVENANCE_BUILD_VERIFY_RECEIPT_SCHEMA,
-            "provenance build verify receipt",
+            molten_preserves_core::view::FieldLabel("provenance build verify receipt"),
         )?;
         return Ok(format!(
             "provenance build verify receipt decision={} expected={} actual={}",
@@ -138,18 +146,22 @@ pub fn summary(value: &molten_preserves_core::model::PackedValue) -> Result<Stri
     Err(KernelError::invalid("unsupported provenance artifact"))
 }
 
+struct TaggedShape<'a> {
+    tag: &'a str,
+    shape: &'a str,
+}
+
 fn tagged<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
-    tag: &str,
-    shape: &str,
+    expected: TaggedShape<'_>,
 ) -> Result<&'a molten_preserves_core::model::PackedValue> {
-    crate::packed::fields(value, tag, 1)
+    crate::packed::fields(value, expected.tag, 1)
         .map(|fields| &fields[0])
-        .ok_or_else(|| KernelError::invalid(format!("expected <{tag} {shape}>")))
+        .ok_or_else(|| KernelError::invalid(format!("expected <{} {}>", expected.tag, expected.shape)))
 }
 
 fn record_string(value: &molten_preserves_core::model::PackedValue, tag: &str) -> Result<String> {
-    let field = tagged(value, tag, "string")?;
+    let field = tagged(value, TaggedShape { tag, shape: "string" })?;
     field
         .as_str()
         .map(str::to_owned)
@@ -158,7 +170,7 @@ fn record_string(value: &molten_preserves_core::model::PackedValue, tag: &str) -
 
 fn record_ref(value: &molten_preserves_core::model::PackedValue, tag: &str) -> Result<String> {
     let value = record_string(value, tag)?;
-    validate_ref(&value, tag)?;
+    validate_ref(&value, molten_preserves_core::view::FieldLabel(tag))?;
     Ok(value)
 }
 
@@ -167,10 +179,14 @@ fn tagged_items<'a>(
     tag: &str,
     max: usize,
 ) -> Result<&'a [molten_preserves_core::model::PackedValue]> {
-    let field = tagged(value, tag, "sequence")?;
+    let field = tagged(value, TaggedShape { tag, shape: "sequence" })?;
     let items =
         crate::packed::items(field).ok_or_else(|| KernelError::invalid(format!("{tag} must contain a sequence")))?;
-    ensure_ref_bound(items.len(), max, tag)?;
+    ensure_ref_bound(RefBound {
+        len: items.len(),
+        max,
+        context: tag,
+    })?;
     Ok(items)
 }
 
@@ -179,7 +195,7 @@ fn record_ref_sequence(value: &molten_preserves_core::model::PackedValue, tag: &
         .iter()
         .map(|item| {
             let reference = item.as_str().ok_or_else(|| KernelError::invalid(format!("{tag} ref must be a string")))?;
-            validate_ref(reference, tag)?;
+            validate_ref(reference, molten_preserves_core::view::FieldLabel(tag))?;
             Ok(reference.to_owned())
         })
         .collect()
@@ -221,11 +237,20 @@ fn record_build_params_sequence(
     Ok(params)
 }
 
-fn require_schema(value: &molten_preserves_core::model::PackedValue, expected: &str, context: &str) -> Result<()> {
-    let actual = value.as_str().ok_or_else(|| KernelError::invalid(format!("{context} schema must be a string")))?;
+fn require_schema(
+    value: &molten_preserves_core::model::PackedValue,
+    expected: &str,
+    context: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let actual = value
+        .as_str()
+        .ok_or_else(|| KernelError::invalid(format!("{} schema must be a string", context.as_str())))?;
     if actual == expected {
         Ok(())
     } else {
-        Err(KernelError::invalid(format!("{context} schema mismatch: expected {expected}, got {actual}")))
+        Err(KernelError::invalid(format!(
+            "{} schema mismatch: expected {expected}, got {actual}",
+            context.as_str()
+        )))
     }
 }

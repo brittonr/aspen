@@ -53,31 +53,47 @@ use crate::denial::*;
 
 const _: () = assert!(MAX_EVIDENCE_CHAIN_LINKS <= 1_000_000);
 
+/// Signer, trust root, key, and parent receipt refs for signing a chain receipt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SignChainReceiptInput<'a> {
+    pub signer: &'a str,
+    pub trust_root: &'a str,
+    pub key: &'a str,
+    pub parents: &'a [String],
+}
+
+/// Trust root and verification key for checking a signed chain receipt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChainReceiptVerificationKey<'a> {
+    pub trust_root: &'a str,
+    pub key: &'a str,
+}
+
 /// Signs a chain receipt for the [`CHAIN_EVIDENCE_PURPOSE`].
 pub fn sign_chain_receipt(
     receipt: &molten_preserves_core::model::PackedValue,
-    signer: &str,
-    trust_root: &str,
-    key: &str,
-    parents: &[String],
+    input: &SignChainReceiptInput<'_>,
 ) -> Result<molten_preserves_core::model::PackedValue> {
     crate::attestation::sign_receipt(&crate::attestation::SignReceiptInput {
         receipt,
-        signer,
+        signer: input.signer,
         purpose: CHAIN_EVIDENCE_PURPOSE,
-        trust_root,
-        key,
-        parents,
+        trust_root: input.trust_root,
+        key: input.key,
+        parents: input.parents,
     })
 }
 
 /// Verifies a signed chain receipt for the [`CHAIN_EVIDENCE_PURPOSE`].
 pub fn verify_signed_chain_receipt(
     value: &molten_preserves_core::model::PackedValue,
-    trust_root: &str,
-    key: &str,
+    verification: &ChainReceiptVerificationKey<'_>,
 ) -> Result<crate::attestation::SignedReceipt> {
-    crate::attestation::verify_signed_receipt(value, CHAIN_EVIDENCE_PURPOSE, trust_root, key)
+    crate::attestation::verify_signed_receipt(value, &crate::attestation::ReceiptVerificationScope {
+        required_purpose: CHAIN_EVIDENCE_PURPOSE,
+        trust_root: verification.trust_root,
+        key: verification.key,
+    })
 }
 
 /// The payload binding of a signed receipt stored under `signed_receipt_ref`.

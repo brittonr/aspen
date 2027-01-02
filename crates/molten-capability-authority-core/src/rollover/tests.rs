@@ -21,18 +21,23 @@ fn sample_grant() -> UcanGrantState {
     }
 }
 
-fn eval_grant(
-    grant: &UcanGrantState,
+#[derive(Clone, Copy)]
+struct EvalWindow {
     now_secs: u64,
     min_epoch: u64,
+}
+
+fn eval_grant(
+    grant: &UcanGrantState,
+    window: EvalWindow,
     revoked_refs: &alloc::collections::BTreeSet<alloc::string::String>,
 ) -> UcanHotRotationDecision {
     let policy = UcanHotRotationPolicy::default();
     evaluate_hot_rotation(&HotRotationEvalInput {
         grant,
         policy: &policy,
-        now_secs,
-        min_epoch,
+        now_secs: window.now_secs,
+        min_epoch: window.min_epoch,
         revoked_refs,
         cluster_revocation_epoch: 9,
     })
@@ -46,13 +51,30 @@ fn hot_rotation_triggers_strictly_inside_renewal_window_and_refuses_revoked_or_e
     let window_start = grant.expires_at_secs - policy.rotation_lead_secs;
 
     // Before renewal window -> KeepCurrent.
-    assert_eq!(eval_grant(&grant, window_start - 1, 3, &empty_revocations), UcanHotRotationDecision::KeepCurrent {
-        remaining_secs: policy.rotation_lead_secs + 1,
-        next_check_at_secs: window_start,
-    });
+    assert_eq!(
+        eval_grant(
+            &grant,
+            EvalWindow {
+                now_secs: window_start - 1,
+                min_epoch: 3,
+            },
+            &empty_revocations
+        ),
+        UcanHotRotationDecision::KeepCurrent {
+            remaining_secs: policy.rotation_lead_secs + 1,
+            next_check_at_secs: window_start,
+        }
+    );
 
     // Strictly inside renewal window -> RotateInPlace with monotonic epoch & revocation continuity.
-    match eval_grant(&grant, window_start, 3, &empty_revocations) {
+    match eval_grant(
+        &grant,
+        EvalWindow {
+            now_secs: window_start,
+            min_epoch: 3,
+        },
+        &empty_revocations,
+    ) {
         UcanHotRotationDecision::RotateInPlace(plan) => {
             assert_eq!(plan.previous_grant_id, "node-aspen1-op-e3");
             assert_eq!(plan.next_grant_id, "node-aspen1-op-e4");
@@ -67,7 +89,14 @@ fn hot_rotation_triggers_strictly_inside_renewal_window_and_refuses_revoked_or_e
 
     // At or after expiry -> Denied(GrantExpired).
     assert_eq!(
-        eval_grant(&grant, grant.expires_at_secs, 3, &empty_revocations),
+        eval_grant(
+            &grant,
+            EvalWindow {
+                now_secs: grant.expires_at_secs,
+                min_epoch: 3,
+            },
+            &empty_revocations
+        ),
         UcanHotRotationDecision::Denied(HotRotationDenial::GrantExpired {
             expired_at_secs: grant.expires_at_secs,
             now_secs: grant.expires_at_secs,
@@ -78,7 +107,14 @@ fn hot_rotation_triggers_strictly_inside_renewal_window_and_refuses_revoked_or_e
     let mut revoked = alloc::collections::BTreeSet::new();
     revoked.insert(alloc::string::String::from(GRANT_REF));
     assert_eq!(
-        eval_grant(&grant, window_start, 3, &revoked),
+        eval_grant(
+            &grant,
+            EvalWindow {
+                now_secs: window_start,
+                min_epoch: 3,
+            },
+            &revoked
+        ),
         UcanHotRotationDecision::Denied(HotRotationDenial::GrantRevoked {
             target_ref: alloc::string::String::from(GRANT_REF),
         })
@@ -86,7 +122,14 @@ fn hot_rotation_triggers_strictly_inside_renewal_window_and_refuses_revoked_or_e
 
     // Epoch regression -> Denied(EpochRegression).
     assert_eq!(
-        eval_grant(&grant, window_start, 4, &empty_revocations),
+        eval_grant(
+            &grant,
+            EvalWindow {
+                now_secs: window_start,
+                min_epoch: 4,
+            },
+            &empty_revocations
+        ),
         UcanHotRotationDecision::Denied(HotRotationDenial::EpochRegression {
             grant_epoch: 3,
             min_epoch: 4,

@@ -72,12 +72,13 @@ fn live_transport_identity(
 ) -> (crate::node_state::Scope, String, crate::fabric_crypto_identity::TransportEndpointKeyMaterial) {
     let namespace = crate::node_state::Scope::open(crate::node_state::NamespaceKind::Identity, identity_workspace)
         .expect("identity namespace");
-    let crypto_profile =
-        crate::fabric_crypto_identity::profile(&crate::fabric_crypto_identity::production_ed25519_profile(
-            test_ref("content-crypto-profile"),
-            test_ref("content-crypto-entropy"),
-        ))
-        .expect("crypto profile");
+    let crypto_profile = crate::fabric_crypto_identity::profile(
+        &crate::fabric_crypto_identity::production_ed25519_profile(crate::fabric_crypto_identity::Ed25519ProfileRefs {
+            profile_ref: test_ref("content-crypto-profile"),
+            entropy_profile_ref: test_ref("content-crypto-entropy"),
+        }),
+    )
+    .expect("crypto profile");
     let backend_ref = test_ref("content-identity-backend");
     let adapter = crate::fabric_crypto_identity::IrohEd25519::new(&namespace, crypto_profile, backend_ref.clone())
         .expect("crypto adapter");

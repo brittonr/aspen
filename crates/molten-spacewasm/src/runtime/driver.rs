@@ -35,6 +35,21 @@ pub struct ActorInstanceSpec<'a> {
     pub limits: super::WasmtimeHostLimits,
 }
 
+/// Command identity, export name, and argument for an idempotent guest turn invocation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IdempotentTurnRequest<'a> {
+    pub command_id: &'a str,
+    pub export_name: &'a str,
+    pub arg: i64,
+}
+
+/// Byte offset and length for a bounded read from guest linear memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinearMemoryRange {
+    pub offset_bytes: u64,
+    pub length_bytes: u64,
+}
+
 fn compile_canonical_module(
     wasm_bytes: &[u8],
 ) -> Result<(wasmtime::Engine, wasmtime::Module), super::WasmtimeHostError> {
@@ -130,11 +145,9 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     /// ZERO duplicate side effects.
     pub fn execute_turn_idempotent(
         &mut self,
-        command_id: &str,
-        export_name: &str,
-        arg: i64,
+        request: IdempotentTurnRequest<'_>,
     ) -> Result<super::WasmTurnOutcome, super::WasmtimeHostError> {
-        if self.idempotency_keys.contains(command_id) {
+        if self.idempotency_keys.contains(request.command_id) {
             return Ok(super::WasmTurnOutcome {
                 return_value: 0,
                 deduplicated: true,
@@ -143,9 +156,9 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             });
         }
         let next_seq = self.committed_seq.checked_add(1).ok_or(super::WasmtimeHostError::SequenceOverflow)?;
-        let (return_value, fuel_consumed) = self.call_export_i64(export_name, arg)?;
+        let (return_value, fuel_consumed) = self.call_export_i64(request.export_name, request.arg)?;
         self.committed_seq = next_seq;
-        self.idempotency_keys.insert(command_id.to_string());
+        self.idempotency_keys.insert(request.command_id.to_string());
         Ok(super::WasmTurnOutcome {
             return_value,
             deduplicated: false,
@@ -196,10 +209,10 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
     }
 
     /// Reads bytes directly from guest linear memory with strict bounds checking before allocation.
-    pub fn read_linear_memory(&mut self, offset_bytes: u64, len: u64) -> Result<Vec<u8>, super::WasmtimeHostError> {
-        let offset_bytes = usize::try_from(offset_bytes)
+    pub fn read_linear_memory(&mut self, range: LinearMemoryRange) -> Result<Vec<u8>, super::WasmtimeHostError> {
+        let offset_bytes = usize::try_from(range.offset_bytes)
             .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("read offset exceeds platform usize".into()))?;
-        let len = usize::try_from(len)
+        let len = usize::try_from(range.length_bytes)
             .map_err(|_| super::WasmtimeHostError::MemoryOutOfBounds("read length exceeds platform usize".into()))?;
         let memory = self
             .instance

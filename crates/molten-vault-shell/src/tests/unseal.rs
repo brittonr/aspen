@@ -6,7 +6,15 @@ const UNAPPROVED_UKI: &str = "22222222222222222222222222222222222222222222222222
 fn setup_shares_and_assert_bad_quorums(dir: &std::path::Path, state_dir: &std::path::Path) -> [std::path::PathBuf; 3] {
     let shares_dir = dir.join("kek-shares");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x6d; 32]);
-    let summary = crate::write_kek_shares_dir(&kek, 2, 3, &shares_dir).expect("write 2-of-3 shares");
+    let summary = crate::write_kek_shares_dir(
+        &kek,
+        molten_vault_core::SplitScheme {
+            threshold_k: 2,
+            total_n: 3,
+        },
+        &shares_dir,
+    )
+    .expect("write 2-of-3 shares");
     assert_eq!((summary.threshold_k, summary.total_n, summary.share_files.len()), (2, 3, 3));
     assert_eq!(summary.commitment_blake3.len(), 64);
 

@@ -27,16 +27,23 @@ struct SignerParts {
     trust_root: String,
 }
 
+/// Purpose, trust root, and verification key for checking a signed receipt without extra policy
+/// bounds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReceiptVerificationScope<'a> {
+    pub required_purpose: &'a str,
+    pub trust_root: &'a str,
+    pub key: &'a str,
+}
+
 pub fn verify_signed_receipt(
     value: &molten_preserves_core::model::PackedValue,
-    required_purpose: &str,
-    trust_root: &str,
-    key: &str,
+    scope: &ReceiptVerificationScope<'_>,
 ) -> Result<SignedReceipt> {
     verify_signed_receipt_with_policy(value, &VerifySignedReceiptPolicy {
-        required_purpose,
-        trust_root,
-        key,
+        required_purpose: scope.required_purpose,
+        trust_root: scope.trust_root,
+        key: scope.key,
         expected_signer: None,
         expected_subject_ref: None,
     })
@@ -59,21 +66,26 @@ pub fn verify_signed_receipt_with_policy(
     }
     let signer = signer_parts(&signed[2])?;
     require_signer(&signer, policy)?;
-    let algorithm = required_record_string(&signed[3], "algorithm", "signed receipt algorithm")?;
+    let algorithm = required_record_string(&signed[3], molten_preserves_core::view::RecordField {
+        record: "algorithm",
+        field: "signed receipt algorithm",
+    })?;
     if algorithm != super::SIGNATURE_ALGORITHM {
         return Err(KernelError::invalid(format!(
             "unsupported signed receipt algorithm {algorithm}; expected {}",
             super::SIGNATURE_ALGORITHM
         )));
     }
-    let signature = required_record_string(&signed[4], "signature", "signed receipt signature")?;
-    let expected_signature = super::encode::signature_for(
-        subject.receipt_value,
-        &signer.signer,
-        &signer.purpose,
-        &signer.trust_root,
-        policy.key,
-    );
+    let signature = required_record_string(&signed[4], molten_preserves_core::view::RecordField {
+        record: "signature",
+        field: "signed receipt signature",
+    })?;
+    let expected_signature = super::encode::signature_for(subject.receipt_value, &super::encode::SignatureInput {
+        signer: &signer.signer,
+        purpose: &signer.purpose,
+        trust_root: &signer.trust_root,
+        key: policy.key,
+    });
     if signature != expected_signature {
         return Err(KernelError::invalid("signed receipt signature verification failed"));
     }
@@ -124,13 +136,24 @@ fn require_signer(signer: &SignerParts, policy: &VerifySignedReceiptPolicy<'_>) 
 
 /// A one-line-per-field rendering of an envelope's ref, subject, signer and purpose.
 pub fn signed_receipt_summary(value: &molten_preserves_core::model::PackedValue) -> Result<String> {
-    let signed =
-        crate::lineage::codec::fields::record(value, "signed-receipt-v1", 7, "expected <signed-receipt-v1 ...>")?;
+    let signed = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "signed-receipt-v1",
+        arity: 7,
+        missing: "expected <signed-receipt-v1 ...>",
+    })?;
     let subject_record =
-        crate::lineage::codec::fields::record(&signed[1], "subject", 2, "signed receipt missing subject record")?;
+        crate::lineage::codec::fields::record(&signed[1], crate::lineage::codec::fields::RecordShape {
+            label: "subject",
+            arity: 2,
+            missing: "signed receipt missing subject record",
+        })?;
     let subject_ref = crate::lineage::codec::fields::required_string(&subject_record[0], "signed receipt subject ref")?;
     let signer_record =
-        crate::lineage::codec::fields::record(&signed[2], "signer", 3, "signed receipt missing signer record")?;
+        crate::lineage::codec::fields::record(&signed[2], crate::lineage::codec::fields::RecordShape {
+            label: "signer",
+            arity: 3,
+            missing: "signed receipt missing signer record",
+        })?;
     let signer = crate::lineage::codec::fields::required_string(&signer_record[0], "signed receipt signer")?;
     let purpose = crate::lineage::codec::fields::required_string(&signer_record[1], "signed receipt purpose")?;
     Ok(format!(
@@ -160,20 +183,25 @@ pub(super) fn signed_receipt_envelope(
 fn envelope_fields(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Result<&[molten_preserves_core::model::PackedValue]> {
-    let signed =
-        crate::lineage::codec::fields::record(value, "signed-receipt-v1", 7, "expected <signed-receipt-v1 ...>")?;
-    require_schema(
-        &signed[0],
-        "signed receipt schema",
-        "signed receipt",
-        molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_SCHEMA,
-    )?;
+    let signed = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "signed-receipt-v1",
+        arity: 7,
+        missing: "expected <signed-receipt-v1 ...>",
+    })?;
+    require_schema(&signed[0], SchemaSpec {
+        field: "signed receipt schema",
+        what: "signed receipt",
+        expected: molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_SCHEMA,
+    })?;
     Ok(signed)
 }
 
 fn subject_parts(value: &molten_preserves_core::model::PackedValue) -> Result<SubjectParts<'_>> {
-    let subject_record =
-        crate::lineage::codec::fields::record(value, "subject", 2, "signed receipt missing subject record")?;
+    let subject_record = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "subject",
+        arity: 2,
+        missing: "signed receipt missing subject record",
+    })?;
     let subject_ref = crate::lineage::codec::fields::required_string(&subject_record[0], "signed receipt subject ref")?;
     let receipt_value = &subject_record[1];
     let actual_ref = molten_preserves_core::build::canonical_hash(receipt_value);
@@ -189,8 +217,11 @@ fn subject_parts(value: &molten_preserves_core::model::PackedValue) -> Result<Su
 }
 
 fn signer_parts(value: &molten_preserves_core::model::PackedValue) -> Result<SignerParts> {
-    let signer_record =
-        crate::lineage::codec::fields::record(value, "signer", 3, "signed receipt missing signer record")?;
+    let signer_record = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "signer",
+        arity: 3,
+        missing: "signed receipt missing signer record",
+    })?;
     Ok(SignerParts {
         signer: crate::lineage::codec::fields::required_string(&signer_record[0], "signed receipt signer")?,
         purpose: crate::lineage::codec::fields::required_string(&signer_record[1], "signed receipt purpose")?,

@@ -39,7 +39,10 @@ fn compatibility_window_keeps_its_canonical_ref() {
 
 #[test]
 fn plan_value_keeps_its_canonical_ref_and_binds_the_source_gate_validation() {
-    let plan = pinned_plan(&plan_input(surface_tasks(), vec![old()]), PARITY_VALIDATION_REF, SURFACES_PLAN_REF);
+    let plan = pinned_plan(&plan_input(surface_tasks(), vec![old()]), PlanPin {
+        validation_ref: PARITY_VALIDATION_REF,
+        expected_ref: SURFACES_PLAN_REF,
+    });
     assert_eq!(plan.evidence_refs, vec![test_ref("review-evidence"), PARITY_VALIDATION_REF.to_string()]);
     assert_eq!(plan.compatibility.expires_at, Some(64));
     let receipt = crate::migrations::session_receipt_value(&plan).expect("session receipt");
@@ -62,7 +65,10 @@ fn name_move_plan_keeps_its_canonical_ref() {
     crate::migrations::validate_name_move(&input).expect("name move admitted");
     let plan_input = crate::migrations::name_move_plan_input(&input, vec![old()]);
     let expected = "blake3:fbc5d64b5c51531e31b25f18b343e7029fbe7ac31c241eee12aa2dec77771b68";
-    let plan = pinned_plan(&plan_input, PARITY_VALIDATION_REF, expected);
+    let plan = pinned_plan(&plan_input, PlanPin {
+        validation_ref: PARITY_VALIDATION_REF,
+        expected_ref: expected,
+    });
     let task_ids: Vec<&str> = plan.tasks.iter().map(|task| task.task_id.as_str()).collect();
     assert_eq!(task_ids, ["compatibility-alias", "transcript-gate", "move-name", "cutover"]);
 }
@@ -72,27 +78,37 @@ fn name_pointer_and_its_receipts_keep_their_canonical_refs() {
     let first_receipt = crate::migrations::name_pointer_receipt_value(&old()).expect("first receipt");
     let first_receipt_ref = canonical_hash(&first_receipt);
     assert_eq!(first_receipt_ref, "blake3:87b9c9f6ee59c7a60537cc120ca0cdf9005fc6b92cdd2852374721deaff86b0d");
-    let first = pointer(&old(), None, &first_receipt_ref);
+    let first = pointer(PointerRefs {
+        artifact_ref: &old(),
+        previous_ref: None,
+        receipt_ref: &first_receipt_ref,
+    });
     assert_eq!(canonical_hash(&first), "blake3:c80a74e49cbb9d02764f4d7d3147bffe3c92ed9ee4d37b2c9350ad1eed9ac38f");
     let second_receipt_ref = canonical_hash(&crate::migrations::name_pointer_receipt_value(&new()).expect("second"));
     assert_eq!(second_receipt_ref, "blake3:ad0e394af27da5cb09b66d0106032a3eed19b3b225a8a41e2aa83b2bcd470709");
-    let second = pointer(&new(), Some(&old()), &second_receipt_ref);
+    let second = pointer(PointerRefs {
+        artifact_ref: &new(),
+        previous_ref: Some(&old()),
+        receipt_ref: &second_receipt_ref,
+    });
     assert_eq!(canonical_hash(&second), "blake3:6859ba7aa38689a05b6b9eaffe71fc8327f088e7af0c4453c5e7476f29f848fc");
     let parsed = crate::migrations::parse_name_pointer(&second).expect("parse pointer");
     assert_eq!((parsed.artifact_ref, parsed.previous_ref), (new(), Some(old())));
 }
 
-fn pointer(
-    artifact_ref: &str,
-    previous_ref: Option<&str>,
-    receipt_ref: &str,
-) -> molten_preserves_core::model::PackedValue {
+struct PointerRefs<'a> {
+    artifact_ref: &'a str,
+    previous_ref: Option<&'a str>,
+    receipt_ref: &'a str,
+}
+
+fn pointer(refs: PointerRefs<'_>) -> molten_preserves_core::model::PackedValue {
     crate::migrations::name_pointer_value(&NamePointerInput {
         name: "parity/name",
         pointer_kind: "name",
-        artifact_ref,
-        previous_ref,
-        receipt_ref,
+        artifact_ref: refs.artifact_ref,
+        previous_ref: refs.previous_ref,
+        receipt_ref: refs.receipt_ref,
     })
     .expect("pointer value")
 }

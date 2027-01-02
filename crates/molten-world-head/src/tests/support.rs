@@ -108,16 +108,24 @@ pub(super) fn authentication_policy(carrier: &TipSignatureCarrier) -> artifact_a
             allowed_purposes: vec![molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_PURPOSE.to_string()],
             generation: carrier.key_generation,
             currentness: artifact_auth_core::KeyCurrentness::Current,
-            currentness_ref: artifact_ref("key-currentness", "current"),
+            currentness_ref: artifact_ref(ArtifactRefFixture {
+                profile: "key-currentness",
+                label: "current",
+            }),
         }],
     }
 }
 
-fn artifact_ref(profile: &str, label: &str) -> artifact_auth_core::ArtifactRef {
+struct ArtifactRefFixture<'a> {
+    profile: &'a str,
+    label: &'a str,
+}
+
+fn artifact_ref(fixture: ArtifactRefFixture<'_>) -> artifact_auth_core::ArtifactRef {
     artifact_auth_core::ArtifactRef {
-        profile: profile.to_string(),
+        profile: fixture.profile.to_string(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.to_string(),
-        digest_hex: blake3::hash(label.as_bytes()).to_hex().to_string(),
+        digest_hex: blake3::hash(fixture.label.as_bytes()).to_hex().to_string(),
     }
 }
 

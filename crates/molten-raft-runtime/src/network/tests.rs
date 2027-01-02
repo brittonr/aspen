@@ -7,10 +7,17 @@ fn free_udp_addr() -> Result<std::net::SocketAddr, String> {
     sock.local_addr().map_err(|e| e.to_string())
 }
 
-fn sample_frame(from: &str, to: &str, term: u64) -> crate::protocol::WireFrame {
+#[derive(Clone, Copy)]
+struct FrameEndpoints<'a> {
+    from: &'a str,
+    to: &'a str,
+}
+
+fn sample_frame(endpoints: FrameEndpoints<'_>, term: u64) -> crate::protocol::WireFrame {
+    let FrameEndpoints { from, to } = endpoints;
     crate::protocol::WireFrame {
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {
-            group_binding_ref: crate::naming::labeled_ref("group", "pool-test"),
+            group_binding_ref: crate::naming::labeled_ref(crate::naming::RefDomain("group"), "pool-test"),
             service_generation: 1,
             from: from.to_owned(),
             to: to.to_owned(),
@@ -185,7 +192,13 @@ async fn pooled_peer_transport_reuses_connections_evicts_broken_and_verifies_dig
     let (tx_b, mut rx_b) = bind_test_transport("node-b", addr_b, &peers, key.clone()).await?;
 
     for term in 1..=5_u64 {
-        let frame = sample_frame("node-a", "node-b", term);
+        let frame = sample_frame(
+            FrameEndpoints {
+                from: "node-a",
+                to: "node-b",
+            },
+            term,
+        );
         let encoded = crate::protocol::encode_frame(&key, &frame).map_err(|e| e.to_string())?;
         let ack = tx_a
             .send_frame_with_digest_ack(&frame, std::time::Duration::from_secs(5))
@@ -206,7 +219,16 @@ async fn pooled_peer_transport_reuses_connections_evicts_broken_and_verifies_dig
     let peer_b_id = key.derive_iroh_endpoint_id("node-b");
     assert!(tx_a.connection_pool().evict_peer(&peer_b_id).await);
     let _ack6 = tx_a
-        .send_frame_with_digest_ack(&sample_frame("node-a", "node-b", 6), std::time::Duration::from_secs(5))
+        .send_frame_with_digest_ack(
+            &sample_frame(
+                FrameEndpoints {
+                    from: "node-a",
+                    to: "node-b",
+                },
+                6,
+            ),
+            std::time::Duration::from_secs(5),
+        )
         .await
         .map_err(|e| e.to_string())?;
     assert_eq!(tx_a.counters().handshakes_completed.load(std::sync::atomic::Ordering::Relaxed), 2);
@@ -250,7 +272,16 @@ async fn no_reqwest_fails_closed_on_self_hosted_relay_and_rejects_unauthorized_p
     let (tx_b, _rx_b) = bind_test_transport("node-b", addr_b, &peers, key).await?;
     let (tx_rogue, _rx_rogue) = bind_test_transport("node-a", addr_a, &peers, wrong_key).await?;
     let send_err = tx_rogue
-        .send_frame_with_digest_ack(&sample_frame("node-a", "node-b", 1), std::time::Duration::from_secs(2))
+        .send_frame_with_digest_ack(
+            &sample_frame(
+                FrameEndpoints {
+                    from: "node-a",
+                    to: "node-b",
+                },
+                1,
+            ),
+            std::time::Duration::from_secs(2),
+        )
         .await;
     assert!(send_err.is_err(), "rogue cluster key must fail closed during direct-QUIC handshake");
 

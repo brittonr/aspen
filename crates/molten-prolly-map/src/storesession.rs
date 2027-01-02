@@ -45,17 +45,23 @@ impl LocalReadSession {
 impl ProllyReadSession for LocalReadSession {
     fn read_block(&mut self, node_ref: &PageRef) -> StorageBoundaryResult<Option<Vec<u8>>> {
         if self.exhausted {
-            return Err(read_session_error("prolly-read-session-exhausted", "the read session bounds are exhausted"));
+            return Err(read_session_error(BoundaryFailure {
+                code: "prolly-read-session-exhausted",
+                detail: "the read session bounds are exhausted",
+            }));
         }
         let Some(table) = self.table.as_ref() else {
-            return Err(read_session_error("prolly-read-session-closed", "the read session is closed"));
+            return Err(read_session_error(BoundaryFailure {
+                code: "prolly-read-session-closed",
+                detail: "the read session is closed",
+            }));
         };
         if self.blocks_read >= self.bounds.max_blocks {
             self.exhausted = true;
-            return Err(read_session_error(
-                "prolly-read-session-block-bound",
-                "the read session block bound is reached",
-            ));
+            return Err(read_session_error(BoundaryFailure {
+                code: "prolly-read-session-block-bound",
+                detail: "the read session block bound is reached",
+            }));
         }
         let bytes = table
             .get(node_ref.as_str())
@@ -68,7 +74,10 @@ impl ProllyReadSession for LocalReadSession {
         let copied = length.and_then(|length| self.bytes_copied.checked_add(length));
         let Some(copied) = copied.filter(|copied| *copied <= self.bounds.max_bytes) else {
             self.exhausted = true;
-            return Err(read_session_error("prolly-read-session-byte-bound", "the read session byte bound is reached"));
+            return Err(read_session_error(BoundaryFailure {
+                code: "prolly-read-session-byte-bound",
+                detail: "the read session byte bound is reached",
+            }));
         };
         self.blocks_read = self.blocks_read.saturating_add(1);
         self.bytes_copied = copied;
@@ -91,8 +100,13 @@ impl ProllyReadSession for LocalReadSession {
     }
 }
 
-pub(super) fn read_session_error(code: &'static str, detail: &'static str) -> StorageBoundaryError {
-    StorageBoundaryError::new(code, detail, crate::OutcomeCertainty::Definite)
+pub(super) struct BoundaryFailure {
+    pub code: &'static str,
+    pub detail: &'static str,
+}
+
+pub(super) fn read_session_error(failure: BoundaryFailure) -> StorageBoundaryError {
+    StorageBoundaryError::new(failure.code, failure.detail, crate::OutcomeCertainty::Definite)
 }
 
 /// Classify a storage failure over the phase and kind of the operation.

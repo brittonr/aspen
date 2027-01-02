@@ -103,31 +103,22 @@ pub(super) fn validate_event<'a>(
             attempt_id,
             outcome,
             output,
-            finalization,
+            finalization: None,
             ..
-        } => {
-            let (operation, previous) = state.attempts.get_mut(attempt_id).ok_or(super::Issue::Incomplete)?;
-            if previous.is_some() || finalization.is_some() {
-                return Err(super::Issue::Outcome);
-            }
-            if *outcome == super::Outcome::Ok {
-                super::validate_output(context.admitted, operation, *output)?;
-            } else if output.is_some() {
-                return Err(super::Issue::Outcome);
-            }
-            if *outcome == super::Outcome::Info {
-                state.uncertain = state.uncertain.saturating_add(1);
-            }
-            *previous = Some(*outcome);
-            state.active.remove(&operation.process);
-            Ok(state)
-        }
+        } => validate_complete(context, state, attempt_id, *outcome, *output),
+        super::Event::Complete {
+            finalization: Some(_), ..
+        } => Err(super::Issue::Outcome),
         super::Event::Fault {
             fault_attempt_id,
             phase,
             effect_record_ref,
             ..
-        } => validate_fault(state, fault_attempt_id, phase, effect_record_ref),
+        } => validate_fault(state, FaultRecord {
+            id: fault_attempt_id,
+            phase,
+            reference: effect_record_ref,
+        }),
         super::Event::Lifecycle { phase, .. } => {
             if phase.is_empty() || phase.len() > 128 {
                 return Err(super::Issue::Identity);
@@ -138,6 +129,30 @@ pub(super) fn validate_event<'a>(
 }
 
 /// Producer-recorded `(event_index, controller_time_ns)` of any event kind.
+fn validate_complete<'a>(
+    context: &Context<'a>,
+    mut state: ValidationState<'a>,
+    attempt_id: &str,
+    outcome: super::Outcome,
+    output: Option<crate::generator::Value>,
+) -> Result<ValidationState<'a>, super::Issue> {
+    let (operation, previous) = state.attempts.get_mut(attempt_id).ok_or(super::Issue::Incomplete)?;
+    if previous.is_some() {
+        return Err(super::Issue::Outcome);
+    }
+    if outcome == super::Outcome::Ok {
+        super::validate_output(context.admitted, operation, output)?;
+    } else if output.is_some() {
+        return Err(super::Issue::Outcome);
+    }
+    if outcome == super::Outcome::Info {
+        state.uncertain = state.uncertain.saturating_add(1);
+    }
+    *previous = Some(outcome);
+    state.active.remove(&operation.process);
+    Ok(state)
+}
+
 fn event_clock(event: &super::Event) -> (u64, u64) {
     match event {
         super::Event::Invoke {
@@ -209,25 +224,29 @@ fn validate_invoke<'a>(
     Ok(state)
 }
 
+struct FaultRecord<'a> {
+    id: &'a str,
+    phase: &'a str,
+    reference: &'a Option<alloc::string::String>,
+}
+
 fn validate_fault<'a>(
     mut state: ValidationState<'a>,
-    id: &str,
-    phase: &str,
-    reference: &Option<alloc::string::String>,
+    record: FaultRecord<'_>,
 ) -> Result<ValidationState<'a>, super::Issue> {
-    if id.is_empty() || id.len() > 512 {
+    if record.id.is_empty() || record.id.len() > 512 {
         return Err(super::Issue::Identity);
     }
-    let stage = match phase {
+    let stage = match record.phase {
         "selected" => 1,
         "applied" => 2,
         "observed" => 3,
         _ => return Err(super::Issue::Order),
     };
-    if state.faults.get(id).copied().unwrap_or(0).saturating_add(1) != stage {
+    if state.faults.get(record.id).copied().unwrap_or(0).saturating_add(1) != stage {
         return Err(super::Issue::Order);
     }
-    if stage > 1 && !reference.as_deref().is_some_and(crate::profile::is_ref) {
+    if stage > 1 && !record.reference.as_deref().is_some_and(crate::profile::is_ref) {
         return Err(super::Issue::Identity);
     }
     if stage == 2 {
@@ -236,6 +255,6 @@ fn validate_fault<'a>(
     if stage == 3 {
         state.observed = state.observed.saturating_add(1);
     }
-    state.faults.insert(id.into(), stage);
+    state.faults.insert(record.id.into(), stage);
     Ok(state)
 }

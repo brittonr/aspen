@@ -163,9 +163,12 @@ impl core::fmt::Display for FederatedError {
 
 impl core::error::Error for FederatedError {}
 
-pub(super) fn check_token(label: &'static str, value: &str) -> Result<(), FederatedError> {
+pub(super) fn check_token(
+    label: molten_preserves_core::view::FieldLabel<'static>,
+    value: &str,
+) -> Result<(), FederatedError> {
     crate::dataspace::facets::validate_facet_token(label, value).map_err(|err| FederatedError::InvalidIdentifier {
-        label,
+        label: label.as_str(),
         detail: format!("{err}"),
     })
 }

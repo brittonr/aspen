@@ -33,15 +33,26 @@ pub(super) fn handle_append_entries(
 ) -> crate::denial::Result<()> {
     if input.term < transition.next.current_term {
         let last_index = support::last_log_index(&transition.next);
-        return push_append_response(transition, &input.from, false, input.prev_log_index, last_index);
+        return push_append_response(transition, &input.from, AppendAck {
+            is_success: false,
+            request_prev_log_index: input.prev_log_index,
+            match_index: last_index,
+        });
     }
     if transition.next.role == ReplicaRole::Leader && input.leader_id != transition.next.node_id {
         return Err(crate::denial::ReplicaError::Denied("Raft observed two leaders in one term"));
     }
     become_follower(transition, input.leader_id);
-    if !support::previous_log_matches(&transition.next, input.prev_log_index, input.prev_log_term) {
+    if !support::previous_log_matches(&transition.next, LogPosition {
+        index: input.prev_log_index,
+        term: input.prev_log_term,
+    }) {
         let last_index = support::last_log_index(&transition.next);
-        push_append_response(transition, &input.from, false, input.prev_log_index, last_index)?;
+        push_append_response(transition, &input.from, AppendAck {
+            is_success: false,
+            request_prev_log_index: input.prev_log_index,
+            match_index: last_index,
+        })?;
         return arm_election_timer(transition);
     }
 
@@ -60,7 +71,11 @@ pub(super) fn handle_append_entries(
     elastic::mirror::on_follower_log_merged(transition, merged.truncate_from, &merged.appended)?;
     push_log_effects(transition, merged.truncate_from, merged.appended);
     apply_leader_commit(transition, input.leader_commit.min(merged.acknowledged_index));
-    push_append_response(transition, &input.from, true, input.prev_log_index, merged.acknowledged_index)?;
+    push_append_response(transition, &input.from, AppendAck {
+        is_success: true,
+        request_prev_log_index: input.prev_log_index,
+        match_index: merged.acknowledged_index,
+    })?;
     arm_election_timer(transition)
 }
 
@@ -101,7 +116,10 @@ fn handle_learner_append_response(
     let commit_index = transition.next.commit_index;
     if let Some(dynamic) = transition.next.dynamic_membership.as_mut() {
         if input.is_success {
-            dynamic.learner_tracker_mut().record_append_ack(&input.follower_id, input.match_index, commit_index);
+            dynamic.learner_tracker_mut().record_append_ack(&input.follower_id, LearnerAck {
+                match_index: input.match_index,
+                leader_commit_index: commit_index,
+            });
             if let Some(progress) = dynamic.learner_tracker().progress.get(&input.follower_id) {
                 transition.next.next_index.insert(input.follower_id.clone(), progress.next_index);
             }
@@ -142,18 +160,28 @@ fn push_log_effects(transition: &mut MessagePlan<'_>, truncate_from: Option<u64>
     });
 }
 
-fn push_append_response(
-    transition: &mut MessagePlan<'_>,
-    recipient: &str,
+#[derive(Clone, Copy)]
+struct AppendAck {
     is_success: bool,
     request_prev_log_index: u64,
     match_index: u64,
+}
+
+fn push_append_response(
+    transition: &mut MessagePlan<'_>,
+    recipient: &str,
+    ack: AppendAck,
 ) -> crate::denial::Result<()> {
     let conflict_index = support::next_conflict_index(&transition.next)?;
     transition.effects.push(support::send_effect(
         &transition.next,
         recipient.to_owned(),
-        support::append_response(&transition.next, is_success, request_prev_log_index, match_index, conflict_index),
+        support::append_response(&transition.next, support::AppendResponseFields {
+            is_success: ack.is_success,
+            request_prev_log_index: ack.request_prev_log_index,
+            match_index: ack.match_index,
+            conflict_index,
+        }),
     ));
     Ok(())
 }
@@ -213,7 +241,10 @@ fn apply_leader_commit(transition: &mut MessagePlan<'_>, leader_commit: u64) {
     if next_commit <= transition.next.commit_index {
         return;
     }
-    let entries = support::entries_in_range(&transition.next, transition.next.commit_index, next_commit);
+    let entries = support::entries_in_range(&transition.next, support::IndexRange {
+        exclusive_start: transition.next.commit_index,
+        inclusive_end: next_commit,
+    });
     transition.next.commit_index = next_commit;
     transition.next.last_applied = next_commit;
     record_completed_requests(&mut transition.next, &entries);

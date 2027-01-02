@@ -70,10 +70,10 @@ impl<V> TransferReceipt<V> {
 pub fn peer_bundle_value(bundle: &PeerBundle) -> PackedValue {
     record("peer-handoff-bundle-v1", vec![
         string(PEER_HANDOFF_BUNDLE_SCHEMA),
-        field("peer-ref", &bundle.peer_ref),
-        field("node-ref", &bundle.node_ref),
-        field("topic", &bundle.topic),
-        field("scope", &bundle.scope),
+        field(molten_preserves_core::view::FieldLabel("peer-ref"), &bundle.peer_ref),
+        field(molten_preserves_core::view::FieldLabel("node-ref"), &bundle.node_ref),
+        field(molten_preserves_core::view::FieldLabel("topic"), &bundle.topic),
+        field(molten_preserves_core::view::FieldLabel("scope"), &bundle.scope),
         u64_field("expires-at-tick", bundle.expires_at_tick),
         members_field(&bundle.members),
         list_field("authority-refs", &bundle.authority_refs),
@@ -118,19 +118,30 @@ pub fn verify_peer(input: &PeerVerifyInput) -> Result<TransferReceipt> {
     })
 }
 
+/// Input for [`as_authority_denial`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BundleDenialRequest<'a> {
+    pub bundle_ref: &'a str,
+    pub operation: &'a str,
+}
+
 /// The denial that a handoff bundle grants no authority for `operation`.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
-pub fn as_authority_denial(bundle_ref: &str, operation: &str) -> Result<TransferReceipt> {
-    validate_ref(bundle_ref)?;
+pub fn as_authority_denial(request: BundleDenialRequest<'_>) -> Result<TransferReceipt> {
+    validate_ref(request.bundle_ref)?;
     let diagnostics = vec![format!(
-        "handoff bundle {bundle_ref} is not authority, provenance, source-gate, retention, execution, or resource trust for {operation}"
+        "handoff bundle {} is not authority, provenance, source-gate, retention, execution, or resource trust for {}",
+        request.bundle_ref, request.operation
     )];
     let value = record("peer-handoff-verify-receipt-v1", vec![
         string(PEER_HANDOFF_VERIFY_SCHEMA),
-        field("decision", "deny"),
+        field(molten_preserves_core::view::FieldLabel("decision"), "deny"),
         list_field("diagnostics", &diagnostics),
         list_field("imported-member-refs", &[]),
-        field("evidence-only", "handoff-import-does-not-grant-operation-authority"),
+        field(
+            molten_preserves_core::view::FieldLabel("evidence-only"),
+            "handoff-import-does-not-grant-operation-authority",
+        ),
     ]);
     Ok(TransferReceipt {
         decision: "deny".to_string(),
@@ -157,12 +168,12 @@ fn binding_diagnostics(input: &PeerVerifyInput) -> Vec<String> {
 fn receipt_value(decision: &str, diagnostics: &[String], refs: &[String], bundle: &PeerBundle) -> PackedValue {
     record("peer-handoff-verify-receipt-v1", vec![
         string(PEER_HANDOFF_VERIFY_SCHEMA),
-        field("decision", decision),
-        field("peer-ref", &bundle.peer_ref),
-        field("scope", &bundle.scope),
+        field(molten_preserves_core::view::FieldLabel("decision"), decision),
+        field(molten_preserves_core::view::FieldLabel("peer-ref"), &bundle.peer_ref),
+        field(molten_preserves_core::view::FieldLabel("scope"), &bundle.scope),
         list_field("imported-member-refs", refs),
         list_field("diagnostics", diagnostics),
-        field("dry-run-default", "pass"),
+        field(molten_preserves_core::view::FieldLabel("dry-run-default"), "pass"),
     ])
 }
 

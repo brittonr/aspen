@@ -20,11 +20,26 @@ fn signed_receipt_verification_rejects_wrong_purpose_and_key() {
         parents: &[],
     })
     .expect("sign receipt");
-    let verified = verify_signed_receipt(&signed, PASS_EVIDENCE_PURPOSE, "root", "key").expect("verify receipt");
+    let verified = verify_signed_receipt(&signed, &ReceiptVerificationScope {
+        required_purpose: PASS_EVIDENCE_PURPOSE,
+        trust_root: "root",
+        key: "key",
+    })
+    .expect("verify receipt");
     assert_eq!(verified.subject_ref, canonical_hash(&receipt).expect("subject ref"));
-    let wrong_purpose = verify_signed_receipt(&signed, "diagnostic", "root", "key").expect_err("wrong purpose");
+    let wrong_purpose = verify_signed_receipt(&signed, &ReceiptVerificationScope {
+        required_purpose: "diagnostic",
+        trust_root: "root",
+        key: "key",
+    })
+    .expect_err("wrong purpose");
     assert!(wrong_purpose.to_string().contains("purpose"));
-    let wrong_key = verify_signed_receipt(&signed, PASS_EVIDENCE_PURPOSE, "root", "wrong").expect_err("wrong key");
+    let wrong_key = verify_signed_receipt(&signed, &ReceiptVerificationScope {
+        required_purpose: PASS_EVIDENCE_PURPOSE,
+        trust_root: "root",
+        key: "wrong",
+    })
+    .expect_err("wrong key");
     assert!(wrong_key.to_string().contains("signature verification failed"));
     let wrong_signer = verify_signed_receipt_with_policy(&signed, &VerifySignedReceiptPolicy {
         required_purpose: PASS_EVIDENCE_PURPOSE,

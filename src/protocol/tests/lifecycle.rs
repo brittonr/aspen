@@ -9,8 +9,11 @@ fn protocol_refs_reject_malformed_content_refs() {
         "blake3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         "blake3:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
     ] {
-        let error = molten_protocol_session_core::rules::require_ref(reference, "protocol regression ref")
-            .expect_err("malformed ref must fail closed");
+        let error = molten_protocol_session_core::rules::require_ref(
+            reference,
+            molten_preserves_core::view::FieldLabel("protocol regression ref"),
+        )
+        .expect_err("malformed ref must fail closed");
         assert!(error.to_string().contains("canonical content ref"));
     }
 }

@@ -51,12 +51,18 @@ pub fn reference_index_value(input: &ReferenceIndexInput) -> crate::failure::Res
     validate_index_input(input)?;
     Ok(molten_preserves_core::build::record("retention-reference-index-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_REFERENCE_INDEX_SCHEMA),
-        object_value(&input.object_ref, &input.object_kind),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: &input.object_ref,
+            object_kind: &input.object_kind,
+        }),
         tagged_texts("pins", &input.pin_refs),
         tagged_texts("retained", &input.retained_refs),
         tagged_texts("tombstones", &input.tombstone_refs),
         tagged_texts("remote", &input.remote_refs),
-        tagged_text("proof", if input.is_complete { "complete" } else { "incomplete" }),
+        tagged_text(
+            molten_preserves_core::view::FieldLabel("proof"),
+            if input.is_complete { "complete" } else { "incomplete" },
+        ),
         crate::codec::shapes::checks_value(&[
             ("active-pins-indexed", "pass"),
             ("receipt-dependencies-indexed", "pass"),
@@ -70,14 +76,14 @@ pub fn reference_index_value(input: &ReferenceIndexInput) -> crate::failure::Res
 pub fn parse_reference_index(value: &PackedValue) -> crate::failure::Result<ReferenceIndex> {
     let message = "expected <retention-reference-index-v1 ...>";
     let [schema, object, pins, retained, tombstones, remote, proof, checks] =
-        expect_fields(value, "retention-reference-index-v1", 8, message)?
+        expect_fields(value, molten_preserves_core::view::FieldLabel("retention-reference-index-v1"), 8, message)?
     else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
     require_schema(
         schema,
         molten_preserves_core::schema::RETENTION_REFERENCE_INDEX_SCHEMA,
-        "retention reference index schema",
+        molten_preserves_core::view::FieldLabel("retention reference index schema"),
     )?;
     let (object_ref, object_kind) = parse_object_value(object)?;
     let pin_refs = record_ref_sequence(pins, "pins")?;
@@ -85,7 +91,11 @@ pub fn parse_reference_index(value: &PackedValue) -> crate::failure::Result<Refe
     let tombstone_refs = record_ref_sequence(tombstones, "tombstones")?;
     let remote_refs = record_ref_sequence(remote, "remote")?;
     let proof = record_string(proof, "proof")?;
-    require_check(&parse_checks(checks)?, "mutable-name-not-gc-proof", "retention reference index")?;
+    require_check(
+        &parse_checks(checks)?,
+        "mutable-name-not-gc-proof",
+        molten_preserves_core::view::FieldLabel("retention reference index"),
+    )?;
     Ok(ReferenceIndex {
         index_ref: molten_preserves_core::build::canonical_hash(value),
         object_ref,
@@ -160,8 +170,8 @@ pub fn tombstone_refs_for_object<S: crate::port::Store + ?Sized>(
 }
 
 fn validate_index_input(input: &ReferenceIndexInput) -> crate::failure::Result<()> {
-    require_ref(&input.object_ref, "retention index object ref")?;
-    validate_name(&input.object_kind, "retention index object kind")?;
+    require_ref(&input.object_ref, molten_preserves_core::view::FieldLabel("retention index object ref"))?;
+    validate_name(&input.object_kind, molten_preserves_core::view::FieldLabel("retention index object kind"))?;
     validate_refs(&input.pin_refs, "retention index pin ref")?;
     validate_refs(&input.retained_refs, "retention index retained ref")?;
     validate_refs(&input.tombstone_refs, "retention index tombstone ref")?;

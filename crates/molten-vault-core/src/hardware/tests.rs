@@ -71,7 +71,15 @@ fn approved_uki_and_k_of_n_shares_unseal_mantle_noble_ucan_signers() {
     let kek_bytes = [0x5a_u8; 32];
     let kek = crate::policy::ClusterKek::from_bytes(kek_bytes);
     let split_entropy = [0x3c_u8; 64]; // 32 * (3 - 1) = 64 for 3-of-5
-    let shares = crate::threshold::split_kek(&kek_bytes, 3, 5, &split_entropy).expect("3-of-5 split");
+    let shares = crate::threshold::split_kek(
+        &kek_bytes,
+        crate::threshold::SplitScheme {
+            threshold_k: 3,
+            total_n: 5,
+        },
+        &split_entropy,
+    )
+    .expect("3-of-5 split");
 
     let approved_uki = uki_digest("onixos-aspen3-uki-gen-42");
     let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Required);
@@ -116,7 +124,15 @@ fn unapproved_uki_hash_fails_closed_even_with_valid_threshold_shares() {
     let kek_bytes = [0x77_u8; 32];
     let kek = crate::policy::ClusterKek::from_bytes(kek_bytes);
     let split_entropy = [0x19_u8; 32]; // 2-of-3
-    let shares = crate::threshold::split_kek(&kek_bytes, 2, 3, &split_entropy).expect("2-of-3 split");
+    let shares = crate::threshold::split_kek(
+        &kek_bytes,
+        crate::threshold::SplitScheme {
+            threshold_k: 2,
+            total_n: 3,
+        },
+        &split_entropy,
+    )
+    .expect("2-of-3 split");
 
     let approved_uki = uki_digest("onixos-aspen3-uki-approved");
     let rogue_uki = uki_digest("onixos-aspen3-uki-tampered-kernel");
@@ -162,7 +178,15 @@ fn fewer_than_k_shamir_shares_fails_closed_even_with_approved_uki() {
     let kek_bytes = [0x88_u8; 32];
     let kek = crate::policy::ClusterKek::from_bytes(kek_bytes);
     let split_entropy = [0x44_u8; 64]; // 3-of-5
-    let shares = crate::threshold::split_kek(&kek_bytes, 3, 5, &split_entropy).expect("3-of-5 split");
+    let shares = crate::threshold::split_kek(
+        &kek_bytes,
+        crate::threshold::SplitScheme {
+            threshold_k: 3,
+            total_n: 5,
+        },
+        &split_entropy,
+    )
+    .expect("3-of-5 split");
 
     let approved_uki = uki_digest("onixos-aspen3-uki-approved");
     let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Required);
@@ -208,7 +232,15 @@ fn tampered_share_and_tampered_receipt_fail_closed() {
     let kek_bytes = [0xab_u8; 32];
     let kek = crate::policy::ClusterKek::from_bytes(kek_bytes);
     let split_entropy = [0x21_u8; 32];
-    let mut shares = crate::threshold::split_kek(&kek_bytes, 2, 3, &split_entropy).expect("2-of-3 split");
+    let mut shares = crate::threshold::split_kek(
+        &kek_bytes,
+        crate::threshold::SplitScheme {
+            threshold_k: 2,
+            total_n: 3,
+        },
+        &split_entropy,
+    )
+    .expect("2-of-3 split");
 
     let approved_uki = uki_digest("onixos-aspen3-uki-gen-10");
     let mut policy = crate::uki_attest::ApprovedUkiPolicy::new(crate::uki_attest::AttestationEnforcement::Required);

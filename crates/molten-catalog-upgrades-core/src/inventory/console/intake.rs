@@ -67,7 +67,7 @@ impl<V> Receipt<V> {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn mcp_request_value(tool: &str, args: Vec<PackedValue>) -> Result<PackedValue> {
-    validate_non_empty(tool, "catalog MCP tool")?;
+    validate_non_empty(tool, molten_preserves_core::view::FieldLabel("catalog MCP tool"))?;
     molten_preserves_core::bounded::ensure_count_at_most(args.len(), MAX_ARGS, "catalog MCP args")?;
     Ok(record("catalog-mcp-request-v1", vec![
         string(CATALOG_MCP_REQUEST_SCHEMA),
@@ -81,9 +81,13 @@ pub fn parse_mcp_request(value: &PackedValue) -> Result<Request> {
     let fields = value
         .symbol_record_fields("catalog-mcp-request-v1", 4)
         .ok_or_else(|| KernelError::invalid_harness("expected <catalog-mcp-request-v1 ...>"))?;
-    require_schema(&fields[0], CATALOG_MCP_REQUEST_SCHEMA, "catalog MCP request")?;
+    require_schema(
+        &fields[0],
+        CATALOG_MCP_REQUEST_SCHEMA,
+        molten_preserves_core::view::FieldLabel("catalog MCP request"),
+    )?;
     let checks = parse_checks(&fields[3], MCP)?;
-    require_check(&checks, "read-only-surface", "catalog MCP request")?;
+    require_check(&checks, "read-only-surface", molten_preserves_core::view::FieldLabel("catalog MCP request"))?;
     let args = record_args(&fields[2])?;
     let visibility = visibility_from_args(&args)?;
     Ok(Request {
@@ -105,9 +109,13 @@ pub fn parse_mcp_receipt(value: &PackedValue) -> Result<Receipt> {
     let fields = value
         .symbol_record_fields("catalog-mcp-receipt-v1", 9)
         .ok_or_else(|| KernelError::invalid_harness("expected <catalog-mcp-receipt-v1 ...>"))?;
-    require_schema(&fields[0], CATALOG_MCP_RECEIPT_SCHEMA, "catalog MCP receipt")?;
+    require_schema(
+        &fields[0],
+        CATALOG_MCP_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("catalog MCP receipt"),
+    )?;
     let checks = parse_checks(&fields[8], MCP)?;
-    require_check(&checks, "canonical-receipt", "catalog MCP receipt")?;
+    require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("catalog MCP receipt"))?;
     Ok(Receipt {
         receipt_ref: canonical_hash(value),
         tool: record_string(&fields[1], "tool")?,

@@ -10,9 +10,9 @@ use crate::prelude::*;
 const SYNC_REQUEST_ARITY: u64 = 8;
 
 pub fn sync_request_value(input: SyncRequestValueInput<'_>) -> Result<PackedValue> {
-    validate_ref(input.job_ref, "job sync request job ref")?;
+    validate_ref(input.job_ref, molten_preserves_core::view::FieldLabel("job sync request job ref"))?;
     validate_node_ids(input.stage_ids)?;
-    validate_non_empty(input.target_peer, "job sync target peer")?;
+    validate_non_empty(input.target_peer, molten_preserves_core::view::FieldLabel("job sync target peer"))?;
     validate_refs(input.policy_refs, "job sync policy ref")?;
     validate_refs(input.capability_refs, "job sync capability ref")?;
     validate_refs(input.evidence_refs, "job sync evidence ref")?;
@@ -30,7 +30,11 @@ pub fn sync_request_value(input: SyncRequestValueInput<'_>) -> Result<PackedValu
 
 pub fn parse_sync_request_value(value: &PackedValue) -> Result<SyncRequest> {
     let fields = top_record(value, "job-sync-request-v1", SYNC_REQUEST_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_SYNC_REQUEST_SCHEMA, "job sync request")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_SYNC_REQUEST_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job sync request"),
+    )?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "no-execution", molten_preserves_core::view::FieldLabel("job sync request"))?;
     Ok(SyncRequest {

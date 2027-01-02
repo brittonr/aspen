@@ -103,7 +103,10 @@ pub fn primitive_denial_transition(
     diagnostics: Vec<String>,
 ) -> crate::denial::Result<PrimitiveTransitionResult> {
     let status_fact =
-        crate::gatekeeping::status_fact_for(committed.state, committed.manifest, &request.service, &request.key)?;
+        crate::gatekeeping::status_fact_for(committed.state, committed.manifest, crate::gatekeeping::ServiceKey {
+            service: &request.service,
+            key: &request.key,
+        })?;
     Ok(PrimitiveTransitionResult {
         kind: crate::voucher::TRANSITION_KIND_DENY_PRESERVE.to_owned(),
         decision: "deny".to_owned(),
@@ -159,13 +162,17 @@ fn prepare_mutation(
     }
 }
 
+pub(crate) struct FencingTokenGrant<'a> {
+    pub(crate) service: &'a str,
+    pub(crate) owner: &'a str,
+    pub(crate) lease_expires_at: u64,
+}
+
 /// Advances the fencing-token counter for a token-granting transition.
 pub(crate) fn claim_fencing_token(
     committed: Committed<'_>,
     request: &crate::petition::ControlRequest,
-    service: &str,
-    owner: &str,
-    lease_expires_at: u64,
+    grant: FencingTokenGrant<'_>,
 ) -> crate::denial::Result<(crate::committed::ControlState, crate::committed::ControlTokenClaim)> {
     let token_number = committed.state.next_fencing_token;
     let mut state = committed.state.clone();
@@ -173,12 +180,12 @@ pub(crate) fn claim_fencing_token(
         .checked_add(1)
         .ok_or(crate::denial::ControlError::Denied("coordination fencing token overflow"))?;
     let claim = crate::committed::ControlTokenClaim {
-        service: service.to_owned(),
+        service: grant.service.to_owned(),
         key: request.key.clone(),
-        owner: owner.to_owned(),
+        owner: grant.owner.to_owned(),
         token: token_number,
         lease_epoch: token_number,
-        lease_expires_at,
+        lease_expires_at: grant.lease_expires_at,
     };
     Ok((state, claim))
 }

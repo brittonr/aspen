@@ -61,15 +61,15 @@ pub fn summary_value(input: &SummaryValueInput<'_>) -> Result<PackedValue> {
 }
 
 fn validate_summary_input(input: &SummaryValueInput<'_>) -> Result<()> {
-    validate_ref(input.artifact_ref, "catalog artifact ref")?;
-    validate_non_empty(input.artifact_kind, "catalog artifact kind")?;
-    validate_ref(input.payload_ref, "catalog payload ref")?;
+    validate_ref(input.artifact_ref, molten_preserves_core::view::FieldLabel("catalog artifact ref"))?;
+    validate_non_empty(input.artifact_kind, molten_preserves_core::view::FieldLabel("catalog artifact kind"))?;
+    validate_ref(input.payload_ref, molten_preserves_core::view::FieldLabel("catalog payload ref"))?;
     validate_refs(input.name_refs, "catalog name ref")?;
     validate_refs(input.schema_refs, "catalog schema ref")?;
     validate_refs(input.dependency_refs, "catalog dependency ref")?;
     validate_refs(input.dependent_refs, "catalog dependent ref")?;
     if let Some(effect_manifest_ref) = input.effect_manifest_ref {
-        validate_ref(effect_manifest_ref, "catalog effect ref")?;
+        validate_ref(effect_manifest_ref, molten_preserves_core::view::FieldLabel("catalog effect ref"))?;
     }
     validate_refs(input.policy_refs, "catalog policy ref")?;
     validate_refs(input.evidence_refs, "catalog evidence ref")

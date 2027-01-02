@@ -9,18 +9,26 @@ pub(super) struct ActiveHolderCheck<'a> {
     pub now_tick: u64,
 }
 
-pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), super::ClaimFenceError> {
+pub(super) struct TickProgress {
+    pub logical_tick: u64,
+    pub now_tick: u64,
+}
+
+pub(super) fn require_non_empty(
+    value: &str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
+) -> Result<(), super::ClaimFenceError> {
     if value.trim().is_empty() {
-        return Err(super::ClaimFenceError::EmptyField(field));
+        return Err(super::ClaimFenceError::EmptyField(field.as_str()));
     }
     Ok(())
 }
 
-pub(super) fn check_tick_monotonic(logical_tick: u64, now_tick: u64) -> Result<(), super::ClaimFenceError> {
-    if now_tick < logical_tick {
+pub(super) fn check_tick_monotonic(ticks: TickProgress) -> Result<(), super::ClaimFenceError> {
+    if ticks.now_tick < ticks.logical_tick {
         return Err(super::ClaimFenceError::TickRegression {
-            current_tick: logical_tick,
-            presented_tick: now_tick,
+            current_tick: ticks.logical_tick,
+            presented_tick: ticks.now_tick,
         });
     }
     Ok(())

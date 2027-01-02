@@ -41,12 +41,12 @@ pub fn structural_fingerprint(shape: &IoValue) -> Result<(IoValue, String, Strin
 
 pub fn identity_value(input: &IdentityInput) -> Result<IoValue> {
     validate_mode(&input.mode)?;
-    validate_ref(&input.schema_ref, "schema identity schema ref")?;
+    validate_ref(&input.schema_ref, molten_preserves_shell::FieldLabel("schema identity schema ref"))?;
     validate_refs(&input.metadata_refs, "schema identity metadata ref")?;
     validate_refs(&input.policy_refs, "schema identity policy ref")?;
     validate_refs(&input.evidence_refs, "schema identity evidence ref")?;
     if let Some(brand_ref) = input.brand_ref.as_ref() {
-        validate_ref(brand_ref, "schema identity brand ref")?;
+        validate_ref(brand_ref, molten_preserves_shell::FieldLabel("schema identity brand ref"))?;
     }
     if input.mode == MODE_BRANDED_STRUCTURAL && input.brand_ref.is_none() {
         return Err(Failure::invalid_harness("branded-structural schema identity requires brand ref"));
@@ -122,8 +122,8 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
 }
 
 pub fn alias_value(input: &AliasInput) -> Result<IoValue> {
-    validate_ref(&input.from_schema_ref, "schema alias from ref")?;
-    validate_ref(&input.to_schema_ref, "schema alias to ref")?;
+    validate_ref(&input.from_schema_ref, molten_preserves_shell::FieldLabel("schema alias from ref"))?;
+    validate_ref(&input.to_schema_ref, molten_preserves_shell::FieldLabel("schema alias to ref"))?;
     molten_preserves_shell::require_allowed_value(
         &input.scope,
         &["storage", "effect", "protocol", "policy", "global-local-fixture"],
@@ -179,7 +179,7 @@ pub fn compatibility_decision_value(input: &CompatibilityInput) -> Result<IoValu
     validate_refs(&input.policy_refs, "schema compatibility policy ref")?;
     validate_refs(&input.evidence_refs, "schema compatibility evidence ref")?;
     if let Some(migration_ref) = input.migration_ref.as_ref() {
-        validate_ref(migration_ref, "schema compatibility migration ref")?;
+        validate_ref(migration_ref, molten_preserves_shell::FieldLabel("schema compatibility migration ref"))?;
     }
     let decision = evaluate_decision(input)?;
     Ok(record("schema-compatibility-v1", vec![

@@ -52,7 +52,11 @@ pub(crate) fn run(command: Command) -> Outcome<()> {
         }
         Command::Revoke { peer, out } => write_transition(peer, molten::peering::StateKind::Revoked, out),
         Command::Diagnose { peer } => {
-            let denial = molten::peering::record_as_authority_denial(&synthetic_ref(&peer)?, "diagnose")?;
+            let session_ref = synthetic_ref(&peer)?;
+            let denial = molten::peering::record_as_authority_denial(molten::peering::SessionDenialRequest {
+                session_ref: &session_ref,
+                operation: "diagnose",
+            })?;
             println!(
                 "peer diagnose peer={} decision={} diagnostics={}",
                 peer,

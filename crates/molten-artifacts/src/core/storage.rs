@@ -74,14 +74,14 @@ pub(in super::super) fn payload_value(payload: &ArtifactPayloadRef) -> Result<Io
             value_ref,
             length_bytes,
         } => {
-            validate_ref(value_ref, "inline payload value ref")?;
+            validate_ref(value_ref, molten_preserves_shell::FieldLabel("inline payload value ref"))?;
             record("inline", vec![string(value_ref), molten_preserves_shell::u64_value(*length_bytes)])
         }
         ArtifactPayloadRef::ContentRef {
             manifest_ref,
             length_bytes,
         } => {
-            validate_ref(manifest_ref, "content payload manifest ref")?;
+            validate_ref(manifest_ref, molten_preserves_shell::FieldLabel("content payload manifest ref"))?;
             record("content-ref", vec![string(manifest_ref), molten_preserves_shell::u64_value(*length_bytes)])
         }
     }]))
@@ -179,8 +179,8 @@ pub(in super::super) fn read_chunk_object(
     chunk_store.read_object_with_root(&chunk_root, manifest_ref)
 }
 
-pub(in super::super) fn name_key(pointer_kind: &str, name: &str) -> Result<String> {
-    canonical_hash(&record("artifact-name-key", vec![string(pointer_kind), string(name)]))
+pub(in super::super) fn name_key(key: NamePointerKey<'_>) -> Result<String> {
+    canonical_hash(&record("artifact-name-key", vec![string(key.pointer_kind), string(key.name)]))
 }
 
 pub(in super::super) fn local_ref(kind: &'static str, refs: &[String]) -> Result<String> {
@@ -189,4 +189,34 @@ pub(in super::super) fn local_ref(kind: &'static str, refs: &[String]) -> Result
 
 pub(in super::super) fn domain_for_kind(kind: &str) -> String {
     format!("molten.artifacts.domain.v1:{kind}")
+}
+
+pub(in super::super) fn scoped_name_view_key(key: ScopedNameKey<'_>) -> Result<String> {
+    validate_dependency_label(key.scope, lbl("artifact name view scope"))?;
+    validate_non_empty(key.name, lbl("artifact name view name"))?;
+    Ok(format!("{}:{}", key.scope, key.name))
+}
+
+pub(in super::super) fn name_view_update_refs(
+    input: &ArtifactNameViewInput,
+    view: &ArtifactNameView,
+    pointer: &ArtifactNamePointer,
+) -> Result<Vec<String>> {
+    let mut refs = vec![
+        view.view_ref.clone(),
+        pointer.pointer_ref.clone(),
+        pointer.receipt_ref.clone(),
+        input.target_ref.clone(),
+    ];
+    push_bounded(&mut refs, input.issuer_ref.clone(), MAX_ARTIFACT_REF_LIST, "artifact name view refs")?;
+    extend_cloned_bounded(&mut refs, &input.policy_refs, MAX_ARTIFACT_REF_LIST, "artifact name view refs")?;
+    extend_cloned_bounded(&mut refs, &input.evidence_refs, MAX_ARTIFACT_REF_LIST, "artifact name view refs")?;
+    extend_cloned_bounded(&mut refs, &input.capability_refs, MAX_ARTIFACT_REF_LIST, "artifact name view refs")?;
+    if let Some(previous_view_ref) = view.previous_view_ref.as_ref() {
+        push_bounded(&mut refs, previous_view_ref.clone(), MAX_ARTIFACT_REF_LIST, "artifact name view refs")?;
+    }
+    if let Some(tombstone_ref) = input.tombstone_ref.as_ref() {
+        push_bounded(&mut refs, tombstone_ref.clone(), MAX_ARTIFACT_REF_LIST, "artifact name view refs")?;
+    }
+    Ok(sorted_unique(&refs))
 }

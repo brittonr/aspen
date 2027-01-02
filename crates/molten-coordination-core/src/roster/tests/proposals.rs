@@ -20,8 +20,12 @@ impl CommandScreen for FlagEverything {
 #[test]
 fn registry_updates_remove_and_duplicate_sequences_are_idempotent() {
     let mut runtime = super::support::fresh_runtime();
-    let command =
-        super::support::command_value("set-artifact-name", "artifact-name", "calculator", Some("artifact-v1"));
+    let command = super::support::command_value(super::support::CommandSpec {
+        operation: "set-artifact-name",
+        namespace: "artifact-name",
+        name: "calculator",
+        target: Some("artifact-v1"),
+    });
     let envelope = super::support::envelope_for(&runtime, "client:one", 7, command);
     let first = crate::roster::propose_control_registry_command(&mut runtime, &envelope, &super::support::LabelScreen)
         .expect("first proposal");
@@ -35,13 +39,30 @@ fn registry_updates_remove_and_duplicate_sequences_are_idempotent() {
     assert_eq!(duplicate.registry_receipt.receipt_ref, first.registry_receipt.receipt_ref);
     assert_eq!(runtime.state.state_ref, state_after_first);
     assert_eq!(runtime.log_entries.len(), 1);
-    assert!(crate::roster::find_entry(&runtime.state, "artifact-name", "calculator").is_some());
+    assert!(
+        crate::roster::find_entry(&runtime.state, crate::roster::RegistryEntryKey {
+            namespace: "artifact-name",
+            name: "calculator",
+        })
+        .is_some()
+    );
 
-    let remove = super::support::command_value("remove", "artifact-name", "calculator", None);
+    let remove = super::support::command_value(super::support::CommandSpec {
+        operation: "remove",
+        namespace: "artifact-name",
+        name: "calculator",
+        target: None,
+    });
     let envelope = super::support::envelope_for(&runtime, "client:one", 8, remove);
     crate::roster::propose_control_registry_command(&mut runtime, &envelope, &super::support::LabelScreen)
         .expect("remove proposal");
-    assert!(crate::roster::find_entry(&runtime.state, "artifact-name", "calculator").is_none());
+    assert!(
+        crate::roster::find_entry(&runtime.state, crate::roster::RegistryEntryKey {
+            namespace: "artifact-name",
+            name: "calculator",
+        })
+        .is_none()
+    );
 }
 
 // r[verify molten.coordination.no_std_coordination_and_registry_kernel]
@@ -58,7 +79,12 @@ fn actor_messages_and_missing_authority_do_not_append() {
     assert!(runtime.log_entries.is_empty());
     assert!(denied.registry_receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("non-control")));
 
-    let command = super::support::command_value("set-policy-version", "policy", "runtime", Some("policy"));
+    let command = super::support::command_value(super::support::CommandSpec {
+        operation: "set-policy-version",
+        namespace: "policy",
+        name: "runtime",
+        target: Some("policy"),
+    });
     let envelope = super::support::envelope_with_authority(&runtime, "client:missing-auth", 2, command, Vec::new());
     let denied = crate::roster::propose_control_registry_command(&mut runtime, &envelope, &super::support::LabelScreen)
         .expect("deny authority");
@@ -72,7 +98,12 @@ fn actor_messages_and_missing_authority_do_not_append() {
 #[test]
 fn the_command_screen_classifies_only_commands_that_do_not_parse() {
     let mut runtime = super::support::fresh_runtime();
-    let command = super::support::command_value("set-policy-version", "policy", "runtime", Some("policy"));
+    let command = super::support::command_value(super::support::CommandSpec {
+        operation: "set-policy-version",
+        namespace: "policy",
+        name: "runtime",
+        target: Some("policy"),
+    });
     let envelope = super::support::envelope_for(&runtime, "client:screen", 1, command);
     let admitted =
         crate::roster::propose_control_registry_command(&mut runtime, &envelope, &FlagEverything).expect("admitted");
@@ -114,7 +145,12 @@ fn pure_transition_kernel_denies_invalid_command_without_mutating_runtime() {
 #[test]
 fn consensus_capability_traits_and_unsupported_denials_are_explicit() {
     let mut runtime = super::support::fresh_runtime();
-    let command = super::support::command_value("set-policy-version", "policy", "runtime", Some("policy"));
+    let command = super::support::command_value(super::support::CommandSpec {
+        operation: "set-policy-version",
+        namespace: "policy",
+        name: "runtime",
+        target: Some("policy"),
+    });
     let envelope = super::support::envelope_for(&runtime, "client:trait", 1, command);
     let engine = crate::roster::RaftControlPlaneEngine;
     let transition = engine
@@ -126,10 +162,10 @@ fn consensus_capability_traits_and_unsupported_denials_are_explicit() {
     let proposal = engine.propose(&mut runtime, &envelope, &super::support::LabelScreen).expect("trait proposal");
     assert_eq!(proposal.decision, "pass");
     assert_eq!(runtime.log_entries.len(), 1);
-    let error = crate::roster::unsupported_consensus_capability(
-        "read-only-test-engine",
-        crate::roster::ENGINE_CAPABILITY_RECOVERY,
-    )
+    let error = crate::roster::unsupported_consensus_capability(crate::roster::UnsupportedCapabilityInput {
+        engine_profile: "read-only-test-engine",
+        capability: crate::roster::ENGINE_CAPABILITY_RECOVERY,
+    })
     .expect_err("unsupported recovery denies");
     assert_eq!(error.to_string(), "consensus engine read-only-test-engine does not support capability recovery");
 }
@@ -141,7 +177,10 @@ fn hegel_bounded_registry_logs_are_deterministic_and_control_only(tc: hegel::Tes
     let mut left = super::support::fresh_runtime();
     let mut right = super::support::fresh_runtime();
     for index in 0..command_count {
-        let command = super::support::command_for_receipt_index(&format!("scope-{index}"), &format!("target-{index}"));
+        let command = super::support::command_for_receipt_index(super::support::ReceiptIndexCommand {
+            name: &format!("scope-{index}"),
+            target_label: &format!("target-{index}"),
+        });
         let sequence = u64::try_from(index + 1).expect("sequence");
         let envelope = super::support::envelope_for(&left, "client:property", sequence, command);
         let left_result =

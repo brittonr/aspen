@@ -77,21 +77,27 @@ impl DynamicMembershipState {
                 commit_index: request.commit_index,
             });
         }
-        self.propose_unchecked_barrier(request.log_index, request.term, request.change, request.next_config_ref)
+        self.propose_unchecked_barrier(
+            crate::model::LogPosition {
+                index: request.log_index,
+                term: request.term,
+            },
+            request.change,
+            request.next_config_ref,
+        )
     }
 
-    /// Propose a single-server Raft §4.1 configuration change at `(log_index, term)` using a
-    /// deterministic distinct `config_ref` derived from `(next_epoch, log_index, term)`.
+    /// Propose a single-server Raft §4.1 configuration change at `position` using a deterministic
+    /// distinct `config_ref` derived from `(next_epoch, position)`.
     pub fn propose(
         &mut self,
-        log_index: u64,
-        term: u64,
+        position: crate::model::LogPosition,
         change: super::types::ConfigChange,
     ) -> Result<super::types::MembershipTransition, super::fault::ReconfigError> {
         let next_epoch =
             self.active_config.config_epoch.checked_add(1).ok_or(super::fault::ReconfigError::EpochOverflow)?;
-        let synthetic_ref = deterministic_epoch_ref(next_epoch, log_index, term);
-        self.propose_unchecked_barrier(log_index, term, change, synthetic_ref)
+        let synthetic_ref = deterministic_epoch_ref(next_epoch, position);
+        self.propose_unchecked_barrier(position, change, synthetic_ref)
     }
 
     /// Commit any pending configuration change whose `log_index <= commit_index`.
@@ -127,11 +133,11 @@ impl DynamicMembershipState {
 
     fn propose_unchecked_barrier(
         &mut self,
-        log_index: u64,
-        term: u64,
+        position: crate::model::LogPosition,
         change: super::types::ConfigChange,
         next_config_ref: String,
     ) -> Result<super::types::MembershipTransition, super::fault::ReconfigError> {
+        let crate::model::LogPosition { index: log_index, term } = position;
         if let Some(in_flight) = &self.pending {
             return Err(super::fault::ReconfigError::PendingChangeInFlight {
                 pending_index: in_flight.log_index,
@@ -221,6 +227,6 @@ impl DynamicMembershipState {
     }
 }
 
-fn deterministic_epoch_ref(epoch: u64, log_index: u64, term: u64) -> String {
-    format!("blake3:{epoch:016x}{log_index:016x}{term:016x}{epoch:016x}")
+fn deterministic_epoch_ref(epoch: u64, position: crate::model::LogPosition) -> String {
+    format!("blake3:{epoch:016x}{:016x}{:016x}{epoch:016x}", position.index, position.term)
 }

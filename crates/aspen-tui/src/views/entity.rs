@@ -80,8 +80,7 @@ impl ActorInspectView {
             Some(snap) => {
                 let parent = snap.causal_parent_ref.as_deref().unwrap_or("<none>");
                 buf.write_str(
-                    1,
-                    row,
+                    crate::canvas::CellPos { col: 1, row },
                     &format!(
                         "Incarnation: {} | Gen: {} | Turn: {} | Cause: {}",
                         snap.incarnation_id, snap.generation, snap.last_turn_index, snap.last_cause_kind
@@ -90,15 +89,18 @@ impl ActorInspectView {
                 );
                 row = row.saturating_add(1);
                 buf.write_str(
-                    1,
-                    row,
+                    crate::canvas::CellPos { col: 1, row },
                     &format!("StateRoot: {} | CausalParent: {parent}", snap.state_root),
                     crate::canvas::CellStyle::PLAIN,
                 );
                 row = row.saturating_add(1);
                 buf.write_divider(row);
                 row = row.saturating_add(1);
-                buf.write_str(1, row, "STATE ENTRIES:", crate::canvas::CellStyle::MUTED);
+                buf.write_str(
+                    crate::canvas::CellPos { col: 1, row },
+                    "STATE ENTRIES:",
+                    crate::canvas::CellStyle::MUTED,
+                );
                 row = row.saturating_add(1);
 
                 let state_end_row = buf.height().saturating_sub(5);
@@ -107,39 +109,50 @@ impl ActorInspectView {
                         break;
                     }
                     let rendered_val = format_preview_bytes(value);
-                    buf.write_str(2, row, &format!("{key} = {rendered_val}"), crate::canvas::CellStyle::PLAIN);
+                    buf.write_str(
+                        crate::canvas::CellPos { col: 2, row },
+                        &format!("{key} = {rendered_val}"),
+                        crate::canvas::CellStyle::PLAIN,
+                    );
                     row = row.saturating_add(1);
                 }
             }
             None => {
-                buf.write_str(1, row, "No actor snapshot loaded yet.", crate::canvas::CellStyle::WARN);
+                buf.write_str(
+                    crate::canvas::CellPos { col: 1, row },
+                    "No actor snapshot loaded yet.",
+                    crate::canvas::CellStyle::WARN,
+                );
                 row = row.saturating_add(1);
             }
         }
 
         if row < buf.height().saturating_sub(2) {
-            buf.write_divider(row);
-            row = row.saturating_add(1);
-            let status_text = match &self.status {
-                crate::views::feed::StreamStatus::Connected => "Stream: CONNECTED",
-                crate::views::feed::StreamStatus::Revoked(_) => "Stream: REVOKED",
-                crate::views::feed::StreamStatus::Evicted(_) => "Stream: EVICTED",
-                crate::views::feed::StreamStatus::Disconnected(_) => "Stream: DISCONNECTED",
-            };
-            buf.write_str(1, row, status_text, crate::canvas::CellStyle::MUTED);
-            row = row.saturating_add(1);
-            for frame in self.recent_frames.iter().rev() {
-                if row >= buf.height() {
-                    break;
-                }
-                buf.write_str(
-                    2,
-                    row,
-                    &format!("#{} {}", frame.sequence, frame.payload),
-                    crate::canvas::CellStyle::PLAIN,
-                );
-                row = row.saturating_add(1);
+            self.render_stream_section(buf, row);
+        }
+    }
+
+    fn render_stream_section(&self, buf: &mut crate::canvas::ScreenBuffer, mut row: u16) {
+        buf.write_divider(row);
+        row = row.saturating_add(1);
+        let status_text = match &self.status {
+            crate::views::feed::StreamStatus::Connected => "Stream: CONNECTED",
+            crate::views::feed::StreamStatus::Revoked(_) => "Stream: REVOKED",
+            crate::views::feed::StreamStatus::Evicted(_) => "Stream: EVICTED",
+            crate::views::feed::StreamStatus::Disconnected(_) => "Stream: DISCONNECTED",
+        };
+        buf.write_str(crate::canvas::CellPos { col: 1, row }, status_text, crate::canvas::CellStyle::MUTED);
+        row = row.saturating_add(1);
+        for frame in self.recent_frames.iter().rev() {
+            if row >= buf.height() {
+                break;
             }
+            buf.write_str(
+                crate::canvas::CellPos { col: 2, row },
+                &format!("#{} {}", frame.sequence, frame.payload),
+                crate::canvas::CellStyle::PLAIN,
+            );
+            row = row.saturating_add(1);
         }
     }
 }

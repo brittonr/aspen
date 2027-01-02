@@ -87,7 +87,7 @@ fn warning_baseline_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec
         format!("octet-baseline-burn-down-target-next:{target_next}"),
         format!("octet-baseline-burn-down-deadline:{deadline}"),
     ];
-    with_each(labels, "octet-review-ref", &review_refs, OCTET_BOUND)
+    with_each(labels, molten_preserves_core::view::FieldLabel("octet-review-ref"), &review_refs, OCTET_BOUND)
 }
 
 fn baseline_receipt_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<String>> {
@@ -105,7 +105,7 @@ fn baseline_receipt_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec
         format!("octet-baseline-unchanged-findings:{unchanged_count}"),
         format!("octet-baseline-critical-unreviewed:{critical_unreviewed}"),
     ];
-    with_each(labels, "octet-review-ref", &review_refs, OCTET_BOUND)
+    with_each(labels, molten_preserves_core::view::FieldLabel("octet-review-ref"), &review_refs, OCTET_BOUND)
 }
 
 /// Octet gate policies and receipts, and source-gate requirements and validations.

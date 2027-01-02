@@ -106,15 +106,16 @@ pub(super) fn scheduled_demands(suite: &SupervisionSuite, restart: &RestartEvalu
     Ok(vec![demand])
 }
 
+pub(super) struct FinalStatusInput<'a> {
+    pub(super) failure_ref: &'a str,
+    pub(super) restart: &'a RestartEvaluation,
+    pub(super) restart_decision_ref: &'a str,
+    pub(super) monitor_refs: &'a [String],
+}
+
 /// The final status a denied restart publishes: `stopped` under revocation, `failed` otherwise.
-pub(super) fn final_status_values(
-    suite: &SupervisionSuite,
-    failure_ref: &str,
-    restart: &RestartEvaluation,
-    restart_decision_ref: &str,
-    monitor_refs: &[String],
-) -> Result<Vec<PackedValue>> {
-    if restart.decision != "deny" {
+pub(super) fn final_status_values(suite: &SupervisionSuite, input: FinalStatusInput<'_>) -> Result<Vec<PackedValue>> {
+    if input.restart.decision != "deny" {
         return Ok(Vec::new());
     }
     let state = if suite.evidence.revocation_refs.is_empty() {
@@ -122,8 +123,8 @@ pub(super) fn final_status_values(
     } else {
         "stopped"
     };
-    let failure_refs = vec![failure_ref.to_string(), restart_decision_ref.to_string()];
-    let status = supervision_status_value(suite, state, failure_refs, restart.attempt, monitor_refs)?;
+    let failure_refs = vec![input.failure_ref.to_string(), input.restart_decision_ref.to_string()];
+    let status = supervision_status_value(suite, state, failure_refs, input.restart.attempt, input.monitor_refs)?;
     Ok(vec![status])
 }
 
@@ -170,7 +171,11 @@ fn cleanup_evaluation(
     retractions: Vec<PackedValue>,
     restart_decision_ref: &str,
 ) -> Result<CleanupEvaluation> {
-    let retention_input = retention_input_value(suite, &canonical_hash(&cleanup_receipt), restart_decision_ref);
+    let cleanup_receipt_ref = canonical_hash(&cleanup_receipt);
+    let retention_input = retention_input_value(suite, RetentionInputRefs {
+        cleanup_receipt_ref: &cleanup_receipt_ref,
+        restart_decision_ref,
+    });
     Ok(CleanupEvaluation {
         cleanup_receipt: Some(cleanup_receipt),
         retractions,
@@ -229,29 +234,32 @@ fn cleanup_targets(owned_state: &OwnedState) -> Result<Vec<CleanupTarget>> {
 }
 
 fn retraction_value(suite: &SupervisionSuite, target: &CleanupTarget) -> PackedValue {
+    let field = molten_preserves_core::view::FieldLabel;
     record("service-retraction-v1", vec![
         string(SERVICE_RETRACTION_SCHEMA),
-        string_field("service-id", &suite.manifest.service_id),
-        string_field("manifest", &suite.manifest.manifest_ref),
-        string_field("kind", &target.kind),
-        string_field("target", &target.target_ref),
+        string_field(field("service-id"), &suite.manifest.service_id),
+        string_field(field("manifest"), &suite.manifest.manifest_ref),
+        string_field(field("kind"), &target.kind),
+        string_field(field("target"), &target.target_ref),
         refs_field("authority", &suite.evidence.authority_refs),
         refs_field("revocations", &suite.evidence.revocation_refs),
         passing_checks(&["service-owned-retraction", "no-foreign-delete", "retention-still-gates"]),
     ])
 }
 
+struct RetentionInputRefs<'a> {
+    cleanup_receipt_ref: &'a str,
+    restart_decision_ref: &'a str,
+}
+
 // r[impl molten.sam_service_supervision_cleanup.spec.cleanup_replay_retention]
-fn retention_input_value(
-    suite: &SupervisionSuite,
-    cleanup_receipt_ref: &str,
-    restart_decision_ref: &str,
-) -> PackedValue {
+fn retention_input_value(suite: &SupervisionSuite, refs: RetentionInputRefs<'_>) -> PackedValue {
+    let field = molten_preserves_core::view::FieldLabel;
     record("service-retention-input-v1", vec![
         string(SERVICE_RETENTION_INPUT_SCHEMA),
-        string_field("service-id", &suite.manifest.service_id),
-        string_field("cleanup", cleanup_receipt_ref),
-        string_field("restart-decision", restart_decision_ref),
+        string_field(field("service-id"), &suite.manifest.service_id),
+        string_field(field("cleanup"), refs.cleanup_receipt_ref),
+        string_field(field("restart-decision"), refs.restart_decision_ref),
         refs_field("retention-policy", &suite.evidence.retention_policy_refs),
         passing_checks(&[
             "cleanup-is-input-evidence",

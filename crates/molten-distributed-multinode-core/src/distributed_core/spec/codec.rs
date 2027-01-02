@@ -4,18 +4,18 @@ pub(crate) fn validate_commands(topology: &Topology, commands: &[SimulationComma
     if commands.is_empty() {
         return Err(Failure::invalid_harness("distributed simulation requires commands"));
     }
-    crate::ensure_count_at_most(commands.len(), MAX_DISTRIBUTED_COMMANDS, "distributed commands")?;
+    crate::ensure_count_at_most(commands.len(), crate::MaxCount(MAX_DISTRIBUTED_COMMANDS), "distributed commands")?;
     let peers = topology.peers.iter().map(|peer| peer.id.as_str()).collect::<OrderedSet<_>>();
     for command in commands {
-        validate_text("simulation operation", &command.operation_id)?;
+        validate_text(field("simulation operation"), &command.operation_id)?;
         if !peers.contains(command.from_peer.as_str()) || !peers.contains(command.to_peer.as_str()) {
             return Err(Failure::invalid_harness(format!(
                 "simulation command {} references peer outside topology",
                 command.operation_id
             )));
         }
-        validate_ref(&command.payload_ref, "simulation payload")?;
-        validate_ref(&command.commit_ref, "simulation commit")?;
+        validate_ref(&command.payload_ref, field("simulation payload"))?;
+        validate_ref(&command.commit_ref, field("simulation commit"))?;
         validate_optional_ref(command.authority_ref.as_deref(), "simulation authority")?;
         validate_optional_ref(command.policy_ref.as_deref(), "simulation policy")?;
         validate_optional_ref(command.resource_ref.as_deref(), "simulation resource")?;
@@ -109,37 +109,41 @@ pub(crate) fn fault_event_values(events: &[FaultEvent]) -> Result<Vec<IoValue>> 
         .collect()
 }
 
-pub(crate) fn validate_ref(reference: &str, label: &str) -> Result<()> {
+pub(crate) fn field(label: &str) -> molten_preserves_shell::FieldLabel<'_> {
+    molten_preserves_shell::FieldLabel(label)
+}
+
+pub(crate) fn validate_ref(reference: &str, label: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     molten_preserves_shell::validate_content_ref_styled(
         reference,
-        molten_preserves_shell::FieldLabel(label),
+        label,
         molten_preserves_shell::ContentRefErrorStyle::InvalidNamedRef,
     )
 }
 
 pub(crate) fn validate_optional_ref(reference: Option<&str>, label: &str) -> Result<()> {
     if let Some(reference) = reference {
-        validate_ref(reference, label)?;
+        validate_ref(reference, field(label))?;
     }
     Ok(())
 }
 
 pub(crate) fn validate_ref_slice(label: &str, refs: &[String]) -> Result<()> {
-    crate::ensure_count_at_most(refs.len(), MAX_DISTRIBUTED_REFS, label)?;
+    crate::ensure_count_at_most(refs.len(), crate::MaxCount(MAX_DISTRIBUTED_REFS), label)?;
     for reference in refs {
-        validate_ref(reference, label)?;
+        validate_ref(reference, field(label))?;
     }
     Ok(())
 }
 
-pub(crate) fn validate_text(label: &str, value: &str) -> Result<()> {
-    molten_preserves_shell::validate_non_blank(value, molten_preserves_shell::FieldLabel(label))
+pub(crate) fn validate_text(label: molten_preserves_shell::FieldLabel<'_>, value: &str) -> Result<()> {
+    molten_preserves_shell::validate_non_blank(value, label)
 }
 
 pub(crate) fn validate_strings(label: &str, values: &[String], maximum: usize) -> Result<()> {
-    crate::ensure_count_at_most(values.len(), maximum, label)?;
+    crate::ensure_count_at_most(values.len(), crate::MaxCount(maximum), label)?;
     for value in values {
-        validate_text(label, value)?;
+        validate_text(field(label), value)?;
     }
     Ok(())
 }
@@ -151,7 +155,7 @@ pub(crate) trait DiagnosticSink {
 impl DiagnosticSink for Vec<String> {
     fn push_bounded(&mut self, diagnostic: String) -> Result<()> {
         let next = self.len().checked_add(1).ok_or_else(|| Failure::invalid_harness("diagnostic count overflow"))?;
-        crate::ensure_count_at_most(next, MAX_DISTRIBUTED_COMMANDS, "diagnostics")?;
+        crate::ensure_count_at_most(next, crate::MaxCount(MAX_DISTRIBUTED_COMMANDS), "diagnostics")?;
         self.push(diagnostic);
         Ok(())
     }
@@ -162,32 +166,40 @@ pub(crate) fn string_values(label: &str, values: &[String], maximum: usize) -> R
     Ok(values.iter().map(string).collect())
 }
 
-pub(crate) fn record_string(value: &preserves::Value<IoValue>, record_name: &str, context: &str) -> Result<String> {
+pub(crate) fn record_string(
+    value: &preserves::Value<IoValue>,
+    record_name: molten_preserves_shell::FieldLabel<'_>,
+    context: &str,
+) -> Result<String> {
     let field = value_to_iovalue(value);
     let record = field
-        .collect_simple_record(record_name, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected {record_name} for {context}")))?;
+        .collect_simple_record(record_name.0, Some(1))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {} for {context}", record_name.0)))?;
     record[0]
         .as_string()
         .map(|value| value.to_string())
         .ok_or_else(|| Failure::invalid_harness(format!("expected string for {context}")))
 }
 
-pub(crate) fn record_ref(value: &preserves::Value<IoValue>, record_name: &str, context: &str) -> Result<String> {
+pub(crate) fn record_ref(
+    value: &preserves::Value<IoValue>,
+    record_name: molten_preserves_shell::FieldLabel<'_>,
+    context: &str,
+) -> Result<String> {
     let reference = record_string(value, record_name, context)?;
-    validate_ref(&reference, context)?;
+    validate_ref(&reference, field(context))?;
     Ok(reference)
 }
 
 pub(crate) fn record_string_sequence(
     value: &preserves::Value<IoValue>,
-    record_name: &str,
+    record_name: molten_preserves_shell::FieldLabel<'_>,
     context: &str,
 ) -> Result<Vec<String>> {
     let field = value_to_iovalue(value);
     let record = field
-        .collect_simple_record(record_name, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected {record_name} for {context}")))?;
+        .collect_simple_record(record_name.0, Some(1))
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {} for {context}", record_name.0)))?;
     let sequence = record[0]
         .collect_sequence()
         .ok_or_else(|| Failure::invalid_harness(format!("expected sequence for {context}")))?;
@@ -203,7 +215,7 @@ pub(crate) fn record_string_sequence(
 
 pub(crate) fn record_ref_sequence(
     value: &preserves::Value<IoValue>,
-    record_name: &str,
+    record_name: molten_preserves_shell::FieldLabel<'_>,
     context: &str,
 ) -> Result<Vec<String>> {
     let refs = record_string_sequence(value, record_name, context)?;
@@ -211,14 +223,21 @@ pub(crate) fn record_ref_sequence(
     Ok(refs)
 }
 
-pub(crate) fn require_schema(value: &preserves::Value<IoValue>, expected: &str, context: &str) -> Result<()> {
+pub(crate) fn require_schema(
+    value: &preserves::Value<IoValue>,
+    expected: &str,
+    context: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
     let actual = value
         .as_string()
-        .ok_or_else(|| Failure::invalid_harness(format!("expected schema string for {context}")))?;
+        .ok_or_else(|| Failure::invalid_harness(format!("expected schema string for {}", context.0)))?;
     if actual == expected {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{context} schema mismatch: expected {expected}, got {actual}")))
+        Err(Failure::invalid_harness(format!(
+            "{} schema mismatch: expected {expected}, got {actual}",
+            context.0
+        )))
     }
 }
 

@@ -97,11 +97,17 @@ impl ActiveWorldHead {
     /// # Errors
     /// Returns [`ShadowUpgradeError`] on invalid identifier or BLAKE3 digest.
     pub fn validate(&self) -> Result<(), ShadowUpgradeError> {
-        validate_id("world_id", &self.world_id)?;
-        validate_hex_64("active_prolly_root_digest", &self.active_prolly_root_digest)?;
-        validate_hex_64("active_extent_digest", &self.active_extent_digest)?;
-        validate_hex_64("active_wasm_module_digest", &self.active_wasm_module_digest)?;
-        validate_id("active_catalog_ref", &self.active_catalog_ref)?;
+        validate_id(molten_preserves_core::view::FieldLabel("world_id"), &self.world_id)?;
+        validate_hex_64(
+            molten_preserves_core::view::FieldLabel("active_prolly_root_digest"),
+            &self.active_prolly_root_digest,
+        )?;
+        validate_hex_64(molten_preserves_core::view::FieldLabel("active_extent_digest"), &self.active_extent_digest)?;
+        validate_hex_64(
+            molten_preserves_core::view::FieldLabel("active_wasm_module_digest"),
+            &self.active_wasm_module_digest,
+        )?;
+        validate_id(molten_preserves_core::view::FieldLabel("active_catalog_ref"), &self.active_catalog_ref)?;
         Ok(())
     }
 }
@@ -206,25 +212,31 @@ impl ShadowUpgradeState {
     }
 }
 
-pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowUpgradeError> {
+pub(super) fn validate_hex_64(
+    field: molten_preserves_core::view::FieldLabel<'static>,
+    value: &str,
+) -> Result<(), ShadowUpgradeError> {
     let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
         return Err(ShadowUpgradeError::InvalidDigest {
-            field,
+            field: field.as_str(),
             value: value.to_string(),
         });
     }
     Ok(())
 }
 
-pub(super) fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowUpgradeError> {
+pub(super) fn validate_id(
+    field: molten_preserves_core::view::FieldLabel<'static>,
+    value: &str,
+) -> Result<(), ShadowUpgradeError> {
     let is_valid = !value.is_empty()
         && value.len() <= MAX_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(ShadowUpgradeError::InvalidIdentifier {
-            field,
+            field: field.as_str(),
             value: value.to_string(),
         });
     }

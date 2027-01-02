@@ -64,7 +64,10 @@ pub fn chunk_store_status_value(input: &ChunkStoreStatusInput<'_>) -> Result<Pac
         ]),
         record("dedup", vec![
             count(input.dedup_hits, "chunk catalog dedup hits")?,
-            u64_value(dedup_ratio_bps(input.total_chunk_refs, input.dedup_hits)?),
+            u64_value(dedup_ratio_bps(DedupCounts {
+                total_chunk_refs: input.total_chunk_refs,
+                dedup_hits: input.dedup_hits,
+            })?),
         ]),
         record("classifications", vec![sequence(vec![
             string("chunk-store:status"),
@@ -77,8 +80,8 @@ pub fn chunk_store_status_value(input: &ChunkStoreStatusInput<'_>) -> Result<Pac
 }
 
 pub fn chunk_manifest_value(input: &ChunkManifestInput<'_>) -> Result<PackedValue> {
-    validate_ref(input.manifest_ref, "chunk catalog manifest ref")?;
-    validate_ref(input.root_ref, "chunk catalog root ref")?;
+    validate_ref(input.manifest_ref, molten_preserves_core::view::FieldLabel("chunk catalog manifest ref"))?;
+    validate_ref(input.root_ref, molten_preserves_core::view::FieldLabel("chunk catalog root ref"))?;
     validate_refs(input.visible_chunks, "chunk catalog chunk ref")?;
     let availability = availability(input);
     Ok(record("chunk-manifest-catalog-v1", vec![
@@ -133,16 +136,22 @@ fn manifest_classifications(input: &ChunkManifestInput<'_>, availability: &str) 
     ])])
 }
 
+pub(crate) struct DedupCounts {
+    pub(crate) total_chunk_refs: usize,
+    pub(crate) dedup_hits: usize,
+}
+
 /// Deduplicated chunk references per 10 000 chunk references.
-pub(crate) fn dedup_ratio_bps(total_chunk_refs: usize, dedup_hits: usize) -> Result<u64> {
-    if total_chunk_refs == 0 {
+pub(crate) fn dedup_ratio_bps(counts: DedupCounts) -> Result<u64> {
+    if counts.total_chunk_refs == 0 {
         return Ok(0);
     }
-    let numerator = dedup_hits
+    let numerator = counts
+        .dedup_hits
         .checked_mul(10_000)
         .ok_or_else(|| KernelError::invalid_harness("chunk catalog dedup ratio overflow"))?;
     let ratio = numerator
-        .checked_div(total_chunk_refs)
+        .checked_div(counts.total_chunk_refs)
         .ok_or_else(|| KernelError::invalid_harness("chunk catalog dedup ratio divisor is zero"))?;
     usize_to_u64(ratio, "chunk catalog dedup ratio")
 }

@@ -29,7 +29,13 @@ pub fn negotiate_peers(
     let remote = parse_handshake(remote_value)?;
     let (selected_features, diagnostics) = select_features(&local.features, &remote.features, policy)?;
     let resource_limits = bound_limits(&local.resource_limits, &remote.resource_limits, policy);
-    ensure_at_most(remote.requested_joins.len(), MAX_PEER_JOIN_REQUESTS, "remote requested joins")?;
+    ensure_at_most(
+        super::rules::CountBound {
+            actual: remote.requested_joins.len(),
+            maximum: MAX_PEER_JOIN_REQUESTS,
+        },
+        "remote requested joins",
+    )?;
     let accepted_capabilities = remote.capability_offers.clone();
     let joins = split_joins(&remote.requested_joins, &local.capability_offers)?;
     let decision = if diagnostics.is_empty() && joins.denied.is_empty() {
@@ -88,10 +94,22 @@ fn split_joins(requested: &[JoinRequest], offers: &[CapabilityOffer]) -> Result<
     let mut denied = Vec::with_capacity(requested.len());
     for join in requested {
         if join_admitted(join, offers) {
-            ensure_at_most(admitted.len().saturating_add(1), MAX_PEER_JOIN_REQUESTS, "admitted joins")?;
+            ensure_at_most(
+                super::rules::CountBound {
+                    actual: admitted.len().saturating_add(1),
+                    maximum: MAX_PEER_JOIN_REQUESTS,
+                },
+                "admitted joins",
+            )?;
             admitted.push(join.clone());
         } else {
-            ensure_at_most(denied.len().saturating_add(1), MAX_PEER_JOIN_REQUESTS, "denied joins")?;
+            ensure_at_most(
+                super::rules::CountBound {
+                    actual: denied.len().saturating_add(1),
+                    maximum: MAX_PEER_JOIN_REQUESTS,
+                },
+                "denied joins",
+            )?;
             denied.push(join.clone());
         }
     }

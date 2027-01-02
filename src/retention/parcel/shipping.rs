@@ -77,8 +77,14 @@ fn write_redacted_view(
     let mut markers = Vec::new();
     for (file, path) in [("bundle.preserves", "/bundle"), ("explain.preserves", "/explain")] {
         let value = super::layout::read_value(bundle_root, &super::layout::bundle_path(file)?)?;
-        let redacted =
-            molten_retention_core::review::scrub::redacted_value(&value, path, &bundle.bundle_ref, &mut markers)?;
+        let redacted = molten_retention_core::review::scrub::redacted_value(
+            &value,
+            molten_retention_core::review::scrub::BundleScanTarget {
+                path,
+                bundle_ref: &bundle.bundle_ref,
+            },
+            &mut markers,
+        )?;
         let target = super::layout::bundle_path(&format!("{}/{file}", super::layout::REDACTED_DIR))?;
         super::layout::write_value(bundle_root, &target, &redacted)?;
     }
@@ -88,8 +94,10 @@ fn write_redacted_view(
             let scan_path = format!("/artifacts/{directory}/{name}");
             let redacted = molten_retention_core::review::scrub::redacted_value(
                 &value,
-                &scan_path,
-                &bundle.bundle_ref,
+                molten_retention_core::review::scrub::BundleScanTarget {
+                    path: &scan_path,
+                    bundle_ref: &bundle.bundle_ref,
+                },
                 &mut markers,
             )?;
             let target = format!("{}/artifacts/{directory}/{name}", super::layout::REDACTED_DIR);

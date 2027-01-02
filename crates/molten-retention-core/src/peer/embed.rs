@@ -15,7 +15,7 @@ use crate::prelude::*;
 /// The claimed reference and the embedded value of `<label "blake3:..." value>`.
 fn embedded_fields<'a>(
     value: &'a PackedValue,
-    label: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
     noun: &str,
 ) -> crate::failure::Result<(String, &'a PackedValue)> {
     let message = format!("expected embedded {noun}");
@@ -24,7 +24,7 @@ fn embedded_fields<'a>(
     };
     let ref_label = format!("{noun} ref");
     let reference = required_string(reference, &ref_label)?;
-    require_ref(&reference, &ref_label)?;
+    require_ref(&reference, molten_preserves_core::view::FieldLabel(&ref_label))?;
     Ok((reference, embedded))
 }
 
@@ -38,7 +38,8 @@ pub fn parse_embedded_remote_clearance_request(
     value: &PackedValue,
 ) -> crate::failure::Result<RemoteGcClearanceRequest> {
     let noun = "remote clearance request";
-    let (request_ref, request_value) = embedded_fields(value, "request", noun)?;
+    let (request_ref, request_value) =
+        embedded_fields(value, molten_preserves_core::view::FieldLabel("request"), noun)?;
     let request = parse_remote_gc_clearance_request(request_value)?;
     if request.request_ref != request_ref {
         return Err(mismatch(noun));
@@ -50,7 +51,8 @@ pub fn parse_embedded_remote_clearance_request(
 /// `<clearance "blake3:..." clearance>` whose reference is the identity of the parsed clearance.
 pub fn parse_embedded_remote_clearance(value: &PackedValue) -> crate::failure::Result<RemoteGcClearance> {
     let noun = "remote clearance";
-    let (clearance_ref, clearance_value) = embedded_fields(value, "clearance", noun)?;
+    let (clearance_ref, clearance_value) =
+        embedded_fields(value, molten_preserves_core::view::FieldLabel("clearance"), noun)?;
     let clearance = parse_remote_gc_clearance(clearance_value)?;
     if clearance.clearance_ref != clearance_ref {
         return Err(mismatch(noun));
@@ -62,7 +64,7 @@ pub fn parse_embedded_remote_clearance(value: &PackedValue) -> crate::failure::R
 /// `<import "blake3:..." import>` whose reference is the identity of the parsed import.
 pub fn parse_embedded_remote_clearance_import(value: &PackedValue) -> crate::failure::Result<RemoteGcClearanceImport> {
     let noun = "remote clearance import";
-    let (import_ref, import_value) = embedded_fields(value, "import", noun)?;
+    let (import_ref, import_value) = embedded_fields(value, molten_preserves_core::view::FieldLabel("import"), noun)?;
     let import = parse_remote_gc_clearance_import(import_value)?;
     if import.import_ref != import_ref {
         return Err(mismatch(noun));

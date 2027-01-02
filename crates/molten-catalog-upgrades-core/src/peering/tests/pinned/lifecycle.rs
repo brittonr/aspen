@@ -125,7 +125,12 @@ fn missing_evidence_transitions_match_the_shell() {
 
 #[test]
 fn session_authority_denials_match_the_shell() {
-    let denial = record_as_authority_denial(&ref_for("session"), "publish").expect("denial");
+    let session_ref = ref_for("session");
+    let denial = record_as_authority_denial(SessionDenialRequest {
+        session_ref: &session_ref,
+        operation: "publish",
+    })
+    .expect("denial");
     assert_eq!(
         (denial.receipt_ref.as_str(), canonical_hash(&denial.value)),
         (
@@ -133,7 +138,11 @@ fn session_authority_denials_match_the_shell() {
             "blake3:0b81643512b340d7397dee91a5dc44a6956f32dffe41e143d6f15879fd8970fc".to_string(),
         )
     );
-    let error = record_as_authority_denial("blake3:00", "publish").expect_err("short ref");
+    let error = record_as_authority_denial(SessionDenialRequest {
+        session_ref: "blake3:00",
+        operation: "publish",
+    })
+    .expect_err("short ref");
     assert_eq!(
         error.failure_text(),
         "invalid harness artifact: content ref must be blake3:<64 lowercase hex chars>, got blake3:00"

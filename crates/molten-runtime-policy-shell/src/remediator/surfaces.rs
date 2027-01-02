@@ -21,7 +21,7 @@ pub(super) fn surface_inventory_value(surface: &SurfaceDefinition, metrics: &Run
     let mut by_lint = Map::new();
     let mut total = 0u64;
     for finding in &metrics.findings {
-        if surface.files.iter().any(|path| surface_covers(path, &finding.file)) {
+        if surface.files.iter().any(|path| surface_covers(SurfaceEntry(path), &finding.file)) {
             total = total.saturating_add(finding.count);
             increment_count(&mut by_lint, &finding.lint, finding.count);
         }
@@ -39,10 +39,13 @@ pub(super) fn surface_inventory_value(surface: &SurfaceDefinition, metrics: &Run
     ])
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct SurfaceEntry<'a>(pub(super) &'a str);
+
 /// A surface entry ending in `/` covers every file below that directory; other entries match
 /// exactly.
-pub(super) fn surface_covers(entry: &str, file: &str) -> bool {
-    file == entry || (entry.ends_with('/') && file.starts_with(entry))
+pub(super) fn surface_covers(entry: SurfaceEntry<'_>, file: &str) -> bool {
+    file == entry.0 || (entry.0.ends_with('/') && file.starts_with(entry.0))
 }
 
 pub(super) const SURFACES: &[SurfaceDefinition] = &[

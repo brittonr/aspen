@@ -51,7 +51,8 @@ pub(super) fn parse_impl_block(
     while cursor < tokens.len() && !tokens[cursor].is_punct('{') {
         cursor = cursor.saturating_add(1);
     }
-    let close_brace = super::super::scanner::find_matching_delim(tokens, cursor, '{', '}')?;
+    let close_brace =
+        super::super::scanner::find_matching_delim(tokens, cursor, super::super::scanner::DelimPair::BRACES)?;
     Some((last_type_ident.map_or_else(|| "Impl".to_owned(), str::to_owned), cursor, close_brace))
 }
 
@@ -70,7 +71,9 @@ pub(super) fn parse_fn_item<'a>(
         }
         cursor = cursor.saturating_add(1);
     }
-    let Some(close_paren) = super::super::scanner::find_matching_delim(tokens, cursor, '(', ')') else {
+    let Some(close_paren) =
+        super::super::scanner::find_matching_delim(tokens, cursor, super::super::scanner::DelimPair::PARENS)
+    else {
         return Ok(None);
     };
     let params = parse_params(&tokens[cursor.saturating_add(1)..close_paren])?;
@@ -81,7 +84,9 @@ pub(super) fn parse_fn_item<'a>(
         }
         body_cursor = body_cursor.saturating_add(1);
     }
-    let Some(close_brace) = super::super::scanner::find_matching_delim(tokens, body_cursor, '{', '}') else {
+    let Some(close_brace) =
+        super::super::scanner::find_matching_delim(tokens, body_cursor, super::super::scanner::DelimPair::BRACES)
+    else {
         return Ok(None);
     };
     let symbol = match self_type {

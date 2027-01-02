@@ -71,10 +71,10 @@ pub fn plugin_install_receipt_value(input: &PluginInstallInput<'_>) -> Result<Pa
     };
     Ok(record("plugin-install-receipt-v1", vec![
         string(PLUGIN_INSTALL_RECEIPT_SCHEMA),
-        tagged_text("decision", decision),
-        tagged_text("plugin", &manifest.plugin_ref),
-        tagged_text("manifest", &manifest.manifest_ref),
-        tagged_text("artifact", &manifest.artifact_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("plugin"), &manifest.plugin_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), &manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("artifact"), &manifest.artifact_ref),
         tagged("diagnostics", texts(&diagnostics)),
         checks_value(&[
             ("canonical-install", PLUGIN_DECISION_PASS),
@@ -88,13 +88,27 @@ pub fn plugin_install_receipt_value(input: &PluginInstallInput<'_>) -> Result<Pa
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_install_receipt(value: &PackedValue) -> Result<PluginInstallReceipt> {
-    let context = "plugin install receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin install receipt");
     let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-install-receipt-v1", 7)?;
     pick::schema(&fields[0], PLUGIN_INSTALL_RECEIPT_SCHEMA, context)?;
     let diagnostics = pick::tagged_texts(&fields[5], "diagnostics")?;
     let checks = pick::checks(&fields[6])?;
-    rule::check_status(&checks, "canonical-install", PLUGIN_DECISION_PASS, context)?;
-    rule::check_status(&checks, "activation-separate", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "canonical-install",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "activation-separate",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
     Ok(PluginInstallReceipt {
@@ -149,9 +163,9 @@ pub fn plugin_permission_receipt_value(input: &PermissionReviewInput<'_>) -> Res
     let diagnostics = permission_diagnostics(&manifest, input)?;
     Ok(record("plugin-permission-receipt-v1", vec![
         string(PLUGIN_PERMISSION_RECEIPT_SCHEMA),
-        tagged_text("decision", verdict_of(&diagnostics)),
-        tagged_text("plugin", &manifest.plugin_ref),
-        tagged_text("manifest", &manifest.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
+        tagged_text(molten_preserves_core::view::FieldLabel("plugin"), &manifest.plugin_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("manifest"), &manifest.manifest_ref),
         tagged("authority", refs_sequence(input.authority_refs)),
         tagged("policy", refs_sequence(input.policy_refs)),
         tagged("resource", refs_sequence(input.resource_refs)),
@@ -175,11 +189,18 @@ pub fn plugin_permission_receipt_value(input: &PermissionReviewInput<'_>) -> Res
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_permission_receipt(value: &PackedValue) -> Result<PluginPermissionReceipt> {
-    let context = "plugin permission receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin permission receipt");
     let fields = molten_preserves_core::view::simple_record_fields(value, "plugin-permission-receipt-v1", 11)?;
     pick::schema(&fields[0], PLUGIN_PERMISSION_RECEIPT_SCHEMA, context)?;
     let checks = pick::checks(&fields[10])?;
-    rule::check_status(&checks, "install-not-authority", PLUGIN_DECISION_PASS, context)?;
+    rule::check_status(
+        &checks,
+        rule::ExpectedCheck {
+            name: "install-not-authority",
+            status: PLUGIN_DECISION_PASS,
+        },
+        context,
+    )?;
     rule::check_present(&checks, "effect-handle-boundary", context)?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[9], "diagnostics")?;

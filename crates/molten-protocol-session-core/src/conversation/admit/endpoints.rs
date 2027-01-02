@@ -37,8 +37,17 @@ pub(crate) fn role_projection_value(
 }
 
 pub fn parse_role_projection(value: &Value) -> Result<RoleProjection> {
-    let fields = simple_record(value, "protocol-endpoint-v1", 6, "expected <protocol-endpoint-v1 ...>")?;
-    require_schema(&fields[0], PROTOCOL_ENDPOINT_SCHEMA, "protocol endpoint schema")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("protocol-endpoint-v1"),
+        6,
+        "expected <protocol-endpoint-v1 ...>",
+    )?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_ENDPOINT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol endpoint schema"),
+    )?;
     let protocol_ref = record_ref(&fields[1], "protocol")?;
     let role = record_string(&fields[2], "role")?;
     let role_id = u32::try_from(record_u64(&fields[3], "role-id")?)
@@ -56,7 +65,13 @@ pub fn parse_role_projection(value: &Value) -> Result<RoleProjection> {
 }
 
 pub fn local_state_value(state: &LocalState) -> Result<Value> {
-    crate::rules::ensure_count_at_most(state.actions.len(), MAX_PROTOCOL_STEPS, "protocol local actions")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: state.actions.len(),
+            maximum: MAX_PROTOCOL_STEPS,
+        },
+        "protocol local actions",
+    )?;
     let mut actions = Vec::with_capacity(state.actions.len());
     for action in &state.actions {
         actions.push(local_action_value(action)?);
@@ -70,8 +85,17 @@ pub fn local_state_value(state: &LocalState) -> Result<Value> {
 }
 
 pub fn parse_local_state(value: &Value) -> Result<LocalState> {
-    let fields = simple_record(value, "protocol-local-state-v1", 4, "expected <protocol-local-state-v1 ...>")?;
-    require_schema(&fields[0], PROTOCOL_LOCAL_STATE_SCHEMA, "protocol local state schema")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("protocol-local-state-v1"),
+        4,
+        "expected <protocol-local-state-v1 ...>",
+    )?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_LOCAL_STATE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol local state schema"),
+    )?;
     Ok(LocalState {
         actions: parse_local_actions(&fields[1])?,
         terminal: parse_local_terminal(&fields[2])?,
@@ -80,9 +104,12 @@ pub fn parse_local_state(value: &Value) -> Result<LocalState> {
 
 fn local_action_value(action: &LocalAction) -> Result<Value> {
     crate::rules::validate_direction(&action.direction)?;
-    crate::rules::validate_name(&action.peer, "protocol local action peer")?;
-    crate::rules::validate_name(&action.label, "protocol local action label")?;
-    crate::rules::validate_name(&action.payload_tag, "protocol local action payload")?;
+    crate::rules::validate_name(&action.peer, molten_preserves_core::view::FieldLabel("protocol local action peer"))?;
+    crate::rules::validate_name(&action.label, molten_preserves_core::view::FieldLabel("protocol local action label"))?;
+    crate::rules::validate_name(
+        &action.payload_tag,
+        molten_preserves_core::view::FieldLabel("protocol local action payload"),
+    )?;
     let record_label = if action.direction == "send" { "send" } else { "recv" };
     Ok(record(record_label, vec![string(&action.peer), string(&action.label), string(&action.payload_tag)]))
 }
@@ -106,26 +133,47 @@ fn local_branch_value(branch: &LocalArm) -> Result<Value> {
 }
 
 fn local_branch_sequence(branches: &[LocalArm]) -> Result<Value> {
-    crate::rules::ensure_count_at_most(branches.len(), MAX_PROTOCOL_ITEMS, "protocol local branches")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: branches.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        "protocol local branches",
+    )?;
     let values = branches.iter().map(local_branch_value).collect::<Result<Vec<_>>>()?;
     Ok(sequence(values))
 }
 
 fn parse_local_actions(value: &Value) -> Result<Vec<LocalAction>> {
-    let fields = simple_record(value, "actions", 1, "expected protocol local actions")?;
+    let fields =
+        simple_record(value, molten_preserves_core::view::FieldLabel("actions"), 1, "expected protocol local actions")?;
     parse_local_action_sequence(&fields[0])
 }
 
 fn parse_local_action_sequence(value: &Value) -> Result<Vec<LocalAction>> {
     let values = as_sequence(value).ok_or_else(|| KernelError::artifact("expected protocol local action sequence"))?;
-    crate::rules::ensure_count_at_most(values.len(), MAX_PROTOCOL_STEPS, "protocol local actions")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: values.len(),
+            maximum: MAX_PROTOCOL_STEPS,
+        },
+        "protocol local actions",
+    )?;
     values.iter().map(parse_local_action).collect()
 }
 
 fn parse_local_action(value: &Value) -> Result<LocalAction> {
     let (direction, fields) = match value.symbol_record_fields("send", 3) {
         Some(fields) => ("send", fields),
-        None => ("recv", simple_record(value, "recv", 3, "expected protocol local send or recv")?),
+        None => (
+            "recv",
+            simple_record(
+                value,
+                molten_preserves_core::view::FieldLabel("recv"),
+                3,
+                "expected protocol local send or recv",
+            )?,
+        ),
     };
     Ok(LocalAction {
         direction: direction.to_string(),
@@ -136,14 +184,24 @@ fn parse_local_action(value: &Value) -> Result<LocalAction> {
 }
 
 fn parse_local_terminal(value: &Value) -> Result<LocalTerminal> {
-    let fields = simple_record(value, "terminal", 1, "expected protocol local terminal")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("terminal"),
+        1,
+        "expected protocol local terminal",
+    )?;
     if is_record(&fields[0], "end", 0) {
         return Ok(LocalTerminal::End);
     }
     if let Some(choice) = fields[0].symbol_record_fields("internal-choice", 1) {
         return Ok(LocalTerminal::InternalChoice(parse_local_branches(&choice[0])?));
     }
-    let offer = simple_record(&fields[0], "offer", 2, "expected protocol local terminal value")?;
+    let offer = simple_record(
+        &fields[0],
+        molten_preserves_core::view::FieldLabel("offer"),
+        2,
+        "expected protocol local terminal value",
+    )?;
     Ok(LocalTerminal::Offer {
         from_role: record_string(&offer[0], "from")?,
         branches: parse_local_branches_record(&offer[1])?,
@@ -151,16 +209,32 @@ fn parse_local_terminal(value: &Value) -> Result<LocalTerminal> {
 }
 
 fn parse_local_branches_record(value: &Value) -> Result<Vec<LocalArm>> {
-    let fields = simple_record(value, "branches", 1, "expected protocol local branch record")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("branches"),
+        1,
+        "expected protocol local branch record",
+    )?;
     parse_local_branches(&fields[0])
 }
 
 fn parse_local_branches(value: &Value) -> Result<Vec<LocalArm>> {
     let values = as_sequence(value).ok_or_else(|| KernelError::artifact("expected protocol local branch sequence"))?;
-    crate::rules::ensure_count_at_most(values.len(), MAX_PROTOCOL_ITEMS, "protocol local branches")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: values.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        "protocol local branches",
+    )?;
     let mut branches = Vec::with_capacity(values.len());
     for branch in values {
-        let fields = simple_record(branch, "branch", 2, "expected protocol local branch")?;
+        let fields = simple_record(
+            branch,
+            molten_preserves_core::view::FieldLabel("branch"),
+            2,
+            "expected protocol local branch",
+        )?;
         branches.push(LocalArm {
             label: required_string(&fields[0], "protocol local branch label")?,
             actions: parse_local_action_sequence(&fields[1])?,

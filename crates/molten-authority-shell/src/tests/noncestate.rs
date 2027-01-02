@@ -27,24 +27,27 @@ impl Drop for TempRoot {
     }
 }
 
-fn issue_test_token(
-    token_id: &str,
+struct TestTokenSpec<'a> {
+    token_id: &'a str,
     role: molten_capability_authority_core::onboarding::BootstrapJoinRole,
-    nonce_label: &str,
-    secret_and_issuer: (&str, &str),
-) -> molten_capability_authority_core::onboarding::JoinToken {
+    nonce_label: &'a str,
+    cluster_secret_ref: &'a str,
+    issuer_ref: &'a str,
+}
+
+fn issue_test_token(spec: TestTokenSpec<'_>) -> molten_capability_authority_core::onboarding::JoinToken {
     molten_capability_authority_core::onboarding::JoinToken::issue(
         &molten_capability_authority_core::onboarding::BoundJoinTokenIssueInput {
-            token_id,
+            token_id: spec.token_id,
             audience: "aspen-prod",
             target_endpoint: "10.0.0.1:7443",
-            role,
+            role: spec.role,
             config_epoch: 5,
             expires_at_epoch: 500,
-            nonce_blake3: &ref_for(nonce_label),
-            issuer_ref: secret_and_issuer.1,
+            nonce_blake3: &ref_for(spec.nonce_label),
+            issuer_ref: spec.issuer_ref,
             wire_domain: "aspen.trust.production.v1",
-            cluster_secret_ref: secret_and_issuer.0,
+            cluster_secret_ref: spec.cluster_secret_ref,
         },
     )
     .expect("issue join token")
@@ -205,21 +208,23 @@ fn durable_store_blocks_concurrent_double_redemption_and_post_restart_replay() {
     };
 
     let store = std::sync::Arc::new(DurableNonceStore::open(&root, &config).expect("open store"));
-    let race_token = issue_test_token(
-        "tok-race-1",
-        molten_capability_authority_core::onboarding::BootstrapJoinRole::Learner,
-        "nonce-race-1",
-        (&secret, &issuer),
-    );
+    let race_token = issue_test_token(TestTokenSpec {
+        token_id: "tok-race-1",
+        role: molten_capability_authority_core::onboarding::BootstrapJoinRole::Learner,
+        nonce_label: "nonce-race-1",
+        cluster_secret_ref: &secret,
+        issuer_ref: &issuer,
+    });
     let wire = std::sync::Arc::new(race_token.encode_wire());
     run_concurrent_redemption_race(&store, &wire);
 
-    let crash_token = issue_test_token(
-        "tok-crash-2",
-        molten_capability_authority_core::onboarding::BootstrapJoinRole::Witness,
-        "nonce-crash-2",
-        (&secret, &issuer),
-    );
+    let crash_token = issue_test_token(TestTokenSpec {
+        token_id: "tok-crash-2",
+        role: molten_capability_authority_core::onboarding::BootstrapJoinRole::Witness,
+        nonce_label: "nonce-crash-2",
+        cluster_secret_ref: &secret,
+        issuer_ref: &issuer,
+    });
     let _reservation = store
         .reserve_nonce(&crash_token, &molten_capability_authority_core::onboarding::JoinRedemptionRequest {
             node_id: "node-crash",

@@ -10,7 +10,8 @@ use crate::prelude::*;
 fn check_run(label: &str, suite_value: &PackedValue) {
     check_ref(&format!("{label}.suite"), suite_value);
     let run = run_supervision_suite_value(suite_value).expect("run");
-    check(&format!("{label}.report"), &run.report_ref);
+    let report_label = format!("{label}.report");
+    check(molten_preserves_core::view::FieldLabel(&report_label), &run.report_ref);
     let groups: [(&str, &Vec<PackedValue>); 9] = [
         ("failure", &run.failure_markers),
         ("status", &run.statuses),
@@ -23,16 +24,22 @@ fn check_run(label: &str, suite_value: &PackedValue) {
         ("retention", &run.retention_inputs),
     ];
     for (name, values) in groups {
-        check(&format!("{label}.{name}.count"), &values.len().to_string());
+        let count_label = format!("{label}.{name}.count");
+        check(molten_preserves_core::view::FieldLabel(&count_label), &values.len().to_string());
         for (index, value) in values.iter().enumerate() {
             check_ref(&format!("{label}.{name}[{index}]"), value);
         }
     }
     let replay = replay_supervision_report(&run.value).expect("replay");
     let replayed = format!("{} {} {}", replay.expected_report_ref, replay.actual_report_ref, replay.decision);
-    check(&format!("{label}.replay"), &replayed);
+    let replay_label = format!("{label}.replay");
+    check(molten_preserves_core::view::FieldLabel(&replay_label), &replayed);
     check_gate(label, &run.value);
-    check(&format!("{label}.summary"), &supervision_summary(&run.value).expect("summary"));
+    let summary_label = format!("{label}.summary");
+    check(
+        molten_preserves_core::view::FieldLabel(&summary_label),
+        &supervision_summary(&run.value).expect("summary"),
+    );
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
@@ -45,7 +52,7 @@ fn fixture_records_keep_the_shell_refs() {
     check_ref("fixture.link[0]", &parsed.links[0].value);
     check_ref("fixture.monitor[0]", &parsed.monitors[0].value);
     check_ref("fixture.monitor[1]", &parsed.monitors[1].value);
-    check("fixture.owned_state.ref", &parsed.owned_state.state_ref);
+    check(molten_preserves_core::view::FieldLabel("fixture.owned_state.ref"), &parsed.owned_state.state_ref);
     check_ref("foreign.owned_state", &foreign_owned_state());
 }
 
@@ -62,19 +69,20 @@ fn restart_pass_budget_and_backoff_runs_keep_the_shell_refs() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn revocation_foreign_resource_and_authority_runs_keep_the_shell_refs() {
+    let zero = RebuildStep { attempt: 0, step: 0 };
     let mut revoked = fixture_suite();
     revoked.evidence.revocation_refs = vec![test_ref("revocation")];
     let owned = revoked.owned_state.value.clone();
-    check_run("revocation", &rebuild(revoked, owned, 0, 0));
-    check_run("foreign", &rebuild(fixture_suite(), foreign_owned_state(), 2, 0));
+    check_run("revocation", &rebuild(revoked, owned, zero));
+    check_run("foreign", &rebuild(fixture_suite(), foreign_owned_state(), RebuildStep { attempt: 2, step: 0 }));
     let mut resource = fixture_suite();
     resource.evidence.resource_refs.clear();
     let owned = resource.owned_state.value.clone();
-    check_run("resource", &rebuild(resource, owned, 0, 0));
+    check_run("resource", &rebuild(resource, owned, zero));
     let mut authority = fixture_suite();
     authority.evidence.authority_refs.clear();
     let owned = authority.owned_state.value.clone();
-    check_run("authority", &rebuild(authority, owned, 0, 0));
+    check_run("authority", &rebuild(authority, owned, zero));
 }
 
 /// The fixture with a three-step backoff, at attempt 1 and logical step 2.

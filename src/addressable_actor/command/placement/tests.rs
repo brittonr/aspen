@@ -137,7 +137,17 @@ fn refused_activation_aborts_its_intent_and_the_next_step_reads_current() {
         fresh.observe_intent(&pending.transition, &pending.intent_ref),
         RoleEffectObservation::Unknown
     ));
-    assert!(placement.abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut fresh).is_err());
+    assert!(
+        placement
+            .abort_pre_effect_intent(
+                molten_fabric_membership::PendingIntentTarget {
+                    assignment_id: "assignment-a",
+                    intent_ref: &pending.intent_ref,
+                },
+                &mut fresh,
+            )
+            .is_err()
+    );
 }
 
 #[test]

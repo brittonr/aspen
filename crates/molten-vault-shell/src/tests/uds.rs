@@ -4,7 +4,14 @@ use base64::Engine;
 
 fn seed_unix_test_secret(store: &crate::SecretStore) {
     let id = molten_vault_core::SecretId::parse("shared/unix/peercred-secret").expect("secret id");
-    let env = store.seal_for_put(&id, 1, b"KERNEL_VERIFIED_SECRET", 1_000).expect("seal");
+    let env = store
+        .seal_for_put(crate::SealForPutRequest {
+            id: &id,
+            version: 1,
+            plaintext: b"KERNEL_VERIFIED_SECRET",
+            now_ms: 1_000,
+        })
+        .expect("seal");
     let acl = molten_vault_core::SecretAcl {
         allowed_machines: std::collections::BTreeSet::from([String::from("aspen1")]),
         allowed_units: std::collections::BTreeSet::from([String::from("aspen-agent.service")]),

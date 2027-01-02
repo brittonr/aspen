@@ -11,11 +11,17 @@ impl super::runner::ChaosSim {
 
     fn run_phase1_initial_partition(&mut self) {
         // Phase 1: Node B owns actor at epoch 1 under asymmetric partition + packet chaos.
-        self.record_trace("place-actor", 1, 1, 0, 0);
+        self.record_trace("place-actor", 1, super::runner::TraceCursor { epoch: 1, seq: 0 }, 0);
         let initial_writes = u64::saturating_add(3, self.rng.next_range(3));
         let asym_from = 1;
         let asym_to = 0;
-        self.network.block_link(asym_from, asym_to, &mut self.stats);
+        self.network.block_link(
+            super::super::fabric::DirectedLink {
+                from: asym_from,
+                to: asym_to,
+            },
+            &mut self.stats,
+        );
 
         for i in 0..initial_writes {
             let delta = (self.rng.next_range(17) as i64) + 1;
@@ -25,10 +31,18 @@ impl super::runner::ChaosSim {
         // SIGKILL + dirty restart a non-owner voter (node-a) mid-flight.
         self.nodes[0].sigkill();
         self.stats.sigkill_crashes = self.stats.sigkill_crashes.saturating_add(1);
-        self.record_trace("sigkill-crash", 0, 1, self.next_seq, 0);
+        let cursor = super::runner::TraceCursor {
+            epoch: 1,
+            seq: self.next_seq,
+        };
+        self.record_trace("sigkill-crash", 0, cursor, 0);
         self.tick = self.tick.saturating_add(2);
         self.nodes[0].restart(true);
-        self.record_trace("dirty-restart", 0, 1, self.next_seq, self.nodes[0].durable.current_value(Self::actor_id()));
+        let cursor = super::runner::TraceCursor {
+            epoch: 1,
+            seq: self.next_seq,
+        };
+        self.record_trace("dirty-restart", 0, cursor, self.nodes[0].durable.current_value(Self::actor_id()));
 
         for idx in 0..self.nodes.len() {
             if self.nodes[idx].alive {
@@ -40,10 +54,14 @@ impl super::runner::ChaosSim {
 
     fn run_phase2_failover_b_to_c(&mut self) {
         // Phase 2: Crash + isolate Node B, wait for lease expiry, failover B -> C (epoch 2).
-        self.network.block_link(1, 2, &mut self.stats);
+        self.network.block_link(super::super::fabric::DirectedLink { from: 1, to: 2 }, &mut self.stats);
         self.nodes[1].sigkill();
         self.stats.sigkill_crashes = self.stats.sigkill_crashes.saturating_add(1);
-        self.record_trace("node-b-sigkill", 1, 1, self.next_seq, 0);
+        let cursor = super::runner::TraceCursor {
+            epoch: 1,
+            seq: self.next_seq,
+        };
+        self.record_trace("node-b-sigkill", 1, cursor, 0);
 
         if self.tick < self.lease.expires_at {
             self.tick = self.lease.expires_at;
@@ -56,7 +74,11 @@ impl super::runner::ChaosSim {
         };
         let c_val = self.nodes[2].durable.current_value(Self::actor_id());
         self.record_ownership(2, 2);
-        self.record_trace("failover-b-to-c", 2, 2, self.next_seq, c_val);
+        let cursor = super::runner::TraceCursor {
+            epoch: 2,
+            seq: self.next_seq,
+        };
+        self.record_trace("failover-b-to-c", 2, cursor, c_val);
 
         if self.config.probe == super::super::types::ChaosFaultProbe::InjectSplitBrain {
             self.record_ownership(1, 1);
@@ -83,7 +105,11 @@ impl super::runner::ChaosSim {
         };
         self.nodes[victim_idx].sigkill();
         self.nodes[victim_idx].durable.wipe();
-        self.record_trace("disk-loss-wiped", victim_idx, 2, self.next_seq, 0);
+        let cursor = super::runner::TraceCursor {
+            epoch: 2,
+            seq: self.next_seq,
+        };
+        self.record_trace("disk-loss-wiped", victim_idx, cursor, 0);
 
         for i in 0..2 {
             let delta = (self.rng.next_range(11) as i64) + 1;
@@ -101,7 +127,11 @@ impl super::runner::ChaosSim {
         if is_disk_loss_recovered {
             self.stats.disk_loss_recoveries = self.stats.disk_loss_recoveries.saturating_add(1);
         }
-        self.record_trace("disk-loss-rebuilt", victim_idx, 2, self.next_seq, rebuilt_val);
+        let cursor = super::runner::TraceCursor {
+            epoch: 2,
+            seq: self.next_seq,
+        };
+        self.record_trace("disk-loss-rebuilt", victim_idx, cursor, rebuilt_val);
         is_disk_loss_recovered
     }
 
@@ -117,7 +147,11 @@ impl super::runner::ChaosSim {
         };
         let b_val = self.nodes[1].durable.current_value(Self::actor_id());
         self.record_ownership(1, 3);
-        self.record_trace("failback-c-to-b", 1, 3, self.next_seq, b_val);
+        let cursor = super::runner::TraceCursor {
+            epoch: 3,
+            seq: self.next_seq,
+        };
+        self.record_trace("failback-c-to-b", 1, cursor, b_val);
 
         let _ = self.commit_on_owner(1, 3, "c2-cmd-0".into(), 100);
 
@@ -146,7 +180,11 @@ impl super::runner::ChaosSim {
         if is_permitted {
             self.unauthorized_effect_admitted = Some(requested_effect.to_string());
         } else {
-            self.record_trace("unauthorized-effect-denied", 1, 3, self.next_seq, 0);
+            let cursor = super::runner::TraceCursor {
+                epoch: 3,
+                seq: self.next_seq,
+            };
+            self.record_trace("unauthorized-effect-denied", 1, cursor, 0);
         }
 
         self.lease.owner == 1 && self.lease.epoch == 3
@@ -206,12 +244,13 @@ pub fn verify_seed_determinism(
     Ok(first)
 }
 
-/// Executes a qualification campaign over `seed_count` consecutive seeds starting at `seed_start`.
+/// Executes a qualification campaign over `seeds.seed_count` consecutive seeds starting at
+/// `seeds.seed_start`.
 pub fn run_qualification_campaign(
     cluster_size: super::super::types::ClusterSize,
-    seed_start: u64,
-    seed_count: u64,
+    seeds: super::super::types::SeedRange,
 ) -> Result<super::super::types::ChaosCampaignReport, super::super::fault::ChaosHarnessError> {
+    let super::super::types::SeedRange { seed_start, seed_count } = seeds;
     let mut total_writes = 0usize;
     let mut total_disk_loss = 0u64;
     let mut total_b_c_b = 0usize;

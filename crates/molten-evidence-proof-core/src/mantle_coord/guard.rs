@@ -99,10 +99,13 @@ fn deny_plan(
 }
 
 fn validate_plan_header(plan: &MantleGcPlan) -> Result<alloc::string::String, alloc::string::String> {
-    validate_safe_stem(&plan.host, "host").map_err(|error| alloc::format!("{error}"))?;
+    validate_safe_stem(&plan.host, molten_preserves_core::view::FieldLabel("host"))
+        .map_err(|error| alloc::format!("{error}"))?;
     let normalized_store_dir =
-        normalize_and_validate_store_path(&plan.store_dir, "store_dir").map_err(|error| alloc::format!("{error}"))?;
-    validate_blake3_hex(&plan.plan_digest_blake3, "plan_digest_blake3").map_err(|error| alloc::format!("{error}"))?;
+        normalize_and_validate_store_path(&plan.store_dir, molten_preserves_core::view::FieldLabel("store_dir"))
+            .map_err(|error| alloc::format!("{error}"))?;
+    validate_blake3_hex(&plan.plan_digest_blake3, molten_preserves_core::view::FieldLabel("plan_digest_blake3"))
+        .map_err(|error| alloc::format!("{error}"))?;
     validate_plan_override_and_non_claims(plan)?;
     Ok(normalized_store_dir)
 }
@@ -127,7 +130,7 @@ fn normalize_plan_inputs(
 fn normalize_lease_pins(lease: &MantleGcLease) -> Result<alloc::vec::Vec<alloc::string::String>, LeaseCollectError> {
     let mut normalized_pins = alloc::vec::Vec::with_capacity(lease.pinned_store_paths.len());
     for pin in &lease.pinned_store_paths {
-        match normalize_and_validate_store_path(pin, "pinned_store_paths") {
+        match normalize_and_validate_store_path(pin, molten_preserves_core::view::FieldLabel("pinned_store_paths")) {
             Ok(norm) => normalized_pins.push(norm),
             Err(error) => {
                 return Err((
@@ -184,7 +187,10 @@ fn collect_gc_conflicts(
     for evict in normalized_evict {
         for (lease_id, pins) in unexpired_leases {
             for pin in pins {
-                if store_paths_overlap(evict, pin) {
+                if store_paths_overlap(StorePathPair {
+                    left: evict,
+                    right: pin,
+                }) {
                     conflicting_paths.insert(evict.clone());
                     blocking_lease_ids.insert(*lease_id);
                     conflict_reasons.insert(alloc::format!(
@@ -194,7 +200,10 @@ fn collect_gc_conflicts(
             }
         }
         for candidate in normalized_candidates {
-            if store_paths_overlap(evict, candidate) {
+            if store_paths_overlap(StorePathPair {
+                left: evict,
+                right: candidate,
+            }) {
                 conflicting_paths.insert(evict.clone());
                 conflict_reasons.insert(alloc::format!(
                     "evict path `{evict}` overlaps unpromoted Rising-Tide candidate root `{candidate}`"
@@ -202,7 +211,10 @@ fn collect_gc_conflicts(
             }
         }
         for protected in normalized_protected {
-            if store_paths_overlap(evict, protected) {
+            if store_paths_overlap(StorePathPair {
+                left: evict,
+                right: protected,
+            }) {
                 conflicting_paths.insert(evict.clone());
                 conflict_reasons
                     .insert(alloc::format!("evict path `{evict}` overlaps protected TCB/rescue path `{protected}`"));
@@ -241,7 +253,7 @@ fn normalize_path_set(
     let mut bad_paths = alloc::vec::Vec::with_capacity(paths.len());
     let mut first_error = None;
     for path in paths {
-        match normalize_and_validate_store_path(path, field) {
+        match normalize_and_validate_store_path(path, molten_preserves_core::view::FieldLabel(field)) {
             Ok(norm) => {
                 normalized.insert(norm);
             }

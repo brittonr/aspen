@@ -144,3 +144,36 @@ pub(crate) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
         .ok_or_else(|| Failure::invalid_harness(format!("expected <{label} ...>")))?;
     required_string(&record[0], label)
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndpointMaterial {
+    pub public_key: String,
+    pub endpoint_id: String,
+    pub secret_ref: String,
+}
+
+pub(super) fn derive_endpoint_material(secret_record: &[u8], backend_ref: &str) -> Result<EndpointMaterial> {
+    let material = crate::fabric_crypto_identity::transport_endpoint_material(secret_record, backend_ref)?;
+    Ok(EndpointMaterial {
+        public_key: format!("ed25519:{}", material.public_key),
+        endpoint_id: material.endpoint_id,
+        secret_ref: material.handle_ref,
+    })
+}
+
+pub(super) fn selected_backend_ref(config: &Config, source_class: &str) -> Result<String> {
+    if source_class == KEY_SOURCE_MANAGED_BACKEND
+        && let Some(backend_ref) = config.secret_backend_ref.as_deref()
+    {
+        crate::codec::require_content_ref_field(backend_ref, crate::codec::FieldLabel("managed secret backend ref"))?;
+        return Ok(backend_ref.to_string());
+    }
+    backend_ref(source_class)
+}
+
+pub(super) fn backend_ref(source_class: &str) -> Result<String> {
+    crate::codec::canonical_hash(&record("node-identity-backend", vec![
+        record("class", vec![string(source_class)]),
+        record("namespace", vec![string(IDENTITY_NAMESPACE_LABEL)]),
+    ]))
+}

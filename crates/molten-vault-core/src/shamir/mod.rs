@@ -51,8 +51,15 @@ pub fn required_split_entropy_bytes(threshold_k: u8) -> core::result::Result<u64
     Ok(KEK_SHARE_PAYLOAD_BYTES.saturating_mul(degree))
 }
 
-/// Split a 32-byte Cluster KEK into `total_n` Shamir shares over GF(256) with reconstruction
-/// threshold `threshold_k` (`2 <= threshold_k <= total_n`).
+/// Shamir `k`-of-`n` split scheme (`2 <= threshold_k <= total_n`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SplitScheme {
+    pub threshold_k: u8,
+    pub total_n: u8,
+}
+
+/// Split a 32-byte Cluster KEK into `scheme.total_n` Shamir shares over GF(256) with reconstruction
+/// threshold `scheme.threshold_k` (`2 <= threshold_k <= total_n`).
 ///
 /// Pure and deterministic: the imperative shell supplies CSPRNG coefficient bytes via `entropy`
 /// (length `>= 32 * (threshold_k - 1)`). All intermediate polynomial coefficient buffers are
@@ -63,11 +70,11 @@ pub fn required_split_entropy_bytes(threshold_k: u8) -> core::result::Result<u64
 /// [`ThresholdError::InsufficientEntropy`] if `entropy` is too short.
 pub fn split_kek(
     kek: &[u8; KEK_SHARE_PAYLOAD_BYTES_USIZE],
-    threshold_k: u8,
-    total_n: u8,
+    scheme: SplitScheme,
     entropy: &[u8],
 ) -> core::result::Result<alloc::vec::Vec<KekShare>, ThresholdError> {
-    validate_threshold_params(threshold_k, total_n)?;
+    let SplitScheme { threshold_k, total_n } = scheme;
+    validate_threshold_params(scheme)?;
     let required_entropy_u64 = required_split_entropy_bytes(threshold_k)?;
     let required_entropy = usize::try_from(required_entropy_u64)
         .map_err(|_| ThresholdError::InvalidParameters(alloc::string::String::from("entropy length overflow")))?;
@@ -217,13 +224,15 @@ pub fn combine_cluster_kek(shares: &[KekShare]) -> core::result::Result<crate::p
     Ok(crate::policy::ClusterKek::from_bytes(*recovered))
 }
 
-pub(super) fn validate_threshold_params(threshold_k: u8, total_n: u8) -> core::result::Result<(), ThresholdError> {
-    if threshold_k < MIN_THRESHOLD_K {
+pub(super) fn validate_threshold_params(scheme: SplitScheme) -> core::result::Result<(), ThresholdError> {
+    if scheme.threshold_k < MIN_THRESHOLD_K {
         return Err(ThresholdError::InvalidParameters(alloc::string::String::from("threshold_k must be >= 2")));
     }
-    if total_n < threshold_k {
+    if scheme.total_n < scheme.threshold_k {
         return Err(ThresholdError::InvalidParameters(alloc::format!(
-            "total_n ({total_n}) must be >= threshold_k ({threshold_k})"
+            "total_n ({}) must be >= threshold_k ({})",
+            scheme.total_n,
+            scheme.threshold_k
         )));
     }
     Ok(())

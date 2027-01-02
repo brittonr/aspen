@@ -25,8 +25,12 @@ impl super::model::TraceDerivationV1 {
             }
         })?;
 
-        super::super::require_schema_value(&fields[0], super::COMMIT_DERIVATION_SCHEMA_V1, "molten trace derivation")
-            .map_err(|err| super::fault::TraceDerivationError::InvalidPreservesEncoding {
+        super::super::require_schema_value(
+            &fields[0],
+            super::COMMIT_DERIVATION_SCHEMA_V1,
+            molten_preserves_shell::FieldLabel("molten trace derivation"),
+        )
+        .map_err(|err| super::fault::TraceDerivationError::InvalidPreservesEncoding {
             message: err.to_string(),
         })?;
 

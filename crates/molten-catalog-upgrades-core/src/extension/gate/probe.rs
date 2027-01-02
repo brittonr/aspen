@@ -193,7 +193,10 @@ pub(crate) fn grant_refs(grants: &[PluginCapabilityGrant]) -> Vec<String> {
 
 pub(crate) fn admit_grants(grants: &[PluginCapabilityGrant]) -> Result<()> {
     ensure_count_at_most(grants.len(), MAX_PLUGIN_REFS, "plugin capability grant refs")?;
-    grants
-        .iter()
-        .try_for_each(|grant| rule::reference(grant.typed_ref.as_str(), "plugin capability grant ref"))
+    grants.iter().try_for_each(|grant| {
+        rule::reference(
+            grant.typed_ref.as_str(),
+            molten_preserves_core::view::FieldLabel("plugin capability grant ref"),
+        )
+    })
 }

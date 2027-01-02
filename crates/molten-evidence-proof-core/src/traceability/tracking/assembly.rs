@@ -18,7 +18,7 @@ pub fn requirements_from_sources(sources: &[SpecSource]) -> Result<Vec<Requireme
     }
     let mut requirements = alloc::collections::BTreeMap::new();
     for source in sources {
-        validate_text("source", &source.source)?;
+        validate_text(molten_preserves_core::view::FieldLabel("source"), &source.source)?;
         validate_kind(&source.default_kind)?;
         for id in extract_requirement_ids(&source.markdown)? {
             let requirement = RequirementInput {
@@ -108,7 +108,11 @@ pub fn traceability_gate_value<V>(
 /// One `{group}: {ids}` line per summary group.
 pub fn render_summary(summary: &TraceabilitySummary) -> Result<String> {
     let groups = summary_groups(summary);
-    ensure_count_at_most(groups.len(), MAX_SUMMARY_LINES, "traceability summary groups")?;
+    ensure_count_at_most(CountLimit {
+        count: groups.len(),
+        maximum: MAX_SUMMARY_LINES,
+        label: "traceability summary groups",
+    })?;
     let mut lines = Vec::with_capacity(groups.len());
     for (label, ids) in groups {
         let line = if ids.is_empty() {

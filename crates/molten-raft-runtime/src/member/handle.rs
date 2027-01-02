@@ -11,6 +11,13 @@ pub enum NetworkIsolation {
     Isolated,
 }
 
+/// Expected leader term and fencing token gating [`ConsensusNode::propose_fenced`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FenceExpectation {
+    pub term: u64,
+    pub fence: u64,
+}
+
 /// Handle to a running Aspen Iroh + Redb Raft voter.
 pub struct ConsensusNode {
     local_addr: std::net::SocketAddr,
@@ -98,16 +105,15 @@ impl ConsensusNode {
         self.propose_inner(None, request_ref, payload, timeout).await
     }
 
-    /// Propose a command payload gated atomically on `(expected_term, expected_fence)`.
+    /// Propose a command payload gated atomically on `(expected.term, expected.fence)`.
     pub async fn propose_fenced(
         &self,
-        expected_term: u64,
-        expected_fence: u64,
+        expected: FenceExpectation,
         request_ref: String,
         payload: Vec<u8>,
         timeout: std::time::Duration,
     ) -> Result<super::CommitOutcome, super::NodeError> {
-        self.propose_inner(Some((expected_term, expected_fence)), request_ref, payload, timeout).await
+        self.propose_inner(Some((expected.term, expected.fence)), request_ref, payload, timeout).await
     }
 
     async fn propose_inner(

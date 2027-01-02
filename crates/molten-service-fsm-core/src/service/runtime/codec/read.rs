@@ -51,7 +51,10 @@ pub(crate) fn parse_value_sequence(value: &PackedValue, label: &str) -> Result<V
 fn parse_ref_sequence(value: &PackedValue, label: &str) -> Result<Vec<String>> {
     let values = field_sequence(value, label)?;
     ensure_count_at_most(values.len(), label)?;
-    values.iter().map(|value| required_ref(value, label)).collect()
+    values
+        .iter()
+        .map(|value| crate::wire::checked_ref(value, label, KernelError::Runtime, require_ref))
+        .collect()
 }
 
 fn field_sequence<'a>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
@@ -86,9 +89,10 @@ fn parse_optional_ref_value(value: &PackedValue) -> Result<Option<String>> {
         return Ok(None);
     }
     if let Some(some) = value.symbol_record_fields("some", 1) {
-        return required_ref(&some[0], "optional service runtime ref").map(Some);
+        return crate::wire::checked_ref(&some[0], "optional service runtime ref", KernelError::Runtime, require_ref)
+            .map(Some);
     }
-    required_ref(value, "optional service runtime ref").map(Some)
+    crate::wire::checked_ref(value, "optional service runtime ref", KernelError::Runtime, require_ref).map(Some)
 }
 
 /// The `(name, status)` pairs of `<checks [<check name status> ...]>`, bounded.
@@ -103,20 +107,28 @@ fn parse_check(check: &PackedValue) -> Result<(String, String)> {
     Ok((required_string(&fields[0], "check name")?, required_string(&fields[1], "check status")?))
 }
 
-pub(crate) fn require_check(checks: &[(String, String)], name: &str, context: &str) -> Result<()> {
+pub(crate) fn require_check(
+    checks: &[(String, String)],
+    name: &str,
+    context: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
     if molten_preserves_core::view::has_passing_check(checks, name) {
         Ok(())
     } else {
-        Err(denial(format!("{context} missing passing {name} check")))
+        Err(denial(format!("{} missing passing {name} check", context.as_str())))
     }
 }
 
-pub(crate) fn require_schema(value: &PackedValue, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
+pub(crate) fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    field: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let actual = required_string(value, field.as_str())?;
     if actual == expected {
         Ok(())
     } else {
-        Err(denial(format!("expected {field} {expected}, got {actual}")))
+        Err(denial(format!("expected {} {expected}, got {actual}", field.as_str())))
     }
 }
 
@@ -132,31 +144,26 @@ pub(crate) fn validate_runtime_evidence(evidence: &EvidenceInput) -> Result<()> 
 
 fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     ensure_count_at_most(refs.len(), field)?;
+    let label = molten_preserves_core::view::FieldLabel(field);
     for reference in refs {
-        require_ref(reference, field)?;
+        require_ref(reference, label)?;
     }
     Ok(())
 }
 
 fn validate_optional_ref(reference: Option<&str>, field: &str) -> Result<()> {
     if let Some(reference) = reference {
-        require_ref(reference, field)
+        require_ref(reference, molten_preserves_core::view::FieldLabel(field))
     } else {
         Ok(())
     }
 }
 
-fn required_ref(value: &PackedValue, field: &str) -> Result<String> {
-    let reference = required_string(value, field)?;
-    require_ref(&reference, field)?;
-    Ok(reference)
-}
-
 /// Denies a non-canonical ref, nesting the rendered content-ref failure as the shell did.
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
-fn require_ref(reference: &str, field: &str) -> Result<()> {
+fn require_ref(reference: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     validate_content_ref(reference).map_err(|error| {
-        denial(format!("expected canonical blake3 content ref for {field}: {}", error.shell_display()))
+        denial(format!("expected canonical blake3 content ref for {}: {}", field.as_str(), error.shell_display()))
     })
 }
 

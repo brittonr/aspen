@@ -58,7 +58,7 @@ pub(super) fn parse_ref_sequence(value: &PackedValue, label: &str) -> Result<Vec
         .iter()
         .map(|item| {
             let reference = required_string(item, label)?;
-            require_ref(&reference, label)?;
+            require_ref(&reference, molten_preserves_core::view::FieldLabel(label))?;
             Ok(reference)
         })
         .collect()
@@ -93,7 +93,12 @@ pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<(
     Err(KernelError::invalid_harness(format!("peer bootstrap evidence missing passing {name} check")))
 }
 
-pub(super) fn require_schema(value: &PackedValue, expected: &str, field: &str) -> Result<()> {
+pub(super) fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    field: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let field = field.as_str();
     let actual = required_string(value, field)?;
     if actual != expected {
         return Err(KernelError::invalid_harness(format!("expected {field} {expected}, got {actual}")));

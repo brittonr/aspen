@@ -26,13 +26,19 @@ pub fn append_chain_link<S: ChainArtifactStore>(
         append::idempotent_head_before(&index, &link)?
     } else {
         let head_before = append::prior_head(&index, &link)?;
-        import_expecting(store, value, &link.link_ref, "chain link")?;
+        import_expecting(store, value, ExpectedImport {
+            expected_ref: &link.link_ref,
+            what: "chain link",
+        })?;
         head_before
     };
     let predicate_receipt_ref = verdicts::append_predicate_ref(store, &link, head_before.as_deref())?;
     let receipt_value = chain_append_receipt_value(&link, head_before.as_deref(), &predicate_receipt_ref);
     let receipt_ref = molten_preserves_core::build::canonical_hash(&receipt_value);
-    import_expecting(store, &receipt_value, &receipt_ref, "chain append receipt")?;
+    import_expecting(store, &receipt_value, ExpectedImport {
+        expected_ref: &receipt_ref,
+        what: "chain append receipt",
+    })?;
     Ok(ChainAppend {
         payload_ref: link.payload.artifact_ref.clone(),
         head_after: link.link_ref.clone(),
@@ -60,7 +66,7 @@ pub fn publish_chain_anchor<S: ChainArtifactStore>(
         ))));
     }
     for policy_ref in policy_refs {
-        rules::require_ref(policy_ref, "anchor policy ref")?;
+        rules::require_ref(policy_ref, molten_preserves_core::view::FieldLabel("anchor policy ref"))?;
     }
     rules::validate_producer(producer)?;
     let value = chain_anchor_value(chain, link_ref, policy_refs, producer);

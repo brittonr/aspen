@@ -61,9 +61,17 @@ pub fn operation_receipt_value(input: &OperationReceiptValueInput<'_>) -> Result
 }
 
 pub fn parse_operation_receipt(value: &Value) -> Result<OperationReceipt> {
-    let fields =
-        simple_record(value, "protocol-operation-receipt-v1", 15, "expected <protocol-operation-receipt-v1 ...>")?;
-    require_schema(&fields[0], PROTOCOL_OPERATION_RECEIPT_SCHEMA, "protocol operation receipt schema")?;
+    let fields = simple_record(
+        value,
+        molten_preserves_core::view::FieldLabel("protocol-operation-receipt-v1"),
+        15,
+        "expected <protocol-operation-receipt-v1 ...>",
+    )?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_OPERATION_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol operation receipt schema"),
+    )?;
     Ok(OperationReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,

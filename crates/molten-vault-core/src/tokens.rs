@@ -69,8 +69,8 @@ impl CapabilityClaims {
     /// Returns [`crate::identity::SecretError::Validation`] if any slug, unit, secret id, or
     /// expiry is invalid.
     pub fn validate(&self) -> core::result::Result<(), crate::identity::SecretError> {
-        crate::identity::validate_slug("capability.token_id", &self.token_id)?;
-        crate::identity::validate_slug("capability.machine", &self.machine)?;
+        crate::identity::validate_slug(crate::identity::FieldName("capability.token_id"), &self.token_id)?;
+        crate::identity::validate_slug(crate::identity::FieldName("capability.machine"), &self.machine)?;
         crate::identity::validate_unit_name(&self.unit)?;
         self.secret_id.validate()?;
         if self.expires_ms == 0 {
@@ -212,7 +212,7 @@ pub fn verify_capability_token(
     let payload_bytes = crate::identity::encoding::decode_lower_hex_bytes(payload_hex, MAX_CAPABILITY_PAYLOAD_BYTES)
         .map_err(|_| unauthorized("capability token payload hex is invalid"))?;
     let expected_mac = compute_token_mac_hex(input.key, &payload_bytes);
-    if !crate::identity::encoding::ct_eq_str(mac_hex, &expected_mac) {
+    if !crate::identity::encoding::ct_eq_str([mac_hex, &expected_mac]) {
         return Err(unauthorized("capability token MAC verification failed"));
     }
 

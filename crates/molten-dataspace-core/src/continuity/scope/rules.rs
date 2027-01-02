@@ -97,14 +97,14 @@ impl ContinuityError {
 /// Validates a Continuity namespace descriptor before admission.
 // r[impl molten.remote_dataspace.continuity_namespaces]
 pub fn validate_namespace_descriptor(descriptor: &ContinuityNamespaceDescriptor) -> Result<(), ContinuityError> {
-    check_continuity_token("namespace_id", &descriptor.namespace_id)?;
-    check_continuity_token("owning_extension", &descriptor.owning_extension)?;
-    check_continuity_token("capability_scope", &descriptor.capability_scope)?;
+    check_continuity_token(molten_preserves_core::view::FieldLabel("namespace_id"), &descriptor.namespace_id)?;
+    check_continuity_token(molten_preserves_core::view::FieldLabel("owning_extension"), &descriptor.owning_extension)?;
+    check_continuity_token(molten_preserves_core::view::FieldLabel("capability_scope"), &descriptor.capability_scope)?;
     if descriptor.authority_nodes.len() > MAX_CONTINUITY_AUTHORITY_NODES {
         return Err(ContinuityError::CapacityExceeded("authority_nodes"));
     }
     for authority in &descriptor.authority_nodes {
-        check_continuity_token("authority_node", authority)?;
+        check_continuity_token(molten_preserves_core::view::FieldLabel("authority_node"), authority)?;
     }
     if descriptor.allowed_schema_refs.is_empty() {
         return Err(ContinuityError::EmptyAllowlist("allowed_schema_refs"));
@@ -113,7 +113,7 @@ pub fn validate_namespace_descriptor(descriptor: &ContinuityNamespaceDescriptor)
         return Err(ContinuityError::EmptyAllowlist("allowed_record_kinds"));
     }
     for schema_ref in &descriptor.allowed_schema_refs {
-        check_continuity_token("schema_ref", schema_ref)?;
+        check_continuity_token(molten_preserves_core::view::FieldLabel("schema_ref"), schema_ref)?;
     }
     if descriptor.max_lease_ttl_ticks == 0 || descriptor.max_lease_ttl_ticks > MAX_CONTINUITY_LEASE_TTL_TICKS {
         return Err(ContinuityError::InvalidLeaseTtl {
@@ -167,9 +167,12 @@ pub fn validate_continuity_payload(
     })
 }
 
-pub(in crate::lineage) fn check_continuity_token(field: &'static str, value: &str) -> Result<(), ContinuityError> {
+pub(in crate::lineage) fn check_continuity_token(
+    field: molten_preserves_core::view::FieldLabel<'static>,
+    value: &str,
+) -> Result<(), ContinuityError> {
     crate::dataspace::facets::validate_facet_token(field, value).map_err(|err| ContinuityError::InvalidToken {
-        field,
+        field: field.as_str(),
         detail: format!("{err}"),
     })
 }

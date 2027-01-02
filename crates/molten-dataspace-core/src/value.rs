@@ -47,6 +47,11 @@ impl RuntimeValue {
     }
 }
 
+/// `<label "text">`: a symbol-labelled single-string Preserves record.
+pub fn labelled_string(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> PackedValue {
+    molten_preserves_core::build::record(label.as_str(), vec![molten_preserves_core::build::string(value)])
+}
+
 impl core::fmt::Debug for RuntimeValue {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter

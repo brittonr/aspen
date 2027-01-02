@@ -86,7 +86,10 @@ fn collect_upgrade_state_snapshot_entries(
 }
 
 pub(super) fn write_status(root: &UpgradeStore, plan: &UpgradePlan, task_id: &str, receipt_ref: &str) -> Result<()> {
-    molten_catalog_upgrades_core::migrations::validate_ref(receipt_ref, "upgrade task status receipt ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(
+        receipt_ref,
+        molten_preserves_core::view::FieldLabel("upgrade task status receipt ref"),
+    )?;
     root.root().publish(&status_path(&plan.session_id, task_id)?, receipt_ref.as_bytes())
 }
 
@@ -102,17 +105,28 @@ pub(super) fn read_status_receipt_ref(
         return Ok(None);
     }
     let receipt_ref = root.root().read_to_string(&path)?;
-    molten_catalog_upgrades_core::migrations::validate_ref(&receipt_ref, "upgrade task status receipt ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(
+        &receipt_ref,
+        molten_preserves_core::view::FieldLabel("upgrade task status receipt ref"),
+    )?;
     let Ok(receipt) = read_stored_receipt(root, &receipt_ref) else {
         return Ok(None);
     };
-    let is_complete =
-        molten_catalog_upgrades_core::migrations::receipt_completes_task(&receipt, &plan.plan_ref, task_id);
+    let is_complete = molten_catalog_upgrades_core::migrations::receipt_completes_task(
+        &receipt,
+        molten_catalog_upgrades_core::migrations::PlanTaskKey {
+            plan_ref: &plan.plan_ref,
+            task_id,
+        },
+    );
     Ok(is_complete.then_some(receipt_ref))
 }
 
 pub(super) fn read_stored_receipt(root: &UpgradeStore, receipt_ref: &str) -> Result<UpgradeReceipt> {
-    molten_catalog_upgrades_core::migrations::validate_ref(receipt_ref, "upgrade stored receipt ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(
+        receipt_ref,
+        molten_preserves_core::view::FieldLabel("upgrade stored receipt ref"),
+    )?;
     let receipt = super::values::parse_upgrade_receipt(&read_store_preserves(root, &receipt_path(receipt_ref)?)?)?;
     if receipt.receipt_ref == receipt_ref {
         Ok(receipt)
@@ -205,5 +219,7 @@ pub(super) fn name_pointer_path(name: &str) -> Result<StoreLocator> {
 }
 
 pub(super) fn status_path(session_id: &str, task_id: &str) -> Result<StoreLocator> {
-    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::status_member(session_id, task_id)?)
+    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::status_member(
+        molten_catalog_upgrades_core::migrations::StatusMemberKey { session_id, task_id },
+    )?)
 }

@@ -133,8 +133,14 @@ pub fn verify_floating_migration_before_promotion(
     let original_value_ref = baseline.typed_ref.value_ref.clone();
 
     let (migrated_value_ref, forward_receipt_ref, lazy_read_verified) = execute_shadow_forward(&input, chunk_store)?;
-    let (restored_value_ref, rollback_receipt_ref) =
-        execute_shadow_rollback(&input, &original_schema_ref, &original_value_ref, chunk_store)?;
+    let (restored_value_ref, rollback_receipt_ref) = execute_shadow_rollback(
+        &input,
+        BaselineRefs {
+            schema_ref: &original_schema_ref,
+            value_ref: &original_value_ref,
+        },
+        chunk_store,
+    )?;
 
     let proof_value = build_shadow_proof_value(&ShadowProofBuildInput {
         namespace: input.namespace,
@@ -212,10 +218,14 @@ fn execute_shadow_forward(
     }
 }
 
+struct BaselineRefs<'a> {
+    schema_ref: &'a str,
+    value_ref: &'a str,
+}
+
 fn execute_shadow_rollback(
     input: &ShadowVerifyInput<'_>,
-    original_schema_ref: &str,
-    original_value_ref: &str,
+    baseline: BaselineRefs<'_>,
     chunk_store: &dyn CellChunkStore,
 ) -> Result<(String, String)> {
     let rolled_back = migrate_value_with_chunk_store(
@@ -237,16 +247,16 @@ fn execute_shadow_rollback(
         root: input.shadow_root,
         namespace: input.namespace,
         key: input.key,
-        expected_schema_ref: Some(original_schema_ref),
+        expected_schema_ref: Some(baseline.schema_ref),
         admission: input.admission,
         migration_receipt_value: Some(&rolled_back.receipt_value),
         schema_compatibility_value: None,
         chunk_store,
     })?;
-    if restored.typed_ref.schema_ref != original_schema_ref {
+    if restored.typed_ref.schema_ref != baseline.schema_ref {
         return Err(Failure::invalid_harness("shadow rollback failed to restore original schema_ref"));
     }
-    if restored.typed_ref.value_ref != original_value_ref {
+    if restored.typed_ref.value_ref != baseline.value_ref {
         return Err(Failure::invalid_harness("shadow rollback value_ref diverged from original baseline"));
     }
     Ok((restored.typed_ref.value_ref, rollback_receipt.receipt_ref))

@@ -37,12 +37,16 @@ fn receipt_fields(
             .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected <{RECEIPT_LABEL} ...>")))
     };
     let schema = molten_preserves_core::schema::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA;
-    molten_retention_core::codec::reader::require_schema(field(0)?, schema, "node control live transport receipt")?;
+    molten_retention_core::codec::reader::require_schema(
+        field(0)?,
+        schema,
+        molten_preserves_core::view::FieldLabel("node control live transport receipt"),
+    )?;
     let checks = molten_retention_core::codec::reader::parse_checks(field(10)?)?;
     molten_retention_core::codec::reader::require_check(
         &checks,
         "transport-is-not-authority",
-        "node control live transport",
+        molten_preserves_core::view::FieldLabel("node control live transport"),
     )?;
     let decision = molten_retention_core::codec::reader::record_string(field(2)?, "decision")?;
     molten_retention_core::vocab::validate_decision(&decision)?;

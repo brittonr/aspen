@@ -128,7 +128,10 @@ fn artifact_auth_operational_receipt_rejects_namespace_revocation_and_tamper() {
         signing_policy_ref: &signing_policy_ref,
     };
     adapter
-        .revoke(&key.handle.handle, &test_ref("revocation-evidence"), &test_ref("revocation-policy"))
+        .revoke(&key.handle.handle, RevokeRequest {
+            evidence_ref: &test_ref("revocation-evidence"),
+            policy_ref: &test_ref("revocation-policy"),
+        })
         .expect("revoke key");
     let revoked =
         replay_detached_signing_attestation(&adapter, &receipts, &path, &input).expect_err("revoked key blocks replay");
@@ -143,8 +146,10 @@ fn operational_receipt_fixture(
     adapter: &IrohEd25519<'_>,
     key: &ResolvedProductionKey,
 ) -> (VerificationRequest, String, DetachedSigningAttestation) {
-    let signed_domain =
-        domain(adapter.profile(), KeyPurpose::EvidenceSigning, &key.handle.handle.public_key_ref, "receipt");
+    let signed_domain = domain(adapter.profile(), KeyPurpose::EvidenceSigning, DomainFixture {
+        public_key_ref: &key.handle.handle.public_key_ref,
+        payload_label: "receipt",
+    });
     let legacy_signature =
         sign_evidence_payload(adapter, &key.handle.handle, &signed_domain, &test_ref("legacy-sign-policy"))
             .expect("legacy evidence signature");

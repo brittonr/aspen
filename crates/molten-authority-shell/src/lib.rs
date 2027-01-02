@@ -80,6 +80,7 @@ mod enrollment_types {
     pub use molten_capability_authority_core::join_token::JoinRole;
     pub use molten_capability_authority_core::join_token::JoinTokenIssueInput;
     pub use molten_capability_authority_core::join_token::JoinTokenLedger;
+    pub use molten_capability_authority_core::join_token::JoinTokenLedgerConfig;
     pub use molten_capability_authority_core::join_token::JoinTokenRedemption;
     pub use molten_capability_authority_core::join_token::MAX_REDEEMED_JOIN_TOKENS;
 }
@@ -97,6 +98,9 @@ mod shell_types {
     /// [`crate::gatekeeper_resolve_live_ref`]; see the kernel type for the trust rule.
     pub type ContextAdmissionInput<'a> =
         molten_capability_authority_core::delegation::ContextAdmissionInput<'a, preserves::IOValue>;
+    /// Inputs for [`crate::admit_capability_scope`].
+    pub type GrantScopeAdmissionInput<'a> =
+        molten_capability_authority_core::delegation::GrantScopeAdmissionInput<'a, preserves::IOValue>;
 }
 
 pub use self::delegation_types::*;

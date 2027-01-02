@@ -86,10 +86,28 @@ fn handshake_value_denials_match_the_shell() {
     let mut empty = features();
     empty.transports.clear();
     assert_denial(handshake(&empty, &[], &[]), "peer feature vectors must include required feature sets");
-    assert_denial(handshake(&features(), &[join("k", "", "c")], &[]), "join target must not be empty");
+    assert_denial(
+        handshake(
+            &features(),
+            &[join(JoinSpec {
+                kind: "k",
+                target: "",
+                capability: "c",
+            })],
+            &[],
+        ),
+        "join target must not be empty",
+    );
     let offer = CapabilityOffer {
         policy_refs: vec!["nope".to_string()],
-        ..offer("c", "s", "a", None)
+        ..offer(
+            OfferSpec {
+                capability: "c",
+                scope: "s",
+                attenuation: "a",
+            },
+            None,
+        )
     };
     assert_denial(
         handshake(&features(), &[], &[offer]),

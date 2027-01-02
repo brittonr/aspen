@@ -62,9 +62,19 @@ fn edited(mut grant: RolloutPermit, edit: GrantEdit) -> RolloutPermit {
     grant
 }
 
-fn assert_permit_denied<T: std::fmt::Debug>(result: molten_node_host::error::Result<T>, operation: &str, issue: &str) {
+struct ExpectedDenial<'a> {
+    operation: &'a str,
+    issue: &'a str,
+}
+
+fn assert_permit_denied<T: std::fmt::Debug>(result: molten_node_host::error::Result<T>, expected: ExpectedDenial<'_>) {
     let error = result.expect_err("operator authority denied");
-    assert!(error.to_string().contains(&format!("{operation} authority denied: [{issue}]")), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains(&format!("{} authority denied: [{}]", expected.operation, expected.issue)),
+        "{error}"
+    );
 }
 
 // r[verify molten.world_promotion.reconciliation]
@@ -96,7 +106,10 @@ fn stale_revoked_or_foreign_operator_permit_cannot_deny_retry_or_abandon() {
             is_duplicate_risk_acknowledged: true,
             observed_unix_seconds: OBSERVED_UNIX_SECONDS,
         });
-        assert_permit_denied(retry, "retry", issue);
+        assert_permit_denied(retry, ExpectedDenial {
+            operation: "retry",
+            issue,
+        });
         let abandon = abandon_uncertain_for_attempt(AbandonInput {
             store: &mut state.store,
             request: &request,
@@ -105,10 +118,16 @@ fn stale_revoked_or_foreign_operator_permit_cannot_deny_retry_or_abandon() {
             is_unknown_outcome_acknowledged: true,
             observed_unix_seconds: OBSERVED_UNIX_SECONDS,
         });
-        assert_permit_denied(abandon, "abandon", issue);
+        assert_permit_denied(abandon, ExpectedDenial {
+            operation: "abandon",
+            issue,
+        });
         let denied =
             deny(&mut committed_state.store, &edited(deny_grant(&request, &committed.reservation_ref, "deny"), edit));
-        assert_permit_denied(denied, "deny", issue);
+        assert_permit_denied(denied, ExpectedDenial {
+            operation: "deny",
+            issue,
+        });
     }
     assert_eq!(state.store.read_attempt(&attempt.attempt_ref).expect("read"), Some(attempt));
     assert_eq!(state.store.read_reservation(&reservation.reservation_ref).expect("read"), Some(reservation));

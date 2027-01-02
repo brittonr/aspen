@@ -60,7 +60,10 @@ pub fn validate_transition_kind(value: &str) -> crate::denial::Result<()> {
 
 fn validate_transition_refs(input: ReceiptTransitionInput<'_>) -> crate::denial::Result<()> {
     validate_transition_kind(input.kind)?;
-    crate::refcheck::validate_ref(input.before_state_ref, "coordination transition before state ref")?;
+    crate::refcheck::validate_ref(
+        input.before_state_ref,
+        crate::refcheck::FieldLabel("coordination transition before state ref"),
+    )?;
     crate::refcheck::validate_optional_ref(input.after_state_ref, "coordination transition after state ref")?;
     crate::refcheck::validate_optional_ref(input.preserved_state_ref, "coordination transition preserved state ref")?;
     crate::refcheck::validate_refs(input.output_refs, "coordination transition output ref")?;
@@ -115,40 +118,44 @@ pub(crate) fn parse_control_transition(
     crate::values::require_check(
         &crate::values::parse_checks(&fields[7])?,
         "transition-state-bound",
-        "coordination transition",
+        crate::refcheck::FieldLabel("coordination transition"),
     )?;
     Ok(transition)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReceiptTransitionContext<'a> {
+    pub decision: &'a str,
+    pub state_ref: &'a str,
 }
 
 /// A receipt's decision, state, and transition must agree: an advance binds its after-state, a
 /// denial or replay binds the preserved state it leaves unchanged.
 pub fn validate_receipt_transition(
-    decision: &str,
-    state_ref: &str,
+    context: ReceiptTransitionContext<'_>,
     transition: ReceiptTransitionInput<'_>,
 ) -> crate::denial::Result<()> {
     validate_transition_refs(transition)?;
     match transition.kind {
-        TRANSITION_KIND_ADVANCE => validate_advance_transition(decision, state_ref, transition),
+        TRANSITION_KIND_ADVANCE => validate_advance_transition(context, transition),
         TRANSITION_KIND_DENY_PRESERVE | TRANSITION_KIND_CONFLICTING_DUPLICATE => {
-            validate_preserved_transition(decision, state_ref, transition)
+            validate_preserved_transition(context, transition)
         }
         TRANSITION_KIND_DUPLICATE_REPLAY | TRANSITION_KIND_READ_OBSERVE => {
-            validate_no_advance_transition(state_ref, transition)
+            validate_no_advance_transition(context.state_ref, transition)
         }
         _ => Err(crate::denial::ControlError::Denied("unsupported coordination transition kind")),
     }
 }
 
 fn validate_advance_transition(
-    decision: &str,
-    state_ref: &str,
+    context: ReceiptTransitionContext<'_>,
     transition: ReceiptTransitionInput<'_>,
 ) -> crate::denial::Result<()> {
-    if decision != "pass" {
+    if context.decision != "pass" {
         return Err(crate::denial::ControlError::Denied("advance transition requires pass decision"));
     }
-    if transition.after_state_ref != Some(state_ref) || transition.preserved_state_ref.is_some() {
+    if transition.after_state_ref != Some(context.state_ref) || transition.preserved_state_ref.is_some() {
         return Err(crate::denial::ControlError::Denied("advance transition must bind after-state as receipt state"));
     }
     if transition.control_plane_intent_ref.is_none() {
@@ -158,14 +165,13 @@ fn validate_advance_transition(
 }
 
 fn validate_preserved_transition(
-    decision: &str,
-    state_ref: &str,
+    context: ReceiptTransitionContext<'_>,
     transition: ReceiptTransitionInput<'_>,
 ) -> crate::denial::Result<()> {
-    if decision != "deny" {
+    if context.decision != "deny" {
         return Err(crate::denial::ControlError::Denied("preserved transition requires deny decision"));
     }
-    validate_no_advance_transition(state_ref, transition)
+    validate_no_advance_transition(context.state_ref, transition)
 }
 
 fn validate_no_advance_transition(

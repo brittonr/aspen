@@ -14,7 +14,12 @@ use tokio::io::AsyncWriteExt as _;
 async fn live_af_unix_peercred_admits_valid_local_peer_and_exchanges_frames() {
     let (uid, _gid, cgroup, unit) = support::current_process_peercred_and_provenance().expect("peercred provenance");
     let (dir, sock) = support::unique_socket_path(&std::env::temp_dir(), "positive").expect("unique socket path");
-    let policy = support::base_policy(uid, &cgroup, &unit, 11);
+    let policy = support::base_policy(support::PeerPolicySpec {
+        uid,
+        cgroup: &cgroup,
+        unit: &unit,
+        generation: 11,
+    });
 
     let server = std::sync::Arc::new(
         molten_fabric_transport::unix_peercred::LocalUnixPeerCredServer::bind(
@@ -66,13 +71,22 @@ async fn live_af_unix_peercred_admits_valid_local_peer_and_exchanges_frames() {
     std::fs::remove_dir_all(&dir).expect("clean up positive socket temp dir");
 }
 
+struct ProvenanceSpec<'a> {
+    uid: u32,
+    cgroup: &'a str,
+    unit: &'a str,
+}
+
 async fn verify_loopback_and_cross_uid_denials(
     sock: &std::path::Path,
-    uid: u32,
-    cgroup: &str,
-    unit: &str,
+    peer: ProvenanceSpec<'_>,
 ) -> Result<molten_core::fabric_transport::LocalPeerAdmissionPolicy, String> {
-    let enforce_policy = support::base_policy(uid, cgroup, unit, 5);
+    let enforce_policy = support::base_policy(support::PeerPolicySpec {
+        uid: peer.uid,
+        cgroup: peer.cgroup,
+        unit: peer.unit,
+        generation: 5,
+    });
     let loopback_err = match molten_fabric_transport::unix_peercred::LocalUnixPeerCredServer::bind(
         sock,
         molten_core::fabric_transport::LocalListenerBindingKind::LoopbackHttpLegacy,
@@ -86,7 +100,12 @@ async fn verify_loopback_and_cross_uid_denials(
         Some(molten_core::fabric_transport::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce)
     );
 
-    let other_uid_policy = support::base_policy(uid.wrapping_add(1), cgroup, unit, 5);
+    let other_uid_policy = support::base_policy(support::PeerPolicySpec {
+        uid: peer.uid.wrapping_add(1),
+        cgroup: peer.cgroup,
+        unit: peer.unit,
+        generation: 5,
+    });
     let cross_uid_server = std::sync::Arc::new(
         molten_fabric_transport::unix_peercred::LocalUnixPeerCredServer::bind(
             sock,
@@ -101,8 +120,8 @@ async fn verify_loopback_and_cross_uid_denials(
         socket_generation: 5,
         capability: molten_core::fabric_transport::LocalPeerCapabilityBinding {
             capability_proof_ref: support::CAP_PROOF.to_owned(),
-            holder_uid: uid.wrapping_add(1),
-            holder_unit_ref: unit.to_owned(),
+            holder_uid: peer.uid.wrapping_add(1),
+            holder_unit_ref: peer.unit.to_owned(),
             requested_port: String::from("molten.fabric.control.v1"),
         },
     };
@@ -240,9 +259,13 @@ async fn live_af_unix_peercred_planted_negatives_deny_with_exact_typed_errors() 
     let (uid, _gid, cgroup, unit) = support::current_process_peercred_and_provenance().expect("peercred provenance");
     let (dir, sock) = support::unique_socket_path(&std::env::temp_dir(), "negatives").expect("unique socket path");
 
-    let enforce_policy = verify_loopback_and_cross_uid_denials(&sock, uid, &cgroup, &unit)
-        .await
-        .expect("loopback and cross-uid");
+    let enforce_policy = verify_loopback_and_cross_uid_denials(&sock, ProvenanceSpec {
+        uid,
+        cgroup: &cgroup,
+        unit: &unit,
+    })
+    .await
+    .expect("loopback and cross-uid");
     let server = std::sync::Arc::new(
         molten_fabric_transport::unix_peercred::LocalUnixPeerCredServer::bind(
             &sock,

@@ -43,8 +43,7 @@ pub(in crate::engine) fn register_objects(
 
 pub(in crate::engine) fn bootstrap_import_ref(
     machine: &mut crate::engine::RepositoryStateMachine,
-    log_index: u64,
-    term: u64,
+    pos: crate::engine::LogPosition,
     input: BootstrapImportInput,
 ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
     let BootstrapImportInput {
@@ -69,8 +68,8 @@ pub(in crate::engine) fn bootstrap_import_ref(
         repo: repo.clone(),
         ref_name: ref_name.clone(),
         commit_digest: commit_digest.clone(),
-        updated_log_index: log_index,
-        updated_term: term,
+        updated_log_index: pos.log_index,
+        updated_term: pos.term,
         last_proof: None,
     });
     Ok(crate::engine::ApplyOutcome::RefAdvanced {
@@ -81,12 +80,21 @@ pub(in crate::engine) fn bootstrap_import_ref(
     })
 }
 
+fn validate_ref_advance_input(input: &RefAdvanceInput) -> Result<(), crate::engine::StateError> {
+    crate::model::validate_repo_name(&input.repo)?;
+    crate::model::validate_ref_name(&input.ref_name)?;
+    for path in &input.touched_paths {
+        crate::model::validate_relative_path(path)?;
+    }
+    Ok(())
+}
+
 pub(in crate::engine) fn advance_ref(
     machine: &mut crate::engine::RepositoryStateMachine,
-    log_index: u64,
-    term: u64,
+    pos: crate::engine::LogPosition,
     input: RefAdvanceInput,
 ) -> Result<crate::engine::ApplyOutcome, crate::engine::StateError> {
+    validate_ref_advance_input(&input)?;
     let RefAdvanceInput {
         repo,
         ref_name,
@@ -96,11 +104,6 @@ pub(in crate::engine) fn advance_ref(
         is_force_allowed,
         touched_paths,
     } = input;
-    crate::model::validate_repo_name(&repo)?;
-    crate::model::validate_ref_name(&ref_name)?;
-    for path in &touched_paths {
-        crate::model::validate_relative_path(path)?;
-    }
 
     let key = (repo.clone(), ref_name.clone());
     let actual_old = machine.refs.get(&key).map(|rec| rec.commit_digest.clone());
@@ -115,7 +118,14 @@ pub(in crate::engine) fn advance_ref(
 
     let is_protected = machine.policy.is_protected_ref(&ref_name);
     if is_protected {
-        machine.policy.validate_proof_bundle(&repo, &ref_name, proof_bundle.as_ref(), &touched_paths)?;
+        machine.policy.validate_proof_bundle(
+            crate::engine::RefKey {
+                repo: &repo,
+                ref_name: &ref_name,
+            },
+            proof_bundle.as_ref(),
+            &touched_paths,
+        )?;
     }
 
     let is_non_ff_forbidden = is_protected || !is_force_allowed;
@@ -136,8 +146,8 @@ pub(in crate::engine) fn advance_ref(
         repo: repo.clone(),
         ref_name: ref_name.clone(),
         commit_digest: new_commit.clone(),
-        updated_log_index: log_index,
-        updated_term: term,
+        updated_log_index: pos.log_index,
+        updated_term: pos.term,
         last_proof: proof_bundle,
     });
     Ok(crate::engine::ApplyOutcome::RefAdvanced {

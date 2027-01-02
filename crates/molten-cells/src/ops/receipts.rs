@@ -79,22 +79,26 @@ pub fn inferred_schema_value(value: &IoValue) -> IoValue {
     ])
 }
 
-pub fn effect_manifest_value(
-    producer_ref: &str,
-    namespace: &str,
-    schema_ref: &str,
-    operations: &[String],
-) -> Result<IoValue> {
-    require_ref(producer_ref, "storage effect manifest producer ref")?;
-    validate_namespace(namespace)?;
-    require_ref(schema_ref, "storage effect manifest schema ref")?;
-    validate_operations(operations)?;
+/// Inputs for building a canonical storage effect manifest Preserves value.
+#[derive(Debug, Clone, Copy)]
+pub struct EffectManifestInput<'a> {
+    pub producer_ref: &'a str,
+    pub namespace: &'a str,
+    pub schema_ref: &'a str,
+    pub operations: &'a [String],
+}
+
+pub fn effect_manifest_value(input: EffectManifestInput<'_>) -> Result<IoValue> {
+    require_ref(input.producer_ref, molten_preserves_shell::FieldLabel("storage effect manifest producer ref"))?;
+    validate_namespace(input.namespace)?;
+    require_ref(input.schema_ref, molten_preserves_shell::FieldLabel("storage effect manifest schema ref"))?;
+    validate_operations(input.operations)?;
     Ok(record("storage-effect-manifest-v1", vec![
         string(molten_preserves_shell::TYPED_STORAGE_EFFECT_MANIFEST_SCHEMA),
-        record("producer", vec![string(producer_ref)]),
-        record("namespace", vec![string(namespace)]),
-        record("schema-ref", vec![string(schema_ref)]),
-        record("operations", vec![sequence(operations.iter().map(string).collect())]),
+        record("producer", vec![string(input.producer_ref)]),
+        record("namespace", vec![string(input.namespace)]),
+        record("schema-ref", vec![string(input.schema_ref)]),
+        record("operations", vec![sequence(input.operations.iter().map(string).collect())]),
         record("checks", vec![sequence(vec![
             record("check", vec![string("declared-storage-effect"), string("pass")]),
             record("check", vec![string("typed-schema-binding"), string("pass")]),

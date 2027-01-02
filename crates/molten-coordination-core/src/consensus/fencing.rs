@@ -43,7 +43,8 @@ impl super::ReplicatedControlState {
         if resource_key.starts_with("sem:") {
             return self.semaphores.iter().any(|(key, sem)| {
                 sem.holders.iter().any(|(holder, grant)| {
-                    super::semaphores::semaphore_resource_key(key, holder) == resource_key
+                    super::semaphores::semaphore_resource_key(super::types::SemaphoreHolder { key, holder })
+                        == resource_key
                         && grant.fence == fence
                         && grant.lease_expires_tick > self.logical_tick
                 })
@@ -98,15 +99,14 @@ impl super::ReplicatedControlState {
     pub(super) fn mint_fence(
         &mut self,
         resource_key: &str,
-        log_index: u64,
-        term: u64,
+        position: super::types::LogEntryPosition,
     ) -> Result<super::types::RaftFenceToken, super::fault::ReplicatedControlError> {
         let sequence = self.next_fence_sequence.max(1);
         self.next_fence_sequence =
             sequence.checked_add(1).ok_or(super::fault::ReplicatedControlError::SequenceOverflow)?;
         let token = super::types::RaftFenceToken {
-            term,
-            log_index,
+            term: position.term,
+            log_index: position.log_index,
             sequence,
         };
         self.highest_fence_by_resource.insert(resource_key.to_owned(), token);
@@ -158,9 +158,12 @@ impl super::ReplicatedControlState {
     }
 }
 
-pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), super::fault::ReplicatedControlError> {
+#[derive(Clone, Copy)]
+pub(super) struct FieldName(pub(super) &'static str);
+
+pub(super) fn require_non_empty(value: &str, field: FieldName) -> Result<(), super::fault::ReplicatedControlError> {
     if value.trim().is_empty() {
-        return Err(super::fault::ReplicatedControlError::InvalidField(field));
+        return Err(super::fault::ReplicatedControlError::InvalidField(field.0));
     }
     Ok(())
 }

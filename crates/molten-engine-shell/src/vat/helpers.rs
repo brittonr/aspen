@@ -1,6 +1,6 @@
 use super::*;
 
-fn effects(run_input: &self::replay::RunInput, input_ref: &str) -> Result<self::replay::Effects> {
+fn effects(run_input: &self::replay::RunInput, input_ref: &str) -> Result<self::timetravel::Effects> {
     let effect_request = types::record("vat-replay-effect-request-v1", vec![
         types::string("clock"),
         types::string("logical-time"),
@@ -27,7 +27,7 @@ fn effects(run_input: &self::replay::RunInput, input_ref: &str) -> Result<self::
         types::record("source", vec![types::string("seeded-prng")]),
     ]);
     let random_response_ref = types::canonical_hash(&random_response)?;
-    Ok(self::replay::Effects {
+    Ok(self::timetravel::Effects {
         effect_request_ref,
         effect_response_ref,
         random_request_ref,
@@ -37,10 +37,10 @@ fn effects(run_input: &self::replay::RunInput, input_ref: &str) -> Result<self::
 
 fn tail(
     run_input: &self::replay::RunInput,
-    objects: &self::replay::Objects,
-    inputs: &self::replay::Inputs,
-    effects: &self::replay::Effects,
-) -> Result<self::replay::Tail> {
+    objects: &self::timetravel::Objects,
+    inputs: &self::timetravel::Inputs,
+    effects: &self::timetravel::Effects,
+) -> Result<self::timetravel::Tail> {
     let policy_decision = types::record("vat-replay-policy-decision-v1", vec![
         types::string(run_input.policy_decision),
         types::record("input-ref", vec![types::string(&inputs.input_ref)]),
@@ -70,7 +70,7 @@ fn tail(
         types::record("after-state-ref", vec![types::string(&final_state_hash)]),
     ]);
     let trace_ref = types::canonical_hash(&trace)?;
-    Ok(self::replay::Tail {
+    Ok(self::timetravel::Tail {
         policy_decision_ref,
         final_state_hash,
         trace_ref,
@@ -79,17 +79,17 @@ fn tail(
 
 fn run_value(
     run_input: &self::replay::RunInput,
-    inputs: &self::replay::Inputs,
-    effects: &self::replay::Effects,
-    tail: &self::replay::Tail,
+    inputs: &self::timetravel::Inputs,
+    effects: &self::timetravel::Effects,
+    tail: &self::timetravel::Tail,
 ) -> IoValue {
-    let self::replay::Effects {
+    let self::timetravel::Effects {
         effect_request_ref,
         effect_response_ref,
         random_request_ref,
         random_response_ref,
     } = effects;
-    let self::replay::Tail {
+    let self::timetravel::Tail {
         policy_decision_ref,
         final_state_hash,
         trace_ref,
@@ -112,19 +112,19 @@ fn run_value(
 }
 
 pub(super) fn vat_replay_run(run_input: self::replay::RunInput) -> Result<types::VatReplayRun> {
-    let objects = self::replay::objects()?;
-    let inputs = self::replay::inputs(&run_input, &objects)?;
+    let objects = self::timetravel::objects()?;
+    let inputs = self::timetravel::inputs(&run_input, &objects)?;
     let effects = effects(&run_input, &inputs.input_ref)?;
     let tail = tail(&run_input, &objects, &inputs, &effects)?;
     let value = run_value(&run_input, &inputs, &effects, &tail);
     let run_ref = types::canonical_hash(&value)?;
-    let self::replay::Effects {
+    let self::timetravel::Effects {
         effect_request_ref,
         effect_response_ref,
         random_request_ref,
         random_response_ref,
     } = effects;
-    let self::replay::Tail {
+    let self::timetravel::Tail {
         policy_decision_ref,
         final_state_hash,
         trace_ref,
@@ -223,23 +223,35 @@ fn vat_replay_diagnostics(divergence: types::VatReplayDivergenceKind) -> Vec<Str
     diagnostics
 }
 
-pub(super) fn authority_edge_value(from_ref: &str, to_ref: &str, edge_kind: &str) -> IoValue {
-    types::record("authority-edge-v1", vec![types::string(from_ref), types::string(to_ref), types::string(edge_kind)])
+pub(super) struct AuthorityEdge<'a> {
+    pub(super) from_ref: &'a str,
+    pub(super) to_ref: &'a str,
+    pub(super) edge_kind: &'a str,
+}
+
+pub(super) fn authority_edge_value(edge: AuthorityEdge<'_>) -> IoValue {
+    types::record("authority-edge-v1", vec![
+        types::string(edge.from_ref),
+        types::string(edge.to_ref),
+        types::string(edge.edge_kind),
+    ])
 }
 
 pub(super) fn authority_descriptor_ref(authority_kind: crate::RuntimeObjectAuthorityKind) -> Result<String> {
     types::canonical_hash(&types::record("vat-authority-descriptor-v1", vec![types::string(authority_kind.as_str())]))
 }
 
-pub(super) fn versioned_object_value(
-    object_id: &'static str,
-    schema_version: &'static str,
-    state: &'static str,
-) -> IoValue {
+pub(super) struct VersionedObject<'a> {
+    pub(super) object_id: &'a str,
+    pub(super) schema_version: &'a str,
+    pub(super) state: &'a str,
+}
+
+pub(super) fn versioned_object_value(object: VersionedObject<'_>) -> IoValue {
     types::record("vat-versioned-object-v1", vec![
-        types::string(object_id),
-        types::string(schema_version),
-        types::string(state),
+        types::string(object.object_id),
+        types::string(object.schema_version),
+        types::string(object.state),
     ])
 }
 

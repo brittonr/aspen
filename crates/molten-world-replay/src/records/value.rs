@@ -8,8 +8,10 @@ pub fn canonical_transition_trace(
 ) -> molten_node_host::error::Result<super::CanonicalPlaybackEntry> {
     core_issues(validate_playback_transition_trail(trace, &wire_bounds()))?;
     canonical(
-        "transition-trace",
-        super::WORLD_TRANSITION_TRACE_RECORD,
+        CanonicalKind {
+            identity_kind: "transition-trace",
+            record_kind: super::WORLD_TRANSITION_TRACE_RECORD,
+        },
         record(super::WORLD_TRANSITION_TRACE_RECORD, vec![
             string(&trace.schema),
             field("trace-ref", string(&trace.trace_ref)),
@@ -26,8 +28,10 @@ pub fn canonical_playback_capsule(
 ) -> molten_node_host::error::Result<super::CanonicalPlaybackEntry> {
     core_issues(validate_playback_pod(capsule, &wire_bounds()))?;
     canonical(
-        "capsule",
-        super::WORLD_REPLAY_CAPSULE_RECORD,
+        CanonicalKind {
+            identity_kind: "capsule",
+            record_kind: super::WORLD_REPLAY_CAPSULE_RECORD,
+        },
         record(super::WORLD_REPLAY_CAPSULE_RECORD, vec![
             string(&capsule.schema),
             field("capsule-ref", string(&capsule.capsule_ref)),
@@ -44,8 +48,10 @@ pub fn canonical_playback_plan(
 ) -> molten_node_host::error::Result<super::CanonicalPlaybackEntry> {
     core_issues(validate_playback_plan(plan))?;
     canonical(
-        "plan",
-        super::WORLD_REPLAY_PLAN_RECORD,
+        CanonicalKind {
+            identity_kind: "plan",
+            record_kind: super::WORLD_REPLAY_PLAN_RECORD,
+        },
         record(super::WORLD_REPLAY_PLAN_RECORD, vec![
             string(&plan.schema),
             field("plan-ref", string(&plan.plan_ref)),
@@ -70,8 +76,10 @@ pub fn canonical_playback_divergence(
         return Err(molten_node_host::error::Failure::invalid_harness("world replay divergence identity is invalid"));
     }
     canonical(
-        "divergence",
-        super::WORLD_REPLAY_DIVERGENCE_RECORD,
+        CanonicalKind {
+            identity_kind: "divergence",
+            record_kind: super::WORLD_REPLAY_DIVERGENCE_RECORD,
+        },
         record(super::WORLD_REPLAY_DIVERGENCE_RECORD, vec![
             string(&divergence.schema),
             field("divergence-ref", string(&divergence.divergence_ref)),

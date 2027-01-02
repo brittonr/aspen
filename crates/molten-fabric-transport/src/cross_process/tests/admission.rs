@@ -88,7 +88,13 @@ pub(super) async fn exchange_with_live(client: &ClientEndpoint, live: &mut Liste
     let input = client_input_from(live.handoff().clone(), client.bind_addr());
     let (sent, received) = tokio::join!(
         client.exchange_frame(input, PAYLOAD, live_timeout()),
-        live.accept_one_frame(SESSION_REF, REQUEST_REF, live_timeout())
+        live.accept_one_frame(
+            FrameExchangeRefs {
+                session_ref: SESSION_REF,
+                request_ref: REQUEST_REF
+            },
+            live_timeout()
+        )
     );
     assert_eq!(received.expect("live peer receives").payload, PAYLOAD);
     sent.expect("live exchange from the fixed client address")
@@ -114,7 +120,13 @@ pub(super) async fn an_exchange_to_a_stopped_peer_returns_within_its_timeout_and
     let input = client_input_from(live.handoff().clone(), fixed);
     let (client, server) = tokio::join!(
         exchange_frame(input, PAYLOAD, live_timeout()),
-        live.accept_one_frame(SESSION_REF, REQUEST_REF, live_timeout())
+        live.accept_one_frame(
+            FrameExchangeRefs {
+                session_ref: SESSION_REF,
+                request_ref: REQUEST_REF
+            },
+            live_timeout()
+        )
     );
     client.expect("live exchange from the rebound address");
     assert_eq!(server.expect("live peer receives").payload, PAYLOAD);

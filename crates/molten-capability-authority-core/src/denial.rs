@@ -195,9 +195,15 @@ pub fn check_refs<'a>(refs: impl IntoIterator<Item = &'a str>, context: RefConte
     refs.into_iter().try_for_each(|reference| check_ref(reference, context))
 }
 
-/// Shared `validate_refs` helper for modules reporting references under `RefContext::Expected`.
+/// Shared `require_ref` and `validate_refs` helpers for modules reporting references under
+/// `RefContext::Expected`.
 pub(crate) mod expected {
     use super::*;
+
+    /// Checks that `value` is a canonical content reference for `field`.
+    pub fn require_ref(value: &str, field: crate::wire::FieldLabel) -> Result<()> {
+        check_ref(value, RefContext::Expected(field.0))
+    }
 
     /// Checks every reference in `refs`, reporting the first failure with
     /// `RefContext::Expected(field)`.

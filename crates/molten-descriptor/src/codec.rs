@@ -43,23 +43,24 @@ pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<Str
 
 pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
-    validate_ref(&value, field)?;
+    validate_ref(&value, molten_preserves_shell::FieldLabel(field))?;
     Ok(value)
 }
 
-pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
+pub(super) fn validate_ref(value_ref: &str, field: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
     molten_preserves_shell::validate_content_ref_styled_with(
         value_ref,
-        molten_preserves_shell::FieldLabel(field),
+        field,
         molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalWithValue,
         validate_content_ref,
     )
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    refs.iter().try_for_each(|value_ref| validate_ref(value_ref, field))
+    refs.iter()
+        .try_for_each(|value_ref| validate_ref(value_ref, molten_preserves_shell::FieldLabel(field)))
 }
 
-pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::validate_non_empty(value, molten_preserves_shell::FieldLabel(field))
+pub(super) fn validate_non_empty(value: &str, field: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
+    molten_preserves_shell::validate_non_empty(value, field)
 }

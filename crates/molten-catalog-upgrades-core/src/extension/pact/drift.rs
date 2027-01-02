@@ -83,19 +83,19 @@ fn findings(input: &PluginCompatibilityInput<'_>) -> Result<Findings> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn plugin_compatibility_receipt_value(input: &PluginCompatibilityInput<'_>) -> Result<PackedValue> {
     rule::references(input.migration_refs, "plugin extension migration refs")?;
-    rule::reference(input.rollback_ref, "plugin extension rollback ref")?;
+    rule::reference(input.rollback_ref, molten_preserves_core::view::FieldLabel("plugin extension rollback ref"))?;
     rule::references(input.cleanup_refs, "plugin extension cleanup refs")?;
     let found = findings(input)?;
     let (old, new) = (input.old_manifest, input.new_manifest);
     Ok(record("plugin-extension-compatibility-receipt-v1", vec![
         string(PLUGIN_EXTENSION_COMPATIBILITY_RECEIPT_SCHEMA),
-        tagged_text("decision", verdict_of(&found.diagnostics)),
-        tagged_text("old-manifest", &old.manifest_ref),
-        tagged_text("new-manifest", &new.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&found.diagnostics)),
+        tagged_text(molten_preserves_core::view::FieldLabel("old-manifest"), &old.manifest_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("new-manifest"), &new.manifest_ref),
         tagged("old-contracts", refs_sequence(&old.extension_contract_refs)),
         tagged("new-contracts", refs_sequence(&new.extension_contract_refs)),
         tagged("migration", refs_sequence(input.migration_refs)),
-        tagged_text("rollback", input.rollback_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("rollback"), input.rollback_ref),
         tagged("cleanup", refs_sequence(input.cleanup_refs)),
         tagged("diagnostics", texts(&found.diagnostics)),
         checks_value(&[
@@ -114,7 +114,7 @@ pub fn plugin_compatibility_receipt_value(input: &PluginCompatibilityInput<'_>) 
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_plugin_compatibility_receipt(value: &PackedValue) -> Result<PluginCompatibilityReceipt> {
-    let context = "plugin extension compatibility receipt";
+    let context = molten_preserves_core::view::FieldLabel("plugin extension compatibility receipt");
     let label = "plugin-extension-compatibility-receipt-v1";
     let fields = molten_preserves_core::view::simple_record_fields(value, label, PLUGIN_COMPATIBILITY_RECEIPT_ARITY)?;
     pick::schema(&fields[0], PLUGIN_EXTENSION_COMPATIBILITY_RECEIPT_SCHEMA, context)?;

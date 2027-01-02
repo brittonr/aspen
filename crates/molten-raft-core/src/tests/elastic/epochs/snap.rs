@@ -10,8 +10,10 @@ fn assert_live_snapshot_preserves_retained_suffix() {
     let (leader, _followers) = propose_and_commit_config(
         leader,
         followers,
-        "snap-add-d",
-        "snap-live-cfg-2",
+        ConfigLabels {
+            request: "snap-add-d",
+            config: "snap-live-cfg-2",
+        },
         crate::reconfig::ConfigChange::AddLearner(NODE_D.into()),
     );
     assert_eq!(leader.commit_index, 2);

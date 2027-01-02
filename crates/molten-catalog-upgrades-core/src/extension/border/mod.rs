@@ -25,8 +25,8 @@ impl Judge {
     }
 
     /// `field {label} expected {expected} using schema {ref}`.
-    fn deny_field(&self, label: &str, expected: &str) -> KernelError {
-        self.deny(&format!("field {label} expected {expected} using schema {}", self.schema_ref))
+    fn deny_field(&self, label: molten_preserves_core::view::FieldLabel<'_>, expected: &str) -> KernelError {
+        self.deny(&format!("field {} expected {expected} using schema {}", label.as_str(), self.schema_ref))
     }
 
     /// A denial wrapping a nested invalid-harness failure.
@@ -45,13 +45,15 @@ impl Judge {
 
     fn single<'a>(&self, value: &'a PackedValue, label: &str) -> Result<&'a PackedValue> {
         let [field] = self.record(value, label, 1)? else {
-            return Err(self.deny_field(label, "record"));
+            return Err(self.deny_field(molten_preserves_core::view::FieldLabel(label), "record"));
         };
         Ok(field)
     }
 
     fn text<'a>(&self, value: &'a PackedValue, label: &str) -> Result<&'a str> {
-        value.as_str().ok_or_else(|| self.deny_field(label, "string"))
+        value
+            .as_str()
+            .ok_or_else(|| self.deny_field(molten_preserves_core::view::FieldLabel(label), "string"))
     }
 
     fn items<'a>(&self, value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue]> {
@@ -66,12 +68,16 @@ impl Judge {
             | PackedValue::Record(_)
             | PackedValue::Set(_)
             | PackedValue::Dictionary(_)
-            | PackedValue::Embedded(_) => Err(self.deny_field(label, "sequence")),
+            | PackedValue::Embedded(_) => {
+                Err(self.deny_field(molten_preserves_core::view::FieldLabel(label), "sequence"))
+            }
         }
     }
 
     fn content_ref<'a>(&self, value: &'a PackedValue, label: &str) -> Result<&'a str> {
-        let reference = value.as_str().ok_or_else(|| self.deny_field(label, "canonical content ref string"))?;
+        let reference = value.as_str().ok_or_else(|| {
+            self.deny_field(molten_preserves_core::view::FieldLabel(label), "canonical content ref string")
+        })?;
         molten_preserves_core::identity::validate_ref(reference).map_err(|error| {
             let nested = KernelError::invalid_harness(format!("{error}, got {reference}"));
             self.deny_nested(&format!("field {label} expected canonical content ref string"), nested)
@@ -90,7 +96,7 @@ fn check(value: &PackedValue, spec: &kinds::Spec) -> Result<()> {
         judge.deny(&format!("expected <{label} ...> with arity {arity} using schema {}", judge.schema_ref))
     })?;
     for (field, (label, kind)) in fields.iter().zip(spec.fields) {
-        verify::field(&judge, field, label, *kind, spec.schema_id)?;
+        verify::field(&judge, field, molten_preserves_core::view::FieldLabel(label), *kind, spec.schema_id)?;
     }
     Ok(())
 }

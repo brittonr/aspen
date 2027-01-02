@@ -138,7 +138,10 @@ const FIRST_RETAINED_WAKE: usize = 0;
 const FIRST_GENERATION_CLEANUP: usize = 8;
 
 fn retention_profile() -> Profile {
-    let mut declaration = descriptor(TimeProfileKind::DeterministicSimulation, "retention-replay", HASH_A);
+    let mut declaration = descriptor(TimeProfileKind::DeterministicSimulation, DescriptorId {
+        id: "retention-replay",
+        profile_ref: HASH_A,
+    });
     declaration.max_runnables = RETENTION_TEST_LIMIT;
     declaration.max_scheduler_concurrency = 1;
     declaration.max_scheduler_queue_depth = 1;

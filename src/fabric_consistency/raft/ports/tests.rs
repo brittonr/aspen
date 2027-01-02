@@ -50,10 +50,16 @@ fn application_applies_one_contiguous_admitted_batch() {
 fn application_hands_every_batch_its_last_index_and_never_a_noop_as_a_command() {
     let schema_ref = super::tests::test_ref("application-noop-schema");
     let mut port = application(schema_ref.clone(), RecordingBatchHandler::default()).expect("application port");
-    port.apply_committed(&[ReplicatedEntry::leader_noop(FIRST_INDEX, SERVICE_GENERATION)])
-        .expect("no-op batch");
+    port.apply_committed(&[ReplicatedEntry::leader_noop(molten_raft_core::model::LogPosition {
+        index: FIRST_INDEX,
+        term: SERVICE_GENERATION,
+    })])
+    .expect("no-op batch");
     let command = entry(SECOND_INDEX + 1, &schema_ref);
-    let noop = ReplicatedEntry::leader_noop(SECOND_INDEX, SERVICE_GENERATION + 1);
+    let noop = ReplicatedEntry::leader_noop(molten_raft_core::model::LogPosition {
+        index: SECOND_INDEX,
+        term: SERVICE_GENERATION + 1,
+    });
     port.apply_committed(&[noop, command.clone()]).expect("failover batch");
 
     assert_eq!(port.last_applied_index(), SECOND_INDEX + 1);

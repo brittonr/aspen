@@ -4,7 +4,13 @@ use super::*;
 
 #[tokio::test]
 async fn refuses_connections_beyond_semaphore_ceiling() {
-    let (server, peer_a) = bind_admitted_pair(0x61, 0x62, 1, 2_000).await;
+    let (server, peer_a) = bind_admitted_pair(AdmittedPairSpec {
+        srv_seed: 0x61,
+        cli_seed: 0x62,
+        max_conns: 1,
+        io_timeout_ms: 2_000,
+    })
+    .await;
     let peer_b = IrohPeerMesh::bind(loopback_zero(), make_capability(0x63, "sat-b"), direct_lan_config(4, 500), None)
         .await
         .expect("bind peer b");
@@ -46,7 +52,13 @@ async fn refuses_connections_beyond_semaphore_ceiling() {
 
 #[tokio::test]
 async fn slow_peer_does_not_head_of_line_block_healthy_peers() {
-    let (server, slow_peer) = bind_admitted_pair(0x71, 0x72, 4, 3_000).await;
+    let (server, slow_peer) = bind_admitted_pair(AdmittedPairSpec {
+        srv_seed: 0x71,
+        cli_seed: 0x72,
+        max_conns: 4,
+        io_timeout_ms: 3_000,
+    })
+    .await;
     let peer_b = std::sync::Arc::new(bind_extra_client(&server, 0x73, "hol-b").await);
     let peer_c = std::sync::Arc::new(bind_extra_client(&server, 0x74, "hol-c").await);
 

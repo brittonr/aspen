@@ -35,7 +35,12 @@ pub(super) fn commit_reconfig(
     let (receipt, step) = hosts
         .get_mut(NODE_A)
         .ok_or("missing A")?
-        .propose_reconfig(group_id, molten_raft_runtime::labeled_ref("req", req_label), change, &auth)
+        .propose_reconfig(
+            group_id,
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), req_label),
+            change,
+            &auth,
+        )
         .map_err(|e| e.to_string())?;
     deliver_all(hosts, step.outbound_frames)?;
     step_heartbeat(hosts, group_id, NODE_A)?;
@@ -103,14 +108,14 @@ fn scale_three_to_four(
         .ok_or("missing A")?
         .propose_reconfig(
             group_id,
-            molten_raft_runtime::labeled_ref("req", "add-d"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), "add-d"),
             molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::AddLearner(NODE_D.to_owned()),
             &auth,
         )
         .map_err(|e| e.to_string())?;
     let overlap = hosts.get_mut(NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        molten_raft_runtime::labeled_ref("req", "overlap-e"),
+        molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), "overlap-e"),
         molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::AddLearner(NODE_E.to_owned()),
         &auth,
     );
@@ -130,7 +135,7 @@ fn scale_three_to_four(
 
     let early_promote = hosts.get_mut(NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        molten_raft_runtime::labeled_ref("req", "early-prom-d"),
+        molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), "early-prom-d"),
         molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::PromoteVoter(NODE_D.to_owned()),
         &auth,
     );

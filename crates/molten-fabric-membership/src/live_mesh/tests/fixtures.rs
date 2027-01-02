@@ -5,17 +5,22 @@ pub(super) fn blake3_ref(label: &str) -> String {
     molten_preserves_shell::canonical_hash(&val).expect("canonical hash")
 }
 
-pub(super) fn node_descriptor(node_id: &str, zone: &str) -> crate::NodeDescriptor {
+pub(super) struct NodeFixture<'a> {
+    pub node_id: &'a str,
+    pub zone: &'a str,
+}
+
+pub(super) fn node_descriptor(fixture: NodeFixture<'_>) -> crate::NodeDescriptor {
     crate::NodeDescriptor {
         schema: crate::NODE_DESCRIPTOR_SCHEMA.to_owned(),
-        node_id: node_id.to_owned(),
-        descriptor_ref: blake3_ref(&format!("desc-{node_id}")),
+        node_id: fixture.node_id.to_owned(),
+        descriptor_ref: blake3_ref(&format!("desc-{}", fixture.node_id)),
         compatibility_ref: blake3_ref("compat-v1"),
         labels: vec![crate::NodeLabel {
             key: "zone".to_owned(),
-            value: zone.to_owned(),
+            value: fixture.zone.to_owned(),
             authority: crate::LabelAuthority::Authoritative,
-            evidence_ref: blake3_ref(&format!("zone-{node_id}")),
+            evidence_ref: blake3_ref(&format!("zone-{}", fixture.node_id)),
         }],
         runtime_features: vec!["system-extension-v1".to_owned()],
         capacity: crate::ResourceAmount {
@@ -41,9 +46,18 @@ fn build_profile() -> crate::MembershipSourceProfile {
 
 fn build_initial_epoch(profile_ref: &str) -> super::super::AuthoritativeRosterEpoch {
     let descriptors = vec![
-        node_descriptor("node-a", "zone-a"),
-        node_descriptor("node-b", "zone-b"),
-        node_descriptor("node-c", "zone-c"),
+        node_descriptor(NodeFixture {
+            node_id: "node-a",
+            zone: "zone-a",
+        }),
+        node_descriptor(NodeFixture {
+            node_id: "node-b",
+            zone: "zone-b",
+        }),
+        node_descriptor(NodeFixture {
+            node_id: "node-c",
+            zone: "zone-c",
+        }),
     ];
     let members: Vec<crate::MembershipMember> = descriptors
         .iter()

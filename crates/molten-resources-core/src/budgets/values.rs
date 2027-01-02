@@ -29,12 +29,20 @@ pub(super) fn runtime_limit_profile_value(profile: &RuntimeLimitProfile) -> Pack
     ])
 }
 
-pub(super) fn runtime_limit_admission_value(
-    decision: &str,
-    profile_ref: &str,
-    limits: EffectiveRuntimeLimits,
-    diagnostics: &[String],
-) -> PackedValue {
+pub(super) struct LimitAdmissionValueInput<'a> {
+    pub(super) decision: &'a str,
+    pub(super) profile_ref: &'a str,
+    pub(super) limits: EffectiveRuntimeLimits,
+    pub(super) diagnostics: &'a [String],
+}
+
+pub(super) fn runtime_limit_admission_value(input: LimitAdmissionValueInput<'_>) -> PackedValue {
+    let LimitAdmissionValueInput {
+        decision,
+        profile_ref,
+        limits,
+        diagnostics,
+    } = input;
     let caveat = if limits.used_default_budget {
         "present"
     } else {

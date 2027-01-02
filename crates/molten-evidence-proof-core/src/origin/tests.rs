@@ -7,24 +7,35 @@ use crate::denial::*;
 use crate::prelude::*;
 
 fn artifact(label: &str) -> String {
-    synthetic_ref("artifact", label)
+    synthetic_ref(SyntheticRefSpec {
+        kind: "artifact",
+        label,
+    })
 }
 
 fn reviewed(label: &str) -> molten_preserves_core::model::PackedValue {
-    synthetic_reviewed_record(&artifact(label), "0.1.0").expect("reviewed record")
+    synthetic_reviewed_record(SyntheticReviewedInput {
+        artifact_ref: &artifact(label),
+        toolchain_version: "0.1.0",
+    })
+    .expect("reviewed record")
+}
+
+struct EvalSpec<'a> {
+    operation: &'a str,
+    profile: &'a str,
+    label: &'a str,
 }
 
 fn evaluation(
-    operation: &str,
-    profile: &str,
-    label: &str,
+    spec: EvalSpec<'_>,
     records: &[molten_preserves_core::model::PackedValue],
     builds: &[molten_preserves_core::model::PackedValue],
 ) -> Evaluation {
     evaluate(&EvaluationInput {
-        operation,
-        profile,
-        artifact_ref: &artifact(label),
+        operation: spec.operation,
+        profile: spec.profile,
+        artifact_ref: &artifact(spec.label),
         provenance_values: records,
         build_verification_values: builds,
         prior_diagnostics: &[],
@@ -33,17 +44,17 @@ fn evaluation(
 }
 
 fn build_record(label: &str) -> molten_preserves_core::model::PackedValue {
-    let refs = vec![synthetic_ref("source", label)];
+    let refs = vec![synthetic_ref(SyntheticRefSpec { kind: "source", label })];
     build_record_value(&BuildRecordInput {
         expected_artifact_ref: &artifact(label),
         source_refs: &refs,
-        dependency_closure_ref: &synthetic_ref("closure", label),
+        dependency_closure_ref: &synthetic_ref(SyntheticRefSpec { kind: "closure", label }),
         toolchain_refs: &refs,
         build_params: &[BuildParam {
             key: "profile".to_owned(),
             value: "release".to_owned(),
         }],
-        builder_ref: &synthetic_ref("builder", label),
+        builder_ref: &synthetic_ref(SyntheticRefSpec { kind: "builder", label }),
         nix_derivation_refs: &[],
         policy_refs: &[],
         evidence_refs: &[],
@@ -54,26 +65,68 @@ fn build_record(label: &str) -> molten_preserves_core::model::PackedValue {
 #[test]
 fn reviewed_record_admits_node_control_and_denies_other_artifacts() {
     let records = [reviewed("app")];
-    let pass = evaluation("run", PROFILE_NODE_CONTROL, "app", &records, &[]);
+    let pass = evaluation(
+        EvalSpec {
+            operation: "run",
+            profile: PROFILE_NODE_CONTROL,
+            label: "app",
+        },
+        &records,
+        &[],
+    );
     assert_eq!(pass.decision, "pass");
     assert_eq!(pass.receipt_ref, molten_preserves_core::build::canonical_hash(&pass.receipt_value));
-    let wrong = evaluation("run", PROFILE_NODE_CONTROL, "other", &records, &[]);
+    let wrong = evaluation(
+        EvalSpec {
+            operation: "run",
+            profile: PROFILE_NODE_CONTROL,
+            label: "other",
+        },
+        &records,
+        &[],
+    );
     assert_eq!(wrong.decision, "deny");
     assert_eq!(wrong.diagnostics, vec![format!("no provenance record matches artifact {}", artifact("other"))]);
-    let missing = evaluation("run", PROFILE_NODE_CONTROL, "app", &[], &[]);
+    let missing = evaluation(
+        EvalSpec {
+            operation: "run",
+            profile: PROFILE_NODE_CONTROL,
+            label: "app",
+        },
+        &[],
+        &[],
+    );
     assert_eq!(missing.diagnostics, vec![format!("missing provenance evidence for {}", artifact("app"))]);
 }
 
 #[test]
 fn strong_operations_need_reproducible_verified_records() {
     let records = [reviewed("app")];
-    let denied = evaluation(OPERATION_INSTALL_PRODUCTION_EXECUTABLE, PROFILE_NODE_CONTROL, "app", &records, &[]);
+    let denied = evaluation(
+        EvalSpec {
+            operation: OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+            profile: PROFILE_NODE_CONTROL,
+            label: "app",
+        },
+        &records,
+        &[],
+    );
     assert_eq!(denied.decision, "deny");
     assert!(denied.diagnostics[0].contains("requires stronger provenance than reviewed"));
-    let threshold = operation_profile_threshold(OPERATION_REMOTE_SYNC_EXECUTE, PROFILE_LOCAL_TEST);
+    let threshold = operation_profile_threshold(OperationProfile {
+        operation: OPERATION_REMOTE_SYNC_EXECUTE,
+        profile: PROFILE_LOCAL_TEST,
+    });
     assert_eq!(threshold.minimum_trust_state, TRUST_STATE_REPRODUCIBLE_VERIFIED);
     assert!(threshold.reproducible_build_verification_required);
-    assert_eq!(operation_profile_threshold("run", PROFILE_LOCAL_TEST).minimum_trust_state, TRUST_STATE_SANDBOX_ONLY);
+    assert_eq!(
+        operation_profile_threshold(OperationProfile {
+            operation: "run",
+            profile: PROFILE_LOCAL_TEST,
+        })
+        .minimum_trust_state,
+        TRUST_STATE_SANDBOX_ONLY
+    );
 }
 
 #[test]
@@ -119,8 +172,15 @@ fn malformed_values_are_refused_with_shell_diagnostics() {
             "invalid provenance artifact ref: expected canonical content ref: invalid harness artifact: content ref must start with blake3:, got sha256:nope"
         ))
     );
-    let malformed =
-        evaluation("run", PROFILE_NODE_CONTROL, "app", &[molten_preserves_core::model::PackedValue::string("x")], &[]);
+    let malformed = evaluation(
+        EvalSpec {
+            operation: "run",
+            profile: PROFILE_NODE_CONTROL,
+            label: "app",
+        },
+        &[molten_preserves_core::model::PackedValue::string("x")],
+        &[],
+    );
     assert_eq!(
         malformed.diagnostics[0],
         "malformed provenance record: invalid harness artifact: expected <provenance-record-v1 ...>"

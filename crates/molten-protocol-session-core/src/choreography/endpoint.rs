@@ -82,7 +82,13 @@ pub fn local_state(local: &Local, registries: &SymbolRegistries) -> Result<Local
 }
 
 fn local_branches(branches: &[LocalBranch], registries: &SymbolRegistries) -> Result<Vec<LocalArm>> {
-    crate::rules::ensure_count_at_most(branches.len(), MAX_PROTOCOL_ITEMS, "projected local branches")?;
+    crate::rules::ensure_count_at_most(
+        crate::rules::CountBound {
+            actual: branches.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        "projected local branches",
+    )?;
     let mut local_branches = Vec::with_capacity(branches.len());
     for branch in branches {
         local_branches.push(LocalArm {
@@ -148,7 +154,13 @@ fn action_prefix<'a>(
     let mut actions = Vec::with_capacity(MAX_PROTOCOL_STEPS.min(16));
     let mut current = local;
     for _step in 0..=MAX_PROTOCOL_STEPS {
-        crate::rules::ensure_count_at_most(actions.len(), MAX_PROTOCOL_STEPS, labels.actions)?;
+        crate::rules::ensure_count_at_most(
+            crate::rules::CountBound {
+                actual: actions.len(),
+                maximum: MAX_PROTOCOL_STEPS,
+            },
+            labels.actions,
+        )?;
         match next_prefix_step(current, registries)? {
             PrefixStep::Stop(tail) => return Ok((actions, tail)),
             PrefixStep::Action(action, next) => {

@@ -160,7 +160,13 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         if frame_term < self.replica.current_term {
             return true;
         }
-        if let Err(err) = self.state_machine.install_snapshot(seed.snapshot_index, seed.snapshot_term, &seed.bytes) {
+        if let Err(err) = self.state_machine.install_snapshot(
+            molten_raft_core::model::LogPosition {
+                index: seed.snapshot_index,
+                term: seed.snapshot_term,
+            },
+            &seed.bytes,
+        ) {
             self.last_error = Some(format!("genesis seed install failed: {err}"));
             return false;
         }

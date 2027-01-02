@@ -2,11 +2,11 @@ use super::*;
 
 #[test]
 fn sandbox_only_is_local_test_only_and_hash_identity_is_not_trust() {
-    let artifact_ref = synthetic_ref("artifact", "sandbox").expect("artifact ref");
-    let source_refs = vec![synthetic_ref("source", "sandbox").expect("source ref")];
-    let toolchain_refs = vec![synthetic_ref("toolchain", "sandbox").expect("toolchain ref")];
-    let dependency_ref = synthetic_ref("deps", "sandbox").expect("deps ref");
-    let builder_ref = synthetic_ref("builder", "sandbox").expect("builder ref");
+    let artifact_ref = synthetic_ref(RefKind("artifact"), "sandbox").expect("artifact ref");
+    let source_refs = vec![synthetic_ref(RefKind("source"), "sandbox").expect("source ref")];
+    let toolchain_refs = vec![synthetic_ref(RefKind("toolchain"), "sandbox").expect("toolchain ref")];
+    let dependency_ref = synthetic_ref(RefKind("deps"), "sandbox").expect("deps ref");
+    let builder_ref = synthetic_ref(RefKind("builder"), "sandbox").expect("builder ref");
     let record = record_value(&RecordInput {
         artifact_ref: &artifact_ref,
         trust_state: TRUST_STATE_SANDBOX_ONLY,
@@ -54,11 +54,11 @@ pub(super) struct Case {
 }
 
 pub(super) fn seed() -> Case {
-    let artifact_ref = synthetic_ref("artifact", "reproducible").expect("artifact ref");
-    let source_refs = vec![synthetic_ref("source", "reproducible").expect("source ref")];
-    let toolchain_refs = vec![synthetic_ref("toolchain", "reproducible").expect("toolchain ref")];
-    let dependency_ref = synthetic_ref("deps", "reproducible").expect("deps ref");
-    let builder_ref = synthetic_ref("builder", "reproducible").expect("builder ref");
+    let artifact_ref = synthetic_ref(RefKind("artifact"), "reproducible").expect("artifact ref");
+    let source_refs = vec![synthetic_ref(RefKind("source"), "reproducible").expect("source ref")];
+    let toolchain_refs = vec![synthetic_ref(RefKind("toolchain"), "reproducible").expect("toolchain ref")];
+    let dependency_ref = synthetic_ref(RefKind("deps"), "reproducible").expect("deps ref");
+    let builder_ref = synthetic_ref(RefKind("builder"), "reproducible").expect("builder ref");
     let build_record = build_record_value(&BuildRecordInput {
         expected_artifact_ref: &artifact_ref,
         source_refs: &source_refs,
@@ -98,7 +98,7 @@ pub(super) fn seed() -> Case {
 }
 
 pub(super) fn wrong_value(case: &Case) -> IoValue {
-    let wrong_record_refs = vec![synthetic_ref("build-record", "wrong").expect("wrong build record ref")];
+    let wrong_record_refs = vec![synthetic_ref(RefKind("build-record"), "wrong").expect("wrong build record ref")];
     record_value(&RecordInput {
         artifact_ref: &case.artifact_ref,
         trust_state: TRUST_STATE_REPRODUCIBLE_VERIFIED,
@@ -165,7 +165,8 @@ pub(super) fn assert_match(case: &Case) -> BuildVerification {
 
 pub(super) fn assert_wrong_artifact(case: &Case) {
     // r[verify molten.provenance_state_proof.build_verification_binding]
-    let wrong_artifact_ref = synthetic_ref("artifact", "wrong-verification-target").expect("wrong artifact ref");
+    let wrong_artifact_ref =
+        synthetic_ref(RefKind("artifact"), "wrong-verification-target").expect("wrong artifact ref");
     let wrong_artifact = verify_build(&BuildVerificationInput {
         build_record_value: &case.build_record,
         actual_artifact_ref: &wrong_artifact_ref,

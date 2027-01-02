@@ -12,14 +12,14 @@ pub(super) struct ReceiptValidationInput<'a> {
 }
 
 pub(super) fn validate_receipt_common(input: &ReceiptValidationInput<'_>) -> molten_node_host::error::Result<()> {
-    validate_ref(input.trace_ref, "replay trace")?;
-    validate_ref(input.capsule_ref, "replay capsule")?;
-    validate_ref(input.profile_ref, "replay profile")?;
+    validate_ref(input.trace_ref, molten_preserves_shell::FieldLabel("replay trace"))?;
+    validate_ref(input.capsule_ref, molten_preserves_shell::FieldLabel("replay capsule"))?;
+    validate_ref(input.profile_ref, molten_preserves_shell::FieldLabel("replay profile"))?;
     if input.dependencies.len() > MAX_WORLD_REPLAY_DEPENDENCY_REFS {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay dependency refs exceed the bound"));
     }
     for reference in input.dependencies {
-        validate_ref(reference, "replay dependency")?;
+        validate_ref(reference, molten_preserves_shell::FieldLabel("replay dependency"))?;
     }
     validate_diagnostics(input.diagnostics)?;
     require_non_claims(input.non_claims)
@@ -57,13 +57,25 @@ pub(super) fn core_issue(issue: PlaybackIssue) -> molten_node_host::error::Failu
     molten_node_host::error::Failure::invalid_harness(format!("world replay identity denied: {issue:?}"))
 }
 
-pub(super) fn validate_ref(reference: &str, field_name: &str) -> molten_node_host::error::Result<()> {
-    molten_preserves_shell::require_content_ref_field(reference, molten_preserves_shell::FieldLabel(field_name))
+pub(super) fn validate_ref(
+    reference: &str,
+    field_name: molten_preserves_shell::FieldLabel<'_>,
+) -> molten_node_host::error::Result<()> {
+    molten_preserves_shell::require_content_ref_field(reference, field_name)
+}
+
+pub(super) struct CanonicalKind<'a> {
+    pub(super) identity_kind: &'a str,
+    pub(super) record_kind: &'static str,
+}
+
+struct DomainTag<'a> {
+    context: &'static str,
+    kind: &'a str,
 }
 
 pub(super) fn canonical(
-    identity_kind: &str,
-    record_kind: &'static str,
+    kind: CanonicalKind<'_>,
     value: preserves::IOValue,
 ) -> molten_node_host::error::Result<super::CanonicalPlaybackEntry> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
@@ -72,9 +84,15 @@ pub(super) fn canonical(
             "world replay canonical record exceeds the byte bound",
         ));
     }
-    let record_ref = domain_identity_with_context(WORLD_REPLAY_RECORD_CONTEXT, identity_kind, &bytes)?;
+    let record_ref = domain_identity_with_context(
+        DomainTag {
+            context: WORLD_REPLAY_RECORD_CONTEXT,
+            kind: kind.identity_kind,
+        },
+        &bytes,
+    )?;
     Ok(super::CanonicalPlaybackEntry {
-        kind: record_kind,
+        kind: kind.record_kind,
         record_ref,
         value,
         bytes,
@@ -86,16 +104,18 @@ pub(super) fn domain_identity(
     value: &preserves::IOValue,
 ) -> molten_node_host::error::Result<String> {
     let bytes = molten_preserves_shell::canonical_bytes(value)?;
-    domain_identity_with_context(context, "identity", &bytes)
+    domain_identity_with_context(
+        DomainTag {
+            context,
+            kind: "identity",
+        },
+        &bytes,
+    )
 }
 
-fn domain_identity_with_context(
-    context: &'static str,
-    kind: &str,
-    bytes: &[u8],
-) -> molten_node_host::error::Result<String> {
-    let mut hasher = blake3::Hasher::new_derive_key(context);
-    update(&mut hasher, kind)?;
+fn domain_identity_with_context(tag: DomainTag<'_>, bytes: &[u8]) -> molten_node_host::error::Result<String> {
+    let mut hasher = blake3::Hasher::new_derive_key(tag.context);
+    update(&mut hasher, tag.kind)?;
     let length_bytes = u64::try_from(bytes.len())
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("world replay canonical length exceeds u64"))?;
     hasher.update(&length_bytes.to_be_bytes());

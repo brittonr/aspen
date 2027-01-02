@@ -192,8 +192,11 @@ fn stale_manifest_receipts_deny_use() {
 #[test]
 fn failed_health_blocks_swap_and_incomplete_cleanup_blocks_removal() {
     let trace = trace();
-    let failed = parse_plugin_health_receipt(&health_value(&trace.manifest_value, &trace.start.receipt_ref, "failed"))
-        .expect("failed health");
+    let failed = parse_plugin_health_receipt(&health_value(&trace.manifest_value, HealthSpec {
+        start_ref: &trace.start.receipt_ref,
+        status: "failed",
+    }))
+    .expect("failed health");
     let input = PluginLifecycleStateInput {
         health: Some(&failed),
         removal: None,
@@ -232,7 +235,10 @@ fn failed_health_blocks_swap_and_incomplete_cleanup_blocks_removal() {
 
 #[test]
 fn bound_contracts_require_negotiation_before_activation() {
-    let production = contract(true, "1.0.0", "storage.read");
+    let production = contract(true, ContractSpec {
+        version: "1.0.0",
+        operation: "storage.read",
+    });
     let manifest = parsed(&bound_manifest(&production));
     let install = parse_plugin_install_receipt(&install_value(&manifest, true)).expect("install");
     let input = PluginLifecycleStateInput {

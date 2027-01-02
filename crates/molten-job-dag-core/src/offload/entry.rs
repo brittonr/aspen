@@ -33,7 +33,10 @@ pub fn admit_remote_execution(input: RemoteExecutionAdmissionInput) -> Result<Re
     validate_refs(&input.fetched_refs, "remote execution fetched ref")?;
     validate_refs(&input.verified_artifact_refs, "remote execution verified artifact ref")?;
     validate_refs(&input.admitted_capability_refs, "remote execution admitted capability ref")?;
-    validate_ref(&input.handler_profile_admission_ref, "remote execution handler profile admission ref")?;
+    validate_ref(
+        &input.handler_profile_admission_ref,
+        molten_preserves_core::view::FieldLabel("remote execution handler profile admission ref"),
+    )?;
     validate_refs(&input.local_policy_refs, "remote execution local policy ref")?;
     validate_refs(&input.provenance_receipt_refs, "remote execution provenance receipt ref")?;
     validate_refs(&input.source_gate_receipt_refs, "remote execution source gate receipt ref")?;
@@ -71,7 +74,11 @@ pub fn admit_remote_execution(input: RemoteExecutionAdmissionInput) -> Result<Re
 
 pub fn parse_remote_execution_admission_receipt(value: &PackedValue) -> Result<RemoteExecutionAdmissionReceipt> {
     let fields = simple_record_fields(value, "remote-execution-admission-receipt-v1", RECEIPT_ARITY)?;
-    require_schema(&fields[0], REMOTE_EXECUTION_ADMISSION_RECEIPT_SCHEMA, "remote execution admission receipt schema")?;
+    require_schema(
+        &fields[0],
+        REMOTE_EXECUTION_ADMISSION_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("remote execution admission receipt schema"),
+    )?;
     let checks = parse_checks(&fields[12])?;
     require_check(
         &checks,
@@ -96,13 +103,22 @@ pub fn parse_remote_execution_admission_receipt(value: &PackedValue) -> Result<R
 
 fn remote_execution_admission_receipt_value(input: &RemoteExecutionAdmissionValueInput<'_>) -> Result<PackedValue> {
     validate_worker_decision(input.decision)?;
-    validate_ref(input.request_ref, "remote execution admission request ref")?;
-    validate_non_empty(input.execution_id, "remote execution admission id")?;
-    validate_ref(input.root_artifact_ref, "remote execution admission root ref")?;
-    validate_ref(input.closure_plan_ref, "remote execution admission closure plan ref")?;
+    validate_ref(input.request_ref, molten_preserves_core::view::FieldLabel("remote execution admission request ref"))?;
+    validate_non_empty(input.execution_id, molten_preserves_core::view::FieldLabel("remote execution admission id"))?;
+    validate_ref(
+        input.root_artifact_ref,
+        molten_preserves_core::view::FieldLabel("remote execution admission root ref"),
+    )?;
+    validate_ref(
+        input.closure_plan_ref,
+        molten_preserves_core::view::FieldLabel("remote execution admission closure plan ref"),
+    )?;
     validate_refs(input.fetched_refs, "remote execution admission fetched ref")?;
     validate_refs(input.verified_artifact_refs, "remote execution admission verified ref")?;
-    validate_ref(input.handler_profile_admission_ref, "remote execution admission handler profile admission ref")?;
+    validate_ref(
+        input.handler_profile_admission_ref,
+        molten_preserves_core::view::FieldLabel("remote execution admission handler profile admission ref"),
+    )?;
     validate_refs(input.evidence_refs, "remote execution admission evidence ref")?;
     let refs = remote_execution_admission_refs(input)?;
     Ok(record("remote-execution-admission-receipt-v1", vec![
@@ -176,7 +192,10 @@ fn remote_execution_fetch_diagnostics(
         if !input.fetched_refs.contains(missing_ref) {
             push_bounded(
                 &mut diagnostics,
-                remote_execution_diagnostic("missing dependency was not fetched", missing_ref),
+                remote_execution_diagnostic(
+                    molten_preserves_core::view::FieldLabel("missing dependency was not fetched"),
+                    missing_ref,
+                ),
                 MAX_REMOTE_EXECUTION_DIAGNOSTICS,
                 DIAGNOSTICS_LABEL,
             )?;
@@ -186,7 +205,10 @@ fn remote_execution_fetch_diagnostics(
         if !plan.selected_fetch_refs.contains(fetched_ref) {
             push_bounded(
                 &mut diagnostics,
-                remote_execution_diagnostic("fetched ref was not receiver-selected", fetched_ref),
+                remote_execution_diagnostic(
+                    molten_preserves_core::view::FieldLabel("fetched ref was not receiver-selected"),
+                    fetched_ref,
+                ),
                 MAX_REMOTE_EXECUTION_DIAGNOSTICS,
                 DIAGNOSTICS_LABEL,
             )?;
@@ -194,7 +216,10 @@ fn remote_execution_fetch_diagnostics(
         if !input.verified_artifact_refs.contains(fetched_ref) {
             push_bounded(
                 &mut diagnostics,
-                remote_execution_diagnostic("fetched ref lacks hash verification", fetched_ref),
+                remote_execution_diagnostic(
+                    molten_preserves_core::view::FieldLabel("fetched ref lacks hash verification"),
+                    fetched_ref,
+                ),
                 MAX_REMOTE_EXECUTION_DIAGNOSTICS,
                 DIAGNOSTICS_LABEL,
             )?;
@@ -212,7 +237,10 @@ fn remote_execution_binding_diagnostics(
         if !input.admitted_capability_refs.contains(capability_ref) {
             push_bounded(
                 &mut diagnostics,
-                remote_execution_diagnostic("missing admitted capability", capability_ref),
+                remote_execution_diagnostic(
+                    molten_preserves_core::view::FieldLabel("missing admitted capability"),
+                    capability_ref,
+                ),
                 MAX_REMOTE_EXECUTION_DIAGNOSTICS,
                 DIAGNOSTICS_LABEL,
             )?;
@@ -222,7 +250,10 @@ fn remote_execution_binding_diagnostics(
         if !input.local_policy_refs.contains(policy_ref) {
             push_bounded(
                 &mut diagnostics,
-                remote_execution_diagnostic("local policy did not admit policy ref", policy_ref),
+                remote_execution_diagnostic(
+                    molten_preserves_core::view::FieldLabel("local policy did not admit policy ref"),
+                    policy_ref,
+                ),
                 MAX_REMOTE_EXECUTION_DIAGNOSTICS,
                 DIAGNOSTICS_LABEL,
             )?;
@@ -251,8 +282,8 @@ fn remote_execution_evidence_diagnostics(input: &RemoteExecutionAdmissionInput) 
     Ok(diagnostics)
 }
 
-fn remote_execution_diagnostic(reason: &str, reference: &str) -> String {
-    format!("remote execution {reason}: {reference}")
+fn remote_execution_diagnostic(reason: molten_preserves_core::view::FieldLabel<'_>, reference: &str) -> String {
+    format!("remote execution {}: {reference}", reason.as_str())
 }
 
 fn remote_execution_static_diagnostic(reason: &str) -> String {

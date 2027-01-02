@@ -20,6 +20,22 @@ fn required_tamper_mutations() -> &'static [&'static str] {
     molten_evidence_proof_core::hardening::REQUIRED_TAMPER_MUTATIONS
 }
 
+struct MatrixEntrySpec<'a> {
+    id: &'a str,
+    kind: &'a str,
+}
+
+struct ReplayRunSpec<'a> {
+    role: &'a str,
+    label: &'a str,
+}
+
+struct SemanticProfileSpec<'a> {
+    id: &'a str,
+    scope: &'a str,
+    cost: &'a str,
+}
+
 use super::*;
 
 mod bounds;

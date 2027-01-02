@@ -28,15 +28,24 @@ fn parse_allocation_readback(value: &Field) -> Result<molten_core::compute_capac
 }
 
 fn validate_readback(readback: &molten_core::compute_capacity::CapacityReadback) -> Result<()> {
-    token(&readback.host_id, "host id")?;
+    token(NamedField {
+        value: &readback.host_id,
+        label: "host id",
+    })?;
     bounded(&readback.qualification_refs, "qualification refs", true)?;
     if readback.revision == 0 || readback.allocations.len() > molten_core::compute_capacity::MAX_ITEMS {
         return Err(invalid("invalid readback revision or allocation bound"));
     }
     let mut seen = std::collections::BTreeSet::new();
     for row in &readback.allocations {
-        token(&row.id, "allocation id")?;
-        token(&row.consumer_id, "consumer id")?;
+        token(NamedField {
+            value: &row.id,
+            label: "allocation id",
+        })?;
+        token(NamedField {
+            value: &row.consumer_id,
+            label: "consumer id",
+        })?;
         if !seen.insert(&row.id)
             || row.owner_generation == 0
             || row.is_logically_fenced != (row.status != molten_core::compute_capacity::ReservationStatus::Released)

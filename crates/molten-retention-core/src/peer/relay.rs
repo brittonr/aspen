@@ -62,14 +62,38 @@ struct FlowParts {
 fn validate_remote_gc_clearance_live_workflow_value_input(
     input: &RemoteGcClearanceLiveWorkflowValueInput<'_>,
 ) -> crate::failure::Result<()> {
-    require_ref(input.request_control_ref, "retention live request control ref")?;
-    require_ref(input.request_publish_ref, "retention live request publish ref")?;
-    require_ref(input.request_receive_ref, "retention live request receive ref")?;
-    require_ref(input.request_ingress_ref, "retention live request ingress ref")?;
-    require_ref(input.response_control_ref, "retention live response control ref")?;
-    require_ref(input.response_publish_ref, "retention live response publish ref")?;
-    require_ref(input.response_receive_ref, "retention live response receive ref")?;
-    require_ref(input.response_ingress_ref, "retention live response ingress ref")?;
+    require_ref(
+        input.request_control_ref,
+        molten_preserves_core::view::FieldLabel("retention live request control ref"),
+    )?;
+    require_ref(
+        input.request_publish_ref,
+        molten_preserves_core::view::FieldLabel("retention live request publish ref"),
+    )?;
+    require_ref(
+        input.request_receive_ref,
+        molten_preserves_core::view::FieldLabel("retention live request receive ref"),
+    )?;
+    require_ref(
+        input.request_ingress_ref,
+        molten_preserves_core::view::FieldLabel("retention live request ingress ref"),
+    )?;
+    require_ref(
+        input.response_control_ref,
+        molten_preserves_core::view::FieldLabel("retention live response control ref"),
+    )?;
+    require_ref(
+        input.response_publish_ref,
+        molten_preserves_core::view::FieldLabel("retention live response publish ref"),
+    )?;
+    require_ref(
+        input.response_receive_ref,
+        molten_preserves_core::view::FieldLabel("retention live response receive ref"),
+    )?;
+    require_ref(
+        input.response_ingress_ref,
+        molten_preserves_core::view::FieldLabel("retention live response ingress ref"),
+    )?;
     ensure_diagnostic_count(input.transport_diagnostics, "retention live transport diagnostics")
 }
 
@@ -87,10 +111,10 @@ pub fn remote_gc_clearance_live_workflow_value(
         molten_preserves_core::build::string(
             molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_LIVE_WORKFLOW_SCHEMA,
         ),
-        tagged_text("decision", pass_or_deny(parts.diagnostics.is_empty())),
-        embedded("request", &request.request_ref, input.request_value),
-        embedded("response", &parts.response_ref, input.response_value),
-        embedded("import", &parts.import.import_ref, input.import_value),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), pass_or_deny(parts.diagnostics.is_empty())),
+        embedded(molten_preserves_core::view::FieldLabel("request"), &request.request_ref, input.request_value),
+        embedded(molten_preserves_core::view::FieldLabel("response"), &parts.response_ref, input.response_value),
+        embedded(molten_preserves_core::view::FieldLabel("import"), &parts.import.import_ref, input.import_value),
         tagged_texts("request-live", &[
             input.request_control_ref.to_string(),
             input.request_publish_ref.to_string(),
@@ -104,12 +128,15 @@ pub fn remote_gc_clearance_live_workflow_value(
             input.response_ingress_ref.to_string(),
         ]),
         molten_preserves_core::build::record("scope", vec![
-            tagged_text("requester", &request.requester_ref),
-            tagged_text("peer", &request.peer_ref),
-            tagged_text("remote", &request.remote_ref),
-            object_value(&request.object_ref, &request.object_kind),
-            tagged_text("class", &request.retention_class),
-            tagged_text("action", &request.action),
+            tagged_text(molten_preserves_core::view::FieldLabel("requester"), &request.requester_ref),
+            tagged_text(molten_preserves_core::view::FieldLabel("peer"), &request.peer_ref),
+            tagged_text(molten_preserves_core::view::FieldLabel("remote"), &request.remote_ref),
+            object_value(crate::codec::shapes::ObjectIdentity {
+                object_ref: &request.object_ref,
+                object_kind: &request.object_kind,
+            }),
+            tagged_text(molten_preserves_core::view::FieldLabel("class"), &request.retention_class),
+            tagged_text(molten_preserves_core::view::FieldLabel("action"), &request.action),
         ]),
         tagged_texts("diagnostics", &parts.diagnostics),
         checks_value(&[
@@ -125,8 +152,11 @@ pub fn remote_gc_clearance_live_workflow_value(
 }
 
 /// `<label "blake3:..." value>`.
-fn embedded(label: &str, reference: &str, value: &PackedValue) -> PackedValue {
-    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(reference), value.clone()])
+fn embedded(label: molten_preserves_core::view::FieldLabel<'_>, reference: &str, value: &PackedValue) -> PackedValue {
+    molten_preserves_core::build::record(label.as_str(), vec![
+        molten_preserves_core::build::string(reference),
+        value.clone(),
+    ])
 }
 
 fn flow_parts(input: &RemoteGcClearanceLiveWorkflowValueInput<'_>) -> crate::failure::Result<FlowParts> {
@@ -203,18 +233,26 @@ pub fn parse_remote_gc_clearance_live_workflow(
 ) -> crate::failure::Result<RemoteGcClearanceLiveWorkflow> {
     let fields = expect_fields(
         value,
-        "retention-remote-gc-clearance-live-workflow-v1",
+        molten_preserves_core::view::FieldLabel("retention-remote-gc-clearance-live-workflow-v1"),
         10,
         "expected <retention-remote-gc-clearance-live-workflow-v1 ...>",
     )?;
     require_schema(
         &fields[0],
         molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_LIVE_WORKFLOW_SCHEMA,
-        "retention remote clearance live workflow schema",
+        molten_preserves_core::view::FieldLabel("retention remote clearance live workflow schema"),
     )?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "transport-is-not-authority", "retention remote clearance live workflow")?;
-    require_check(&checks, "live-receipt-is-not-clearance", "retention remote clearance live workflow")?;
+    require_check(
+        &checks,
+        "transport-is-not-authority",
+        molten_preserves_core::view::FieldLabel("retention remote clearance live workflow"),
+    )?;
+    require_check(
+        &checks,
+        "live-receipt-is-not-clearance",
+        molten_preserves_core::view::FieldLabel("retention remote clearance live workflow"),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
     validate_decision(&decision)?;
     let request = parse_embedded_remote_clearance_request(&fields[2])?;

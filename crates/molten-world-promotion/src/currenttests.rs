@@ -55,19 +55,20 @@ fn authority(key: &ed25519_dalek::SigningKey) -> SignedRolloutAuthority {
     authority
 }
 
-fn closure_with(
-    key: &ed25519_dalek::SigningKey,
-    operation_ref: &str,
-    branch_id: &str,
-    intent_refs: &[&str],
-) -> SignedIntentClosure {
+struct ClosureFixture<'a> {
+    operation_ref: &'a str,
+    branch_id: &'a str,
+    intent_refs: &'a [&'a str],
+}
+
+fn closure_with(key: &ed25519_dalek::SigningKey, fixture: ClosureFixture<'_>) -> SignedIntentClosure {
     let mut closure = SignedIntentClosure {
         schema: WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA.to_string(),
-        operation_ref: operation_ref.to_string(),
-        branch_id: branch_id.to_string(),
+        operation_ref: fixture.operation_ref.to_string(),
+        branch_id: fixture.branch_id.to_string(),
         candidate_head: reference("candidate"),
         expected_generation: 1,
-        intent_refs: intent_refs.iter().map(ToString::to_string).collect(),
+        intent_refs: fixture.intent_refs.iter().map(ToString::to_string).collect(),
         complete: true,
         signer: hex(key.verifying_key().as_bytes()),
         signature: String::new(),
@@ -77,7 +78,13 @@ fn closure_with(
 }
 
 fn closure(key: &ed25519_dalek::SigningKey) -> SignedIntentClosure {
-    closure_with(key, &reference("operation"), "release", &[reference("intent").as_str()])
+    let operation_ref = reference("operation");
+    let intent = reference("intent");
+    closure_with(key, ClosureFixture {
+        operation_ref: &operation_ref,
+        branch_id: "release",
+        intent_refs: &[intent.as_str()],
+    })
 }
 
 fn write(directory: &std::path::Path, name: &str, value: &impl serde::Serialize) -> std::path::PathBuf {
@@ -169,8 +176,30 @@ fn newline_and_comma_injection_cannot_collide_closure_signing_bytes() {
     let signer = hex(key.verifying_key().as_bytes());
     // Under newline- and comma-joined messages each pair produced identical signed bytes.
     let pairs = [
-        (closure_with(&key, "op", "release", &["a", "b"]), closure_with(&key, "op", "release", &["a,b"])),
-        (closure_with(&key, "op\nrelease", "x", &["a"]), closure_with(&key, "op", "release\nx", &["a"])),
+        (
+            closure_with(&key, ClosureFixture {
+                operation_ref: "op",
+                branch_id: "release",
+                intent_refs: &["a", "b"],
+            }),
+            closure_with(&key, ClosureFixture {
+                operation_ref: "op",
+                branch_id: "release",
+                intent_refs: &["a,b"],
+            }),
+        ),
+        (
+            closure_with(&key, ClosureFixture {
+                operation_ref: "op\nrelease",
+                branch_id: "x",
+                intent_refs: &["a"],
+            }),
+            closure_with(&key, ClosureFixture {
+                operation_ref: "op",
+                branch_id: "release\nx",
+                intent_refs: &["a"],
+            }),
+        ),
     ];
     for (left, right) in pairs {
         let left_bytes = canonical_intent_closure(&left).expect("left bytes").bytes;

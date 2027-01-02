@@ -11,7 +11,12 @@ fn out_of_scope_member_and_revoked_old_key_holder_fail_decryption_without_leakag
     let other_scope_key = ScopeSecretKey::from_bytes([0x33u8; 32]).expect("other key");
 
     let (lookup_east, relay_url) = provision_and_rotate_east(&old_key, &rotated_key);
-    let (lookup_west, _) = relay::make_resolver("member-west-admitted", "scope-west", 1, false);
+    let (lookup_west, _) = relay::make_resolver(relay::ResolverSpec {
+        reader: "member-west-admitted",
+        scope: "scope-west",
+        epoch: 1,
+        is_loopback_allowed: false,
+    });
 
     let hint = SignedAddressHint {
         profile_id: MESH_RELAY_PROFILE_ID.to_owned(),
@@ -49,7 +54,12 @@ fn out_of_scope_member_and_revoked_old_key_holder_fail_decryption_without_leakag
 
 #[tokio::test]
 async fn direct_lan_refuses_relays_and_lookup_and_public_relays_fail_closed() {
-    let (lookup, _) = relay::make_resolver("member-a", "scope-a", 1, true);
+    let (lookup, _) = relay::make_resolver(relay::ResolverSpec {
+        reader: "member-a",
+        scope: "scope-a",
+        epoch: 1,
+        is_loopback_allowed: true,
+    });
     let direct_with_lookup = IrohPeerMesh::bind(
         loopback_zero(),
         make_capability(0xA1, "direct-no-lookup"),
@@ -98,7 +108,12 @@ fn provision_and_rotate_east(
     old_key: &ScopeSecretKey,
     rotated_key: &ScopeSecretKey,
 ) -> (EncryptedSignedHintLookup, OperatorRelayUrl) {
-    let (lookup_east, relay_url) = relay::make_resolver("member-east", "scope-east", 1, false);
+    let (lookup_east, relay_url) = relay::make_resolver(relay::ResolverSpec {
+        reader: "member-east",
+        scope: "scope-east",
+        epoch: 1,
+        is_loopback_allowed: false,
+    });
     let mut initial_recipients = std::collections::BTreeSet::new();
     initial_recipients.insert(MemberId::new("member-east").expect("m"));
     initial_recipients.insert(MemberId::new("member-revoked").expect("m"));

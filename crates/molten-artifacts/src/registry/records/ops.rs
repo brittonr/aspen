@@ -6,7 +6,7 @@ pub fn read_artifact(root: &Path, artifact_ref: &str) -> Result<ArtifactRecord> 
 }
 
 pub fn read_artifact_with_root(root: &CapabilityArtifactRoot, artifact_ref: &str) -> Result<ArtifactRecord> {
-    validate_ref(artifact_ref, "artifact ref")?;
+    validate_ref(artifact_ref, molten_preserves_shell::FieldLabel("artifact ref"))?;
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let table = read_txn.open_table(INDEX_ARTIFACTS).map_err(index_error)?;
@@ -96,13 +96,16 @@ pub fn set_name_pointer_with_root(
     input: &SetNamePointerInput<'_>,
 ) -> Result<ArtifactNamePointer> {
     validate_pointer_kind(input.pointer_kind)?;
-    validate_non_empty(input.name, "artifact pointer name")?;
-    validate_ref(input.artifact_ref, "artifact pointer ref")?;
+    validate_non_empty(input.name, molten_preserves_shell::FieldLabel("artifact pointer name"))?;
+    validate_ref(input.artifact_ref, molten_preserves_shell::FieldLabel("artifact pointer ref"))?;
     validate_refs(input.policy_refs, "artifact pointer policy ref")?;
     validate_refs(input.evidence_refs, "artifact pointer evidence ref")?;
     read_artifact_with_root(root, input.artifact_ref)?;
-    let previous =
-        read_name_pointer_with_root(root, input.pointer_kind, input.name)?.map(|pointer| pointer.artifact_ref);
+    let pointer_key = NamePointerKey {
+        pointer_kind: input.pointer_kind,
+        name: input.name,
+    };
+    let previous = read_name_pointer_with_root(root, pointer_key)?.map(|pointer| pointer.artifact_ref);
     let mut refs = Vec::new();
     push_bounded(&mut refs, input.artifact_ref.to_string(), MAX_ARTIFACT_REF_LIST, "artifact name pointer refs")?;
     extend_cloned_bounded(&mut refs, input.policy_refs, MAX_ARTIFACT_REF_LIST, "artifact name pointer refs")?;
@@ -134,7 +137,7 @@ pub fn set_name_pointer_with_root(
     {
         let mut names = write_txn.open_table(INDEX_NAMES).map_err(index_error)?;
         names
-            .insert(name_key(input.pointer_kind, input.name)?.as_str(), canonical_bytes(&pointer)?.as_slice())
+            .insert(name_key(pointer_key)?.as_str(), canonical_bytes(&pointer)?.as_slice())
             .map_err(index_error)?;
     }
     store_receipt_in_tx(&write_txn, &receipt_value)?;
@@ -146,7 +149,7 @@ pub fn set_name_pointer_with_root(
 pub fn name_view_value(input: &ArtifactNameViewInput, previous_view_ref: Option<&str>) -> Result<IoValue> {
     validate_name_view_input(input)?;
     if let Some(previous_view_ref) = previous_view_ref {
-        validate_ref(previous_view_ref, "artifact name view previous ref")?;
+        validate_ref(previous_view_ref, molten_preserves_shell::FieldLabel("artifact name view previous ref"))?;
     }
     Ok(record("artifact-name-view-v1", vec![
         string(molten_preserves_shell::ARTIFACT_NAME_VIEW_SCHEMA),

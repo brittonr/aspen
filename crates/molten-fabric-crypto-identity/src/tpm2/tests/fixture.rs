@@ -61,10 +61,10 @@ impl Provisioned {
                 .read_bounded(molten_node_host::node_state::MAX_EXECUTABLE_BYTES)
                 .expect("actual tool bytes"),
         );
-        let profile = super::super::super::profile(&production_ed25519_profile(
-            reference("production-profile"),
-            reference("os-csprng"),
-        ))
+        let profile = super::super::super::profile(&production_ed25519_profile(Ed25519ProfileRefs {
+            profile_ref: reference("production-profile"),
+            entropy_profile_ref: reference("os-csprng"),
+        }))
         .expect("production profile");
         Self {
             scope,

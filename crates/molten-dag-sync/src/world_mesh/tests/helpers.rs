@@ -13,8 +13,7 @@ pub(super) struct MockHeadPort {
 impl LinearizableHeadPort for MockHeadPort {
     fn observe_linearizable_head(
         &mut self,
-        _world_id: &str,
-        _branch_id: &str,
+        _query: super::super::HeadQuery<'_>,
     ) -> Result<super::super::LinearizableHeadAnchor, super::super::ReplicationFailure> {
         Ok(self.anchor.clone())
     }

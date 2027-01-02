@@ -41,12 +41,18 @@ pub fn evaluate_transition(input: &Input) -> Result<Transition> {
     let state_delta_ref = is_pass.then(|| state_delta_ref(input));
     let after_state_ref = state_delta_ref.clone().unwrap_or_else(|| input.state.state_ref.clone());
     let outbound_envelope_refs = if is_pass && input.event.event_kind == super::EVENT_MESSAGE {
-        vec![output_ref("outbound-envelope", &input.event.message_ref)]
+        vec![output_ref(
+            molten_preserves_core::view::FieldLabel("outbound-envelope"),
+            &input.event.message_ref,
+        )]
     } else {
         Vec::new()
     };
     let effect_intent_refs = if is_pass && input.event.event_kind != super::EVENT_CLOSE {
-        vec![output_ref("effect-intent", &input.event.message_ref)]
+        vec![output_ref(
+            molten_preserves_core::view::FieldLabel("effect-intent"),
+            &input.event.message_ref,
+        )]
     } else {
         Vec::new()
     };
@@ -83,13 +89,16 @@ pub fn evaluate_transition(input: &Input) -> Result<Transition> {
 }
 
 fn validate_input(input: &Input) -> Result<()> {
-    super::screen::validate_text("protocol id", &input.state.protocol_id)?;
+    super::screen::validate_text(molten_preserves_core::view::FieldLabel("protocol id"), &input.state.protocol_id)?;
     super::screen::validate_phase(&input.state.phase)?;
-    validate_ref(&input.state.state_ref, "protocol state ref")?;
+    validate_ref(&input.state.state_ref, molten_preserves_core::view::FieldLabel("protocol state ref"))?;
     super::screen::validate_event_kind(&input.event.event_kind)?;
-    validate_ref(&input.event.message_ref, "protocol message ref")?;
-    validate_ref(&input.event.freshness_ref, "protocol freshness ref")?;
-    validate_ref(&input.facts.limit_profile_ref, "protocol limit profile ref")?;
+    validate_ref(&input.event.message_ref, molten_preserves_core::view::FieldLabel("protocol message ref"))?;
+    validate_ref(&input.event.freshness_ref, molten_preserves_core::view::FieldLabel("protocol freshness ref"))?;
+    validate_ref(
+        &input.facts.limit_profile_ref,
+        molten_preserves_core::view::FieldLabel("protocol limit profile ref"),
+    )?;
     validate_refs(&input.facts.authority_refs, "protocol authority ref")?;
     validate_refs(&input.facts.policy_refs, "protocol policy ref")?;
     validate_refs(&input.facts.replay_refs, "protocol replay ref")?;
@@ -99,19 +108,19 @@ fn validate_input(input: &Input) -> Result<()> {
 
 fn state_delta_ref(input: &Input) -> String {
     let value = record("sans-io-state-delta-v1", vec![
-        field_string("protocol", &input.state.protocol_id),
-        field_string("before", &input.state.state_ref),
-        field_string("phase", super::screen::next_phase(input)),
-        field_string("sequence", &input.event.sequence.to_string()),
-        field_string("message", &input.event.message_ref),
+        field_string(molten_preserves_core::view::FieldLabel("protocol"), &input.state.protocol_id),
+        field_string(molten_preserves_core::view::FieldLabel("before"), &input.state.state_ref),
+        field_string(molten_preserves_core::view::FieldLabel("phase"), super::screen::next_phase(input)),
+        field_string(molten_preserves_core::view::FieldLabel("sequence"), &input.event.sequence.to_string()),
+        field_string(molten_preserves_core::view::FieldLabel("message"), &input.event.message_ref),
     ]);
     molten_preserves_core::build::canonical_hash(&value)
 }
 
-fn output_ref(kind: &str, message_ref: &str) -> String {
+fn output_ref(kind: molten_preserves_core::view::FieldLabel<'_>, message_ref: &str) -> String {
     let value = record("sans-io-output-descriptor-v1", vec![
-        field_string("kind", kind),
-        field_string("message", message_ref),
+        field_string(molten_preserves_core::view::FieldLabel("kind"), kind.as_str()),
+        field_string(molten_preserves_core::view::FieldLabel("message"), message_ref),
     ]);
     molten_preserves_core::build::canonical_hash(&value)
 }
@@ -120,15 +129,15 @@ fn receipt_facts_value(input: FactsInput<'_>) -> Result<Value> {
     let facts = &input.input.facts;
     Ok(record("sans-io-protocol-transition-v1", vec![
         molten_preserves_core::build::string(SANS_IO_TRANSITION_SCHEMA),
-        field_string("decision", input.decision),
-        field_string("protocol", &input.input.state.protocol_id),
-        field_string("event", &input.input.event.event_kind),
-        field_string("message", &input.input.event.message_ref),
-        field_string("freshness", &input.input.event.freshness_ref),
-        field_string("before-state", &input.input.state.state_ref),
-        field_string("after-state", input.after_state_ref),
-        field_string("state-delta", input.state_delta_ref.unwrap_or("none")),
-        field_string("limit-profile", &facts.limit_profile_ref),
+        field_string(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        field_string(molten_preserves_core::view::FieldLabel("protocol"), &input.input.state.protocol_id),
+        field_string(molten_preserves_core::view::FieldLabel("event"), &input.input.event.event_kind),
+        field_string(molten_preserves_core::view::FieldLabel("message"), &input.input.event.message_ref),
+        field_string(molten_preserves_core::view::FieldLabel("freshness"), &input.input.event.freshness_ref),
+        field_string(molten_preserves_core::view::FieldLabel("before-state"), &input.input.state.state_ref),
+        field_string(molten_preserves_core::view::FieldLabel("after-state"), input.after_state_ref),
+        field_string(molten_preserves_core::view::FieldLabel("state-delta"), input.state_delta_ref.unwrap_or("none")),
+        field_string(molten_preserves_core::view::FieldLabel("limit-profile"), &facts.limit_profile_ref),
         field_sequence("authority", ref_values(&facts.authority_refs)?),
         field_sequence("policy", ref_values(&facts.policy_refs)?),
         field_sequence("replay", ref_values(&facts.replay_refs)?),
@@ -142,16 +151,18 @@ fn receipt_facts_value(input: FactsInput<'_>) -> Result<Value> {
 
 pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
     molten_preserves_core::bounded::ensure_count_at_most(refs.len(), super::MAX_OUTPUTS, label)?;
+    let field_label = molten_preserves_core::view::FieldLabel(label);
     for reference in refs {
-        validate_ref(reference, label)?;
+        validate_ref(reference, field_label)?;
     }
     Ok(())
 }
 
-fn validate_ref(reference: &str, label: &str) -> Result<()> {
+fn validate_ref(reference: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     molten_preserves_core::identity::validate_ref(reference).map_err(|issue| {
         KernelError::artifact(format!(
-            "invalid {label} {reference}: {}",
+            "invalid {} {reference}: {}",
+            label.as_str(),
             crate::rules::ref_issue(reference, issue).rendered()
         ))
     })
@@ -161,8 +172,8 @@ pub(super) fn record(label: &str, fields: Vec<Value>) -> Value {
     molten_preserves_core::build::record(label, fields)
 }
 
-pub(super) fn field_string(label: &str, value: &str) -> Value {
-    record(label, vec![molten_preserves_core::build::string(value)])
+pub(super) fn field_string(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> Value {
+    record(label.as_str(), vec![molten_preserves_core::build::string(value)])
 }
 
 pub(super) fn field_sequence(label: &str, values: Vec<Value>) -> Value {

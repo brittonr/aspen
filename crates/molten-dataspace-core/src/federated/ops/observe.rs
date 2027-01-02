@@ -37,8 +37,8 @@ pub(super) fn register_subscription(
     state: &mut FederatedState,
     observer: FederatedObserver,
 ) -> Result<alloc::vec::Vec<FederatedNotification>, FederatedError> {
-    check_token("observer_node", &observer.observer_node)?;
-    check_token("facet_id", &observer.facet_id)?;
+    check_token(molten_preserves_core::view::FieldLabel("observer_node"), &observer.observer_node)?;
+    check_token(molten_preserves_core::view::FieldLabel("facet_id"), &observer.facet_id)?;
     let max_pattern_bytes = super::filter::usize_to_u64(state.interest_policy.max_pattern_bytes);
     validate_interest_pattern(&observer.pattern, max_pattern_bytes)?;
     let is_new_observer = !state.observers.contains(&observer);

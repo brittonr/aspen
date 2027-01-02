@@ -15,13 +15,19 @@ fn scope(actor: Option<&str>) -> EffectScope {
     }
 }
 
-fn declared(effect_id: &str, operation: &str, resource_class: &str) -> DeclaredEffect {
+struct DeclaredSpec<'a> {
+    effect_id: &'a str,
+    operation: &'a str,
+    resource_class: &'a str,
+}
+
+fn declared(spec: DeclaredSpec<'_>) -> DeclaredEffect {
     DeclaredEffect {
-        effect_id: effect_id.to_string(),
-        operation: operation.to_string(),
+        effect_id: spec.effect_id.to_string(),
+        operation: spec.operation.to_string(),
         input_schema_ref: r("input-schema"),
         output_schema_ref: r("output-schema"),
-        resource_class: resource_class.to_string(),
+        resource_class: spec.resource_class.to_string(),
         capability_refs: rs(&["capability"]),
         evidence_refs: rs(&["effect-evidence"]),
     }
@@ -32,7 +38,18 @@ fn records() -> (IoValue, IoValue, IoValue) {
         artifact_kind: "wasm".to_string(),
         artifact_ref: r("artifact"),
         executor_kind: "wasm".to_string(),
-        declared_effects: vec![declared("clock", "now", "hostcall"), declared("blob", "put", "storage")],
+        declared_effects: vec![
+            declared(DeclaredSpec {
+                effect_id: "clock",
+                operation: "now",
+                resource_class: "hostcall",
+            }),
+            declared(DeclaredSpec {
+                effect_id: "blob",
+                operation: "put",
+                resource_class: "storage",
+            }),
+        ],
         policy_refs: rs(&["policy"]),
         evidence_refs: rs(&["manifest-evidence"]),
     });
@@ -103,7 +120,18 @@ fn admissions(manifest: &IoValue, profile: &IoValue, request: &IoValue) -> Vec<(
     let profile_admission = molten_actions::admit_handler_profile_for_manifest(HandlerProfileAdmissionInput {
         manifest: manifest.clone(),
         handler_profile: profile.clone(),
-        supported_effects: vec![declared("clock", "now", "hostcall"), declared("blob", "put", "bulk")],
+        supported_effects: vec![
+            declared(DeclaredSpec {
+                effect_id: "clock",
+                operation: "now",
+                resource_class: "hostcall",
+            }),
+            declared(DeclaredSpec {
+                effect_id: "blob",
+                operation: "put",
+                resource_class: "bulk",
+            }),
+        ],
         determinism_class: molten_actions::EFFECT_DETERMINISM_DETERMINISTIC.to_string(),
         replay_class: molten_actions::EFFECT_REPLAY_CLASS_RECORDED.to_string(),
         current_policy_ref: r("policy"),
@@ -153,13 +181,13 @@ fn auxiliary() -> Vec<(&'static str, IoValue)> {
         resource_refs: rs(&["resource"]),
         evidence_refs: Vec::new(),
     });
-    let cleanup = molten_actions::handle_cleanup_receipt_value(
-        &r("handle"),
-        "revoke",
-        molten_actions::LiveUsability::Revoked,
-        molten_actions::ArtifactRetention::Preserve,
-        &rs(&["cleanup"]),
-    );
+    let cleanup = molten_actions::handle_cleanup_receipt_value(molten_actions::HandleCleanupReceiptInput {
+        handle_ref: &r("handle"),
+        action: "revoke",
+        live_usability: molten_actions::LiveUsability::Revoked,
+        artifact_retention: molten_actions::ArtifactRetention::Preserve,
+        evidence_refs: &rs(&["cleanup"]),
+    });
     let response = molten_actions::effect_response_value(&EffectResponseInput {
         request_ref: r("request"),
         decision: "deny".to_string(),

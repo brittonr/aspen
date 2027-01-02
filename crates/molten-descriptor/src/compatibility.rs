@@ -34,29 +34,33 @@ pub fn parse_admission(value: &IoValue) -> Result<Compatibility> {
     })
 }
 
-pub fn admits_storage(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str) -> Result<bool> {
-    admits_scope(value, expected_schema_ref, actual_schema_ref, "typed storage request")
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SchemaComparison<'a> {
+    pub expected_schema_ref: &'a str,
+    pub actual_schema_ref: &'a str,
 }
 
-pub fn admits_protocol_payload(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str) -> Result<bool> {
-    admits_scope(value, expected_schema_ref, actual_schema_ref, "protocol payload request")
+pub fn admits_storage(value: &IoValue, comparison: SchemaComparison<'_>) -> Result<bool> {
+    admits_scope(value, comparison, "typed storage request")
 }
 
-pub fn admits_effect_schema(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str) -> Result<bool> {
-    admits_scope(value, expected_schema_ref, actual_schema_ref, "effect schema request")
+pub fn admits_protocol_payload(value: &IoValue, comparison: SchemaComparison<'_>) -> Result<bool> {
+    admits_scope(value, comparison, "protocol payload request")
 }
 
-pub fn admits_policy_contract_schema(
-    value: &IoValue,
-    expected_schema_ref: &str,
-    actual_schema_ref: &str,
-) -> Result<bool> {
-    admits_scope(value, expected_schema_ref, actual_schema_ref, "policy contract schema request")
+pub fn admits_effect_schema(value: &IoValue, comparison: SchemaComparison<'_>) -> Result<bool> {
+    admits_scope(value, comparison, "effect schema request")
 }
 
-fn admits_scope(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &str, context: &str) -> Result<bool> {
+pub fn admits_policy_contract_schema(value: &IoValue, comparison: SchemaComparison<'_>) -> Result<bool> {
+    admits_scope(value, comparison, "policy contract schema request")
+}
+
+fn admits_scope(value: &IoValue, comparison: SchemaComparison<'_>, context: &str) -> Result<bool> {
     let parsed = parse_admission(value)?;
-    if parsed.expected_schema_ref != expected_schema_ref || parsed.actual_schema_ref != actual_schema_ref {
+    if parsed.expected_schema_ref != comparison.expected_schema_ref
+        || parsed.actual_schema_ref != comparison.actual_schema_ref
+    {
         return Err(Failure::invalid_harness(format!("schema compatibility refs do not match {context}")));
     }
     Ok(matches!(
@@ -70,7 +74,7 @@ fn admits_scope(value: &IoValue, expected_schema_ref: &str, actual_schema_ref: &
 }
 
 pub fn admission_receipt_value(operation: &str, compatibility_value: &IoValue) -> Result<IoValue> {
-    validate_non_empty(operation, "schema compatibility receipt operation")?;
+    validate_non_empty(operation, molten_preserves_shell::FieldLabel("schema compatibility receipt operation"))?;
     let compatibility = parse_admission(compatibility_value)?;
     let decision = if matches!(
         compatibility.decision.as_str(),
@@ -130,7 +134,7 @@ pub fn search_registry_by_fingerprint_with_chunk_store(
     fingerprint: &str,
     chunk_store: &impl molten_artifacts::ArtifactChunkStore,
 ) -> Result<Vec<Identity>> {
-    validate_ref(fingerprint, "schema structural fingerprint")?;
+    validate_ref(fingerprint, molten_preserves_shell::FieldLabel("schema structural fingerprint"))?;
     let mut matches = Vec::new();
     for artifact in molten_artifacts::list_entries(registry_root, Some("schema-identity"))? {
         let payload =

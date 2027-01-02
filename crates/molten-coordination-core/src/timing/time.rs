@@ -119,23 +119,42 @@ pub fn rebase_control_time(
     from: &ControlTimeSample,
     to: &ControlTimeSample,
 ) -> crate::denial::Result<crate::committed::ControlState> {
-    crate::refcheck::validate_ref(&to.time_basis_ref, "coordination clock transition basis ref")?;
+    crate::refcheck::validate_ref(
+        &to.time_basis_ref,
+        crate::refcheck::FieldLabel("coordination clock transition basis ref"),
+    )?;
     ensure_time_representable(to.ticks)?;
     let mut next = state.clone();
     for lock in next.locks.values_mut() {
-        lock.lease_expires_at = reanchored_expiry(lock.lease_expires_at, from.ticks, to.ticks)?;
+        lock.lease_expires_at = reanchored_expiry(LeaseReanchorInput {
+            expires_at: lock.lease_expires_at,
+            observed_old_ticks: from.ticks,
+            new_start: to.ticks,
+        })?;
     }
     for election in next.elections.values_mut() {
-        election.lease_expires_at = reanchored_expiry(election.lease_expires_at, from.ticks, to.ticks)?;
+        election.lease_expires_at = reanchored_expiry(LeaseReanchorInput {
+            expires_at: election.lease_expires_at,
+            observed_old_ticks: from.ticks,
+            new_start: to.ticks,
+        })?;
     }
     next.time_basis_ref = to.time_basis_ref.clone();
     next.time_ticks = to.ticks;
     Ok(next)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeaseReanchorInput {
+    pub expires_at: u64,
+    pub observed_old_ticks: u64,
+    pub new_start: u64,
+}
+
 /// `new_start` plus the lease's remaining TTL at `observed_old_ticks`, saturating that TTL at zero.
-pub fn reanchored_expiry(expires_at: u64, observed_old_ticks: u64, new_start: u64) -> crate::denial::Result<u64> {
-    new_start
-        .checked_add(expires_at.saturating_sub(observed_old_ticks))
+pub fn reanchored_expiry(input: LeaseReanchorInput) -> crate::denial::Result<u64> {
+    input
+        .new_start
+        .checked_add(input.expires_at.saturating_sub(input.observed_old_ticks))
         .ok_or(crate::denial::ControlError::Denied("coordination lease re-anchoring overflows clock ticks"))
 }

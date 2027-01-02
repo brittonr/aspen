@@ -3,6 +3,28 @@
 
 use alloc::string::ToString;
 
+/// Committed Raft log coordinates `(log_index, term)`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LogPosition {
+    pub log_index: u64,
+    pub term: u64,
+}
+
+/// Composite `(repo, ref_name)` lookup key for [`super::RefRecord`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RefKey<'a> {
+    pub repo: &'a str,
+    pub ref_name: &'a str,
+}
+
+/// Composite `(repo, cob_type, object_id)` lookup key for [`super::CobRecord`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CobKey<'a> {
+    pub repo: &'a str,
+    pub cob_type: &'a str,
+    pub object_id: &'a str,
+}
+
 impl super::RepositoryStateMachine {
     /// Returns `true` if `ancestor` is reachable from `descendant` via `commit_parents`.
     #[must_use]
@@ -39,10 +61,10 @@ impl super::RepositoryStateMachine {
         false
     }
 
-    /// Looks up a ref record by `(repo, ref_name)`.
+    /// Looks up a ref record by `key`.
     #[must_use]
-    pub fn get_ref(&self, repo: &str, ref_name: &str) -> Option<&super::RefRecord> {
-        self.refs.get(&(repo.to_string(), ref_name.to_string()))
+    pub fn get_ref(&self, key: RefKey<'_>) -> Option<&super::RefRecord> {
+        self.refs.get(&(key.repo.to_string(), key.ref_name.to_string()))
     }
 
     /// Returns the conflict-free `jj` op heads set for `repo`.
@@ -51,10 +73,10 @@ impl super::RepositoryStateMachine {
         self.jj_ops.get(repo).map(|state| state.op_heads.clone()).unwrap_or_default()
     }
 
-    /// Looks up a COB record by `(repo, cob_type, object_id)`.
+    /// Looks up a COB record by `key`.
     #[must_use]
-    pub fn get_cob(&self, repo: &str, cob_type: &str, object_id: &str) -> Option<&super::CobRecord> {
-        self.cobs.get(&(repo.to_string(), cob_type.to_string(), object_id.to_string()))
+    pub fn get_cob(&self, key: CobKey<'_>) -> Option<&super::CobRecord> {
+        self.cobs.get(&(key.repo.to_string(), key.cob_type.to_string(), key.object_id.to_string()))
     }
 
     /// Lists all COBs for `repo` (optionally filtered by `cob_type`).

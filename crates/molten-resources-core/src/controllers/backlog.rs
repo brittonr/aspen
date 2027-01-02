@@ -7,11 +7,11 @@ use crate::prelude::*;
 
 /// Coalesce multiple events for the same resource generation into one queue item.
 pub fn coalesce_work_queue_item(resource_ref: &str, generation: u64, events: &[String]) -> Result<WorkQueueDecision> {
-    require_ref(resource_ref, "resource ref")?;
+    require_ref(resource_ref, FieldLabel("resource ref"))?;
     if events.is_empty() {
         return Ok(refused("no events to coalesce".to_string()));
     }
-    ensure_count_at_most("coalesce event", events.len(), MAX_COALESCE_EVENTS)?;
+    ensure_count_at_most("coalesce event", events.len(), CountLimit(MAX_COALESCE_EVENTS))?;
     Ok(WorkQueueDecision {
         pass: true,
         item: Some(WorkQueueItem {
@@ -36,7 +36,7 @@ pub fn schedule_retry(item: &WorkQueueItem, backoff_profile: &str, attempt: u64)
             item.terminal_reason.as_deref().unwrap_or("unknown"),
         )));
     }
-    validate_non_empty(backoff_profile, "backoff profile")?;
+    validate_non_empty(backoff_profile, FieldLabel("backoff profile"))?;
     if attempt > MAX_BACKOFF_ATTEMPTS {
         return Ok(refused(format!("retry attempt {attempt} exceeds maximum {MAX_BACKOFF_ATTEMPTS}")));
     }

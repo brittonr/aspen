@@ -40,8 +40,8 @@ pub struct RestartDecision {
 /// loops deny.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn evaluate_restart_decision(input: &RestartDecisionInput) -> Result<RestartDecision> {
-    require_ref(&input.entity_ref, "entity ref")?;
-    validate_non_empty(&input.entity_kind, "entity kind")?;
+    require_ref(&input.entity_ref, molten_preserves_core::view::FieldLabel("entity ref"))?;
+    validate_non_empty(&input.entity_kind, molten_preserves_core::view::FieldLabel("entity kind"))?;
     if input.current_generation == 0 {
         return Err(denial("current generation must be at least 1"));
     }
@@ -72,7 +72,7 @@ pub fn evaluate_restart_decision(input: &RestartDecisionInput) -> Result<Restart
 }
 
 fn validate_backoff_profile(profile: &BackoffProfile) -> Result<()> {
-    validate_non_empty(&profile.name, "backoff profile name")?;
+    validate_non_empty(&profile.name, molten_preserves_core::view::FieldLabel("backoff profile name"))?;
     if profile.max_attempts == 0 {
         return Err(denial("backoff profile max_attempts must be at least 1"));
     }

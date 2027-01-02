@@ -11,7 +11,16 @@ async fn verify_single_ack_anomaly(
     let mut cfg = default_child_cfg(dir, srv_seed, tag, vec![cli_seed], fault);
     cfg.io_timeout_ms = 250;
     let srv = spawn_child_server(dir, cfg).await?;
-    let cli = bind_client_mesh(cli_seed, tag, direct_lan_config(65_536, 4, 8, 1, 250)?).await?;
+    let cli = bind_client_mesh(
+        cli_seed,
+        tag,
+        direct_lan_config(DirectLanSpec {
+            max_per_peer_ops: 8,
+            io_timeout_ms: 250,
+            ..DirectLanSpec::STANDARD
+        })?,
+    )
+    .await?;
     cli.admit_peer(admit_entry(srv.endpoint_id, tag)).map_err(|e| e.to_string())?;
     let rcpt = cli
         .send_request(
@@ -61,36 +70,44 @@ async fn verify_ack_anomaly_cases(dir: &std::path::Path) -> TestResult<()> {
     Ok(())
 }
 
+async fn send_mesh_frame(
+    cli: &molten_fabric_transport::mesh_shell::IrohPeerMesh,
+    target: &molten_fabric_transport::mesh_shell::PeerTargetAddr,
+    seq: u64,
+    payload: &[u8],
+) -> Result<molten_fabric_transport::mesh_shell::SendReceipt, molten_fabric_transport::mesh_shell::FrameError> {
+    cli.send_request(
+        target,
+        molten_fabric_transport::MeshFrameSequence::new(seq),
+        payload,
+        molten_fabric_transport::MeshTickMs::new(seq),
+    )
+    .await
+}
+
+fn is_delivered(
+    res: &Result<molten_fabric_transport::mesh_shell::SendReceipt, molten_fabric_transport::mesh_shell::FrameError>,
+) -> bool {
+    matches!(res, Ok(r) if r.verdict.outcome == molten_fabric_transport::DeliveryOutcome::Delivered)
+}
+
 async fn verify_kill_reconnect_and_revocation(dir: &std::path::Path) -> TestResult<(bool, bool, bool, u64)> {
     let cfg_g1 = default_child_cfg(dir, 0x39, "reconn-g1", vec![0x3A], ChildFaultSpec::Normal);
     let srv_g1 = spawn_child_server(dir, cfg_g1).await?;
-    let cli = bind_client_mesh(0x3A, "reconn-cli", direct_lan_config(65_536, 4, 8, 1, 600)?).await?;
+    let cli_cfg = direct_lan_config(DirectLanSpec {
+        max_per_peer_ops: 8,
+        io_timeout_ms: 600,
+        ..DirectLanSpec::STANDARD
+    })?;
+    let cli = bind_client_mesh(0x3A, "reconn-cli", cli_cfg).await?;
     cli.admit_peer(admit_entry(srv_g1.endpoint_id, "reconn")).map_err(|e| e.to_string())?;
     let g1_target = srv_g1.target();
-    let r1 = cli
-        .send_request(
-            &g1_target,
-            molten_fabric_transport::MeshFrameSequence::new(1),
-            b"before-crash",
-            molten_fabric_transport::MeshTickMs::new(1),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
+    let r1 = send_mesh_frame(&cli, &g1_target, 1, b"before-crash").await.map_err(|e| e.to_string())?;
     assert_eq!(r1.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
 
     srv_g1.kill_abruptly()?;
-    let after_kill = cli
-        .send_request(
-            &g1_target,
-            molten_fabric_transport::MeshFrameSequence::new(2),
-            b"to-dead-proc",
-            molten_fabric_transport::MeshTickMs::new(2),
-        )
-        .await;
-    let is_dead_failed_closed = match &after_kill {
-        Err(_) => true,
-        Ok(r) => r.verdict.outcome != molten_fabric_transport::DeliveryOutcome::Delivered,
-    };
+    let after_kill = send_mesh_frame(&cli, &g1_target, 2, b"to-dead-proc").await;
+    let is_dead_failed_closed = !is_delivered(&after_kill);
     assert!(is_dead_failed_closed, "request to killed peer must never report Delivered");
 
     let mut cfg_g2 = default_child_cfg(dir, 0x39, "reconn-g2", vec![0x3A], ChildFaultSpec::Normal);
@@ -98,31 +115,14 @@ async fn verify_kill_reconnect_and_revocation(dir: &std::path::Path) -> TestResu
     let srv_g2 = spawn_child_server(dir, cfg_g2).await?;
     let gen2 = molten_fabric_transport::MeshGeneration::new(2).map_err(|e| e.code().to_owned())?;
     let _ = cli.rotate_generation(gen2).await.map_err(|e| e.to_string())?;
-    let r2 = cli
-        .send_request(
-            &srv_g2.target(),
-            molten_fabric_transport::MeshFrameSequence::new(3),
-            b"after-gen2-reconnect",
-            molten_fabric_transport::MeshTickMs::new(3),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
+    let g2_target = srv_g2.target();
+    let r2 = send_mesh_frame(&cli, &g2_target, 3, b"after-gen2-reconnect").await.map_err(|e| e.to_string())?;
     assert_eq!(r2.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
     assert_eq!(r2.generation.get(), 2);
 
     srv_g2.trigger_peer_revocation(0x3A).await?;
-    let after_revoke = cli
-        .send_request(
-            &srv_g2.target(),
-            molten_fabric_transport::MeshFrameSequence::new(4),
-            b"after-revoke",
-            molten_fabric_transport::MeshTickMs::new(4),
-        )
-        .await;
-    let is_revoked_denied = match &after_revoke {
-        Err(_) => true,
-        Ok(r) => r.verdict.outcome != molten_fabric_transport::DeliveryOutcome::Delivered,
-    };
+    let after_revoke = send_mesh_frame(&cli, &g2_target, 4, b"after-revoke").await;
+    let is_revoked_denied = !is_delivered(&after_revoke);
     assert!(is_revoked_denied, "revoked peer must never earn Delivered after server revocation");
 
     cli.close().await;

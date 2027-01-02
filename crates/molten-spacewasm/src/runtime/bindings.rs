@@ -18,7 +18,12 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
              resp_ptr: i32,
              resp_cap: i32|
              -> wasmtime::Result<i32> {
-                handle_effect_import(&mut caller, req_ptr, req_len, resp_ptr, resp_cap)
+                handle_effect_import(&mut caller, EffectHostcallArgs {
+                    req_ptr,
+                    req_len,
+                    resp_ptr,
+                    resp_cap,
+                })
             },
         )
         .map_err(|e| super::WasmtimeHostError::InstantiationFailed(e.to_string()))?;
@@ -49,7 +54,12 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
                     .map_err(|_| wasmtime::format_err!("hostcall response capacity exceeds i32"))?;
                 let resp_ptr = i32::try_from(HOSTCALL_RESPONSE_OFFSET)
                     .map_err(|_| wasmtime::format_err!("hostcall response offset exceeds i32"))?;
-                let written = handle_effect_import(&mut caller, req_ptr, req_len, resp_ptr, resp_cap)?;
+                let written = handle_effect_import(&mut caller, EffectHostcallArgs {
+                    req_ptr,
+                    req_len,
+                    resp_ptr,
+                    resp_cap,
+                })?;
                 let packed = ((HOSTCALL_RESPONSE_OFFSET as u64) << 32) | (written as u64);
                 Ok(packed as i64)
             },
@@ -58,20 +68,24 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
     Ok(())
 }
 
-fn handle_effect_import<B: EffectBackend + 'static>(
-    caller: &mut wasmtime::Caller<'_, super::driver::HostStoreData<B>>,
+struct EffectHostcallArgs {
     req_ptr: i32,
     req_len: i32,
     resp_ptr: i32,
     resp_cap: i32,
+}
+
+fn handle_effect_import<B: EffectBackend + 'static>(
+    caller: &mut wasmtime::Caller<'_, super::driver::HostStoreData<B>>,
+    args: EffectHostcallArgs,
 ) -> wasmtime::Result<i32> {
-    let req_offset_bytes = usize::try_from(req_ptr)
+    let req_offset_bytes = usize::try_from(args.req_ptr)
         .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
-    let req_size_bytes = usize::try_from(req_len)
+    let req_size_bytes = usize::try_from(args.req_len)
         .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
-    let resp_offset_bytes = usize::try_from(resp_ptr)
+    let resp_offset_bytes = usize::try_from(args.resp_ptr)
         .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
-    let resp_capacity_bytes = usize::try_from(resp_cap)
+    let resp_capacity_bytes = usize::try_from(args.resp_cap)
         .map_err(|_| wasmtime::format_err!("negative pointer or length in typed effect hostcall"))?;
 
     let max_payload = caller.data().dispatcher.budget().max_payload_bytes;

@@ -179,7 +179,11 @@ pub fn blob_ref_receipt_value<V>(input: BlobRefReceiptValueInput<'_, V>) -> Resu
 // r[impl molten.job_dag.no_std_job_dag_kernel]
 pub fn parse_blob_ref_receipt_value(value: &PackedValue) -> Result<WorkflowReceipt> {
     let fields = top_record(value, "job-ref-receipt-v1", BLOB_REF_RECEIPT_ARITY)?;
-    require_schema(&fields[0], molten_preserves_core::schema::JOB_REF_RECEIPT_SCHEMA, "job ref receipt")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_core::schema::JOB_REF_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("job ref receipt"),
+    )?;
     let checks = parse_checks(&fields[17])?;
     require_check(&checks, "content-refs-only", molten_preserves_core::view::FieldLabel("job ref receipt"))?;
     require_check(&checks, "no-inline-large-bytes", molten_preserves_core::view::FieldLabel("job ref receipt"))?;

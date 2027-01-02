@@ -17,11 +17,26 @@ const TWO_SLOTS: u64 = 2;
 const RESUME_PRIORITY: i32 = 7;
 const WAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
-fn profile(kind: TimeProfileKind, overload: SchedulerOverloadPolicy, active_slots: u64, ready_slots: u64) -> Profile {
-    let mut requested = descriptor(kind, "scheduler-adapter-regression", HASH_A);
-    requested.max_runnables = active_slots;
+#[derive(Clone, Copy)]
+struct SlotBounds {
+    active_slots: u64,
+    ready_slots: u64,
+}
+
+#[derive(Clone, Copy)]
+struct ExpectedUsage {
+    active: u64,
+    ready: u64,
+}
+
+fn profile(kind: TimeProfileKind, overload: SchedulerOverloadPolicy, slots: SlotBounds) -> Profile {
+    let mut requested = descriptor(kind, DescriptorId {
+        id: "scheduler-adapter-regression",
+        profile_ref: HASH_A,
+    });
+    requested.max_runnables = slots.active_slots;
     requested.max_scheduler_concurrency = SINGLE_SLOT;
-    requested.max_scheduler_queue_depth = ready_slots;
+    requested.max_scheduler_queue_depth = slots.ready_slots;
     requested.scheduler_policy.overload = overload;
     admit_profile(&requested).expect("bounded scheduler profile")
 }

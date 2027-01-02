@@ -52,6 +52,12 @@ pub struct ReconciledAssignment {
     pub current: CurrentAssignment,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingIntentTarget<'a> {
+    pub assignment_id: &'a str,
+    pub intent_ref: &'a str,
+}
+
 /// Recovery of an intent recorded but not committed, without replaying its role effect.
 pub trait PendingIntentRecovery {
     /// Read the unresolved intent for an assignment, if any. Never replays its role effect.
@@ -69,8 +75,7 @@ pub trait PendingIntentRecovery {
     // r[impl molten.fabric_membership.recoverable_pending_and_quarantined_slots]
     fn abort_pre_effect_intent(
         &mut self,
-        assignment_id: &str,
-        intent_ref: &str,
+        target: PendingIntentTarget<'_>,
         lifecycle: &mut dyn ExtensionRoleLifecyclePort,
     ) -> molten_transport_fabric::fabric::BoundaryResult<CurrentAssignment>;
 
@@ -79,8 +84,7 @@ pub trait PendingIntentRecovery {
     // r[impl molten.fabric_membership.recoverable_pending_and_quarantined_slots]
     fn reconcile_pending_intent(
         &mut self,
-        assignment_id: &str,
-        intent_ref: &str,
+        target: PendingIntentTarget<'_>,
         reconciliation: PendingIntentReconciliation<'_>,
     ) -> molten_transport_fabric::fabric::BoundaryResult<ReconciledAssignment>;
 }

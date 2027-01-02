@@ -9,7 +9,11 @@ const NONCE_2: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
 #[test]
 fn join_token_redemption_rejects_replay_expiry_tampering_and_wrong_cluster() {
-    let mut ledger = JoinTokenLedger::new("aspen-prod", SECRET_REF).expect("ledger");
+    let mut ledger = JoinTokenLedger::new(JoinTokenLedgerConfig {
+        cluster_id: "aspen-prod",
+        cluster_secret_ref: SECRET_REF,
+    })
+    .expect("ledger");
     let token = ClusterJoinToken::issue(&JoinTokenIssueInput {
         token_id: "join-001",
         cluster_id: "aspen-prod",

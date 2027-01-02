@@ -31,6 +31,40 @@ pub struct PutSecretInput<'a> {
     pub now_ms: u64,
 }
 
+/// Machine and workload unit requesting a secret fetch.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FetchRequester<'a> {
+    pub machine: &'a str,
+    pub unit: &'a str,
+}
+
+/// Audit parameters for recording an external fetch or UKI attestation denial.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FetchDenialInput<'a> {
+    pub id: Option<crate::identity::SecretId>,
+    pub machine: &'a str,
+    pub unit: Option<&'a str>,
+    pub reason: &'a str,
+    pub now_ms: u64,
+}
+
+/// Parameters for [`SecretCatalog::revoke_machine`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RevokeMachineInput<'a> {
+    pub machine: &'a str,
+    pub actor: &'a str,
+    pub reason: &'a str,
+    pub now_ms: u64,
+}
+
+/// Parameters for [`SecretCatalog::restore_machine`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RestoreMachineInput<'a> {
+    pub machine: &'a str,
+    pub actor: &'a str,
+    pub now_ms: u64,
+}
+
 /// Parameters for [`SecretCatalog::authorize_fetch_with_capability`].
 pub struct FetchAuthorizationInput<'a> {
     pub id: &'a crate::identity::SecretId,
@@ -191,7 +225,7 @@ impl SecretCatalog {
             crate::identity::validate_actor(&record.updated_by)?;
         }
         for (machine, rev) in &self.revoked_machines {
-            crate::identity::validate_slug("revoked_machine", machine)?;
+            crate::identity::validate_slug(crate::identity::FieldName("revoked_machine"), machine)?;
             if rev.machine != *machine {
                 return Err(crate::identity::SecretError::validation(
                     "revoked_machines key does not match record machine",

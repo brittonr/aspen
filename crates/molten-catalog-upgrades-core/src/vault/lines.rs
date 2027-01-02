@@ -157,10 +157,16 @@ pub fn fixture_report_value(input: &FixtureReportInput<'_>) -> PackedValue {
 
 pub fn fixture_report_summary(value: &PackedValue) -> Result<String> {
     let fields = fields_of(value, FIXTURE_REPORT_LABEL, 11)?;
-    require_schema(&fields[0], FIXTURE_REPORT_SCHEMA, "secrets fixture report")?;
-    let decision = read_string(&fields[1], "decision", "secrets fixture decision")?;
-    let secret_ref = read_ref(&fields[2], "secret", "secrets fixture secret")?;
-    let encrypted_ref = read_ref(&fields[3], "encrypted", "secrets fixture encrypted")?;
+    require_schema(
+        &fields[0],
+        FIXTURE_REPORT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("secrets fixture report"),
+    )?;
+    let decision =
+        read_string(&fields[1], "decision", molten_preserves_core::view::FieldLabel("secrets fixture decision"))?;
+    let secret_ref = read_ref(&fields[2], "secret", molten_preserves_core::view::FieldLabel("secrets fixture secret"))?;
+    let encrypted_ref =
+        read_ref(&fields[3], "encrypted", molten_preserves_core::view::FieldLabel("secrets fixture encrypted"))?;
     Ok(format!(
         "secrets fixture decision={decision} secret={secret_ref} encrypted={encrypted_ref} plaintext=redacted ref={}",
         canonical_hash(value)

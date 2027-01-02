@@ -151,17 +151,29 @@ pub fn tip_authentication_scope(
 ) -> molten_node_host::error::Result<artifact_auth_core::AuthenticationScope> {
     let mut parents = Vec::new();
     if let Some(expected) = &claim.claim.expected_head {
-        parents.push(artifact_ref(WORLD_COMMIT_ARTIFACT_PROFILE, expected.as_str())?);
+        parents.push(artifact_ref(ArtifactRefInput {
+            profile: WORLD_COMMIT_ARTIFACT_PROFILE,
+            reference: expected.as_str(),
+        })?);
     }
-    parents.push(artifact_ref(WORLD_COMMIT_ARTIFACT_PROFILE, claim.claim.successor_head.as_str())?);
+    parents.push(artifact_ref(ArtifactRefInput {
+        profile: WORLD_COMMIT_ARTIFACT_PROFILE,
+        reference: claim.claim.successor_head.as_str(),
+    })?);
     parents.sort();
     parents.dedup();
     Ok(artifact_auth_core::AuthenticationScope {
         domain: molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_DOMAIN.to_string(),
         purpose: molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_PURPOSE.to_string(),
         profile_id: molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_PROFILE.to_string(),
-        subject: artifact_ref(WORLD_HEAD_CLAIM_ARTIFACT_PROFILE, claim.claim_ref.as_str())?,
+        subject: artifact_ref(ArtifactRefInput {
+            profile: WORLD_HEAD_CLAIM_ARTIFACT_PROFILE,
+            reference: claim.claim_ref.as_str(),
+        })?,
         parents,
-        verifier_context: artifact_ref(WORLD_HEAD_POLICY_ARTIFACT_PROFILE, claim.claim.policy_ref.as_str())?,
+        verifier_context: artifact_ref(ArtifactRefInput {
+            profile: WORLD_HEAD_POLICY_ARTIFACT_PROFILE,
+            reference: claim.claim.policy_ref.as_str(),
+        })?,
     })
 }

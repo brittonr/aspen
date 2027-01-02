@@ -58,21 +58,26 @@ pub fn verify_silicon_to_commit_receipt(
             "silicon-to-commit status_line disagrees with status enum",
         ));
     }
-    crate::identity::validate_slug("receipt.machine_id", &receipt.machine_id)?;
-    let _digest = crate::identity::encoding::decode_lower_hex_32(&receipt.receipt_digest, "receipt_digest")?;
+    crate::identity::validate_slug(crate::identity::FieldName("receipt.machine_id"), &receipt.machine_id)?;
+    let _digest = crate::identity::encoding::decode_lower_hex_32(
+        &receipt.receipt_digest,
+        crate::identity::FieldName("receipt_digest"),
+    )?;
     if receipt.status.is_unsealed_attested() {
         let Some(ref uki) = receipt.measured_uki_blake3 else {
             return Err(crate::identity::SecretError::validation(
                 "UNSEALED_ATTESTED receipt must carry measured_uki_blake3",
             ));
         };
-        let _uki = crate::identity::encoding::decode_lower_hex_32(uki, "measured_uki_blake3")?;
+        let _uki =
+            crate::identity::encoding::decode_lower_hex_32(uki, crate::identity::FieldName("measured_uki_blake3"))?;
         let Some(ref kek_hex) = receipt.kek_commitment_hex else {
             return Err(crate::identity::SecretError::validation(
                 "UNSEALED_ATTESTED receipt must carry kek_commitment_hex",
             ));
         };
-        let _kek = crate::identity::encoding::decode_lower_hex_32(kek_hex, "kek_commitment_hex")?;
+        let _kek =
+            crate::identity::encoding::decode_lower_hex_32(kek_hex, crate::identity::FieldName("kek_commitment_hex"))?;
         if receipt.threshold_k < crate::threshold::MIN_THRESHOLD_K
             || receipt.shares_presented < usize::from(receipt.threshold_k)
         {
@@ -82,7 +87,7 @@ pub fn verify_silicon_to_commit_receipt(
         }
     }
     let recomputed = compute_receipt_digest(receipt);
-    if !crate::identity::encoding::ct_eq_str(&recomputed, &receipt.receipt_digest) {
+    if !crate::identity::encoding::ct_eq_str([&recomputed, &receipt.receipt_digest]) {
         return Err(crate::identity::SecretError::validation("silicon-to-commit receipt_digest verification failed"));
     }
     Ok(())
@@ -117,20 +122,22 @@ pub(super) fn build_receipt(input: ReceiptBuildInput<'_>) -> SiliconToCommitRece
     receipt
 }
 
-pub(super) fn compute_signer_binding_digest(
-    uki_blake3: &str,
-    kek_commitment_hex: &str,
-    signer_id: &str,
-    suite: &SignerSuite,
-    key_commitment_hex: &str,
-) -> alloc::string::String {
+pub(super) struct SignerBindingInput<'a> {
+    pub(super) uki_blake3: &'a str,
+    pub(super) kek_commitment_hex: &'a str,
+    pub(super) signer_id: &'a str,
+    pub(super) suite: &'a SignerSuite,
+    pub(super) key_commitment_hex: &'a str,
+}
+
+pub(super) fn compute_signer_binding_digest(input: SignerBindingInput<'_>) -> alloc::string::String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(SIGNER_BINDING_DOMAIN);
-    hasher = update_len_prefixed(hasher, uki_blake3.as_bytes());
-    hasher = update_len_prefixed(hasher, kek_commitment_hex.as_bytes());
-    hasher = update_len_prefixed(hasher, signer_id.as_bytes());
-    hasher = update_len_prefixed(hasher, suite.kind_label().as_bytes());
-    hasher = update_len_prefixed(hasher, key_commitment_hex.as_bytes());
+    hasher = update_len_prefixed(hasher, input.uki_blake3.as_bytes());
+    hasher = update_len_prefixed(hasher, input.kek_commitment_hex.as_bytes());
+    hasher = update_len_prefixed(hasher, input.signer_id.as_bytes());
+    hasher = update_len_prefixed(hasher, input.suite.kind_label().as_bytes());
+    hasher = update_len_prefixed(hasher, input.key_commitment_hex.as_bytes());
     let digest = *hasher.finalize().as_bytes();
     crate::identity::encoding::encode_lower_hex(&digest)
 }

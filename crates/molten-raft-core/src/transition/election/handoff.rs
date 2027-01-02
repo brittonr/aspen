@@ -12,7 +12,10 @@ pub(in crate::transition) fn handle_transfer_leadership(
     target_id: alloc::string::String,
 ) -> crate::denial::Result<ReplicaTransition> {
     validation::ensure_running(state)?;
-    crate::denial::refs::validate_identifier(&target_id, "Raft leadership transfer target")?;
+    crate::denial::refs::validate_identifier(
+        &target_id,
+        crate::denial::refs::FieldLabel("Raft leadership transfer target"),
+    )?;
     if state.role != ReplicaRole::Leader {
         return Err(crate::denial::ReplicaError::Denied("only the current leader can transfer leadership"));
     }
@@ -34,19 +37,26 @@ pub(in crate::transition) fn handle_transfer_leadership(
     finish(state.clone(), alloc::vec![effect])
 }
 
+pub(in crate::transition) struct TimeoutNowInput {
+    pub(in crate::transition) from: alloc::string::String,
+    pub(in crate::transition) term: u64,
+    pub(in crate::transition) leader_id: alloc::string::String,
+}
+
 /// Raft §3.10 `TimeoutNow`: an up-to-date follower receiving `TimeoutNow` from its current-term
 /// leader starts a real campaign immediately, bypassing Pre-Vote (§9.6). Stale terms, non-leader
 /// senders, non-followers, and rebuilding/recovering members ignore the request.
 pub(in crate::transition) fn handle_timeout_now(
     transition: &mut MessagePlan<'_>,
-    from: alloc::string::String,
-    term: u64,
-    leader_id: alloc::string::String,
+    input: TimeoutNowInput,
 ) -> crate::denial::Result<()> {
     if !transition.next.member_role.may_initiate_election() {
         return Ok(());
     }
-    if term != transition.next.current_term || from != leader_id || transition.next.role != ReplicaRole::Follower {
+    if input.term != transition.next.current_term
+        || input.from != input.leader_id
+        || transition.next.role != ReplicaRole::Follower
+    {
         return Ok(());
     }
     if !matches!(transition.next.rejoin, ReplicaRejoin::Voter | ReplicaRejoin::VoteFenced { .. }) {

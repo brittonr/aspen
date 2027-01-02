@@ -57,12 +57,13 @@ impl ReservationIsolationPlan {
     #[must_use]
     pub fn to_json_string(&self) -> String {
         let mut out = crate::native::discovery::codec::JsonBuffer::with_capacity(512);
+        let key = crate::native::discovery::codec::JsonKey;
         out.push('{');
-        out.push_kv_str("allocation_id", &self.allocation_id, true);
-        out.push_kv_str("host_id", &self.host_id, false);
-        out.push_kv_str("view_id", &self.view_id, false);
+        out.push_kv_str(key("allocation_id"), &self.allocation_id, true);
+        out.push_kv_str(key("host_id"), &self.host_id, false);
+        out.push_kv_str(key("view_id"), &self.view_id, false);
         out.push_kv_u64("valid_until", self.valid_until, false);
-        out.push_kv_str("cgroup_name", &self.cgroup_name, false);
+        out.push_kv_str(key("cgroup_name"), &self.cgroup_name, false);
         out.push_kv_opt_str("cgroup_cpu_max", self.cgroup_cpu_max.as_deref(), false);
         out.push_kv_opt_u64("cgroup_memory_max_bytes", self.cgroup_memory_max_bytes, false);
 

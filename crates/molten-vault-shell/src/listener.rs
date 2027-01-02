@@ -209,13 +209,13 @@ pub(crate) async fn dispatch_unix_peer_request(
             | "/v1/secrets/restore-machine"
             | "/v1/secrets/audit",
         ) => {
-            service.store().record_external_fetch_denial(
-                None,
-                verified_principal,
-                None,
-                "unix_admin_route_forbidden",
+            service.store().record_external_fetch_denial(molten_vault_core::FetchDenialInput {
+                id: None,
+                machine: verified_principal,
+                unit: None,
+                reason: "unix_admin_route_forbidden",
                 now_ms,
-            );
+            });
             crate::AuthorityResponse::error(
                 403,
                 "vault_unix_route_forbidden",

@@ -29,7 +29,10 @@ pub fn parse_control_ingress_envelope(
     let policy_refs = super::super::records::fields::record_ref_strings(&fields[11], "policy")?;
     let resource_refs = super::super::records::fields::record_ref_strings(&fields[12], "resource")?;
     let evidence_refs = super::super::records::fields::record_ref_strings(&fields[13], "evidence")?;
-    let expected_scope = crate::dedupe::remote_topic_scope_ref(&topic, &to_node)?;
+    let expected_scope = crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+        topic: &topic,
+        consumer_peer: &to_node,
+    })?;
     let expected_operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref: expected_scope,
         producer: from_peer.clone(),

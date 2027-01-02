@@ -75,16 +75,39 @@ pub(in crate::verdict) fn read_current_lint_run(
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<CurrentLintRun> {
-    let command =
-        read_required_file(artifacts_dir, COMMAND_NAME, "baseline-command-artifact-present", checks, diagnostics);
-    let status_file =
-        read_required_file(artifacts_dir, STATUS_NAME, "baseline-status-artifact-present", checks, diagnostics);
-    let summary =
-        read_required_file(artifacts_dir, SUMMARY_NAME, "baseline-summary-artifact-present", checks, diagnostics);
+    let command = read_required_file(
+        artifacts_dir,
+        RequiredFileSpec {
+            name: COMMAND_NAME,
+            check_name: "baseline-command-artifact-present",
+        },
+        checks,
+        diagnostics,
+    );
+    let status_file = read_required_file(
+        artifacts_dir,
+        RequiredFileSpec {
+            name: STATUS_NAME,
+            check_name: "baseline-status-artifact-present",
+        },
+        checks,
+        diagnostics,
+    );
+    let summary = read_required_file(
+        artifacts_dir,
+        RequiredFileSpec {
+            name: SUMMARY_NAME,
+            check_name: "baseline-summary-artifact-present",
+        },
+        checks,
+        diagnostics,
+    );
     let object_corpus = read_required_file(
         artifacts_dir,
-        OBJECT_CORPUS_RECEIPT_NAME,
-        "baseline-object-corpus-artifact-present",
+        RequiredFileSpec {
+            name: OBJECT_CORPUS_RECEIPT_NAME,
+            check_name: "baseline-object-corpus-artifact-present",
+        },
         checks,
         diagnostics,
     );

@@ -40,17 +40,23 @@ pub(in super::super) fn source_profile(kind: MembershipProviderKind) -> Membersh
     }
 }
 
-fn descriptor(node_id: &str, zone: &str, descriptor_label: &str) -> NodeDescriptor {
+struct DescriptorFixture<'a> {
+    node_id: &'a str,
+    zone: &'a str,
+    descriptor_label: &'a str,
+}
+
+fn descriptor(fixture: DescriptorFixture<'_>) -> NodeDescriptor {
     NodeDescriptor {
         schema: NODE_DESCRIPTOR_SCHEMA.to_string(),
-        node_id: node_id.to_string(),
-        descriptor_ref: test_ref(descriptor_label),
+        node_id: fixture.node_id.to_string(),
+        descriptor_ref: test_ref(fixture.descriptor_label),
         compatibility_ref: test_ref("compatibility-v1"),
         labels: vec![NodeLabel {
             key: "zone".to_string(),
-            value: zone.to_string(),
+            value: fixture.zone.to_string(),
             authority: LabelAuthority::Authoritative,
-            evidence_ref: test_ref(&format!("{descriptor_label}-zone")),
+            evidence_ref: test_ref(&format!("{}-zone", fixture.descriptor_label)),
         }],
         runtime_features: vec!["system-extension-v1".to_string()],
         capacity: ResourceAmount {
@@ -64,8 +70,16 @@ fn descriptor(node_id: &str, zone: &str, descriptor_label: &str) -> NodeDescript
 pub(in super::super) fn provider_snapshot(kind: MembershipProviderKind) -> RosterProviderSnapshot {
     let profile = source_profile(kind);
     let descriptors = vec![
-        descriptor("node-a", "zone-a", "descriptor-node-a"),
-        descriptor("node-b", "zone-b", "descriptor-node-b"),
+        descriptor(DescriptorFixture {
+            node_id: "node-a",
+            zone: "zone-a",
+            descriptor_label: "descriptor-node-a",
+        }),
+        descriptor(DescriptorFixture {
+            node_id: "node-b",
+            zone: "zone-b",
+            descriptor_label: "descriptor-node-b",
+        }),
     ];
     let members = descriptors
         .iter()

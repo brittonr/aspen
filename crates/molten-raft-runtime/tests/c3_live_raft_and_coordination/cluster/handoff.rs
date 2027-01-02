@@ -36,7 +36,7 @@ pub(super) async fn verify_quorum_loss_refusals(
     let short_timeout = std::time::Duration::from_millis(600);
     let write_no_quorum = node_a
         .execute(
-            molten_raft_runtime::labeled_ref("mp-req", "no-quorum-write"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-req"), "no-quorum-write"),
             molten_raft_runtime::CoordinationCommand::AcquireLock {
                 key: "k-lost".to_owned(),
                 owner: "client-c".to_owned(),
@@ -58,7 +58,7 @@ pub(super) async fn verify_quorum_loss_refusals(
 
     let read_no_quorum = node_a
         .read(
-            molten_raft_runtime::labeled_ref("mp-read", "no-quorum-linear"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("mp-read"), "no-quorum-linear"),
             molten_raft_runtime::molten_raft_core::model::ReadMode::Linearizable,
             short_timeout,
         )
@@ -124,7 +124,7 @@ async fn verify_post_failover_and_stale_job(
 ) -> TestResult<bool> {
     let post = new_leader
         .read(
-            molten_raft_runtime::labeled_ref("lf-read", "post-failover"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("lf-read"), "post-failover"),
             molten_raft_runtime::molten_raft_core::model::ReadMode::Linearizable,
             timeout,
         )
@@ -134,7 +134,7 @@ async fn verify_post_failover_and_stale_job(
 
     let _ = new_leader
         .execute(
-            molten_raft_runtime::labeled_ref("lf-req", "exp"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("lf-req"), "exp"),
             molten_raft_runtime::CoordinationCommand::ExpireTick { now_tick: 70 },
             timeout,
         )
@@ -142,7 +142,7 @@ async fn verify_post_failover_and_stale_job(
         .map_err(|e| e.to_string())?;
     let _ = new_leader
         .execute(
-            molten_raft_runtime::labeled_ref("lf-req", "job-b"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("lf-req"), "job-b"),
             molten_raft_runtime::CoordinationCommand::ClaimJobOwnership {
                 job_id: "dag-99".to_owned(),
                 owner_id: "worker-b".to_owned(),
@@ -156,12 +156,12 @@ async fn verify_post_failover_and_stale_job(
         .map_err(|e| e.to_string())?;
     let stale_job = new_leader
         .execute(
-            molten_raft_runtime::labeled_ref("lf-req", "stale-job-a"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("lf-req"), "stale-job-a"),
             molten_raft_runtime::CoordinationCommand::AdvanceJobStage {
                 job_id: "dag-99".to_owned(),
                 owner_id: "worker-a".to_owned(),
                 fence: job_fence_a,
-                stage_ref: molten_raft_runtime::labeled_ref("stage", "stale"),
+                stage_ref: molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("stage"), "stale"),
             },
             timeout,
         )
@@ -197,7 +197,7 @@ async fn claim_initial_job_fence(
 ) -> TestResult<molten_raft_runtime::coordination::WireFenceToken> {
     let (_, job_a) = leader
         .execute(
-            molten_raft_runtime::labeled_ref("lf-req", "job-a"),
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("lf-req"), "job-a"),
             molten_raft_runtime::CoordinationCommand::ClaimJobOwnership {
                 job_id: "dag-99".to_owned(),
                 owner_id: "worker-a".to_owned(),

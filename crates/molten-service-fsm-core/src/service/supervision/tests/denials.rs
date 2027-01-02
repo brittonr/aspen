@@ -9,18 +9,19 @@ use crate::prelude::*;
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn tampered_reports_keep_the_shell_replay_errors_and_gate_receipts() {
+    let field = molten_preserves_core::view::FieldLabel;
     let suite_value = suite_with_attempt(2);
     let run = run_supervision_suite_value(&suite_value).expect("run");
     let mut monitor_report = parse_supervision_report(&run.value).expect("parse");
     monitor_report.monitor_notifications.reverse();
     let monitor = report_from_parts(&suite_value, &monitor_report);
-    check("tampered.monitor.report", &canonical_hash(&monitor));
+    check(field("tampered.monitor.report"), &canonical_hash(&monitor));
     check_error("tampered.monitor.replay", replay_supervision_report(&monitor));
     check_gate("tampered.monitor", &monitor);
     let mut cleanup_report = parse_supervision_report(&run.value).expect("parse");
     cleanup_report.retractions.pop();
     let cleanup = report_from_parts(&suite_value, &cleanup_report);
-    check("tampered.cleanup.report", &canonical_hash(&cleanup));
+    check(field("tampered.cleanup.report"), &canonical_hash(&cleanup));
     check_error("tampered.cleanup.replay", replay_supervision_report(&cleanup));
     check_gate("tampered.cleanup", &cleanup);
     let mut empty_report = parse_supervision_report(&run.value).expect("parse");
@@ -29,9 +30,9 @@ fn tampered_reports_keep_the_shell_replay_errors_and_gate_receipts() {
     empty_report.lifecycle_receipts.clear();
     empty_report.restart_decisions.clear();
     let empty = report_from_parts(&suite_value, &empty_report);
-    check("tampered.empty.report", &canonical_hash(&empty));
+    check(field("tampered.empty.report"), &canonical_hash(&empty));
     check_gate("tampered.empty", &empty);
-    check("tampered.empty.summary", &supervision_summary(&empty).expect("summary"));
+    check(field("tampered.empty.summary"), &supervision_summary(&empty).expect("summary"));
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
@@ -75,12 +76,14 @@ fn owned_state_and_suite_mismatches_deny_with_the_shell_texts() {
         ..owned_state_input("svc:web")
     };
     let other_owned = owned_state_value(&other_manifest).expect("other owned");
-    check("err.owned_state.other_manifest", &canonical_hash(&other_owned));
-    let mismatched = rebuild(fixture_suite(), other_owned, 0, 0);
-    check("err.suite.mismatched", &canonical_hash(&mismatched));
+    let field = molten_preserves_core::view::FieldLabel;
+    let zero = RebuildStep { attempt: 0, step: 0 };
+    check(field("err.owned_state.other_manifest"), &canonical_hash(&other_owned));
+    let mismatched = rebuild(fixture_suite(), other_owned, zero);
+    check(field("err.suite.mismatched"), &canonical_hash(&mismatched));
     check_error("err.suite.manifest_mismatch", run_supervision_suite_value(&mismatched));
     let other_service = owned_state_value(&owned_state_input("svc:other")).expect("other service");
-    let other_service_suite = rebuild(fixture_suite(), other_service, 0, 0);
+    let other_service_suite = rebuild(fixture_suite(), other_service, zero);
     check_error("err.suite.service_mismatch", run_supervision_suite_value(&other_service_suite));
 }
 

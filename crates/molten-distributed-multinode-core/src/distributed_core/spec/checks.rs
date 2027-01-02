@@ -35,21 +35,21 @@ pub(crate) fn profile_values(profiles: &[CiProfile]) -> Result<Vec<IoValue>> {
 }
 
 pub(crate) fn validate_metadata_input(input: &TestMetadataInput) -> Result<()> {
-    validate_ref(&input.source_ref, "distributed metadata source")?;
+    validate_ref(&input.source_ref, field("distributed metadata source"))?;
     validate_ref_slice("distributed metadata nix input", &input.nix_input_refs)?;
-    validate_ref(&input.test_binary_ref, "distributed metadata test binary")?;
-    validate_text("distributed metadata profile", &input.profile_id)?;
-    validate_text("distributed metadata command", &input.command)?;
+    validate_ref(&input.test_binary_ref, field("distributed metadata test binary"))?;
+    validate_text(field("distributed metadata profile"), &input.profile_id)?;
+    validate_text(field("distributed metadata command"), &input.command)?;
     if input.expected_artifact_kinds.is_empty() {
         return Err(Failure::invalid_harness("distributed metadata requires artifact kinds"));
     }
     validate_strings("distributed metadata artifact kind", &input.expected_artifact_kinds, MAX_DISTRIBUTED_TEXT)?;
     validate_cost_class(&input.cost_class)?;
     validate_release_status(&input.release_review_status)?;
-    validate_text("distributed metadata shard", &input.shard_id)?;
-    validate_ref(&input.seed_ref, "distributed metadata seed")?;
-    validate_ref(&input.topology_ref, "distributed metadata topology")?;
-    validate_ref(&input.fault_plan_ref, "distributed metadata fault plan")?;
+    validate_text(field("distributed metadata shard"), &input.shard_id)?;
+    validate_ref(&input.seed_ref, field("distributed metadata seed"))?;
+    validate_ref(&input.topology_ref, field("distributed metadata topology"))?;
+    validate_ref(&input.fault_plan_ref, field("distributed metadata fault plan"))?;
     validate_ref_slice("distributed metadata receipt", &input.receipt_refs)?;
     validate_ref_slice("distributed metadata variance", &input.variance_refs)?;
     validate_ref_slice("distributed metadata diagnostic log", &input.diagnostic_log_refs)?;
@@ -155,16 +155,16 @@ pub(crate) fn gate_diagnostics(input: &CiGateInput<'_>) -> Result<Vec<String>> {
 }
 
 pub(crate) fn validate_metadata_surface(metadata: &TestMetadata) -> Result<()> {
-    validate_text("distributed metadata profile", &metadata.profile_id)?;
-    validate_text("distributed metadata command", &metadata.command)?;
+    validate_text(field("distributed metadata profile"), &metadata.profile_id)?;
+    validate_text(field("distributed metadata command"), &metadata.command)?;
     if metadata.expected_artifact_kinds.is_empty() {
         return Err(Failure::invalid_harness("distributed metadata requires artifact kinds"));
     }
     validate_strings("distributed metadata artifact kind", &metadata.expected_artifact_kinds, MAX_DISTRIBUTED_TEXT)?;
     validate_cost_class(&metadata.cost_class)?;
     validate_release_status(&metadata.release_review_status)?;
-    validate_text("distributed metadata shard", &metadata.shard_id)?;
-    validate_ref(&metadata.metadata_ref, "distributed metadata ref")
+    validate_text(field("distributed metadata shard"), &metadata.shard_id)?;
+    validate_ref(&metadata.metadata_ref, field("distributed metadata ref"))
 }
 
 pub(crate) fn collect_metadata_mismatch_diagnostics(
@@ -188,40 +188,48 @@ pub(crate) fn collect_metadata_mismatch_diagnostics(
 }
 
 pub(crate) fn validate_profile_run(run: &ProfileRun) -> Result<()> {
-    validate_text("profile run id", &run.profile_id)?;
+    validate_text(field("profile run id"), &run.profile_id)?;
     validate_decision(&run.decision)?;
-    validate_ref(&run.metadata_ref, "profile run metadata")?;
-    validate_ref(&run.traceability_ref, "profile run traceability")?;
+    validate_ref(&run.metadata_ref, field("profile run metadata"))?;
+    validate_ref(&run.traceability_ref, field("profile run traceability"))?;
     if let Some(reason) = &run.unsupported_reason {
-        validate_text("profile run unsupported reason", reason)?;
+        validate_text(field("profile run unsupported reason"), reason)?;
     }
     Ok(())
 }
 
-pub(crate) fn ci_gate_value(
-    decision: &str,
-    matrix_ref: &str,
-    traceability_ref: &str,
-    metadata_refs: &[String],
-    diagnostics: &[String],
-) -> Result<IoValue> {
-    validate_decision(decision)?;
-    validate_ref(matrix_ref, "distributed CI matrix")?;
-    validate_ref(traceability_ref, "distributed traceability")?;
-    validate_ref_slice("distributed metadata", metadata_refs)?;
-    validate_strings("distributed CI gate diagnostic", diagnostics, MAX_DISTRIBUTED_TEXT)?;
+pub(crate) struct CiGateValueInput<'a> {
+    pub(crate) decision: &'a str,
+    pub(crate) matrix_ref: &'a str,
+    pub(crate) traceability_ref: &'a str,
+    pub(crate) metadata_refs: &'a [String],
+    pub(crate) diagnostics: &'a [String],
+}
+
+pub(crate) fn ci_gate_value(input: &CiGateValueInput<'_>) -> Result<IoValue> {
+    validate_decision(input.decision)?;
+    validate_ref(input.matrix_ref, field("distributed CI matrix"))?;
+    validate_ref(input.traceability_ref, field("distributed traceability"))?;
+    validate_ref_slice("distributed metadata", input.metadata_refs)?;
+    validate_strings("distributed CI gate diagnostic", input.diagnostics, MAX_DISTRIBUTED_TEXT)?;
     Ok(record("distributed-ci-gate-v1", vec![
         string(DISTRIBUTED_CI_GATE_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("matrix", vec![string(matrix_ref)]),
-        record("traceability", vec![string(traceability_ref)]),
-        record("metadata", vec![refs_sequence(metadata_refs)]),
-        record("diagnostics", vec![sequence(diagnostics.iter().map(string).collect())]),
+        record("decision", vec![string(input.decision)]),
+        record("matrix", vec![string(input.matrix_ref)]),
+        record("traceability", vec![string(input.traceability_ref)]),
+        record("metadata", vec![refs_sequence(input.metadata_refs)]),
+        record("diagnostics", vec![sequence(input.diagnostics.iter().map(string).collect())]),
         checks_value(&[
-            ("positive-coverage-required", status(!diagnostics.iter().any(|item| item.contains("positive")))),
-            ("negative-coverage-required", status(!diagnostics.iter().any(|item| item.contains("negative")))),
-            ("zero-retry-pass-required", status(!diagnostics.iter().any(|item| item.contains("retry")))),
-            ("unavailable-not-pass", status(!diagnostics.iter().any(|item| item.contains("unavailable")))),
+            (
+                "positive-coverage-required",
+                status(!input.diagnostics.iter().any(|item| item.contains("positive"))),
+            ),
+            (
+                "negative-coverage-required",
+                status(!input.diagnostics.iter().any(|item| item.contains("negative"))),
+            ),
+            ("zero-retry-pass-required", status(!input.diagnostics.iter().any(|item| item.contains("retry")))),
+            ("unavailable-not-pass", status(!input.diagnostics.iter().any(|item| item.contains("unavailable")))),
         ]),
     ]))
 }
@@ -230,8 +238,8 @@ pub(crate) fn collect_composite_case_diagnostics(
     case: &CompositeFaultCase,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    validate_text("composite case id", &case.case_id)?;
-    validate_text("composite invariant", &case.invariant_name)?;
+    validate_text(field("composite case id"), &case.case_id)?;
+    validate_text(field("composite invariant"), &case.invariant_name)?;
     validate_decision(&case.expected_decision)?;
     validate_cost_class(&case.cost_class)?;
     validate_strings("composite profile", &case.profile_eligibility, MAX_DISTRIBUTED_TEXT)?;

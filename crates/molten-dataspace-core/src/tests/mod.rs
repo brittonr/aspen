@@ -70,14 +70,25 @@ fn run_steps(state: &mut RuntimeState) {
 }
 
 fn run_facets(state: &mut RuntimeState) {
-    let (events, receipt) = state.apply_facet_create("owner", "f1", None, Some("handler:stop")).expect("facet");
+    let target = FacetTarget {
+        actor: "owner",
+        facet_id: "f1",
+    };
+    let (events, receipt) = state
+        .apply_facet_create(FacetCreate {
+            actor: "owner",
+            facet_id: "f1",
+            parent: None,
+            stop_handler_ref: Some("handler:stop"),
+        })
+        .expect("facet");
     assert_events("facet-create", &events);
     assert_eq!(receipt.receipt_ref, goldens::golden("facet-create.receipt"));
-    let (events, _) = state.apply_facet_assert("owner", "f1", &demo_value("c")).expect("facet assert");
+    let (events, _) = state.apply_facet_assert(target, &demo_value("c")).expect("facet assert");
     assert_events("facet-assert", &events);
-    let (events, _) = state.apply_facet_observe("owner", "f1", &demo_value("c")).expect("facet observe");
+    let (events, _) = state.apply_facet_observe(target, &demo_value("c")).expect("facet observe");
     assert_events("facet-observe", &events);
-    let (events, receipt) = state.apply_facet_stop("owner", "f1").expect("facet stop");
+    let (events, receipt) = state.apply_facet_stop(target).expect("facet stop");
     assert_events("facet-stop", &events);
     assert_eq!(receipt.receipt_ref, goldens::golden("facet-stop.receipt"));
 }

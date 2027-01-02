@@ -57,7 +57,11 @@ impl CommitRecord {
             message,
             git_oid,
         } = draft;
-        validate_commit_fields(&author, &message, git_oid.as_deref())?;
+        validate_commit_fields(CommitFields {
+            author: &author,
+            message: &message,
+            git_oid: git_oid.as_deref(),
+        })?;
         let commit_digest = compute_commit_digest(&RevisionDigestInput {
             parents: &parents,
             tree_digest: &tree_digest,
@@ -79,7 +83,11 @@ impl CommitRecord {
 
     /// Verifies commit metadata bounds, optional Git OID format, and `commit_digest`.
     pub fn verify(&self) -> Result<(), super::ModelError> {
-        validate_commit_fields(&self.author, &self.message, self.git_oid.as_deref())?;
+        validate_commit_fields(CommitFields {
+            author: &self.author,
+            message: &self.message,
+            git_oid: self.git_oid.as_deref(),
+        })?;
         let actual = compute_commit_digest(&RevisionDigestInput {
             parents: &self.parents,
             tree_digest: &self.tree_digest,
@@ -98,7 +106,18 @@ impl CommitRecord {
     }
 }
 
-fn validate_commit_fields(author: &str, message: &str, git_oid: Option<&str>) -> Result<(), super::ModelError> {
+struct CommitFields<'a> {
+    author: &'a str,
+    message: &'a str,
+    git_oid: Option<&'a str>,
+}
+
+fn validate_commit_fields(fields: CommitFields<'_>) -> Result<(), super::ModelError> {
+    let CommitFields {
+        author,
+        message,
+        git_oid,
+    } = fields;
     if author.is_empty() || author.bytes().any(|b| b == 0) {
         return Err(super::ModelError::InvalidIdentifier {
             kind: "author".to_string(),

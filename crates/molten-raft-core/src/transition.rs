@@ -54,7 +54,11 @@ pub fn apply_replica_event(
             request_ref,
             command_ref,
             command_schema_ref,
-        } => client::handle_proposal(state, request_ref, command_ref, command_schema_ref)?,
+        } => client::handle_proposal(state, client::ProposalInput {
+            request_ref,
+            command_ref,
+            command_schema_ref,
+        })?,
         ReplicaEvent::Read { request_ref, mode } => client::handle_read(state, request_ref, mode)?,
         ReplicaEvent::CreateSnapshot { application_state_ref } => {
             client::handle_create_snapshot(state, application_state_ref, identity)?
@@ -69,7 +73,11 @@ pub fn apply_replica_event(
             request_ref,
             change,
             config_ref,
-        } => elastic::handle_propose_config_change(state, request_ref, change, config_ref)?,
+        } => elastic::handle_propose_config_change(state, elastic::ConfigChangeProposal {
+            request_ref,
+            change,
+            config_ref,
+        })?,
         ReplicaEvent::DynamicMessage {
             envelope,
             config_entries,
@@ -198,9 +206,12 @@ pub fn validate_recovered_replica_state(
     validation::validate_replica_state(state, identity)
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct RetentionWindow(pub(crate) u64);
+
 /// The highest applied index outside the duplicate-request window ending at `applied`.
-pub(crate) const fn request_window_floor(applied: u64, window: u64) -> u64 {
-    applied.saturating_sub(window)
+pub(crate) const fn request_window_floor(applied: u64, window: RetentionWindow) -> u64 {
+    applied.saturating_sub(window.0)
 }
 
 /// Record newly applied requests, then keep exactly the refs committed in (last_applied - W,
@@ -211,7 +222,7 @@ pub fn record_completed_requests<'a>(state: &mut ReplicaState, entries: impl Int
     for entry in entries.into_iter().filter(|entry| !entry.is_leader_noop()) {
         state.completed_requests.insert(entry.request_ref.clone(), entry.index);
     }
-    let floor = request_window_floor(state.last_applied, state.profile.request_retention_entries);
+    let floor = request_window_floor(state.last_applied, RetentionWindow(state.profile.request_retention_entries));
     state.completed_requests.retain(|_request_ref, index| *index > floor);
 }
 

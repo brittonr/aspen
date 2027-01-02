@@ -78,13 +78,25 @@ pub fn raft_group_manifest_value_with_profile(
 fn validate_manifest_input(input: &super::types::RaftGroupManifestInput) -> super::denial::Result<()> {
     super::screening::validate_group_id(&input.group_id)?;
     super::screening::validate_refs(&input.members, "raft member ref")?;
-    super::screening::validate_non_empty(&input.state_machine, "raft state machine")?;
+    super::screening::validate_non_empty(
+        &input.state_machine,
+        crate::roster::screening::RegistryLabel("raft state machine"),
+    )?;
     super::screening::validate_command_schema_list(&input.command_schemas)?;
     super::screening::validate_read_mode(&input.read_mode)?;
-    super::screening::require_ref(&input.snapshot_policy_ref, "raft snapshot policy ref")?;
+    super::screening::require_ref(
+        &input.snapshot_policy_ref,
+        crate::roster::screening::RegistryLabel("raft snapshot policy ref"),
+    )?;
     super::screening::validate_refs(&input.policy_refs, "raft policy ref")?;
     super::screening::validate_refs(&input.resource_refs, "raft resource ref")?;
-    super::screening::ensure_count_at_most(input.members.len(), super::MAX_RAFT_MEMBERS, "raft members")
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: input.members.len(),
+            maximum: super::MAX_RAFT_MEMBERS,
+        },
+        "raft members",
+    )
 }
 
 pub fn parse_raft_group_manifest(
@@ -92,14 +104,14 @@ pub fn parse_raft_group_manifest(
 ) -> super::denial::Result<super::types::RaftGroupManifest> {
     let fields = super::columns::record_fields_or(
         value,
-        "raft-group-manifest-v1",
+        crate::roster::screening::RegistryLabel("raft-group-manifest-v1"),
         super::RAFT_GROUP_MANIFEST_FIELD_COUNT,
         "expected <raft-group-manifest-v1 ...> with explicit profile",
     )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::RAFT_GROUP_MANIFEST_SCHEMA,
-        "raft group manifest schema",
+        crate::roster::screening::RegistryLabel("raft group manifest schema"),
     )?;
     let group = parse_manifest_group(fields)?;
     let profile = parse_manifest_profile(fields)?;
@@ -107,7 +119,7 @@ pub fn parse_raft_group_manifest(
     super::columns::require_check(
         &super::columns::parse_checks(&fields[17])?,
         "algorithm-profile-declared",
-        "raft group manifest",
+        crate::roster::screening::RegistryLabel("raft group manifest"),
     )?;
     Ok(super::types::RaftGroupManifest {
         manifest_ref: molten_preserves_core::build::canonical_hash(value),

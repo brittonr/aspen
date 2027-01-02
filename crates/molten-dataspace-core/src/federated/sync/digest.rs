@@ -174,8 +174,10 @@ fn is_assertion_fenced(state: &FederatedState, key: &FederatedAssertionKey, asse
     {
         return true;
     }
-    if let Some(fence) = state.facet_session_fence(&key.origin_node, &key.facet_id)
-        && fence.is_stale(assertion.lease_epoch)
+    if let Some(fence) = state.facet_session_fence(FederatedFacetRef {
+        origin_node: &key.origin_node,
+        facet_id: &key.facet_id,
+    }) && fence.is_stale(assertion.lease_epoch)
     {
         return true;
     }

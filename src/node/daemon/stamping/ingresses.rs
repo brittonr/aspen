@@ -165,7 +165,10 @@ fn control_ingress_envelope_for_transport(
     super::super::records::guards::validate_ingress_refs(input.policy_refs, "node control ingress policy ref")?;
     super::super::records::guards::validate_ingress_refs(input.resource_refs, "node control ingress resource ref")?;
     super::super::records::guards::validate_ingress_refs(input.evidence_refs, "node control ingress evidence ref")?;
-    let scope_ref = crate::dedupe::remote_topic_scope_ref(input.topic, input.to_node)?;
+    let scope_ref = crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+        topic: input.topic,
+        consumer_peer: input.to_node,
+    })?;
     let operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref,
         producer: input.from_peer.to_string(),

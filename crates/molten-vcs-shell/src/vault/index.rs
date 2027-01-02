@@ -15,19 +15,23 @@ impl super::cas::AspenRepositoryStore {
             }
         })?;
         let term = self.state.last_applied_term.max(1);
-        self.apply_replicated(next_index, term, cmd)
+        self.apply_replicated(
+            molten_vcs_core::LogPosition {
+                log_index: next_index,
+                term,
+            },
+            cmd,
+        )
     }
 
-    /// Applies one Raft-replicated `(log_index, term, cmd)` and atomically persists snapshot +
-    /// indices.
+    /// Applies one Raft-replicated `(pos, cmd)` and atomically persists snapshot + indices.
     pub fn apply_replicated(
         &mut self,
-        log_index: u64,
-        term: u64,
+        pos: molten_vcs_core::LogPosition,
         cmd: molten_vcs_core::RepositoryCommand,
     ) -> Result<molten_vcs_core::ApplyReceipt, super::fault::RepositoryStoreError> {
         let mut next_state = self.state.clone();
-        let receipt = next_state.apply_committed(log_index, term, cmd)?;
+        let receipt = next_state.apply_committed(pos, cmd)?;
         super::schema::persist_state_and_indices(&self.db, &next_state)?;
         self.state = next_state;
         Ok(receipt)
@@ -36,10 +40,9 @@ impl super::cas::AspenRepositoryStore {
     /// Reads an indexed [`molten_vcs_core::RefRecord`] directly from Redb.
     pub fn read_indexed_ref(
         &self,
-        repo: &str,
-        ref_name: &str,
+        target: molten_vcs_core::RefKey<'_>,
     ) -> Result<Option<molten_vcs_core::RefRecord>, super::fault::RepositoryStoreError> {
-        let key = format!("{repo}\0{ref_name}");
+        let key = format!("{}\0{}", target.repo, target.ref_name);
         let tx = self.db.begin_read().map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "begin_read read_indexed_ref".to_string(),
             message: err.to_string(),
@@ -104,11 +107,9 @@ impl super::cas::AspenRepositoryStore {
     /// Reads an indexed [`molten_vcs_core::CobRecord`] directly from Redb.
     pub fn read_indexed_cob(
         &self,
-        repo: &str,
-        cob_type: &str,
-        object_id: &str,
+        target: molten_vcs_core::CobKey<'_>,
     ) -> Result<Option<molten_vcs_core::CobRecord>, super::fault::RepositoryStoreError> {
-        let key = format!("{repo}\0{cob_type}\0{object_id}");
+        let key = format!("{}\0{}\0{}", target.repo, target.cob_type, target.object_id);
         let tx = self.db.begin_read().map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "begin_read read_indexed_cob".to_string(),
             message: err.to_string(),

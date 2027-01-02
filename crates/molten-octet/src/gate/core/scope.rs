@@ -1,16 +1,15 @@
 use super::super::*;
 
 pub(in super::super) fn source_check_requirement_value(
-    consumer: &str,
-    subject_ref: &str,
+    target: SourceCheckTarget<'_>,
     source_scope: &[String],
     expected: Option<&ExpectedMetadata>,
     checks: &[Check],
 ) -> IoValue {
     record("octet-source-gate-requirement-v1", vec![
         string(molten_preserves_shell::OCTET_SOURCE_GATE_REQUIREMENT_SCHEMA),
-        record("consumer", vec![string(consumer)]),
-        record("subject", vec![string(subject_ref)]),
+        record("consumer", vec![string(target.consumer)]),
+        record("subject", vec![string(target.subject_ref)]),
         record("required-profile", vec![string(STRICT_PROFILE)]),
         record("source-scope", vec![sequence(source_scope.iter().map(string).collect())]),
         record("current-config", vec![optional_ref(expected.map(|metadata| metadata.config_hash.as_str()))]),
@@ -65,26 +64,36 @@ pub(in super::super) const BUILT_DYLINT_POLICY: &str =
 /// the candidate root it names (`verify_candidate_lint_check`).
 // r[impl molten.octet_source_gate_receipt_validation.spec.built_workspace_identity]
 pub(in super::super) fn built_workspace() -> WorkspaceSnapshot {
-    pinned_workspace_snapshot().unwrap_or_else(|| root_files_snapshot(BUILT_CARGO_MANIFEST, BUILT_DYLINT_POLICY))
+    pinned_workspace_snapshot().unwrap_or_else(|| {
+        root_files_snapshot(RootManifestFiles {
+            cargo: BUILT_CARGO_MANIFEST,
+            dylint: BUILT_DYLINT_POLICY,
+        })
+    })
 }
 
 /// The hash entries `capture_workspace` derives from live root files, over the given bytes.
-pub(in super::super) fn root_files_snapshot(cargo: &str, dylint: &str) -> WorkspaceSnapshot {
+pub(in super::super) fn root_files_snapshot(files: RootManifestFiles<'_>) -> WorkspaceSnapshot {
     let entry = |path: &str, bytes: &str| LintFileHashEntry {
         hash: b3_ref_from_bytes(bytes.as_bytes()).ok(),
         path: path.to_string(),
     };
     WorkspaceSnapshot {
         manifest_path: PathBuf::from("Cargo.toml"),
-        manifest: cargo.to_string(),
-        files: vec![entry("Cargo.toml", cargo), entry("dylint.toml", dylint)],
+        manifest: files.cargo.to_string(),
+        files: vec![entry("Cargo.toml", files.cargo), entry("dylint.toml", files.dylint)],
     }
 }
 
 /// The pinned root files, which stand in for both the live and the built workspace.
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(in super::super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
-    manifest_override::current().map(|pinned| root_files_snapshot(pinned.cargo, pinned.dylint))
+    manifest_override::current().map(|pinned| {
+        root_files_snapshot(RootManifestFiles {
+            cargo: pinned.cargo,
+            dylint: pinned.dylint,
+        })
+    })
 }
 
 #[cfg(not(any(test, feature = "test-fixtures")))]

@@ -19,9 +19,16 @@ struct RecordMatch {
     diagnostics: Vec<String>,
 }
 
+/// Operation and evaluation profile pair used to select a minimum provenance trust threshold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OperationProfile<'a> {
+    pub operation: &'a str,
+    pub profile: &'a str,
+}
+
 /// Verifies that a build record names the artifact actually produced.
 pub fn verify_build(input: &BuildVerificationInput<'_>) -> Result<BuildVerification> {
-    validate_ref(input.actual_artifact_ref, "provenance actual artifact ref")?;
+    validate_ref(input.actual_artifact_ref, molten_preserves_core::view::FieldLabel("provenance actual artifact ref"))?;
     let build_record = parse_build_record(input.build_record_value)?;
     let mut diagnostics = input.prior_diagnostics.to_vec();
     if build_record.expected_artifact_ref != input.actual_artifact_ref {
@@ -53,14 +60,18 @@ pub fn verify_build(input: &BuildVerificationInput<'_>) -> Result<BuildVerificat
 /// verification receipts.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn evaluate(input: &EvaluationInput<'_>) -> Result<Evaluation> {
-    validate_ref(input.artifact_ref, "provenance evaluation artifact ref")?;
+    validate_ref(input.artifact_ref, molten_preserves_core::view::FieldLabel("provenance evaluation artifact ref"))?;
     validate_profile(input.profile)?;
-    ensure_ref_bound(input.provenance_values.len(), MAX_PROVENANCE_REFS, "provenance values")?;
-    ensure_ref_bound(
-        input.build_verification_values.len(),
-        MAX_PROVENANCE_REFS,
-        "provenance build verification values",
-    )?;
+    ensure_ref_bound(RefBound {
+        len: input.provenance_values.len(),
+        max: MAX_PROVENANCE_REFS,
+        context: "provenance values",
+    })?;
+    ensure_ref_bound(RefBound {
+        len: input.build_verification_values.len(),
+        max: MAX_PROVENANCE_REFS,
+        context: "provenance build verification values",
+    })?;
     let mut diagnostics = input.prior_diagnostics.to_vec();
     let build_checks = parse_build_checks(input.build_verification_values);
     diagnostics.extend(build_checks.diagnostics);
@@ -68,10 +79,19 @@ pub fn evaluate(input: &EvaluationInput<'_>) -> Result<Evaluation> {
     diagnostics.extend(record_match.diagnostics);
     let matched = record_match.record;
     let matched_record_ref = matched.as_ref().map(|record| record.record_ref.clone());
-    let threshold = operation_profile_threshold(input.operation, input.profile);
+    let threshold = operation_profile_threshold(OperationProfile {
+        operation: input.operation,
+        profile: input.profile,
+    });
     let trust_state = matched.as_ref().map_or(TRUST_STATE_UNKNOWN, |record| record.trust_state.as_str());
     if matched.is_some() && !trust_state_satisfies_threshold(trust_state, &threshold) {
-        diagnostics.push(threshold_diagnostic(trust_state, &threshold, input.artifact_ref));
+        diagnostics.push(threshold_diagnostic(
+            ThresholdFailure {
+                trust_state,
+                artifact_ref: input.artifact_ref,
+            },
+            &threshold,
+        ));
     }
     if let Some(record) = matched.as_ref().filter(|record| record.trust_state == TRUST_STATE_REPRODUCIBLE_VERIFIED) {
         let binding = evaluate_build_verification_binding(record, input.artifact_ref, &build_checks.receipts);
@@ -144,19 +164,19 @@ fn find_matching_record(values: &[molten_preserves_core::model::PackedValue], ar
     }
 }
 
-/// The minimum trust state `operation` needs under `profile`.
-pub fn operation_profile_threshold<'a>(operation: &'a str, profile: &'a str) -> ProvenanceProfileThreshold<'a> {
-    let is_strong = operation_requires_strong_provenance(operation);
+/// The minimum trust state `target.operation` needs under `target.profile`.
+pub fn operation_profile_threshold<'a>(target: OperationProfile<'a>) -> ProvenanceProfileThreshold<'a> {
+    let is_strong = operation_requires_strong_provenance(target.operation);
     let minimum_trust_state = if is_strong {
         TRUST_STATE_REPRODUCIBLE_VERIFIED
-    } else if profile == PROFILE_LOCAL_TEST {
+    } else if target.profile == PROFILE_LOCAL_TEST {
         TRUST_STATE_SANDBOX_ONLY
     } else {
         TRUST_STATE_REVIEWED
     };
     ProvenanceProfileThreshold {
-        operation,
-        profile,
+        operation: target.operation,
+        profile: target.profile,
         minimum_trust_state,
         reproducible_build_verification_required: is_strong,
     }
@@ -179,16 +199,26 @@ fn trust_state_satisfies_threshold(trust_state: &str, threshold: &ProvenanceProf
     }
 }
 
-fn threshold_diagnostic(trust_state: &str, threshold: &ProvenanceProfileThreshold<'_>, artifact_ref: &str) -> String {
-    if threshold.minimum_trust_state == TRUST_STATE_REPRODUCIBLE_VERIFIED && !is_strong_trust_state(trust_state) {
+struct ThresholdFailure<'a> {
+    trust_state: &'a str,
+    artifact_ref: &'a str,
+}
+
+fn threshold_diagnostic(failure: ThresholdFailure<'_>, threshold: &ProvenanceProfileThreshold<'_>) -> String {
+    if threshold.minimum_trust_state == TRUST_STATE_REPRODUCIBLE_VERIFIED && !is_strong_trust_state(failure.trust_state)
+    {
         format!(
-            "operation {} under profile {} requires stronger provenance than {trust_state} for artifact {artifact_ref}",
-            threshold.operation, threshold.profile
+            "operation {} under profile {} requires stronger provenance than {} for artifact {}",
+            threshold.operation, threshold.profile, failure.trust_state, failure.artifact_ref
         )
     } else {
         format!(
-            "provenance trust state {trust_state} is below required {} for operation {} under profile {} for artifact {artifact_ref}",
-            threshold.minimum_trust_state, threshold.operation, threshold.profile
+            "provenance trust state {} is below required {} for operation {} under profile {} for artifact {}",
+            failure.trust_state,
+            threshold.minimum_trust_state,
+            threshold.operation,
+            threshold.profile,
+            failure.artifact_ref
         )
     }
 }

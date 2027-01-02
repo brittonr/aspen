@@ -5,14 +5,34 @@ use crate::denial::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// Bound check input for admitting one more entry into a capped collection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct RoomBound<'a> {
+    pub(super) current: usize,
+    pub(super) maximum: usize,
+    pub(super) label: &'a str,
+}
+
+/// Expected schema diagnostic context for signed-receipt envelopes and keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SchemaSpec<'a> {
+    pub(super) field: &'a str,
+    pub(super) what: &'a str,
+    pub(super) expected: &'a str,
+}
+
 /// The string in `<label "...">`.
 pub(super) fn required_record_string(
     value: &molten_preserves_core::model::PackedValue,
-    label: &str,
-    field: &str,
+    target: molten_preserves_core::view::RecordField<'_>,
 ) -> Result<String> {
-    let fields = crate::lineage::codec::fields::record(value, label, 1, &format!("expected <{label} ...>"))?;
-    crate::lineage::codec::fields::required_string(&fields[0], field)
+    let missing = format!("expected <{} ...>", target.record);
+    let fields = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: target.record,
+        arity: 1,
+        missing: &missing,
+    })?;
+    crate::lineage::codec::fields::required_string(&fields[0], target.field)
 }
 
 pub(super) fn required_u64(value: &molten_preserves_core::model::PackedValue, field: &str) -> Result<u64> {
@@ -21,12 +41,15 @@ pub(super) fn required_u64(value: &molten_preserves_core::model::PackedValue, fi
     crate::packed::u64_in_range(integer).map_err(|_| KernelError::invalid(format!("u64 out of range for {field}")))
 }
 
-/// Admits one more value after `current` held ones, refusing past `maximum` with the signed-receipt
-/// bound diagnostic.
-pub(super) fn require_room(current: usize, maximum: usize, label: &str) -> Result<()> {
-    let total = current.checked_add(1).ok_or_else(|| KernelError::invalid(format!("{label} count overflow")))?;
-    if total > maximum {
-        return Err(KernelError::invalid(format!("{label} count {total} exceeds bound {maximum}")));
+/// Admits one more value after `bound.current` held ones, refusing past `bound.maximum` with the
+/// signed-receipt bound diagnostic.
+pub(super) fn require_room(bound: RoomBound<'_>) -> Result<()> {
+    let total = bound
+        .current
+        .checked_add(1)
+        .ok_or_else(|| KernelError::invalid(format!("{} count overflow", bound.label)))?;
+    if total > bound.maximum {
+        return Err(KernelError::invalid(format!("{} count {total} exceeds bound {}", bound.label, bound.maximum)));
     }
     Ok(())
 }
@@ -34,8 +57,11 @@ pub(super) fn require_room(current: usize, maximum: usize, label: &str) -> Resul
 /// `<parents [ref ...]>`, at most [`MAX_SIGNED_RECEIPT_PARENTS`](super::MAX_SIGNED_RECEIPT_PARENTS)
 /// of them.
 pub(super) fn parent_refs(value: &molten_preserves_core::model::PackedValue) -> Result<Vec<String>> {
-    let parents_record =
-        crate::lineage::codec::fields::record(value, "parents", 1, "signed receipt missing parents record")?;
+    let parents_record = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "parents",
+        arity: 1,
+        missing: "signed receipt missing parents record",
+    })?;
     let parent_values = crate::packed::items(&parents_record[0])
         .ok_or_else(|| KernelError::invalid("signed receipt parents must be a sequence"))?;
     if parent_values.len() > super::MAX_SIGNED_RECEIPT_PARENTS {
@@ -44,7 +70,11 @@ pub(super) fn parent_refs(value: &molten_preserves_core::model::PackedValue) -> 
     let mut parents = Vec::with_capacity(parent_values.len());
     for parent in parent_values {
         let parent = crate::lineage::codec::fields::required_string(parent, "signed receipt parent ref")?;
-        require_room(parents.len(), super::MAX_SIGNED_RECEIPT_PARENTS, "signed receipt parent refs")?;
+        require_room(RoomBound {
+            current: parents.len(),
+            maximum: super::MAX_SIGNED_RECEIPT_PARENTS,
+            label: "signed receipt parent refs",
+        })?;
         parents.push(parent);
     }
     Ok(parents)
@@ -52,18 +82,29 @@ pub(super) fn parent_refs(value: &molten_preserves_core::model::PackedValue) -> 
 
 /// `<checks [<check name status> ...]>` as `(name, status)` pairs.
 pub(super) fn parse_signed_checks(value: &molten_preserves_core::model::PackedValue) -> Result<Vec<(String, String)>> {
-    let checks_record =
-        crate::lineage::codec::fields::record(value, "checks", 1, "signed receipt missing checks record")?;
+    let checks_record = crate::lineage::codec::fields::record(value, crate::lineage::codec::fields::RecordShape {
+        label: "checks",
+        arity: 1,
+        missing: "signed receipt missing checks record",
+    })?;
     let check_values = crate::packed::items(&checks_record[0])
         .ok_or_else(|| KernelError::invalid("signed receipt checks must be a sequence"))?;
     let mut checks = Vec::with_capacity(check_values.len());
     for check in check_values {
-        let fields = crate::lineage::codec::fields::record(check, "check", 2, "expected signed receipt check record")?;
+        let fields = crate::lineage::codec::fields::record(check, crate::lineage::codec::fields::RecordShape {
+            label: "check",
+            arity: 2,
+            missing: "expected signed receipt check record",
+        })?;
         let pair = (
             crate::lineage::codec::fields::required_string(&fields[0], "signed receipt check name")?,
             crate::lineage::codec::fields::required_string(&fields[1], "signed receipt check status")?,
         );
-        require_room(checks.len(), super::MAX_SIGNED_RECEIPT_PARENTS, "signed receipt checks")?;
+        require_room(RoomBound {
+            current: checks.len(),
+            maximum: super::MAX_SIGNED_RECEIPT_PARENTS,
+            label: "signed receipt checks",
+        })?;
         checks.push(pair);
     }
     Ok(checks)
@@ -79,16 +120,14 @@ pub(super) fn require_signed_check(checks: &[(String, String)], name: &str) -> R
 
 /// Requires a schema string, refusing with `unsupported {what} schema {schema}; expected
 /// {expected}`.
-pub(super) fn require_schema(
-    value: &molten_preserves_core::model::PackedValue,
-    field: &str,
-    what: &str,
-    expected: &str,
-) -> Result<()> {
-    let schema = crate::lineage::codec::fields::required_string(value, field)?;
-    if schema == expected {
+pub(super) fn require_schema(value: &molten_preserves_core::model::PackedValue, spec: SchemaSpec<'_>) -> Result<()> {
+    let schema = crate::lineage::codec::fields::required_string(value, spec.field)?;
+    if schema == spec.expected {
         Ok(())
     } else {
-        Err(KernelError::invalid(format!("unsupported {what} schema {schema}; expected {expected}")))
+        Err(KernelError::invalid(format!(
+            "unsupported {} schema {schema}; expected {}",
+            spec.what, spec.expected
+        )))
     }
 }

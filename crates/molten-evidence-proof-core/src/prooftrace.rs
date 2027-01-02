@@ -64,8 +64,18 @@ pub trait StepReceiptVerifier<R> {
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn validate<R, V: StepReceiptVerifier<R>>(trace: &Run<'_, R>, verifier: &V) -> Validation {
     match validate_inner(trace, verifier) {
-        Ok(accepted_steps) => validation("pass", accepted_steps, trace.final_state_ref, Vec::new()),
-        Err(failure) => validation("deny", failure.accepted_steps, &failure.final_state_ref, vec![failure.diagnostic]),
+        Ok(accepted_steps) => validation(ValidationOutcome {
+            decision: "pass",
+            accepted_steps,
+            final_state_ref: trace.final_state_ref,
+            diagnostics: Vec::new(),
+        }),
+        Err(failure) => validation(ValidationOutcome {
+            decision: "deny",
+            accepted_steps: failure.accepted_steps,
+            final_state_ref: &failure.final_state_ref,
+            diagnostics: vec![failure.diagnostic],
+        }),
     }
 }
 
@@ -76,8 +86,20 @@ fn validate_inner<R, V: StepReceiptVerifier<R>>(trace: &Run<'_, R>, verifier: &V
     if trace.steps.len() > MAX_STEPS {
         return Err(StepFailure::new(0, trace.initial_state_ref, "proof trace step count exceeds bound"));
     }
-    checks::validate_ref(trace.initial_state_ref, "proof trace initial state", 0, trace.initial_state_ref)?;
-    checks::validate_ref(trace.final_state_ref, "proof trace final state", 0, trace.initial_state_ref)?;
+    let start = checks::TracePosition {
+        accepted_steps: 0,
+        final_state_ref: trace.initial_state_ref,
+    };
+    checks::validate_ref(
+        trace.initial_state_ref,
+        molten_preserves_core::view::FieldLabel("proof trace initial state"),
+        start,
+    )?;
+    checks::validate_ref(
+        trace.final_state_ref,
+        molten_preserves_core::view::FieldLabel("proof trace final state"),
+        start,
+    )?;
 
     let mut expected_before = trace.initial_state_ref;
     for (index, step) in trace.steps.iter().enumerate() {
@@ -130,16 +152,26 @@ fn validate_step_receipt<R, V: StepReceiptVerifier<R>>(
     }
 }
 
-fn validation(decision: &str, accepted_steps: usize, final_state_ref: &str, diagnostics: Vec<String>) -> Validation {
+struct ValidationOutcome<'a> {
+    decision: &'a str,
+    accepted_steps: usize,
+    final_state_ref: &'a str,
+    diagnostics: Vec<String>,
+}
+
+fn validation(outcome: ValidationOutcome<'_>) -> Validation {
     Validation {
         summary: format!(
-            "state-machine-proof-trace decision={decision} accepted_steps={accepted_steps} final_state_ref={final_state_ref} diagnostics={}",
-            diagnostics.join("|")
+            "state-machine-proof-trace decision={} accepted_steps={} final_state_ref={} diagnostics={}",
+            outcome.decision,
+            outcome.accepted_steps,
+            outcome.final_state_ref,
+            outcome.diagnostics.join("|")
         ),
-        decision: decision.to_owned(),
-        accepted_steps,
-        final_state_ref: final_state_ref.to_owned(),
-        diagnostics,
+        decision: outcome.decision.to_owned(),
+        accepted_steps: outcome.accepted_steps,
+        final_state_ref: outcome.final_state_ref.to_owned(),
+        diagnostics: outcome.diagnostics,
     }
 }
 

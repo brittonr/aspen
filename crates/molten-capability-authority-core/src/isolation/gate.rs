@@ -143,9 +143,9 @@ pub fn admit_dev_wire_token(
 }
 
 pub(super) fn validate_issue_input(input: &TrustTokenIssueInput<'_>) -> core::result::Result<(), TrustDomainDenial> {
-    codec::validate_canonical_ref(input.subject_ref, "subject_ref")?;
+    codec::validate_canonical_ref(input.subject_ref, crate::wire::FieldLabel("subject_ref"))?;
     codec::validate_scope(input.scope)?;
-    codec::validate_canonical_ref(input.nonce_ref, "nonce_ref")?;
+    codec::validate_canonical_ref(input.nonce_ref, crate::wire::FieldLabel("nonce_ref"))?;
     if input.expires_at_secs == 0 {
         return Err(TrustDomainDenial::InvalidField("expires_at_secs must be > 0"));
     }
@@ -157,7 +157,7 @@ fn verify_domain_wire_token<'a>(
     context: &AnchorVerifyContext<'_>,
     request: &TrustAdmissionRequest<'_>,
 ) -> core::result::Result<codec::ParsedWireToken<'a>, TrustDomainDenial> {
-    codec::validate_canonical_ref(request.expected_subject_ref, "expected_subject_ref")?;
+    codec::validate_canonical_ref(request.expected_subject_ref, crate::wire::FieldLabel("expected_subject_ref"))?;
     codec::validate_scope(request.required_scope)?;
     let parsed = codec::parse_wire_token(wire_token, codec::WireTokenExpectation {
         domain: context.expected_domain,
@@ -185,7 +185,10 @@ fn verify_domain_wire_token<'a>(
         nonce_ref: parsed.nonce_ref,
         expires_at_secs: parsed.expires_at_secs,
     });
-    if !crate::wire::constant_time_eq_str(parsed.digest_blake3, &expected_mac) {
+    if !crate::wire::constant_time_eq_str(crate::wire::TextPair {
+        left: parsed.digest_blake3,
+        right: &expected_mac,
+    }) {
         return Err(TrustDomainDenial::DigestVerificationFailed);
     }
     Ok(parsed)

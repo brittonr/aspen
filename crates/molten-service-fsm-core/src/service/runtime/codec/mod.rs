@@ -39,10 +39,11 @@ pub fn suite_value(input: &SuiteInput) -> Result<PackedValue> {
 /// Parses and validates a suite record.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn parse_suite(value: &PackedValue) -> Result<Suite> {
+    let field = molten_preserves_core::view::FieldLabel;
     let fields = simple_record(value, "service-runtime-suite-v1", 6)?;
-    require_schema(&fields[0], SERVICE_RUNTIME_SUITE_SCHEMA, "service runtime suite schema")?;
+    require_schema(&fields[0], SERVICE_RUNTIME_SUITE_SCHEMA, field("service runtime suite schema"))?;
     let checks = parse_checks(&fields[5])?;
-    require_check(&checks, "canonical-service-runtime-suite", "service runtime suite")?;
+    require_check(&checks, "canonical-service-runtime-suite", field("service runtime suite"))?;
     let manifest_values = parse_value_sequence(&fields[1], "manifests")?;
     let demand_values = parse_value_sequence(&fields[2], "demands")?;
     let status_values = parse_value_sequence(&fields[3], "statuses")?;
@@ -90,10 +91,11 @@ pub fn replay_report(value: &PackedValue) -> Result<Replay> {
 /// Parses a report record into the run it records.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn parse_report(value: &PackedValue) -> Result<Run> {
+    let field = molten_preserves_core::view::FieldLabel;
     let fields = simple_record(value, "service-runtime-report-v1", 8)?;
-    require_schema(&fields[0], SERVICE_RUNTIME_REPORT_SCHEMA, "service runtime report schema")?;
+    require_schema(&fields[0], SERVICE_RUNTIME_REPORT_SCHEMA, field("service runtime report schema"))?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "canonical-service-runtime-report", "service runtime report")?;
+    require_check(&checks, "canonical-service-runtime-report", field("service runtime report"))?;
     let suite_value = record_value(&fields[1], "suite")?;
     Ok(Run {
         suite_ref: canonical_hash(&suite_value),

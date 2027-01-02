@@ -51,7 +51,7 @@ fn reproducible_verified_requires_matching_build_verification_evidence() {
 #[test]
 fn wrong_profile_is_rejected_before_admission() {
     // r[verify molten.provenance_state_proof.profile_thresholds]
-    let artifact_ref = synthetic_ref("artifact", "wrong-profile").expect("artifact ref");
+    let artifact_ref = synthetic_ref(RefKind("artifact"), "wrong-profile").expect("artifact ref");
     let record = synthetic_reviewed_record(&artifact_ref).expect("record");
     let error = evaluate(&EvaluationInput {
         operation: "install",

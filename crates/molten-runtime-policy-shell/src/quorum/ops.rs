@@ -70,7 +70,7 @@ mod simulation {
         fn parse_consensus_claim_boundary_receipt(value: &PackedValue) -> ConsensusClaimBoundaryReceipt;
         fn run_consensus_simulation(input: &ConsensusSimulationInput) -> ConsensusSimulationReceipt;
         fn parse_consensus_simulation_receipt(value: &PackedValue) -> ConsensusSimulationReceipt;
-        fn unsupported_consensus_capability(engine_profile: &str, capability: &str) -> ();
+        fn unsupported_consensus_capability(input: UnsupportedCapabilityInput<'_>) -> ();
         fn default_consensus_engine_registry() -> ConsensusEngineRegistry;
         fn default_raft_engine_descriptor() -> ConsensusEngineDescriptor;
         fn parse_consensus_engine_descriptor(value: &PackedValue) -> ConsensusEngineDescriptor;

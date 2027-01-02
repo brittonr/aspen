@@ -104,8 +104,20 @@ pub(super) fn validate_query_pattern(
     Ok((pattern_val, parsed))
 }
 
-pub(in crate::lineage) fn namespace_facet_id(namespace_id: &str, owner_session: &str) -> String {
-    format!("{namespace_id}::{owner_session}")
+#[derive(Clone, Copy)]
+pub(in crate::lineage) struct NamespaceSession<'a> {
+    pub(in crate::lineage) namespace_id: &'a str,
+    pub(in crate::lineage) owner_session: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::lineage) struct DenialContext<'a> {
+    pub(in crate::lineage) namespace_id: &'a str,
+    pub(in crate::lineage) origin_node: &'a str,
+}
+
+pub(in crate::lineage) fn namespace_facet_id(session: NamespaceSession<'_>) -> String {
+    format!("{}::{}", session.namespace_id, session.owner_session)
 }
 
 pub(in crate::lineage) fn split_namespace_facet_id(facet_id: &str) -> Option<(&str, &str)> {
@@ -135,12 +147,13 @@ pub(in crate::lineage) fn filter_namespace_notifications(
         .collect()
 }
 
-pub(in crate::lineage) fn denial_from_err(
-    namespace_id: &str,
-    origin_node: &str,
-    err: ContinuityError,
-) -> ContinuityDenialReceipt {
-    let reason = err.reason_code();
+pub(in crate::lineage) fn denial_from_err(ctx: DenialContext<'_>, err: ContinuityError) -> ContinuityDenialReceipt {
+    let reason_code = err.reason_code();
     let detail = format!("{err:?}");
-    build_denial_receipt(namespace_id, origin_node, reason, detail)
+    build_denial_receipt(DenialReceiptInput {
+        namespace_id: ctx.namespace_id,
+        origin_node: ctx.origin_node,
+        reason_code,
+        detail,
+    })
 }

@@ -70,11 +70,20 @@ pub fn parse_consensus_simulation_receipt(
 }
 
 fn validate_simulation_input(input: &super::ConsensusSimulationInput) -> crate::roster::denial::Result<()> {
-    crate::roster::screening::validate_non_empty(&input.scenario, "consensus simulation scenario")?;
+    crate::roster::screening::validate_non_empty(
+        &input.scenario,
+        crate::roster::screening::RegistryLabel("consensus simulation scenario"),
+    )?;
     crate::roster::screening::validate_algorithm_name(&input.algorithm_profile)?;
-    crate::roster::screening::require_ref(&input.topology_ref, "consensus simulation topology ref")?;
+    crate::roster::screening::require_ref(
+        &input.topology_ref,
+        crate::roster::screening::RegistryLabel("consensus simulation topology ref"),
+    )?;
     crate::roster::screening::validate_refs(&input.membership_refs, "consensus simulation membership ref")?;
-    crate::roster::screening::require_ref(&input.fault_plan_ref, "consensus simulation fault-plan ref")?;
+    crate::roster::screening::require_ref(
+        &input.fault_plan_ref,
+        crate::roster::screening::RegistryLabel("consensus simulation fault-plan ref"),
+    )?;
     crate::roster::screening::validate_refs(&input.operation_ids, "consensus simulation operation id ref")?;
     crate::roster::screening::validate_refs(
         &input.required_evidence_refs,
@@ -89,7 +98,10 @@ fn validate_simulation_input(input: &super::ConsensusSimulationInput) -> crate::
     if SCENARIOS.contains(&input.scenario.as_str()) {
         return Ok(());
     }
-    Err(crate::roster::screening::unsupported("consensus simulation scenario", &input.scenario))
+    Err(crate::roster::screening::unsupported(
+        crate::roster::screening::RegistryLabel("consensus simulation scenario"),
+        &input.scenario,
+    ))
 }
 
 fn simulation_diagnostics(input: &super::ConsensusSimulationInput) -> crate::roster::denial::Result<Vec<String>> {

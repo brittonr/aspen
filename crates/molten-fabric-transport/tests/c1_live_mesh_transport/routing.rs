@@ -22,7 +22,11 @@ async fn verify_direct_lan_refusals(
     let direct_with_lookup = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
         loopback_zero(),
         make_capability(0x50, "direct-refuse")?,
-        direct_lan_config(65_536, 4, 8, 1, 2_000)?,
+        direct_lan_config(DirectLanSpec {
+            max_per_peer_ops: 8,
+            io_timeout_ms: 2_000,
+            ..DirectLanSpec::STANDARD
+        })?,
         Some(lookup_east.clone()),
     )
     .await;
@@ -47,7 +51,11 @@ fn verify_sealed_hint_denials(
 ) -> TestResult<molten_fabric_transport::mesh_shell::SealedAddressHint> {
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let pe = |e: molten_fabric_transport::MeshPoolIssue| e.code().to_owned();
-    let lookup_west = build_lookup("member-west", "scope-west", false)?;
+    let lookup_west = build_lookup(LookupSpec {
+        reader: "member-west",
+        scope: "scope-west",
+        is_loopback_allowed: false,
+    })?;
     let (_, relay_url) = operator_allowlist()?;
 
     let sealed1 = molten_fabric_transport::mesh_shell::seal_signed_hint(signer, &keys.rotated_key, hint1, [0x5Au8; 24])
@@ -82,7 +90,11 @@ fn verify_sealed_hint_denials(
         ))
     );
 
-    let lookup_strict_addr = build_lookup("member-east", "scope-east", false)?;
+    let lookup_strict_addr = build_lookup(LookupSpec {
+        reader: "member-east",
+        scope: "scope-east",
+        is_loopback_allowed: false,
+    })?;
     provision_and_rotate(&lookup_strict_addr, &keys.old_key, &keys.rotated_key)?;
     let prohibited_addr_err = lookup_strict_addr.ingest_sealed_hint(
         &sealed1,
@@ -195,7 +207,10 @@ async fn bind_relay_client(
             allowlist,
             relay_urls: vec![relay_url],
         },
-        ..direct_lan_config(65_536, 4, 16, 1, 3_000)?
+        ..direct_lan_config(DirectLanSpec {
+            max_per_peer_ops: 16,
+            ..DirectLanSpec::STANDARD
+        })?
     };
     let cli = molten_fabric_transport::mesh_shell::IrohPeerMesh::bind(
         loopback_zero(),
@@ -222,7 +237,11 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
             .map_err(|e| e.to_string())?,
     };
 
-    let lookup_east = build_lookup("member-east", "scope-east", true)?;
+    let lookup_east = build_lookup(LookupSpec {
+        reader: "member-east",
+        scope: "scope-east",
+        is_loopback_allowed: true,
+    })?;
     provision_and_rotate(&lookup_east, &keys.old_key, &keys.rotated_key)?;
     verify_direct_lan_refusals(&lookup_east).await?;
 

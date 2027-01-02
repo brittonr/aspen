@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn operation_identity_is_canonical_and_payload_sensitive() {
     const PAYLOAD_SENSITIVE_SEQUENCE: u64 = 7;
-    let scope = remote_topic_scope_ref("services", "peer:b").expect("scope");
+    let scope = services_scope();
     let payload_a = fake_ref("payload-a");
     let payload_b = fake_ref("payload-b");
     let left = derive_operation_id(OperationIdInput {
@@ -48,17 +48,33 @@ fn pure_decision_law_classifies_delivery_outcomes_without_store_io() {
     const FIRST_SEQUENCE: u64 = 1;
     const ADVANCED_NEXT_SEQUENCE: u64 = 3;
     const GAP_SEQUENCE: u64 = 4;
-    let scope = remote_topic_scope_ref("services", "peer:b").expect("scope");
+    let scope = services_scope();
     let policy_refs = vec![fake_ref("policy")];
     let evidence_refs = vec![fake_ref("evidence")];
-    let operation = operation_for(&scope, "peer:a/producer", FIRST_SEQUENCE, "payload", &policy_refs);
-    let initial_window = parsed_window(&scope, FIRST_SEQUENCE, FIRST_SEQUENCE, &policy_refs);
+    let operation = operation_for(OperationSpec {
+        scope: &scope,
+        producer: "peer:a/producer",
+        sequence: FIRST_SEQUENCE,
+        payload_label: "payload",
+        policy_refs: &policy_refs,
+    });
+    let initial_window = parsed_window(
+        &scope,
+        WindowBounds {
+            next_sequence: FIRST_SEQUENCE,
+            lowest_retained: FIRST_SEQUENCE,
+        },
+        &policy_refs,
+    );
     let first = classify_law(&operation, &initial_window, None, &evidence_refs, GapPolicy::Deny).expect("first law");
     assert_eq!(first.kind, IdempotencyDecisionKind::First);
     assert!(first.kind.should_commit_side_effect());
     assert!(first.should_commit_side_effect);
 
-    let entry = entry_for(&operation, &evidence_refs, "first-receipt", "semantic-result");
+    let entry = entry_for(&operation, &evidence_refs, EntryLabels {
+        receipt: "first-receipt",
+        semantic: "semantic-result",
+    });
     let duplicate = classify_law(&operation, &initial_window, Some(&entry), &evidence_refs, GapPolicy::Deny)
         .expect("duplicate law");
     assert_eq!(duplicate.kind, IdempotencyDecisionKind::Duplicate);
@@ -66,21 +82,46 @@ fn pure_decision_law_classifies_delivery_outcomes_without_store_io() {
     assert_eq!(duplicate.prior_semantic_result_ref.as_deref(), entry.semantic_result_ref.as_deref());
     assert!(!duplicate.should_commit_side_effect);
 
-    let changed_operation = operation_for(&scope, "peer:a/producer", FIRST_SEQUENCE, "changed-payload", &policy_refs);
+    let changed_operation = operation_for(OperationSpec {
+        scope: &scope,
+        producer: "peer:a/producer",
+        sequence: FIRST_SEQUENCE,
+        payload_label: "changed-payload",
+        policy_refs: &policy_refs,
+    });
     let conflict = classify_law(&changed_operation, &initial_window, Some(&entry), &evidence_refs, GapPolicy::Deny)
         .expect("conflict law");
     assert_eq!(conflict.kind, IdempotencyDecisionKind::Conflict);
     assert!(conflict.diagnostics.iter().any(|diagnostic| diagnostic.contains("different payload")));
     assert!(!conflict.should_commit_side_effect);
 
-    let advanced_window = parsed_window(&scope, ADVANCED_NEXT_SEQUENCE, FIRST_SEQUENCE, &policy_refs);
-    let stale_operation = operation_for(&scope, "peer:c/producer", FIRST_SEQUENCE, "stale-payload", &policy_refs);
+    let advanced_window = parsed_window(
+        &scope,
+        WindowBounds {
+            next_sequence: ADVANCED_NEXT_SEQUENCE,
+            lowest_retained: FIRST_SEQUENCE,
+        },
+        &policy_refs,
+    );
+    let stale_operation = operation_for(OperationSpec {
+        scope: &scope,
+        producer: "peer:c/producer",
+        sequence: FIRST_SEQUENCE,
+        payload_label: "stale-payload",
+        policy_refs: &policy_refs,
+    });
     let stale =
         classify_law(&stale_operation, &advanced_window, None, &evidence_refs, GapPolicy::Deny).expect("stale law");
     assert_eq!(stale.kind, IdempotencyDecisionKind::Stale);
     assert!(!stale.should_commit_side_effect);
 
-    let gap_operation = operation_for(&scope, "peer:a/producer", GAP_SEQUENCE, "gap-payload", &policy_refs);
+    let gap_operation = operation_for(OperationSpec {
+        scope: &scope,
+        producer: "peer:a/producer",
+        sequence: GAP_SEQUENCE,
+        payload_label: "gap-payload",
+        policy_refs: &policy_refs,
+    });
     let gap = classify_law(&gap_operation, &advanced_window, None, &evidence_refs, GapPolicy::Deny).expect("gap law");
     assert_eq!(gap.kind, IdempotencyDecisionKind::Gap);
     let retry =
@@ -110,7 +151,7 @@ fn malformed_delivery_operation_fails_before_store_side_effects() {
     const FIRST_SEQUENCE: u64 = 1;
     const MALFORMED_PAYLOAD_REF: &str = "not-a-content-ref";
     let root = temp_dir("delivery-malformed");
-    let scope = remote_topic_scope_ref("services", "peer:b").expect("scope");
+    let scope = services_scope();
     let policy_refs = vec![fake_ref("policy")];
     let evidence_refs = vec![fake_ref("evidence")];
     let error = check(CheckInput {
@@ -140,7 +181,7 @@ fn bounded_generated_delivery_trace_preserves_idempotency_invariants() {
     const EXPECTED_COMMITTED_SIDE_EFFECTS: usize = 2;
     const EXPECTED_SUPPRESSED_SIDE_EFFECTS: usize = 5;
     let root = temp_dir("delivery-generated-trace");
-    let scope = remote_topic_scope_ref("services", "peer:b").expect("scope");
+    let scope = services_scope();
     let policy_refs = vec![fake_ref("policy")];
     let trace = generated_trace();
     let mut committed_side_effects = 0_usize;
@@ -186,28 +227,23 @@ fn generated_trace() -> [TraceStep; 7] {
     const SECOND_SEQUENCE: u64 = 2;
     const GAP_SEQUENCE: u64 = 4;
     [
-        trace_step("peer:a/producer", FIRST_SEQUENCE, "payload-a", "evidence-a", GapPolicy::Deny, "first", true),
-        trace_step("peer:a/producer", FIRST_SEQUENCE, "payload-a", "evidence-a", GapPolicy::Deny, "duplicate", false),
-        trace_step(
-            "peer:a/producer",
-            FIRST_SEQUENCE,
-            "changed-payload",
-            "evidence-a",
-            GapPolicy::Deny,
-            "conflict",
-            false,
-        ),
-        trace_step("peer:a/producer", GAP_SEQUENCE, "gap-payload", "evidence-a", GapPolicy::Deny, "gap", false),
-        trace_step("peer:a/producer", GAP_SEQUENCE, "gap-payload", "evidence-a", GapPolicy::Retry, "retry", false),
-        trace_step("peer:a/producer", SECOND_SEQUENCE, "payload-b", "evidence-b", GapPolicy::Deny, "first", true),
-        trace_step("peer:c/producer", FIRST_SEQUENCE, "payload-c", "evidence-c", GapPolicy::Deny, "stale", false),
+        TraceStep::deny(FIRST_SEQUENCE, "payload-a").expect_commit(),
+        TraceStep::deny(FIRST_SEQUENCE, "payload-a").expect_suppress("duplicate"),
+        TraceStep::deny(FIRST_SEQUENCE, "changed-payload").expect_suppress("conflict"),
+        TraceStep::deny(GAP_SEQUENCE, "gap-payload").expect_suppress("gap"),
+        TraceStep::deny(GAP_SEQUENCE, "gap-payload").retry().expect_suppress("retry"),
+        TraceStep::deny(SECOND_SEQUENCE, "payload-b").evidence("evidence-b").expect_commit(),
+        TraceStep::deny(FIRST_SEQUENCE, "payload-c")
+            .producer("peer:c/producer")
+            .evidence("evidence-c")
+            .expect_suppress("stale"),
     ]
 }
 
 #[test]
 fn duplicate_delivery_suppresses_second_side_effect_and_returns_prior_result() {
     let root = temp_dir("delivery-duplicate");
-    let scope = remote_topic_scope_ref("services", "peer:b").expect("scope");
+    let scope = services_scope();
     let policy_refs = vec![fake_ref("policy")];
     let evidence_refs = vec![fake_ref("evidence")];
     let result_ref = fake_ref("semantic-result");

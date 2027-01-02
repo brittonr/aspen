@@ -2,6 +2,13 @@ mod poll;
 
 use super::*;
 
+/// Session and request references identifying one frame exchange on a cross-process listener.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameExchangeRefs<'a> {
+    pub session_ref: &'a str,
+    pub request_ref: &'a str,
+}
+
 impl Listener {
     // r[impl molten.fabric_transport.cross_process_listener]
     // r[impl molten.fabric_transport.cross_process_session]
@@ -146,22 +153,20 @@ impl Listener {
     // r[impl molten.fabric_transport.cross_process_session]
     pub async fn accept_one(
         &mut self,
-        session_ref: &str,
-        request_ref: &str,
+        refs: FrameExchangeRefs<'_>,
         timeout: std::time::Duration,
     ) -> molten_node_host::error::Result<FrameEvidence> {
-        Ok(self.accept_one_frame(session_ref, request_ref, timeout).await?.evidence)
+        Ok(self.accept_one_frame(refs, timeout).await?.evidence)
     }
 
     // r[impl molten.fabric_consistency.live_service_ports]
     pub async fn accept_one_frame(
         &mut self,
-        session_ref: &str,
-        request_ref: &str,
+        refs: FrameExchangeRefs<'_>,
         timeout: std::time::Duration,
     ) -> molten_node_host::error::Result<ReceivedFrame> {
-        validate_exchange_refs(session_ref, request_ref)?;
-        self.accept_one_derived_frame(session_ref, timeout, |_| Ok(request_ref.to_string())).await
+        validate_exchange_refs(refs)?;
+        self.accept_one_derived_frame(refs.session_ref, timeout, |_| Ok(refs.request_ref.to_string())).await
     }
 
     // The derivation runs after the bounded read and before acknowledgement, so

@@ -4,6 +4,6 @@ mod checkpoint;
 mod phases;
 mod runner;
 
-pub use phases::run_cross_isa_chaos_seed;
-pub use phases::run_cross_isa_qualification_campaign;
-pub use phases::verify_cross_isa_seed_determinism;
+pub use checkpoint::run_cross_isa_chaos_seed;
+pub use checkpoint::run_cross_isa_qualification_campaign;
+pub use checkpoint::verify_cross_isa_seed_determinism;

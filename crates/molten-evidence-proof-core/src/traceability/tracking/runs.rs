@@ -14,12 +14,21 @@ use crate::prelude::*;
 pub fn build_verification_run_receipt(input: &VerificationRunInput) -> Result<VerificationRunReceipt> {
     validate_requirement_id(&input.requirement_id)?;
     validate_coverage_kind(&input.coverage_kind)?;
-    validate_text("verification target", &input.target)?;
+    validate_text(molten_preserves_core::view::FieldLabel("verification target"), &input.target)?;
     validate_string_list("verification argv", &input.argv, MAX_RECEIPT_ARGS)?;
-    validate_ref(&input.profile_ref, "verification profile")?;
+    crate::refs::validate_labeled_ref(
+        &input.profile_ref,
+        molten_preserves_core::view::FieldLabel("verification profile"),
+    )?;
     validate_ref_list("verification toolchain refs", &input.toolchain_refs, MAX_RECEIPT_REFS)?;
-    validate_ref(&input.stdout_ref, "verification stdout")?;
-    validate_ref(&input.stderr_ref, "verification stderr")?;
+    crate::refs::validate_labeled_ref(
+        &input.stdout_ref,
+        molten_preserves_core::view::FieldLabel("verification stdout"),
+    )?;
+    crate::refs::validate_labeled_ref(
+        &input.stderr_ref,
+        molten_preserves_core::view::FieldLabel("verification stderr"),
+    )?;
     validate_ref_list("verification artifact refs", &input.artifact_refs, MAX_RECEIPT_REFS)?;
     let mut diagnostics = run_diagnostics(&input.coverage_kind, input.exit_status, &input.artifact_refs)?;
     diagnostics.sort();
@@ -52,7 +61,11 @@ pub fn parse_verification_run_receipt(
 ) -> Result<VerificationRunReceipt> {
     let fields = crate::packed::fields(value, "verification-run-receipt-v1", VERIFICATION_RUN_RECEIPT_ARITY)
         .ok_or_else(|| KernelError::invalid("expected <verification-run-receipt-v1 ...>"))?;
-    require_schema(&fields[0], VERIFICATION_RUN_RECEIPT_SCHEMA, "verification run receipt")?;
+    require_schema(
+        &fields[0],
+        VERIFICATION_RUN_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("verification run receipt"),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
     validate_decision(&decision)?;
     let requirement_id = record_string(&fields[2], "requirement")?;
@@ -60,9 +73,13 @@ pub fn parse_verification_run_receipt(
     let coverage_kind = record_string(&fields[3], "coverage-kind")?;
     validate_coverage_kind(&coverage_kind)?;
     let target = record_string(&fields[4], "target")?;
-    validate_text("verification target", &target)?;
+    validate_text(molten_preserves_core::view::FieldLabel("verification target"), &target)?;
     let argv = record_string_sequence(&fields[5], "argv")?;
-    ensure_count_at_most(argv.len(), MAX_RECEIPT_ARGS, "verification argv")?;
+    ensure_count_at_most(CountLimit {
+        count: argv.len(),
+        maximum: MAX_RECEIPT_ARGS,
+        label: "verification argv",
+    })?;
     let receipt = VerificationRunReceipt {
         profile_ref: record_ref(&fields[6], "profile")?,
         toolchain_refs: record_ref_sequence(&fields[7], "toolchains")?,
@@ -106,7 +123,7 @@ pub fn coverage_from_verification_receipts(sources: &[ReceiptCoverageSource]) ->
 pub fn merge_coverage_inputs(inputs: Vec<CoverageInput>) -> Result<Vec<CoverageInput>> {
     let mut coverage = alloc::collections::BTreeMap::<String, CoverageInput>::new();
     for input in inputs {
-        validate_text("coverage requirement", &input.requirement_id)?;
+        validate_text(molten_preserves_core::view::FieldLabel("coverage requirement"), &input.requirement_id)?;
         let entry = coverage
             .entry(input.requirement_id.clone())
             .or_insert_with(|| empty_coverage(&input.requirement_id));
@@ -119,19 +136,23 @@ pub fn merge_coverage_inputs(inputs: Vec<CoverageInput>) -> Result<Vec<CoverageI
     Ok(coverage.into_values().collect())
 }
 
+/// Inputs for constructing a compatibility-mode verification artifact without a receipt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompatibilityArtifactInput {
+    pub target: String,
+    pub command: String,
+    pub artifact_ref: String,
+    pub target_presence: TargetPresence,
+}
+
 /// Raw coverage evidence for a target with no verification-run receipt.
-pub fn compatibility_artifact(
-    target: String,
-    command: String,
-    artifact_ref: String,
-    target_presence: TargetPresence,
-) -> VerificationArtifact {
+pub fn compatibility_artifact(input: CompatibilityArtifactInput) -> VerificationArtifact {
     VerificationArtifact {
-        artifact_refs: vec![artifact_ref.clone()],
-        target,
-        command,
-        artifact_ref,
-        target_exists: target_presence.is_present(),
+        artifact_refs: vec![input.artifact_ref.clone()],
+        target: input.target,
+        command: input.command,
+        artifact_ref: input.artifact_ref,
+        target_exists: input.target_presence.is_present(),
         artifact_present: true,
         source: "compatibility".to_owned(),
         receipt_ref: None,

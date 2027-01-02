@@ -105,10 +105,16 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
     request: &ShadowWasmRebaseRequest<'_>,
     shadow_backend: B,
 ) -> Result<ShadowWasmRebaseReceipt, ShadowRebaseError> {
-    validate_id("shadow_actor_id", request.shadow_actor_id)?;
-    validate_id("probe_export", request.probe_export)?;
-    validate_hex_64("source_prolly_root_digest", request.source_prolly_root_digest)?;
-    validate_hex_64("declared_candidate_module_digest", request.declared_candidate_module_digest)?;
+    validate_id(molten_preserves_shell::FieldLabel("shadow_actor_id"), request.shadow_actor_id)?;
+    validate_id(molten_preserves_shell::FieldLabel("probe_export"), request.probe_export)?;
+    validate_hex_64(
+        molten_preserves_shell::FieldLabel("source_prolly_root_digest"),
+        request.source_prolly_root_digest,
+    )?;
+    validate_hex_64(
+        molten_preserves_shell::FieldLabel("declared_candidate_module_digest"),
+        request.declared_candidate_module_digest,
+    )?;
 
     if request.source_snapshot.linear_memory_pages > request.limits.max_memory_pages {
         return Err(ShadowRebaseError::MemoryBoundsExceeded {
@@ -157,11 +163,11 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
     }
 
     let rebased_snapshot = shadow_host.snapshot().map_err(map_host_err)?;
-    let rebased_prolly_root_digest = derive_rebased_prolly_root(
-        request.source_prolly_root_digest,
-        &actual_module_digest,
-        &rebased_snapshot.linear_memory_blake3,
-    );
+    let rebased_prolly_root_digest = derive_rebased_prolly_root(RebaseRootInput {
+        source_prolly_root_digest: request.source_prolly_root_digest,
+        candidate_module_digest: &actual_module_digest,
+        rebased_memory_digest: &rebased_snapshot.linear_memory_blake3,
+    });
 
     let mut receipt = ShadowWasmRebaseReceipt {
         schema: SHADOW_WASM_REBASE_SCHEMA_V1.to_string(),
@@ -184,11 +190,17 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
 /// # Errors
 /// Returns [`ShadowRebaseError`] on digest mismatch or malformed fields.
 pub fn verify_shadow_wasm_rebase_receipt(receipt: &ShadowWasmRebaseReceipt) -> Result<(), ShadowRebaseError> {
-    validate_id("shadow_actor_id", &receipt.shadow_actor_id)?;
-    validate_hex_64("source_prolly_root_digest", &receipt.source_prolly_root_digest)?;
-    validate_hex_64("candidate_module_digest", &receipt.candidate_module_digest)?;
-    validate_hex_64("rebased_prolly_root_digest", &receipt.rebased_prolly_root_digest)?;
-    validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
+    validate_id(molten_preserves_shell::FieldLabel("shadow_actor_id"), &receipt.shadow_actor_id)?;
+    validate_hex_64(
+        molten_preserves_shell::FieldLabel("source_prolly_root_digest"),
+        &receipt.source_prolly_root_digest,
+    )?;
+    validate_hex_64(molten_preserves_shell::FieldLabel("candidate_module_digest"), &receipt.candidate_module_digest)?;
+    validate_hex_64(
+        molten_preserves_shell::FieldLabel("rebased_prolly_root_digest"),
+        &receipt.rebased_prolly_root_digest,
+    )?;
+    validate_hex_64(molten_preserves_shell::FieldLabel("receipt_digest"), &receipt.receipt_digest)?;
     let expected = compute_receipt_digest(receipt);
     if receipt.receipt_digest != expected {
         return Err(ShadowRebaseError::ReceiptDigestMismatch {
@@ -199,15 +211,17 @@ pub fn verify_shadow_wasm_rebase_receipt(receipt: &ShadowWasmRebaseReceipt) -> R
     Ok(())
 }
 
-fn derive_rebased_prolly_root(
-    source_prolly_root_digest: &str,
-    candidate_module_digest: &str,
-    rebased_memory_digest: &str,
-) -> String {
+struct RebaseRootInput<'a> {
+    source_prolly_root_digest: &'a str,
+    candidate_module_digest: &'a str,
+    rebased_memory_digest: &'a str,
+}
+
+fn derive_rebased_prolly_root(input: RebaseRootInput<'_>) -> String {
     let mut hasher = blake3::Hasher::new_derive_key("aspen.shadow-rebase-prolly-root.v1");
-    update_field(&mut hasher, source_prolly_root_digest.as_bytes());
-    update_field(&mut hasher, candidate_module_digest.as_bytes());
-    update_field(&mut hasher, rebased_memory_digest.as_bytes());
+    update_field(&mut hasher, input.source_prolly_root_digest.as_bytes());
+    update_field(&mut hasher, input.candidate_module_digest.as_bytes());
+    update_field(&mut hasher, input.rebased_memory_digest.as_bytes());
     hasher.finalize().to_hex().to_string()
 }
 
@@ -236,25 +250,25 @@ fn map_host_err(err: crate::wasmtime_host::WasmtimeHostError) -> ShadowRebaseErr
     }
 }
 
-fn validate_hex_64(field: &'static str, value: &str) -> Result<(), ShadowRebaseError> {
+fn validate_hex_64(field: molten_preserves_shell::FieldLabel<'static>, value: &str) -> Result<(), ShadowRebaseError> {
     let is_valid =
         value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
         return Err(ShadowRebaseError::InvalidDigest {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
     Ok(())
 }
 
-fn validate_id(field: &'static str, value: &str) -> Result<(), ShadowRebaseError> {
+fn validate_id(field: molten_preserves_shell::FieldLabel<'static>, value: &str) -> Result<(), ShadowRebaseError> {
     let is_valid = !value.is_empty()
         && value.len() <= MAX_ID_BYTES
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(ShadowRebaseError::InvalidIdentifier {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }

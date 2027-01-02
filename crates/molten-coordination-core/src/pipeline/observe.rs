@@ -6,21 +6,25 @@ use molten_preserves_core::bounded::PushLimited;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+pub(crate) struct StatusAssertionRefs<'a> {
+    pub(crate) state_ref: &'a str,
+    pub(crate) control_plane_receipt_ref: &'a str,
+}
+
 /// The status assertion binding `fact` to `state_ref` and the control-plane receipt it was observed
 /// under.
 pub(crate) fn status_assertion_for(
     request: &crate::petition::ControlRequest,
     fact: &molten_preserves_core::model::PackedValue,
-    state_ref: &str,
-    control_plane_receipt_ref: &str,
+    refs: StatusAssertionRefs<'_>,
 ) -> crate::denial::Result<crate::projection::ControlStatusAssertion> {
     let value = crate::projection::control_status_assertion_value(crate::projection::StatusAssertionInput {
         service: &request.service,
         key: &request.key,
         read_consistency_mode: &request.read_consistency_mode,
         fact,
-        state_ref,
-        control_plane_receipt_ref,
+        state_ref: refs.state_ref,
+        control_plane_receipt_ref: refs.control_plane_receipt_ref,
     })?;
     crate::projection::parse_control_status_assertion(&value)
 }
@@ -39,19 +43,21 @@ pub(super) fn apply_control_read<C>(
     })?;
     let snapshot = crate::capture::snapshot_from_state(&runtime.state)?;
     let decision = if read.decision == "pass" { "pass" } else { "deny" };
-    let fact = crate::gatekeeping::status_fact_for(&runtime.state, &runtime.manifest, &request.service, &request.key)?;
+    let fact =
+        crate::gatekeeping::status_fact_for(&runtime.state, &runtime.manifest, crate::gatekeeping::ServiceKey {
+            service: &request.service,
+            key: &request.key,
+        })?;
     let fact = crate::gatekeeping::engine_status_fact(
         &runtime.raft.manifest,
         crate::gatekeeping::active_engine_epoch(),
         &fact,
     );
     let assertions = if decision == "pass" {
-        vec![status_assertion_for(
-            &request,
-            &fact,
-            &snapshot.state_ref,
-            &read.receipt_ref,
-        )?]
+        vec![status_assertion_for(&request, &fact, StatusAssertionRefs {
+            state_ref: &snapshot.state_ref,
+            control_plane_receipt_ref: &read.receipt_ref,
+        })?]
     } else {
         Vec::new()
     };
@@ -78,7 +84,10 @@ pub(super) fn apply_control_read<C>(
         },
         dataspace_assertion_refs: &assertion_refs,
         diagnostics: &diagnostics,
-        checks: &read_receipt_checks(&request.read_consistency_mode, decision),
+        checks: &read_receipt_checks(ReadReceiptOutcome {
+            read_consistency_mode: &request.read_consistency_mode,
+            decision,
+        }),
     })?;
     let receipt = crate::voucher::parse_control_receipt(&receipt_value)?;
     Ok(finish_read(runtime, ReadOutcome {
@@ -90,13 +99,19 @@ pub(super) fn apply_control_read<C>(
     }))
 }
 
+struct ReadReceiptOutcome<'a> {
+    read_consistency_mode: &'a str,
+    decision: &'a str,
+}
+
 /// v2 replaces the v1 `read-index-bound` check, which passed for every linearizable read although
 /// no read index was taken: `committed-state-bound` passes only for an admitted `local-committed`
 /// registry read.
-fn read_receipt_checks(read_consistency_mode: &str, decision: &str) -> [(&'static str, &'static str); 8] {
-    let is_committed = read_consistency_mode == crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED && decision == "pass";
+fn read_receipt_checks(outcome: ReadReceiptOutcome<'_>) -> [(&'static str, &'static str); 8] {
+    let is_committed =
+        outcome.read_consistency_mode == crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED && outcome.decision == "pass";
     let committed_state_bound = if is_committed { "pass" } else { "diagnostic" };
-    let local_stale = if read_consistency_mode == crate::vocab::READ_CONSISTENCY_LOCAL_STALE {
+    let local_stale = if outcome.read_consistency_mode == crate::vocab::READ_CONSISTENCY_LOCAL_STALE {
         "pass"
     } else {
         "diagnostic"

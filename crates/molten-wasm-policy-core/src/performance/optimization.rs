@@ -151,14 +151,20 @@ pub fn validate_conformance(
     }
 }
 
+/// Current running and queued workload counts for capacity admission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CapacityLoad {
+    pub running: u32,
+    pub queued: u32,
+}
+
 pub fn admit_capacity(
     optimization: &super::model::OptimizationProfile,
-    running: u32,
-    queued: u32,
+    load: CapacityLoad,
 ) -> super::model::CapacityDecision {
-    if running < optimization.max_concurrency {
+    if load.running < optimization.max_concurrency {
         super::model::CapacityDecision::Start
-    } else if queued < optimization.max_queue_depth {
+    } else if load.queued < optimization.max_queue_depth {
         super::model::CapacityDecision::Backpressure
     } else {
         super::model::CapacityDecision::Deny

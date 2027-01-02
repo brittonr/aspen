@@ -24,9 +24,24 @@ pub(super) fn fixture_boundary(trace: &PlaybackTransitionTrail) -> PlaybackSight
     .expect("runtime inventory");
     let (first, second) = (trace.steps[0].position, trace.steps[1].position);
     let slots = vec![
-        fixture_slot(first, 0, REGISTRY_READ, "registry-read-1"),
-        fixture_slot(second, 0, MESSAGE_DELIVERY, "delivery-1"),
-        fixture_slot(second, 1, TRANSPORT_SEND, "send-1"),
+        fixture_slot(SlotFixture {
+            step_position: first,
+            logical_position: 0,
+            source_id: REGISTRY_READ,
+            operation: "registry-read-1",
+        }),
+        fixture_slot(SlotFixture {
+            step_position: second,
+            logical_position: 0,
+            source_id: MESSAGE_DELIVERY,
+            operation: "delivery-1",
+        }),
+        fixture_slot(SlotFixture {
+            step_position: second,
+            logical_position: 1,
+            source_id: TRANSPORT_SEND,
+            operation: "send-1",
+        }),
     ];
     let observations = slots.iter().map(|slot| fixture_observation(&inventory, slot.clone())).collect();
     let mut reached_sources = [
@@ -57,13 +72,20 @@ pub(super) fn fixture_boundary(trace: &PlaybackTransitionTrail) -> PlaybackSight
     }
 }
 
-fn fixture_slot(step_position: u64, logical_position: u64, source_id: &str, operation: &str) -> PlaybackSightingSlot {
+struct SlotFixture<'a> {
+    step_position: u64,
+    logical_position: u64,
+    source_id: &'a str,
+    operation: &'a str,
+}
+
+fn fixture_slot(spec: SlotFixture<'_>) -> PlaybackSightingSlot {
     PlaybackSightingSlot {
-        step_position,
-        logical_position,
-        source_id: source_id.to_string(),
-        operation_id: operation.to_string(),
-        request_ref: digest(&format!("{operation}-request")),
+        step_position: spec.step_position,
+        logical_position: spec.logical_position,
+        source_id: spec.source_id.to_string(),
+        operation_id: spec.operation.to_string(),
+        request_ref: digest(&format!("{}-request", spec.operation)),
     }
 }
 

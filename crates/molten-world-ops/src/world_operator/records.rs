@@ -28,8 +28,10 @@ pub fn canonical_workflow_request(
         (left.kind, left.observation_ref.as_str()).cmp(&(right.kind, right.observation_ref.as_str()))
     });
     canonical(
-        "request",
-        WORLD_WORKFLOW_REQUEST_RECORD,
+        CanonicalKind {
+            identity_kind: "request",
+            record_kind: WORLD_WORKFLOW_REQUEST_RECORD,
+        },
         record(WORLD_WORKFLOW_REQUEST_RECORD, vec![
             string(&request.schema),
             field("request-ref", string(&request.request_ref)),
@@ -56,8 +58,10 @@ pub fn canonical_workflow_plan(
         ));
     }
     canonical(
-        "plan",
-        WORLD_WORKFLOW_PLAN_RECORD,
+        CanonicalKind {
+            identity_kind: "plan",
+            record_kind: WORLD_WORKFLOW_PLAN_RECORD,
+        },
         record(WORLD_WORKFLOW_PLAN_RECORD, vec![
             string(plan.schema),
             field("plan-ref", string(&plan.plan_ref)),
@@ -89,8 +93,10 @@ pub fn canonical_workflow_receipt(
         ));
     }
     canonical(
-        "receipt",
-        WORLD_WORKFLOW_RECEIPT_RECORD,
+        CanonicalKind {
+            identity_kind: "receipt",
+            record_kind: WORLD_WORKFLOW_RECEIPT_RECORD,
+        },
         record(WORLD_WORKFLOW_RECEIPT_RECORD, vec![
             string(receipt.schema),
             field("receipt-ref", string(&receipt.receipt_ref)),
@@ -116,8 +122,10 @@ pub fn canonical_workflow_summary(
         ));
     }
     canonical(
-        "summary",
-        WORLD_WORKFLOW_SUMMARY_RECORD,
+        CanonicalKind {
+            identity_kind: "summary",
+            record_kind: WORLD_WORKFLOW_SUMMARY_RECORD,
+        },
         record(WORLD_WORKFLOW_SUMMARY_RECORD, vec![
             string(summary.schema),
             field("summary-ref", string(&summary.summary_ref)),
@@ -198,9 +206,13 @@ fn optional_blocker_value(blocker: Option<&OpsWorkflowBlocker>) -> preserves::IO
     )
 }
 
-fn canonical(
-    identity_kind: &str,
+struct CanonicalKind<'a> {
+    identity_kind: &'a str,
     record_kind: &'static str,
+}
+
+fn canonical(
+    kind: CanonicalKind<'_>,
     value: preserves::IOValue,
 ) -> molten_node_host::error::Result<CanonicalWorkflowRecord> {
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
@@ -212,12 +224,12 @@ fn canonical(
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_OPERATOR_RECORD_CONTEXT);
     molten_preserves_shell::hash_length_prefixed_be_str(
         &mut hasher,
-        identity_kind,
+        kind.identity_kind,
         molten_preserves_shell::FieldLabel("world workflow identity field"),
     )?;
     molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "world workflow canonical length")?;
     Ok(CanonicalWorkflowRecord {
-        kind: record_kind,
+        kind: kind.record_kind,
         record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
         value,
         bytes,

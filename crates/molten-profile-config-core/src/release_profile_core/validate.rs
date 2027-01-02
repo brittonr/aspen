@@ -65,10 +65,13 @@ pub struct Validation {
 // r[impl molten.evidence.stack_provenance.release_required]
 // r[impl molten.evidence.stack_provenance.non_placeholder_hashes]
 pub fn validate(input: &Input) -> Result<Validation> {
-    validate_text("release profile id", &input.profile_id)?;
-    ensure_ref_bound(optional_ref_count(&input.evidence_refs), "release evidence refs")?;
-    ensure_hash_bound(input.accepted_valence_policy_hashes.len(), "accepted valence policy hashes")?;
-    ensure_caveat_bound(input.caveats.len(), "release profile caveats")?;
+    validate_text(lbl("release profile id"), &input.profile_id)?;
+    crate::bounded::ensure_within::<MAX_REFS>(optional_ref_count(&input.evidence_refs), "release evidence refs")?;
+    crate::bounded::ensure_within::<MAX_HASHES>(
+        input.accepted_valence_policy_hashes.len(),
+        "accepted valence policy hashes",
+    )?;
+    crate::bounded::ensure_within::<MAX_CAVEATS>(input.caveats.len(), "release profile caveats")?;
     let mut diagnostics = Vec::new();
     diagnostics.extend(validate_tier(&input.tier));
     validate_caveats(&input.caveats)?;
@@ -79,7 +82,7 @@ pub fn validate(input: &Input) -> Result<Validation> {
     diagnostics.extend(validate_valence_policy_hashes(input)?);
     diagnostics.sort();
     diagnostics.dedup();
-    ensure_diagnostic_bound(diagnostics.len())?;
+    crate::bounded::ensure_within::<MAX_DIAGNOSTICS>(diagnostics.len(), "release profile diagnostics")?;
     let decision = if diagnostics.is_empty() {
         DECISION_PASS
     } else {
@@ -109,7 +112,7 @@ fn validate_candidate_ref(input: &Input) -> Vec<String> {
     let mut diagnostics = Vec::new();
     match input.candidate_ref.as_ref() {
         Some(candidate_ref) => {
-            diagnostics.extend(stale_ref_diagnostic("candidate", candidate_ref));
+            diagnostics.extend(stale_ref_diagnostic(lbl("candidate"), candidate_ref));
             if is_placeholder_ref(candidate_ref) {
                 diagnostics.push("placeholder-release-candidate-ref".to_string());
             }
@@ -126,7 +129,7 @@ fn validate_refs(input: &Input) -> Vec<String> {
     for (field, reference) in pairs {
         match reference {
             Some(reference) => {
-                diagnostics.extend(stale_ref_diagnostic(field, reference));
+                diagnostics.extend(stale_ref_diagnostic(lbl(field), reference));
                 if is_release && is_placeholder_ref(reference) {
                     diagnostics.push(format!("placeholder-release-ref:{field}"));
                 }
@@ -162,8 +165,8 @@ fn validate_freshness(input: &Input) -> Vec<String> {
         input.freshness.actual_generated_export_ref.as_ref(),
     ) {
         (Some(expected), Some(actual)) => {
-            diagnostics.extend(stale_ref_diagnostic("expected-generated-export", expected));
-            diagnostics.extend(stale_ref_diagnostic("actual-generated-export", actual));
+            diagnostics.extend(stale_ref_diagnostic(lbl("expected-generated-export"), expected));
+            diagnostics.extend(stale_ref_diagnostic(lbl("actual-generated-export"), actual));
             if expected != actual {
                 diagnostics.push(format!("stale-generated-profile:expected={expected}:actual={actual}"));
             }
@@ -185,7 +188,7 @@ fn validate_valence_policy_hashes(input: &Input) -> Result<Vec<String>> {
         diagnostics.push("missing-valence-policy-hash".to_string());
     }
     for hash in &input.accepted_valence_policy_hashes {
-        validate_text("valence policy hash", hash)?;
+        validate_text(lbl("valence policy hash"), hash)?;
         if !seen.insert(hash.clone()) {
             diagnostics.push(format!("duplicate-valence-policy-hash:{hash}"));
         }
@@ -198,7 +201,7 @@ fn validate_valence_policy_hashes(input: &Input) -> Result<Vec<String>> {
 
 fn validate_caveats(caveats: &[String]) -> Result<()> {
     for caveat in caveats {
-        validate_text("release profile caveat", caveat)?;
+        validate_text(lbl("release profile caveat"), caveat)?;
     }
     Ok(())
 }
@@ -243,20 +246,20 @@ fn contains_placeholder_marker(value: &str) -> bool {
     lower.contains(FIXTURE_MARKER) || lower.contains(PLACEHOLDER_MARKER)
 }
 
-fn stale_ref_diagnostic(label: &str, reference: &str) -> Option<String> {
+fn stale_ref_diagnostic(label: molten_preserves_shell::FieldLabel<'_>, reference: &str) -> Option<String> {
     validate_ref(reference, label)
         .err()
-        .map(|error| format!("stale-release-ref:{label}:{reference}:{error}"))
+        .map(|error| format!("stale-release-ref:{}:{reference}:{error}", label.0))
 }
 
 fn value(input: &Input, decision: &str, diagnostics: &[String]) -> Result<IoValue> {
     Ok(record("release-profile-validation-v1", vec![
         string(RELEASE_PROFILE_SCHEMA),
         string(STACK_PROVENANCE_SCHEMA),
-        field_string("decision", decision),
-        field_string("profile-id", &input.profile_id),
-        field_string("tier", &input.tier),
-        field_string("candidate-ref", input.candidate_ref.as_deref().unwrap_or("none")),
+        field_string(lbl("decision"), decision),
+        field_string(lbl("profile-id"), &input.profile_id),
+        field_string(lbl("tier"), &input.tier),
+        field_string(lbl("candidate-ref"), input.candidate_ref.as_deref().unwrap_or("none")),
         evidence_refs_value(&input.evidence_refs),
         freshness_value(&input.freshness),
         record("stack-provenance-required", vec![bool_value(input.stack_provenance_required)]),
@@ -271,18 +274,17 @@ fn evidence_refs_value(refs: &EvidenceRefs) -> IoValue {
         "evidence-refs",
         evidence_ref_pairs(refs)
             .iter()
-            .map(|(field, reference)| field_string(field, reference.map(String::as_str).unwrap_or("none")))
+            .map(|(field, reference)| field_string(lbl(field), reference.map(String::as_str).unwrap_or("none")))
             .collect(),
     )
 }
 
 fn freshness_value(freshness: &Freshness) -> IoValue {
+    let expected = freshness.expected_generated_export_ref.as_deref().unwrap_or("none");
+    let actual = freshness.actual_generated_export_ref.as_deref().unwrap_or("none");
     record("freshness", vec![
-        field_string(
-            "expected-generated-export-ref",
-            freshness.expected_generated_export_ref.as_deref().unwrap_or("none"),
-        ),
-        field_string("actual-generated-export-ref", freshness.actual_generated_export_ref.as_deref().unwrap_or("none")),
+        field_string(lbl("expected-generated-export-ref"), expected),
+        field_string(lbl("actual-generated-export-ref"), actual),
     ])
 }
 

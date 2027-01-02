@@ -134,6 +134,7 @@ mod passthrough_extras {
 mod unwrapped_helpers {
     pub use super::instance::control_registry_summary;
     pub use super::screening::allowed_command_schemas;
+    pub use super::standing::RegistryEntryKey;
     pub use super::standing::find_entry;
     pub use super::standing::session_record_value;
     pub use super::submission::CommandScreen;

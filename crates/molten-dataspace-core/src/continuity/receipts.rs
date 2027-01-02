@@ -99,26 +99,28 @@ pub(super) fn build_retraction_receipt(mut input: RetractionReceiptInput<'_>) ->
     }
 }
 
-pub(super) fn build_denial_receipt(
-    namespace_id: &str,
-    origin_node: &str,
-    reason_code: &'static str,
-    detail: String,
-) -> ContinuityDenialReceipt {
+pub(super) struct DenialReceiptInput<'a> {
+    pub(super) namespace_id: &'a str,
+    pub(super) origin_node: &'a str,
+    pub(super) reason_code: &'static str,
+    pub(super) detail: String,
+}
+
+pub(super) fn build_denial_receipt(input: DenialReceiptInput<'_>) -> ContinuityDenialReceipt {
     let value = molten_preserves_core::build::record("continuity-denial-receipt-v1", vec![
         molten_preserves_core::build::string(CONTINUITY_DENIAL_RECEIPT_SCHEMA),
-        field("namespace-id", molten_preserves_core::build::string(namespace_id)),
-        field("origin-node", molten_preserves_core::build::string(origin_node)),
-        field("reason", molten_preserves_core::build::string(reason_code)),
-        field("detail", molten_preserves_core::build::string(&detail)),
+        field("namespace-id", molten_preserves_core::build::string(input.namespace_id)),
+        field("origin-node", molten_preserves_core::build::string(input.origin_node)),
+        field("reason", molten_preserves_core::build::string(input.reason_code)),
+        field("detail", molten_preserves_core::build::string(&input.detail)),
     ]);
     let receipt_ref = molten_preserves_core::identity::ContentRef::of_value(&value).into_string();
     ContinuityDenialReceipt {
         receipt_ref,
-        namespace_id: namespace_id.to_string(),
-        origin_node: origin_node.to_string(),
-        reason_code,
-        detail,
+        namespace_id: input.namespace_id.to_string(),
+        origin_node: input.origin_node.to_string(),
+        reason_code: input.reason_code,
+        detail: input.detail,
         value,
     }
 }

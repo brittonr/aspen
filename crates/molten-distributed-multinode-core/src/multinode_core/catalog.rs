@@ -228,45 +228,24 @@ pub(super) fn pairwise_transport_profile() -> TopologyProfile {
     TopologyProfile {
         id: PROFILE_PAIRWISE_TRANSPORT.to_string(),
         roles: vec![
-            role("sender", ROLE_SENDER, MEMBERSHIP_TRANSPORT_ONLY),
-            role("receiver", ROLE_RECEIVER, MEMBERSHIP_TRANSPORT_ONLY),
+            role(RoleSpec {
+                node_id: "sender",
+                role: ROLE_SENDER,
+                membership: MEMBERSHIP_TRANSPORT_ONLY,
+            }),
+            role(RoleSpec {
+                node_id: "receiver",
+                role: ROLE_RECEIVER,
+                membership: MEMBERSHIP_TRANSPORT_ONLY,
+            }),
         ],
-        allowed_links: vec![link("sender", "receiver", "node-control")],
+        allowed_links: vec![link(LinkSpec {
+            from: "sender",
+            to: "receiver",
+            topic: "node-control",
+        })],
         evidence_scope: "live or simulated sender-to-receiver transport handoff".to_string(),
         required_receipt_kinds: vec!["send".to_string(), "receive".to_string(), "ingress".to_string()],
         caveats: vec!["transport evidence does not grant authority".to_string()],
-    }
-}
-
-pub(super) fn control_quorum_profile() -> TopologyProfile {
-    TopologyProfile {
-        id: PROFILE_CONTROL_QUORUM.to_string(),
-        roles: vec![
-            role("node-a", ROLE_VOTER, MEMBERSHIP_VOTER),
-            role("node-b", ROLE_VOTER, MEMBERSHIP_VOTER),
-            role("node-c", ROLE_VOTER, MEMBERSHIP_VOTER),
-        ],
-        allowed_links: vec![
-            link("node-a", "node-b", "raft-control"),
-            link("node-b", "node-c", "raft-control"),
-            link("node-c", "node-a", "raft-control"),
-        ],
-        evidence_scope: "replicated control-plane quorum evidence".to_string(),
-        required_receipt_kinds: vec!["quorum".to_string(), "dispatch".to_string(), "ledger".to_string()],
-        caveats: vec!["quorum evidence is scoped to declared voters".to_string()],
-    }
-}
-
-pub(super) fn restart_rejoin_profile() -> TopologyProfile {
-    TopologyProfile {
-        id: PROFILE_RESTART_REJOIN.to_string(),
-        roles: vec![
-            role("stable", ROLE_VOTER, MEMBERSHIP_VOTER),
-            role("restarting", ROLE_RESTARTING_MEMBER, MEMBERSHIP_VOTER),
-        ],
-        allowed_links: vec![link("stable", "restarting", "restart-rejoin")],
-        evidence_scope: "state-root restart and rejoin evidence".to_string(),
-        required_receipt_kinds: vec!["startup".to_string(), "shutdown".to_string(), "rejoin".to_string()],
-        caveats: vec!["restart evidence does not imply WAN durability".to_string()],
     }
 }

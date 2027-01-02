@@ -143,13 +143,10 @@ pub fn validate_scheduler_fault_outcome(
 
 pub fn poll_timer_with_fault(
     state: &super::TimerState,
-    active_generation: u64,
-    now_ticks: u64,
-    delivery_budget: u64,
+    mut poll: molten_core::fabric_time::TimerPollInput,
     fault: Option<&Fault>,
 ) -> molten_node_host::error::Result<super::TimerTransition> {
     let mut faulted = state.clone();
-    let mut budget = delivery_budget;
     if let Some(fault) = fault {
         match fault {
             Fault::DelayTimer { key, ticks } if key == &state.key => {
@@ -159,21 +156,16 @@ pub fn poll_timer_with_fault(
             }
             Fault::DropTimerDelivery { key } if key == &state.key => {
                 faulted.overload = super::TimerOverloadPolicy::DropDue;
-                budget = 0;
+                poll.delivery_slots = 0;
             }
             Fault::CancelTimer { key } if key == &state.key => {
-                return super::cancel_timer(&faulted, active_generation)
+                return super::cancel_timer(&faulted, poll.active_generation)
                     .map_err(|error| core_error("cancel faulted timer", error));
             }
             _ => {}
         }
     }
-    super::poll_timer(&faulted, molten_core::fabric_time::TimerPollInput {
-        active_generation,
-        now_ticks,
-        delivery_slots: budget,
-    })
-    .map_err(|error| core_error("poll faulted timer", error))
+    super::poll_timer(&faulted, poll).map_err(|error| core_error("poll faulted timer", error))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -202,6 +194,7 @@ pub fn evaluate_deadline_with_fault(
         .map_err(|error| core_error("evaluate faulted deadline", error))
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct TimerRequestInput<'a> {
     pub(super) profile: &'a super::AdmittedTimeProfile,
     pub(super) service_id: &'a str,

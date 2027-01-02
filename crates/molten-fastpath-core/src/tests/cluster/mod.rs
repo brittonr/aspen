@@ -13,11 +13,16 @@ const LCG_MULTIPLIER: u64 = 6_364_136_223_846_793_005;
 const LCG_INCREMENT: u64 = 1_442_695_040_888_963_407;
 const LCG_SHIFT: u32 = 33;
 
-fn session_operation(session_ref: &str, command_ref: &str) -> crate::quorate::OperationIdentity {
+struct SessionOpSpec<'a> {
+    session_ref: &'a str,
+    command_ref: &'a str,
+}
+
+fn session_operation(spec: SessionOpSpec<'_>) -> crate::quorate::OperationIdentity {
     crate::quorate::OperationIdentity {
-        session_ref: session_ref.to_owned(),
-        command_ref: command_ref.to_owned(),
-        ..super::support::operation(command_ref)
+        session_ref: spec.session_ref.to_owned(),
+        command_ref: spec.command_ref.to_owned(),
+        ..super::support::operation(spec.command_ref)
     }
 }
 
@@ -109,9 +114,18 @@ fn replica_deliveries(
 // r[verify molten.consensus.fast_path_model.stable_view]
 #[test]
 fn simulated_replicas_converge_on_session_keyed_ledgers_and_ignore_non_member_acknowledgements() {
-    let session_a = session_operation("session-a", "command-x");
-    let session_b = session_operation("session-b", "command-x");
-    let conflicting_retry = session_operation("session-a", "command-y");
+    let session_a = session_operation(SessionOpSpec {
+        session_ref: "session-a",
+        command_ref: "command-x",
+    });
+    let session_b = session_operation(SessionOpSpec {
+        session_ref: "session-b",
+        command_ref: "command-x",
+    });
+    let conflicting_retry = session_operation(SessionOpSpec {
+        session_ref: "session-a",
+        command_ref: "command-y",
+    });
     for seed in 0..INTERLEAVINGS {
         let log = commit_log(&[session_a.clone(), session_b.clone()], seed);
         assert_eq!(log.len(), 2, "seed {seed}: both equal-command session operations commit");

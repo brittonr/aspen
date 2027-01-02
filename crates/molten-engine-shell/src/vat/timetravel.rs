@@ -31,7 +31,10 @@ pub fn run_vat_time_travel_fixture() -> Result<VatDebugFixture> {
         self::types::string("deterministic-replay"),
     ]);
     let replay_ref = types::canonical_hash(&replay)?;
-    let receipts = time_travel_receipts(&snapshot_ref, turn_trace_ref, replay_ref);
+    let receipts = time_travel_receipts(&snapshot_ref, TimeTravelEvidence {
+        turn_trace_ref,
+        replay_ref,
+    });
     let diagnostics = debug_diagnostics(&receipts)?;
     let value = types::record("vat-time-travel-fixture-v1", vec![
         types::string(types::RUNTIME_VAT_TIME_TRAVEL_FIXTURE_SCHEMA),
@@ -51,14 +54,19 @@ pub fn run_vat_time_travel_fixture() -> Result<VatDebugFixture> {
     })
 }
 
-fn time_travel_receipts(snapshot_ref: &str, turn_trace_ref: String, replay_ref: String) -> Vec<IoValue> {
+struct TimeTravelEvidence {
+    turn_trace_ref: String,
+    replay_ref: String,
+}
+
+fn time_travel_receipts(snapshot_ref: &str, evidence: TimeTravelEvidence) -> Vec<IoValue> {
     vec![
         replay::vat_debug_receipt_value(replay::VatDebugReceiptInput {
             kind: "vat-time-travel-debug-receipt-v1",
             schema: types::RUNTIME_VAT_TIME_TRAVEL_FIXTURE_SCHEMA,
             decision: "pass",
             subject_ref: snapshot_ref,
-            evidence_refs: sorted_refs(vec![turn_trace_ref.clone(), replay_ref]),
+            evidence_refs: sorted_refs(vec![evidence.turn_trace_ref.clone(), evidence.replay_ref]),
             diagnostics: vec![
                 "reconstructs-prior-turn".to_string(),
                 "correlates-trace-snapshot-replay".to_string(),
@@ -69,7 +77,7 @@ fn time_travel_receipts(snapshot_ref: &str, turn_trace_ref: String, replay_ref: 
             schema: types::RUNTIME_VAT_TIME_TRAVEL_FIXTURE_SCHEMA,
             decision: "deny",
             subject_ref: snapshot_ref,
-            evidence_refs: vec![turn_trace_ref],
+            evidence_refs: vec![evidence.turn_trace_ref],
             diagnostics: vec![
                 "debug-authority-missing".to_string(),
                 "redacted-events-not-readable".to_string(),
@@ -78,18 +86,20 @@ fn time_travel_receipts(snapshot_ref: &str, turn_trace_ref: String, replay_ref: 
     ]
 }
 
-pub(super) fn vat_upgrade_recipe_value(
-    source_schema: &'static str,
-    target_schema: &'static str,
-    transformer: &'static str,
-    evidence_ref: &str,
-) -> Result<IoValue> {
+pub(super) struct VatUpgradeRecipe<'a> {
+    pub(super) source_schema: &'a str,
+    pub(super) target_schema: &'a str,
+    pub(super) transformer: &'a str,
+    pub(super) evidence_ref: &'a str,
+}
+
+pub(super) fn vat_upgrade_recipe_value(recipe: VatUpgradeRecipe<'_>) -> Result<IoValue> {
     Ok(types::record("vat-object-upgrade-recipe-v1", vec![
         types::string(types::RUNTIME_VAT_OBJECT_UPGRADE_RECIPE_SCHEMA),
-        types::string(source_schema),
-        types::string(target_schema),
-        types::string(transformer),
-        types::record("evidence-ref", vec![types::string(evidence_ref)]),
+        types::string(recipe.source_schema),
+        types::string(recipe.target_schema),
+        types::string(recipe.transformer),
+        types::record("evidence-ref", vec![types::string(recipe.evidence_ref)]),
     ]))
 }
 
@@ -118,4 +128,54 @@ pub(super) fn restore_diagnostics(receipts: &[IoValue]) -> Result<Vec<String>> {
         diagnostics.push(format!("restore-receipt:{receipt_ref}"));
     }
     Ok(diagnostics)
+}
+
+pub(super) struct Objects {
+    pub(super) root_ref: String,
+    pub(super) helper_ref: String,
+}
+
+pub(super) struct Inputs {
+    pub(super) initial_state_ref: String,
+    pub(super) input_ref: String,
+}
+
+pub(super) struct Effects {
+    pub(super) effect_request_ref: String,
+    pub(super) effect_response_ref: String,
+    pub(super) random_request_ref: String,
+    pub(super) random_response_ref: String,
+}
+
+pub(super) struct Tail {
+    pub(super) policy_decision_ref: String,
+    pub(super) final_state_hash: String,
+    pub(super) trace_ref: String,
+}
+
+pub(super) fn objects() -> Result<Objects> {
+    let root = VatObjectRef::new(types::LOCAL_VAT_ID, types::ROOT_OBJECT_ID, VatReferenceKind::Near, Vec::new());
+    let root_ref = root.object_ref()?;
+    let helper =
+        VatObjectRef::new(types::LOCAL_VAT_ID, types::HELPER_OBJECT_ID, VatReferenceKind::Near, vec![root_ref.clone()]);
+    let helper_ref = helper.object_ref()?;
+    Ok(Objects { root_ref, helper_ref })
+}
+
+pub(super) fn inputs(run_input: &RunInput, objects: &Objects) -> Result<Inputs> {
+    let initial_state = types::record("vat-replay-initial-state-v1", vec![
+        types::string(run_input.seed),
+        types::sequence([objects.root_ref.clone(), objects.helper_ref.clone()].iter().map(types::string).collect()),
+    ]);
+    let initial_state_ref = types::canonical_hash(&initial_state)?;
+    let input = types::record("vat-replay-input-v1", vec![
+        types::string(run_input.input_message),
+        types::record("sender-ref", vec![types::string(&objects.root_ref)]),
+        types::record("target-ref", vec![types::string(&objects.helper_ref)]),
+    ]);
+    let input_ref = types::canonical_hash(&input)?;
+    Ok(Inputs {
+        initial_state_ref,
+        input_ref,
+    })
 }

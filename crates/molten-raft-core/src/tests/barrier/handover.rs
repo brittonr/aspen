@@ -97,7 +97,10 @@ fn after_failover_a_read_only_workload_is_served_once_the_leader_noop_commits() 
         follower = acknowledged.next;
     }
 
-    let noop = ReplicatedEntry::leader_noop(noop_index, new_term);
+    let noop = ReplicatedEntry::leader_noop(LogPosition {
+        index: noop_index,
+        term: new_term,
+    });
     assert_eq!(leader.log.last(), Some(&noop), "the workload appended nothing after the no-op");
     // Both elections' no-ops sit within one duplicate window and share their refs.
     assert_eq!(leader.log.iter().filter(|entry| entry.is_leader_noop()).count(), 2);

@@ -34,12 +34,19 @@ fn envelope(runtime: &ControlRegistryRuntime, session: &str, sequence: u64, comm
     .expect("golden envelope")
 }
 
-fn command(operation: &str, namespace: &str, name: &str, target: Option<&str>) -> PackedValue {
+struct CommandSpec<'a> {
+    operation: &'a str,
+    namespace: &'a str,
+    name: &'a str,
+    target: Option<&'a str>,
+}
+
+fn command(spec: CommandSpec<'_>) -> PackedValue {
     control_registry_command_value(&ControlRegistryCommandInput {
-        operation: operation.to_string(),
-        namespace: namespace.to_string(),
-        name: name.to_string(),
-        target_ref: target.map(g_ref),
+        operation: spec.operation.to_string(),
+        namespace: spec.namespace.to_string(),
+        name: spec.name.to_string(),
+        target_ref: spec.target.map(g_ref),
     })
     .expect("golden command")
 }
@@ -54,13 +61,42 @@ fn registry_refs(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
 }
 
 fn proposal_steps(runtime: &mut ControlRegistryRuntime, refs: &mut Vec<String>) {
-    let set =
-        envelope(runtime, "client:golden", 1, command("set-receipt-index", "receipt-index", "golden", Some("t1")));
+    let set = envelope(
+        runtime,
+        "client:golden",
+        1,
+        command(CommandSpec {
+            operation: "set-receipt-index",
+            namespace: "receipt-index",
+            name: "golden",
+            target: Some("t1"),
+        }),
+    );
     let proposals = [
         set.clone(),
         set,
-        envelope(runtime, "client:golden", 1, command("set-receipt-index", "receipt-index", "other", Some("t2"))),
-        envelope(runtime, "client:golden", 2, command("remove", "receipt-index", "golden", None)),
+        envelope(
+            runtime,
+            "client:golden",
+            1,
+            command(CommandSpec {
+                operation: "set-receipt-index",
+                namespace: "receipt-index",
+                name: "other",
+                target: Some("t2"),
+            }),
+        ),
+        envelope(
+            runtime,
+            "client:golden",
+            2,
+            command(CommandSpec {
+                operation: "remove",
+                namespace: "receipt-index",
+                name: "golden",
+                target: None,
+            }),
+        ),
         envelope(
             runtime,
             "client:golden",

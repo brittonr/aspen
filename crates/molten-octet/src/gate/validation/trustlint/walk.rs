@@ -98,7 +98,10 @@ pub(super) fn scan_dir_bounded(
                 .read_to_string(&name)
                 .map_err(|error| Failure::invalid_harness(format!("read `{rel_path}`: {error}")))?;
             *files_scanned = files_scanned.saturating_add(1);
-            findings.extend(lint_rust_source_for_self_referential_pubkey(&rel_path, &source));
+            findings.extend(lint_rust_source_for_self_referential_pubkey(RustSourceUnit {
+                file_label: &rel_path,
+                source: &source,
+            }));
         }
     }
     Ok(())

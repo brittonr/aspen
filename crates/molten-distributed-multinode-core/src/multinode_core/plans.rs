@@ -16,7 +16,11 @@ pub fn evaluate_three_node_quorum_evidence(input: &ThreeNodeQuorumEvidenceInput)
     )?;
     collect_invalid_ref_diagnostics("three-node node summary", &input.node_summary_refs, &mut diagnostics)?;
     collect_invalid_ref_diagnostics("three-node quorum", &input.quorum_refs, &mut diagnostics)?;
-    collect_required_text_diagnostic("three-node-restarting-member", &input.restarting_member, &mut diagnostics)?;
+    collect_required_text_diagnostic(
+        field("three-node-restarting-member"),
+        &input.restarting_member,
+        &mut diagnostics,
+    )?;
     push_if(&mut diagnostics, input.node_summary_refs.is_empty(), "three-node-missing-node-summaries")?;
     push_if(&mut diagnostics, input.quorum_refs.is_empty(), "three-node-missing-quorum-refs")?;
     push_if(&mut diagnostics, input.duplicate_semantic_commit, "three-node-duplicate-semantic-commit")?;
@@ -85,13 +89,13 @@ pub fn export_vm_failure_repro(input: &VmFailureReproExportInput) -> Result<VmFa
     diagnostics.sort();
     diagnostics.dedup();
     let decision = decision_from_diagnostics(&diagnostics).to_string();
-    let value = vm_failure_repro_export_value(
+    let value = vm_failure_repro_export_value(&VmFailureReproExportValueInput {
         input,
-        &bundle.bundle_ref,
-        &verification.verification_ref,
-        &decision,
-        &diagnostics,
-    )?;
+        bundle_ref: &bundle.bundle_ref,
+        verification_ref: &verification.verification_ref,
+        decision: &decision,
+        diagnostics: &diagnostics,
+    })?;
     let export_ref = canonical_hash(&value)?;
     Ok(VmFailureReproExport {
         decision,
@@ -160,7 +164,12 @@ pub fn verify_failure_repro_bundle(input: &FailureReproBundleInput) -> Result<Fa
     diagnostics.sort();
     diagnostics.dedup();
     let decision = decision_from_diagnostics(&diagnostics).to_string();
-    let value = failure_repro_verify_value(input, &payload_ref, &decision, &diagnostics)?;
+    let value = failure_repro_verify_value(&FailureReproVerifyValueInput {
+        input,
+        payload_ref: &payload_ref,
+        decision: &decision,
+        diagnostics: &diagnostics,
+    })?;
     let verification_ref = canonical_hash(&value)?;
     Ok(FailureReproVerification {
         decision,
@@ -229,7 +238,7 @@ pub fn evaluate_live_transport_vm_gate(input: &LiveTransportVmEvidenceInput) -> 
 // r[impl molten.testing.executable_vm_fault_expansion.unavailable_policy]
 pub fn build_vm_fault_support_matrix(cases: &[VmFaultSupportCase]) -> Result<VmFaultSupportMatrix> {
     let mut diagnostics = Vec::new();
-    crate::ensure_count_at_most(cases.len(), MAX_MULTINODE_ITEMS, "VM fault support cases")?;
+    crate::ensure_count_at_most(cases.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "VM fault support cases")?;
     push_if(&mut diagnostics, cases.is_empty(), "vm-fault-support-matrix-empty")?;
     for case in cases {
         collect_vm_fault_support_diagnostics(case, &mut diagnostics)?;

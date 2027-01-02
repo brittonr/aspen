@@ -20,15 +20,40 @@ pub(super) struct ProbeTagFields<'a> {
     pub(super) credential_ref: &'a str,
 }
 
-/// Canonical digest for a Raft epoch transition proposal.
-pub fn canonical_proposal_digest(
-    base_membership_epoch: u64,
-    target_membership_epoch: u64,
-    target_placement_epoch: u64,
-    observed_at_ticks: u64,
-    kind: &super::super::types::EpochTransitionKind,
+/// Inputs for computing a canonical proposal digest over a Raft epoch transition proposal.
+#[derive(Debug, Clone, Copy)]
+pub struct ProposalHashInput<'a> {
+    pub base_membership_epoch: u64,
+    pub target_membership_epoch: u64,
+    pub target_placement_epoch: u64,
+    pub observed_at_ticks: u64,
+    pub kind: &'a super::super::types::EpochTransitionKind,
+}
+
+pub(in super::super) struct LivenessTickInput<'a> {
+    pub node_id: &'a str,
+    pub now_ticks: u64,
+    pub silence_ticks: u64,
+}
+
+pub(in super::super) fn canonical_tick_event_ref(
+    input: LivenessTickInput<'_>,
 ) -> Result<String, super::super::types::LiveMeshError> {
-    let kind_val = match kind {
+    let val = molten_preserves_shell::record("live-mesh-liveness-tick-v1", vec![
+        molten_preserves_shell::string(input.node_id),
+        molten_preserves_shell::u64_value(input.now_ticks),
+        molten_preserves_shell::u64_value(input.silence_ticks),
+    ]);
+    molten_preserves_shell::canonical_hash(&val).map_err(|err| {
+        super::super::types::LiveMeshError::InvalidLivenessConfig {
+            reason: format!("hash liveness tick: {err}"),
+        }
+    })
+}
+
+/// Canonical digest for a Raft epoch transition proposal.
+pub fn canonical_proposal_digest(input: ProposalHashInput<'_>) -> Result<String, super::super::types::LiveMeshError> {
+    let kind_val = match input.kind {
         super::super::types::EpochTransitionKind::MarkUnavailable {
             subject_node_id,
             supporting_event_refs,
@@ -66,10 +91,10 @@ pub fn canonical_proposal_digest(
         ]),
     };
     let val = molten_preserves_shell::record("live-mesh-epoch-proposal-v1", vec![
-        molten_preserves_shell::u64_value(base_membership_epoch),
-        molten_preserves_shell::u64_value(target_membership_epoch),
-        molten_preserves_shell::u64_value(target_placement_epoch),
-        molten_preserves_shell::u64_value(observed_at_ticks),
+        molten_preserves_shell::u64_value(input.base_membership_epoch),
+        molten_preserves_shell::u64_value(input.target_membership_epoch),
+        molten_preserves_shell::u64_value(input.target_placement_epoch),
+        molten_preserves_shell::u64_value(input.observed_at_ticks),
         kind_val,
     ]);
     molten_preserves_shell::canonical_hash(&val).map_err(|err| super::super::types::LiveMeshError::InvalidCommitProof {

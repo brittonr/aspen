@@ -6,7 +6,14 @@ fn secret_store_raft_fencing_audit_journal_and_restart_recovery() {
     let store = crate::SecretStore::open_with_kek(&state_dir, kek.clone()).expect("open store");
 
     let id = molten_vault_core::SecretId::parse("shared/raft/replicated-key").expect("id");
-    let env = store.seal_for_put(&id, 1, b"RAFT_SECRET", 10_000).expect("seal");
+    let env = store
+        .seal_for_put(crate::SealForPutRequest {
+            id: &id,
+            version: 1,
+            plaintext: b"RAFT_SECRET",
+            now_ms: 10_000,
+        })
+        .expect("seal");
     let acl = molten_vault_core::SecretAcl {
         allowed_machines: std::collections::BTreeSet::from([String::from("aspen1")]),
         allowed_units: std::collections::BTreeSet::from([String::from("worker.service")]),
@@ -15,38 +22,47 @@ fn secret_store_raft_fencing_audit_journal_and_restart_recovery() {
     };
 
     store
-        .apply_committed(1, 2, molten_vault_core::CatalogLogCommand::PutSecret {
-            id: id.clone(),
-            envelope: env,
-            acl,
-            actor: String::from("leader"),
-            now_ms: 10_000,
-        })
+        .apply_committed(
+            molten_vault_core::RaftLogPosition { log_index: 1, term: 2 },
+            molten_vault_core::CatalogLogCommand::PutSecret {
+                id: id.clone(),
+                envelope: env,
+                acl,
+                actor: String::from("leader"),
+                now_ms: 10_000,
+            },
+        )
         .expect("apply index 1 term 2");
 
     // Stale term (1 < 2) and duplicate index (1 <= 1) fail closed.
     assert!(
         store
-            .apply_committed(2, 1, molten_vault_core::CatalogLogCommand::RevokePrincipal {
-                principal: String::from("aspen1"),
-                grant_id: None,
-                actor: String::from("stale"),
-                reason: String::from("stale term"),
-                now_ms: 11_000,
-            })
+            .apply_committed(
+                molten_vault_core::RaftLogPosition { log_index: 2, term: 1 },
+                molten_vault_core::CatalogLogCommand::RevokePrincipal {
+                    principal: String::from("aspen1"),
+                    grant_id: None,
+                    actor: String::from("stale"),
+                    reason: String::from("stale term"),
+                    now_ms: 11_000,
+                },
+            )
             .is_err()
     );
     assert_eq!(store.raft_watermark().expect("watermark"), (1, 2));
 
     // Commit principal revocation at index 2 term 2.
     store
-        .apply_committed(2, 2, molten_vault_core::CatalogLogCommand::RevokePrincipal {
-            principal: String::from("aspen1"),
-            grant_id: None,
-            actor: String::from("security"),
-            reason: String::from("rotated out"),
-            now_ms: 12_000,
-        })
+        .apply_committed(
+            molten_vault_core::RaftLogPosition { log_index: 2, term: 2 },
+            molten_vault_core::CatalogLogCommand::RevokePrincipal {
+                principal: String::from("aspen1"),
+                grant_id: None,
+                actor: String::from("security"),
+                reason: String::from("rotated out"),
+                now_ms: 12_000,
+            },
+        )
         .expect("apply revoke");
     assert_eq!(store.raft_watermark().expect("watermark"), (2, 2));
 
@@ -58,7 +74,17 @@ fn secret_store_raft_fencing_audit_journal_and_restart_recovery() {
     // Reopen SecretStore from disk -> Raft watermark and revocation survive restart!
     let reopened = crate::SecretStore::open_with_kek(&state_dir, kek).expect("reopen store");
     assert_eq!(reopened.raft_watermark().expect("reopened watermark"), (2, 2));
-    assert!(reopened.authorize_and_open(&id, "aspen1", "worker.service", None, 13_000).is_err());
+    assert!(
+        reopened
+            .authorize_and_open(crate::AuthorizeOpenRequest {
+                id: &id,
+                machine: "aspen1",
+                unit: "worker.service",
+                capability_token: None,
+                now_ms: 13_000,
+            })
+            .is_err()
+    );
 }
 
 #[cfg(unix)]
@@ -180,8 +206,15 @@ fn secret_and_mutable_state_guards_reject_both_nix_store_and_mantle_store() {
             crate::load_kek_share_file(path).expect_err("kek_share inside immutable store must fail closed");
         assert!(share_err.contains("immutable store"), "unexpected kek_share error: {share_err}");
 
-        let out_err = crate::write_kek_shares_dir(&kek, 2, 3, path)
-            .expect_err("share out_dir inside immutable store must fail closed");
+        let out_err = crate::write_kek_shares_dir(
+            &kek,
+            molten_vault_core::SplitScheme {
+                threshold_k: 2,
+                total_n: 3,
+            },
+            path,
+        )
+        .expect_err("share out_dir inside immutable store must fail closed");
         assert!(out_err.contains("immutable store"), "unexpected out_dir error: {out_err}");
 
         let iroh_err =

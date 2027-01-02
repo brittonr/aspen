@@ -6,7 +6,7 @@ pub fn reference_diagnostics(root: &Path, target_ref: &str) -> Result<Vec<String
 }
 
 pub fn reference_diagnostics_with_root(root: &CapabilityArtifactRoot, target_ref: &str) -> Result<Vec<String>> {
-    validate_ref(target_ref, "artifact reference diagnostic ref")?;
+    validate_ref(target_ref, lbl("artifact reference diagnostic ref"))?;
     let mut diagnostics = Vec::new();
     let mut push_diag =
         |msg| push_bounded(&mut diagnostics, msg, MAX_ARTIFACT_DIAGNOSTICS, "artifact reference diagnostics");
@@ -45,7 +45,11 @@ pub fn rebuild_index_with_root(root: &CapabilityArtifactRoot) -> Result<Artifact
         let mut table = write_txn.open_table(INDEX_NAMES).map_err(index_error)?;
         table
             .insert(
-                name_key(&pointer.pointer_kind, &pointer.name)?.as_str(),
+                name_key(NamePointerKey {
+                    pointer_kind: &pointer.pointer_kind,
+                    name: &pointer.name,
+                })?
+                .as_str(),
                 canonical_bytes(&pointer.value)?.as_slice(),
             )
             .map_err(index_error)?;
@@ -152,7 +156,13 @@ pub fn list_dependency_edges_with_root(root: &CapabilityArtifactRoot) -> Result<
 // r[impl molten.artifacts.index_rebuild_determinism]
 pub fn dependency_index_digest(edges: &[ArtifactDependencyEdge]) -> Result<String> {
     let normalized = normalize_dependency_edges(edges)?;
-    ensure_count_at_most(normalized.duplicate_refs.len(), MAX_ARTIFACT_RECORDS, "artifact dependency duplicate refs")?;
+    ensure_count_at_most(
+        CountLimit {
+            count: normalized.duplicate_refs.len(),
+            maximum: MAX_ARTIFACT_RECORDS,
+        },
+        "artifact dependency duplicate refs",
+    )?;
     let edge_refs = normalized.edges.iter().map(|edge| edge.edge_ref.clone()).collect::<Vec<_>>();
     local_ref("artifact-dependency-index", &edge_refs)
 }
@@ -167,7 +177,7 @@ pub fn impact_query_with_root(
     root: &CapabilityArtifactRoot,
     input: &ArtifactImpactQueryInput,
 ) -> Result<ArtifactImpactQueryReceipt> {
-    validate_ref(&input.subject_ref, "artifact impact query subject ref")?;
+    validate_ref(&input.subject_ref, lbl("artifact impact query subject ref"))?;
     validate_relation_filters(&input.relation_filters)?;
     validate_refs(&input.hidden_refs, "artifact impact query hidden ref")?;
     let edges = list_dependency_edges_with_root(root)?;
@@ -219,77 +229,5 @@ pub fn impact_query_with_root(
         redacted_refs: redacted,
         diagnostics,
         receipt_value,
-    })
-}
-
-// r[impl molten.release_snapshots.namespace_snapshot_artifacts]
-pub fn release_snapshot_value_input(
-    root: &Path,
-    draft: &ReleaseSnapshotDraftInput,
-) -> Result<ReleaseSnapshotValueInput> {
-    let root = open_capability_artifact_root(root)?;
-    release_snapshot_value_input_with_root(&root, draft)
-}
-
-pub fn release_snapshot_value_input_with_root(
-    root: &CapabilityArtifactRoot,
-    draft: &ReleaseSnapshotDraftInput,
-) -> Result<ReleaseSnapshotValueInput> {
-    validate_release_snapshot_draft(draft)?;
-    let artifact_refs = sorted_unique(&draft.artifact_refs);
-    let closure_refs = require_exact_closure_refs(root, &artifact_refs)?;
-    let no_missing_refs = Vec::new();
-    let dependency_closure_digest = canonical_hash(&closure_value(&artifact_refs, &closure_refs, &no_missing_refs)?)?;
-    let dependency_index_ref = release_snapshot_dependency_index_digest(root, &artifact_refs)?;
-    let subject = ReleaseSnapshotSubjectInput {
-        namespace_scope: &draft.namespace_scope,
-        snapshot_id: &draft.snapshot_id,
-        artifact_refs: &artifact_refs,
-        artifact_set_ref: draft.artifact_set_ref.as_deref(),
-        dependency_closure_digest: &dependency_closure_digest,
-        dependency_index_ref: &dependency_index_ref,
-        doc_refs: &draft.doc_refs,
-        transcript_refs: &draft.transcript_refs,
-        expected_receipt_refs: &draft.expected_receipt_refs,
-        policy_refs: &draft.policy_refs,
-        provenance_refs: &draft.provenance_refs,
-        source_gate_refs: &draft.source_gate_refs,
-        resource_refs: &draft.resource_refs,
-        compatibility_refs: &draft.compatibility_refs,
-        migration_refs: &draft.migration_refs,
-        upgrade_session_refs: &draft.upgrade_session_refs,
-        rollback_refs: &draft.rollback_refs,
-        cutover_refs: &draft.cutover_refs,
-        caveats: &draft.caveats,
-        non_claims: &draft.non_claims,
-        redaction_profile_ref: draft.redaction_profile_ref.as_deref(),
-        stale_evidence_refs: &draft.stale_evidence_refs,
-    };
-    let signature_subject_ref = release_snapshot_subject_ref(&subject)?;
-    Ok(ReleaseSnapshotValueInput {
-        namespace_scope: draft.namespace_scope.clone(),
-        snapshot_id: draft.snapshot_id.clone(),
-        artifact_refs,
-        artifact_set_ref: draft.artifact_set_ref.clone(),
-        dependency_closure_digest,
-        dependency_index_ref,
-        doc_refs: sorted_unique(&draft.doc_refs),
-        transcript_refs: sorted_unique(&draft.transcript_refs),
-        expected_receipt_refs: sorted_unique(&draft.expected_receipt_refs),
-        policy_refs: sorted_unique(&draft.policy_refs),
-        provenance_refs: sorted_unique(&draft.provenance_refs),
-        source_gate_refs: sorted_unique(&draft.source_gate_refs),
-        resource_refs: sorted_unique(&draft.resource_refs),
-        compatibility_refs: sorted_unique(&draft.compatibility_refs),
-        migration_refs: sorted_unique(&draft.migration_refs),
-        upgrade_session_refs: sorted_unique(&draft.upgrade_session_refs),
-        rollback_refs: sorted_unique(&draft.rollback_refs),
-        cutover_refs: sorted_unique(&draft.cutover_refs),
-        caveats: sorted_unique(&draft.caveats),
-        non_claims: sorted_unique(&draft.non_claims),
-        redaction_profile_ref: draft.redaction_profile_ref.clone(),
-        signature_subject_ref,
-        signature_refs: sorted_unique(&draft.signature_refs),
-        stale_evidence_refs: sorted_unique(&draft.stale_evidence_refs),
     })
 }

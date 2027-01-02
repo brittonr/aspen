@@ -2,7 +2,10 @@ pub(crate) fn run_forward_failover_and_dedup() -> super::TestResult<()> {
     let uri = "actor://orders/cart-c3";
     let mut harness = super::ActorHarness::new(uri)?;
     let r2_after_state_ref = verify_forward_and_dormant_wake(&mut harness, uri)?;
-    let is_dedup_ok = verify_failover_and_retry_dedup(&mut harness, uri, &r2_after_state_ref)?;
+    let is_dedup_ok = verify_failover_and_retry_dedup(&mut harness, ExpectedActorState {
+        uri,
+        expected_state_ref: &r2_after_state_ref,
+    })?;
     let (is_stale_fence_denied, is_conflict_denied) = verify_stale_fence_and_conflict(&mut harness, uri);
 
     let _ = super::emit_receipt(&super::ReceiptSpec {
@@ -46,11 +49,19 @@ fn verify_forward_and_dormant_wake(harness: &mut super::ActorHarness, uri: &str)
     Ok(r2.after_state_ref)
 }
 
+struct ExpectedActorState<'a> {
+    uri: &'a str,
+    expected_state_ref: &'a str,
+}
+
 fn verify_failover_and_retry_dedup(
     harness: &mut super::ActorHarness,
-    uri: &str,
-    expected_state_ref: &str,
+    expected: ExpectedActorState<'_>,
 ) -> super::TestResult<bool> {
+    let ExpectedActorState {
+        uri,
+        expected_state_ref,
+    } = expected;
     harness
         .router
         .set_node_state("node-b", molten_fabric_execution::cluster_router::ClusterNodeState::Crashed)

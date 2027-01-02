@@ -48,37 +48,50 @@ pub(super) fn clear_gate() -> DeletionGateInput {
     }
 }
 
-pub(super) fn watch_event(generation: u64, prior: u64, next: u64, body: &str) -> WatchEvent {
+pub(super) struct WatchEventSpec<'a> {
+    pub(super) generation: u64,
+    pub(super) prior: u64,
+    pub(super) next: u64,
+    pub(super) body: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct CpuMem {
+    pub(super) cpu_millis: u64,
+    pub(super) memory_bytes: u64,
+}
+
+pub(super) fn watch_event(spec: WatchEventSpec<'_>) -> WatchEvent {
     WatchEvent {
         resource_ref: ref_for("resource"),
         resource_type: "molten.test.v1".to_string(),
         scope_ref: ref_for("scope"),
-        generation,
+        generation: spec.generation,
         kind: WatchEventKind::Modified,
-        prior_cursor: RevisionCursor::new(prior),
-        next_cursor: RevisionCursor::new(next),
+        prior_cursor: RevisionCursor::new(spec.prior),
+        next_cursor: RevisionCursor::new(spec.next),
         admission_receipt_refs: Vec::new(),
         selector_refs: Vec::new(),
         observer_authority_refs: Vec::new(),
-        event_body_ref: ref_for(body),
+        event_body_ref: ref_for(spec.body),
         evidence_refs: Vec::new(),
     }
 }
 
-pub(super) fn amounts(cpu_millis: u64, memory_bytes: u64) -> ResourceAmounts {
+pub(super) fn amounts(spec: CpuMem) -> ResourceAmounts {
     ResourceAmounts {
-        cpu_millis,
-        memory_bytes,
+        cpu_millis: spec.cpu_millis,
+        memory_bytes: spec.memory_bytes,
         storage_bytes: 0,
         network_mbps: 0,
     }
 }
 
-pub(super) fn capacity(cpu_millis: u64, memory_bytes: u64) -> CapacityEvidence {
+pub(super) fn capacity(spec: CpuMem) -> CapacityEvidence {
     CapacityEvidence {
         target_ref: ref_for("target"),
-        available_cpu_millis: cpu_millis,
-        available_memory_bytes: memory_bytes,
+        available_cpu_millis: spec.cpu_millis,
+        available_memory_bytes: spec.memory_bytes,
         available_storage_bytes: 0,
         available_network_mbps: 0,
         evidence_refs: vec![ref_for("capacity")],

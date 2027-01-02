@@ -111,9 +111,17 @@ impl DataspaceWatchView {
             &format!("ASPEN DATASPACE WATCH ({}) | {}", self.pattern, crate::READ_ONLY_DIAGNOSTIC_BANNER),
         );
         let (tag, detail, style) = self.status.summary();
-        buf.write_str(1, 1, &format!("Status: [{tag}] {detail} | Events: {}", self.events.len()), style);
+        buf.write_str(
+            crate::canvas::CellPos { col: 1, row: 1 },
+            &format!("Status: [{tag}] {detail} | Events: {}", self.events.len()),
+            style,
+        );
         buf.write_divider(2);
-        buf.write_str(1, 3, "SEQ    TIME_MS   FACT", crate::canvas::CellStyle::MUTED);
+        buf.write_str(
+            crate::canvas::CellPos { col: 1, row: 3 },
+            "SEQ    TIME_MS   FACT",
+            crate::canvas::CellStyle::MUTED,
+        );
 
         let mut row = 4_u16;
         for frame in self.events.iter().skip(self.scroll_index) {
@@ -121,7 +129,7 @@ impl DataspaceWatchView {
                 break;
             }
             let line = format!("{:<6} {:<9} {}", frame.sequence, frame.recorded_at_ms, frame.payload);
-            buf.write_str(1, row, &line, crate::canvas::CellStyle::PLAIN);
+            buf.write_str(crate::canvas::CellPos { col: 1, row }, &line, crate::canvas::CellStyle::PLAIN);
             row = row.saturating_add(1);
         }
     }

@@ -17,15 +17,20 @@ pub(super) const PROFILE_COUNT: usize = 2;
 pub(super) const EXPECTED_PORT_DESCRIPTOR_REFS: usize = TIME_PORTS_PER_PROFILE * PROFILE_COUNT;
 pub(super) const SECRET_TEST_SEED: u64 = 9_876_543_210;
 
-pub(super) fn descriptor(kind: TimeProfileKind, id: &str, profile_ref: &str) -> TimeProfileDescriptor {
+pub(super) struct DescriptorId<'a> {
+    pub(super) id: &'a str,
+    pub(super) profile_ref: &'a str,
+}
+
+pub(super) fn descriptor(kind: TimeProfileKind, identity: DescriptorId<'_>) -> TimeProfileDescriptor {
     let replay = match kind {
         TimeProfileKind::Live => SchedulerReplayPolicy::RecordedChoiceRequired,
         TimeProfileKind::DeterministicSimulation => SchedulerReplayPolicy::Deterministic,
     };
     TimeProfileDescriptor {
         schema: FABRIC_TIME_PROFILE_SCHEMA.to_string(),
-        profile_id: id.to_string(),
-        profile_ref: profile_ref.to_string(),
+        profile_id: identity.id.to_string(),
+        profile_ref: identity.profile_ref.to_string(),
         kind,
         supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
         max_span_ticks: PROFILE_LIMIT,
@@ -48,8 +53,11 @@ pub(super) fn descriptor(kind: TimeProfileKind, id: &str, profile_ref: &str) -> 
 }
 
 pub(super) fn simulation_profile() -> Profile {
-    admit_profile(&descriptor(TimeProfileKind::DeterministicSimulation, "test-simulation", HASH_A))
-        .expect("simulation profile")
+    admit_profile(&descriptor(TimeProfileKind::DeterministicSimulation, DescriptorId {
+        id: "test-simulation",
+        profile_ref: HASH_A,
+    }))
+    .expect("simulation profile")
 }
 
 pub(super) fn one_shot(profile: &AdmittedTimeProfile, generation: u64) -> TimerScheduleRequest {
@@ -128,7 +136,10 @@ pub(super) fn canonical_values_and_durations_bind_domain_and_profile() {
 
 #[test]
 pub(super) fn canonical_profile_rejects_missing_non_claim() {
-    let mut invalid = descriptor(TimeProfileKind::DeterministicSimulation, "invalid-simulation", HASH_A);
+    let mut invalid = descriptor(TimeProfileKind::DeterministicSimulation, DescriptorId {
+        id: "invalid-simulation",
+        profile_ref: HASH_A,
+    });
     invalid.non_claims.pop();
     let error = admit_profile(&invalid).expect_err("missing non-claim must fail");
     assert!(error.to_string().contains("MissingNonClaim"));
@@ -161,7 +172,11 @@ pub(super) fn port_bindings_reject_silent_profile_substitution() {
 #[test]
 pub(super) fn virtual_faults_are_explicit_and_timer_faults_do_not_bypass_core() {
     let profile = simulation_profile();
-    let mut clock = VirtualClockAdapter::new(&profile.profile, 0, WALL_BASE).expect("clock");
+    let mut clock = VirtualClockAdapter::new(&profile.profile, SimulationOrigin {
+        initial_virtual_ticks: 0,
+        wall_base_nanos: WALL_BASE,
+    })
+    .expect("clock");
     let previous = clock.observe_wall().expect("first wall");
     assert!(apply_clock_fault(&mut clock, &Fault::BackwardWallJump { ticks: TIMER_DELAY }).expect("apply fault"));
     clock.advance(1).expect("advance");
@@ -184,9 +199,11 @@ pub(super) fn virtual_faults_are_explicit_and_timer_faults_do_not_bypass_core() 
     .expect("timer");
     let delayed = poll_timer_with_fault(
         &timer,
-        GENERATION,
-        TIMER_DEADLINE,
-        1,
+        TimerPollInput {
+            active_generation: GENERATION,
+            now_ticks: TIMER_DEADLINE,
+            delivery_slots: 1,
+        },
         Some(&Fault::DelayTimer {
             key: timer.key.clone(),
             ticks: TIMER_DELAY,

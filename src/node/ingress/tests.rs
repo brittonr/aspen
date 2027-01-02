@@ -65,7 +65,11 @@ impl Case {
     fn dedup(&self) -> crate::dedupe::Decision {
         let root = self.reopen();
         let delivery = root.delivery_store().expect("delivery store");
-        let scope = crate::dedupe::remote_topic_scope_ref(&self.envelope.topic, &self.envelope.to_node).expect("scope");
+        let scope = crate::dedupe::remote_topic_scope_ref(crate::dedupe::RemoteTopicScope {
+            topic: &self.envelope.topic,
+            consumer_peer: &self.envelope.to_node,
+        })
+        .expect("scope");
         let evidence = super::super::trust::mandates::ingress_idempotency_evidence_refs(&self.envelope);
         crate::dedupe::check_with_root(crate::dedupe::CapabilityCheckInput {
             root: &delivery,
@@ -101,7 +105,10 @@ impl Case {
         let delivery = root.delivery_store().expect("delivery store");
         let mut store = crate::dedupe::PublicationStore::open(&delivery).expect("journal");
         let intent = store
-            .read(&self.envelope.operation_ref, &self.envelope.request.request_ref)
+            .read(crate::dedupe::PublicationKey {
+                operation_ref: &self.envelope.operation_ref,
+                payload_ref: &self.envelope.request.request_ref,
+            })
             .expect("read intent")
             .expect("reserved intent");
         store.update(&intent, metadata).expect("persist controlled crash boundary");

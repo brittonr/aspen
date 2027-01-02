@@ -86,7 +86,7 @@ pub(super) fn decision_for(diagnostics: &[String]) -> &'static str {
     }
 }
 
-pub(super) fn validate_text(label: &str, value: &str) -> Result<()> {
+pub(super) fn validate_text(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> Result<()> {
     crate::refs::require_non_empty(value, label)
 }
 
@@ -97,17 +97,21 @@ pub(super) fn validate_decision(decision: &str) -> Result<()> {
     }
 }
 
-pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
+pub(super) fn validate_ref(reference: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     crate::refs::validate_labeled_ref(reference, label)
 }
 
 pub(super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {
     ensure_ref_bound(refs.len(), label)?;
-    refs.iter().try_for_each(|reference| validate_ref(reference, label))
+    refs.iter()
+        .try_for_each(|reference| validate_ref(reference, molten_preserves_core::view::FieldLabel(label)))
 }
 
 /// A `stale-ref:{reference}:{failure}` diagnostic for a non-canonical ref.
-pub(super) fn stale_ref_diagnostic(reference: &str, label: &str) -> Option<String> {
+pub(super) fn stale_ref_diagnostic(
+    reference: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Option<String> {
     validate_ref(reference, label)
         .err()
         .map(|error| format!("stale-ref:{reference}:{}", error.nested()))
@@ -115,7 +119,8 @@ pub(super) fn stale_ref_diagnostic(reference: &str, label: &str) -> Option<Strin
 
 pub(super) fn validate_requirement_ids(ids: &[String]) -> Result<()> {
     ensure_bound(ids.len(), "requirement ids")?;
-    ids.iter().try_for_each(|id| validate_text("requirement id", id))
+    ids.iter()
+        .try_for_each(|id| validate_text(molten_preserves_core::view::FieldLabel("requirement id"), id))
 }
 
 /// An invented digest is not the identity of any real artifact: a sequential

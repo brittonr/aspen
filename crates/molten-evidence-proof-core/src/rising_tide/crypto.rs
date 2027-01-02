@@ -134,9 +134,12 @@ pub(super) fn dedup_classes(
     unique.into_iter().collect()
 }
 
-pub(super) fn require_non_empty(value: &str, field: &'static str) -> Result<(), super::RisingTideError> {
+pub(super) fn require_non_empty(
+    value: &str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
+) -> Result<(), super::RisingTideError> {
     if value.trim().is_empty() {
-        Err(super::RisingTideError::EmptyField(field))
+        Err(super::RisingTideError::EmptyField(field.as_str()))
     } else {
         Ok(())
     }
@@ -154,7 +157,11 @@ pub(super) fn validate_non_claims(non_claims: &[alloc::string::String]) -> Resul
     Ok(())
 }
 
-pub fn validate_blake3_hex(value: &str, field: &'static str) -> Result<(), super::RisingTideError> {
+pub fn validate_blake3_hex(
+    value: &str,
+    field: molten_preserves_core::view::FieldLabel<'static>,
+) -> Result<(), super::RisingTideError> {
+    let field = field.as_str();
     if value.len() != BLAKE3_HEX_LEN {
         return Err(super::RisingTideError::InvalidHexDigest {
             field,

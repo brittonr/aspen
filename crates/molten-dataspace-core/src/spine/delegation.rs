@@ -27,23 +27,29 @@ pub struct BasaltUcanAuthorityReceipt {
     pub receipt_ref: String,
 }
 
-/// An invalid-input boundary error for a ref the shell would have rejected, with the shell's
-/// rendering of that rejection.
-pub(crate) fn invalid_ref(component: &'static str, reference: &str) -> BoundaryResult<()> {
-    crate::denial::validate_content_ref(reference)
-        .map_err(|error| RuntimeBoundaryError::invalid_input(component, error.shell_display()))
+/// Expected resource and ability checked against a [`BasaltRequest`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BasaltTarget<'a> {
+    pub resource: &'a str,
+    pub ability: &'a str,
 }
 
-pub fn evaluate_basalt_request(
-    request: &BasaltRequest,
-    expected_resource: &str,
-    expected_ability: &str,
+/// An invalid-input boundary error for a ref the shell would have rejected, with the shell's
+/// rendering of that rejection.
+pub(crate) fn invalid_ref(
+    component: molten_preserves_core::view::FieldLabel<'static>,
+    reference: &str,
 ) -> BoundaryResult<()> {
-    invalid_ref(BASALT_AUTHORITY_COMPONENT, &request.ucan_ref)?;
-    if request.resource != expected_resource || request.ability != expected_ability {
+    crate::denial::validate_content_ref(reference)
+        .map_err(|error| RuntimeBoundaryError::invalid_input(component.as_str(), error.shell_display()))
+}
+
+pub fn evaluate_basalt_request(request: &BasaltRequest, expected: BasaltTarget<'_>) -> BoundaryResult<()> {
+    invalid_ref(molten_preserves_core::view::FieldLabel(BASALT_AUTHORITY_COMPONENT), &request.ucan_ref)?;
+    if request.resource != expected.resource || request.ability != expected.ability {
         return Err(RuntimeBoundaryError::denied_operation(
             BASALT_AUTHORITY_COMPONENT,
-            format!("request does not match resource={expected_resource} ability={expected_ability}"),
+            format!("request does not match resource={} ability={}", expected.resource, expected.ability),
         ));
     }
     Err(RuntimeBoundaryError::denied_operation(
@@ -83,8 +89,9 @@ fn validate_basalt_ucan_input(input: &BasaltUcanAuthorityInput) -> BoundaryResul
         &input.proofset_ref,
     ];
     let receipts = input.ucan_verification_receipt_refs.iter();
+    let component = molten_preserves_core::view::FieldLabel(BASALT_AUTHORITY_COMPONENT);
     for reference in refs.into_iter().chain(receipts) {
-        invalid_ref(BASALT_AUTHORITY_COMPONENT, reference)?;
+        invalid_ref(component, reference)?;
     }
     for grant in &input.verified_grants {
         let grant_refs = [
@@ -95,7 +102,7 @@ fn validate_basalt_ucan_input(input: &BasaltUcanAuthorityInput) -> BoundaryResul
             &grant.context_ref,
         ];
         for reference in grant_refs {
-            invalid_ref(BASALT_AUTHORITY_COMPONENT, reference)?;
+            invalid_ref(component, reference)?;
         }
     }
     Ok(())
@@ -113,8 +120,15 @@ fn append_diagnostic(mut diagnostics: Vec<String>, diagnostic: String) -> Bounda
     Ok(diagnostics)
 }
 
-fn mismatch_diagnostic(label: &str, actual: &str, expected: &str) -> Option<String> {
-    (actual != expected).then(|| format!("verified grant {label} mismatch expected {expected} actual {actual}"))
+struct FieldMismatch<'a> {
+    label: &'a str,
+    actual: &'a str,
+    expected: &'a str,
+}
+
+fn mismatch_diagnostic(check: FieldMismatch<'_>) -> Option<String> {
+    (check.actual != check.expected)
+        .then(|| format!("verified grant {} mismatch expected {} actual {}", check.label, check.expected, check.actual))
 }
 
 fn basalt_ucan_diagnostics(input: &BasaltUcanAuthorityInput) -> BoundaryResult<Vec<String>> {
@@ -136,11 +150,31 @@ fn basalt_ucan_diagnostics(input: &BasaltUcanAuthorityInput) -> BoundaryResult<V
             )?;
         }
         for note in [
-            mismatch_diagnostic("holder", &grant.holder_ref, &input.holder_ref),
-            mismatch_diagnostic("session", &grant.session_ref, &input.session_ref),
-            mismatch_diagnostic("context", &grant.context_ref, &input.context_ref),
-            mismatch_diagnostic("resource", &grant.resource, &input.resource),
-            mismatch_diagnostic("ability", &grant.ability, &input.ability),
+            mismatch_diagnostic(FieldMismatch {
+                label: "holder",
+                actual: &grant.holder_ref,
+                expected: &input.holder_ref,
+            }),
+            mismatch_diagnostic(FieldMismatch {
+                label: "session",
+                actual: &grant.session_ref,
+                expected: &input.session_ref,
+            }),
+            mismatch_diagnostic(FieldMismatch {
+                label: "context",
+                actual: &grant.context_ref,
+                expected: &input.context_ref,
+            }),
+            mismatch_diagnostic(FieldMismatch {
+                label: "resource",
+                actual: &grant.resource,
+                expected: &input.resource,
+            }),
+            mismatch_diagnostic(FieldMismatch {
+                label: "ability",
+                actual: &grant.ability,
+                expected: &input.ability,
+            }),
         ]
         .into_iter()
         .flatten()
@@ -151,8 +185,8 @@ fn basalt_ucan_diagnostics(input: &BasaltUcanAuthorityInput) -> BoundaryResult<V
     Ok(diagnostics)
 }
 
-fn labelled(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+fn labelled(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> PackedValue {
+    record(label.as_str(), vec![string(value)])
 }
 
 fn basalt_ucan_receipt_value(
@@ -166,24 +200,25 @@ fn basalt_ucan_receipt_value(
     } else {
         DECISION_DENY
     };
+    let field = molten_preserves_core::view::FieldLabel;
     record("basalt-ucan-authority-receipt-v1", vec![
         string(BASALT_UCAN_AUTHORITY_RECEIPT_SCHEMA),
-        labelled("decision", decision),
-        labelled("contract-id", &input.contract_id),
-        labelled("resource", &input.resource),
-        labelled("ability", &input.ability),
-        labelled("holder-ref", &input.holder_ref),
-        labelled("session-ref", &input.session_ref),
-        labelled("context-ref", &input.context_ref),
-        labelled("request-ref", &input.request_ref),
-        labelled("basalt-policy-ref", &input.basalt_policy_ref),
-        labelled("basalt-policy-source-ref", &input.basalt_policy_source_ref),
-        labelled("basalt-policy-export-ref", &input.basalt_policy_export_ref),
-        labelled("ucan-proofset-ref", &input.proofset_ref),
+        labelled(field("decision"), decision),
+        labelled(field("contract-id"), &input.contract_id),
+        labelled(field("resource"), &input.resource),
+        labelled(field("ability"), &input.ability),
+        labelled(field("holder-ref"), &input.holder_ref),
+        labelled(field("session-ref"), &input.session_ref),
+        labelled(field("context-ref"), &input.context_ref),
+        labelled(field("request-ref"), &input.request_ref),
+        labelled(field("basalt-policy-ref"), &input.basalt_policy_ref),
+        labelled(field("basalt-policy-source-ref"), &input.basalt_policy_source_ref),
+        labelled(field("basalt-policy-export-ref"), &input.basalt_policy_export_ref),
+        labelled(field("ucan-proofset-ref"), &input.proofset_ref),
         record("ucan-verification-receipt-refs", vec![refs_sequence(&input.ucan_verification_receipt_refs)]),
         record("derived-grant-refs", vec![refs_sequence(derived_grant_refs)]),
         record("diagnostics", vec![refs_sequence(diagnostics)]),
-        labelled("basalt-enforcement-result", enforcement),
-        labelled("evidence-only", "authority-receipt-does-not-grant-future-authority"),
+        labelled(field("basalt-enforcement-result"), enforcement),
+        labelled(field("evidence-only"), "authority-receipt-does-not-grant-future-authority"),
     ])
 }

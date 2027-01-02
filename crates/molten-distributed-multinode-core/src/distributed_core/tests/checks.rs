@@ -82,8 +82,14 @@ pub(super) fn traceability_manifest() -> molten_evidence_cluster_shell::trace_co
         .iter()
         .map(|requirement_id| molten_evidence_cluster_shell::trace_core::CoverageInput {
             requirement_id: (*requirement_id).to_string(),
-            positive: vec![verification_evidence(requirement_id, "positive")],
-            negative: vec![verification_evidence(requirement_id, "negative")],
+            positive: vec![verification_evidence(VerificationEvidenceSpec {
+                requirement_id,
+                kind: "positive",
+            })],
+            negative: vec![verification_evidence(VerificationEvidenceSpec {
+                requirement_id,
+                kind: "negative",
+            })],
             exemption: None,
         })
         .collect::<Vec<_>>();
@@ -95,33 +101,6 @@ pub(super) fn traceability_manifest() -> molten_evidence_cluster_shell::trace_co
         },
     )
     .expect("traceability manifest")
-}
-
-pub(super) fn verification_evidence(
-    requirement_id: &str,
-    kind: &str,
-) -> molten_evidence_cluster_shell::trace_core::VerificationArtifact {
-    let artifact_ref = local_ref(&format!("traceability:{requirement_id}:{kind}"));
-    molten_evidence_cluster_shell::trace_core::VerificationArtifact {
-        target: format!("src/testing/distributed.rs::{requirement_id}:{kind}"),
-        command: format!("cargo test --lib {requirement_id}_{kind}"),
-        artifact_ref: artifact_ref.clone(),
-        artifact_refs: vec![artifact_ref.clone()],
-        target_exists: true,
-        artifact_present: true,
-        source: "verification-run-receipt".to_string(),
-        receipt_ref: Some(artifact_ref),
-        expected_decision: expected_trace_decision(kind).to_string(),
-        receipt_diagnostics: Vec::new(),
-    }
-}
-
-pub(super) fn expected_trace_decision(kind: &str) -> &'static str {
-    if kind == "positive" {
-        PASS_DECISION
-    } else {
-        DENY_DECISION
-    }
 }
 
 pub(super) fn configured_profile(profile_id: &str) -> CiProfile {
@@ -179,12 +158,18 @@ fn simulation_traceability_manifest_names_positive_and_negative_fixture_evidence
     assert!(direct_entry.negative[0].receipt_ref.is_some());
 }
 
-pub(super) fn profile_run(profile_id: &str, metadata_ref: String, traceability_ref: String) -> ProfileRun {
+pub(super) struct ProfileRunSpec<'a> {
+    pub(super) profile_id: &'a str,
+    pub(super) metadata_ref: &'a str,
+    pub(super) traceability_ref: &'a str,
+}
+
+pub(super) fn profile_run(spec: ProfileRunSpec<'_>) -> ProfileRun {
     ProfileRun {
-        profile_id: profile_id.to_string(),
+        profile_id: spec.profile_id.to_string(),
         decision: PASS_DECISION.to_string(),
-        metadata_ref,
-        traceability_ref,
+        metadata_ref: spec.metadata_ref.to_string(),
+        traceability_ref: spec.traceability_ref.to_string(),
         positive_coverage: true,
         negative_coverage: true,
         retry_attempts: 0,
@@ -229,7 +214,13 @@ fn ci_profile_wiring_gate_accepts_configured_matrix_metadata() {
     let metadata = profiles.iter().map(metadata_from_profile).collect::<Vec<_>>();
     let runs = metadata
         .iter()
-        .map(|item| profile_run(&item.profile_id, item.metadata_ref.clone(), traceability.manifest_ref.clone()))
+        .map(|item| {
+            profile_run(ProfileRunSpec {
+                profile_id: &item.profile_id,
+                metadata_ref: &item.metadata_ref,
+                traceability_ref: &traceability.manifest_ref,
+            })
+        })
         .collect::<Vec<_>>();
     let gate = evaluate_ci_gate(&CiGateInput {
         matrix: &matrix,
@@ -258,12 +249,19 @@ fn ci_profile_wiring_negative_fixtures_report_errors() {
     let traceability = traceability_manifest();
     let mut protocol_metadata = metadata(PROFILE_PROTOCOL);
     protocol_metadata.command = "cargo test --lib wrong-surface".to_string();
-    let mut protocol_run =
-        profile_run(PROFILE_PROTOCOL, protocol_metadata.metadata_ref.clone(), traceability.manifest_ref.clone());
+    let mut protocol_run = profile_run(ProfileRunSpec {
+        profile_id: PROFILE_PROTOCOL,
+        metadata_ref: &protocol_metadata.metadata_ref,
+        traceability_ref: &traceability.manifest_ref,
+    });
     protocol_run.retry_attempts = 1;
     protocol_run.variance_declared = false;
     let vm_metadata = metadata(PROFILE_VM_FAULT);
-    let mut vm_run = profile_run(PROFILE_VM_FAULT, vm_metadata.metadata_ref.clone(), traceability.manifest_ref.clone());
+    let mut vm_run = profile_run(ProfileRunSpec {
+        profile_id: PROFILE_VM_FAULT,
+        metadata_ref: &vm_metadata.metadata_ref,
+        traceability_ref: &traceability.manifest_ref,
+    });
     vm_run.unavailable = true;
     vm_run.required_for_release = true;
     vm_run.unsupported_reason = Some("no-kvm".to_string());

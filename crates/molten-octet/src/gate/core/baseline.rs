@@ -8,29 +8,37 @@ pub(in super::super) fn read_import_files(
     InputFiles {
         command: read_required_file(
             artifacts_dir,
-            COMMAND_NAME,
-            "ledger-command-artifact-present",
+            RequiredFileSpec {
+                name: COMMAND_NAME,
+                check_name: "ledger-command-artifact-present",
+            },
             checks,
             diagnostics,
         ),
         status_file: read_required_file(
             artifacts_dir,
-            STATUS_NAME,
-            "ledger-status-artifact-present",
+            RequiredFileSpec {
+                name: STATUS_NAME,
+                check_name: "ledger-status-artifact-present",
+            },
             checks,
             diagnostics,
         ),
         summary: read_required_file(
             artifacts_dir,
-            SUMMARY_NAME,
-            "ledger-summary-artifact-present",
+            RequiredFileSpec {
+                name: SUMMARY_NAME,
+                check_name: "ledger-summary-artifact-present",
+            },
             checks,
             diagnostics,
         ),
         object_corpus: read_required_file(
             artifacts_dir,
-            OBJECT_CORPUS_RECEIPT_NAME,
-            "ledger-object-corpus-artifact-present",
+            RequiredFileSpec {
+                name: OBJECT_CORPUS_RECEIPT_NAME,
+                check_name: "ledger-object-corpus-artifact-present",
+            },
             checks,
             diagnostics,
         ),
@@ -38,38 +46,37 @@ pub(in super::super) fn read_import_files(
 }
 
 pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
-    let mut values = Vec::with_capacity(MAX_OCTET_ARTIFACT_VALUES);
-    if let Some(command) = files.command.as_ref() {
-        values.push(raw_lint_artifact_value(
+    let entries = [
+        (
+            files.command.as_ref(),
             "octet-command-artifact-v1",
             molten_preserves_shell::OCTET_COMMAND_ARTIFACT_SCHEMA,
             COMMAND_NAME,
-            command,
-        ));
-    }
-    if let Some(status_file) = files.status_file.as_ref() {
-        values.push(raw_lint_artifact_value(
+        ),
+        (
+            files.status_file.as_ref(),
             "octet-status-artifact-v1",
             molten_preserves_shell::OCTET_STATUS_ARTIFACT_SCHEMA,
             STATUS_NAME,
-            status_file,
-        ));
-    }
-    if let Some(summary) = files.summary.as_ref() {
-        values.push(raw_lint_artifact_value(
+        ),
+        (
+            files.summary.as_ref(),
             "octet-summary-artifact-v1",
             molten_preserves_shell::OCTET_SUMMARY_ARTIFACT_SCHEMA,
             SUMMARY_NAME,
-            summary,
-        ));
-    }
-    if let Some(object_corpus) = files.object_corpus.as_ref() {
-        values.push(raw_lint_artifact_value(
+        ),
+        (
+            files.object_corpus.as_ref(),
             "octet-object-corpus-artifact-v1",
             molten_preserves_shell::OCTET_OBJECT_CORPUS_ARTIFACT_SCHEMA,
             OBJECT_CORPUS_RECEIPT_NAME,
-            object_corpus,
-        ));
+        ),
+    ];
+    let mut values = Vec::with_capacity(MAX_OCTET_ARTIFACT_VALUES);
+    for (file, label, schema, name) in entries {
+        if let Some(file) = file {
+            values.push(raw_lint_artifact_value(RawArtifactMeta { label, schema, name }, file));
+        }
     }
     values
 }
@@ -163,11 +170,15 @@ pub fn check_warning_snapshot(input: &BaselineCheckInput) -> Result<BaselineEval
     let new_findings = finding_count_delta(&run.findings, &baseline.findings, DeltaKind::NewOrIncreased);
     let removed_findings = finding_count_delta(&run.findings, &baseline.findings, DeltaKind::Removed);
     let unchanged_findings = finding_intersection(&run.findings, &baseline.findings);
+    let review_window = ReviewWindow {
+        profile: &input.profile,
+        as_of: &input.as_of,
+    };
     let critical_unreviewed = run
         .findings
         .values()
         .filter(|finding| is_critical_lint(&finding.lint))
-        .filter(|finding| !finding_is_reviewed(finding, &reviews, &input.profile, &input.as_of))
+        .filter(|finding| !finding_is_reviewed(finding, &reviews, review_window))
         .cloned()
         .collect::<Vec<_>>();
 

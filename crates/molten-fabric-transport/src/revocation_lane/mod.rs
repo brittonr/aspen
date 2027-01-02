@@ -242,9 +242,11 @@ impl MeshPriorityRevocationEnforcer {
         Ok(molten_transport_fabric::revocation::build_priority_revocation_receipt(
             &decoded_event_ref,
             &directive,
-            halted_streams,
             retracted_refs,
-            final_elapsed_ms,
+            molten_transport_fabric::revocation::EnforcementMetrics {
+                halted_stream_count: halted_streams,
+                observed_propagation_ms: final_elapsed_ms,
+            },
         ))
     }
 }

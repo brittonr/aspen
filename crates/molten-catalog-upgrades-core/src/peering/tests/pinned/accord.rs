@@ -40,7 +40,14 @@ fn bootstrap_input_and_handshakes_match_the_shell() {
     assert_eq!(canonical_hash(&remote), REMOTE_HANDSHAKE);
     let parsed = parse_handshake(&remote).expect("parse");
     assert_eq!(parsed.handshake_ref, REMOTE_HANDSHAKE);
-    assert_eq!(parsed.capability_offers, vec![offer("join:blobs", "blobs:public", "scoped", Some(7))]);
+    assert_eq!(parsed.capability_offers, vec![offer(
+        OfferSpec {
+            capability: "join:blobs",
+            scope: "blobs:public",
+            attenuation: "scoped"
+        },
+        Some(7)
+    )]);
 }
 
 #[test]
@@ -116,7 +123,11 @@ fn agreement_free_bootstrap_receipt_matches_the_shell() {
         remote_handshake_ref: &ref_for("remote"),
         agreement_ref: None,
         admitted_joins: &[],
-        denied_joins: &[join("raft", "raft:voter", "join:raft")],
+        denied_joins: &[join(JoinSpec {
+            kind: "raft",
+            target: "raft:voter",
+            capability: "join:raft",
+        })],
         diagnostics: &["no-agreement".to_string()],
     });
     assert_eq!(canonical_hash(&receipt), "blake3:e07e53b98eb0022ffbb9e4724f6ff4630bdc51dec5dc812d9d47544e0fbe56a1");
@@ -170,21 +181,33 @@ fn downgraded_features() -> FeatureVector {
     }
 }
 
-pub(super) fn offer(capability: &str, scope: &str, attenuation: &str, expires_at: Option<u64>) -> CapabilityOffer {
+pub(super) struct OfferSpec<'a> {
+    pub(super) capability: &'a str,
+    pub(super) scope: &'a str,
+    pub(super) attenuation: &'a str,
+}
+
+pub(super) struct JoinSpec<'a> {
+    pub(super) kind: &'a str,
+    pub(super) target: &'a str,
+    pub(super) capability: &'a str,
+}
+
+pub(super) fn offer(spec: OfferSpec<'_>, expires_at: Option<u64>) -> CapabilityOffer {
     CapabilityOffer {
-        capability: capability.to_string(),
-        scope: scope.to_string(),
-        attenuation: attenuation.to_string(),
+        capability: spec.capability.to_string(),
+        scope: spec.scope.to_string(),
+        attenuation: spec.attenuation.to_string(),
         expires_at,
         policy_refs: vec![ref_for("offer-policy")],
     }
 }
 
-pub(super) fn join(kind: &str, target: &str, capability: &str) -> JoinRequest {
+pub(super) fn join(spec: JoinSpec<'_>) -> JoinRequest {
     JoinRequest {
-        kind: kind.to_string(),
-        target: target.to_string(),
-        required_capability: capability.to_string(),
+        kind: spec.kind.to_string(),
+        target: spec.target.to_string(),
+        required_capability: spec.capability.to_string(),
     }
 }
 
@@ -198,6 +221,21 @@ pub(super) fn limits(scale: u64) -> ResourceLimits {
 }
 
 pub(super) fn local_handshake() -> PackedValue {
+    let offers = [
+        ("join:gossip", "topic:updates", "scoped", Some(100)),
+        ("join:jobs", "*", "deny", None),
+        ("join:docs", "*", "scoped", None),
+    ]
+    .map(|(capability, scope, attenuation, exp)| {
+        offer(
+            OfferSpec {
+                capability,
+                scope,
+                attenuation,
+            },
+            exp,
+        )
+    });
     handshake_value(&HandshakeValueInput {
         node_id: "local",
         identity_ref: &ref_for("identity-local"),
@@ -205,11 +243,7 @@ pub(super) fn local_handshake() -> PackedValue {
         molten_version: "0.1.0",
         features: &features(),
         requested_joins: &[],
-        capability_offers: &[
-            offer("join:gossip", "topic:updates", "scoped", Some(100)),
-            offer("join:jobs", "*", "deny", None),
-            offer("join:docs", "*", "scoped", None),
-        ],
+        capability_offers: &offers,
         resource_limits: &limits(1),
         policy_refs: &[ref_for("local-policy")],
         receipt_refs: &[ref_for("local-receipt")],
@@ -218,18 +252,33 @@ pub(super) fn local_handshake() -> PackedValue {
 }
 
 pub(super) fn remote_handshake(features: &FeatureVector) -> PackedValue {
+    let joins = [
+        ("gossip-topic", "topic:updates", "join:gossip"),
+        ("job-queue", "jobs:main", "join:jobs"),
+        ("docs-namespace", "docs:private", "join:docs"),
+    ]
+    .map(|(kind, target, capability)| {
+        join(JoinSpec {
+            kind,
+            target,
+            capability,
+        })
+    });
     handshake_value(&HandshakeValueInput {
         node_id: "remote",
         identity_ref: &ref_for("identity-remote"),
         endpoint_id: "iroh:remote",
         molten_version: "0.2.0",
         features,
-        requested_joins: &[
-            join("gossip-topic", "topic:updates", "join:gossip"),
-            join("job-queue", "jobs:main", "join:jobs"),
-            join("docs-namespace", "docs:private", "join:docs"),
-        ],
-        capability_offers: &[offer("join:blobs", "blobs:public", "scoped", Some(7))],
+        requested_joins: &joins,
+        capability_offers: &[offer(
+            OfferSpec {
+                capability: "join:blobs",
+                scope: "blobs:public",
+                attenuation: "scoped",
+            },
+            Some(7),
+        )],
         resource_limits: &limits(4),
         policy_refs: &[],
         receipt_refs: &[ref_for("remote-receipt")],

@@ -60,23 +60,43 @@ fn extension_context_denies_stale_generation_unbound_port_and_profile_substituti
     ]);
     assert!(
         context
-            .admit_operation(&simulation, FABRIC_DURABLE_LOG_PORT_ID, "service-a", super::live::GENERATION, 1)
+            .admit_operation(&simulation, DurableOperationCheck {
+                port_id: FABRIC_DURABLE_LOG_PORT_ID,
+                service_id: "service-a",
+                generation: super::live::GENERATION,
+                operation_bytes: 1,
+            })
             .is_ok()
     );
     assert!(
         context
-            .admit_operation(&simulation, FABRIC_DURABLE_LOG_PORT_ID, "service-a", super::live::STALE_GENERATION, 1)
+            .admit_operation(&simulation, DurableOperationCheck {
+                port_id: FABRIC_DURABLE_LOG_PORT_ID,
+                service_id: "service-a",
+                generation: super::live::STALE_GENERATION,
+                operation_bytes: 1,
+            })
             .is_err()
     );
     assert!(
         context
-            .admit_operation(&simulation, FABRIC_ORDERED_STORE_PORT_ID, "service-a", super::live::GENERATION, 1)
+            .admit_operation(&simulation, DurableOperationCheck {
+                port_id: FABRIC_ORDERED_STORE_PORT_ID,
+                service_id: "service-a",
+                generation: super::live::GENERATION,
+                operation_bytes: 1,
+            })
             .is_err()
     );
     let live = profile(DurableAdapterKind::LiveRedb);
     assert!(
         context
-            .admit_operation(&live, FABRIC_DURABLE_LOG_PORT_ID, "service-a", super::live::GENERATION, 1)
+            .admit_operation(&live, DurableOperationCheck {
+                port_id: FABRIC_DURABLE_LOG_PORT_ID,
+                service_id: "service-a",
+                generation: super::live::GENERATION,
+                operation_bytes: 1,
+            })
             .is_err()
     );
 }
@@ -92,11 +112,17 @@ fn persisted_legacy_log(root: &std::path::Path, values: &[&[u8]]) {
     }
 }
 
-fn current_restore_profile(max_log_records: u64, max_operation_bytes: u64, max_namespace_bytes: u64) -> DurableProfile {
+struct RestoreProfileLimits {
+    max_log_records: u64,
+    max_operation_bytes: u64,
+    max_namespace_bytes: u64,
+}
+
+fn current_restore_profile(limits: RestoreProfileLimits) -> DurableProfile {
     let mut current = profile(DurableAdapterKind::LiveRedb).profile;
-    current.max_log_records = max_log_records;
-    current.max_operation_bytes = max_operation_bytes;
-    current.max_namespace_bytes = max_namespace_bytes;
+    current.max_log_records = limits.max_log_records;
+    current.max_operation_bytes = limits.max_operation_bytes;
+    current.max_namespace_bytes = limits.max_namespace_bytes;
     durable_profile(&current).expect("current canonical restore profile")
 }
 
@@ -110,7 +136,11 @@ fn redb_restore_preflights_persisted_record_count() {
     persisted_legacy_log(&exact_root, &[b"first".as_slice(), b"second".as_slice()]);
     persisted_legacy_log(&excess_root, &[b"first".as_slice(), b"second".as_slice(), b"third".as_slice()]);
 
-    let current = current_restore_profile(2, super::live::OPERATION_BYTE_LIMIT, super::live::NAMESPACE_BYTE_LIMIT);
+    let current = current_restore_profile(RestoreProfileLimits {
+        max_log_records: 2,
+        max_operation_bytes: super::live::OPERATION_BYTE_LIMIT,
+        max_namespace_bytes: super::live::NAMESPACE_BYTE_LIMIT,
+    });
     let exact = RedbDurableStateAdapter::open(&exact_root, current.clone(), descriptor())
         .expect("exactly the current profile log-record limit must restore");
     assert_eq!(exact.state().durable_log.len(), 2);
@@ -138,7 +168,11 @@ fn redb_restore_preflights_persisted_record_bytes() {
     persisted_legacy_log(&exact_root, &[b"12345678".as_slice()]);
     persisted_legacy_log(&excess_root, &[b"123456789".as_slice()]);
 
-    let current = current_restore_profile(super::live::PROFILE_LIMIT, 8, super::live::NAMESPACE_BYTE_LIMIT);
+    let current = current_restore_profile(RestoreProfileLimits {
+        max_log_records: super::live::PROFILE_LIMIT,
+        max_operation_bytes: 8,
+        max_namespace_bytes: super::live::NAMESPACE_BYTE_LIMIT,
+    });
     let exact = RedbDurableStateAdapter::open(&exact_root, current.clone(), descriptor())
         .expect("exactly the current operation byte limit must restore");
     assert_eq!(exact.state().durable_log[0].value, b"12345678");
@@ -156,7 +190,11 @@ fn redb_restore_preflights_persisted_record_bytes() {
     let mut bounded_descriptor = descriptor();
     bounded_descriptor.atomicity_domain.max_bytes = 16;
     bounded_descriptor.quota_bytes = super::live::NAMESPACE_BYTE_LIMIT;
-    let current_quota = current_restore_profile(super::live::PROFILE_LIMIT, super::live::OPERATION_BYTE_LIMIT, 16);
+    let current_quota = current_restore_profile(RestoreProfileLimits {
+        max_log_records: super::live::PROFILE_LIMIT,
+        max_operation_bytes: super::live::OPERATION_BYTE_LIMIT,
+        max_namespace_bytes: 16,
+    });
     let exact_quota =
         RedbDurableStateAdapter::open(&quota_exact_root, current_quota.clone(), bounded_descriptor.clone())
             .expect("exactly the current namespace byte limit must restore");
@@ -171,11 +209,11 @@ fn redb_restore_preflights_persisted_record_bytes() {
 
     let mut descriptor_quota = descriptor();
     descriptor_quota.quota_bytes = 16;
-    let current_descriptor_quota = current_restore_profile(
-        super::live::PROFILE_LIMIT,
-        super::live::OPERATION_BYTE_LIMIT,
-        super::live::NAMESPACE_BYTE_LIMIT,
-    );
+    let current_descriptor_quota = current_restore_profile(RestoreProfileLimits {
+        max_log_records: super::live::PROFILE_LIMIT,
+        max_operation_bytes: super::live::OPERATION_BYTE_LIMIT,
+        max_namespace_bytes: super::live::NAMESPACE_BYTE_LIMIT,
+    });
     let exact_descriptor =
         RedbDurableStateAdapter::open(&quota_exact_root, current_descriptor_quota.clone(), descriptor_quota.clone())
             .expect("exactly the descriptor quota must restore under a wider current profile");

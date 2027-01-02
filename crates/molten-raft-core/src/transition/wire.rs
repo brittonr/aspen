@@ -14,8 +14,8 @@ pub fn validate_envelope(
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<()> {
     crate::denial::refs::validate_content_ref(&envelope.group_binding_ref)?;
-    crate::denial::refs::validate_identifier(&envelope.from, "Raft wire sender")?;
-    crate::denial::refs::validate_identifier(&envelope.to, "Raft wire recipient")?;
+    crate::denial::refs::validate_identifier(&envelope.from, crate::denial::refs::FieldLabel("Raft wire sender"))?;
+    crate::denial::refs::validate_identifier(&envelope.to, crate::denial::refs::FieldLabel("Raft wire recipient"))?;
     if envelope.from == envelope.to {
         return Err(crate::denial::ReplicaError::Denied("Raft wire sender and recipient must differ"));
     }
@@ -67,7 +67,13 @@ fn validate_entries(message: &Message, identity: &dyn crate::identity::ReplicaId
             prev_log_index,
             entries,
             ..
-        } => validate_append(*term, *prev_log_index, entries),
+        } => validate_append(
+            AppendHeader {
+                term: *term,
+                prev_log_index: *prev_log_index,
+            },
+            entries,
+        ),
         Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }
         | Message::RequestVote { .. }
@@ -79,15 +85,22 @@ fn validate_entries(message: &Message, identity: &dyn crate::identity::ReplicaId
     }
 }
 
-fn validate_append(term: u64, prev_log_index: u64, entries: &[ReplicatedEntry]) -> crate::denial::Result<()> {
+#[derive(Clone, Copy)]
+struct AppendHeader {
+    term: u64,
+    prev_log_index: u64,
+}
+
+fn validate_append(header: AppendHeader, entries: &[ReplicatedEntry]) -> crate::denial::Result<()> {
     if entries.len() > MAX_REPLICA_MESSAGE_ENTRIES {
         return Err(crate::denial::ReplicaError::Denied("Raft wire entries exceed the message bound"));
     }
-    let mut expected = prev_log_index
+    let mut expected = header
+        .prev_log_index
         .checked_add(NEXT_LOG_INDEX_STEP)
         .ok_or(crate::denial::ReplicaError::Overflow("Raft wire entry index overflow"))?;
     for entry in entries {
-        if entry.index != expected || entry.term == 0 || entry.term > term {
+        if entry.index != expected || entry.term == 0 || entry.term > header.term {
             return Err(crate::denial::ReplicaError::Denied(
                 "Raft wire entries are non-contiguous or use an invalid term",
             ));

@@ -20,11 +20,12 @@ pub fn monitor_receipt(input: &MonitorInput<'_>) -> Result<MonitorReceipt> {
         diagnostics.push("monitor requires policy ref".to_owned());
     }
     let decision = decision_for(&diagnostics, "pass");
+    let label = molten_preserves_core::view::FieldLabel;
     let mut fields = vec![
         string(LIFECYCLE_MONITOR_RECEIPT_SCHEMA),
-        text_field("observer", input.observer_id),
-        text_field("child", input.child_id),
-        text_field("child-failure-ref", input.child_failure_ref),
+        molten_dataspace_core::datum::labelled_string(label("observer"), input.observer_id),
+        molten_dataspace_core::datum::labelled_string(label("child"), input.child_id),
+        molten_dataspace_core::datum::labelled_string(label("child-failure-ref"), input.child_failure_ref),
         refs_field("policy", input.policy_refs),
         refs_field("evidence", input.evidence_refs),
         record("authority-escalated", vec![false_value()]),
@@ -46,14 +47,15 @@ pub fn supervisor_decision_receipt(input: &SupervisorDecisionInput<'_>) -> Resul
     validate_supervisor_input(input)?;
     let diagnostics = restart_diagnostics(input);
     let decision = decision_for(&diagnostics, "restart");
+    let label = molten_preserves_core::view::FieldLabel;
     let mut fields = vec![
         string(LIFECYCLE_SUPERVISOR_DECISION_SCHEMA),
-        text_field("supervisor", &input.policy.supervisor_id),
-        text_field("child", input.child_id),
-        text_field("strategy", input.policy.strategy.as_str()),
+        molten_dataspace_core::datum::labelled_string(label("supervisor"), &input.policy.supervisor_id),
+        molten_dataspace_core::datum::labelled_string(label("child"), input.child_id),
+        molten_dataspace_core::datum::labelled_string(label("strategy"), input.policy.strategy.as_str()),
         restart_window_value(input.policy.restart_window.as_ref()),
         record("restart-count", vec![u64_value(input.restart_count_in_window)]),
-        text_field("child-failure-ref", input.child_failure_ref),
+        molten_dataspace_core::datum::labelled_string(label("child-failure-ref"), input.child_failure_ref),
         refs_field("policy", &input.policy.policy_refs),
         refs_field("evidence", input.evidence_refs),
     ];

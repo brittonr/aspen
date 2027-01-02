@@ -42,11 +42,15 @@ impl RestoreSchemaVerifierPort for TestRestoreSchemaVerifier {
     }
 }
 
+pub struct RestoreWitnessTicks {
+    pub granted_at_tick: u64,
+    pub expires_at_tick: u64,
+    pub now_tick: u64,
+}
+
 pub fn mint_restore_witnesses(
     commit: &CanonicalCheckpointCommit,
-    granted_at_tick: u64,
-    expires_at_tick: u64,
-    now_tick: u64,
+    ticks: RestoreWitnessTicks,
 ) -> (VerifiedRestoreGrantProof, VerifiedRestoreSchemaProof) {
     let auth_verifier = TestRestoreAuthorityVerifier {
         allowed_grant_ref: b3('f'),
@@ -57,11 +61,11 @@ pub fn mint_restore_witnesses(
             namespace_id: "continuity.personal.alice".to_string(),
             requester_ref: b3('1'),
             authority_grant_ref: b3('f'),
-            granted_at_tick,
-            expires_at_tick,
+            granted_at_tick: ticks.granted_at_tick,
+            expires_at_tick: ticks.expires_at_tick,
         },
         &auth_verifier,
-        now_tick,
+        ticks.now_tick,
     )
     .expect("mint restore authority witness");
     let schema = admit_restore_schema(

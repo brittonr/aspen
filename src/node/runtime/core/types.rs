@@ -239,7 +239,10 @@ pub struct NodeStartupReceipt {
 
 /// A named adapter bound to its canonical profile ref, built by the service FSM kernel.
 pub fn node_adapter_binding(name: &str, profile_ref: &str) -> Result<NodeAdapterBinding> {
-    molten_service_fsm_core::bindings::node_adapter_binding(name, profile_ref).map_err(Failure::from_kernel)
+    molten_service_fsm_core::bindings::node_adapter_binding(
+        molten_service_fsm_core::bindings::NodeAdapterBindingInput { name, profile_ref },
+    )
+    .map_err(Failure::from_kernel)
 }
 
 /// The canonical `<node-config-v1 ...>` value the service FSM kernel builds, as an `IOValue`.

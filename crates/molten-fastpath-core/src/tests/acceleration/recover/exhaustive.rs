@@ -25,7 +25,10 @@ fn for_each_quorum(node_count: usize, bases: &[Vec<Operation>], mut check: impl 
     let all = super::orders(&super::commands(super::COMMANDS.len()));
     let majority = crate::tests::support::quorums(node_count).majority;
     for size in majority..=node_count {
-        for multiset in super::multisets(all.len(), size) {
+        for multiset in super::multisets(super::MultisetSpec {
+            bound: all.len(),
+            pick_count: size,
+        }) {
             let logs: Vec<&[Operation]> = multiset.iter().map(|index| all[*index].as_slice()).collect();
             for base in bases {
                 check(&logs, base);
@@ -90,13 +93,26 @@ fn verify_plan_accepts_exactly_the_admissible_three_replica_orders() {
     });
 }
 
+struct RecoverabilitySpec {
+    node_count: usize,
+    command_count: usize,
+}
+
+struct MaskSpec {
+    node_count: usize,
+    majority: usize,
+}
+
 /// Every log assignment, proposer, base prefix of the proposer's order, and recovery quorum.
 /// Returns how many cases held a fast commit beyond the base log.
-fn check_recoverability(node_count: usize, command_count: usize) -> usize {
-    let all = super::orders(&super::commands(command_count));
-    let quorums = crate::tests::support::quorums(node_count);
+fn check_recoverability(spec: RecoverabilitySpec) -> usize {
+    let all = super::orders(&super::commands(spec.command_count));
+    let quorums = crate::tests::support::quorums(spec.node_count);
     let mut beyond_base = 0;
-    for multiset in super::multisets(all.len(), node_count) {
+    for multiset in super::multisets(super::MultisetSpec {
+        bound: all.len(),
+        pick_count: spec.node_count,
+    }) {
         let logs: Vec<&[Operation]> = multiset.iter().map(|index| all[*index].as_slice()).collect();
         for proposer in &logs {
             beyond_base += check_proposer(&logs, proposer, quorums);
@@ -105,9 +121,10 @@ fn check_recoverability(node_count: usize, command_count: usize) -> usize {
     beyond_base
 }
 
-/// Recovery masks of `node_count` replicas with at least a quorum of members.
-fn recovery_masks(node_count: usize, majority: usize) -> impl Iterator<Item = u32> {
-    (0_u32..1 << node_count).filter(move |mask| usize::try_from(mask.count_ones()).expect("small count") >= majority)
+/// Recovery masks of `spec.node_count` replicas with at least a quorum of members.
+fn recovery_masks(spec: MaskSpec) -> impl Iterator<Item = u32> {
+    (0_u32..1 << spec.node_count)
+        .filter(move |mask| usize::try_from(mask.count_ones()).expect("small count") >= spec.majority)
 }
 
 fn check_proposer(logs: &[&[Operation]], proposer: &[Operation], quorums: crate::envelope::DerivedQuorums) -> usize {
@@ -118,7 +135,10 @@ fn check_proposer(logs: &[&[Operation]], proposer: &[Operation], quorums: crate:
         let based = (1..=base_length).map(|position| (position, base[position - 1].clone()));
         let chosen: Vec<(usize, Operation)> = fast.iter().cloned().chain(based).collect();
         beyond_base += usize::from(fast.iter().any(|(position, _)| *position > base_length));
-        for mask in recovery_masks(logs.len(), quorums.majority) {
+        for mask in recovery_masks(MaskSpec {
+            node_count: logs.len(),
+            majority: quorums.majority,
+        }) {
             let quorum: Vec<&[Operation]> =
                 (0..logs.len()).filter(|index| mask & (1 << index) != 0).map(|index| logs[index]).collect();
             let recovered = super::planned(&quorum, base, logs.len());
@@ -131,8 +151,18 @@ fn check_proposer(logs: &[&[Operation]], proposer: &[Operation], quorums: crate:
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn every_fast_commit_survives_every_three_and_five_replica_recovery_quorum() {
-    assert!(check_recoverability(THREE, super::COMMANDS.len()) > 0);
-    assert!(check_recoverability(FIVE, 2) > 0);
+    assert!(
+        check_recoverability(RecoverabilitySpec {
+            node_count: THREE,
+            command_count: super::COMMANDS.len(),
+        }) > 0
+    );
+    assert!(
+        check_recoverability(RecoverabilitySpec {
+            node_count: FIVE,
+            command_count: 2,
+        }) > 0
+    );
 }
 
 /// Mutant: a threshold one below `RecoveryThreshold` extends past what the specification admits.

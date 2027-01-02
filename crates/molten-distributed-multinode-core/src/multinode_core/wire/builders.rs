@@ -72,20 +72,36 @@ pub(crate) fn local_process_node_values(nodes: &[LocalProcessNodePlan]) -> Vec<I
         .collect()
 }
 
-pub(crate) fn role(node_id: &str, role_name: &str, membership: &str) -> TopologyRole {
+pub(crate) struct RoleSpec<'a> {
+    pub(crate) node_id: &'a str,
+    pub(crate) role: &'a str,
+    pub(crate) membership: &'a str,
+}
+
+pub(crate) fn role(spec: RoleSpec<'_>) -> TopologyRole {
     TopologyRole {
-        node_id: node_id.to_string(),
-        role: role_name.to_string(),
-        membership: membership.to_string(),
+        node_id: spec.node_id.to_string(),
+        role: spec.role.to_string(),
+        membership: spec.membership.to_string(),
     }
 }
 
-pub(crate) fn link(from: &str, to: &str, topic: &str) -> TopologyLink {
+pub(crate) struct LinkSpec<'a> {
+    pub(crate) from: &'a str,
+    pub(crate) to: &'a str,
+    pub(crate) topic: &'a str,
+}
+
+pub(crate) fn link(spec: LinkSpec<'_>) -> TopologyLink {
     TopologyLink {
-        from: from.to_string(),
-        to: to.to_string(),
-        topic: topic.to_string(),
+        from: spec.from.to_string(),
+        to: spec.to.to_string(),
+        topic: spec.topic.to_string(),
     }
+}
+
+pub(crate) fn field(label: &str) -> molten_preserves_shell::FieldLabel<'_> {
+    molten_preserves_shell::FieldLabel(label)
 }
 
 pub(crate) fn live_transport_refs(input: &LiveTransportVmEvidenceInput) -> Vec<String> {
@@ -105,12 +121,12 @@ pub(crate) fn live_transport_refs(input: &LiveTransportVmEvidenceInput) -> Vec<S
 }
 
 pub(crate) fn collect_required_text_diagnostic(
-    label: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
     value: &str,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
     if value.trim().is_empty() {
-        push_diagnostic(diagnostics, format!("missing-{label}"))?;
+        push_diagnostic(diagnostics, format!("missing-{}", label.0))?;
     }
     Ok(())
 }
@@ -120,7 +136,7 @@ pub(crate) fn collect_invalid_ref_diagnostics(
     refs: &[String],
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
-    crate::ensure_count_at_most(refs.len(), MAX_MULTINODE_ITEMS, label)?;
+    crate::ensure_count_at_most(refs.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), label)?;
     for reference in refs {
         if molten_preserves_shell::validate_content_ref(reference).is_err() {
             push_diagnostic(diagnostics, format!("invalid-{label}-ref"))?;

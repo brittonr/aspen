@@ -26,8 +26,12 @@ mod wire;
 mod tests;
 
 pub use broker::ClusterActorRouter;
+pub use broker::LeaseRenewalRequest;
+pub use failover::ActorHandoverRequest;
+pub use failover::DrainFailbackRequest;
 pub use fault::ClusterRouterError;
 pub use mesh::*;
+pub use migration::PortableSnapshotTransfer;
 pub use migration::PortableTransferRequest;
 pub use types::*;
 pub use wire::*;

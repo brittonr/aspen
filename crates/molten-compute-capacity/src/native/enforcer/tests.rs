@@ -5,12 +5,17 @@ mod booking;
 #[path = "tests/cgroup.rs"]
 mod cgroup;
 
+struct AllocationTarget<'a> {
+    id: &'a str,
+    view_id: &'a str,
+}
+
 fn sample_allocation(
-    id: &str,
-    view_id: &str,
+    target: AllocationTarget<'_>,
     claims: Vec<molten_core::compute_capacity::Claim>,
     valid_until: u64,
 ) -> molten_core::compute_capacity::Allocation {
+    let AllocationTarget { id, view_id } = target;
     molten_core::compute_capacity::Allocation {
         schema: String::from(molten_core::compute_capacity::RESERVATION_SCHEMA),
         id: String::from(id),
@@ -88,8 +93,10 @@ fn probed_hybrid_host() -> crate::live_probe::ProbedHostResources {
     crate::live_probe::probe_from_snapshot(
         &snap,
         &crate::live_probe::ProbeConfig::new("authority:britton-desktop"),
-        1,
-        100,
+        crate::live_probe::ObservationStamp {
+            revision: 1,
+            observed_at: 100,
+        },
     )
     .expect("probe")
 }

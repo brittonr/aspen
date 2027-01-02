@@ -117,8 +117,14 @@ pub fn validate_traversal_response(
         molten_preserves_shell::record("inline-data", vec![string_sequence(input.inline_data_refs)]),
         molten_preserves_shell::record("diagnostics", vec![string_sequence(&diagnostics)]),
         molten_preserves_shell::record("checks", vec![molten_preserves_shell::sequence(vec![
-            check_record("receiver-selected-refs", if diagnostics.is_empty() { "pass" } else { "fail" }),
-            check_record("no-unrequested-ref-import", if diagnostics.is_empty() { "pass" } else { "fail" }),
+            check_record(
+                molten_preserves_shell::FieldLabel("receiver-selected-refs"),
+                if diagnostics.is_empty() { "pass" } else { "fail" },
+            ),
+            check_record(
+                molten_preserves_shell::FieldLabel("no-unrequested-ref-import"),
+                if diagnostics.is_empty() { "pass" } else { "fail" },
+            ),
         ])]),
     ]);
     Ok(TraversalResponseReceipt {
@@ -163,8 +169,14 @@ pub fn validate_external_digest_mapping(
         molten_preserves_shell::record("evidence", vec![string_sequence(input.evidence_refs)]),
         molten_preserves_shell::record("diagnostics", vec![string_sequence(&diagnostics)]),
         molten_preserves_shell::record("checks", vec![molten_preserves_shell::sequence(vec![
-            check_record("external-digest-verified", if diagnostics.is_empty() { "pass" } else { "fail" }),
-            check_record("molten-blake3-identity-verified", if diagnostics.is_empty() { "pass" } else { "fail" }),
+            check_record(
+                molten_preserves_shell::FieldLabel("external-digest-verified"),
+                if diagnostics.is_empty() { "pass" } else { "fail" },
+            ),
+            check_record(
+                molten_preserves_shell::FieldLabel("molten-blake3-identity-verified"),
+                if diagnostics.is_empty() { "pass" } else { "fail" },
+            ),
         ])]),
     ]);
     Ok(ExternalDigestMappingReceipt {

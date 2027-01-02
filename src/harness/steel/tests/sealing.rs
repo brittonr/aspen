@@ -101,8 +101,10 @@ fn assert_fixture_parity(fixture: &SampleFixture) {
     let expected_payload_digest = rust_env.payload_digest().as_hex();
 
     let shell_env = molten_engine_shell::SteelOrchestrationRecord::seal_kamacite_v2_preserves_text(
-        fixture.schema_id,
-        fixture.domain_tag,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: fixture.schema_id,
+            domain_tag: fixture.domain_tag,
+        },
         fixture.kamacite_preserves_text,
     )
     .expect("engine-shell seal");

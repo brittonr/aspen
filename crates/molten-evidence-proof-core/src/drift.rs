@@ -75,22 +75,23 @@ pub fn assess(input: &ComparisonInput) -> Result<Assessment> {
 }
 
 /// Validates the parts of a comparison receipt before they are encoded.
-pub fn validate_comparison_parts(
-    workflow: &str,
-    decision: &str,
-    diagnostics: &[Diagnostic],
-    normalized_fields: &[ReceiptField],
-) -> Result<()> {
-    intake::validate_text("workflow", workflow)?;
-    validate_decision(decision)?;
-    ensure_bound("drift normalized field count", normalized_fields.len())?;
-    for field in normalized_fields {
+pub fn validate_comparison_parts(parts: &ComparisonParts<'_>) -> Result<()> {
+    crate::refs::require_non_empty(parts.workflow, molten_preserves_core::view::FieldLabel("drift workflow"))?;
+    validate_decision(parts.decision)?;
+    ensure_bound("drift normalized field count", parts.normalized_fields.len())?;
+    for field in parts.normalized_fields {
         intake::validate_field(field)?;
     }
-    ensure_bound("drift diagnostic count", diagnostics.len())?;
-    for diagnostic in diagnostics {
-        intake::validate_text("diagnostic path", &diagnostic.path)?;
-        intake::validate_text("diagnostic kind", &diagnostic.kind)?;
+    ensure_bound("drift diagnostic count", parts.diagnostics.len())?;
+    for diagnostic in parts.diagnostics {
+        crate::refs::require_non_empty(
+            &diagnostic.path,
+            molten_preserves_core::view::FieldLabel("drift diagnostic path"),
+        )?;
+        crate::refs::require_non_empty(
+            &diagnostic.kind,
+            molten_preserves_core::view::FieldLabel("drift diagnostic kind"),
+        )?;
     }
     Ok(())
 }
@@ -131,25 +132,48 @@ fn field_divergence(
     right_fields: &alloc::collections::BTreeMap<String, ReceiptField>,
 ) -> Result<Option<Diagnostic>> {
     match (left_fields.get(path), right_fields.get(path)) {
-        (Some(left), Some(right)) if left.is_ref != right.is_ref => {
-            Ok(Some(diagnostic(path, "field-kind-drift", &left.is_ref.to_string(), &right.is_ref.to_string())))
-        }
-        (Some(left), Some(right)) if left.value != right.value => {
-            Ok(Some(diagnostic(path, "value-drift", &left.value, &right.value)))
-        }
+        (Some(left), Some(right)) if left.is_ref != right.is_ref => Ok(Some(diagnostic(DiagnosticDraft {
+            path,
+            kind: "field-kind-drift",
+            left: &left.is_ref.to_string(),
+            right: &right.is_ref.to_string(),
+        }))),
+        (Some(left), Some(right)) if left.value != right.value => Ok(Some(diagnostic(DiagnosticDraft {
+            path,
+            kind: "value-drift",
+            left: &left.value,
+            right: &right.value,
+        }))),
         (Some(_), Some(_)) => Ok(None),
-        (Some(left), None) => Ok(Some(diagnostic(path, "missing-right-field", &left.value, "<missing>"))),
-        (None, Some(right)) => Ok(Some(diagnostic(path, "missing-left-field", "<missing>", &right.value))),
+        (Some(left), None) => Ok(Some(diagnostic(DiagnosticDraft {
+            path,
+            kind: "missing-right-field",
+            left: &left.value,
+            right: "<missing>",
+        }))),
+        (None, Some(right)) => Ok(Some(diagnostic(DiagnosticDraft {
+            path,
+            kind: "missing-left-field",
+            left: "<missing>",
+            right: &right.value,
+        }))),
         (None, None) => Err(KernelError::invalid(format!("drift path {path} disappeared during comparison"))),
     }
 }
 
-fn diagnostic(path: &str, kind: &str, left: &str, right: &str) -> Diagnostic {
+struct DiagnosticDraft<'a> {
+    path: &'a str,
+    kind: &'a str,
+    left: &'a str,
+    right: &'a str,
+}
+
+fn diagnostic(draft: DiagnosticDraft<'_>) -> Diagnostic {
     Diagnostic {
-        path: path.to_owned(),
-        kind: kind.to_owned(),
-        left: left.to_owned(),
-        right: right.to_owned(),
+        path: draft.path.to_owned(),
+        kind: draft.kind.to_owned(),
+        left: draft.left.to_owned(),
+        right: draft.right.to_owned(),
     }
 }
 

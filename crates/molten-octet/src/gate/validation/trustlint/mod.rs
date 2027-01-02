@@ -111,19 +111,28 @@ pub struct SelfReferentialPubkeyScanReport {
     pub diagnostics: Vec<String>,
 }
 
-fn bound_exceeded_finding(
-    file_label: &str,
-    symbol: &str,
+/// Named Rust source unit passed to [`lint_rust_source_for_self_referential_pubkey`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RustSourceUnit<'a> {
+    pub file_label: &'a str,
+    pub source: &'a str,
+}
+
+struct BoundExceededSpec<'a> {
+    file_label: &'a str,
+    symbol: &'a str,
     line: u64,
-    kind: &str,
+    kind: &'a str,
     max_items: usize,
-) -> SelfReferentialPubkeyFinding {
+}
+
+fn bound_exceeded_finding(spec: BoundExceededSpec<'_>) -> SelfReferentialPubkeyFinding {
     SelfReferentialPubkeyFinding {
         rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
-        file: file_label.to_owned(),
-        line,
-        symbol: symbol.to_owned(),
-        offending_expression: format!("scanner_bound_exceeded({kind} > {max_items})"),
+        file: spec.file_label.to_owned(),
+        line: spec.line,
+        symbol: spec.symbol.to_owned(),
+        offending_expression: format!("scanner_bound_exceeded({} > {})", spec.kind, spec.max_items),
         remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
     }
 }
@@ -131,38 +140,35 @@ fn bound_exceeded_finding(
 /// Lints a single Rust source string for self-referential public-key signature verification.
 ///
 /// Fails closed by emitting a finding if any lexer or parser capacity bound is exceeded.
-pub fn lint_rust_source_for_self_referential_pubkey(
-    file_label: &str,
-    source: &str,
-) -> Vec<SelfReferentialPubkeyFinding> {
-    let tokens = match super::scanner::tokenize_rust(source) {
+pub fn lint_rust_source_for_self_referential_pubkey(unit: RustSourceUnit<'_>) -> Vec<SelfReferentialPubkeyFinding> {
+    let tokens = match super::scanner::tokenize_rust(unit.source) {
         Ok(tokens) => tokens,
         Err(exceeded) => {
-            return vec![bound_exceeded_finding(
-                file_label,
-                "<file>",
-                exceeded.line,
-                "lexed_tokens",
-                exceeded.max_tokens,
-            )];
+            return vec![bound_exceeded_finding(BoundExceededSpec {
+                file_label: unit.file_label,
+                symbol: "<file>",
+                line: exceeded.line,
+                kind: "lexed_tokens",
+                max_items: exceeded.max_tokens,
+            })];
         }
     };
     let deserializable_types = super::syntax::collect_deserializable_types(&tokens);
     let functions = match super::syntax::collect_functions(&tokens, None) {
         Ok(functions) => functions,
         Err(exceeded) => {
-            return vec![bound_exceeded_finding(
-                file_label,
-                "<file>",
-                exceeded.line,
-                exceeded.kind,
-                exceeded.max_items,
-            )];
+            return vec![bound_exceeded_finding(BoundExceededSpec {
+                file_label: unit.file_label,
+                symbol: "<file>",
+                line: exceeded.line,
+                kind: exceeded.kind,
+                max_items: exceeded.max_items,
+            })];
         }
     };
     let mut findings = FindingSink::new();
     for function in functions {
-        flow::analyze_function(file_label, &function, &deserializable_types, &mut findings);
+        flow::analyze_function(unit.file_label, &function, &deserializable_types, &mut findings);
     }
     findings.into_vec()
 }
@@ -197,7 +203,11 @@ pub fn scan_rust_sources_for_self_referential_pubkey(sources: &[(&str, &str)]) -
             break;
         }
         let remaining = MAX_SELF_REFERENTIAL_PUBKEY_FINDINGS.saturating_sub(findings.len());
-        findings.extend(lint_rust_source_for_self_referential_pubkey(file_label, source).into_iter().take(remaining));
+        findings.extend(
+            lint_rust_source_for_self_referential_pubkey(RustSourceUnit { file_label, source })
+                .into_iter()
+                .take(remaining),
+        );
     }
     let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
     let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();

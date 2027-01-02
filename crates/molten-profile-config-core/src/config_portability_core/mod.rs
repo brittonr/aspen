@@ -1,6 +1,5 @@
 type IoValue = preserves::IOValue;
 type Result<T> = molten_node_host::error::Result<T>;
-type Failure = molten_node_host::error::Failure;
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 type OrderedSet<T> = std::collections::BTreeSet<T>;
 
@@ -55,8 +54,8 @@ pub struct Report {
 // r[impl molten.project.config_portability.config_lint]
 // r[impl molten.project.config_portability.named_config_constants]
 pub fn build_report(input: &Input) -> Result<Report> {
-    ensure_file_bound(input.files.len())?;
-    ensure_source_pin_bound(input.source_pins.len())?;
+    crate::bounded::ensure_within::<MAX_CONFIG_FILES>(input.files.len(), "config files")?;
+    crate::bounded::ensure_within::<MAX_SOURCE_PINS>(input.source_pins.len(), "source pins")?;
     let mut diagnostics = Vec::with_capacity(input.files.len().saturating_add(input.source_pins.len()));
     for file in &input.files {
         validate_file_record(file)?;
@@ -66,7 +65,7 @@ pub fn build_report(input: &Input) -> Result<Report> {
     diagnostics.extend(pin_diagnostics);
     diagnostics.sort();
     diagnostics.dedup();
-    ensure_diagnostic_bound(diagnostics.len())?;
+    crate::bounded::ensure_within::<MAX_DIAGNOSTICS>(diagnostics.len(), "config diagnostics")?;
     let decision = if diagnostics.is_empty() {
         DECISION_PASS
     } else {
@@ -84,8 +83,8 @@ pub fn build_report(input: &Input) -> Result<Report> {
 }
 
 fn validate_file_record(file: &FileRecord) -> Result<()> {
-    validate_text("config file path", &file.path)?;
-    validate_text("config file contents", &file.contents)
+    validate_text(molten_preserves_shell::FieldLabel("config file path"), &file.path)?;
+    validate_text(molten_preserves_shell::FieldLabel("config file contents"), &file.contents)
 }
 
 fn lint_file(file: &FileRecord) -> Vec<String> {
@@ -140,15 +139,15 @@ fn lint_source_pins(pins: &[SourcePinRecord]) -> Result<(Vec<String>, Vec<String
 }
 
 fn validate_source_pin(pin: &SourcePinRecord) -> Result<()> {
-    validate_text("source pin dependency", &pin.dependency)?;
-    validate_text("source pin cargo revision", &pin.cargo_revision)?;
-    validate_text("source pin nix revision", &pin.nix_revision)
+    validate_text(molten_preserves_shell::FieldLabel("source pin dependency"), &pin.dependency)?;
+    validate_text(molten_preserves_shell::FieldLabel("source pin cargo revision"), &pin.cargo_revision)?;
+    validate_text(molten_preserves_shell::FieldLabel("source pin nix revision"), &pin.nix_revision)
 }
 
 fn value(input: &Input, decision: &str, diagnostics: &[String], compared_source_pins: &[String]) -> Result<IoValue> {
     Ok(record("config-portability-report-v1", vec![
         string(CONFIG_PORTABILITY_SCHEMA),
-        field_string("decision", decision),
+        field_string(molten_preserves_shell::FieldLabel("decision"), decision),
         field_sequence("files", file_record_values(&input.files)?),
         field_sequence("source-pins", source_pin_values(&input.source_pins)?),
         field_sequence("compared-source-pins", string_values(compared_source_pins)?),
@@ -162,8 +161,11 @@ fn file_record_values(files: &[FileRecord]) -> Result<Vec<IoValue>> {
         .iter()
         .map(|file| {
             Ok(record("file", vec![
-                field_string("path", &file.path),
-                field_string("contents-ref", &molten_preserves_shell::content_ref_from_bytes(file.contents.as_bytes())),
+                field_string(molten_preserves_shell::FieldLabel("path"), &file.path),
+                field_string(
+                    molten_preserves_shell::FieldLabel("contents-ref"),
+                    &molten_preserves_shell::content_ref_from_bytes(file.contents.as_bytes()),
+                ),
                 record("release-scoped", vec![bool_value(file.release_scoped)]),
             ]))
         })
@@ -174,9 +176,9 @@ fn source_pin_values(pins: &[SourcePinRecord]) -> Result<Vec<IoValue>> {
     pins.iter()
         .map(|pin| {
             Ok(record("source-pin", vec![
-                field_string("dependency", &pin.dependency),
-                field_string("cargo-revision", &pin.cargo_revision),
-                field_string("nix-revision", &pin.nix_revision),
+                field_string(molten_preserves_shell::FieldLabel("dependency"), &pin.dependency),
+                field_string(molten_preserves_shell::FieldLabel("cargo-revision"), &pin.cargo_revision),
+                field_string(molten_preserves_shell::FieldLabel("nix-revision"), &pin.nix_revision),
             ]))
         })
         .collect()
@@ -186,8 +188,8 @@ fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     molten_preserves_shell::record(label, fields)
 }
 
-fn field_string(label: &'static str, value: &str) -> IoValue {
-    record(label, vec![string(value)])
+fn field_string(label: molten_preserves_shell::FieldLabel<'static>, value: &str) -> IoValue {
+    record(label.0, vec![string(value)])
 }
 
 fn field_sequence(label: &'static str, values: Vec<IoValue>) -> IoValue {
@@ -199,32 +201,15 @@ fn string(value: &str) -> IoValue {
 }
 
 fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
-    ensure_diagnostic_bound(values.len())?;
-    Ok(values.iter().map(|value| string(value)).collect())
+    crate::bounded::string_values::<MAX_DIAGNOSTICS>(values, "config diagnostics")
 }
 
 fn bool_value(value: bool) -> IoValue {
     molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(value))
 }
 
-fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(Failure::invalid_harness(format!("{label} must not be empty")))
-    } else {
-        Ok(())
-    }
-}
-
-fn ensure_file_bound(count: usize) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_CONFIG_FILES, "config files")
-}
-
-fn ensure_source_pin_bound(count: usize) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_SOURCE_PINS, "source pins")
-}
-
-fn ensure_diagnostic_bound(count: usize) -> Result<()> {
-    crate::bounded::ensure_count_at_most(count, MAX_DIAGNOSTICS, "config diagnostics")
+fn validate_text(label: molten_preserves_shell::FieldLabel<'_>, value: &str) -> Result<()> {
+    crate::bounded::validate_text(label, value)
 }
 
 #[cfg(test)]

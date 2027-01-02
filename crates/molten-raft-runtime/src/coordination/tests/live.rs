@@ -50,7 +50,7 @@ async fn seed_initial_coordination_state(
 ) -> Result<(WireFenceToken, WireFenceToken), String> {
     let (_, lock_outcome) = leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "lock-a"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "lock-a"),
             CoordinationCommand::AcquireLock {
                 key: "k".to_owned(),
                 owner: "client-a".to_owned(),
@@ -68,11 +68,11 @@ async fn seed_initial_coordination_state(
 
     let (_, svc_outcome) = leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "svc-a"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "svc-a"),
             CoordinationCommand::RegisterService {
                 service_id: "scheduler".to_owned(),
                 instance_id: "inst-1".to_owned(),
-                endpoint_ref: crate::naming::labeled_ref("endpoint", "inst-1"),
+                endpoint_ref: crate::naming::labeled_ref(crate::naming::RefDomain("endpoint"), "inst-1"),
                 metadata: std::collections::BTreeMap::from([("zone".to_owned(), "us-west".to_owned())]),
                 lease_ticks: 100,
                 now_tick: 10,
@@ -85,7 +85,7 @@ async fn seed_initial_coordination_state(
 
     let (_, job_outcome) = leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "job-a"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "job-a"),
             CoordinationCommand::ClaimJobOwnership {
                 job_id: "dag-42".to_owned(),
                 owner_id: "worker-a".to_owned(),
@@ -105,7 +105,7 @@ async fn seed_initial_coordination_state(
     // Planted negative: ReadMode::Lease MUST deny fail-closed on the leader.
     let lease_err = leader
         .read(
-            crate::naming::labeled_ref("coord-read", "lease-deny"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-read"), "lease-deny"),
             molten_raft_core::model::ReadMode::Lease,
             timeout,
         )
@@ -124,7 +124,7 @@ async fn assert_post_failover_reads_and_contention(
 ) -> Result<(), String> {
     let linear_read = new_leader
         .read(
-            crate::naming::labeled_ref("coord-read", "post-failover"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-read"), "post-failover"),
             molten_raft_core::model::ReadMode::Linearizable,
             timeout,
         )
@@ -141,7 +141,7 @@ async fn assert_post_failover_reads_and_contention(
 
     let stale_read = new_leader
         .read(
-            crate::naming::labeled_ref("coord-read", "local-stale"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-read"), "local-stale"),
             molten_raft_core::model::ReadMode::LocalStale,
             timeout,
         )
@@ -151,7 +151,7 @@ async fn assert_post_failover_reads_and_contention(
 
     let compete = new_leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "lock-b-early"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "lock-b-early"),
             CoordinationCommand::AcquireLock {
                 key: "k".to_owned(),
                 owner: "client-b".to_owned(),
@@ -176,7 +176,7 @@ async fn assert_stale_fences_rejected(
 ) {
     let stale_lock_renew = new_leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "stale-lock-a"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "stale-lock-a"),
             CoordinationCommand::RenewLock {
                 key: "k".to_owned(),
                 owner: "client-a".to_owned(),
@@ -194,12 +194,12 @@ async fn assert_stale_fences_rejected(
 
     let stale_job_stage = new_leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "stale-job-a"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "stale-job-a"),
             CoordinationCommand::AdvanceJobStage {
                 job_id: "dag-42".to_owned(),
                 owner_id: "worker-a".to_owned(),
                 fence: job_a_fence,
-                stage_ref: crate::naming::labeled_ref("stage", "stale"),
+                stage_ref: crate::naming::labeled_ref(crate::naming::RefDomain("stage"), "stale"),
             },
             timeout,
         )
@@ -218,7 +218,7 @@ async fn assert_expiry_and_stale_fence_rejection(
 ) -> Result<(), String> {
     let _ = new_leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "expire-120"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "expire-120"),
             CoordinationCommand::ExpireTick { now_tick: 120 },
             timeout,
         )
@@ -226,7 +226,7 @@ async fn assert_expiry_and_stale_fence_rejection(
         .map_err(|err| err.to_string())?;
     let (_, lock_b) = new_leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "lock-b-ok"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "lock-b-ok"),
             CoordinationCommand::AcquireLock {
                 key: "k".to_owned(),
                 owner: "client-b".to_owned(),
@@ -245,7 +245,7 @@ async fn assert_expiry_and_stale_fence_rejection(
 
     let _ = new_leader
         .execute(
-            crate::naming::labeled_ref("coord-req", "job-b-ok"),
+            crate::naming::labeled_ref(crate::naming::RefDomain("coord-req"), "job-b-ok"),
             CoordinationCommand::ClaimJobOwnership {
                 job_id: "dag-42".to_owned(),
                 owner_id: "worker-b".to_owned(),

@@ -39,8 +39,13 @@ fn passes(evidence: Option<Evidence<'_>>, diagnostics: &mut impl PushLimited<Str
     Ok(evidence.is_bound)
 }
 
-fn binds(plugin_ref: &str, manifest_ref: &str, manifest: &PluginManifest) -> bool {
-    plugin_ref == manifest.plugin_ref && manifest_ref == manifest.manifest_ref
+struct PluginRefPair<'a> {
+    plugin_ref: &'a str,
+    manifest_ref: &'a str,
+}
+
+fn binds(pair: PluginRefPair<'_>, manifest: &PluginManifest) -> bool {
+    pair.plugin_ref == manifest.plugin_ref && pair.manifest_ref == manifest.manifest_ref
 }
 
 fn install_passes(input: &PluginLifecycleStateInput<'_>, diagnostics: &mut impl PushLimited<String>) -> Result<bool> {
@@ -51,8 +56,13 @@ fn install_passes(input: &PluginLifecycleStateInput<'_>, diagnostics: &mut impl 
     };
     let evidence = Evidence {
         decision: &install.decision,
-        is_bound: binds(&install.plugin_ref, &install.manifest_ref, manifest)
-            && install.artifact_ref == manifest.artifact_ref,
+        is_bound: binds(
+            PluginRefPair {
+                plugin_ref: &install.plugin_ref,
+                manifest_ref: &install.manifest_ref,
+            },
+            manifest,
+        ) && install.artifact_ref == manifest.artifact_ref,
         failed: PLUGIN_LIFECYCLE_INSTALL_FAILED,
         mismatch: PLUGIN_LIFECYCLE_INSTALL_FAILED,
     };
@@ -66,7 +76,13 @@ fn hostcall_passes(
 ) -> Result<bool> {
     let evidence = hostcall.map(|hostcall| Evidence {
         decision: &hostcall.decision,
-        is_bound: binds(&hostcall.plugin_ref, &hostcall.manifest_ref, manifest),
+        is_bound: binds(
+            PluginRefPair {
+                plugin_ref: &hostcall.plugin_ref,
+                manifest_ref: &hostcall.manifest_ref,
+            },
+            manifest,
+        ),
         failed: PLUGIN_LIFECYCLE_HOSTCALL_FAILED,
         mismatch: PLUGIN_LIFECYCLE_HOSTCALL_BINDING_MISMATCH,
     });
@@ -136,15 +152,26 @@ pub(super) fn guard_facts(
     let is_install_ok = install_passes(input, diagnostics)?;
     let permission = input.permission.map(|permission| Evidence {
         decision: &permission.decision,
-        is_bound: binds(&permission.plugin_ref, &permission.manifest_ref, manifest),
+        is_bound: binds(
+            PluginRefPair {
+                plugin_ref: &permission.plugin_ref,
+                manifest_ref: &permission.manifest_ref,
+            },
+            manifest,
+        ),
         failed: PLUGIN_LIFECYCLE_PERMISSION_FAILED,
         mismatch: PLUGIN_LIFECYCLE_PERMISSION_BINDING_MISMATCH,
     });
     let is_permission_ok = passes(permission, diagnostics)?;
     let activation = input.activation.map(|activation| Evidence {
         decision: &activation.decision,
-        is_bound: binds(&activation.plugin_ref, &activation.manifest_ref, manifest)
-            && activation.operation == PLUGIN_LIFECYCLE_ACTIVATION_OPERATION,
+        is_bound: binds(
+            PluginRefPair {
+                plugin_ref: &activation.plugin_ref,
+                manifest_ref: &activation.manifest_ref,
+            },
+            manifest,
+        ) && activation.operation == PLUGIN_LIFECYCLE_ACTIVATION_OPERATION,
         failed: PLUGIN_LIFECYCLE_ACTIVATION_FAILED,
         mismatch: PLUGIN_LIFECYCLE_ACTIVATION_BINDING_MISMATCH,
     });
@@ -153,7 +180,13 @@ pub(super) fn guard_facts(
     let is_health_ok = health_passes(input.health, manifest, input.recovery_receipt_ref, diagnostics)?;
     let removal = input.removal.map(|removal| Evidence {
         decision: &removal.decision,
-        is_bound: binds(&removal.plugin_ref, &removal.manifest_ref, manifest),
+        is_bound: binds(
+            PluginRefPair {
+                plugin_ref: &removal.plugin_ref,
+                manifest_ref: &removal.manifest_ref,
+            },
+            manifest,
+        ),
         failed: PLUGIN_LIFECYCLE_REMOVAL_FAILED,
         mismatch: PLUGIN_LIFECYCLE_REMOVAL_BINDING_MISMATCH,
     });

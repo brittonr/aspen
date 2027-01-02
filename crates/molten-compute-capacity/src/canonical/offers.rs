@@ -76,8 +76,14 @@ fn parse_view(value: &Field) -> Result<molten_core::compute_capacity::View> {
 fn validate_offer(offer: &molten_core::compute_capacity::Offer) -> Result<()> {
     molten_core::compute_capacity::validate_offer(offer)
         .map_err(|issue| invalid(format!("invalid compute offer: {issue:?}")))?;
-    ref_token(&offer.provider_profile_ref, "provider profile ref")?;
-    ref_token(&offer.source_profile_ref, "source profile ref")?;
+    ref_token(NamedField {
+        value: &offer.provider_profile_ref,
+        label: "provider profile ref",
+    })?;
+    ref_token(NamedField {
+        value: &offer.source_profile_ref,
+        label: "source profile ref",
+    })?;
     bounded(&offer.compatibility.qualification_refs, "qualification refs", true)
 }
 

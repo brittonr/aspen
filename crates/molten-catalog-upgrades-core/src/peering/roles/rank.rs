@@ -69,7 +69,15 @@ pub fn preflight_peer(input: &PeerRequest) -> Result<PeerReceipt> {
     } else {
         Vec::new()
     };
-    let value = receipt_value(PEER_PROMOTION_RECEIPT_SCHEMA, decision, &admitted_roles, &diagnostics, input);
+    let value = receipt_value(
+        ReceiptHeader {
+            schema: PEER_PROMOTION_RECEIPT_SCHEMA,
+            decision,
+        },
+        &admitted_roles,
+        &diagnostics,
+        input,
+    );
     Ok(PeerReceipt {
         decision: decision.to_string(),
         admitted_roles,
@@ -90,7 +98,15 @@ pub fn demote_peer(input: &PeerRequest, retained_roles: Vec<String>) -> Result<P
         Vec::new()
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let value = receipt_value(PEER_DEMOTION_RECEIPT_SCHEMA, decision, &retained_roles, &diagnostics, input);
+    let value = receipt_value(
+        ReceiptHeader {
+            schema: PEER_DEMOTION_RECEIPT_SCHEMA,
+            decision,
+        },
+        &retained_roles,
+        &diagnostics,
+        input,
+    );
     Ok(PeerReceipt {
         decision: decision.to_string(),
         admitted_roles: retained_roles,
@@ -141,21 +157,25 @@ fn is_raft_role(role: &str) -> bool {
     matches!(role, "raft-voter" | "raft-non-voter" | "raft-learner" | "linearizable-reader")
 }
 
+struct ReceiptHeader<'a> {
+    schema: &'a str,
+    decision: &'a str,
+}
+
 fn receipt_value(
-    schema: &str,
-    decision: &str,
+    header: ReceiptHeader<'_>,
     roles: &[String],
     diagnostics: &[String],
     input: &PeerRequest,
 ) -> PackedValue {
     record("peer-promotion-receipt-v1", vec![
-        string(schema),
-        field("decision", decision),
-        field("target-peer-ref", &input.target_peer_ref),
-        field("target-session-ref", &input.target_session_ref),
-        field("scope", &input.scope),
+        string(header.schema),
+        field(molten_preserves_core::view::FieldLabel("decision"), header.decision),
+        field(molten_preserves_core::view::FieldLabel("target-peer-ref"), &input.target_peer_ref),
+        field(molten_preserves_core::view::FieldLabel("target-session-ref"), &input.target_session_ref),
+        field(molten_preserves_core::view::FieldLabel("scope"), &input.scope),
         list_field("admitted-roles", roles),
         list_field("diagnostics", diagnostics),
-        field("side-effect-boundary", "session-role-state-only"),
+        field(molten_preserves_core::view::FieldLabel("side-effect-boundary"), "session-role-state-only"),
     ])
 }

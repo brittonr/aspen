@@ -54,7 +54,7 @@ impl RuntimeServiceDependenciesState {
 
     fn to_value(&self) -> PackedValue {
         record("runtime-service-dependencies-state-v2", vec![
-            ref_record("service-ref", &self.service_ref),
+            ref_record(molten_preserves_core::view::FieldLabel("service-ref"), &self.service_ref),
             ref_list_value("demanded-service-refs", &self.demanded_service_refs),
             ref_list_value("dependency-refs", &self.dependency_refs),
             ref_list_value("ready-service-refs", &self.ready_service_refs),
@@ -73,12 +73,12 @@ pub type ServiceDependenciesResult = RuntimePredicateResult;
 pub fn evaluate_service_dependencies(state: &RuntimeServiceDependenciesState) -> ServiceDependenciesResult {
     let diagnostics = validate_service_dependencies(state);
     let dependency_ref = state.dependency_ref();
-    let input_value = keyed_input(
-        "runtime-predicate-service-dependencies-input-v1",
-        "dependency-ref",
-        &dependency_ref,
-        state.to_value(),
-    );
+    let input_value = keyed_input(KeyedInput {
+        label: "runtime-predicate-service-dependencies-input-v1",
+        key_label: "dependency-ref",
+        key: &dependency_ref,
+        state: state.to_value(),
+    });
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: SERVICE_DEPENDENCIES_PREDICATE,
         input_value,
@@ -90,7 +90,7 @@ pub fn evaluate_service_dependencies(state: &RuntimeServiceDependenciesState) ->
 
 fn validate_service_refs(state: &RuntimeServiceDependenciesState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(32);
-    diagnostics.extend(noncanonical_diagnostic(&state.service_ref, "service-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(&state.service_ref, DiagnosticCode("service-ref-noncanonical")));
     let lists = [
         (&state.demanded_service_refs, "demanded"),
         (&state.dependency_refs, "dependency"),
@@ -102,7 +102,10 @@ fn validate_service_refs(state: &RuntimeServiceDependenciesState) -> Vec<String>
         (&state.shutdown_refs, "shutdown"),
     ];
     for (refs, field) in lists {
-        diagnostics.extend(validate_sorted_content_refs(refs, "service", field));
+        diagnostics.extend(validate_sorted_content_refs(refs, molten_preserves_core::view::RecordField {
+            record: "service",
+            field,
+        }));
     }
     if state.live_demand_demanders.iter().any(|demander| demander.trim().is_empty()) {
         diagnostics.push("service-live-demand-demander-empty".to_string());

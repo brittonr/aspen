@@ -20,13 +20,25 @@ type Moved = (Option<LocalState>, Vec<String>, Vec<String>);
 /// proposed next state against the state the transition derives.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
 pub fn evaluate_endpoint_transition(input: Input<'_>) -> Result<Decision> {
-    crate::rules::validate_name(input.operation, "protocol endpoint operation")?;
-    crate::rules::validate_name(input.label, "protocol endpoint transition label")?;
+    crate::rules::validate_name(
+        input.operation,
+        molten_preserves_core::view::FieldLabel("protocol endpoint operation"),
+    )?;
+    crate::rules::validate_name(
+        input.label,
+        molten_preserves_core::view::FieldLabel("protocol endpoint transition label"),
+    )?;
     if let Some(peer) = input.peer {
-        crate::rules::validate_name(peer, "protocol endpoint transition peer")?;
+        crate::rules::validate_name(
+            peer,
+            molten_preserves_core::view::FieldLabel("protocol endpoint transition peer"),
+        )?;
     }
     if let Some(payload_tag) = input.payload_tag {
-        crate::rules::validate_name(payload_tag, "protocol endpoint transition payload tag")?;
+        crate::rules::validate_name(
+            payload_tag,
+            molten_preserves_core::view::FieldLabel("protocol endpoint transition payload tag"),
+        )?;
     }
     let (next_local_state, seen_message_refs, mut diagnostics) = match input.operation {
         "send" => transition_send(input)?,
@@ -71,7 +83,11 @@ fn transition_send(input: Input<'_>) -> Result<Moved> {
     }
     let mut diagnostics = Vec::new();
     if let Some(message) = input.message
-        && !send_matches(input.prior, message, peer, input.label, payload_tag)
+        && !send_matches(input.prior, message, SendExpectation {
+            peer,
+            label: input.label,
+            payload_tag,
+        })
     {
         diagnostics.push(super::super::PROTOCOL_TRANSITION_SEND_MISMATCH.to_string());
     }
@@ -136,13 +152,19 @@ fn transition_offer(input: Input<'_>) -> Moved {
     (Some(branch_state(branch)), input.prior.seen_message_refs.clone(), Vec::new())
 }
 
-fn send_matches(prior: &DialogState, message: &ExchangeMessage, peer: &str, label: &str, payload_tag: &str) -> bool {
+struct SendExpectation<'a> {
+    peer: &'a str,
+    label: &'a str,
+    payload_tag: &'a str,
+}
+
+fn send_matches(prior: &DialogState, message: &ExchangeMessage, expected: SendExpectation<'_>) -> bool {
     message.protocol_ref == prior.protocol_ref
         && message.session_id == prior.session_id
         && message.from_role == prior.role
-        && message.to_role == peer
-        && message.label == label
-        && message.payload_tag == payload_tag
+        && message.to_role == expected.peer
+        && message.label == expected.label
+        && message.payload_tag == expected.payload_tag
         && message.sequence == prior.sequence
 }
 

@@ -1,11 +1,17 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-pub(super) fn authority_input(resource: &str, ability: &str, policy_allows: bool) -> super::BasaltUcanAuthorityInput {
+pub(super) struct AuthorityTestInput<'a> {
+    pub(super) resource: &'a str,
+    pub(super) ability: &'a str,
+    pub(super) policy_allows: bool,
+}
+
+pub(super) fn authority_input(spec: AuthorityTestInput<'_>) -> super::BasaltUcanAuthorityInput {
     super::BasaltUcanAuthorityInput {
         contract_id: "contract:send".to_string(),
-        resource: resource.to_string(),
-        ability: ability.to_string(),
+        resource: spec.resource.to_string(),
+        ability: spec.ability.to_string(),
         holder_ref: test_ref("holder"),
         session_ref: test_ref("session"),
         context_ref: test_ref("context"),
@@ -21,11 +27,11 @@ pub(super) fn authority_input(resource: &str, ability: &str, policy_allows: bool
             holder_ref: test_ref("holder"),
             session_ref: test_ref("session"),
             context_ref: test_ref("context"),
-            resource: resource.to_string(),
-            ability: ability.to_string(),
+            resource: spec.resource.to_string(),
+            ability: spec.ability.to_string(),
             scope: "topic".to_string(),
         }],
-        policy_allows,
+        policy_allows: spec.policy_allows,
     }
 }
 
@@ -53,16 +59,28 @@ fn basalt_request_requires_verified_authority() {
         ability: "send".to_string(),
         ucan_ref: molten_preserves_core::build::content_ref_from_bytes(b"ucan"),
     };
-    let error = super::evaluate_basalt_request(&request, "subject:ready", "send").expect_err("bare UCAN ref denied");
+    let error = super::evaluate_basalt_request(&request, super::BasaltTarget {
+        resource: "subject:ready",
+        ability: "send",
+    })
+    .expect_err("bare UCAN ref denied");
     assert_eq!(error.category(), crate::fault::RuntimeErrorCategory::DeniedOperation);
     assert!(error.to_string().contains("bare ucan_ref"));
-    let error = super::evaluate_basalt_request(&request, "subject:other", "send").expect_err("wrong resource denied");
+    let error = super::evaluate_basalt_request(&request, super::BasaltTarget {
+        resource: "subject:other",
+        ability: "send",
+    })
+    .expect_err("wrong resource denied");
     assert_eq!(error.category(), crate::fault::RuntimeErrorCategory::DeniedOperation);
 }
 
 #[test]
 fn basalt_ucan_authority_admits_verified_grant_and_denies_mismatches() {
-    let input = authority_input("subject:ready", "send", true);
+    let input = authority_input(AuthorityTestInput {
+        resource: "subject:ready",
+        ability: "send",
+        policy_allows: true,
+    });
     let receipt = super::evaluate_basalt_ucan_authority(&input).expect("authority receipt");
     assert_eq!(receipt.decision, "pass");
     assert!(receipt.diagnostics.is_empty());

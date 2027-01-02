@@ -24,10 +24,13 @@ impl super::CatalogStateMachine {
                 super::VAULT_STATE_SNAPSHOT_SCHEMA
             )));
         }
-        super::validate_commitment_hex(&snapshot.state_digest_blake3, "state_digest_blake3")?;
+        super::validate_commitment_hex(
+            &snapshot.state_digest_blake3,
+            crate::identity::FieldName("state_digest_blake3"),
+        )?;
         snapshot.state.validate()?;
         let computed = snapshot.state.canonical_digest_hex();
-        if !crate::identity::encoding::ct_eq_str(&computed, &snapshot.state_digest_blake3) {
+        if !crate::identity::encoding::ct_eq_str([&computed, &snapshot.state_digest_blake3]) {
             return Err(crate::identity::SecretError::crypto(
                 "vault snapshot digest mismatch (tampered or corrupted snapshot)",
             ));
@@ -44,7 +47,7 @@ impl super::CatalogStateMachine {
             return Err(crate::identity::SecretError::validation("kek_epoch must be >= 1"));
         }
         if let Some(commit) = &self.kek_commitment_blake3 {
-            super::validate_commitment_hex(commit, "kek_commitment_blake3")?;
+            super::validate_commitment_hex(commit, crate::identity::FieldName("kek_commitment_blake3"))?;
         }
         self.custody_policy.validate()?;
         if self.revoked_principals.len() > super::MAX_REVOKED_PRINCIPALS {

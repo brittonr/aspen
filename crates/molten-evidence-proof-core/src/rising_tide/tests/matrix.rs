@@ -1,56 +1,53 @@
 use super::*;
 
-fn sample_grid_receipts(
-    key: &ed25519_dalek::SigningKey,
-    gen_desktop: &str,
-    gen_mac: &str,
-    gen_old: &str,
-) -> [RisingTideReceipt; 4] {
+struct GridGenerations<'a> {
+    desktop: &'a str,
+    mac: &'a str,
+    old: &'a str,
+}
+
+fn sample_grid_receipts(key: &ed25519_dalek::SigningKey, gens: GridGenerations<'_>) -> [RisingTideReceipt; 4] {
     [
-        make_signed_receipt(
-            key,
-            "Aspen",
-            "ba34236e6",
-            "britton-desktop",
-            gen_desktop,
-            RisingTideProvenanceClass::DeterministicChaosControlVm,
-            RisingTideStatus::Verified,
-            1000,
-            600,
-        ),
-        make_signed_receipt(
-            key,
-            "Kiln",
-            "000000000",
-            "britton-desktop",
-            gen_old,
-            RisingTideProvenanceClass::FreshPhysicalHost,
-            RisingTideStatus::Verified,
-            1000,
-            600,
-        ),
-        make_signed_receipt(
-            key,
-            "Onix-Darwin",
-            "darwin-rev",
-            "britton-mac-pro",
-            gen_mac,
-            RisingTideProvenanceClass::DeterministicChaosControlVm,
-            RisingTideStatus::NotApplicable,
-            1000,
-            600,
-        ),
-        make_signed_receipt(
-            key,
-            "Mantle",
-            "mantle-rev",
-            "britton-desktop",
-            gen_desktop,
-            RisingTideProvenanceClass::LoopbackUnit,
-            RisingTideStatus::Verified,
-            1000,
-            600,
-        ),
+        make_signed_receipt(key, SignedReceiptSpec {
+            repo: "Aspen",
+            git_rev: "ba34236e6",
+            host: "britton-desktop",
+            generation: gens.desktop,
+            provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+            status: RisingTideStatus::Verified,
+            recorded_at_unix_secs: 1000,
+            ttl_secs: 600,
+        }),
+        make_signed_receipt(key, SignedReceiptSpec {
+            repo: "Kiln",
+            git_rev: "000000000",
+            host: "britton-desktop",
+            generation: gens.old,
+            provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
+            status: RisingTideStatus::Verified,
+            recorded_at_unix_secs: 1000,
+            ttl_secs: 600,
+        }),
+        make_signed_receipt(key, SignedReceiptSpec {
+            repo: "Onix-Darwin",
+            git_rev: "darwin-rev",
+            host: "britton-mac-pro",
+            generation: gens.mac,
+            provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+            status: RisingTideStatus::NotApplicable,
+            recorded_at_unix_secs: 1000,
+            ttl_secs: 600,
+        }),
+        make_signed_receipt(key, SignedReceiptSpec {
+            repo: "Mantle",
+            git_rev: "mantle-rev",
+            host: "britton-desktop",
+            generation: gens.desktop,
+            provenance_class: RisingTideProvenanceClass::LoopbackUnit,
+            status: RisingTideStatus::Verified,
+            recorded_at_unix_secs: 1000,
+            ttl_secs: 600,
+        }),
     ]
 }
 
@@ -73,7 +70,11 @@ fn fleet_capability_grid_projects_9_repos_by_6_columns_deterministically() {
         (alloc::string::String::from("britton-desktop"), gen_desktop.clone()),
         (alloc::string::String::from("britton-mac-pro"), gen_mac.clone()),
     ]);
-    let receipts = sample_grid_receipts(&key, &gen_desktop, &gen_mac, &gen_old);
+    let receipts = sample_grid_receipts(&key, GridGenerations {
+        desktop: &gen_desktop,
+        mac: &gen_mac,
+        old: &gen_old,
+    });
     let trusted = [key.verifying_key()];
     let matrix = project_fleet_capability_matrix(&receipts, &expected_revs, &expected_gens, 1200, &trusted);
 
@@ -115,62 +116,57 @@ fn sample_tampered_and_ttl_receipts(
     untrusted_key: &ed25519_dalek::SigningKey,
     gen_a: &str,
 ) -> alloc::vec::Vec<RisingTideReceipt> {
-    let mut tampered = make_signed_receipt(
-        trusted_key,
-        "Tile",
-        "rev-1",
-        "aspen1",
-        gen_a,
-        RisingTideProvenanceClass::FreshPhysicalHost,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
+    let mut tampered = make_signed_receipt(trusted_key, SignedReceiptSpec {
+        repo: "Tile",
+        git_rev: "rev-1",
+        host: "aspen1",
+        generation: gen_a,
+        provenance_class: RisingTideProvenanceClass::FreshPhysicalHost,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
     tampered.git_rev = alloc::string::String::from("rev-forged");
-    let untrusted = make_signed_receipt(
-        untrusted_key,
-        "Noble",
-        "rev-2",
-        "aspen1",
-        gen_a,
-        RisingTideProvenanceClass::CrossHostLive,
-        RisingTideStatus::Verified,
-        1000,
-        600,
-    );
-    let old_fail = make_signed_receipt(
-        trusted_key,
-        "ChaosControl",
-        "rev-3",
-        "britton-desktop",
-        gen_a,
-        RisingTideProvenanceClass::DeterministicChaosControlVm,
-        RisingTideStatus::Failed,
-        900,
-        600,
-    );
-    let new_pass = make_signed_receipt(
-        trusted_key,
-        "ChaosControl",
-        "rev-3",
-        "britton-desktop",
-        gen_a,
-        RisingTideProvenanceClass::DeterministicChaosControlVm,
-        RisingTideStatus::Verified,
-        1100,
-        600,
-    );
-    let expired = make_signed_receipt(
-        trusted_key,
-        "Onix-Mesh",
-        "rev-4",
-        "aspen2",
-        gen_a,
-        RisingTideProvenanceClass::CrossHostLive,
-        RisingTideStatus::Verified,
-        500,
-        100,
-    );
+    let untrusted = make_signed_receipt(untrusted_key, SignedReceiptSpec {
+        repo: "Noble",
+        git_rev: "rev-2",
+        host: "aspen1",
+        generation: gen_a,
+        provenance_class: RisingTideProvenanceClass::CrossHostLive,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1000,
+        ttl_secs: 600,
+    });
+    let old_fail = make_signed_receipt(trusted_key, SignedReceiptSpec {
+        repo: "ChaosControl",
+        git_rev: "rev-3",
+        host: "britton-desktop",
+        generation: gen_a,
+        provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+        status: RisingTideStatus::Failed,
+        recorded_at_unix_secs: 900,
+        ttl_secs: 600,
+    });
+    let new_pass = make_signed_receipt(trusted_key, SignedReceiptSpec {
+        repo: "ChaosControl",
+        git_rev: "rev-3",
+        host: "britton-desktop",
+        generation: gen_a,
+        provenance_class: RisingTideProvenanceClass::DeterministicChaosControlVm,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1100,
+        ttl_secs: 600,
+    });
+    let expired = make_signed_receipt(trusted_key, SignedReceiptSpec {
+        repo: "Onix-Mesh",
+        git_rev: "rev-4",
+        host: "aspen2",
+        generation: gen_a,
+        provenance_class: RisingTideProvenanceClass::CrossHostLive,
+        status: RisingTideStatus::Verified,
+        recorded_at_unix_secs: 500,
+        ttl_secs: 100,
+    });
     alloc::vec![tampered, untrusted, old_fail, new_pass, expired]
 }
 

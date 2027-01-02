@@ -188,7 +188,7 @@ pub fn open_secret(
     let wrap_aad = canonical_wrap_aad(id, envelope.version);
 
     let expected_aad_blake3 = alloc::string::String::from(blake3::hash(&payload_aad).to_hex().as_str());
-    if !crate::identity::encoding::ct_eq_str(&envelope.aad_blake3, &expected_aad_blake3) {
+    if !crate::identity::encoding::ct_eq_str([&envelope.aad_blake3, &expected_aad_blake3]) {
         return Err(crate::identity::SecretError::crypto("envelope AAD digest mismatch"));
     }
 

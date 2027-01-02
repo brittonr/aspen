@@ -11,10 +11,30 @@ fn layered_proof_accepts_acyclic_diamond_with_shared_descendants() {
     // r[verify molten.evidence_gates.layered_proof_sound_composition]
     let subject = local_ref("diamond-subject");
     let layers = vec![
-        proof_layer("core", "pure-core", &subject, Vec::new()),
-        proof_layer("gate", "gate", &subject, vec!["core".to_string()]),
-        proof_layer("replay", "replay", &subject, vec!["gate".to_string(), "core".to_string()]),
-        proof_layer("release", "release", &subject, vec!["replay".to_string(), "gate".to_string(), "core".to_string()]),
+        proof_layer(ProofLayerSpec {
+            id: "core",
+            role: "pure-core",
+            subject_ref: &subject,
+            child_ids: Vec::new(),
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "gate",
+            role: "gate",
+            subject_ref: &subject,
+            child_ids: vec!["core".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "replay",
+            role: "replay",
+            subject_ref: &subject,
+            child_ids: vec!["gate".to_string(), "core".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "release",
+            role: "release",
+            subject_ref: &subject,
+            child_ids: vec!["replay".to_string(), "gate".to_string(), "core".to_string()],
+        }),
     ];
     assert!(layer_cycles(&layer_map(&layers)).expect("cycle scan").is_empty());
     let manifest = build_layered_manifest(&LayeredInput {
@@ -31,11 +51,36 @@ fn layered_proof_reports_only_layers_on_a_true_cycle() {
     // r[verify molten.evidence_gates.layered_proof_sound_composition]
     let subject = local_ref("cycle-subject");
     let layers = vec![
-        proof_layer("release", "release", &subject, vec!["replay".to_string()]),
-        proof_layer("replay", "replay", &subject, vec!["gate-a".to_string()]),
-        proof_layer("gate-a", "gate", &subject, vec!["gate-b".to_string()]),
-        proof_layer("gate-b", "gate", &subject, vec!["gate-a".to_string()]),
-        proof_layer("loop", "gate", &subject, vec!["loop".to_string()]),
+        proof_layer(ProofLayerSpec {
+            id: "release",
+            role: "release",
+            subject_ref: &subject,
+            child_ids: vec!["replay".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "replay",
+            role: "replay",
+            subject_ref: &subject,
+            child_ids: vec!["gate-a".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "gate-a",
+            role: "gate",
+            subject_ref: &subject,
+            child_ids: vec!["gate-b".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "gate-b",
+            role: "gate",
+            subject_ref: &subject,
+            child_ids: vec!["gate-a".to_string()],
+        }),
+        proof_layer(ProofLayerSpec {
+            id: "loop",
+            role: "gate",
+            subject_ref: &subject,
+            child_ids: vec!["loop".to_string()],
+        }),
     ];
     assert_eq!(layer_cycles(&layer_map(&layers)).expect("cycle scan"), vec![
         "gate-a".to_string(),
@@ -58,15 +103,35 @@ fn layered_proof_reports_only_layers_on_a_true_cycle() {
 fn passing_layers_binding_a_denied_child_are_denied_transitively() {
     // r[verify molten.evidence_gates.layered_proof_sound_composition]
     let subject = local_ref("denied-child-subject");
-    let mut core = proof_layer("core", "pure-core", &subject, Vec::new());
+    let mut core = proof_layer(ProofLayerSpec {
+        id: "core",
+        role: "pure-core",
+        subject_ref: &subject,
+        child_ids: Vec::new(),
+    });
     core.decision = "deny".to_string();
     let manifest = build_layered_manifest(&LayeredInput {
         subject_ref: subject.clone(),
         layers: vec![
             core.clone(),
-            proof_layer("gate", "gate", &subject, vec!["core".to_string()]),
-            proof_layer("replay", "replay", &subject, vec!["gate".to_string()]),
-            proof_layer("release", "release", &subject, vec!["replay".to_string()]),
+            proof_layer(ProofLayerSpec {
+                id: "gate",
+                role: "gate",
+                subject_ref: &subject,
+                child_ids: vec!["core".to_string()],
+            }),
+            proof_layer(ProofLayerSpec {
+                id: "replay",
+                role: "replay",
+                subject_ref: &subject,
+                child_ids: vec!["gate".to_string()],
+            }),
+            proof_layer(ProofLayerSpec {
+                id: "release",
+                role: "release",
+                subject_ref: &subject,
+                child_ids: vec!["replay".to_string()],
+            }),
         ],
     })
     .expect("denied child layered proof");
@@ -77,7 +142,12 @@ fn passing_layers_binding_a_denied_child_are_denied_transitively() {
         "denied-child-layer:replay:gate".to_string(),
     ]);
 
-    let mut denying_gate = proof_layer("gate", "gate", &subject, vec!["core".to_string()]);
+    let mut denying_gate = proof_layer(ProofLayerSpec {
+        id: "gate",
+        role: "gate",
+        subject_ref: &subject,
+        child_ids: vec!["core".to_string()],
+    });
     denying_gate.decision = "deny".to_string();
     let honest = build_layered_manifest(&LayeredInput {
         subject_ref: subject,
@@ -92,8 +162,18 @@ fn aggregate_coverage_extraction_fails_closed_on_denied_manifests() {
     // r[verify molten.evidence_gates.layered_proof_sound_composition]
     let subject = local_ref("coverage-subject");
     let obligations = vec![
-        proof_obligation("validation", "input-validation", &subject, "pass"),
-        proof_obligation("negative", "fail-closed-negative", &subject, "deny"),
+        proof_obligation(ProofObligationSpec {
+            id: "validation",
+            class: "input-validation",
+            subject_ref: &subject,
+            decision: "pass",
+        }),
+        proof_obligation(ProofObligationSpec {
+            id: "negative",
+            class: "fail-closed-negative",
+            subject_ref: &subject,
+            decision: "deny",
+        }),
     ];
     let passing = build_aggregate_manifest(&AggregateInput {
         manifest_id: "proof:coverage".to_string(),

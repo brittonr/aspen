@@ -73,7 +73,7 @@ pub fn parse_control_request(
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_REQUEST_SCHEMA,
-        "coordination request schema",
+        crate::refcheck::FieldLabel("coordination request schema"),
     )?;
     let input = ControlRequestInput {
         service: crate::values::record_string(&fields[1], "service")?,
@@ -91,7 +91,7 @@ pub fn parse_control_request(
     crate::values::require_check(
         &crate::values::parse_checks(&fields[11])?,
         "control-plane-command",
-        "coordination request",
+        crate::refcheck::FieldLabel("coordination request"),
     )?;
     Ok(ControlRequest {
         request_ref: crate::values::canonical_hash(value),

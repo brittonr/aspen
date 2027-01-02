@@ -39,11 +39,26 @@ pub struct FacadePayloadAccessDecision {
 
 /// Releases a located payload's ref only to its owner role, for the expected tag, with evidence.
 pub fn evaluate_facade_payload_access(input: FacadePayloadAccessInput<'_>) -> Result<FacadePayloadAccessDecision> {
-    crate::rules::validate_name(&input.payload.owner_role, "protocol facade payload owner role")?;
-    crate::rules::validate_name(&input.payload.payload_tag, "protocol facade payload tag")?;
-    crate::rules::validate_name(input.local_role, "protocol facade local role")?;
-    crate::rules::validate_name(input.expected_payload_tag, "protocol facade expected payload tag")?;
-    crate::rules::require_ref(&input.payload.payload_ref, "protocol facade payload ref")?;
+    crate::rules::validate_name(
+        &input.payload.owner_role,
+        molten_preserves_core::view::FieldLabel("protocol facade payload owner role"),
+    )?;
+    crate::rules::validate_name(
+        &input.payload.payload_tag,
+        molten_preserves_core::view::FieldLabel("protocol facade payload tag"),
+    )?;
+    crate::rules::validate_name(
+        input.local_role,
+        molten_preserves_core::view::FieldLabel("protocol facade local role"),
+    )?;
+    crate::rules::validate_name(
+        input.expected_payload_tag,
+        molten_preserves_core::view::FieldLabel("protocol facade expected payload tag"),
+    )?;
+    crate::rules::require_ref(
+        &input.payload.payload_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade payload ref"),
+    )?;
     crate::rules::validate_refs(input.evidence_refs, "protocol facade payload evidence ref")?;
     let mut diagnostics = Vec::with_capacity(3);
     if input.payload.owner_role != input.local_role {
@@ -68,18 +83,28 @@ pub fn evaluate_facade_payload_access(input: FacadePayloadAccessInput<'_>) -> Re
     })
 }
 
+/// Cargo manifest and lockfile contents checked by [`facade_dependency_boundary_diagnostics`].
+#[derive(Clone, Copy, Debug)]
+pub struct DependencySources<'a> {
+    pub cargo_manifest: &'a str,
+    pub cargo_lock: &'a str,
+}
+
 /// One diagnostic per ChoRus dependency marker found in the Cargo manifest or lockfile text.
 // r[impl molten.choreography.chorus_design_reference]
-pub fn facade_dependency_boundary_diagnostics(cargo_manifest: &str, cargo_lock: &str) -> Vec<String> {
+pub fn facade_dependency_boundary_diagnostics(sources: DependencySources<'_>) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(PROTOCOL_FACADE_FORBIDDEN_DEPENDENCY_MARKERS.len());
     for marker in PROTOCOL_FACADE_FORBIDDEN_DEPENDENCY_MARKERS {
-        if contains_dependency_marker(cargo_manifest, marker) || contains_dependency_marker(cargo_lock, marker) {
+        let marker_label = molten_preserves_core::view::FieldLabel(marker);
+        if contains_dependency_marker(sources.cargo_manifest, marker_label)
+            || contains_dependency_marker(sources.cargo_lock, marker_label)
+        {
             diagnostics.push(format!("protocol facade dependency boundary forbids ChoRus dependency marker {marker}"));
         }
     }
     diagnostics
 }
 
-fn contains_dependency_marker(text: &str, marker: &str) -> bool {
-    text.to_ascii_lowercase().contains(&marker.to_ascii_lowercase())
+fn contains_dependency_marker(text: &str, marker: molten_preserves_core::view::FieldLabel<'_>) -> bool {
+    text.to_ascii_lowercase().contains(&marker.as_str().to_ascii_lowercase())
 }

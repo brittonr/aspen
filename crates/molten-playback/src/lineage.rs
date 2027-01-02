@@ -14,11 +14,8 @@ mod model;
 mod tests;
 
 pub use self::fault::TraceDerivationError;
-pub use self::hash::compute_mantle_commit_derivation_id;
-pub use self::hash::compute_tool_closure_digest;
-pub use self::hash::compute_trace_recipe_digest;
-pub use self::hash::is_canonical_blake3_hex;
-pub use self::model::TraceDerivationV1;
+pub use self::hash::*;
+pub use self::model::*;
 
 /// Wire schema version matching `mantle.vcs.commit-derivation.v1`.
 pub const COMMIT_DERIVATION_SCHEMA_V1: &str = "mantle.vcs.commit-derivation.v1";

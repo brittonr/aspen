@@ -1,6 +1,5 @@
 //! Field readers for verification-run receipts, with the traceability diagnostics.
 
-use super::super::checks::*;
 use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -18,13 +17,15 @@ fn single<'a>(
 pub(super) fn require_schema(
     value: &molten_preserves_core::model::PackedValue,
     expected: &str,
-    label: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
 ) -> Result<()> {
-    let actual = value.as_str().ok_or_else(|| KernelError::invalid(format!("expected schema string for {label}")))?;
+    let actual = value
+        .as_str()
+        .ok_or_else(|| KernelError::invalid(format!("expected schema string for {}", label.as_str())))?;
     if actual == expected {
         Ok(())
     } else {
-        Err(KernelError::invalid(format!("{label} schema {actual} did not match {expected}")))
+        Err(KernelError::invalid(format!("{} schema {actual} did not match {expected}", label.as_str())))
     }
 }
 
@@ -34,7 +35,7 @@ pub(super) fn record_string(value: &molten_preserves_core::model::PackedValue, l
 
 pub(super) fn record_ref(value: &molten_preserves_core::model::PackedValue, label: &str) -> Result<String> {
     let reference = record_string(value, label)?;
-    validate_ref(&reference, label)?;
+    crate::refs::validate_labeled_ref(&reference, molten_preserves_core::view::FieldLabel(label))?;
     Ok(reference)
 }
 
@@ -56,7 +57,7 @@ pub(super) fn record_ref_sequence(
 ) -> Result<Vec<String>> {
     let values = record_string_sequence(value, label)?;
     for reference in &values {
-        validate_ref(reference, label)?;
+        crate::refs::validate_labeled_ref(reference, molten_preserves_core::view::FieldLabel(label))?;
     }
     Ok(values)
 }

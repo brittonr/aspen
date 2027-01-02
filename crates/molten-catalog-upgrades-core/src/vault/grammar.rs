@@ -16,15 +16,23 @@ pub(super) fn fields_of<'a>(value: &'a PackedValue, label: &str, arity: u64) -> 
 }
 
 /// The string in `<record_name "...">`.
-pub(super) fn read_string(value: &PackedValue, record_name: &str, label: &str) -> Result<String> {
+pub(super) fn read_string(
+    value: &PackedValue,
+    record_name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<String> {
     Ok(molten_preserves_core::view::record_string_field(value, molten_preserves_core::view::RecordField {
         record: record_name,
-        field: label,
+        field: label.as_str(),
     })?)
 }
 
 /// The content reference in `<record_name "blake3:...">`.
-pub(super) fn read_ref(value: &PackedValue, record_name: &str, label: &str) -> Result<String> {
+pub(super) fn read_ref(
+    value: &PackedValue,
+    record_name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<String> {
     let text = read_string(value, record_name, label)?;
     validate_ref(&text, label)?;
     Ok(text)
@@ -32,23 +40,36 @@ pub(super) fn read_ref(value: &PackedValue, record_name: &str, label: &str) -> R
 
 /// The optional reference in `<record_name <none>>` or `<record_name <some "blake3:...">>`.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-pub(super) fn read_optional_ref(value: &PackedValue, record_name: &str, label: &str) -> Result<Option<String>> {
+pub(super) fn read_optional_ref(
+    value: &PackedValue,
+    record_name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<Option<String>> {
     let [inner] = fields_of(value, record_name, 1)? else {
         return Err(KernelError::invalid_harness(format!("expected <{record_name} ...> with arity 1")));
     };
-    Ok(molten_preserves_core::view::optional_content_ref_string(inner, label)?)
+    Ok(molten_preserves_core::view::optional_content_ref_string(inner, label.as_str())?)
 }
 
 /// The boolean in `<record_name #t>`.
-pub(super) fn read_bool(value: &PackedValue, record_name: &str, label: &str) -> Result<bool> {
+pub(super) fn read_bool(
+    value: &PackedValue,
+    record_name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<bool> {
     match fields_of(value, record_name, 1)? {
         [PackedValue::Boolean(flag)] => Ok(*flag),
-        _ => Err(KernelError::invalid_harness(format!("expected bool for {label}"))),
+        _ => Err(KernelError::invalid_harness(format!("expected bool for {}", label.as_str()))),
     }
 }
 
 /// The strings in `<record_name ["..." ...]>`, at most [`MAX_SECRET_REFS`] of them.
-pub(super) fn read_strings(value: &PackedValue, record_name: &str, label: &str) -> Result<Vec<String>> {
+pub(super) fn read_strings(
+    value: &PackedValue,
+    record_name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<Vec<String>> {
+    let label = label.as_str();
     let [inner] = fields_of(value, record_name, 1)? else {
         return Err(KernelError::invalid_harness(format!("expected <{record_name} ...> with arity 1")));
     };
@@ -60,19 +81,23 @@ pub(super) fn read_strings(value: &PackedValue, record_name: &str, label: &str) 
 
 /// The references in `<record_name ["blake3:..." ...]>`: every item is a string before any is
 /// checked as a reference.
-pub(super) fn read_refs(value: &PackedValue, record_name: &str, label: &str) -> Result<Vec<String>> {
+pub(super) fn read_refs(
+    value: &PackedValue,
+    record_name: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<Vec<String>> {
     let refs = read_strings(value, record_name, label)?;
-    validate_refs(&refs, label)?;
+    validate_refs(&refs, label.as_str())?;
     Ok(refs)
 }
 
 pub(super) fn read_diagnostics(value: &PackedValue) -> Result<Vec<String>> {
-    read_strings(value, "diagnostics", "diagnostics")
+    read_strings(value, "diagnostics", molten_preserves_core::view::FieldLabel("diagnostics"))
 }
 
 /// `<decision "pass">` or `<decision "deny">`.
 pub(super) fn read_decision(value: &PackedValue) -> Result<String> {
-    let decision = read_string(value, "decision", "decision")?;
+    let decision = read_string(value, "decision", molten_preserves_core::view::FieldLabel("decision"))?;
     if decision == "pass" || decision == "deny" {
         Ok(decision)
     } else {
@@ -80,7 +105,12 @@ pub(super) fn read_decision(value: &PackedValue) -> Result<String> {
     }
 }
 
-pub(super) fn require_schema(value: &PackedValue, expected: &str, label: &str) -> Result<()> {
+pub(super) fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let label = label.as_str();
     let actual = molten_preserves_core::view::required_string_field(value, label)?;
     if actual == expected {
         Ok(())

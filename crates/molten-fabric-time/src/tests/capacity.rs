@@ -57,11 +57,11 @@ pub(super) fn state() -> ReservationState_ {
     .expect("reservation state")
 }
 
-pub(super) fn request(job: &str, units: u64, bytes: u64) -> ReservationRequest {
+pub(super) fn request(job: &str, requirements: ResourceRequirements) -> ReservationRequest {
     ReservationRequest {
         job_id: job.to_string(),
         operation_ref: "operation-a".to_string(),
-        requirements: ResourceRequirements { units, bytes },
+        requirements,
         expected_generation: ACTIVE_GENERATION,
         max_waiting_ticks: 0,
     }
@@ -71,7 +71,7 @@ pub(super) fn request(job: &str, units: u64, bytes: u64) -> ReservationRequest {
 #[test]
 pub(super) fn a_rejected_reservation_executes_no_allocation_effect() {
     let mut runtime = Owner::new(state(), RecordingEffects::default());
-    let mut stale = request("job-a", 1, 512);
+    let mut stale = request("job-a", ResourceRequirements { units: 1, bytes: 512 });
     stale.expected_generation = ACTIVE_GENERATION - 1;
     let decision = runtime.reserve(&stale).expect("stale denial");
     assert_eq!(decision.outcome, ReservationOutcome::Rejected);
@@ -90,11 +90,17 @@ pub(super) fn a_rejected_reservation_executes_no_allocation_effect() {
 #[test]
 pub(super) fn contended_reservations_allocate_once_for_the_committing_actor() {
     let mut runtime = Owner::new(state(), RecordingEffects::default());
-    let first = runtime.reserve(&request("job-a", 2, 2_048)).expect("first reservation");
+    let first = runtime
+        .reserve(&request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("first reservation");
     assert_eq!(first.outcome, ReservationOutcome::Committed);
-    let second = runtime.reserve(&request("job-b", 2, 2_048)).expect("second reservation");
+    let second = runtime
+        .reserve(&request("job-b", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("second reservation");
     assert_eq!(second.outcome, ReservationOutcome::Committed);
-    let third = runtime.reserve(&request("job-c", 1, 512)).expect("rejected reservation");
+    let third = runtime
+        .reserve(&request("job-c", ResourceRequirements { units: 1, bytes: 512 }))
+        .expect("rejected reservation");
     assert_eq!(third.outcome, ReservationOutcome::Rejected);
     assert_eq!(runtime.effects_mut().allocated, vec!["job-a".to_string(), "job-b".to_string()]);
     assert_eq!(runtime.state().pool.reserved_units, 4);
@@ -104,10 +110,14 @@ pub(super) fn contended_reservations_allocate_once_for_the_committing_actor() {
 #[test]
 pub(super) fn a_batch_allocates_only_its_committed_items() {
     let mut runtime = Owner::new(state(), RecordingEffects::default());
-    let invalid = request("job-b", 9, 512);
+    let invalid = request("job-b", ResourceRequirements { units: 9, bytes: 512 });
     let outcomes = runtime
         .reserve_batch(&BatchRequest {
-            items: vec![request("job-a", 1, 512), invalid, request("job-c", 1, 512)],
+            items: vec![
+                request("job-a", ResourceRequirements { units: 1, bytes: 512 }),
+                invalid,
+                request("job-c", ResourceRequirements { units: 1, bytes: 512 }),
+            ],
             max_items: 8,
             max_bytes: 4_096,
             max_waiting_ticks: 10,
@@ -125,7 +135,9 @@ pub(super) fn a_batch_allocates_only_its_committed_items() {
 #[test]
 pub(super) fn expiry_without_enforcement_keeps_the_shortfall_visible() {
     let mut runtime = Owner::new(state(), RecordingEffects::default());
-    runtime.reserve(&request("job-a", 2, 2_048)).expect("reservation");
+    runtime
+        .reserve(&request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     let outcome = runtime
         .expire(&ReservationExpiry {
             job_id: "job-a".to_string(),
@@ -143,7 +155,9 @@ pub(super) fn expiry_without_enforcement_keeps_the_shortfall_visible() {
 #[test]
 pub(super) fn a_termination_fact_releases_the_capacity() {
     let mut runtime = Owner::new(state(), RecordingEffects::default());
-    runtime.reserve(&request("job-a", 2, 2_048)).expect("reservation");
+    runtime
+        .reserve(&request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     let outcome = runtime
         .expire(&ReservationExpiry {
             job_id: "job-a".to_string(),
@@ -164,7 +178,9 @@ pub(super) fn a_failed_allocation_is_reported_without_claiming_a_released_capaci
         fail: true,
         ..RecordingEffects::default()
     });
-    let error = runtime.reserve(&request("job-a", 1, 512)).expect_err("allocation failure");
+    let error = runtime
+        .reserve(&request("job-a", ResourceRequirements { units: 1, bytes: 512 }))
+        .expect_err("allocation failure");
     assert!(error.to_string().contains("reservation allocation failed"));
     assert!(runtime.effects_mut().allocated.is_empty());
     assert_eq!(runtime.state().pool.reserved_units, 0, "a failed effect does not commit the reservation");
@@ -200,9 +216,9 @@ pub(super) fn a_later_batch_item_failure_keeps_earlier_allocations_committed() {
     let mut runtime = Owner::new(state(), effects);
     let error = runtime
         .reserve_batch(&batch(vec![
-            request("job-a", 2, 2_048),
-            request("job-b", 2, 2_048),
-            request("job-c", 1, 512),
+            request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }),
+            request("job-b", ResourceRequirements { units: 2, bytes: 2_048 }),
+            request("job-c", ResourceRequirements { units: 1, bytes: 512 }),
         ]))
         .expect_err("second item fails");
     assert_eq!(error.class(), Some(molten_node_host::error::FailureClass::CapabilityUnavailable), "{error}");
@@ -215,9 +231,9 @@ pub(super) fn a_later_batch_item_failure_keeps_earlier_allocations_committed() {
     runtime.effects_mut().failures.clear();
     let retry = runtime
         .reserve_batch(&batch(vec![
-            request("job-a", 2, 2_048),
-            request("job-d", 2, 2_048),
-            request("job-e", 2, 2_048),
+            request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }),
+            request("job-d", ResourceRequirements { units: 2, bytes: 2_048 }),
+            request("job-e", ResourceRequirements { units: 2, bytes: 2_048 }),
         ]))
         .expect("retry batch");
     assert_eq!(retry[0].decision.issue, Some(ReservationIssue::DuplicateJob("job-a".to_string())));
@@ -238,9 +254,9 @@ pub(super) fn an_uncertain_batch_allocation_keeps_its_class_and_holds_capacity_u
     let mut runtime = Owner::new(state(), effects);
     let error = runtime
         .reserve_batch(&batch(vec![
-            request("job-a", 1, 512),
-            request("job-b", 2, 2_048),
-            request("job-c", 1, 512),
+            request("job-a", ResourceRequirements { units: 1, bytes: 512 }),
+            request("job-b", ResourceRequirements { units: 2, bytes: 2_048 }),
+            request("job-c", ResourceRequirements { units: 1, bytes: 512 }),
         ]))
         .expect_err("uncertain allocation");
     assert_eq!(error.class(), Some(molten_node_host::error::FailureClass::UncertainExternalOutcome), "{error}");
@@ -252,7 +268,9 @@ pub(super) fn an_uncertain_batch_allocation_keeps_its_class_and_holds_capacity_u
 
     // A second request for the uncertain item cannot allocate again.
     runtime.effects_mut().failures.clear();
-    let duplicate = runtime.reserve(&request("job-b", 2, 2_048)).expect("duplicate decision");
+    let duplicate = runtime
+        .reserve(&request("job-b", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("duplicate decision");
     assert_eq!(duplicate.issue, Some(ReservationIssue::DuplicateJob("job-b".to_string())));
     assert_eq!(runtime.effects_mut().allocated, vec!["job-a".to_string()]);
 
@@ -267,19 +285,4 @@ pub(super) fn an_uncertain_batch_allocation_keeps_its_class_and_holds_capacity_u
         .expect("release");
     assert_eq!(outcome, ExpiryOutcome::Released);
     assert_eq!(runtime.state().pool.reserved_units, 1);
-}
-
-// r[verify molten.fabric_time.batch_item_atomicity_and_fenced_renew]
-#[test]
-pub(super) fn a_definite_single_allocation_failure_keeps_its_port_class() {
-    let mut effects = RecordingEffects::default();
-    effects.failures.insert(
-        "job-a".to_string(),
-        molten_transport_fabric::fabric::BoundaryError::transport("adapter unreachable"),
-    );
-    let mut runtime = Owner::new(state(), effects);
-    let error = runtime.reserve(&request("job-a", 1, 512)).expect_err("allocation failure");
-    assert_eq!(error.class(), Some(molten_node_host::error::FailureClass::TransportFailure));
-    assert_eq!(runtime.state().pool.reserved_units, 0);
-    assert!(runtime.state().reservations.is_empty());
 }

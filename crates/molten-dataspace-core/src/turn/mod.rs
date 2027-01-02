@@ -15,6 +15,22 @@ pub use events::*;
 pub use provenance::*;
 pub use records::*;
 
+struct ActorValueRecord<'a> {
+    label: &'a str,
+    actor: &'a str,
+    value: &'a crate::datum::RuntimeValue,
+    ref_label: &'a str,
+}
+
+/// `<{label} actor value <{ref_label} "blake3:...">>`.
+fn actor_value(input: ActorValueRecord<'_>) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record(input.label, vec![
+        molten_preserves_core::build::string(input.actor),
+        input.value.as_packed().clone(),
+        value_ref_record(input.ref_label, input.value),
+    ])
+}
+
 /// Sampling flag for W3C `traceparent` header rendering.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]

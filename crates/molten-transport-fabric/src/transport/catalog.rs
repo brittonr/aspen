@@ -189,7 +189,11 @@ pub(super) fn iroh_alpn_registry_validation_value(
 }
 
 pub(super) fn validate_schema_profiles(values: &[String]) -> molten_node_host::error::Result<()> {
-    validate_bounded_value_count(values.len(), MAX_REF_COUNT, "ALPN registry schema/profile versions")?;
+    validate_bounded_value_count(BoundedCount {
+        actual: values.len(),
+        max_items: MAX_REF_COUNT,
+        label: "ALPN registry schema/profile versions",
+    })?;
     for value in values {
         validate_handler_kind(value)?;
     }
@@ -197,7 +201,11 @@ pub(super) fn validate_schema_profiles(values: &[String]) -> molten_node_host::e
 }
 
 pub(super) fn validate_alpn_registry_refs(refs: &[String], label: &str) -> molten_node_host::error::Result<()> {
-    validate_bounded_value_count(refs.len(), MAX_REF_COUNT, label)?;
+    validate_bounded_value_count(BoundedCount {
+        actual: refs.len(),
+        max_items: MAX_REF_COUNT,
+        label,
+    })?;
     for reference in refs {
         molten_preserves_shell::validate_content_ref(reference).map_err(|error| {
             molten_node_host::error::Failure::invalid_harness(format!("invalid {label} {reference}: {error}"))

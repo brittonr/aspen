@@ -246,7 +246,10 @@ pub fn admit_operational_effect(input: &OperationalEffectAdmissionInput<'_>) -> 
         };
     }
 
-    if !is_scope_admitted(&input.grant_set.active_grant.scope, input.requested_scope) {
+    if !is_scope_admitted(ScopeCheck {
+        granted: &input.grant_set.active_grant.scope,
+        requested: input.requested_scope,
+    }) {
         return OperationalEffectDecision::Denied {
             grant_state: report.state,
             reason: OperationalEffectDenial::ScopeMismatch,
@@ -260,14 +263,20 @@ pub fn admit_operational_effect(input: &OperationalEffectAdmissionInput<'_>) -> 
     }
 }
 
-fn is_scope_admitted(granted_scope: &str, requested_scope: &str) -> bool {
-    if requested_scope.is_empty() || granted_scope.is_empty() {
+struct ScopeCheck<'a> {
+    granted: &'a str,
+    requested: &'a str,
+}
+
+fn is_scope_admitted(scope: ScopeCheck<'_>) -> bool {
+    let ScopeCheck { granted, requested } = scope;
+    if requested.is_empty() || granted.is_empty() {
         return false;
     }
-    if granted_scope == requested_scope {
+    if granted == requested {
         return true;
     }
-    match requested_scope.strip_prefix(granted_scope) {
+    match requested.strip_prefix(granted) {
         Some(rest) => rest.starts_with('/'),
         None => false,
     }

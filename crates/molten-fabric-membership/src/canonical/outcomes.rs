@@ -127,25 +127,35 @@ fn placement_outcome_value(outcome: &PlacementOutcome) -> preserves::IOValue {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AssignmentEvidence<'a> {
+    pub intent_ref: &'a str,
+    pub role_effect_ref: Option<&'a str>,
+    pub persistence_ref: &'a str,
+}
+
 // r[impl molten.modularity.fabric_boundary.compatibility]
 // r[impl molten.fabric_membership.recruitment]
 // r[impl molten.fabric_membership.fencing]
 // r[impl molten.fabric_membership.evidence]
 pub fn assignment_transition(
     transition: &AssignmentTransition,
-    intent_ref: &str,
-    role_effect_ref: Option<&str>,
-    persistence_ref: &str,
+    evidence: AssignmentEvidence<'_>,
 ) -> molten_node_host::error::Result<AssignmentEnvelope> {
+    let AssignmentEvidence {
+        intent_ref,
+        role_effect_ref,
+        persistence_ref,
+    } = evidence;
     let issues = validate_assignment(&transition.next);
     if !issues.is_empty() {
         return Err(validation_error("assignment transition", &issues));
     }
-    validate_evidence_ref("assignment intent", intent_ref)?;
+    validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment intent"), intent_ref)?;
     if let Some(effect_ref) = role_effect_ref {
-        validate_evidence_ref("assignment role effect", effect_ref)?;
+        validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment role effect"), effect_ref)?;
     }
-    validate_evidence_ref("assignment persistence", persistence_ref)?;
+    validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment persistence"), persistence_ref)?;
     let assignment = &transition.next;
     let value = molten_preserves_shell::record(ASSIGNMENT_TRANSITION_RECORD, vec![
         molten_preserves_shell::string(ROLE_ASSIGNMENT_SCHEMA),
@@ -206,7 +216,7 @@ pub fn status_readback(
     let mut uncertain_assignments = 0u64;
     let mut assignment_refs = Vec::with_capacity(assignments.len());
     for (assignment_ref, assignment) in assignments {
-        validate_evidence_ref("assignment readback", assignment_ref)?;
+        validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment readback"), assignment_ref)?;
         let issues = validate_assignment(assignment);
         if !issues.is_empty() {
             return Err(validation_error("assignment readback", &issues));

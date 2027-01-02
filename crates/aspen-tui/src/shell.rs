@@ -181,8 +181,7 @@ impl TerminalApp {
                     buf.clear();
                     buf.write_header_bar(0, "ASPEN TRACE DEBUG | NO CAPSULE ATTACHED");
                     buf.write_str(
-                        1,
-                        2,
+                        crate::canvas::CellPos { col: 1, row: 2 },
                         "Open a ReplayComplete capsule via `aspen trace debug <capsule>`.",
                         crate::canvas::CellStyle::WARN,
                     );

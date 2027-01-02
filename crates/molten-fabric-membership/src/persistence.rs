@@ -7,20 +7,18 @@ macro_rules! impl_pending_intent_recovery_methods {
     () => {
         fn abort_pre_effect_intent(
             &mut self,
-            assignment_id: &str,
-            intent_ref: &str,
+            target: crate::PendingIntentTarget<'_>,
             lifecycle: &mut dyn crate::ExtensionRoleLifecyclePort,
         ) -> molten_transport_fabric::fabric::BoundaryResult<crate::CurrentAssignment> {
-            self.recover(assignment_id, |record| record.abort(intent_ref, lifecycle))
+            self.recover(target.assignment_id, |record| record.abort(target.intent_ref, lifecycle))
         }
 
         fn reconcile_pending_intent(
             &mut self,
-            assignment_id: &str,
-            intent_ref: &str,
+            target: crate::PendingIntentTarget<'_>,
             reconciliation: crate::PendingIntentReconciliation<'_>,
         ) -> molten_transport_fabric::fabric::BoundaryResult<crate::ReconciledAssignment> {
-            self.recover(assignment_id, |record| record.reconcile(intent_ref, reconciliation))
+            self.recover(target.assignment_id, |record| record.reconcile(target.intent_ref, reconciliation))
         }
     };
 }

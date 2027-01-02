@@ -1,17 +1,20 @@
 use super::*;
 
-pub(crate) fn vm_failure_repro_export_value(
-    input: &VmFailureReproExportInput,
-    bundle_ref: &str,
-    verification_ref: &str,
-    decision: &str,
-    diagnostics: &[String],
-) -> Result<IoValue> {
+pub(crate) struct VmFailureReproExportValueInput<'a> {
+    pub(crate) input: &'a VmFailureReproExportInput,
+    pub(crate) bundle_ref: &'a str,
+    pub(crate) verification_ref: &'a str,
+    pub(crate) decision: &'a str,
+    pub(crate) diagnostics: &'a [String],
+}
+
+pub(crate) fn vm_failure_repro_export_value(spec: &VmFailureReproExportValueInput<'_>) -> Result<IoValue> {
+    let input = spec.input;
     Ok(record("vm-failure-repro-export-v1", vec![
         string(VM_FAILURE_REPRO_EXPORT_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("bundle", vec![string(bundle_ref)]),
-        record("verification", vec![string(verification_ref)]),
+        record("decision", vec![string(spec.decision)]),
+        record("bundle", vec![string(spec.bundle_ref)]),
+        record("verification", vec![string(spec.verification_ref)]),
         record("topology", vec![string(&input.topology_ref)]),
         record("node-summaries", vec![refs_sequence(&input.node_summary_refs)]),
         record("child-receipts", vec![refs_sequence(&input.child_receipt_refs)]),
@@ -19,7 +22,7 @@ pub(crate) fn vm_failure_repro_export_value(
         record("diagnostic-logs", vec![refs_sequence(&input.diagnostic_log_refs)]),
         record("unavailable-host-support", vec![bool_value(input.unavailable_host_support)]),
         record("denied-or-failed-validation", vec![bool_value(input.denied_or_failed_validation)]),
-        record("diagnostics", vec![strings_sequence(diagnostics)]),
+        record("diagnostics", vec![strings_sequence(spec.diagnostics)]),
         record("caveats", vec![strings_sequence(&input.caveats)]),
         checks_value(&[
             ("diagnostic-only", PASS_DECISION),
@@ -130,22 +133,25 @@ pub(crate) fn failure_repro_bundle_value(
     ]))
 }
 
-pub(crate) fn failure_repro_verify_value(
-    input: &FailureReproBundleInput,
-    payload_ref: &str,
-    decision: &str,
-    diagnostics: &[String],
-) -> Result<IoValue> {
+pub(crate) struct FailureReproVerifyValueInput<'a> {
+    pub(crate) input: &'a FailureReproBundleInput,
+    pub(crate) payload_ref: &'a str,
+    pub(crate) decision: &'a str,
+    pub(crate) diagnostics: &'a [String],
+}
+
+pub(crate) fn failure_repro_verify_value(spec: &FailureReproVerifyValueInput<'_>) -> Result<IoValue> {
+    let input = spec.input;
     Ok(record("multinode-failure-repro-verify-v1", vec![
         string(MULTINODE_FAILURE_REPRO_VERIFY_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("payload", vec![string(payload_ref)]),
+        record("decision", vec![string(spec.decision)]),
+        record("payload", vec![string(spec.payload_ref)]),
         record("claimed-payload", vec![optional_ref_value(input.claimed_payload_ref.as_deref())]),
         record("replay-status", vec![string(&input.replay_status)]),
-        record("diagnostics", vec![strings_sequence(diagnostics)]),
+        record("diagnostics", vec![strings_sequence(spec.diagnostics)]),
         checks_value(&[
-            ("seal-metadata-valid", status(!diagnostics.iter().any(|item| item.contains("seal")))),
-            ("redaction-policy-bound", status(!diagnostics.iter().any(|item| item.contains("redaction")))),
+            ("seal-metadata-valid", status(!spec.diagnostics.iter().any(|item| item.contains("seal")))),
+            ("redaction-policy-bound", status(!spec.diagnostics.iter().any(|item| item.contains("redaction")))),
             ("diagnostic-only-not-pass", PASS_DECISION),
         ]),
     ]))

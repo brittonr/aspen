@@ -5,20 +5,24 @@ pub fn is_canonical_blake3_hex(value: &str) -> bool {
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
+/// Inputs pinned into the deterministic BLAKE3 trace recipe digest.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TraceRecipeInput<'a> {
+    pub initial_state_hash: &'a str,
+    pub policy_tree_hash: &'a str,
+    pub handler_profile_hash: &'a str,
+    pub effect_log_hash: &'a str,
+}
+
 /// Compute the deterministic BLAKE3 recipe digest pinning initial state, policy tree,
 /// handler profile, and effect log hashes.
 #[must_use]
-pub fn compute_trace_recipe_digest(
-    initial_state_hash: &str,
-    policy_tree_hash: &str,
-    handler_profile_hash: &str,
-    effect_log_hash: &str,
-) -> String {
+pub fn compute_trace_recipe_digest(input: &TraceRecipeInput<'_>) -> String {
     let mut frame = CanonicalFrame::new(super::MOLTEN_TRACE_RECIPE_DOMAIN_V1);
-    frame.text("initial_state_hash", initial_state_hash);
-    frame.text("policy_tree_hash", policy_tree_hash);
-    frame.text("handler_profile_hash", handler_profile_hash);
-    frame.text("effect_log_hash", effect_log_hash);
+    frame.text(molten_preserves_shell::FieldLabel("initial_state_hash"), input.initial_state_hash);
+    frame.text(molten_preserves_shell::FieldLabel("policy_tree_hash"), input.policy_tree_hash);
+    frame.text(molten_preserves_shell::FieldLabel("handler_profile_hash"), input.handler_profile_hash);
+    frame.text(molten_preserves_shell::FieldLabel("effect_log_hash"), input.effect_log_hash);
     frame.finish_hex()
 }
 
@@ -26,51 +30,58 @@ pub fn compute_trace_recipe_digest(
 #[must_use]
 pub fn compute_tool_closure_digest(handler_profile_hash: &str) -> String {
     let mut frame = CanonicalFrame::new(super::MOLTEN_TRACE_TOOL_CLOSURE_DOMAIN_V1);
-    frame.text("handler_profile_hash", handler_profile_hash);
+    frame.text(molten_preserves_shell::FieldLabel("handler_profile_hash"), handler_profile_hash);
     frame.finish_hex()
+}
+
+/// Wire inputs for computing a `mantle.vcs.commit-derivation.v1` `drv_id`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MantleCommitDerivationInput<'a> {
+    pub schema_version: &'a str,
+    pub parent_tree_ids: &'a [String],
+    pub mode: &'a str,
+    pub recipe_digest: &'a str,
+    pub tool_closure_digest: &'a str,
 }
 
 /// Compute the exact wire-compatible `mantle.vcs.commit-derivation.v1` `drv_id`
 /// (64-char lowercase BLAKE3 hex) for a hermetic recipe derivation.
 #[must_use]
-pub fn compute_mantle_commit_derivation_id(
-    schema_version: &str,
-    parent_tree_ids: &[String],
-    mode: &str,
-    recipe_digest: &str,
-    tool_closure_digest: &str,
-) -> String {
+pub fn compute_mantle_commit_derivation_id(input: &MantleCommitDerivationInput<'_>) -> String {
     let mut frame = CanonicalFrame::new(super::COMMIT_DERIVATION_DOMAIN_V1);
-    frame.text("schema_version", schema_version);
-    frame.count("parent_tree_id_count", parent_tree_ids.len());
-    for parent in parent_tree_ids {
-        frame.text("parent_tree_id", parent);
+    frame.text(molten_preserves_shell::FieldLabel("schema_version"), input.schema_version);
+    frame.count("parent_tree_id_count", input.parent_tree_ids.len());
+    for parent in input.parent_tree_ids {
+        frame.text(molten_preserves_shell::FieldLabel("parent_tree_id"), parent);
     }
-    frame.text("mode", mode);
-    frame.text("recipe_digest", recipe_digest);
-    frame.text("tool_closure_digest", tool_closure_digest);
+    frame.text(molten_preserves_shell::FieldLabel("mode"), input.mode);
+    frame.text(molten_preserves_shell::FieldLabel("recipe_digest"), input.recipe_digest);
+    frame.text(molten_preserves_shell::FieldLabel("tool_closure_digest"), input.tool_closure_digest);
     frame.bytes("has_fod_provenance", &[0]);
     frame.finish_hex()
 }
 
-pub(super) fn validate_blake3_hex(field: &'static str, value: &str) -> Result<(), super::fault::TraceDerivationError> {
+pub(super) fn validate_blake3_hex(
+    field: molten_preserves_shell::FieldLabel<'static>,
+    value: &str,
+) -> Result<(), super::fault::TraceDerivationError> {
     if is_canonical_blake3_hex(value) {
         Ok(())
     } else {
         Err(super::fault::TraceDerivationError::InvalidDigest {
-            field,
+            field: field.0,
             value: value.to_string(),
         })
     }
 }
 
 pub(super) fn strip_content_ref(
-    field: &'static str,
+    field: molten_preserves_shell::FieldLabel<'static>,
     reference: &str,
 ) -> Result<String, super::fault::TraceDerivationError> {
     molten_preserves_core::identity::ref_digest(reference).map(ToString::to_string).map_err(|_| {
         super::fault::TraceDerivationError::InvalidDigest {
-            field,
+            field: field.0,
             value: reference.to_string(),
         }
     })
@@ -85,7 +96,7 @@ pub(super) fn validate_parent_tree_ids(parent_tree_ids: &[String]) -> Result<(),
     }
     let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     for parent in parent_tree_ids {
-        validate_blake3_hex("parent_tree_ids", parent)?;
+        validate_blake3_hex(molten_preserves_shell::FieldLabel("parent_tree_ids"), parent)?;
         if !seen.insert(parent.as_str()) {
             return Err(super::fault::TraceDerivationError::DuplicateParentTreeId { digest: parent.clone() });
         }
@@ -117,8 +128,8 @@ impl CanonicalFrame {
         self.part(value);
     }
 
-    fn text(&mut self, label: &str, value: &str) {
-        self.bytes(label, value.as_bytes());
+    fn text(&mut self, label: molten_preserves_shell::FieldLabel<'_>, value: &str) {
+        self.bytes(label.0, value.as_bytes());
     }
 
     fn count(&mut self, label: &str, count: usize) {

@@ -45,7 +45,13 @@ pub fn import_lint_artifacts_to_ledger_with(
     let mut values = raw_values(&files);
     add_structured_value(&mut values, &files, &mut checks, &mut diagnostics);
     add_fingerprint_value(&mut values, &files, &mut checks, &mut diagnostics)?;
-    ensure_count_at_most(values.len(), MAX_OCTET_IMPORTED_REFS, "octet imported artifacts")?;
+    ensure_count_at_most(
+        CountBound {
+            actual: values.len(),
+            maximum: MAX_OCTET_IMPORTED_REFS,
+        },
+        "octet imported artifacts",
+    )?;
     let mut imported_refs = Vec::with_capacity(values.len());
     for value in &values {
         imported_refs.push(ledger.import_artifact(&input.ledger_root, value)?);
@@ -56,9 +62,12 @@ pub fn import_lint_artifacts_to_ledger_with(
     } else {
         "deny"
     };
+    let artifacts_dir_str = input.artifacts_dir.to_string_lossy();
     let receipt_value = artifact_ledger_entry_value(
-        decision,
-        &input.artifacts_dir.to_string_lossy(),
+        LedgerEntrySummary {
+            decision,
+            artifacts_dir: &artifacts_dir_str,
+        },
         &imported_refs,
         &diagnostics,
         &checks,

@@ -42,9 +42,13 @@ pub(super) fn verify_octet(report: &serde_json::Value, trust: &super::Trust, dig
         ("/wasm_artifact/target_runtime/source_revision", crate::profile::REVISION),
         ("/wasm_artifact/target_runtime/cohort_identity", crate::profile::OCTET_RUNTIME_COHORT),
     ] {
-        equal(report, path, expected)?;
+        equal(report, molten_preserves_shell::FieldLabel(path), expected)?;
     }
-    equal(report, "/wasm_artifact/exact_artifact_identity", &format!("b3:{digest}"))?;
+    equal(
+        report,
+        molten_preserves_shell::FieldLabel("/wasm_artifact/exact_artifact_identity"),
+        &format!("b3:{digest}"),
+    )?;
     let findings = report
         .pointer("/wasm_artifact/findings")
         .and_then(serde_json::Value::as_array)
@@ -58,11 +62,15 @@ pub(super) fn verify_octet(report: &serde_json::Value, trust: &super::Trust, dig
     Ok(())
 }
 
+pub(super) struct ChaosDigests<'a> {
+    pub(super) module_digest: &'a str,
+    pub(super) input_digest: &'a str,
+}
+
 pub(super) fn verify_chaos(
     report: &serde_json::Value,
     trust: &super::Trust,
-    digest: &str,
-    input_digest: &str,
+    digests: ChaosDigests<'_>,
 ) -> Result<(), String> {
     for (path, expected) in [
         ("/schema", crate::profile::CHAOS_DIFFERENTIAL_SCHEMA),
@@ -73,11 +81,11 @@ pub(super) fn verify_chaos(
         ("/verdict", "match"),
         ("/spacewasm_revision", crate::profile::REVISION),
         ("/wasmtime_version", crate::profile::REFERENCE_ENGINE_VERSION),
-        ("/module_blake3", digest),
-        ("/input_blake3", input_digest),
+        ("/module_blake3", digests.module_digest),
+        ("/input_blake3", digests.input_digest),
         ("/probe_blake3", trust.probe_blake3.as_str()),
     ] {
-        equal(report, path, expected)?;
+        equal(report, molten_preserves_shell::FieldLabel(path), expected)?;
     }
     let bounds = serde_json::json!({"module_bytes":65536,"input_bytes":64512,"report_bytes":1048576,
         "process_seconds":30,"reference_fuel":100000,"segment_fuel":1,"uninterrupted_slice_fuel":1000,
@@ -163,9 +171,13 @@ fn decode_hex(value: &str) -> Result<Vec<u8>, String> {
         .collect()
 }
 
-pub(super) fn equal(value: &serde_json::Value, path: &str, expected: &str) -> Result<(), String> {
-    if value.pointer(path).and_then(serde_json::Value::as_str) != Some(expected) {
-        return Err(format!("external evidence binding mismatch: {path}"));
+pub(super) fn equal(
+    value: &serde_json::Value,
+    path: molten_preserves_shell::FieldLabel<'_>,
+    expected: &str,
+) -> Result<(), String> {
+    if value.pointer(path.0).and_then(serde_json::Value::as_str) != Some(expected) {
+        return Err(format!("external evidence binding mismatch: {}", path.0));
     }
     Ok(())
 }

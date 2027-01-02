@@ -7,14 +7,14 @@ fn lock_acquire_issues_a_commit_bound_fencing_token_and_contention_is_denied() {
     let mut runtime = super::harness::runtime_at(10);
     let acquired = super::harness::applied(
         &mut runtime,
-        &super::harness::request(
-            crate::vocab::SERVICE_LOCK,
-            crate::vocab::OP_ACQUIRE,
-            "resource:a",
-            "holder",
-            1,
-            super::harness::lease_payload(20),
-        ),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            operation: crate::vocab::OP_ACQUIRE,
+            key: "resource:a",
+            session: "holder",
+            sequence: 1,
+            payload: super::harness::lease_payload(20),
+        }),
     );
     assert_eq!(acquired.receipt.decision, "pass");
     assert_eq!(acquired.receipt.transition_kind, crate::voucher::TRANSITION_KIND_ADVANCE);
@@ -26,7 +26,14 @@ fn lock_acquire_issues_a_commit_bound_fencing_token_and_contention_is_denied() {
     assert_eq!(runtime.state.time_ticks, 10);
     let contended = super::harness::applied(
         &mut runtime,
-        &super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:a", "other", 2, None),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            operation: crate::vocab::OP_ACQUIRE,
+            key: "resource:a",
+            session: "other",
+            sequence: 2,
+            payload: None,
+        }),
     );
     assert_eq!(contended.receipt.decision, "deny");
     assert_eq!(contended.receipt.transition_kind, crate::voucher::TRANSITION_KIND_DENY_PRESERVE);
@@ -40,33 +47,40 @@ fn stale_token_release_is_denied_and_the_current_token_releases() {
     let mut runtime = super::harness::runtime_at(1);
     let token = super::harness::applied(
         &mut runtime,
-        &super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:b", "holder", 1, None),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            operation: crate::vocab::OP_ACQUIRE,
+            key: "resource:b",
+            session: "holder",
+            sequence: 1,
+            payload: None,
+        }),
     )
     .token
     .expect("token");
     let stale = super::harness::applied(
         &mut runtime,
-        &super::harness::request(
-            crate::vocab::SERVICE_LOCK,
-            crate::vocab::OP_RELEASE,
-            "resource:b",
-            "holder",
-            2,
-            super::harness::token_payload(token.token + 1),
-        ),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            operation: crate::vocab::OP_RELEASE,
+            key: "resource:b",
+            session: "holder",
+            sequence: 2,
+            payload: super::harness::token_payload(token.token + 1),
+        }),
     );
     assert_eq!(stale.receipt.decision, "deny");
     assert!(stale.receipt.diagnostics[0].starts_with("invalid harness artifact: stale fencing token"));
     let released = super::harness::applied(
         &mut runtime,
-        &super::harness::request(
-            crate::vocab::SERVICE_LOCK,
-            crate::vocab::OP_RELEASE,
-            "resource:b",
-            "holder",
-            3,
-            super::harness::token_payload(token.token),
-        ),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_LOCK,
+            operation: crate::vocab::OP_RELEASE,
+            key: "resource:b",
+            session: "holder",
+            sequence: 3,
+            payload: super::harness::token_payload(token.token),
+        }),
     );
     assert_eq!(released.receipt.decision, "pass");
     assert!(runtime.state.locks.is_empty());
@@ -78,39 +92,53 @@ fn election_grants_one_leader_with_increasing_tokens_and_expires_on_the_clock() 
     let mut runtime = super::harness::runtime_at(100);
     let leader = super::harness::applied(
         &mut runtime,
-        &super::harness::request(
-            crate::vocab::SERVICE_ELECTION,
-            crate::vocab::OP_ELECT,
-            "election:a",
-            "a",
-            1,
-            super::harness::lease_payload(5),
-        ),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_ELECTION,
+            operation: crate::vocab::OP_ELECT,
+            key: "election:a",
+            session: "a",
+            sequence: 1,
+            payload: super::harness::lease_payload(5),
+        }),
     )
     .token
     .expect("token");
     let rival = super::harness::applied(
         &mut runtime,
-        &super::harness::request(crate::vocab::SERVICE_ELECTION, crate::vocab::OP_ELECT, "election:a", "b", 2, None),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_ELECTION,
+            operation: crate::vocab::OP_ELECT,
+            key: "election:a",
+            session: "b",
+            sequence: 2,
+            payload: None,
+        }),
     );
     assert_eq!(rival.receipt.decision, "deny");
     let early = super::harness::applied(
         &mut runtime,
-        &super::harness::request(crate::vocab::SERVICE_ELECTION, crate::vocab::OP_EXPIRE, "election:a", "b", 3, None),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_ELECTION,
+            operation: crate::vocab::OP_EXPIRE,
+            key: "election:a",
+            session: "b",
+            sequence: 3,
+            payload: None,
+        }),
     );
     assert_eq!(early.receipt.decision, "deny");
     runtime.install_clock_for_test(super::harness::TestClock::at(105));
     assert_eq!(
         super::harness::applied(
             &mut runtime,
-            &super::harness::request(
-                crate::vocab::SERVICE_ELECTION,
-                crate::vocab::OP_EXPIRE,
-                "election:a",
-                "b",
-                4,
-                None
-            )
+            &super::harness::request(super::harness::RequestSpec {
+                service: crate::vocab::SERVICE_ELECTION,
+                operation: crate::vocab::OP_EXPIRE,
+                key: "election:a",
+                session: "b",
+                sequence: 4,
+                payload: None
+            })
         )
         .receipt
         .decision,
@@ -118,21 +146,28 @@ fn election_grants_one_leader_with_increasing_tokens_and_expires_on_the_clock() 
     );
     let successor = super::harness::applied(
         &mut runtime,
-        &super::harness::request(crate::vocab::SERVICE_ELECTION, crate::vocab::OP_ELECT, "election:a", "b", 5, None),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_ELECTION,
+            operation: crate::vocab::OP_ELECT,
+            key: "election:a",
+            session: "b",
+            sequence: 5,
+            payload: None,
+        }),
     )
     .token
     .expect("token");
     assert!(successor.token > leader.token);
     let resign = super::harness::applied(
         &mut runtime,
-        &super::harness::request(
-            crate::vocab::SERVICE_ELECTION,
-            crate::vocab::OP_RESIGN,
-            "election:a",
-            "a",
-            6,
-            super::harness::token_payload(successor.token),
-        ),
+        &super::harness::request(super::harness::RequestSpec {
+            service: crate::vocab::SERVICE_ELECTION,
+            operation: crate::vocab::OP_RESIGN,
+            key: "election:a",
+            session: "a",
+            sequence: 6,
+            payload: super::harness::token_payload(successor.token),
+        }),
     );
     assert_eq!(resign.receipt.decision, "deny");
 }
@@ -141,8 +176,14 @@ fn election_grants_one_leader_with_increasing_tokens_and_expires_on_the_clock() 
 #[test]
 fn duplicate_operations_replay_and_conflicting_duplicates_are_denied_without_advancing() {
     let mut runtime = super::harness::runtime_at(1);
-    let acquire =
-        super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:c", "holder", 1, None);
+    let acquire = super::harness::request(super::harness::RequestSpec {
+        service: crate::vocab::SERVICE_LOCK,
+        operation: crate::vocab::OP_ACQUIRE,
+        key: "resource:c",
+        session: "holder",
+        sequence: 1,
+        payload: None,
+    });
     let first = super::harness::applied(&mut runtime, &acquire);
     let state_ref = crate::capture::snapshot_from_state(&runtime.state).expect("snapshot").state_ref;
     let replay = super::harness::applied(&mut runtime, &acquire);
@@ -176,8 +217,14 @@ fn a_failing_clock_port_returns_its_error_and_records_nothing() {
         fails: true,
         ..super::harness::TestClock::at(1)
     });
-    let acquire =
-        super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:d", "holder", 1, None);
+    let acquire = super::harness::request(super::harness::RequestSpec {
+        service: crate::vocab::SERVICE_LOCK,
+        operation: crate::vocab::OP_ACQUIRE,
+        key: "resource:d",
+        session: "holder",
+        sequence: 1,
+        payload: None,
+    });
     assert_eq!(
         super::harness::apply(&mut runtime, &acquire),
         Err(crate::machine::RuntimeError::Clock("test clock unavailable"))
@@ -205,22 +252,22 @@ fn hegel_lock_schedules_are_deterministic_with_monotonic_tokens(tc: hegel::TestC
         };
         let current = first.state.locks.get("resource:h").map(|lock| lock.token);
         let value = match current {
-            Some(token) => super::harness::request(
-                crate::vocab::SERVICE_LOCK,
-                crate::vocab::OP_RELEASE,
-                "resource:h",
-                holder,
-                sequence,
-                super::harness::token_payload(token),
-            ),
-            None => super::harness::request(
-                crate::vocab::SERVICE_LOCK,
-                crate::vocab::OP_ACQUIRE,
-                "resource:h",
-                holder,
-                sequence,
-                None,
-            ),
+            Some(token) => super::harness::request(super::harness::RequestSpec {
+                service: crate::vocab::SERVICE_LOCK,
+                operation: crate::vocab::OP_RELEASE,
+                key: "resource:h",
+                session: holder,
+                sequence: sequence,
+                payload: super::harness::token_payload(token),
+            }),
+            None => super::harness::request(super::harness::RequestSpec {
+                service: crate::vocab::SERVICE_LOCK,
+                operation: crate::vocab::OP_ACQUIRE,
+                key: "resource:h",
+                session: holder,
+                sequence: sequence,
+                payload: None,
+            }),
         };
         let left = super::harness::applied(&mut first, &value);
         let right = super::harness::applied(&mut second, &value);

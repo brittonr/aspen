@@ -74,7 +74,11 @@ impl DiagnosticLog {
             .len()
             .checked_add(1)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("diagnostic count overflow"))?;
-        validate_bounded_value_count(next, MAX_DIAGNOSTICS, "diagnostic")?;
+        validate_bounded_value_count(BoundedCount {
+            actual: next,
+            max_items: MAX_DIAGNOSTICS,
+            label: "diagnostic",
+        })?;
         self.values.push(diagnostic.into());
         Ok(())
     }
@@ -96,7 +100,11 @@ impl DiagnosticSink for Vec<String> {
             .len()
             .checked_add(1)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("diagnostic count overflow"))?;
-        validate_bounded_value_count(next, MAX_DIAGNOSTICS, "diagnostic")?;
+        validate_bounded_value_count(BoundedCount {
+            actual: next,
+            max_items: MAX_DIAGNOSTICS,
+            label: "diagnostic",
+        })?;
         self.push(diagnostic);
         Ok(())
     }

@@ -89,10 +89,15 @@ fn redaction_reason(first_sensitive_marker: Option<String>) -> String {
     }
 }
 
-fn redaction_seed_ref(source_ref: &str, profile_ref: &str, policy_refs: &[String]) -> String {
+struct RedactionSeed<'a> {
+    source_ref: &'a str,
+    profile_ref: &'a str,
+}
+
+fn redaction_seed_ref(seed: RedactionSeed<'_>, policy_refs: &[String]) -> String {
     canonical_hash(&record("redaction-receipt-seed-v1", vec![
-        record("source", vec![string(source_ref)]),
-        record("profile", vec![string(profile_ref)]),
+        record("source", vec![string(seed.source_ref)]),
+        record("profile", vec![string(seed.profile_ref)]),
         record("policy", vec![refs_sequence(policy_refs)]),
     ]))
 }
@@ -128,14 +133,20 @@ pub fn redacted_view<E: From<KernelError>>(
     let source_ref = canonical_hash(value);
     let policy_refs = vec![DEFAULT_REDACTION_POLICY.to_string()];
     let profile_ref = redaction_profile_ref.unwrap_or(DEFAULT_REDACTION_PROFILE).to_string();
-    validate_ref(&profile_ref, "redaction profile ref")?;
+    validate_ref(&profile_ref, molten_preserves_core::view::FieldLabel("redaction profile ref"))?;
     let marker_value = redaction_marker_value(&RedactionMarkerInput {
         reason: redaction_reason(first_sensitive_marker()?),
         commitment_ref: source_ref.clone(),
         schema_ref: fixture_ref("redacted-source-schema"),
         path_ref: fixture_ref(&format!("redaction-path:{source_ref}")),
         policy_refs: policy_refs.clone(),
-        receipt_ref: redaction_seed_ref(&source_ref, &profile_ref, &policy_refs),
+        receipt_ref: redaction_seed_ref(
+            RedactionSeed {
+                source_ref: &source_ref,
+                profile_ref: &profile_ref,
+            },
+            &policy_refs,
+        ),
     })?;
     let marker = parse_redaction_marker(&marker_value)?;
     let transform_value = redaction_transform_receipt_value(&RedactionTransformInput {

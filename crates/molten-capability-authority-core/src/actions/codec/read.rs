@@ -22,23 +22,23 @@ pub(super) fn fields<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Res
 
 pub(super) fn required_ref(value: &PackedValue, field: &'static str) -> Result<String> {
     let reference = required_text(value, field)?;
-    require_ref(&reference, field)?;
+    require_ref(&reference, crate::wire::FieldLabel(field))?;
     Ok(reference)
 }
 
 /// The string in `<{label} "...">`, reported as `field`.
-pub(super) fn record_text(value: &PackedValue, label: &str, field: &str) -> Result<String> {
-    required_text(single_record_field(value, label)?, field)
+pub(super) fn record_text(value: &PackedValue, label: RecordTag<'_>, field: &str) -> Result<String> {
+    required_text(single_record_field(value, label.0)?, field)
 }
 
 /// The canonical reference in `<{label} "blake3:...">`, reported as `field`.
-pub(super) fn record_ref(value: &PackedValue, label: &str, field: &'static str) -> Result<String> {
-    required_ref(single_record_field(value, label)?, field)
+pub(super) fn record_ref(value: &PackedValue, label: RecordTag<'_>, field: &'static str) -> Result<String> {
+    required_ref(single_record_field(value, label.0)?, field)
 }
 
 /// The boolean in `<{label} flag>`, reported as `field`.
-pub(super) fn record_bool(value: &PackedValue, label: &str, field: &'static str) -> Result<bool> {
-    match single_record_field(value, label)? {
+pub(super) fn record_bool(value: &PackedValue, label: RecordTag<'_>, field: &'static str) -> Result<bool> {
+    match single_record_field(value, label.0)? {
         PackedValue::Boolean(flag) => Ok(*flag),
         PackedValue::Double(_)
         | PackedValue::SignedInteger(_)
@@ -110,14 +110,15 @@ fn declared_effect(value: &PackedValue) -> Result<DeclaredEffect> {
     let (fields, is_extended) = declared_effect_fields(value)?;
     let schemas = self::fields(&fields[2], "schemas", 2)?;
     let (resource_class, capability_refs, evidence_index) = if is_extended {
-        let resource_class = record_text(&fields[3], "resource-class", "declared effect resource class")?;
+        let resource_class =
+            record_text(&fields[3], crate::wire::RecordTag("resource-class"), "declared effect resource class")?;
         (resource_class, record_refs(&fields[4], "capability")?, DECLARED_EFFECT_EVIDENCE_INDEX)
     } else {
         (String::from(EFFECT_RESOURCE_CLASS_DEFAULT), Vec::new(), DECLARED_EFFECT_LEGACY_EVIDENCE_INDEX)
     };
     Ok(DeclaredEffect {
-        effect_id: record_text(&fields[0], "effect-id", "declared effect id")?,
-        operation: record_text(&fields[1], "operation", "declared effect operation")?,
+        effect_id: record_text(&fields[0], crate::wire::RecordTag("effect-id"), "declared effect id")?,
+        operation: record_text(&fields[1], crate::wire::RecordTag("operation"), "declared effect operation")?,
         input_schema_ref: required_ref(&schemas[0], "declared effect input schema ref")?,
         output_schema_ref: required_ref(&schemas[1], "declared effect output schema ref")?,
         resource_class,

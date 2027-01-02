@@ -17,7 +17,12 @@ fn sample_containment_request(now_secs: u64) -> AutoContainmentPolicyRequest {
             binary_digest_ref: b3('4'),
         })
         .collect();
-    let (proofset, cap_req) = sample_grant_pair(CONTAINMENT_POLICY_AUTHORITY_ABILITY, &b3('a'), &b3('b'), now_secs);
+    let (proofset, cap_req) = sample_grant_pair(SampleGrantSpec {
+        ability: CONTAINMENT_POLICY_AUTHORITY_ABILITY,
+        holder_ref: &b3('a'),
+        policy_ref: &b3('b'),
+        at_tick: now_secs,
+    });
 
     AutoContainmentPolicyRequest {
         policy_ref: b3('9'),
@@ -45,7 +50,10 @@ fn t10_auto_containment_policy_witness_enforces_grant_attestation_and_rescue_all
     };
     let req = sample_containment_request(now_secs);
     let digest = req.canonical_policy_update_digest_ref();
-    let hw_witness = oracle.mint(HardwareAttestationRootKind::Tpm2UkiSiliconToCommit, &digest, now_secs - 2, now_secs);
+    let hw_witness = oracle.mint(HardwareAttestationRootKind::Tpm2UkiSiliconToCommit, &digest, AttestationClock {
+        attested_at_secs: now_secs - 2,
+        now_secs,
+    });
 
     // Positive: Valid capability proofset + hardware attestation + complete rescue pins mints witness.
     let (witness, receipt) =

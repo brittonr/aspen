@@ -16,16 +16,24 @@ pub fn verify_shadow_upgrade_gate_receipt(
             schema: receipt.schema.clone(),
         });
     }
-    validate_id("world_id", &receipt.world_id)?;
-    validate_id("service_id", &receipt.service_id)?;
-    validate_hex_64("from_prolly_root_digest", &receipt.from_prolly_root_digest)?;
-    validate_hex_64("to_prolly_root_digest", &receipt.to_prolly_root_digest)?;
-    validate_hex_64("extent_receipt_digest", &receipt.extent_receipt_digest)?;
-    validate_hex_64("wasm_policy_receipt_digest", &receipt.wasm_policy_receipt_digest)?;
-    validate_hex_64("shadow_rebase_receipt_digest", &receipt.shadow_rebase_receipt_digest)?;
-    validate_hex_64("world_verification_digest", &receipt.world_verification_digest)?;
-    validate_hex_64("reliability_slo_digest", &receipt.reliability_slo_digest)?;
-    validate_hex_64("receipt_digest", &receipt.receipt_digest)?;
+    for (field, value) in [
+        ("world_id", receipt.world_id.as_str()),
+        ("service_id", receipt.service_id.as_str()),
+    ] {
+        validate_id(NamedField { field, value })?;
+    }
+    for (field, value) in [
+        ("from_prolly_root_digest", receipt.from_prolly_root_digest.as_str()),
+        ("to_prolly_root_digest", receipt.to_prolly_root_digest.as_str()),
+        ("extent_receipt_digest", receipt.extent_receipt_digest.as_str()),
+        ("wasm_policy_receipt_digest", receipt.wasm_policy_receipt_digest.as_str()),
+        ("shadow_rebase_receipt_digest", receipt.shadow_rebase_receipt_digest.as_str()),
+        ("world_verification_digest", receipt.world_verification_digest.as_str()),
+        ("reliability_slo_digest", receipt.reliability_slo_digest.as_str()),
+        ("receipt_digest", receipt.receipt_digest.as_str()),
+    ] {
+        validate_hex_64(NamedField { field, value })?;
+    }
 
     let expected_digest = compute_record_digest(receipt);
     if receipt.receipt_digest != expected_digest {
@@ -48,20 +56,39 @@ pub fn verify_shadow_upgrade_gate_receipt(
 pub(super) fn validate_candidate(
     candidate: &super::types::ShadowUpgradeCandidate,
 ) -> Result<(), super::types::ShadowUpgradeGateError> {
-    validate_id("service_id", &candidate.service_id)?;
-    validate_hex_64("base_prolly_root_digest", &candidate.base_prolly_root_digest)?;
-    validate_hex_64("candidate_extent_digest", &candidate.candidate_extent_digest)?;
-    validate_hex_64("candidate_wasm_module_digest", &candidate.candidate_wasm_module_digest)?;
-    validate_id("candidate_catalog_ref", &candidate.candidate_catalog_ref)?;
-    validate_id("migration_recipe_ref", &candidate.migration_recipe_ref)?;
+    validate_id(NamedField {
+        field: "service_id",
+        value: &candidate.service_id,
+    })?;
+    for (field, value) in [
+        ("base_prolly_root_digest", candidate.base_prolly_root_digest.as_str()),
+        ("candidate_extent_digest", candidate.candidate_extent_digest.as_str()),
+        ("candidate_wasm_module_digest", candidate.candidate_wasm_module_digest.as_str()),
+    ] {
+        validate_hex_64(NamedField { field, value })?;
+    }
+    validate_id(NamedField {
+        field: "candidate_catalog_ref",
+        value: &candidate.candidate_catalog_ref,
+    })?;
+    validate_id(NamedField {
+        field: "migration_recipe_ref",
+        value: &candidate.migration_recipe_ref,
+    })?;
     if candidate.rollback_recipe_ref.is_empty() {
         return Err(super::types::ShadowUpgradeGateError::MissingRollbackRecipe);
     }
-    validate_id("rollback_recipe_ref", &candidate.rollback_recipe_ref)?;
+    validate_id(NamedField {
+        field: "rollback_recipe_ref",
+        value: &candidate.rollback_recipe_ref,
+    })?;
     if candidate.test_evidence_ref.is_empty() {
         return Err(super::types::ShadowUpgradeGateError::MissingTestEvidence);
     }
-    validate_id("test_evidence_ref", &candidate.test_evidence_ref)?;
+    validate_id(NamedField {
+        field: "test_evidence_ref",
+        value: &candidate.test_evidence_ref,
+    })?;
     Ok(())
 }
 
@@ -176,26 +203,34 @@ fn update_field(hasher: &mut blake3::Hasher, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-pub(super) fn validate_hex_64(field: &'static str, value: &str) -> Result<(), super::types::ShadowUpgradeGateError> {
-    let is_valid =
-        value.len() == BLAKE3_HEX_LEN && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+pub(super) struct NamedField<'a> {
+    pub(super) field: &'static str,
+    pub(super) value: &'a str,
+}
+
+pub(super) fn validate_hex_64(input: NamedField<'_>) -> Result<(), super::types::ShadowUpgradeGateError> {
+    let is_valid = input.value.len() == BLAKE3_HEX_LEN
+        && input.value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !is_valid {
         return Err(super::types::ShadowUpgradeGateError::InvalidDigest {
-            field,
-            value: value.to_string(),
+            field: input.field,
+            value: input.value.to_string(),
         });
     }
     Ok(())
 }
 
-pub(super) fn validate_id(field: &'static str, value: &str) -> Result<(), super::types::ShadowUpgradeGateError> {
-    let is_valid = !value.is_empty()
-        && value.len() <= MAX_ID_BYTES
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
+pub(super) fn validate_id(input: NamedField<'_>) -> Result<(), super::types::ShadowUpgradeGateError> {
+    let is_valid = !input.value.is_empty()
+        && input.value.len() <= MAX_ID_BYTES
+        && input
+            .value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'));
     if !is_valid {
         return Err(super::types::ShadowUpgradeGateError::InvalidIdentifier {
-            field,
-            value: value.to_string(),
+            field: input.field,
+            value: input.value.to_string(),
         });
     }
     Ok(())

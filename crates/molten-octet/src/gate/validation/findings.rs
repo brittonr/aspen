@@ -4,7 +4,11 @@ pub(in super::super) fn parse_review_manifest(value: &IoValue) -> Result<ParsedR
     let fields = value
         .collect_simple_record("octet-review-manifest-v1", Some(6))
         .ok_or_else(|| Failure::invalid_harness("expected <octet-review-manifest-v1 ...>"))?;
-    require_schema(&fields[0], OCTET_REVIEW_MANIFEST_SCHEMA, "octet review manifest")?;
+    require_schema(
+        &fields[0],
+        OCTET_REVIEW_MANIFEST_SCHEMA,
+        molten_preserves_shell::FieldLabel("octet review manifest"),
+    )?;
     Ok(ParsedReviewManifest {
         review_ref: canonical_hash(value)?,
         profile: record_string(&fields[1], "profile")?,
@@ -16,12 +20,11 @@ pub(in super::super) fn parse_review_manifest(value: &IoValue) -> Result<ParsedR
 pub(in super::super) fn finding_is_reviewed(
     finding: &FindingEntry,
     reviews: &[ParsedReviewManifest],
-    profile: &str,
-    as_of: &str,
+    window: ReviewWindow<'_>,
 ) -> bool {
     reviews.iter().any(|review| {
-        review.profile == profile
-            && review.expires_at.as_str() >= as_of
+        review.profile == window.profile
+            && review.expires_at.as_str() >= window.as_of
             && review.finding_keys.iter().any(|key| key == &finding.key)
     })
 }
@@ -30,7 +33,11 @@ pub(in super::super) fn parse_warning_baseline(value: &IoValue) -> Result<Parsed
     let fields = value
         .collect_simple_record("octet-warning-baseline-v1", Some(14))
         .ok_or_else(|| Failure::invalid_harness("expected <octet-warning-baseline-v1 ...>"))?;
-    require_schema(&fields[0], OCTET_WARNING_BASELINE_SCHEMA, "octet warning baseline")?;
+    require_schema(
+        &fields[0],
+        OCTET_WARNING_BASELINE_SCHEMA,
+        molten_preserves_shell::FieldLabel("octet warning baseline"),
+    )?;
     let findings = record_finding_entries(&fields[8], "finding-keys")?;
     let _critical_keys = record_string_sequence(&fields[9], "critical-finding-keys")?;
     let allowed_profiles = record_string_sequence(&fields[10], "allowed-profiles")?;
@@ -103,45 +110,42 @@ pub(in super::super) fn parse_summary_findings(
             continue;
         }
         let mut parts = trimmed.split_whitespace();
-        let (Some(id), Some(lint), Some(crate_name), Some(location)) =
+        if let (Some(id), Some(lint), Some(crate_name), Some(location)) =
             (parts.next(), parts.next(), parts.next(), parts.next())
-        else {
-            continue;
-        };
-        if !id.starts_with('F') {
-            continue;
+            && id.starts_with('F')
+        {
+            parsed_count = parsed_count.saturating_add(1);
+            record_summary_finding(&mut findings, [lint, crate_name, location], status);
         }
-        parsed_count = parsed_count.saturating_add(1);
-        record_summary_finding(&mut findings, [lint, crate_name, location], status);
     }
     (findings, parsed_count)
 }
 
 fn record_summary_finding(findings: &mut OrderedMap<String, FindingEntry>, fields: [&str; 3], status: &StatusArtifact) {
     let [lint, crate_name, location] = fields;
-    let key = finding_key(lint, crate_name, location, &status.metadata.config_hash, &status.metadata.tool_version);
-    if let Some(entry) = findings.get_mut(&key) {
-        entry.count = entry.count.saturating_add(1);
-        return;
-    }
-    findings.insert(key.clone(), FindingEntry {
-        key,
-        lint: lint.to_string(),
-        crate_name: crate_name.to_string(),
-        location: location.to_string(),
-        count: 1,
+    let key = finding_key(FindingKeyInput {
+        lint,
+        crate_name,
+        location,
+        config_hash: &status.metadata.config_hash,
+        tool_version: &status.metadata.tool_version,
     });
+    findings
+        .entry(key.clone())
+        .and_modify(|entry| entry.count = entry.count.saturating_add(1))
+        .or_insert_with(|| FindingEntry {
+            key,
+            lint: lint.to_string(),
+            crate_name: crate_name.to_string(),
+            location: location.to_string(),
+            count: 1,
+        });
 }
 
-pub(in super::super) fn finding_key(
-    lint: &str,
-    crate_name: &str,
-    location: &str,
-    config_hash: &str,
-    tool_version: &str,
-) -> String {
+pub(in super::super) fn finding_key(input: FindingKeyInput<'_>) -> String {
     b3_full_hash(&format!(
-        "lint={lint}\ncrate={crate_name}\nlocation={location}\nconfig={config_hash}\ntool=cargo-octet@{tool_version}\n"
+        "lint={}\ncrate={}\nlocation={}\nconfig={}\ntool=cargo-octet@{}\n",
+        input.lint, input.crate_name, input.location, input.config_hash, input.tool_version
     ))
 }
 
@@ -182,26 +186,20 @@ pub(in super::super) fn finding_intersection(
 ) -> Vec<FindingEntry> {
     let mut intersection = Vec::new();
     for (key, current_entry) in current {
-        if let Some(baseline_entry) = baseline.get(key) {
-            let count = current_entry.count.min(baseline_entry.count);
-            if count > 0 {
-                let mut entry = current_entry.clone();
-                entry.count = count;
-                if !push_finding_bounded(&mut intersection, entry) {
-                    break;
-                }
-            }
+        let Some(count) = baseline.get(key).map(|b| current_entry.count.min(b.count)).filter(|&c| c > 0) else {
+            continue;
+        };
+        let mut entry = current_entry.clone();
+        entry.count = count;
+        if !push_finding_bounded(&mut intersection, entry) {
+            break;
         }
     }
     intersection
 }
 
 pub(in super::super) fn critical_keys(findings: &OrderedMap<String, FindingEntry>) -> Vec<String> {
-    findings
-        .values()
-        .filter(|finding| is_critical_lint(&finding.lint))
-        .map(|finding| finding.key.clone())
-        .collect()
+    findings.values().filter(|f| is_critical_lint(&f.lint)).map(|f| f.key.clone()).collect()
 }
 
 pub(in super::super) fn is_critical_lint(lint: &str) -> bool {
@@ -216,20 +214,26 @@ pub(in super::super) fn source_snapshot_ref(run: &CurrentLintRun) -> Result<Stri
     ]))
 }
 
+fn single_sequence(value: &Value<IoValue>, label: &str, maximum: usize) -> Result<Vec<Value<IoValue>>> {
+    let field = single_field(value, label)?;
+    let items = field
+        .collect_sequence()
+        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} sequence")))?;
+    let bound = CountBound {
+        actual: items.len(),
+        maximum,
+    };
+    ensure_count_at_most(bound, label)?;
+    Ok(items.into_owned())
+}
+
 pub(in super::super) fn record_finding_entries(
     value: &Value<IoValue>,
     label: &str,
 ) -> Result<OrderedMap<String, FindingEntry>> {
-    let value = value_to_iovalue(value);
-    let record = value
-        .collect_simple_record(label, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
-    let items = record[0]
-        .collect_sequence()
-        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} sequence")))?;
-    ensure_count_at_most(items.len(), MAX_OCTET_FINDING_ENTRIES, label)?;
+    let items = single_sequence(value, label, MAX_OCTET_FINDING_ENTRIES)?;
     let mut findings = OrderedMap::new();
-    for item in items.iter() {
+    for item in &items {
         let item = value_to_iovalue(item);
         let fields = item
             .collect_simple_record("finding-key", Some(5))
@@ -252,36 +256,35 @@ pub(in super::super) fn record_finding_entries(
     Ok(findings)
 }
 
-pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+fn single_field(value: &Value<IoValue>, label: &str) -> Result<Value<IoValue>> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
-    required_string(&record[0], label)
+    Ok(record[0].clone())
+}
+
+pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+    required_string(&single_field(value, label)?, label)
 }
 
 pub(in super::super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
-    let value = value_to_iovalue(value);
-    let record = value
-        .collect_simple_record(label, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
-    required_u64(&record[0], label)
+    required_u64(&single_field(value, label)?, label)
 }
 
 pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
-    let value = value_to_iovalue(value);
-    let record = value
-        .collect_simple_record(label, Some(1))
-        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} record")))?;
-    let items = record[0]
-        .collect_sequence()
-        .ok_or_else(|| Failure::invalid_harness(format!("expected {label} sequence")))?;
-    ensure_count_at_most(items.len(), MAX_OCTET_STRING_SEQUENCE, label)?;
-    items.iter().map(|item| required_string(item, label)).collect()
+    single_sequence(value, label, MAX_OCTET_STRING_SEQUENCE)?
+        .iter()
+        .map(|item| required_string(item, label))
+        .collect()
 }
 
-pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::require_schema_mismatch(value, expected, molten_preserves_shell::FieldLabel(label))
+pub(in super::super) fn require_schema(
+    value: &Value<IoValue>,
+    expected: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
+    molten_preserves_shell::require_schema_mismatch(value, expected, label)
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {

@@ -107,11 +107,16 @@ pub fn frame_ref(request_ref: &str, payload: &[u8]) -> String {
     format!("blake3:{}", hasher.finalize().to_hex())
 }
 
-pub(in crate::cross_process::quic) fn cleanup_ref(identity_ref: &str, descriptor_ref: &str, generation: u64) -> String {
+pub(in crate::cross_process::quic) struct CleanupIdentityRefs<'a> {
+    pub(in crate::cross_process::quic) identity_ref: &'a str,
+    pub(in crate::cross_process::quic) descriptor_ref: &'a str,
+}
+
+pub(in crate::cross_process::quic) fn cleanup_ref(refs: CleanupIdentityRefs<'_>, generation: u64) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(CLEANUP_DOMAIN.as_bytes());
-    hasher.update(identity_ref.as_bytes());
-    hasher.update(descriptor_ref.as_bytes());
+    hasher.update(refs.identity_ref.as_bytes());
+    hasher.update(refs.descriptor_ref.as_bytes());
     hasher.update(&generation.to_be_bytes());
     format!("blake3:{}", hasher.finalize().to_hex())
 }

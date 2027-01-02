@@ -182,9 +182,9 @@ impl Harness {
         );
         self.consume(key);
     }
-    pub(super) fn usage(&self, active: u64, ready: u64) {
+    pub(super) fn usage(&self, expected: ExpectedUsage) {
         let snapshot = self.snapshot();
-        assert_eq!((snapshot.1.runnable_usage, snapshot.1.queue_usage), (active, ready));
+        assert_eq!((snapshot.1.runnable_usage, snapshot.1.queue_usage), (expected.active, expected.ready));
     }
 }
 impl Drop for Harness {

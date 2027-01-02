@@ -5,20 +5,20 @@ use super::*;
 
 pub(super) fn assert_alternate_case(root: &Path, put: &Put, shape: IoValue, admission: &Admission) {
     let unique_expected_schema_ref = test_ref("unique-expected-schema");
-    let actual = parsed_id(
-        molten_descriptor::MODE_UNIQUE,
-        put.schema_ref.clone(),
-        shape.clone(),
-        "actual-unique",
-        "actual unique identity",
-    );
-    let expected = parsed_id(
-        molten_descriptor::MODE_UNIQUE,
-        unique_expected_schema_ref.clone(),
+    let actual = parsed_id(ParsedIdSpec {
+        mode: molten_descriptor::MODE_UNIQUE,
+        schema_ref: put.schema_ref.clone(),
+        shape: shape.clone(),
+        metadata_label: "actual-unique",
+        context: "actual unique identity",
+    });
+    let expected = parsed_id(ParsedIdSpec {
+        mode: molten_descriptor::MODE_UNIQUE,
+        schema_ref: unique_expected_schema_ref.clone(),
         shape,
-        "expected-unique",
-        "expected unique identity",
-    );
+        metadata_label: "expected-unique",
+        context: "expected unique identity",
+    });
     let mismatch = compatible(expected.clone(), actual.clone(), None, "unique mismatch");
     let error = get_value_with_schema_compatibility(SchemaCompatibilityGetInput {
         root,
@@ -31,7 +31,10 @@ pub(super) fn assert_alternate_case(root: &Path, put: &Put, shape: IoValue, admi
     .expect_err("unique mismatch denied");
     assert!(error.to_string().contains("schema ref"), "{error}");
 
-    let binding = parsed_binding(&put.schema_ref, &unique_expected_schema_ref);
+    let binding = parsed_binding(SchemaPair {
+        from_schema_ref: &put.schema_ref,
+        to_schema_ref: &unique_expected_schema_ref,
+    });
     let admitted = compatible(expected, actual, Some(binding), "alias compatibility");
     get_value_with_schema_compatibility(SchemaCompatibilityGetInput {
         root,
@@ -44,24 +47,18 @@ pub(super) fn assert_alternate_case(root: &Path, put: &Put, shape: IoValue, admi
     .expect("alias load admitted");
 }
 
-pub(super) fn parsed_id(
-    mode: &str,
-    schema_ref: String,
-    shape: IoValue,
-    metadata_label: &str,
-    context: &str,
-) -> molten_descriptor::Identity {
+pub(super) fn parsed_id(spec: ParsedIdSpec<'_>) -> molten_descriptor::Identity {
     let value = molten_descriptor::identity_value(&molten_descriptor::IdentityInput {
-        mode: mode.to_string(),
-        schema_ref,
-        shape,
+        mode: spec.mode.to_string(),
+        schema_ref: spec.schema_ref,
+        shape: spec.shape,
         brand_ref: None,
-        metadata_refs: vec![test_ref(metadata_label)],
+        metadata_refs: vec![test_ref(spec.metadata_label)],
         policy_refs: vec![test_ref("schema-policy")],
         evidence_refs: vec![test_ref("schema-evidence")],
     })
-    .expect(context);
-    molten_descriptor::parse_identity(&value).expect(context)
+    .expect(spec.context);
+    molten_descriptor::parse_identity(&value).expect(spec.context)
 }
 
 pub(super) fn compatible(
@@ -82,10 +79,10 @@ pub(super) fn compatible(
     .expect(context)
 }
 
-pub(super) fn parsed_binding(from_schema_ref: &str, to_schema_ref: &str) -> molten_descriptor::Alias {
+pub(super) fn parsed_binding(pair: SchemaPair<'_>) -> molten_descriptor::Alias {
     let value = molten_descriptor::alias_value(&molten_descriptor::AliasInput {
-        from_schema_ref: from_schema_ref.to_string(),
-        to_schema_ref: to_schema_ref.to_string(),
+        from_schema_ref: pair.from_schema_ref.to_string(),
+        to_schema_ref: pair.to_schema_ref.to_string(),
         scope: "storage".to_string(),
         policy_refs: vec![test_ref("alias-policy")],
         evidence_refs: vec![test_ref("alias-evidence")],
@@ -217,8 +214,14 @@ pub(super) fn storage_refs_do_not_mint_authority_from_snapshots() {
         resource_refs: vec![test_ref("resource")],
         evidence_refs: vec![test_ref("evidence")],
     };
-    let error = get_value(&root, "snapshots", "actor", Some(&put.schema_ref), &missing_authority)
-        .expect_err("bad authority denied");
+    let error = get_value(GetValueInput {
+        root: &root,
+        namespace: "snapshots",
+        key: "actor",
+        expected_schema_ref: Some(&put.schema_ref),
+        admission: &missing_authority,
+    })
+    .expect_err("bad authority denied");
     assert!(error.to_string().contains("capability"));
 }
 
@@ -250,8 +253,14 @@ pub(super) fn hegel_entry_ref_hashes_schema_and_revision_are_stable(tc: hegel::T
     let first_ref = parse_entry_ref_value(&first.typed_ref_value).expect("first ref");
     assert_eq!(first.schema_ref, inferred_schema_ref(&value).expect("schema ref"));
     assert_eq!(first_ref.revision, 1);
-    let loaded =
-        get_value(&root, &input.namespace, &input.key, Some(&first.schema_ref), &input.admission).expect("load first");
+    let loaded = get_value(GetValueInput {
+        root: &root,
+        namespace: &input.namespace,
+        key: &input.key,
+        expected_schema_ref: Some(&first.schema_ref),
+        admission: &input.admission,
+    })
+    .expect("load first");
     assert_eq!(canonical_hash(&loaded.value).expect("loaded value ref"), first.value_ref);
     let second = put_value(&root, &input).expect("second put");
     let second_ref = parse_entry_ref_value(&second.typed_ref_value).expect("second ref");
@@ -270,7 +279,14 @@ pub(super) fn hegel_entry_ref_hashes_schema_and_revision_are_stable(tc: hegel::T
         evidence_refs: vec![test_ref(&format!("migration-evidence-{salt}"))],
     })
     .expect("migration recipe");
-    let migrated = migrate_value(&root, &input.namespace, &input.key, &recipe, &input.admission).expect("migrate");
+    let migrated = migrate_value(MigrateValueInput {
+        root: &root,
+        namespace: &input.namespace,
+        key: &input.key,
+        migration_recipe_value: &recipe,
+        admission: &input.admission,
+    })
+    .expect("migrate");
     assert_eq!(migrated.old_value_ref, second.value_ref);
     assert_eq!(migrated.new_value_ref, second.value_ref);
     let migrated_ref = parse_entry_ref_value(&migrated.typed_ref_value).expect("migrated ref");

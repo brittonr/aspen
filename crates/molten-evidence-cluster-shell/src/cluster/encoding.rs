@@ -18,17 +18,20 @@ pub(super) fn lifecycle_run_value(
         record("diagnostics", vec![strings_sequence(diagnostics)]),
         record("caveats", vec![strings_sequence(&input.caveats)]),
         record("checks", vec![sequence(vec![
-            check_value("manifest-bound", lifecycle_decision_status(diagnostics, "cluster-lifecycle-stale-manifest")),
             check_value(
-                "phase-receipts-bound",
+                molten_preserves_shell::FieldLabel("manifest-bound"),
+                lifecycle_decision_status(diagnostics, "cluster-lifecycle-stale-manifest"),
+            ),
+            check_value(
+                molten_preserves_shell::FieldLabel("phase-receipts-bound"),
                 lifecycle_decision_status(diagnostics, "cluster-lifecycle-missing-phase-receipts"),
             ),
             check_value(
-                "stdout-not-evidence",
+                molten_preserves_shell::FieldLabel("stdout-not-evidence"),
                 lifecycle_decision_status(diagnostics, "cluster-lifecycle-stdout-only-evidence"),
             ),
             check_value(
-                "stop-order-bound",
+                molten_preserves_shell::FieldLabel("stop-order-bound"),
                 lifecycle_decision_status(diagnostics, "cluster-lifecycle-stop-order-drift"),
             ),
         ])]),
@@ -101,13 +104,20 @@ fn optional_ref_value(reference: Option<&str>) -> IoValue {
 pub(super) fn push_lifecycle_optional_ref_field(
     fields: &mut impl crate::bounded::VecSink<crate::drift_core::ReceiptField>,
     node_id: &str,
-    label: &str,
+    label: molten_preserves_shell::FieldLabel<'_>,
     reference: Option<&str>,
 ) -> molten_node_host::error::Result<()> {
-    let path = format!("node:{node_id}:{label}");
+    let path = format!("node:{node_id}:{}", label.0);
     match reference {
-        Some(reference) => push_lifecycle_summary_field(fields, &path, reference, true),
-        None => push_lifecycle_summary_field(fields, &path, CLUSTER_LIFECYCLE_NONE, false),
+        Some(reference) => {
+            push_lifecycle_summary_field(fields, molten_preserves_shell::FieldLabel(&path), reference, true)
+        }
+        None => push_lifecycle_summary_field(
+            fields,
+            molten_preserves_shell::FieldLabel(&path),
+            CLUSTER_LIFECYCLE_NONE,
+            false,
+        ),
     }
 }
 
@@ -117,18 +127,24 @@ pub(super) fn push_lifecycle_ref_fields(
     refs: &[String],
 ) -> molten_node_host::error::Result<()> {
     if refs.is_empty() {
-        push_lifecycle_summary_field(fields, prefix, CLUSTER_LIFECYCLE_NONE, false)?;
+        push_lifecycle_summary_field(
+            fields,
+            molten_preserves_shell::FieldLabel(prefix),
+            CLUSTER_LIFECYCLE_NONE,
+            false,
+        )?;
         return Ok(());
     }
     for (index, reference) in refs.iter().enumerate() {
-        push_lifecycle_summary_field(fields, &format!("{prefix}:{index}"), reference, true)?;
+        let path = format!("{prefix}:{index}");
+        push_lifecycle_summary_field(fields, molten_preserves_shell::FieldLabel(&path), reference, true)?;
     }
     Ok(())
 }
 
 pub(super) fn push_lifecycle_summary_field(
     fields: &mut impl crate::bounded::VecSink<crate::drift_core::ReceiptField>,
-    path: &str,
+    path: molten_preserves_shell::FieldLabel<'_>,
     value: &str,
     is_ref: bool,
 ) -> molten_node_host::error::Result<()> {
@@ -138,7 +154,7 @@ pub(super) fn push_lifecycle_summary_field(
         )));
     }
     fields.push_item(crate::drift_core::ReceiptField {
-        path: path.to_string(),
+        path: path.0.to_string(),
         value: value.to_string(),
         is_ref,
     });
@@ -172,6 +188,6 @@ fn strings_sequence(values: &[String]) -> IoValue {
     sequence(values.iter().map(string).collect())
 }
 
-fn check_value(name: &'static str, state: &'static str) -> IoValue {
-    record("check", vec![string(name), string(state)])
+fn check_value(name: molten_preserves_shell::FieldLabel<'static>, state: &'static str) -> IoValue {
+    record("check", vec![string(name.0), string(state)])
 }

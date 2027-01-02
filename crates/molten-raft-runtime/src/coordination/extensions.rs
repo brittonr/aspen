@@ -2,6 +2,24 @@
 //! [`super::ReplicatedCoordinationMachine`].
 // r[impl molten.coordination.replicated_raft_backend]
 
+pub(super) struct BarrierArrival {
+    pub(super) barrier_id: String,
+    pub(super) participant_id: String,
+    pub(super) required_participants: u64,
+}
+
+pub(super) struct DeregisterServiceInput<'a> {
+    pub(super) service_id: &'a str,
+    pub(super) instance_id: &'a str,
+    pub(super) fence: super::types::WireFenceToken,
+}
+
+pub(super) struct ReleaseJobInput<'a> {
+    pub(super) job_id: &'a str,
+    pub(super) owner_id: &'a str,
+    pub(super) fence: super::types::WireFenceToken,
+}
+
 pub(super) struct ServiceRegistrationInput {
     pub(super) service_id: String,
     pub(super) instance_id: String,
@@ -31,13 +49,15 @@ pub(super) struct AdvanceJobStageInput<'a> {
 impl super::engine::ReplicatedCoordinationMachine {
     pub(super) fn apply_barrier(
         &mut self,
-        log_index: u64,
-        term: u64,
-        barrier_id: String,
-        participant_id: String,
-        required_participants: u64,
+        position: molten_raft_core::model::LogPosition,
+        arrival: BarrierArrival,
     ) -> super::outcomes::AppliedCoordinationResult {
-        self.advance_applied_markers(log_index, term);
+        let BarrierArrival {
+            barrier_id,
+            participant_id,
+            required_participants,
+        } = arrival;
+        self.advance_applied_markers(position);
         if required_participants == 0 || barrier_id.is_empty() || participant_id.is_empty() {
             return super::outcomes::AppliedCoordinationResult::Denied(super::outcomes::CoordinationDenial::Rejected(
                 "barrier requires non-empty ids and positive required_participants".to_owned(),
@@ -68,18 +88,17 @@ impl super::engine::ReplicatedCoordinationMachine {
 
     pub(super) fn apply_register_service(
         &mut self,
-        log_index: u64,
-        term: u64,
+        position: molten_raft_core::model::LogPosition,
         input: ServiceRegistrationInput,
     ) -> super::outcomes::AppliedCoordinationResult {
-        self.advance_applied_markers(log_index, term);
+        self.advance_applied_markers(position);
         if input.service_id.is_empty() || input.instance_id.is_empty() || input.lease_ticks == 0 {
             return super::outcomes::AppliedCoordinationResult::Denied(super::outcomes::CoordinationDenial::Rejected(
                 "service registration requires non-empty ids and positive lease_ticks".to_owned(),
             ));
         }
         let key = format!("svc:{}:{}", input.service_id, input.instance_id);
-        let fence = self.mint_extra_fence(&key, term, log_index);
+        let fence = self.mint_extra_fence(&key, position);
         let entry = super::types::ServiceRegistrationEntry {
             service_id: input.service_id,
             instance_id: input.instance_id,
@@ -96,13 +115,15 @@ impl super::engine::ReplicatedCoordinationMachine {
 
     pub(super) fn apply_deregister_service(
         &mut self,
-        log_index: u64,
-        term: u64,
-        service_id: &str,
-        instance_id: &str,
-        fence: super::types::WireFenceToken,
+        position: molten_raft_core::model::LogPosition,
+        request: DeregisterServiceInput<'_>,
     ) -> super::outcomes::AppliedCoordinationResult {
-        self.advance_applied_markers(log_index, term);
+        let DeregisterServiceInput {
+            service_id,
+            instance_id,
+            fence,
+        } = request;
+        self.advance_applied_markers(position);
         let key = format!("svc:{service_id}:{instance_id}");
         if let Err(denial) = self.check_extra_fence(&key, fence) {
             return super::outcomes::AppliedCoordinationResult::Denied(denial);
@@ -131,11 +152,10 @@ impl super::engine::ReplicatedCoordinationMachine {
 
     pub(super) fn apply_claim_job(
         &mut self,
-        log_index: u64,
-        term: u64,
+        position: molten_raft_core::model::LogPosition,
         input: JobClaimInput,
     ) -> super::outcomes::AppliedCoordinationResult {
-        self.advance_applied_markers(log_index, term);
+        self.advance_applied_markers(position);
         if input.job_id.is_empty() || input.owner_id.is_empty() || input.lease_ticks == 0 {
             return super::outcomes::AppliedCoordinationResult::Denied(super::outcomes::CoordinationDenial::Rejected(
                 "job claim requires non-empty ids and positive lease_ticks".to_owned(),
@@ -152,7 +172,7 @@ impl super::engine::ReplicatedCoordinationMachine {
                 expires_tick: existing.lease_expires_tick,
             });
         }
-        let fence = self.mint_extra_fence(&resource, term, log_index);
+        let fence = self.mint_extra_fence(&resource, position);
         let entry = super::types::JobOwnershipEntry {
             job_id: input.job_id.clone(),
             owner_id: input.owner_id,
@@ -179,7 +199,7 @@ impl super::engine::ReplicatedCoordinationMachine {
             fence,
             stage_ref,
         } = input;
-        self.advance_applied_markers(log_index, term);
+        self.advance_applied_markers(molten_raft_core::model::LogPosition { index: log_index, term });
         let resource = format!("job:{job_id}");
         if let Err(denial) = self.check_extra_fence(&resource, fence) {
             return super::outcomes::AppliedCoordinationResult::Denied(denial);
@@ -215,13 +235,15 @@ impl super::engine::ReplicatedCoordinationMachine {
 
     pub(super) fn apply_release_job(
         &mut self,
-        log_index: u64,
-        term: u64,
-        job_id: &str,
-        owner_id: &str,
-        fence: super::types::WireFenceToken,
+        position: molten_raft_core::model::LogPosition,
+        request: ReleaseJobInput<'_>,
     ) -> super::outcomes::AppliedCoordinationResult {
-        self.advance_applied_markers(log_index, term);
+        let ReleaseJobInput {
+            job_id,
+            owner_id,
+            fence,
+        } = request;
+        self.advance_applied_markers(position);
         let resource = format!("job:{job_id}");
         if let Err(denial) = self.check_extra_fence(&resource, fence) {
             return super::outcomes::AppliedCoordinationResult::Denied(denial);

@@ -31,7 +31,12 @@ fn assert_truncate_and_snapshot_cancel_rounds(
     ));
 
     // Truncating back to index 4 cancels r-2 and restores cfg1; prior cfg2 ACKs get zero credit!
-    let cancelled_on_truncate = dyn_state.truncate_suffix(4, 4).expect("truncate cfg2");
+    let cancelled_on_truncate = dyn_state
+        .truncate_suffix(crate::reconfig::TruncateSuffixBounds {
+            truncated_to_index: 4,
+            commit_index: 4,
+        })
+        .expect("truncate cfg2");
     assert_eq!(cancelled_on_truncate.len(), 1);
     assert_eq!(dyn_state.config_epoch(), 1);
     assert_eq!(dyn_state.config_ref(), cfg1.config_ref);

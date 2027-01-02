@@ -16,6 +16,7 @@ mod checks;
 mod intake;
 mod records;
 
+pub use intake::BenchmarkInputRefs;
 pub use intake::benchmark_input;
 pub use records::*;
 

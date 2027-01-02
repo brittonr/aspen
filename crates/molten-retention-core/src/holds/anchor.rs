@@ -74,11 +74,14 @@ pub fn pin_value(input: &PinInput) -> crate::failure::Result<PackedValue> {
     validate_pin_input(input)?;
     Ok(molten_preserves_core::build::record("retention-pin-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_PIN_SCHEMA),
-        object_value(&input.object_ref, &input.object_kind),
-        tagged_text("class", &input.retention_class),
-        tagged_text("source", &input.source),
-        tagged_text("reason", &input.reason),
-        tagged_text("owner", &input.owner_ref),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: &input.object_ref,
+            object_kind: &input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), &input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("source"), &input.source),
+        tagged_text(molten_preserves_core::view::FieldLabel("reason"), &input.reason),
+        tagged_text(molten_preserves_core::view::FieldLabel("owner"), &input.owner_ref),
         tagged_optional_ref("expiry", input.expiry_ref.as_deref()),
         tagged_texts("policy", &input.policy_refs),
         tagged_texts("evidence", &input.evidence_refs),
@@ -105,11 +108,15 @@ pub fn parse_pin(value: &PackedValue) -> crate::failure::Result<Pin> {
         policy,
         evidence,
         checks,
-    ] = expect_fields(value, "retention-pin-v1", 10, message)?
+    ] = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-pin-v1"), 10, message)?
     else {
         return Err(crate::failure::KernelError::invalid_harness(message));
     };
-    require_schema(schema, molten_preserves_core::schema::RETENTION_PIN_SCHEMA, "retention pin schema")?;
+    require_schema(
+        schema,
+        molten_preserves_core::schema::RETENTION_PIN_SCHEMA,
+        molten_preserves_core::view::FieldLabel("retention pin schema"),
+    )?;
     let (object_ref, object_kind) = parse_object_value(object)?;
     let retention_class = record_string(class, "class")?;
     let source = record_string(source, "source")?;
@@ -119,8 +126,8 @@ pub fn parse_pin(value: &PackedValue) -> crate::failure::Result<Pin> {
     let policy_refs = record_ref_sequence(policy, "policy")?;
     let evidence_refs = record_ref_sequence(evidence, "evidence")?;
     let checks = parse_checks(checks)?;
-    require_check(&checks, "object-ref-bound", "retention pin")?;
-    require_check(&checks, "pin-source-bound", "retention pin")?;
+    require_check(&checks, "object-ref-bound", molten_preserves_core::view::FieldLabel("retention pin"))?;
+    require_check(&checks, "pin-source-bound", molten_preserves_core::view::FieldLabel("retention pin"))?;
     validate_class(&retention_class)?;
     validate_pin_source(&source)?;
     Ok(Pin {
@@ -179,8 +186,8 @@ pub fn pin_operation<S: crate::port::Store + ?Sized>(
 /// Validates an unpin request and reads its pin; an unreadable pin denies as `pin-ref-not-found`.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn begin_unpin<S: crate::port::Store + ?Sized>(store: &S, input: &UnpinInput<'_>) -> StoreResult<Unpinning, S> {
-    require_ref(input.pin_ref, "pin ref")?;
-    require_ref(input.requester_ref, "requester ref")?;
+    require_ref(input.pin_ref, molten_preserves_core::view::FieldLabel("pin ref"))?;
+    require_ref(input.requester_ref, molten_preserves_core::view::FieldLabel("requester ref"))?;
     validate_refs(input.policy_refs, "unpin policy ref")?;
     validate_refs(input.evidence_refs, "unpin evidence ref")?;
     let pin_result = crate::port::fetch(store, crate::port::Directory::Pins, input.pin_ref)
@@ -248,12 +255,12 @@ pub fn finish_unpin<S: crate::port::Store + ?Sized>(
 }
 
 fn validate_pin_input(input: &PinInput) -> crate::failure::Result<()> {
-    require_ref(&input.object_ref, "retention pin object ref")?;
-    validate_name(&input.object_kind, "retention pin object kind")?;
+    require_ref(&input.object_ref, molten_preserves_core::view::FieldLabel("retention pin object ref"))?;
+    validate_name(&input.object_kind, molten_preserves_core::view::FieldLabel("retention pin object kind"))?;
     validate_class(&input.retention_class)?;
     validate_pin_source(&input.source)?;
-    validate_name(&input.reason, "retention pin reason")?;
-    require_ref(&input.owner_ref, "retention pin owner ref")?;
+    validate_name(&input.reason, molten_preserves_core::view::FieldLabel("retention pin reason"))?;
+    require_ref(&input.owner_ref, molten_preserves_core::view::FieldLabel("retention pin owner ref"))?;
     require_optional_ref(input.expiry_ref.as_deref(), "retention pin expiry ref")?;
     validate_refs(&input.policy_refs, "retention pin policy ref")?;
     validate_refs(&input.evidence_refs, "retention pin evidence ref")?;

@@ -26,28 +26,26 @@ fn enforces_required_classes_and_fail_closed_guards() {
     assert!(crate::rising_tide::rising_tide_policy_enforces_fail_closed_guards(policy));
     assert_eq!(crate::rising_tide::rising_tide_policy_required_classes(policy), required);
 
-    let vm_receipt = super::make_signed_receipt(
-        &key,
-        "Aspen",
-        "30ed0e463",
-        "vm-1",
-        &candidate_gen,
-        crate::rising_tide::RisingTideProvenanceClass::DeterministicChaosControlVm,
-        crate::rising_tide::RisingTideStatus::Verified,
-        1_000,
-        3_600,
-    );
-    let host_receipt = super::make_signed_receipt(
-        &key,
-        "Aspen",
-        "30ed0e463",
-        "host-1",
-        &candidate_gen,
-        crate::rising_tide::RisingTideProvenanceClass::FreshPhysicalHost,
-        crate::rising_tide::RisingTideStatus::Verified,
-        1_000,
-        3_600,
-    );
+    let vm_receipt = super::make_signed_receipt(&key, super::SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "30ed0e463",
+        host: "vm-1",
+        generation: &candidate_gen,
+        provenance_class: crate::rising_tide::RisingTideProvenanceClass::DeterministicChaosControlVm,
+        status: crate::rising_tide::RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1_000,
+        ttl_secs: 3_600,
+    });
+    let host_receipt = super::make_signed_receipt(&key, super::SignedReceiptSpec {
+        repo: "Aspen",
+        git_rev: "30ed0e463",
+        host: "host-1",
+        generation: &candidate_gen,
+        provenance_class: crate::rising_tide::RisingTideProvenanceClass::FreshPhysicalHost,
+        status: crate::rising_tide::RisingTideStatus::Verified,
+        recorded_at_unix_secs: 1_000,
+        ttl_secs: 3_600,
+    });
     let receipts = [vm_receipt, host_receipt];
 
     let allowed =

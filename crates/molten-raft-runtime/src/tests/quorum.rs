@@ -9,7 +9,7 @@ async fn verify_replication_and_transfer(
     let outcome = nodes
         .get(leader_idx)
         .ok_or("missing leader")?
-        .propose(crate::labeled_ref("req", "1"), payload, std::time::Duration::from_secs(5))
+        .propose(crate::labeled_ref(crate::RefDomain("req"), "1"), payload, std::time::Duration::from_secs(5))
         .await
         .map_err(|e| e.to_string())?;
     assert_eq!(outcome.response, b"42");
@@ -181,7 +181,11 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
         let _ = nodes
             .get(leader_idx)
             .ok_or("leader")?
-            .propose(crate::labeled_ref("snap-req", &n.to_string()), payload, std::time::Duration::from_secs(5))
+            .propose(
+                crate::labeled_ref(crate::RefDomain("snap-req"), &n.to_string()),
+                payload,
+                std::time::Duration::from_secs(5),
+            )
             .await
             .map_err(|e| e.to_string())?;
     }

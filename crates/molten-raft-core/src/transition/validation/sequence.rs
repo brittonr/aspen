@@ -51,9 +51,9 @@ fn validate_incoming_entry<'a>(
             "Raft append entries are not contiguous or use an invalid term",
         ));
     }
-    validate_content_ref(&entry.request_ref, "Raft log request ref")?;
-    validate_content_ref(&entry.command_ref, "Raft log command ref")?;
-    validate_content_ref(&entry.command_schema_ref, "Raft log command schema ref")?;
+    validate_content_ref(&entry.request_ref, crate::denial::refs::FieldLabel("Raft log request ref"))?;
+    validate_content_ref(&entry.command_ref, crate::denial::refs::FieldLabel("Raft log command ref"))?;
+    validate_content_ref(&entry.command_schema_ref, crate::denial::refs::FieldLabel("Raft log command schema ref"))?;
     validate_entry_kind(entry)?;
     let window = state.profile.request_retention_entries;
     if !admit_request_ref(request_refs, entry, window) {
@@ -107,10 +107,12 @@ pub(super) fn validate_log(state: &ReplicaState) -> crate::denial::Result<()> {
     for entry in &state.log {
         validate_state_entry(
             entry,
-            expected,
-            previous_term,
+            EntryCursor {
+                expected_index: expected,
+                previous_term,
+                window: state.profile.request_retention_entries,
+            },
             &mut request_refs,
-            state.profile.request_retention_entries,
         )?;
         previous_term = entry.term;
         expected = expected
@@ -120,21 +122,26 @@ pub(super) fn validate_log(state: &ReplicaState) -> crate::denial::Result<()> {
     Ok(())
 }
 
-fn validate_state_entry<'a>(
-    entry: &'a ReplicatedEntry,
+#[derive(Clone, Copy)]
+struct EntryCursor {
     expected_index: u64,
     previous_term: u64,
-    request_refs: &mut alloc::collections::BTreeMap<&'a str, u64>,
     window: u64,
+}
+
+fn validate_state_entry<'a>(
+    entry: &'a ReplicatedEntry,
+    cursor: EntryCursor,
+    request_refs: &mut alloc::collections::BTreeMap<&'a str, u64>,
 ) -> crate::denial::Result<()> {
-    if entry.index != expected_index || entry.term == 0 || entry.term < previous_term {
+    if entry.index != cursor.expected_index || entry.term == 0 || entry.term < cursor.previous_term {
         return Err(crate::denial::ReplicaError::Denied("Raft log indices or terms are invalid"));
     }
-    validate_content_ref(&entry.request_ref, "Raft state request ref")?;
-    validate_content_ref(&entry.command_ref, "Raft state command ref")?;
-    validate_content_ref(&entry.command_schema_ref, "Raft state command schema ref")?;
+    validate_content_ref(&entry.request_ref, crate::denial::refs::FieldLabel("Raft state request ref"))?;
+    validate_content_ref(&entry.command_ref, crate::denial::refs::FieldLabel("Raft state command ref"))?;
+    validate_content_ref(&entry.command_schema_ref, crate::denial::refs::FieldLabel("Raft state command schema ref"))?;
     validate_entry_kind(entry)?;
-    if !admit_request_ref(request_refs, entry, window) {
+    if !admit_request_ref(request_refs, entry, cursor.window) {
         return Err(crate::denial::ReplicaError::Denied("Raft log repeats a request ref within its duplicate window"));
     }
     Ok(())

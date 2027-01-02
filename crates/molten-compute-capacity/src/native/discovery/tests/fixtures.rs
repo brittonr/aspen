@@ -4,12 +4,17 @@ use super::super::*;
 
 pub(super) const GIB: u64 = 1024 * 1024 * 1024;
 
-pub(super) fn meminfo_gb(total_gib: u64, avail_gib: u64) -> String {
+pub(super) struct MeminfoGib {
+    pub(super) total_gib: u64,
+    pub(super) avail_gib: u64,
+}
+
+pub(super) fn meminfo_gb(mem: MeminfoGib) -> String {
     format!(
         "MemTotal:       {} kB\nMemFree:        {} kB\nMemAvailable:   {} kB\n",
-        total_gib * 1024 * 1024,
-        (avail_gib / 2) * 1024 * 1024,
-        avail_gib * 1024 * 1024,
+        mem.total_gib * 1024 * 1024,
+        (mem.avail_gib / 2) * 1024 * 1024,
+        mem.avail_gib * 1024 * 1024,
     )
 }
 
@@ -17,7 +22,10 @@ pub(super) fn britton_desktop_snapshot() -> HostSysfsSnapshot {
     HostSysfsSnapshot {
         host_id: String::from("britton-desktop"),
         architecture: String::from("x86_64-linux"),
-        meminfo: meminfo_gb(64, 48),
+        meminfo: meminfo_gb(MeminfoGib {
+            total_gib: 64,
+            avail_gib: 48,
+        }),
         cpuinfo: String::from(
             "processor\t: 0\nmodel name\t: AMD Ryzen 9 9950X3D 16-Core Processor\nflags\t\t: avx512f avx512_bf16\n",
         ),
@@ -103,7 +111,10 @@ pub(super) fn mac_pro_snapshot() -> HostSysfsSnapshot {
     HostSysfsSnapshot {
         host_id: String::from("britton-mac-pro"),
         architecture: String::from("aarch64-linux"),
-        meminfo: meminfo_gb(192, 168),
+        meminfo: meminfo_gb(MeminfoGib {
+            total_gib: 192,
+            avail_gib: 168,
+        }),
         cpuinfo: String::from("processor\t: 0\nCPU implementer\t: 0x61\nFeatures\t: fp asimd neon\n"),
         cpu_entries,
         device_tree_compatible: Some(String::from("apple,j180d apple,t6022 apple,arm-platform")),
@@ -137,7 +148,10 @@ pub(super) fn apple_drm_and_unreadable_ib_snapshot() -> HostSysfsSnapshot {
     HostSysfsSnapshot {
         host_id: "🚀".repeat(100),
         architecture: String::from("aarch64-linux"),
-        meminfo: meminfo_gb(192, 160),
+        meminfo: meminfo_gb(MeminfoGib {
+            total_gib: 192,
+            avail_gib: 160,
+        }),
         cpu_entries: (0..256)
             .map(|id| CpuSysfsEntry {
                 cpu_id: id,
@@ -221,7 +235,10 @@ pub(super) fn hybrid_fleet_snapshot() -> HostSysfsSnapshot {
     HostSysfsSnapshot {
         host_id: String::from("fleet-hybrid-node"),
         architecture: String::from("aarch64-linux"),
-        meminfo: meminfo_gb(128, 96),
+        meminfo: meminfo_gb(MeminfoGib {
+            total_gib: 128,
+            avail_gib: 96,
+        }),
         cpuinfo: String::from("processor\t: 0\nCPU implementer\t: 0x61\n"),
         device_tree_compatible: Some(String::from("apple,t6022 apple,arm-platform")),
         has_kfd: true,

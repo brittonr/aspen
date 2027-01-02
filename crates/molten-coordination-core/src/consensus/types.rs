@@ -4,6 +4,20 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// Committed Raft log coordinates `(log_index, term)` for one replicated command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LogEntryPosition {
+    pub log_index: u64,
+    pub term: u64,
+}
+
+/// Semaphore key and holder identity for canonical semaphore fencing resource keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SemaphoreHolder<'a> {
+    pub key: &'a str,
+    pub holder: &'a str,
+}
+
 /// Strictly monotonic fencing token bound to a committed Raft log entry `(term, log_index)` and
 /// monotonic state-machine grant `sequence`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

@@ -58,8 +58,14 @@ pub struct FacadeGenerationReceipt {
 
 /// Binds a generated facade artifact to the install receipt, its registries, and its endpoints.
 pub fn generate_facade_receipt(input: FacadeGenerationInput) -> Result<FacadeGenerationReceipt> {
-    crate::rules::require_ref(&input.generator_ref, "protocol facade generator ref")?;
-    crate::rules::require_ref(&input.artifact_ref, "protocol facade artifact ref")?;
+    crate::rules::require_ref(
+        &input.generator_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade generator ref"),
+    )?;
+    crate::rules::require_ref(
+        &input.artifact_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade artifact ref"),
+    )?;
     let install = super::admit::parse_install_receipt(&input.install_receipt)?;
     let registries = &install.registries;
     let role_registry_ref = canonical_hash(&super::admit::registry_value("role-registry", &registries.roles));
@@ -123,16 +129,31 @@ struct GenerationFacts {
 pub fn parse_facade_generation_receipt(value: &Value) -> Result<FacadeGenerationReceipt> {
     let fields = simple_record(
         value,
-        "protocol-facade-generation-receipt-v1",
+        molten_preserves_core::view::FieldLabel("protocol-facade-generation-receipt-v1"),
         PROTOCOL_FACADE_GENERATION_RECEIPT_FIELDS,
         "expected <protocol-facade-generation-receipt-v1 ...>",
     )?;
-    require_schema(&fields[0], PROTOCOL_FACADE_GENERATION_RECEIPT_SCHEMA, "protocol facade generation schema")?;
+    require_schema(
+        &fields[0],
+        PROTOCOL_FACADE_GENERATION_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("protocol facade generation schema"),
+    )?;
     let checks = parse_checks(&fields[12])?;
-    require_check(&checks, "facade-non-authority", "protocol facade generation receipt")?;
-    require_check(&checks, "no-chorus-compatibility", "protocol facade generation receipt")?;
+    require_check(
+        &checks,
+        "facade-non-authority",
+        molten_preserves_core::view::FieldLabel("protocol facade generation receipt"),
+    )?;
+    require_check(
+        &checks,
+        "no-chorus-compatibility",
+        molten_preserves_core::view::FieldLabel("protocol facade generation receipt"),
+    )?;
     let decision = record_string(&fields[1], "decision")?;
-    crate::rules::validate_gate_decision(&decision, "protocol facade generation decision")?;
+    crate::rules::validate_gate_decision(
+        &decision,
+        molten_preserves_core::view::FieldLabel("protocol facade generation decision"),
+    )?;
     let endpoint_refs = parse_ref_sequence(&fields[7], "endpoints")?;
     Ok(FacadeGenerationReceipt {
         receipt_ref: canonical_hash(value),
@@ -157,22 +178,48 @@ pub fn install_endpoint_refs(install: &super::kinds::InstallReceipt) -> Vec<Stri
 }
 
 fn generation_receipt_value(receipt: &GenerationFacts) -> Result<Value> {
-    crate::rules::validate_gate_decision(&receipt.decision, "protocol facade generation receipt decision")?;
-    crate::rules::require_ref(&receipt.manifest_ref, "protocol facade manifest ref")?;
-    crate::rules::require_ref(&receipt.install_ref, "protocol facade install ref")?;
-    crate::rules::require_ref(&receipt.role_registry_ref, "protocol facade role registry ref")?;
-    crate::rules::require_ref(&receipt.label_registry_ref, "protocol facade label registry ref")?;
-    crate::rules::require_ref(&receipt.payload_registry_ref, "protocol facade payload registry ref")?;
+    crate::rules::validate_gate_decision(
+        &receipt.decision,
+        molten_preserves_core::view::FieldLabel("protocol facade generation receipt decision"),
+    )?;
+    crate::rules::require_ref(
+        &receipt.manifest_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade manifest ref"),
+    )?;
+    crate::rules::require_ref(
+        &receipt.install_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade install ref"),
+    )?;
+    crate::rules::require_ref(
+        &receipt.role_registry_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade role registry ref"),
+    )?;
+    crate::rules::require_ref(
+        &receipt.label_registry_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade label registry ref"),
+    )?;
+    crate::rules::require_ref(
+        &receipt.payload_registry_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade payload registry ref"),
+    )?;
     crate::rules::validate_refs(&receipt.endpoint_refs, "protocol facade endpoint ref")?;
-    crate::rules::require_ref(&receipt.generator_ref, "protocol facade generator ref")?;
-    crate::rules::require_ref(&receipt.artifact_ref, "protocol facade artifact ref")?;
+    crate::rules::require_ref(
+        &receipt.generator_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade generator ref"),
+    )?;
+    crate::rules::require_ref(
+        &receipt.artifact_ref,
+        molten_preserves_core::view::FieldLabel("protocol facade artifact ref"),
+    )?;
     crate::rules::ensure_count_at_most(
-        receipt.non_claims.len(),
-        crate::rules::MAX_PROTOCOL_ITEMS,
+        crate::rules::CountBound {
+            actual: receipt.non_claims.len(),
+            maximum: crate::rules::MAX_PROTOCOL_ITEMS,
+        },
         "protocol facade non-claims",
     )?;
     for non_claim in &receipt.non_claims {
-        crate::rules::validate_name(non_claim, "protocol facade non-claim")?;
+        crate::rules::validate_name(non_claim, molten_preserves_core::view::FieldLabel("protocol facade non-claim"))?;
     }
     Ok(record("protocol-facade-generation-receipt-v1", vec![
         string(PROTOCOL_FACADE_GENERATION_RECEIPT_SCHEMA),

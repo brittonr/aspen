@@ -1,6 +1,25 @@
 //! State-mutating operations, reveal authorization, and atomic persistence for
 //! [`super::SecretStore`].
 
+/// Parameters for [`super::SecretStore::seal_for_put`].
+#[derive(Clone, Copy, Debug)]
+pub struct SealForPutRequest<'a> {
+    pub id: &'a molten_vault_core::SecretId,
+    pub version: u64,
+    pub plaintext: &'a [u8],
+    pub now_ms: u64,
+}
+
+/// Parameters for [`super::SecretStore::authorize_and_open`].
+#[derive(Clone, Copy, Debug)]
+pub struct AuthorizeOpenRequest<'a> {
+    pub id: &'a molten_vault_core::SecretId,
+    pub machine: &'a str,
+    pub unit: &'a str,
+    pub capability_token: Option<&'a str>,
+    pub now_ms: u64,
+}
+
 impl super::SecretStore {
     /// Deterministically apply a Raft-committed [`molten_vault_core::CatalogLogCommand`] with
     /// monotonic `(log_index, term)` fencing and atomic persistence + audit journaling.
@@ -10,8 +29,7 @@ impl super::SecretStore {
     /// persistence error.
     pub fn apply_committed(
         &self,
-        log_index: u64,
-        term: u64,
+        position: molten_vault_core::RaftLogPosition,
         cmd: molten_vault_core::CatalogLogCommand,
     ) -> core::result::Result<molten_vault_core::CatalogApplyOutcome, molten_vault_core::SecretError> {
         let mut guard = self
@@ -19,7 +37,7 @@ impl super::SecretStore {
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
         let mut candidate = guard.state_machine.clone();
-        let outcome = candidate.apply_committed(log_index, term, cmd)?;
+        let outcome = candidate.apply_committed(position, cmd)?;
         let next_seq = guard.stage_seq.saturating_add(1);
         self.persist_all(&candidate, next_seq).map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
@@ -81,18 +99,15 @@ impl super::SecretStore {
     /// Returns [`molten_vault_core::SecretError`] on invalid input or encryption failure.
     pub fn seal_for_put(
         &self,
-        id: &molten_vault_core::SecretId,
-        version: u64,
-        plaintext: &[u8],
-        now_ms: u64,
+        request: SealForPutRequest<'_>,
     ) -> core::result::Result<molten_vault_core::EnvelopeCiphertext, molten_vault_core::SecretError> {
         let entropy = crate::persist::generate_envelope_entropy()?;
         molten_vault_core::seal_secret(molten_vault_core::SealRequest {
             kek: &self.kek,
-            id,
-            version,
-            plaintext,
-            now_ms,
+            id: request.id,
+            version: request.version,
+            plaintext: request.plaintext,
+            now_ms: request.now_ms,
             entropy,
         })
     }
@@ -129,40 +144,29 @@ impl super::SecretStore {
     /// fails.
     pub fn authorize_and_open(
         &self,
-        id: &molten_vault_core::SecretId,
-        machine: &str,
-        unit: &str,
-        capability_token: Option<&str>,
-        now_ms: u64,
+        request: AuthorizeOpenRequest<'_>,
     ) -> core::result::Result<
         (molten_vault_core::AuthorizedFetch, molten_vault_core::SecretPlaintext),
         molten_vault_core::SecretError,
     > {
         self.authorize_reveal(&molten_vault_core::RevealAuthorizationInput {
-            id,
-            principal: machine,
-            machine,
-            unit,
+            id: request.id,
+            principal: request.machine,
+            machine: request.machine,
+            unit: request.unit,
             grant_id: None,
-            capability_token,
+            capability_token: request.capability_token,
             capability_key: Some(&self.capability_key),
             min_log_index: None,
             expected_kek_epoch: None,
-            now_ms,
+            now_ms: request.now_ms,
         })
     }
 
     /// Record an external fetch denial (such as machine spoofing or unknown peer) in the audit log.
-    pub fn record_external_fetch_denial(
-        &self,
-        id: Option<molten_vault_core::SecretId>,
-        machine: &str,
-        unit: Option<&str>,
-        reason: &str,
-        now_ms: u64,
-    ) {
+    pub fn record_external_fetch_denial(&self, input: molten_vault_core::FetchDenialInput<'_>) {
         if let Ok(mut guard) = self.state.lock() {
-            guard.state_machine.catalog_mut().record_external_fetch_denial(id, machine, unit, reason, now_ms);
+            guard.state_machine.catalog_mut().record_external_fetch_denial(input);
             let next_seq = guard.stage_seq.saturating_add(1);
             if self.persist_all(&guard.state_machine, next_seq).is_ok() {
                 guard.stage_seq = next_seq;
@@ -172,16 +176,9 @@ impl super::SecretStore {
 
     /// Record an explicit measured-UKI attestation denial (`UkiAttestationDenied`) in the audit
     /// log and persist atomically.
-    pub fn record_uki_attestation_denial(
-        &self,
-        id: Option<molten_vault_core::SecretId>,
-        machine: &str,
-        unit: Option<&str>,
-        reason: &str,
-        now_ms: u64,
-    ) {
+    pub fn record_uki_attestation_denial(&self, input: molten_vault_core::FetchDenialInput<'_>) {
         if let Ok(mut guard) = self.state.lock() {
-            guard.state_machine.catalog_mut().record_uki_attestation_denial(id, machine, unit, reason, now_ms);
+            guard.state_machine.catalog_mut().record_uki_attestation_denial(input);
             let next_seq = guard.stage_seq.saturating_add(1);
             if self.persist_all(&guard.state_machine, next_seq).is_ok() {
                 guard.stage_seq = next_seq;
@@ -195,17 +192,14 @@ impl super::SecretStore {
     /// Returns [`molten_vault_core::SecretError`] on invalid inputs or persistence failure.
     pub fn revoke_machine(
         &self,
-        machine: &str,
-        actor: &str,
-        reason: &str,
-        now_ms: u64,
+        input: molten_vault_core::RevokeMachineInput<'_>,
     ) -> core::result::Result<molten_vault_core::MachineRevocation, molten_vault_core::SecretError> {
         let mut guard = self
             .state
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
         let mut candidate = guard.state_machine.clone();
-        let record = candidate.catalog_mut().revoke_machine(machine, actor, reason, now_ms)?;
+        let record = candidate.catalog_mut().revoke_machine(input)?;
         let next_seq = guard.stage_seq.saturating_add(1);
         self.persist_all(&candidate, next_seq).map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
@@ -219,16 +213,14 @@ impl super::SecretStore {
     /// Returns [`molten_vault_core::SecretError`] on invalid inputs or persistence failure.
     pub fn restore_machine(
         &self,
-        machine: &str,
-        actor: &str,
-        now_ms: u64,
+        input: molten_vault_core::RestoreMachineInput<'_>,
     ) -> core::result::Result<bool, molten_vault_core::SecretError> {
         let mut guard = self
             .state
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
         let mut candidate = guard.state_machine.clone();
-        let was_revoked = candidate.catalog_mut().restore_machine(machine, actor, now_ms)?;
+        let was_revoked = candidate.catalog_mut().restore_machine(input)?;
         let next_seq = guard.stage_seq.saturating_add(1);
         self.persist_all(&candidate, next_seq).map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;

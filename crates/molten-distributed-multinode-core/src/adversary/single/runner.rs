@@ -20,6 +20,11 @@ pub(super) struct ChaosMilestones {
     pub(super) has_b_to_c_to_b_completed: bool,
 }
 
+pub(super) struct TraceCursor {
+    pub(super) epoch: u64,
+    pub(super) seq: u64,
+}
+
 impl ChaosSim {
     pub(super) fn new(config: super::super::types::ChaosRunConfig) -> Self {
         let nodes = config.cluster_size.node_names().into_iter().map(super::super::journal::SimNode::new).collect();
@@ -48,17 +53,16 @@ impl ChaosSim {
         "actor-primary"
     }
 
-    pub(super) fn record_trace(&mut self, kind: &'static str, node_idx: usize, epoch: u64, seq: u64, state_value: i64) {
-        let node = self.nodes[node_idx].name.clone();
-        self.trace.push(super::super::types::ChaosTraceEvent {
+    pub(super) fn record_trace(&mut self, kind: &'static str, node_idx: usize, cursor: TraceCursor, state_value: i64) {
+        self.trace.push(super::super::oracle::build_trace_event(super::super::oracle::TraceEventInput {
             tick: self.tick,
             kind,
-            node,
-            actor_id: Self::actor_id().to_string(),
-            epoch,
-            seq,
+            node: &self.nodes[node_idx].name,
+            actor_id: Self::actor_id(),
+            epoch: cursor.epoch,
+            seq: cursor.seq,
             state_value,
-        });
+        }));
     }
 
     pub(super) fn record_ownership(&mut self, node_idx: usize, epoch: u64) {
@@ -83,7 +87,11 @@ impl ChaosSim {
     ) -> bool {
         if presented_epoch != self.lease.epoch || owner_idx != self.lease.owner || !self.nodes[owner_idx].alive {
             self.stats.stale_epoch_rejections = self.stats.stale_epoch_rejections.saturating_add(1);
-            self.record_trace("stale-epoch-rejected", owner_idx, presented_epoch, self.next_seq, 0);
+            let cursor = TraceCursor {
+                epoch: presented_epoch,
+                seq: self.next_seq,
+            };
+            self.record_trace("stale-epoch-rejected", owner_idx, cursor, 0);
             return false;
         }
         if self.tick >= self.lease.expires_at {
@@ -92,7 +100,11 @@ impl ChaosSim {
         if self.nodes[owner_idx].durable.applied_commands.contains(&command_id) {
             self.stats.duplicate_commands_suppressed = self.stats.duplicate_commands_suppressed.saturating_add(1);
             let cur = self.nodes[owner_idx].durable.current_value(Self::actor_id());
-            self.record_trace("duplicate-suppressed", owner_idx, presented_epoch, self.next_seq, cur);
+            let cursor = TraceCursor {
+                epoch: presented_epoch,
+                seq: self.next_seq,
+            };
+            self.record_trace("duplicate-suppressed", owner_idx, cursor, cur);
             return true;
         }
 
@@ -126,7 +138,11 @@ impl ChaosSim {
             delta,
             expected_after_value: after,
         });
-        self.record_trace("write-committed", owner_idx, presented_epoch, seq, after);
+        let cursor = TraceCursor {
+            epoch: presented_epoch,
+            seq,
+        };
+        self.record_trace("write-committed", owner_idx, cursor, after);
         true
     }
 

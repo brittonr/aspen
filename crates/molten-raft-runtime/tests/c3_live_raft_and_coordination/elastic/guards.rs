@@ -54,7 +54,7 @@ pub(super) fn verify_initial_negative_controls(
     elect_leader(hosts, group_id, NODE_A, false)?;
     let premature = hosts.get_mut(NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        molten_raft_runtime::labeled_ref("req", "premature"),
+        molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), "premature"),
         molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::AddLearner(NODE_D.to_owned()),
         auth,
     );
@@ -72,12 +72,12 @@ pub(super) fn verify_initial_negative_controls(
 
     let bad_auth = molten_raft_runtime::ReconfigAuthorization {
         actor_id: "rogue-op".to_owned(),
-        capability_ref: molten_raft_runtime::labeled_ref("reconfig-cap", "wrong"),
+        capability_ref: molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("reconfig-cap"), "wrong"),
         authorized_group_id: molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId::Vault,
     };
     let unauth = hosts.get_mut(NODE_A).ok_or("missing A")?.propose_reconfig(
         group_id,
-        molten_raft_runtime::labeled_ref("req", "unauth"),
+        molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), "unauth"),
         molten_raft_runtime::molten_raft_core::reconfig::ConfigChange::AddLearner(NODE_D.to_owned()),
         &bad_auth,
     );
@@ -88,7 +88,11 @@ pub(super) fn verify_initial_negative_controls(
     let cmd = hosts
         .get_mut(NODE_A)
         .ok_or("missing A")?
-        .propose_command(group_id, molten_raft_runtime::labeled_ref("req", "cmd-1"), b"payload-c3".to_vec())
+        .propose_command(
+            group_id,
+            molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("req"), "cmd-1"),
+            b"payload-c3".to_vec(),
+        )
         .map_err(|e| e.to_string())?;
     deliver_all(hosts, cmd.outbound_frames)?;
     super::step_heartbeat(hosts, group_id, NODE_A)?;
@@ -186,7 +190,7 @@ pub(super) fn verify_restart_and_lease_denial(
 
     let lease_err = hosts.get_mut(NODE_A).ok_or("missing A")?.read_index(
         group_id,
-        molten_raft_runtime::labeled_ref("r", "lease"),
+        molten_raft_runtime::labeled_ref(molten_raft_runtime::RefDomain("r"), "lease"),
         molten_raft_runtime::molten_raft_core::model::ReadMode::Lease,
     );
     let is_lease_denied = matches!(

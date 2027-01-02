@@ -39,10 +39,10 @@ pub(crate) fn artifact_identity_diagnostics(input: &ArtifactIdentityInput<'_>) -
     validate_refs(input.schema_refs, "artifact identity schema ref")?;
     validate_refs(input.dependency_summary_refs, "artifact identity dependency summary ref")?;
     if let Some(effect_manifest_ref) = input.effect_manifest_ref {
-        validate_ref(effect_manifest_ref, "artifact identity effect manifest ref")?;
+        validate_ref(effect_manifest_ref, molten_preserves_shell::FieldLabel("artifact identity effect manifest ref"))?;
     }
     if let Some(artifact_ref) = input.artifact_ref {
-        validate_ref(artifact_ref, "artifact identity artifact ref")?;
+        validate_ref(artifact_ref, molten_preserves_shell::FieldLabel("artifact identity artifact ref"))?;
     }
     validate_refs(input.policy_refs, "artifact identity policy ref")?;
     validate_refs(input.provenance_refs, "artifact identity provenance ref")?;
@@ -64,7 +64,10 @@ pub(crate) fn artifact_identity_diagnostics(input: &ArtifactIdentityInput<'_>) -
             "artifact identity diagnostics",
         )?;
     }
-    if let Err(error) = validate_ref(input.canonical_payload_ref, "artifact identity canonical payload ref") {
+    if let Err(error) = validate_ref(
+        input.canonical_payload_ref,
+        molten_preserves_shell::FieldLabel("artifact identity canonical payload ref"),
+    ) {
         push_bounded(
             &mut diagnostics,
             format!("missing or invalid canonical payload ref: {error}"),
@@ -97,11 +100,14 @@ pub(crate) fn artifact_identity_diagnostics(input: &ArtifactIdentityInput<'_>) -
 }
 
 pub(crate) fn artifact_identity_subject_value(input: &ArtifactIdentityInput<'_>) -> Result<IoValue> {
-    validate_ref(input.canonical_payload_ref, "artifact identity canonical payload ref")?;
+    validate_ref(
+        input.canonical_payload_ref,
+        molten_preserves_shell::FieldLabel("artifact identity canonical payload ref"),
+    )?;
     validate_refs(input.schema_refs, "artifact identity schema ref")?;
     validate_refs(input.dependency_summary_refs, "artifact identity dependency summary ref")?;
     if let Some(effect_manifest_ref) = input.effect_manifest_ref {
-        validate_ref(effect_manifest_ref, "artifact identity effect manifest ref")?;
+        validate_ref(effect_manifest_ref, molten_preserves_shell::FieldLabel("artifact identity effect manifest ref"))?;
     }
     validate_refs(input.policy_refs, "artifact identity policy ref")?;
     validate_refs(input.provenance_refs, "artifact identity provenance ref")?;
@@ -132,10 +138,10 @@ pub(crate) fn artifact_identity_receipt_value(
     validate_refs(input.schema_refs, "artifact identity schema ref")?;
     validate_refs(input.dependency_summary_refs, "artifact identity dependency summary ref")?;
     if let Some(effect_manifest_ref) = input.effect_manifest_ref {
-        validate_ref(effect_manifest_ref, "artifact identity effect manifest ref")?;
+        validate_ref(effect_manifest_ref, molten_preserves_shell::FieldLabel("artifact identity effect manifest ref"))?;
     }
     if let Some(artifact_ref) = artifact_ref {
-        validate_ref(artifact_ref, "artifact identity artifact ref")?;
+        validate_ref(artifact_ref, molten_preserves_shell::FieldLabel("artifact identity artifact ref"))?;
     }
     validate_refs(input.policy_refs, "artifact identity policy ref")?;
     validate_refs(input.provenance_refs, "artifact identity provenance ref")?;
@@ -165,7 +171,13 @@ pub(crate) fn artifact_identity_checks(
         ("supported-kind", check_status(SUPPORTED_ARTIFACT_KINDS.contains(&input.kind))),
         (
             "canonical-payload-ref",
-            check_status(validate_ref(input.canonical_payload_ref, "artifact identity canonical payload ref").is_ok()),
+            check_status(
+                validate_ref(
+                    input.canonical_payload_ref,
+                    molten_preserves_shell::FieldLabel("artifact identity canonical payload ref"),
+                )
+                .is_ok(),
+            ),
         ),
         ("domain-separated-identity", check_status(input.identity_domain == domain_for_kind(input.kind))),
         ("blake3-identity", check_status(input.hash_algorithm == ARTIFACT_IDENTITY_HASH_ALGORITHM)),

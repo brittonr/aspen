@@ -22,6 +22,7 @@ mod reexports {
     pub use super::namespaced::GroupRedbStore;
     pub use super::namespaced::GroupStepBatch;
     pub use super::namespaced::LoadedGroupState;
+    pub use super::writes::GenesisSeedParts;
     pub use super::writes::LogSuffixRetention;
 }
 

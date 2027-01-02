@@ -2,6 +2,11 @@
 
 use super::types::ClusterActorHandler;
 
+struct StepPosition {
+    placement_epoch: u64,
+    next_seq: u64,
+}
+
 impl super::broker::ClusterActorRouter {
     /// Executes one command against `req.actor_id` on `req.node_id` under strict epoch + lease
     /// fencing.
@@ -48,7 +53,14 @@ impl super::broker::ClusterActorRouter {
                 actor_id: actor_id.to_string(),
             })?;
         match handler.apply(&snapshot.state_bytes, command_id, payload) {
-            Ok(step) => Ok(self.record_applied_step(req, current.placement_epoch, next_seq, step)),
+            Ok(step) => Ok(self.record_applied_step(
+                req,
+                StepPosition {
+                    placement_epoch: current.placement_epoch,
+                    next_seq,
+                },
+                step,
+            )),
             Err(reason) => Err(self.record_execution_quarantine(req, &current, next_seq, &snapshot.state_ref, reason)),
         }
     }
@@ -56,10 +68,13 @@ impl super::broker::ClusterActorRouter {
     fn record_applied_step(
         &mut self,
         req: &super::types::ActorInvocationRequest<'_>,
-        placement_epoch: u64,
-        next_seq: u64,
+        position: StepPosition,
         step: super::types::ActorStepResult,
     ) -> super::types::ActorInvocationReceipt {
+        let StepPosition {
+            placement_epoch,
+            next_seq,
+        } = position;
         let after_state_ref = super::digest::blake3_ref(&step.new_state);
         let entry = super::types::ActorLogEntry {
             actor_id: req.actor_id.to_string(),
@@ -164,22 +179,18 @@ impl super::broker::ClusterActorRouter {
 
     pub fn migrate_actor_portable(
         &mut self,
-        actor_id: &str,
-        source_node: &str,
-        target_node: &str,
-        snapshot: super::wire::PortableActorSnapshotV1,
-        now_tick: u64,
+        transfer: super::migration::PortableSnapshotTransfer<'_>,
     ) -> Result<super::types::CrossIsaMigrationReceiptV1, super::fault::ClusterRouterError> {
-        let estimated_micros = u64::from(snapshot.linear_memory_pages)
+        let estimated_micros = u64::from(transfer.snapshot.linear_memory_pages)
             .saturating_mul(180)
-            .saturating_add((snapshot.globals_canonical.len() as u64).saturating_mul(15))
+            .saturating_add((transfer.snapshot.globals_canonical.len() as u64).saturating_mul(15))
             .saturating_add(120);
         super::migration::migrate_actor_portable_with_latency(self, super::migration::PortableTransferRequest {
-            actor_id,
-            source_node,
-            target_node,
-            snapshot,
-            now_tick,
+            actor_id: transfer.actor_id,
+            source_node: transfer.source_node,
+            target_node: transfer.target_node,
+            snapshot: transfer.snapshot,
+            now_tick: transfer.now_tick,
             freeze_latency_micros: estimated_micros,
         })
     }

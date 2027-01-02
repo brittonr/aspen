@@ -132,7 +132,8 @@ fn contradicts_snapshot(state: &ReplicaState, snapshot: &ReplicaSnapshot, entry:
     if entry.index == snapshot.last_included_index && entry.term != snapshot.last_included_term {
         return true;
     }
-    let floor = request_window_floor(snapshot.last_included_index, state.profile.request_retention_entries);
+    let floor =
+        request_window_floor(snapshot.last_included_index, RetentionWindow(state.profile.request_retention_entries));
     if entry.index <= floor {
         return false;
     }

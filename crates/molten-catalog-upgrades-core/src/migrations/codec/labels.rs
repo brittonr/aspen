@@ -28,7 +28,12 @@ pub(crate) fn parse_checks(value: &PackedValue) -> Result<Vec<String>> {
     Ok(parsed)
 }
 
-pub(crate) fn require_schema(value: &PackedValue, expected: &str, context: &str) -> Result<()> {
+pub(crate) fn require_schema(
+    value: &PackedValue,
+    expected: &str,
+    context: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
+    let context = context.as_str();
     let actual = required_string(value, context)?;
     if actual == expected {
         Ok(())

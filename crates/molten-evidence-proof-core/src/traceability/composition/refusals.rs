@@ -12,9 +12,16 @@ use crate::prelude::*;
 const DENY_DIAGNOSTICS: &str = "deny path diagnostics";
 
 pub fn build_deny_path_matrix(input: &DenyPathMatrixInput) -> Result<DenyPathMatrix> {
-    validate_text("deny path gate", &input.gate)?;
-    validate_ref(&input.subject_ref, "deny path subject")?;
-    ensure_count_at_most(input.cases.len(), MAX_COVERAGE_ITEMS, "deny path cases")?;
+    validate_text(molten_preserves_core::view::FieldLabel("deny path gate"), &input.gate)?;
+    crate::refs::validate_labeled_ref(
+        &input.subject_ref,
+        molten_preserves_core::view::FieldLabel("deny path subject"),
+    )?;
+    ensure_count_at_most(CountLimit {
+        count: input.cases.len(),
+        maximum: MAX_COVERAGE_ITEMS,
+        label: "deny path cases",
+    })?;
     let mut diagnostics = deny_path_diagnostics(input)?;
     diagnostics.sort();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
@@ -30,9 +37,16 @@ pub fn build_deny_path_matrix(input: &DenyPathMatrixInput) -> Result<DenyPathMat
 }
 
 fn deny_path_diagnostics(input: &DenyPathMatrixInput) -> Result<Vec<String>> {
-    let case_diagnostics =
-        checked_mul_count(input.cases.len(), MAX_DENY_DIRECT_DIAGNOSTICS_PER_CASE, DENY_DIAGNOSTICS)?;
-    let max_diagnostics = checked_add_count(case_diagnostics, REQUIRED_DENY_CLASSES.len(), DENY_DIAGNOSTICS)?;
+    let case_diagnostics = checked_mul_count(CountOperands {
+        left: input.cases.len(),
+        right: MAX_DENY_DIRECT_DIAGNOSTICS_PER_CASE,
+        label: DENY_DIAGNOSTICS,
+    })?;
+    let max_diagnostics = checked_add_count(CountOperands {
+        left: case_diagnostics,
+        right: REQUIRED_DENY_CLASSES.len(),
+        label: DENY_DIAGNOSTICS,
+    })?;
     let mut diagnostics = Vec::with_capacity(input.cases.len());
     let mut sink = Sink::new(&mut diagnostics, max_diagnostics, DENY_DIAGNOSTICS);
     let mut classes = alloc::collections::BTreeSet::new();
@@ -58,7 +72,7 @@ fn deny_path_diagnostics(input: &DenyPathMatrixInput) -> Result<Vec<String>> {
 
 fn validate_deny_path_case(case: &DenyPathCaseInput) -> Result<()> {
     validate_deny_class(&case.class)?;
-    validate_ref(&case.fixture_ref, "deny fixture")?;
+    crate::refs::validate_labeled_ref(&case.fixture_ref, molten_preserves_core::view::FieldLabel("deny fixture"))?;
     validate_decision(&case.expected_decision)?;
     let states = [
         (&case.before_state_ref, "deny before state"),
@@ -67,7 +81,7 @@ fn validate_deny_path_case(case: &DenyPathCaseInput) -> Result<()> {
     ];
     for (reference, label) in states {
         if let Some(reference) = reference {
-            validate_ref(reference, label)?;
+            crate::refs::validate_labeled_ref(reference, molten_preserves_core::view::FieldLabel(label))?;
         }
     }
     Ok(())

@@ -38,17 +38,22 @@ pub(super) fn emit_receipt(spec: &ReceiptSpec<'_>) -> TestResult<String> {
     Ok(receipt_ref)
 }
 
-pub(super) fn descriptor(node_id: &str, zone: &str) -> TestResult<molten_fabric_membership::NodeDescriptor> {
+pub(super) struct NodeFixture<'a> {
+    pub node_id: &'a str,
+    pub zone: &'a str,
+}
+
+pub(super) fn descriptor(fixture: NodeFixture<'_>) -> TestResult<molten_fabric_membership::NodeDescriptor> {
     Ok(molten_fabric_membership::NodeDescriptor {
         schema: molten_fabric_membership::NODE_DESCRIPTOR_SCHEMA.to_owned(),
-        node_id: node_id.to_owned(),
-        descriptor_ref: b3_ref(&format!("desc-{node_id}"))?,
+        node_id: fixture.node_id.to_owned(),
+        descriptor_ref: b3_ref(&format!("desc-{}", fixture.node_id))?,
         compatibility_ref: b3_ref("compat-v1")?,
         labels: vec![molten_fabric_membership::NodeLabel {
             key: "zone".to_owned(),
-            value: zone.to_owned(),
+            value: fixture.zone.to_owned(),
             authority: molten_fabric_membership::LabelAuthority::Authoritative,
-            evidence_ref: b3_ref(&format!("zone-{node_id}"))?,
+            evidence_ref: b3_ref(&format!("zone-{}", fixture.node_id))?,
         }],
         runtime_features: vec!["system-extension-v1".to_owned()],
         capacity: molten_fabric_membership::ResourceAmount {
@@ -74,9 +79,18 @@ fn build_profile() -> TestResult<molten_fabric_membership::MembershipSourceProfi
 
 fn build_initial_epoch(profile_ref: &str) -> TestResult<molten_fabric_membership::live_mesh::AuthoritativeRosterEpoch> {
     let descriptors = vec![
-        descriptor("node-a", "zone-a")?,
-        descriptor("node-b", "zone-b")?,
-        descriptor("node-c", "zone-c")?,
+        descriptor(NodeFixture {
+            node_id: "node-a",
+            zone: "zone-a",
+        })?,
+        descriptor(NodeFixture {
+            node_id: "node-b",
+            zone: "zone-b",
+        })?,
+        descriptor(NodeFixture {
+            node_id: "node-c",
+            zone: "zone-c",
+        })?,
     ];
     let mut members = Vec::with_capacity(descriptors.len());
     for d in &descriptors {

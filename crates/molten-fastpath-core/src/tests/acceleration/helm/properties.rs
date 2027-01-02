@@ -36,7 +36,10 @@ fn draw_fast(tc: &hegel::TestCase) -> super::Observation {
 fn draw_observation(tc: &hegel::TestCase, with_health: bool) -> super::Observation {
     match draw_u32(tc, OBSERVATION_KINDS - 1) {
         0 if with_health => super::health(tc.draw(hegel::generators::booleans())),
-        1 => super::resource(draw_u32(tc, INFLIGHT_LIMIT), draw_u32(tc, PERMILLE_LIMIT)),
+        1 => super::resource(super::ResourceLoad {
+            inflight_fast_attempts: draw_u32(tc, INFLIGHT_LIMIT),
+            fast_resource_permille: draw_u32(tc, PERMILLE_LIMIT),
+        }),
         2 => super::base(draw_u64(tc, MAX_LATENCY)),
         _ => draw_fast(tc),
     }

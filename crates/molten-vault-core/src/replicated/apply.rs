@@ -2,8 +2,24 @@
 
 mod governance;
 
+/// Monotonic Raft log coordinates `(log_index, term)` for
+/// [`super::CatalogStateMachine::apply_committed`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RaftLogPosition {
+    pub log_index: u64,
+    pub term: u64,
+}
+
+struct RotateKekInput {
+    new_kek_epoch: u64,
+    new_kek_commitment_blake3: alloc::string::String,
+    actor: alloc::string::String,
+    reason: alloc::string::String,
+    now_ms: u64,
+}
+
 impl super::CatalogStateMachine {
-    /// Deterministically apply one Raft-committed command at `(log_index, term)`.
+    /// Deterministically apply one Raft-committed command at `pos`.
     ///
     /// Enforces strict monotonic `(term, log_index)` fencing and transactional state mutation: if
     /// command validation or application fails, `self` is left completely unchanged.
@@ -13,10 +29,10 @@ impl super::CatalogStateMachine {
     /// policy violation, or capacity overflow.
     pub fn apply_committed(
         &mut self,
-        log_index: u64,
-        term: u64,
+        pos: RaftLogPosition,
         cmd: super::CatalogLogCommand,
     ) -> core::result::Result<super::CatalogApplyOutcome, crate::identity::SecretError> {
+        let RaftLogPosition { log_index, term } = pos;
         if log_index == 0 {
             return Err(crate::identity::SecretError::validation("Raft log_index must be >= 1"));
         }
@@ -37,7 +53,7 @@ impl super::CatalogStateMachine {
         }
 
         let mut candidate = self.clone();
-        let outcome = candidate.apply_command_inner(log_index, term, cmd)?;
+        let outcome = candidate.apply_command_inner(pos, cmd)?;
         candidate.last_applied_index = log_index;
         candidate.last_applied_term = term;
         *self = candidate;
@@ -46,8 +62,7 @@ impl super::CatalogStateMachine {
 
     fn apply_command_inner(
         &mut self,
-        log_index: u64,
-        term: u64,
+        pos: RaftLogPosition,
         cmd: super::CatalogLogCommand,
     ) -> core::result::Result<super::CatalogApplyOutcome, crate::identity::SecretError> {
         match cmd {
@@ -73,7 +88,13 @@ impl super::CatalogStateMachine {
                 actor,
                 reason,
                 now_ms,
-            } => self.apply_rotate_kek(new_kek_epoch, new_kek_commitment_blake3, actor, reason, now_ms),
+            } => self.apply_rotate_kek(RotateKekInput {
+                new_kek_epoch,
+                new_kek_commitment_blake3,
+                actor,
+                reason,
+                now_ms,
+            }),
             super::CatalogLogCommand::RevokePrincipal {
                 principal,
                 grant_id,
@@ -81,8 +102,8 @@ impl super::CatalogStateMachine {
                 reason,
                 now_ms,
             } => governance::revoke_principal(self, governance::RevokePrincipalParams {
-                log_index,
-                term,
+                log_index: pos.log_index,
+                term: pos.term,
                 principal,
                 grant_id,
                 actor,
@@ -110,15 +131,21 @@ impl super::CatalogStateMachine {
 
     fn apply_rotate_kek(
         &mut self,
-        new_kek_epoch: u64,
-        new_kek_commitment_blake3: alloc::string::String,
-        actor: alloc::string::String,
-        reason: alloc::string::String,
-        now_ms: u64,
+        input: RotateKekInput,
     ) -> core::result::Result<super::CatalogApplyOutcome, crate::identity::SecretError> {
+        let RotateKekInput {
+            new_kek_epoch,
+            new_kek_commitment_blake3,
+            actor,
+            reason,
+            now_ms,
+        } = input;
         crate::identity::validate_actor(&actor)?;
         crate::identity::validate_reason(&reason)?;
-        super::validate_commitment_hex(&new_kek_commitment_blake3, "new_kek_commitment_blake3")?;
+        super::validate_commitment_hex(
+            &new_kek_commitment_blake3,
+            crate::identity::FieldName("new_kek_commitment_blake3"),
+        )?;
         if new_kek_epoch <= self.kek_epoch {
             return Err(crate::identity::SecretError::VersionMismatch {
                 expected: self.kek_epoch.saturating_add(1),
@@ -126,7 +153,7 @@ impl super::CatalogStateMachine {
             });
         }
         if let Some(current) = &self.kek_commitment_blake3
-            && crate::identity::encoding::ct_eq_str(current, &new_kek_commitment_blake3)
+            && crate::identity::encoding::ct_eq_str([current, &new_kek_commitment_blake3])
         {
             return Err(crate::identity::SecretError::validation(
                 "RotateKek requires a new KEK commitment distinct from the active commitment",
@@ -134,10 +161,10 @@ impl super::CatalogStateMachine {
         }
         if self.mandatory_kek_rotation_required
             && let Some(last_bg) = self.break_glass_receipts.last()
-            && crate::identity::encoding::ct_eq_str(
+            && crate::identity::encoding::ct_eq_str([
                 &last_bg.recovered_kek_commitment_blake3,
                 &new_kek_commitment_blake3,
-            )
+            ])
         {
             return Err(crate::identity::SecretError::validation(
                 "post-break-glass RotateKek must replace the recovered KEK with a fresh KEK commitment",

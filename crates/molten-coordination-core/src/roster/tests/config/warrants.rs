@@ -43,8 +43,10 @@ fn field(label: &str, value: molten_preserves_core::model::PackedValue) -> molte
     molten_preserves_core::build::record(label, vec![value])
 }
 
-fn text(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
-    field(label, molten_preserves_core::build::string(value))
+struct FieldTag<'a>(&'a str);
+
+fn text(label: FieldTag<'_>, value: &str) -> molten_preserves_core::model::PackedValue {
+    field(label.0, molten_preserves_core::build::string(value))
 }
 
 /// The policy's ten fields in order; tests drop or replace one to build malformed values.
@@ -61,15 +63,15 @@ pub(super) fn policy_columns(fields: &PolicyFields<'_>) -> Vec<molten_preserves_
         .collect();
     vec![
         molten_preserves_core::build::string("molten.consensus.engine-production-policy.v2"),
-        text("policy-id", "synthetic-lan-policy"),
-        text("profile", CONSENSUS_PROFILE_RAFT),
-        text("version", fields.profile_version),
-        text("implementation", fields.implementation_id),
-        text("environment", fields.environment),
-        text("failure-model", &super::support::test_ref("crash-fault-minority-loss")),
-        text("source-binding", &fields.source_binding_ref),
+        text(FieldTag("policy-id"), "synthetic-lan-policy"),
+        text(FieldTag("profile"), CONSENSUS_PROFILE_RAFT),
+        text(FieldTag("version"), fields.profile_version),
+        text(FieldTag("implementation"), fields.implementation_id),
+        text(FieldTag("environment"), fields.environment),
+        text(FieldTag("failure-model"), &super::support::test_ref("crash-fault-minority-loss")),
+        text(FieldTag("source-binding"), &fields.source_binding_ref),
         field("evidence", molten_preserves_core::build::sequence(evidence)),
-        text("rollback", "rollback-supported"),
+        text(FieldTag("rollback"), "rollback-supported"),
     ]
 }
 

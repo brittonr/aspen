@@ -51,13 +51,13 @@ fn admit_capability(
     };
     // Job admission has no independent principal or key source; it admits capability scope
     // only, and the receipt records that non-claim.
-    let admission = crate::delegation::admit_capability_scope(
-        &context_value,
-        EXECUTE_CAPABILITY,
-        &request.job_ref,
-        ADMISSION_LOGICAL_TIME,
-        &[],
-    )?;
+    let admission = crate::delegation::admit_capability_scope(crate::delegation::GrantScopeAdmissionInput {
+        context_value: &context_value,
+        requested_capability: EXECUTE_CAPABILITY,
+        requested_scope: &request.job_ref,
+        logical_time: ADMISSION_LOGICAL_TIME,
+        revocation_values: &[],
+    })?;
     super::super::bridge::fields::push_bounded(
         receipt_refs,
         admission.receipt.receipt_ref.clone(),

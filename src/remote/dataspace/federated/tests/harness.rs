@@ -35,8 +35,10 @@ impl FederatedMeshHarness {
                 shell.admit_peer_grant(molten_dataspace_core::federated::FederatedNamespaceGrant::scoped(
                     peer_id.clone(),
                     format!("cap:{peer_id}:service"),
-                    1,
-                    1_000,
+                    molten_dataspace_core::federated::GrantValidity {
+                        grant_generation: 1,
+                        expires_tick: 1_000,
+                    },
                     vec!["service".into()],
                 ));
             }

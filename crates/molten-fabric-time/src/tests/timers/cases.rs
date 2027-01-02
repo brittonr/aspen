@@ -5,8 +5,16 @@ use super::super::*;
 #[test]
 fn durable_schedule_catch_up_policies_and_calendar_slots_are_deterministic() {
     let mut registry = DurableScheduleLedger::new();
-    super::register_interval(&mut registry, "interval-skip", "job-a", CatchUpPolicy::SkipMissed);
-    super::register_interval(&mut registry, "interval-latest", "job-b", CatchUpPolicy::RunLatestOnce);
+    super::register_interval(&mut registry, super::IntervalFixture {
+        schedule_id: "interval-skip",
+        target_job: "job-a",
+        catch_up: CatchUpPolicy::SkipMissed,
+    });
+    super::register_interval(&mut registry, super::IntervalFixture {
+        schedule_id: "interval-latest",
+        target_job: "job-b",
+        catch_up: CatchUpPolicy::RunLatestOnce,
+    });
 
     let mut daily_slots = std::collections::BTreeSet::new();
     daily_slots.insert(3);
@@ -150,7 +158,7 @@ fn durable_schedule_boundary_safety_delayed_completion_and_tick_idempotency() {
         every_ticks: 1,
         anchor_tick: 0,
     };
-    assert_eq!(cadence.count_slots_in_range(0, u64::MAX), u64::MAX);
+    assert_eq!(cadence.count_slots_in_range(0..=u64::MAX), u64::MAX);
     assert!(matches!(
         DurableScheduleV1::new_interval(IntervalSpec {
             schedule_id: "bad-zero".to_owned(),

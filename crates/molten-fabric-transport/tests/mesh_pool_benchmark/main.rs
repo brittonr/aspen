@@ -56,11 +56,6 @@ fn us(d: std::time::Duration) -> BenchResult<u64> {
     Ok(u64::try_from(d.as_micros()).map_err(|x| x.to_string())?.max(1))
 }
 
-fn ratio(num: u64, den: u64, scale: u128) -> BenchResult<u64> {
-    let n = u128::from(num).checked_mul(scale).ok_or_else(|| "mul".to_owned())?;
-    u64::try_from(n.checked_div(u128::from(den.max(1))).ok_or_else(|| "div".to_owned())?).map_err(|x| x.to_string())
-}
-
 fn admit_entry(id: iroh::EndpointId, tag: &str) -> molten_fabric_transport::mesh_shell::PeerAdmission {
     let f = |p: &str| b3(&format!("{p}-{tag}"));
     molten_fabric_transport::mesh_shell::PeerAdmission {
@@ -100,22 +95,6 @@ fn make_pool_config() -> BenchResult<molten_fabric_transport::mesh_shell::PeerHu
         max_per_peer_inflight_ops: 32,
         connect_timeout: std::time::Duration::from_secs(5),
         io_timeout: std::time::Duration::from_secs(5),
-    })
-}
-
-fn metrics(samples: &[u64], total_us: u64, handshakes: u64, pool_hits: u64) -> BenchResult<ModeMetrics> {
-    let mut s = samples.to_vec();
-    s.sort_unstable();
-    let p50 = *s.get(s.len().saturating_mul(50).div_ceil(100).saturating_sub(1)).ok_or_else(|| "p50".to_owned())?;
-    let p99 = *s.get(s.len().saturating_mul(99).div_ceil(100).saturating_sub(1)).ok_or_else(|| "p99".to_owned())?;
-    let count = u64::try_from(samples.len()).map_err(|x| x.to_string())?;
-    Ok(ModeMetrics {
-        total_us,
-        p50_us: p50,
-        p99_us: p99,
-        throughput_fps_x100: ratio(count, total_us, 100_000_000)?,
-        handshakes,
-        pool_hits,
     })
 }
 
@@ -222,7 +201,19 @@ async fn run_warm_pooled(payload: &[u8], frames: usize, clock: ClockFn) -> Bench
     ingress.shutdown().await;
     std::sync::Arc::try_unwrap(client).map_err(|_| "shared".to_owned())?.close().await;
     server.close().await;
-    Ok((metrics(&seq_samples, seq_us, 1, frames_u64)?, metrics(&mux_samples, mux_us, 1, frames_u64)?))
+    let seq = cold::metrics(cold::MetricsInput {
+        samples: &seq_samples,
+        total_us: seq_us,
+        handshakes: 1,
+        pool_hits: frames_u64,
+    })?;
+    let mux = cold::metrics(cold::MetricsInput {
+        samples: &mux_samples,
+        total_us: mux_us,
+        handshakes: 1,
+        pool_hits: frames_u64,
+    })?;
+    Ok((seq, mux))
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -240,10 +231,26 @@ async fn paired_cold_vs_warm_loopback_benchmark_emits_canonical_receipt() -> Ben
         frame_count: frames_u64,
         warm_concurrency: u64::try_from(WARM_CONCURRENCY).map_err(|x| x.to_string())?,
         payload_bytes: u64::try_from(PAYLOAD_BYTES).map_err(|x| x.to_string())?,
-        seq_throughput_speedup_x100: ratio(warm_seq.throughput_fps_x100, cold.throughput_fps_x100, 100)?,
-        mux_throughput_speedup_x100: ratio(warm_mux.throughput_fps_x100, cold.throughput_fps_x100, 100)?,
-        p50_ratio_x1000: ratio(warm_seq.p50_us, cold.p50_us, 1_000)?,
-        p99_ratio_x1000: ratio(warm_seq.p99_us, cold.p99_us, 1_000)?,
+        seq_throughput_speedup_x100: cold::ratio(cold::ScaledRatio {
+            numerator: warm_seq.throughput_fps_x100,
+            denominator: cold.throughput_fps_x100,
+            scale: 100,
+        })?,
+        mux_throughput_speedup_x100: cold::ratio(cold::ScaledRatio {
+            numerator: warm_mux.throughput_fps_x100,
+            denominator: cold.throughput_fps_x100,
+            scale: 100,
+        })?,
+        p50_ratio_x1000: cold::ratio(cold::ScaledRatio {
+            numerator: warm_seq.p50_us,
+            denominator: cold.p50_us,
+            scale: 1_000,
+        })?,
+        p99_ratio_x1000: cold::ratio(cold::ScaledRatio {
+            numerator: warm_seq.p99_us,
+            denominator: cold.p99_us,
+            scale: 1_000,
+        })?,
         cold,
         warm_sequential: warm_seq,
         warm_multiplexed: warm_mux,

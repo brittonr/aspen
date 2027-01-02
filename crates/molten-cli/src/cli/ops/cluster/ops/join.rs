@@ -162,8 +162,11 @@ fn load_legacy_join_ledger(
     cluster_id: &str,
     cluster_secret_ref: &str,
 ) -> molten::failures::Result<molten::delegation::JoinTokenLedger> {
-    let mut ledger = molten::delegation::JoinTokenLedger::new(cluster_id, cluster_secret_ref)
-        .map_err(molten::delegation::authority_kernel_failure)?;
+    let mut ledger = molten::delegation::JoinTokenLedger::new(molten::delegation::JoinTokenLedgerConfig {
+        cluster_id,
+        cluster_secret_ref,
+    })
+    .map_err(molten::delegation::authority_kernel_failure)?;
     match std::fs::symlink_metadata(ledger_path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() {

@@ -134,11 +134,11 @@ impl Spec {
     pub(crate) fn artifact_value(&self) -> PackedValue {
         let fields = self.fields.iter().map(|(label, kind)| field_value(label, *kind)).collect();
         record("preserves-boundary-schema-artifact-v1", vec![
-            tagged_text("family", self.family),
-            tagged_text("version", "v1"),
-            tagged_text("preserves-schema-version", SCHEMA_SPEC_VERSION),
-            tagged_text("record-label", self.record_label),
-            tagged_text("schema-id", self.schema_id),
+            tagged_text(molten_preserves_core::view::FieldLabel("family"), self.family),
+            tagged_text(molten_preserves_core::view::FieldLabel("version"), "v1"),
+            tagged_text(molten_preserves_core::view::FieldLabel("preserves-schema-version"), SCHEMA_SPEC_VERSION),
+            tagged_text(molten_preserves_core::view::FieldLabel("record-label"), self.record_label),
+            tagged_text(molten_preserves_core::view::FieldLabel("schema-id"), self.schema_id),
             tagged("arity", u64_value(self.arity)),
             tagged("fields", sequence(fields)),
         ])
@@ -148,8 +148,8 @@ impl Spec {
 fn field_value(label: &str, kind: FieldKind) -> PackedValue {
     let constraints = kind.constraints().iter().map(string).collect();
     record("field", vec![
-        tagged_text("label", label),
-        tagged_text("kind", kind.name()),
+        tagged_text(molten_preserves_core::view::FieldLabel("label"), label),
+        tagged_text(molten_preserves_core::view::FieldLabel("kind"), kind.name()),
         tagged("constraints", sequence(constraints)),
     ])
 }

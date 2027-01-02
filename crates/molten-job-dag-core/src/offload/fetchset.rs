@@ -56,7 +56,11 @@ pub fn plan_remote_execution_closure(input: RemoteExecutionClosurePlanInput) -> 
 
 pub fn parse_remote_execution_closure_plan(value: &PackedValue) -> Result<RemoteExecutionClosurePlan> {
     let fields = simple_record_fields(value, "remote-execution-closure-plan-v1", PLAN_ARITY)?;
-    require_schema(&fields[0], REMOTE_EXECUTION_CLOSURE_PLAN_SCHEMA, "remote execution closure plan schema")?;
+    require_schema(
+        &fields[0],
+        REMOTE_EXECUTION_CLOSURE_PLAN_SCHEMA,
+        molten_preserves_core::view::FieldLabel("remote execution closure plan schema"),
+    )?;
     let checks = parse_checks(&fields[8])?;
     require_check(
         &checks,
@@ -128,7 +132,10 @@ fn remote_execution_sender_extra_diagnostics(sender_extra_refs: &[String]) -> Re
 }
 
 fn remote_execution_closure_plan_value(input: &RemoteExecutionClosurePlanValueInput<'_>) -> Result<PackedValue> {
-    validate_ref(input.root_artifact_ref, "remote execution closure plan root ref")?;
+    validate_ref(
+        input.root_artifact_ref,
+        molten_preserves_core::view::FieldLabel("remote execution closure plan root ref"),
+    )?;
     validate_refs(input.dependency_refs, "remote execution closure plan dependency ref")?;
     validate_refs(input.already_present_refs, "remote execution closure plan present ref")?;
     validate_refs(input.missing_refs, "remote execution closure plan missing ref")?;

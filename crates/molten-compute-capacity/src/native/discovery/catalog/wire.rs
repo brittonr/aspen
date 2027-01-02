@@ -142,8 +142,8 @@ impl super::FleetResourceOfferV1 {
     pub fn to_json_string(&self) -> String {
         let mut out = crate::live_probe::codec::JsonBuffer::with_capacity(768);
         out.push('{');
-        out.push_kv_str("schema", &self.schema, true);
-        out.push_kv_str("host_id", &self.host_id, false);
+        out.push_kv_str(crate::live_probe::codec::JsonKey("schema"), &self.schema, true);
+        out.push_kv_str(crate::live_probe::codec::JsonKey("host_id"), &self.host_id, false);
         out.push_kv_u64("revision", self.revision, false);
         out.push_kv_u64("topology_generation", self.topology_generation, false);
         out.push_kv_u64("observed_at_ms", self.observed_at_ms, false);
@@ -168,16 +168,16 @@ impl super::FleetResourceOfferV1 {
                 out.push(',');
             }
             out.push('{');
-            out.push_kv_str("device_id", &accel.device_id, true);
-            out.push_kv_str("kind", accel.kind.as_str(), false);
+            out.push_kv_str(crate::live_probe::codec::JsonKey("device_id"), &accel.device_id, true);
+            out.push_kv_str(crate::live_probe::codec::JsonKey("kind"), accel.kind.as_str(), false);
             if let Some(label) = accel.label.as_deref() {
-                out.push_kv_str("label", label, false);
+                out.push_kv_str(crate::live_probe::codec::JsonKey("label"), label, false);
             }
             out.push_kv_u64("vram_total_mib", accel.vram_total_mib, false);
             out.push_kv_u64("vram_used_mib", accel.vram_used_mib, false);
             out.push_kv_u64("compute_util_permille", u64::from(accel.compute_util_permille), false);
             out.push_kv_bool("unified_memory_pool", accel.unified_memory_pool);
-            out.push_kv_str("hotplug_state", accel.hotplug_state.as_str(), false);
+            out.push_kv_str(crate::live_probe::codec::JsonKey("hotplug_state"), accel.hotplug_state.as_str(), false);
             out.push_kv_u64("generation_epoch", accel.generation_epoch, false);
             out.push('}');
         }
@@ -191,8 +191,8 @@ impl super::FleetResourceOfferV1 {
                 out.push(',');
             }
             out.push('{');
-            out.push_kv_str("peer_host", &link.peer_host, true);
-            out.push_kv_str("transport", link.transport.as_str(), false);
+            out.push_kv_str(crate::live_probe::codec::JsonKey("peer_host"), &link.peer_host, true);
+            out.push_kv_str(crate::live_probe::codec::JsonKey("transport"), link.transport.as_str(), false);
             out.push_kv_u64("mtu_bytes", u64::from(link.mtu_bytes), false);
             out.push_kv_u64("bandwidth_gbps", u64::from(link.bandwidth_gbps), false);
             out.push_kv_bool("healthy", link.healthy);
@@ -208,8 +208,8 @@ impl super::FleetResourceOfferV1 {
                 out.push(',');
             }
             out.push('{');
-            out.push_kv_str("id", &view.id, true);
-            out.push_kv_str("granularity", &view.granularity, false);
+            out.push_kv_str(crate::live_probe::codec::JsonKey("id"), &view.id, true);
+            out.push_kv_str(crate::live_probe::codec::JsonKey("granularity"), &view.granularity, false);
             push_str_array_field(out, "backing_pools", &view.backing_pools);
             out.push_kv_bool("is_grouping_enforced", view.is_grouping_enforced);
             out.push('}');

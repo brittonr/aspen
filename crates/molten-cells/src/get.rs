@@ -2,9 +2,15 @@ use super::*;
 
 pub(super) fn fetch_value_inner(input: GetValueInnerInput<'_>) -> Result<Get> {
     ensure_dirs(input.root)?;
-    validate_namespace_key(input.namespace, input.key)?;
+    validate_namespace_key(KeySlot {
+        namespace: input.namespace,
+        key: input.key,
+    })?;
     validate_admission(input.admission)?;
-    let storage_key = storage_key_ref(input.namespace, input.key)?;
+    let storage_key = storage_key_ref(KeySlot {
+        namespace: input.namespace,
+        key: input.key,
+    })?;
     let typed_ref_value = stored_binding(&input, storage_key.as_str())?;
     let typed_ref = parse_entry_ref_value(&typed_ref_value)?;
     require_binding(&input, &typed_ref)?;
@@ -109,7 +115,10 @@ pub(super) fn is_binding_admitted(input: &GetValueInnerInput<'_>, typed_ref: &En
         return Ok(false);
     };
     let is_admits =
-        molten_descriptor::admits_storage(schema_compatibility_value, expected_schema_ref, &typed_ref.schema_ref)?;
+        molten_descriptor::admits_storage(schema_compatibility_value, molten_descriptor::SchemaComparison {
+            expected_schema_ref,
+            actual_schema_ref: &typed_ref.schema_ref,
+        })?;
     if !is_admits {
         return Ok(false);
     }
@@ -167,13 +176,17 @@ pub fn verify_ref_with_chunk_store(
     chunk_store: &dyn CellChunkStore,
 ) -> Result<Verify> {
     ensure_dirs(root)?;
-    require_ref(storage_ref, "typed storage ref")?;
+    require_ref(storage_ref, molten_preserves_shell::FieldLabel("typed storage ref"))?;
     let typed_ref_value = read_entry_ref(root, storage_ref)?;
     let typed_ref = parse_entry_ref_value(&typed_ref_value)?;
     if let Some(expected_schema_ref) = expected_schema_ref
         && typed_ref.schema_ref != expected_schema_ref
     {
-        return schema_mismatch(root, storage_ref, &typed_ref, expected_schema_ref);
+        return schema_mismatch(root, SchemaMismatchInput {
+            storage_ref,
+            typed_ref: &typed_ref,
+            expected_schema_ref,
+        });
     }
     let value_bytes = read_payload_bytes(root, &typed_ref, chunk_store)?;
     let value = parse_canonical_bytes(&value_bytes)?;
@@ -211,19 +224,20 @@ pub fn verify_ref_with_chunk_store(
     })
 }
 
-pub(super) fn schema_mismatch(
-    root: &Path,
-    storage_ref: &str,
-    typed_ref: &EntryRef,
-    expected_schema_ref: &str,
-) -> Result<Verify> {
+pub(super) struct SchemaMismatchInput<'a> {
+    pub(super) storage_ref: &'a str,
+    pub(super) typed_ref: &'a EntryRef,
+    pub(super) expected_schema_ref: &'a str,
+}
+
+pub(super) fn schema_mismatch(root: &Path, input: SchemaMismatchInput<'_>) -> Result<Verify> {
     let receipt_value = denial_receipt_value(DenialReceiptValueInput {
         operation: "verify",
-        storage_ref: Some(storage_ref),
-        namespace: Some(&typed_ref.namespace),
-        key: Some(&typed_ref.key),
-        schema_ref: Some(expected_schema_ref),
-        value_ref: Some(&typed_ref.value_ref),
+        storage_ref: Some(input.storage_ref),
+        namespace: Some(&input.typed_ref.namespace),
+        key: Some(&input.typed_ref.key),
+        schema_ref: Some(input.expected_schema_ref),
+        value_ref: Some(&input.typed_ref.value_ref),
         reason: "verify expected schema ref does not match stored schema ref".to_string(),
         checks: vec![("schema-compatibility", "fail"), ("denial-receipt", "pass")],
         details: Vec::new(),

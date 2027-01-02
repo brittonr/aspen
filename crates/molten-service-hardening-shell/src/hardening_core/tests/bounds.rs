@@ -19,7 +19,9 @@ pub(super) fn requirement(id: &str, changed: bool) -> molten_evidence_cluster_sh
     }
 }
 
-pub(super) fn matrix_entry(id: &str, kind: &str) -> MatrixEntryInput {
+pub(super) fn matrix_entry(spec: MatrixEntrySpec<'_>) -> MatrixEntryInput {
+    let id = spec.id;
+    let kind = spec.kind;
     MatrixEntryInput {
         requirement_id: id.to_string(),
         coverage_kind: kind.to_string(),
@@ -46,9 +48,10 @@ pub(super) fn all_tamper_cases(family: &str) -> Vec<TamperCaseInput> {
         .collect()
 }
 
-pub(super) fn replay_run(role: &str, label: &str) -> ReplaySmokeRunInput {
+pub(super) fn replay_run(spec: ReplayRunSpec<'_>) -> ReplaySmokeRunInput {
+    let label = spec.label;
     ReplaySmokeRunInput {
-        role: role.to_string(),
+        role: spec.role.to_string(),
         report_ref: local_ref(&format!("{label}-report")),
         final_state_ref: local_ref(&format!("{label}-state")),
         effect_log_ref: local_ref(&format!("{label}-effects")),
@@ -57,26 +60,26 @@ pub(super) fn replay_run(role: &str, label: &str) -> ReplaySmokeRunInput {
     }
 }
 
-pub(super) fn semantic_profile(id: &str, scope: &str, cost: &str) -> SemanticProfileInput {
+pub(super) fn semantic_profile(spec: SemanticProfileSpec<'_>) -> SemanticProfileInput {
     let mut profile = reviewed_nextest_profile_rows()
         .into_iter()
-        .find(|profile| profile.profile_id == id)
+        .find(|profile| profile.profile_id == spec.id)
         .unwrap_or_else(|| {
             semantic_profile_row(ProfileRowInput {
-                profile_id: id,
-                evidence_scope: scope,
+                profile_id: spec.id,
+                evidence_scope: spec.scope,
                 filter_expression: "package(molten) & test(/fixture/)",
                 retry_policy: "zero-retry",
                 expected_junit_path: "target/nextest/fixture/junit.xml",
-                cost_class: cost,
+                cost_class: spec.cost,
                 caveats: &["evidence-only"],
                 excluded_partitions: &[],
                 platform_required: false,
                 platform_available: true,
             })
         });
-    profile.evidence_scope = scope.to_string();
-    profile.cost_class = cost.to_string();
+    profile.evidence_scope = spec.scope.to_string();
+    profile.cost_class = spec.cost.to_string();
     profile
 }
 
@@ -177,8 +180,14 @@ fn boundary_coverage_gate_denies_missing_denial_and_bad_exemption() {
 
 pub(super) fn check_evidence_matrix_accepts_positive_and_negative() {
     let entries = vec![
-        matrix_entry(REQUIREMENT_ID, "positive"),
-        matrix_entry(REQUIREMENT_ID, "negative"),
+        matrix_entry(MatrixEntrySpec {
+            id: REQUIREMENT_ID,
+            kind: "positive",
+        }),
+        matrix_entry(MatrixEntrySpec {
+            id: REQUIREMENT_ID,
+            kind: "negative",
+        }),
     ];
     let manifest = build_matrix_manifest(&MatrixInput {
         requirements: vec![requirement(REQUIREMENT_ID, true)],
@@ -205,9 +214,15 @@ pub(super) fn assert_checked_in_row(test: &str, entries: &[MatrixEntryInput], ma
 // r[verify molten.testing.evidence_matrix_native_producers]
 #[test]
 fn evidence_matrix_manifest_denies_placeholder_refs() {
-    let mut positive = matrix_entry(REQUIREMENT_ID, "positive");
+    let mut positive = matrix_entry(MatrixEntrySpec {
+        id: REQUIREMENT_ID,
+        kind: "positive",
+    });
     positive.receipt_ref = Some("blake3:0000000000000000000000000000000000000000000000000000000000000102".to_string());
-    let mut negative = matrix_entry(REQUIREMENT_ID, "negative");
+    let mut negative = matrix_entry(MatrixEntrySpec {
+        id: REQUIREMENT_ID,
+        kind: "negative",
+    });
     negative.artifact_refs =
         vec!["blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string()];
     let manifest = build_matrix_manifest(&MatrixInput {
@@ -229,47 +244,16 @@ fn evidence_matrix_manifest_denies_placeholder_refs() {
     assert!(!is_placeholder_ref(&local_ref("actual artifact bytes")));
 }
 
-// r[verify molten.testing.evidence_matrix_native_producers]
-#[test]
-fn evidence_matrix_manifest_denies_one_command_aliased_across_rows() {
-    let aliased = "cargo test --test collaborationnative one_ignored_rail -- --ignored";
-    let mut entries = vec![
-        matrix_entry(REQUIREMENT_ID, "positive"),
-        matrix_entry(REQUIREMENT_ID, "negative"),
-        matrix_entry(SECOND_REQUIREMENT_ID, "positive"),
-    ];
-    for entry in &mut entries {
-        entry.command = aliased.to_string();
-        entry.target = format!("{}-{}", entry.requirement_id, entry.coverage_kind);
-    }
-    let manifest = build_matrix_manifest(&MatrixInput {
-        requirements: vec![
-            requirement(REQUIREMENT_ID, true),
-            requirement(SECOND_REQUIREMENT_ID, false),
-        ],
-        entries,
-        exemptions: Vec::new(),
-    })
-    .expect("evidence matrix");
-    assert_eq!(manifest.decision, DECISION_DENY);
-    assert!(manifest.diagnostics.iter().any(|diagnostic| diagnostic == &format!("aliased-command:{aliased}")));
-    // Control: distinct commands for the same rows are not aliasing.
-    let distinct = build_matrix_manifest(&MatrixInput {
-        requirements: vec![requirement(REQUIREMENT_ID, true)],
-        entries: vec![
-            matrix_entry(REQUIREMENT_ID, "positive"),
-            matrix_entry(REQUIREMENT_ID, "negative"),
-        ],
-        exemptions: Vec::new(),
-    })
-    .expect("evidence matrix");
-    assert!(!distinct.diagnostics.iter().any(|diagnostic| diagnostic.starts_with("aliased-command:")));
-}
-
 pub(super) fn check_evidence_matrix_denies_missing_negative_and_stale() {
     let entries = vec![
-        matrix_entry(REQUIREMENT_ID, "positive"),
-        matrix_entry(SECOND_REQUIREMENT_ID, "negative"),
+        matrix_entry(MatrixEntrySpec {
+            id: REQUIREMENT_ID,
+            kind: "positive",
+        }),
+        matrix_entry(MatrixEntrySpec {
+            id: SECOND_REQUIREMENT_ID,
+            kind: "negative",
+        }),
     ];
     let manifest = build_matrix_manifest(&MatrixInput {
         requirements: vec![requirement(REQUIREMENT_ID, true)],

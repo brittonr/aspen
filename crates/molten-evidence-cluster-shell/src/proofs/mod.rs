@@ -85,19 +85,8 @@ mod ops {
             .map_err(kernel_failure)
     }
 
-    pub fn verify_signed_receipt(
-        value: &IoValue,
-        required_purpose: &str,
-        trust_root: &str,
-        key: &str,
-    ) -> Result<SignedReceipt> {
-        molten_evidence_proof_core::attestation::verify_signed_receipt(
-            &packed(value)?,
-            required_purpose,
-            trust_root,
-            key,
-        )
-        .map_err(kernel_failure)
+    pub fn verify_signed_receipt(value: &IoValue, scope: &ReceiptVerificationScope<'_>) -> Result<SignedReceipt> {
+        molten_evidence_proof_core::attestation::verify_signed_receipt(&packed(value)?, scope).map_err(kernel_failure)
     }
 
     pub fn verify_signed_receipt_with_policy(
@@ -120,6 +109,8 @@ mod ops {
         molten_evidence_proof_core::attestation::signed_receipt_summary(&packed(value)?).map_err(kernel_failure)
     }
 }
+
+pub use molten_evidence_proof_core::attestation::ReceiptVerificationScope;
 
 pub use self::ops::*;
 pub use self::types::*;

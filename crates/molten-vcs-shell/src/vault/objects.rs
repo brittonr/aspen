@@ -2,6 +2,13 @@
 
 use redb::ReadableDatabase;
 
+/// Composite `(repo, git_oid)` key for Git-to-Aspen digest mappings.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GitOidKey<'a> {
+    pub repo: &'a str,
+    pub git_oid: &'a str,
+}
+
 impl super::cas::AspenRepositoryStore {
     /// Persists a verified [`molten_vcs_core::TreeSnapshot`] into Redb and the CAS.
     pub fn put_tree(
@@ -160,17 +167,16 @@ impl super::cas::AspenRepositoryStore {
         Ok(commit)
     }
 
-    /// Records a bidirectional Git-OID <-> Aspen-`ContentDigest` mapping for `repo`.
+    /// Records a bidirectional Git-OID <-> Aspen-`ContentDigest` mapping for `key`.
     pub fn record_git_mapping(
         &self,
-        repo: &str,
-        git_oid: &str,
+        key: GitOidKey<'_>,
         aspen_digest: &molten_vcs_core::ContentDigest,
     ) -> Result<(), super::fault::RepositoryStoreError> {
-        molten_vcs_core::validate_repo_name(repo)?;
-        molten_vcs_core::validate_git_oid(git_oid)?;
-        let git_key = format!("{repo}\0{git_oid}");
-        let aspen_key = format!("{repo}\0{}", aspen_digest.as_str());
+        molten_vcs_core::validate_repo_name(key.repo)?;
+        molten_vcs_core::validate_git_oid(key.git_oid)?;
+        let git_key = format!("{}\0{}", key.repo, key.git_oid);
+        let aspen_key = format!("{}\0{}", key.repo, aspen_digest.as_str());
         let tx = self.db.begin_write().map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "begin_write record_git_mapping".to_string(),
             message: err.to_string(),
@@ -194,11 +200,12 @@ impl super::cas::AspenRepositoryStore {
                     message: err.to_string(),
                 }
             })?;
-            a2g.insert(aspen_key.as_str(), git_oid)
-                .map_err(|err| super::fault::RepositoryStoreError::Database {
+            a2g.insert(aspen_key.as_str(), key.git_oid).map_err(|err| {
+                super::fault::RepositoryStoreError::Database {
                     context: "insert ASPEN_TO_GIT_TABLE".to_string(),
                     message: err.to_string(),
-                })?;
+                }
+            })?;
         }
         tx.commit().map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "commit record_git_mapping".to_string(),
@@ -207,13 +214,12 @@ impl super::cas::AspenRepositoryStore {
         Ok(())
     }
 
-    /// Looks up the Aspen [`molten_vcs_core::ContentDigest`] mapped to `(repo, git_oid)`.
+    /// Looks up the Aspen [`molten_vcs_core::ContentDigest`] mapped to `key`.
     pub fn lookup_aspen_by_git(
         &self,
-        repo: &str,
-        git_oid: &str,
+        key: GitOidKey<'_>,
     ) -> Result<Option<molten_vcs_core::ContentDigest>, super::fault::RepositoryStoreError> {
-        let key = format!("{repo}\0{git_oid}");
+        let lookup_key = format!("{}\0{}", key.repo, key.git_oid);
         let tx = self.db.begin_read().map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "begin_read lookup_aspen_by_git".to_string(),
             message: err.to_string(),
@@ -224,7 +230,7 @@ impl super::cas::AspenRepositoryStore {
                 message: err.to_string(),
             }
         })?;
-        match table.get(key.as_str()).map_err(|err| super::fault::RepositoryStoreError::Database {
+        match table.get(lookup_key.as_str()).map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "get GIT_TO_ASPEN_TABLE".to_string(),
             message: err.to_string(),
         })? {

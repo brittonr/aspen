@@ -184,54 +184,44 @@ pub fn lifecycle_drift_summary(
     input: &LifecycleRunInput,
 ) -> molten_node_host::error::Result<crate::drift_core::ReceiptSummary> {
     let mut fields = Vec::new();
-    push_lifecycle_summary_field(&mut fields, "workflow-id", &input.workflow_id, false)?;
-    push_lifecycle_summary_field(&mut fields, "manifest", &input.manifest_ref, true)?;
-    push_lifecycle_summary_field(&mut fields, "node-order", &join_lifecycle_values(&input.ordered_node_ids), false)?;
-    push_lifecycle_summary_field(&mut fields, "stop-order", &join_lifecycle_values(&input.stop_order), false)?;
+    fn field(name: &str) -> molten_preserves_shell::FieldLabel<'_> {
+        molten_preserves_shell::FieldLabel(name)
+    }
+    push_lifecycle_summary_field(&mut fields, field("workflow-id"), &input.workflow_id, false)?;
+    push_lifecycle_summary_field(&mut fields, field("manifest"), &input.manifest_ref, true)?;
+    push_lifecycle_summary_field(
+        &mut fields,
+        field("node-order"),
+        &join_lifecycle_values(&input.ordered_node_ids),
+        false,
+    )?;
+    push_lifecycle_summary_field(&mut fields, field("stop-order"), &join_lifecycle_values(&input.stop_order), false)?;
     for phase in &input.phases {
-        push_lifecycle_summary_field(&mut fields, &format!("phase:{}:decision", phase.phase), &phase.decision, false)?;
+        let decision_path = format!("phase:{}:decision", phase.phase);
+        push_lifecycle_summary_field(&mut fields, field(&decision_path), &phase.decision, false)?;
         push_lifecycle_ref_fields(&mut fields, &format!("phase:{}:receipt", phase.phase), &phase.receipt_refs)?;
     }
     for summary in &input.node_summaries {
-        push_lifecycle_summary_field(
-            &mut fields,
-            &format!("node:{}:manifest", summary.node_id),
-            &summary.manifest_ref,
-            true,
-        )?;
-        push_lifecycle_summary_field(
-            &mut fields,
-            &format!("node:{}:config", summary.node_id),
-            &summary.config_ref,
-            true,
-        )?;
-        push_lifecycle_optional_ref_field(&mut fields, &summary.node_id, "identity", summary.identity_ref.as_deref())?;
-        push_lifecycle_optional_ref_field(&mut fields, &summary.node_id, "startup", summary.startup_ref.as_deref())?;
-        push_lifecycle_optional_ref_field(&mut fields, &summary.node_id, "health", summary.health_ref.as_deref())?;
-        push_lifecycle_optional_ref_field(&mut fields, &summary.node_id, "queue", summary.queue_ref.as_deref())?;
-        push_lifecycle_optional_ref_field(&mut fields, &summary.node_id, "control", summary.control_ref.as_deref())?;
-        push_lifecycle_optional_ref_field(
-            &mut fields,
-            &summary.node_id,
-            "heartbeat",
-            summary.heartbeat_ref.as_deref(),
-        )?;
-        push_lifecycle_optional_ref_field(&mut fields, &summary.node_id, "shutdown", summary.shutdown_ref.as_deref())?;
-        push_lifecycle_optional_ref_field(
-            &mut fields,
-            &summary.node_id,
-            "stop-control",
-            summary.stop_control_ref.as_deref(),
-        )?;
-        push_lifecycle_optional_ref_field(
-            &mut fields,
-            &summary.node_id,
-            "already-running",
-            summary.already_running_ref.as_deref(),
-        )?;
+        let manifest_path = format!("node:{}:manifest", summary.node_id);
+        let config_path = format!("node:{}:config", summary.node_id);
+        push_lifecycle_summary_field(&mut fields, field(&manifest_path), &summary.manifest_ref, true)?;
+        push_lifecycle_summary_field(&mut fields, field(&config_path), &summary.config_ref, true)?;
+        for (name, reference) in [
+            ("identity", summary.identity_ref.as_deref()),
+            ("startup", summary.startup_ref.as_deref()),
+            ("health", summary.health_ref.as_deref()),
+            ("queue", summary.queue_ref.as_deref()),
+            ("control", summary.control_ref.as_deref()),
+            ("heartbeat", summary.heartbeat_ref.as_deref()),
+            ("shutdown", summary.shutdown_ref.as_deref()),
+            ("stop-control", summary.stop_control_ref.as_deref()),
+            ("already-running", summary.already_running_ref.as_deref()),
+        ] {
+            push_lifecycle_optional_ref_field(&mut fields, &summary.node_id, field(name), reference)?;
+        }
     }
     push_lifecycle_ref_fields(&mut fields, "already-running", &input.already_running_refs)?;
-    push_lifecycle_summary_field(&mut fields, "caveats", &join_lifecycle_values(&input.caveats), false)?;
+    push_lifecycle_summary_field(&mut fields, field("caveats"), &join_lifecycle_values(&input.caveats), false)?;
     Ok(crate::drift_core::ReceiptSummary {
         workflow: input.workflow_id.clone(),
         fields,

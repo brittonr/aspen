@@ -27,3 +27,4 @@ pub use fs::read_regular_file_bounded;
 pub use fs::reject_if_symlink;
 pub use fs::resolve_safe_child_path;
 pub use fs::write_verified_file;
+pub use objects::GitOidKey;

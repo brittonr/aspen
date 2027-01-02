@@ -83,11 +83,17 @@ pub struct ChunkRangeRead {
     pub receipt_value: IoValue,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ByteRange {
+    pub offset_bytes: u64,
+    pub length_bytes: u64,
+}
+
 /// Narrow chunk-storage port for manifest-backed deterministic replay bundles.
 pub trait PlaybackChunkStore {
     fn put_bytes(&self, chunk_root: &Path, object_kind: &str, bytes: &[u8], chunk_size: u64) -> Result<ChunkPut>;
 
-    fn range_read(&self, chunk_root: &Path, manifest_ref: &str, offset: u64, length: u64) -> Result<ChunkRangeRead>;
+    fn range_read(&self, chunk_root: &Path, manifest_ref: &str, range: ByteRange) -> Result<ChunkRangeRead>;
 }
 
 pub(crate) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {

@@ -106,7 +106,11 @@ fn topology_membership_negatives_deny_role_confusion() {
         profile_id: profile.id.clone(),
         topology_ref: local_ref("topology-a"),
         scenario_topology_ref: local_ref("topology-b"),
-        node_roles: vec![role("subscriber", ROLE_VOTER, MEMBERSHIP_VOTER)],
+        node_roles: vec![role(RoleSpec {
+            node_id: "subscriber",
+            role: ROLE_VOTER,
+            membership: MEMBERSHIP_VOTER,
+        })],
         quorum_ref: None,
         transport_only_authority_claim: true,
         caveats: vec!["negative fixture".to_string()],
@@ -119,20 +123,27 @@ fn topology_membership_negatives_deny_role_confusion() {
     assert!(gate.diagnostics.iter().any(|item| item == "transport-only-authority-claim"));
 }
 
-pub(super) fn node_summary(node: &str, queue_ref: String, commit_ref: String) -> NodeSummary {
+pub(super) struct NodeSummarySpec<'a> {
+    pub(super) node: &'a str,
+    pub(super) queue_ref: &'a str,
+    pub(super) commit_ref: &'a str,
+}
+
+pub(super) fn node_summary(spec: NodeSummarySpec<'_>) -> NodeSummary {
+    let node = spec.node;
     NodeSummary {
         node_id: node.to_string(),
         topology_ref: local_ref("topology"),
         scenario_fixture_ref: local_ref("fixture"),
         receipt_refs: vec![local_ref("receipt:workflow"), local_ref(&format!("receipt:{node}"))],
-        queue_ref,
+        queue_ref: spec.queue_ref.to_string(),
         ledger_ref: local_ref("ledger"),
         dispatch_ref: local_ref("dispatch"),
         ack_ref: local_ref("ack"),
         protocol_ref: local_ref("protocol"),
         semantic_commits: vec![SemanticCommitEvidence {
             operation_id: "op-1".to_string(),
-            commit_ref,
+            commit_ref: spec.commit_ref.to_string(),
         }],
         diagnostic_log_refs: vec![local_ref(&format!("log:{node}"))],
     }
@@ -146,8 +157,16 @@ pub(super) fn reconciliation_input() -> ReconciliationInput {
         scenario_fixture_ref: local_ref("fixture"),
         required_receipt_refs: vec![local_ref("receipt:workflow")],
         node_summaries: vec![
-            node_summary("node-a", shared_queue.clone(), shared_commit.clone()),
-            node_summary("node-b", shared_queue.clone(), shared_commit),
+            node_summary(NodeSummarySpec {
+                node: "node-a",
+                queue_ref: &shared_queue,
+                commit_ref: &shared_commit,
+            }),
+            node_summary(NodeSummarySpec {
+                node: "node-b",
+                queue_ref: &shared_queue,
+                commit_ref: &shared_commit,
+            }),
         ],
         equality_classes: vec![ReconciliationEqualityClass {
             name: "queue".to_string(),

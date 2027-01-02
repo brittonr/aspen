@@ -84,8 +84,11 @@ fn with_field(value: &PackedValue, label: &str, arity: u64, index: usize, field:
 }
 
 /// `<label "reference" value>`.
-fn tagged_ref(label: &str, reference: &str, value: &PackedValue) -> PackedValue {
-    molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(reference), value.clone()])
+fn tagged_ref(label: molten_preserves_core::view::FieldLabel<'_>, reference: &str, value: &PackedValue) -> PackedValue {
+    molten_preserves_core::build::record(label.as_str(), vec![
+        molten_preserves_core::build::string(reference),
+        value.clone(),
+    ])
 }
 
 fn denial(message: &str) -> KernelError {
@@ -114,7 +117,11 @@ fn request_round_trips_through_its_canonical_record() {
         Err(denial("unsupported retention class forever"))
     );
     assert_eq!(
-        parse_remote_gc_clearance_request(&tagged_ref("request", &request.request_ref, &value)),
+        parse_remote_gc_clearance_request(&tagged_ref(
+            molten_preserves_core::view::FieldLabel("request"),
+            &request.request_ref,
+            &value,
+        )),
         Err(denial("expected <retention-remote-gc-clearance-request-v1 ...>"))
     );
 }

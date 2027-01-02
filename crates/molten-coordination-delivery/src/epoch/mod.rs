@@ -43,6 +43,13 @@ pub struct FenceGuard {
     active_claims: std::collections::BTreeMap<(String, String), FencedClaim>,
 }
 
+/// Queue/item key for querying [`FenceGuard`] state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FencedItemKey<'a> {
+    pub queue_id: &'a str,
+    pub item_ref: &'a str,
+}
+
 /// Parameters for admitting a fenced delivery claim via [`FenceGuard::claim`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClaimInput<'a> {
@@ -51,6 +58,16 @@ pub struct ClaimInput<'a> {
     pub consumer_id: &'a str,
     pub fence: FenceToken,
     pub lease_ticks: u64,
+    pub now_tick: u64,
+}
+
+/// Parameters for completing a fenced delivery claim via [`FenceGuard::complete`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompleteClaimInput<'a> {
+    pub queue_id: &'a str,
+    pub item_ref: &'a str,
+    pub consumer_id: &'a str,
+    pub fence: FenceToken,
     pub now_tick: u64,
 }
 
@@ -63,12 +80,12 @@ impl FenceGuard {
         self.logical_tick
     }
 
-    pub fn high_water_for(&self, queue_id: &str, item_ref: &str) -> Option<FenceToken> {
-        self.high_water.get(&(queue_id.to_owned(), item_ref.to_owned())).copied()
+    pub fn high_water_for(&self, key: FencedItemKey<'_>) -> Option<FenceToken> {
+        self.high_water.get(&(key.queue_id.to_owned(), key.item_ref.to_owned())).copied()
     }
 
-    pub fn active_claim(&self, queue_id: &str, item_ref: &str) -> Option<&FencedClaim> {
-        self.active_claims.get(&(queue_id.to_owned(), item_ref.to_owned()))
+    pub fn active_claim(&self, key: FencedItemKey<'_>) -> Option<&FencedClaim> {
+        self.active_claims.get(&(key.queue_id.to_owned(), key.item_ref.to_owned()))
     }
 
     /// Admit a fenced delivery claim; requires a strictly higher [`FenceToken`] than any
@@ -82,9 +99,18 @@ impl FenceGuard {
             lease_ticks,
             now_tick,
         } = input;
-        require_non_empty(queue_id, "queue_id")?;
-        require_non_empty(item_ref, "item_ref")?;
-        require_non_empty(consumer_id, "consumer_id")?;
+        require_non_empty(NonEmptyField {
+            value: queue_id,
+            field: "queue_id",
+        })?;
+        require_non_empty(NonEmptyField {
+            value: item_ref,
+            field: "item_ref",
+        })?;
+        require_non_empty(NonEmptyField {
+            value: consumer_id,
+            field: "consumer_id",
+        })?;
         if lease_ticks == 0 {
             return Err(FenceError::EmptyField("lease_ticks"));
         }
@@ -135,14 +161,14 @@ impl FenceGuard {
     }
 
     /// Complete a fenced delivery claim; rejects stale fences, expired leases, or wrong consumers.
-    pub fn complete(
-        &mut self,
-        queue_id: &str,
-        item_ref: &str,
-        consumer_id: &str,
-        fence: FenceToken,
-        now_tick: u64,
-    ) -> Result<FencedClaim, FenceError> {
+    pub fn complete(&mut self, input: CompleteClaimInput<'_>) -> Result<FencedClaim, FenceError> {
+        let CompleteClaimInput {
+            queue_id,
+            item_ref,
+            consumer_id,
+            fence,
+            now_tick,
+        } = input;
         self.check_tick_monotonic(now_tick)?;
         let key = (queue_id.to_owned(), item_ref.to_owned());
         if let Some(&hwm) = self.high_water.get(&key)
@@ -218,9 +244,14 @@ impl FenceGuard {
     }
 }
 
-fn require_non_empty(value: &str, field: &'static str) -> Result<(), FenceError> {
-    if value.trim().is_empty() {
-        return Err(FenceError::EmptyField(field));
+struct NonEmptyField<'a> {
+    value: &'a str,
+    field: &'static str,
+}
+
+fn require_non_empty(input: NonEmptyField<'_>) -> Result<(), FenceError> {
+    if input.value.trim().is_empty() {
+        return Err(FenceError::EmptyField(input.field));
     }
     Ok(())
 }

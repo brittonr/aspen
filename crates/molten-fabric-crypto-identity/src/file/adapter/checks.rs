@@ -58,19 +58,21 @@ pub(super) fn decode_secret_hex(secret: &str) -> molten_node_host::error::Result
     Ok(bytes)
 }
 
-pub(super) fn currentness_evidence_ref(
-    profile_ref: &str,
-    purpose: KeyPurpose,
-    generation: u64,
-    public_key_ref: &str,
-    backend_ref: &str,
-) -> molten_node_host::error::Result<String> {
+pub(super) struct CurrentnessEvidenceInput<'a> {
+    pub profile_ref: &'a str,
+    pub purpose: KeyPurpose,
+    pub generation: u64,
+    pub public_key_ref: &'a str,
+    pub backend_ref: &'a str,
+}
+
+pub(super) fn currentness_evidence_ref(input: CurrentnessEvidenceInput<'_>) -> molten_node_host::error::Result<String> {
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("crypto-key-currentness-v1", vec![
-        molten_preserves_shell::string(profile_ref),
-        molten_preserves_shell::string(purpose.as_str()),
-        molten_preserves_shell::u64_value(generation),
-        molten_preserves_shell::string(public_key_ref),
-        molten_preserves_shell::string(backend_ref),
+        molten_preserves_shell::string(input.profile_ref),
+        molten_preserves_shell::string(input.purpose.as_str()),
+        molten_preserves_shell::u64_value(input.generation),
+        molten_preserves_shell::string(input.public_key_ref),
+        molten_preserves_shell::string(input.backend_ref),
         molten_preserves_shell::string("current"),
     ]))
 }
@@ -133,16 +135,21 @@ pub(super) fn require_restricted_permission(status: KeyPermissionStatus) -> molt
     }
 }
 
-pub(super) fn require_blake3_ref(label: &str, value: &str) -> molten_node_host::error::Result<()> {
+pub(super) struct LabeledRef<'a> {
+    pub label: &'a str,
+    pub value: &'a str,
+}
+
+pub(super) fn require_blake3_ref(input: LabeledRef<'_>) -> molten_node_host::error::Result<()> {
     const BLAKE3_PREFIX: &str = "blake3:";
     const BLAKE3_HEX_LENGTH: usize = 64;
-    let is_valid = value.strip_prefix(BLAKE3_PREFIX).is_some_and(|hex| {
+    let is_valid = input.value.strip_prefix(BLAKE3_PREFIX).is_some_and(|hex| {
         hex.len() == BLAKE3_HEX_LENGTH && hex.chars().all(|character| matches!(character, '0'..='9' | 'a'..='f'))
     });
     if is_valid {
         Ok(())
     } else {
-        Err(molten_node_host::error::Failure::invalid_harness(format!("{label} ref is malformed")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!("{} ref is malformed", input.label)))
     }
 }
 

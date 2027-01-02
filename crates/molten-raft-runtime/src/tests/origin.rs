@@ -5,9 +5,11 @@ async fn verify_fenced_proposals(node_a: &crate::ConsensusNode) -> Result<(), St
     let active_fence = ta.fencing_token.ok_or("missing active fencing token")?;
     let stale_err = node_a
         .propose_fenced(
-            ta.term,
-            active_fence.saturating_sub(1),
-            crate::labeled_ref("req", "stale"),
+            crate::FenceExpectation {
+                term: ta.term,
+                fence: active_fence.saturating_sub(1),
+            },
+            crate::labeled_ref(crate::RefDomain("req"), "stale"),
             b"bad".to_vec(),
             std::time::Duration::from_secs(2),
         )
@@ -19,9 +21,11 @@ async fn verify_fenced_proposals(node_a: &crate::ConsensusNode) -> Result<(), St
     let payload = serde_json::to_vec(&("post".to_owned(), "ok".to_owned())).map_err(|e| e.to_string())?;
     let outcome = node_a
         .propose_fenced(
-            ta.term,
-            active_fence,
-            crate::labeled_ref("req", "ok"),
+            crate::FenceExpectation {
+                term: ta.term,
+                fence: active_fence,
+            },
+            crate::labeled_ref(crate::RefDomain("req"), "ok"),
             payload,
             std::time::Duration::from_secs(5),
         )
@@ -268,7 +272,11 @@ async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follow
     let ta = node_a.telemetry();
     assert_eq!(ta.commit_index, 1);
     assert_eq!(ta.last_log_index, 1);
-    let expected_token = crate::member::compute_fencing_token(ta.term, 1).map_err(|e| e.to_string())?;
+    let expected_token = crate::member::compute_fencing_token(molten_raft_core::model::LogPosition {
+        index: 1,
+        term: ta.term,
+    })
+    .map_err(|e| e.to_string())?;
     assert_eq!(ta.fencing_token, Some(expected_token));
     assert_eq!(ta.term_start_index, Some(1));
     assert!(ta.term_start_entry_ref.is_some());

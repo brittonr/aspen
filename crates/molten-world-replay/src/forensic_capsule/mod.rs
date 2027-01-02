@@ -19,6 +19,7 @@ mod seal;
 mod types;
 mod verify;
 
+pub use pin::evidence_bundle_hold_name;
 pub use pin::retain_evidence_bundle_in_ledger;
 pub use seal::capture_and_retain_evidence_bundle;
 pub use seal::package_redacted_evidence_bundle;

@@ -30,15 +30,30 @@ pub fn name_pointer_member(name: &str) -> Result<String> {
     Ok(format!("names/{}", filename_for_ref(&key)?))
 }
 
-pub fn status_member(session_id: &str, task_id: &str) -> Result<String> {
-    let session = canonical_hash(&record("upgrade-session-status-key", vec![string(session_id)]));
-    let task = canonical_hash(&record("upgrade-task-status-key", vec![string(task_id)]));
+/// `(session_id, task_id)` key for [`status_member`].
+#[derive(Clone, Copy, Debug)]
+pub struct StatusMemberKey<'a> {
+    pub session_id: &'a str,
+    pub task_id: &'a str,
+}
+
+/// Coordinates for [`local_ref`].
+#[derive(Clone, Copy, Debug)]
+pub struct LocalRefSpec<'a> {
+    pub kind: &'a str,
+    pub plan_ref: &'a str,
+    pub task_id: &'a str,
+}
+
+pub fn status_member(key: StatusMemberKey<'_>) -> Result<String> {
+    let session = canonical_hash(&record("upgrade-session-status-key", vec![string(key.session_id)]));
+    let task = canonical_hash(&record("upgrade-task-status-key", vec![string(key.task_id)]));
     Ok(format!("status/{}/{}", filename_for_ref(&session)?, filename_for_ref(&task)?))
 }
 
 /// A ref local to one plan task, such as its pending receipt.
-pub fn local_ref(kind: &str, plan_ref: &str, task_id: &str) -> String {
-    canonical_hash(&record("upgrade-local-ref", vec![string(kind), string(plan_ref), string(task_id)]))
+pub fn local_ref(spec: LocalRefSpec<'_>) -> String {
+    canonical_hash(&record("upgrade-local-ref", vec![string(spec.kind), string(spec.plan_ref), string(spec.task_id)]))
 }
 
 /// The identity of one store file's text inside a state snapshot.

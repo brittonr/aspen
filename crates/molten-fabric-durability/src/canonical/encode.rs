@@ -52,35 +52,41 @@ impl ExtensionContext {
     pub fn admit_operation(
         &self,
         profile: &DurableProfile,
-        port_id: &str,
-        service_id: &str,
-        generation: u64,
-        operation_bytes: u64,
+        check: DurableOperationCheck<'_>,
     ) -> molten_node_host::error::Result<()> {
         if self.profile_id != profile.profile.profile_id {
             return Err(molten_node_host::error::Failure::invalid_harness("durability profile substitution denied"));
         }
-        if !self.bound_ports.iter().any(|bound| bound == port_id) {
+        if !self.bound_ports.iter().any(|bound| bound == check.port_id) {
             return Err(molten_node_host::error::Failure::invalid_harness(format!(
-                "durability port {port_id} is not bound to the system extension"
+                "durability port {} is not bound to the system extension",
+                check.port_id
             )));
         }
-        if self.service_id != service_id {
+        if self.service_id != check.service_id {
             return Err(molten_node_host::error::Failure::invalid_harness("durability service identity mismatch"));
         }
-        if self.generation != generation {
+        if self.generation != check.generation {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "durability operation uses a stale service generation",
             ));
         }
-        if operation_bytes > self.max_operation_bytes {
+        if check.operation_bytes > self.max_operation_bytes {
             return Err(molten_node_host::error::Failure::invalid_harness(format!(
-                "durability operation bytes {operation_bytes} exceed {}",
-                self.max_operation_bytes
+                "durability operation bytes {} exceed {}",
+                check.operation_bytes, self.max_operation_bytes
             )));
         }
         Ok(())
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DurableOperationCheck<'a> {
+    pub port_id: &'a str,
+    pub service_id: &'a str,
+    pub generation: u64,
+    pub operation_bytes: u64,
 }
 
 fn check_bound_port<H: DurabilityHostDescriptor>(

@@ -131,31 +131,35 @@ fn to_wire_fence(fence: molten_coordination_core::replicated::RaftFenceToken) ->
     super::types::WireFenceToken::from(fence)
 }
 
-fn lock_granted_outcome(
+struct LockGrantFields {
     key: String,
     owner: String,
     fence: molten_coordination_core::replicated::RaftFenceToken,
     lease_expires_tick: u64,
-) -> super::outcomes::CoordinationOutcome {
+}
+
+fn lock_granted_outcome(fields: LockGrantFields) -> super::outcomes::CoordinationOutcome {
     super::outcomes::CoordinationOutcome::LockGranted {
-        key,
-        owner,
-        fence: to_wire_fence(fence),
-        lease_expires_tick,
+        key: fields.key,
+        owner: fields.owner,
+        fence: to_wire_fence(fields.fence),
+        lease_expires_tick: fields.lease_expires_tick,
     }
 }
 
-fn leader_elected_outcome(
+struct LeaderElectionFields {
     group: String,
     leader: String,
     fence: molten_coordination_core::replicated::RaftFenceToken,
     lease_expires_tick: u64,
-) -> super::outcomes::CoordinationOutcome {
+}
+
+fn leader_elected_outcome(fields: LeaderElectionFields) -> super::outcomes::CoordinationOutcome {
     super::outcomes::CoordinationOutcome::LeaderElected {
-        group,
-        leader,
-        fence: to_wire_fence(fence),
-        lease_expires_tick,
+        group: fields.group,
+        leader: fields.leader,
+        fence: to_wire_fence(fields.fence),
+        lease_expires_tick: fields.lease_expires_tick,
     }
 }
 
@@ -168,7 +172,12 @@ pub(super) fn map_core_outcome(
             owner,
             fence,
             lease_expires_tick,
-        } => lock_granted_outcome(key, owner, fence, lease_expires_tick),
+        } => lock_granted_outcome(LockGrantFields {
+            key,
+            owner,
+            fence,
+            lease_expires_tick,
+        }),
         molten_coordination_core::replicated::ReplicatedControlOutcome::LockReleased { key, owner, fence } => {
             super::outcomes::CoordinationOutcome::LockReleased {
                 key,
@@ -213,7 +222,12 @@ pub(super) fn map_core_outcome(
             leader,
             fence,
             lease_expires_tick,
-        } => leader_elected_outcome(group, leader, fence, lease_expires_tick),
+        } => leader_elected_outcome(LeaderElectionFields {
+            group,
+            leader,
+            fence,
+            lease_expires_tick,
+        }),
         molten_coordination_core::replicated::ReplicatedControlOutcome::LeaderSteppedDown { group, leader, fence } => {
             super::outcomes::CoordinationOutcome::LeaderSteppedDown {
                 group,

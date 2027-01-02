@@ -62,9 +62,9 @@ struct RetentionEvidence {
 }
 
 fn validate_input(input: &SecretCleanupInput) -> Result<()> {
-    validate_ref(&input.secret_ref, "cleanup secret ref")?;
-    validate_ref(&input.revocation_ref, "cleanup revocation ref")?;
-    validate_ref(&input.tombstone_ref, "cleanup tombstone ref")?;
+    validate_ref(&input.secret_ref, molten_preserves_core::view::FieldLabel("cleanup secret ref"))?;
+    validate_ref(&input.revocation_ref, molten_preserves_core::view::FieldLabel("cleanup revocation ref"))?;
+    validate_ref(&input.tombstone_ref, molten_preserves_core::view::FieldLabel("cleanup tombstone ref"))?;
     validate_refs(&input.retention_refs, "cleanup retention ref")?;
     validate_refs(&input.authority_refs, "cleanup authority ref")?;
     validate_refs(&input.policy_refs, "cleanup policy ref")?;
@@ -176,12 +176,19 @@ pub fn secret_cleanup_receipt_value(input: &SecretCleanupInput) -> Result<Packed
 
 pub fn parse_secret_cleanup_receipt(value: &PackedValue) -> Result<SecretCleanupReceipt> {
     let fields = fields_of(value, "secret-cleanup-receipt-v1", 8)?;
-    require_schema(&fields[0], SECRET_CLEANUP_RECEIPT_SCHEMA, "secret cleanup")?;
+    require_schema(
+        &fields[0],
+        SECRET_CLEANUP_RECEIPT_SCHEMA,
+        molten_preserves_core::view::FieldLabel("secret cleanup"),
+    )?;
     let decision = read_decision(&fields[1])?;
-    let secret_ref = read_ref(&fields[2], "secret", "cleanup secret")?;
-    let revocation_ref = read_ref(&fields[3], "revocation", "cleanup revocation")?;
-    let tombstone_ref = read_ref(&fields[4], "tombstone", "cleanup tombstone")?;
-    let retention_refs = read_refs(&fields[5], "retention", "cleanup retention")?;
+    let secret_ref = read_ref(&fields[2], "secret", molten_preserves_core::view::FieldLabel("cleanup secret"))?;
+    let revocation_ref =
+        read_ref(&fields[3], "revocation", molten_preserves_core::view::FieldLabel("cleanup revocation"))?;
+    let tombstone_ref =
+        read_ref(&fields[4], "tombstone", molten_preserves_core::view::FieldLabel("cleanup tombstone"))?;
+    let retention_refs =
+        read_refs(&fields[5], "retention", molten_preserves_core::view::FieldLabel("cleanup retention"))?;
     let diagnostics = read_diagnostics(&fields[6])?;
     require_checks(&fields[7], if decision == "pass" { &PASS_CHECKS } else { &DENY_CHECKS })?;
     Ok(SecretCleanupReceipt {

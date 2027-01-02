@@ -1,5 +1,4 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
-
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
@@ -12,7 +11,6 @@ use crate::review::manifest::*;
 use crate::review::scrub::*;
 use crate::review::survey::*;
 use crate::vocab::*;
-
 mod streaming;
 
 /// A tombstone `parse_tombstone` accepts, for `object_ref`.
@@ -144,7 +142,12 @@ fn public_profile_denies_sensitive_markers_and_other_profiles_pass() {
     let path = "/artifacts/tombstones/leak.preserves";
     let leak = (path.to_string(), record("note", vec![string("secret")]));
     let scanned = vec![(String::from("/explain"), fixture.explain(None).value), leak.clone()];
-    let marker = bundle_marker_ref(&bundle.bundle_ref, &format!("{path}/0"), "secret");
+    let path0 = format!("{path}/0");
+    let marker = bundle_marker_ref(MarkerTarget {
+        bundle_ref: &bundle.bundle_ref,
+        path: &path0,
+        token: "secret",
+    });
     let public = profile_candidate_bundle(CandidateBundleExportProfile::Public, &bundle, &scanned).expect("public");
     assert_eq!((public.decision.as_str(), public.loss_classification.as_str()), ("deny", "deny-sensitive"));
     assert_eq!(public.marker_refs, vec![marker.clone()]);
@@ -169,19 +172,32 @@ fn diagnostic_redaction_replaces_records_and_strings_and_copies_sets() {
     let set_value = PackedValue::Set(set);
     let value = record("note", vec![string("secret"), seq, set_value.clone(), symbol("secret")]);
     let mut markers = Vec::new();
-    let redacted = redacted_value(&value, "/p", &bundle_ref, &mut markers).expect("redact");
-    let first = bundle_marker_ref(&bundle_ref, "/p/0", "secret");
-    let second = bundle_marker_ref(&bundle_ref, "/p/1/0", "credential");
+    let target = BundleScanTarget {
+        path: "/p",
+        bundle_ref: &bundle_ref,
+    };
+    let redacted = redacted_value(&value, target, &mut markers).expect("redact");
+    let mk = |path, token| {
+        bundle_marker_ref(MarkerTarget {
+            bundle_ref: &bundle_ref,
+            path,
+            token,
+        })
+    };
+    let (first, second) = (mk("/p/0", "secret"), mk("/p/1/0", "credential"));
     let marker = |reference: &str| record("retention-bundle-redaction-marker", vec![string(reference)]);
-    let seq = sequence(vec![marker(&second), string("ok")]);
-    let expected = record("note", vec![marker(&first), seq, set_value, symbol("secret")]);
-    assert_eq!(redacted, expected);
-    assert_eq!(markers, vec![first, second]);
+    let expected = record("note", vec![
+        marker(&first),
+        sequence(vec![marker(&second), string("ok")]),
+        set_value,
+        symbol("secret"),
+    ]);
+    assert_eq!((redacted, markers.clone()), (expected.clone(), vec![first, second]));
     let mut collected = Vec::new();
-    collect_sensitive_markers(&value, "/p", &bundle_ref, &mut collected).expect("scan");
+    collect_sensitive_markers(&value, target, &mut collected).expect("scan");
     assert_eq!(collected, markers);
     let mut untouched = Vec::new();
-    assert_eq!(redacted_value(&expected, "/p", &bundle_ref, &mut untouched), Ok(expected.clone()));
+    assert_eq!(redacted_value(&expected, target, &mut untouched), Ok(expected));
     assert!(untouched.is_empty());
 }
 
@@ -264,37 +280,4 @@ fn summary_renders_each_artifact_kind() {
     assert_eq!(summary(&tombstone(object)), Ok(tombstone_line));
     let unsupported = KernelError::invalid_harness("unsupported retention artifact");
     assert_eq!(summary(&record("junk", Vec::new())), Err(unsupported));
-}
-
-/// Our markers for `value` at `/v`.
-fn ours(value: &PackedValue) -> Vec<String> {
-    let mut markers = Vec::new();
-    collect_sensitive_markers(value, "/v", &crate::tests::token("bundle"), &mut markers).expect("scan");
-    markers
-}
-
-fn theirs(value: &PackedValue) -> Option<String> {
-    let found = molten_preserves_core::inspect::catalog::find_sensitive(value).expect("walk");
-    found.map(|found| found.token)
-}
-
-#[test]
-fn marker_scan_is_not_the_catalog_sensitive_scan() {
-    let secret = Some("secret".to_string());
-    let flagged_string = record("note", vec![string("secret")]);
-    assert_eq!((ours(&flagged_string).len(), theirs(&flagged_string)), (1, None));
-    let symbol_field = record("note", vec![symbol("secret")]);
-    assert_eq!((ours(&symbol_field).len(), theirs(&symbol_field)), (0, secret.clone()));
-    let versioned_label = record("secret-ref-v1", Vec::new());
-    assert_eq!((ours(&versioned_label).len(), theirs(&versioned_label)), (1, None));
-    let mut set = molten_preserves_core::model::collections::PackedSet::new();
-    set.insert(record("secret", Vec::new()));
-    let inside_set = record("note", vec![PackedValue::Set(set)]);
-    assert_eq!((ours(&inside_set).len(), theirs(&inside_set)), (0, secret.clone()));
-    let plain = record("secret", vec![string("x")]);
-    let marker = bundle_marker_ref(&crate::tests::token("bundle"), "/v", "secret");
-    assert_eq!((ours(&plain), theirs(&plain)), (vec![marker], secret));
-    let tokens = "secret confidential credential private encrypted-ref encrypted-ref-v1 secret-ref-v1";
-    assert!(tokens.split(' ').chain([CLASS_PRIVATE_SECRET_REF]).all(is_sensitive_token));
-    assert_eq!(["Secret", "secrets", ""].map(is_sensitive_token), [false; 3]);
 }

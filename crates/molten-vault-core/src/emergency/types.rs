@@ -73,7 +73,7 @@ impl AdmittedHardwareRecoveryKey {
     /// Returns [`crate::identity::SecretError::Validation`] on malformed fields or non-hardware
     /// root.
     pub fn validate(&self) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
-        crate::identity::validate_slug("hardware_key.key_id", &self.key_id)?;
+        crate::identity::validate_slug(crate::identity::FieldName("hardware_key.key_id"), &self.key_id)?;
         match self.root_kind {
             crate::frost_custody::HardwareAttestationRootKind::PhysicalFido2YubiKeyPiv
             | crate::frost_custody::HardwareAttestationRootKind::Tpm2UkiSiliconToCommit => {}
@@ -85,8 +85,10 @@ impl AdmittedHardwareRecoveryKey {
                 ));
             }
         }
-        let bytes =
-            crate::identity::encoding::decode_lower_hex_32(&self.public_key_hex, "hardware_key.public_key_hex")?;
+        let bytes = crate::identity::encoding::decode_lower_hex_32(
+            &self.public_key_hex,
+            crate::identity::FieldName("hardware_key.public_key_hex"),
+        )?;
         if bytes.iter().all(|&b| b == 0) {
             return Err(crate::identity::SecretError::validation("hardware recovery public key must not be all-zero"));
         }
@@ -115,13 +117,13 @@ impl SealedLocalRecoveryAnchor {
         if self.schema != super::SEALED_LOCAL_RECOVERY_ANCHOR_SCHEMA {
             return Err(crate::identity::SecretError::validation("unsupported local recovery anchor schema"));
         }
-        crate::identity::validate_slug("anchor.node_id", &self.node_id)?;
+        crate::identity::validate_slug(crate::identity::FieldName("anchor.node_id"), &self.node_id)?;
         if self.generation == 0 {
             return Err(crate::identity::SecretError::validation("anchor.generation must be >= 1"));
         }
         let _ = crate::identity::encoding::decode_lower_hex_32(
             &self.kek_commitment_blake3,
-            "anchor.kek_commitment_blake3",
+            crate::identity::FieldName("anchor.kek_commitment_blake3"),
         )?;
         if (self.admitted_hardware_keys.len() as u64) > super::MAX_ADMITTED_HARDWARE_RECOVERY_KEYS {
             return Err(crate::identity::SecretError::validation("too many admitted hardware recovery keys"));

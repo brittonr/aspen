@@ -17,9 +17,24 @@ pub use numerals::integer_decimal;
 
 use crate::denial::*;
 
+/// Static diagnostic field label identifying a validated wire/record field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldLabel(pub &'static str);
+
+/// Preserves record label distinguishing a record tag from its string payload.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RecordTag<'a>(pub(crate) &'a str);
+
+/// Pair of string slices compared in constant time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TextPair<'a> {
+    pub(crate) left: &'a str,
+    pub(crate) right: &'a str,
+}
+
 /// `<{label} "{value}">`.
-pub(crate) fn text_field(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+pub(crate) fn text_field(label: RecordTag<'_>, value: &str) -> PackedValue {
+    record(label.0, vec![string(value)])
 }
 
 /// `<{label} ["..." ...]>`, the strings written as given.
@@ -61,7 +76,8 @@ pub(crate) fn required_text(value: &PackedValue, field: &str) -> Result<String> 
 }
 
 /// Denies a schema string other than `expected` as `unsupported {field} {actual}; expected ...`.
-pub(crate) fn require_supported_schema(value: &PackedValue, expected: &'static str, field: &'static str) -> Result<()> {
+pub(crate) fn require_supported_schema(value: &PackedValue, expected: &'static str, field: FieldLabel) -> Result<()> {
+    let field = field.0;
     let actual = required_text(value, field)?;
     if actual == expected {
         return Ok(());
@@ -75,9 +91,9 @@ pub(crate) fn require_supported_schema(value: &PackedValue, expected: &'static s
 }
 
 /// Constant-time equality comparison over UTF-8 byte slices of equal length.
-pub(crate) fn constant_time_eq_str(left: &str, right: &str) -> bool {
-    let left_bytes = left.as_bytes();
-    let right_bytes = right.as_bytes();
+pub(crate) fn constant_time_eq_str(pair: TextPair<'_>) -> bool {
+    let left_bytes = pair.left.as_bytes();
+    let right_bytes = pair.right.as_bytes();
     if left_bytes.len() != right_bytes.len() {
         return false;
     }

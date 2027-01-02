@@ -55,12 +55,27 @@ async fn run_async(command: super::spec::AuthoritySubcommand) -> core::result::R
             })
             .await
         }
+        other => run_client_command(other).await,
+    }
+}
+
+async fn run_client_command(command: super::spec::AuthoritySubcommand) -> core::result::Result<(), String> {
+    type Cmd = super::spec::AuthoritySubcommand;
+    match command {
+        Cmd::Serve { .. } => Ok(()),
         Cmd::SplitKek {
             kek_file,
             threshold,
             shares,
             out_dir,
-        } => super::ops::split_kek(&kek_file, threshold, shares, &out_dir),
+        } => super::ops::split_kek(
+            &kek_file,
+            molten_vault_core::SplitScheme {
+                threshold_k: threshold,
+                total_n: shares,
+            },
+            &out_dir,
+        ),
         Cmd::Put {
             id,
             file,
@@ -82,13 +97,33 @@ async fn run_async(command: super::spec::AuthoritySubcommand) -> core::result::R
             .await
         }
         Cmd::List { server, json } => super::ops::list_secrets(&server, json).await,
-        Cmd::Rotate { id, file, server } => super::ops::rotate_secret(&id, &file, &server).await,
+        Cmd::Rotate { id, file, server } => {
+            super::ops::rotate_secret(super::ops::RotateArgs {
+                id: &id,
+                file: &file,
+                server: &server,
+            })
+            .await
+        }
         Cmd::RevokeMachine {
             machine,
             reason,
             server,
-        } => super::ops::revoke_machine(&machine, reason.as_deref(), &server).await,
-        Cmd::RestoreMachine { machine, server } => super::ops::restore_machine(&machine, &server).await,
+        } => {
+            super::ops::revoke_machine(super::ops::RevokeMachineArgs {
+                machine: &machine,
+                reason: reason.as_deref(),
+                server: &server,
+            })
+            .await
+        }
+        Cmd::RestoreMachine { machine, server } => {
+            super::ops::restore_machine(super::ops::RestoreMachineArgs {
+                machine: &machine,
+                server: &server,
+            })
+            .await
+        }
         Cmd::Audit { limit, server, json } => super::ops::audit_log(limit, &server, json).await,
     }
 }

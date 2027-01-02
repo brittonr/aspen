@@ -44,7 +44,10 @@ pub(in super::super) fn run_actor_with_raft_epoch<H: ClusterActorHandler>(
     }
     let _ = super::placement::verify_durable_snapshot(router, &canonical)?;
 
-    let next_placement = build_next_raft_placement(&previous, &req, &target_node, &canonical)?;
+    let next_placement = build_next_raft_placement(&previous, &req, PlacementTarget {
+        target_node: &target_node,
+        canonical_uri: &canonical,
+    })?;
     let next_fence = next_placement.fence;
     let receipt = router.transfer_ownership_at_epoch(
         super::super::failover::TransferOwnershipPlan {
@@ -77,12 +80,18 @@ pub(in super::super) fn run_actor_with_raft_epoch<H: ClusterActorHandler>(
     })
 }
 
+struct PlacementTarget<'a> {
+    target_node: &'a str,
+    canonical_uri: &'a str,
+}
+
 fn build_next_raft_placement(
     previous: &molten_core::addressable_actor::CommittedEntityPlacement,
     req: &super::types::RaftFailoverRequest<'_>,
-    target_node: &str,
-    canonical: &str,
+    target: PlacementTarget<'_>,
 ) -> Result<molten_core::addressable_actor::CommittedEntityPlacement, super::super::fault::ClusterRouterError> {
+    let target_node = target.target_node;
+    let canonical = target.canonical_uri;
     let min_next_fence =
         previous
             .fence

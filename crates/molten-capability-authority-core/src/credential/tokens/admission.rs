@@ -37,10 +37,22 @@ pub fn validate_request_refs(request: &GrantRequest) -> Result<()> {
 /// Proofset-level mismatches against the request: holder, session, context, then each required
 /// policy and resource reference the proofset lacks.
 pub fn proofset_boundary_diagnostics(proofset: &GrantProofset, request: &GrantRequest) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    diagnostics.extend(mismatch("proofset holder", &proofset.holder_ref, &request.holder_ref));
-    diagnostics.extend(mismatch("proofset session", &proofset.session_ref, &request.session_ref));
-    diagnostics.extend(mismatch("proofset context", &proofset.context_ref, &request.context_ref));
+    let mut diagnostics = Vec::with_capacity(3);
+    diagnostics.extend(
+        [
+            ("proofset holder", proofset.holder_ref.as_str(), request.holder_ref.as_str()),
+            ("proofset session", proofset.session_ref.as_str(), request.session_ref.as_str()),
+            ("proofset context", proofset.context_ref.as_str(), request.context_ref.as_str()),
+        ]
+        .into_iter()
+        .filter_map(|(label, actual, expected)| {
+            mismatch(BindingComparison {
+                label,
+                actual,
+                expected,
+            })
+        }),
+    );
     let missing_policies = missing(&request.required_policy_refs, &proofset.policy_refs)
         .map(|required| format!("missing policy ref {required}"));
     let missing_resources = missing(&request.required_resource_refs, &proofset.resource_refs)
@@ -77,20 +89,47 @@ pub fn token_diagnostics(token: &GrantToken, proofset: &GrantProofset, request: 
 }
 
 /// Token kind (when the request names one), holder, session, context, resource, and ability.
+struct BindingComparison<'a> {
+    label: &'a str,
+    actual: &'a str,
+    expected: &'a str,
+}
+
 fn binding_diagnostics(token: &GrantToken, request: &GrantRequest) -> Vec<String> {
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = Vec::with_capacity(6);
     if let Some(required_kind) = request.required_token_kind.as_deref() {
-        diagnostics.extend(mismatch("token kind", &token.token_kind, required_kind));
+        diagnostics.extend(mismatch(BindingComparison {
+            label: "token kind",
+            actual: &token.token_kind,
+            expected: required_kind,
+        }));
     }
-    diagnostics.extend(mismatch("holder", &token.holder_ref, &request.holder_ref));
-    diagnostics.extend(mismatch("session", &token.session_ref, &request.session_ref));
-    diagnostics.extend(mismatch("context", &token.context_ref, &request.context_ref));
-    diagnostics.extend(mismatch("resource", &token.resource_ref, &request.resource_ref));
-    diagnostics.extend(mismatch("ability", &token.ability, &request.ability));
+    diagnostics.extend(
+        [
+            ("holder", token.holder_ref.as_str(), request.holder_ref.as_str()),
+            ("session", token.session_ref.as_str(), request.session_ref.as_str()),
+            ("context", token.context_ref.as_str(), request.context_ref.as_str()),
+            ("resource", token.resource_ref.as_str(), request.resource_ref.as_str()),
+            ("ability", token.ability.as_str(), request.ability.as_str()),
+        ]
+        .into_iter()
+        .filter_map(|(label, actual, expected)| {
+            mismatch(BindingComparison {
+                label,
+                actual,
+                expected,
+            })
+        }),
+    );
     diagnostics
 }
 
 /// `{label} mismatch expected {expected} actual {actual}` when the two differ.
-fn mismatch(label: &str, actual: &str, expected: &str) -> Option<String> {
+fn mismatch(cmp: BindingComparison<'_>) -> Option<String> {
+    let BindingComparison {
+        label,
+        actual,
+        expected,
+    } = cmp;
     (actual != expected).then(|| format!("{label} mismatch expected {expected} actual {actual}"))
 }

@@ -21,13 +21,13 @@ pub fn canonicalize_playback_attestation(
         return Err(molten_node_host::error::Failure::invalid_harness("world replay receipt schema is invalid"));
     }
     for reference in &receipt.actual_transition_refs {
-        validate_ref(reference, "actual transition observation")?;
+        validate_ref(reference, molten_preserves_shell::FieldLabel("actual transition observation"))?;
     }
     if let Some(reference) = &receipt.divergence_ref {
-        validate_ref(reference, "replay divergence")?;
+        validate_ref(reference, molten_preserves_shell::FieldLabel("replay divergence"))?;
     }
     if let Some(reference) = &receipt.current_admission_ref {
-        validate_ref(reference, "replay current admission")?;
+        validate_ref(reference, molten_preserves_shell::FieldLabel("replay current admission"))?;
     }
     let claim_blockers = validate_playback_edge_assertions(&receipt.boundary);
     if !claim_blockers.is_empty() {
@@ -38,7 +38,13 @@ pub fn canonicalize_playback_attestation(
     let identity_value = playback_attestation_value(&receipt, false);
     receipt.receipt_ref = domain_identity(WORLD_REPLAY_RECEIPT_IDENTITY_CONTEXT, &identity_value)?;
     let value = playback_attestation_value(&receipt, true);
-    let record = canonical("receipt", super::WORLD_REPLAY_RECEIPT_RECORD, value)?;
+    let record = canonical(
+        CanonicalKind {
+            identity_kind: "receipt",
+            record_kind: super::WORLD_REPLAY_RECEIPT_RECORD,
+        },
+        value,
+    )?;
     Ok((receipt, record))
 }
 
@@ -49,9 +55,9 @@ pub fn canonicalize_playback_import_attestation(
     if receipt.schema != WORLD_REPLAY_IMPORT_RECEIPT_SCHEMA {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay import receipt schema is invalid"));
     }
-    validate_ref(&receipt.capsule_ref, "import capsule")?;
+    validate_ref(&receipt.capsule_ref, molten_preserves_shell::FieldLabel("import capsule"))?;
     if let Some(reference) = &receipt.availability_ref {
-        validate_ref(reference, "capsule availability")?;
+        validate_ref(reference, molten_preserves_shell::FieldLabel("capsule availability"))?;
     }
     validate_diagnostics(&receipt.diagnostics)?;
     require_non_claims(&receipt.non_claims)?;
@@ -63,7 +69,13 @@ pub fn canonicalize_playback_import_attestation(
     let identity_value = import_attestation_value(&receipt, false);
     receipt.receipt_ref = domain_identity(WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT, &identity_value)?;
     let value = import_attestation_value(&receipt, true);
-    let record = canonical("import-receipt", super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD, value)?;
+    let record = canonical(
+        CanonicalKind {
+            identity_kind: "import-receipt",
+            record_kind: super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD,
+        },
+        value,
+    )?;
     Ok((receipt, record))
 }
 

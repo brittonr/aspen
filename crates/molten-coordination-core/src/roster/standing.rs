@@ -33,10 +33,18 @@ pub fn control_registry_state_value(
     mut entries: Vec<super::ControlRegistryEntry>,
     mut client_sessions: Vec<super::ClientSessionRecord>,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {
-    super::screening::ensure_count_at_most(entries.len(), super::MAX_RAFT_ENTRIES, "control registry entries")?;
     super::screening::ensure_count_at_most(
-        client_sessions.len(),
-        super::MAX_RAFT_ENTRIES,
+        crate::roster::screening::CountLimit {
+            actual: entries.len(),
+            maximum: super::MAX_RAFT_ENTRIES,
+        },
+        "control registry entries",
+    )?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: client_sessions.len(),
+            maximum: super::MAX_RAFT_ENTRIES,
+        },
         "control registry client sessions",
     )?;
     entries.sort_by(|left, right| {
@@ -88,21 +96,21 @@ pub fn parse_control_registry_state(
 ) -> super::denial::Result<super::types::ControlRegistryState> {
     let fields = super::columns::record_fields_or(
         value,
-        "control-registry-state-v1",
+        crate::roster::screening::RegistryLabel("control-registry-state-v1"),
         4,
         "expected <control-registry-state-v1 ...>",
     )?;
     super::columns::require_schema(
         &fields[0],
         molten_preserves_core::schema::CONTROL_REGISTRY_STATE_SCHEMA,
-        "control registry state schema",
+        crate::roster::screening::RegistryLabel("control registry state schema"),
     )?;
     let entries = parse_registry_entries(&fields[1])?;
     let client_sessions = parse_client_sessions(&fields[2])?;
     super::columns::require_check(
         &super::columns::parse_checks(&fields[3])?,
         "deterministic-map-order",
-        "control registry state",
+        crate::roster::screening::RegistryLabel("control registry state"),
     )?;
     Ok(super::types::ControlRegistryState {
         state_ref: molten_preserves_core::build::canonical_hash(value),
@@ -116,22 +124,32 @@ fn parse_registry_entries(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<Vec<super::ControlRegistryEntry>> {
     let values = super::columns::field_sequence(value, "entries")?;
-    super::screening::ensure_count_at_most(values.len(), super::MAX_RAFT_ENTRIES, "control registry entries")?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: values.len(),
+            maximum: super::MAX_RAFT_ENTRIES,
+        },
+        "control registry entries",
+    )?;
     values.iter().map(parse_registry_entry).collect()
 }
 
 fn parse_registry_entry(
     entry: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<super::ControlRegistryEntry> {
-    let [namespace, name, target_ref] =
-        super::columns::record_fields_or(entry, "entry", 3, "expected control registry entry")?
+    let [namespace, name, target_ref] = super::columns::record_fields_or(
+        entry,
+        crate::roster::screening::RegistryLabel("entry"),
+        3,
+        "expected control registry entry",
+    )?
     else {
         return Err(super::denial::RegistryError::Denied("expected control registry entry"));
     };
     let namespace = super::columns::required_string(namespace, "entry namespace")?;
     super::screening::validate_namespace(&namespace)?;
     let name = super::columns::required_string(name, "entry name")?;
-    super::screening::validate_non_empty(&name, "entry name")?;
+    super::screening::validate_non_empty(&name, crate::roster::screening::RegistryLabel("entry name"))?;
     Ok(super::ControlRegistryEntry {
         namespace,
         name,
@@ -143,15 +161,25 @@ fn parse_client_sessions(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<Vec<super::ClientSessionRecord>> {
     let values = super::columns::field_sequence(value, "client-sessions")?;
-    super::screening::ensure_count_at_most(values.len(), super::MAX_RAFT_ENTRIES, "control registry client sessions")?;
+    super::screening::ensure_count_at_most(
+        crate::roster::screening::CountLimit {
+            actual: values.len(),
+            maximum: super::MAX_RAFT_ENTRIES,
+        },
+        "control registry client sessions",
+    )?;
     values.iter().map(parse_client_session).collect()
 }
 
 fn parse_client_session(
     session: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<super::ClientSessionRecord> {
-    let [client_session, sequence, command_ref] =
-        super::columns::record_fields_or(session, "session", 3, "expected client session record")?
+    let [client_session, sequence, command_ref] = super::columns::record_fields_or(
+        session,
+        crate::roster::screening::RegistryLabel("session"),
+        3,
+        "expected client session record",
+    )?
     else {
         return Err(super::denial::RegistryError::Denied("expected client session record"));
     };
@@ -203,11 +231,16 @@ pub(crate) fn sessions_from_map(
     sessions.values().cloned().collect()
 }
 
-/// The committed entry for `namespace` and `name`, if any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegistryEntryKey<'a> {
+    pub namespace: &'a str,
+    pub name: &'a str,
+}
+
+/// The committed entry for `key`, if any.
 pub fn find_entry<'a>(
     state: &'a super::types::ControlRegistryState,
-    namespace: &str,
-    name: &str,
+    key: RegistryEntryKey<'_>,
 ) -> Option<&'a super::ControlRegistryEntry> {
-    state.entries.iter().find(|entry| entry.namespace == namespace && entry.name == name)
+    state.entries.iter().find(|entry| entry.namespace == key.namespace && entry.name == key.name)
 }

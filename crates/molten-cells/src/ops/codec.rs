@@ -13,13 +13,29 @@ pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()>
     validate_refs(refs, field)
 }
 
-pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::require_content_ref_field(reference, molten_preserves_shell::FieldLabel(field))
+pub(super) const fn lbl(text: &str) -> molten_preserves_shell::FieldLabel<'_> {
+    molten_preserves_shell::FieldLabel(text)
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct KeySlot<'a> {
+    pub(super) namespace: &'a str,
+    pub(super) key: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct LocalRefTag<'a> {
+    pub(super) kind: &'a str,
+    pub(super) label: &'a str,
+}
+
+pub(super) fn require_ref(reference: &str, field: molten_preserves_shell::FieldLabel<'_>) -> Result<()> {
+    molten_preserves_shell::require_content_ref_field(reference, field)
 }
 
 pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let reference = required_string(value, field)?;
-    require_ref(&reference, field)?;
+    require_ref(&reference, molten_preserves_shell::FieldLabel(field))?;
     Ok(reference)
 }
 
@@ -95,12 +111,20 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
     molten_preserves_shell::parse_status_checks(value, &["pass", "fail"], None, "typed storage")
 }
 
-pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_check_name(checks, expected, molten_preserves_shell::FieldLabel(context))
+pub(super) fn require_check(
+    checks: &[String],
+    expected: &str,
+    context: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
+    molten_preserves_shell::require_check_name(checks, expected, context)
 }
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_schema_field(value, expected, molten_preserves_shell::FieldLabel(context))
+pub(super) fn require_schema(
+    value: &Value<IoValue>,
+    expected: &str,
+    context: molten_preserves_shell::FieldLabel<'_>,
+) -> Result<()> {
+    molten_preserves_shell::require_schema_field(value, expected, context)
 }
 
 pub(super) fn simple_record<'a>(
@@ -171,34 +195,42 @@ pub(super) fn capability_refs(admission: &Admission) -> Vec<String> {
     vec![admission.capability_ref.clone()]
 }
 
-pub(super) fn retention_refs(namespace: &str, key: &str) -> Vec<String> {
-    vec![local_ref("storage-retention", &format!("{namespace}:{key}"))]
+pub(super) fn retention_refs(slot: KeySlot<'_>) -> Vec<String> {
+    let label = format!("{}:{}", slot.namespace, slot.key);
+    vec![local_ref(LocalRefTag {
+        kind: "storage-retention",
+        label: &label,
+    })]
 }
 
 pub(super) fn provenance_refs_for_put(input: &PutInput) -> Vec<String> {
+    let label = format!("{}:{}", input.namespace, input.key);
     sorted_unique_strings(vec![
         input.producer_ref.clone(),
-        local_ref("storage-provenance", &format!("{}:{}", input.namespace, input.key)),
+        local_ref(LocalRefTag {
+            kind: "storage-provenance",
+            label: &label,
+        }),
     ])
 }
 
-pub(super) fn default_recipe_refs(kind: &str, label: &str) -> Vec<String> {
-    vec![local_ref(kind, label)]
+pub(super) fn default_recipe_refs(tag: LocalRefTag<'_>) -> Vec<String> {
+    vec![local_ref(tag)]
 }
 
 pub(super) fn migration_effect_manifest_ref(input: &MigrationRecipeInput) -> Result<String> {
     let operations = [MIGRATION_OPERATION.to_string()];
-    let manifest = effect_manifest_value(
-        &input.transformer_ref,
-        MIGRATION_RECIPE_NAMESPACE,
-        &input.target_schema_ref,
-        &operations,
-    )?;
+    let manifest = effect_manifest_value(EffectManifestInput {
+        producer_ref: &input.transformer_ref,
+        namespace: MIGRATION_RECIPE_NAMESPACE,
+        schema_ref: &input.target_schema_ref,
+        operations: &operations,
+    })?;
     canonical_hash(&manifest)
 }
 
-pub(super) fn local_ref(kind: &str, label: &str) -> String {
-    let value = record("typed-storage-local-ref", vec![string(kind), string(label)]);
+pub(super) fn local_ref(tag: LocalRefTag<'_>) -> String {
+    let value = record("typed-storage-local-ref", vec![string(tag.kind), string(tag.label)]);
     match canonical_hash(&value) {
         Ok(reference) => reference,
         Err(error) => {

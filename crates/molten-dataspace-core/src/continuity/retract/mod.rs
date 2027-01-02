@@ -70,10 +70,16 @@ impl ContinuityReplica {
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
         let current_fence = prior.active_generation.max(ns_gen);
-        auth::check_bounded_fence_advance(current_fence, input.generation)?;
+        auth::check_bounded_fence_advance(auth::FenceAdvance {
+            current_fence,
+            presented_fence: input.generation,
+        })?;
         self.ensure_session_fence_capacity(&key)?;
 
-        let facet_id = namespace_facet_id(&input.namespace_id, &input.owner_session);
+        let facet_id = namespace_facet_id(NamespaceSession {
+            namespace_id: &input.namespace_id,
+            owner_session: &input.owner_session,
+        });
         let fence_epoch = prior.active_lease_epoch.max(input.generation);
         let report = self
             .federated
@@ -126,11 +132,11 @@ impl ContinuityReplica {
         })?;
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
-        auth::validate_rotation_bounds(
-            prior.active_generation.max(ns_gen),
-            input.superseded_generation,
-            input.new_generation,
-        )?;
+        auth::validate_rotation_bounds(auth::RotationBounds {
+            current_fence: prior.active_generation.max(ns_gen),
+            superseded_generation: input.superseded_generation,
+            new_generation: input.new_generation,
+        })?;
         self.ensure_session_fence_capacity(&key)?;
 
         let fence_epoch = prior.active_lease_epoch.max(input.superseded_generation);
@@ -138,7 +144,10 @@ impl ContinuityReplica {
             .federated
             .apply_facet_cleanup(FacetCleanupInput::Disconnect {
                 origin_node: input.origin_node.clone(),
-                facet_id: namespace_facet_id(&input.namespace_id, &input.owner_session),
+                facet_id: namespace_facet_id(NamespaceSession {
+                    namespace_id: &input.namespace_id,
+                    owner_session: &input.owner_session,
+                }),
                 session_generation: fence_epoch,
             })
             .map_err(|err| ContinuityError::FederatedFault(format!("{err}")))?;
@@ -182,11 +191,17 @@ impl ContinuityReplica {
         let key = (input.namespace_id.clone(), input.origin_node.clone(), input.owner_session.clone());
         let prior = self.session_fences.get(&key).copied().unwrap_or_default();
         let current_fence = prior.active_generation.max(prior.active_lease_epoch).max(ns_gen);
-        auth::check_bounded_fence_advance(current_fence, input.revocation_epoch)?;
+        auth::check_bounded_fence_advance(auth::FenceAdvance {
+            current_fence,
+            presented_fence: input.revocation_epoch,
+        })?;
         self.ensure_session_fence_capacity(&key)?;
         self.prepare_revoked_capability_slot(&input.capability_id, now_tick)?;
 
-        let facet_id = namespace_facet_id(&input.namespace_id, &input.owner_session);
+        let facet_id = namespace_facet_id(NamespaceSession {
+            namespace_id: &input.namespace_id,
+            owner_session: &input.owner_session,
+        });
         let report = self
             .federated
             .apply_facet_cleanup(FacetCleanupInput::AuthorityRevoked {

@@ -14,6 +14,13 @@ pub enum SnapshotSuffixPolicy {
     DropSuffix,
 }
 
+/// Bounds for truncating uncommitted configuration entries from the log suffix.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TruncateSuffixBounds {
+    pub truncated_to_index: u64,
+    pub commit_index: u64,
+}
+
 impl super::machine::DynamicMembershipState {
     /// Append a replicated [`super::types::ConfigLogEntry`] from a leader, deterministically
     /// reconstructing effective membership from `snapshot_boundary + retained_suffix` and
@@ -37,24 +44,27 @@ impl super::machine::DynamicMembershipState {
         if !has_entries_above {
             return false;
         }
-        self.truncate_suffix(truncated_to_index, truncated_to_index).is_ok()
+        self.truncate_suffix(TruncateSuffixBounds {
+            truncated_to_index,
+            commit_index: truncated_to_index,
+        })
+        .is_ok()
     }
 
-    /// Truncate all suffix configuration entries strictly above `truncated_to_index`, reconstruct
-    /// effective membership from `snapshot_boundary + retained_suffix`, and cancel every in-flight
-    /// quorum round bound to the superseded configuration.
+    /// Truncate all suffix configuration entries strictly above `bounds.truncated_to_index`,
+    /// reconstruct effective membership from `snapshot_boundary + retained_suffix`, and cancel
+    /// every in-flight quorum round bound to the superseded configuration.
     pub fn truncate_suffix(
         &mut self,
-        truncated_to_index: u64,
-        commit_index: u64,
+        bounds: TruncateSuffixBounds,
     ) -> Result<Vec<super::rounds::QuorumRound>, super::fault::ReconfigError> {
         let mut candidate_log = self.config_log.clone();
-        candidate_log.retain(|index, _| *index <= truncated_to_index);
-        let cancelled = self.apply_reconstructed_log(candidate_log, commit_index)?;
+        candidate_log.retain(|index, _| *index <= bounds.truncated_to_index);
+        let cancelled = self.apply_reconstructed_log(candidate_log, bounds.commit_index)?;
         let learner_vec: Vec<super::types::NodeId> = self.active_config.learners.iter().cloned().collect();
         self.learner_tracker = crate::model::LearnerReplicationTracker::new_for_learners(
             &learner_vec,
-            truncated_to_index.saturating_add(1).max(crate::model::INITIAL_LOG_INDEX),
+            bounds.truncated_to_index.saturating_add(1).max(crate::model::INITIAL_LOG_INDEX),
         );
         Ok(cancelled)
     }
@@ -102,28 +112,26 @@ impl super::machine::DynamicMembershipState {
         Ok(cancelled)
     }
 
-    /// Compact local config history through `(last_included_index, last_included_term)` when
-    /// taking a snapshot, preserving any retained suffix configuration entries above
-    /// `last_included_index`.
+    /// Compact local config history through `last_included` when taking a snapshot, preserving
+    /// any retained suffix configuration entries above `last_included.index`.
     pub fn compact_snapshot(
         &mut self,
-        last_included_index: u64,
-        last_included_term: u64,
+        last_included: crate::model::LogPosition,
     ) -> Result<super::types::SnapshotConfigBoundary, super::fault::ReconfigError> {
         let suffix: Vec<super::types::ConfigLogEntry> = self.config_log.values().cloned().collect();
         let boundary_config = super::replay::config_at_index(
             &self.snapshot_boundary,
             &suffix,
-            last_included_index,
+            last_included.index,
             self.min_safe_voters,
         )?;
         let boundary = super::types::SnapshotConfigBoundary {
-            last_included_index,
-            last_included_term,
+            last_included_index: last_included.index,
+            last_included_term: last_included.term,
             config: boundary_config,
         };
         self.snapshot_boundary = boundary.clone();
-        self.config_log.retain(|index, _| *index > last_included_index);
+        self.config_log.retain(|index, _| *index > last_included.index);
         Ok(boundary)
     }
 

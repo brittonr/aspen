@@ -69,40 +69,43 @@ pub fn validate_append(previous: &ChainLink, link: &ChainLink) -> Result<()> {
 }
 
 pub fn validate_chain_scope(chain: &ChainScope) -> Result<()> {
-    require_non_empty(&chain.scope, "chain scope")?;
-    require_non_empty(&chain.id, "chain id")?;
-    require_non_empty(&chain.epoch, "chain epoch")
+    require_non_empty(&chain.scope, molten_preserves_core::view::FieldLabel("chain scope"))?;
+    require_non_empty(&chain.id, molten_preserves_core::view::FieldLabel("chain id"))?;
+    require_non_empty(&chain.epoch, molten_preserves_core::view::FieldLabel("chain epoch"))
 }
 
 pub fn validate_producer(producer: &ChainProducer) -> Result<()> {
-    require_non_empty(&producer.id, "producer id")?;
-    require_ref(&producer.key_ref, "producer key ref")
+    require_non_empty(&producer.id, molten_preserves_core::view::FieldLabel("producer id"))?;
+    require_ref(&producer.key_ref, molten_preserves_core::view::FieldLabel("producer key ref"))
 }
 
 pub fn validate_chain_link_shape(link: &ChainLink) -> Result<()> {
     validate_chain_scope(&link.chain)?;
-    require_ref(&link.link_ref, "chain link ref")?;
+    require_ref(&link.link_ref, molten_preserves_core::view::FieldLabel("chain link ref"))?;
     if let Some(previous_link_ref) = &link.previous_link_ref {
-        require_ref(previous_link_ref, "previous link ref")?;
+        require_ref(previous_link_ref, molten_preserves_core::view::FieldLabel("previous link ref"))?;
     }
-    require_non_empty(&link.payload.kind, "payload kind")?;
-    require_ref(&link.payload.artifact_ref, "payload ref")?;
-    require_non_empty(&link.payload.schema, "payload schema")?;
+    require_non_empty(&link.payload.kind, molten_preserves_core::view::FieldLabel("payload kind"))?;
+    require_ref(&link.payload.artifact_ref, molten_preserves_core::view::FieldLabel("payload ref"))?;
+    require_non_empty(&link.payload.schema, molten_preserves_core::view::FieldLabel("payload schema"))?;
     for context_ref in &link.context_refs {
-        require_non_empty(&context_ref.label, "context ref label")?;
-        require_ref(&context_ref.artifact_ref, "context artifact ref")?;
+        require_non_empty(&context_ref.label, molten_preserves_core::view::FieldLabel("context ref label"))?;
+        require_ref(&context_ref.artifact_ref, molten_preserves_core::view::FieldLabel("context artifact ref"))?;
     }
-    require_non_empty(&link.producer.id, "producer id")?;
-    require_ref(&link.producer.key_ref, "producer key ref")?;
-    require_non_empty(&link.trellis.predicate, "trellis predicate")?;
-    require_ref(&link.trellis.input_ref, "trellis input ref")?;
-    require_non_empty(&link.trellis.decision, "trellis decision")?;
-    require_named_checks(&link.checks, "chain check name", "chain check decision")
+    require_non_empty(&link.producer.id, molten_preserves_core::view::FieldLabel("producer id"))?;
+    require_ref(&link.producer.key_ref, molten_preserves_core::view::FieldLabel("producer key ref"))?;
+    require_non_empty(&link.trellis.predicate, molten_preserves_core::view::FieldLabel("trellis predicate"))?;
+    require_ref(&link.trellis.input_ref, molten_preserves_core::view::FieldLabel("trellis input ref"))?;
+    require_non_empty(&link.trellis.decision, molten_preserves_core::view::FieldLabel("trellis decision"))?;
+    require_named_checks(&link.checks, CheckFieldLabels {
+        name_field: "chain check name",
+        decision_field: "chain check decision",
+    })
 }
 
 pub fn validate_chain_predicate_receipt_shape(receipt: &ChainPredicateReceipt) -> Result<()> {
-    require_ref(&receipt.receipt_ref, "chain predicate receipt ref")?;
-    require_non_empty(&receipt.predicate, "chain predicate name")?;
+    require_ref(&receipt.receipt_ref, molten_preserves_core::view::FieldLabel("chain predicate receipt ref"))?;
+    require_non_empty(&receipt.predicate, molten_preserves_core::view::FieldLabel("chain predicate name"))?;
     if !matches!(receipt.decision.as_str(), "pass" | "fail" | "retained") {
         return Err(KernelError::invalid(format!("unsupported chain predicate decision {}", receipt.decision)));
     }
@@ -117,17 +120,17 @@ pub fn validate_chain_predicate_receipt_shape(receipt: &ChainPredicateReceipt) -
 }
 
 pub fn validate_chain_fork_record_shape(fork: &ChainForkRecord) -> Result<()> {
-    require_ref(&fork.evidence_ref, "chain fork evidence ref")?;
+    require_ref(&fork.evidence_ref, molten_preserves_core::view::FieldLabel("chain fork evidence ref"))?;
     validate_chain_scope(&fork.chain)?;
     if let Some(parent_ref) = &fork.parent_ref {
-        require_ref(parent_ref, "fork parent ref")?;
+        require_ref(parent_ref, molten_preserves_core::view::FieldLabel("fork parent ref"))?;
     }
     if fork.child_refs.len() < 2 {
         return Err(KernelError::invalid("fork evidence must name at least two child/head refs"));
     }
     require_refs(&fork.child_refs, "fork child ref")?;
     if let Some(selected_head) = &fork.selected_head {
-        require_ref(selected_head, "fork selected head ref")?;
+        require_ref(selected_head, molten_preserves_core::view::FieldLabel("fork selected head ref"))?;
     }
     if !matches!(fork.profile.as_str(), "reject-unexpected-forks" | "retain-fork-evidence") {
         return Err(KernelError::invalid(format!("unsupported fork policy profile {}", fork.profile)));
@@ -141,9 +144,9 @@ pub fn validate_chain_fork_record_shape(fork: &ChainForkRecord) -> Result<()> {
 }
 
 pub fn validate_chain_anchor_shape(anchor: &ChainAnchor) -> Result<()> {
-    require_ref(&anchor.anchor_ref, "chain anchor ref")?;
+    require_ref(&anchor.anchor_ref, molten_preserves_core::view::FieldLabel("chain anchor ref"))?;
     validate_chain_scope(&anchor.chain)?;
-    require_ref(&anchor.link_ref, "anchor link ref")?;
+    require_ref(&anchor.link_ref, molten_preserves_core::view::FieldLabel("anchor link ref"))?;
     require_refs(&anchor.policy_refs, "anchor policy ref")?;
     validate_producer(&anchor.producer)?;
     require_pass_check_in(&anchor.checks, "trusted-anchor")?;
@@ -151,15 +154,21 @@ pub fn validate_chain_anchor_shape(anchor: &ChainAnchor) -> Result<()> {
 }
 
 pub fn validate_chain_checkpoint_shape(checkpoint: &ChainCheckpoint) -> Result<()> {
-    require_ref(&checkpoint.checkpoint_ref, "chain checkpoint ref")?;
+    require_ref(&checkpoint.checkpoint_ref, molten_preserves_core::view::FieldLabel("chain checkpoint ref"))?;
     validate_chain_scope(&checkpoint.chain)?;
     if let Some(prior_checkpoint_ref) = &checkpoint.prior_checkpoint_ref {
-        require_ref(prior_checkpoint_ref, "prior checkpoint ref")?;
+        require_ref(prior_checkpoint_ref, molten_preserves_core::view::FieldLabel("prior checkpoint ref"))?;
     }
-    require_ref(&checkpoint.anchor_link_ref, "checkpoint anchor link ref")?;
-    require_ref(&checkpoint.head_ref, "checkpoint head ref")?;
-    require_ref(&checkpoint.verify_receipt_ref, "checkpoint verify receipt ref")?;
-    require_ref(&checkpoint.range_predicate_ref, "checkpoint range predicate ref")?;
+    require_ref(&checkpoint.anchor_link_ref, molten_preserves_core::view::FieldLabel("checkpoint anchor link ref"))?;
+    require_ref(&checkpoint.head_ref, molten_preserves_core::view::FieldLabel("checkpoint head ref"))?;
+    require_ref(
+        &checkpoint.verify_receipt_ref,
+        molten_preserves_core::view::FieldLabel("checkpoint verify receipt ref"),
+    )?;
+    require_ref(
+        &checkpoint.range_predicate_ref,
+        molten_preserves_core::view::FieldLabel("checkpoint range predicate ref"),
+    )?;
     require_refs(&checkpoint.policy_refs, "checkpoint policy ref")?;
     require_refs(&checkpoint.membership_refs, "checkpoint membership ref")?;
     validate_producer(&checkpoint.producer)?;
@@ -171,10 +180,13 @@ pub fn validate_chain_checkpoint_shape(checkpoint: &ChainCheckpoint) -> Result<(
 /// The checkpoint input's own fields, before it is bound to the chain index.
 pub fn validate_checkpoint_input_refs(input: &ChainCheckpointInput) -> Result<()> {
     validate_chain_scope(&input.chain)?;
-    require_ref(&input.anchor_link_ref, "checkpoint anchor link ref")?;
-    require_ref(&input.head_ref, "checkpoint head ref")?;
-    require_ref(&input.verify_receipt_ref, "checkpoint verify receipt ref")?;
-    require_ref(&input.range_predicate_ref, "checkpoint range predicate ref")
+    require_ref(&input.anchor_link_ref, molten_preserves_core::view::FieldLabel("checkpoint anchor link ref"))?;
+    require_ref(&input.head_ref, molten_preserves_core::view::FieldLabel("checkpoint head ref"))?;
+    require_ref(&input.verify_receipt_ref, molten_preserves_core::view::FieldLabel("checkpoint verify receipt ref"))?;
+    require_ref(
+        &input.range_predicate_ref,
+        molten_preserves_core::view::FieldLabel("checkpoint range predicate ref"),
+    )
 }
 
 /// The checkpoint input's policy, membership, producer and check claims.
@@ -182,7 +194,10 @@ pub fn validate_checkpoint_input_claims(input: &ChainCheckpointInput) -> Result<
     require_refs(&input.policy_refs, "checkpoint policy ref")?;
     require_refs(&input.membership_refs, "checkpoint membership ref")?;
     validate_producer(&input.producer)?;
-    require_named_checks(&input.checks, "checkpoint check name", "checkpoint check decision")?;
+    require_named_checks(&input.checks, CheckFieldLabels {
+        name_field: "checkpoint check name",
+        decision_field: "checkpoint check decision",
+    })?;
     for name in ["raft-control-plane-command", "verified-range", "checkpoint-freshness"] {
         require_pass_check_in(&input.checks, name)
             .map_err(|_| KernelError::invalid(format!("chain checkpoint missing pass check {name}")))?;
@@ -219,22 +234,33 @@ fn require_pass_check_in(checks: &[ChainCheck], name: &str) -> Result<()> {
     }
 }
 
-fn require_named_checks(checks: &[ChainCheck], name_field: &str, decision_field: &str) -> Result<()> {
+struct CheckFieldLabels<'a> {
+    name_field: &'a str,
+    decision_field: &'a str,
+}
+
+fn require_named_checks(checks: &[ChainCheck], labels: CheckFieldLabels<'_>) -> Result<()> {
     for check in checks {
-        require_non_empty(&check.name, name_field)?;
-        require_non_empty(&check.decision, decision_field)?;
+        require_non_empty(&check.name, molten_preserves_core::view::FieldLabel(labels.name_field))?;
+        require_non_empty(&check.decision, molten_preserves_core::view::FieldLabel(labels.decision_field))?;
     }
     Ok(())
 }
 
 fn require_refs(values: &[String], field: &str) -> Result<()> {
-    values.iter().try_for_each(|value| require_ref(value, field))
+    values
+        .iter()
+        .try_for_each(|value| require_ref(value, molten_preserves_core::view::FieldLabel(field)))
 }
 
 /// A non-empty canonical content ref.
-pub fn require_ref(value: &str, field: &str) -> Result<()> {
+pub fn require_ref(value: &str, field: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     require_non_empty(value, field)?;
     crate::refs::validate_content_ref(value).map_err(|error| {
-        KernelError::invalid(format!("unsupported {field} {value}; expected canonical content ref: {}", error.nested()))
+        KernelError::invalid(format!(
+            "unsupported {} {value}; expected canonical content ref: {}",
+            field.as_str(),
+            error.nested()
+        ))
     })
 }

@@ -16,9 +16,16 @@ const AGGREGATE_DIAGNOSTICS: &str = "aggregate proof diagnostics";
 /// obligation denies the manifest.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn build_aggregate_manifest(input: &AggregateInput) -> Result<AggregateManifest> {
-    validate_text("aggregate proof manifest id", &input.manifest_id)?;
-    validate_ref(&input.subject_ref, "aggregate proof subject")?;
-    ensure_count_at_most(input.obligations.len(), MAX_PROOF_OBLIGATIONS, "proof obligations")?;
+    validate_text(molten_preserves_core::view::FieldLabel("aggregate proof manifest id"), &input.manifest_id)?;
+    crate::refs::validate_labeled_ref(
+        &input.subject_ref,
+        molten_preserves_core::view::FieldLabel("aggregate proof subject"),
+    )?;
+    ensure_count_at_most(CountLimit {
+        count: input.obligations.len(),
+        maximum: MAX_PROOF_OBLIGATIONS,
+        label: "proof obligations",
+    })?;
     let mut diagnostics = aggregate_diagnostics(input)?;
     diagnostics.sort();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
@@ -91,11 +98,26 @@ fn expected_decision_string(class: &str) -> Result<String> {
 }
 
 fn aggregate_diagnostics(input: &AggregateInput) -> Result<Vec<String>> {
-    ensure_count_at_most(input.required_obligation_ids.len(), MAX_PROOF_OBLIGATIONS, "required proof obligations")?;
-    let obligation_diagnostics =
-        checked_mul_count(input.obligations.len(), MAX_AGGREGATE_DIAGNOSTICS_PER_OBLIGATION, AGGREGATE_DIAGNOSTICS)?;
-    let with_missing = checked_add_count(obligation_diagnostics, 1, AGGREGATE_DIAGNOSTICS)?;
-    let max_diagnostics = checked_add_count(with_missing, input.required_obligation_ids.len(), AGGREGATE_DIAGNOSTICS)?;
+    ensure_count_at_most(CountLimit {
+        count: input.required_obligation_ids.len(),
+        maximum: MAX_PROOF_OBLIGATIONS,
+        label: "required proof obligations",
+    })?;
+    let obligation_diagnostics = checked_mul_count(CountOperands {
+        left: input.obligations.len(),
+        right: MAX_AGGREGATE_DIAGNOSTICS_PER_OBLIGATION,
+        label: AGGREGATE_DIAGNOSTICS,
+    })?;
+    let with_missing = checked_add_count(CountOperands {
+        left: obligation_diagnostics,
+        right: 1,
+        label: AGGREGATE_DIAGNOSTICS,
+    })?;
+    let max_diagnostics = checked_add_count(CountOperands {
+        left: with_missing,
+        right: input.required_obligation_ids.len(),
+        label: AGGREGATE_DIAGNOSTICS,
+    })?;
     let mut diagnostics = Vec::with_capacity(input.obligations.len().saturating_add(1));
     let mut sink = Sink::new(&mut diagnostics, max_diagnostics, AGGREGATE_DIAGNOSTICS);
     if input.obligations.is_empty() {
@@ -115,7 +137,7 @@ fn aggregate_diagnostics(input: &AggregateInput) -> Result<Vec<String>> {
         }
     }
     for required in &input.required_obligation_ids {
-        validate_text("required obligation id", required)?;
+        validate_text(molten_preserves_core::view::FieldLabel("required obligation id"), required)?;
         if !input.obligations.iter().any(|obligation| &obligation.id == required) {
             sink.push(format!("missing-child:{required}"))?;
         }
@@ -124,9 +146,12 @@ fn aggregate_diagnostics(input: &AggregateInput) -> Result<Vec<String>> {
 }
 
 fn validate_obligation(obligation: &ObligationInput) -> Result<()> {
-    validate_text("obligation id", &obligation.id)?;
+    validate_text(molten_preserves_core::view::FieldLabel("obligation id"), &obligation.id)?;
     validate_obligation_class(&obligation.class)?;
-    validate_ref(&obligation.subject_ref, "obligation subject")?;
+    crate::refs::validate_labeled_ref(
+        &obligation.subject_ref,
+        molten_preserves_core::view::FieldLabel("obligation subject"),
+    )?;
     validate_ref_list("obligation prerequisite refs", &obligation.prerequisite_refs, MAX_RECEIPT_REFS)?;
     validate_ref_list("obligation receipt refs", &obligation.receipt_refs, MAX_RECEIPT_REFS)?;
     validate_decision(&obligation.decision)?;

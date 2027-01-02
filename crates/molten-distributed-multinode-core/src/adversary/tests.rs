@@ -20,14 +20,22 @@ fn splitmix64_and_repro_token_roundtrip_are_canonical_and_deterministic() {
 
 #[test]
 fn qualification_campaign_128_seeds_three_node_and_five_node_pass_all_invariants() {
-    let report_3 = run_qualification_campaign(ClusterSize::ThreeNode, 0, 128).unwrap();
+    let report_3 = run_qualification_campaign(ClusterSize::ThreeNode, SeedRange {
+        seed_start: 0,
+        seed_count: 128,
+    })
+    .unwrap();
     assert_eq!(report_3.seeds_executed, 128);
     assert_eq!(report_3.total_disk_loss_recoveries, 128);
     assert_eq!(report_3.total_failovers_b_c_b, 128);
     assert!(report_3.total_committed_writes >= 128 * 10);
     assert!(report_3.aggregate_trace_digest.starts_with("blake3:"));
 
-    let report_5 = run_qualification_campaign(ClusterSize::FiveNode, 1_000, 128).unwrap();
+    let report_5 = run_qualification_campaign(ClusterSize::FiveNode, SeedRange {
+        seed_start: 1_000,
+        seed_count: 128,
+    })
+    .unwrap();
     assert_eq!(report_5.seeds_executed, 128);
     assert_eq!(report_5.total_disk_loss_recoveries, 128);
     assert_eq!(report_5.total_failovers_b_c_b, 128);
@@ -93,7 +101,11 @@ fn negative_invariant_oracles_always_fire_on_injected_violations() {
 
 #[test]
 fn cross_isa_qualification_campaign_256_seeds_heterogeneous_fleet_passes_all_invariants() {
-    let report = run_cross_isa_qualification_campaign(0, 256).unwrap();
+    let report = run_cross_isa_qualification_campaign(SeedRange {
+        seed_start: 0,
+        seed_count: 256,
+    })
+    .unwrap();
     assert_eq!(report.seeds_executed, 256);
     assert_eq!(report.total_cross_isa_migrations, 256 * 2);
     assert_eq!(report.total_disk_loss_recoveries, 256);

@@ -7,8 +7,12 @@ impl super::Engine {
         logical_turn: u64,
     ) -> Result<crate::continuation::Progress, crate::continuation::Failure> {
         let limits = &self.plan.profile.limits;
-        let plan =
-            crate::continuation::SegmentPlan::new(logical_turn, limits.segment_fuel, limits.total_fuel, self.fuel)?;
+        let plan = crate::continuation::SegmentPlan::new(crate::continuation::SegmentPlanInput {
+            logical_turn,
+            segment_ceiling: limits.segment_fuel,
+            total_ceiling: limits.total_fuel,
+            prior_spent: self.fuel,
+        })?;
         self.check_retention()?;
         let machine =
             self.machine.take().ok_or_else(|| crate::continuation::Failure::Harness("missing state".into()))?;
@@ -32,7 +36,10 @@ impl super::Engine {
             }
             ::spacewasm::InterpreterResult::OutOfFuel | ::spacewasm::InterpreterResult::Pause => {
                 let is_host_pause = result == ::spacewasm::InterpreterResult::Pause;
-                self.event("yield", if is_host_pause { "host-pause" } else { "out-of-fuel" });
+                self.event(LifecycleEvent {
+                    phase: "yield",
+                    detail: if is_host_pause { "host-pause" } else { "out-of-fuel" },
+                });
                 self.check_retention()?;
                 Ok(crate::continuation::Progress::Yield {
                     host_pause: is_host_pause,
@@ -79,8 +86,10 @@ impl super::Engine {
                 let packed = value.ok_or(crate::continuation::Failure::Memory)?.read_64();
                 capture_run_output(
                     &memory,
-                    packed,
-                    self.plan.profile.limits.output_bytes,
+                    OutputCaptureSpec {
+                        packed,
+                        max_output_bytes: self.plan.profile.limits.output_bytes,
+                    },
                     &mut self.output_ptr,
                     &mut self.output,
                 )?;
@@ -150,16 +159,20 @@ impl super::Engine {
     }
 }
 
-fn capture_run_output(
-    memory: &::spacewasm::Memory,
+struct OutputCaptureSpec {
     packed: u64,
     max_output_bytes: u64,
+}
+
+fn capture_run_output(
+    memory: &::spacewasm::Memory,
+    spec: OutputCaptureSpec,
     output_ptr: &mut u32,
     output: &mut crate::receipt::Output,
 ) -> Result<(), crate::continuation::Failure> {
-    *output_ptr = u32::try_from(packed >> 32).map_err(|_| crate::continuation::Failure::Memory)?;
-    let output_len_u32 = u32::try_from(packed & 0xffff_ffff).map_err(|_| crate::continuation::Failure::Memory)?;
-    if u64::from(output_len_u32) > max_output_bytes {
+    *output_ptr = u32::try_from(spec.packed >> 32).map_err(|_| crate::continuation::Failure::Memory)?;
+    let output_len_u32 = u32::try_from(spec.packed & 0xffff_ffff).map_err(|_| crate::continuation::Failure::Memory)?;
+    if u64::from(output_len_u32) > spec.max_output_bytes {
         return Err(crate::continuation::Failure::Memory);
     }
     let output_len_bytes = usize::try_from(output_len_u32).map_err(|_| crate::continuation::Failure::Memory)?;

@@ -31,7 +31,10 @@ pub struct LocalTreeBlockBackend {
 impl LocalTreeBlockBackend {
     pub fn open(storage: &molten_node_host::node_state::Scope) -> StorageBoundaryResult<Self> {
         if storage.kind() != molten_node_host::node_state::NamespaceKind::Storage {
-            return Err(port_error("prolly-storage-namespace", "Prolly store requires the storage namespace"));
+            return Err(port_error(super::storesession::BoundaryFailure {
+                code: "prolly-storage-namespace",
+                detail: "Prolly store requires the storage namespace",
+            }));
         }
         let path = molten_node_host::node_state::RelativePath::parse(PROLLY_DATABASE_FILE).map_err(host_failure)?;
         let file = storage.open_database_file(&path).map_err(host_failure)?;
@@ -77,7 +80,10 @@ impl ProllyBlockStorePort for LocalTreeBlockBackend {
                     .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Read, error))?
                     && existing.value() != block.bytes.as_slice()
                 {
-                    return Err(port_error("prolly-block-collision", "existing block bytes do not match identity"));
+                    return Err(port_error(super::storesession::BoundaryFailure {
+                        code: "prolly-block-collision",
+                        detail: "existing block bytes do not match identity",
+                    }));
                 }
                 table
                     .insert(block.node_ref.as_str(), block.bytes.as_slice())
@@ -202,14 +208,20 @@ pub(super) fn encode_head(head: &PublishedTreeRoot) -> StorageBoundaryResult<Vec
         head.root.root_ref.as_str()
     );
     if text.len() > MAX_HEAD_BYTES {
-        return Err(port_error("prolly-head-bound", "encoded head exceeds its bound"));
+        return Err(port_error(super::storesession::BoundaryFailure {
+            code: "prolly-head-bound",
+            detail: "encoded head exceeds its bound",
+        }));
     }
     Ok(text.into_bytes())
 }
 
 pub(super) fn decode_head(bytes: &[u8]) -> StorageBoundaryResult<PublishedTreeRoot> {
     if bytes.len() > MAX_HEAD_BYTES {
-        return Err(port_error("prolly-head-bound", "stored head exceeds its bound"));
+        return Err(port_error(super::storesession::BoundaryFailure {
+            code: "prolly-head-bound",
+            detail: "stored head exceeds its bound",
+        }));
     }
     let text = std::str::from_utf8(bytes).map_err(|error| {
         StorageBoundaryError::new(
@@ -220,7 +232,10 @@ pub(super) fn decode_head(bytes: &[u8]) -> StorageBoundaryResult<PublishedTreeRo
     })?;
     let fields = text.lines().collect::<Vec<_>>();
     if fields.len() != HEAD_FIELD_COUNT {
-        return Err(port_error("prolly-head-shape", "stored head has the wrong field count"));
+        return Err(port_error(super::storesession::BoundaryFailure {
+            code: "prolly-head-shape",
+            detail: "stored head has the wrong field count",
+        }));
     }
     let generation = fields[HEAD_GENERATION_INDEX].parse::<u64>().map_err(|error| {
         StorageBoundaryError::new("prolly-head-generation", error.to_string(), crate::OutcomeCertainty::Definite)
@@ -259,7 +274,10 @@ pub(super) fn validate_tree_id(value: &str) -> StorageBoundaryResult<()> {
         || value.len() > MAX_MAP_ID_BYTES
         || !value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     {
-        return Err(port_error("prolly-map-id", "map id is invalid"));
+        return Err(port_error(super::storesession::BoundaryFailure {
+            code: "prolly-map-id",
+            detail: "map id is invalid",
+        }));
     }
     Ok(())
 }
@@ -276,6 +294,6 @@ fn host_failure(error: impl std::fmt::Display) -> StorageBoundaryError {
     StorageBoundaryError::new("prolly-node-state", error.to_string(), crate::OutcomeCertainty::Definite)
 }
 
-fn port_error(code: &'static str, detail: &'static str) -> StorageBoundaryError {
-    StorageBoundaryError::new(code, detail, crate::OutcomeCertainty::Definite)
+fn port_error(failure: super::storesession::BoundaryFailure) -> StorageBoundaryError {
+    StorageBoundaryError::new(failure.code, failure.detail, crate::OutcomeCertainty::Definite)
 }

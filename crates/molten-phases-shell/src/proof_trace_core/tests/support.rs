@@ -27,17 +27,18 @@ pub(super) fn lifecycle_input(
     }
 }
 
-pub(super) fn lifecycle_step(
-    before_state_ref: String,
-    after_state_ref: String,
-    input: crate::phases::TransitionInput,
-) -> Step {
+pub(super) struct StepStateRefs {
+    pub(super) before_state_ref: String,
+    pub(super) after_state_ref: String,
+}
+
+pub(super) fn lifecycle_step(states: StepStateRefs, input: crate::phases::TransitionInput) -> Step {
     let transition = crate::phases::transition_record(&input).expect("transition record");
     let receipt = crate::phases::transition_receipt(&input).expect("transition receipt");
     Step {
-        before_state_ref,
+        before_state_ref: states.before_state_ref,
         transition_ref: transition.transition_ref,
-        after_state_ref,
+        after_state_ref: states.after_state_ref,
         check_names: vec![LIFECYCLE_CHECK.to_owned()],
         decision: receipt.decision,
         diagnostics: receipt.diagnostics,
@@ -55,8 +56,10 @@ pub(super) fn valid_steps() -> Vec<Step> {
     let spawning = state_ref("spawning");
     vec![
         lifecycle_step(
-            declared,
-            spawning.clone(),
+            StepStateRefs {
+                before_state_ref: declared,
+                after_state_ref: spawning.clone(),
+            },
             lifecycle_input(
                 crate::phases::State::Declared,
                 crate::phases::State::Spawning,
@@ -64,8 +67,10 @@ pub(super) fn valid_steps() -> Vec<Step> {
             ),
         ),
         lifecycle_step(
-            spawning.clone(),
-            spawning,
+            StepStateRefs {
+                before_state_ref: spawning.clone(),
+                after_state_ref: spawning,
+            },
             lifecycle_input(crate::phases::State::Spawning, crate::phases::State::Ready, crate::phases::Action::Ready),
         ),
     ]

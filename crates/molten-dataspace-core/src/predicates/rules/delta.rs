@@ -44,8 +44,8 @@ fn turn_transition_input_value(
     outcome: TurnOutcome,
 ) -> PackedValue {
     record("runtime-predicate-turn-transition-input-v1", vec![
-        ref_record("before-ref", &before.snapshot_ref()),
-        ref_record("after-ref", &after.snapshot_ref()),
+        ref_record(molten_preserves_core::view::FieldLabel("before-ref"), &before.snapshot_ref()),
+        ref_record(molten_preserves_core::view::FieldLabel("after-ref"), &after.snapshot_ref()),
         string(outcome.as_str()),
         sequence(turn.actions.iter().map(action_summary_value).collect()),
         turn_event_refs_value(turn),

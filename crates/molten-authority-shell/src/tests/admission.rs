@@ -7,9 +7,9 @@ fn admit_delegation_compares_against_caller_principal_not_context_subject() {
     let caller = ref_for("authenticated-caller");
     let keys = [ref_for("key")];
     let context_value = scoped_context(&subject, &keys, None, None);
-    let matching = admit_as(&context_value, &subject, &keys, "read", "catalog:public", 1, &[]).expect("matching");
+    let matching = admit_as(&keys, TestAdmit::for_principal(&context_value, &subject)).expect("matching");
     assert_eq!(matching.decision, "pass");
-    let mismatched = admit_as(&context_value, &caller, &keys, "read", "catalog:public", 1, &[]).expect("mismatch");
+    let mismatched = admit_as(&keys, TestAdmit::for_principal(&context_value, &caller)).expect("mismatch");
     assert_eq!(mismatched.decision, "fail");
     assert!(receipt_diagnostics(&mismatched).contains("principal-mismatch"));
 }
@@ -19,10 +19,10 @@ fn admit_delegation_compares_against_caller_principal_not_context_subject() {
 fn admit_delegation_denies_contexts_without_signing_keys() {
     let subject = ref_for("principal-no-keys");
     let context_value = scoped_context(&subject, &[], None, None);
-    let denied = admit_as(&context_value, &subject, &[], "read", "catalog:public", 1, &[]).expect("no keys");
+    let denied = admit_as(&[], TestAdmit::for_principal(&context_value, &subject)).expect("no keys");
     assert_eq!(denied.decision, "fail");
     assert!(receipt_diagnostics(&denied).contains("no-signing-keys"));
-    let with_caller_keys = admit_with_key(&context_value, &subject, "read", "catalog:public", 1, &[])
+    let with_caller_keys = admit_with_key(TestAdmit::for_principal(&context_value, &subject))
         .expect("caller keys do not fill an empty context");
     assert_eq!(with_caller_keys.decision, "fail");
 }
@@ -35,15 +35,13 @@ fn admit_delegation_denies_any_stale_context_key() {
     let stale = ref_for("rotated-out-signing-key");
     let context_keys = [current.clone(), stale.clone()];
     let context_value = scoped_context(&subject, &context_keys, None, None);
-    let all_current =
-        admit_as(&context_value, &subject, &context_keys, "read", "catalog:public", 1, &[]).expect("all current");
+    let req = TestAdmit::for_principal(&context_value, &subject);
+    let all_current = admit_as(&context_keys, req).expect("all current");
     assert_eq!(all_current.decision, "pass");
-    let partially_stale =
-        admit_as(&context_value, &subject, std::slice::from_ref(&current), "read", "catalog:public", 1, &[])
-            .expect("partially stale");
+    let partially_stale = admit_as(std::slice::from_ref(&current), req).expect("partially stale");
     assert_eq!(partially_stale.decision, "fail");
     assert!(receipt_diagnostics(&partially_stale).contains("key-not-current"));
-    let none_current = admit_as(&context_value, &subject, &[], "read", "catalog:public", 1, &[]).expect("none");
+    let none_current = admit_as(&[], req).expect("none");
     assert_eq!(none_current.decision, "fail");
 }
 
@@ -182,24 +180,51 @@ fn cleanup_honors_revocation_target_kind() {
 fn capability_scope_checks_validity_revocation_and_records_non_claim() {
     let subject = ref_for("principal-job");
     let context_value = scoped_context(&subject, &[], None, Some(5));
-    let pass = admit_capability_scope(&context_value, "read", "catalog:public", 1, &[]).expect("scope pass");
+    let pass = admit_capability_scope(GrantScopeAdmissionInput {
+        context_value: &context_value,
+        requested_capability: "read",
+        requested_scope: "catalog:public",
+        logical_time: 1,
+        revocation_values: &[],
+    })
+    .expect("scope pass");
     assert_eq!(pass.decision, "pass");
     assert_eq!(pass.receipt.operation, "capability-scope-admission");
     assert!(receipt_diagnostics(&pass).contains(CAPABILITY_SCOPE_NON_CLAIM));
     assert_eq!(
-        admit_capability_scope(&context_value, "read", "catalog:private", 1, &[])
-            .expect("other scope")
-            .decision,
+        admit_capability_scope(GrantScopeAdmissionInput {
+            context_value: &context_value,
+            requested_capability: "read",
+            requested_scope: "catalog:private",
+            logical_time: 1,
+            revocation_values: &[],
+        })
+        .expect("other scope")
+        .decision,
         "fail"
     );
     assert_eq!(
-        admit_capability_scope(&context_value, "write", "catalog:public", 1, &[])
-            .expect("other capability")
-            .decision,
+        admit_capability_scope(GrantScopeAdmissionInput {
+            context_value: &context_value,
+            requested_capability: "write",
+            requested_scope: "catalog:public",
+            logical_time: 1,
+            revocation_values: &[],
+        })
+        .expect("other capability")
+        .decision,
         "fail"
     );
     assert_eq!(
-        admit_capability_scope(&context_value, "read", "catalog:public", 5, &[]).expect("expired").decision,
+        admit_capability_scope(GrantScopeAdmissionInput {
+            context_value: &context_value,
+            requested_capability: "read",
+            requested_scope: "catalog:public",
+            logical_time: 5,
+            revocation_values: &[],
+        })
+        .expect("expired")
+        .decision,
         "fail"
     );
     let context = parse_context(&context_value).expect("context");
@@ -213,9 +238,15 @@ fn capability_scope_checks_validity_revocation_and_records_non_claim() {
     })
     .expect("revocation");
     assert_eq!(
-        admit_capability_scope(&context_value, "read", "catalog:public", 1, &[revocation])
-            .expect("revoked")
-            .decision,
+        admit_capability_scope(GrantScopeAdmissionInput {
+            context_value: &context_value,
+            requested_capability: "read",
+            requested_scope: "catalog:public",
+            logical_time: 1,
+            revocation_values: &[revocation],
+        })
+        .expect("revoked")
+        .decision,
         "fail"
     );
 }

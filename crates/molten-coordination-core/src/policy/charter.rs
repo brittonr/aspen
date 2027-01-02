@@ -51,7 +51,10 @@ pub fn supported_services() -> Vec<String> {
 fn validate_manifest_input(input: &ControlServiceManifestInput) -> crate::denial::Result<()> {
     crate::checks::validate_service_id(&input.service_id)?;
     crate::checks::validate_services(&input.services)?;
-    crate::refcheck::validate_ref(&input.control_group_ref, "coordination control group ref")?;
+    crate::refcheck::validate_ref(
+        &input.control_group_ref,
+        crate::refcheck::FieldLabel("coordination control group ref"),
+    )?;
     crate::refcheck::validate_refs(&input.policy_refs, "coordination manifest policy ref")?;
     crate::refcheck::validate_refs(&input.resource_refs, "coordination manifest resource ref")?;
     crate::checks::validate_capacity(input.max_queue_items, "coordination queue capacity")?;
@@ -102,7 +105,7 @@ pub fn parse_control_service_manifest(
     crate::values::require_schema(
         &fields[0],
         molten_preserves_core::schema::COORDINATION_SERVICE_MANIFEST_SCHEMA,
-        "coordination manifest schema",
+        crate::refcheck::FieldLabel("coordination manifest schema"),
     )?;
     let input = ControlServiceManifestInput {
         service_id: crate::values::record_string(&fields[1], "service-id")?,
@@ -120,7 +123,7 @@ pub fn parse_control_service_manifest(
     crate::values::require_check(
         &crate::values::parse_checks(&fields[10])?,
         "control-plane-service",
-        "coordination manifest",
+        crate::refcheck::FieldLabel("coordination manifest"),
     )?;
     Ok(ControlServiceManifest {
         manifest_ref: crate::values::canonical_hash(value),

@@ -95,7 +95,7 @@ pub fn missing_admission_execution_receipt_value(
     request: &ExecutionRequest<impl Sized>,
     diagnostic: &str,
 ) -> PackedValue {
-    let sync_ref = local_ref("missing-execution-sync", &request.admission_ref);
+    let sync_ref = local_ref("missing-execution-sync", molten_preserves_core::view::FieldLabel(&request.admission_ref));
     let mut refs = vec![
         request.job_ref.clone(),
         request.request_ref.clone(),

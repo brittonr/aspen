@@ -5,6 +5,15 @@ use super::*;
 #[allow(unused_imports)]
 use crate::prelude::*;
 
+/// The validated inputs required to encode a canonical drift comparison receipt.
+#[derive(Debug, Clone, Copy)]
+pub struct ComparisonParts<'a> {
+    pub workflow: &'a str,
+    pub decision: &'a str,
+    pub diagnostics: &'a [Diagnostic],
+    pub normalized_fields: &'a [ReceiptField],
+}
+
 /// A drift decision with its canonical receipt `V`: packed in the kernel, `IOValue` in the shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Comparison<V = molten_preserves_core::model::PackedValue> {
@@ -46,12 +55,12 @@ pub fn artifact_summary(workflow: &str, artifact: &molten_preserves_core::model:
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn compare(input: &ComparisonInput) -> Result<Comparison> {
     let assessment = assess(input)?;
-    let value = comparison_value(
-        &assessment.workflow,
-        &assessment.decision,
-        &assessment.diagnostics,
-        &assessment.normalized_fields,
-    )?;
+    let value = comparison_value(&ComparisonParts {
+        workflow: &assessment.workflow,
+        decision: &assessment.decision,
+        diagnostics: &assessment.diagnostics,
+        normalized_fields: &assessment.normalized_fields,
+    })?;
     Ok(Comparison {
         decision: assessment.decision,
         workflow: assessment.workflow,
@@ -62,13 +71,8 @@ pub fn compare(input: &ComparisonInput) -> Result<Comparison> {
     })
 }
 
-pub fn comparison_value(
-    workflow: &str,
-    decision: &str,
-    diagnostics: &[Diagnostic],
-    normalized_fields: &[ReceiptField],
-) -> Result<molten_preserves_core::model::PackedValue> {
-    validate_comparison_parts(workflow, decision, diagnostics, normalized_fields)?;
+pub fn comparison_value(parts: &ComparisonParts<'_>) -> Result<molten_preserves_core::model::PackedValue> {
+    validate_comparison_parts(parts)?;
     let check = |name: &str, state: &str| {
         molten_preserves_core::build::record("check", vec![
             molten_preserves_core::build::string(name),
@@ -77,21 +81,21 @@ pub fn comparison_value(
     };
     Ok(molten_preserves_core::build::record("deterministic-drift-comparison-v1", vec![
         molten_preserves_core::build::string(DRIFT_COMPARISON_SCHEMA),
-        tagged("decision", molten_preserves_core::build::string(decision)),
-        tagged("workflow", molten_preserves_core::build::string(workflow)),
+        tagged("decision", molten_preserves_core::build::string(parts.decision)),
+        tagged("workflow", molten_preserves_core::build::string(parts.workflow)),
         tagged(
             "normalized-fields",
-            molten_preserves_core::build::sequence(normalized_fields.iter().map(field_value).collect()),
+            molten_preserves_core::build::sequence(parts.normalized_fields.iter().map(field_value).collect()),
         ),
         tagged(
             "diagnostics",
-            molten_preserves_core::build::sequence(diagnostics.iter().map(diagnostic_value).collect()),
+            molten_preserves_core::build::sequence(parts.diagnostics.iter().map(diagnostic_value).collect()),
         ),
         tagged(
             "checks",
             molten_preserves_core::build::sequence(vec![
                 check("canonical-ref-comparison", "pass"),
-                check("declared-variance-only", if decision == "deny" { "deny" } else { "pass" }),
+                check("declared-variance-only", if parts.decision == "deny" { "deny" } else { "pass" }),
                 check("retry-does-not-mask-drift", "pass"),
             ]),
         ),

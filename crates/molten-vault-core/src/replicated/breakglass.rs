@@ -56,10 +56,13 @@ impl OfflineBreakGlassReceipt {
                 super::OFFLINE_BREAK_GLASS_SCHEMA
             )));
         }
-        crate::identity::validate_slug("receipt_id", &self.receipt_id)?;
+        crate::identity::validate_slug(crate::identity::FieldName("receipt_id"), &self.receipt_id)?;
         crate::identity::validate_actor(&self.actor)?;
         crate::identity::validate_reason(&self.reason)?;
-        super::validate_commitment_hex(&self.recovered_kek_commitment_blake3, "recovered_kek_commitment_blake3")?;
+        super::validate_commitment_hex(
+            &self.recovered_kek_commitment_blake3,
+            crate::identity::FieldName("recovered_kek_commitment_blake3"),
+        )?;
         if !self.mandatory_kek_rotation_required {
             return Err(crate::identity::SecretError::validation(
                 "offline break-glass receipt must set mandatory_kek_rotation_required = true",
@@ -77,7 +80,7 @@ impl OfflineBreakGlassReceipt {
         let mut seen_custodians = alloc::collections::BTreeSet::new();
         let mut seen_indices = alloc::collections::BTreeSet::new();
         for att in &self.custodian_shares {
-            crate::identity::validate_slug("custodian_id", &att.custodian_id)?;
+            crate::identity::validate_slug(crate::identity::FieldName("custodian_id"), &att.custodian_id)?;
             if !policy.custodians.contains(&att.custodian_id) {
                 return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
                     "custodian `{}` is not enrolled in threshold custody policy",
@@ -99,8 +102,11 @@ impl OfflineBreakGlassReceipt {
                     att.share_index
                 )));
             }
-            super::validate_commitment_hex(&att.commitment_blake3, "custodian commitment_blake3")?;
-            if !crate::identity::encoding::ct_eq_str(&att.commitment_blake3, &self.recovered_kek_commitment_blake3) {
+            super::validate_commitment_hex(
+                &att.commitment_blake3,
+                crate::identity::FieldName("custodian commitment_blake3"),
+            )?;
+            if !crate::identity::encoding::ct_eq_str([&att.commitment_blake3, &self.recovered_kek_commitment_blake3]) {
                 return Err(crate::identity::SecretError::Unauthorized(alloc::string::String::from(
                     "custodian share commitment does not match recovered KEK commitment",
                 )));
@@ -110,27 +116,25 @@ impl OfflineBreakGlassReceipt {
     }
 }
 
+/// Parameters for [`verify_and_build_break_glass_receipt`].
+pub struct BreakGlassRequest<'a> {
+    pub policy: &'a super::ThresholdCustodyPolicy,
+    pub custodian_shares: &'a [(&'a str, &'a crate::threshold::KekShare)],
+    pub actor: &'a str,
+    pub reason: &'a str,
+    pub now_ms: u64,
+}
+
 /// Cryptographically reconstruct the Cluster KEK from custodian-attributed Shamir shares and build
 /// a verified [`OfflineBreakGlassReceipt`] with `mandatory_kek_rotation_required = true`.
 ///
 /// Fails closed if fewer than `policy.threshold` distinct enrolled custodians participate, if any
 /// custodian or share index is duplicated, or if Shamir reconstruction/commitment verification
 /// fails.
-///
-/// # Errors
-/// Returns [`crate::identity::SecretError`] on policy, custodian, or cryptographic verification
-/// failure.
-pub fn verify_and_build_break_glass_receipt(
+fn validate_break_glass_quorum(
     policy: &super::ThresholdCustodyPolicy,
     custodian_shares: &[(&str, &crate::threshold::KekShare)],
-    actor: &str,
-    reason: &str,
-    now_ms: u64,
-) -> core::result::Result<(crate::policy::ClusterKek, OfflineBreakGlassReceipt), crate::identity::SecretError> {
-    policy.validate()?;
-    crate::identity::validate_actor(actor)?;
-    crate::identity::validate_reason(reason)?;
-
+) -> core::result::Result<(), crate::identity::SecretError> {
     let required = usize::from(policy.threshold);
     if custodian_shares.len() < required {
         return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
@@ -138,10 +142,9 @@ pub fn verify_and_build_break_glass_receipt(
             custodian_shares.len()
         )));
     }
-
     let mut seen_custodians = alloc::collections::BTreeSet::new();
     for &(custodian_id, share) in custodian_shares {
-        crate::identity::validate_slug("custodian_id", custodian_id)?;
+        crate::identity::validate_slug(crate::identity::FieldName("custodian_id"), custodian_id)?;
         if !policy.custodians.contains(custodian_id) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
                 "custodian `{custodian_id}` is not enrolled in threshold custody policy"
@@ -160,6 +163,29 @@ pub fn verify_and_build_break_glass_receipt(
             )));
         }
     }
+    Ok(())
+}
+
+/// Verifies `>= policy.threshold` enrolled custodian shares, recovers the cluster KEK, and returns
+/// `(recovered_kek, OfflineBreakGlassReceipt)` with `mandatory_kek_rotation_required = true`.
+///
+/// # Errors
+/// Returns [`crate::identity::SecretError`] on policy, custodian, or cryptographic verification
+/// failure.
+pub fn verify_and_build_break_glass_receipt(
+    request: BreakGlassRequest<'_>,
+) -> core::result::Result<(crate::policy::ClusterKek, OfflineBreakGlassReceipt), crate::identity::SecretError> {
+    let BreakGlassRequest {
+        policy,
+        custodian_shares,
+        actor,
+        reason,
+        now_ms,
+    } = request;
+    policy.validate()?;
+    crate::identity::validate_actor(actor)?;
+    crate::identity::validate_reason(reason)?;
+    validate_break_glass_quorum(policy, custodian_shares)?;
     let raw_shares: alloc::vec::Vec<_> = custodian_shares.iter().map(|&(_, share)| share.clone()).collect();
     let attestations: alloc::vec::Vec<_> = custodian_shares
         .iter()
@@ -176,7 +202,13 @@ pub fn verify_and_build_break_glass_receipt(
 
     let recovered_commitment =
         crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(kek.as_bytes()));
-    let receipt_id = compute_break_glass_receipt_id(&attestations, actor, reason, &recovered_commitment, now_ms);
+    let receipt_id = compute_break_glass_receipt_id(BreakGlassDigestInput {
+        attestations: &attestations,
+        actor,
+        reason,
+        recovered_commitment: &recovered_commitment,
+        now_ms,
+    });
     let receipt = OfflineBreakGlassReceipt {
         schema: alloc::string::String::from(super::OFFLINE_BREAK_GLASS_SCHEMA),
         receipt_id,
@@ -191,20 +223,22 @@ pub fn verify_and_build_break_glass_receipt(
     Ok((kek, receipt))
 }
 
-fn compute_break_glass_receipt_id(
-    attestations: &[BreakGlassCustodianAttestation],
-    actor: &str,
-    reason: &str,
-    recovered_commitment: &str,
+struct BreakGlassDigestInput<'a> {
+    attestations: &'a [BreakGlassCustodianAttestation],
+    actor: &'a str,
+    reason: &'a str,
+    recovered_commitment: &'a str,
     now_ms: u64,
-) -> alloc::string::String {
+}
+
+fn compute_break_glass_receipt_id(input: BreakGlassDigestInput<'_>) -> alloc::string::String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(BREAK_GLASS_ID_DOMAIN);
-    super::digest::hash_u64(&mut hasher, now_ms);
-    super::digest::hash_str(&mut hasher, actor);
-    super::digest::hash_str(&mut hasher, reason);
-    super::digest::hash_str(&mut hasher, recovered_commitment);
-    for att in attestations {
+    super::digest::hash_u64(&mut hasher, input.now_ms);
+    super::digest::hash_str(&mut hasher, input.actor);
+    super::digest::hash_str(&mut hasher, input.reason);
+    super::digest::hash_str(&mut hasher, input.recovered_commitment);
+    for att in input.attestations {
         super::digest::hash_str(&mut hasher, &att.custodian_id);
         hasher.update(&[att.share_index]);
     }

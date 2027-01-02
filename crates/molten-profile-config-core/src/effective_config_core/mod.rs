@@ -87,11 +87,12 @@ pub struct AuthorizationUse {
 // r[impl molten.project.effective_config_readback.cli_core]
 // r[impl molten.project.effective_config_readback.evidence_only]
 pub fn build_readback(input: &Input) -> Result<Readback> {
-    ensure_ref_bound(input.profile_refs.len(), "effective config profile refs")?;
-    ensure_source_bound(input.sources.len(), "effective config sources")?;
+    crate::bounded::ensure_within::<MAX_PROFILE_REFS>(input.profile_refs.len(), "effective config profile refs")?;
+    crate::bounded::ensure_within::<MAX_SOURCES>(input.sources.len(), "effective config sources")?;
     let mut diagnostics = input.diagnostics.clone();
     for profile_ref in &input.profile_refs {
-        diagnostics.extend(stale_ref_diagnostic(profile_ref, "effective config profile"));
+        diagnostics
+            .extend(stale_ref_diagnostic(profile_ref, molten_preserves_shell::FieldLabel("effective config profile")));
     }
     let (grouped, group_diagnostics) = group_sources(input)?;
     diagnostics.extend(group_diagnostics);
@@ -99,7 +100,7 @@ pub fn build_readback(input: &Input) -> Result<Readback> {
     diagnostics.extend(field_diagnostics);
     diagnostics.sort();
     diagnostics.dedup();
-    ensure_diagnostic_bound(diagnostics.len())?;
+    crate::bounded::ensure_within::<MAX_DIAGNOSTICS>(diagnostics.len(), "effective config diagnostics")?;
     let decision = if diagnostics.is_empty() {
         DECISION_PASS
     } else {
@@ -182,30 +183,34 @@ pub fn diff_readbacks(left: &Readback, right: &Readback) -> Result<Diff> {
     })
 }
 
-pub fn evaluate_readback_authorization_use(
-    readback_ref: &str,
-    requested_gate: &str,
-    subsystem_evidence_refs: &[String],
-) -> Result<AuthorizationUse> {
-    validate_ref(readback_ref, "effective config readback")?;
-    validate_text("requested gate", requested_gate)?;
-    ensure_ref_bound(subsystem_evidence_refs.len(), "subsystem evidence refs")?;
-    let mut diagnostics = Vec::with_capacity(subsystem_evidence_refs.len().saturating_add(2));
-    for reference in subsystem_evidence_refs {
-        diagnostics.extend(stale_ref_diagnostic(reference, "subsystem evidence"));
+/// Inputs for evaluating whether an effective config readback ref is used as authorization.
+#[derive(Debug, Clone, Copy)]
+pub struct ReadbackAuthorizationInput<'a> {
+    pub readback_ref: &'a str,
+    pub requested_gate: &'a str,
+    pub subsystem_evidence_refs: &'a [String],
+}
+
+pub fn evaluate_readback_authorization_use(input: ReadbackAuthorizationInput<'_>) -> Result<AuthorizationUse> {
+    validate_ref(input.readback_ref, molten_preserves_shell::FieldLabel("effective config readback"))?;
+    validate_text(molten_preserves_shell::FieldLabel("requested gate"), input.requested_gate)?;
+    crate::bounded::ensure_within::<MAX_PROFILE_REFS>(input.subsystem_evidence_refs.len(), "subsystem evidence refs")?;
+    let mut diagnostics = Vec::with_capacity(input.subsystem_evidence_refs.len().saturating_add(2));
+    for reference in input.subsystem_evidence_refs {
+        diagnostics.extend(stale_ref_diagnostic(reference, molten_preserves_shell::FieldLabel("subsystem evidence")));
     }
     diagnostics.push("effective-config-readback-is-evidence-only".to_string());
-    if subsystem_evidence_refs.is_empty() {
-        diagnostics.push(format!("missing-subsystem-evidence:{requested_gate}"));
+    if input.subsystem_evidence_refs.is_empty() {
+        diagnostics.push(format!("missing-subsystem-evidence:{}", input.requested_gate));
     }
     diagnostics.sort();
     diagnostics.dedup();
     let value = record("effective-config-authorization-use-v1", vec![
         string(EFFECTIVE_CONFIG_AUTHORIZATION_SCHEMA),
-        field_string("decision", DECISION_DENY),
-        field_string("readback-ref", readback_ref),
-        field_string("requested-gate", requested_gate),
-        field_sequence("subsystem-evidence", string_values(subsystem_evidence_refs)?),
+        field_string(molten_preserves_shell::FieldLabel("decision"), DECISION_DENY),
+        field_string(molten_preserves_shell::FieldLabel("readback-ref"), input.readback_ref),
+        field_string(molten_preserves_shell::FieldLabel("requested-gate"), input.requested_gate),
+        field_sequence("subsystem-evidence", string_values(input.subsystem_evidence_refs)?),
         field_sequence("diagnostics", string_values(&diagnostics)?),
         field_sequence("caveats", string_values(&[EVIDENCE_ONLY_CAVEAT.to_string()])?),
     ]);
@@ -229,18 +234,18 @@ fn group_sources(input: &Input) -> Result<(GroupedSources, Vec<String>)> {
 }
 
 fn validate_source(source: &SourceInput) -> Result<Vec<String>> {
-    validate_text("effective config field", &source.field)?;
-    validate_text("effective config value", &source.value)?;
+    validate_text(molten_preserves_shell::FieldLabel("effective config field"), &source.field)?;
+    validate_text(molten_preserves_shell::FieldLabel("effective config value"), &source.value)?;
     let mut diagnostics = Vec::new();
     diagnostics.extend(validate_source_class(&source.source_class));
     if let Some(source_ref) = source.source_ref.as_ref() {
-        diagnostics.extend(stale_ref_diagnostic(source_ref, &source.source_class));
+        diagnostics.extend(stale_ref_diagnostic(source_ref, molten_preserves_shell::FieldLabel(&source.source_class)));
     } else if source.source_class != "default" {
         diagnostics.push(format!("missing-source-ref:{}:{}", source.field, source.source_class));
     }
-    ensure_caveat_bound(source.caveats.len(), "effective config source caveats")?;
+    crate::bounded::ensure_within::<MAX_CAVEATS>(source.caveats.len(), "effective config source caveats")?;
     for caveat in &source.caveats {
-        validate_text("effective config caveat", caveat)?;
+        validate_text(molten_preserves_shell::FieldLabel("effective config caveat"), caveat)?;
     }
     Ok(diagnostics)
 }
@@ -249,7 +254,7 @@ fn select_fields(
     grouped: &OrderedMap<String, Vec<SourceInput>>,
     release_mode: bool,
 ) -> Result<(Vec<Field>, Vec<String>)> {
-    ensure_field_bound(grouped.len(), "effective config fields")?;
+    crate::bounded::ensure_within::<MAX_FIELDS>(grouped.len(), "effective config fields")?;
     let mut fields = Vec::with_capacity(grouped.len());
     let mut diagnostics = Vec::with_capacity(grouped.len());
     for (field, sources) in grouped {

@@ -82,12 +82,16 @@ fn assert_post_effect_reconcile_and_quarantine_succession(
     assert!(uncertain.effect_may_have_happened);
     let intent_ref = uncertain.intent_ref.clone().expect("intent recorded");
 
+    let target = PendingIntentTarget {
+        assignment_id: "assignment-a",
+        intent_ref: &intent_ref,
+    };
     let denied = persistence
-        .abort_pre_effect_intent("assignment-a", &intent_ref, &mut uncertain_effect)
+        .abort_pre_effect_intent(target, &mut uncertain_effect)
         .expect_err("possible effect is never pre-effect");
     assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
     let denied = persistence
-        .reconcile_pending_intent("assignment-a", &intent_ref, PendingIntentReconciliation::ConfirmObservedEffect {
+        .reconcile_pending_intent(target, PendingIntentReconciliation::ConfirmObservedEffect {
             lifecycle: &mut uncertain_effect,
         })
         .expect_err("unknown outcome cannot be confirmed");
@@ -97,7 +101,7 @@ fn assert_post_effect_reconcile_and_quarantine_succession(
 
     let mut authority = RecordingQuarantineAuthority::default();
     let reconciled = persistence
-        .reconcile_pending_intent("assignment-a", &intent_ref, PendingIntentReconciliation::QuarantineUncertain {
+        .reconcile_pending_intent(target, PendingIntentReconciliation::QuarantineUncertain {
             authority: &mut authority,
         })
         .expect("authorized uncertain quarantine");
@@ -170,6 +174,10 @@ fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) 
 
     // Confirmation needs the port's executed-effect evidence for this exact intent.
     let exact = intent_evidence(&pending);
+    let target = PendingIntentTarget {
+        assignment_id: "assignment-a",
+        intent_ref: &intent_ref,
+    };
     for mut port in [
         RecordingLifecycle::default(),
         scripted(RoleEffectObservation::Executed(RoleIntentEvidence {
@@ -183,7 +191,7 @@ fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) 
         scripted(RoleEffectObservation::NotExecuted(exact.clone())),
     ] {
         let denied = persistence
-            .reconcile_pending_intent("assignment-a", &intent_ref, PendingIntentReconciliation::ConfirmObservedEffect {
+            .reconcile_pending_intent(target, PendingIntentReconciliation::ConfirmObservedEffect {
                 lifecycle: &mut port,
             })
             .expect_err("not confirmed");
@@ -192,7 +200,7 @@ fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) 
     assert_eq!(persistence.inspect_pending("assignment-a").expect("still pending"), Some(pending));
 
     let reconciled = persistence
-        .reconcile_pending_intent("assignment-a", &intent_ref, PendingIntentReconciliation::ConfirmObservedEffect {
+        .reconcile_pending_intent(target, PendingIntentReconciliation::ConfirmObservedEffect {
             lifecycle: &mut lost_ack,
         })
         .expect("observed effect");
@@ -203,7 +211,7 @@ fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) 
     assert_eq!(persistence.current("assignment-a").expect("current"), Some(reconciled.current));
     assert!(
         persistence
-            .reconcile_pending_intent("assignment-a", &intent_ref, PendingIntentReconciliation::ConfirmObservedEffect {
+            .reconcile_pending_intent(target, PendingIntentReconciliation::ConfirmObservedEffect {
                 lifecycle: &mut lost_ack
             })
             .is_err(),
@@ -221,13 +229,17 @@ fn observed_effect_reconciles_by_committing_the_exact_pending_transition() {
 
 fn assert_rejected_quarantine_reconciliations(persistence: &mut dyn AssignmentPersistence, intent_ref: &str) {
     // Quarantine needs the quarantine authority's decision for this exact request.
+    let target = PendingIntentTarget {
+        assignment_id: "assignment-a",
+        intent_ref,
+    };
     let mut denying = RecordingQuarantineAuthority {
         deny: true,
         ..RecordingQuarantineAuthority::default()
     };
     assert!(
         persistence
-            .reconcile_pending_intent("assignment-a", intent_ref, PendingIntentReconciliation::QuarantineUncertain {
+            .reconcile_pending_intent(target, PendingIntentReconciliation::QuarantineUncertain {
                 authority: &mut denying
             })
             .is_err()
@@ -238,7 +250,7 @@ fn assert_rejected_quarantine_reconciliations(persistence: &mut dyn AssignmentPe
     };
     assert!(
         persistence
-            .reconcile_pending_intent("assignment-a", intent_ref, PendingIntentReconciliation::QuarantineUncertain {
+            .reconcile_pending_intent(target, PendingIntentReconciliation::QuarantineUncertain {
                 authority: &mut misbound
             })
             .is_err()
@@ -247,8 +259,10 @@ fn assert_rejected_quarantine_reconciliations(persistence: &mut dyn AssignmentPe
     assert!(
         persistence
             .reconcile_pending_intent(
-                "assignment-a",
-                &test_ref("wrong-intent"),
+                PendingIntentTarget {
+                    assignment_id: "assignment-a",
+                    intent_ref: &test_ref("wrong-intent"),
+                },
                 PendingIntentReconciliation::QuarantineUncertain {
                     authority: &mut authority
                 }

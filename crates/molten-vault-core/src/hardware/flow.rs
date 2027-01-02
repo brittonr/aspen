@@ -24,7 +24,10 @@ pub fn unseal_silicon_to_commit_signers(
     let kek_commitment_hex = crate::identity::encoding::encode_lower_hex(&kek_commitment);
 
     let (unsealed_signers, signer_bindings) =
-        open_bound_envelopes(request, observed_k, verified_uki.as_str(), &cluster_kek, &kek_commitment_hex)?;
+        open_bound_envelopes(request, observed_k, &cluster_kek, VerifiedUnsealContext {
+            verified_uki: verified_uki.as_str(),
+            kek_commitment_hex: &kek_commitment_hex,
+        })?;
 
     let receipt = build_receipt(ReceiptBuildInput {
         status: UkiThresholdStatus::UnsealedAttested,
@@ -91,12 +94,17 @@ fn reconstruct_kek_gate(
     })
 }
 
+#[derive(Clone, Copy)]
+struct VerifiedUnsealContext<'a> {
+    verified_uki: &'a str,
+    kek_commitment_hex: &'a str,
+}
+
 fn open_bound_envelopes(
     request: &SiliconToCommitUnsealRequest<'_>,
     observed_k: u8,
-    verified_uki: &str,
     cluster_kek: &crate::policy::ClusterKek,
-    kek_commitment_hex: &str,
+    ctx: VerifiedUnsealContext<'_>,
 ) -> core::result::Result<
     (alloc::vec::Vec<UnsealedSignerKey>, alloc::vec::Vec<SignerBindingReceipt>),
     SiliconToCommitFailure,
@@ -104,8 +112,8 @@ fn open_bound_envelopes(
     let envelope_fail = |reason: alloc::string::String| {
         fail_unseal(request, observed_k, FailureDetail {
             status: UkiThresholdStatus::InsufficientThresholdShares,
-            measured_uki_blake3: Some(alloc::string::String::from(verified_uki)),
-            kek_commitment_hex: Some(alloc::string::String::from(kek_commitment_hex)),
+            measured_uki_blake3: Some(alloc::string::String::from(ctx.verified_uki)),
+            kek_commitment_hex: Some(alloc::string::String::from(ctx.kek_commitment_hex)),
             reason,
             uki_denial: None,
             threshold_error: None,
@@ -130,8 +138,7 @@ fn open_bound_envelopes(
         if !seen_ids.insert(envelope.signer_id.as_str()) {
             return Err(envelope_fail(alloc::format!("duplicate bound signer_id `{}`", envelope.signer_id)));
         }
-        let (unsealed, binding) =
-            open_single_envelope(envelope, verified_uki, cluster_kek, kek_commitment_hex).map_err(&envelope_fail)?;
+        let (unsealed, binding) = open_single_envelope(envelope, cluster_kek, ctx).map_err(&envelope_fail)?;
         signer_bindings.push(binding);
         unsealed_signers.push(unsealed);
     }
@@ -141,26 +148,25 @@ fn open_bound_envelopes(
 
 fn open_single_envelope(
     envelope: &BoundSignerEnvelope,
-    verified_uki: &str,
     cluster_kek: &crate::policy::ClusterKek,
-    kek_commitment_hex: &str,
+    ctx: VerifiedUnsealContext<'_>,
 ) -> core::result::Result<(UnsealedSignerKey, SignerBindingReceipt), alloc::string::String> {
     let plaintext = crate::crypto::open_secret(cluster_kek, &envelope.secret_id, &envelope.sealed_key_material)
         .map_err(|err| alloc::format!("failed to open signer `{}` with threshold KEK: {err}", envelope.signer_id))?;
 
     let recomputed_commitment =
         compute_signer_key_commitment_hex(&envelope.signer_id, &envelope.suite, plaintext.as_bytes());
-    if !crate::identity::encoding::ct_eq_str(&recomputed_commitment, &envelope.key_commitment_hex) {
+    if !crate::identity::encoding::ct_eq_str([&recomputed_commitment, &envelope.key_commitment_hex]) {
         return Err(alloc::format!("signer `{}` key commitment mismatch after KEK unseal", envelope.signer_id));
     }
 
-    let key_binding_digest = compute_signer_binding_digest(
-        verified_uki,
-        kek_commitment_hex,
-        &envelope.signer_id,
-        &envelope.suite,
-        &envelope.key_commitment_hex,
-    );
+    let key_binding_digest = compute_signer_binding_digest(SignerBindingInput {
+        uki_blake3: ctx.verified_uki,
+        kek_commitment_hex: ctx.kek_commitment_hex,
+        signer_id: &envelope.signer_id,
+        suite: &envelope.suite,
+        key_commitment_hex: &envelope.key_commitment_hex,
+    });
 
     let binding = SignerBindingReceipt {
         signer_id: envelope.signer_id.clone(),

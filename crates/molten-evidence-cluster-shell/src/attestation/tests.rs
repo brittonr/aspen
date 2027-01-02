@@ -25,22 +25,25 @@ fn seals_and_verifies_world_mesh_proof_deterministically_and_fails_closed_on_tam
     let mut reordered = payload.clone();
     reordered.replicated_artifact_refs.reverse();
 
-    let sealed_a = seal_world_mesh_proof(&payload, "aspen-fleet-signer", "fleet-root-1", "secret-key-1", &[])?;
-    let sealed_b = seal_world_mesh_proof(&reordered, "aspen-fleet-signer", "fleet-root-1", "secret-key-1", &[])?;
+    let signing = WorldMeshSigningContext {
+        signer: "aspen-fleet-signer",
+        trust_root: "fleet-root-1",
+        key: "secret-key-1",
+    };
+    let sealed_a = seal_world_mesh_proof(&payload, &signing, &[])?;
+    let sealed_b = seal_world_mesh_proof(&reordered, &signing, &[])?;
     assert_eq!(sealed_a.subject_ref, sealed_b.subject_ref);
 
-    let verified = verify_world_mesh_proof(
-        &sealed_a.signed_envelope,
-        &payload,
-        "aspen-fleet-signer",
-        "fleet-root-1",
-        "secret-key-1",
-    )?;
+    let verified = verify_world_mesh_proof(&sealed_a.signed_envelope, &payload, &signing)?;
     assert_eq!(verified.subject_ref, sealed_a.subject_ref);
 
     // Wrong key fails closed.
+    let wrong_key = WorldMeshSigningContext {
+        key: "wrong-key",
+        ..signing
+    };
     assert!(matches!(
-        verify_world_mesh_proof(&sealed_a.signed_envelope, &payload, "aspen-fleet-signer", "fleet-root-1", "wrong-key",),
+        verify_world_mesh_proof(&sealed_a.signed_envelope, &payload, &wrong_key),
         Err(WorldMeshProofError::VerificationFailed { .. })
     ));
 
@@ -48,30 +51,21 @@ fn seals_and_verifies_world_mesh_proof_deterministically_and_fails_closed_on_tam
     let mut tampered_payload = payload.clone();
     tampered_payload.prolly_root_ref = content_ref("prolly-root-forged");
     assert!(matches!(
-        verify_world_mesh_proof(
-            &sealed_a.signed_envelope,
-            &tampered_payload,
-            "aspen-fleet-signer",
-            "fleet-root-1",
-            "secret-key-1",
-        ),
+        verify_world_mesh_proof(&sealed_a.signed_envelope, &tampered_payload, &signing),
         Err(WorldMeshProofError::VerificationFailed { .. })
     ));
 
     // Empty artifact refs fails closed.
     let mut empty = payload.clone();
     empty.replicated_artifact_refs.clear();
-    assert_eq!(
-        seal_world_mesh_proof(&empty, "aspen-fleet-signer", "fleet-root-1", "secret-key-1", &[]),
-        Err(WorldMeshProofError::EmptyArtifactRefs)
-    );
+    assert_eq!(seal_world_mesh_proof(&empty, &signing, &[]), Err(WorldMeshProofError::EmptyArtifactRefs));
 
     // Oversized artifact refs fails closed.
     let mut oversized = payload;
     oversized.replicated_artifact_refs =
         (0..=MAX_PROOF_ARTIFACT_REFS).map(|idx| content_ref(&format!("artifact-{idx}"))).collect();
     assert_eq!(
-        seal_world_mesh_proof(&oversized, "aspen-fleet-signer", "fleet-root-1", "secret-key-1", &[]),
+        seal_world_mesh_proof(&oversized, &signing, &[]),
         Err(WorldMeshProofError::ArtifactRefLimitExceeded {
             count: MAX_PROOF_ARTIFACT_REFS + 1,
             max: MAX_PROOF_ARTIFACT_REFS,

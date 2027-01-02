@@ -18,14 +18,26 @@ pub type LayersById<'a> = alloc::collections::BTreeMap<String, &'a LayerInput>;
 /// cyclic link denies the manifest.
 // r[impl molten.evidence_gates.layered_proof_sound_composition]
 pub fn build_layered_manifest(input: &LayeredInput) -> Result<LayeredManifest> {
-    validate_ref(&input.subject_ref, "layered proof subject")?;
-    ensure_count_at_most(input.layers.len(), MAX_PROOF_LAYERS, "proof layers")?;
+    crate::refs::validate_labeled_ref(
+        &input.subject_ref,
+        molten_preserves_core::view::FieldLabel("layered proof subject"),
+    )?;
+    ensure_count_at_most(CountLimit {
+        count: input.layers.len(),
+        maximum: MAX_PROOF_LAYERS,
+        label: "proof layers",
+    })?;
     let mut diagnostics = layered_diagnostics(input)?;
     diagnostics.sort();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let mut layers = input.layers.clone();
     layers.sort_by(|left, right| left.id.cmp(&right.id));
-    let value = layered_manifest_value(&input.subject_ref, &layers, decision, &diagnostics)?;
+    let value = layered_manifest_value(LayeredManifestParts {
+        subject_ref: &input.subject_ref,
+        layers: &layers,
+        decision,
+        diagnostics: &diagnostics,
+    })?;
     Ok(LayeredManifest {
         decision: decision.to_owned(),
         subject_ref: input.subject_ref.clone(),
@@ -57,7 +69,11 @@ fn layered_diagnostics(input: &LayeredInput) -> Result<Vec<String>> {
         }
     }
     let by_id = input.layers.iter().map(|layer| (layer.id.clone(), layer)).collect::<LayersById<'_>>();
-    ensure_count_at_most(by_id.len(), MAX_PROOF_LAYERS, "proof layer ids")?;
+    ensure_count_at_most(CountLimit {
+        count: by_id.len(),
+        maximum: MAX_PROOF_LAYERS,
+        label: "proof layer ids",
+    })?;
     let denied = effectively_denied_layers(&by_id);
     for layer in &input.layers {
         child_link_diagnostics(layer, &by_id, &denied, &mut sink)?;
@@ -69,15 +85,38 @@ fn layered_diagnostics(input: &LayeredInput) -> Result<Vec<String>> {
 }
 
 fn diagnostic_bound(layers: &[LayerInput]) -> Result<usize> {
-    let layer_diagnostics =
-        checked_mul_count(layers.len(), MAX_LAYER_DIRECT_DIAGNOSTICS_PER_LAYER, LAYERED_DIAGNOSTICS)?;
-    let child_count = layers
-        .iter()
-        .try_fold(0_usize, |count, layer| checked_add_count(count, layer.child_ids.len(), "proof layer child ids"))?;
-    let child_diagnostics = checked_mul_count(child_count, MAX_LAYER_LINK_DIAGNOSTICS_PER_CHILD, LAYERED_DIAGNOSTICS)?;
-    let with_missing = checked_add_count(layer_diagnostics, 1, LAYERED_DIAGNOSTICS)?;
-    let with_children = checked_add_count(with_missing, child_diagnostics, LAYERED_DIAGNOSTICS)?;
-    checked_add_count(with_children, layers.len(), LAYERED_DIAGNOSTICS)
+    let layer_diagnostics = checked_mul_count(CountOperands {
+        left: layers.len(),
+        right: MAX_LAYER_DIRECT_DIAGNOSTICS_PER_LAYER,
+        label: LAYERED_DIAGNOSTICS,
+    })?;
+    let child_count = layers.iter().try_fold(0_usize, |count, layer| {
+        checked_add_count(CountOperands {
+            left: count,
+            right: layer.child_ids.len(),
+            label: "proof layer child ids",
+        })
+    })?;
+    let child_diagnostics = checked_mul_count(CountOperands {
+        left: child_count,
+        right: MAX_LAYER_LINK_DIAGNOSTICS_PER_CHILD,
+        label: LAYERED_DIAGNOSTICS,
+    })?;
+    let with_missing = checked_add_count(CountOperands {
+        left: layer_diagnostics,
+        right: 1,
+        label: LAYERED_DIAGNOSTICS,
+    })?;
+    let with_children = checked_add_count(CountOperands {
+        left: with_missing,
+        right: child_diagnostics,
+        label: LAYERED_DIAGNOSTICS,
+    })?;
+    checked_add_count(CountOperands {
+        left: with_children,
+        right: layers.len(),
+        label: LAYERED_DIAGNOSTICS,
+    })
 }
 
 /// Stale, wrong-subject, unsupported-role, and denied-child diagnostics for one layer's child
@@ -96,7 +135,10 @@ fn child_link_diagnostics(
         if child_layer.subject_ref != layer.subject_ref {
             sink.push(format!("wrong-child-subject:{}:{child}", layer.id))?;
         }
-        if !role_can_bind(&layer.role, &child_layer.role) {
+        if !role_can_bind(RoleLink {
+            parent: &layer.role,
+            child: &child_layer.role,
+        }) {
             sink.push(format!("unsupported-layer-link:{}:{}", layer.role, child_layer.role))?;
         }
         if layer.decision == "pass" && denied.contains(child) {
@@ -107,9 +149,12 @@ fn child_link_diagnostics(
 }
 
 fn validate_layer(layer: &LayerInput) -> Result<()> {
-    validate_text("proof layer id", &layer.id)?;
+    validate_text(molten_preserves_core::view::FieldLabel("proof layer id"), &layer.id)?;
     validate_layer_role(&layer.role)?;
-    validate_ref(&layer.subject_ref, "proof layer subject")?;
+    crate::refs::validate_labeled_ref(
+        &layer.subject_ref,
+        molten_preserves_core::view::FieldLabel("proof layer subject"),
+    )?;
     validate_decision(&layer.decision)?;
     validate_string_list("proof layer child ids", &layer.child_ids, MAX_PROOF_LAYERS)?;
     validate_ref_list("proof layer evidence refs", &layer.evidence_refs, MAX_RECEIPT_REFS)?;
@@ -193,30 +238,37 @@ pub fn layer_cycles(by_id: &LayersById<'_>) -> Result<Vec<String>> {
     Ok(cycles.into_iter().collect())
 }
 
-fn role_can_bind(parent: &str, child: &str) -> bool {
-    match parent {
-        "gate" => child == "pure-core",
-        "replay" => child == "pure-core" || child == "gate",
-        "release" => child == "pure-core" || child == "gate" || child == "replay",
+struct RoleLink<'a> {
+    parent: &'a str,
+    child: &'a str,
+}
+
+fn role_can_bind(link: RoleLink<'_>) -> bool {
+    match link.parent {
+        "gate" => link.child == "pure-core",
+        "replay" => link.child == "pure-core" || link.child == "gate",
+        "release" => link.child == "pure-core" || link.child == "gate" || link.child == "replay",
         "operator-readback" => true,
         _ => false,
     }
 }
 
-fn layered_manifest_value(
-    subject_ref: &str,
-    layers: &[LayerInput],
-    decision: &str,
-    diagnostics: &[String],
-) -> Result<molten_preserves_core::model::PackedValue> {
-    let layer_values = layers.iter().map(layer_value).collect::<Result<Vec<_>>>()?;
+struct LayeredManifestParts<'a> {
+    subject_ref: &'a str,
+    layers: &'a [LayerInput],
+    decision: &'a str,
+    diagnostics: &'a [String],
+}
+
+fn layered_manifest_value(parts: LayeredManifestParts<'_>) -> Result<molten_preserves_core::model::PackedValue> {
+    let layer_values = parts.layers.iter().map(layer_value).collect::<Result<Vec<_>>>()?;
     Ok(molten_preserves_core::build::record("layered-proof-manifest-v1", vec![
         molten_preserves_core::build::string(LAYERED_PROOF_MANIFEST_SCHEMA),
-        molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),
-        molten_preserves_core::build::record("subject", vec![molten_preserves_core::build::string(subject_ref)]),
+        molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(parts.decision)]),
+        molten_preserves_core::build::record("subject", vec![molten_preserves_core::build::string(parts.subject_ref)]),
         molten_preserves_core::build::record("layers", vec![molten_preserves_core::build::sequence(layer_values)]),
         molten_preserves_core::build::record("diagnostics", vec![molten_preserves_core::build::sequence(
-            string_values(diagnostics)?,
+            string_values(parts.diagnostics)?,
         )]),
         molten_preserves_core::build::record("caveats", vec![molten_preserves_core::build::sequence(vec![
             molten_preserves_core::build::string("layered proof evidence does not promote trust automatically"),

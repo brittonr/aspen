@@ -24,7 +24,16 @@ fn selector() -> SubjectSelector {
     }
 }
 
-fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::CapabilityAdmissionReceipt {
+struct CapabilityAdmissionSpec<'a> {
+    selector_ref: &'a str,
+    claim_kind: &'a str,
+}
+
+fn capability_admission(spec: CapabilityAdmissionSpec<'_>) -> crate::CapabilityAdmissionReceipt {
+    let CapabilityAdmissionSpec {
+        selector_ref,
+        claim_kind,
+    } = spec;
     let token = crate::GrantToken {
         token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
@@ -92,7 +101,10 @@ fn admitted(claim_kind: &str) -> Admission {
         selector,
         claim,
         at_tick: 1,
-        capability_admission: Some(capability_admission(&selector_ref, claim_kind)),
+        capability_admission: Some(capability_admission(CapabilityAdmissionSpec {
+            selector_ref: &selector_ref,
+            claim_kind,
+        })),
         ucan_verification_refs: refs("ucan"),
         basalt_enforcement_refs: refs("basalt"),
         local_policy_refs: refs("local-policy"),

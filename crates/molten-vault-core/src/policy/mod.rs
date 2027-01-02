@@ -59,7 +59,7 @@ impl SecretAcl {
             ));
         }
         for machine in &self.allowed_machines {
-            crate::identity::validate_slug("acl.allowed_machines", machine)?;
+            crate::identity::validate_slug(crate::identity::FieldName("acl.allowed_machines"), machine)?;
         }
         for unit in &self.allowed_units {
             crate::identity::validate_unit_name(unit)?;

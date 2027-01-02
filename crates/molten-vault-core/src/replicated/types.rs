@@ -29,7 +29,7 @@ impl ThresholdCustodyPolicy {
     ) -> core::result::Result<Self, crate::identity::SecretError> {
         let mut distinct = alloc::collections::BTreeSet::new();
         for custodian in custodians {
-            crate::identity::validate_slug("custodian", &custodian)?;
+            crate::identity::validate_slug(crate::identity::FieldName("custodian"), &custodian)?;
             if !distinct.insert(custodian.clone()) {
                 return Err(crate::identity::SecretError::validation(alloc::format!(
                     "duplicate custodian identity `{custodian}` in threshold custody policy"
@@ -92,7 +92,7 @@ impl ThresholdCustodyPolicy {
             )));
         }
         for custodian in &self.custodians {
-            crate::identity::validate_slug("custodian", custodian)?;
+            crate::identity::validate_slug(crate::identity::FieldName("custodian"), custodian)?;
         }
         Ok(())
     }
@@ -122,7 +122,7 @@ impl RegisteredCustodianShare {
     /// # Errors
     /// Returns [`crate::identity::SecretError::Validation`] on malformed fields.
     pub fn validate(&self, policy: &ThresholdCustodyPolicy) -> core::result::Result<(), crate::identity::SecretError> {
-        crate::identity::validate_slug("custodian_id", &self.custodian_id)?;
+        crate::identity::validate_slug(crate::identity::FieldName("custodian_id"), &self.custodian_id)?;
         if !policy.custodians.contains(&self.custodian_id) {
             return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
                 "custodian `{}` is not enrolled in threshold custody policy",
@@ -135,7 +135,7 @@ impl RegisteredCustodianShare {
         if self.kek_epoch == 0 {
             return Err(crate::identity::SecretError::validation("kek_epoch must be >= 1"));
         }
-        super::validate_commitment_hex(&self.commitment_blake3, "commitment_blake3")?;
+        super::validate_commitment_hex(&self.commitment_blake3, crate::identity::FieldName("commitment_blake3"))?;
         crate::identity::validate_actor(&self.registered_by)?;
         Ok(())
     }

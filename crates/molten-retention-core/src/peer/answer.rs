@@ -116,7 +116,7 @@ pub fn remote_gc_clearance_response_value(
             molten_preserves_core::build::string(&request.request_ref),
             request.value.clone(),
         ]),
-        tagged_text("decision", decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), decision),
         molten_preserves_core::build::record("clearance", vec![
             molten_preserves_core::build::string(&clearance.clearance_ref),
             clearance.value.clone(),
@@ -136,14 +136,14 @@ pub fn remote_gc_clearance_response_value(
 pub fn parse_remote_gc_clearance_response(value: &PackedValue) -> crate::failure::Result<RemoteGcClearanceResponse> {
     let fields = expect_fields(
         value,
-        "retention-remote-gc-clearance-response-v1",
+        molten_preserves_core::view::FieldLabel("retention-remote-gc-clearance-response-v1"),
         6,
         "expected <retention-remote-gc-clearance-response-v1 ...>",
     )?;
     require_schema(
         &fields[0],
         molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_RESPONSE_SCHEMA,
-        "retention remote clearance response schema",
+        molten_preserves_core::view::FieldLabel("retention remote clearance response schema"),
     )?;
     let request = parse_embedded_remote_clearance_request(&fields[1])?;
     let decision = record_string(&fields[2], "decision")?;
@@ -151,8 +151,16 @@ pub fn parse_remote_gc_clearance_response(value: &PackedValue) -> crate::failure
     let clearance = parse_embedded_remote_clearance(&fields[3])?;
     let diagnostics = record_string_sequence(&fields[4], "diagnostics")?;
     let checks = parse_checks(&fields[5])?;
-    require_check(&checks, "request-ref-verified", "retention remote clearance response")?;
-    require_check(&checks, "clearance-ref-verified", "retention remote clearance response")?;
+    require_check(
+        &checks,
+        "request-ref-verified",
+        molten_preserves_core::view::FieldLabel("retention remote clearance response"),
+    )?;
+    require_check(
+        &checks,
+        "clearance-ref-verified",
+        molten_preserves_core::view::FieldLabel("retention remote clearance response"),
+    )?;
     if decision != clearance.decision {
         return Err(crate::failure::KernelError::invalid_harness(
             "remote clearance response decision does not match clearance",

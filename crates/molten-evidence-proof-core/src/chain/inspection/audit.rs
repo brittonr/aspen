@@ -90,7 +90,10 @@ pub fn verify_chain_segment_with_policy<S: ChainArtifactStore>(
         fork_policy,
     });
     let receipt_ref = molten_preserves_core::build::canonical_hash(&receipt_value);
-    import_expecting(store, &receipt_value, &receipt_ref, "chain verify receipt")?;
+    import_expecting(store, &receipt_value, ExpectedImport {
+        expected_ref: &receipt_ref,
+        what: "chain verify receipt",
+    })?;
     Ok(ChainVerify {
         decision: decision.to_owned(),
         chain: chain.clone(),

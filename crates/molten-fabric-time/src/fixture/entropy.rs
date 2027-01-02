@@ -12,13 +12,12 @@ pub(in super::super) const DETERMINISTIC_ENTROPY_DRAWS: [EntropyRequest; 2] = [
 pub(in super::super) fn deterministic_entropy_events(
     profile: &Profile,
 ) -> molten_node_host::error::Result<(EntropyStreamRequest, Vec<Event>)> {
-    let request = entropy_stream_request(
-        &profile.profile,
-        "simulation-stream",
-        "scheduler-choice",
-        EntropyMode::DeterministicSimulation,
-        Some(ENTROPY_SEED),
-    );
+    let request = entropy_stream_request(&profile.profile, EntropyStreamSpec {
+        stream_id: "simulation-stream",
+        purpose: "scheduler-choice",
+        mode: EntropyMode::DeterministicSimulation,
+        explicit_simulation_seed: Some(ENTROPY_SEED),
+    });
     let mut stream = open_entropy_stream(&profile.profile, FIXTURE_GENERATION, &request)
         .map_err(|error| core_error("open deterministic entropy stream", error))?;
     let mut recorded = Vec::with_capacity(DETERMINISTIC_ENTROPY_DRAWS.len());
@@ -58,13 +57,12 @@ pub(super) fn run_production_entropy_scenario(
     let stream = open_entropy_stream(
         &profile.profile,
         FIXTURE_GENERATION,
-        &entropy_stream_request(
-            &profile.profile,
-            "production-stream",
-            "session-token",
-            EntropyMode::ProductionCryptographic,
-            None,
-        ),
+        &entropy_stream_request(&profile.profile, EntropyStreamSpec {
+            stream_id: "production-stream",
+            purpose: "session-token",
+            mode: EntropyMode::ProductionCryptographic,
+            explicit_simulation_seed: None,
+        }),
     )
     .map_err(|error| core_error("open production entropy stream", error))?;
     let mut adapter = ProductionEntropyAdapter::new(OperatingSystemEntropySource);
@@ -263,21 +261,16 @@ pub(super) fn run_partition_fault(
     Ok(())
 }
 
-pub(super) fn profile(
-    profile_id: &str,
-    profile_ref: &str,
-    kind: TimeProfileKind,
-    fairness_bound_turns: Option<u64>,
-) -> TimeProfileDescriptor {
-    let replay = match kind {
+pub(super) fn profile(spec: ProfileSeedSpec<'_>) -> TimeProfileDescriptor {
+    let replay = match spec.kind {
         TimeProfileKind::Live => SchedulerReplayPolicy::RecordedChoiceRequired,
         TimeProfileKind::DeterministicSimulation => SchedulerReplayPolicy::Deterministic,
     };
     TimeProfileDescriptor {
         schema: FABRIC_TIME_PROFILE_SCHEMA.to_string(),
-        profile_id: profile_id.to_string(),
-        profile_ref: profile_ref.to_string(),
-        kind,
+        profile_id: spec.profile_id.to_string(),
+        profile_ref: spec.profile_ref.to_string(),
+        kind: spec.kind,
         supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
         max_span_ticks: PROFILE_MAX_TICKS,
         max_uncertainty_ticks: PROFILE_MAX_TICKS,
@@ -287,7 +280,7 @@ pub(super) fn profile(
         max_entropy_total_bytes: PROFILE_MAX_ENTROPY_TOTAL,
         max_scheduler_concurrency: PROFILE_MAX_CONCURRENCY,
         max_scheduler_queue_depth: PROFILE_MAX_QUEUE,
-        fairness_bound_turns,
+        fairness_bound_turns: spec.fairness_bound_turns,
         scheduler_policy: SchedulerPolicy {
             ordering: SchedulerOrdering::PriorityThenFifo,
             replay,

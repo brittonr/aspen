@@ -46,15 +46,36 @@ pub struct RemoteGcClearanceRequest {
 pub fn validate_remote_gc_clearance_request_input(
     input: &RemoteGcClearanceRequestInput<'_>,
 ) -> crate::failure::Result<()> {
-    require_ref(input.requester_ref, "retention remote clearance request requester ref")?;
-    require_ref(input.peer_ref, "retention remote clearance request peer ref")?;
-    require_ref(input.object_ref, "retention remote clearance request object ref")?;
-    validate_name(input.object_kind, "retention remote clearance request object kind")?;
+    require_ref(
+        input.requester_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance request requester ref"),
+    )?;
+    require_ref(
+        input.peer_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance request peer ref"),
+    )?;
+    require_ref(
+        input.object_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance request object ref"),
+    )?;
+    validate_name(
+        input.object_kind,
+        molten_preserves_core::view::FieldLabel("retention remote clearance request object kind"),
+    )?;
     validate_class(input.retention_class)?;
     validate_action(input.action)?;
-    require_ref(input.remote_ref, "retention remote clearance request remote ref")?;
-    require_ref(input.policy_ref, "retention remote clearance request policy ref")?;
-    require_ref(input.authority_ref, "retention remote clearance request authority ref")?;
+    require_ref(
+        input.remote_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance request remote ref"),
+    )?;
+    require_ref(
+        input.policy_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance request policy ref"),
+    )?;
+    require_ref(
+        input.authority_ref,
+        molten_preserves_core::view::FieldLabel("retention remote clearance request authority ref"),
+    )?;
     validate_refs(input.evidence_refs, "retention remote clearance request evidence ref")
 }
 
@@ -83,14 +104,17 @@ pub fn remote_gc_clearance_request_value(
         molten_preserves_core::build::string(
             molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_REQUEST_SCHEMA,
         ),
-        tagged_text("requester", input.requester_ref),
-        tagged_text("peer", input.peer_ref),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
-        tagged_text("action", input.action),
-        tagged_text("remote", input.remote_ref),
-        tagged_text("policy", input.policy_ref),
-        tagged_text("authority", input.authority_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("requester"), input.requester_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("peer"), input.peer_ref),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
+        tagged_text(molten_preserves_core::view::FieldLabel("remote"), input.remote_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("policy"), input.policy_ref),
+        tagged_text(molten_preserves_core::view::FieldLabel("authority"), input.authority_ref),
         tagged_texts("evidence", input.evidence_refs),
         checks_value(&[("request-scope-bound", "pass"), ("peer-bound", "pass")]),
     ]))
@@ -101,16 +125,20 @@ pub fn remote_gc_clearance_request_value(
 pub fn parse_remote_gc_clearance_request(value: &PackedValue) -> crate::failure::Result<RemoteGcClearanceRequest> {
     let fields = expect_fields(
         value,
-        "retention-remote-gc-clearance-request-v1",
+        molten_preserves_core::view::FieldLabel("retention-remote-gc-clearance-request-v1"),
         11,
         "expected <retention-remote-gc-clearance-request-v1 ...>",
     )?;
     require_schema(
         &fields[0],
         molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_REQUEST_SCHEMA,
-        "retention remote clearance request schema",
+        molten_preserves_core::view::FieldLabel("retention remote clearance request schema"),
     )?;
-    require_check(&parse_checks(&fields[10])?, "request-scope-bound", "retention remote clearance request")?;
+    require_check(
+        &parse_checks(&fields[10])?,
+        "request-scope-bound",
+        molten_preserves_core::view::FieldLabel("retention remote clearance request"),
+    )?;
     let (object_ref, object_kind) = parse_object_value(&fields[3])?;
     let request = RemoteGcClearanceRequest {
         request_ref: molten_preserves_core::build::canonical_hash(value),

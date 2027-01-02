@@ -37,8 +37,8 @@ pub fn stage_node_value(input: NodeValueInput<'_>, order: &impl AmbientTokenOrde
 pub fn stage_edge_value(input: EdgeValueInput<'_>) -> Result<PackedValue> {
     validate_node_id(input.from_node)?;
     validate_node_id(input.to_node)?;
-    validate_non_empty(input.from_port, "job edge from port")?;
-    validate_non_empty(input.to_port, "job edge to port")?;
+    validate_non_empty(input.from_port, molten_preserves_core::view::FieldLabel("job edge from port"))?;
+    validate_non_empty(input.to_port, molten_preserves_core::view::FieldLabel("job edge to port"))?;
     validate_optional_ref(input.schema_ref, "job edge schema ref")?;
     validate_partitioning(input.partitioning)?;
     validate_materialization(input.materialization)?;

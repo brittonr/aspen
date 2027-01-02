@@ -82,9 +82,14 @@ impl ChaosControlSnapshotDescriptorPort for CrossedChaosObserver {
     }
 }
 
-fn framed_identity(domain: &str, label: &str, bytes: &[u8]) -> String {
-    let mut hasher = blake3::Hasher::new_derive_key(domain);
-    for part in [label.as_bytes(), bytes] {
+struct FramedDomain<'a> {
+    domain: &'a str,
+    label: &'a str,
+}
+
+fn framed_identity(scope: FramedDomain<'_>, bytes: &[u8]) -> String {
+    let mut hasher = blake3::Hasher::new_derive_key(scope.domain);
+    for part in [scope.label.as_bytes(), bytes] {
         hasher.update(&u64::try_from(part.len()).expect("bounded identity input").to_le_bytes());
         hasher.update(part);
     }
@@ -110,7 +115,13 @@ fn chaoscontrol_fact_and_component_identities_hash_the_explicit_preserves_projec
     let architecture = canonical(&molten_preserves_shell::string(&envelope.descriptor.architecture));
     assert_eq!(
         fact(molten_core::world_snapshot::CohortFactKind::Architecture),
-        framed_identity("onixresearch.molten.world-snapshot.chaoscontrol-fact.v2", "architecture", &architecture)
+        framed_identity(
+            FramedDomain {
+                domain: "onixresearch.molten.world-snapshot.chaoscontrol-fact.v2",
+                label: "architecture",
+            },
+            &architecture,
+        )
     );
     let vcpu_topology = canonical(
         &molten_preserves_shell::parse_text(&format!(
@@ -121,12 +132,24 @@ fn chaoscontrol_fact_and_component_identities_hash_the_explicit_preserves_projec
     );
     assert_eq!(
         fact(molten_core::world_snapshot::CohortFactKind::VcpuTopology),
-        framed_identity("onixresearch.molten.world-snapshot.chaoscontrol-fact.v2", "vcpu-topology", &vcpu_topology)
+        framed_identity(
+            FramedDomain {
+                domain: "onixresearch.molten.world-snapshot.chaoscontrol-fact.v2",
+                label: "vcpu-topology",
+            },
+            &vcpu_topology,
+        )
     );
     let json = serde_json::to_vec(&envelope.descriptor.architecture).expect("json");
     assert_ne!(
         fact(molten_core::world_snapshot::CohortFactKind::Architecture),
-        framed_identity("onixresearch.molten.world-snapshot.chaoscontrol-fact.v1", "architecture", &json),
+        framed_identity(
+            FramedDomain {
+                domain: "onixresearch.molten.world-snapshot.chaoscontrol-fact.v1",
+                label: "architecture",
+            },
+            &json,
+        ),
         "JSON bytes are no longer identity material"
     );
 
@@ -155,6 +178,12 @@ fn chaoscontrol_fact_and_component_identities_hash_the_explicit_preserves_projec
     assert!(!topology.devices.is_empty(), "fixture must exercise the device projection");
     assert_eq!(
         device_state.identity,
-        framed_identity("onixresearch.molten.world-snapshot.chaoscontrol-component.v2", "device-state", &devices)
+        framed_identity(
+            FramedDomain {
+                domain: "onixresearch.molten.world-snapshot.chaoscontrol-component.v2",
+                label: "device-state",
+            },
+            &devices,
+        )
     );
 }

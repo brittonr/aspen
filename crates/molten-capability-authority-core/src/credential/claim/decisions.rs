@@ -17,11 +17,11 @@ const ADMISSION_FIELD_COUNT: u64 = 17;
 
 // r[impl molten.claim_authority.capability_profile]
 pub fn grant_request(input: RequestInput<'_>) -> Result<crate::credential::tokens::GrantRequest> {
-    validate_ref(input.holder_ref, "claim holder ref")?;
-    validate_ref(input.session_ref, "claim session ref")?;
-    validate_ref(input.context_ref, "claim context ref")?;
-    validate_ref(input.selector_ref, "claim selector ref")?;
-    validate_text("claim kind", input.claim_kind)?;
+    validate_ref(input.holder_ref, crate::wire::FieldLabel("claim holder ref"))?;
+    validate_ref(input.session_ref, crate::wire::FieldLabel("claim session ref"))?;
+    validate_ref(input.context_ref, crate::wire::FieldLabel("claim context ref"))?;
+    validate_ref(input.selector_ref, crate::wire::FieldLabel("claim selector ref"))?;
+    validate_text(crate::wire::FieldLabel("claim kind"), input.claim_kind)?;
     validate_refs(input.policy_refs, "claim policy ref")?;
     validate_refs(input.resource_refs, "claim resource ref")?;
     Ok(crate::credential::tokens::GrantRequest {
@@ -58,11 +58,11 @@ pub fn admit<V>(input: &AdmissionInput<V>) -> Result<Admission> {
 
 // r[impl molten.claim_authority.downstream_consumption]
 pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
-    validate_ref(&input.required_selector_ref, "claim use selector ref")?;
-    validate_ref(&input.subject_ref, "claim use subject ref")?;
-    validate_ref(&input.freshness_ref, "claim use freshness ref")?;
-    validate_text("claim use required kind", &input.required_claim_kind)?;
-    validate_text("claim use subsystem", &input.subsystem)?;
+    validate_ref(&input.required_selector_ref, crate::wire::FieldLabel("claim use selector ref"))?;
+    validate_ref(&input.subject_ref, crate::wire::FieldLabel("claim use subject ref"))?;
+    validate_ref(&input.freshness_ref, crate::wire::FieldLabel("claim use freshness ref"))?;
+    validate_text(crate::wire::FieldLabel("claim use required kind"), &input.required_claim_kind)?;
+    validate_text(crate::wire::FieldLabel("claim use subsystem"), &input.subsystem)?;
     validate_refs(&input.policy_refs, "claim use policy ref")?;
     validate_refs(&input.resource_refs, "claim use resource ref")?;
     let mut diagnostics = super::findings::use_diagnostics(input);
@@ -75,15 +75,15 @@ pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
     };
     let value = record("authority-claim-use-decision-v1", vec![
         string(CLAIM_USE_SCHEMA),
-        text_field("decision", decision),
-        text_field("claim-admission", &input.admission.receipt_ref),
-        text_field("selector", &input.required_selector_ref),
-        text_field("claim-kind", &input.required_claim_kind),
-        text_field("subject", &input.subject_ref),
-        text_field("subsystem", &input.subsystem),
+        text_field(crate::wire::RecordTag("decision"), decision),
+        text_field(crate::wire::RecordTag("claim-admission"), &input.admission.receipt_ref),
+        text_field(crate::wire::RecordTag("selector"), &input.required_selector_ref),
+        text_field(crate::wire::RecordTag("claim-kind"), &input.required_claim_kind),
+        text_field(crate::wire::RecordTag("subject"), &input.subject_ref),
+        text_field(crate::wire::RecordTag("subsystem"), &input.subsystem),
         ref_list("policy", &input.policy_refs)?,
         ref_list("resource", &input.resource_refs)?,
-        text_field("freshness", &input.freshness_ref),
+        text_field(crate::wire::RecordTag("freshness"), &input.freshness_ref),
         text_list("diagnostics", &diagnostics)?,
         text_list("caveats", &[String::from(EVIDENCE_ONLY_CAVEAT)])?,
     ]);
@@ -98,29 +98,29 @@ pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
 // r[impl molten.claim_authority.peer_diagnostics]
 // r[impl molten.claim_authority.peer_session_context]
 pub fn peer_diagnostic<V>(input: &PeerDiagnosticInput<V>) -> Result<PeerDiagnostic> {
-    validate_ref(&input.peer_ref, "peer claim diagnostic peer ref")?;
+    validate_ref(&input.peer_ref, crate::wire::FieldLabel("peer claim diagnostic peer ref"))?;
     if let Some(bootstrap_ref) = input.bootstrap_ref.as_deref() {
-        validate_ref(bootstrap_ref, "peer claim diagnostic bootstrap ref")?;
+        validate_ref(bootstrap_ref, crate::wire::FieldLabel("peer claim diagnostic bootstrap ref"))?;
     }
     if let Some(session_ref) = input.session_ref.as_deref() {
-        validate_ref(session_ref, "peer claim diagnostic session ref")?;
+        validate_ref(session_ref, crate::wire::FieldLabel("peer claim diagnostic session ref"))?;
     }
     validate_refs(&input.transport_refs, "peer claim diagnostic transport ref")?;
-    validate_ref(&input.selector_ref, "peer claim diagnostic selector ref")?;
-    validate_text("peer claim diagnostic claim kind", &input.claim_kind)?;
+    validate_ref(&input.selector_ref, crate::wire::FieldLabel("peer claim diagnostic selector ref"))?;
+    validate_text(crate::wire::FieldLabel("peer claim diagnostic claim kind"), &input.claim_kind)?;
     let mut diagnostics = super::findings::peer_diagnostics(input);
     diagnostics.sort();
     diagnostics.dedup();
     let is_denied = diagnostics.iter().any(|diagnostic| diagnostic.contains("claim"));
     let decision = if is_denied { DECISION_DENY } else { DECISION_PASS };
     let value = record("peer-claim-authority-diagnostic-v1", vec![
-        text_field("decision", decision),
-        text_field("peer", &input.peer_ref),
-        text_field("bootstrap", input.bootstrap_ref.as_deref().unwrap_or("none")),
-        text_field("session", input.session_ref.as_deref().unwrap_or("none")),
+        text_field(crate::wire::RecordTag("decision"), decision),
+        text_field(crate::wire::RecordTag("peer"), &input.peer_ref),
+        text_field(crate::wire::RecordTag("bootstrap"), input.bootstrap_ref.as_deref().unwrap_or("none")),
+        text_field(crate::wire::RecordTag("session"), input.session_ref.as_deref().unwrap_or("none")),
         ref_list("transport", &input.transport_refs)?,
-        text_field("claim-kind", &input.claim_kind),
-        text_field("selector", &input.selector_ref),
+        text_field(crate::wire::RecordTag("claim-kind"), &input.claim_kind),
+        text_field(crate::wire::RecordTag("selector"), &input.selector_ref),
         text_list("diagnostics", &diagnostics)?,
         text_list("caveats", &[String::from(EVIDENCE_ONLY_CAVEAT)])?,
     ]);

@@ -25,29 +25,40 @@ mod scalars {
     type Result<T, E = KernelError> = crate::denial::Result<T, E>;
 
     /// A protocol name: non-empty ASCII alphanumerics plus `:`, `-`, `_`, and `.`.
-    pub fn validate_name(value: &str, label: &str) -> Result<()> {
+    pub fn validate_name(value: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
         let has_valid_chars = value
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == ':' || ch == '-' || ch == '_' || ch == '.');
         if !value.is_empty() && has_valid_chars {
             return Ok(());
         }
-        Err(KernelError::artifact(format!("invalid {label}: {value}")))
+        Err(KernelError::artifact(format!("invalid {}: {value}", label.as_str())))
     }
 
-    fn require_prefixed_id(value: &str, prefix: &str, label: &str) -> Result<()> {
-        if value.starts_with(prefix) {
+    struct PrefixedIdRule<'a> {
+        prefix: &'a str,
+        label: &'a str,
+    }
+
+    fn require_prefixed_id(value: &str, rule: PrefixedIdRule<'_>) -> Result<()> {
+        if value.starts_with(rule.prefix) {
             return Ok(());
         }
-        Err(KernelError::artifact(format!("expected {prefix} {label}, got {value}")))
+        Err(KernelError::artifact(format!("expected {} {}, got {value}", rule.prefix, rule.label)))
     }
 
     pub fn validate_exchange_id(value: &str) -> Result<()> {
-        require_prefixed_id(value, "proto:", "protocol id")
+        require_prefixed_id(value, PrefixedIdRule {
+            prefix: "proto:",
+            label: "protocol id",
+        })
     }
 
     pub fn validate_conversation_id(value: &str) -> Result<()> {
-        require_prefixed_id(value, "session:", "protocol session id")
+        require_prefixed_id(value, PrefixedIdRule {
+            prefix: "session:",
+            label: "protocol session id",
+        })
     }
 
     pub fn validate_direction(value: &str) -> Result<()> {
@@ -57,11 +68,11 @@ mod scalars {
         Err(KernelError::artifact(format!("unsupported protocol local action direction {value}")))
     }
 
-    pub fn validate_gate_decision(value: &str, label: &str) -> Result<()> {
+    pub fn validate_gate_decision(value: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
         if matches!(value, "pass" | "deny") {
             return Ok(());
         }
-        Err(KernelError::artifact(format!("unsupported {label} {value}")))
+        Err(KernelError::artifact(format!("unsupported {} {value}", label.as_str())))
     }
 }
 
@@ -69,9 +80,16 @@ pub use self::scalars::*;
 
 /// Bounded, individually valid, pairwise distinct names.
 pub fn validate_unique_names(values: &[String], label: &str) -> Result<()> {
-    ensure_count_at_most(values.len(), MAX_PROTOCOL_ITEMS, label)?;
+    ensure_count_at_most(
+        CountBound {
+            actual: values.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        label,
+    )?;
+    let field_label = molten_preserves_core::view::FieldLabel(label);
     for value in values {
-        validate_name(value, label)?;
+        validate_name(value, field_label)?;
     }
     for (index, left) in values.iter().enumerate() {
         if values.iter().skip(index.saturating_add(1)).any(|right| left == right) {
@@ -91,19 +109,24 @@ pub fn validate_unique_branch_labels(branches: &[crate::manifest::BranchInput]) 
     Ok(())
 }
 
-pub fn require_member(value: &str, values: &[String], label: &str) -> Result<()> {
+pub fn require_member(
+    value: &str,
+    values: &[String],
+    label: molten_preserves_core::view::FieldLabel<'_>,
+) -> Result<()> {
     if values.iter().any(|item| item == value) {
         return Ok(());
     }
-    Err(KernelError::artifact(format!("unknown {label}: {value}")))
+    Err(KernelError::artifact(format!("unknown {}: {value}", label.as_str())))
 }
 
 /// A canonical `blake3:` content ref.
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
-pub fn require_ref(reference: &str, label: &str) -> Result<()> {
+pub fn require_ref(reference: &str, label: molten_preserves_core::view::FieldLabel<'_>) -> Result<()> {
     molten_preserves_core::identity::validate_ref(reference).map_err(|issue| {
         KernelError::artifact(format!(
-            "expected canonical content ref for {label}, got {reference}: {}",
+            "expected canonical content ref for {}, got {reference}: {}",
+            label.as_str(),
             ref_issue(reference, issue).rendered()
         ))
     })
@@ -111,20 +134,34 @@ pub fn require_ref(reference: &str, label: &str) -> Result<()> {
 
 /// A bounded list of canonical content refs.
 pub fn validate_refs(refs: &[String], label: &str) -> Result<()> {
-    ensure_count_at_most(refs.len(), MAX_PROTOCOL_ITEMS, label)?;
+    ensure_count_at_most(
+        CountBound {
+            actual: refs.len(),
+            maximum: MAX_PROTOCOL_ITEMS,
+        },
+        label,
+    )?;
+    let field_label = molten_preserves_core::view::FieldLabel(label);
     for reference in refs {
-        require_ref(reference, label)?;
+        require_ref(reference, field_label)?;
     }
     Ok(())
 }
 
-/// The protocol count bound: at most `maximum` items, or a `{label} count .. exceeds bound ..`
-/// denial.
-pub(crate) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    if actual <= maximum {
+/// Actual count and maximum bound checked by [`ensure_count_at_most`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CountBound {
+    pub(crate) actual: usize,
+    pub(crate) maximum: usize,
+}
+
+/// The protocol count bound: at most `bound.maximum` items, or a `{label} count .. exceeds bound
+/// ..` denial.
+pub(crate) fn ensure_count_at_most(bound: CountBound, label: &str) -> Result<()> {
+    if bound.actual <= bound.maximum {
         return Ok(());
     }
-    Err(KernelError::artifact(format!("{label} count {actual} exceeds bound {maximum}")))
+    Err(KernelError::artifact(format!("{label} count {} exceeds bound {}", bound.actual, bound.maximum)))
 }
 
 /// The refusal a content-ref check reports for `reference`, as the shell's reference rule

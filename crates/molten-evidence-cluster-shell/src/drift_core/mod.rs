@@ -5,6 +5,7 @@
 
 pub use molten_evidence_proof_core::drift::AllowedVariance;
 pub use molten_evidence_proof_core::drift::ComparisonInput;
+pub use molten_evidence_proof_core::drift::ComparisonParts;
 pub use molten_evidence_proof_core::drift::Diagnostic;
 pub use molten_evidence_proof_core::drift::ReceiptField;
 pub use molten_evidence_proof_core::drift::ReceiptSummary;
@@ -23,13 +24,8 @@ pub fn compare(input: &ComparisonInput) -> Result<Comparison> {
     comparison.try_map_value(|value| crate::proofs::unpacked(&value))
 }
 
-pub fn comparison_value(
-    workflow: &str,
-    decision: &str,
-    diagnostics: &[Diagnostic],
-    normalized_fields: &[ReceiptField],
-) -> Result<IoValue> {
-    let value = molten_evidence_proof_core::drift::comparison_value(workflow, decision, diagnostics, normalized_fields);
+pub fn comparison_value(parts: &ComparisonParts<'_>) -> Result<IoValue> {
+    let value = molten_evidence_proof_core::drift::comparison_value(parts);
     crate::proofs::unpacked(&value.map_err(crate::proofs::kernel_failure)?)
 }
 

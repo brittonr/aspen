@@ -58,13 +58,23 @@ pub(super) fn test_ref(label: &str) -> String {
     content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn node(id: &str, kind: &str, config: Packed) -> Packed {
+pub(super) struct NodeSpec<'a> {
+    pub(super) id: &'a str,
+    pub(super) kind: &'a str,
+}
+
+pub(super) struct EdgeSpec<'a> {
+    pub(super) from: &'a str,
+    pub(super) to: &'a str,
+}
+
+pub(super) fn node(spec: NodeSpec<'_>, config: Packed) -> Packed {
     let ports = ["in".to_string()];
     let outputs = ["out".to_string()];
     stage_node_value(
         NodeValueInput {
-            id,
-            kind,
+            id: spec.id,
+            kind: spec.kind,
             stage_artifact_ref: None,
             input_ports: &ports,
             output_ports: &outputs,
@@ -78,11 +88,11 @@ pub(super) fn node(id: &str, kind: &str, config: Packed) -> Packed {
     .expect("node")
 }
 
-pub(super) fn edge(from: &str, to: &str) -> Packed {
+pub(super) fn edge(spec: EdgeSpec<'_>) -> Packed {
     stage_edge_value(EdgeValueInput {
-        from_node: from,
+        from_node: spec.from,
         from_port: "out",
-        to_node: to,
+        to_node: spec.to,
         to_port: "in",
         schema_ref: None,
         partitioning: "single",
@@ -106,14 +116,47 @@ pub(super) fn source_config() -> Packed {
 /// `source -> map -> filter -> out` with one policy ref on the graph.
 pub(super) fn chain_value() -> Packed {
     let nodes = vec![
-        node("source", "source", source_config()),
-        node("map", "map", op("identity")),
-        node("filter", "filter", op("keep-all")),
-        node("out", "materialize", record("materialize", vec![string("inline")])),
+        node(
+            NodeSpec {
+                id: "source",
+                kind: "source",
+            },
+            source_config(),
+        ),
+        node(NodeSpec { id: "map", kind: "map" }, op("identity")),
+        node(
+            NodeSpec {
+                id: "filter",
+                kind: "filter",
+            },
+            op("keep-all"),
+        ),
+        node(
+            NodeSpec {
+                id: "out",
+                kind: "materialize",
+            },
+            record("materialize", vec![string("inline")]),
+        ),
     ];
-    workflow_value_fixture(nodes, vec![edge("source", "map"), edge("map", "filter"), edge("filter", "out")], &[
-        "out".into()
-    ])
+    workflow_value_fixture(
+        nodes,
+        vec![
+            edge(EdgeSpec {
+                from: "source",
+                to: "map",
+            }),
+            edge(EdgeSpec {
+                from: "map",
+                to: "filter",
+            }),
+            edge(EdgeSpec {
+                from: "filter",
+                to: "out",
+            }),
+        ],
+        &["out".into()],
+    )
 }
 
 pub(super) fn workflow_value_fixture(nodes: Vec<Packed>, edges: Vec<Packed>, roots: &[String]) -> Packed {

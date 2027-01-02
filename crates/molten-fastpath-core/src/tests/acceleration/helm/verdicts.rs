@@ -124,10 +124,24 @@ fn unhealthy_fast_path_takes_the_original_path_within_the_declared_tolerance() {
 #[test]
 fn inflight_bound_takes_the_original_path_at_the_bound_only() {
     let mut at_bound = super::healthy_window();
-    super::record(&mut at_bound, super::NOW, super::resource(4, 100));
+    super::record(
+        &mut at_bound,
+        super::NOW,
+        super::resource(super::ResourceLoad {
+            inflight_fast_attempts: 4,
+            fast_resource_permille: 100,
+        }),
+    );
     assert_eq!(super::decide(&super::profile(), &at_bound), super::original(Reason::InflightBound));
     let mut below = super::healthy_window();
-    super::record(&mut below, super::NOW, super::resource(3, 100));
+    super::record(
+        &mut below,
+        super::NOW,
+        super::resource(super::ResourceLoad {
+            inflight_fast_attempts: 3,
+            fast_resource_permille: 100,
+        }),
+    );
     assert_eq!(super::decide(&super::profile(), &below), super::fast_attempt(Reason::WithinPolicy));
 }
 
@@ -137,11 +151,25 @@ fn inflight_bound_takes_the_original_path_at_the_bound_only() {
 #[test]
 fn saturation_takes_the_original_path_above_the_threshold_only() {
     let mut saturated = super::healthy_window();
-    super::record(&mut saturated, super::NOW, super::resource(1, super::MAX_PERMILLE + 1));
+    super::record(
+        &mut saturated,
+        super::NOW,
+        super::resource(super::ResourceLoad {
+            inflight_fast_attempts: 1,
+            fast_resource_permille: super::MAX_PERMILLE + 1,
+        }),
+    );
     let decision = super::decide(&super::profile(), &saturated);
     assert_eq!(decision, super::original(Reason::ResourceSaturated));
     assert_ne!(decision.reason, Reason::BaseUnavailable);
     let mut at_threshold = super::healthy_window();
-    super::record(&mut at_threshold, super::NOW, super::resource(1, super::MAX_PERMILLE));
+    super::record(
+        &mut at_threshold,
+        super::NOW,
+        super::resource(super::ResourceLoad {
+            inflight_fast_attempts: 1,
+            fast_resource_permille: super::MAX_PERMILLE,
+        }),
+    );
     assert_eq!(super::decide(&super::profile(), &at_threshold), super::fast_attempt(Reason::WithinPolicy));
 }

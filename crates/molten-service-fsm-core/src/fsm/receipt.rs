@@ -26,17 +26,18 @@ pub(super) fn transition_value(input: TransitionValueInput<'_>) -> Result<Packed
         shell_intents,
         diagnostics,
     } = input;
+    let label = molten_preserves_core::view::FieldLabel;
     Ok(record("node-control-service-fsm-transition-v1", vec![
         string(SERVICE_FSM_SCHEMA),
-        field_string("decision", decision),
-        field_string("event", &event.event_name),
-        field_string("prior-state", &state.state_ref),
-        field_string("prior-state-name", &state.state_name),
-        field_string("next-state", &next.state_ref),
-        field_string("next-state-name", &next.state_name),
-        field_string("startup", event.startup_ref.as_deref().unwrap_or("none")),
-        field_string("service-lock", event.service_lock_ref.as_deref().unwrap_or("none")),
-        field_string("supervisor-policy", event.supervisor_policy_ref.as_deref().unwrap_or("none")),
+        field_string(label("decision"), decision),
+        field_string(label("event"), &event.event_name),
+        field_string(label("prior-state"), &state.state_ref),
+        field_string(label("prior-state-name"), &state.state_name),
+        field_string(label("next-state"), &next.state_ref),
+        field_string(label("next-state-name"), &next.state_name),
+        field_string(label("startup"), event.startup_ref.as_deref().unwrap_or("none")),
+        field_string(label("service-lock"), event.service_lock_ref.as_deref().unwrap_or("none")),
+        field_string(label("supervisor-policy"), event.supervisor_policy_ref.as_deref().unwrap_or("none")),
         field_sequence("authority", ref_values(&event.authority_refs)?),
         field_sequence("policy", ref_values(&event.policy_refs)?),
         field_sequence("resource", ref_values(&event.resource_refs)?),
@@ -51,26 +52,29 @@ pub(super) fn transition_value(input: TransitionValueInput<'_>) -> Result<Packed
     ]))
 }
 
+pub(super) struct StateRefInput<'a> {
+    pub(super) state_name: &'a str,
+    pub(super) startup_ref: Option<&'a str>,
+    pub(super) service_lock_ref: Option<&'a str>,
+    pub(super) heartbeat_count: u64,
+    pub(super) restart_count: u64,
+}
+
 /// The `blake3:` identity of `<node-control-service-fsm-state-v1 ...>`.
-pub(super) fn state_ref(
-    state_name: &str,
-    startup_ref: Option<&str>,
-    service_lock_ref: Option<&str>,
-    heartbeat_count: u64,
-    restart_count: u64,
-) -> String {
+pub(super) fn state_ref(input: StateRefInput<'_>) -> String {
+    let label = molten_preserves_core::view::FieldLabel;
     let value = record("node-control-service-fsm-state-v1", vec![
-        field_string("state", state_name),
-        field_string("startup", startup_ref.unwrap_or("none")),
-        field_string("service-lock", service_lock_ref.unwrap_or("none")),
-        field_string("heartbeat-count", &heartbeat_count.to_string()),
-        field_string("restart-count", &restart_count.to_string()),
+        field_string(label("state"), input.state_name),
+        field_string(label("startup"), input.startup_ref.unwrap_or("none")),
+        field_string(label("service-lock"), input.service_lock_ref.unwrap_or("none")),
+        field_string(label("heartbeat-count"), &input.heartbeat_count.to_string()),
+        field_string(label("restart-count"), &input.restart_count.to_string()),
     ]);
     canonical_hash(&value)
 }
 
-fn field_string(label: &str, value: &str) -> PackedValue {
-    record(label, vec![string(value)])
+fn field_string(label: molten_preserves_core::view::FieldLabel<'_>, value: &str) -> PackedValue {
+    record(label.as_str(), vec![string(value)])
 }
 
 fn field_sequence(label: &str, values: Vec<PackedValue>) -> PackedValue {

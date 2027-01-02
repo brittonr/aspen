@@ -49,13 +49,13 @@ pub(in super::super) fn admit_committed_actor(
     router.require_healthy_node(&placement.owner_node)?;
 
     let state_ref = super::super::digest::blake3_ref(&initial_state);
-    let lease = super::super::digest::build_lease(
-        &canonical_uri,
-        &placement.owner_node,
-        placement.fence.placement_epoch,
-        now_tick,
-        router.lease_span_ticks,
-    );
+    let lease = super::super::digest::build_lease(super::super::digest::LeaseSpec {
+        actor_id: &canonical_uri,
+        owner_node: &placement.owner_node,
+        placement_epoch: placement.fence.placement_epoch,
+        granted_tick: now_tick,
+        lease_span_ticks: router.lease_span_ticks,
+    });
     router.leases.insert(canonical_uri.clone(), lease.clone());
     router.initial_states.insert(canonical_uri.clone(), initial_state.clone());
     router.committed_logs.insert(canonical_uri.clone(), Vec::new());

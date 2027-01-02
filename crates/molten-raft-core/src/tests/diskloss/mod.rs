@@ -29,7 +29,7 @@ fn cohort_with_a_lost_acknowledgement(voters: StaticVoterCount) -> (Cohort, Vec<
     let holders = [LEADER, WIPED].into_iter().chain(others).take(voters.quorum_total()).collect::<Vec<_>>();
     let lacking = cohort.members().into_iter().filter(|node| !holders.contains(node)).collect::<Vec<_>>();
     cohort.stopped.extend(lacking.iter().map(|node| (*node).to_owned()));
-    cohort.propose(LEADER, LOST_ACK_LABEL);
+    cohort.propose(LEADER, harness::ProposalLabel(LOST_ACK_LABEL));
     cohort.settle();
     assert_eq!(cohort.node(LEADER).commit_index, FIRST_PROPOSAL_INDEX, "the wiped member's ack commits it");
     cohort.stopped.clear();

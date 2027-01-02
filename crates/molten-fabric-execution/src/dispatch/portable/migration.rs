@@ -1,5 +1,15 @@
 //! Lease-fenced live cross-ISA portable actor migration for [`ClusterActorRouter`].
 
+/// Inputs for a lease-fenced cross-ISA portable actor transfer using estimated freeze latency.
+#[derive(Debug, Clone)]
+pub struct PortableSnapshotTransfer<'a> {
+    pub actor_id: &'a str,
+    pub source_node: &'a str,
+    pub target_node: &'a str,
+    pub snapshot: super::wire::PortableActorSnapshotV1,
+    pub now_tick: u64,
+}
+
 /// Inputs for a lease-fenced cross-ISA portable actor transfer with explicit freeze latency.
 #[derive(Debug, Clone)]
 pub struct PortableTransferRequest<'a> {
@@ -24,7 +34,15 @@ pub(super) fn migrate_actor_portable_with_latency(
         now_tick,
         freeze_latency_micros,
     } = request;
-    merge_portable_idempotency_keys(router, actor_id, source_node, current.placement_epoch, &mut snapshot);
+    merge_portable_idempotency_keys(
+        router,
+        SourceActorEpoch {
+            actor_id,
+            source_node,
+            previous_epoch: current.placement_epoch,
+        },
+        &mut snapshot,
+    );
 
     router.set_node_state(source_node, super::types::ClusterNodeState::Draining)?;
     router.node_replicas.remove(&(source_node.to_string(), actor_id.to_string()));
@@ -47,7 +65,13 @@ pub(super) fn migrate_actor_portable_with_latency(
             last_seq: snapshot.committed_seq,
             state_bytes: next_state_bytes,
         });
-    let lease = super::digest::build_lease(actor_id, target_node, new_epoch, now_tick, router.lease_span_ticks);
+    let lease = super::digest::build_lease(super::digest::LeaseSpec {
+        actor_id,
+        owner_node: target_node,
+        placement_epoch: new_epoch,
+        granted_tick: now_tick,
+        lease_span_ticks: router.lease_span_ticks,
+    });
     router.leases.insert(actor_id.to_string(), lease.clone());
     router.set_node_state(source_node, super::types::ClusterNodeState::Healthy)?;
 
@@ -144,13 +168,22 @@ fn validate_portable_transfer(
     Ok((source_arch, target_arch, current, existing_snap, new_epoch))
 }
 
+struct SourceActorEpoch<'a> {
+    actor_id: &'a str,
+    source_node: &'a str,
+    previous_epoch: u64,
+}
+
 fn merge_portable_idempotency_keys(
     router: &mut super::broker::ClusterActorRouter,
-    actor_id: &str,
-    source_node: &str,
-    previous_epoch: u64,
+    source: SourceActorEpoch<'_>,
     snapshot: &mut super::wire::PortableActorSnapshotV1,
 ) {
+    let SourceActorEpoch {
+        actor_id,
+        source_node,
+        previous_epoch,
+    } = source;
     let existing_keys: Vec<String> =
         router.applied_commands.keys().filter(|(a, _)| a == actor_id).map(|(_, cmd)| cmd.clone()).collect();
     for key in existing_keys {

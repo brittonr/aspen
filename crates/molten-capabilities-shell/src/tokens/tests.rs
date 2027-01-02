@@ -5,8 +5,25 @@ const EXPIRED_TICK: u64 = 9;
 
 #[test]
 fn capability_admission_accepts_scoped_token() {
-    let proofset = proofset(token("write-token", "publish", "topic:alerts", VALID_TICK));
-    let receipt = admit_capability(&proofset, &request("publish", "topic:alerts", VALID_TICK)).expect("admission");
+    let proofset = proofset(token(
+        TokenSpec {
+            kind: "write-token",
+            ability: "publish",
+            scope: "topic:alerts",
+        },
+        VALID_TICK,
+    ));
+    let receipt = admit_capability(
+        &proofset,
+        &request(
+            RequestSpec {
+                ability: "publish",
+                scope: "topic:alerts",
+            },
+            VALID_TICK,
+        ),
+    )
+    .expect("admission");
     assert_eq!(receipt.decision, "pass");
     assert!(receipt.diagnostics.is_empty());
     assert_eq!(receipt.receipt_ref, molten_preserves_shell::canonical_hash(&receipt.value).expect("hash"));
@@ -15,10 +32,27 @@ fn capability_admission_accepts_scoped_token() {
 
 #[test]
 fn capability_admission_denies_wrong_holder_expiry_and_missing_caveat() {
-    let mut proofset = proofset(token("write-token", "publish", "topic:alerts", VALID_TICK));
+    let mut proofset = proofset(token(
+        TokenSpec {
+            kind: "write-token",
+            ability: "publish",
+            scope: "topic:alerts",
+        },
+        VALID_TICK,
+    ));
     proofset.tokens[0].holder_ref = test_ref("other-holder");
     proofset.tokens[0].caveats = vec!["mfa".to_string()];
-    let receipt = admit_capability(&proofset, &request("publish", "topic:alerts", EXPIRED_TICK)).expect("admission");
+    let receipt = admit_capability(
+        &proofset,
+        &request(
+            RequestSpec {
+                ability: "publish",
+                scope: "topic:alerts",
+            },
+            EXPIRED_TICK,
+        ),
+    )
+    .expect("admission");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("holder mismatch")));
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("expired")));
@@ -56,7 +90,11 @@ fn ucan_verification_receipt_denies_invalid_signature_holder_replay_and_missing_
 
 #[test]
 fn imported_token_is_not_operation_authority() {
-    let denial = imported_token_authority_denial(&test_ref("token"), "node-control").expect("denial");
+    let denial = imported_token_authority_denial(ImportedTokenDenialInput {
+        token_ref: &test_ref("token"),
+        operation: "node-control",
+    })
+    .expect("denial");
     assert_eq!(denial.decision, "deny");
     assert!(denial.diagnostics[0].contains("evidence-only"));
 }
@@ -95,16 +133,27 @@ fn proofset(token: GrantToken) -> GrantProofset {
     }
 }
 
-fn token(kind: &str, ability: &str, scope: &str, expires_at_tick: u64) -> GrantToken {
+struct TokenSpec<'a> {
+    kind: &'a str,
+    ability: &'a str,
+    scope: &'a str,
+}
+
+struct RequestSpec<'a> {
+    ability: &'a str,
+    scope: &'a str,
+}
+
+fn token(spec: TokenSpec<'_>, expires_at_tick: u64) -> GrantToken {
     GrantToken {
-        token_kind: kind.to_string(),
+        token_kind: spec.kind.to_string(),
         issuer_ref: test_ref("issuer"),
         holder_ref: test_ref("holder"),
         session_ref: test_ref("session"),
         context_ref: test_ref("context"),
         resource_ref: test_ref("resource"),
-        ability: ability.to_string(),
-        scope: scope.to_string(),
+        ability: spec.ability.to_string(),
+        scope: spec.scope.to_string(),
         attenuation: "attenuated".to_string(),
         caveats: Vec::new(),
         expires_at_tick,
@@ -116,14 +165,14 @@ fn token(kind: &str, ability: &str, scope: &str, expires_at_tick: u64) -> GrantT
     }
 }
 
-fn request(ability: &str, scope: &str, at_tick: u64) -> GrantRequest {
+fn request(spec: RequestSpec<'_>, at_tick: u64) -> GrantRequest {
     GrantRequest {
         holder_ref: test_ref("holder"),
         session_ref: test_ref("session"),
         context_ref: test_ref("context"),
         resource_ref: test_ref("resource"),
-        ability: ability.to_string(),
-        scope: scope.to_string(),
+        ability: spec.ability.to_string(),
+        scope: spec.scope.to_string(),
         at_tick,
         required_policy_refs: vec![test_ref("policy")],
         required_resource_refs: vec![test_ref("resource-policy")],

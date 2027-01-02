@@ -64,10 +64,10 @@ pub fn gate_gc_execution<S: crate::port::Store + ?Sized>(
     store: &S,
     input: &GcExecutionGateInput<'_>,
 ) -> crate::sweep::StoreResult<GcExecutionGate, S> {
-    validate_name(input.subsystem, "retention GC execution subsystem")?;
+    validate_name(input.subsystem, molten_preserves_core::view::FieldLabel("retention GC execution subsystem"))?;
     validate_action(input.action)?;
-    require_ref(input.object_ref, "retention GC execution object ref")?;
-    validate_name(input.object_kind, "retention GC execution object kind")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention GC execution object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention GC execution object kind"))?;
     validate_class(input.retention_class)?;
     let mut parts = crate::sweep::launch::probe::execution_gate_parts(store, input)?;
     parts.diagnostics.sort();
@@ -91,10 +91,10 @@ pub fn gate_gc_execution<S: crate::port::Store + ?Sized>(
 
 fn validate_execution_gate_value_input(input: &ExecutionGateValueInput<'_>) -> crate::failure::Result<()> {
     validate_decision(input.decision)?;
-    validate_name(input.subsystem, "retention GC execution subsystem")?;
+    validate_name(input.subsystem, molten_preserves_core::view::FieldLabel("retention GC execution subsystem"))?;
     validate_action(input.action)?;
-    require_ref(input.object_ref, "retention GC execution object ref")?;
-    validate_name(input.object_kind, "retention GC execution object kind")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention GC execution object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention GC execution object kind"))?;
     validate_class(input.retention_class)?;
     require_optional_ref(input.apply_ref, "retention GC execution apply ref")?;
     require_optional_ref(input.plan_ref, "retention GC execution plan ref")?;
@@ -110,12 +110,15 @@ pub fn execution_gate_value(input: &ExecutionGateValueInput<'_>) -> crate::failu
     let is_tombstone_bound = !is_destructive_action(input.action) || input.tombstone_ref.is_some();
     Ok(molten_preserves_core::build::record("retention-gc-execute-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_EXECUTE_SCHEMA),
-        tagged_text("decision", input.decision),
-        tagged_text("mode", "execute-gate"),
-        tagged_text("subsystem", input.subsystem),
-        tagged_text("action", input.action),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("mode"), "execute-gate"),
+        tagged_text(molten_preserves_core::view::FieldLabel("subsystem"), input.subsystem),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
         tagged_optional_ref("apply", input.apply_ref),
         tagged_optional_ref("plan", input.plan_ref),
         tagged_optional_ref("recomputed-plan", input.recomputed_plan_ref),
@@ -138,7 +141,7 @@ pub fn execution_gate_value(input: &ExecutionGateValueInput<'_>) -> crate::failu
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn parse_gc_execution_gate(value: &PackedValue) -> crate::failure::Result<GcExecutionGate> {
     let message = "expected <retention-gc-execute-v1 ...>";
-    let fields = expect_fields(value, "retention-gc-execute-v1", 14, message)?;
+    let fields = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-gc-execute-v1"), 14, message)?;
     let (heading, rest) = crate::sweep::parse_heading(fields, &crate::sweep::HeadingSpec {
         artifact: "execution",
         schema: molten_preserves_core::schema::RETENTION_GC_EXECUTE_SCHEMA,
@@ -154,9 +157,21 @@ pub fn parse_gc_execution_gate(value: &PackedValue) -> crate::failure::Result<Gc
     let tombstone_ref = record_optional_ref(tombstone, "tombstone")?;
     let diagnostics = record_string_sequence(notes, "diagnostics")?;
     let checks = parse_checks(checks)?;
-    require_check(&checks, "execute-gate-is-not-authority", "retention GC execution")?;
-    require_check(&checks, "normal-admission-still-required", "retention GC execution")?;
-    require_check(&checks, "remote-clearance-import-still-required", "retention GC execution")?;
+    require_check(
+        &checks,
+        "execute-gate-is-not-authority",
+        molten_preserves_core::view::FieldLabel("retention GC execution"),
+    )?;
+    require_check(
+        &checks,
+        "normal-admission-still-required",
+        molten_preserves_core::view::FieldLabel("retention GC execution"),
+    )?;
+    require_check(
+        &checks,
+        "remote-clearance-import-still-required",
+        molten_preserves_core::view::FieldLabel("retention GC execution"),
+    )?;
     Ok(GcExecutionGate {
         execution_ref: molten_preserves_core::build::canonical_hash(value),
         decision: heading.decision,
@@ -181,7 +196,7 @@ pub fn read_gc_execution_gate<S: crate::port::Store + ?Sized>(
     store: &S,
     execution_ref: &str,
 ) -> crate::sweep::StoreResult<GcExecutionGate, S> {
-    require_ref(execution_ref, "retention GC execution ref")?;
+    require_ref(execution_ref, molten_preserves_core::view::FieldLabel("retention GC execution ref"))?;
     let value = crate::port::fetch(store, crate::port::Directory::GcExecutes, execution_ref)?;
     let gate = parse_gc_execution_gate(&value)?;
     if gate.execution_ref != execution_ref {

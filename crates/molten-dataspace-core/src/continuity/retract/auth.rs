@@ -25,7 +25,10 @@ pub(super) fn expire_leases(
         .collect();
     let mut outcomes = Vec::with_capacity(expired_sessions.len());
     for (namespace_id, origin_node, owner_session) in expired_sessions {
-        let facet_id = namespace_facet_id(&namespace_id, &owner_session);
+        let facet_id = namespace_facet_id(NamespaceSession {
+            namespace_id: &namespace_id,
+            owner_session: &owner_session,
+        });
         let report = replica
             .federated
             .apply_facet_cleanup(FacetCleanupInput::LeaseExpired {
@@ -75,15 +78,39 @@ pub(super) fn apply_replicated_event(
         ContinuityReplicationEvent::OwnerDisconnect(input) => replica
             .retract_owner_disconnect(authenticated_sender, input, now_tick)
             .map(|o| o.receipt.post_retraction_state_hash)
-            .map_err(|err| Box::new(denial_from_err(&input.namespace_id, authenticated_sender, err))),
+            .map_err(|err| {
+                Box::new(denial_from_err(
+                    DenialContext {
+                        namespace_id: &input.namespace_id,
+                        origin_node: authenticated_sender,
+                    },
+                    err,
+                ))
+            }),
         ContinuityReplicationEvent::GenerationRotation(input) => replica
             .retract_generation_rotation(authenticated_sender, input, now_tick)
             .map(|o| o.receipt.post_retraction_state_hash)
-            .map_err(|err| Box::new(denial_from_err(&input.namespace_id, authenticated_sender, err))),
+            .map_err(|err| {
+                Box::new(denial_from_err(
+                    DenialContext {
+                        namespace_id: &input.namespace_id,
+                        origin_node: authenticated_sender,
+                    },
+                    err,
+                ))
+            }),
         ContinuityReplicationEvent::AuthorityLoss(input) => replica
             .retract_authority_loss(authenticated_sender, input, now_tick)
             .map(|o| o.receipt.post_retraction_state_hash)
-            .map_err(|err| Box::new(denial_from_err(&input.namespace_id, authenticated_sender, err))),
+            .map_err(|err| {
+                Box::new(denial_from_err(
+                    DenialContext {
+                        namespace_id: &input.namespace_id,
+                        origin_node: authenticated_sender,
+                    },
+                    err,
+                ))
+            }),
     }
 }
 
@@ -95,7 +122,11 @@ pub(super) fn authorize_session_retraction(
         return Err(ContinuityError::UnknownNamespace(auth.namespace_id.to_string()));
     };
     if namespace.authority_nodes.contains(auth.authenticated_sender)
-        || has_active_revoke_grant(replica, auth.namespace_id, auth.authenticated_sender, auth.now_tick)
+        || has_active_revoke_grant(replica, RevokeGrantQuery {
+            namespace_id: auth.namespace_id,
+            sender: auth.authenticated_sender,
+            now_tick: auth.now_tick,
+        })
     {
         return Ok(namespace.active_generation);
     }
@@ -126,7 +157,11 @@ pub(super) fn authorize_authority_revocation(
         });
     }
     if namespace.authority_nodes.contains(authenticated_sender)
-        || has_active_revoke_grant(replica, &input.namespace_id, authenticated_sender, now_tick)
+        || has_active_revoke_grant(replica, RevokeGrantQuery {
+            namespace_id: &input.namespace_id,
+            sender: authenticated_sender,
+            now_tick,
+        })
     {
         return Ok(namespace.active_generation);
     }
@@ -143,42 +178,63 @@ pub(super) fn authorize_authority_revocation(
     })
 }
 
-fn has_active_revoke_grant(replica: &ContinuityReplica, namespace_id: &str, sender: &str, now_tick: u64) -> bool {
+struct RevokeGrantQuery<'a> {
+    namespace_id: &'a str,
+    sender: &'a str,
+    now_tick: u64,
+}
+
+fn has_active_revoke_grant(replica: &ContinuityReplica, query: RevokeGrantQuery<'_>) -> bool {
     replica.grants.values().any(|grant| {
-        grant.namespace_id == namespace_id
-            && grant.peer_node == sender
+        grant.namespace_id == query.namespace_id
+            && grant.peer_node == query.sender
             && grant.can_revoke
-            && grant.expires_tick > now_tick
+            && grant.expires_tick > query.now_tick
     })
 }
 
-pub(super) fn validate_rotation_bounds(
-    current_fence: u64,
-    superseded_generation: u64,
-    new_generation: u64,
-) -> Result<(), ContinuityError> {
-    if new_generation <= superseded_generation {
-        return Err(ContinuityError::StaleGeneration {
-            min_generation: superseded_generation.saturating_add(1),
-            presented_generation: new_generation,
-        });
-    }
-    check_bounded_fence_advance(current_fence, superseded_generation)?;
-    check_bounded_fence_advance(superseded_generation, new_generation)
+#[derive(Clone, Copy)]
+pub(super) struct RotationBounds {
+    pub(super) current_fence: u64,
+    pub(super) superseded_generation: u64,
+    pub(super) new_generation: u64,
 }
 
-pub(super) fn check_bounded_fence_advance(current_fence: u64, presented_fence: u64) -> Result<(), ContinuityError> {
-    if presented_fence == u64::MAX {
-        return Err(ContinuityError::FenceJumpOutOfBounds {
-            current_fence,
-            presented_fence,
+#[derive(Clone, Copy)]
+pub(super) struct FenceAdvance {
+    pub(super) current_fence: u64,
+    pub(super) presented_fence: u64,
+}
+
+pub(super) fn validate_rotation_bounds(bounds: RotationBounds) -> Result<(), ContinuityError> {
+    if bounds.new_generation <= bounds.superseded_generation {
+        return Err(ContinuityError::StaleGeneration {
+            min_generation: bounds.superseded_generation.saturating_add(1),
+            presented_generation: bounds.new_generation,
         });
     }
-    let max_allowed = current_fence.saturating_add(1);
-    if presented_fence > max_allowed {
+    check_bounded_fence_advance(FenceAdvance {
+        current_fence: bounds.current_fence,
+        presented_fence: bounds.superseded_generation,
+    })?;
+    check_bounded_fence_advance(FenceAdvance {
+        current_fence: bounds.superseded_generation,
+        presented_fence: bounds.new_generation,
+    })
+}
+
+pub(super) fn check_bounded_fence_advance(advance: FenceAdvance) -> Result<(), ContinuityError> {
+    if advance.presented_fence == u64::MAX {
         return Err(ContinuityError::FenceJumpOutOfBounds {
-            current_fence,
-            presented_fence,
+            current_fence: advance.current_fence,
+            presented_fence: advance.presented_fence,
+        });
+    }
+    let max_allowed = advance.current_fence.saturating_add(1);
+    if advance.presented_fence > max_allowed {
+        return Err(ContinuityError::FenceJumpOutOfBounds {
+            current_fence: advance.current_fence,
+            presented_fence: advance.presented_fence,
         });
     }
     Ok(())

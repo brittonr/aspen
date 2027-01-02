@@ -184,17 +184,17 @@ fn build_join_receipt_value(
 ) -> PackedValue {
     record("peer-join-token-admission-receipt-v1", vec![
         string(PEER_JOIN_BOOTSTRAP_RECEIPT_SCHEMA),
-        field("decision", decision),
-        field("audience", &input.audience),
-        field("target-endpoint", &input.target_endpoint),
-        field("requested-role", &input.requested_role),
-        field("admitted-role", admitted_role.unwrap_or("none")),
+        field(molten_preserves_core::view::FieldLabel("decision"), decision),
+        field(molten_preserves_core::view::FieldLabel("audience"), &input.audience),
+        field(molten_preserves_core::view::FieldLabel("target-endpoint"), &input.target_endpoint),
+        field(molten_preserves_core::view::FieldLabel("requested-role"), &input.requested_role),
+        field(molten_preserves_core::view::FieldLabel("admitted-role"), admitted_role.unwrap_or("none")),
         u64_field("config-epoch", input.config_epoch),
         u64_field("expires-at-epoch", input.expires_at_epoch),
-        field("nonce-ref", &input.nonce_ref),
-        field("issuer-ref", &input.issuer_ref),
-        field("voter-promotion-granted", "false"),
-        field("side-effect-boundary", "peer-learner-onboarding-only"),
+        field(molten_preserves_core::view::FieldLabel("nonce-ref"), &input.nonce_ref),
+        field(molten_preserves_core::view::FieldLabel("issuer-ref"), &input.issuer_ref),
+        field(molten_preserves_core::view::FieldLabel("voter-promotion-granted"), "false"),
+        field(molten_preserves_core::view::FieldLabel("side-effect-boundary"), "peer-learner-onboarding-only"),
         list_field("diagnostics", diagnostics),
     ])
 }

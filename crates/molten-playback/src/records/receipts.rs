@@ -13,7 +13,10 @@ pub(super) fn expected_ref_diagnostic(expected_ref: Option<&str>, actual_ref: &s
 }
 
 pub(super) fn summarize_index_inputs(receipts: &[ParsedReplayVerify], rollups: &[ParsedReplayRollup]) -> IndexSummary {
-    let mut summary = empty_index_summary(receipts.len(), rollups.len());
+    let mut summary = empty_index_summary(IndexInputCounts {
+        raw_count: receipts.len(),
+        rollup_count: rollups.len(),
+    });
     for parsed in receipts {
         summary.receipt_refs.insert(parsed.receipt_ref.clone());
         summary.identity_refs.extend(parsed.identity_refs.iter().cloned());
@@ -43,8 +46,8 @@ pub(super) fn summarize_index_inputs(receipts: &[ParsedReplayVerify], rollups: &
     summary
 }
 
-fn empty_index_summary(raw_count: usize, rollup_count: usize) -> IndexSummary {
-    let raw_receipt_count = raw_count as u64;
+fn empty_index_summary(counts: IndexInputCounts) -> IndexSummary {
+    let raw_receipt_count = counts.raw_count as u64;
     IndexSummary {
         receipt_refs: OrderedSet::new(),
         rollup_refs: OrderedSet::new(),
@@ -56,7 +59,7 @@ fn empty_index_summary(raw_count: usize, rollup_count: usize) -> IndexSummary {
         pass_count: 0,
         deny_count: 0,
         raw_receipt_count,
-        rollup_count: rollup_count as u64,
+        rollup_count: counts.rollup_count as u64,
         total_count: raw_receipt_count,
     }
 }
@@ -245,8 +248,9 @@ fn chaos_sample_percent(sample_ref: &str) -> Result<u64> {
 }
 
 pub(super) fn parse_replay_verify_receipt(value: &IoValue, receipt_ref: &str) -> Result<ParsedReplayVerify> {
+    let schema_label = molten_preserves_shell::FieldLabel("deterministic replay verify");
     if let Some(fields) = value.collect_simple_record("deterministic-replay-verify-v1", Some(13)) {
-        require_schema_value(&fields[0], DETERMINISTIC_REPLAY_VERIFY_SCHEMA, "deterministic replay verify")?;
+        require_schema_value(&fields[0], DETERMINISTIC_REPLAY_VERIFY_SCHEMA, schema_label)?;
         let decision = required_string_value(&fields[1], "deterministic replay decision")?;
         let divergence = record_string_value(&fields[10], "divergence")?;
         let first_divergence_ref = record_string_value(&fields[11], "first-divergence-ref")?;
@@ -271,7 +275,7 @@ pub(super) fn parse_replay_verify_receipt(value: &IoValue, receipt_ref: &str) ->
         });
     }
     if let Some(fields) = value.collect_simple_record("deterministic-replay-verify-v1", Some(7)) {
-        require_schema_value(&fields[0], DETERMINISTIC_REPLAY_VERIFY_SCHEMA, "deterministic replay verify")?;
+        require_schema_value(&fields[0], DETERMINISTIC_REPLAY_VERIFY_SCHEMA, schema_label)?;
         let decision = required_string_value(&fields[1], "deterministic replay decision")?;
         let divergence = record_string_value(&fields[5], "divergence")?;
         validate_replay_decision(&decision)?;

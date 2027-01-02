@@ -98,7 +98,7 @@ pub(in super::super) fn release_snapshot_verify_refs(
     snapshot_artifact_ref: &str,
     snapshot: &ReleaseSnapshot,
 ) -> Result<Vec<String>> {
-    validate_ref(snapshot_artifact_ref, "release snapshot artifact ref")?;
+    validate_ref(snapshot_artifact_ref, molten_preserves_shell::FieldLabel("release snapshot artifact ref"))?;
     let mut refs = Vec::new();
     push_bounded(&mut refs, snapshot_artifact_ref.to_string(), MAX_ARTIFACT_REF_LIST, "release snapshot verify refs")?;
     push_bounded(&mut refs, snapshot.snapshot_ref.clone(), MAX_ARTIFACT_REF_LIST, "release snapshot verify refs")?;

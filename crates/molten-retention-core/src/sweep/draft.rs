@@ -54,9 +54,9 @@ pub struct GcPlanValueInput<'a> {
 }
 
 fn validate_gc_plan_input(input: &GcPlanInput<'_>) -> crate::failure::Result<()> {
-    validate_name(input.subsystem, "retention GC plan subsystem")?;
-    require_ref(input.object_ref, "retention GC plan object ref")?;
-    validate_name(input.object_kind, "retention GC plan object kind")?;
+    validate_name(input.subsystem, molten_preserves_core::view::FieldLabel("retention GC plan subsystem"))?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention GC plan object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention GC plan object kind"))?;
     validate_class(input.retention_class)?;
     validate_action(input.action)?;
     crate::screen::dossier::validate_destructive_evidence(input.evidence)
@@ -110,10 +110,10 @@ pub fn plan_gc<S: crate::port::Store + ?Sized>(
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn gc_plan_value(input: &GcPlanValueInput<'_>) -> crate::failure::Result<PackedValue> {
     validate_decision(input.decision)?;
-    validate_name(input.subsystem, "retention GC plan subsystem")?;
+    validate_name(input.subsystem, molten_preserves_core::view::FieldLabel("retention GC plan subsystem"))?;
     validate_action(input.action)?;
-    require_ref(input.object_ref, "retention GC plan object ref")?;
-    validate_name(input.object_kind, "retention GC plan object kind")?;
+    require_ref(input.object_ref, molten_preserves_core::view::FieldLabel("retention GC plan object ref"))?;
+    validate_name(input.object_kind, molten_preserves_core::view::FieldLabel("retention GC plan object kind"))?;
     validate_class(input.retention_class)?;
     require_optional_ref(input.requester_ref, "retention GC plan requester ref")?;
     crate::screen::dossier::parse_destructive_evidence(input.evidence_value)?;
@@ -124,12 +124,15 @@ pub fn gc_plan_value(input: &GcPlanValueInput<'_>) -> crate::failure::Result<Pac
         .collect::<crate::failure::Result<Vec<_>>>()?;
     Ok(molten_preserves_core::build::record("retention-gc-plan-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_PLAN_SCHEMA),
-        tagged_text("decision", input.decision),
-        tagged_text("mode", "dry-run"),
-        tagged_text("subsystem", input.subsystem),
-        tagged_text("action", input.action),
-        object_value(input.object_ref, input.object_kind),
-        tagged_text("class", input.retention_class),
+        tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
+        tagged_text(molten_preserves_core::view::FieldLabel("mode"), "dry-run"),
+        tagged_text(molten_preserves_core::view::FieldLabel("subsystem"), input.subsystem),
+        tagged_text(molten_preserves_core::view::FieldLabel("action"), input.action),
+        object_value(crate::codec::shapes::ObjectIdentity {
+            object_ref: input.object_ref,
+            object_kind: input.object_kind,
+        }),
+        tagged_text(molten_preserves_core::view::FieldLabel("class"), input.retention_class),
         tagged_optional_ref("requester", input.requester_ref),
         molten_preserves_core::build::record("index", vec![
             molten_preserves_core::build::string(&input.index.index_ref),
@@ -156,7 +159,7 @@ fn denial(message: &str) -> crate::failure::KernelError {
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn parse_gc_plan(value: &PackedValue) -> crate::failure::Result<GcPlan> {
     let message = "expected <retention-gc-plan-v1 ...>";
-    let fields = expect_fields(value, "retention-gc-plan-v1", 13, message)?;
+    let fields = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-gc-plan-v1"), 13, message)?;
     let (heading, rest) = crate::sweep::parse_heading(fields, &crate::sweep::HeadingSpec {
         artifact: "plan",
         schema: molten_preserves_core::schema::RETENTION_GC_PLAN_SCHEMA,
@@ -177,9 +180,13 @@ pub fn parse_gc_plan(value: &PackedValue) -> crate::failure::Result<GcPlan> {
     let gates = crate::sweep::barrier::parse_plan_gates(gates)?;
     let diagnostics = record_string_sequence(notes, "diagnostics")?;
     let checks = parse_checks(checks)?;
-    require_check(&checks, "dry-run-only", "retention GC plan")?;
-    require_check(&checks, "plan-is-not-authority", "retention GC plan")?;
-    require_check(&checks, "remote-clearance-import-still-required", "retention GC plan")?;
+    require_check(&checks, "dry-run-only", molten_preserves_core::view::FieldLabel("retention GC plan"))?;
+    require_check(&checks, "plan-is-not-authority", molten_preserves_core::view::FieldLabel("retention GC plan"))?;
+    require_check(
+        &checks,
+        "remote-clearance-import-still-required",
+        molten_preserves_core::view::FieldLabel("retention GC plan"),
+    )?;
     Ok(GcPlan {
         plan_ref: molten_preserves_core::build::canonical_hash(value),
         decision: heading.decision,
@@ -202,11 +209,12 @@ pub fn parse_embedded_reference_index(
     value: &PackedValue,
 ) -> crate::failure::Result<crate::holds::reach::ReferenceIndex> {
     let message = "expected embedded retention index";
-    let [reference, embedded] = expect_fields(value, "index", 2, message)? else {
+    let [reference, embedded] = expect_fields(value, molten_preserves_core::view::FieldLabel("index"), 2, message)?
+    else {
         return Err(denial(message));
     };
     let index_ref = required_string(reference, "embedded retention index ref")?;
-    require_ref(&index_ref, "embedded retention index ref")?;
+    require_ref(&index_ref, molten_preserves_core::view::FieldLabel("embedded retention index ref"))?;
     let index = crate::holds::reach::parse_reference_index(embedded)?;
     if index.index_ref != index_ref {
         return Err(denial("embedded retention index ref mismatch"));
@@ -219,7 +227,8 @@ pub fn parse_embedded_destructive_evidence(
     value: &PackedValue,
 ) -> crate::failure::Result<crate::screen::dossier::DestructiveEvidence> {
     let message = "expected embedded retention evidence summary";
-    let [summary] = expect_fields(value, "retention-evidence", 1, message)? else {
+    let [summary] = expect_fields(value, molten_preserves_core::view::FieldLabel("retention-evidence"), 1, message)?
+    else {
         return Err(denial(message));
     };
     crate::screen::dossier::parse_destructive_evidence(summary)
@@ -228,7 +237,7 @@ pub fn parse_embedded_destructive_evidence(
 /// The stored plan under `plan_ref`, which must be the plan's own reference.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn read_gc_plan<S: crate::port::Store + ?Sized>(store: &S, plan_ref: &str) -> crate::sweep::StoreResult<GcPlan, S> {
-    require_ref(plan_ref, "retention GC plan ref")?;
+    require_ref(plan_ref, molten_preserves_core::view::FieldLabel("retention GC plan ref"))?;
     let value = crate::port::fetch(store, crate::port::Directory::GcPlans, plan_ref)?;
     let plan = parse_gc_plan(&value)?;
     if plan.plan_ref != plan_ref {

@@ -57,22 +57,43 @@ impl super::Engine {
             Err(error) => return self.proof_failed(super::super::continuation::Failure::Proof(error)),
         };
         if self.fuel == 0 {
-            self.event("boundary", "no-instruction-execution");
+            self.event(super::LifecycleEvent {
+                phase: "boundary",
+                detail: "no-instruction-execution",
+            });
         }
-        self.event("resource", &observation.resource_class);
-        self.event("terminal", &identity);
+        self.event(super::LifecycleEvent {
+            phase: "resource",
+            detail: &observation.resource_class,
+        });
+        self.event(super::LifecycleEvent {
+            phase: "terminal",
+            detail: &identity,
+        });
         self.terminal = true;
         self.release_guest();
-        self.event("cleanup", "guest-code-stack-memory-released");
+        self.event(super::LifecycleEvent {
+            phase: "cleanup",
+            detail: "guest-code-stack-memory-released",
+        });
         super::super::continuation::Progress::Terminal(observation)
     }
 
     fn proof_failed(&mut self, error: super::super::continuation::Failure) -> super::super::continuation::Progress {
-        self.event("resource", error.class());
-        self.event("proof-failure", error.class());
+        self.event(super::LifecycleEvent {
+            phase: "resource",
+            detail: error.class(),
+        });
+        self.event(super::LifecycleEvent {
+            phase: "proof-failure",
+            detail: error.class(),
+        });
         self.terminal = true;
         self.release_guest();
-        self.event("cleanup", "guest-code-stack-memory-released");
+        self.event(super::LifecycleEvent {
+            phase: "cleanup",
+            detail: "guest-code-stack-memory-released",
+        });
         super::super::continuation::Progress::ProofFailed(error)
     }
 

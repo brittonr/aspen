@@ -178,8 +178,15 @@ pub(in crate::adapters) fn byte_count(value: usize) -> molten_node_host::error::
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("durable adapter byte count overflow"))
 }
 
-pub(in crate::adapters) fn checked_adapter_add(left: u64, right: u64) -> molten_node_host::error::Result<u64> {
-    left.checked_add(right)
+pub(in crate::adapters) struct ByteAddition {
+    pub base_bytes: u64,
+    pub added_bytes: u64,
+}
+
+pub(in crate::adapters) fn checked_adapter_add(input: ByteAddition) -> molten_node_host::error::Result<u64> {
+    input
+        .base_bytes
+        .checked_add(input.added_bytes)
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("durable adapter byte accounting overflow"))
 }
 

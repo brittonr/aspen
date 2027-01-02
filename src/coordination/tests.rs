@@ -136,15 +136,29 @@ fn kernel_ref_refusals_convert_to_the_root_ref_failure_text() {
         "blake3:00".to_string(),
         format!("blake3:{}", digest.to_uppercase()),
     ] {
-        let error = molten_coordination_core::refcheck::validate_ref(&value, label).expect_err("malformed ref");
+        let error = molten_coordination_core::refcheck::validate_ref(
+            &value,
+            molten_coordination_core::refcheck::FieldLabel(label),
+        )
+        .expect_err("malformed ref");
         assert_eq!(super::facade::coordination_failure(error), root_ref_failure(&value, label), "{value}");
     }
-    assert_eq!(molten_coordination_core::refcheck::validate_ref(&format!("blake3:{digest}"), label), Ok(()));
+    assert_eq!(
+        molten_coordination_core::refcheck::validate_ref(
+            &format!("blake3:{digest}"),
+            molten_coordination_core::refcheck::FieldLabel(label),
+        ),
+        Ok(())
+    );
 }
 
 #[test]
 fn other_kernel_refusals_keep_their_text_as_invalid_harness_failures() {
-    let error = molten_coordination_core::refcheck::validate_ref("", "coordination test ref").expect_err("empty ref");
+    let error = molten_coordination_core::refcheck::validate_ref(
+        "",
+        molten_coordination_core::refcheck::FieldLabel("coordination test ref"),
+    )
+    .expect_err("empty ref");
     let expected = crate::failures::Failure::invalid_harness("coordination test ref must not be empty");
     assert_eq!(super::facade::coordination_failure(error), expected);
     let overflow =

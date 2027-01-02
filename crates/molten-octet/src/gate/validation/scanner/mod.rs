@@ -108,16 +108,28 @@ fn consume_next_token(source: &str, bytes: &[u8], index: usize) -> (TokenKind, u
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct DelimPair {
+    pub(super) open: char,
+    pub(super) close: char,
+}
+
+impl DelimPair {
+    pub(super) const BRACES: Self = Self { open: '{', close: '}' };
+    pub(super) const BRACKETS: Self = Self { open: '[', close: ']' };
+    pub(super) const PARENS: Self = Self { open: '(', close: ')' };
+}
+
 /// Finds the matching closing delimiter (`}`, `)`, `]`) starting at `open_index`.
-pub(super) fn find_matching_delim(tokens: &[Token], open_index: usize, open: char, close: char) -> Option<usize> {
-    if !tokens.get(open_index).is_some_and(|tok| tok.is_punct(open)) {
+pub(super) fn find_matching_delim(tokens: &[Token], open_index: usize, pair: DelimPair) -> Option<usize> {
+    if !tokens.get(open_index).is_some_and(|tok| tok.is_punct(pair.open)) {
         return None;
     }
     let mut depth = 0_usize;
     for (idx, tok) in tokens.iter().enumerate().skip(open_index) {
-        if tok.is_punct(open) {
+        if tok.is_punct(pair.open) {
             depth = depth.saturating_add(1);
-        } else if tok.is_punct(close) {
+        } else if tok.is_punct(pair.close) {
             depth = depth.saturating_sub(1);
             if depth == 0 {
                 return Some(idx);

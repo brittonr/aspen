@@ -72,6 +72,7 @@ mod coord_exports {
 
 mod group_exports {
     pub use crate::naming::ClusterNodeIdentity;
+    pub use crate::naming::RefDomain;
     pub use crate::naming::content_ref_bytes;
     pub use crate::naming::labeled_ref;
     pub use crate::sharded::GroupClusterManager;
@@ -98,9 +99,15 @@ mod member_exports {
     pub use crate::member::TermFence;
 }
 
+mod member_input_exports {
+    pub use crate::member::ApplyMetadata;
+    pub use crate::member::FenceExpectation;
+}
+
 mod storage_exports {
     pub use crate::storage::AtomicSnapshotWrite;
     pub use crate::storage::DEFAULT_REDB_CACHE_BYTES;
+    pub use crate::storage::GenesisSeedParts;
     pub use crate::storage::GroupNamespaceStore;
     pub use crate::storage::GroupRedbStore;
     pub use crate::storage::GroupStepBatch;
@@ -133,6 +140,7 @@ mod wire_exports {
 pub use self::coord_exports::*;
 pub use self::group_exports::*;
 pub use self::member_exports::*;
+pub use self::member_input_exports::*;
 pub use self::network_exports::*;
 pub use self::storage_exports::*;
 pub use self::surfaces::*;

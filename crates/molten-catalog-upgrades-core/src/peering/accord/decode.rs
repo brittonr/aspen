@@ -16,7 +16,11 @@ use crate::prelude::*;
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn parse_handshake(value: &PackedValue) -> Result<HandshakeRecord> {
     let fields = record_fields(value, "peer-handshake-v1", 9, || "expected <peer-handshake-v1 ...>".to_string())?;
-    require_schema(&fields[0], PEER_HANDSHAKE_SCHEMA, "peer handshake schema")?;
+    require_schema(
+        &fields[0],
+        PEER_HANDSHAKE_SCHEMA,
+        molten_preserves_core::view::FieldLabel("peer handshake schema"),
+    )?;
     let node_fields = record_fields(&fields[1], "node", 4, || "peer handshake missing node field".to_string())?;
     let features = parse_feature_vector(&fields[2])?;
     let requested_joins = parse_join_sequence(&fields[3], "requested-joins")?;

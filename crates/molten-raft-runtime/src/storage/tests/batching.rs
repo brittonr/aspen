@@ -1,13 +1,17 @@
 //! Atomic step-commit durability and invariant-rejection unit tests for
 //! [`super::super::RedbLogStore`].
 
-fn sample_entry(index: u64, term: u64, req: &str, command_ref: String) -> molten_raft_core::model::ReplicatedEntry {
+fn sample_entry(
+    position: molten_raft_core::model::LogPosition,
+    req: &str,
+    command_ref: String,
+) -> molten_raft_core::model::ReplicatedEntry {
     molten_raft_core::model::ReplicatedEntry {
-        index,
-        term,
-        request_ref: crate::naming::labeled_ref("req", req),
+        index: position.index,
+        term: position.term,
+        request_ref: crate::naming::labeled_ref(crate::naming::RefDomain("req"), req),
         command_ref,
-        command_schema_ref: crate::naming::labeled_ref("schema", "kv.v1"),
+        command_schema_ref: crate::naming::labeled_ref(crate::naming::RefDomain("schema"), "kv.v1"),
     }
 }
 
@@ -52,7 +56,11 @@ fn verify_second_atomic_snapshot_batch(
     let ref3 = crate::naming::content_ref_bytes(&p3);
     let mut payloads2 = std::collections::BTreeMap::new();
     payloads2.insert(ref3.clone(), p3.clone());
-    let entry3 = vec![sample_entry(3, 3, "3", ref3.clone())];
+    let entry3 = vec![sample_entry(
+        molten_raft_core::model::LogPosition { index: 3, term: 3 },
+        "3",
+        ref3.clone(),
+    )];
     let snap_bytes = b"snapshot-at-idx-1".to_vec();
     let snap = super::sample_snapshot(1, &snap_bytes);
     let hard3 = super::super::PersistedHardState {
@@ -101,8 +109,8 @@ fn atomic_group_commit_persists_hard_state_log_and_snapshot_in_one_txn_and_survi
     payloads.insert(ref2.clone(), p2.clone());
 
     let entries = vec![
-        sample_entry(1, 2, "1", ref1.clone()),
-        sample_entry(2, 2, "2", ref2.clone()),
+        sample_entry(molten_raft_core::model::LogPosition { index: 1, term: 2 }, "1", ref1.clone()),
+        sample_entry(molten_raft_core::model::LogPosition { index: 2, term: 2 }, "2", ref2.clone()),
     ];
     let hard = super::super::PersistedHardState {
         current_term: 2,
@@ -146,7 +154,11 @@ fn atomic_group_commit_rejects_term_regression_double_vote_and_tampered_batches(
     let ref1 = crate::naming::content_ref_bytes(&p1);
     let mut payloads = std::collections::BTreeMap::new();
     payloads.insert(ref1.clone(), p1);
-    let entry1 = vec![sample_entry(1, 5, "1", ref1.clone())];
+    let entry1 = vec![sample_entry(
+        molten_raft_core::model::LogPosition { index: 1, term: 5 },
+        "1",
+        ref1.clone(),
+    )];
     let hard_t5 = super::super::PersistedHardState {
         current_term: 5,
         voted_for: Some("voter-a".to_owned()),
@@ -200,11 +212,26 @@ fn atomic_group_commit_rejects_term_regression_double_vote_and_tampered_batches(
 
     let mut tampered = std::collections::BTreeMap::new();
     tampered.insert(ref1.clone(), b"corrupted-bytes".to_vec());
-    assert_entries_rejected(&store, &[sample_entry(2, 5, "2", ref1)], &tampered, &hard_t5);
+    assert_entries_rejected(
+        &store,
+        &[sample_entry(
+            molten_raft_core::model::LogPosition { index: 2, term: 5 },
+            "2",
+            ref1,
+        )],
+        &tampered,
+        &hard_t5,
+    );
 
     let bad_order = [
-        molten_raft_core::model::ReplicatedEntry::leader_noop(3, 5),
-        molten_raft_core::model::ReplicatedEntry::leader_noop(2, 5),
+        molten_raft_core::model::ReplicatedEntry::leader_noop(molten_raft_core::model::LogPosition {
+            index: 3,
+            term: 5,
+        }),
+        molten_raft_core::model::ReplicatedEntry::leader_noop(molten_raft_core::model::LogPosition {
+            index: 2,
+            term: 5,
+        }),
     ];
     assert_entries_rejected(&store, &bad_order, &std::collections::BTreeMap::new(), &hard_t5);
 

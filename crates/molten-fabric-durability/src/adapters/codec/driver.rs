@@ -16,7 +16,11 @@ impl DurableCommandShell for RedbDurableStateAdapter {
                 generation,
                 retain_from_sequence,
                 authority_ref,
-            } => self.truncate(*generation, *retain_from_sequence, authority_ref.as_deref()),
+            } => self.truncate(molten_core::fabric_durability::LogTruncationInput {
+                generation: *generation,
+                retain_from_sequence: *retain_from_sequence,
+                authority_ref: authority_ref.as_deref(),
+            }),
             DurablePortCommand::AtomicBatch(request) => self.apply_batch(request),
             DurablePortCommand::Snapshot { request, bytes } => self.create_snapshot(request, bytes),
             DurablePortCommand::RetireSupersededSnapshots {
@@ -29,12 +33,12 @@ impl DurableCommandShell for RedbDurableStateAdapter {
                 snapshot_ref,
                 retain_from_sequence,
                 authority_ref,
-            } => self.truncate_snapshot_covered(
-                *generation,
+            } => self.truncate_snapshot_covered(&molten_core::fabric_durability::CoveredTruncationInput {
+                generation: *generation,
                 snapshot_ref,
-                *retain_from_sequence,
-                authority_ref.as_deref(),
-            ),
+                retain_from_sequence: *retain_from_sequence,
+                authority_ref: authority_ref.as_deref(),
+            }),
             DurablePortCommand::Effect(command) => self.apply_effect(command),
         };
         result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))
@@ -57,7 +61,11 @@ impl DurableCommandShell for SimulatedDurableStateAdapter {
                 generation,
                 retain_from_sequence,
                 authority_ref,
-            } => self.truncate(*generation, *retain_from_sequence, authority_ref.as_deref()),
+            } => self.truncate(molten_core::fabric_durability::LogTruncationInput {
+                generation: *generation,
+                retain_from_sequence: *retain_from_sequence,
+                authority_ref: authority_ref.as_deref(),
+            }),
             DurablePortCommand::AtomicBatch(request) => self.apply_batch(request, None),
             DurablePortCommand::Snapshot { request, .. } => self.create_snapshot(request),
             DurablePortCommand::RetireSupersededSnapshots {
@@ -70,12 +78,12 @@ impl DurableCommandShell for SimulatedDurableStateAdapter {
                 snapshot_ref,
                 retain_from_sequence,
                 authority_ref,
-            } => self.truncate_snapshot_covered(
-                *generation,
+            } => self.truncate_snapshot_covered(&molten_core::fabric_durability::CoveredTruncationInput {
+                generation: *generation,
                 snapshot_ref,
-                *retain_from_sequence,
-                authority_ref.as_deref(),
-            ),
+                retain_from_sequence: *retain_from_sequence,
+                authority_ref: authority_ref.as_deref(),
+            }),
             DurablePortCommand::Effect(command) => self.apply_effect(command),
         };
         result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))

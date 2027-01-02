@@ -1,12 +1,19 @@
 pub(super) fn parse_cpu_topology(snapshot: &super::super::snapshot::HostSysfsSnapshot) -> super::super::CpuTopology {
-    let architecture = super::sanitize_token(&snapshot.architecture, "unknown-linux");
+    let architecture = super::sanitize_token(super::FallbackToken {
+        raw: &snapshot.architecture,
+        fallback: "unknown-linux",
+    });
     let (cpuinfo_procs, cpuinfo_model, cpuinfo_flags, cpuinfo_parts, is_apple_impl) = parse_cpuinfo(&snapshot.cpuinfo);
     let sysfs_cores = snapshot.cpu_entries.iter().fold(0_u32, |acc, _| acc.saturating_add(1));
     let logical_cores = sysfs_cores.max(cpuinfo_procs).max(1);
     let physical_cores = count_physical_cores(&snapshot.cpu_entries, logical_cores);
     let dt_compat = snapshot.device_tree_compatible.as_deref().unwrap_or("");
     let is_apple_silicon = is_apple_impl || dt_compat.to_ascii_lowercase().contains("apple,");
-    let model_name = resolve_cpu_model(&cpuinfo_model, dt_compat, &architecture);
+    let model_name = resolve_cpu_model(CpuModelHints {
+        cpuinfo_model: &cpuinfo_model,
+        dt_compat,
+        arch: &architecture,
+    });
     let has_amx = detect_amx(&architecture, &cpuinfo_flags, is_apple_silicon);
     let banks = build_cpu_banks(&snapshot.cpu_entries, &cpuinfo_parts, logical_cores);
 
@@ -85,18 +92,24 @@ fn count_physical_cores(entries: &[super::super::snapshot::CpuSysfsEntry], logic
     }
 }
 
-fn resolve_cpu_model(cpuinfo_model: &str, dt_compat: &str, arch: &str) -> String {
-    if !cpuinfo_model.is_empty() {
-        return cpuinfo_model.to_string();
+struct CpuModelHints<'a> {
+    cpuinfo_model: &'a str,
+    dt_compat: &'a str,
+    arch: &'a str,
+}
+
+fn resolve_cpu_model(hints: CpuModelHints<'_>) -> String {
+    if !hints.cpuinfo_model.is_empty() {
+        return hints.cpuinfo_model.to_string();
     }
-    let dt_lower = dt_compat.to_ascii_lowercase();
+    let dt_lower = hints.dt_compat.to_ascii_lowercase();
     if dt_lower.contains("t6022") || dt_lower.contains("m2-ultra") {
         return String::from("Apple M2 Ultra");
     }
     if dt_lower.contains("apple,") {
         return String::from("Apple Silicon");
     }
-    format!("Generic {arch} CPU")
+    format!("Generic {} CPU", hints.arch)
 }
 
 fn detect_amx(arch: &str, flags: &std::collections::BTreeSet<String>, is_apple_silicon: bool) -> bool {
