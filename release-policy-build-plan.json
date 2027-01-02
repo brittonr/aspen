@@ -8,8 +8,8 @@
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-release-policy": "path+file:///workspace/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "624f93a02d88be551fc68e75e809559c00da47d435581271c5e6540cf5cd3550",
-  "inputsHash": "0bcd446a521f4991d2fcc1d737948b129363ea947a49db5b59c39cb84d7c260b",
+  "cargoLockHash": "20f2f2c932529773b01f76ea1332ea717577555c074bd30b68db2ebab1086f4e",
+  "inputsHash": "5f67ada55afa7a4839a8977ee43bc66d70bb96bfdf8e82c1957f3740324e5608",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",

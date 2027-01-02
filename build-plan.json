@@ -162,8 +162,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "624f93a02d88be551fc68e75e809559c00da47d435581271c5e6540cf5cd3550",
-  "inputsHash": "39ae9e76ec7b66da2e77f0474df4c0c62535ecd917145155ff72005cd7ae105c",
+  "cargoLockHash": "20f2f2c932529773b01f76ea1332ea717577555c074bd30b68db2ebab1086f4e",
+  "inputsHash": "22637c43f4580faddfc93db96a9563b0e0729be73052427361dc4c6018b57ab3",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=187c1626e04d537e93447d7c4f3ac4b394af7d7e#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2374,7 +2374,7 @@
           "externCrateName": "durable_file_publication"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -3087,7 +3087,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -3386,7 +3386,7 @@
           "externCrateName": "clap"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -4210,7 +4210,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -6631,7 +6631,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -6789,7 +6789,7 @@
           "externCrateName": "chaoscontrol_snapshot_descriptor"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -11783,11 +11783,11 @@
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.0.0-rc.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.1": {
       "crateName": "curve25519-dalek",
-      "version": "5.0.0-rc.0",
+      "version": "5.1.1",
       "edition": "2024",
-      "sha256": "4f359e08ca85e7bd759e1fd933ff2bccd81864c60a8fba0e259c7f822b0924bf",
+      "sha256": "6c9d0676e79dd3ef3a892be92b0f85c903a7a26b8ddd51f6af3eee884bfcdb57",
       "source": {
         "type": "crates-io"
       },
@@ -12174,7 +12174,7 @@
           "externCrateName": "data_encoding"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@1.0.109",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@2.0.117",
           "externCrateName": "syn"
         }
       ],
@@ -12892,7 +12892,8 @@
       "features": [
         "block-api",
         "default",
-        "oid"
+        "oid",
+        "rand_core"
       ],
       "dependencies": [
         {
@@ -13280,11 +13281,11 @@
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0-rc.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0": {
       "crateName": "ed25519-dalek",
-      "version": "3.0.0-rc.0",
+      "version": "3.0.0",
       "edition": "2024",
-      "sha256": "b011170fe4f04665565b4110afef66774fe9ffff278f3eb5b81cc73d26e27d60",
+      "sha256": "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de",
       "source": {
         "type": "crates-io"
       },
@@ -13301,7 +13302,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.0.0-rc.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.1",
           "externCrateName": "curve25519_dalek"
         },
         {
@@ -17678,7 +17679,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.0.0-rc.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.1",
           "externCrateName": "curve25519_dalek"
         },
         {
@@ -17694,7 +17695,7 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0-rc.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -18600,7 +18601,7 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0-rc.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {

@@ -16,12 +16,12 @@ fn namespace() -> release_channel_index::model::Namespace {
     }
 }
 
-fn admin() -> ed25519_dalek::SigningKey {
-    ed25519_dalek::SigningKey::from_bytes(&ADMIN_SEED)
+fn admin() -> molten::world_witness::provider::SigningKey {
+    molten::world_witness::provider::SigningKey::from_bytes(&ADMIN_SEED)
 }
 
 fn pin() -> [u8; 32] {
-    ed25519_dalek::SigningKey::from_bytes(&SERVER_SEED).verifying_key().to_bytes()
+    molten::world_witness::provider::SigningKey::from_bytes(&SERVER_SEED).verifying_key().to_bytes()
 }
 
 /// Built-in provider initialization child; enrollment always crosses the selected transport.
@@ -29,7 +29,7 @@ pub fn initialize(path: &std::path::Path) -> super::Result<()> {
     release_channel_index::provider::Provider::initialize(
         path,
         admin().verifying_key().to_bytes(),
-        ed25519_dalek::SigningKey::from_bytes(&SERVER_SEED),
+        molten::world_witness::provider::SigningKey::from_bytes(&SERVER_SEED),
     )?;
     Ok(())
 }
@@ -70,7 +70,7 @@ pub fn open(
     molten::world_witness::provider::Index::new(
         namespace(),
         molten::world_witness::provider::Trust { key: pin(), contract },
-        ed25519_dalek::SigningKey::from_bytes(&WRITER_SEED),
+        molten::world_witness::provider::SigningKey::from_bytes(&WRITER_SEED),
         capability(root)?,
         molten::world_witness::LivePorts::new()?,
     )
@@ -106,7 +106,7 @@ pub fn serve(root: &std::path::Path) -> super::Result<()> {
     let service = release_channel_index::provider::Provider::open(
         &root.join("index"),
         admin().verifying_key().to_bytes(),
-        ed25519_dalek::SigningKey::from_bytes(&SERVER_SEED),
+        molten::world_witness::provider::SigningKey::from_bytes(&SERVER_SEED),
     )?;
     let reply = service.handle(&request)?;
     serde_json::to_writer(std::io::stdout(), &reply)?;
@@ -139,7 +139,7 @@ pub fn provision(root: &std::path::Path, program: Option<&std::path::Path>) -> s
         namespace: namespace(),
         challenge: [87; 32],
         operation: release_channel_index::model::Operation::Enroll {
-            writer: ed25519_dalek::SigningKey::from_bytes(&WRITER_SEED).verifying_key().to_bytes(),
+            writer: molten::world_witness::provider::SigningKey::from_bytes(&WRITER_SEED).verifying_key().to_bytes(),
         },
     })?;
     let mut transport = capability(root)?;

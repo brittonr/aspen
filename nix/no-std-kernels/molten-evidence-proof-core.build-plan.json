@@ -8,8 +8,8 @@
     "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "624f93a02d88be551fc68e75e809559c00da47d435581271c5e6540cf5cd3550",
-  "inputsHash": "6f40750495cfed12c133530da5d5b53c2a27cfdccfce5f874f5014ef63588d34",
+  "cargoLockHash": "20f2f2c932529773b01f76ea1332ea717577555c074bd30b68db2ebab1086f4e",
+  "inputsHash": "931e66ff540b25b04280ff760291536f521dc5610ffe9a7458815ed66e98318d",
   "crates": {
     "git+https://github.com/OnixResearch/kamacite.git?rev=091609d77027c429e5568e4e40a53ba1a874e735#kamacite-core@0.1.0": {
       "crateName": "kamacite-core",
@@ -67,7 +67,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
           "externCrateName": "ed25519_dalek"
         },
         {
@@ -233,19 +233,19 @@
       "license": "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception",
       "repository": "https://github.com/BLAKE3-team/BLAKE3"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#block-buffer@0.10.4": {
+    "registry+https://github.com/rust-lang/crates.io-index#block-buffer@0.12.0": {
       "crateName": "block-buffer",
-      "version": "0.10.4",
-      "edition": "2018",
-      "sha256": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71",
+      "version": "0.12.0",
+      "edition": "2024",
+      "sha256": "cdd35008169921d80bc60d3d0ab416eecb028c4cd653352907921d95084790be",
       "source": {
         "type": "crates-io"
       },
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7",
-          "externCrateName": "generic_array"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "hybrid_array"
         }
       ],
       "buildDependencies": [],
@@ -261,7 +261,7 @@
       "authors": [
         "RustCrypto Developers"
       ],
-      "description": "Buffer type for block processing of data",
+      "description": "Buffer types for block processing of data",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/utils"
     },
@@ -356,33 +356,6 @@
       "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
       "repository": "https://github.com/cesarb/constant_time_eq"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.2.17": {
-      "crateName": "cpufeatures",
-      "version": "0.2.17",
-      "edition": "2018",
-      "sha256": "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "RustCrypto Developers"
-      ],
-      "description": "Lightweight runtime CPU feature detection for aarch64, loongarch64, and x86/x86_64 targets,  with no_std support and support for mobile targets including Android and iOS ",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/RustCrypto/utils"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.3.0": {
       "crateName": "cpufeatures",
       "version": "0.3.0",
@@ -410,23 +383,19 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/utils"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.1.7": {
+    "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.2.2": {
       "crateName": "crypto-common",
-      "version": "0.1.7",
-      "edition": "2018",
-      "sha256": "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a",
+      "version": "0.2.2",
+      "edition": "2024",
+      "sha256": "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453",
       "source": {
         "type": "crates-io"
       },
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7",
-          "externCrateName": "generic_array"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#typenum@1.20.0",
-          "externCrateName": "typenum"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16",
+          "externCrateName": "hybrid_array"
         }
       ],
       "buildDependencies": [],
@@ -442,7 +411,7 @@
       "authors": [
         "RustCrypto Developers"
       ],
-      "description": "Common cryptographic traits",
+      "description": "Common traits used by cryptographic algorithms",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/traits"
     },
@@ -484,11 +453,11 @@
       "license": "MIT/Apache-2.0",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@4.1.3": {
+    "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.1": {
       "crateName": "curve25519-dalek",
-      "version": "4.1.3",
-      "edition": "2021",
-      "sha256": "97fb8b7c4503de7d6ae7b42ab72a5a59857b4c937ec27a3d4539dba95b5ab2be",
+      "version": "5.1.1",
+      "edition": "2024",
+      "sha256": "6c9d0676e79dd3ef3a892be92b0f85c903a7a26b8ddd51f6af3eee884bfcdb57",
       "source": {
         "type": "crates-io"
       },
@@ -501,7 +470,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.2.17",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.3.0",
           "externCrateName": "cpufeatures"
         },
         {
@@ -509,7 +478,7 @@
           "externCrateName": "curve25519_dalek_derive"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.10.7",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3",
           "externCrateName": "digest"
         },
         {
@@ -541,27 +510,26 @@
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#digest@0.10.7": {
+    "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3": {
       "crateName": "digest",
-      "version": "0.10.7",
-      "edition": "2018",
-      "sha256": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292",
+      "version": "0.11.3",
+      "edition": "2024",
+      "sha256": "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2",
       "source": {
         "type": "crates-io"
       },
       "features": [
-        "block-buffer",
-        "core-api",
+        "block-api",
         "default"
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#block-buffer@0.10.4",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#block-buffer@0.12.0",
           "externCrateName": "block_buffer"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.1.7",
-          "externCrateName": "crypto_common"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.2.2",
+          "externCrateName": "common"
         }
       ],
       "buildDependencies": [],
@@ -581,26 +549,26 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/traits"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0": {
       "crateName": "ed25519-dalek",
-      "version": "2.2.0",
-      "edition": "2021",
-      "sha256": "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9",
+      "version": "3.0.0",
+      "edition": "2024",
+      "sha256": "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de",
       "source": {
         "type": "crates-io"
       },
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@4.1.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.1",
           "externCrateName": "curve25519_dalek"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519@2.2.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519@3.0.0",
           "externCrateName": "ed25519"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.11.0",
           "externCrateName": "sha2"
         },
         {
@@ -628,18 +596,18 @@
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#ed25519@2.2.3": {
+    "registry+https://github.com/rust-lang/crates.io-index#ed25519@3.0.0": {
       "crateName": "ed25519",
-      "version": "2.2.3",
-      "edition": "2021",
-      "sha256": "115531babc129696a58c64a4fef0a8bf9e9698629fb97e9e40767d235cfbcd53",
+      "version": "3.0.0",
+      "edition": "2024",
+      "sha256": "29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a",
       "source": {
         "type": "crates-io"
       },
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@2.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signature@3.0.0",
           "externCrateName": "signature"
         }
       ],
@@ -657,8 +625,9 @@
         "RustCrypto Developers"
       ],
       "description": "Edwards Digital Signature Algorithm (EdDSA) over Curve25519 (as specified in RFC 8032) support library providing signature type definitions and PKCS#8 private key decoding/encoding support ",
+      "homepage": "https://github.com/RustCrypto/signatures/tree/master/ed25519",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/signatures/tree/master/ed25519"
+      "repository": "https://github.com/RustCrypto/signatures"
     },
     "registry+https://github.com/rust-lang/crates.io-index#find-msvc-tools@0.1.9": {
       "crateName": "find-msvc-tools",
@@ -684,29 +653,22 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/cc-rs"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7": {
-      "crateName": "generic-array",
-      "version": "0.14.7",
-      "edition": "2015",
-      "sha256": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
+    "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16": {
+      "crateName": "hybrid-array",
+      "version": "0.4.16",
+      "edition": "2024",
+      "sha256": "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89",
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "more_lengths"
-      ],
+      "features": [],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#typenum@1.20.0",
           "externCrateName": "typenum"
         }
       ],
-      "buildDependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#version_check@0.9.5",
-          "externCrateName": "version_check"
-        }
-      ],
+      "buildDependencies": [],
       "procMacro": false,
       "build": null,
       "libPath": null,
@@ -717,12 +679,11 @@
       "crateBin": [],
       "links": null,
       "authors": [
-        "Bartłomiej Kamiński <fizyk20@gmail.com>",
-        "Aaron Trent <novacrazy@gmail.com>"
+        "RustCrypto Developers"
       ],
-      "description": "Generic types implementing functionality of arrays",
-      "license": "MIT",
-      "repository": "https://github.com/fizyk20/generic-array.git"
+      "description": "Hybrid typenum-based and const generic array types designed to provide the flexibility of typenum-based expressions while also allowing interoperability and a transition path to const generics ",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/hybrid-array"
     },
     "registry+https://github.com/rust-lang/crates.io-index#itoa@1.0.18": {
       "crateName": "itoa",
@@ -1075,11 +1036,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/json"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9": {
+    "registry+https://github.com/rust-lang/crates.io-index#sha2@0.11.0": {
       "crateName": "sha2",
-      "version": "0.10.9",
-      "edition": "2018",
-      "sha256": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+      "version": "0.11.0",
+      "edition": "2024",
+      "sha256": "446ba717509524cb3f22f17ecc096f10f4822d76ab5c0b9822c5f9c284e825f4",
       "source": {
         "type": "crates-io"
       },
@@ -1090,11 +1051,11 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.2.17",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.3.0",
           "externCrateName": "cpufeatures"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.10.7",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3",
           "externCrateName": "digest"
         }
       ],
@@ -1150,11 +1111,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/comex/rust-shlex"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#signature@2.2.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#signature@3.0.0": {
       "crateName": "signature",
-      "version": "2.2.0",
-      "edition": "2021",
-      "sha256": "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de",
+      "version": "3.0.0",
+      "edition": "2024",
+      "sha256": "28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5",
       "source": {
         "type": "crates-io"
       },
@@ -1175,7 +1136,7 @@
       ],
       "description": "Traits for cryptographic signature algorithms (e.g. ECDSA, Ed25519)",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/traits/tree/master/signature"
+      "repository": "https://github.com/RustCrypto/traits"
     },
     "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1": {
       "crateName": "subtle",
@@ -1185,7 +1146,9 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [],
+      "features": [
+        "const-generics"
+      ],
       "dependencies": [],
       "buildDependencies": [],
       "procMacro": false,
@@ -1262,7 +1225,9 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [],
+      "features": [
+        "const-generics"
+      ],
       "dependencies": [],
       "buildDependencies": [],
       "procMacro": false,
@@ -1308,33 +1273,6 @@
       "description": "Determine whether characters have the XID_Start or XID_Continue properties according to Unicode Standard Annex #31",
       "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
       "repository": "https://github.com/dtolnay/unicode-ident"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#version_check@0.9.5": {
-      "crateName": "version_check",
-      "version": "0.9.5",
-      "edition": "2015",
-      "sha256": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Sergio Benitez <sb@sergio.bz>"
-      ],
-      "description": "Tiny crate to check the version of the installed/running rustc.",
-      "license": "MIT/Apache-2.0",
-      "repository": "https://github.com/SergioBenitez/version_check"
     },
     "registry+https://github.com/rust-lang/crates.io-index#zmij@1.0.21": {
       "crateName": "zmij",

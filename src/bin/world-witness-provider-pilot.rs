@@ -66,7 +66,7 @@ fn execute(arguments: Arguments) -> Result<serde_json::Value, String> {
     let mut index = molten::world_witness::provider::Index::new(
         config.namespace,
         config.contract.into_trust(config.provider_key),
-        ed25519_dalek::SigningKey::from_bytes(&config.writer_secret),
+        molten::world_witness::provider::SigningKey::from_bytes(&config.writer_secret),
         config.transport,
         ports,
     )

@@ -1638,9 +1638,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0-rc.0"
+version = "5.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f359e08ca85e7bd759e1fd933ff2bccd81864c60a8fba0e259c7f822b0924bf"
+checksum = "6c9d0676e79dd3ef3a892be92b0f85c903a7a26b8ddd51f6af3eee884bfcdb57"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.0",
@@ -1770,7 +1770,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccc2776f0c61eca1ca32528f85548abd1a4be8fb53d1b21c013e4f18da1e7090"
 dependencies = [
  "data-encoding",
- "syn 1.0.109",
+ "syn 2.0.117",
 ]
 
 [[package]]
@@ -2106,11 +2106,11 @@ dependencies = [
 
 [[package]]
 name = "ed25519-dalek"
-version = "3.0.0-rc.0"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b011170fe4f04665565b4110afef66774fe9ffff278f3eb5b81cc73d26e27d60"
+checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
- "curve25519-dalek 5.0.0-rc.0",
+ "curve25519-dalek 5.1.1",
  "ed25519 3.0.0",
  "rand_core 0.10.1",
  "serde",
@@ -3494,7 +3494,7 @@ dependencies = [
  "ctutils",
  "data-encoding",
  "derive_more",
- "ed25519-dalek 3.0.0-rc.0",
+ "ed25519-dalek 3.0.0",
  "futures-util",
  "getrandom 0.4.2",
  "http",
@@ -3537,11 +3537,11 @@ version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0129286688a3e9430d7c57fd7e9804e02132b1cb4df3d28f70c465aaf569b5a6"
 dependencies = [
- "curve25519-dalek 5.0.0-rc.0",
+ "curve25519-dalek 5.1.1",
  "data-encoding",
  "data-encoding-macro",
  "derive_more",
- "ed25519-dalek 3.0.0-rc.0",
+ "ed25519-dalek 3.0.0",
  "getrandom 0.4.2",
  "n0-error",
  "rand 0.10.1",
@@ -4511,7 +4511,7 @@ dependencies = [
  "data-encoding",
  "durable-authority-state-redb",
  "durable-file-publication",
- "ed25519-dalek 2.2.0",
+ "ed25519-dalek 3.0.0",
  "executable-extent-conformance",
  "executable-extent-core",
  "flux-profiler",
@@ -4662,7 +4662,7 @@ dependencies = [
 name = "molten-authority-shell"
 version = "0.1.0"
 dependencies = [
- "ed25519-dalek 2.2.0",
+ "ed25519-dalek 3.0.0",
  "hegeltest",
  "molten-actions",
  "molten-capabilities-shell",
@@ -4734,7 +4734,7 @@ dependencies = [
  "cap-std 3.4.5",
  "cap-tempfile",
  "clap 4.6.1",
- "ed25519-dalek 2.2.0",
+ "ed25519-dalek 3.0.0",
  "hex",
  "iroh",
  "molten",
@@ -4926,7 +4926,7 @@ name = "molten-evidence-proof-core"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "ed25519-dalek 2.2.0",
+ "ed25519-dalek 3.0.0",
  "hegeltest",
  "kamacite-core",
  "molten-preserves-core",
@@ -5250,6 +5250,7 @@ dependencies = [
  "molten-raft-core",
  "noq",
  "redb 4.1.0",
+ "rustls",
  "serde",
  "serde_json",
  "tempfile",
@@ -5503,7 +5504,7 @@ dependencies = [
  "blake3",
  "cap-std 3.4.5",
  "cap-tempfile",
- "ed25519-dalek 2.2.0",
+ "ed25519-dalek 3.0.0",
  "molten-core",
  "molten-node-host",
  "molten-preserves-shell",
@@ -5539,7 +5540,7 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "chaoscontrol-snapshot-descriptor",
- "ed25519-dalek 2.2.0",
+ "ed25519-dalek 3.0.0",
  "hex",
  "molten-core",
  "molten-engine-shell",
@@ -5996,6 +5997,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "caa60875afd25ee7507525f76707a88aa2c2d05a0da0bd06f53d82317847450a"
 dependencies = [
  "aes-gcm",
+ "aws-lc-rs",
  "bytes",
  "derive_more",
  "enum-assoc",

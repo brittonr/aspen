@@ -9,6 +9,7 @@ mod projection;
 mod recovery;
 mod types;
 
+pub use ed25519_dalek::SigningKey;
 pub use types::*;
 
 /// The caller supplies the transport capability; no endpoint or trust discovery occurs.

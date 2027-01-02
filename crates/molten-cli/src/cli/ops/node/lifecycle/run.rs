@@ -223,7 +223,7 @@ pub(crate) fn serve(input: super::super::command::base::Serve) -> molten::failur
         .map(|path| crate::app::shared::io::read_preserves_file(path))
         .transpose()?;
     if input.live_iroh {
-        super::health::serve_live(input, supervisor_policy_value.as_ref())
+        super::live::serve(input, supervisor_policy_value.as_ref())
     } else {
         serve_local(&input, supervisor_policy_value.as_ref())
     }

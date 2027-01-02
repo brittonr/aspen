@@ -6,6 +6,8 @@ pub(crate) mod exec;
 pub(crate) mod health;
 #[path = "lifecycle/hosting.rs"]
 mod hosting;
+#[path = "lifecycle/live.rs"]
+mod live;
 #[path = "lifecycle/mantle.rs"]
 pub(crate) mod rootkey;
 #[path = "lifecycle/stdio.rs"]
