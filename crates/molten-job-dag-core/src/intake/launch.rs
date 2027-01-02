@@ -46,7 +46,7 @@ pub fn parse_execution_request_value(value: &PackedValue) -> Result<ExecutionReq
     require_schema(&fields[0], molten_preserves_core::schema::JOB_EXECUTION_REQUEST_SCHEMA, "job execution request")?;
     let checks = parse_checks(&fields[11])?;
     for required in ["admission-required", "target-state-only", "no-source-registry"] {
-        require_check(&checks, required, "job execution request")?;
+        require_check(&checks, required, molten_preserves_core::view::FieldLabel("job execution request"))?;
     }
     Ok(ExecutionRequest {
         request_ref: canonical_hash(value),

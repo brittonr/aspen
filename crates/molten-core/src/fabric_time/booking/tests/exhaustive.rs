@@ -99,7 +99,8 @@ fn apply_conservation_command(
     match command {
         ConservationCommand::Reserve(job) => {
             let (job_id, units, bytes) = CONSERVATION_JOBS[job];
-            let transition = apply_reservation(current, &request(job_id, units, bytes)).expect("valid request");
+            let transition = apply_reservation(current, &request(job_id, ResourceRequirements { units, bytes }))
+                .expect("valid request");
             if transition.outcome == ReservationOutcome::Rejected {
                 assert_eq!(&transition.next, current, "rejection preserves state {trace:?}");
             }

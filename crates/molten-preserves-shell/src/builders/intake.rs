@@ -3,14 +3,16 @@ use crate::*;
 pub fn strict_canonical_decode_with_ref(
     bytes: &[u8],
     expected_ref: &str,
-    boundary: &str,
+    boundary: FieldLabel<'_>,
 ) -> Result<StrictCanonicalDecode> {
-    let expected = ContentRef::parse(expected_ref)
-        .map_err(|error| Failure::invalid_harness(format!("{boundary} expected content ref is invalid: {error}")))?;
+    let boundary_name = boundary.as_str();
+    let expected = ContentRef::parse(expected_ref).map_err(|error| {
+        Failure::invalid_harness(format!("{boundary_name} expected content ref is invalid: {error}"))
+    })?;
     let decoded = strict_canonical_decode(bytes)?;
     if decoded.value_ref != expected {
         return Err(Failure::invalid_harness(format!(
-            "{boundary} strict canonical decode ref mismatch: expected {}, got {}",
+            "{boundary_name} strict canonical decode ref mismatch: expected {}, got {}",
             expected, decoded.value_ref
         )));
     }

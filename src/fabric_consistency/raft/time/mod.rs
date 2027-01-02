@@ -103,8 +103,10 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
     fn timer_evidence(&mut self, wait_ticks: u64, ordering_key: u64) -> crate::failures::Result<String> {
         let timer = crate::fabric_time::schedule_timer(
             &self.profile,
-            self.generation,
-            0,
+            molten_core::fabric_time::TimerScheduleContext {
+                active_generation: self.generation,
+                active_timer_slots: 0,
+            },
             &crate::fabric_time::TimerScheduleRequest {
                 profile_ref: self.profile.profile_ref.clone(),
                 key: crate::fabric_time::TimerKey {

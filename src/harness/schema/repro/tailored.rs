@@ -31,7 +31,11 @@ pub(in super::super) fn parse_profiled_report_repro_bundle(
     super::super::bundles::sealing::require_report_artifact_refs(&body.artifact_refs, &body.report)?;
     let evidence = parse_profiled_evidence(bundle, &body)?;
     let private = parse_profiled_private(bundle, &body, &evidence, arity)?;
-    let checks = super::super::bundles::sealing::parse_seal_checks(&bundle[private.checks_index])?;
+    let checks = crate::codec::parse_pass_checks(
+        &bundle[private.checks_index],
+        "seal-checks",
+        crate::codec::FieldLabel("repro seal"),
+    )?;
     require_profiled_checks(&checks, body.export_profile.profile)?;
     profiled_report_bundle(bundle_value, body, evidence, private)
 }
@@ -236,6 +240,7 @@ fn require_profiled_checks(
     checks: &[String],
     profile: super::super::model::ReproExportProfile,
 ) -> crate::failures::Result<()> {
+    let ctx = crate::codec::FieldLabel("repro seal");
     for expected in [
         "profile-schema",
         "redaction-transform-receipt",
@@ -244,18 +249,18 @@ fn require_profiled_checks(
         "output-report-ref-binding",
         "no-forbidden-cleartext",
     ] {
-        super::super::bundles::sealing::require_seal_check(checks, expected)?;
+        crate::codec::require_check_name(checks, expected, ctx)?;
     }
     match profile {
         super::super::model::ReproExportProfile::DenySensitive => {
-            super::super::bundles::sealing::require_seal_check(checks, "gate-preserving")?
+            crate::codec::require_check_name(checks, "gate-preserving", ctx)?
         }
         super::super::model::ReproExportProfile::RedactedDiagnostic => {
-            super::super::bundles::sealing::require_seal_check(checks, "diagnostic-only")?
+            crate::codec::require_check_name(checks, "diagnostic-only", ctx)?
         }
         super::super::model::ReproExportProfile::EncryptedPrivate => {
-            super::super::bundles::sealing::require_seal_check(checks, "requires-reveal")?;
-            super::super::bundles::sealing::require_seal_check(checks, "encrypted-ref-validation")?;
+            crate::codec::require_check_name(checks, "requires-reveal", ctx)?;
+            crate::codec::require_check_name(checks, "encrypted-ref-validation", ctx)?;
         }
     }
     Ok(())

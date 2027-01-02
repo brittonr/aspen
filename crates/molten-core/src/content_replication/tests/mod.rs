@@ -73,10 +73,21 @@ fn rule(byte: char) -> ReplicaRule {
     }
 }
 
-fn peer(id: &str, domain: &str) -> Peer {
+struct PeerSpec<'a> {
+    id: &'a str,
+    domain: &'a str,
+}
+
+struct ReplicaSpec<'a> {
+    content_ref: &'a str,
+    peer_id: &'a str,
+    domain: &'a str,
+}
+
+fn peer(spec: PeerSpec<'_>) -> Peer {
     Peer {
-        peer_id: id.to_string(),
-        fault_domain: domain.to_string(),
+        peer_id: spec.id.to_string(),
+        fault_domain: spec.domain.to_string(),
         membership_epoch: MEMBERSHIP_EPOCH,
         placement_epoch: PLACEMENT_EPOCH,
         available: true,
@@ -84,11 +95,11 @@ fn peer(id: &str, domain: &str) -> Peer {
     }
 }
 
-fn replica(content_ref: &str, peer_id: &str, domain: &str) -> Replica {
+fn replica(spec: ReplicaSpec<'_>) -> Replica {
     Replica {
-        content_ref: content_ref.to_string(),
-        peer_id: peer_id.to_string(),
-        fault_domain: domain.to_string(),
+        content_ref: spec.content_ref.to_string(),
+        peer_id: spec.peer_id.to_string(),
+        fault_domain: spec.domain.to_string(),
         generation: GENERATION,
         membership_epoch: MEMBERSHIP_EPOCH,
         placement_epoch: PLACEMENT_EPOCH,
@@ -107,12 +118,25 @@ fn input() -> ReconcileInput {
     ReconcileInput {
         manifest,
         inventory: Inventory {
-            replicas: vec![replica(&content_ref, "peer-a", "zone-a")],
+            replicas: vec![replica(ReplicaSpec {
+                content_ref: &content_ref,
+                peer_id: "peer-a",
+                domain: "zone-a",
+            })],
         },
         peers: vec![
-            peer("peer-a", "zone-a"),
-            peer("peer-b", "zone-b"),
-            peer("peer-c", "zone-c"),
+            peer(PeerSpec {
+                id: "peer-a",
+                domain: "zone-a",
+            }),
+            peer(PeerSpec {
+                id: "peer-b",
+                domain: "zone-b",
+            }),
+            peer(PeerSpec {
+                id: "peer-c",
+                domain: "zone-c",
+            }),
         ],
         history: Vec::new(),
         observed_tick: 1,
@@ -177,7 +201,11 @@ fn stale_epochs_never_satisfy_current_targets() {
 fn stale_target_handoffs_without_authorizing_stale_cleanup() {
     let mut handoff = input();
     let content_ref = handoff.manifest.contents[0].content_ref.clone();
-    let mut stale_target = replica(&content_ref, "peer-b", "zone-b");
+    let mut stale_target = replica(ReplicaSpec {
+        content_ref: &content_ref,
+        peer_id: "peer-b",
+        domain: "zone-b",
+    });
     stale_target.placement_epoch = PLACEMENT_EPOCH.saturating_sub(1);
     stale_target.pinned = false;
     stale_target.cleanup_clearance_ref = Some(digest('d'));

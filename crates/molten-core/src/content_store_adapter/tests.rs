@@ -123,23 +123,37 @@ fn command(operation: ContentOperation) -> ContentCommand {
 fn preflight_is_bounded_capability_checked_and_range_specific() {
     let profile = profile();
     let manifest = manifest();
-    let range = preflight_content_operation(&profile, &manifest, &command(ContentOperation::RangeRead), 0, 0);
+    let empty_backlog = ContentBacklog {
+        active_operations: 0,
+        queued_bytes: 0,
+    };
+    let range = preflight_content_operation(&profile, &manifest, &command(ContentOperation::RangeRead), empty_backlog);
     assert_eq!(range.terminal, ContentTerminal::Accepted);
     assert_eq!(range.required_chunk_refs, vec![manifest.chunks[1].chunk_ref.clone()]);
 
     let mut unsupported = profile.clone();
     unsupported.capabilities.retain(|capability| *capability != ContentCapability::VerifiedRange);
-    let denied = preflight_content_operation(&unsupported, &manifest, &command(ContentOperation::RangeRead), 0, 0);
+    let denied =
+        preflight_content_operation(&unsupported, &manifest, &command(ContentOperation::RangeRead), empty_backlog);
     assert_eq!(denied.terminal, ContentTerminal::Denied);
     assert!(denied.issues.contains(&ContentIssue::UnsupportedCapability));
 
     let max_concurrent = u64::try_from(MAX_CONCURRENT_OPERATIONS).expect("operation bound");
     let get = command(ContentOperation::Get);
-    let below = preflight_content_operation(&profile, &manifest, &get, max_concurrent - 1, 0);
+    let below = preflight_content_operation(&profile, &manifest, &get, ContentBacklog {
+        active_operations: max_concurrent - 1,
+        queued_bytes: 0,
+    });
     assert!(!below.issues.contains(&ContentIssue::ConcurrencyExceeded));
-    let overloaded = preflight_content_operation(&profile, &manifest, &get, max_concurrent, 0);
+    let overloaded = preflight_content_operation(&profile, &manifest, &get, ContentBacklog {
+        active_operations: max_concurrent,
+        queued_bytes: 0,
+    });
     assert!(overloaded.issues.contains(&ContentIssue::ConcurrencyExceeded));
-    let saturated = preflight_content_operation(&profile, &manifest, &get, u64::MAX, 0);
+    let saturated = preflight_content_operation(&profile, &manifest, &get, ContentBacklog {
+        active_operations: u64::MAX,
+        queued_bytes: 0,
+    });
     assert!(saturated.issues.contains(&ContentIssue::ConcurrencyExceeded));
 }
 
@@ -151,14 +165,23 @@ fn unsupported_transform_overbound_queue_reordering_and_truncation_deny_before_a
     let mut unsupported_manifest = manifest();
     unsupported_manifest.chunks[0].transform = "zstd-placeholder".to_string();
     let unsupported =
-        preflight_content_operation(&profile, &unsupported_manifest, &command(ContentOperation::Get), 0, 0);
+        preflight_content_operation(&profile, &unsupported_manifest, &command(ContentOperation::Get), ContentBacklog {
+            active_operations: 0,
+            queued_bytes: 0,
+        });
     assert!(unsupported.issues.contains(&ContentIssue::UnsupportedTransform("zstd-placeholder".to_string())));
 
     let exact_queue =
-        preflight_content_operation(&profile, &manifest(), &command(ContentOperation::Get), 0, QUEUED_AT_LIMIT);
+        preflight_content_operation(&profile, &manifest(), &command(ContentOperation::Get), ContentBacklog {
+            active_operations: 0,
+            queued_bytes: QUEUED_AT_LIMIT,
+        });
     assert_eq!(exact_queue.terminal, ContentTerminal::Accepted);
     let over_queue =
-        preflight_content_operation(&profile, &manifest(), &command(ContentOperation::Get), 0, QUEUED_AT_LIMIT + 1);
+        preflight_content_operation(&profile, &manifest(), &command(ContentOperation::Get), ContentBacklog {
+            active_operations: 0,
+            queued_bytes: QUEUED_AT_LIMIT + 1,
+        });
     assert!(over_queue.issues.contains(&ContentIssue::QueueExceeded));
 
     let manifest = manifest();

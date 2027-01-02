@@ -246,8 +246,7 @@ mod tests {
             molten_core::federation::advance_session(
                 &recovered,
                 &molten_core::federation::SessionEvent::BeginFetch,
-                7,
-                30,
+                molten_core::federation::SessionClock { generation: 7, now: 30 },
                 &bounds()
             ),
             Err(molten_core::federation::SessionIssue::Retry)
@@ -256,8 +255,7 @@ mod tests {
             molten_core::federation::advance_session(
                 &recovered,
                 &molten_core::federation::SessionEvent::BeginFetch,
-                8,
-                30,
+                molten_core::federation::SessionClock { generation: 8, now: 30 },
                 &bounds()
             ),
             Err(molten_core::federation::SessionIssue::Fence)

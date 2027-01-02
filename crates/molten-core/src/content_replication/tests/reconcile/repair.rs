@@ -76,7 +76,11 @@ fn absent_and_corrupt_target_observations_require_fresh_verification() {
         [(false, true, ActionKind::Transfer), (true, false, ActionKind::Repair)]
     {
         let (mut observed, original) = after_success();
-        let mut target = replica(&observed.manifest.contents[0].content_ref, TARGET_PEER, TARGET_DOMAIN);
+        let mut target = replica(ReplicaSpec {
+            content_ref: &observed.manifest.contents[0].content_ref,
+            peer_id: TARGET_PEER,
+            domain: TARGET_DOMAIN,
+        });
         target.present = is_present;
         target.identity_verified = is_verified;
         observed.inventory.replicas.push(target);
@@ -99,10 +103,11 @@ fn absent_and_corrupt_target_observations_require_fresh_verification() {
 #[test]
 fn current_verified_inventory_counts_once_despite_saved_success() {
     let (mut observed, _) = after_success();
-    observed
-        .inventory
-        .replicas
-        .push(replica(&observed.manifest.contents[0].content_ref, TARGET_PEER, TARGET_DOMAIN));
+    observed.inventory.replicas.push(replica(ReplicaSpec {
+        content_ref: &observed.manifest.contents[0].content_ref,
+        peer_id: TARGET_PEER,
+        domain: TARGET_DOMAIN,
+    }));
     let current = plan(&observed).expect("current verified inventory");
     assert_eq!(current.verified_replicas, DEFAULT_REPLICAS);
     assert!(current.actions.is_empty());
@@ -133,7 +138,11 @@ fn historical_success_at_attempt_limit_leaves_loss_unresolved() {
 #[test]
 fn latest_attempt_wins_across_outcomes_kinds_and_history_order() {
     let (mut observed, _) = after_success();
-    let mut target = replica(&observed.manifest.contents[0].content_ref, TARGET_PEER, TARGET_DOMAIN);
+    let mut target = replica(ReplicaSpec {
+        content_ref: &observed.manifest.contents[0].content_ref,
+        peer_id: TARGET_PEER,
+        domain: TARGET_DOMAIN,
+    });
     target.identity_verified = false;
     observed.inventory.replicas.push(target);
     let second = plan(&observed).expect("second repair");

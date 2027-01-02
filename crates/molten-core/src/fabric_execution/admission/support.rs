@@ -4,10 +4,10 @@ use crate::no_std_prelude::*;
 
 pub(super) fn validate_bound(
     field: &'static str,
-    actual: u64,
-    maximum: u64,
+    bound: crate::shared::U64Bound,
     issues: &mut Vec<super::RunnerIntakeIssue>,
 ) {
+    let crate::shared::U64Bound { actual, maximum } = bound;
     if actual == 0 {
         issues.push(super::RunnerIntakeIssue::ZeroBound(field));
     } else if actual > maximum {
@@ -15,23 +15,23 @@ pub(super) fn validate_bound(
     }
 }
 
-pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut Vec<super::RunnerIntakeIssue>) {
+pub(super) fn validate_token(field: crate::shared::FieldTag, value: &str, issues: &mut Vec<super::RunnerIntakeIssue>) {
     if value.is_empty() {
-        issues.push(super::RunnerIntakeIssue::EmptyField(field));
+        issues.push(super::RunnerIntakeIssue::EmptyField(field.0));
     } else if !crate::fabric::valid_fabric_token(value) {
         issues.push(super::RunnerIntakeIssue::MalformedToken {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<super::RunnerIntakeIssue>) {
+pub(super) fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut Vec<super::RunnerIntakeIssue>) {
     if value.is_empty() {
-        issues.push(super::RunnerIntakeIssue::EmptyField(field));
+        issues.push(super::RunnerIntakeIssue::EmptyField(field.0));
     } else if !crate::fabric::valid_blake3_ref(value) {
         issues.push(super::RunnerIntakeIssue::MalformedRef {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
@@ -39,6 +39,6 @@ pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<su
 
 pub(super) fn validate_refs(field: &'static str, values: &[String], issues: &mut Vec<super::RunnerIntakeIssue>) {
     for value in values {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
 }

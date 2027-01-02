@@ -45,11 +45,21 @@ pub(super) fn open_session(
     if active_sessions >= step.profile.limits.max_sessions {
         issues.push(TransportIssue::SessionLimitExceeded);
     }
-    lookup::validate_deadline(step.profile, observed_tick, deadline_tick, &mut issues);
+    lookup::validate_deadline(
+        step.profile,
+        lookup::DeadlineWindow {
+            observed_tick,
+            deadline_tick,
+        },
+        &mut issues,
+    );
     if !issues.is_empty() {
         return Err(issues);
     }
-    lookup::ensure_event_capacity(step.profile, 0, 0)?;
+    lookup::ensure_event_capacity(step.profile, lookup::EventQueueDepth {
+        queued_events: 0,
+        queued_bytes: 0,
+    })?;
 
     let protocol_id = registered.descriptor.protocol_id.clone();
     let session = TransportSession {
@@ -68,12 +78,7 @@ pub(super) fn open_session(
     let mut next = step.state.clone();
     next.sessions.insert(session_id.opaque_ref.clone(), session);
     next.counters.sessions_opened = increment(next.counters.sessions_opened)?;
-    let mut opened = event(
-        TransportEventKind::SessionEstablished,
-        step.operation_id,
-        &protocol_id,
-        EventScope::session(session_id),
-    );
+    let mut opened = event(TransportEventKind::SessionEstablished, step, &protocol_id, EventScope::session(session_id));
     opened.peer = Some(peer.clone());
     applied(next, opened)
 }
@@ -113,7 +118,10 @@ pub(super) fn open_stream(
     if !issues.is_empty() {
         return Err(issues);
     }
-    lookup::ensure_event_capacity(step.profile, session.queued_events, session.queued_bytes)?;
+    lookup::ensure_event_capacity(step.profile, lookup::EventQueueDepth {
+        queued_events: session.queued_events,
+        queued_bytes: session.queued_bytes,
+    })?;
 
     let protocol_id = session.protocol_id.clone();
     let mut next = step.state.clone();
@@ -129,10 +137,7 @@ pub(super) fn open_stream(
         next_receive_sequence: FIRST_SEQUENCE,
     });
     next.counters.streams_opened = increment(next.counters.streams_opened)?;
-    applied(
-        next,
-        event(TransportEventKind::StreamOpened, step.operation_id, &protocol_id, EventScope::stream(handle)),
-    )
+    applied(next, event(TransportEventKind::StreamOpened, step, &protocol_id, EventScope::stream(handle)))
 }
 
 fn count_active_sessions(state: &TransportState) -> Result<u64, Vec<TransportIssue>> {

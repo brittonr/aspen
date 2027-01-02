@@ -88,8 +88,8 @@ fn validate_keep_capacities(request: &ReplicaKeepProjectionRequest) -> Result<Ke
     if evidence > MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS {
         return Err(vec![ReplicaMeshIssue::ObjectLimitExceeded]);
     }
-    validate_content_ref(&request.snapshot_ref, "snapshot")?;
-    validate_content_ref(&request.generation_ref, "generation")?;
+    validate_content_ref(&request.snapshot_ref, crate::shared::Label("snapshot"))?;
+    validate_content_ref(&request.generation_ref, crate::shared::Label("generation"))?;
     Ok(KeepCapacities { graph_roots, evidence })
 }
 

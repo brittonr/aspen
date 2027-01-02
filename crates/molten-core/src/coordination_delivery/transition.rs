@@ -39,45 +39,39 @@ pub(super) struct EnqueueFields<'a> {
 pub fn plan_dispatch_step(input: &DispatchStepInput<'_>) -> DispatchTransition {
     let request_ref = identify_dispatch_request(input.request);
     let before_state_ref = identify_dispatch_state(input.state);
+    let step_refs = support::StepContextRefs {
+        request_ref: &request_ref,
+        state_ref: &before_state_ref,
+    };
     if let Some(issue) = validate_step_input(input) {
-        return support::denied_step(input.state, &request_ref, &before_state_ref, issue);
+        return support::denied_step(input.state, step_refs, issue);
     }
     if let Some(existing) = input.state.operations.get(&input.request.operation_id) {
         if existing.request_ref == request_ref {
-            return support::duplicate_step(input.state, &request_ref, &before_state_ref, existing);
+            return support::duplicate_step(input.state, step_refs, existing);
         }
-        return support::denied_step(
-            input.state,
-            &request_ref,
-            &before_state_ref,
-            DispatchError::ConflictingDuplicateOperation,
-        );
+        return support::denied_step(input.state, step_refs, DispatchError::ConflictingDuplicateOperation);
     }
 
     let mut next = input.state.clone();
     let applied = match apply_operation(input, &request_ref, &mut next) {
         Ok(applied) => applied,
         Err(issue) => {
-            return support::denied_step(input.state, &request_ref, &before_state_ref, issue);
+            return support::denied_step(input.state, step_refs, issue);
         }
     };
     next.revision = match next.revision.checked_add(1) {
         Some(revision) => revision,
         None => {
-            return support::denied_step(
-                input.state,
-                &request_ref,
-                &before_state_ref,
-                DispatchError::ArithmeticOverflow,
-            );
+            return support::denied_step(input.state, step_refs, DispatchError::ArithmeticOverflow);
         }
     };
-    let operation_ref = identify_applied_operation(
-        &request_ref,
-        input.request.operation.kind(),
-        applied.item_ref.as_deref(),
-        applied.token.as_ref().map(|token| token.token_ref.as_str()),
-    );
+    let operation_ref = identify_applied_operation(AppliedOperationInput {
+        request_ref: &request_ref,
+        operation_kind: input.request.operation.kind(),
+        item_ref: applied.item_ref.as_deref(),
+        token_ref: applied.token.as_ref().map(|token| token.token_ref.as_str()),
+    });
     next.operations.insert(input.request.operation_id.clone(), AppliedDispatchOperation {
         request_ref: request_ref.clone(),
         operation_ref: operation_ref.clone(),
@@ -86,7 +80,7 @@ pub fn plan_dispatch_step(input: &DispatchStepInput<'_>) -> DispatchTransition {
         token_ref: applied.token.as_ref().map(|token| token.token_ref.clone()),
     });
     if validate_dispatch_state(&next, input.manifest, input.policy).is_err() {
-        return support::denied_step(input.state, &request_ref, &before_state_ref, DispatchError::InvalidState);
+        return support::denied_step(input.state, step_refs, DispatchError::InvalidState);
     }
     let after_state_ref = identify_dispatch_state(&next);
     DispatchTransition {

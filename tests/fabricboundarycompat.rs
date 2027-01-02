@@ -77,9 +77,12 @@ fn equal_explicit_inputs_reproduce_the_pre_migration_canonical_fixtures() -> cas
         let live_bytes = molten::codec::canonical_bytes(&case.value).or_fail(fixture.name)?;
         assert_eq!(live_bytes.as_slice(), fixture.bytes, "{}: canonical bytes changed", fixture.name);
         assert_eq!(case.value_ref, fixture.value_ref, "{}: canonical ref changed", fixture.name);
-        let decoded =
-            molten::codec::strict_canonical_decode_with_ref(fixture.bytes, fixture.value_ref, FIXTURE_BOUNDARY)
-                .or_fail(fixture.name)?;
+        let decoded = molten::codec::strict_canonical_decode_with_ref(
+            fixture.bytes,
+            fixture.value_ref,
+            molten::codec::FieldLabel(FIXTURE_BOUNDARY),
+        )
+        .or_fail(fixture.name)?;
         assert_eq!(decoded.value, case.value, "{}: canonical value changed", fixture.name);
     }
     Ok(())
@@ -156,13 +159,19 @@ fn tampered_or_truncated_fixtures_are_rejected() -> cases::TestResult<()> {
         let mut flipped = fixture.bytes.to_vec();
         let last_byte = flipped.get_mut(last).or_fail(fixture.name)?;
         *last_byte ^= 0x01;
-        let flipped_decode =
-            molten::codec::strict_canonical_decode_with_ref(&flipped, fixture.value_ref, FIXTURE_BOUNDARY);
+        let flipped_decode = molten::codec::strict_canonical_decode_with_ref(
+            &flipped,
+            fixture.value_ref,
+            molten::codec::FieldLabel(FIXTURE_BOUNDARY),
+        );
         assert!(flipped_decode.is_err(), "{}: a flipped fixture byte must be rejected", fixture.name);
 
         let truncated = fixture.bytes.get(..last).or_fail(fixture.name)?;
-        let truncated_decode =
-            molten::codec::strict_canonical_decode_with_ref(truncated, fixture.value_ref, FIXTURE_BOUNDARY);
+        let truncated_decode = molten::codec::strict_canonical_decode_with_ref(
+            truncated,
+            fixture.value_ref,
+            molten::codec::FieldLabel(FIXTURE_BOUNDARY),
+        );
         assert!(truncated_decode.is_err(), "{}: a truncated fixture must be rejected", fixture.name);
     }
     Ok(())

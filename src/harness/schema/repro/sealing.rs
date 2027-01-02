@@ -106,16 +106,6 @@ pub(in super::super) fn parse_repro_seal(
     Ok(ReproSeal { gate_receipt_ref })
 }
 
-pub(in super::super) fn parse_seal_checks(
-    value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<Vec<String>> {
-    crate::codec::parse_pass_checks(value, "seal-checks", "repro seal")
-}
-
-pub(in super::super) fn require_seal_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    crate::codec::require_check_name(checks, expected, "repro seal")
-}
-
 pub(in super::super) struct ReproReportMatchInput<'a> {
     pub(in super::super) report: &'a super::super::model::Report,
     pub(in super::super) report_ref: &'a str,

@@ -46,58 +46,65 @@ pub(super) fn validate_limits(
     descriptor: &super::TimeProfileDescriptor,
     issues: &mut impl VecSink<super::TimeProfileIssue>,
 ) {
-    validate_positive("max-duration-ticks", descriptor.max_span_ticks, u64::MAX, issues);
-    validate_limit("max-uncertainty-ticks", descriptor.max_uncertainty_ticks, u64::MAX, issues);
-    validate_positive("max-timers", descriptor.max_timers, super::MAX_PROFILE_TIMERS, issues);
-    validate_positive("max-runnables", descriptor.max_runnables, super::MAX_PROFILE_RUNNABLES, issues);
-    validate_positive(
-        "max-entropy-request-bytes",
-        descriptor.max_entropy_request_bytes,
-        super::MAX_PROFILE_ENTROPY_REQUEST_BYTES,
+    validate_limit(
+        "max-uncertainty-ticks",
+        crate::shared::U64Bound {
+            actual: descriptor.max_uncertainty_ticks,
+            maximum: u64::MAX,
+        },
         issues,
     );
-    validate_positive(
-        "max-entropy-total-bytes",
-        descriptor.max_entropy_total_bytes,
-        super::MAX_PROFILE_ENTROPY_TOTAL_BYTES,
-        issues,
-    );
-    validate_positive(
-        "max-scheduler-concurrency",
-        descriptor.max_scheduler_concurrency,
-        super::MAX_PROFILE_CONCURRENCY,
-        issues,
-    );
-    validate_positive(
-        "max-scheduler-queue-depth",
-        descriptor.max_scheduler_queue_depth,
-        super::MAX_PROFILE_QUEUE_DEPTH,
-        issues,
-    );
-    if let Some(bound) = descriptor.fairness_bound_turns {
-        validate_positive("fairness-bound-turns", bound, super::MAX_PROFILE_FAIRNESS_TURNS, issues);
+    for (field, actual, maximum) in [
+        ("max-duration-ticks", descriptor.max_span_ticks, u64::MAX),
+        ("max-timers", descriptor.max_timers, super::MAX_PROFILE_TIMERS),
+        ("max-runnables", descriptor.max_runnables, super::MAX_PROFILE_RUNNABLES),
+        (
+            "max-entropy-request-bytes",
+            descriptor.max_entropy_request_bytes,
+            super::MAX_PROFILE_ENTROPY_REQUEST_BYTES,
+        ),
+        (
+            "max-entropy-total-bytes",
+            descriptor.max_entropy_total_bytes,
+            super::MAX_PROFILE_ENTROPY_TOTAL_BYTES,
+        ),
+        ("max-scheduler-concurrency", descriptor.max_scheduler_concurrency, super::MAX_PROFILE_CONCURRENCY),
+        ("max-scheduler-queue-depth", descriptor.max_scheduler_queue_depth, super::MAX_PROFILE_QUEUE_DEPTH),
+    ] {
+        validate_positive(field, crate::shared::U64Bound { actual, maximum }, issues);
     }
-    validate_limit_relation(
-        "max-entropy-request-bytes",
-        descriptor.max_entropy_request_bytes,
-        "max-entropy-total-bytes",
-        descriptor.max_entropy_total_bytes,
-        issues,
-    );
-    validate_limit_relation(
-        "max-scheduler-concurrency",
-        descriptor.max_scheduler_concurrency,
-        "max-runnables",
-        descriptor.max_runnables,
-        issues,
-    );
-    validate_limit_relation(
-        "max-scheduler-queue-depth",
-        descriptor.max_scheduler_queue_depth,
-        "max-runnables",
-        descriptor.max_runnables,
-        issues,
-    );
+    if let Some(bound) = descriptor.fairness_bound_turns {
+        validate_positive(
+            "fairness-bound-turns",
+            crate::shared::U64Bound {
+                actual: bound,
+                maximum: super::MAX_PROFILE_FAIRNESS_TURNS,
+            },
+            issues,
+        );
+    }
+    for relation in [
+        LimitRelation {
+            smaller: "max-entropy-request-bytes",
+            smaller_value: descriptor.max_entropy_request_bytes,
+            larger: "max-entropy-total-bytes",
+            larger_value: descriptor.max_entropy_total_bytes,
+        },
+        LimitRelation {
+            smaller: "max-scheduler-concurrency",
+            smaller_value: descriptor.max_scheduler_concurrency,
+            larger: "max-runnables",
+            larger_value: descriptor.max_runnables,
+        },
+        LimitRelation {
+            smaller: "max-scheduler-queue-depth",
+            smaller_value: descriptor.max_scheduler_queue_depth,
+            larger: "max-runnables",
+            larger_value: descriptor.max_runnables,
+        },
+    ] {
+        validate_limit_relation(relation, issues);
+    }
 }
 
 pub(super) fn validate_non_claims(
@@ -121,32 +128,43 @@ pub(super) fn validate_non_claims(
     }
 }
 
-fn validate_limit_relation(
+struct LimitRelation {
     smaller: &'static str,
     smaller_value: u64,
     larger: &'static str,
     larger_value: u64,
-    issues: &mut impl VecSink<super::TimeProfileIssue>,
-) {
-    if smaller_value > larger_value {
-        issues.push_item(super::TimeProfileIssue::InconsistentLimits { smaller, larger });
+}
+
+fn validate_limit_relation(relation: LimitRelation, issues: &mut impl VecSink<super::TimeProfileIssue>) {
+    if relation.smaller_value > relation.larger_value {
+        issues.push_item(super::TimeProfileIssue::InconsistentLimits {
+            smaller: relation.smaller,
+            larger: relation.larger,
+        });
     }
 }
 
 fn validate_positive(
     field: &'static str,
-    actual: u64,
-    maximum: u64,
+    bound: crate::shared::U64Bound,
     issues: &mut impl VecSink<super::TimeProfileIssue>,
 ) {
-    if actual == 0 {
+    if bound.actual == 0 {
         issues.push_item(super::TimeProfileIssue::ZeroLimit(field));
     }
-    validate_limit(field, actual, maximum, issues);
+    validate_limit(field, bound, issues);
 }
 
-fn validate_limit(field: &'static str, actual: u64, maximum: u64, issues: &mut impl VecSink<super::TimeProfileIssue>) {
-    if actual > maximum {
-        issues.push_item(super::TimeProfileIssue::HardLimitExceeded { field, actual, maximum });
+fn validate_limit(
+    field: &'static str,
+    bound: crate::shared::U64Bound,
+    issues: &mut impl VecSink<super::TimeProfileIssue>,
+) {
+    if bound.actual > bound.maximum {
+        issues.push_item(super::TimeProfileIssue::HardLimitExceeded {
+            field,
+            actual: bound.actual,
+            maximum: bound.maximum,
+        });
     }
 }

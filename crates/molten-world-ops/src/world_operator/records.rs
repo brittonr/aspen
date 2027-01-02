@@ -210,7 +210,11 @@ fn canonical(
         ));
     }
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_OPERATOR_RECORD_CONTEXT);
-    molten_preserves_shell::hash_length_prefixed_be_str(&mut hasher, identity_kind, "world workflow identity field")?;
+    molten_preserves_shell::hash_length_prefixed_be_str(
+        &mut hasher,
+        identity_kind,
+        molten_preserves_shell::FieldLabel("world workflow identity field"),
+    )?;
     molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "world workflow canonical length")?;
     Ok(CanonicalWorkflowRecord {
         kind: record_kind,

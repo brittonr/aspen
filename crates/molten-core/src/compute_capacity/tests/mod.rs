@@ -6,6 +6,7 @@ use crate::no_std_prelude::*;
 mod accounting;
 mod ownership;
 mod placement;
+mod release;
 
 fn pool(id: &str, kind: PoolKind, total: u64, free: Option<u64>, includes: bool) -> Pool {
     Pool {
@@ -68,7 +69,20 @@ fn offer(host: &str, unified: bool) -> Offer {
     }
 }
 
-fn input(host: &str, operation: &str, memory: &str, amount: u64) -> ReservationInput {
+struct TestRequest<'a> {
+    host: &'a str,
+    operation: &'a str,
+    memory: &'a str,
+    amount: u64,
+}
+
+fn input(spec: TestRequest<'_>) -> ReservationInput {
+    let TestRequest {
+        host,
+        operation,
+        memory,
+        amount,
+    } = spec;
     ReservationInput {
         host_id: host.into(),
         host_incarnation: "host-1".into(),

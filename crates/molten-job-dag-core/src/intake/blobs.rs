@@ -154,8 +154,8 @@ pub fn parse_blob_ref_submission_value(value: &PackedValue) -> Result<BlobRefSub
     let fields = top_record(value, "job-ref-submission-v1", SUBMISSION_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_REF_SUBMISSION_SCHEMA, "job ref submission")?;
     let checks = parse_checks(&fields[14])?;
-    require_check(&checks, "content-refs-only", "job ref submission")?;
-    require_check(&checks, "no-inline-large-bytes", "job ref submission")?;
+    require_check(&checks, "content-refs-only", molten_preserves_core::view::FieldLabel("job ref submission"))?;
+    require_check(&checks, "no-inline-large-bytes", molten_preserves_core::view::FieldLabel("job ref submission"))?;
     let executable = parse_content_ref_value(&record_inner(&fields[3], "executable")?)?;
     let inputs = parse_submission_inputs(&fields[4])?;
     let submission = BlobRefSubmission {

@@ -81,13 +81,17 @@ pub fn assess_run_directory(
     let mut previous_path: Option<&str> = None;
 
     for entry in entries.iter().take(MAX_RUN_ARTIFACTS) {
-        validate_index_entry(entry, previous_path, &mut triage);
+        checks::validate_index_entry(entry, previous_path, &mut triage);
         previous_path = Some(&entry.relative_path);
         if !indexed_paths.insert(entry.relative_path.as_str()) {
-            record_divergence(&mut triage, entry, &entry.expected_ref, "duplicate-index-path");
+            checks::record_divergence(&mut triage, entry, checks::Divergence::DuplicateIndexPath(&entry.expected_ref));
         }
         indexed_kinds.insert(entry.artifact_kind.as_str());
-        assess_indexed_artifact(entry, observation_by_path.get(entry.relative_path.as_str()).copied(), &mut triage);
+        checks::assess_indexed_artifact(
+            entry,
+            observation_by_path.get(entry.relative_path.as_str()).copied(),
+            &mut triage,
+        );
     }
     require_indexed_kinds(&indexed_kinds, &mut triage);
     reject_unindexed_observations(observations, &indexed_paths, &mut triage);
@@ -204,80 +208,7 @@ fn record_duplicate_observation(triage: &mut Triage, observation: &RunArtifactOb
     });
 }
 
-fn validate_index_entry(entry: &RunArtifactIndexEntry, previous_path: Option<&str>, triage: &mut Triage) {
-    let is_invalid_path = !safe_relative_path(&entry.relative_path);
-    if is_invalid_path {
-        record_divergence(triage, entry, &entry.relative_path, "unsafe-relative-path");
-    }
-    if previous_path.is_some_and(|previous| previous >= entry.relative_path.as_str()) {
-        record_divergence(triage, entry, &entry.relative_path, "index-not-sorted");
-    }
-    if entry.artifact_kind.trim().is_empty() || entry.artifact_kind.trim() != entry.artifact_kind {
-        record_divergence(triage, entry, &entry.artifact_kind, "invalid-artifact-kind");
-    }
-    if !valid_content_ref(&entry.expected_ref) {
-        record_divergence(triage, entry, &entry.expected_ref, "invalid-expected-ref");
-    }
-    if !matches!(entry.format.as_str(), ARTIFACT_FORMAT_PRESERVES | ARTIFACT_FORMAT_TEXT) {
-        record_divergence(triage, entry, &entry.format, "unsupported-artifact-format");
-    }
-}
-
-fn assess_indexed_artifact(
-    entry: &RunArtifactIndexEntry,
-    observation: Option<&RunArtifactObservation>,
-    triage: &mut Triage,
-) {
-    let Some(observation) = observation else {
-        record_divergence(triage, entry, "missing", "missing-artifact");
-        return;
-    };
-    if observation.artifact_kind != entry.artifact_kind {
-        record_divergence(triage, entry, &observation.artifact_kind, "artifact-kind-mismatch");
-    }
-    if observation.format != entry.format {
-        record_divergence(triage, entry, &observation.format, "artifact-format-mismatch");
-    }
-    if !observation.canonical {
-        record_divergence(triage, entry, "non-canonical", "non-canonical-artifact");
-    }
-    match observation.observed_ref.as_deref() {
-        Some(observed_ref) if observed_ref == entry.expected_ref => {}
-        Some(observed_ref) => record_divergence(triage, entry, observed_ref, "content-ref-mismatch"),
-        None => record_divergence(triage, entry, "unreadable", "unreadable-artifact"),
-    }
-    if !observation.pass_eligible {
-        record_divergence(triage, entry, "deny", "artifact-not-pass-eligible");
-    }
-}
-
-fn record_divergence(triage: &mut Triage, entry: &RunArtifactIndexEntry, observed: &str, reason: &str) {
-    triage.diverge(format!("cluster-run-{reason}:{}", entry.relative_path), |diagnostic| FirstDivergence {
-        relative_path: entry.relative_path.clone(),
-        artifact_kind: entry.artifact_kind.clone(),
-        expected: entry.expected_ref.clone(),
-        observed: observed.to_string(),
-        reason: diagnostic,
-        diagnostic_only: true,
-    });
-}
-
-fn safe_relative_path(path: &str) -> bool {
-    !path.is_empty()
-        && !path.starts_with('/')
-        && !path.ends_with('/')
-        && !path.contains('\t')
-        && !path.contains('\n')
-        && path.split('/').all(|component| !component.is_empty() && component != "." && component != "..")
-}
-
-fn valid_content_ref(reference: &str) -> bool {
-    reference.len() == BLAKE3_CONTENT_REF_LENGTH
-        && reference.starts_with(BLAKE3_CONTENT_REF_PREFIX)
-        && reference[BLAKE3_CONTENT_REF_PREFIX.len()..]
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-}
+mod checks;
 
 #[cfg(test)]
 mod tests;

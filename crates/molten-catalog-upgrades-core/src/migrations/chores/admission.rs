@@ -47,8 +47,8 @@ pub(crate) fn validate_task(task: &UpgradeTask) -> Result<()> {
 }
 
 fn validate_fields(task: &TaskFields<'_>) -> Result<()> {
-    codec::require_non_empty(task.task_id, "upgrade task id")?;
-    codec::require_non_empty(task.subject, "upgrade task subject")?;
+    codec::require_non_empty(task.task_id, codec::FieldLabel("upgrade task id"))?;
+    codec::require_non_empty(task.subject, codec::FieldLabel("upgrade task subject"))?;
     validate_task_kind(task.kind)?;
     codec::REFS.validate_optional_ref(task.from_ref, "upgrade task from ref")?;
     codec::REFS.validate_optional_ref(task.to_ref, "upgrade task to ref")?;

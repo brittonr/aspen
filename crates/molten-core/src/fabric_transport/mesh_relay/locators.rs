@@ -101,23 +101,31 @@ pub struct SignedHintSubmission<'a> {
 /// bound field of a `SignedAddressHint`.
 pub fn hint_signing_digest(hint: &SignedAddressHint) -> crate::fabric_transport::AckDigest {
     let mut hasher = blake3::Hasher::new_derive_key(HINT_SIGNING_DOMAIN);
-    crate::shared::hash_framed_text(&mut hasher, "schema", MESH_RELAY_HINT_SCHEMA);
-    crate::shared::hash_framed_text(&mut hasher, "profile_id", &hint.profile_id);
-    crate::shared::hash_framed_text(&mut hasher, "cluster_id", hint.cluster_id.as_str());
-    crate::shared::hash_framed_text(&mut hasher, "member_id", hint.member_id.as_str());
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("schema"), MESH_RELAY_HINT_SCHEMA);
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("profile_id"), &hint.profile_id);
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("cluster_id"), hint.cluster_id.as_str());
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("member_id"), hint.member_id.as_str());
     crate::shared::hash_framed_bytes(&mut hasher, "membership_epoch", &hint.membership_epoch.get().to_le_bytes());
     crate::shared::hash_framed_bytes(&mut hasher, "generation", &hint.generation.get().to_le_bytes());
-    crate::shared::hash_framed_text(&mut hasher, "allowed_recipient_scope", hint.allowed_recipient_scope.as_str());
+    crate::shared::hash_framed_text(
+        &mut hasher,
+        crate::shared::Label("allowed_recipient_scope"),
+        hint.allowed_recipient_scope.as_str(),
+    );
     crate::shared::hash_framed_bytes(&mut hasher, "issued_at_ms", &hint.issued_at_ms.get().to_le_bytes());
     crate::shared::hash_framed_bytes(&mut hasher, "expires_at_ms", &hint.expires_at_ms.get().to_le_bytes());
-    crate::shared::hash_framed_text(&mut hasher, "signer_endpoint_id", hint.signer_endpoint_id.as_str());
+    crate::shared::hash_framed_text(
+        &mut hasher,
+        crate::shared::Label("signer_endpoint_id"),
+        hint.signer_endpoint_id.as_str(),
+    );
     for addr in &hint.bounded_addrs {
         match addr {
             HintAddress::DirectSocket(socket) => {
-                crate::shared::hash_framed_text(&mut hasher, "addr.direct", &format!("{socket}"));
+                crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("addr.direct"), &format!("{socket}"));
             }
             HintAddress::AllowlistedRelay(url) => {
-                crate::shared::hash_framed_text(&mut hasher, "addr.relay", url.as_str());
+                crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("addr.relay"), url.as_str());
             }
         }
     }
@@ -128,10 +136,14 @@ pub fn hint_signing_digest(hint: &SignedAddressHint) -> crate::fabric_transport:
 /// profile, cluster, recipient scope, scope key, and membership epoch.
 pub fn envelope_aad_digest(envelope: &EncryptedHintEnvelope) -> crate::fabric_transport::AckDigest {
     let mut hasher = blake3::Hasher::new_derive_key(HINT_ENVELOPE_AAD_DOMAIN);
-    crate::shared::hash_framed_text(&mut hasher, "profile_id", &envelope.profile_id);
-    crate::shared::hash_framed_text(&mut hasher, "cluster_id", envelope.cluster_id.as_str());
-    crate::shared::hash_framed_text(&mut hasher, "allowed_recipient_scope", envelope.allowed_recipient_scope.as_str());
-    crate::shared::hash_framed_text(&mut hasher, "scope_key_id", envelope.scope_key_id.as_str());
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("profile_id"), &envelope.profile_id);
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("cluster_id"), envelope.cluster_id.as_str());
+    crate::shared::hash_framed_text(
+        &mut hasher,
+        crate::shared::Label("allowed_recipient_scope"),
+        envelope.allowed_recipient_scope.as_str(),
+    );
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("scope_key_id"), envelope.scope_key_id.as_str());
     crate::shared::hash_framed_bytes(&mut hasher, "membership_epoch", &envelope.membership_epoch.get().to_le_bytes());
     crate::fabric_transport::AckDigest::from_bytes(*hasher.finalize().as_bytes())
 }

@@ -79,8 +79,10 @@ pub(super) fn encode_host_gc_fence_envelope(
         molten_preserves_core::model::PackedValue::from(state.updated_at_ms),
     ]);
     molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        super::input::HOST_GC_FENCE_SCHEMA,
-        molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: super::input::HOST_GC_FENCE_SCHEMA,
+            domain_tag: molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        },
         payload,
     )
     .map_err(|error| crate::app::shared::safefs::invalid(format!("seal host GC fence v2 envelope: {error}")))
@@ -91,8 +93,10 @@ pub(super) fn decode_host_gc_fence_envelope(
 ) -> molten::failures::Result<(super::input::HostGcFenceState, molten_preserves_core::kamacite_v2::VeinEnvelope)> {
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         bytes,
-        super::input::HOST_GC_FENCE_SCHEMA,
-        molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: super::input::HOST_GC_FENCE_SCHEMA,
+            domain_tag: molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        },
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )
     .map_err(|error| crate::app::shared::safefs::invalid(format!("decode host GC fence v2 envelope: {error}")))?;

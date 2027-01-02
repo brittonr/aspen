@@ -164,7 +164,10 @@ fn dataspace_watch_view_respects_mid_stream_revocation() {
         generation: 1,
         expires_at_ms: 50_000,
     };
-    let sub_id = hub.subscribe(kind.clone(), Some(&grant), 1_000, 8);
+    let sub_id = hub.subscribe(kind.clone(), Some(&grant), molten_node_host::observability::ObserveSubscribeOptions {
+        now_ms: 1_000,
+        max_frames: 8,
+    });
     assert!(sub_id.is_ok());
     let Ok(sub_id) = sub_id else {
         return;
@@ -173,11 +176,17 @@ fn dataspace_watch_view_respects_mid_stream_revocation() {
     let _ = hub.publish(&kind, "orders/43 asserted", 1_200);
 
     let mut watch = aspen_tui::views::feed::DataspaceWatchView::new("orders/*");
-    if let Ok(Some(frame)) = hub.release_next_frame(sub_id, 1_250) {
+    if let Ok(Some(frame)) = hub.release_next_frame(molten_node_host::observability::FrameReleaseInput {
+        subscriber_id: sub_id,
+        now_ms: 1_250,
+    }) {
         watch.ingest_frame(frame);
     }
     let _ = fence.revoke_grant("g-watch");
-    if let Err(err) = hub.release_next_frame(sub_id, 1_300) {
+    if let Err(err) = hub.release_next_frame(molten_node_host::observability::FrameReleaseInput {
+        subscriber_id: sub_id,
+        now_ms: 1_300,
+    }) {
         watch.apply_stream_error(&err);
     }
     assert!(matches!(watch.status(), aspen_tui::views::feed::StreamStatus::Revoked(_)));

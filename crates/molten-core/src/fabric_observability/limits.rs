@@ -113,7 +113,10 @@ impl CardinalityBudget {
             self.overflow_count = self.overflow_count.saturating_add(1);
             let source_metric = self.bounded_metric_tag(metric_name);
             return Ok(CardinalityDecision::FoldedToOverflow {
-                overflow_series_key: overflow_series_key(source_metric, &overflow_label),
+                overflow_series_key: overflow_series_key(OverflowDimension {
+                    source_metric,
+                    overflow_dimension: &overflow_label,
+                }),
                 overflow_count: self.overflow_count,
                 reason: CardinalityOverflowReason::LabelValueLimitReached {
                     label_name: overflow_label,
@@ -124,7 +127,10 @@ impl CardinalityBudget {
             self.overflow_count = self.overflow_count.saturating_add(1);
             let source_metric = self.bounded_metric_tag(metric_name);
             return Ok(CardinalityDecision::FoldedToOverflow {
-                overflow_series_key: overflow_series_key(source_metric, "__series__"),
+                overflow_series_key: overflow_series_key(OverflowDimension {
+                    source_metric,
+                    overflow_dimension: "__series__",
+                }),
                 overflow_count: self.overflow_count,
                 reason: CardinalityOverflowReason::SeriesLimitReached,
             });
@@ -226,7 +232,7 @@ fn normalize_and_validate(
     }
     let mut seen_names = BTreeSet::new();
     for &(name, value) in labels {
-        validate_label_pair(config, name, value)?;
+        validate_label_pair(config, LabelPair { name, value })?;
         if !seen_names.insert(name) {
             return Err(CardinalityIssue::DuplicateLabelName(name.to_string()));
         }
@@ -237,31 +243,41 @@ fn normalize_and_validate(
     Ok(normalized)
 }
 
-fn validate_label_pair(config: CardinalityBudgetConfig, name: &str, value: &str) -> Result<(), CardinalityIssue> {
-    if name.is_empty() || !crate::fabric::valid_fabric_token(name) {
-        return Err(CardinalityIssue::InvalidLabelName(name.to_string()));
+struct LabelPair<'a> {
+    name: &'a str,
+    value: &'a str,
+}
+
+struct OverflowDimension<'a> {
+    source_metric: &'a str,
+    overflow_dimension: &'a str,
+}
+
+fn validate_label_pair(config: CardinalityBudgetConfig, pair: LabelPair<'_>) -> Result<(), CardinalityIssue> {
+    if pair.name.is_empty() || !crate::fabric::valid_fabric_token(pair.name) {
+        return Err(CardinalityIssue::InvalidLabelName(pair.name.to_string()));
     }
-    if len_exceeds_u32(name.len(), config.max_label_name_bytes) {
+    if len_exceeds_u32(pair.name.len(), config.max_label_name_bytes) {
         return Err(CardinalityIssue::LabelNameTooLong {
-            name: name.to_string(),
+            name: pair.name.to_string(),
             maximum: config.max_label_name_bytes,
         });
     }
-    if len_exceeds_u32(value.len(), config.max_label_value_bytes) {
+    if len_exceeds_u32(pair.value.len(), config.max_label_value_bytes) {
         return Err(CardinalityIssue::LabelValueTooLong {
-            name: name.to_string(),
+            name: pair.name.to_string(),
             maximum: config.max_label_value_bytes,
         });
     }
     Ok(())
 }
 
-fn overflow_series_key(source_metric: &str, overflow_dimension: &str) -> CardinalitySeriesKey {
+fn overflow_series_key(overflow: OverflowDimension<'_>) -> CardinalitySeriesKey {
     CardinalitySeriesKey {
         metric_name: OVERFLOW_SERIES_METRIC.to_string(),
         labels: vec![
-            ("overflow_dimension".to_string(), overflow_dimension.to_string()),
-            ("source_metric".to_string(), source_metric.to_string()),
+            ("overflow_dimension".to_string(), overflow.overflow_dimension.to_string()),
+            ("source_metric".to_string(), overflow.source_metric.to_string()),
         ],
     }
 }

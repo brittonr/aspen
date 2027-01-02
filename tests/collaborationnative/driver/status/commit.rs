@@ -75,8 +75,14 @@ fn matches_completion(
     let Some(fields) = value.collect_simple_record("system-extension-effect-completion-v2", Some(11)) else {
         return Ok(false);
     };
-    if molten::codec::record_string_field(&fields[5], "request-ref", "completion request")? != effect
-        || molten::codec::record_string_field(&fields[8], "output-ref", "completion output")? != output
+    if molten::codec::record_string_field(&fields[5], molten::codec::RecordField {
+        record: "request-ref",
+        field: "completion request",
+    })? != effect
+        || molten::codec::record_string_field(&fields[8], molten::codec::RecordField {
+            record: "output-ref",
+            field: "completion output",
+        })? != output
     {
         return Ok(false);
     }
@@ -85,7 +91,10 @@ fn matches_completion(
     {
         return Err("actual cached completion schema differs".into());
     }
-    let binding = molten::codec::record_string_field(&fields[2], "binding-ref", "completion binding")?;
+    let binding = molten::codec::record_string_field(&fields[2], molten::codec::RecordField {
+        record: "binding-ref",
+        field: "completion binding",
+    })?;
     let generation = fields[6].collect_simple_record("generation", Some(1)).ok_or("completion generation")?;
     let generation = crate::driver::operations::wire::number(&generation[0])?;
     let operation_ref = molten_core::system_extension::guest_identity_ref(&[
@@ -104,7 +113,10 @@ fn matches_completion(
     }) {
         return Ok(false);
     }
-    let receipt = molten::codec::record_string_field(&fields[1], "callback-receipt-ref", "request callback")?;
+    let receipt = molten::codec::record_string_field(&fields[1], molten::codec::RecordField {
+        record: "callback-receipt-ref",
+        field: "request callback",
+    })?;
     if !native.completed_operations.iter().any(|operation| {
         operation.kind == molten::system_extension::GuestOperationKind::Ingress
             && operation.parent_ref == effect

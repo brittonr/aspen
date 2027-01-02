@@ -41,7 +41,7 @@ pub(super) fn half_close_stream(
     } else {
         TransportEventKind::StreamHalfClosed
     };
-    let mut half_closed = event(kind, step.operation_id, &session.protocol_id, EventScope::stream(handle));
+    let mut half_closed = event(kind, step, &session.protocol_id, EventScope::stream(handle));
     half_closed.terminal = is_terminal;
     applied(next, half_closed)
 }
@@ -65,12 +65,7 @@ pub(super) fn close_stream(
         .get_mut(&handle.stream_id.opaque_ref)
         .ok_or_else(|| vec![TransportIssue::UnknownStream])?;
     next_stream.phase = StreamPhase::Closed;
-    let mut closed = event(
-        TransportEventKind::StreamClosed,
-        step.operation_id,
-        &session.protocol_id,
-        EventScope::stream(handle),
-    );
+    let mut closed = event(TransportEventKind::StreamClosed, step, &session.protocol_id, EventScope::stream(handle));
     closed.terminal = true;
     applied(next, closed)
 }
@@ -92,12 +87,8 @@ pub(super) fn close_session(
             stream.phase = StreamPhase::Closed;
         }
     }
-    let mut closed = event(
-        TransportEventKind::SessionClosed,
-        step.operation_id,
-        &session.protocol_id,
-        EventScope::session(session_id),
-    );
+    let mut closed =
+        event(TransportEventKind::SessionClosed, step, &session.protocol_id, EventScope::session(session_id));
     closed.terminal = true;
     applied(next, closed)
 }
@@ -139,7 +130,7 @@ pub(super) fn cancel(step: Step<'_>, target: &CancelTarget) -> Result<TransportT
         stream_id: stream_id.map(|id| id.opaque_ref.as_str()),
         ..EventScope::session(session_id)
     };
-    let mut cancelled = event(TransportEventKind::Cancelled, step.operation_id, &session.protocol_id, scope);
+    let mut cancelled = event(TransportEventKind::Cancelled, step, &session.protocol_id, scope);
     cancelled.failure = Some(TransportFailureClass::Cancellation);
     cancelled.delivery = if session.inflight_bytes == 0 {
         DeliveryOutcome::NotAttempted
@@ -187,8 +178,7 @@ pub(super) fn fail_session(
         }
     }
     next.counters.failures = increment(next.counters.failures)?;
-    let mut failed =
-        event(TransportEventKind::Failed, step.operation_id, &session.protocol_id, EventScope::session(session_id));
+    let mut failed = event(TransportEventKind::Failed, step, &session.protocol_id, EventScope::session(session_id));
     failed.failure = Some(class);
     failed.delivery = delivery;
     failed.retry = retry;

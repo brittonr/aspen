@@ -3,7 +3,7 @@ pub(super) fn read_receipt(value: &crate::system_extension::GuestCallbackValue) 
     let decoded = crate::codec::strict_canonical_decode_with_ref(
         &value.bytes,
         &value.value_ref,
-        "native actor callback receipt",
+        crate::codec::FieldLabel("native actor callback receipt"),
     )?;
     let fields = crate::codec::simple_record_fields(
         &decoded.value,
@@ -12,15 +12,28 @@ pub(super) fn read_receipt(value: &crate::system_extension::GuestCallbackValue) 
     )?;
     let is_request_schema = crate::codec::required_string_field(&fields[0], "callback schema")?
         == crate::system_extension::SYSTEM_EXTENSION_CALLBACK_SCHEMA
-        && crate::codec::record_string_field(&fields[4], "callback", "callback kind")? == "request";
+        && crate::codec::record_string_field(&fields[4], crate::codec::RecordField {
+            record: "callback",
+            field: "callback kind",
+        })? == "request";
     if !is_request_schema {
         return Err(super::super::invalid(
             "native actor requires original successful effect-free request callback receipt",
         ));
     }
-    let is_effect_free_success = crate::codec::record_string_field(&fields[9], "decision", "callback decision")?
-        == "succeeded"
-        && crate::codec::record_content_ref_strings(&fields[11], "effect-refs", "callback effects", 0)?.is_empty();
+    let is_effect_free_success = crate::codec::record_string_field(&fields[9], crate::codec::RecordField {
+        record: "decision",
+        field: "callback decision",
+    })? == "succeeded"
+        && crate::codec::record_content_ref_strings(
+            &fields[11],
+            crate::codec::RecordField {
+                record: "effect-refs",
+                field: "callback effects",
+            },
+            0,
+        )?
+        .is_empty();
     if !is_effect_free_success {
         return Err(super::super::invalid(
             "native actor requires original successful effect-free request callback receipt",
@@ -31,10 +44,16 @@ pub(super) fn read_receipt(value: &crate::system_extension::GuestCallbackValue) 
     let state_ref = crate::codec::optional_content_ref_string(&state_record[0], "callback state")?
         .ok_or_else(|| super::super::invalid("native actor callback has no semantic state result"))?;
     Ok(Receipt {
-        manifest_ref: crate::codec::record_content_ref_string(&fields[1], "manifest-ref", "callback manifest")?,
+        manifest_ref: crate::codec::record_content_ref_string(&fields[1], crate::codec::RecordField {
+            record: "manifest-ref",
+            field: "callback manifest",
+        })?,
         generation: number_field(&fields[5], "generation")?,
         sequence: number_field(&fields[6], "sequence")?,
-        event_ref: crate::codec::record_content_ref_string(&fields[7], "event-ref", "callback event")?,
+        event_ref: crate::codec::record_content_ref_string(&fields[7], crate::codec::RecordField {
+            record: "event-ref",
+            field: "callback event",
+        })?,
         state_ref,
     })
 }

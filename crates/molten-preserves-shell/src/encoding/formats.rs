@@ -10,35 +10,36 @@ pub enum ContentRefErrorStyle {
     InvalidNamedRef,
 }
 
-pub fn validate_content_ref_styled(reference: &str, field: &str, style: ContentRefErrorStyle) -> Result<()> {
+pub fn validate_content_ref_styled(reference: &str, field: FieldLabel<'_>, style: ContentRefErrorStyle) -> Result<()> {
     validate_content_ref_styled_with(reference, field, style, validate_content_ref)
 }
 
 pub fn validate_content_ref_styled_with(
     reference: &str,
-    field: &str,
+    field: FieldLabel<'_>,
     style: ContentRefErrorStyle,
     validate: fn(&str) -> Result<()>,
 ) -> Result<()> {
     if matches!(style, ContentRefErrorStyle::MustBeCanonicalBlake3 | ContentRefErrorStyle::MustBeCanonicalWithValue) {
         validate_non_empty(reference, field)?;
     }
+    let field_name = field.as_str();
     validate(reference).map_err(|error| {
         let message = match style {
             ContentRefErrorStyle::ExpectedForField => {
-                format!("expected canonical content ref for {field}, got {reference}: {error}")
+                format!("expected canonical content ref for {field_name}, got {reference}: {error}")
             }
             ContentRefErrorStyle::UnsupportedField => {
-                format!("unsupported {field} {reference}; expected canonical content ref: {error}")
+                format!("unsupported {field_name} {reference}; expected canonical content ref: {error}")
             }
             ContentRefErrorStyle::MustBeCanonicalBlake3 => {
-                format!("{field} must be a canonical blake3 content ref: {error}")
+                format!("{field_name} must be a canonical blake3 content ref: {error}")
             }
             ContentRefErrorStyle::MustBeCanonicalWithValue => {
-                format!("{field} must be a canonical content ref, got {reference}: {error}")
+                format!("{field_name} must be a canonical content ref, got {reference}: {error}")
             }
             ContentRefErrorStyle::InvalidNamedRef => {
-                format!("invalid {field} ref {reference}: {error}")
+                format!("invalid {field_name} ref {reference}: {error}")
             }
         };
         Failure::invalid_harness(message)
@@ -74,7 +75,7 @@ pub fn parse_optional_ref_styled(
 ) -> Result<Option<String>> {
     parse_optional_record_value(value, |item| {
         let reference = required_string_field(item, field)?;
-        validate_content_ref_styled(&reference, field, style)?;
+        validate_content_ref_styled(&reference, FieldLabel(field), style)?;
         Ok(reference)
     })
 }

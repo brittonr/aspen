@@ -7,10 +7,30 @@ use crate::no_std_prelude::*;
 #[test]
 fn replicas_that_diverge_and_later_converge_keep_the_first_pairwise_failure() {
     let profile = profile();
-    let first_a = projection("node-a", 0, 0, &["a"]);
-    let diverged_b = projection("node-b", 0, 1, &["z"]);
-    let converged_a = projection("node-a", 1, 2, &["z", "c"]);
-    let converged_b = projection("node-b", 1, 3, &["z", "c"]);
+    let first_a = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
+    let diverged_b = projection(ProjectionSpec {
+        participant: "node-b",
+        source_sequence: 0,
+        run_sequence: 1,
+        entries: &["z"],
+    });
+    let converged_a = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 1,
+        run_sequence: 2,
+        entries: &["z", "c"],
+    });
+    let converged_b = projection(ProjectionSpec {
+        participant: "node-b",
+        source_sequence: 1,
+        run_sequence: 3,
+        entries: &["z", "c"],
+    });
     let cohort =
         assemble_cohort(&profile, vec![first_a.clone(), diverged_b.clone(), converged_a, converged_b]).expect("cohort");
     let results = evaluate_safety(&profile, &cohort, &NoLocalRules);
@@ -27,9 +47,19 @@ fn replicas_that_diverge_and_later_converge_keep_the_first_pairwise_failure() {
 // r[verify molten.fabric_simulation.protocol_safety]
 #[test]
 fn semantic_agreement_passes_across_physical_layouts_unless_the_profile_promises_one() {
-    let mut first = projection("node-a", 0, 0, &["a"]);
+    let mut first = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
     first.physical_ref = Some(content("layout-a"));
-    let mut second = projection("node-b", 0, 1, &["a"]);
+    let mut second = projection(ProjectionSpec {
+        participant: "node-b",
+        source_sequence: 0,
+        run_sequence: 1,
+        entries: &["a"],
+    });
     second.physical_ref = Some(content("layout-b"));
     let semantic = profile();
     let cohort = assemble_cohort(&semantic, vec![first.clone(), second.clone()]).expect("cohort");
@@ -53,8 +83,18 @@ fn a_recovered_state_must_be_one_the_participant_held_at_that_position() {
     let profile = profile();
     let mut single = profile.clone();
     single.participants.truncate(1);
-    let held = projection("node-a", 0, 0, &["a"]);
-    let mut recovered = projection("node-a", 1, 1, &["a"]);
+    let held = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
+    let mut recovered = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 1,
+        run_sequence: 1,
+        entries: &["a"],
+    });
     recovered.durability = DurabilityFact::Recovered;
     recovered.transition_class = TransitionClass::Recovered;
     let cohort = assemble_cohort(&single, vec![held.clone(), recovered.clone()]).expect("cohort");
@@ -63,7 +103,12 @@ fn a_recovered_state_must_be_one_the_participant_held_at_that_position() {
         OracleVerdict::Pass
     );
 
-    let mut corrupted = projection("node-a", 1, 1, &["x"]);
+    let mut corrupted = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 1,
+        run_sequence: 1,
+        entries: &["x"],
+    });
     corrupted.durability = DurabilityFact::Recovered;
     let cohort = assemble_cohort(&single, vec![held.clone(), corrupted]).expect("cohort");
     assert!(matches!(
@@ -71,7 +116,12 @@ fn a_recovered_state_must_be_one_the_participant_held_at_that_position() {
         OracleVerdict::Fail(_)
     ));
 
-    let mut unreferenced = projection("node-a", 1, 1, &["a", "b"]);
+    let mut unreferenced = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 1,
+        run_sequence: 1,
+        entries: &["a", "b"],
+    });
     unreferenced.durability = DurabilityFact::Recovered;
     let cohort = assemble_cohort(&single, vec![held.clone(), unreferenced]).expect("cohort");
     assert_eq!(

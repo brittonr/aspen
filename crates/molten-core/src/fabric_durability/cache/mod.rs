@@ -37,12 +37,13 @@ impl Policy {
     // r[impl aspen.dataspace_access_cache.bound]
     // r[impl aspen.dataspace_access_cache.decision]
     // r[impl aspen.dataspace_access_cache.bound.configured]
-    pub fn new(
-        max_entries: u32,
-        high_watermark: u32,
-        low_watermark: u32,
-        promotion_threshold: u8,
-    ) -> Result<Self, Issue> {
+    pub fn new(config: Self) -> Result<Self, Issue> {
+        let Self {
+            max_entries,
+            high_watermark,
+            low_watermark,
+            promotion_threshold,
+        } = config;
         if max_entries == 0 {
             return Err(Issue::MissingCapacity);
         }
@@ -55,12 +56,7 @@ impl Policy {
         if promotion_threshold > FIFO_THRESHOLD {
             return Err(Issue::InvalidPromotionThreshold);
         }
-        Ok(Self {
-            max_entries,
-            high_watermark,
-            low_watermark,
-            promotion_threshold,
-        })
+        Ok(config)
     }
 }
 
@@ -77,12 +73,16 @@ pub struct AccessProjection<'a> {
 pub fn project_key(input: &AccessProjection<'_>) -> Result<String, Issue> {
     validate_projection(input)?;
     let mut hasher = blake3::Hasher::new_derive_key(KEY_CONTEXT);
-    crate::shared::hash_framed_text(&mut hasher, "dataspace", input.dataspace_identity);
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("dataspace"), input.dataspace_identity);
     hash_number(&mut hasher, "argument-count", input.normalized_arguments.len());
     for argument in input.normalized_arguments {
-        crate::shared::hash_framed_text(&mut hasher, "argument", argument);
+        crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("argument"), argument);
     }
-    crate::shared::hash_framed_text(&mut hasher, "capability", input.capability_context.unwrap_or("none"));
+    crate::shared::hash_framed_text(
+        &mut hasher,
+        crate::shared::Label("capability"),
+        input.capability_context.unwrap_or("none"),
+    );
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
@@ -201,7 +201,7 @@ fn validate_unique_order(keys: &[String]) -> Result<(), Issue> {
 }
 
 fn hash_number(hasher: &mut blake3::Hasher, label: &str, value: usize) {
-    crate::shared::hash_framed_text(hasher, label, &value.to_string());
+    crate::shared::hash_framed_text(hasher, crate::shared::Label(label), &value.to_string());
 }
 
 #[cfg(test)]

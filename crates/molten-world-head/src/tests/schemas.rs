@@ -60,8 +60,14 @@ pub(super) fn receipt_decision(receipt: &CanonicalTipTransitionReceipt) -> Strin
         TRANSITION_RECEIPT_FIELD_COUNT,
     )
     .expect("transition receipt fields");
-    molten_preserves_shell::record_string_field(&fields[RECEIPT_DECISION_FIELD_INDEX], "decision", "decision")
-        .expect("receipt decision")
+    molten_preserves_shell::record_string_field(
+        &fields[RECEIPT_DECISION_FIELD_INDEX],
+        molten_preserves_shell::RecordField {
+            record: "decision",
+            field: "decision",
+        },
+    )
+    .expect("receipt decision")
 }
 
 #[test]
@@ -75,23 +81,42 @@ fn checked_schema_artifacts_match_tip_boundary_specs() {
             WORLD_HEAD_SCHEMA_FIELD_COUNT,
         )
         .expect("schema fields");
-        assert_eq!(molten_preserves_shell::record_string_field(&fields[0], "family", "family").unwrap(), spec.family);
         assert_eq!(
-            molten_preserves_shell::record_string_field(&fields[1], "version", "version").unwrap(),
+            molten_preserves_shell::record_string_field(&fields[0], molten_preserves_shell::RecordField {
+                record: "family",
+                field: "family",
+            })
+            .unwrap(),
+            spec.family
+        );
+        assert_eq!(
+            molten_preserves_shell::record_string_field(&fields[1], molten_preserves_shell::RecordField {
+                record: "version",
+                field: "version",
+            })
+            .unwrap(),
             spec.version
         );
         assert_eq!(
             molten_preserves_shell::record_string_field(
                 &fields[RECORD_LABEL_FIELD_INDEX],
-                "record-label",
-                "record label"
+                molten_preserves_shell::RecordField {
+                    record: "record-label",
+                    field: "record label",
+                },
             )
             .unwrap(),
             spec.record_label
         );
         assert_eq!(
-            molten_preserves_shell::record_string_field(&fields[SCHEMA_ID_FIELD_INDEX], "schema-id", "schema id",)
-                .unwrap(),
+            molten_preserves_shell::record_string_field(
+                &fields[SCHEMA_ID_FIELD_INDEX],
+                molten_preserves_shell::RecordField {
+                    record: "schema-id",
+                    field: "schema id",
+                },
+            )
+            .unwrap(),
             spec.schema_id
         );
     }

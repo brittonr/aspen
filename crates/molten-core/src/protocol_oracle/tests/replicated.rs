@@ -4,12 +4,20 @@ use crate::fabric_simulation::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-fn log_state(entries: &[u64], next_index: u64, retained_from: u64, replicated: Option<u64>) -> ReferenceServiceState {
+struct LogStateSpec<'a> {
+    entries: &'a [u64],
+    next_index: u64,
+    retained_from: u64,
+    replicated: Option<u64>,
+}
+
+fn log_state(spec: LogStateSpec<'_>) -> ReferenceServiceState {
     ReferenceServiceState::ReplicatedLog(ReplicatedLogState {
-        next_sequence: next_index,
-        retained_from,
-        replicated_through: replicated,
-        entries: entries
+        next_sequence: spec.next_index,
+        retained_from: spec.retained_from,
+        replicated_through: spec.replicated,
+        entries: spec
+            .entries
             .iter()
             .map(|index| ReplicatedLogEntry {
                 sequence: *index,
@@ -70,7 +78,12 @@ fn reference_states_project_canonically_and_decode_back_exactly() {
             values,
             recovered_version: Some(2),
         }),
-        log_state(&[1, 2], 3, 1, Some(2)),
+        log_state(LogStateSpec {
+            entries: &[1, 2],
+            next_index: 3,
+            retained_from: 1,
+            replicated: Some(2),
+        }),
         ReferenceServiceState::DistributedScheduler(DistributedSchedulerState { jobs }),
     ] {
         let value = reference_state_value(&state);
@@ -89,11 +102,26 @@ fn reference_states_project_canonically_and_decode_back_exactly() {
 #[test]
 fn a_false_self_report_cannot_hide_a_projection_that_violates_a_local_rule() {
     let profile = reference_profile();
-    let first = reference_projection(&log_state(&[0], 1, 0, None), 0, &["log-offsets-contiguous"]);
-    let broken = reference_projection(&log_state(&[0, 2], 3, 0, None), 1, &[
-        "log-offsets-contiguous",
-        "retention-follows-replication",
-    ]);
+    let first = reference_projection(
+        &log_state(LogStateSpec {
+            entries: &[0],
+            next_index: 1,
+            retained_from: 0,
+            replicated: None,
+        }),
+        0,
+        &["log-offsets-contiguous"],
+    );
+    let broken = reference_projection(
+        &log_state(LogStateSpec {
+            entries: &[0, 2],
+            next_index: 3,
+            retained_from: 0,
+            replicated: None,
+        }),
+        1,
+        &["log-offsets-contiguous", "retention-follows-replication"],
+    );
     let cohort = assemble_cohort(&profile, vec![first, broken.clone()]).expect("cohort");
     let results = evaluate_safety(&profile, &cohort, &ReferenceProtocolSemantics);
     let contiguous = results.iter().find(|result| result.rule == "log-offsets-contiguous").expect("rule");
@@ -108,7 +136,12 @@ fn a_false_self_report_cannot_hide_a_projection_that_violates_a_local_rule() {
 // r[verify molten.fabric_simulation.local_protocol_guards]
 #[test]
 fn the_executor_guard_and_the_oracle_share_one_local_rule_function() {
-    let before = log_state(&[0], 1, 0, None);
+    let before = log_state(LogStateSpec {
+        entries: &[0],
+        next_index: 1,
+        retained_from: 0,
+        replicated: None,
+    });
     let operation = ReferenceServiceOperation::ReplicatedLog(ReplicatedLogOperation::Append {
         payload_ref: content("next"),
     });
@@ -116,7 +149,12 @@ fn the_executor_guard_and_the_oracle_share_one_local_rule_function() {
     assert_eq!(guard_reference_transition(&before, &operation, &honest), Ok(()));
 
     let mut impossible = honest.clone();
-    impossible.next = log_state(&[0], 1, 1, None);
+    impossible.next = log_state(LogStateSpec {
+        entries: &[0],
+        next_index: 1,
+        retained_from: 1,
+        replicated: None,
+    });
     assert_eq!(
         guard_reference_transition(&before, &operation, &impossible),
         Err(ReferenceGuardViolation {

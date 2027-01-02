@@ -244,7 +244,7 @@ pub(super) fn validate_scope_profile(profile: &str) -> Result<()> {
             SCOPE_JOB_WORKER,
             SCOPE_CONTROL_COMMAND,
         ],
-        "delivery scope profile",
+        molten_preserves_shell::FieldLabel("delivery scope profile"),
     )
 }
 
@@ -252,12 +252,13 @@ pub(super) fn validate_decision(decision: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         decision,
         &["first", "duplicate", "conflict", "stale", "gap", "retry", "deny"],
-        "idempotency decision",
+        molten_preserves_shell::FieldLabel("idempotency decision"),
     )
 }
 
 pub(super) fn validate_side_effect(side_effect: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(side_effect, &["commit", "suppress"], "delivery side effect")
+    let label = molten_preserves_shell::FieldLabel("delivery side effect");
+    molten_preserves_shell::validate_vocabulary(side_effect, &["commit", "suppress"], label)
 }
 
 pub(super) fn validate_diagnostics(diagnostics: &[String]) -> Result<()> {
@@ -286,15 +287,13 @@ pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
 pub(super) fn require_ref(reference: &str, label: &str) -> Result<()> {
     molten_preserves_shell::validate_content_ref_styled(
         reference,
-        label,
+        molten_preserves_shell::FieldLabel(label),
         molten_preserves_shell::ContentRefErrorStyle::UnsupportedField,
     )
 }
 
 pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
-    if actual <= maximum {
-        Ok(())
-    } else {
-        Err(Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
-    }
+    (actual <= maximum)
+        .then_some(())
+        .ok_or_else(|| Failure::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
 }

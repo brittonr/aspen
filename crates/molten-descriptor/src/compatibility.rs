@@ -5,14 +5,25 @@ pub fn parse_admission(value: &IoValue) -> Result<Compatibility> {
     let fields = value
         .collect_simple_record("schema-compatibility-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <schema-compatibility-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::SCHEMA_COMPATIBILITY_SCHEMA, "schema compatibility")?;
+    molten_preserves_shell::require_schema_field(
+        &fields[0],
+        molten_preserves_shell::SCHEMA_COMPATIBILITY_SCHEMA,
+        molten_preserves_shell::FieldLabel("schema compatibility"),
+    )?;
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "unique-not-structural-by-default", "schema compatibility")?;
+    molten_preserves_shell::require_check_name(
+        &checks,
+        "unique-not-structural-by-default",
+        molten_preserves_shell::FieldLabel("schema compatibility"),
+    )?;
     let expected = parse_schema_identity(&fields[2], "expected")?;
     let actual = parse_schema_identity(&fields[3], "actual")?;
     Ok(Compatibility {
         compatibility_ref: canonical_hash(value)?,
-        decision: record_string(&fields[1], "decision")?,
+        decision: molten_preserves_shell::record_string_field(
+            &fields[1],
+            molten_preserves_shell::RecordField::same("decision"),
+        )?,
         expected_identity_ref: expected.0,
         expected_schema_ref: expected.1,
         actual_identity_ref: actual.0,
@@ -88,17 +99,27 @@ pub fn parse_admission_receipt(value: &IoValue) -> Result<CompatibilityReceipt> 
     let fields = value
         .collect_simple_record("schema-compatibility-receipt-v1", Some(7))
         .ok_or_else(|| Failure::invalid_harness("expected <schema-compatibility-receipt-v1 ...>"))?;
-    require_schema(
+    molten_preserves_shell::require_schema_field(
         &fields[0],
         molten_preserves_shell::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA,
-        "schema compatibility receipt",
+        molten_preserves_shell::FieldLabel("schema compatibility receipt"),
     )?;
     let checks = parse_checks(&fields[6])?;
-    require_check(&checks, "schema-compatibility-recorded", "schema compatibility receipt")?;
+    molten_preserves_shell::require_check_name(
+        &checks,
+        "schema-compatibility-recorded",
+        molten_preserves_shell::FieldLabel("schema compatibility receipt"),
+    )?;
     Ok(CompatibilityReceipt {
         receipt_ref: canonical_hash(value)?,
-        operation: record_string(&fields[1], "operation")?,
-        decision: record_string(&fields[2], "decision")?,
+        operation: molten_preserves_shell::record_string_field(
+            &fields[1],
+            molten_preserves_shell::RecordField::same("operation"),
+        )?,
+        decision: molten_preserves_shell::record_string_field(
+            &fields[2],
+            molten_preserves_shell::RecordField::same("decision"),
+        )?,
         compatibility_ref: record_ref(&fields[3], "compatibility")?,
         value: value.clone(),
     })
@@ -226,15 +247,7 @@ pub(super) fn validate_mode(mode: &str) -> Result<()> {
     molten_preserves_shell::require_allowed_value(
         mode,
         &[MODE_STRUCTURAL, MODE_UNIQUE, MODE_BRANDED_STRUCTURAL],
-        "schema identity mode",
-    )
-}
-
-pub(super) fn validate_alias_scope(scope: &str) -> Result<()> {
-    molten_preserves_shell::require_allowed_value(
-        scope,
-        &["storage", "effect", "protocol", "policy", "global-local-fixture"],
-        "schema alias scope",
+        molten_preserves_shell::FieldLabel("schema identity mode"),
     )
 }
 
@@ -244,10 +257,6 @@ pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     molten_preserves_shell::optional_ref_value(value)
-}
-
-pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    molten_preserves_shell::record_string_field(value, label, label)
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {

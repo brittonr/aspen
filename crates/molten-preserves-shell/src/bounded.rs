@@ -2,8 +2,13 @@
 
 use molten_preserves_core::bounded::Count;
 
-pub(crate) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> crate::Result<()> {
-    Ok(molten_preserves_core::bounded::ensure_count_at_most(count, maximum, label)?)
+pub(crate) struct CountLimit {
+    pub(crate) count: usize,
+    pub(crate) maximum: usize,
+}
+
+pub(crate) fn ensure_count_at_most(limit: CountLimit, label: &str) -> crate::Result<()> {
+    Ok(molten_preserves_core::bounded::ensure_count_at_most(limit.count, limit.maximum, label)?)
 }
 
 pub(crate) fn usize_from_u64(value: u64, label: &str) -> crate::Result<usize> {

@@ -57,10 +57,26 @@ pub struct PeerCgroupProvenance {
     pub is_pidfd_verified: bool,
 }
 
+/// Kernel `SO_PEERCRED` identity `(uid, gid, pid)` with a resolved non-zero process ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PeerCredentials {
+    pub uid: u32,
+    pub gid: u32,
+    pub pid: u32,
+}
+
+/// Raw kernel `SO_PEERCRED` identity `(uid, gid, Option<pid>)` prior to PID validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RawPeerCredentials {
+    pub uid: u32,
+    pub gid: u32,
+    pub pid: Option<u32>,
+}
+
 /// Hexagonal port for resolving race-free `SO_PEERPIDFD` peer provenance (cgroup class and
-/// systemd unit) given kernel `SO_PEERCRED` `(uid, gid, pid)`.
+/// systemd unit) given kernel `SO_PEERCRED` credentials.
 pub trait PeerPidfdVerifierPort: Send + Sync {
-    fn resolve_provenance(&self, uid: u32, gid: u32, pid: u32) -> Result<PeerCgroupProvenance, LocalUnixError>;
+    fn resolve_provenance(&self, creds: PeerCredentials) -> Result<PeerCgroupProvenance, LocalUnixError>;
 }
 
 /// Safe pure-Rust `/proc/<pid>` provenance inspector (zero `unsafe`).
@@ -73,8 +89,8 @@ pub trait PeerPidfdVerifierPort: Send + Sync {
 pub struct ProcfsPeerProvenanceInspector;
 
 impl PeerPidfdVerifierPort for ProcfsPeerProvenanceInspector {
-    fn resolve_provenance(&self, uid: u32, gid: u32, pid: u32) -> Result<PeerCgroupProvenance, LocalUnixError> {
-        let (cgroup_class_ref, systemd_unit_ref) = inspect_linux_procfs_peer_provenance(uid, gid, pid)?;
+    fn resolve_provenance(&self, creds: PeerCredentials) -> Result<PeerCgroupProvenance, LocalUnixError> {
+        let (cgroup_class_ref, systemd_unit_ref) = inspect_linux_procfs_peer_provenance(creds)?;
         Ok(PeerCgroupProvenance {
             cgroup_class_ref,
             systemd_unit_ref,
@@ -92,23 +108,25 @@ impl PeerPidfdVerifierPort for ProcfsPeerProvenanceInspector {
 /// resolution fails.
 // r[impl molten.fabric_transport.local_unix_peercred_transport]
 pub fn build_local_peer_observation(
-    uid: u32,
-    gid: u32,
-    pid: Option<u32>,
+    creds: RawPeerCredentials,
     socket_generation: u64,
     provenance_port: &dyn PeerPidfdVerifierPort,
 ) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalUnixError> {
-    let Some(resolved_pid) = pid.filter(|&value| value > 0) else {
+    let Some(resolved_pid) = creds.pid.filter(|&value| value > 0) else {
         return Err(LocalUnixError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid));
     };
     if socket_generation == 0 {
         return Err(LocalUnixError::Policy(molten_core::fabric_transport::LocalPeerCredIssue::InvalidSocketGeneration));
     }
-    let provenance = provenance_port.resolve_provenance(uid, gid, resolved_pid)?;
+    let provenance = provenance_port.resolve_provenance(PeerCredentials {
+        uid: creds.uid,
+        gid: creds.gid,
+        pid: resolved_pid,
+    })?;
     Ok(molten_core::fabric_transport::LocalPeerCredentialObservation {
         schema: molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA.to_owned(),
-        uid,
-        gid,
+        uid: creds.uid,
+        gid: creds.gid,
         pid: resolved_pid,
         cgroup_class_ref: provenance.cgroup_class_ref,
         systemd_unit_ref: provenance.systemd_unit_ref,
@@ -133,8 +151,15 @@ pub fn extract_unix_peer_observation(
 ) -> Result<molten_core::fabric_transport::LocalPeerCredentialObservation, LocalUnixError> {
     let cred_before = stream.peer_cred().map_err(|err| LocalUnixError::PeerCredLookupFailed(err.to_string()))?;
     let pid_before = cred_before.pid.and_then(|raw| u32::try_from(raw).ok());
-    let obs =
-        build_local_peer_observation(cred_before.uid, cred_before.gid, pid_before, socket_generation, provenance_port)?;
+    let obs = build_local_peer_observation(
+        RawPeerCredentials {
+            uid: cred_before.uid,
+            gid: cred_before.gid,
+            pid: pid_before,
+        },
+        socket_generation,
+        provenance_port,
+    )?;
     let cred_after = stream.peer_cred().map_err(|err| LocalUnixError::PeerCredLookupFailed(err.to_string()))?;
     if cred_after.uid != cred_before.uid || cred_after.gid != cred_before.gid || cred_after.pid != cred_before.pid {
         return Err(LocalUnixError::PidReuseRaceDetected {

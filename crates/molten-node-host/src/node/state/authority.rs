@@ -46,7 +46,7 @@ impl FileHandle {
     }
 
     pub fn read_bounded(self, max_bytes: u64) -> crate::error::Result<Vec<u8>> {
-        super::filesystem::read_open_file_bounded(self.file, self.byte_len, max_bytes, "observed node state file")
+        super::filesystem::read_open_file_bounded(self, max_bytes, "observed node state file")
     }
 }
 

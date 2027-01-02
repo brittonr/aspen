@@ -14,38 +14,44 @@ pub enum StateMigrationIssue {
     TargetSchemaMismatch { actual: String, expected: String },
 }
 
+/// Source and target state schemas for planning a state migration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MigrationSchemaPair<'a> {
+    pub source_schema: &'a str,
+    pub target_schema: &'a str,
+}
+
 // r[impl molten.system_extension.lifecycle]
 pub fn plan_state_migration(
     manifest: &super::AdmittedSystemExtensionManifest,
-    source_schema: &str,
-    target_schema: &str,
+    schemas: MigrationSchemaPair<'_>,
 ) -> Result<StateMigrationPlan, Vec<StateMigrationIssue>> {
     let mut issues = Vec::new();
-    if !super::valid_token(source_schema) {
+    if !super::valid_token(schemas.source_schema) {
         issues.push(StateMigrationIssue::MalformedSchema {
             field: "source-schema",
-            value: source_schema.to_string(),
+            value: schemas.source_schema.to_string(),
         });
     }
-    if !super::valid_token(target_schema) {
+    if !super::valid_token(schemas.target_schema) {
         issues.push(StateMigrationIssue::MalformedSchema {
             field: "target-schema",
-            value: target_schema.to_string(),
+            value: schemas.target_schema.to_string(),
         });
     }
-    if !manifest.compatible_state_schemas.iter().any(|schema| schema == source_schema) {
-        issues.push(StateMigrationIssue::SourceSchemaNotCompatible(source_schema.to_string()));
+    if !manifest.compatible_state_schemas.iter().any(|schema| schema == schemas.source_schema) {
+        issues.push(StateMigrationIssue::SourceSchemaNotCompatible(schemas.source_schema.to_string()));
     }
-    if target_schema != manifest.state_schema {
+    if schemas.target_schema != manifest.state_schema {
         issues.push(StateMigrationIssue::TargetSchemaMismatch {
-            actual: target_schema.to_string(),
+            actual: schemas.target_schema.to_string(),
             expected: manifest.state_schema.clone(),
         });
     }
     if issues.is_empty() {
         Ok(StateMigrationPlan {
-            source_schema: source_schema.to_string(),
-            target_schema: target_schema.to_string(),
+            source_schema: schemas.source_schema.to_string(),
+            target_schema: schemas.target_schema.to_string(),
         })
     } else {
         Err(issues)

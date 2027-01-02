@@ -172,7 +172,11 @@ where
             } => Ok(ContainmentOutcome::ProtectedRescueExempt {
                 rescue_id,
                 critical_alert_code,
-                readonly_alert_ref: compute_rescue_alert_ref(rescue_id, critical_alert_code, &observation.window_ref),
+                readonly_alert_ref: compute_rescue_alert_ref(RescueAlertInput {
+                    rescue_id,
+                    critical_alert_code,
+                    window_ref: &observation.window_ref,
+                }),
                 quarantine_executed: false,
             }),
             ContainmentDecision::AuditOnlyDenial { reason, trigger_kind } => Ok(ContainmentOutcome::AuditOnly {
@@ -199,17 +203,20 @@ where
             return Ok(ContainmentOutcome::ProtectedRescueExempt {
                 rescue_id: protected.rescue_id,
                 critical_alert_code: protected.critical_alert_code,
-                readonly_alert_ref: compute_rescue_alert_ref(
-                    protected.rescue_id,
-                    protected.critical_alert_code,
-                    &observation.window_ref,
-                ),
+                readonly_alert_ref: compute_rescue_alert_ref(RescueAlertInput {
+                    rescue_id: protected.rescue_id,
+                    critical_alert_code: protected.critical_alert_code,
+                    window_ref: &observation.window_ref,
+                }),
                 quarantine_executed: false,
             });
         }
 
-        let quarantine_receipt =
-            self.quarantine_port.quarantine_unit(&plan.target_unit, &plan.target_cgroup, &plan.authority_ref)?;
+        let quarantine_receipt = self.quarantine_port.quarantine_unit(QuarantineUnitRequest {
+            unit_name: &plan.target_unit,
+            cgroup_path: &plan.target_cgroup,
+            authority_ref: &plan.authority_ref,
+        })?;
         if quarantine_receipt.mutated_bpf_loader_state {
             return Err(ContainmentError::BpfLoaderMutationForbidden);
         }
@@ -230,7 +237,13 @@ where
     }
 }
 
-fn compute_rescue_alert_ref(rescue_id: &str, critical_alert_code: &str, window_ref: &str) -> String {
-    let payload = format!("{rescue_id}\0{critical_alert_code}\0{window_ref}");
+struct RescueAlertInput<'a> {
+    rescue_id: &'a str,
+    critical_alert_code: &'a str,
+    window_ref: &'a str,
+}
+
+fn compute_rescue_alert_ref(input: RescueAlertInput<'_>) -> String {
+    let payload = format!("{}\0{}\0{}", input.rescue_id, input.critical_alert_code, input.window_ref);
     molten_core::protocol_oracle::domain_ref(RESCUE_ALERT_DOMAIN, payload.as_bytes())
 }

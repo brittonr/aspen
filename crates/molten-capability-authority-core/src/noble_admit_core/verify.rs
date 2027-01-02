@@ -80,8 +80,10 @@ pub fn verify_source_gate_trust_envelope(
     }
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         envelope_bytes,
-        super::wire::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
-        super::wire::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: super::wire::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
+            domain_tag: super::wire::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        },
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )?;
     let claims = super::wire::SourceGateTrustClaims::from_packed(envelope.payload())?;
@@ -101,8 +103,10 @@ pub fn verify_source_gate_trust_envelope_with_set(
     }
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         envelope_bytes,
-        super::wire::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
-        super::wire::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: super::wire::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
+            domain_tag: super::wire::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        },
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )?;
     let claims = super::wire::SourceGateTrustClaims::from_packed(envelope.payload())?;

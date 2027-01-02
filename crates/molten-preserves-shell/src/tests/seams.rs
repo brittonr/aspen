@@ -1,14 +1,14 @@
 #[test]
 fn length_prefixed_hashers_match_endianness_and_byte_layout() {
     let mut le = blake3::Hasher::new();
-    super::hash_length_prefixed_le_str(&mut le, "abc", "le field").expect("le hash");
+    super::hash_length_prefixed_le_str(&mut le, "abc", super::FieldLabel("le field")).expect("le hash");
     let mut expected_le = blake3::Hasher::new();
     expected_le.update(&3u64.to_le_bytes());
     expected_le.update(b"abc");
     assert_eq!(le.finalize(), expected_le.finalize());
 
     let mut be = blake3::Hasher::new();
-    super::hash_length_prefixed_be_str(&mut be, "abc", "be str").expect("be str hash");
+    super::hash_length_prefixed_be_str(&mut be, "abc", super::FieldLabel("be str")).expect("be str hash");
     super::hash_length_prefixed_be_bytes(&mut be, b"xy", "be bytes").expect("be bytes hash");
     let mut expected_be = blake3::Hasher::new();
     expected_be.update(&3u64.to_be_bytes());
@@ -20,22 +20,23 @@ fn length_prefixed_hashers_match_endianness_and_byte_layout() {
 
 #[test]
 fn vocabulary_schema_and_styled_ref_validators_preserve_messages() {
-    super::validate_vocabulary("fast", &["fast", "heavy"], "cost class").expect("valid vocab");
+    super::validate_vocabulary("fast", &["fast", "heavy"], super::FieldLabel("cost class")).expect("valid vocab");
     assert!(
-        super::validate_vocabulary("slow", &["fast", "heavy"], "cost class")
+        super::validate_vocabulary("slow", &["fast", "heavy"], super::FieldLabel("cost class"))
             .expect_err("invalid vocab")
             .to_string()
             .contains("unsupported cost class slow")
     );
-    super::require_allowed_value("alias", &["name", "alias", "tag"], "pointer kind").expect("allowed");
+    super::require_allowed_value("alias", &["name", "alias", "tag"], super::FieldLabel("pointer kind"))
+        .expect("allowed");
     assert!(
-        super::require_allowed_value("other", &["a", "b"], "target kind")
+        super::require_allowed_value("other", &["a", "b"], super::FieldLabel("target kind"))
             .expect_err("2-item denied")
             .to_string()
             .contains("unsupported target kind other; expected a or b")
     );
     assert!(
-        super::require_allowed_value("other", &["a", "b", "c"], "pointer kind")
+        super::require_allowed_value("other", &["a", "b", "c"], super::FieldLabel("pointer kind"))
             .expect_err("3-item denied")
             .to_string()
             .contains("unsupported pointer kind other; expected a, b, or c")
@@ -43,26 +44,38 @@ fn vocabulary_schema_and_styled_ref_validators_preserve_messages() {
 
     let wrong_schema = preserves::Value::from(super::string("v2"));
     assert!(
-        super::require_schema_mismatch(&wrong_schema, "v1", "manifest")
+        super::require_schema_mismatch(&wrong_schema, "v1", super::FieldLabel("manifest"))
             .expect_err("schema mismatch")
             .to_string()
             .contains("manifest schema mismatch: got v2, expected v1")
     );
 
     let valid_ref = super::content_ref_from_bytes(b"valid-ref");
-    super::validate_content_ref_styled(&valid_ref, "target", super::ContentRefErrorStyle::MustBeCanonicalBlake3)
-        .expect("styled valid ref");
+    super::validate_content_ref_styled(
+        &valid_ref,
+        super::FieldLabel("target"),
+        super::ContentRefErrorStyle::MustBeCanonicalBlake3,
+    )
+    .expect("styled valid ref");
     assert!(
-        super::validate_content_ref_styled("", "target", super::ContentRefErrorStyle::MustBeCanonicalBlake3)
-            .expect_err("empty denied")
-            .to_string()
-            .contains("target cannot be empty")
+        super::validate_content_ref_styled(
+            "",
+            super::FieldLabel("target"),
+            super::ContentRefErrorStyle::MustBeCanonicalBlake3
+        )
+        .expect_err("empty denied")
+        .to_string()
+        .contains("target cannot be empty")
     );
     assert!(
-        super::validate_content_ref_styled("bad", "target", super::ContentRefErrorStyle::UnsupportedField)
-            .expect_err("unsupported denied")
-            .to_string()
-            .contains("unsupported target bad; expected canonical content ref:")
+        super::validate_content_ref_styled(
+            "bad",
+            super::FieldLabel("target"),
+            super::ContentRefErrorStyle::UnsupportedField
+        )
+        .expect_err("unsupported denied")
+        .to_string()
+        .contains("unsupported target bad; expected canonical content ref:")
     );
 }
 
@@ -120,7 +133,8 @@ fn canonical_record_helpers_match_packed_and_keyed_digests() {
     assert_eq!(unkeyed.record_ref, super::content_ref_from_bytes(&expected_bytes));
 
     let context = "onixresearch.molten.seam-test.record.v1";
-    let keyed = super::keyed_canonical_record(context, "plan", value.clone()).expect("keyed record");
+    let scope = super::KeyedRecordScope { context, kind: "plan" };
+    let keyed = super::keyed_canonical_record(scope, value.clone()).expect("keyed record");
     let mut hasher = blake3::Hasher::new_derive_key(context);
     hasher.update(&(4u64).to_be_bytes());
     hasher.update(b"plan");
@@ -130,7 +144,7 @@ fn canonical_record_helpers_match_packed_and_keyed_digests() {
     assert_eq!(keyed.bytes, expected_bytes);
 
     let max_bytes = u64::try_from(expected_bytes.len().saturating_sub(1)).expect("len fits u64");
-    let denied = super::bounded_keyed_canonical_record(context, "plan", value, Some(max_bytes))
-        .expect_err("oversized record denied");
+    let denied =
+        super::bounded_keyed_canonical_record(scope, value, Some(max_bytes)).expect_err("oversized record denied");
     assert!(denied.to_string().contains("exceeds its canonical byte bound"));
 }

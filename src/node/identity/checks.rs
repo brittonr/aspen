@@ -1,9 +1,5 @@
 use super::*;
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    crate::codec::require_expected_schema(value, expected, field)
-}
-
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
     crate::codec::required_string_field(value, field)
 }

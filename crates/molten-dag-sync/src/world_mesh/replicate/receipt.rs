@@ -51,8 +51,10 @@ pub(super) fn encode_canonical_proof(
         }
     })?;
     molten_preserves_shell::bounded_keyed_canonical_record(
-        WORLD_MESH_PRESERVES_CONTEXT,
-        super::super::WORLD_MESH_RECEIPT_RECORD,
+        molten_preserves_shell::KeyedRecordScope {
+            context: WORLD_MESH_PRESERVES_CONTEXT,
+            kind: super::super::WORLD_MESH_RECEIPT_RECORD,
+        },
         value,
         Some(max_bytes),
     )

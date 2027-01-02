@@ -119,12 +119,18 @@ fn timer_request(generation: u64, kind: TimerKind) -> TimerScheduleRequest {
     }
 }
 
-fn runnable(id: &str, generation: u64, occurrence_sequence: u64) -> RunnableKey {
+struct RunnableSpec<'a> {
+    id: &'a str,
+    generation: u64,
+    occurrence_sequence: u64,
+}
+
+fn runnable(spec: RunnableSpec<'_>) -> RunnableKey {
     RunnableKey {
         service_id: "service.scheduler".to_string(),
-        generation,
-        runnable_id: id.to_string(),
-        occurrence_sequence,
+        generation: spec.generation,
+        runnable_id: spec.id.to_string(),
+        occurrence_sequence: spec.occurrence_sequence,
     }
 }
 

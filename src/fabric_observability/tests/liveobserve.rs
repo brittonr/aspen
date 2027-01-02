@@ -11,12 +11,16 @@ fn assert_unauthorized_observe_denials(
     hub: &mut molten_node_host::observability::ObserveStreamHub,
     watch_only: &molten_node_host::observability::ObserveGrant,
 ) {
+    let opts = molten_node_host::observability::ObserveSubscribeOptions {
+        now_ms: 1_000,
+        max_frames: 4,
+    };
     assert!(matches!(
-        hub.subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, None, 1_000, 4),
+        hub.subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, None, opts),
         Err(molten_node_host::observability::ObserveStreamError::MissingGrant)
     ));
     assert!(matches!(
-        hub.subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, Some(watch_only), 1_000, 4),
+        hub.subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, Some(watch_only), opts),
         Err(molten_node_host::observability::ObserveStreamError::UnauthorizedScope { .. })
     ));
     assert!(matches!(
@@ -25,8 +29,7 @@ fn assert_unauthorized_observe_denials(
                 actor_id: "actor:orders".to_string(),
             },
             Some(watch_only),
-            1_000,
-            4,
+            opts,
         ),
         Err(molten_node_host::observability::ObserveStreamError::UnauthorizedScope { .. })
     ));
@@ -42,8 +45,7 @@ fn assert_unauthorized_observe_denials(
                 actor_id: "actor:orders".to_string(),
             },
             Some(&expired),
-            1_000,
-            4,
+            opts,
         ),
         Err(molten_node_host::observability::ObserveStreamError::GrantExpired { .. })
     ));
@@ -64,56 +66,66 @@ fn live_observe_stream_revocation_with_queued_frames_and_slow_watcher_eviction()
     };
     assert_unauthorized_observe_denials(&mut hub, &watch_only);
 
-    let sub_id = hub.subscribe(watch_kind.clone(), Some(&watch_only), 1_000, 8).expect("subscribe watch");
+    let watch_opts = molten_node_host::observability::ObserveSubscribeOptions {
+        now_ms: 1_000,
+        max_frames: 8,
+    };
+    let sub_id = hub.subscribe(watch_kind.clone(), Some(&watch_only), watch_opts).expect("subscribe watch");
     let _ = hub.publish(&watch_kind, "orders/1 asserted", 1_100);
     let _ = hub.publish(&watch_kind, "orders/2 asserted", 1_200);
     let _ = hub.publish(&watch_kind, "orders/3 asserted", 1_300);
     assert_eq!(hub.queued_len(sub_id), 3);
 
-    let first = hub.release_next_frame(sub_id, 1_350).expect("first frame before revocation");
+    let req = |now_ms| molten_node_host::observability::FrameReleaseInput {
+        subscriber_id: sub_id,
+        now_ms,
+    };
+    let first = hub.release_next_frame(req(1_350)).expect("first frame before revocation");
     assert_eq!(first.expect("frame present").payload, "orders/1 asserted");
     assert_eq!(hub.queued_len(sub_id), 2);
 
     // Revoke while 2 observations are ALREADY queued -> zero subsequent releases!
     let _ = fence.revoke_grant("g-watch");
     assert!(matches!(
-        hub.release_next_frame(sub_id, 1_400),
+        hub.release_next_frame(req(1_400)),
         Err(molten_node_host::observability::ObserveStreamError::GrantRevoked { .. })
     ));
     assert_eq!(hub.queued_len(sub_id), 0);
     assert_eq!(
-        hub.release_next_frame(sub_id, 1_500),
+        hub.release_next_frame(req(1_500)),
         Err(molten_node_host::observability::ObserveStreamError::StreamTerminated)
     );
 
-    let gen_now = fence.current_generation();
-    let slow_grant = molten_node_host::observability::ObserveGrant {
-        grant_id: "g-slow".to_string(),
+    let top_grant = |id: &str| molten_node_host::observability::ObserveGrant {
+        grant_id: id.to_string(),
         scope: molten_node_host::observability::SCOPE_CLUSTER_TOP.to_string(),
-        generation: gen_now,
+        generation: fence.current_generation(),
         expires_at_ms: 50_000,
     };
-    let fast_grant = molten_node_host::observability::ObserveGrant {
-        grant_id: "g-fast".to_string(),
-        scope: molten_node_host::observability::SCOPE_CLUSTER_TOP.to_string(),
-        generation: gen_now,
-        expires_at_ms: 50_000,
+    let (slow_grant, fast_grant) = (top_grant("g-slow"), top_grant("g-fast"));
+    let opts_at_1600 = |max_frames| molten_node_host::observability::ObserveSubscribeOptions {
+        now_ms: 1_600,
+        max_frames,
     };
     let slow_sub = hub
-        .subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, Some(&slow_grant), 1_600, 2)
+        .subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, Some(&slow_grant), opts_at_1600(2))
         .expect("slow sub");
     let fast_sub = hub
-        .subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, Some(&fast_grant), 1_600, 8)
+        .subscribe(molten_node_host::observability::ObserveStreamKind::ClusterTop, Some(&fast_grant), opts_at_1600(8))
         .expect("fast sub");
     let _ = hub.publish(&molten_node_host::observability::ObserveStreamKind::ClusterTop, "tick-1", 1_700);
     let _ = hub.publish(&molten_node_host::observability::ObserveStreamKind::ClusterTop, "tick-2", 1_800);
     let evict = hub.publish(&molten_node_host::observability::ObserveStreamKind::ClusterTop, "tick-3", 1_900);
     assert_eq!(evict.evicted_subscriber_ids, vec![slow_sub]);
+    let at_1950 = |subscriber_id| molten_node_host::observability::FrameReleaseInput {
+        subscriber_id,
+        now_ms: 1_950,
+    };
     assert!(matches!(
-        hub.release_next_frame(slow_sub, 1_950),
+        hub.release_next_frame(at_1950(slow_sub)),
         Err(molten_node_host::observability::ObserveStreamError::SlowWatcherEvicted { .. })
     ));
-    let fast_frame = hub.release_next_frame(fast_sub, 1_950).expect("healthy sibling unaffected");
+    let fast_frame = hub.release_next_frame(at_1950(fast_sub)).expect("healthy sibling unaffected");
     assert_eq!(fast_frame.expect("fast frame").payload, "tick-1");
 }
 

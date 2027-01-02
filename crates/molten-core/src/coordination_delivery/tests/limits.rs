@@ -9,7 +9,10 @@ fn metadata_bounds_and_worker_admission_fail_before_payload_effects() {
     let policy = policy();
     let manifest = manifest(&policy);
     let initial = state(&manifest);
-    let mut oversized = enqueue_request(&manifest, '1', 'a');
+    let mut oversized = enqueue_request(&manifest, EnqueueIds {
+        operation_id: '1',
+        item_ref: 'a',
+    });
     if let DispatchOperation::Enqueue { metadata_bytes, .. } = &mut oversized.operation {
         *metadata_bytes = METADATA_BYTES + 1;
     }
@@ -105,7 +108,10 @@ fn policy_drift_wall_clock_and_missing_port_fail_closed() {
 
     let valid_manifest = manifest(&valid_policy);
     let initial = state(&valid_manifest);
-    let request = enqueue_request(&valid_manifest, '1', 'a');
+    let request = enqueue_request(&valid_manifest, EnqueueIds {
+        operation_id: '1',
+        item_ref: 'a',
+    });
     let mut wall_only = time_profile(&valid_manifest);
     wall_only.supported_domains = vec![crate::fabric_time::TimeDomain::WallClock];
     let denied = plan_dispatch_step(&DispatchStepInput {

@@ -106,7 +106,14 @@ fn active_claim(manifest: &DispatchManifest) -> (DispatchToken, DispatchLedger) 
         policy_ref: manifest.policy_ref.clone(),
     };
     token.token_ref = identify_dispatch_token(&token);
-    let mut state = DispatchLedger::empty(&token.queue_id, &token.policy_ref, 1, 1);
+    let mut state = DispatchLedger::empty(
+        &token.queue_id,
+        &token.policy_ref,
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: 1,
+            consistency_epoch: 1,
+        },
+    );
     state.revision = 1;
     state.next_sequence = 2;
     state.next_fencing_token = 2;

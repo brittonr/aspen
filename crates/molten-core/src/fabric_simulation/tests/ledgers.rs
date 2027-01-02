@@ -77,7 +77,11 @@ fn distributed_scheduler_reference_engine_denies_wrong_owner_and_double_completi
             job_id: "job-a".to_string(),
             owner: "worker-b".to_string(),
             completion_ref: content_ref('a'),
-            assignment_token: scheduler_assignment_token("job-a", "worker-a", 1),
+            assignment_token: scheduler_assignment_token(AssignmentTokenInput {
+                job_id: "job-a",
+                owner: "worker-a",
+                lease_epoch: 1,
+            }),
         }),
     )
     .expect_err("wrong owner must deny");
@@ -87,7 +91,11 @@ fn distributed_scheduler_reference_engine_denies_wrong_owner_and_double_completi
             job_id: "job-a".to_string(),
             owner: "worker-a".to_string(),
             completion_ref: content_ref('a'),
-            assignment_token: scheduler_assignment_token("job-a", "worker-a", 1),
+            assignment_token: scheduler_assignment_token(AssignmentTokenInput {
+                job_id: "job-a",
+                owner: "worker-a",
+                lease_epoch: 1,
+            }),
         }),
     )
     .expect("authoritative completion");
@@ -97,7 +105,11 @@ fn distributed_scheduler_reference_engine_denies_wrong_owner_and_double_completi
             job_id: "job-a".to_string(),
             owner: "worker-a".to_string(),
             completion_ref: content_ref('b'),
-            assignment_token: scheduler_assignment_token("job-a", "worker-a", 1),
+            assignment_token: scheduler_assignment_token(AssignmentTokenInput {
+                job_id: "job-a",
+                owner: "worker-a",
+                lease_epoch: 1,
+            }),
         }),
     )
     .expect_err("double authoritative completion must deny");
@@ -115,7 +127,11 @@ fn scheduler_completion_rejects_a_stale_assignment_after_ownership_returns() {
         job_id: "job-a".to_string(),
         owner: "worker-a".to_string(),
         completion_ref: content_ref('f'),
-        assignment_token: scheduler_assignment_token("job-a", "worker-a", 1),
+        assignment_token: scheduler_assignment_token(AssignmentTokenInput {
+            job_id: "job-a",
+            owner: "worker-a",
+            lease_epoch: 1,
+        }),
     });
     let denied = apply_reference_operation(
         &returned,
@@ -144,7 +160,11 @@ fn scheduler_completion_rejects_a_stale_assignment_after_ownership_returns() {
 fn scheduler_completion_accepts_only_the_current_assignment_token() {
     // r[verify molten.fabric_simulation.assignment_token]
     let returned = scheduler_owner_returns_state();
-    let current = scheduler_assignment_token("job-a", "worker-a", 3);
+    let current = scheduler_assignment_token(AssignmentTokenInput {
+        job_id: "job-a",
+        owner: "worker-a",
+        lease_epoch: 3,
+    });
     let completed = apply_reference_operation(
         &returned,
         &ReferenceServiceOperation::DistributedScheduler(DistributedSchedulerOperation::Complete {
@@ -178,9 +198,34 @@ fn scheduler_completion_accepts_only_the_current_assignment_token() {
 #[test]
 fn scheduler_assignment_tokens_bind_job_owner_and_epoch() {
     // r[verify molten.fabric_simulation.assignment_token]
-    let base = scheduler_assignment_token("job-a", "worker-a", 1);
+    let base = scheduler_assignment_token(AssignmentTokenInput {
+        job_id: "job-a",
+        owner: "worker-a",
+        lease_epoch: 1,
+    });
     assert!(base.starts_with("blake3:"));
-    assert_ne!(base, scheduler_assignment_token("job-b", "worker-a", 1));
-    assert_ne!(base, scheduler_assignment_token("job-a", "worker-b", 1));
-    assert_ne!(base, scheduler_assignment_token("job-a", "worker-a", 2));
+    assert_ne!(
+        base,
+        scheduler_assignment_token(AssignmentTokenInput {
+            job_id: "job-b",
+            owner: "worker-a",
+            lease_epoch: 1,
+        })
+    );
+    assert_ne!(
+        base,
+        scheduler_assignment_token(AssignmentTokenInput {
+            job_id: "job-a",
+            owner: "worker-b",
+            lease_epoch: 1,
+        })
+    );
+    assert_ne!(
+        base,
+        scheduler_assignment_token(AssignmentTokenInput {
+            job_id: "job-a",
+            owner: "worker-a",
+            lease_epoch: 2,
+        })
+    );
 }

@@ -19,17 +19,6 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
     molten_preserves_shell::parse_status_checks(value, &["pass", "fail"], None, "schema identity")
 }
 
-/// Requires check names only: this establishes record shape, not verification. Statuses, including
-/// a constant `pass` on a denial label, are producer-described; admission uses the decision and
-/// bound refs.
-pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_check_name(checks, expected, context)
-}
-
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_schema_field(value, expected, context)
-}
-
 pub(super) fn simple_record<'a>(
     value: &'a IoValue,
     label: &str,
@@ -61,7 +50,7 @@ pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     molten_preserves_shell::validate_content_ref_styled_with(
         value_ref,
-        field,
+        molten_preserves_shell::FieldLabel(field),
         molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalWithValue,
         validate_content_ref,
     )
@@ -72,5 +61,5 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
 }
 
 pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::validate_non_empty(value, field)
+    molten_preserves_shell::validate_non_empty(value, molten_preserves_shell::FieldLabel(field))
 }

@@ -10,13 +10,20 @@ use crate::no_std_prelude::*;
 #[cfg(feature = "std")]
 mod props;
 
-fn mesh_bounds(max_peers: u32, bidi: u32, uni: u32, inflight: u32) -> MeshPoolBounds {
+struct BoundsSpec {
+    max_peers: u32,
+    bidi: u32,
+    uni: u32,
+    inflight: u32,
+}
+
+fn mesh_bounds(spec: BoundsSpec) -> MeshPoolBounds {
     MeshPoolBounds {
-        capacity: PeerPoolCapacity::new(max_peers).expect("valid capacity"),
+        capacity: PeerPoolCapacity::new(spec.max_peers).expect("valid capacity"),
         stream_budget: StreamBudget {
-            max_bidi_streams: BidiStreamLimit::new(bidi).expect("valid bidi"),
-            max_uni_streams: UniStreamLimit::new(uni).expect("valid uni"),
-            max_inflight_frames: InflightFrameLimit::new(inflight).expect("valid inflight"),
+            max_bidi_streams: BidiStreamLimit::new(spec.bidi).expect("valid bidi"),
+            max_uni_streams: UniStreamLimit::new(spec.uni).expect("valid uni"),
+            max_inflight_frames: InflightFrameLimit::new(spec.inflight).expect("valid inflight"),
         },
         max_frame_bytes: MeshFrameBytes::new(FRAME_LIMIT).expect("valid frame bytes"),
         idle_timeout_ms: MeshDurationMs::new(5_000).expect("valid idle timeout"),
@@ -62,7 +69,12 @@ fn mesh_rejects_zero_and_overbound_newtypes_and_mixed_profiles() {
     assert_eq!(AckDigest::from_blake3_ref(&digest.to_blake3_ref()), Ok(digest));
     assert_eq!(AckDigest::from_blake3_ref("blake3:not-hex"), Err(MeshPoolIssue::InvalidDigest));
 
-    let bounds = mesh_bounds(4, 4, 2, 8);
+    let bounds = mesh_bounds(BoundsSpec {
+        max_peers: 4,
+        bidi: 4,
+        uni: 2,
+        inflight: 8,
+    });
     let valid_profile = mesh_profile();
     let valid_desc = mesh_descriptor(1);
     assert_eq!(validate_mesh_pool_profile(&valid_profile, &valid_desc, &bounds), Ok(()));
@@ -100,7 +112,15 @@ fn mesh_rejects_zero_and_overbound_newtypes_and_mixed_profiles() {
 fn mesh_reuses_connection_evicts_oldest_idle_and_fences_generations() {
     let gen1 = MeshGeneration::new(1).expect("gen1");
     let gen2 = MeshGeneration::new(2).expect("gen2");
-    let state = MeshPoolState::new(mesh_bounds(2, 2, 1, 8), gen1);
+    let state = MeshPoolState::new(
+        mesh_bounds(BoundsSpec {
+            max_peers: 2,
+            bidi: 2,
+            uni: 1,
+            inflight: 8,
+        }),
+        gen1,
+    );
     let key_a = conn_key("iroh:peerA", 1);
     let key_b = conn_key("iroh:peerB", 1);
     let key_c = conn_key("iroh:peerC", 1);

@@ -12,10 +12,10 @@ pub(crate) fn validate_optional_ref_boundary_record(
     match crate::bridge::refs::decode_optional_ref(&value_to_iovalue(&record[0])) {
         Ok(_) => Ok(()),
         Err(crate::bridge::refs::OptionalRefIssue::Shape) => {
-            Err(boundary_field_error(spec, label, "<none> or <some content-ref>", schema_ref))
+            Err(boundary_field_error(spec, FieldLabel(label), "<none> or <some content-ref>", schema_ref))
         }
         Err(crate::bridge::refs::OptionalRefIssue::NotString) => {
-            Err(boundary_field_error(spec, label, "canonical content ref string", schema_ref))
+            Err(boundary_field_error(spec, FieldLabel(label), "canonical content ref string", schema_ref))
         }
         Err(crate::bridge::refs::OptionalRefIssue::InvalidRef { value, error }) => {
             let error = crate::bridge::refs::ref_failure(&value, error);
@@ -39,9 +39,9 @@ pub(crate) fn validate_checks_boundary_record(
     let mut seen = std::collections::BTreeSet::new();
     for item in checks.iter() {
         let item = value_to_iovalue(item);
-        let check = item
-            .collect_simple_record("check", Some(FIELD_ARITY_TWO))
-            .ok_or_else(|| boundary_field_error(spec, field_spec.label, "<check string string>", schema_ref))?;
+        let check = item.collect_simple_record("check", Some(FIELD_ARITY_TWO)).ok_or_else(|| {
+            boundary_field_error(spec, FieldLabel(field_spec.label), "<check string string>", schema_ref)
+        })?;
         let name = ensure_string(&check[0], "check name", spec, schema_ref)?;
         let status = ensure_string(&check[1], "check status", spec, schema_ref)?;
         if !insert_unique_name(&mut seen, name.as_ref()) {
@@ -73,7 +73,7 @@ pub(crate) fn validate_chain_boundary_record(
     let value = value_to_iovalue(value);
     let chain = value
         .collect_simple_record(field_spec.label, Some(FIELD_ARITY_THREE))
-        .ok_or_else(|| boundary_field_error(spec, field_spec.label, "chain record", schema_ref))?;
+        .ok_or_else(|| boundary_field_error(spec, FieldLabel(field_spec.label), "chain record", schema_ref))?;
     validate_string_record(&chain[0], "scope", spec, schema_ref)?;
     validate_string_record(&chain[1], "id", spec, schema_ref)?;
     validate_string_record(&chain[2], "epoch", spec, schema_ref)

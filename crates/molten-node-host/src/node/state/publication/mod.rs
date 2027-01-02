@@ -41,8 +41,17 @@ fn artifact_prefix(leaf_name: &str) -> String {
     format!("{ARTIFACT_PREFIX}{}.{leaf_name}.", leaf_name.len())
 }
 
-fn artifact_name(leaf_name: &str, kind: &str) -> String {
-    format!("{}{kind}", artifact_prefix(leaf_name))
+fn artifact_name(artifact: exclusion::LeafArtifact<'_>) -> String {
+    format!("{}{}", artifact_prefix(artifact.leaf_name), artifact.kind)
+}
+
+fn next_stage_name(leaf_name: &str) -> String {
+    let kind = format!(
+        "{STAGE_KIND}{}-{}",
+        std::process::id(),
+        STAGE_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    artifact_name(exclusion::LeafArtifact { leaf_name, kind: &kind })
 }
 
 // r[impl molten.audit_f03.recover_publication]
@@ -149,7 +158,11 @@ fn publish_staged(
         return Err(super::invalid(format!("node state publication leaf {leaf_name} uses a reserved name")));
     }
     let reported = |error| open_failure(path, error);
-    let _publication = exclusion::lock_leaf_reporting(&parent, leaf_name, PUBLICATION_LOCK_KIND, &reported)?;
+    let pub_lock = exclusion::LeafArtifact {
+        leaf_name,
+        kind: PUBLICATION_LOCK_KIND,
+    };
+    let _publication = exclusion::lock_leaf_reporting(&parent, pub_lock, &reported)?;
     match parent.symlink_metadata(leaf) {
         Ok(_) if replacement == Replacement::NoReplace => {
             return Err(already_exists(path));
@@ -165,14 +178,7 @@ fn publish_staged(
     if stale_stages == StaleStages::Sweep {
         remove_stale_stages(&parent, leaf_name)?;
     }
-    let stage = artifact_name(
-        leaf_name,
-        &format!(
-            "{STAGE_KIND}{}-{}",
-            std::process::id(),
-            STAGE_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-        ),
-    );
+    let stage = next_stage_name(leaf_name);
     if let Err(error) = write_stage(&parent, &stage, bytes, unix_mode, &reported) {
         return Err(discard_stage(&parent, &stage, error));
     }
@@ -244,7 +250,10 @@ fn discard_stage(parent: &cap_std::fs::Dir, stage: &str, error: crate::error::Fa
 /// exact form this module creates (`…stage-{process}-{sequence}`, both decimal) are removed; any
 /// other file under the reserved prefix, however it got there, is left untouched.
 fn remove_stale_stages(parent: &cap_std::fs::Dir, leaf_name: &str) -> crate::error::Result<()> {
-    let prefix = artifact_name(leaf_name, STAGE_KIND);
+    let prefix = artifact_name(exclusion::LeafArtifact {
+        leaf_name,
+        kind: STAGE_KIND,
+    });
     for entry in parent.read_dir(".").map_err(crate::error::Failure::from)? {
         let entry = entry.map_err(crate::error::Failure::from)?;
         let name = entry.file_name();

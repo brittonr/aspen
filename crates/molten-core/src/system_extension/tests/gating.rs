@@ -228,9 +228,27 @@ fn drain_completion_rejects_live_resources() {
 // r[verify molten.system_extension.supervision]
 #[test]
 fn retry_budget_is_bounded_and_fatal_failures_quarantine() {
-    assert_eq!(plan_supervision(FailureClass::Retryable, 0, 1), SupervisionDecision::Restart);
-    assert_eq!(plan_supervision(FailureClass::Retryable, 1, 1), SupervisionDecision::Quarantine);
-    assert_eq!(plan_supervision(FailureClass::Fatal, 0, 1), SupervisionDecision::Quarantine);
+    assert_eq!(
+        plan_supervision(FailureClass::Retryable, RestartBudget {
+            restart_attempts: 0,
+            max_restart_attempts: 1,
+        }),
+        SupervisionDecision::Restart
+    );
+    assert_eq!(
+        plan_supervision(FailureClass::Retryable, RestartBudget {
+            restart_attempts: 1,
+            max_restart_attempts: 1,
+        }),
+        SupervisionDecision::Quarantine
+    );
+    assert_eq!(
+        plan_supervision(FailureClass::Fatal, RestartBudget {
+            restart_attempts: 0,
+            max_restart_attempts: 1,
+        }),
+        SupervisionDecision::Quarantine
+    );
 
     let running = running_state();
     let event = LifecycleEvent {

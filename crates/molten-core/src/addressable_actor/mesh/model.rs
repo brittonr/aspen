@@ -121,10 +121,10 @@ impl EntityInvocationDedupKey {
         let canonical_uri = actor_uri.canonical_uri();
         let payload_ref = format!("blake3:{}", blake3::hash(payload).to_hex());
         let mut framed = crate::shared::FramedHasher::new(ACTOR_DEDUP_IDENTITY_DOMAIN);
-        framed.text("schema", ACTOR_DEDUP_KEY_SCHEMA);
-        framed.text("actor-uri", &canonical_uri);
-        framed.text("logical-request-id", logical_request_id);
-        framed.text("payload-ref", &payload_ref);
+        framed.field("schema").text(ACTOR_DEDUP_KEY_SCHEMA);
+        framed.field("actor-uri").text(&canonical_uri);
+        framed.field("logical-request-id").text(logical_request_id);
+        framed.field("payload-ref").text(&payload_ref);
         let dedup_ref = framed.finish();
         Ok(Self {
             schema: ACTOR_DEDUP_KEY_SCHEMA.to_string(),

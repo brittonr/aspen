@@ -1,11 +1,7 @@
 //! Capability-gated, bounded Prometheus 0.0.4 text exposition formatter for Aspen nodes.
 
 /// Consensus role reported in Prometheus observability metrics.
-#[derive(Clone)]
-#[derive(Copy)]
-#[derive(Debug)]
-#[derive(Eq)]
-#[derive(PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
 pub enum RaftRoleMetric {
     Leader,
@@ -29,10 +25,7 @@ impl RaftRoleMetric {
 }
 
 /// Point-in-time observability counters for one Aspen node.
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(Eq)]
-#[derive(PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MetricsSnapshot {
     pub node_id: String,
     pub raft_term: u64,
@@ -49,10 +42,7 @@ pub struct MetricsSnapshot {
 }
 
 /// Capability credential presented by a Prometheus scraper.
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(Eq)]
-#[derive(PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScrapeCapability {
     pub token_id: String,
     pub scope: String,
@@ -61,10 +51,7 @@ pub struct ScrapeCapability {
 }
 
 /// Fail-closed authorization policy for Prometheus `/metrics` scrapes.
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(Eq)]
-#[derive(PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScrapeAuthPolicy {
     pub required_scope: String,
     pub allowed_tokens: std::collections::BTreeSet<String>,
@@ -82,10 +69,7 @@ impl Default for ScrapeAuthPolicy {
 }
 
 /// Typed denial returned by [`render_prometheus_metrics`].
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(Eq)]
-#[derive(PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[octet::sealed_enum]
 pub enum ScrapeAuthError {
     MissingCapability,
@@ -160,39 +144,8 @@ pub fn render_prometheus_metrics_with_compute(
         return Err(ScrapeAuthError::InvalidNodeId);
     }
 
-    let mut writer = PromWriter::new(escape_prom_label(&snapshot.node_id));
-    writer.push("aspen_raft_term", "Current Raft consensus term.", "gauge", snapshot.raft_term);
-    writer.push(
-        "aspen_raft_commit_index",
-        "Highest committed Raft log index.",
-        "counter",
-        snapshot.raft_commit_index,
-    );
-    writer.push_role(snapshot.raft_role.as_str());
-    writer.push("aspen_peers_healthy", "Number of healthy cluster peers.", "gauge", snapshot.peers_healthy);
-    writer.push("aspen_peers_total", "Total configured cluster peers.", "gauge", snapshot.peers_total);
-    writer.push(
-        "aspen_vault_reveals_total",
-        "Total authorized vault secret reveals.",
-        "counter",
-        snapshot.vault_reveals_total,
-    );
-    writer.push(
-        "aspen_vault_denials_total",
-        "Total denied vault secret access attempts.",
-        "counter",
-        snapshot.vault_denials_total,
-    );
-    writer.push(
-        "aspen_vault_kek_rotation_required",
-        "1 if post-break-glass KEK rotation is mandatory.",
-        "gauge",
-        u64::from(snapshot.mandatory_kek_rotation_required),
-    );
-    writer.push("aspen_actors_active", "Number of active hosted actors.", "gauge", snapshot.actors_active);
-    writer.push("aspen_schedules_active", "Number of active schedules.", "gauge", snapshot.schedules_active);
-    writer.push("aspen_leases_active", "Number of active leases.", "gauge", snapshot.leases_active);
-
+    let mut writer = format::PromWriter::new(escape_prom_label(&snapshot.node_id));
+    writer.write_snapshot_metrics(snapshot);
     if let Some(compute_metrics) = compute {
         writer.write_compute_metrics(compute_metrics);
     }
@@ -207,80 +160,8 @@ pub fn render_prometheus_metrics_with_compute(
     Ok(out)
 }
 
-struct PromWriter {
-    out: String,
-    node_label: String,
-}
-
-impl PromWriter {
-    fn new(node_label: String) -> Self {
-        Self {
-            out: String::with_capacity(1_024),
-            node_label,
-        }
-    }
-
-    fn push(&mut self, name: &str, help: &str, kind: &str, value: u64) {
-        self.out.push_str("# HELP ");
-        self.out.push_str(name);
-        self.out.push(' ');
-        self.out.push_str(help);
-        self.out.push_str("\n# TYPE ");
-        self.out.push_str(name);
-        self.out.push(' ');
-        self.out.push_str(kind);
-        self.out.push('\n');
-        self.out.push_str(name);
-        self.out.push_str("{node=\"");
-        self.out.push_str(&self.node_label);
-        self.out.push_str("\"} ");
-        self.out.push_str(&value.to_string());
-        self.out.push('\n');
-    }
-
-    fn push_role(&mut self, role: &str) {
-        self.out.push_str("# HELP aspen_raft_role Active Raft role indicator (1 for active role).\n");
-        self.out.push_str("# TYPE aspen_raft_role gauge\n");
-        self.out.push_str("aspen_raft_role{node=\"");
-        self.out.push_str(&self.node_label);
-        self.out.push_str("\",role=\"");
-        self.out.push_str(role);
-        self.out.push_str("\"} 1\n");
-    }
-
-    fn write_compute_metrics(&mut self, compute_metrics: &crate::compute_agent::ComputeMetricsSnapshot) {
-        self.push(
-            "aspen_compute_offers_published_total",
-            "Total periodic compute offers published.",
-            "counter",
-            compute_metrics.offers_published_total,
-        );
-        self.push(
-            "aspen_compute_offer_revision",
-            "Latest published compute offer revision.",
-            "gauge",
-            compute_metrics.last_offer_revision,
-        );
-        self.push(
-            "aspen_compute_pools_advertised",
-            "Number of advertised hardware compute pools.",
-            "gauge",
-            compute_metrics.pools_advertised,
-        );
-        self.push(
-            "aspen_compute_reservations_active",
-            "Active compute reservations held by node.",
-            "gauge",
-            compute_metrics.reservations_active,
-        );
-        self.push(
-            "aspen_compute_reservations_reaped_total",
-            "Total expired compute reservations reaped.",
-            "counter",
-            compute_metrics.reservations_reaped_total,
-        );
-    }
-}
+#[path = "format.rs"]
+mod format;
 
 fn escape_prom_label(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());

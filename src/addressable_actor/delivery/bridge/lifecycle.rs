@@ -42,8 +42,10 @@ impl<C: TimerClockAdapter> Bridge<C> {
                 identify_dispatch_state(&DispatchLedger::empty(
                     &request.queue_id,
                     &self.manifest.policy_ref,
-                    request.service_generation,
-                    request.consistency_epoch,
+                    molten_core::coordination_delivery::DispatchLedgerEpoch {
+                        service_generation: request.service_generation,
+                        consistency_epoch: request.consistency_epoch,
+                    },
                 ))
             },
             |published| published.state_ref.clone(),

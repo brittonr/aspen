@@ -82,14 +82,26 @@ fn dispatch_setup(step: Step<'_>, command: &TransportCommand) -> Result<Transpor
             service_id,
             generation,
             ..
-        } => registry::begin_drain(step, alpn, service_id, *generation),
+        } => registry::begin_drain(step, registry::ListenerTarget {
+            alpn,
+            service_id,
+            generation: *generation,
+        }),
         TransportCommand::CleanupListener {
             alpn,
             service_id,
             generation,
             cleanup_evidence_ref,
             ..
-        } => registry::cleanup_listener(step, alpn, service_id, *generation, cleanup_evidence_ref),
+        } => registry::cleanup_listener(
+            step,
+            registry::ListenerTarget {
+                alpn,
+                service_id,
+                generation: *generation,
+            },
+            cleanup_evidence_ref,
+        ),
         TransportCommand::OpenSession {
             session_id,
             alpn,
@@ -157,7 +169,10 @@ fn dispatch_flow(step: Step<'_>, command: &TransportCommand) -> Result<Transport
                 payload_ref,
                 payload_bytes: *payload_bytes,
             };
-            traffic::receive_frame(step, StreamHandle { session_id, stream_id }, payload, *sequence, *observed_tick)
+            traffic::receive_frame(step, StreamHandle { session_id, stream_id }, payload, traffic::FrameTiming {
+                sequence: *sequence,
+                observed_tick: *observed_tick,
+            })
         }
         TransportCommand::AcknowledgeFrame {
             session_id,
@@ -247,6 +262,11 @@ fn increment(value: u64) -> Result<u64, Vec<TransportIssue>> {
     value.checked_add(1).ok_or_else(|| vec![TransportIssue::CounterOverflow])
 }
 
-fn checked_add(left: u64, right: u64) -> Result<u64, Vec<TransportIssue>> {
-    left.checked_add(right).ok_or_else(|| vec![TransportIssue::CounterOverflow])
+struct ByteAdd {
+    current: u64,
+    added: u64,
+}
+
+fn checked_add(add: ByteAdd) -> Result<u64, Vec<TransportIssue>> {
+    add.current.checked_add(add.added).ok_or_else(|| vec![TransportIssue::CounterOverflow])
 }

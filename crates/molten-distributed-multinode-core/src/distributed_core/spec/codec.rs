@@ -42,16 +42,24 @@ pub(crate) fn validate_fault_kind(kind: &str) -> Result<()> {
             FAULT_CORRUPTED_RECEIPT,
             FAULT_UNAUTHORIZED_TRANSPORT,
         ],
-        "distributed fault kind",
+        molten_preserves_shell::FieldLabel("distributed fault kind"),
     )
 }
 
 pub(crate) fn validate_decision(decision: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(decision, &[PASS_DECISION, DENY_DECISION], "distributed decision")
+    molten_preserves_shell::validate_vocabulary(
+        decision,
+        &[PASS_DECISION, DENY_DECISION],
+        molten_preserves_shell::FieldLabel("distributed decision"),
+    )
 }
 
 pub(crate) fn validate_event_decision(decision: &str) -> Result<()> {
-    molten_preserves_shell::validate_vocabulary(decision, &[PASS_DECISION, DENY_DECISION], "simulation event decision")
+    molten_preserves_shell::validate_vocabulary(
+        decision,
+        &[PASS_DECISION, DENY_DECISION],
+        molten_preserves_shell::FieldLabel("simulation event decision"),
+    )
 }
 
 pub(crate) fn command_tick(index: usize) -> Result<u64> {
@@ -104,7 +112,7 @@ pub(crate) fn fault_event_values(events: &[FaultEvent]) -> Result<Vec<IoValue>> 
 pub(crate) fn validate_ref(reference: &str, label: &str) -> Result<()> {
     molten_preserves_shell::validate_content_ref_styled(
         reference,
-        label,
+        molten_preserves_shell::FieldLabel(label),
         molten_preserves_shell::ContentRefErrorStyle::InvalidNamedRef,
     )
 }
@@ -125,7 +133,7 @@ pub(crate) fn validate_ref_slice(label: &str, refs: &[String]) -> Result<()> {
 }
 
 pub(crate) fn validate_text(label: &str, value: &str) -> Result<()> {
-    molten_preserves_shell::validate_non_blank(value, label)
+    molten_preserves_shell::validate_non_blank(value, molten_preserves_shell::FieldLabel(label))
 }
 
 pub(crate) fn validate_strings(label: &str, values: &[String], maximum: usize) -> Result<()> {

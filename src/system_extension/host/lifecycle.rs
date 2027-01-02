@@ -241,7 +241,12 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             });
         }
         self.usage = super::effects::effect_request_count(outcome.effects.len())
-            .and_then(|effect_count| super::release_callback_resources(reserved, accounted_bytes, effect_count))
+            .and_then(|effect_count| {
+                super::release_callback_resources(reserved, molten_core::system_extension::CallbackResourceRelease {
+                    accounted_bytes,
+                    effect_count,
+                })
+            })
             .map_err(|issues| super::types::validation_error("callback resource release", &issues))?;
         if let Some(state_ref) = &outcome.state_ref {
             self.semantic_state_ref = Some(state_ref.clone());

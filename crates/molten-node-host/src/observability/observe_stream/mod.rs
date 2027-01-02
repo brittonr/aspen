@@ -64,6 +64,20 @@ pub struct PublishOutcome {
     pub evicted_subscriber_ids: Vec<u64>,
 }
 
+/// Timing and bounded queue options for opening an observation subscription.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ObserveSubscribeOptions {
+    pub now_ms: u64,
+    pub max_frames: u64,
+}
+
+/// Request identifying the subscriber and evaluation timestamp for dequeuing one buffered frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameReleaseInput {
+    pub subscriber_id: u64,
+    pub now_ms: u64,
+}
+
 /// Bounded authenticated `molten/observe/1` stream hub enforcing per-scope admission, slow-watcher
 /// eviction, and delivery-boundary grant fencing on every frame release.
 // r[impl molten.operator_workflow.live_tui_and_time_travel_debugger]
@@ -100,15 +114,15 @@ impl ObserveStreamHub {
         &mut self,
         kind: ObserveStreamKind,
         grant: Option<&super::ObserveGrant>,
-        now_ms: u64,
-        max_frames: u64,
+        options: ObserveSubscribeOptions,
     ) -> Result<u64, super::ObserveStreamError> {
         let grant = grant.ok_or(super::ObserveStreamError::MissingGrant)?;
-        let _gen = self.fence.verify_grant(grant, kind.required_scope(), now_ms)?;
+        let _gen = self.fence.verify_grant(grant, kind.required_scope(), options.now_ms)?;
         let subscriber_id = self.next_subscriber_id;
         self.next_subscriber_id = self.next_subscriber_id.saturating_add(1);
-        let bounded_frames =
-            usize::try_from(max_frames).unwrap_or(MAX_WATCHER_QUEUE_FRAMES).clamp(1, MAX_WATCHER_QUEUE_FRAMES);
+        let bounded_frames = usize::try_from(options.max_frames)
+            .unwrap_or(MAX_WATCHER_QUEUE_FRAMES)
+            .clamp(1, MAX_WATCHER_QUEUE_FRAMES);
         self.subscribers.insert(subscriber_id, SubscriberSlot {
             subscriber_id,
             kind,
@@ -167,9 +181,9 @@ impl ObserveStreamHub {
     /// eviction, or unknown/terminated subscriber.
     pub fn release_next_frame(
         &mut self,
-        subscriber_id: u64,
-        now_ms: u64,
+        input: FrameReleaseInput,
     ) -> Result<Option<ObserveFrame>, super::ObserveStreamError> {
+        let FrameReleaseInput { subscriber_id, now_ms } = input;
         let slot = self
             .subscribers
             .get_mut(&subscriber_id)

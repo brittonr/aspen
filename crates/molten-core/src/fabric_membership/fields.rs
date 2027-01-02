@@ -16,21 +16,21 @@ pub(super) fn validate_sorted_tokens(
         issues.push_item(MembershipIssue::DuplicateValue(field));
     }
     for value in values {
-        validate_token(field, value, issues);
+        validate_token(crate::shared::FieldTag(field), value, issues);
     }
 }
 
-pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut impl VecSink<MembershipIssue>) {
+pub(super) fn validate_token(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<MembershipIssue>) {
     if value.is_empty() {
-        issues.push_item(MembershipIssue::EmptyField(field));
+        issues.push_item(MembershipIssue::EmptyField(field.0));
     } else if value.len() > MAX_MEMBERSHIP_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
-        issues.push_item(MembershipIssue::MalformedToken(field));
+        issues.push_item(MembershipIssue::MalformedToken(field.0));
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<MembershipIssue>) {
+pub(super) fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<MembershipIssue>) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push_item(MembershipIssue::MalformedRef(field));
+        issues.push_item(MembershipIssue::MalformedRef(field.0));
     }
 }
 

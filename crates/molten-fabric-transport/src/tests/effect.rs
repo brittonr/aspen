@@ -146,8 +146,10 @@ pub(super) fn extension_context_and_outer_frame_validation_fail_closed() {
     let wrong_ref = OPERATION_REF;
     let issues = validate_outer_frame(
         &profile.profile,
-        &declared_ref,
-        wrong_ref,
+        molten_core::fabric_transport::OuterFrameRefs {
+            declared_ref: &declared_ref,
+            actual_ref: wrong_ref,
+        },
         u64::try_from(PAYLOAD.len()).expect("payload length"),
     )
     .expect_err("mismatched frame identity must deny");

@@ -9,40 +9,30 @@ pub(super) fn validate_bounds(
     input: &ReleaseDependencyInput,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
-    check_bound("dependency rows", input.dependencies.len(), MAX_DEPENDENCY_ROWS, diagnostics);
-    check_bound("dependency observations", input.observations.len(), MAX_DEPENDENCY_ROWS, diagnostics);
-    check_bound("registry dependency rows", input.registry_dependencies.len(), MAX_REGISTRY_ROWS, diagnostics);
-    check_bound(
-        "registry dependency observations",
-        input.registry_observations.len(),
-        MAX_REGISTRY_ROWS,
-        diagnostics,
-    );
-    check_bound(
-        "resolved package identities",
-        input.resolved_package_identities.len(),
-        MAX_DEPENDENCY_ROWS,
-        diagnostics,
-    );
-    check_bound("archive receipts", input.archive_receipts.len(), MAX_ARCHIVE_RECEIPTS, diagnostics);
-    check_bound("archive observations", input.archive_observations.len(), MAX_ARCHIVE_RECEIPTS, diagnostics);
-    check_bound(
-        "notice artifacts",
-        input.distribution.notice_artifacts.len(),
-        MAX_DISTRIBUTION_ARTIFACTS,
-        diagnostics,
-    );
-    check_bound(
-        "source export artifacts",
-        input.distribution.source_export_artifacts.len(),
-        MAX_DISTRIBUTION_ARTIFACTS,
-        diagnostics,
-    );
+    for (subject, actual, maximum) in [
+        ("dependency rows", input.dependencies.len(), MAX_DEPENDENCY_ROWS),
+        ("dependency observations", input.observations.len(), MAX_DEPENDENCY_ROWS),
+        ("registry dependency rows", input.registry_dependencies.len(), MAX_REGISTRY_ROWS),
+        ("registry dependency observations", input.registry_observations.len(), MAX_REGISTRY_ROWS),
+        ("resolved package identities", input.resolved_package_identities.len(), MAX_DEPENDENCY_ROWS),
+        ("archive receipts", input.archive_receipts.len(), MAX_ARCHIVE_RECEIPTS),
+        ("archive observations", input.archive_observations.len(), MAX_ARCHIVE_RECEIPTS),
+        ("notice artifacts", input.distribution.notice_artifacts.len(), MAX_DISTRIBUTION_ARTIFACTS),
+        (
+            "source export artifacts",
+            input.distribution.source_export_artifacts.len(),
+            MAX_DISTRIBUTION_ARTIFACTS,
+        ),
+    ] {
+        check_bound(subject, crate::shared::UsizeBound { actual, maximum }, diagnostics);
+    }
     for receipt in &input.archive_receipts {
         check_bound(
             &format!("archive evidence files for {}", receipt.id),
-            receipt.evidence_files.len(),
-            MAX_EVIDENCE_FILES_PER_RECEIPT,
+            crate::shared::UsizeBound {
+                actual: receipt.evidence_files.len(),
+                maximum: MAX_EVIDENCE_FILES_PER_RECEIPT,
+            },
             diagnostics,
         );
     }
@@ -50,18 +40,17 @@ pub(super) fn validate_bounds(
 
 fn check_bound(
     subject: &str,
-    observed: usize,
-    maximum: usize,
+    bound: crate::shared::UsizeBound,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
-    if observed <= maximum {
+    if bound.actual <= bound.maximum {
         return;
     }
     push_diagnostic(
         diagnostics,
         DiagnosticCode::BoundExceeded,
         subject,
-        format!("observed {observed} entries; maximum is {maximum}"),
+        format!("observed {} entries; maximum is {}", bound.actual, bound.maximum),
     );
 }
 

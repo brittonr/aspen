@@ -166,7 +166,13 @@ fn action_value(action: &Action) -> preserves::IOValue {
 }
 
 pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalMirrorEntry> {
-    crate::codec::keyed_canonical_record(RECORD_IDENTITY_CONTEXT, kind, value)
+    crate::codec::keyed_canonical_record(
+        crate::codec::KeyedRecordScope {
+            context: RECORD_IDENTITY_CONTEXT,
+            kind,
+        },
+        value,
+    )
 }
 
 pub(super) fn non_claims() -> preserves::IOValue {

@@ -91,9 +91,9 @@ fn validate_descriptor(descriptor: &FabricPortDescriptor, issues: &mut impl VecS
             expected: FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         });
     }
-    validate_token_field("port-id", &descriptor.port_id, issues);
-    validate_token_field("version", &descriptor.version, issues);
-    validate_token_field("implementation-profile", &descriptor.implementation_profile, issues);
+    validate_token_field(crate::shared::FieldTag("port-id"), &descriptor.port_id, issues);
+    validate_token_field(crate::shared::FieldTag("version"), &descriptor.version, issues);
+    validate_token_field(crate::shared::FieldTag("implementation-profile"), &descriptor.implementation_profile, issues);
     validate_token_list("operation-classes", &descriptor.operation_classes, true, issues);
     validate_token_list("input-schema-refs", &descriptor.input_schema_refs, true, issues);
     validate_token_list("output-schema-refs", &descriptor.output_schema_refs, true, issues);
@@ -104,9 +104,9 @@ fn validate_descriptor(descriptor: &FabricPortDescriptor, issues: &mut impl VecS
 }
 
 fn validate_requirement(requirement: &FabricPortRequirement, issues: &mut impl VecSink<FabricPortIssue>) {
-    validate_token_field("required-port-id", &requirement.port_id, issues);
-    validate_token_field("required-version", &requirement.version, issues);
-    validate_token_field("expected-profile", &requirement.expected_profile, issues);
+    validate_token_field(crate::shared::FieldTag("required-port-id"), &requirement.port_id, issues);
+    validate_token_field(crate::shared::FieldTag("required-version"), &requirement.version, issues);
+    validate_token_field(crate::shared::FieldTag("expected-profile"), &requirement.expected_profile, issues);
     validate_token_list("required-operation-classes", &requirement.operation_classes, true, issues);
     validate_token_list("required-input-schema-refs", &requirement.input_schema_refs, true, issues);
     validate_token_list("required-output-schema-refs", &requirement.output_schema_refs, true, issues);
@@ -169,14 +169,14 @@ fn validate_binding_compatibility(
     }
 }
 
-fn validate_token_field(field: &'static str, value: &str, issues: &mut impl VecSink<FabricPortIssue>) {
+fn validate_token_field(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<FabricPortIssue>) {
     if value.is_empty() {
-        issues.push_item(FabricPortIssue::EmptyField(field));
+        issues.push_item(FabricPortIssue::EmptyField(field.0));
         return;
     }
     if !crate::fabric::valid_fabric_token(value) {
         issues.push_item(FabricPortIssue::MalformedField {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }

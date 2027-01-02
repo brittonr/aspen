@@ -35,31 +35,25 @@ pub fn validate_and_normalize_base(
 
 pub fn validate_bounds(bounds: &super::RevisionBounds) -> Vec<super::RecordError> {
     let mut issues = Vec::new();
-    validate_bound("max-parents", bounds.max_parents, super::MAX_WORLD_COMMIT_PARENTS, &mut issues);
-    validate_bound("max-roots", bounds.max_roots, super::MAX_WORLD_COMMIT_ROOTS, &mut issues);
-    validate_bound(
-        "max-revision-fences",
-        bounds.max_revision_fences,
-        super::MAX_WORLD_COMMIT_REVISION_FENCES,
-        &mut issues,
-    );
-    validate_bound(
-        "max-closure-objects",
-        bounds.max_closure_objects,
-        super::MAX_WORLD_COMMIT_CLOSURE_OBJECTS,
-        &mut issues,
-    );
+    for (field, actual, maximum) in [
+        ("max-parents", bounds.max_parents, super::MAX_WORLD_COMMIT_PARENTS),
+        ("max-roots", bounds.max_roots, super::MAX_WORLD_COMMIT_ROOTS),
+        ("max-revision-fences", bounds.max_revision_fences, super::MAX_WORLD_COMMIT_REVISION_FENCES),
+        ("max-closure-objects", bounds.max_closure_objects, super::MAX_WORLD_COMMIT_CLOSURE_OBJECTS),
+    ] {
+        validate_bound(field, crate::shared::UsizeBound { actual, maximum }, &mut issues);
+    }
     issues
 }
 
-fn validate_bound(field: &'static str, value: usize, maximum: usize, issues: &mut Vec<super::RecordError>) {
-    if value == 0 {
+fn validate_bound(field: &'static str, bound: crate::shared::UsizeBound, issues: &mut Vec<super::RecordError>) {
+    if bound.actual == 0 {
         issues.push(super::RecordError::ZeroBound(field));
-    } else if value > maximum {
+    } else if bound.actual > bound.maximum {
         issues.push(super::RecordError::BoundAboveHardLimit {
             field,
-            actual: value,
-            maximum,
+            actual: bound.actual,
+            maximum: bound.maximum,
         });
     }
 }

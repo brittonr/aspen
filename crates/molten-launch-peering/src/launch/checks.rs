@@ -8,7 +8,7 @@ pub(super) fn validate_decision(decision: &str) -> Result<()> {
     molten_preserves_shell::require_allowed_value(
         decision,
         &["pass", "deny", "degraded", "unavailable", "skipped"],
-        "production readiness decision",
+        molten_preserves_shell::FieldLabel("production readiness decision"),
     )
 }
 
@@ -22,18 +22,21 @@ pub(super) fn validate_source_gate_status(status: &str) -> Result<()> {
             "missing",
             "failed",
         ],
-        "production source gate status",
+        molten_preserves_shell::FieldLabel("production source gate status"),
     )
 }
 
 pub(super) fn validate_allowed_text(label: &str, value: &str, allowed: &[&str]) -> Result<()> {
     validate_text_field(label, value)?;
-    molten_preserves_shell::validate_vocabulary(value, allowed, &format!("production {label}")).map_err(|_| {
-        Failure::invalid_harness(format!(
-            "unsupported production {label} {value}; expected one of {}",
-            allowed.join(", ")
-        ))
-    })
+    let field = format!("production {label}");
+    molten_preserves_shell::validate_vocabulary(value, allowed, molten_preserves_shell::FieldLabel(&field)).map_err(
+        |_| {
+            Failure::invalid_harness(format!(
+                "unsupported production {label} {value}; expected one of {}",
+                allowed.join(", ")
+            ))
+        },
+    )
 }
 
 pub(super) fn validate_profile_metadata(input: &DeploymentProfileInput<'_>) -> Result<()> {
@@ -64,7 +67,8 @@ pub(super) fn validate_profile_metadata(input: &DeploymentProfileInput<'_>) -> R
 }
 
 pub(super) fn validate_text_field(label: &str, value: &str) -> Result<()> {
-    molten_preserves_shell::validate_non_blank(value, &format!("production readiness {label}"))
+    let field = format!("production readiness {label}");
+    molten_preserves_shell::validate_non_blank(value, molten_preserves_shell::FieldLabel(&field))
 }
 
 pub(super) fn validate_text_slice(label: &str, values: &[String]) -> Result<()> {

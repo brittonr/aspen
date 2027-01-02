@@ -229,7 +229,10 @@ fn unknown_schema_signals_and_private_fields_never_cross_the_window_decoder() {
     changed = serde_json::to_value(&window).unwrap();
     changed["schema"] = "unknown-schema".into();
     let decoded = decode_ebpf_window(&serde_json::to_vec(&changed).unwrap(), 8192).unwrap();
-    assert_eq!(admit_ebpf_window(&adapter, &decoded, 1, 10), Err(EbpfIssue::Binding));
+    assert_eq!(
+        admit_ebpf_window(&adapter, &decoded, molten_core::fabric_observability::EbpfWindowClock { epoch: 1, now: 10 }),
+        Err(EbpfIssue::Binding)
+    );
 }
 
 #[path = "endpoint.rs"]

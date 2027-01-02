@@ -32,14 +32,22 @@ fn workers() -> Vec<WorkerCapacity> {
 }
 
 fn state() -> ReservationState_ {
-    new_reservation_state(ACTIVE_GENERATION, TOTAL_UNITS, TOTAL_BYTES, workers()).expect("reservation state")
+    new_reservation_state(
+        ReservationPoolSeed {
+            generation: ACTIVE_GENERATION,
+            total_units: TOTAL_UNITS,
+            total_bytes: TOTAL_BYTES,
+        },
+        workers(),
+    )
+    .expect("reservation state")
 }
 
-fn request(job: &str, units: u64, bytes: u64) -> ReservationRequest {
+fn request(job: &str, requirements: ResourceRequirements) -> ReservationRequest {
     ReservationRequest {
         job_id: job.to_string(),
         operation_ref: "operation-a".to_string(),
-        requirements: ResourceRequirements::new(units, bytes),
+        requirements,
         expected_generation: ACTIVE_GENERATION,
         max_waiting_ticks: 0,
     }
@@ -49,19 +57,22 @@ fn request(job: &str, units: u64, bytes: u64) -> ReservationRequest {
 #[test]
 fn contended_reservations_serialize_against_authoritative_state() {
     let state = state();
-    let first = apply_reservation(&state, &request("job-a", 2, 2_048)).expect("first reservation");
+    let first = apply_reservation(&state, &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("first reservation");
     assert_eq!(first.outcome, ReservationOutcome::Committed);
     assert_eq!(first.next.pool.reserved_units, 2);
     assert_eq!(first.next.pool.available_units(), 2);
 
     // The second actor evaluates against the committed state, not its own
     // earlier observation.
-    let second = apply_reservation(&first.next, &request("job-b", 2, 2_048)).expect("second reservation");
+    let second = apply_reservation(&first.next, &request("job-b", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("second reservation");
     assert_eq!(second.outcome, ReservationOutcome::Committed);
     assert_eq!(second.next.pool.reserved_units, 4);
     assert_eq!(second.next.pool.available_units(), 0);
 
-    let third = apply_reservation(&second.next, &request("job-c", 1, 512)).expect("rejected reservation");
+    let third = apply_reservation(&second.next, &request("job-c", ResourceRequirements { units: 1, bytes: 512 }))
+        .expect("rejected reservation");
     assert_eq!(third.outcome, ReservationOutcome::Rejected);
     assert_eq!(
         third.issue,
@@ -80,7 +91,7 @@ fn contended_reservations_serialize_against_authoritative_state() {
 #[test]
 fn stale_generation_cannot_reserve_and_preserves_capacity() {
     let state = state();
-    let mut stale = request("job-a", 1, 512);
+    let mut stale = request("job-a", ResourceRequirements { units: 1, bytes: 512 });
     stale.expected_generation = ACTIVE_GENERATION - 1;
     let denied = apply_reservation(&state, &stale).expect("stale denial");
     assert_eq!(denied.outcome, ReservationOutcome::Rejected);
@@ -99,7 +110,8 @@ fn stale_generation_cannot_reserve_and_preserves_capacity() {
 #[test]
 fn batch_admission_enforces_limits_and_keeps_items_independent() {
     let state = state();
-    let items = vec![request("job-a", 1, 512), request("job-b", 1, 512)];
+    let small = ResourceRequirements { units: 1, bytes: 512 };
+    let items = vec![request("job-a", small), request("job-b", small)];
     let admitted = admit_batch(&state, &BatchRequest {
         items: items.clone(),
         max_items: 4,
@@ -132,7 +144,7 @@ fn batch_admission_enforces_limits_and_keeps_items_independent() {
         maximum: 512
     });
 
-    let mut waiting = request("job-c", 1, 512);
+    let mut waiting = request("job-c", small);
     waiting.max_waiting_ticks = 11;
     let too_long = admit_batch(&state, &BatchRequest {
         items: vec![waiting],
@@ -148,9 +160,10 @@ fn batch_admission_enforces_limits_and_keeps_items_independent() {
 #[test]
 fn one_invalid_item_does_not_poison_the_rest_of_the_batch() {
     let state = state();
-    let invalid = request("job-b", 9, 512);
+    let small = ResourceRequirements { units: 1, bytes: 512 };
+    let invalid = request("job-b", ResourceRequirements { units: 9, bytes: 512 });
     let admitted = admit_batch(&state, &BatchRequest {
-        items: vec![request("job-a", 1, 512), invalid, request("job-c", 1, 512)],
+        items: vec![request("job-a", small), invalid, request("job-c", small)],
         max_items: 8,
         max_bytes: 4_096,
         max_waiting_ticks: 10,
@@ -168,7 +181,8 @@ fn one_invalid_item_does_not_poison_the_rest_of_the_batch() {
 #[test]
 fn expiry_without_enforcement_keeps_capacity_counted_and_visible() {
     let state = state();
-    let committed = apply_reservation(&state, &request("job-a", 2, 2_048)).expect("reservation");
+    let committed = apply_reservation(&state, &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     let expired = expire_reservation(&committed.next, &ReservationExpiry {
         job_id: "job-a".to_string(),
         enforcement: None,
@@ -187,7 +201,8 @@ fn expiry_without_enforcement_keeps_capacity_counted_and_visible() {
 #[test]
 fn a_termination_fact_releases_expired_capacity() {
     let state = state();
-    let committed = apply_reservation(&state, &request("job-a", 2, 2_048)).expect("reservation");
+    let committed = apply_reservation(&state, &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     let released = expire_reservation(&committed.next, &ReservationExpiry {
         job_id: "job-a".to_string(),
         enforcement: Some(EnforcementFact::FencingTakeover {
@@ -217,10 +232,12 @@ fn a_termination_fact_releases_expired_capacity() {
 #[test]
 fn capacity_invariants_hold_on_every_path() {
     let state = state();
-    let committed = apply_reservation(&state, &request("job-a", 2, 2_048)).expect("reservation");
+    let committed = apply_reservation(&state, &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     assert!(committed.next.pool.reserved_units <= committed.next.pool.total_units);
     assert!(committed.next.pool.allocated_units <= committed.next.pool.reserved_units);
-    let denied = apply_reservation(&committed.next, &request("job-b", 9, 9_999)).expect("denial");
+    let denied = apply_reservation(&committed.next, &request("job-b", ResourceRequirements { units: 9, bytes: 9_999 }))
+        .expect("denial");
     assert!(denied.next.pool.reserved_units <= denied.next.pool.total_units);
     assert_eq!(denied.next.pool.reserved_units, 2);
     let expired = expire_reservation(&committed.next, &ReservationExpiry {
@@ -235,22 +252,25 @@ fn capacity_invariants_hold_on_every_path() {
 
 #[test]
 fn reservation_identifiers_are_bounded_and_unique() {
-    assert!(new_reservation_state(0, 1, 1, Vec::new()).is_err());
-    let duplicate = new_reservation_state(ACTIVE_GENERATION, 1, 1, vec![
-        WorkerCapacity {
-            worker_id: "worker-a".to_string(),
-            units: 1,
-            bytes: 1,
-        },
-        WorkerCapacity {
-            worker_id: "worker-a".to_string(),
-            units: 1,
-            bytes: 1,
-        },
-    ])
-    .expect_err("duplicate worker");
+    let zero_gen = ReservationPoolSeed {
+        generation: 0,
+        total_units: 1,
+        total_bytes: 1,
+    };
+    assert!(new_reservation_state(zero_gen, Vec::new()).is_err());
+    let worker_a = WorkerCapacity {
+        worker_id: "worker-a".to_string(),
+        units: 1,
+        bytes: 1,
+    };
+    let seed = ReservationPoolSeed {
+        generation: ACTIVE_GENERATION,
+        total_units: 1,
+        total_bytes: 1,
+    };
+    let duplicate = new_reservation_state(seed, vec![worker_a.clone(), worker_a]).expect_err("duplicate worker");
     assert_eq!(duplicate, ReservationIssue::DuplicateJob("worker-id".to_string()));
-    let mut malformed = request("job-a", 1, 1);
+    let mut malformed = request("job-a", ResourceRequirements { units: 1, bytes: 1 });
     malformed.job_id = "not valid".to_string();
     assert_eq!(
         apply_reservation(&state(), &malformed).expect_err("malformed identifier"),

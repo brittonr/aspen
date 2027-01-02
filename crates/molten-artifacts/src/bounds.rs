@@ -12,18 +12,22 @@ pub(super) fn validate_kind(kind: &str) -> Result<()> {
 }
 
 pub(super) fn validate_pointer_kind(kind: &str) -> Result<()> {
-    molten_preserves_shell::require_allowed_value(kind, &["name", "alias", "tag", "channel"], "artifact pointer kind")
+    molten_preserves_shell::require_allowed_value(
+        kind,
+        &["name", "alias", "tag", "channel"],
+        molten_preserves_shell::FieldLabel("artifact pointer kind"),
+    )
 }
 
 pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::validate_non_empty(value, field)
+    molten_preserves_shell::validate_non_empty(value, molten_preserves_shell::FieldLabel(field))
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     molten_preserves_shell::validate_content_ref_styled(
         value_ref,
-        field,
+        molten_preserves_shell::FieldLabel(field),
         molten_preserves_shell::ContentRefErrorStyle::MustBeCanonicalBlake3,
     )
 }

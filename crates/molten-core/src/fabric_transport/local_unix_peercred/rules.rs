@@ -120,11 +120,12 @@ fn check_provenance_against_policy(
     if !policy.allowed_uids.contains(&observation.uid) {
         return Err(LocalPeerCredIssue::UidNotAdmitted);
     }
-    if !policy
-        .allowed_cgroup_prefixes
-        .iter()
-        .any(|prefix| cgroup_matches_prefix(&observation.cgroup_class_ref, prefix))
-    {
+    if !policy.allowed_cgroup_prefixes.iter().any(|prefix| {
+        cgroup_matches_prefix(CgroupMatch {
+            cgroup_class_ref: &observation.cgroup_class_ref,
+            allowed_prefix: prefix,
+        })
+    }) {
         return Err(LocalPeerCredIssue::CgroupNotAdmitted);
     }
     if !policy.allowed_units.iter().any(|unit| unit == &observation.systemd_unit_ref) {
@@ -152,11 +153,16 @@ fn check_capability_binding(
     Ok(())
 }
 
-fn cgroup_matches_prefix(cgroup_class_ref: &str, allowed_prefix: &str) -> bool {
-    if cgroup_class_ref == allowed_prefix {
+struct CgroupMatch<'a> {
+    cgroup_class_ref: &'a str,
+    allowed_prefix: &'a str,
+}
+
+fn cgroup_matches_prefix(check: CgroupMatch<'_>) -> bool {
+    if check.cgroup_class_ref == check.allowed_prefix {
         return true;
     }
-    let Some(rest) = cgroup_class_ref.strip_prefix(allowed_prefix) else {
+    let Some(rest) = check.cgroup_class_ref.strip_prefix(check.allowed_prefix) else {
         return false;
     };
     rest.starts_with('/')

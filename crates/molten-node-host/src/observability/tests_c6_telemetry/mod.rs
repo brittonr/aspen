@@ -110,7 +110,10 @@ fn otlp_exporter_propagates_causal_parent_scrubs_secrets_and_accounts_drops_non_
 #[test]
 fn linux_ebpf_stream_handles_ingestion_disconnect_truncation_and_restart_without_fabricating() {
     let (obs, ebpf, window1, ctx1) = fixtures::sample_ebpf_inputs();
-    let mut stream = LinuxObservationStream::new(obs, ebpf, 4, 8);
+    let mut stream = LinuxObservationStream::new(obs, ebpf, EbpfStreamRetention {
+        max_projections: 4,
+        max_gaps: 8,
+    });
 
     let first = stream.ingest(EbpfFrameInput::Window {
         window: Box::new(window1.clone()),

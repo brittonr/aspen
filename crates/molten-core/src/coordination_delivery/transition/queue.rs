@@ -59,7 +59,12 @@ pub(super) fn claim(
     let deadline = visibility_deadline(input)?;
     let fencing_token = next.next_fencing_token;
     next.next_fencing_token = fencing_token.checked_add(1).ok_or(DispatchError::ArithmeticOverflow)?;
-    let delivery_id = identify_applied_operation(request_ref, "delivery", Some(&item_ref), None);
+    let delivery_id = identify_applied_operation(AppliedOperationInput {
+        request_ref,
+        operation_kind: "delivery",
+        item_ref: Some(&item_ref),
+        token_ref: None,
+    });
     let mut token = DispatchToken {
         token_ref: String::new(),
         delivery_id: delivery_id.clone(),

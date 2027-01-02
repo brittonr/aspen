@@ -63,7 +63,10 @@ pub fn plan_retry(
     if generation == 0 {
         return Err(super::DeadlineLeaseError::ZeroGeneration);
     }
-    super::ensure_generation(active_generation, generation)?;
+    super::ensure_generation(crate::shared::GenerationCheck {
+        expected: active_generation,
+        actual: generation,
+    })?;
     if !super::super::valid_time_id(subject_id) {
         return Err(super::DeadlineLeaseError::MalformedId {
             field: "subject-id",

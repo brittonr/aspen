@@ -94,8 +94,8 @@ fn check_bindings(
 }
 
 pub(crate) fn validate_drain_input(input: &UpgradeDrainReadinessInput<'_>) -> Result<()> {
-    codec::require_non_empty(input.task_id, "upgrade drain task id")?;
-    codec::require_non_empty(input.subject, "upgrade drain task subject")?;
+    codec::require_non_empty(input.task_id, codec::FieldLabel("upgrade drain task id"))?;
+    codec::require_non_empty(input.subject, codec::FieldLabel("upgrade drain task subject"))?;
     codec::REFS.validate_optional_ref(input.from_ref, "upgrade drain task from ref")?;
     codec::REFS.validate_optional_ref(input.to_ref, "upgrade drain task to ref")?;
     codec::REFS.validate_refs(input.affected_refs, "upgrade drain affected ref")?;

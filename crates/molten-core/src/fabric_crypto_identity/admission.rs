@@ -11,9 +11,9 @@ pub fn validate_crypto_profile(profile: &CryptoAdapterProfile) -> Vec<CryptoIden
     if profile.schema != CRYPTO_ADAPTER_PROFILE_SCHEMA {
         issues.push(CryptoIdentityIssue::SchemaMismatch("crypto-adapter-profile"));
     }
-    validate_token("profile-id", &profile.profile_id, &mut issues);
-    validate_ref("profile-ref", &profile.profile_ref, &mut issues);
-    validate_token("domain-version", &profile.domain_version, &mut issues);
+    validate_token(crate::shared::FieldTag("profile-id"), &profile.profile_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("profile-ref"), &profile.profile_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("domain-version"), &profile.domain_version, &mut issues);
     validate_sorted_unique("backend-classes", &profile.backend_classes, &mut issues);
     validate_sorted_unique("allowed-purposes", &profile.allowed_purposes, &mut issues);
     if profile.backend_classes.is_empty() {
@@ -34,11 +34,11 @@ pub fn validate_crypto_profile(profile: &CryptoAdapterProfile) -> Vec<CryptoIden
     }
     if profile.allow_key_sharing {
         match profile.sharing_policy_ref.as_deref() {
-            Some(policy_ref) => validate_ref("sharing-policy-ref", policy_ref, &mut issues),
+            Some(policy_ref) => validate_ref(crate::shared::FieldTag("sharing-policy-ref"), policy_ref, &mut issues),
             None => issues.push(CryptoIdentityIssue::KeySharingPolicyRequired),
         }
     } else if let Some(policy_ref) = profile.sharing_policy_ref.as_deref() {
-        validate_ref("sharing-policy-ref", policy_ref, &mut issues);
+        validate_ref(crate::shared::FieldTag("sharing-policy-ref"), policy_ref, &mut issues);
     }
     issues
 }
@@ -51,14 +51,14 @@ fn validate_production_profile(profile: &CryptoAdapterProfile, issues: &mut impl
         issues.push_item(CryptoIdentityIssue::FixtureBackendDeniedInProduction);
     }
     match profile.entropy_profile_ref.as_deref() {
-        Some(entropy_ref) => validate_ref("entropy-profile-ref", entropy_ref, issues),
+        Some(entropy_ref) => validate_ref(crate::shared::FieldTag("entropy-profile-ref"), entropy_ref, issues),
         None => issues.push_item(CryptoIdentityIssue::MissingEntropyProfile),
     }
 }
 
 fn validate_fixture_profile(profile: &CryptoAdapterProfile, issues: &mut impl VecSink<CryptoIdentityIssue>) {
     if let Some(entropy_ref) = profile.entropy_profile_ref.as_deref() {
-        validate_ref("fixture-entropy-profile-ref", entropy_ref, issues);
+        validate_ref(crate::shared::FieldTag("fixture-entropy-profile-ref"), entropy_ref, issues);
     }
 }
 
@@ -68,11 +68,11 @@ pub fn admit_key_generation(
     request: &KeyGenerationRequest,
 ) -> Result<KeyGenerationPlan, Vec<CryptoIdentityIssue>> {
     let mut issues = validate_crypto_profile(profile);
-    validate_token("generation-operation-id", &request.operation_id, &mut issues);
-    validate_ref("generation-profile-ref", &request.profile_ref, &mut issues);
-    validate_ref("generation-backend-ref", &request.backend_ref, &mut issues);
-    validate_ref("generation-entropy-profile-ref", &request.entropy_profile_ref, &mut issues);
-    validate_ref("generation-policy-ref", &request.policy_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("generation-operation-id"), &request.operation_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("generation-profile-ref"), &request.profile_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("generation-backend-ref"), &request.backend_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("generation-entropy-profile-ref"), &request.entropy_profile_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("generation-policy-ref"), &request.policy_ref, &mut issues);
     if request.profile_ref != profile.profile_ref {
         issues.push(CryptoIdentityIssue::ProfileMismatch);
     }
@@ -115,12 +115,12 @@ pub fn validate_signature_domain(profile: &CryptoAdapterProfile, domain: &Signat
     if domain.schema != SIGNATURE_DOMAIN_SCHEMA {
         issues.push(CryptoIdentityIssue::SchemaMismatch("signature-domain"));
     }
-    validate_token("signature-domain-id", &domain.domain_id, &mut issues);
-    validate_token("signature-domain-version", &domain.domain_version, &mut issues);
-    validate_token("payload-schema", &domain.payload_schema, &mut issues);
-    validate_ref("payload-ref", &domain.payload_ref, &mut issues);
-    validate_ref("signer-public-ref", &domain.signer_public_ref, &mut issues);
-    validate_ref("verifier-context-ref", &domain.verifier_context_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("signature-domain-id"), &domain.domain_id, &mut issues);
+    validate_token(crate::shared::FieldTag("signature-domain-version"), &domain.domain_version, &mut issues);
+    validate_token(crate::shared::FieldTag("payload-schema"), &domain.payload_schema, &mut issues);
+    validate_ref(crate::shared::FieldTag("payload-ref"), &domain.payload_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("signer-public-ref"), &domain.signer_public_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("verifier-context-ref"), &domain.verifier_context_ref, &mut issues);
     if domain.domain_version != profile.domain_version {
         issues.push(CryptoIdentityIssue::DomainVersionMismatch);
     }
@@ -134,10 +134,10 @@ pub fn validate_signature_domain(profile: &CryptoAdapterProfile, domain: &Signat
 // r[impl molten.crypto_identity.rotation_revocation]
 pub fn plan_sign(profile: &CryptoAdapterProfile, request: &SignRequest) -> Result<SignPlan, Vec<CryptoIdentityIssue>> {
     let mut issues = validate_signature_domain(profile, &request.domain);
-    validate_token("sign-operation-id", &request.operation_id, &mut issues);
-    validate_ref("sign-profile-ref", &request.profile_ref, &mut issues);
-    validate_ref("current-handle-ref", &request.current_handle_ref, &mut issues);
-    validate_ref("sign-policy-ref", &request.policy_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("sign-operation-id"), &request.operation_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("sign-profile-ref"), &request.profile_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("current-handle-ref"), &request.current_handle_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("sign-policy-ref"), &request.policy_ref, &mut issues);
     validate_handle(profile, &request.handle, &mut issues);
     if request.profile_ref != profile.profile_ref || request.handle.profile_ref != profile.profile_ref {
         issues.push(CryptoIdentityIssue::ProfileMismatch);
@@ -190,7 +190,7 @@ fn validate_handle(
         ("backend-ref", handle.backend_ref.as_str()),
         ("currentness-evidence-ref", handle.currentness_evidence_ref.as_str()),
     ] {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
     if handle.generation == 0 {
         issues.push_item(CryptoIdentityIssue::ZeroGeneration);
@@ -234,16 +234,24 @@ pub(super) fn validate_sorted_unique<T: Ord + Copy>(
     }
 }
 
-pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut impl VecSink<CryptoIdentityIssue>) {
+pub(super) fn validate_token(
+    field: crate::shared::FieldTag,
+    value: &str,
+    issues: &mut impl VecSink<CryptoIdentityIssue>,
+) {
     if value.is_empty() {
-        issues.push_item(CryptoIdentityIssue::EmptyField(field));
+        issues.push_item(CryptoIdentityIssue::EmptyField(field.0));
     } else if value.len() > MAX_CRYPTO_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
-        issues.push_item(CryptoIdentityIssue::MalformedToken(field));
+        issues.push_item(CryptoIdentityIssue::MalformedToken(field.0));
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<CryptoIdentityIssue>) {
+pub(super) fn validate_ref(
+    field: crate::shared::FieldTag,
+    value: &str,
+    issues: &mut impl VecSink<CryptoIdentityIssue>,
+) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push_item(CryptoIdentityIssue::MalformedRef(field));
+        issues.push_item(CryptoIdentityIssue::MalformedRef(field.0));
     }
 }

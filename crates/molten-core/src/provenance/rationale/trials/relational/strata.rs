@@ -106,22 +106,24 @@ pub(super) fn effective_rules() -> Vec<Rule> {
     ]
 }
 
-/// Variables: K=0, EO=1, OO=2, E=3, X=4.
-fn drift_rule(
+struct DriftRuleSpec {
     head: &'static str,
     expectation: &'static str,
     observation: &'static str,
     width: usize,
     column: usize,
-) -> Rule {
+}
+
+/// Variables: K=0, EO=1, OO=2, E=3, X=4.
+fn drift_rule(spec: DriftRuleSpec) -> Rule {
     let row = |occurrence: usize, value: usize| {
         let mut terms = vec![var(occurrence), var(0)];
-        terms.extend((2..width).map(|index| if index == column { var(value) } else { Term::Any }));
+        terms.extend((2..spec.width).map(|index| if index == spec.column { var(value) } else { Term::Any }));
         terms
     };
     rule(
-        atom(head, (0..5).map(var).collect()),
-        vec![atom(expectation, row(1, 3)), atom(observation, row(2, 4))],
+        atom(spec.head, (0..5).map(var).collect()),
+        vec![atom(spec.expectation, row(1, 3)), atom(spec.observation, row(2, 4))],
         Vec::new(),
         vec![Constraint::NotEqual(3, 4)],
         5,
@@ -130,11 +132,41 @@ fn drift_rule(
 
 pub(super) fn diagnostic_rules() -> Vec<Rule> {
     vec![
-        drift_rule(GIT_LOCK_SOURCE, DEPENDENCY_EXPECTATION, DEPENDENCY_EFFECTIVE, 4, 2),
-        drift_rule(GIT_LOCK_REVISION, DEPENDENCY_EXPECTATION, DEPENDENCY_EFFECTIVE, 4, 3),
-        drift_rule(REGISTRY_LOCK_VERSION, REGISTRY_EXPECTATION, REGISTRY_EFFECTIVE, 5, 2),
-        drift_rule(REGISTRY_LOCK_SOURCE, REGISTRY_EXPECTATION, REGISTRY_EFFECTIVE, 5, 3),
-        drift_rule(REGISTRY_LOCK_CHECKSUM, REGISTRY_EXPECTATION, REGISTRY_EFFECTIVE, 5, 4),
+        drift_rule(DriftRuleSpec {
+            head: GIT_LOCK_SOURCE,
+            expectation: DEPENDENCY_EXPECTATION,
+            observation: DEPENDENCY_EFFECTIVE,
+            width: 4,
+            column: 2,
+        }),
+        drift_rule(DriftRuleSpec {
+            head: GIT_LOCK_REVISION,
+            expectation: DEPENDENCY_EXPECTATION,
+            observation: DEPENDENCY_EFFECTIVE,
+            width: 4,
+            column: 3,
+        }),
+        drift_rule(DriftRuleSpec {
+            head: REGISTRY_LOCK_VERSION,
+            expectation: REGISTRY_EXPECTATION,
+            observation: REGISTRY_EFFECTIVE,
+            width: 5,
+            column: 2,
+        }),
+        drift_rule(DriftRuleSpec {
+            head: REGISTRY_LOCK_SOURCE,
+            expectation: REGISTRY_EXPECTATION,
+            observation: REGISTRY_EFFECTIVE,
+            width: 5,
+            column: 3,
+        }),
+        drift_rule(DriftRuleSpec {
+            head: REGISTRY_LOCK_CHECKSUM,
+            expectation: REGISTRY_EXPECTATION,
+            observation: REGISTRY_EFFECTIVE,
+            width: 5,
+            column: 4,
+        }),
         // archive_absent(K, EO, P) :-
         //     arc_exp(EO, K, P), completed("archive-observation"), not arc_seen(K).
         rule(

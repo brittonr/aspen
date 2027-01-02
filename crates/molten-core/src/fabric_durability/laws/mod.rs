@@ -30,20 +30,20 @@ fn state_issues(profile: &DurableStateProfile, state: &DurableState) -> Vec<Dura
     validate_namespace_descriptor(profile, &state.descriptor).err().unwrap_or_default()
 }
 
-fn validate_request_scope(
-    state: &DurableState,
-    adapter_id: &str,
-    namespace_id: &str,
+struct RequestScope<'a> {
+    adapter_id: &'a str,
+    namespace_id: &'a str,
     generation: u64,
-    issues: &mut impl VecSink<DurabilityIssue>,
-) {
-    if adapter_id != state.descriptor.adapter_id {
+}
+
+fn validate_request_scope(state: &DurableState, scope: RequestScope<'_>, issues: &mut impl VecSink<DurabilityIssue>) {
+    if scope.adapter_id != state.descriptor.adapter_id {
         issues.push_item(DurabilityIssue::AdapterMismatch);
     }
-    if namespace_id != state.descriptor.namespace_id {
+    if scope.namespace_id != state.descriptor.namespace_id {
         issues.push_item(DurabilityIssue::NamespaceMismatch);
     }
-    validate_generation(state, generation, issues);
+    validate_generation(state, scope.generation, issues);
 }
 
 fn validate_generation(state: &DurableState, generation: u64, issues: &mut impl VecSink<DurabilityIssue>) {
@@ -96,12 +96,20 @@ fn validate_payload(
     }
 }
 
-fn checked_add_bytes(left: u64, right: u64) -> Result<u64, Vec<DurabilityIssue>> {
-    left.checked_add(right).ok_or_else(|| vec![DurabilityIssue::CollectionLimitExceeded])
+struct ByteSum {
+    current: u64,
+    delta: u64,
+}
+
+fn checked_add_bytes(sum: ByteSum) -> Result<u64, Vec<DurabilityIssue>> {
+    sum.current.checked_add(sum.delta).ok_or_else(|| vec![DurabilityIssue::CollectionLimitExceeded])
 }
 
 fn ensure_quota(state: &DurableState) -> Result<(), Vec<DurabilityIssue>> {
-    let total = checked_add_bytes(state.buffered_bytes, state.durable_bytes)?;
+    let total = checked_add_bytes(ByteSum {
+        current: state.buffered_bytes,
+        delta: state.durable_bytes,
+    })?;
     if total > state.descriptor.quota_bytes {
         return Err(vec![DurabilityIssue::NamespaceQuotaExceeded {
             actual: total,

@@ -88,9 +88,10 @@ pub fn parse_policy_gate(
             "Steel predicates require reviewed callable receipts and are disabled in local harness policy gates",
         ));
     }
-    let checks = parse_policy_gate_checks(&gate[7])?;
+    let ctx = crate::codec::FieldLabel("policy gate");
+    let checks = crate::codec::parse_pass_checks(&gate[7], "checks", ctx)?;
     for check in REQUIRED_POLICY_GATE_CHECKS {
-        require_policy_gate_check(&checks, check)?;
+        crate::codec::require_check_name(&checks, check, ctx)?;
     }
     Ok(super::super::model::observed::PolicyGateEvidence {
         value: value.clone(),
@@ -164,14 +165,6 @@ fn policy_gate_checks_value() -> preserves::IOValue {
         "basalt-receipt-binding",
         "steel-predicate-review",
     ])
-}
-
-fn parse_policy_gate_checks(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
-    crate::codec::parse_pass_checks(value, "checks", "policy gate")
-}
-
-fn require_policy_gate_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    crate::codec::require_check_name(checks, expected, "policy gate")
 }
 
 pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate::engine::GatePolicy> {

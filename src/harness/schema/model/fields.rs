@@ -219,7 +219,7 @@ pub(in super::super) fn required_hash(
     field: &str,
 ) -> crate::failures::Result<String> {
     let hash = required_string(value, field)?;
-    crate::codec::require_content_ref_field(&hash, field)?;
+    crate::codec::require_content_ref_field(&hash, crate::codec::FieldLabel(field))?;
     Ok(hash)
 }
 

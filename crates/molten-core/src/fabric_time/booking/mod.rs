@@ -30,8 +30,8 @@ mod budget {
     }
 
     impl ResourceRequirements {
-        pub fn new(units: u64, bytes: u64) -> Self {
-            Self { units, bytes }
+        pub const fn new(requirements: Self) -> Self {
+            requirements
         }
     }
 
@@ -142,13 +142,18 @@ pub enum ReservationIssue {
     CapacityInvariantViolated,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReservationPoolSeed {
+    pub generation: u64,
+    pub total_units: u64,
+    pub total_bytes: u64,
+}
+
 pub fn new_reservation_state(
-    generation: u64,
-    total_units: u64,
-    total_bytes: u64,
+    seed: ReservationPoolSeed,
     workers: Vec<WorkerCapacity>,
 ) -> Result<ReservationState_, ReservationIssue> {
-    if generation == 0 {
+    if seed.generation == 0 {
         return Err(ReservationIssue::ZeroGeneration);
     }
     for worker in &workers {
@@ -162,10 +167,10 @@ pub fn new_reservation_state(
         return Err(ReservationIssue::DuplicateJob("worker-id".to_string()));
     }
     Ok(ReservationState_ {
-        generation,
+        generation: seed.generation,
         pool: CapacityPool {
-            total_units,
-            total_bytes,
+            total_units: seed.total_units,
+            total_bytes: seed.total_bytes,
             reserved_units: 0,
             reserved_bytes: 0,
             allocated_units: 0,

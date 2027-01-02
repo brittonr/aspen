@@ -74,7 +74,8 @@ pub(in super::super) fn validate_strings(label: &str, values: &[String]) -> Resu
 }
 
 pub(in super::super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    crate::codec::validate_non_blank(value, &format!("VM {label}"))
+    let field = format!("VM {label}");
+    crate::codec::validate_non_blank(value, crate::codec::FieldLabel(&field))
 }
 
 pub(in super::super) fn validate_decision(decision: &str) -> Result<()> {

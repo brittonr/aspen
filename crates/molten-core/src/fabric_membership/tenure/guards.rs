@@ -10,13 +10,13 @@ pub fn validate_fencing_profile(profile: &FencingProfile) -> Vec<AssignmentIssue
     if profile.schema != FENCING_PROFILE_SCHEMA {
         issues.push(AssignmentIssue::SchemaMismatch);
     }
-    validate_assignment_token("fencing-profile-id", &profile.profile_id, &mut issues);
+    validate_assignment_token(crate::shared::FieldTag("fencing-profile-id"), &profile.profile_id, &mut issues);
     for (field, value) in [
         ("fencing-profile-ref", profile.profile_ref.as_str()),
         ("fencing-authority-ref", profile.authority_ref.as_str()),
         ("fencing-effect-port-ref", profile.effect_port_ref.as_str()),
     ] {
-        validate_assignment_ref(field, value, &mut issues);
+        validate_assignment_ref(crate::shared::FieldTag(field), value, &mut issues);
     }
     issues
 }
@@ -63,13 +63,18 @@ pub(super) fn authority_fence_issues(
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnforcedFence {
+    pub assignment_epoch: u64,
+    pub fencing_token: u64,
+}
+
 // r[impl molten.fabric_membership.fencing]
 pub fn validate_fenced_operation(
     assignment: &RoleAssignment,
     profile: &FencingProfile,
     operation: &FencedOperation,
-    enforced_assignment_epoch: u64,
-    enforced_fencing_token: u64,
+    enforced: EnforcedFence,
 ) -> Result<(), Vec<AssignmentIssue>> {
     let mut issues = validate_assignment(assignment);
     issues.extend(validate_fencing_profile(profile));
@@ -88,16 +93,16 @@ pub fn validate_fenced_operation(
         issues.push(AssignmentIssue::FencingAuthorityMismatch);
     }
     if operation.assignment_epoch != assignment.assignment_epoch
-        || operation.assignment_epoch != enforced_assignment_epoch
+        || operation.assignment_epoch != enforced.assignment_epoch
     {
         issues.push(AssignmentIssue::StaleAssignmentEpoch {
-            expected: enforced_assignment_epoch,
+            expected: enforced.assignment_epoch,
             actual: operation.assignment_epoch,
         });
     }
-    if operation.fencing_token != assignment.fencing_token || operation.fencing_token != enforced_fencing_token {
+    if operation.fencing_token != assignment.fencing_token || operation.fencing_token != enforced.fencing_token {
         issues.push(AssignmentIssue::StaleFencingToken {
-            expected: enforced_fencing_token,
+            expected: enforced.fencing_token,
             actual: operation.fencing_token,
         });
     }
@@ -145,7 +150,7 @@ pub fn evaluate_drain(
         issues.push(AssignmentIssue::DrainDeadlineInvalid);
     }
     if let Some(checkpoint_ref) = &progress.checkpoint_ref {
-        validate_assignment_ref("drain-checkpoint-ref", checkpoint_ref, &mut issues);
+        validate_assignment_ref(crate::shared::FieldTag("drain-checkpoint-ref"), checkpoint_ref, &mut issues);
     }
     if progress.handoff_required && progress.handoff_complete && progress.checkpoint_ref.is_none() {
         issues.push(AssignmentIssue::MalformedRef("drain-checkpoint-ref"));

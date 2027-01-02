@@ -39,18 +39,26 @@ fn failure_observations_reduce_deterministically_without_mutating_membership() {
     let admitted = admitted();
     let profiles = vec![detector_profile()];
     let observations = vec![
-        observation("node-a", FailureObservationClass::Reachable, "reachable-node-a"),
-        observation("node-a", FailureObservationClass::Suspected, "suspected-node-a"),
+        observation(ObservationSpec {
+            node_id: "node-a",
+            class: FailureObservationClass::Reachable,
+            event_label: "reachable-node-a",
+        }),
+        observation(ObservationSpec {
+            node_id: "node-a",
+            class: FailureObservationClass::Suspected,
+            event_label: "suspected-node-a",
+        }),
     ];
     let reduced = reduce_failure_observations(&admitted, &profiles, &observations, NOW).expect("observations reduce");
     assert_eq!(reduced["node-a"].class, FailureObservationClass::Suspected);
     assert_eq!(admitted.view.members.len(), descriptors().len());
 
-    let unknown = vec![observation(
-        "node-z",
-        FailureObservationClass::Unavailable,
-        "unavailable-node-z",
-    )];
+    let unknown = vec![observation(ObservationSpec {
+        node_id: "node-z",
+        class: FailureObservationClass::Unavailable,
+        event_label: "unavailable-node-z",
+    })];
     let issues = reduce_failure_observations(&admitted, &profiles, &unknown, NOW).expect_err("unknown subject denied");
     assert!(issues.contains(&MembershipIssue::UnknownObservationSubject("node-z".to_string())));
 }
@@ -108,8 +116,16 @@ fn split_views_weak_labels_suspicion_and_capacity_fail_closed() {
 
     let mut suspected = placement_request();
     suspected.failure_observations = vec![
-        observation("node-a", FailureObservationClass::Suspected, "suspected-node-a"),
-        observation("node-b", FailureObservationClass::Unavailable, "unavailable-node-b"),
+        observation(ObservationSpec {
+            node_id: "node-a",
+            class: FailureObservationClass::Suspected,
+            event_label: "suspected-node-a",
+        }),
+        observation(ObservationSpec {
+            node_id: "node-b",
+            class: FailureObservationClass::Unavailable,
+            event_label: "unavailable-node-b",
+        }),
     ];
     let PlacementOutcome::Unsatisfied(suspected_outcome) =
         plan_placement(&admitted, &suspected).expect("suspected outcome")

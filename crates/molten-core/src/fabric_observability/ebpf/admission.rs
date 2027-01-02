@@ -68,8 +68,11 @@ pub fn validate_ebpf_binding(binding: &EbpfBinding) -> Result<(), EbpfIssue> {
     {
         return Err(EbpfIssue::Binding);
     }
-    if !crate::shared::is_prefixed_blake3_hex(&binding.pack, "onix:blake3:bpf-pack:")
-        || !crate::shared::is_prefixed_blake3_hex(&binding.kernel, "onix:blake3:kernel-build:")
+    if !crate::shared::is_prefixed_blake3_hex(&binding.pack, crate::shared::DigestPrefix("onix:blake3:bpf-pack:"))
+        || !crate::shared::is_prefixed_blake3_hex(
+            &binding.kernel,
+            crate::shared::DigestPrefix("onix:blake3:kernel-build:"),
+        )
     {
         return Err(EbpfIssue::Binding);
     }
@@ -87,11 +90,22 @@ pub fn validate_ebpf_binding(binding: &EbpfBinding) -> Result<(), EbpfIssue> {
     Ok(())
 }
 
+/// Epoch and observation clock ticks for admitting an eBPF observation window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EbpfWindowClock {
+    pub epoch: u64,
+    pub now: u64,
+}
+
 // r[impl linux_ebpf_observability.admission]
-pub fn admit_ebpf_window(adapter: &EbpfProfile, window: &EbpfWindow, epoch: u64, now: u64) -> Result<bool, EbpfIssue> {
+pub fn admit_ebpf_window(
+    adapter: &EbpfProfile,
+    window: &EbpfWindow,
+    clock: EbpfWindowClock,
+) -> Result<bool, EbpfIssue> {
     super::validate_binding(adapter, window)?;
-    super::validate_window(adapter, window, now)?;
-    if window.generation == 0 || window.generation != epoch {
+    super::validate_window(adapter, window, clock.now)?;
+    if window.generation == 0 || window.generation != clock.epoch {
         return Err(EbpfIssue::Binding);
     }
     super::aggregate(adapter, window)?;

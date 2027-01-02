@@ -25,9 +25,13 @@ pub(crate) fn current_process_peercred_and_provenance() -> Result<(u32, u32, Str
     let cred = a.peer_cred().map_err(|e| format!("kernel SO_PEERCRED: {e}"))?;
     drop(b);
     let pid = std::process::id();
-    let (cgroup, unit) =
-        molten_node_host::zero_trust::unix_peercred::inspect_linux_procfs_peer_provenance(cred.uid(), cred.gid(), pid)
-            .map_err(|e| format!("live /proc/<pid>/cgroup and /proc/<pid>/status provenance: {e}"))?;
+    let creds = molten_node_host::zero_trust::unix_peercred::PeerCredentials {
+        uid: cred.uid(),
+        gid: cred.gid(),
+        pid,
+    };
+    let (cgroup, unit) = molten_node_host::zero_trust::unix_peercred::inspect_linux_procfs_peer_provenance(creds)
+        .map_err(|e| format!("live /proc/<pid>/cgroup and /proc/<pid>/status provenance: {e}"))?;
     Ok((cred.uid(), cred.gid(), cgroup, unit))
 }
 
@@ -36,15 +40,13 @@ pub(crate) struct VerifiedTestPidfdPort;
 impl PeerPidfdVerifierPort for VerifiedTestPidfdPort {
     fn resolve_provenance(
         &self,
-        uid: u32,
-        gid: u32,
-        pid: u32,
+        creds: molten_node_host::zero_trust::unix_peercred::PeerCredentials,
     ) -> Result<
         molten_node_host::zero_trust::unix_peercred::PeerCgroupProvenance,
         molten_node_host::zero_trust::unix_peercred::LocalUnixError,
     > {
         let (cgroup_class_ref, systemd_unit_ref) =
-            molten_node_host::zero_trust::unix_peercred::inspect_linux_procfs_peer_provenance(uid, gid, pid)?;
+            molten_node_host::zero_trust::unix_peercred::inspect_linux_procfs_peer_provenance(creds)?;
         Ok(molten_node_host::zero_trust::unix_peercred::PeerCgroupProvenance {
             cgroup_class_ref,
             systemd_unit_ref,
@@ -59,15 +61,13 @@ pub(crate) struct PidRaceDetectingPort;
 impl PeerPidfdVerifierPort for PidRaceDetectingPort {
     fn resolve_provenance(
         &self,
-        _uid: u32,
-        _gid: u32,
-        pid: u32,
+        creds: molten_node_host::zero_trust::unix_peercred::PeerCredentials,
     ) -> Result<
         molten_node_host::zero_trust::unix_peercred::PeerCgroupProvenance,
         molten_node_host::zero_trust::unix_peercred::LocalUnixError,
     > {
         Err(molten_node_host::zero_trust::unix_peercred::LocalUnixError::PidReuseRaceDetected {
-            pid,
+            pid: creds.pid,
             detail: "simulated pidfd mismatch (PID reused before accept inspection)",
         })
     }

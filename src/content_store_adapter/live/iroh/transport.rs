@@ -187,7 +187,15 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<
     if profile.class != ContentAdapterClass::IrohBlobs {
         return Err(crate::failures::Failure::invalid_harness("live Iroh get requires iroh-blobs adapter profile"));
     }
-    let preflight = preflight_content_operation(profile, &publication.manifest, command, 0, 0);
+    let preflight = preflight_content_operation(
+        profile,
+        &publication.manifest,
+        command,
+        molten_core::content_store_adapter::ContentBacklog {
+            active_operations: 0,
+            queued_bytes: 0,
+        },
+    );
     if preflight.terminal != ContentTerminal::Accepted || !preflight.issues.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "live Iroh preflight denied: {:?}",

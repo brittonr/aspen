@@ -74,7 +74,8 @@ fn check_sets_admit_pass_and_fail_only() {
     assert_eq!(checks("fail").expect("fail admitted"), ["plan-shape"]);
     assert_eq!(checks("deny").expect_err("deny status").to_string(), "upgrade check plan-shape has status deny");
     let names = ["plan-shape".to_string()];
-    let missing = codec::require_check(&names, "no-ucm-clone", "upgrade plan").expect_err("missing");
+    let missing = codec::require_check(&names, "no-ucm-clone", molten_preserves_core::view::FieldLabel("upgrade plan"))
+        .expect_err("missing");
     assert_eq!(missing.to_string(), "upgrade plan missing no-ucm-clone check");
 }
 

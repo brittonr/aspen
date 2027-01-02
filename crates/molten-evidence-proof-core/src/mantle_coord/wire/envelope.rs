@@ -39,14 +39,20 @@ mod model {
 pub use self::eval::*;
 pub use self::model::*;
 
+const fn envelope_scope(schema_id: &str) -> molten_preserves_core::kamacite_v2::EnvelopeScope<'_> {
+    molten_preserves_core::kamacite_v2::EnvelopeScope {
+        schema_id,
+        domain_tag: MANTLE_COORD_ENVELOPE_DOMAIN,
+    }
+}
+
 /// Encodes a validated [`MantleGcLease`] into a canonical `vein_envelope`.
 pub fn encode_gc_lease_envelope(
     lease: &MantleGcLease,
 ) -> Result<molten_preserves_core::kamacite_v2::VeinEnvelope, MantleCoordError> {
     lease.validate()?;
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        MANTLE_GC_LEASE_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
+        envelope_scope(MANTLE_GC_LEASE_SCHEMA),
         gc_lease_to_packed(lease),
     )?)
 }
@@ -57,8 +63,7 @@ pub fn decode_gc_lease_envelope(
 ) -> Result<(MantleGcLease, molten_preserves_core::kamacite_v2::VeinEnvelope), MantleCoordError> {
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         bytes,
-        MANTLE_GC_LEASE_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
+        envelope_scope(MANTLE_GC_LEASE_SCHEMA),
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )?;
     let lease = gc_lease_from_packed(envelope.payload())?;
@@ -72,8 +77,7 @@ pub fn encode_gc_plan_envelope(
 ) -> Result<molten_preserves_core::kamacite_v2::VeinEnvelope, MantleCoordError> {
     validate_blake3_hex(&plan.plan_digest_blake3, "plan_digest_blake3")?;
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        MANTLE_GC_PLAN_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
+        envelope_scope(MANTLE_GC_PLAN_SCHEMA),
         gc_plan_to_packed(plan),
     )?)
 }
@@ -85,8 +89,7 @@ pub fn decode_gc_plan_envelope(
 ) -> Result<(MantleGcPlan, molten_preserves_core::kamacite_v2::VeinEnvelope), MantleCoordError> {
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         bytes,
-        MANTLE_GC_PLAN_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
+        envelope_scope(MANTLE_GC_PLAN_SCHEMA),
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )?;
     let plan = gc_plan_from_packed(envelope.payload())?;
@@ -100,8 +103,7 @@ pub fn encode_flake_replay_record_envelope(
 ) -> Result<molten_preserves_core::kamacite_v2::VeinEnvelope, MantleCoordError> {
     record.validate()?;
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        record.schema.as_str(),
-        MANTLE_COORD_ENVELOPE_DOMAIN,
+        envelope_scope(record.schema.as_str()),
         flake_replay_record_to_packed(record),
     )?)
 }
@@ -166,8 +168,7 @@ pub fn encode_flake_replay_index_envelope(
         record.validate()?;
     }
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        FLAKE_REPLAY_INDEX_SCHEMA,
-        MANTLE_COORD_ENVELOPE_DOMAIN,
+        envelope_scope(FLAKE_REPLAY_INDEX_SCHEMA),
         flake_replay_index_to_packed(index),
     )?)
 }
@@ -181,8 +182,7 @@ mod eval {
     ) -> Result<(FlakeReplayIndex, molten_preserves_core::kamacite_v2::VeinEnvelope), MantleCoordError> {
         let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
             bytes,
-            FLAKE_REPLAY_INDEX_SCHEMA,
-            MANTLE_COORD_ENVELOPE_DOMAIN,
+            envelope_scope(FLAKE_REPLAY_INDEX_SCHEMA),
             &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
         )?;
         let index = flake_replay_index_from_packed(envelope.payload())?;
@@ -194,8 +194,7 @@ mod eval {
     pub fn decode_gc_receipt_envelope(bytes: &[u8]) -> Result<MantleGcEnvelopeReceipt, MantleCoordError> {
         let decision_envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
             bytes,
-            MANTLE_GC_DECISION_SCHEMA,
-            MANTLE_COORD_ENVELOPE_DOMAIN,
+            envelope_scope(MANTLE_GC_DECISION_SCHEMA),
             &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
         )?;
         let (decision, plan_hex, lease_hexes, replay_hex) = gc_decision_from_packed(decision_envelope.payload())?;
@@ -268,8 +267,7 @@ mod eval {
                 .map(molten_preserves_core::kamacite_v2::CanonicalBlake3Hex::as_hex),
         );
         let decision_envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-            MANTLE_GC_DECISION_SCHEMA,
-            MANTLE_COORD_ENVELOPE_DOMAIN,
+            envelope_scope(MANTLE_GC_DECISION_SCHEMA),
             decision_payload,
         )?;
 

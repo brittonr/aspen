@@ -7,7 +7,10 @@ use crate::no_std_prelude::*;
 #[test]
 fn placement_modest_unsatisfiable_views_return_unsatisfied() {
     for (nodes, zones, replicas) in [(30usize, 3usize, 4u32), (16usize, 4usize, 5u32)] {
-        let admitted = admitted_with_nodes_zones(nodes, zones);
+        let admitted = admitted_with_nodes_zones(ClusterTopology {
+            nodes: nodes,
+            zones: zones,
+        });
         let request = placement_request_with(&admitted, replicas);
         let outcome = plan_placement(&admitted, &request).expect("unsatisfied outcome");
         let PlacementOutcome::Unsatisfied(unsatisfied) = outcome else {
@@ -35,20 +38,20 @@ fn joint_anti_affinity_descriptors() -> Vec<NodeDescriptor> {
             for rack in racks.clone() {
                 for _ in 0..NODES_PER_PAIR {
                     let idx = descriptors.len();
-                    let mut d = descriptor(
-                        &format!("node-{:05}", idx),
-                        &format!("zone-{}", zone),
-                        &format!("descriptor-{}", idx),
-                    );
+                    let mut d = descriptor(DescriptorSpec {
+                        node_id: &format!("node-{:05}", idx),
+                        zone: &format!("zone-{}", zone),
+                        descriptor_label: &format!("descriptor-{}", idx),
+                    });
                     // Labels stay strictly ordered by key: rack < region < zone.
                     d.labels.insert(
                         0,
-                        label(
-                            "rack",
-                            &format!("rack-{}", rack),
-                            LabelAuthority::Authoritative,
-                            &format!("rack-{}", idx),
-                        ),
+                        label(LabelSpec {
+                            key: "rack",
+                            value: &format!("rack-{}", rack),
+                            authority: LabelAuthority::Authoritative,
+                            evidence_label: &format!("rack-{}", idx),
+                        }),
                     );
                     descriptors.push(d);
                 }
@@ -113,7 +116,7 @@ fn placement_joint_anti_affinity_unsatisfiable_reaches_search_limit() {
 // r[verify molten.fabric_membership.placement]
 #[test]
 fn placement_precheck_counts_held_anti_values() {
-    let admitted = admitted_with_nodes_zones(4, 2);
+    let admitted = admitted_with_nodes_zones(ClusterTopology { nodes: 4, zones: 2 });
     // Two distinct zones among candidates; one held assignment occupies zone-0.
     let mut request = placement_request_with(&admitted, 2);
     // hold node-0000 (zone-0)
@@ -143,7 +146,11 @@ fn placement_set_search_matches_the_ordering_search_on_small_views() {
             let descriptors: Vec<NodeDescriptor> = (0..nodes)
                 .map(|i| {
                     let zone = i.checked_rem(zones).expect("at least one zone");
-                    descriptor(&format!("node-{i:04}"), &format!("zone-{zone}"), &format!("descriptor-{i}"))
+                    descriptor(DescriptorSpec {
+                        node_id: &format!("node-{i:04}"),
+                        zone: &format!("zone-{zone}"),
+                        descriptor_label: &format!("descriptor-{i}"),
+                    })
                 })
                 .collect();
             let view = view(&profile, &descriptors);
@@ -187,4 +194,56 @@ fn placement_set_search_matches_the_ordering_search_on_small_views() {
         }
     }
     assert!(compared > 500, "compared {compared} cases");
+}
+
+pub(super) fn active_assignment() -> RoleAssignment {
+    let mut assignment = propose_assignment(&proposal(false)).expect("proposal");
+    for (kind, transition_label) in [
+        (AssignmentCommandKind::Reserve, "reserve"),
+        (AssignmentCommandKind::Assign, "assign"),
+        (AssignmentCommandKind::Acknowledge, "acknowledge"),
+        (AssignmentCommandKind::Activate, "activate"),
+    ] {
+        assignment = apply_assignment_command(&assignment, &command(&assignment, kind, transition_label))
+            .expect("valid assignment transition")
+            .next;
+    }
+    assignment
+}
+
+pub(super) struct ClusterTopology {
+    pub(super) nodes: usize,
+    pub(super) zones: usize,
+}
+
+pub(super) fn admitted_with_nodes_zones(topology: ClusterTopology) -> AdmittedMembershipView {
+    let profile = profile(MembershipProviderKind::Static);
+    let descriptors: Vec<NodeDescriptor> = (0..topology.nodes)
+        .map(|i| {
+            let zone = i.checked_rem(topology.zones).expect("at least one zone");
+            let node_id = format!("node-{:04}", i);
+            let zone_name = format!("zone-{}", zone);
+            let label = format!("descriptor-node-{:04}", i);
+            descriptor(DescriptorSpec {
+                node_id: &node_id,
+                zone: &zone_name,
+                descriptor_label: &label,
+            })
+        })
+        .collect();
+    let view = view(&profile, &descriptors);
+    validate_membership_view(&profile, &view, &descriptors, NOW, &test_ref("compatibility-v1"))
+        .expect("admitted membership view")
+}
+
+pub(super) fn placement_request_with(admitted: &AdmittedMembershipView, replicas: u32) -> PlacementRequest {
+    PlacementRequest {
+        requirements: RoleRequirements {
+            replica_count: replicas,
+            preferred_labels: Vec::new(),
+            ..requirements()
+        },
+        tie_break_order: admitted.view.members.iter().map(|member| member.node_id.clone()).collect(),
+        ..placement_request()
+    }
 }

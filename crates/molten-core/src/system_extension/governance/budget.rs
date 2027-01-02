@@ -102,36 +102,38 @@ pub enum ResourceIssue {
 
 pub fn validate_resource_envelope(envelope: &ResourceEnvelope) -> Vec<ResourceIssue> {
     let mut issues = Vec::new();
-    validate_positive_limit(
-        "max-concurrent-callbacks",
-        envelope.max_concurrent_callbacks,
-        MAX_CALLBACK_CONCURRENCY,
-        &mut issues,
-    );
-    validate_limit("max-queued-events", envelope.max_queued_events, MAX_QUEUED_EVENTS, &mut issues);
-    validate_positive_limit("max-inflight-bytes", envelope.max_inflight_bytes, MAX_INFLIGHT_BYTES, &mut issues);
-    validate_limit("max-open-streams", envelope.max_open_streams, MAX_OPEN_STREAMS, &mut issues);
-    validate_limit("max-timers", envelope.max_timers, MAX_TIMERS, &mut issues);
-    validate_positive_limit("max-effect-requests", envelope.max_effect_requests, MAX_EFFECT_REQUESTS, &mut issues);
-    validate_positive_limit(
-        "callback-deadline-ticks",
-        envelope.callback_deadline_ticks,
-        MAX_LOGICAL_TICKS,
-        &mut issues,
-    );
-    validate_positive_limit("shutdown-grace-ticks", envelope.shutdown_grace_ticks, MAX_LOGICAL_TICKS, &mut issues);
-    validate_limit("max-restart-attempts", envelope.max_restart_attempts, MAX_RESTART_ATTEMPTS, &mut issues);
+    for (field, actual, maximum) in [
+        ("max-concurrent-callbacks", envelope.max_concurrent_callbacks, MAX_CALLBACK_CONCURRENCY),
+        ("max-inflight-bytes", envelope.max_inflight_bytes, MAX_INFLIGHT_BYTES),
+        ("max-effect-requests", envelope.max_effect_requests, MAX_EFFECT_REQUESTS),
+        ("callback-deadline-ticks", envelope.callback_deadline_ticks, MAX_LOGICAL_TICKS),
+        ("shutdown-grace-ticks", envelope.shutdown_grace_ticks, MAX_LOGICAL_TICKS),
+    ] {
+        validate_positive_limit(field, crate::shared::U64Bound { actual, maximum }, &mut issues);
+    }
+    for (field, actual, maximum) in [
+        ("max-queued-events", envelope.max_queued_events, MAX_QUEUED_EVENTS),
+        ("max-open-streams", envelope.max_open_streams, MAX_OPEN_STREAMS),
+        ("max-timers", envelope.max_timers, MAX_TIMERS),
+        ("max-restart-attempts", envelope.max_restart_attempts, MAX_RESTART_ATTEMPTS),
+    ] {
+        validate_limit(field, crate::shared::U64Bound { actual, maximum }, &mut issues);
+    }
     issues
 }
 
 pub fn validate_resource_usage(envelope: &ResourceEnvelope, usage: ResourceUsage) -> Vec<ResourceIssue> {
     let mut issues = Vec::new();
-    validate_usage("concurrent-callbacks", usage.concurrent_callbacks, envelope.max_concurrent_callbacks, &mut issues);
-    validate_usage("queued-events", usage.queued_events, envelope.max_queued_events, &mut issues);
-    validate_usage("inflight-bytes", usage.inflight_bytes, envelope.max_inflight_bytes, &mut issues);
-    validate_usage("open-streams", usage.open_streams, envelope.max_open_streams, &mut issues);
-    validate_usage("timers", usage.timers, envelope.max_timers, &mut issues);
-    validate_usage("effect-requests", usage.effect_requests, envelope.max_effect_requests, &mut issues);
+    for (field, actual, maximum) in [
+        ("concurrent-callbacks", usage.concurrent_callbacks, envelope.max_concurrent_callbacks),
+        ("queued-events", usage.queued_events, envelope.max_queued_events),
+        ("inflight-bytes", usage.inflight_bytes, envelope.max_inflight_bytes),
+        ("open-streams", usage.open_streams, envelope.max_open_streams),
+        ("timers", usage.timers, envelope.max_timers),
+        ("effect-requests", usage.effect_requests, envelope.max_effect_requests),
+    ] {
+        validate_usage(field, crate::shared::U64Bound { actual, maximum }, &mut issues);
+    }
     issues
 }
 
@@ -219,21 +221,33 @@ pub fn plan_resource_admission(
     }
 }
 
-fn validate_positive_limit(field: &'static str, actual: u64, maximum: u64, issues: &mut impl VecSink<ResourceIssue>) {
-    if actual == 0 {
+fn validate_positive_limit(
+    field: &'static str,
+    bound: crate::shared::U64Bound,
+    issues: &mut impl VecSink<ResourceIssue>,
+) {
+    if bound.actual == 0 {
         issues.push_item(ResourceIssue::ZeroLimit(field));
     }
-    validate_limit(field, actual, maximum, issues);
+    validate_limit(field, bound, issues);
 }
 
-fn validate_limit(field: &'static str, actual: u64, maximum: u64, issues: &mut impl VecSink<ResourceIssue>) {
-    if actual > maximum {
-        issues.push_item(ResourceIssue::HardLimitExceeded { field, actual, maximum });
+fn validate_limit(field: &'static str, bound: crate::shared::U64Bound, issues: &mut impl VecSink<ResourceIssue>) {
+    if bound.actual > bound.maximum {
+        issues.push_item(ResourceIssue::HardLimitExceeded {
+            field,
+            actual: bound.actual,
+            maximum: bound.maximum,
+        });
     }
 }
 
-fn validate_usage(field: &'static str, actual: u64, maximum: u64, issues: &mut impl VecSink<ResourceIssue>) {
-    if actual > maximum {
-        issues.push_item(ResourceIssue::UsageExceedsEnvelope { field, actual, maximum });
+fn validate_usage(field: &'static str, bound: crate::shared::U64Bound, issues: &mut impl VecSink<ResourceIssue>) {
+    if bound.actual > bound.maximum {
+        issues.push_item(ResourceIssue::UsageExceedsEnvelope {
+            field,
+            actual: bound.actual,
+            maximum: bound.maximum,
+        });
     }
 }

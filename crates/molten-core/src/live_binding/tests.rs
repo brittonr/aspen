@@ -115,11 +115,17 @@ fn all_complete() -> Vec<artifact_binding_core::RootClassCompleteness> {
         .collect()
 }
 
-fn root(class: &str, id: &str, target: &str) -> artifact_binding_core::GraphRoot {
+struct RootSpec<'a> {
+    class: &'a str,
+    id: &'a str,
+    target: &'a str,
+}
+
+fn root(spec: RootSpec<'_>) -> artifact_binding_core::GraphRoot {
     artifact_binding_core::GraphRoot {
-        class: root_class(class).expect("valid root class fixture"),
-        id: artifact_binding_core::RootId::try_new(id, IDENTIFIER_MAXIMUM_BYTES).expect("valid root id fixture"),
-        target: artifact(target),
+        class: root_class(spec.class).expect("valid root class fixture"),
+        id: artifact_binding_core::RootId::try_new(spec.id, IDENTIFIER_MAXIMUM_BYTES).expect("valid root id fixture"),
+        target: artifact(spec.target),
         generation_scope: None,
     }
 }

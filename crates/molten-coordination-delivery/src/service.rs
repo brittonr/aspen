@@ -48,8 +48,10 @@ pub fn apply_request(
             DispatchLedger::empty(
                 &service.request.queue_id,
                 service.manifest.policy_ref.clone(),
-                service.request.service_generation,
-                service.request.consistency_epoch,
+                molten_core::coordination_delivery::DispatchLedgerEpoch {
+                    service_generation: service.request.service_generation,
+                    consistency_epoch: service.request.consistency_epoch,
+                },
             )
         },
         |published| published.state.clone(),
@@ -116,12 +118,12 @@ fn stale_outcome(state: &DispatchLedger, service: &Request<'_>) -> Result<Outcom
         decision: DispatchDecisionKind::Denied,
         kind: DispatchTransitionKind::DeniedPreserve,
         request_ref: identify_dispatch_request(service.request),
-        operation_ref: identify_applied_operation(
-            &identify_dispatch_request(service.request),
-            "stale-expected-state",
-            service.request.operation.item_ref(),
-            None,
-        ),
+        operation_ref: identify_applied_operation(molten_core::coordination_delivery::AppliedOperationInput {
+            request_ref: &identify_dispatch_request(service.request),
+            operation_kind: "stale-expected-state",
+            item_ref: service.request.operation.item_ref(),
+            token_ref: None,
+        }),
         before_state_ref: state_ref.clone(),
         after_state_ref: state_ref,
         next_state: state.clone(),

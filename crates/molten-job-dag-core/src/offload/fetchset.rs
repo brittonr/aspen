@@ -58,7 +58,11 @@ pub fn parse_remote_execution_closure_plan(value: &PackedValue) -> Result<Remote
     let fields = simple_record_fields(value, "remote-execution-closure-plan-v1", PLAN_ARITY)?;
     require_schema(&fields[0], REMOTE_EXECUTION_CLOSURE_PLAN_SCHEMA, "remote execution closure plan schema")?;
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "receiver-selected-fetch-set", "remote execution closure plan")?;
+    require_check(
+        &checks,
+        "receiver-selected-fetch-set",
+        molten_preserves_core::view::FieldLabel("remote execution closure plan"),
+    )?;
     Ok(RemoteExecutionClosurePlan {
         plan_ref: canonical_hash(value),
         root_artifact_ref: record_ref(&fields[1], "root")?,

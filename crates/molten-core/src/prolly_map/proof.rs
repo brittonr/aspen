@@ -24,48 +24,48 @@ pub struct MerkleWitnessObligation {
 // r[impl molten.prolly_map.proof_boundary]
 pub fn standard_witness_obligations() -> Vec<MerkleWitnessObligation> {
     vec![
-        obligation(
-            "prolly.sorted-unique",
-            "canonical build preserves strict key order and uniqueness",
-            &["input entries are admitted canonical bytes"],
-            WitnessObligationStatus::ModelChecked,
-        ),
-        obligation(
-            "prolly.search-containment",
-            "point and range reads return exactly entries within the requested key interval",
-            &["all supplied node bytes pass canonical validation"],
-            WitnessObligationStatus::ModelChecked,
-        ),
-        obligation(
-            "prolly.boundary-determinism",
-            "equal profile key and encoded-size inputs yield equal split decisions",
-            &["content identity framing is deterministic"],
-            WitnessObligationStatus::ModelChecked,
-        ),
-        obligation(
-            "prolly.edit-preservation",
-            "admitted edits preserve canonical ordering and yield the canonical equal-state root",
-            &["the rebuild-first pilot receives a complete valid prior snapshot"],
-            WitnessObligationStatus::ModelChecked,
-        ),
-        obligation(
-            "prolly.diff-soundness",
-            "complete diff records exactly added removed and modified entries",
-            &["equal BLAKE3 node identities are treated as equal under collision resistance"],
-            WitnessObligationStatus::ModelChecked,
-        ),
-        obligation(
-            "prolly.reachability",
-            "complete supplied graph facts classify every node reachable from roots or pins",
-            &["graph facts are complete and bind the supplied node identities"],
-            WitnessObligationStatus::ModelChecked,
-        ),
-        obligation(
-            "prolly.formal-refinement",
-            "future Trellis proofs refine the production-linked Rust profile and node codecs",
-            &["a reviewed production linkage is supplied"],
-            WitnessObligationStatus::OpenFormal,
-        ),
+        obligation(ObligationSpec {
+            id: "prolly.sorted-unique",
+            statement: "canonical build preserves strict key order and uniqueness",
+            assumptions: &["input entries are admitted canonical bytes"],
+            status: WitnessObligationStatus::ModelChecked,
+        }),
+        obligation(ObligationSpec {
+            id: "prolly.search-containment",
+            statement: "point and range reads return exactly entries within the requested key interval",
+            assumptions: &["all supplied node bytes pass canonical validation"],
+            status: WitnessObligationStatus::ModelChecked,
+        }),
+        obligation(ObligationSpec {
+            id: "prolly.boundary-determinism",
+            statement: "equal profile key and encoded-size inputs yield equal split decisions",
+            assumptions: &["content identity framing is deterministic"],
+            status: WitnessObligationStatus::ModelChecked,
+        }),
+        obligation(ObligationSpec {
+            id: "prolly.edit-preservation",
+            statement: "admitted edits preserve canonical ordering and yield the canonical equal-state root",
+            assumptions: &["the rebuild-first pilot receives a complete valid prior snapshot"],
+            status: WitnessObligationStatus::ModelChecked,
+        }),
+        obligation(ObligationSpec {
+            id: "prolly.diff-soundness",
+            statement: "complete diff records exactly added removed and modified entries",
+            assumptions: &["equal BLAKE3 node identities are treated as equal under collision resistance"],
+            status: WitnessObligationStatus::ModelChecked,
+        }),
+        obligation(ObligationSpec {
+            id: "prolly.reachability",
+            statement: "complete supplied graph facts classify every node reachable from roots or pins",
+            assumptions: &["graph facts are complete and bind the supplied node identities"],
+            status: WitnessObligationStatus::ModelChecked,
+        }),
+        obligation(ObligationSpec {
+            id: "prolly.formal-refinement",
+            statement: "future Trellis proofs refine the production-linked Rust profile and node codecs",
+            assumptions: &["a reviewed production linkage is supplied"],
+            status: WitnessObligationStatus::OpenFormal,
+        }),
     ]
 }
 
@@ -82,18 +82,20 @@ pub fn validate_witness_obligations(obligations: &[MerkleWitnessObligation]) -> 
         })
 }
 
-fn obligation(
+struct ObligationSpec {
     id: &'static str,
     statement: &'static str,
     assumptions: &'static [&'static str],
     status: WitnessObligationStatus,
-) -> MerkleWitnessObligation {
+}
+
+fn obligation(spec: ObligationSpec) -> MerkleWitnessObligation {
     MerkleWitnessObligation {
-        id,
+        id: spec.id,
         target_owner: "trellis",
-        statement,
-        assumptions,
-        status,
+        statement: spec.statement,
+        assumptions: spec.assumptions,
+        status: spec.status,
         proves_database_correctness: false,
         proves_collision_impossibility: false,
     }

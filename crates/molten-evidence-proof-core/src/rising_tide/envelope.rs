@@ -16,8 +16,10 @@ pub fn encode_rising_tide_receipt_envelope(
     receipt.validate_fields()?;
     let payload = rising_tide_receipt_to_packed(receipt);
     molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        super::RISING_TIDE_RECEIPT_SCHEMA,
-        RISING_TIDE_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: super::RISING_TIDE_RECEIPT_SCHEMA,
+            domain_tag: RISING_TIDE_ENVELOPE_DOMAIN,
+        },
         payload,
     )
     .map_err(|error| super::RisingTideError::ParseError(alloc::format!("vein_envelope seal failed: {error}")))
@@ -30,8 +32,10 @@ pub fn decode_rising_tide_receipt_envelope(
 ) -> Result<(super::RisingTideReceipt, molten_preserves_core::kamacite_v2::VeinEnvelope), super::RisingTideError> {
     let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         bytes,
-        super::RISING_TIDE_RECEIPT_SCHEMA,
-        RISING_TIDE_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: super::RISING_TIDE_RECEIPT_SCHEMA,
+            domain_tag: RISING_TIDE_ENVELOPE_DOMAIN,
+        },
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )
     .map_err(|error| super::RisingTideError::ParseError(alloc::format!("vein_envelope decode failed: {error}")))?;

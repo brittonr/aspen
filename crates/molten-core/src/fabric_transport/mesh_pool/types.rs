@@ -17,8 +17,7 @@ mod budgets {
 
     impl PeerPoolCapacity {
         pub fn new(max_connections: u32) -> Result<Self, MeshPoolIssue> {
-            let bounded = bounded_non_zero_u32("peer-pool-capacity", max_connections, MAX_PEER_POOL_CAPACITY)?;
-            Ok(Self(bounded))
+            Ok(Self(bounded_non_zero_u32(LimitKind::PeerPool, max_connections)?))
         }
 
         pub const fn get(self) -> u32 {
@@ -31,8 +30,7 @@ mod budgets {
 
     impl BidiStreamLimit {
         pub fn new(max_streams: u32) -> Result<Self, MeshPoolIssue> {
-            let bounded = bounded_non_zero_u32("max-bidi-streams", max_streams, MAX_BIDI_STREAMS_PER_CONNECTION)?;
-            Ok(Self(bounded))
+            Ok(Self(bounded_non_zero_u32(LimitKind::BidiStreams, max_streams)?))
         }
 
         pub const fn get(self) -> u32 {
@@ -45,8 +43,7 @@ mod budgets {
 
     impl UniStreamLimit {
         pub fn new(max_streams: u32) -> Result<Self, MeshPoolIssue> {
-            let bounded = bounded_non_zero_u32("max-uni-streams", max_streams, MAX_UNI_STREAMS_PER_CONNECTION)?;
-            Ok(Self(bounded))
+            Ok(Self(bounded_non_zero_u32(LimitKind::UniStreams, max_streams)?))
         }
 
         pub const fn get(self) -> u32 {
@@ -59,8 +56,7 @@ mod budgets {
 
     impl InflightFrameLimit {
         pub fn new(max_frames: u32) -> Result<Self, MeshPoolIssue> {
-            let bounded = bounded_non_zero_u32("max-inflight-frames", max_frames, MAX_INFLIGHT_ACK_TRACKER_ENTRIES)?;
-            Ok(Self(bounded))
+            Ok(Self(bounded_non_zero_u32(LimitKind::InflightFrames, max_frames)?))
         }
 
         pub const fn get(self) -> u32 {
@@ -264,7 +260,22 @@ pub struct MeshPoolBounds {
     pub total_timeout_ms: MeshDurationMs,
 }
 
-fn bounded_non_zero_u32(field: &'static str, value: u32, maximum: u32) -> Result<core::num::NonZeroU32, MeshPoolIssue> {
+#[octet::sealed_enum]
+#[derive(Clone, Copy)]
+enum LimitKind {
+    PeerPool,
+    BidiStreams,
+    UniStreams,
+    InflightFrames,
+}
+
+fn bounded_non_zero_u32(kind: LimitKind, value: u32) -> Result<core::num::NonZeroU32, MeshPoolIssue> {
+    let (field, maximum) = match kind {
+        LimitKind::PeerPool => ("peer-pool-capacity", MAX_PEER_POOL_CAPACITY),
+        LimitKind::BidiStreams => ("max-bidi-streams", MAX_BIDI_STREAMS_PER_CONNECTION),
+        LimitKind::UniStreams => ("max-uni-streams", MAX_UNI_STREAMS_PER_CONNECTION),
+        LimitKind::InflightFrames => ("max-inflight-frames", MAX_INFLIGHT_ACK_TRACKER_ENTRIES),
+    };
     let non_zero = core::num::NonZeroU32::new(value).ok_or(MeshPoolIssue::ZeroBound(field))?;
     if non_zero.get() > maximum {
         return Err(MeshPoolIssue::BoundExceeded {

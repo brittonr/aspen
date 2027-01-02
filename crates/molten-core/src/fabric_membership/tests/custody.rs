@@ -3,7 +3,7 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-fn observed_fence(epoch: u64, token: u64, enforcement: FencingEnforcement) -> FenceObservation {
+fn observed_fence(fence: EnforcedFence, enforcement: FencingEnforcement) -> FenceObservation {
     FenceObservation {
         fencing_profile: FencingProfile {
             schema: FENCING_PROFILE_SCHEMA.to_string(),
@@ -13,8 +13,8 @@ fn observed_fence(epoch: u64, token: u64, enforcement: FencingEnforcement) -> Fe
             effect_port_ref: test_ref("fenced-effect-port"),
             enforcement,
         },
-        enforced_assignment_epoch: epoch,
-        enforced_fencing_token: token,
+        enforced_assignment_epoch: fence.assignment_epoch,
+        enforced_fencing_token: fence.fencing_token,
     }
 }
 
@@ -78,7 +78,13 @@ fn quarantined_predecessor_admits_only_a_reconciled_and_observed_fenced_successo
     // The successor runs on node-b while the quarantined owner may still run on node-a.
     assert_ne!(successor.node_id, quarantined.node_id);
     let record = persisted_reconciliation(&quarantined);
-    let fence = observed_fence(SUCCESSOR_EPOCH, SUCCESSOR_TOKEN, FencingEnforcement::QuorumOrdered);
+    let fence = observed_fence(
+        EnforcedFence {
+            assignment_epoch: SUCCESSOR_EPOCH,
+            fencing_token: SUCCESSOR_TOKEN,
+        },
+        FencingEnforcement::QuorumOrdered,
+    );
     let validate = |clearance: &QuarantineClearance, record: Option<&QuarantineReconciliation>| {
         validate_quarantined(&quarantined, &successor, clearance, record, &fence)
     };
@@ -123,10 +129,22 @@ fn quarantined_predecessor_admits_only_a_reconciled_and_observed_fenced_successo
 fn quarantined_successor_needs_an_observed_fence_that_already_enforces_it() {
     let (active, quarantined, successor) = quarantined_slot();
     let record = persisted_reconciliation(&quarantined);
-    let fence = observed_fence(SUCCESSOR_EPOCH, SUCCESSOR_TOKEN, FencingEnforcement::QuorumOrdered);
+    let fence = observed_fence(
+        EnforcedFence {
+            assignment_epoch: SUCCESSOR_EPOCH,
+            fencing_token: SUCCESSOR_TOKEN,
+        },
+        FencingEnforcement::QuorumOrdered,
+    );
 
     // The observed fence, not a caller assertion, must already enforce the successor.
-    let unadvanced = observed_fence(ASSIGNMENT_EPOCH, FENCING_TOKEN, FencingEnforcement::QuorumOrdered);
+    let unadvanced = observed_fence(
+        EnforcedFence {
+            assignment_epoch: ASSIGNMENT_EPOCH,
+            fencing_token: FENCING_TOKEN,
+        },
+        FencingEnforcement::QuorumOrdered,
+    );
     assert!(
         validate_quarantined(&quarantined, &successor, &quarantine_clearance(), Some(&record), &unadvanced).contains(
             &AssignmentIssue::StaleFencingToken {
@@ -174,7 +192,13 @@ fn quarantine_succession_derives_fence_strength_from_node_identities() {
         validate_quarantined_successor(&quarantined, &predecessor_ref, successor, &QuarantineSuccessionEvidence {
             clearance: &quarantine_clearance(),
             reconciliation: Some(&record),
-            observed_fence: &observed_fence(SUCCESSOR_EPOCH, SUCCESSOR_TOKEN, enforcement),
+            observed_fence: &observed_fence(
+                EnforcedFence {
+                    assignment_epoch: SUCCESSOR_EPOCH,
+                    fencing_token: SUCCESSOR_TOKEN,
+                },
+                enforcement,
+            ),
         })
     };
     // A node-local fence cannot exclude an old owner on another node.

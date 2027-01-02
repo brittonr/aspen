@@ -133,9 +133,11 @@ impl Cursor {
                 let count = u64::try_from(candidates.len())
                     .map_err(|_| crate::failures::Failure::invalid_harness("eligible choice count exceeds u64"))?;
                 let index = usize::try_from(molten_core::fabric_simulation::seeded_selection_index(
-                    world.input.seed,
-                    position,
-                    count,
+                    molten_core::fabric_simulation::SeededSelectionInput {
+                        seed: world.input.seed,
+                        position,
+                        eligible_count: count,
+                    },
                 ))
                 .map_err(|_| crate::failures::Failure::invalid_harness("seeded choice index exceeds usize"))?;
                 Ok(candidates.get(index).cloned())

@@ -35,19 +35,19 @@ pub fn validate_cross_process_endpoint(
     if descriptor.schema != CROSS_PROCESS_ENDPOINT_SCHEMA {
         issues.push(CrossProcessTransportIssue::EndpointSchemaMismatch);
     }
-    validate_ref("descriptor-ref", &descriptor.descriptor_ref, &mut issues);
-    validate_token("endpoint-profile-id", &descriptor.profile_id, &mut issues);
-    validate_ref("endpoint-profile-ref", &descriptor.profile_ref, &mut issues);
-    validate_token("endpoint-protocol-id", &descriptor.protocol_id, &mut issues);
-    validate_token("endpoint-protocol-version", &descriptor.protocol_version, &mut issues);
+    validate_ref(crate::shared::FieldTag("descriptor-ref"), &descriptor.descriptor_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("endpoint-profile-id"), &descriptor.profile_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("endpoint-profile-ref"), &descriptor.profile_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("endpoint-protocol-id"), &descriptor.protocol_id, &mut issues);
+    validate_token(crate::shared::FieldTag("endpoint-protocol-version"), &descriptor.protocol_version, &mut issues);
     validate_alpn(&descriptor.alpn, &mut issues);
-    validate_token("endpoint-extension-id", &descriptor.extension_id, &mut issues);
-    validate_token("endpoint-service-id", &descriptor.service_id, &mut issues);
-    validate_ref("listener-identity-ref", &descriptor.listener_identity_ref, &mut issues);
-    validate_ref("peer-context-ref", &descriptor.expected_peer_context_ref, &mut issues);
-    validate_ref("locator-cohort-ref", &descriptor.locator_cohort_ref, &mut issues);
-    validate_ref("framing-profile-ref", &descriptor.framing_profile_ref, &mut issues);
-    validate_ref("validity-cohort-ref", &descriptor.validity.cohort_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("endpoint-extension-id"), &descriptor.extension_id, &mut issues);
+    validate_token(crate::shared::FieldTag("endpoint-service-id"), &descriptor.service_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("listener-identity-ref"), &descriptor.listener_identity_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("peer-context-ref"), &descriptor.expected_peer_context_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("locator-cohort-ref"), &descriptor.locator_cohort_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("framing-profile-ref"), &descriptor.framing_profile_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("validity-cohort-ref"), &descriptor.validity.cohort_ref, &mut issues);
     checks::validate_endpoint_identity(&descriptor.public_endpoint_identity, &mut issues);
 
     if descriptor.profile_id != profile.profile_id || descriptor.profile_ref != profile.profile_ref {

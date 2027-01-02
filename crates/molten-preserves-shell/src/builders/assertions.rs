@@ -1,6 +1,6 @@
 use crate::*;
 
-pub fn validate_stable_id(value: &str, label: &str) -> Result<()> {
+pub fn validate_stable_id(value: &str, label: FieldLabel<'_>) -> Result<()> {
     Ok(molten_preserves_core::view::validate_stable_id(value, label)?)
 }
 
@@ -11,28 +11,34 @@ enum SchemaMismatchStyle {
     Mismatch,
 }
 
-fn check_schema_field(value: &Value<IoValue>, expected: &str, field: &str, style: SchemaMismatchStyle) -> Result<()> {
-    let actual = required_string_field(value, field)?;
+fn check_schema_field(
+    value: &Value<IoValue>,
+    expected: &str,
+    field: FieldLabel<'_>,
+    style: SchemaMismatchStyle,
+) -> Result<()> {
+    let field_name = field.as_str();
+    let actual = required_string_field(value, field_name)?;
     if actual == expected {
         return Ok(());
     }
     let message = match style {
-        SchemaMismatchStyle::Unsupported => format!("unsupported {field} schema {actual}; expected {expected}"),
-        SchemaMismatchStyle::Expected => format!("expected {field} {expected}, got {actual}"),
-        SchemaMismatchStyle::Mismatch => format!("{field} schema mismatch: got {actual}, expected {expected}"),
+        SchemaMismatchStyle::Unsupported => format!("unsupported {field_name} schema {actual}; expected {expected}"),
+        SchemaMismatchStyle::Expected => format!("expected {field_name} {expected}, got {actual}"),
+        SchemaMismatchStyle::Mismatch => format!("{field_name} schema mismatch: got {actual}, expected {expected}"),
     };
     Err(Failure::invalid_harness(message))
 }
 
-pub fn require_schema_field(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
+pub fn require_schema_field(value: &Value<IoValue>, expected: &str, context: FieldLabel<'_>) -> Result<()> {
     check_schema_field(value, expected, context, SchemaMismatchStyle::Unsupported)
 }
 
-pub fn require_expected_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
+pub fn require_expected_schema(value: &Value<IoValue>, expected: &str, field: FieldLabel<'_>) -> Result<()> {
     check_schema_field(value, expected, field, SchemaMismatchStyle::Expected)
 }
 
-pub fn require_schema_mismatch(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
+pub fn require_schema_mismatch(value: &Value<IoValue>, expected: &str, label: FieldLabel<'_>) -> Result<()> {
     check_schema_field(value, expected, label, SchemaMismatchStyle::Mismatch)
 }
 
@@ -42,38 +48,38 @@ enum BlanknessCheck {
     NonBlank,
 }
 
-fn check_text_presence(value: &str, field: &str, mode: BlanknessCheck) -> Result<()> {
+fn check_text_presence(value: &str, field: FieldLabel<'_>, mode: BlanknessCheck) -> Result<()> {
     let (missing, message) = match mode {
         BlanknessCheck::NonEmpty => (value.is_empty(), "cannot be empty"),
         BlanknessCheck::NonBlank => (value.trim().is_empty(), "must not be empty"),
     };
     if missing {
-        Err(Failure::invalid_harness(format!("{field} {message}")))
+        Err(Failure::invalid_harness(format!("{} {message}", field.as_str())))
     } else {
         Ok(())
     }
 }
 
-pub fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+pub fn validate_non_empty(value: &str, field: FieldLabel<'_>) -> Result<()> {
     check_text_presence(value, field, BlanknessCheck::NonEmpty)
 }
 
-pub fn validate_non_blank(value: &str, field: &str) -> Result<()> {
+pub fn validate_non_blank(value: &str, field: FieldLabel<'_>) -> Result<()> {
     check_text_presence(value, field, BlanknessCheck::NonBlank)
 }
 
-pub fn validate_vocabulary(value: &str, allowed: &[&str], label: &str) -> Result<()> {
+pub fn validate_vocabulary(value: &str, allowed: &[&str], label: FieldLabel<'_>) -> Result<()> {
     if allowed.contains(&value) {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("unsupported {label} {value}")))
+        Err(Failure::invalid_harness(format!("unsupported {} {value}", label.as_str())))
     }
 }
 
-pub fn require_allowed_value(value: &str, allowed: &[&str], label: &str) -> Result<()> {
+pub fn require_allowed_value(value: &str, allowed: &[&str], label: FieldLabel<'_>) -> Result<()> {
     validate_vocabulary(value, allowed, label).map_err(|_| {
         let expected = format_allowed_vocabulary(allowed);
-        Failure::invalid_harness(format!("unsupported {label} {value}; expected {expected}"))
+        Failure::invalid_harness(format!("unsupported {} {value}; expected {expected}", label.as_str()))
     })
 }
 

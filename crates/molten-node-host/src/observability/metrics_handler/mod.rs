@@ -163,7 +163,8 @@ impl MetricsScrapeHandler {
             scrubbed_labels.clear();
             scrubbed_labels.reserve(sample.labels.len());
             for (name, value) in &sample.labels {
-                let scrubbed = self.redaction.redact_field(name, value);
+                let scrubbed =
+                    self.redaction.redact_field(molten_core::fabric_observability::SensitiveField { name, value });
                 if scrubbed.is_redacted {
                     redacted_labels = redacted_labels.saturating_add(1);
                 }

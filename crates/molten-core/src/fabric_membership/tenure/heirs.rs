@@ -70,7 +70,7 @@ pub fn validate_quarantined_successor(
                 ("quarantine-reconciliation-basis-ref", record.basis.bound_ref()),
                 ("quarantine-reconciliation-evidence-ref", record.evidence_ref.as_str()),
             ] {
-                validate_assignment_ref(field, value, &mut issues);
+                validate_assignment_ref(crate::shared::FieldTag(field), value, &mut issues);
             }
             let is_legacy_mismatch = matches!(
                 &record.basis,

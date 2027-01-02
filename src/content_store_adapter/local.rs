@@ -71,7 +71,11 @@ pub fn execute_stream_put(input: StreamPutInput<'_>) -> crate::failures::Result<
     if command.operation != ContentOperation::Put && command.operation != ContentOperation::Import {
         return Err(crate::failures::Failure::invalid_harness("local stream put requires put or import operation"));
     }
-    let preflight = preflight_content_operation(profile, expected_manifest, command, 0, 0);
+    let backlog = molten_core::content_store_adapter::ContentBacklog {
+        active_operations: 0,
+        queued_bytes: 0,
+    };
+    let preflight = preflight_content_operation(profile, expected_manifest, command, backlog);
     require_accepted("local content put", &preflight)?;
     verify_source_bytes(expected_manifest, bytes)?;
     let put = crate::blocks::put_bytes_with_root(root, object_kind, bytes, expected_manifest.chunk_size_bytes)?;
@@ -117,7 +121,11 @@ pub fn execute_stream_get(
     }
     let source_manifest = crate::blocks::read_manifest_with_root(root, &command.manifest_ref)?;
     let manifest = manifest_descriptor(&source_manifest);
-    let preflight = preflight_content_operation(profile, &manifest, command, 0, 0);
+    let backlog = molten_core::content_store_adapter::ContentBacklog {
+        active_operations: 0,
+        queued_bytes: 0,
+    };
+    let preflight = preflight_content_operation(profile, &manifest, command, backlog);
     require_accepted("local content get", &preflight)?;
     let mut state = begin_partial_state(profile, &manifest, command, generation, retained)
         .map_err(|issues| validation_error("local partial state", &issues))?;
@@ -189,7 +197,11 @@ pub fn execute_verified_range(
     }
     let source_manifest = crate::blocks::read_manifest_with_root(root, &command.manifest_ref)?;
     let manifest = manifest_descriptor(&source_manifest);
-    let preflight = preflight_content_operation(profile, &manifest, command, 0, 0);
+    let backlog = molten_core::content_store_adapter::ContentBacklog {
+        active_operations: 0,
+        queued_bytes: 0,
+    };
+    let preflight = preflight_content_operation(profile, &manifest, command, backlog);
     require_accepted("local content range", &preflight)?;
     let range = command
         .range

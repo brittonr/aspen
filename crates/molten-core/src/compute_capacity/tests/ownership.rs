@@ -14,10 +14,24 @@ fn compute_capacity_uncertainty_and_release_evidence() {
         LifecycleEvent::LostStopAcknowledgement,
         LifecycleEvent::BackendDisappeared,
     ] {
-        let state = reserved(&two_hosts(), &input("host-a", "op", "device-memory", 80));
+        let state = reserved(
+            &two_hosts(),
+            &input(TestRequest {
+                host: "host-a",
+                operation: "op",
+                memory: "device-memory",
+                amount: 80,
+            }),
+        );
         let uncertain = lifecycle(&state, &owner("op"), event);
         assert_eq!(uncertain.state.allocations["op"].status, ReservationStatus::Quarantined);
-        assert_eq!(charged(&uncertain.state, "host-a", "device-memory"), Some(80));
+        assert_eq!(
+            charged(&uncertain.state, admission::PoolKey {
+                host_id: "host-a",
+                pool_id: "device-memory"
+            }),
+            Some(80)
+        );
         assert_eq!(
             release(&uncertain.state, &ReleaseInput {
                 owner: owner("op"),
@@ -69,7 +83,13 @@ fn compute_capacity_uncertainty_and_release_evidence() {
         assert_eq!(released.issue, None);
         assert!(!released.state.allocations.contains_key("op"));
         assert_eq!(released.state.retired_allocations.back().unwrap().status, ReservationStatus::Released);
-        assert_eq!(charged(&released.state, "host-a", "device-memory"), Some(0));
+        assert_eq!(
+            charged(&released.state, admission::PoolKey {
+                host_id: "host-a",
+                pool_id: "device-memory"
+            }),
+            Some(0)
+        );
     }
 }
 
@@ -77,8 +97,21 @@ fn compute_capacity_uncertainty_and_release_evidence() {
 // r[verify molten.compute_capacity.uncertainty_release]
 #[test]
 fn compute_capacity_replacement_cannot_replay_or_release_old_claim() {
-    let state = reserved(&two_hosts(), &input("host-a", "op", "device-memory", 30));
-    let mut changed = input("host-a", "op", "device-memory", 31);
+    let state = reserved(
+        &two_hosts(),
+        &input(TestRequest {
+            host: "host-a",
+            operation: "op",
+            memory: "device-memory",
+            amount: 30,
+        }),
+    );
+    let mut changed = input(TestRequest {
+        host: "host-a",
+        operation: "op",
+        memory: "device-memory",
+        amount: 31,
+    });
     assert_eq!(reserve(&state, &changed).decision, ReservationOutcome::Rejected(CapacityIssue::WrongOwner));
     changed.claims[0].quantity = 30;
     changed.owner_generation = 2;
@@ -100,7 +133,12 @@ fn compute_capacity_replacement_cannot_replay_or_release_old_claim() {
     next_offer.device_incarnation = "device-2".into();
     next_offer.observed_at = 21;
     let replaced = observe(&state, next_offer).unwrap();
-    let mut successor = input("host-a", "successor", "device-memory", 70);
+    let mut successor = input(TestRequest {
+        host: "host-a",
+        operation: "successor",
+        memory: "device-memory",
+        amount: 70,
+    });
     successor.host_incarnation = "host-2".into();
     successor.device_incarnation = "device-2".into();
     successor.offer_revision = 2;
@@ -112,7 +150,15 @@ fn compute_capacity_replacement_cannot_replay_or_release_old_claim() {
 // r[verify molten.compute_capacity.reservation_authority]
 #[test]
 fn compute_capacity_activation_requires_backend_evidence() {
-    let state = reserved(&two_hosts(), &input("host-a", "op", "device-memory", 20));
+    let state = reserved(
+        &two_hosts(),
+        &input(TestRequest {
+            host: "host-a",
+            operation: "op",
+            memory: "device-memory",
+            amount: 20,
+        }),
+    );
     assert_eq!(state.allocations["op"].status, ReservationStatus::Intent);
     let proof = ActivationEvidence {
         allocation_id: "op".into(),
@@ -164,7 +210,13 @@ fn compute_capacity_activation_requires_backend_evidence() {
         assert_eq!(denied.issue, Some(CapacityIssue::InsufficientEvidence));
         assert_eq!(denied.state, committed.state);
     }
-    assert_eq!(charged(&committed.state, "host-a", "device-memory"), Some(20));
+    assert_eq!(
+        charged(&committed.state, admission::PoolKey {
+            host_id: "host-a",
+            pool_id: "device-memory"
+        }),
+        Some(20)
+    );
 }
 
 // r[verify molten.compute_capacity.reservation_authority]
@@ -174,7 +226,12 @@ fn compute_capacity_released_records_have_bounded_retirement_horizon() {
     let mut state = two_hosts();
     for index in 0..(MAX_ITEMS + 2) {
         let id = format!("operation-{index}");
-        let request = input("host-a", &id, "device-memory", 1);
+        let request = input(TestRequest {
+            host: "host-a",
+            operation: &id,
+            memory: "device-memory",
+            amount: 1,
+        });
         state = reserved(&state, &request);
         let released = release(&state, &ReleaseInput {
             owner: owner(&id),
@@ -189,7 +246,16 @@ fn compute_capacity_released_records_have_bounded_retirement_horizon() {
     assert_eq!(state.retired_allocations.front().unwrap().id, "operation-2");
     let latest = "operation-129";
     assert_eq!(
-        reserve(&state, &input("host-a", latest, "device-memory", 1)).decision,
+        reserve(
+            &state,
+            &input(TestRequest {
+                host: "host-a",
+                operation: latest,
+                memory: "device-memory",
+                amount: 1
+            })
+        )
+        .decision,
         ReservationOutcome::Rejected(CapacityIssue::WrongOwner)
     );
     let replay = release(&state, &ReleaseInput {
@@ -219,52 +285,14 @@ fn compute_capacity_released_records_have_bounded_retirement_horizon() {
         Some(CapacityIssue::WrongOwner)
     );
     // Once the FIFO horizon expires, the opaque ID is unknown and can be reused.
-    state = reserved(&state, &input("host-a", "operation-0", "device-memory", 1));
+    state = reserved(
+        &state,
+        &input(TestRequest {
+            host: "host-a",
+            operation: "operation-0",
+            memory: "device-memory",
+            amount: 1,
+        }),
+    );
     assert_eq!(state.allocations.len(), 1);
-}
-
-// r[verify molten.compute_capacity.uncertainty_release]
-#[test]
-fn compute_capacity_abort_requires_definitive_no_effect_on_intent() {
-    let state = reserved(&two_hosts(), &input("host-a", "op", "device-memory", 80));
-    let uncertain = abort_unstarted_intent(&state, &owner("op"), NoEffectProof::Unproven);
-    assert_eq!(uncertain.issue, Some(CapacityIssue::UncertainRelease));
-    assert_eq!(uncertain.state, state);
-    let mut wrong = owner("op");
-    wrong.consumer_id = "wrong".into();
-    assert_eq!(
-        abort_unstarted_intent(&state, &wrong, NoEffectProof::ExplicitNoEffect).issue,
-        Some(CapacityIssue::WrongOwner)
-    );
-    let quarantined = lifecycle(&state, &owner("op"), LifecycleEvent::Timeout).state;
-    assert_eq!(
-        abort_unstarted_intent(&quarantined, &owner("op"), NoEffectProof::ExplicitNoEffect).issue,
-        Some(CapacityIssue::UncertainRelease)
-    );
-    let active = acknowledge_activation(&state, &owner("op"), &ActivationEvidence {
-        allocation_id: "op".into(),
-        owner_generation: 1,
-        backend_ref: "started".into(),
-        is_active: true,
-        enforcement: EnforcementStrength::BackendAcknowledged,
-    })
-    .state;
-    assert_eq!(
-        abort_unstarted_intent(&active, &owner("op"), NoEffectProof::ExplicitNoEffect).issue,
-        Some(CapacityIssue::UncertainRelease)
-    );
-    let aborted = abort_unstarted_intent(&state, &owner("op"), NoEffectProof::ExplicitNoEffect);
-    assert_eq!(aborted.issue, None);
-    assert_eq!(aborted.effects, vec![EffectIntent::PersistRelease("op".into())]);
-    assert_eq!(charged(&aborted.state, "host-a", "device-memory"), Some(0));
-    assert!(aborted.state.allocations.is_empty());
-    assert_eq!(abort_unstarted_intent(&aborted.state, &owner("op"), NoEffectProof::ExplicitNoEffect).issue, None);
-    assert_eq!(
-        reserve(&aborted.state, &input("host-a", "op", "device-memory", 80)).decision,
-        ReservationOutcome::Rejected(CapacityIssue::WrongOwner)
-    );
-    assert!(matches!(
-        reserve(&aborted.state, &input("host-a", "fresh", "device-memory", 80)).decision,
-        ReservationOutcome::Reserved { .. }
-    ));
 }

@@ -74,7 +74,7 @@ pub(crate) fn validate_stable_id_record(
 ) -> Result<()> {
     let record = boundary_record(value, label, FIELD_ARITY_ONE, spec, schema_ref)?;
     let text = ensure_string(&record[0], label, spec, schema_ref)?;
-    validate_stable_id(text.as_ref(), label).map_err(|error| {
+    validate_stable_id(text.as_ref(), FieldLabel(label)).map_err(|error| {
         Failure::invalid_harness(format!(
             "{} schema validation deny: field {label} expected stable id using schema {}: {error}",
             spec.family, schema_ref
@@ -107,7 +107,7 @@ pub(crate) fn validate_u64_record(
     let record = boundary_record(value, label, FIELD_ARITY_ONE, spec, schema_ref)?;
     record[0]
         .as_u64()
-        .ok_or_else(|| boundary_field_error(spec, label, "u64", schema_ref))?
+        .ok_or_else(|| boundary_field_error(spec, FieldLabel(label), "u64", schema_ref))?
         .map(|_| ())
         .map_err(|error| {
             Failure::invalid_harness(format!(

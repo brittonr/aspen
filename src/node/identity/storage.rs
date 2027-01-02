@@ -48,10 +48,13 @@ pub(super) fn validate_config(config: &Config) -> Result<()> {
         return Err(Failure::invalid_harness("node data dir must not be empty"));
     }
     if let Some(backend_ref) = config.secret_backend_ref.as_deref() {
-        require_ref(backend_ref, "managed secret backend ref")?;
+        crate::codec::require_content_ref_field(backend_ref, crate::codec::FieldLabel("managed secret backend ref"))?;
     }
     if let Some(rotation_receipt_ref) = config.rotation_receipt_ref.as_deref() {
-        require_ref(rotation_receipt_ref, "node identity rotation receipt ref")?;
+        crate::codec::require_content_ref_field(
+            rotation_receipt_ref,
+            crate::codec::FieldLabel("node identity rotation receipt ref"),
+        )?;
     }
     validate_refs(&config.policy_refs, "node identity policy ref")
 }
@@ -109,10 +112,6 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     crate::codec::validate_content_ref_fields(refs, field)
 }
 
-pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::codec::require_content_ref_field(reference, field)
-}
-
 pub(super) fn validate_endpoint_id(endpoint_id: &str, field: &str) -> Result<()> {
     if endpoint_id.starts_with(IROH_ENDPOINT_PREFIX) && endpoint_id.len() > IROH_ENDPOINT_PREFIX.len() {
         return Ok(());
@@ -132,18 +131,10 @@ pub(crate) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<
         .iter()
         .map(|value| {
             let reference = required_string(value, label)?;
-            require_ref(&reference, label)?;
+            crate::codec::require_content_ref_field(&reference, crate::codec::FieldLabel(label))?;
             Ok(reference)
         })
         .collect()
-}
-
-pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
-    crate::codec::parse_check_pairs(value, "checks", None, "node identity")
-}
-
-pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
-    crate::codec::require_passing_check(checks, name, "node identity evidence")
 }
 
 pub(crate) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {

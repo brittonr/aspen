@@ -24,7 +24,11 @@ pub(in super::super) fn parse_sealed_report_repro_bundle(
     )?;
     super::super::bundles::manifest::require_artifact_ref(&body.artifact_refs, "gate-receipt", &seal.gate_receipt_ref)?;
     let receipt_value = embedded_gate_receipt(bundle, redaction.receipt_index, &seal.gate_receipt_ref)?;
-    let seal_checks = super::super::bundles::sealing::parse_seal_checks(&bundle[redaction.checks_index])?;
+    let seal_checks = crate::codec::parse_pass_checks(
+        &bundle[redaction.checks_index],
+        "seal-checks",
+        crate::codec::FieldLabel("repro seal"),
+    )?;
     require_report_seal_checks(&seal_checks, redaction.has_redaction)?;
     sealed_report_bundle(bundle_value, body, seal, receipt_value, redaction)
 }
@@ -84,6 +88,7 @@ fn embedded_gate_receipt(
 }
 
 fn require_report_seal_checks(checks: &[String], has_redaction: bool) -> crate::failures::Result<()> {
+    let ctx = crate::codec::FieldLabel("repro seal");
     for expected in [
         "sealed-report",
         "embedded-gate-receipt",
@@ -95,14 +100,14 @@ fn require_report_seal_checks(checks: &[String], has_redaction: bool) -> crate::
         "capability-gate-ref-binding",
         "budget-gate-ref-binding",
     ] {
-        super::super::bundles::sealing::require_seal_check(checks, expected)?;
+        crate::codec::require_check_name(checks, expected, ctx)?;
     }
     if has_redaction {
-        super::super::bundles::sealing::require_seal_check(checks, "redaction-preflight")?;
-        super::super::bundles::sealing::require_seal_check(checks, "redaction-gate-ref-binding")?;
-        super::super::bundles::sealing::require_seal_check(checks, "no-sensitive-markers")?;
+        crate::codec::require_check_name(checks, "redaction-preflight", ctx)?;
+        crate::codec::require_check_name(checks, "redaction-gate-ref-binding", ctx)?;
+        crate::codec::require_check_name(checks, "no-sensitive-markers", ctx)?;
     }
-    super::super::bundles::sealing::require_seal_check(checks, "replay-metadata-binding")
+    crate::codec::require_check_name(checks, "replay-metadata-binding", ctx)
 }
 
 fn sealed_report_bundle(

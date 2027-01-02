@@ -42,9 +42,20 @@ pub fn validate_snapshot(
     as_of_tick: u64,
 ) -> Vec<ObservabilityIssue> {
     let mut issues = validate_observation_profile(profile);
-    fields::validate_schema("observation-snapshot-schema", &snapshot.schema, OBSERVATION_SNAPSHOT_SCHEMA, &mut issues);
-    fields::validate_token("observation-snapshot-id", &snapshot.snapshot_id, &mut issues);
-    fields::validate_ref("observation-snapshot-profile-ref", &snapshot.profile_ref, &mut issues);
+    fields::validate_schema(
+        fields::SchemaCheck {
+            field: "observation-snapshot-schema",
+            actual: &snapshot.schema,
+            expected: OBSERVATION_SNAPSHOT_SCHEMA,
+        },
+        &mut issues,
+    );
+    fields::validate_token(crate::shared::FieldTag("observation-snapshot-id"), &snapshot.snapshot_id, &mut issues);
+    fields::validate_ref(
+        crate::shared::FieldTag("observation-snapshot-profile-ref"),
+        &snapshot.profile_ref,
+        &mut issues,
+    );
     if snapshot.profile_ref != profile.profile_ref {
         issues.push(ObservabilityIssue::ProfileMismatch);
     }
@@ -84,10 +95,14 @@ fn validate_snapshot_series(
         if !identities.insert(item.identity.clone()) {
             issues.push_item(ObservabilityIssue::DuplicateValue("snapshot-series-identity"));
         }
-        fields::validate_ref("snapshot-series-descriptor-ref", &item.identity.descriptor_ref, issues);
-        fields::validate_token("snapshot-series-descriptor-id", &item.descriptor_id, issues);
-        fields::validate_token("snapshot-series-metric-name", &item.metric_name, issues);
-        fields::validate_token("snapshot-series-unit", &item.unit, issues);
+        fields::validate_ref(
+            crate::shared::FieldTag("snapshot-series-descriptor-ref"),
+            &item.identity.descriptor_ref,
+            issues,
+        );
+        fields::validate_token(crate::shared::FieldTag("snapshot-series-descriptor-id"), &item.descriptor_id, issues);
+        fields::validate_token(crate::shared::FieldTag("snapshot-series-metric-name"), &item.metric_name, issues);
+        fields::validate_token(crate::shared::FieldTag("snapshot-series-unit"), &item.unit, issues);
         if item.identity.labels.len() > profile.bounds.max_labels_per_sample {
             issues.push_item(ObservabilityIssue::CollectionLimitExceeded("snapshot-series-labels"));
         }

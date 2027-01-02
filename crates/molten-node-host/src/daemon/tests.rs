@@ -127,7 +127,13 @@ fn verify_state_root_wal_detects_clean_recovered_and_corrupted_logs() {
     assert!(matches!(verify_state_root_wal(&root).expect("corrupt wal"), WalRecoveryStatus::Corrupted { .. }));
 }
 
-fn sample_periodic_offer(revision: u64, now_secs: u64) -> molten_core::compute_capacity::Offer {
+struct PeriodicOfferClock {
+    revision: u64,
+    now_secs: u64,
+}
+
+fn sample_periodic_offer(clock: PeriodicOfferClock) -> molten_core::compute_capacity::Offer {
+    let PeriodicOfferClock { revision, now_secs } = clock;
     molten_core::compute_capacity::Offer {
         schema: String::from(molten_core::compute_capacity::OFFER_SCHEMA),
         host_id: String::from("aspen1"),
@@ -195,7 +201,10 @@ fn serve_loop_drives_periodic_2s_compute_offer_publisher() {
             |tick| tick * 1_000,
             |now_secs| {
                 next_rev += 1;
-                Ok(sample_periodic_offer(next_rev, now_secs))
+                Ok(sample_periodic_offer(PeriodicOfferClock {
+                    revision: next_rev,
+                    now_secs,
+                }))
             },
             |_| Ok(ServeTickOutcome::WorkDone { processed: 1 }),
         )

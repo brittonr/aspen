@@ -51,10 +51,16 @@ fn acknowledged(request: &str) -> ClientAttempt {
     attempt(request, ResponseFate::Observed, ClientOutcome::Acknowledged)
 }
 
-fn delivered(envelope: &str, request: &str) -> ObservedDelivery {
+#[derive(Clone, Copy)]
+struct DeliveryPair<'a> {
+    envelope: &'a str,
+    request: &'a str,
+}
+
+fn delivered(pair: DeliveryPair<'_>) -> ObservedDelivery {
     ObservedDelivery {
-        envelope_ref: envelope.to_string(),
-        request_ref: request.to_string(),
+        envelope_ref: pair.envelope.to_string(),
+        request_ref: pair.request.to_string(),
         is_accepted: true,
     }
 }
@@ -82,12 +88,12 @@ fn final_read(receiver: ReceiverHistory) -> HistoryCheckpoint {
 }
 
 /// One request sent once, delivered once, and processed once.
-fn agreeing_history(request: &str, envelope: &str) -> ObservedHistory {
+fn agreeing_history(pair: DeliveryPair<'_>) -> ObservedHistory {
     ObservedHistory {
-        attempts: vec![acknowledged(request)],
-        checkpoints: vec![final_read(history(vec![delivered(envelope, request)], vec![
-            processed(request),
-        ]))],
+        attempts: vec![acknowledged(pair.request)],
+        checkpoints: vec![final_read(history(vec![delivered(pair)], vec![processed(
+            pair.request,
+        )]))],
         listener_endpoints: vec![ENDPOINT.to_string()],
     }
 }

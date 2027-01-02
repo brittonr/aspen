@@ -99,18 +99,20 @@ pub(crate) fn reidentify_inventory(mut inventory: PlaybackSourceManifest) -> Pla
     inventory
 }
 
-pub(crate) fn slot(
-    step_position: u64,
-    logical_position: u64,
-    source_id: &str,
-    operation: &str,
-) -> PlaybackSightingSlot {
+pub(crate) struct SlotSpec<'a> {
+    pub(crate) step_position: u64,
+    pub(crate) logical_position: u64,
+    pub(crate) source_id: &'a str,
+    pub(crate) operation: &'a str,
+}
+
+pub(crate) fn slot(spec: SlotSpec<'_>) -> PlaybackSightingSlot {
     PlaybackSightingSlot {
-        step_position,
-        logical_position,
-        source_id: source_id.to_string(),
-        operation_id: operation.to_string(),
-        request_ref: super::fixture::digest(&format!("{operation}-request")),
+        step_position: spec.step_position,
+        logical_position: spec.logical_position,
+        source_id: spec.source_id.to_string(),
+        operation_id: spec.operation.to_string(),
+        request_ref: super::fixture::digest(&format!("{}-request", spec.operation)),
     }
 }
 
@@ -156,10 +158,30 @@ pub(crate) fn frozen_boundary(trace: &PlaybackTransitionTrail) -> PlaybackSighti
     let first = trace.steps[0].position;
     let second = trace.steps[1].position;
     let slots = vec![
-        slot(first, 0, REGISTRY, "read-1"),
-        slot(first, 1, DELIVERY, "delivery-1"),
-        slot(second, 0, SEND, "send-1"),
-        slot(second, 1, DELIVERY, "delivery-2"),
+        slot(SlotSpec {
+            step_position: first,
+            logical_position: 0,
+            source_id: REGISTRY,
+            operation: "read-1",
+        }),
+        slot(SlotSpec {
+            step_position: first,
+            logical_position: 1,
+            source_id: DELIVERY,
+            operation: "delivery-1",
+        }),
+        slot(SlotSpec {
+            step_position: second,
+            logical_position: 0,
+            source_id: SEND,
+            operation: "send-1",
+        }),
+        slot(SlotSpec {
+            step_position: second,
+            logical_position: 1,
+            source_id: DELIVERY,
+            operation: "delivery-2",
+        }),
     ];
     let arrivals = [None, Some(900), None, Some(100)];
     let observations = slots

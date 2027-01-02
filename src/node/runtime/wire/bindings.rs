@@ -53,7 +53,11 @@ pub fn node_run_binding_value(input: &NodeRunBindingValueInput<'_>) -> Result<Io
 // r[impl molten.audit_f14.preserve_state]
 pub fn parse_node_run_binding(value: &IoValue) -> Result<NodeRunBinding> {
     let fields = simple_record(value, "node-control-run-v1", 4)?;
-    require_schema(&fields[0], crate::codec::NODE_CONTROL_RUN_SCHEMA, "node run binding")?;
+    crate::codec::require_schema_field(
+        &fields[0],
+        crate::codec::NODE_CONTROL_RUN_SCHEMA,
+        crate::codec::FieldLabel("node run binding"),
+    )?;
     Ok(NodeRunBinding {
         run_ref: canonical_hash(value)?,
         state_root_ref: record_ref(&fields[1], "state-root")?,
@@ -82,7 +86,11 @@ pub fn node_run_shutdown_observation_value(input: &NodeRunShutdownObservationVal
 // r[impl molten.audit_f14.preserve_state]
 pub fn parse_node_run_shutdown_observation(value: &IoValue) -> Result<NodeRunShutdownObservation> {
     let fields = simple_record(value, "node-control-run-shutdown-v1", 5)?;
-    require_schema(&fields[0], crate::codec::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA, "node run shutdown observation")?;
+    crate::codec::require_schema_field(
+        &fields[0],
+        crate::codec::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA,
+        crate::codec::FieldLabel("node run shutdown observation"),
+    )?;
     Ok(NodeRunShutdownObservation {
         observation_ref: canonical_hash(value)?,
         run_ref: record_ref(&fields[1], "run")?,

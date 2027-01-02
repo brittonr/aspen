@@ -72,8 +72,12 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         let mut due = Vec::with_capacity(self.scheduled.len());
         for scheduled in self.scheduled.values_mut() {
             let transition =
-                crate::fabric_time::poll_timer(&scheduled.timer, scheduled.intent.service_generation, now, 1)
-                    .map_err(super::problem)?;
+                crate::fabric_time::poll_timer(&scheduled.timer, molten_core::fabric_time::TimerPollInput {
+                    active_generation: scheduled.intent.service_generation,
+                    now_ticks: now,
+                    delivery_slots: 1,
+                })
+                .map_err(super::problem)?;
             scheduled.timer = transition.next;
             if transition.delivery_count == 1 {
                 if due.len() >= super::MAX_REQUESTS {

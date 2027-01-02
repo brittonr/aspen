@@ -16,7 +16,7 @@ pub fn propose_assignment(proposal: &AssignmentProposal) -> Result<RoleAssignmen
         ("role-kind", proposal.role_kind.as_str()),
         ("node-id", proposal.node_id.as_str()),
     ] {
-        validate_assignment_token(field, value, &mut issues);
+        validate_assignment_token(crate::shared::FieldTag(field), value, &mut issues);
     }
     for (field, value) in [
         ("fencing-profile-ref", proposal.fencing_profile_ref.as_str()),
@@ -24,14 +24,14 @@ pub fn propose_assignment(proposal: &AssignmentProposal) -> Result<RoleAssignmen
         ("placement-plan-ref", proposal.placement_plan_ref.as_str()),
         ("authority-ref", proposal.authority_ref.as_str()),
     ] {
-        validate_assignment_ref(field, value, &mut issues);
+        validate_assignment_ref(crate::shared::FieldTag(field), value, &mut issues);
     }
     for (field, value) in [
         ("durable-state-ref", proposal.durable_state_ref.as_deref()),
         ("predecessor-assignment-ref", proposal.predecessor_assignment_ref.as_deref()),
     ] {
         if let Some(value) = value {
-            validate_assignment_ref(field, value, &mut issues);
+            validate_assignment_ref(crate::shared::FieldTag(field), value, &mut issues);
         }
     }
     if proposal.service_generation == 0 {
@@ -84,8 +84,8 @@ pub fn apply_assignment_command(
     command: &AssignmentCommand,
 ) -> Result<AssignmentTransition, Vec<AssignmentIssue>> {
     let mut issues = validate_assignment(assignment);
-    validate_assignment_token("command-assignment-id", &command.assignment_id, &mut issues);
-    validate_assignment_ref("command-transition-ref", &command.transition_ref, &mut issues);
+    validate_assignment_token(crate::shared::FieldTag("command-assignment-id"), &command.assignment_id, &mut issues);
+    validate_assignment_ref(crate::shared::FieldTag("command-transition-ref"), &command.transition_ref, &mut issues);
     if command.assignment_id != assignment.assignment_id {
         issues.push(AssignmentIssue::AssignmentIdentityMismatch);
     }
@@ -193,7 +193,7 @@ pub fn validate_assignment(assignment: &RoleAssignment) -> Vec<AssignmentIssue> 
         ("role-kind", assignment.role_kind.as_str()),
         ("node-id", assignment.node_id.as_str()),
     ] {
-        validate_assignment_token(field, value, &mut issues);
+        validate_assignment_token(crate::shared::FieldTag(field), value, &mut issues);
     }
     for (field, value) in [
         ("fencing-profile-ref", assignment.fencing_profile_ref.as_str()),
@@ -201,14 +201,14 @@ pub fn validate_assignment(assignment: &RoleAssignment) -> Vec<AssignmentIssue> 
         ("placement-plan-ref", assignment.placement_plan_ref.as_str()),
         ("authority-ref", assignment.authority_ref.as_str()),
     ] {
-        validate_assignment_ref(field, value, &mut issues);
+        validate_assignment_ref(crate::shared::FieldTag(field), value, &mut issues);
     }
     for (field, value) in [
         ("durable-state-ref", assignment.durable_state_ref.as_deref()),
         ("predecessor-assignment-ref", assignment.predecessor_assignment_ref.as_deref()),
     ] {
         if let Some(value) = value {
-            validate_assignment_ref(field, value, &mut issues);
+            validate_assignment_ref(crate::shared::FieldTag(field), value, &mut issues);
         }
     }
     if assignment.service_generation == 0 {
@@ -234,21 +234,29 @@ pub fn validate_assignment(assignment: &RoleAssignment) -> Vec<AssignmentIssue> 
         issues.push(AssignmentIssue::DuplicateTransitionRef);
     }
     for transition_ref in &assignment.transition_refs {
-        validate_assignment_ref("assignment-transition-ref", transition_ref, &mut issues);
+        validate_assignment_ref(crate::shared::FieldTag("assignment-transition-ref"), transition_ref, &mut issues);
     }
     issues
 }
 
-pub(super) fn validate_assignment_token(field: &'static str, value: &str, issues: &mut impl VecSink<AssignmentIssue>) {
+pub(super) fn validate_assignment_token(
+    field: crate::shared::FieldTag,
+    value: &str,
+    issues: &mut impl VecSink<AssignmentIssue>,
+) {
     if value.is_empty() {
-        issues.push_item(AssignmentIssue::EmptyField(field));
+        issues.push_item(AssignmentIssue::EmptyField(field.0));
     } else if value.len() > MAX_MEMBERSHIP_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
-        issues.push_item(AssignmentIssue::MalformedToken(field));
+        issues.push_item(AssignmentIssue::MalformedToken(field.0));
     }
 }
 
-pub(super) fn validate_assignment_ref(field: &'static str, value: &str, issues: &mut impl VecSink<AssignmentIssue>) {
+pub(super) fn validate_assignment_ref(
+    field: crate::shared::FieldTag,
+    value: &str,
+    issues: &mut impl VecSink<AssignmentIssue>,
+) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push_item(AssignmentIssue::MalformedRef(field));
+        issues.push_item(AssignmentIssue::MalformedRef(field.0));
     }
 }

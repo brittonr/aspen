@@ -42,8 +42,16 @@ fn cycles_duplicates_and_exclusive_attribution_produce_stable_live_pin_paths() {
     let new = generation("generation:new");
     let mut input = inventory(&snapshot, &old);
     input.roots = vec![
-        root(ROOT_CLASS_SESSION, "session:one", "artifact:a"),
-        root(ROOT_CLASS_SESSION, "session:one", "artifact:a"),
+        root(RootSpec {
+            class: ROOT_CLASS_SESSION,
+            id: "session:one",
+            target: "artifact:a",
+        }),
+        root(RootSpec {
+            class: ROOT_CLASS_SESSION,
+            id: "session:one",
+            target: "artifact:a",
+        }),
     ];
     input.edges = vec![
         artifact_binding_core::GraphEdge {
@@ -93,11 +101,11 @@ fn shared_artifacts_can_retire_and_malformed_sharing_is_unknown() {
     let old = generation("generation:old");
     let new = generation("generation:new");
     let mut shared = inventory(&snapshot, &old);
-    shared.roots = vec![root(
-        ROOT_CLASS_ROLLBACK_RETENTION,
-        "retention:shared",
-        "artifact:shared",
-    )];
+    shared.roots = vec![root(RootSpec {
+        class: ROOT_CLASS_ROLLBACK_RETENTION,
+        id: "retention:shared",
+        target: "artifact:shared",
+    })];
     shared.attributions = vec![artifact_binding_core::ArtifactAttribution {
         snapshot: snapshot.clone(),
         artifact: artifact("artifact:shared"),

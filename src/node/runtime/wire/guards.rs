@@ -48,7 +48,7 @@ pub(in super::super) fn push_bounded<T>(
 }
 
 pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    crate::codec::validate_non_empty(value, field)
+    crate::codec::validate_non_empty(value, crate::codec::FieldLabel(field))
 }
 
 pub(in super::super) fn status(ok: bool) -> &'static str {

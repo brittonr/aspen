@@ -141,11 +141,19 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
         deadline_ticks: deadline,
         sequence: 0,
     });
-    let timer = super::schedule_timer(profile, generation, 0, &request)
+    let ctx = molten_core::fabric_time::TimerScheduleContext {
+        active_generation: generation,
+        active_timer_slots: 0,
+    };
+    let timer = super::schedule_timer(profile, ctx, &request)
         .map_err(|error| core_error("schedule conformance timer", error))?;
     let observed = adapter.await_ticks(deadline)?;
-    let fired = super::poll_timer(&timer, generation, observed, 1)
-        .map_err(|error| core_error("poll conformance timer", error))?;
+    let poll = molten_core::fabric_time::TimerPollInput {
+        active_generation: generation,
+        now_ticks: observed,
+        delivery_slots: 1,
+    };
+    let fired = super::poll_timer(&timer, poll).map_err(|error| core_error("poll conformance timer", error))?;
 
     let stale_request = conformance_timer_request(TimerRequestInput {
         profile,
@@ -155,10 +163,14 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
         deadline_ticks: deadline,
         sequence: 1,
     });
-    let stale_timer = super::schedule_timer(profile, generation, 0, &stale_request)
+    let stale_timer = super::schedule_timer(profile, ctx, &stale_request)
         .map_err(|error| core_error("schedule stale probe", error))?;
-    let stale = super::poll_timer(&stale_timer, generation.saturating_add(1), observed, 1)
-        .map_err(|error| core_error("poll stale probe", error))?;
+    let stale = super::poll_timer(&stale_timer, molten_core::fabric_time::TimerPollInput {
+        active_generation: generation.saturating_add(1),
+        now_ticks: observed,
+        delivery_slots: 1,
+    })
+    .map_err(|error| core_error("poll stale probe", error))?;
 
     let cancel_request = conformance_timer_request(TimerRequestInput {
         profile,
@@ -168,14 +180,12 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
         deadline_ticks: deadline,
         sequence: CANCELLATION_TIMER_SEQUENCE,
     });
-    let cancel_timer_state = super::schedule_timer(profile, generation, 0, &cancel_request)
+    let cancel_timer_state = super::schedule_timer(profile, ctx, &cancel_request)
         .map_err(|error| core_error("schedule cancellation probe", error))?;
     let cancelled =
         super::cancel_timer(&cancel_timer_state, generation).map_err(|error| core_error("cancel probe", error))?;
-    let is_cancellation_prevented_delivery = matches!(
-        super::poll_timer(&cancelled.next, generation, observed, 1),
-        Err(super::TimerError::TerminalTimer(_))
-    );
+    let is_cancellation_prevented_delivery =
+        matches!(super::poll_timer(&cancelled.next, poll), Err(super::TimerError::TerminalTimer(_)));
 
     let (scheduler_selected, scheduler_cancellation_recorded) =
         run_scheduler_conformance(profile, service_id, generation)?;

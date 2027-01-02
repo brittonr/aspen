@@ -24,7 +24,11 @@ pub fn draw_deterministic_entropy(
     let byte_count = request.requested_bytes();
     let output_len = usize::try_from(byte_count).map_err(|_| super::EntropyError::Overflow)?;
     let seed = state.deterministic_state.ok_or(super::EntropyError::MissingSimulationSeed)?;
-    let bytes = deterministic_stream_bytes(seed, state.position_bytes, output_len)?;
+    let bytes = deterministic_stream_bytes(StreamRange {
+        seed,
+        start_position: state.position_bytes,
+        output_len,
+    })?;
     finish_entropy_transition(state, request, bytes, Some(seed))
 }
 
@@ -62,7 +66,10 @@ fn validate_request(
     if state.profile_ref != profile.profile_ref {
         return Err(super::EntropyError::ProfileMismatch);
     }
-    super::ensure_generation(active_generation, state.generation)?;
+    super::ensure_generation(crate::shared::GenerationCheck {
+        expected: active_generation,
+        actual: state.generation,
+    })?;
     let request_bytes = request.requested_bytes();
     if request_bytes == 0 {
         return Err(super::EntropyError::EmptyRequest);
@@ -100,7 +107,10 @@ fn finish_entropy_transition(
         super::EntropyRequest::Bytes { .. } => super::EntropyValue::Bytes(bytes),
         super::EntropyRequest::BoundedChoice { upper_exclusive } => {
             let sample = u64::from_le_bytes(bytes.as_slice().try_into().map_err(|_| super::EntropyError::Overflow)?);
-            super::EntropyValue::Choice(bounded_choice(sample, upper_exclusive)?)
+            super::EntropyValue::Choice(bounded_choice(ChoiceBound {
+                sample,
+                upper_exclusive,
+            })?)
         }
     };
     Ok(super::EntropyTransition {
@@ -110,21 +120,23 @@ fn finish_entropy_transition(
     })
 }
 
-fn deterministic_stream_bytes(
+struct StreamRange {
     seed: u64,
     start_position: u64,
     output_len: usize,
-) -> Result<Vec<u8>, super::EntropyError> {
-    let mut bytes = Vec::with_capacity(output_len);
-    let mut absolute = start_position;
-    while bytes.len() < output_len {
+}
+
+fn deterministic_stream_bytes(range: StreamRange) -> Result<Vec<u8>, super::EntropyError> {
+    let mut bytes = Vec::with_capacity(range.output_len);
+    let mut absolute = range.start_position;
+    while bytes.len() < range.output_len {
         let block_index = absolute / super::CHOICE_SAMPLE_BYTES;
         let byte_index =
             usize::try_from(absolute % super::CHOICE_SAMPLE_BYTES).map_err(|_| super::EntropyError::Overflow)?;
         let prior_blocks = SPLITMIX_GAMMA.wrapping_mul(block_index);
-        let mut generator = seed.wrapping_add(prior_blocks);
+        let mut generator = range.seed.wrapping_add(prior_blocks);
         let sample_bytes = splitmix64_next(&mut generator).to_le_bytes();
-        let remaining = output_len.saturating_sub(bytes.len());
+        let remaining = range.output_len.saturating_sub(bytes.len());
         let take = remaining.min(sample_bytes.len().saturating_sub(byte_index));
         bytes.extend_from_slice(&sample_bytes[byte_index..byte_index.saturating_add(take)]);
         absolute = absolute
@@ -142,8 +154,13 @@ fn splitmix64_next(state: &mut u64) -> u64 {
     mixed ^ (mixed >> SPLITMIX_SHIFT_C)
 }
 
+struct ChoiceBound {
+    sample: u64,
+    upper_exclusive: u64,
+}
+
 /// The high half of a `u64 x u64` product always fits `u64`; the checked conversion cannot fail.
-fn bounded_choice(sample: u64, upper_exclusive: u64) -> Result<u64, super::EntropyError> {
-    let product = u128::from(sample).saturating_mul(u128::from(upper_exclusive));
+fn bounded_choice(choice: ChoiceBound) -> Result<u64, super::EntropyError> {
+    let product = u128::from(choice.sample).saturating_mul(u128::from(choice.upper_exclusive));
     u64::try_from(product >> u64::BITS).map_err(|_| super::EntropyError::Overflow)
 }

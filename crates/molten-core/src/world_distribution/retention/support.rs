@@ -10,7 +10,7 @@ pub(super) fn validate_class_observation(
     known: &alloc::collections::BTreeSet<ReplicaObjectRef>,
     issues: &mut Vec<ReplicaMeshIssue>,
 ) {
-    if validate_content_ref(&observation.owner_ref, "owner").is_err() {
+    if validate_content_ref(&observation.owner_ref, crate::shared::Label("owner")).is_err() {
         issues.push(ReplicaMeshIssue::RetentionOwnerInvalid(observation.owner_ref.clone()));
     }
     if observation.roots.len() > MAX_WORLD_RETENTION_ROOTS_PER_CLASS {
@@ -24,7 +24,7 @@ pub(super) fn validate_class_observation(
             .map(|root| ReplicaMeshIssue::RetentionRootUnknown(root.as_str().to_string())),
     );
     for evidence in &observation.evidence_refs {
-        if validate_content_ref(evidence, "evidence").is_err() {
+        if validate_content_ref(evidence, crate::shared::Label("evidence")).is_err() {
             issues.push(ReplicaMeshIssue::RetentionOwnerInvalid(evidence.clone()));
         }
     }
@@ -42,7 +42,9 @@ pub(super) fn validate_remote_lease(
         lease.evidence_ref.as_str(),
     ];
     if lease.generation == 0
-        || references.into_iter().any(|reference| validate_content_ref(reference, "lease").is_err())
+        || references
+            .into_iter()
+            .any(|reference| validate_content_ref(reference, crate::shared::Label("lease")).is_err())
     {
         issues.push(ReplicaMeshIssue::RemoteLeaseInvalid(lease.lease_ref.clone()));
     }
@@ -140,10 +142,13 @@ fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Vec<ReplicaMes
     Ok(())
 }
 
-pub(super) fn validate_content_ref(value: &str, field: &str) -> Result<(), Vec<ReplicaMeshIssue>> {
-    crate::world_commit::WorldCommitRef::new(value.to_string())
-        .map(|_| ())
-        .map_err(|error| vec![ReplicaMeshIssue::RetentionOwnerInvalid(format!("{field}:{error:?}"))])
+pub(super) fn validate_content_ref(value: &str, field: crate::shared::Label<'_>) -> Result<(), Vec<ReplicaMeshIssue>> {
+    crate::world_commit::WorldCommitRef::new(value.to_string()).map(|_| ()).map_err(|error| {
+        vec![ReplicaMeshIssue::RetentionOwnerInvalid(format!(
+            "{}:{error:?}",
+            field.0
+        ))]
+    })
 }
 
 pub(super) fn bounded_sum(mut values: impl Iterator<Item = usize>) -> Result<usize, Vec<ReplicaMeshIssue>> {

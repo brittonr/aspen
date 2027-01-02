@@ -17,7 +17,8 @@ fn delayed_enforcement_releases_a_stale_reservation_and_restores_worker_capacity
             authority_ref: reference("delayed-takeover"),
         },
     ] {
-        let committed = apply_reservation(&initial, &request("job-a", 2, 2_048)).expect("reservation");
+        let committed = apply_reservation(&initial, &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+            .expect("reservation");
         let reservation = committed.reservation.clone().expect("committed record");
         assert_eq!(worker(&committed.next, &reservation.worker_id).units, 0, "worker fully reserved");
         let stale = expire_reservation(&committed.next, &expiry("job-a", None)).expect("stale expiry");
@@ -36,7 +37,8 @@ fn delayed_enforcement_releases_a_stale_reservation_and_restores_worker_capacity
 // r[verify molten.fabric_time.reservation_stale_release_and_worker_conservation]
 #[test]
 fn stale_reservation_without_enforcement_keeps_capacity_and_stays_releasable() {
-    let committed = apply_reservation(&state(), &request("job-a", 2, 2_048)).expect("reservation");
+    let committed = apply_reservation(&state(), &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     let stale = expire_reservation(&committed.next, &expiry("job-a", None)).expect("stale expiry");
     let repeated = expire_reservation(&stale.next, &expiry("job-a", None)).expect("repeated stale expiry");
     assert_eq!(repeated.outcome, ExpiryOutcome::StaleCapacityRetained);
@@ -59,7 +61,8 @@ fn stale_reservation_without_enforcement_keeps_capacity_and_stays_releasable() {
 // r[verify molten.fabric_time.reservation_stale_release_and_worker_conservation]
 #[test]
 fn released_reservation_denies_duplicate_release_without_double_credit() {
-    let committed = apply_reservation(&state(), &request("job-a", 2, 2_048)).expect("reservation");
+    let committed = apply_reservation(&state(), &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     let released =
         expire_reservation(&committed.next, &expiry("job-a", Some(EnforcementFact::NonExternalWork))).expect("release");
     for enforcement in [
@@ -90,7 +93,9 @@ fn worker_capacity_is_conserved_across_allocate_release_cycles() {
     for cycle in 0..CYCLES {
         for slot in ["a", "b"] {
             let job = format!("job-{cycle}-{slot}");
-            let committed = apply_reservation(&current, &request(&job, 2, 2_048)).expect("reservation");
+            let committed =
+                apply_reservation(&current, &request(&job, ResourceRequirements { units: 2, bytes: 2_048 }))
+                    .expect("reservation");
             assert_eq!(committed.outcome, ReservationOutcome::Committed, "cycle {cycle} slot {slot}: {committed:?}");
             current = committed.next;
         }
@@ -125,7 +130,8 @@ fn uppercase_enforcement_digest_is_not_an_admitted_termination_fact() {
     assert!(super::super::super::valid_time_ref(&lowercase));
     assert!(!super::super::super::valid_time_ref(&uppercase));
 
-    let committed = apply_reservation(&state(), &request("job-a", 2, 2_048)).expect("reservation");
+    let committed = apply_reservation(&state(), &request("job-a", ResourceRequirements { units: 2, bytes: 2_048 }))
+        .expect("reservation");
     let expired = expire_reservation(&committed.next, &ReservationExpiry {
         job_id: "job-a".to_string(),
         enforcement: Some(EnforcementFact::FencingTakeover {

@@ -13,13 +13,18 @@ const BUILD_ENTRY_COUNTS: usize = 96;
 const BUILD_VALUE_BYTES: usize = 4;
 const BUILD_MAX_NODE_BYTES: u32 = 1_100;
 
-fn child(index: usize, key_bytes: usize) -> ChildRange {
-    let mut key = format!("{index:05}").into_bytes();
-    key.resize(key_bytes, b'k');
+struct ChildSpec {
+    index: usize,
+    key_bytes: usize,
+}
+
+fn child(spec: ChildSpec) -> ChildRange {
+    let mut key = format!("{:05}", spec.index).into_bytes();
+    key.resize(spec.key_bytes, b'k');
     ChildRange {
         min_key: key.clone(),
         max_key: key,
-        node_ref: PageRef::new(format!("blake3:{index:064x}")),
+        node_ref: PageRef::new(format!("blake3:{:064x}", spec.index)),
         encoded_len: 64,
     }
 }
@@ -47,8 +52,18 @@ fn assert_within_bounds(profile: &MerkleSpec, groups: &[Vec<ChildRange>], input:
 // r[verify molten.prolly.rebalance_enforces_max_node_bytes]
 #[test]
 fn a_byte_split_last_group_is_never_overfilled_by_borrowing_or_merging() {
-    let large = child(10, LARGE_KEY_BYTES);
-    let smalls = (0..3).map(|index| child(index, SMALL_KEY_BYTES)).collect::<Vec<_>>();
+    let large = child(ChildSpec {
+        index: 10,
+        key_bytes: LARGE_KEY_BYTES,
+    });
+    let smalls = (0..3)
+        .map(|index| {
+            child(ChildSpec {
+                index,
+                key_bytes: SMALL_KEY_BYTES,
+            })
+        })
+        .collect::<Vec<_>>();
     let standard = bounded_profile(MAX_NODE_BYTES, MIN_FANOUT);
     let byte_split_bound = group_bytes(&standard, &smalls).max(group_bytes(&standard, core::slice::from_ref(&large)));
     let profile = bounded_profile(byte_split_bound, MIN_FANOUT);
@@ -70,7 +85,14 @@ fn a_byte_split_last_group_is_never_overfilled_by_borrowing_or_merging() {
 #[test]
 fn rebalancing_still_borrows_and_merges_when_bytes_allow() {
     let profile = bounded_profile(MAX_NODE_BYTES, MIN_FANOUT);
-    let children = (0..4).map(|index| child(index, SMALL_KEY_BYTES)).collect::<Vec<_>>();
+    let children = (0..4)
+        .map(|index| {
+            child(ChildSpec {
+                index,
+                key_bytes: SMALL_KEY_BYTES,
+            })
+        })
+        .collect::<Vec<_>>();
 
     let groups = compact_last_group(&profile, vec![children[..3].to_vec(), vec![children[3].clone()]])
         .expect("rebalance")
@@ -110,7 +132,14 @@ fn exhaustive_small_group_shapes_respect_both_bounds_and_compact_maximally() {
             for previous_len in 1..=MAX_PREVIOUS_GROUP {
                 for last_len in 1..=MAX_LAST_GROUP {
                     let total = previous_len + last_len;
-                    let input = (0..total).map(|index| child(index, shape(index, total))).collect::<Vec<_>>();
+                    let input = (0..total)
+                        .map(|index| {
+                            child(ChildSpec {
+                                index,
+                                key_bytes: shape(index, total),
+                            })
+                        })
+                        .collect::<Vec<_>>();
                     let base = bounded_profile(MAX_NODE_BYTES, min_fanout);
                     let previous_bytes = group_bytes(&base, &input[..previous_len]);
                     let last_bytes = group_bytes(&base, &input[previous_len..]);

@@ -15,9 +15,11 @@ pub fn decide_lineage_enablement(
     let diagnostic = enablement_diagnostic(plan, observation, current);
     let is_allowed = diagnostic == LineageGovDiagnostic::Admitted;
     let decision_ref = enablement_identity(
-        plan.plan_ref.as_str(),
-        observation.operation_ref.as_str(),
-        current.observation_ref.as_str(),
+        EnablementRefs {
+            plan_ref: plan.plan_ref.as_str(),
+            operation_ref: observation.operation_ref.as_str(),
+            current_ref: current.observation_ref.as_str(),
+        },
         is_allowed,
         diagnostic,
     );
@@ -172,18 +174,18 @@ const fn mode_requires_ucan(mode: LineageMode) -> bool {
     )
 }
 
-fn enablement_identity(
-    plan_ref: &str,
-    operation_ref: &str,
-    current_ref: &str,
-    is_allowed: bool,
-    diagnostic: LineageGovDiagnostic,
-) -> String {
+struct EnablementRefs<'a> {
+    plan_ref: &'a str,
+    operation_ref: &'a str,
+    current_ref: &'a str,
+}
+
+fn enablement_identity(refs: EnablementRefs<'_>, is_allowed: bool, diagnostic: LineageGovDiagnostic) -> String {
     let mut hasher = blake3::Hasher::new_derive_key(ACTIVATION_IDENTITY_DOMAIN);
     for value in [
-        plan_ref,
-        operation_ref,
-        current_ref,
+        refs.plan_ref,
+        refs.operation_ref,
+        refs.current_ref,
         if is_allowed { "allowed" } else { "denied" },
         diagnostic_text(diagnostic),
     ] {

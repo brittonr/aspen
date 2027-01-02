@@ -8,8 +8,10 @@ fn seal_host_envelope(host: &str, generation: u64, plan_hex: &str, dec_hex: &str
         molten_preserves_core::model::PackedValue::from(1000_u64),
     ]);
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        "aspen.mantle.gc-host-fence.v1",
-        molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: "aspen.mantle.gc-host-fence.v1",
+            domain_tag: molten::mantle_coord::MANTLE_COORD_ENVELOPE_DOMAIN,
+        },
         payload,
     )?
     .to_canonical_bytes())

@@ -14,18 +14,28 @@ const REPLAY_CLASS_IDEMPOTENT: &str = "idempotent";
 const REPLAY_CLASS_DETERMINISTIC: &str = "deterministic";
 const REPLAY_CLASS_EFFECTFUL: &str = "effectful";
 
+/// Diagnostic field or context label paired with a validated value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FieldLabel<'a>(pub &'a str);
+
+impl<'a> FieldLabel<'a> {
+    pub const fn as_str(self) -> &'a str {
+        self.0
+    }
+}
+
 /// Admits a non-empty id of ASCII letters, digits, `_`, `.`, `:` and `-`.
-pub fn validate_stable_id(value: &str, label: &str) -> Result<(), ViewError> {
+pub fn validate_stable_id(value: &str, label: FieldLabel<'_>) -> Result<(), ViewError> {
     if value.is_empty() {
         return Err(ViewError::EmptyId {
-            label: label.to_owned(),
+            label: label.0.to_owned(),
         });
     }
     if value.bytes().all(is_stable_id_byte) {
         return Ok(());
     }
     Err(ViewError::IdCharacters {
-        label: label.to_owned(),
+        label: label.0.to_owned(),
         value: value.to_owned(),
     })
 }
@@ -39,10 +49,10 @@ pub struct StableId(String);
 
 impl StableId {
     pub fn parse(value: impl AsRef<str>) -> Result<Self, ViewError> {
-        Self::labelled(value.as_ref(), "stable id")
+        Self::labelled(value.as_ref(), FieldLabel("stable id"))
     }
 
-    fn labelled(value: &str, label: &str) -> Result<Self, ViewError> {
+    fn labelled(value: &str, label: FieldLabel<'_>) -> Result<Self, ViewError> {
         validate_stable_id(value, label)?;
         Ok(Self(value.to_owned()))
     }
@@ -61,7 +71,7 @@ pub struct SchemaId(StableId);
 
 impl SchemaId {
     pub fn parse(value: impl AsRef<str>) -> Result<Self, ViewError> {
-        StableId::labelled(value.as_ref(), "schema id").map(Self)
+        StableId::labelled(value.as_ref(), FieldLabel("schema id")).map(Self)
     }
 
     pub fn as_str(&self) -> &str {
@@ -76,7 +86,7 @@ pub struct OperationId(StableId);
 impl OperationId {
     pub fn parse(value: impl AsRef<str>) -> Result<Self, ViewError> {
         let value = value.as_ref();
-        let id = StableId::labelled(value, "operation id")?;
+        let id = StableId::labelled(value, FieldLabel("operation id"))?;
         if value.bytes().next().is_some_and(|first| first.is_ascii_lowercase()) {
             return Ok(Self(id));
         }
@@ -95,7 +105,7 @@ pub struct ProfileId(StableId);
 
 impl ProfileId {
     pub fn parse(value: impl AsRef<str>) -> Result<Self, ViewError> {
-        StableId::labelled(value.as_ref(), "profile id").map(Self)
+        StableId::labelled(value.as_ref(), FieldLabel("profile id")).map(Self)
     }
 
     pub fn as_str(&self) -> &str {

@@ -164,7 +164,11 @@ mod composite {
     /// including a constant `pass` on a denial label, are producer-described; admission uses
     /// the decision and bound refs.
     pub fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-        Ok(molten_preserves_core::codec::require_check(checks, expected, context)?)
+        Ok(molten_preserves_core::codec::require_check(
+            checks,
+            expected,
+            molten_preserves_core::view::FieldLabel(context),
+        )?)
     }
 
     pub fn require_schema(value: &PackedValue, expected: &str, context: &str) -> Result<()> {

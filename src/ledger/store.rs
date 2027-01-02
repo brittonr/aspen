@@ -152,7 +152,12 @@ pub fn read_artifact_bounded_with_root(
         return Err(crate::failures::Failure::invalid_harness("ledger artifact exceeds read bound"));
     }
     crate::codec::packed_bounds::preflight(&bytes, crate::codec::packed_bounds::MAX_VALUE_TOKENS)?;
-    Ok(crate::codec::strict_canonical_decode_with_ref(&bytes, artifact_ref, "bounded ledger read")?.value)
+    Ok(crate::codec::strict_canonical_decode_with_ref(
+        &bytes,
+        artifact_ref,
+        crate::codec::FieldLabel("bounded ledger read"),
+    )?
+    .value)
 }
 
 pub fn list_artifacts(root: &std::path::Path) -> crate::failures::Result<Vec<Entry>> {

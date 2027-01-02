@@ -124,7 +124,7 @@ pub fn assess_distinct_process_transport_evidence(
     let mut issues = Vec::new();
     validate_participant_refs(&input.listener, "listener", &mut issues);
     validate_participant_refs(&input.client, "client", &mut issues);
-    validate_ref_for_evidence("handoff", &input.handoff_ref, &mut issues);
+    validate_ref_for_evidence(crate::shared::FieldTag("handoff"), &input.handoff_ref, &mut issues);
     if input.listener.role != EndpointParticipantRole::Listener || input.client.role != EndpointParticipantRole::Client
     {
         issues.push(DistinctProcessEvidenceIssue::ParticipantRoleMismatch);
@@ -197,17 +197,17 @@ fn validate_participant_refs(
         ("payload", participant.payload_ref.as_str()),
         ("acknowledgement", participant.acknowledgement_ref.as_str()),
     ] {
-        validate_ref_for_evidence(field, reference, issues);
+        validate_ref_for_evidence(crate::shared::FieldTag(field), reference, issues);
     }
 }
 
 fn validate_ref_for_evidence(
-    field: &'static str,
+    field: crate::shared::FieldTag,
     reference: &str,
     issues: &mut impl VecSink<DistinctProcessEvidenceIssue>,
 ) {
     if !crate::fabric::valid_blake3_ref(reference) {
-        issues.push_item(DistinctProcessEvidenceIssue::MalformedContentRef(field));
+        issues.push_item(DistinctProcessEvidenceIssue::MalformedContentRef(field.0));
     }
 }
 

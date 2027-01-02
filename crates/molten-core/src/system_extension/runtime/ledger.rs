@@ -37,10 +37,16 @@ pub fn release_effect_requests(
     })
 }
 
+/// Accounted bytes and effect count released when a callback completes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CallbackResourceRelease {
+    pub accounted_bytes: u64,
+    pub effect_count: u64,
+}
+
 pub fn release_callback_resources(
     usage: super::ResourceUsage,
-    accounted_bytes: u64,
-    effect_count: u64,
+    release: CallbackResourceRelease,
 ) -> Result<super::ResourceUsage, Vec<super::ResourceIssue>> {
     let concurrent_callbacks = usage
         .concurrent_callbacks
@@ -48,11 +54,11 @@ pub fn release_callback_resources(
         .ok_or_else(|| vec![super::ResourceIssue::CounterUnderflow("concurrent-callbacks")])?;
     let inflight_bytes = usage
         .inflight_bytes
-        .checked_sub(accounted_bytes)
+        .checked_sub(release.accounted_bytes)
         .ok_or_else(|| vec![super::ResourceIssue::CounterUnderflow("inflight-bytes")])?;
     let effect_requests = usage
         .effect_requests
-        .checked_sub(effect_count)
+        .checked_sub(release.effect_count)
         .ok_or_else(|| vec![super::ResourceIssue::CounterUnderflow("effect-requests")])?;
     Ok(super::ResourceUsage {
         concurrent_callbacks,
@@ -66,7 +72,10 @@ pub fn reserve_stream(
     envelope: &super::ResourceEnvelope,
     usage: super::ResourceUsage,
 ) -> Result<super::ResourceUsage, Vec<super::ResourceIssue>> {
-    let open_streams = reserve_counter("open-streams", usage.open_streams, envelope.max_open_streams)?;
+    let open_streams = reserve_counter("open-streams", crate::shared::U64Bound {
+        actual: usage.open_streams,
+        maximum: envelope.max_open_streams,
+    })?;
     Ok(super::ResourceUsage { open_streams, ..usage })
 }
 
@@ -79,7 +88,10 @@ pub fn reserve_timer(
     envelope: &super::ResourceEnvelope,
     usage: super::ResourceUsage,
 ) -> Result<super::ResourceUsage, Vec<super::ResourceIssue>> {
-    let timers = reserve_counter("timers", usage.timers, envelope.max_timers)?;
+    let timers = reserve_counter("timers", crate::shared::U64Bound {
+        actual: usage.timers,
+        maximum: envelope.max_timers,
+    })?;
     Ok(super::ResourceUsage { timers, ..usage })
 }
 
@@ -88,13 +100,13 @@ pub fn release_timer(usage: super::ResourceUsage) -> Result<super::ResourceUsage
     Ok(super::ResourceUsage { timers, ..usage })
 }
 
-fn reserve_counter(field: &'static str, actual: u64, maximum: u64) -> Result<u64, Vec<super::ResourceIssue>> {
-    let next = actual.checked_add(1).ok_or_else(|| vec![super::ResourceIssue::CounterOverflow(field)])?;
-    if next > maximum {
+fn reserve_counter(field: &'static str, bound: crate::shared::U64Bound) -> Result<u64, Vec<super::ResourceIssue>> {
+    let next = bound.actual.checked_add(1).ok_or_else(|| vec![super::ResourceIssue::CounterOverflow(field)])?;
+    if next > bound.maximum {
         return Err(vec![super::ResourceIssue::UsageExceedsEnvelope {
             field,
             actual: next,
-            maximum,
+            maximum: bound.maximum,
         }]);
     }
     Ok(next)

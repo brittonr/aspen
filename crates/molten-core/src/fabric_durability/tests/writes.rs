@@ -53,8 +53,22 @@ fn log_rejects_stale_generation_sequence_drift_and_unauthorized_truncation() {
     let issues = append_log(&profile, &first.next, &stale).expect_err("stale and duplicate sequence must deny");
     assert!(issues.iter().any(|issue| matches!(issue, DurabilityIssue::GenerationMismatch { .. })));
     assert!(issues.iter().any(|issue| matches!(issue, DurabilityIssue::SequenceMismatch { .. })));
-    assert!(truncate_log(&profile, &first.next, GENERATION, SECOND_SEQUENCE, None).is_err());
-    assert!(truncate_log(&profile, &first.next, GENERATION, SECOND_SEQUENCE, Some(AUTHORITY_REF)).is_ok());
+    assert!(
+        truncate_log(&profile, &first.next, LogTruncationInput {
+            generation: GENERATION,
+            retain_from_sequence: SECOND_SEQUENCE,
+            authority_ref: None
+        })
+        .is_err()
+    );
+    assert!(
+        truncate_log(&profile, &first.next, LogTruncationInput {
+            generation: GENERATION,
+            retain_from_sequence: SECOND_SEQUENCE,
+            authority_ref: Some(AUTHORITY_REF),
+        })
+        .is_ok()
+    );
 }
 
 // r[verify molten.fabric_durability.ordered_store]

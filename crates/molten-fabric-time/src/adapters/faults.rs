@@ -168,8 +168,12 @@ pub fn poll_timer_with_fault(
             _ => {}
         }
     }
-    super::poll_timer(&faulted, active_generation, now_ticks, budget)
-        .map_err(|error| core_error("poll faulted timer", error))
+    super::poll_timer(&faulted, molten_core::fabric_time::TimerPollInput {
+        active_generation,
+        now_ticks,
+        delivery_slots: budget,
+    })
+    .map_err(|error| core_error("poll faulted timer", error))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

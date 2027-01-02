@@ -9,14 +9,20 @@ const ART_CHECKSUM: &str = "41e7ba0ded1ee3730fe4445fbdf4754756b2edd86617f19507c8
 const MARBLE_CHECKSUM: &str = "c00d04008994fed635a52323bbe1dd8c0947292183585ddf8f1090615fafc3c6";
 const DRIFT_CHECKSUM: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-fn catalog_row(name: &str, version: &str, checksum: &str) -> RegistryDependencyExpectation {
+struct CatalogRowSpec<'a> {
+    name: &'a str,
+    version: &'a str,
+    checksum: &'a str,
+}
+
+fn catalog_row(spec: CatalogRowSpec<'_>) -> RegistryDependencyExpectation {
     RegistryDependencyExpectation {
-        manifest_dependency: name.to_owned(),
-        package_name: name.to_owned(),
-        package_version: version.to_owned(),
+        manifest_dependency: spec.name.to_owned(),
+        package_name: spec.name.to_owned(),
+        package_version: spec.version.to_owned(),
         source_kind: SourceKind::CratesIo,
         source_coordinate: CRATES_IO_SOURCE_COORDINATE.to_owned(),
-        checksum: checksum.to_owned(),
+        checksum: spec.checksum.to_owned(),
         transport_policy: TransportPolicy::CratesIo,
         plane: DependencyPlane::Implementation,
         disposition: ReleaseDisposition::OptionalRuntime,
@@ -37,8 +43,16 @@ fn catalog_observation(expectation: &RegistryDependencyExpectation) -> RegistryD
 
 /// Valid input with the reviewed art and marble pins at indices 0 and 1.
 fn marble_input() -> ReleaseDependencyInput {
-    let art = catalog_row("art", "1.0.0", ART_CHECKSUM);
-    let marble = catalog_row("marble", "16.0.2", MARBLE_CHECKSUM);
+    let art = catalog_row(CatalogRowSpec {
+        name: "art",
+        version: "1.0.0",
+        checksum: ART_CHECKSUM,
+    });
+    let marble = catalog_row(CatalogRowSpec {
+        name: "marble",
+        version: "16.0.2",
+        checksum: MARBLE_CHECKSUM,
+    });
     let mut input = crate::provenance::tests::valid_input();
     input.registry_observations = vec![catalog_observation(&marble), catalog_observation(&art)];
     input.registry_dependencies = vec![art, marble];

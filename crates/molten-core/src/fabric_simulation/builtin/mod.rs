@@ -79,18 +79,18 @@ fn reference_transition(
     }
 }
 
-fn validate_reference(field: &'static str, value: &str) -> Result<(), ReferenceServiceIssue> {
+fn validate_reference(field: crate::shared::FieldTag, value: &str) -> Result<(), ReferenceServiceIssue> {
     if super::valid_ref(value) {
         Ok(())
     } else {
         Err(ReferenceServiceIssue::MalformedRef {
-            field,
+            field: field.0,
             value: value.to_string(),
         })
     }
 }
 
-fn validate_identifier(field: &'static str, value: &str) -> Result<(), ReferenceServiceIssue> {
+fn validate_identifier(field: crate::shared::FieldTag, value: &str) -> Result<(), ReferenceServiceIssue> {
     let is_valid = !value.is_empty()
         && value.len() <= super::MAX_WORLD_IDENTIFIER_BYTES
         && value
@@ -100,7 +100,7 @@ fn validate_identifier(field: &'static str, value: &str) -> Result<(), Reference
         Ok(())
     } else {
         Err(ReferenceServiceIssue::MalformedIdentifier {
-            field,
+            field: field.0,
             value: value.to_string(),
         })
     }

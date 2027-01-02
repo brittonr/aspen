@@ -6,81 +6,14 @@
 //! `Reconnecting` with gap watermarks.
 // r[impl molten.linux_ebpf_observability.continuous_bounded_stream]
 
-/// Maximum retained projections in one bounded [`LinuxObservationStream`].
-pub const MAX_EBPF_RETAINED_PROJECTIONS: usize = 1_024;
-/// Maximum retained gap watermarks in one bounded [`LinuxObservationStream`].
-pub const MAX_EBPF_GAP_WATERMARKS: usize = 1_024;
+mod types;
 
-/// Explicit reason recorded on a stream unavailability transition or gap watermark.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EbpfStreamGapReason {
-    CollectorDisconnected,
-    FrameTruncated,
-    FrameMalformed,
-    ProjectionRejected(molten_core::fabric_observability::EbpfIssue),
-    IncompleteAccounting,
-    CollectorRestarted {
-        previous_generation: u64,
-        new_generation: u64,
-    },
-}
+pub use self::types::*;
 
-/// Truthful operational state of [`LinuxObservationStream`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum EbpfStreamState {
-    AwaitingInitialFrame,
-    Connected { generation: u64 },
-    Unavailable { reason: EbpfStreamGapReason },
-    Reconnecting { attempt: u64, reason: EbpfStreamGapReason },
-}
-
-/// Bounded gap watermark recording loss, truncation, disconnect, or collector restart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EbpfGapWatermark {
-    pub gap_sequence: u64,
-    pub reason: EbpfStreamGapReason,
-    pub at_tick: u64,
-    pub previous_generation: Option<u64>,
-    pub dropped_frames: u64,
-}
-
-/// Next input frame delivered from the bounded Linux eBPF collector transport.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum EbpfFrameInput {
-    Window {
-        window: Box<molten_core::fabric_observability::EbpfWindow>,
-        context: molten_core::fabric_observability::ObservationContext,
-        now_tick: u64,
-    },
-    TruncatedFrame {
-        at_tick: u64,
-    },
-    MalformedFrame {
-        at_tick: u64,
-    },
-    CollectorDisconnected {
-        at_tick: u64,
-    },
-    CollectorReconnecting {
-        at_tick: u64,
-    },
-}
-
-/// Outcome returned by [`LinuxObservationStream::ingest`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EbpfIngestOutcome {
-    Projected {
-        state: EbpfStreamState,
-        sample_count: u64,
-        complete: bool,
-        gap_recorded: Option<EbpfGapWatermark>,
-    },
-    Transitioned {
-        state: EbpfStreamState,
-        gap: EbpfGapWatermark,
-    },
+#[derive(Debug, Clone, Copy)]
+struct GapTiming {
+    at_tick: u64,
+    dropped_frames: u64,
 }
 
 /// Continuous bounded Linux eBPF host-observation stream consumer.
@@ -108,14 +41,14 @@ impl LinuxObservationStream {
     pub fn new(
         observation_profile: molten_core::fabric_observability::ObservationProfile,
         ebpf_profile: molten_core::fabric_observability::EbpfProfile,
-        max_projections: u64,
-        max_gaps: u64,
+        retention: EbpfStreamRetention,
     ) -> Self {
-        let bounded_projections = usize::try_from(max_projections)
+        let bounded_projections = usize::try_from(retention.max_projections)
             .unwrap_or(MAX_EBPF_RETAINED_PROJECTIONS)
             .clamp(1, MAX_EBPF_RETAINED_PROJECTIONS);
-        let bounded_gaps =
-            usize::try_from(max_gaps).unwrap_or(MAX_EBPF_GAP_WATERMARKS).clamp(1, MAX_EBPF_GAP_WATERMARKS);
+        let bounded_gaps = usize::try_from(retention.max_gaps)
+            .unwrap_or(MAX_EBPF_GAP_WATERMARKS)
+            .clamp(1, MAX_EBPF_GAP_WATERMARKS);
         Self {
             observation_profile,
             ebpf_profile,
@@ -152,7 +85,10 @@ impl LinuxObservationStream {
                         EbpfStreamGapReason::CollectorDisconnected
                     }
                 };
-                let gap = self.push_gap(reason, at_tick, 0);
+                let gap = self.push_gap(reason, GapTiming {
+                    at_tick,
+                    dropped_frames: 0,
+                });
                 self.state = EbpfStreamState::Reconnecting {
                     attempt: self.reconnect_attempts,
                     reason,
@@ -224,14 +160,14 @@ impl LinuxObservationStream {
         if let Some(previous_generation) = self.last_generation
             && window.generation != previous_generation
         {
-            gap_recorded = Some(self.push_gap(
-                EbpfStreamGapReason::CollectorRestarted {
-                    previous_generation,
-                    new_generation: window.generation,
-                },
-                now_tick,
-                0,
-            ));
+            let reason = EbpfStreamGapReason::CollectorRestarted {
+                previous_generation,
+                new_generation: window.generation,
+            };
+            gap_recorded = Some(self.push_gap(reason, GapTiming {
+                at_tick: now_tick,
+                dropped_frames: 0,
+            }));
         }
         self.last_generation = Some(window.generation);
         self.reconnect_attempts = 0;
@@ -239,11 +175,15 @@ impl LinuxObservationStream {
         let is_complete =
             projection.complete && projection.health.state == molten_core::fabric_observability::HealthState::Healthy;
         if !is_complete {
-            let dropped = window
+            let dropped_frames = window
                 .accounting
                 .as_ref()
                 .map_or(1, |acc| acc.producer_dropped.saturating_add(acc.consumer_dropped).saturating_add(acc.pending));
-            gap_recorded = Some(self.push_gap(EbpfStreamGapReason::IncompleteAccounting, now_tick, dropped));
+            let timing = GapTiming {
+                at_tick: now_tick,
+                dropped_frames,
+            };
+            gap_recorded = Some(self.push_gap(EbpfStreamGapReason::IncompleteAccounting, timing));
             self.state = EbpfStreamState::Unavailable {
                 reason: EbpfStreamGapReason::IncompleteAccounting,
             };
@@ -269,18 +209,21 @@ impl LinuxObservationStream {
     }
 
     fn record_unavailability(&mut self, reason: EbpfStreamGapReason, at_tick: u64) -> EbpfIngestOutcome {
-        let gap = self.push_gap(reason, at_tick, 1);
+        let gap = self.push_gap(reason, GapTiming {
+            at_tick,
+            dropped_frames: 1,
+        });
         self.state = EbpfStreamState::Unavailable { reason };
         EbpfIngestOutcome::Transitioned { state: self.state, gap }
     }
 
-    fn push_gap(&mut self, reason: EbpfStreamGapReason, at_tick: u64, dropped_frames: u64) -> EbpfGapWatermark {
+    fn push_gap(&mut self, reason: EbpfStreamGapReason, timing: GapTiming) -> EbpfGapWatermark {
         let gap = EbpfGapWatermark {
             gap_sequence: self.next_gap_sequence,
             reason,
-            at_tick,
+            at_tick: timing.at_tick,
             previous_generation: self.last_generation,
-            dropped_frames,
+            dropped_frames: timing.dropped_frames,
         };
         self.next_gap_sequence = self.next_gap_sequence.saturating_add(1);
         while self.gaps.len() >= self.max_gaps {

@@ -6,14 +6,19 @@ pub(super) fn b3(seed: u8) -> String {
     format!("blake3:{seed:064x}")
 }
 
-pub(super) fn sample_budget(max_series: u32, max_values: u32) -> molten_core::fabric_observability::CardinalityBudget {
+pub(super) struct BudgetLimits {
+    pub(super) max_series: u32,
+    pub(super) max_values: u32,
+}
+
+pub(super) fn sample_budget(limits: BudgetLimits) -> molten_core::fabric_observability::CardinalityBudget {
     molten_core::fabric_observability::CardinalityBudget::new(
         molten_core::fabric_observability::CardinalityBudgetConfig {
-            max_series,
+            max_series: limits.max_series,
             max_labels_per_series: 4,
             max_label_name_bytes: 32,
             max_label_value_bytes: 64,
-            max_values_per_label_key: max_values,
+            max_values_per_label_key: limits.max_values,
         },
     )
     .expect("valid cardinality budget")
@@ -32,7 +37,10 @@ pub(super) fn sample_metrics_handler()
     let handler = crate::observability::MetricsScrapeHandler::new(
         bind,
         policy,
-        sample_budget(2, 2),
+        sample_budget(BudgetLimits {
+            max_series: 2,
+            max_values: 2,
+        }),
         molten_core::fabric_observability::RedactionPolicy::strict_default(),
     )
     .expect("handler");

@@ -17,13 +17,17 @@ fn observed_placements(placements: &[(&str, &str)]) -> ReconcileInput {
     input.inventory.replicas = placements
         .iter()
         .map(|(id, domain)| {
-            let mut replica = replica(content_ref, id, domain);
+            let mut replica = replica(ReplicaSpec {
+                content_ref: content_ref,
+                peer_id: id,
+                domain: domain,
+            });
             replica.pinned = false;
             replica.cleanup_clearance_ref = Some(digest(CLEANUP_CLEARANCE));
             replica
         })
         .collect();
-    input.peers = placements.iter().map(|(id, domain)| peer(id, domain)).collect();
+    input.peers = placements.iter().map(|(id, domain)| peer(PeerSpec { id: id, domain: domain })).collect();
     input
 }
 
@@ -170,12 +174,19 @@ fn authority_and_disabled_policy_remain_independent_gates() {
 #[test]
 fn stale_replica_cannot_replace_the_only_current_replica_in_a_required_domain() {
     let mut input = three_peer_input();
-    let mut stale = replica(&input.manifest.contents[0].content_ref, "peer-d", ZONE_B);
+    let mut stale = replica(ReplicaSpec {
+        content_ref: &input.manifest.contents[0].content_ref,
+        peer_id: "peer-d",
+        domain: ZONE_B,
+    });
     stale.placement_epoch = PLACEMENT_EPOCH.saturating_sub(1);
     stale.pinned = false;
     stale.cleanup_clearance_ref = Some(digest(CLEANUP_CLEARANCE));
     input.inventory.replicas.push(stale);
-    input.peers.push(peer("peer-d", ZONE_B));
+    input.peers.push(peer(PeerSpec {
+        id: "peer-d",
+        domain: ZONE_B,
+    }));
     let result = plan(&input).expect("stale alternative cleanup plan");
     assert_eq!(targets(&result), vec![PEER_B]);
 }

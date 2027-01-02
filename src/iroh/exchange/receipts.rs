@@ -49,7 +49,11 @@ pub(super) fn parse_chain_verify_receipt_value(value: &IoValue) -> Result<Parsed
     let receipt = value
         .collect_simple_record("chain-verify-receipt-v1", Some(11))
         .ok_or_else(|| Failure::invalid_harness("expected chain verify receipt in chain bundle"))?;
-    require_schema(&receipt[0], EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA, "chain verify receipt schema")?;
+    crate::codec::require_expected_schema(
+        &receipt[0],
+        EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA,
+        crate::codec::FieldLabel("chain verify receipt schema"),
+    )?;
     let diagnostics = parse_diagnostic_kinds(&receipt[9])?;
     Ok(ParsedChainVerifyReceipt {
         decision: record_string(&receipt[1], "decision")?,

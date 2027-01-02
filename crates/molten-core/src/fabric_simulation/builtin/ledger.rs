@@ -52,7 +52,7 @@ pub(super) fn apply_log(
     let mut next = state.clone();
     let decision = match operation {
         ReplicatedLogOperation::Append { payload_ref } => {
-            validate_reference("log-payload-ref", payload_ref)?;
+            validate_reference(crate::shared::FieldTag("log-payload-ref"), payload_ref)?;
             let sequence = next.next_sequence;
             next.next_sequence = next
                 .next_sequence
@@ -109,8 +109,8 @@ pub(super) fn apply_log(
 fn validate_writes(writes: &[(String, String)]) -> Result<(), ReferenceServiceIssue> {
     let mut keys = alloc::collections::BTreeSet::new();
     for (key, value_ref) in writes {
-        validate_identifier("transaction-key", key)?;
-        validate_reference("transaction-value-ref", value_ref)?;
+        validate_identifier(crate::shared::FieldTag("transaction-key"), key)?;
+        validate_reference(crate::shared::FieldTag("transaction-value-ref"), value_ref)?;
         if !keys.insert(key.clone()) {
             return Err(ReferenceServiceIssue::DuplicateWriteKey(key.clone()));
         }
@@ -121,7 +121,7 @@ fn validate_writes(writes: &[(String, String)]) -> Result<(), ReferenceServiceIs
 fn validate_log_entries(entries: &[ReplicatedLogEntry]) -> Result<(), ReferenceServiceIssue> {
     let mut expected = entries.first().map_or(INITIAL_LOG_OFFSET, |entry| entry.sequence);
     for entry in entries {
-        validate_reference("log-entry-ref", &entry.payload_ref)?;
+        validate_reference(crate::shared::FieldTag("log-entry-ref"), &entry.payload_ref)?;
         if entry.sequence != expected {
             return Err(ReferenceServiceIssue::LogOffsetGap {
                 expected,

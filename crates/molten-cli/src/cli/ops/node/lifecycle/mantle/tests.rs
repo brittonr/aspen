@@ -98,8 +98,10 @@ fn assert_generate_key_and_v2_seal(fx: &SealFixture) -> (std::path::PathBuf, Vec
     let sealed_bytes = std::fs::read(&out_path).expect("read sealed v2 trust envelope");
     let sealed_env = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
         &sealed_bytes,
-        molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
-        molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
+            domain_tag: molten::delegation::noble_admit::SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        },
         &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
     )
     .expect("sealed output must be canonical kamacite-preserves-packed-canonical-v2 vein_envelope");

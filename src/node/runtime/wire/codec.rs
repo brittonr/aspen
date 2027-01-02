@@ -4,19 +4,23 @@ pub fn parse_node_health_receipt(value: &IoValue) -> Result<NodeHealthReceipt> {
     let fields = value
         .collect_simple_record("node-health-receipt-v1", Some(11))
         .ok_or_else(|| Failure::invalid_harness("expected <node-health-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::NODE_HEALTH_RECEIPT_SCHEMA, "node health receipt")?;
+    crate::codec::require_schema_field(
+        &fields[0],
+        crate::codec::NODE_HEALTH_RECEIPT_SCHEMA,
+        crate::codec::FieldLabel("node health receipt"),
+    )?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "canonical-receipt", "node health receipt")?;
     Ok(NodeHealthReceipt {
         receipt_ref: canonical_hash(value)?,
-        decision: record_string(&fields[1], "decision")?,
+        decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
         startup_receipt_ref: record_ref(&fields[2], "startup")?,
         shutdown_receipt_ref: record_optional_ref(&fields[3], "shutdown")?,
         adapters: parse_adapter_receipt_refs(&fields[4])?,
         index_receipt_refs: record_ref_sequence(&fields[5], "indexes")?,
         head_refs: record_ref_sequence(&fields[6], "heads")?,
         open_job_refs: record_ref_sequence(&fields[7], "open-jobs")?,
-        replay_status: record_string(&fields[8], "replay")?,
+        replay_status: crate::codec::record_string_field(&fields[8], crate::codec::RecordField::same("replay"))?,
         diagnostics: record_string_sequence(&fields[9], "diagnostics")?,
         checks,
         value: value.clone(),
@@ -56,12 +60,16 @@ pub fn parse_node_startup_receipt(value: &IoValue) -> Result<NodeStartupReceipt>
     let fields = value
         .collect_simple_record("node-startup-receipt-v1", Some(14))
         .ok_or_else(|| Failure::invalid_harness("expected <node-startup-receipt-v1 ...>"))?;
-    require_schema(&fields[0], NODE_STARTUP_RECEIPT_SCHEMA, "node startup receipt")?;
+    crate::codec::require_schema_field(
+        &fields[0],
+        NODE_STARTUP_RECEIPT_SCHEMA,
+        crate::codec::FieldLabel("node startup receipt"),
+    )?;
     let checks = parse_checks(&fields[13])?;
     require_check(&checks, "canonical-receipt", "node startup receipt")?;
     Ok(NodeStartupReceipt {
         receipt_ref: canonical_hash(value)?,
-        decision: record_string(&fields[1], "decision")?,
+        decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
         config_ref: record_ref(&fields[2], "node-config")?,
         identity_receipt_ref: record_ref(&fields[3], "identity")?,
         adapters: parse_adapter_receipt_refs(&fields[4])?,
@@ -153,10 +161,6 @@ pub(in super::super) fn parse_adapter_receipt_refs(value: &Value<IoValue>) -> Re
     Ok(adapters)
 }
 
-pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    crate::codec::record_string_field(value, label, label)
-}
-
 pub(in super::super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
@@ -246,11 +250,7 @@ pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<Strin
 }
 
 pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, context)
-}
-
-pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, context)
+    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel(context))
 }
 
 pub(in super::super) fn validate_adapter_name(name: &str) -> Result<()> {

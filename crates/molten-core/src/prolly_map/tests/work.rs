@@ -6,14 +6,14 @@ use crate::no_std_prelude::*;
 const SMALL_MIN_NODE_BYTES: u32 = 256;
 const SMALL_TARGET_NODE_BYTES: u32 = 384;
 const SMALL_MAX_NODE_BYTES: u32 = 640;
-const SMALL_ENTRY_COUNT: usize = 96;
-const SMALL_VALUE_BYTES: usize = 40;
+pub(super) const SMALL_ENTRY_COUNT: usize = 96;
+pub(super) const SMALL_VALUE_BYTES: usize = 40;
 const GENERATED_ROUNDS: usize = 160;
 const GENERATOR_SEED: u64 = 0x5eed_0f9a;
 
 /// A profile whose nodes hold a few entries, so edits shift content-defined
 /// boundaries and the trees have several levels.
-fn small_profile() -> MerkleSpec {
+pub(super) fn small_profile() -> MerkleSpec {
     let mut profile = standard_merkle_spec().expect("standard profile");
     profile.min_node_bytes = SMALL_MIN_NODE_BYTES;
     profile.target_node_bytes = SMALL_TARGET_NODE_BYTES;
@@ -23,16 +23,28 @@ fn small_profile() -> MerkleSpec {
     profile
 }
 
-fn small_entry(index: usize, fill: u8, value_bytes: usize) -> SemanticEntry {
+pub(super) struct SmallEntrySpec {
+    pub(super) index: usize,
+    pub(super) fill: u8,
+    pub(super) value_bytes: usize,
+}
+
+pub(super) fn small_entry(spec: SmallEntrySpec) -> SemanticEntry {
     SemanticEntry {
-        key: format!("k{index:05}").into_bytes(),
-        value: vec![fill; value_bytes],
+        key: format!("k{:05}", spec.index).into_bytes(),
+        value: vec![spec.fill; spec.value_bytes],
     }
 }
 
-fn small_build(profile: &MerkleSpec) -> IndexBuild {
+pub(super) fn small_build(profile: &MerkleSpec) -> IndexBuild {
     let entries = (0..SMALL_ENTRY_COUNT)
-        .map(|index| small_entry(index * 2, b'a', SMALL_VALUE_BYTES))
+        .map(|index| {
+            small_entry(SmallEntrySpec {
+                index: index * 2,
+                fill: b'a',
+                value_bytes: SMALL_VALUE_BYTES,
+            })
+        })
         .collect::<Vec<_>>();
     construct_index(profile, &entries).expect("small build")
 }
@@ -61,7 +73,11 @@ fn generated_edits(generator: &mut Generator, entries: &[SemanticEntry]) -> Vec<
                 }
             }
             _ => {
-                let candidate = small_entry(generator.below(SMALL_ENTRY_COUNT * 2) * 2 + 1, fill, value_bytes);
+                let candidate = small_entry(SmallEntrySpec {
+                    index: generator.below(SMALL_ENTRY_COUNT * 2) * 2 + 1,
+                    fill: fill,
+                    value_bytes: value_bytes,
+                });
                 let is_present = entries.iter().any(|entry| entry.key == candidate.key);
                 if !is_present && touched.insert(candidate.key.clone()) {
                     edits.push(IndexEdit::Insert(candidate));
@@ -116,7 +132,13 @@ fn the_budget_bound_falls_back_to_the_rebuild_and_keeps_the_exact_root() {
     let profile = small_profile();
     let prior = small_build(&profile);
     let edits = (10..30)
-        .map(|index| IndexEdit::Update(small_entry(index * 2, b'z', SMALL_VALUE_BYTES * 2)))
+        .map(|index| {
+            IndexEdit::Update(small_entry(SmallEntrySpec {
+                index: index * 2,
+                fill: b'z',
+                value_bytes: SMALL_VALUE_BYTES * 2,
+            }))
+        })
         .collect::<Vec<_>>();
     let bounded = plan_edits_with_bounds(&profile, &prior.snapshot, &edits, StagedEditBounds {
         max_rechunked_entries: 4,
@@ -133,12 +155,23 @@ fn the_budget_bound_falls_back_to_the_rebuild_and_keeps_the_exact_root() {
 fn an_edit_that_empties_or_fills_the_index_still_matches_the_reference() {
     let profile = small_profile();
     let empty = construct_index(&profile, &[]).expect("empty build");
-    let insert = [IndexEdit::Insert(small_entry(1, b'a', SMALL_VALUE_BYTES))];
+    let insert = [IndexEdit::Insert(small_entry(SmallEntrySpec {
+        index: 1,
+        fill: b'a',
+        value_bytes: SMALL_VALUE_BYTES,
+    }))];
     let filled = plan_edits(&profile, &empty.snapshot, &insert).expect("fill the empty map");
     let reference = plan_edits_reference(&profile, &empty.snapshot, &insert).expect("reference fill");
     assert_eq!(filled.next.snapshot.root, reference.next.snapshot.root);
 
-    let delete = [IndexEdit::Delete(small_entry(1, b'a', SMALL_VALUE_BYTES).key)];
+    let delete = [IndexEdit::Delete(
+        small_entry(SmallEntrySpec {
+            index: 1,
+            fill: b'a',
+            value_bytes: SMALL_VALUE_BYTES,
+        })
+        .key,
+    )];
     let emptied = plan_edits(&profile, &filled.next.snapshot, &delete).expect("empty the map");
     assert_eq!(emptied.next.snapshot.root, empty.snapshot.root);
 }
@@ -151,15 +184,43 @@ fn the_demand_driven_diff_equals_the_reference_and_skips_shared_subtrees() {
     let prior = small_build(&profile);
     let middle = SMALL_ENTRY_COUNT;
     let cases = [
-        vec![IndexEdit::Update(small_entry(middle, b'z', SMALL_VALUE_BYTES))],
-        vec![IndexEdit::Insert(small_entry(1, b'y', 3))],
+        vec![IndexEdit::Update(small_entry(SmallEntrySpec {
+            index: middle,
+            fill: b'z',
+            value_bytes: SMALL_VALUE_BYTES,
+        }))],
+        vec![IndexEdit::Insert(small_entry(SmallEntrySpec {
+            index: 1,
+            fill: b'y',
+            value_bytes: 3,
+        }))],
         vec![IndexEdit::Delete(
-            small_entry((SMALL_ENTRY_COUNT - 1) * 2, b'a', SMALL_VALUE_BYTES).key,
+            small_entry(SmallEntrySpec {
+                index: (SMALL_ENTRY_COUNT - 1) * 2,
+                fill: b'a',
+                value_bytes: SMALL_VALUE_BYTES,
+            })
+            .key,
         )],
         vec![
-            IndexEdit::Update(small_entry(4, b'q', 70)),
-            IndexEdit::Insert(small_entry(77, b'r', 9)),
-            IndexEdit::Delete(small_entry(150, b'a', SMALL_VALUE_BYTES).key),
+            IndexEdit::Update(small_entry(SmallEntrySpec {
+                index: 4,
+                fill: b'q',
+                value_bytes: 70,
+            })),
+            IndexEdit::Insert(small_entry(SmallEntrySpec {
+                index: 77,
+                fill: b'r',
+                value_bytes: 9,
+            })),
+            IndexEdit::Delete(
+                small_entry(SmallEntrySpec {
+                    index: 150,
+                    fill: b'a',
+                    value_bytes: SMALL_VALUE_BYTES,
+                })
+                .key,
+            ),
         ],
     ];
     for edits in cases {
@@ -208,84 +269,4 @@ fn a_matching_root_string_does_not_admit_an_untrusted_snapshot() {
     assert!(delta_maps(&profile, &prior.snapshot, &untrusted).is_err());
     assert!(delta_maps(&profile, &untrusted, &prior.snapshot).is_err());
     assert!(delta_maps_reference(&profile, &prior.snapshot, &untrusted).is_err());
-}
-
-// r[verify molten.prolly.cache]
-#[test]
-fn cache_retention_never_changes_a_validation_outcome() {
-    let profile = small_profile();
-    let prior = small_build(&profile);
-    let next = plan_edits_reference(&profile, &prior.snapshot, &[IndexEdit::Update(small_entry(
-        SMALL_ENTRY_COUNT,
-        b'z',
-        SMALL_VALUE_BYTES,
-    ))])
-    .expect("edit")
-    .next;
-    let baseline = [
-        validate_snapshot(&profile, &prior.snapshot).expect("prior"),
-        validate_snapshot(&profile, &next.snapshot).expect("next"),
-    ];
-    for (probation, protected) in [(0, 0), (1, 0), (1, 1), (2, 1), (4, 4), (512, 512)] {
-        let mut cache = DecodedNodeMemo::new(probation, protected);
-        for (snapshot, expected) in [&prior.snapshot, &next.snapshot].into_iter().zip(&baseline) {
-            let read = validate_snapshot_cached(&profile, snapshot, &mut cache).expect("cached validation");
-            assert_eq!(read.root_ref, expected.root_ref);
-            assert_eq!(read.entries, expected.entries);
-            assert_eq!(read.closure, expected.closure);
-            assert_eq!(read.graph_facts, expected.graph_facts);
-            assert_eq!(read.leaf_spans, expected.leaf_spans);
-            assert_eq!(read.visited_nodes, expected.visited_nodes);
-        }
-    }
-}
-
-// r[verify molten.prolly.cache]
-#[test]
-fn a_hot_working_set_survives_a_scan_and_eviction_stays_reachable() {
-    let profile = small_profile();
-    let blocks = small_build(&profile).snapshot.blocks;
-    assert!(blocks.len() > 8, "the scan has more nodes than the cache holds");
-    let mut cache = DecodedNodeMemo::new(2, 2);
-    for hot in &blocks[..2] {
-        decode_block_cached(&profile, hot, &mut cache).expect("first decode");
-        let (_, is_decoded) = decode_block_cached(&profile, hot, &mut cache).expect("second decode");
-        assert!(!is_decoded, "the second decode is a hit");
-    }
-    for scanned in &blocks[2..] {
-        decode_block_cached(&profile, scanned, &mut cache).expect("scan decode");
-    }
-    for hot in &blocks[..2] {
-        let key = DecodedNodeKey::for_block(&profile, &hot.node_ref);
-        assert!(cache.is_protected(&key), "the hot node survives the scan");
-    }
-    assert!(cache.stats().evictions > 0, "the scan exercises eviction");
-    assert!(cache.len() <= 4, "the cache stays inside its bounds");
-}
-
-// r[verify molten.prolly.cache]
-#[test]
-fn a_cache_hit_requires_the_same_identity_and_bytes_and_never_replaces_an_entry() {
-    let profile = small_profile();
-    let blocks = small_build(&profile).snapshot.blocks;
-    let block = &blocks[0];
-    let mut cache = DecodedNodeMemo::new(8, 8);
-    let (node, _) = decode_block_cached(&profile, block, &mut cache).expect("decode");
-
-    let mut tampered = block.clone();
-    let last = tampered.bytes.len() - 1;
-    tampered.bytes[last] ^= 0x01;
-    assert!(
-        decode_block_cached(&profile, &tampered, &mut cache).is_err(),
-        "tampered bytes under a cached reference are decoded and rejected"
-    );
-
-    let mut other_codec = DecodedNodeKey::for_block(&profile, &block.node_ref);
-    other_codec.format_version += 1;
-    assert!(cache.get(&other_codec, &block.bytes).is_none(), "another codec version misses");
-
-    let key = DecodedNodeKey::for_block(&profile, &block.node_ref);
-    let other_node = decode_block(&profile, &blocks[1]).expect("other node");
-    cache.insert(key.clone(), block.bytes.clone(), other_node);
-    assert_eq!(cache.get(&key, &block.bytes), Some(node), "an existing entry is never replaced");
 }

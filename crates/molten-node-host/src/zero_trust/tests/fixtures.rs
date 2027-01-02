@@ -123,8 +123,10 @@ pub(super) fn connected_ebpf_stream() -> crate::observability::LinuxObservationS
     let mut stream = crate::observability::LinuxObservationStream::new(
         sample_observation_profile(),
         sample_ebpf_profile(binding.clone()),
-        16,
-        16,
+        crate::observability::EbpfStreamRetention {
+            max_projections: 16,
+            max_gaps: 16,
+        },
     );
     let outcome = stream.ingest(crate::observability::EbpfFrameInput::Window {
         window: Box::new(sample_ebpf_window(binding)),

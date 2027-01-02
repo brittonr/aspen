@@ -211,7 +211,11 @@ fn parse_chain_segment_bundle(
     let bundle = value
         .collect_simple_record("chain-segment-bundle-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <chain-segment-bundle-v1 ...>"))?;
-    require_schema(&bundle[0], EVIDENCE_CHAIN_SEGMENT_BUNDLE_SCHEMA, "chain segment bundle schema")?;
+    crate::codec::require_expected_schema(
+        &bundle[0],
+        EVIDENCE_CHAIN_SEGMENT_BUNDLE_SCHEMA,
+        crate::codec::FieldLabel("chain segment bundle schema"),
+    )?;
     let chain = parse_chain_scope(&bundle[1])?;
     let anchor_ref = parse_optional_ref_field(&bundle[2], "anchor")?;
     let head_ref = parse_optional_ref_field(&bundle[3], "head")?;

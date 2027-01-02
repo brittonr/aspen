@@ -93,7 +93,11 @@ impl<'a> EbpfEndpointReader<'a> {
             return Err(EbpfEndpointFailure::Admission(EbpfIssue::Binding));
         }
         let window = decode_ebpf_window(&bytes, self.adapter.max_bytes as u64)?;
-        admit_ebpf_window(self.adapter, &window, self.selection.epoch, now).map_err(EbpfEndpointFailure::Admission)?;
+        admit_ebpf_window(self.adapter, &window, molten_core::fabric_observability::EbpfWindowClock {
+            epoch: self.selection.epoch,
+            now,
+        })
+        .map_err(EbpfEndpointFailure::Admission)?;
         let endpoint_ref =
             canonical_ebpf_window_ref(&window).map_err(|_| EbpfEndpointFailure::Admission(EbpfIssue::Canonical))?;
         Ok(EbpfEndpointReadback {

@@ -172,8 +172,10 @@ pub fn seal_source_gate_trust_envelope(
 ) -> Result<molten_preserves_core::kamacite_v2::VeinEnvelope, super::fault::NobleAdmitError> {
     claims.validate()?;
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
-        SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: SOURCE_GATE_TRUST_ENVELOPE_SCHEMA,
+            domain_tag: SOURCE_GATE_TRUST_ENVELOPE_DOMAIN,
+        },
         claims.to_packed(),
     )?)
 }
@@ -186,8 +188,10 @@ pub fn seal_store_anchor_attestation_envelope(
     validate_clean_non_empty(&claims.store_anchor_label, "store_anchor_label")?;
     validate_signature_bytes(&claims.signature)?;
     Ok(molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        STORE_ATTESTATION_ENVELOPE_SCHEMA,
-        STORE_ATTESTATION_ENVELOPE_DOMAIN,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: STORE_ATTESTATION_ENVELOPE_SCHEMA,
+            domain_tag: STORE_ATTESTATION_ENVELOPE_DOMAIN,
+        },
         claims.to_packed(),
     )?)
 }

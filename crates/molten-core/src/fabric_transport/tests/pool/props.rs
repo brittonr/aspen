@@ -84,8 +84,15 @@ fn hegel_mesh_pool_eviction_and_generation_fencing(tc: hegel::TestCase) {
     let max_peers = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(4));
     let max_bidi = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(3));
     let max_uni = tc.draw(hegel::generators::integers::<u32>().min_value(1).max_value(2));
-    let mut state =
-        MeshPoolState::new(mesh_bounds(max_peers, max_bidi, max_uni, 8), MeshGeneration::new(1).expect("gen1"));
+    let mut state = MeshPoolState::new(
+        mesh_bounds(BoundsSpec {
+            max_peers,
+            bidi: max_bidi,
+            uni: max_uni,
+            inflight: 8,
+        }),
+        MeshGeneration::new(1).expect("gen1"),
+    );
     let steps = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(24));
     let mut now_ms = 10_u64;
 

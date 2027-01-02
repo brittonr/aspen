@@ -37,13 +37,19 @@ fn executable_conformance_requires_observed_invocations_not_receipts_alone() {
 #[test]
 fn state_migration_requires_explicit_compatible_source_and_current_target() {
     let manifest = admitted_manifest();
-    let plan = plan_state_migration(&manifest, &manifest.state_schema, &manifest.state_schema)
-        .expect("self-compatible state migration");
+    let plan = plan_state_migration(&manifest, MigrationSchemaPair {
+        source_schema: &manifest.state_schema,
+        target_schema: &manifest.state_schema,
+    })
+    .expect("self-compatible state migration");
     assert_eq!(plan.source_schema, manifest.state_schema);
     assert_eq!(plan.target_schema, manifest.state_schema);
 
-    let issues = plan_state_migration(&manifest, "molten.fixture.echo.state.v0", "molten.fixture.echo.state.v2")
-        .expect_err("unknown source and wrong target must deny");
+    let issues = plan_state_migration(&manifest, MigrationSchemaPair {
+        source_schema: "molten.fixture.echo.state.v0",
+        target_schema: "molten.fixture.echo.state.v2",
+    })
+    .expect_err("unknown source and wrong target must deny");
     assert!(
         issues.contains(&StateMigrationIssue::SourceSchemaNotCompatible("molten.fixture.echo.state.v0".to_string()))
     );

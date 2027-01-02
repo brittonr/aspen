@@ -23,7 +23,10 @@ pub(super) fn send_datagram(
     if !registration.descriptor.requested_capabilities.contains(&TransportCapability::Datagrams) {
         issues.push(TransportIssue::UnsupportedCapability(TransportCapability::Datagrams));
     }
-    let next_inflight = checked_add(session.inflight_bytes, payload.payload_bytes)?;
+    let next_inflight = checked_add(ByteAdd {
+        current: session.inflight_bytes,
+        added: payload.payload_bytes,
+    })?;
     if next_inflight > step.profile.limits.max_inflight_bytes {
         issues.push(TransportIssue::InflightByteLimitExceeded);
     }
@@ -36,12 +39,8 @@ pub(super) fn send_datagram(
         next.sessions.get_mut(&session_id.opaque_ref).ok_or_else(|| vec![TransportIssue::UnknownSession])?;
     next_session.inflight_bytes = next_inflight;
     next.counters.datagrams_submitted = increment(next.counters.datagrams_submitted)?;
-    let mut submitted = event(
-        TransportEventKind::DatagramSubmitted,
-        step.operation_id,
-        &session.protocol_id,
-        EventScope::session(session_id),
-    );
+    let mut submitted =
+        event(TransportEventKind::DatagramSubmitted, step, &session.protocol_id, EventScope::session(session_id));
     submitted.payload_ref = Some(payload.payload_ref.to_string());
     submitted.payload_bytes = payload.payload_bytes;
     submitted.delivery = DeliveryOutcome::Pending;
@@ -63,12 +62,8 @@ pub(super) fn complete_datagram(
     let next_session =
         next.sessions.get_mut(&session_id.opaque_ref).ok_or_else(|| vec![TransportIssue::UnknownSession])?;
     next_session.inflight_bytes = next_session.inflight_bytes.saturating_sub(payload_bytes);
-    let mut completed = event(
-        TransportEventKind::DatagramCompleted,
-        step.operation_id,
-        &session.protocol_id,
-        EventScope::session(session_id),
-    );
+    let mut completed =
+        event(TransportEventKind::DatagramCompleted, step, &session.protocol_id, EventScope::session(session_id));
     completed.payload_bytes = payload_bytes;
     completed.delivery = if delivered {
         DeliveryOutcome::Delivered

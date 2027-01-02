@@ -127,21 +127,25 @@ pub(super) fn validate_payload(
     }
 }
 
+pub(super) struct DeadlineWindow {
+    pub(super) observed_tick: u64,
+    pub(super) deadline_tick: u64,
+}
+
 pub(super) fn validate_deadline(
     profile: &TransportProfile,
-    observed_tick: u64,
-    deadline_tick: u64,
+    window: DeadlineWindow,
     issues: &mut impl VecSink<TransportIssue>,
 ) {
-    if deadline_tick <= observed_tick {
+    if window.deadline_tick <= window.observed_tick {
         issues.push_item(TransportIssue::DeadlineExpired);
         return;
     }
-    let Some(window) = deadline_tick.checked_sub(observed_tick) else {
+    let Some(span) = window.deadline_tick.checked_sub(window.observed_tick) else {
         issues.push_item(TransportIssue::DeadlineExpired);
         return;
     };
-    if window > profile.limits.operation_deadline_ticks {
+    if span > profile.limits.operation_deadline_ticks {
         issues.push_item(TransportIssue::DeadlineTooLarge);
     }
 }
@@ -156,13 +160,17 @@ pub(super) fn validate_observed_deadline(
     }
 }
 
+pub(super) struct EventQueueDepth {
+    pub(super) queued_events: u64,
+    pub(super) queued_bytes: u64,
+}
+
 pub(super) fn ensure_event_capacity(
     profile: &TransportProfile,
-    queued_events: u64,
-    queued_bytes: u64,
+    depth: EventQueueDepth,
 ) -> Result<(), Vec<TransportIssue>> {
     let mut issues = Vec::new();
-    let next_events = queued_events.checked_add(EVENT_SLOT).ok_or(TransportIssue::CounterOverflow);
+    let next_events = depth.queued_events.checked_add(EVENT_SLOT).ok_or(TransportIssue::CounterOverflow);
     match next_events {
         Ok(next_events) if next_events > profile.limits.max_queued_events => {
             issues.push(TransportIssue::QueueEventLimitExceeded);
@@ -170,7 +178,7 @@ pub(super) fn ensure_event_capacity(
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
-    if queued_bytes > profile.limits.max_queued_bytes {
+    if depth.queued_bytes > profile.limits.max_queued_bytes {
         issues.push(TransportIssue::QueueByteLimitExceeded);
     }
     if issues.is_empty() { Ok(()) } else { Err(issues) }

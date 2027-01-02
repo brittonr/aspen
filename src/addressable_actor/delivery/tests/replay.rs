@@ -35,7 +35,14 @@ fn terminal_row_requires_exact_original_acknowledgement() {
         evidence_refs: vec![reference("native-commit")],
         operation: DispatchOperation::Acknowledge { token: token.clone() },
     };
-    let mut state = DispatchLedger::empty(&token.queue_id, &token.policy_ref, 1, 1);
+    let mut state = DispatchLedger::empty(
+        &token.queue_id,
+        &token.policy_ref,
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: 1,
+            consistency_epoch: 1,
+        },
+    );
     state.completed.insert(token.item_ref.clone(), CompletedDispatch {
         item: DispatchItem {
             item_ref: token.item_ref.clone(),

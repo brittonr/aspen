@@ -15,7 +15,14 @@ fn claimed_state() -> (
     let policy = policy();
     let manifest = manifest(&policy);
     let time = time_profile(&manifest);
-    let initial = DispatchLedger::empty(QUEUE_ID, manifest.policy_ref.clone(), SERVICE_GENERATION, CONSISTENCY_EPOCH);
+    let initial = DispatchLedger::empty(
+        QUEUE_ID,
+        manifest.policy_ref.clone(),
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: SERVICE_GENERATION,
+            consistency_epoch: CONSISTENCY_EPOCH,
+        },
+    );
     let enqueue = enqueue_request(&manifest, '1');
     let enqueued = plan_dispatch_step(&DispatchStepInput {
         manifest: &manifest,
@@ -66,7 +73,14 @@ fn duplicate_fault_reuses_the_same_core_operation_record() {
     let policy = policy();
     let manifest = manifest(&policy);
     let time = time_profile(&manifest);
-    let initial = DispatchLedger::empty(QUEUE_ID, manifest.policy_ref.clone(), SERVICE_GENERATION, CONSISTENCY_EPOCH);
+    let initial = DispatchLedger::empty(
+        QUEUE_ID,
+        manifest.policy_ref.clone(),
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: SERVICE_GENERATION,
+            consistency_epoch: CONSISTENCY_EPOCH,
+        },
+    );
     let trace = run(&manifest, &policy, &time, initial, &[Action::FaultedRequest {
         fault: molten_core::fabric_simulation::SimulationFaultKind::Duplicate,
         request: enqueue_request(&manifest, '1'),
@@ -82,7 +96,14 @@ fn unsupported_fault_is_a_bounded_error_not_a_private_scheduler() {
     let policy = policy();
     let manifest = manifest(&policy);
     let time = time_profile(&manifest);
-    let initial = DispatchLedger::empty(QUEUE_ID, manifest.policy_ref.clone(), SERVICE_GENERATION, CONSISTENCY_EPOCH);
+    let initial = DispatchLedger::empty(
+        QUEUE_ID,
+        manifest.policy_ref.clone(),
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: SERVICE_GENERATION,
+            consistency_epoch: CONSISTENCY_EPOCH,
+        },
+    );
     let result = run(&manifest, &policy, &time, initial, &[Action::FaultedRequest {
         fault: molten_core::fabric_simulation::SimulationFaultKind::Reorder,
         request: enqueue_request(&manifest, '1'),

@@ -63,9 +63,18 @@ pub fn read_with_admitted_source(
     {
         return Err(denied("wrong active node lock schema"));
     }
-    let state = crate::codec::record_string_field(&fields[1], "state-root", "lock state root")?;
-    let startup_ref = crate::codec::record_string_field(&fields[2], "startup", "lock startup")?;
-    let run_ref = crate::codec::record_string_field(&fields[6], "run", "lock current run")?;
+    let state = crate::codec::record_string_field(&fields[1], crate::codec::RecordField {
+        record: "state-root",
+        field: "lock state root",
+    })?;
+    let startup_ref = crate::codec::record_string_field(&fields[2], crate::codec::RecordField {
+        record: "startup",
+        field: "lock startup",
+    })?;
+    let run_ref = crate::codec::record_string_field(&fields[6], crate::codec::RecordField {
+        record: "run",
+        field: "lock current run",
+    })?;
     if state != binding.state_root_ref || startup_ref != startup.receipt_ref || run_ref != binding.run_ref {
         return Err(denied("active node lock does not bind current run"));
     }

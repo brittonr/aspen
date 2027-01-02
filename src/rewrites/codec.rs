@@ -107,11 +107,11 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
 /// a constant `pass` on a denial label, are producer-described; admission uses the decision and
 /// bound refs.
 pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, context)
+    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel(context))
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, context)
+    crate::codec::require_schema_field(value, expected, crate::codec::FieldLabel(context))
 }
 
 pub(super) fn simple_record<'a>(
@@ -133,7 +133,10 @@ pub(super) fn required_sequence<'a>(
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    crate::codec::record_string_field(value, label, label)
+    crate::codec::record_string_field(value, crate::codec::RecordField {
+        record: label,
+        field: label,
+    })
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -214,5 +217,5 @@ pub(super) fn require_refs(refs: &[String], field: &str) -> Result<()> {
 }
 
 pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    crate::codec::validate_non_empty(value, field)
+    crate::codec::validate_non_empty(value, crate::codec::FieldLabel(field))
 }

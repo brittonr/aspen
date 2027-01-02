@@ -56,13 +56,16 @@ pub enum SupervisionDecision {
     Quarantine,
 }
 
-pub fn plan_supervision(
-    failure: FailureClass,
-    restart_attempts: u64,
-    max_restart_attempts: u64,
-) -> SupervisionDecision {
+/// Observed and maximum restart attempts evaluated by supervision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RestartBudget {
+    pub restart_attempts: u64,
+    pub max_restart_attempts: u64,
+}
+
+pub fn plan_supervision(failure: FailureClass, budget: RestartBudget) -> SupervisionDecision {
     let is_retryable = failure == FailureClass::Retryable;
-    if is_retryable && restart_attempts < max_restart_attempts {
+    if is_retryable && budget.restart_attempts < budget.max_restart_attempts {
         SupervisionDecision::Restart
     } else {
         SupervisionDecision::Quarantine

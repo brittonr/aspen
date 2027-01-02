@@ -156,13 +156,21 @@ pub fn finish_simulation_scheduler(
     Ok(next)
 }
 
+/// Deterministic seed, choice position, and eligible count for selecting a simulation choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SeededSelectionInput {
+    pub seed: u64,
+    pub position: u64,
+    pub eligible_count: u64,
+}
+
 // r[impl molten.fabric_simulation.causal_exploration]
 /// Select an index below `eligible_count` from the seed and choice position.
 ///
 /// An empty eligible set selects index zero, the same index a single choice selects.
-pub fn seeded_selection_index(seed: u64, position: u64, eligible_count: u64) -> u64 {
-    let bound = core::num::NonZeroU64::new(eligible_count).unwrap_or(core::num::NonZeroU64::MIN);
-    mix_seed_value(seed ^ mix_seed_value(position)) % bound
+pub fn seeded_selection_index(input: SeededSelectionInput) -> u64 {
+    let bound = core::num::NonZeroU64::new(input.eligible_count).unwrap_or(core::num::NonZeroU64::MIN);
+    mix_seed_value(input.seed ^ mix_seed_value(input.position)) % bound
 }
 
 fn mix_seed_value(mut value: u64) -> u64 {

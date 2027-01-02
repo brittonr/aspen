@@ -77,8 +77,13 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
     let fields = value
         .collect_simple_record("schema-identity-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <schema-identity-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::SCHEMA_IDENTITY_SCHEMA, "schema identity")?;
-    let mode = record_string(&fields[1], "mode")?;
+    molten_preserves_shell::require_schema_field(
+        &fields[0],
+        molten_preserves_shell::SCHEMA_IDENTITY_SCHEMA,
+        molten_preserves_shell::FieldLabel("schema identity"),
+    )?;
+    let mode =
+        molten_preserves_shell::record_string_field(&fields[1], molten_preserves_shell::RecordField::same("mode"))?;
     validate_mode(&mode)?;
     let shape_record = value_to_iovalue(&fields[3]);
     let shape_fields = simple_record(&shape_record, "shape", 3)?;
@@ -90,7 +95,11 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
         return Err(Failure::invalid_harness("schema identity shape fingerprint mismatch"));
     }
     let checks = parse_checks(&fields[8])?;
-    require_check(&checks, "names-not-identity", "schema identity")?;
+    molten_preserves_shell::require_check_name(
+        &checks,
+        "names-not-identity",
+        molten_preserves_shell::FieldLabel("schema identity"),
+    )?;
     let brand_ref = record_optional_ref(&fields[4], "brand")?;
     if mode == MODE_BRANDED_STRUCTURAL && brand_ref.is_none() {
         return Err(Failure::invalid_harness("branded-structural schema identity missing brand ref"));
@@ -115,7 +124,11 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
 pub fn alias_value(input: &AliasInput) -> Result<IoValue> {
     validate_ref(&input.from_schema_ref, "schema alias from ref")?;
     validate_ref(&input.to_schema_ref, "schema alias to ref")?;
-    validate_alias_scope(&input.scope)?;
+    molten_preserves_shell::require_allowed_value(
+        &input.scope,
+        &["storage", "effect", "protocol", "policy", "global-local-fixture"],
+        molten_preserves_shell::FieldLabel("schema alias scope"),
+    )?;
     validate_refs(&input.policy_refs, "schema alias policy ref")?;
     validate_refs(&input.evidence_refs, "schema alias evidence ref")?;
     Ok(record("schema-alias-v1", vec![
@@ -133,11 +146,24 @@ pub fn parse_alias(value: &IoValue) -> Result<Alias> {
     let fields = value
         .collect_simple_record("schema-alias-v1", Some(7))
         .ok_or_else(|| Failure::invalid_harness("expected <schema-alias-v1 ...>"))?;
-    require_schema(&fields[0], molten_preserves_shell::SCHEMA_ALIAS_SCHEMA, "schema alias")?;
+    molten_preserves_shell::require_schema_field(
+        &fields[0],
+        molten_preserves_shell::SCHEMA_ALIAS_SCHEMA,
+        molten_preserves_shell::FieldLabel("schema alias"),
+    )?;
     let checks = parse_checks(&fields[6])?;
-    require_check(&checks, "alias-is-not-name", "schema alias")?;
-    let scope = record_string(&fields[3], "scope")?;
-    validate_alias_scope(&scope)?;
+    molten_preserves_shell::require_check_name(
+        &checks,
+        "alias-is-not-name",
+        molten_preserves_shell::FieldLabel("schema alias"),
+    )?;
+    let scope =
+        molten_preserves_shell::record_string_field(&fields[3], molten_preserves_shell::RecordField::same("scope"))?;
+    molten_preserves_shell::require_allowed_value(
+        &scope,
+        &["storage", "effect", "protocol", "policy", "global-local-fixture"],
+        molten_preserves_shell::FieldLabel("schema alias scope"),
+    )?;
     Ok(Alias {
         alias_ref: canonical_hash(value)?,
         from_schema_ref: record_ref(&fields[1], "from")?,

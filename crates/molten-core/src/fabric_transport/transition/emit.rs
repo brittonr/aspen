@@ -41,13 +41,13 @@ impl<'a> EventScope<'a> {
 
 pub(super) fn event(
     kind: TransportEventKind,
-    operation_id: &str,
+    step: Step<'_>,
     protocol_id: &str,
     scope: EventScope<'_>,
 ) -> TransportEvent {
     TransportEvent {
         kind,
-        operation_id: operation_id.to_string(),
+        operation_id: step.operation_id.to_string(),
         protocol_id: protocol_id.to_string(),
         session_id: scope.session_id.map(str::to_string),
         stream_id: scope.stream_id.map(str::to_string),

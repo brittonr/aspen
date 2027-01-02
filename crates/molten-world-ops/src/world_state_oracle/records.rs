@@ -122,7 +122,14 @@ pub fn canonical_external_projection(
 fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalExternalRecord> {
     let limit_bytes = u64::try_from(MAX_ORACLE_RECORD_BYTES)
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("oracle record byte limit overflow"))?;
-    molten_preserves_shell::bounded_keyed_canonical_record(ORACLE_RECORD_CONTEXT, kind, value, Some(limit_bytes))
+    molten_preserves_shell::bounded_keyed_canonical_record(
+        molten_preserves_shell::KeyedRecordScope {
+            context: ORACLE_RECORD_CONTEXT,
+            kind,
+        },
+        value,
+        Some(limit_bytes),
+    )
 }
 
 fn bounds_value(bounds: ExternalBounds) -> molten_node_host::error::Result<preserves::IOValue> {

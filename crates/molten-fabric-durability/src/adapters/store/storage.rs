@@ -112,8 +112,12 @@ impl RedbDurableStateAdapter {
     ) -> molten_node_host::error::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition =
-            truncate_log(&self.profile.profile, &self.state, generation, retain_from_sequence, authority_ref)
-                .map_err(|issues| adapter_validation_error("truncate", &issues))?;
+            truncate_log(&self.profile.profile, &self.state, molten_core::fabric_durability::LogTruncationInput {
+                generation,
+                retain_from_sequence,
+                authority_ref,
+            })
+            .map_err(|issues| adapter_validation_error("truncate", &issues))?;
         let attempt = replace_log(&self.database, &transition.next.durable_log);
         self.settle(DurabilityLevel::MachineLoss, attempt, transition)
     }
@@ -125,8 +129,11 @@ impl RedbDurableStateAdapter {
 
     pub fn scan_log(&self, start_sequence: u64, max_records: u64) -> molten_node_host::error::Result<LogScanPage> {
         self.admit(AdapterOperation::Read)?;
-        scan_log(&self.state, start_sequence, max_records)
-            .map_err(|issue| adapter_validation_error("log scan", &[issue]))
+        scan_log(&self.state, molten_core::fabric_durability::LogScanRequest {
+            start_sequence,
+            max_records,
+        })
+        .map_err(|issue| adapter_validation_error("log scan", &[issue]))
     }
 
     // r[impl molten.fabric_durability.ordered_store]
@@ -246,8 +253,12 @@ impl RedbDurableStateAdapter {
         let relative = format!("{SNAPSHOT_DIRECTORY}/{}.bin", snapshot_file_stem(&snapshot.content_ref)?);
         let bytes = self.root.root().read(&molten_local_materialization::local_store::Locator::parse(&relative)?)?;
         let actual_ref = blake3_ref(&bytes);
-        let plan = plan_snapshot_restore(&self.state, snapshot_ref, target_generation, &actual_ref)
-            .map_err(|issues| adapter_validation_error("snapshot restore", &issues))?;
+        let plan = plan_snapshot_restore(&self.state, molten_core::fabric_durability::SnapshotRestoreInput {
+            snapshot_ref,
+            target_generation,
+            expected_content_ref: &actual_ref,
+        })
+        .map_err(|issues| adapter_validation_error("snapshot restore", &issues))?;
         Ok((plan, bytes))
     }
 

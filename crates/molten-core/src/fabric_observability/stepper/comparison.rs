@@ -79,16 +79,20 @@ pub(super) fn compare_turn_outcome(
         return Some(divergence_without_diff(
             expected.turn_index,
             TimeTravelDivergenceKind::TurnIndexMismatch,
-            &expected.after_state_root,
-            &actual.after_state_root,
+            RootPair {
+                expected: &expected.after_state_root,
+                actual: &actual.after_state_root,
+            },
         ));
     }
     if has_causal_index_mismatch(expected, actual) {
         return Some(divergence_without_diff(
             expected.turn_index,
             TimeTravelDivergenceKind::CausalIndexMismatch,
-            &expected.after_state_root,
-            &actual.after_state_root,
+            RootPair {
+                expected: &expected.after_state_root,
+                actual: &actual.after_state_root,
+            },
         ));
     }
     let diff = compute_state_diff(
@@ -129,8 +133,10 @@ pub(super) fn compare_turn_outcome(
         return Some(divergence_without_diff(
             expected.turn_index,
             TimeTravelDivergenceKind::EffectMismatch,
-            &expected.after_state_root,
-            &actual.after_state_root,
+            RootPair {
+                expected: &expected.after_state_root,
+                actual: &actual.after_state_root,
+            },
         ));
     }
     None
@@ -181,17 +187,21 @@ fn has_causal_index_mismatch(expected: &CapsuleTurnRecord, actual: &ReplayTurnOu
     !is_same_cause || !is_same_actor
 }
 
+struct RootPair<'a> {
+    expected: &'a str,
+    actual: &'a str,
+}
+
 fn divergence_without_diff(
     turn_index: u64,
     kind: TimeTravelDivergenceKind,
-    expected_root: &str,
-    actual_root: &str,
+    roots: RootPair<'_>,
 ) -> TimeTravelDivergence {
     TimeTravelDivergence {
         turn_index,
         kind,
-        expected_state_root: expected_root.to_string(),
-        actual_state_root: Some(actual_root.to_string()),
+        expected_state_root: roots.expected.to_string(),
+        actual_state_root: Some(roots.actual.to_string()),
         first_diverging_key: None,
         state_diff: None,
     }

@@ -9,13 +9,17 @@ use crate::no_std_prelude::*;
 
 const FORBIDDEN_SCOPE_WILDCARDS: [&str; 4] = ["*", "all", "cluster-all", "global"];
 
+fn parse_fabric_id(field: crate::shared::FieldTag, value: &str) -> Result<String, MeshRelayIssue> {
+    validate_fabric_identifier(field, value)?;
+    Ok(value.to_string())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ClusterId(String);
 
 impl ClusterId {
     pub fn new(value: &str) -> Result<Self, MeshRelayIssue> {
-        validate_fabric_identifier("cluster-id", value)?;
-        Ok(Self(value.to_string()))
+        parse_fabric_id(crate::shared::FieldTag("cluster-id"), value).map(Self)
     }
 
     pub fn as_str(&self) -> &str {
@@ -28,8 +32,7 @@ pub struct MemberId(String);
 
 impl MemberId {
     pub fn new(value: &str) -> Result<Self, MeshRelayIssue> {
-        validate_fabric_identifier("member-id", value)?;
-        Ok(Self(value.to_string()))
+        parse_fabric_id(crate::shared::FieldTag("member-id"), value).map(Self)
     }
 
     pub fn as_str(&self) -> &str {
@@ -46,7 +49,7 @@ impl RecipientScopeId {
         if FORBIDDEN_SCOPE_WILDCARDS.iter().any(|word| lower == *word) {
             return Err(MeshRelayIssue::WildcardScopeProhibited);
         }
-        validate_fabric_identifier("recipient-scope", value)?;
+        validate_fabric_identifier(crate::shared::FieldTag("recipient-scope"), value)?;
         Ok(Self(value.to_string()))
     }
 
@@ -195,12 +198,12 @@ pub enum HintAddress {
     AllowlistedRelay(OperatorRelayUrl),
 }
 
-fn validate_fabric_identifier(field: &'static str, value: &str) -> Result<(), MeshRelayIssue> {
+fn validate_fabric_identifier(field: crate::shared::FieldTag, value: &str) -> Result<(), MeshRelayIssue> {
     if value.is_empty()
         || value.len() > crate::fabric_transport::MAX_TRANSPORT_TEXT_BYTES
         || !crate::fabric::valid_fabric_token(value)
     {
-        return Err(MeshRelayIssue::InvalidIdentifier(field));
+        return Err(MeshRelayIssue::InvalidIdentifier(field.0));
     }
     Ok(())
 }

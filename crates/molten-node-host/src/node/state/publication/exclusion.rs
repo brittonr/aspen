@@ -2,6 +2,12 @@
 
 use cap_fs_ext::OpenOptionsFollowExt;
 
+#[derive(Clone, Copy)]
+pub(crate) struct LeafArtifact<'a> {
+    pub(crate) leaf_name: &'a str,
+    pub(crate) kind: &'a str,
+}
+
 /// An exclusive lock on one leaf. Dropping it unlinks the lock file while still holding the lock,
 /// but only when this holder created that file; a file that already existed under the lock name
 /// (left by a crashed holder or created outside the API) is reused and never deleted. A process
@@ -32,18 +38,17 @@ impl Drop for LeafLock {
 /// taken on a file that its creating holder already unlinked is retried, so at most one holder of a
 /// leaf's lock kind holds a linked lock at a time. The lock file's bytes are never read or written.
 // r[impl molten.runtime_spine.admission_and_capability_hardening]
-pub(crate) fn lock_leaf(parent: &cap_std::fs::Dir, leaf_name: &str, kind: &str) -> crate::error::Result<LeafLock> {
-    lock_leaf_reporting(parent, leaf_name, kind, &crate::error::Failure::from)
+pub(crate) fn lock_leaf(parent: &cap_std::fs::Dir, artifact: LeafArtifact<'_>) -> crate::error::Result<LeafLock> {
+    lock_leaf_reporting(parent, artifact, &crate::error::Failure::from)
 }
 
 /// [`lock_leaf`], reporting a failed open of the lock file through `open_failure`.
 pub(super) fn lock_leaf_reporting(
     parent: &cap_std::fs::Dir,
-    leaf_name: &str,
-    kind: &str,
+    artifact: LeafArtifact<'_>,
     open_failure: &dyn Fn(std::io::Error) -> crate::error::Failure,
 ) -> crate::error::Result<LeafLock> {
-    let name = super::artifact_name(leaf_name, kind);
+    let name = super::artifact_name(artifact);
     for _ in 0..super::LEAF_LOCK_ATTEMPTS {
         let Some((file, is_created_by_holder)) = open_lock_file(parent, &name, open_failure)? else {
             continue;
@@ -142,7 +147,11 @@ pub(super) fn effective_owner(parent: &cap_std::fs::Dir, first_sequence: u64) ->
 
 #[cfg(unix)]
 pub(super) fn owner_probe_name(sequence: u64) -> String {
-    super::artifact_name("owner-probe", &format!("probe-{}-{sequence}", std::process::id()))
+    let kind = format!("probe-{}-{sequence}", std::process::id());
+    super::artifact_name(LeafArtifact {
+        leaf_name: "owner-probe",
+        kind: &kind,
+    })
 }
 
 #[cfg(unix)]

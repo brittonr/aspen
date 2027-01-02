@@ -67,7 +67,7 @@ pub fn parse_remote_execution_request(value: &PackedValue) -> Result<RemoteExecu
     let fields = simple_record_fields(value, "remote-execution-request-v1", REQUEST_ARITY)?;
     require_schema(&fields[0], REMOTE_EXECUTION_REQUEST_SCHEMA, "remote execution request schema")?;
     let checks = parse_checks(&fields[15])?;
-    require_check(&checks, "exact-artifact-ref", "remote execution request")?;
+    require_check(&checks, "exact-artifact-ref", molten_preserves_core::view::FieldLabel("remote execution request"))?;
     let closure_value = record_inner(&fields[3], "closure")?;
     let closure_descriptor = parse_remote_execution_closure_descriptor(&closure_value)?;
     Ok(RemoteExecutionRequest {

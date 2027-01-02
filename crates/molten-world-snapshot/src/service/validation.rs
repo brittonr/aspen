@@ -35,7 +35,10 @@ pub(super) fn validate_opaque_restore(
         ));
     }
     for observation in restored {
-        validate_ref(&observation.observation_ref, "ChaosControl opaque restore observation")?;
+        molten_preserves_shell::require_content_ref_field(
+            &observation.observation_ref,
+            molten_preserves_shell::FieldLabel("ChaosControl opaque restore observation"),
+        )?;
     }
     Ok(())
 }
@@ -51,7 +54,10 @@ pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
     let mut observations = std::collections::BTreeMap::new();
     for component in components {
         let observation = port.observe_component(component)?;
-        validate_ref(&observation.observation_ref, "snapshot materialization observation")?;
+        molten_preserves_shell::require_content_ref_field(
+            &observation.observation_ref,
+            molten_preserves_shell::FieldLabel("snapshot materialization observation"),
+        )?;
         if observation.component_identity != component.identity
             || !observation.available
             || !observation.identity_verified
@@ -88,7 +94,10 @@ pub(super) fn validate_admission(
     descriptor_ref: &str,
     minimum_generation: Option<u64>,
 ) -> molten_node_host::error::Result<()> {
-    validate_ref(&observation.admission_ref, "snapshot current-admission observation")?;
+    molten_preserves_shell::require_content_ref_field(
+        &observation.admission_ref,
+        molten_preserves_shell::FieldLabel("snapshot current-admission observation"),
+    )?;
     let is_stale = minimum_generation.is_some_and(|minimum| observation.generation < minimum);
     let is_descriptor_match = observation.descriptor_ref == descriptor_ref
         && observation.profile_ref == descriptor.profile_ref.as_str()
@@ -99,10 +108,6 @@ pub(super) fn validate_admission(
         ));
     }
     Ok(())
-}
-
-pub(super) fn validate_ref(reference: &str, field: &str) -> molten_node_host::error::Result<()> {
-    molten_preserves_shell::require_content_ref_field(reference, field)
 }
 
 pub(super) const fn component_for_step(step: CheckpointRestoreStep) -> Option<CheckpointComponentKind> {

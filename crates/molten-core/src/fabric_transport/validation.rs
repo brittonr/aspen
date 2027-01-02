@@ -65,8 +65,8 @@ pub fn validate_transport_profile(profile: &TransportProfile) -> Result<(), Vec<
     if profile.schema != TRANSPORT_PROFILE_SCHEMA {
         issues.push(TransportIssue::ProfileSchemaMismatch);
     }
-    validate_token("profile-id", &profile.profile_id, &mut issues);
-    validate_ref("profile-ref", &profile.profile_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("profile-id"), &profile.profile_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("profile-ref"), &profile.profile_ref, &mut issues);
     validate_unique("capabilities", &profile.capabilities, &mut issues);
     validate_unique("non-claims", &profile.non_claims, &mut issues);
     if !profile.capabilities.contains(&TransportCapability::BidirectionalStreams) {
@@ -90,16 +90,20 @@ pub fn validate_protocol_descriptor(
     if descriptor.schema != TRANSPORT_PROTOCOL_SCHEMA {
         issues.push(TransportIssue::ProtocolSchemaMismatch);
     }
-    validate_token("protocol-id", &descriptor.protocol_id, &mut issues);
-    validate_token("protocol-version", &descriptor.version, &mut issues);
+    validate_token(crate::shared::FieldTag("protocol-id"), &descriptor.protocol_id, &mut issues);
+    validate_token(crate::shared::FieldTag("protocol-version"), &descriptor.version, &mut issues);
     validate_alpn(&descriptor.alpn, &mut issues);
-    validate_token("extension-id", &descriptor.extension_id, &mut issues);
-    validate_token("service-id", &descriptor.service_id, &mut issues);
+    validate_token(crate::shared::FieldTag("extension-id"), &descriptor.extension_id, &mut issues);
+    validate_token(crate::shared::FieldTag("service-id"), &descriptor.service_id, &mut issues);
     validate_positive("generation", descriptor.generation, &mut issues);
     validate_positive("listener-limit", descriptor.max_listeners, &mut issues);
     validate_unique("requested-capabilities", &descriptor.requested_capabilities, &mut issues);
-    validate_ref("registration-authority-ref", &descriptor.registration_authority_ref, &mut issues);
-    validate_ref("descriptor-profile-ref", &descriptor.profile_ref, &mut issues);
+    validate_ref(
+        crate::shared::FieldTag("registration-authority-ref"),
+        &descriptor.registration_authority_ref,
+        &mut issues,
+    );
+    validate_ref(crate::shared::FieldTag("descriptor-profile-ref"), &descriptor.profile_ref, &mut issues);
     if descriptor.profile_ref != profile.profile_ref {
         issues.push(TransportIssue::ProfileMismatch);
     }
@@ -121,16 +125,22 @@ pub fn validate_protocol_descriptor(
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
+/// Declared and actual content references compared during outer-frame validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OuterFrameRefs<'a> {
+    pub declared_ref: &'a str,
+    pub actual_ref: &'a str,
+}
+
 pub fn validate_outer_frame(
     profile: &TransportProfile,
-    declared_ref: &str,
-    actual_ref: &str,
+    refs: OuterFrameRefs<'_>,
     actual_bytes: u64,
 ) -> Result<OuterFrameObservation, Vec<TransportIssue>> {
     let mut issues = validate_transport_profile(profile).err().unwrap_or_default();
-    validate_ref("declared-payload-ref", declared_ref, &mut issues);
-    validate_ref("actual-payload-ref", actual_ref, &mut issues);
-    if declared_ref != actual_ref {
+    validate_ref(crate::shared::FieldTag("declared-payload-ref"), refs.declared_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("actual-payload-ref"), refs.actual_ref, &mut issues);
+    if refs.declared_ref != refs.actual_ref {
         issues.push(TransportIssue::PayloadRefMismatch);
     }
     if actual_bytes == 0 {
@@ -144,7 +154,7 @@ pub fn validate_outer_frame(
     }
     if issues.is_empty() {
         Ok(OuterFrameObservation {
-            payload_ref: actual_ref.to_string(),
+            payload_ref: refs.actual_ref.to_string(),
             payload_bytes: actual_bytes,
         })
     } else {
@@ -172,8 +182,8 @@ fn validate_limits(limits: &TransportLimits, issues: &mut impl VecSink<Transport
 }
 
 fn validate_framing(profile: &TransportProfile, framing: &FramingProfile, issues: &mut impl VecSink<TransportIssue>) {
-    validate_token("framing-profile-id", &framing.profile_id, issues);
-    validate_ref("framing-profile-ref", &framing.profile_ref, issues);
+    validate_token(crate::shared::FieldTag("framing-profile-id"), &framing.profile_id, issues);
+    validate_ref(crate::shared::FieldTag("framing-profile-ref"), &framing.profile_ref, issues);
     validate_positive("framing-max-frame-bytes", framing.max_frame_bytes, issues);
     validate_positive("length-prefix-bytes", framing.length_prefix_bytes, issues);
     if framing.max_frame_bytes > profile.limits.max_frame_bytes {
@@ -182,13 +192,13 @@ fn validate_framing(profile: &TransportProfile, framing: &FramingProfile, issues
 }
 
 pub(crate) fn validate_scoped_id(id: &ScopedTransportId, issues: &mut impl VecSink<TransportIssue>) {
-    validate_ref("opaque-transport-id", &id.opaque_ref, issues);
-    validate_token("transport-id-service", &id.service_id, issues);
+    validate_ref(crate::shared::FieldTag("opaque-transport-id"), &id.opaque_ref, issues);
+    validate_token(crate::shared::FieldTag("transport-id-service"), &id.service_id, issues);
     validate_positive("transport-id-generation", id.generation, issues);
 }
 
 pub(crate) fn validate_peer(peer: &PeerIdentityRefs, issues: &mut impl VecSink<TransportIssue>) {
-    validate_ref("transport-identity-ref", &peer.transport_identity_ref, issues);
+    validate_ref(crate::shared::FieldTag("transport-identity-ref"), &peer.transport_identity_ref, issues);
     for (field, value) in [
         ("membership-ref", peer.membership_ref.as_deref()),
         ("application-principal-ref", peer.application_principal_ref.as_deref()),
@@ -197,7 +207,7 @@ pub(crate) fn validate_peer(peer: &PeerIdentityRefs, issues: &mut impl VecSink<T
         ("bootstrap-policy-ref", peer.bootstrap_policy_ref.as_deref()),
     ] {
         if let Some(value) = value {
-            validate_ref(field, value, issues);
+            validate_ref(crate::shared::FieldTag(field), value, issues);
         }
     }
     if !peer.has_service_authority() {
@@ -206,14 +216,14 @@ pub(crate) fn validate_peer(peer: &PeerIdentityRefs, issues: &mut impl VecSink<T
 }
 
 pub(crate) fn validate_operation_id(value: &str, issues: &mut impl VecSink<TransportIssue>) {
-    validate_ref("operation-id", value, issues);
+    validate_ref(crate::shared::FieldTag("operation-id"), value, issues);
 }
 
-fn validate_token(field: &'static str, value: &str, issues: &mut impl VecSink<TransportIssue>) {
+fn validate_token(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<TransportIssue>) {
     if value.is_empty() {
-        issues.push_item(TransportIssue::EmptyField(field));
+        issues.push_item(TransportIssue::EmptyField(field.0));
     } else if value.len() > MAX_TRANSPORT_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
-        issues.push_item(TransportIssue::MalformedField(field));
+        issues.push_item(TransportIssue::MalformedField(field.0));
     }
 }
 
@@ -227,9 +237,9 @@ fn validate_alpn(value: &str, issues: &mut impl VecSink<TransportIssue>) {
     }
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<TransportIssue>) {
+fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<TransportIssue>) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push_item(TransportIssue::MalformedContentRef(field));
+        issues.push_item(TransportIssue::MalformedContentRef(field.0));
     }
 }
 

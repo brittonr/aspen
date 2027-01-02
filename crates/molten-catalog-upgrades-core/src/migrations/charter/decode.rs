@@ -31,7 +31,7 @@ pub fn parse_upgrade_plan(value: &PackedValue) -> Result<UpgradePlan> {
     let compatibility = parse_compatibility_window(&fields[7])?;
     let checks = codec::parse_checks(&fields[11])?;
     for expected in REQUIRED_PLAN_CHECKS {
-        codec::require_check(&checks, expected, "upgrade plan")?;
+        codec::require_check(&checks, expected, codec::FieldLabel("upgrade plan"))?;
     }
     let plan = UpgradePlan {
         plan_ref: canonical_hash(value),

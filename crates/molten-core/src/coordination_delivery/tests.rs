@@ -115,7 +115,10 @@ fn time_profile(manifest: &DispatchManifest) -> crate::fabric_time::AdmittedTime
 }
 
 fn state(manifest: &DispatchManifest) -> DispatchLedger {
-    DispatchLedger::empty(QUEUE_ID, manifest.policy_ref.clone(), SERVICE_GENERATION, CONSISTENCY_EPOCH)
+    DispatchLedger::empty(QUEUE_ID, manifest.policy_ref.clone(), DispatchLedgerEpoch {
+        service_generation: SERVICE_GENERATION,
+        consistency_epoch: CONSISTENCY_EPOCH,
+    })
 }
 
 fn request(
@@ -144,9 +147,14 @@ fn request(
     }
 }
 
-fn enqueue_request(manifest: &DispatchManifest, operation_id: char, item_ref: char) -> DispatchCall {
-    request(manifest, operation_id, ACTOR_ID, INITIAL_TICK, DispatchOperation::Enqueue {
-        item_ref: reference(item_ref),
+struct EnqueueIds {
+    operation_id: char,
+    item_ref: char,
+}
+
+fn enqueue_request(manifest: &DispatchManifest, ids: EnqueueIds) -> DispatchCall {
+    request(manifest, ids.operation_id, ACTOR_ID, INITIAL_TICK, DispatchOperation::Enqueue {
+        item_ref: reference(ids.item_ref),
         content_ref: reference('9'),
         metadata_ref: reference('0'),
         metadata_bytes: METADATA_BYTES,
@@ -173,7 +181,15 @@ fn enqueue_and_claim() -> (DispatchRule, DispatchManifest, DispatchLedger, Dispa
     let policy = policy();
     let manifest = manifest(&policy);
     let initial = state(&manifest);
-    let enqueued = transition(&manifest, &policy, &initial, &enqueue_request(&manifest, '1', 'a'));
+    let enqueued = transition(
+        &manifest,
+        &policy,
+        &initial,
+        &enqueue_request(&manifest, EnqueueIds {
+            operation_id: '1',
+            item_ref: 'a',
+        }),
+    );
     assert_eq!(enqueued.decision, DispatchDecisionKind::Applied);
     let claim = request(&manifest, '2', ACTOR_ID, INITIAL_TICK, DispatchOperation::Claim);
     let claimed = transition(&manifest, &policy, &enqueued.next_state, &claim);

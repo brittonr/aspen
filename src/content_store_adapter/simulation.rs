@@ -153,7 +153,7 @@ pub(super) fn begin_simulated_state(
             "simulation execution requires deterministic simulation profile",
         ));
     }
-    let preflight = preflight_content_operation(profile, manifest, command, 0, 0);
+    let preflight = preflight_content_operation(profile, manifest, command, ContentBacklog::default());
     if preflight.terminal != ContentTerminal::Accepted || !preflight.issues.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "simulation preflight denied: {:?}",

@@ -30,10 +30,10 @@ pub mod codec {
     }
 
     /// Rejects an empty string as `{field} cannot be empty`.
-    pub fn require_non_empty(value: &str, field: &str) -> Result<(), crate::view::ViewError> {
+    pub fn require_non_empty(value: &str, field: crate::view::FieldLabel<'_>) -> Result<(), crate::view::ViewError> {
         if value.is_empty() {
             Err(crate::view::ViewError::EmptyId {
-                label: field.to_owned(),
+                label: field.as_str().to_owned(),
             })
         } else {
             Ok(())
@@ -44,13 +44,13 @@ pub mod codec {
     pub fn require_check(
         checks: &[alloc::string::String],
         expected: &str,
-        context: &str,
+        context: crate::view::FieldLabel<'_>,
     ) -> Result<(), crate::view::ViewError> {
         if checks.iter().any(|check| check == expected) {
             return Ok(());
         }
         Err(crate::view::ViewError::ExpectedCheck {
-            context: context.to_owned(),
+            context: context.as_str().to_owned(),
             expected: expected.to_owned(),
         })
     }

@@ -194,11 +194,14 @@ fn check_field(contract: &Contract, value: &PackedValue, label: &str, kind: Fiel
         }
         FieldKind::StableIdRecord => {
             let text = contract.text(contract.single(value, label)?, label)?;
-            molten_preserves_core::view::validate_stable_id(text, label).map_err(|error| {
-                let failure = crate::failure::KernelError::from(error).failure_text();
-                contract
-                    .deny(&format!("field {label} expected stable id using schema {}: {failure}", contract.schema_ref))
-            })
+            molten_preserves_core::view::validate_stable_id(text, molten_preserves_core::view::FieldLabel(label))
+                .map_err(|error| {
+                    let failure = crate::failure::KernelError::from(error).failure_text();
+                    contract.deny(&format!(
+                        "field {label} expected stable id using schema {}: {failure}",
+                        contract.schema_ref
+                    ))
+                })
         }
         FieldKind::ObjectRecord => {
             let fields = contract.fields(value, label, 2)?;

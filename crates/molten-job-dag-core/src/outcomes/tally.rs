@@ -51,7 +51,7 @@ pub fn parse_workflow_receipt(value: &PackedValue) -> Result<WorkflowReceipt> {
     let fields = top_record(value, "job-dag-receipt-v1", JOB_RECEIPT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_RECEIPT_SCHEMA, "job dag receipt")?;
     let checks = parse_checks(&fields[13])?;
-    require_check(&checks, "canonical-receipt", "job dag receipt")?;
+    require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("job dag receipt"))?;
     Ok(WorkflowReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,

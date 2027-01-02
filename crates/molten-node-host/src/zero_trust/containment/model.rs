@@ -23,13 +23,19 @@ pub struct ContainmentRevocationReceipt {
     pub revocation_receipt_ref: String,
 }
 
+/// Target unit, cgroup path, and authorizing policy ref for a host unit quarantine request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuarantineUnitRequest<'a> {
+    pub unit_name: &'a str,
+    pub cgroup_path: &'a str,
+    pub authority_ref: &'a str,
+}
+
 /// Capability-gated host quarantine port (zero BPF program load/attach/detach/mutate methods).
 pub trait HostUnitQuarantinePort {
     fn quarantine_unit(
         &mut self,
-        unit_name: &str,
-        cgroup_path: &str,
-        authority_ref: &str,
+        request: QuarantineUnitRequest<'_>,
     ) -> Result<UnitQuarantineReceipt, ContainmentError>;
 }
 

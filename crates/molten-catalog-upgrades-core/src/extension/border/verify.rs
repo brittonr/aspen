@@ -73,7 +73,7 @@ fn schema(judge: &Judge, value: &PackedValue, expected: &str) -> Result<()> {
 
 fn stable_id(judge: &Judge, value: &PackedValue, label: &str) -> Result<()> {
     let text = judge.text(judge.single(value, label)?, label)?;
-    validate_stable_id(text, label)
+    validate_stable_id(text, molten_preserves_core::view::FieldLabel(label))
         .map_err(|error| judge.deny_nested(&format!("field {label} expected stable id"), error.into()))
 }
 

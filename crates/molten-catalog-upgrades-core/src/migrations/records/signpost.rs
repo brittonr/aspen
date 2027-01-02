@@ -47,8 +47,8 @@ pub struct NamePointerInput<'a> {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn name_pointer_value(input: &NamePointerInput<'_>) -> Result<PackedValue> {
-    codec::require_non_empty(input.name, "name pointer name")?;
-    codec::require_non_empty(input.pointer_kind, "name pointer kind")?;
+    codec::require_non_empty(input.name, codec::FieldLabel("name pointer name"))?;
+    codec::require_non_empty(input.pointer_kind, codec::FieldLabel("name pointer kind"))?;
     codec::validate_ref(input.artifact_ref, "name pointer artifact ref")?;
     codec::REFS.validate_optional_ref(input.previous_ref, "name pointer previous ref")?;
     codec::validate_ref(input.receipt_ref, "name pointer receipt ref")?;
@@ -68,7 +68,7 @@ pub fn parse_name_pointer(value: &PackedValue) -> Result<NamePointer> {
     let fields = codec::top_record(value, "upgrade-name-pointer-v1", 7)?;
     codec::require_schema(&fields[0], UPGRADE_NAME_POINTER_SCHEMA, "upgrade name pointer")?;
     let checks = codec::parse_checks(&fields[6])?;
-    codec::require_check(&checks, "names-are-metadata", "upgrade name pointer")?;
+    codec::require_check(&checks, "names-are-metadata", codec::FieldLabel("upgrade name pointer"))?;
     Ok(NamePointer {
         name: codec::record_string(&fields[1], "name")?,
         pointer_kind: codec::record_string(&fields[2], "kind")?,

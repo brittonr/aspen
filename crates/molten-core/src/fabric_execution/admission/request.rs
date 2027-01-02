@@ -28,13 +28,13 @@ pub(super) fn validate_job_shape(
         ("authority-ref", request.authority_ref.as_str()),
         ("resource-grant-ref", request.resource_grant_ref.as_str()),
     ] {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
     if let Some(stdin_ref) = &request.stdin_ref {
-        validate_ref("stdin-ref", stdin_ref, issues);
+        validate_ref(crate::shared::FieldTag("stdin-ref"), stdin_ref, issues);
     }
-    validate_token("extension-id", &request.extension_id, issues);
-    validate_token("service-id", &request.service_id, issues);
+    validate_token(crate::shared::FieldTag("extension-id"), &request.extension_id, issues);
+    validate_token(crate::shared::FieldTag("service-id"), &request.service_id, issues);
     if request.profile_ref != profile.descriptor.profile_ref {
         issues.push(RunnerIntakeIssue::ProfileMismatch);
     }
@@ -117,7 +117,7 @@ fn validate_environment_entry(
     entry: &EnvironmentEntry,
     issues: &mut Vec<RunnerIntakeIssue>,
 ) {
-    validate_token("environment-name", &entry.name, issues);
+    validate_token(crate::shared::FieldTag("environment-name"), &entry.name, issues);
     if entry.name.len() > profile.descriptor.max_environment_name_bytes {
         issues.push(RunnerIntakeIssue::TextBoundExceeded {
             field: "environment-name",
@@ -157,7 +157,14 @@ pub(super) fn validate_limits(
         ("concurrency-units", limits.concurrency_units, profile.descriptor.max_concurrency_units),
         ("queue-units", limits.queue_units, profile.descriptor.max_queue_units),
     ] {
-        validate_bound(field, actual, maximum, issues);
+        validate_bound(
+            field,
+            crate::shared::U64Bound {
+                actual: actual,
+                maximum: maximum,
+            },
+            issues,
+        );
     }
     if limits.poll_interval_ms > limits.timeout_ms {
         issues.push(RunnerIntakeIssue::PollIntervalExceedsTimeout);
@@ -257,7 +264,7 @@ fn validate_authority_refs(authority: &RunnerAuthorityFacts, issues: &mut Vec<Ru
         if value.is_empty() {
             issues.push(RunnerIntakeIssue::MissingAuthorityEvidence(field));
         } else {
-            validate_ref(field, value, issues);
+            validate_ref(crate::shared::FieldTag(field), value, issues);
         }
     }
 }

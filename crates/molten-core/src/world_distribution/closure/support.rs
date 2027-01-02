@@ -59,8 +59,13 @@ pub(super) fn validate_dependencies(
     );
 }
 
-pub(super) fn add_bytes(current: u64, additional: u64) -> Result<u64, Vec<ReplicaMeshIssue>> {
-    let total = current.checked_add(additional).ok_or_else(|| vec![ReplicaMeshIssue::ByteLimitExceeded])?;
+pub(super) struct ByteAdd {
+    pub(super) current: u64,
+    pub(super) additional: u64,
+}
+
+pub(super) fn add_bytes(add: ByteAdd) -> Result<u64, Vec<ReplicaMeshIssue>> {
+    let total = add.current.checked_add(add.additional).ok_or_else(|| vec![ReplicaMeshIssue::ByteLimitExceeded])?;
     if total > MAX_WORLD_DISTRIBUTION_BYTES {
         return Err(vec![ReplicaMeshIssue::ByteLimitExceeded]);
     }

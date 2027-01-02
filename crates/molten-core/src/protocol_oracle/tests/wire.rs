@@ -40,7 +40,12 @@ fn canonical_values_encode_to_known_preserves_bytes() {
 
 #[test]
 fn the_projection_record_has_exactly_the_published_fields() {
-    let CanonicalValue::Record { label, fields } = projection_value(&projection("node-a", 0, 0, &["a"])) else {
+    let CanonicalValue::Record { label, fields } = projection_value(&projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    })) else {
         panic!("a projection is a record");
     };
     assert_eq!(label, PROJECTION_LABEL);
@@ -50,7 +55,12 @@ fn the_projection_record_has_exactly_the_published_fields() {
 // r[verify molten.fabric_simulation.protocol_projection]
 #[test]
 fn identical_projections_repeat_their_canonical_ref_and_any_field_changes_it() {
-    let first = projection("node-a", 0, 0, &["a"]);
+    let first = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
     let copy = first.clone();
     assert_eq!(projection_ref(&first), projection_ref(&copy));
     let mut moved = first.clone();
@@ -66,23 +76,57 @@ fn identical_projections_repeat_their_canonical_ref_and_any_field_changes_it() {
 #[test]
 fn admission_refuses_debug_identity_unknown_participants_malformed_refs_and_unbounded_state() {
     let profile = profile();
-    assert!(admit_projection(&profile, &projection("node-a", 0, 0, &["a"])).is_ok());
+    assert!(
+        admit_projection(
+            &profile,
+            &projection(ProjectionSpec {
+                participant: "node-a",
+                source_sequence: 0,
+                run_sequence: 0,
+                entries: &["a"]
+            })
+        )
+        .is_ok()
+    );
 
-    let mut debug = projection("node-a", 0, 0, &["a"]);
+    let mut debug = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
     debug.state_ref = format!("blake3:{}", blake3::hash(format!("{:?}", debug.state).as_bytes()).to_hex());
     assert_eq!(admit_projection(&profile, &debug), Err(ProjectionIssue::NonCanonicalStateIdentity));
 
-    let unknown = projection("node-z", 0, 0, &["a"]);
+    let unknown = projection(ProjectionSpec {
+        participant: "node-z",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
     assert_eq!(admit_projection(&profile, &unknown), Err(ProjectionIssue::UnknownParticipant("node-z".to_owned())));
 
-    let mut malformed = projection("node-a", 0, 0, &["a"]);
+    let mut malformed = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
     malformed.history_ref = "blake3:NOT-HEX".to_owned();
     assert_eq!(admit_projection(&profile, &malformed), Err(ProjectionIssue::MalformedRef("history")));
 
     let mut bounded = profile.clone();
     bounded.bounds.max_state_bytes = 8;
     assert_eq!(
-        admit_projection(&bounded, &projection("node-a", 0, 0, &["a"])),
+        admit_projection(
+            &bounded,
+            &projection(ProjectionSpec {
+                participant: "node-a",
+                source_sequence: 0,
+                run_sequence: 0,
+                entries: &["a"]
+            })
+        ),
         Err(ProjectionIssue::UnboundedPayload)
     );
 }
@@ -95,8 +139,18 @@ fn novelty_identity_repeats_for_equal_selected_fields_and_changes_with_them() {
         NoveltyField::LogicalPosition,
         NoveltyField::State,
     ];
-    let first = projection("node-a", 0, 0, &["a"]);
-    let mut elsewhere = projection("node-b", 3, 9, &["a"]);
+    let first = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 0,
+        run_sequence: 0,
+        entries: &["a"],
+    });
+    let mut elsewhere = projection(ProjectionSpec {
+        participant: "node-b",
+        source_sequence: 3,
+        run_sequence: 9,
+        entries: &["a"],
+    });
     elsewhere.history_ref = content("unrelated");
     assert_eq!(novelty_identity(&fields, &first), novelty_identity(&fields, &elsewhere));
     let reordered = [
@@ -105,7 +159,12 @@ fn novelty_identity_repeats_for_equal_selected_fields_and_changes_with_them() {
         NoveltyField::LogicalPosition,
     ];
     assert_eq!(novelty_identity(&fields, &first), novelty_identity(&reordered, &first));
-    let changed = projection("node-a", 1, 1, &["a", "b"]);
+    let changed = projection(ProjectionSpec {
+        participant: "node-a",
+        source_sequence: 1,
+        run_sequence: 1,
+        entries: &["a", "b"],
+    });
     assert_ne!(novelty_identity(&fields, &first), novelty_identity(&fields, &changed));
     assert!(is_content_ref(&novelty_identity(&fields, &first)));
 }

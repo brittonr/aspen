@@ -12,14 +12,35 @@ pub fn validate_chaos_profile(profile: &ChaosSpec) -> Vec<ChaosError> {
     if profile.schema != WORLD_FAULT_PROFILE_SCHEMA {
         issues.push(ChaosError::SchemaMismatch("world-fault-profile"));
     }
-    validate_non_empty("profile-name", &profile.profile_name, &mut issues);
-    validate_non_empty("source-revision", &profile.source_revision, &mut issues);
-    validate_ref("inventory-ref", &profile.inventory_ref, &mut issues);
+    validate_non_empty(crate::shared::FieldTag("profile-name"), &profile.profile_name, &mut issues);
+    validate_non_empty(crate::shared::FieldTag("source-revision"), &profile.source_revision, &mut issues);
+    validate_ref(crate::shared::FieldTag("inventory-ref"), &profile.inventory_ref, &mut issues);
     validate_limits(profile.limits, &mut issues);
     issues.extend(validate_committed_listener_case(&profile.subscriber));
-    check_bound("adapters", profile.adapters.len(), profile.limits.max_adapters, &mut issues);
-    check_bound("cases", profile.cases.len(), profile.limits.max_cases, &mut issues);
-    check_bound("schedules", profile.schedules.len(), profile.limits.max_schedules, &mut issues);
+    check_bound(
+        "adapters",
+        crate::shared::UsizeBound {
+            actual: profile.adapters.len(),
+            maximum: profile.limits.max_adapters,
+        },
+        &mut issues,
+    );
+    check_bound(
+        "cases",
+        crate::shared::UsizeBound {
+            actual: profile.cases.len(),
+            maximum: profile.limits.max_cases,
+        },
+        &mut issues,
+    );
+    check_bound(
+        "schedules",
+        crate::shared::UsizeBound {
+            actual: profile.schedules.len(),
+            maximum: profile.limits.max_schedules,
+        },
+        &mut issues,
+    );
 
     let inventory = standard_chaos_mutation_manifest();
     let owner_by_mutation = inventory
@@ -66,10 +87,10 @@ fn validate_adapters(
     let mut adapters = alloc::collections::BTreeMap::new();
     let mut owners = alloc::collections::BTreeSet::new();
     for adapter in adapter_list {
-        validate_non_empty("adapter-id", &adapter.adapter_id, issues);
-        validate_non_empty("adapter-profile", &adapter.profile, issues);
-        validate_ref("adapter-implementation-ref", &adapter.implementation_ref, issues);
-        validate_ref("semantic-phase-map-ref", &adapter.semantic_phase_map_ref, issues);
+        validate_non_empty(crate::shared::FieldTag("adapter-id"), &adapter.adapter_id, issues);
+        validate_non_empty(crate::shared::FieldTag("adapter-profile"), &adapter.profile, issues);
+        validate_ref(crate::shared::FieldTag("adapter-implementation-ref"), &adapter.implementation_ref, issues);
+        validate_ref(crate::shared::FieldTag("semantic-phase-map-ref"), &adapter.semantic_phase_map_ref, issues);
         if adapters.insert(adapter.adapter_id.clone(), adapter.owner).is_some() {
             issues.push(ChaosError::DuplicateAdapter(adapter.adapter_id.clone()));
         }
@@ -93,9 +114,9 @@ fn validate_cases(
     let mut case_ids = alloc::collections::BTreeSet::new();
     let mut covered = alloc::collections::BTreeMap::<ChaosTamperKind, alloc::collections::BTreeSet<FaultPhase>>::new();
     for case in &profile.cases {
-        validate_non_empty("case-id", &case.case_id, issues);
-        validate_ref("operation-id", &case.operation_id, issues);
-        validate_ref("pre-state-ref", &case.pre_state_ref, issues);
+        validate_non_empty(crate::shared::FieldTag("case-id"), &case.case_id, issues);
+        validate_ref(crate::shared::FieldTag("operation-id"), &case.operation_id, issues);
+        validate_ref(crate::shared::FieldTag("pre-state-ref"), &case.pre_state_ref, issues);
         if !case_ids.insert(case.case_id.clone()) {
             issues.push(ChaosError::DuplicateCase(case.case_id.clone()));
         }
@@ -143,7 +164,7 @@ fn validate_schedules(profile: &ChaosSpec, issues: &mut Vec<ChaosError>) {
     let mut mutations = alloc::collections::BTreeSet::new();
     let mut total_steps = 0_usize;
     for schedule in &profile.schedules {
-        validate_non_empty("schedule-id", &schedule.schedule_id, issues);
+        validate_non_empty(crate::shared::FieldTag("schedule-id"), &schedule.schedule_id, issues);
         if !schedule_ids.insert(schedule.schedule_id.clone()) {
             issues.push(ChaosError::DuplicateSchedule(schedule.schedule_id.clone()));
         }
@@ -179,9 +200,9 @@ fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<ChaosError>
         if step.mutation != schedule.mutation {
             issues.push(ChaosError::ScheduleMutationMismatch(step.mutation));
         }
-        validate_ref("schedule-operation-id", &step.operation_id, issues);
-        validate_ref("schedule-pre-state-ref", &step.pre_state_ref, issues);
-        validate_non_empty("schedule-node-id", &step.node_id, issues);
+        validate_ref(crate::shared::FieldTag("schedule-operation-id"), &step.operation_id, issues);
+        validate_ref(crate::shared::FieldTag("schedule-pre-state-ref"), &step.pre_state_ref, issues);
+        validate_non_empty(crate::shared::FieldTag("schedule-node-id"), &step.node_id, issues);
         if step.node_generation == 0 {
             issues.push(ChaosError::ScheduleNodeGenerationZero(step.node_id.clone()));
         }
@@ -223,23 +244,27 @@ fn expected_owner(mutation: ChaosTamperKind) -> ChaosTamperOwner {
         .unwrap_or(ChaosTamperOwner::WorldCommit)
 }
 
-fn validate_non_empty(field: &'static str, value: &str, issues: &mut Vec<ChaosError>) {
+fn validate_non_empty(field: crate::shared::FieldTag, value: &str, issues: &mut Vec<ChaosError>) {
     if value.is_empty() {
-        issues.push(ChaosError::EmptyIdentifier(field));
+        issues.push(ChaosError::EmptyIdentifier(field.0));
     }
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<ChaosError>) {
+fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut Vec<ChaosError>) {
     if !is_blake3_ref(value) {
         issues.push(ChaosError::MalformedReference {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
 }
 
-fn check_bound(field: &'static str, actual: usize, maximum: usize, issues: &mut Vec<ChaosError>) {
-    if actual == 0 || actual > maximum {
-        issues.push(ChaosError::BoundExceeded { field, actual, maximum });
+fn check_bound(field: &'static str, bound: crate::shared::UsizeBound, issues: &mut Vec<ChaosError>) {
+    if bound.actual == 0 || bound.actual > bound.maximum {
+        issues.push(ChaosError::BoundExceeded {
+            field,
+            actual: bound.actual,
+            maximum: bound.maximum,
+        });
     }
 }

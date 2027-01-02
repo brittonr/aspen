@@ -12,10 +12,10 @@ pub fn plan_cross_process_session(
     local_role: EndpointParticipantRole,
 ) -> Result<CrossProcessSessionState, Vec<CrossProcessTransportIssue>> {
     let mut issues = Vec::new();
-    validate_ref("cross-process-session-ref", session_ref, &mut issues);
-    validate_ref("cross-process-descriptor-ref", &dial_plan.descriptor_ref, &mut issues);
-    validate_ref("cross-process-peer-context-ref", &dial_plan.peer_context_ref, &mut issues);
-    validate_token("cross-process-session-service", &dial_plan.service_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("cross-process-session-ref"), session_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("cross-process-descriptor-ref"), &dial_plan.descriptor_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("cross-process-peer-context-ref"), &dial_plan.peer_context_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("cross-process-session-service"), &dial_plan.service_id, &mut issues);
     if dial_plan.generation == 0 {
         issues.push(CrossProcessTransportIssue::GenerationMismatch);
     }
@@ -85,22 +85,10 @@ pub fn apply_cross_process_session_command(
             observed_peer_context_ref,
             callback_generation,
         } => steps::transition_established(state, command.kind(), observed_peer_context_ref, *callback_generation),
-        CrossProcessSessionCommand::QueueFrame {
-            payload_bytes,
-            callback_generation,
-        } => steps::transition_queue_frame(state, command.kind(), *payload_bytes, *callback_generation),
-        CrossProcessSessionCommand::FrameSubmitted {
-            payload_bytes,
-            callback_generation,
-        } => steps::transition_frame_submitted(state, command.kind(), *payload_bytes, *callback_generation),
-        CrossProcessSessionCommand::AcknowledgeFrame {
-            payload_bytes,
-            callback_generation,
-        } => steps::transition_acknowledged(state, command.kind(), *payload_bytes, *callback_generation),
-        CrossProcessSessionCommand::ReceiveFrame {
-            payload_bytes,
-            callback_generation,
-        } => steps::transition_receive_frame(state, command.kind(), *payload_bytes, *callback_generation),
+        CrossProcessSessionCommand::QueueFrame { .. }
+        | CrossProcessSessionCommand::FrameSubmitted { .. }
+        | CrossProcessSessionCommand::AcknowledgeFrame { .. }
+        | CrossProcessSessionCommand::ReceiveFrame { .. } => apply_frame_command(state, command),
         CrossProcessSessionCommand::BeginDrain => steps::transition_begin_drain(state, command.kind()),
         CrossProcessSessionCommand::Close => steps::transition_close(state, command.kind()),
         CrossProcessSessionCommand::BeginCleanup => steps::transition_begin_cleanup(state, command.kind()),
@@ -112,5 +100,53 @@ pub fn apply_cross_process_session_command(
             class,
             delivery_definitive,
         } => steps::transition_fail(state, command.kind(), *class, *delivery_definitive),
+    }
+}
+
+fn apply_frame_command(
+    state: &CrossProcessSessionState,
+    command: &CrossProcessSessionCommand,
+) -> Result<CrossProcessSessionTransition, Vec<CrossProcessTransportIssue>> {
+    match command {
+        CrossProcessSessionCommand::QueueFrame {
+            payload_bytes,
+            callback_generation,
+        } => steps::transition_queue_frame(state, command.kind(), steps::FrameCallbackMeta {
+            payload_bytes: *payload_bytes,
+            callback_generation: *callback_generation,
+        }),
+        CrossProcessSessionCommand::FrameSubmitted {
+            payload_bytes,
+            callback_generation,
+        } => steps::transition_frame_submitted(state, command.kind(), steps::FrameCallbackMeta {
+            payload_bytes: *payload_bytes,
+            callback_generation: *callback_generation,
+        }),
+        CrossProcessSessionCommand::AcknowledgeFrame {
+            payload_bytes,
+            callback_generation,
+        } => steps::transition_acknowledged(state, command.kind(), steps::FrameCallbackMeta {
+            payload_bytes: *payload_bytes,
+            callback_generation: *callback_generation,
+        }),
+        CrossProcessSessionCommand::ReceiveFrame {
+            payload_bytes,
+            callback_generation,
+        } => steps::transition_receive_frame(state, command.kind(), steps::FrameCallbackMeta {
+            payload_bytes: *payload_bytes,
+            callback_generation: *callback_generation,
+        }),
+        CrossProcessSessionCommand::BeginDial { .. }
+        | CrossProcessSessionCommand::BeginAccept { .. }
+        | CrossProcessSessionCommand::Established { .. }
+        | CrossProcessSessionCommand::BeginDrain
+        | CrossProcessSessionCommand::Close
+        | CrossProcessSessionCommand::BeginCleanup
+        | CrossProcessSessionCommand::CompleteCleanup { .. }
+        | CrossProcessSessionCommand::Cancel
+        | CrossProcessSessionCommand::Fail { .. } => Err(vec![CrossProcessTransportIssue::InvalidSessionTransition {
+            from: state.phase,
+            command: command.kind(),
+        }]),
     }
 }

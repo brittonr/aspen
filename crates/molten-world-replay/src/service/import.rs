@@ -63,7 +63,10 @@ fn inspect_verification(
     verification: &PlaybackImportVerification,
 ) -> molten_node_host::error::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(MAX_WORLD_REPLAY_DIAGNOSTICS);
-    validate_ref(&verification.observation_ref, "world replay import verification")?;
+    molten_preserves_shell::require_content_ref_field(
+        &verification.observation_ref,
+        molten_preserves_shell::FieldLabel("world replay import verification"),
+    )?;
     let is_member_match =
         verification.object_ref == member.object_ref && verification.length_bytes == member.length_bytes;
     let is_verified = verification.canonical && verification.identity_verified;
@@ -130,7 +133,10 @@ fn publish_ingest_outcome(
         .collect::<std::collections::BTreeMap<_, _>>();
     let staged_refs = stage_verified_members(request, payloads, &verification_by_ref, publication)?;
     let availability_ref = publication.publish_available(&request.capsule.capsule_ref, &staged_refs)?;
-    validate_ref(&availability_ref, "world replay capsule availability")?;
+    molten_preserves_shell::require_content_ref_field(
+        &availability_ref,
+        molten_preserves_shell::FieldLabel("world replay capsule availability"),
+    )?;
     let receipt_input = ingest_receipt_input(
         request,
         PlaybackImportDecision::Available,
@@ -163,7 +169,10 @@ fn stage_verified_members(
             molten_node_host::error::Failure::invalid_harness("replay member verification disappeared")
         })?;
         let staged_ref = publication.stage_member(member, payload, verification)?;
-        validate_ref(&staged_ref, "world replay staged member")?;
+        molten_preserves_shell::require_content_ref_field(
+            &staged_ref,
+            molten_preserves_shell::FieldLabel("world replay staged member"),
+        )?;
         staged_refs.push(staged_ref);
     }
     Ok(staged_refs)

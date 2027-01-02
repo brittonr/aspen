@@ -173,8 +173,15 @@ pub(super) fn virtual_faults_are_explicit_and_timer_faults_do_not_bypass_core() 
     .expect("classify fault");
     assert_eq!(anomaly.kind, WallClockAnomalyKind::BackwardJump);
 
-    let timer =
-        schedule_timer(&profile.profile, GENERATION, 0, &one_shot(&profile.profile, GENERATION)).expect("timer");
+    let timer = schedule_timer(
+        &profile.profile,
+        TimerScheduleContext {
+            active_generation: GENERATION,
+            active_timer_slots: 0,
+        },
+        &one_shot(&profile.profile, GENERATION),
+    )
+    .expect("timer");
     let delayed = poll_timer_with_fault(
         &timer,
         GENERATION,

@@ -181,8 +181,8 @@ pub fn parse_blob_ref_receipt_value(value: &PackedValue) -> Result<WorkflowRecei
     let fields = top_record(value, "job-ref-receipt-v1", BLOB_REF_RECEIPT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_REF_RECEIPT_SCHEMA, "job ref receipt")?;
     let checks = parse_checks(&fields[17])?;
-    require_check(&checks, "content-refs-only", "job ref receipt")?;
-    require_check(&checks, "no-inline-large-bytes", "job ref receipt")?;
+    require_check(&checks, "content-refs-only", molten_preserves_core::view::FieldLabel("job ref receipt"))?;
+    require_check(&checks, "no-inline-large-bytes", molten_preserves_core::view::FieldLabel("job ref receipt"))?;
     Ok(WorkflowReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,

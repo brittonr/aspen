@@ -5,7 +5,7 @@ pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(Stri
         value,
         "checks",
         Some(crate::bounded::u64_from_usize(MAX_OPERATOR_REFS, "operator checks")?),
-        "operator",
+        crate::codec::FieldLabel("operator"),
     )?;
     for (name, status) in &pairs {
         if status != "pass" && status != "fail" && status != "diagnostic" {
@@ -28,7 +28,7 @@ pub(in super::super) fn require_check(checks: &[(String, String)], expected: &st
 }
 
 pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, context)
+    crate::codec::require_schema_field(value, expected, crate::codec::FieldLabel(context))
 }
 
 pub(in super::super) fn simple_record<'a>(
@@ -50,7 +50,10 @@ pub(in super::super) fn required_sequence<'a>(
 }
 
 pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    crate::codec::record_string_field(value, label, label)
+    crate::codec::record_string_field(value, crate::codec::RecordField {
+        record: label,
+        field: label,
+    })
 }
 
 pub(in super::super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {

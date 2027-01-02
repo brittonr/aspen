@@ -281,7 +281,7 @@ pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &s
 }
 
 pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::require_schema_mismatch(value, expected, label)
+    molten_preserves_shell::require_schema_mismatch(value, expected, molten_preserves_shell::FieldLabel(label))
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {

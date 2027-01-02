@@ -35,18 +35,25 @@ pub(super) fn reference(label: &str) -> String {
 }
 
 pub(super) fn state() -> ReservationState_ {
-    new_reservation_state(ACTIVE_GENERATION, TOTAL_UNITS, TOTAL_BYTES, vec![
-        WorkerCapacity {
-            worker_id: "worker-a".to_string(),
-            units: 2,
-            bytes: 2_048,
+    new_reservation_state(
+        ReservationPoolSeed {
+            generation: ACTIVE_GENERATION,
+            total_units: TOTAL_UNITS,
+            total_bytes: TOTAL_BYTES,
         },
-        WorkerCapacity {
-            worker_id: "worker-b".to_string(),
-            units: 2,
-            bytes: 2_048,
-        },
-    ])
+        vec![
+            WorkerCapacity {
+                worker_id: "worker-a".to_string(),
+                units: 2,
+                bytes: 2_048,
+            },
+            WorkerCapacity {
+                worker_id: "worker-b".to_string(),
+                units: 2,
+                bytes: 2_048,
+            },
+        ],
+    )
     .expect("reservation state")
 }
 
@@ -54,7 +61,7 @@ pub(super) fn request(job: &str, units: u64, bytes: u64) -> ReservationRequest {
     ReservationRequest {
         job_id: job.to_string(),
         operation_ref: "operation-a".to_string(),
-        requirements: ResourceRequirements::new(units, bytes),
+        requirements: ResourceRequirements { units, bytes },
         expected_generation: ACTIVE_GENERATION,
         max_waiting_ticks: 0,
     }

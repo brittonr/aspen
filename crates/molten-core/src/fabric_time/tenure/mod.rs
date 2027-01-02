@@ -110,7 +110,11 @@ pub fn evaluate_deadline(
     if deadline.target.domain() != observed.domain() {
         return Err(DeadlineLeaseError::DomainMismatch);
     }
-    let status = classify_with_uncertainty(observed.ticks(), deadline.target.ticks(), deadline.uncertainty_ticks);
+    let status = classify_with_uncertainty(UncertaintyWindow {
+        now: observed.ticks(),
+        target: deadline.target.ticks(),
+        uncertainty: deadline.uncertainty_ticks,
+    });
     Ok(DeadlineDecision {
         subject_id: deadline.subject_id.clone(),
         generation: deadline.generation,
@@ -130,7 +134,11 @@ pub fn evaluate_lease(
     request: &LeaseRequest,
 ) -> Result<LeaseDecision, DeadlineLeaseError> {
     validate_lease_request(profile, active_generation, request)?;
-    let status = classify_with_uncertainty(request.now.ticks(), request.expires_at.ticks(), request.uncertainty_ticks);
+    let status = classify_with_uncertainty(UncertaintyWindow {
+        now: request.now.ticks(),
+        target: request.expires_at.ticks(),
+        uncertainty: request.uncertainty_ticks,
+    });
     let kind = match (request.action, status) {
         (LeaseAction::Observe, DeadlineStatus::Pending) => LeaseDecisionKind::LocallyActive,
         (LeaseAction::Observe, DeadlineStatus::Expired) => LeaseDecisionKind::LocallyExpired,
@@ -167,7 +175,10 @@ fn validate_deadline(
     if deadline.generation == 0 {
         return Err(DeadlineLeaseError::ZeroGeneration);
     }
-    ensure_generation(active_generation, deadline.generation)?;
+    ensure_generation(crate::shared::GenerationCheck {
+        expected: active_generation,
+        actual: deadline.generation,
+    })?;
     validate_deadline_domain(deadline.target.domain())?;
     super::validate_time_value(profile, &deadline.target).map_err(DeadlineLeaseError::Arithmetic)?;
     validate_uncertainty(profile, deadline.uncertainty_ticks)
@@ -189,7 +200,10 @@ fn validate_lease_request(
     if request.generation == 0 {
         return Err(DeadlineLeaseError::ZeroGeneration);
     }
-    ensure_generation(active_generation, request.generation)?;
+    ensure_generation(crate::shared::GenerationCheck {
+        expected: active_generation,
+        actual: request.generation,
+    })?;
     super::validate_time_value(profile, &request.now).map_err(DeadlineLeaseError::Arithmetic)?;
     super::validate_time_value(profile, &request.expires_at).map_err(DeadlineLeaseError::Arithmetic)?;
     if request.now.domain() != request.expires_at.domain() {
@@ -216,12 +230,18 @@ fn validate_uncertainty(profile: &super::AdmittedTimeProfile, uncertainty: u64) 
     Ok(())
 }
 
-fn classify_with_uncertainty(now: u64, target: u64, uncertainty: u64) -> DeadlineStatus {
-    let earliest_now = now.saturating_sub(uncertainty);
-    let latest_now = now.saturating_add(uncertainty);
-    if latest_now < target {
+struct UncertaintyWindow {
+    now: u64,
+    target: u64,
+    uncertainty: u64,
+}
+
+fn classify_with_uncertainty(window: UncertaintyWindow) -> DeadlineStatus {
+    let earliest_now = window.now.saturating_sub(window.uncertainty);
+    let latest_now = window.now.saturating_add(window.uncertainty);
+    if latest_now < window.target {
         DeadlineStatus::Pending
-    } else if earliest_now >= target {
+    } else if earliest_now >= window.target {
         DeadlineStatus::Expired
     } else {
         DeadlineStatus::IndeterminateWithinUncertainty
@@ -266,9 +286,12 @@ fn classify_lease_renewal(request: &LeaseRequest) -> LeaseDecisionKind {
     }
 }
 
-fn ensure_generation(expected: u64, actual: u64) -> Result<(), DeadlineLeaseError> {
-    if expected != actual {
-        return Err(DeadlineLeaseError::StaleGeneration { expected, actual });
+fn ensure_generation(check: crate::shared::GenerationCheck) -> Result<(), DeadlineLeaseError> {
+    if check.expected != check.actual {
+        return Err(DeadlineLeaseError::StaleGeneration {
+            expected: check.expected,
+            actual: check.actual,
+        });
     }
     Ok(())
 }

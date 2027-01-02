@@ -60,19 +60,25 @@ pub enum SessionIssue {
     Bounds,
 }
 
+/// Fence generation and logical observation timestamp for advancing a federated pull session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionClock {
+    pub generation: u64,
+    pub now: u64,
+}
+
 // r[impl molten.federated_pull_runtime.receiver_pull]
 // r[impl molten.federated_pull_runtime.status_evidence]
 pub fn advance_session(
     state: &Session,
     event: &SessionEvent,
-    generation: u64,
-    now: u64,
+    clock: SessionClock,
     bounds: &PullBounds,
 ) -> Result<Session, SessionIssue> {
-    if generation != state.generation || generation != state.plan.generation {
+    if clock.generation != state.generation || clock.generation != state.plan.generation {
         return Err(SessionIssue::Fence);
     }
-    if now > state.plan.deadline && !matches!(event, SessionEvent::Denied { .. }) {
+    if clock.now > state.plan.deadline && !matches!(event, SessionEvent::Denied { .. }) {
         return Err(SessionIssue::Deadline);
     }
     if matches!(state.phase, SessionPhase::Committed | SessionPhase::Denied) {

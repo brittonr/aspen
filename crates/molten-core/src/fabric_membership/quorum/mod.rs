@@ -131,8 +131,8 @@ pub fn select_deterministic_actor_owner(
             continue;
         }
         let mut framed = crate::shared::FramedHasher::new(types::ACTOR_PLACEMENT_SCORE_DOMAIN);
-        framed.text("actor-key-digest", actor_key_digest);
-        framed.text("node-id", node_id);
+        framed.field("actor-key-digest").text(actor_key_digest);
+        framed.field("node-id").text(node_id);
         let score = framed.finish();
         let should_replace = match &best {
             None => true,

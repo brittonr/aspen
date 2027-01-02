@@ -34,23 +34,23 @@ pub(super) fn ingress_refs(ingress: &super::super::GuestIngressEnvelope) -> [(&'
     ]
 }
 
-pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut Vec<super::GuestDaemonIssue>) {
+pub(super) fn validate_token(field: crate::shared::FieldTag, value: &str, issues: &mut Vec<super::GuestDaemonIssue>) {
     if value.is_empty() {
-        issues.push(super::GuestDaemonIssue::EmptyField(field));
+        issues.push(super::GuestDaemonIssue::EmptyField(field.0));
     } else if !super::super::super::valid_token(value) {
         issues.push(super::GuestDaemonIssue::MalformedToken {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<super::GuestDaemonIssue>) {
+pub(super) fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut Vec<super::GuestDaemonIssue>) {
     if value.is_empty() {
-        issues.push(super::GuestDaemonIssue::EmptyField(field));
+        issues.push(super::GuestDaemonIssue::EmptyField(field.0));
     } else if !super::super::super::valid_ref(value) {
         issues.push(super::GuestDaemonIssue::MalformedRef {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }

@@ -6,10 +6,26 @@ use crate::no_std_prelude::*;
 fn four_zone_admitted() -> AdmittedMembershipView {
     let profile = profile(MembershipProviderKind::Static);
     let descriptors = vec![
-        descriptor("node-a", "zone-a", "descriptor-node-a"),
-        descriptor("node-b", "zone-b", "descriptor-node-b"),
-        descriptor("node-c", "zone-c", "descriptor-node-c"),
-        descriptor("node-d", "zone-d", "descriptor-node-d"),
+        descriptor(DescriptorSpec {
+            node_id: "node-a",
+            zone: "zone-a",
+            descriptor_label: "descriptor-node-a",
+        }),
+        descriptor(DescriptorSpec {
+            node_id: "node-b",
+            zone: "zone-b",
+            descriptor_label: "descriptor-node-b",
+        }),
+        descriptor(DescriptorSpec {
+            node_id: "node-c",
+            zone: "zone-c",
+            descriptor_label: "descriptor-node-c",
+        }),
+        descriptor(DescriptorSpec {
+            node_id: "node-d",
+            zone: "zone-d",
+            descriptor_label: "descriptor-node-d",
+        }),
     ];
     let view = view(&profile, &descriptors);
     validate_membership_view(&profile, &view, &descriptors, NOW, &test_ref("compatibility-v1"))
@@ -37,15 +53,15 @@ fn degraded_preference_request(admitted: &AdmittedMembershipView, replicas: u32)
             weight: DEGRADED_EXTRA_PREFERENCE,
         },
     ];
-    request.failure_observations = vec![observation(
-        "node-a",
-        FailureObservationClass::Unavailable,
-        "unavailable-node-a",
-    )];
+    request.failure_observations = vec![observation(ObservationSpec {
+        node_id: "node-a",
+        class: FailureObservationClass::Unavailable,
+        event_label: "unavailable-node-a",
+    })];
     request
 }
 
-fn planned(outcome: Result<PlacementOutcome, Vec<MembershipIssue>>) -> PlacementPlan {
+pub(super) fn planned(outcome: Result<PlacementOutcome, Vec<MembershipIssue>>) -> PlacementPlan {
     match outcome.expect("placement outcome") {
         PlacementOutcome::Planned(plan) => plan,
         PlacementOutcome::Unsatisfied(unsatisfied) => panic!("expected a plan, got {unsatisfied:?}"),
@@ -104,14 +120,50 @@ fn degraded_fallback_minimizes_degraded_replicas() {
     // compatible; node-d is degraded and compatible with node-a.
     let rack = |mut descriptor: NodeDescriptor, value: &str| {
         let evidence = format!("rack-{}", descriptor.node_id);
-        descriptor.labels.insert(0, label("rack", value, LabelAuthority::Authoritative, &evidence));
+        descriptor.labels.insert(
+            0,
+            label(LabelSpec {
+                key: "rack",
+                value: value,
+                authority: LabelAuthority::Authoritative,
+                evidence_label: &evidence,
+            }),
+        );
         descriptor
     };
     let descriptors = vec![
-        rack(descriptor("node-a", "zone-a", "descriptor-node-a"), "rack-1"),
-        rack(descriptor("node-b", "zone-b", "descriptor-node-b"), "rack-1"),
-        rack(descriptor("node-c", "zone-a", "descriptor-node-c"), "rack-2"),
-        rack(descriptor("node-d", "zone-d", "descriptor-node-d"), "rack-3"),
+        rack(
+            descriptor(DescriptorSpec {
+                node_id: "node-a",
+                zone: "zone-a",
+                descriptor_label: "descriptor-node-a",
+            }),
+            "rack-1",
+        ),
+        rack(
+            descriptor(DescriptorSpec {
+                node_id: "node-b",
+                zone: "zone-b",
+                descriptor_label: "descriptor-node-b",
+            }),
+            "rack-1",
+        ),
+        rack(
+            descriptor(DescriptorSpec {
+                node_id: "node-c",
+                zone: "zone-a",
+                descriptor_label: "descriptor-node-c",
+            }),
+            "rack-2",
+        ),
+        rack(
+            descriptor(DescriptorSpec {
+                node_id: "node-d",
+                zone: "zone-d",
+                descriptor_label: "descriptor-node-d",
+            }),
+            "rack-3",
+        ),
     ];
     let view = view(&profile, &descriptors);
     let admitted = validate_membership_view(&profile, &view, &descriptors, NOW, &test_ref("compatibility-v1"))
@@ -119,11 +171,11 @@ fn degraded_fallback_minimizes_degraded_replicas() {
     let mut request = placement_request_with(&admitted, 2);
     request.requirements.allow_degraded = true;
     request.requirements.anti_affinity_label_keys = vec!["rack".to_string(), "zone".to_string()];
-    request.failure_observations = vec![observation(
-        "node-d",
-        FailureObservationClass::Suspected,
-        "suspected-node-d",
-    )];
+    request.failure_observations = vec![observation(ObservationSpec {
+        node_id: "node-d",
+        class: FailureObservationClass::Suspected,
+        event_label: "suspected-node-d",
+    })];
     // node-a ranks first among healthy nodes; {node-a, node-d} would be found before {node-b, node-c}.
     let plan = planned(plan_placement(&admitted, &request));
     assert!(!plan.degraded, "{plan:?}");
@@ -132,25 +184,37 @@ fn degraded_fallback_minimizes_degraded_replicas() {
     assert_eq!(planned(plan_placement_by_orderings(&admitted, &request)), plan);
 }
 
-fn detector(profile_label: &str, basis_label: &str) -> FailureDetectorProfile {
+pub(super) struct DetectorSpec<'a> {
+    pub(super) profile_label: &'a str,
+    pub(super) basis_label: &'a str,
+}
+
+pub(super) fn detector(spec: DetectorSpec<'_>) -> FailureDetectorProfile {
     FailureDetectorProfile {
-        profile_id: format!("detector-{profile_label}"),
-        profile_ref: test_ref(profile_label),
-        time_basis_ref: test_ref(basis_label),
+        profile_id: format!("detector-{}", spec.profile_label),
+        profile_ref: test_ref(spec.profile_label),
+        time_basis_ref: test_ref(spec.basis_label),
         ..detector_profile()
     }
 }
 
-fn timed_observation(
-    node_id: &str,
-    class: FailureObservationClass,
-    detector_label: &str,
-    observed_at_ticks: u64,
-) -> FailureObservation {
+pub(super) struct TimedObsSpec<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) class: FailureObservationClass,
+    pub(super) detector_label: &'a str,
+    pub(super) observed_at_ticks: u64,
+}
+
+pub(super) fn timed_observation(spec: TimedObsSpec<'_>) -> FailureObservation {
+    let event_label = format!("{}-{}-{}", spec.detector_label, spec.node_id, spec.observed_at_ticks);
     FailureObservation {
-        detector_profile_ref: test_ref(detector_label),
-        observed_at_ticks,
-        ..observation(node_id, class, &format!("{detector_label}-{node_id}-{observed_at_ticks}"))
+        detector_profile_ref: test_ref(spec.detector_label),
+        observed_at_ticks: spec.observed_at_ticks,
+        ..observation(ObservationSpec {
+            node_id: spec.node_id,
+            class: spec.class,
+            event_label: &event_label,
+        })
     }
 }
 
@@ -159,14 +223,40 @@ fn timed_observation(
 fn failure_reduction_is_independent_of_input_order() {
     let admitted = admitted();
     let profiles = vec![
-        detector("detector-one", "basis-shared"),
-        detector("detector-two", "basis-shared"),
+        detector(DetectorSpec {
+            profile_label: "detector-one",
+            basis_label: "basis-shared",
+        }),
+        detector(DetectorSpec {
+            profile_label: "detector-two",
+            basis_label: "basis-shared",
+        }),
     ];
     let observations = vec![
-        timed_observation("node-a", FailureObservationClass::Suspected, "detector-one", OBSERVED_AT),
-        timed_observation("node-a", FailureObservationClass::Suspected, "detector-two", OBSERVED_AT),
-        timed_observation("node-b", FailureObservationClass::Unavailable, "detector-one", OBSERVED_AT - 5),
-        timed_observation("node-b", FailureObservationClass::Reachable, "detector-two", OBSERVED_AT),
+        timed_observation(TimedObsSpec {
+            node_id: "node-a",
+            class: FailureObservationClass::Suspected,
+            detector_label: "detector-one",
+            observed_at_ticks: OBSERVED_AT,
+        }),
+        timed_observation(TimedObsSpec {
+            node_id: "node-a",
+            class: FailureObservationClass::Suspected,
+            detector_label: "detector-two",
+            observed_at_ticks: OBSERVED_AT,
+        }),
+        timed_observation(TimedObsSpec {
+            node_id: "node-b",
+            class: FailureObservationClass::Unavailable,
+            detector_label: "detector-one",
+            observed_at_ticks: OBSERVED_AT - 5,
+        }),
+        timed_observation(TimedObsSpec {
+            node_id: "node-b",
+            class: FailureObservationClass::Reachable,
+            detector_label: "detector-two",
+            observed_at_ticks: OBSERVED_AT,
+        }),
     ];
     let forward = reduce_failure_observations(&admitted, &profiles, &observations, NOW).expect("forward");
     let mut reversed_input = observations.clone();
@@ -177,88 +267,4 @@ fn failure_reduction_is_independent_of_input_order() {
     assert_eq!(forward["node-a"].detector_profile_ref, expected_tie_winner);
     assert_eq!(forward["node-b"].class, FailureObservationClass::Reachable, "same basis: latest wins");
     assert_eq!(forward["node-b"].observed_at_ticks, OBSERVED_AT);
-}
-
-// r[verify molten.fabric_membership.healthy_first_placement_and_time_basis_reduction]
-#[test]
-fn failure_reduction_never_compares_ticks_across_time_bases() {
-    let admitted = admitted();
-    let profiles = vec![
-        detector("detector-basis-a", "basis-a"),
-        detector("detector-basis-b", "basis-b"),
-    ];
-    // Raw ticks would say node-a recovered (95 > 80), but the ticks belong to unrelated bases.
-    let observations = vec![
-        timed_observation("node-a", FailureObservationClass::Unavailable, "detector-basis-a", OBSERVED_AT - 10),
-        timed_observation("node-a", FailureObservationClass::Reachable, "detector-basis-b", OBSERVED_AT + 5),
-    ];
-    for input in [
-        observations.clone(),
-        observations.iter().rev().cloned().collect::<Vec<_>>(),
-    ] {
-        let reduced = reduce_failure_observations(&admitted, &profiles, &input, NOW).expect("reduction");
-        assert_eq!(reduced["node-a"].class, FailureObservationClass::Unavailable);
-        assert_eq!(reduced["node-a"].detector_profile_ref, test_ref("detector-basis-a"));
-    }
-
-    // Within one shared basis the later Reachable observation does supersede the earlier one.
-    let shared = vec![
-        detector("detector-basis-a", "basis-a"),
-        detector("detector-basis-b", "basis-a"),
-    ];
-    let reduced = reduce_failure_observations(&admitted, &shared, &observations, NOW).expect("shared basis");
-    assert_eq!(reduced["node-a"].class, FailureObservationClass::Reachable);
-}
-
-/// Four anti-affine replicas over 27 healthy nodes in each of three zones plus one degraded node
-/// in a fourth zone: the zero-degraded pass is infeasible and must not consume the step bound
-/// before the degraded fallback runs.
-// r[verify molten.fabric_membership.healthy_first_placement_and_time_basis_reduction]
-#[test]
-fn degraded_fallback_stays_reachable_when_healthy_zones_are_insufficient() {
-    const HEALTHY_PER_ZONE: usize = 27;
-    const HEALTHY_ZONES: usize = 3;
-    let profile = profile(MembershipProviderKind::Static);
-    let mut descriptors = (0..HEALTHY_PER_ZONE * HEALTHY_ZONES)
-        .map(|i| {
-            descriptor(&format!("node-{i:04}"), &format!("zone-{}", i % HEALTHY_ZONES), &format!("descriptor-{i}"))
-        })
-        .collect::<Vec<_>>();
-    let degraded_index = descriptors.len();
-    let degraded_node = format!("node-{degraded_index:04}");
-    descriptors.push(descriptor(&degraded_node, "zone-3", &format!("descriptor-{degraded_index}")));
-    let view = view(&profile, &descriptors);
-    let admitted = validate_membership_view(&profile, &view, &descriptors, NOW, &test_ref("compatibility-v1"))
-        .expect("admitted membership view");
-    let mut request = placement_request_with(&admitted, 4);
-    request.requirements.allow_degraded = true;
-    request.failure_observations = vec![observation(
-        &degraded_node,
-        FailureObservationClass::Unavailable,
-        "unavailable-fourth-zone",
-    )];
-
-    let plan = planned(plan_placement(&admitted, &request));
-    assert!(plan.degraded);
-    assert_eq!(plan.roles.len(), 4);
-    assert_eq!(plan.roles.iter().filter(|role| role.node_id == degraded_node).count(), 1);
-    let zones = plan
-        .roles
-        .iter()
-        .map(|role| admitted.descriptors[&role.node_id].label("zone").expect("zone").value.clone())
-        .collect::<alloc::collections::BTreeSet<_>>();
-    assert_eq!(zones.len(), 4, "every replica lands in a distinct zone");
-
-    // Without the degraded fallback the request is unsatisfied, not a search-limit failure.
-    request.requirements.allow_degraded = false;
-    let PlacementOutcome::Unsatisfied(unsatisfied) = plan_placement(&admitted, &request).expect("bounded outcome")
-    else {
-        panic!("three healthy zones cannot host four anti-affine replicas")
-    };
-    assert!(
-        unsatisfied
-            .constraints
-            .iter()
-            .any(|constraint| constraint.kind == UnsatisfiedConstraintKind::AntiAffinity)
-    );
 }

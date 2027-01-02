@@ -36,11 +36,11 @@ fn held_capacity(state: &super::ReservationState_) -> Option<super::ResourceRequ
         .reservations
         .iter()
         .filter(|record| record.state != super::ReservationState::Released)
-        .try_fold(super::ResourceRequirements::new(0, 0), |held, record| {
-            Some(super::ResourceRequirements::new(
-                held.units.checked_add(record.requirements.units)?,
-                held.bytes.checked_add(record.requirements.bytes)?,
-            ))
+        .try_fold(super::ResourceRequirements { units: 0, bytes: 0 }, |held, record| {
+            Some(super::ResourceRequirements {
+                units: held.units.checked_add(record.requirements.units)?,
+                bytes: held.bytes.checked_add(record.requirements.bytes)?,
+            })
         })
 }
 

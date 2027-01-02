@@ -64,7 +64,14 @@ fn policy() -> DispatchRule {
 }
 
 fn mailbox_state(manifest: &DispatchManifest) -> DispatchLedger {
-    let mut state = DispatchLedger::empty("actor-queue", &manifest.policy_ref, 1, 1);
+    let mut state = DispatchLedger::empty(
+        "actor-queue",
+        &manifest.policy_ref,
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: 1,
+            consistency_epoch: 1,
+        },
+    );
     state.revision = 1;
     let item = DispatchItem {
         item_ref: reference("request"),

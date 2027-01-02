@@ -40,7 +40,7 @@ pub(super) fn register_protocol(
         next,
         event(
             TransportEventKind::ProtocolRegistered,
-            step.operation_id,
+            step,
             &descriptor.protocol_id,
             EventScope::protocol(descriptor.generation),
         ),
@@ -98,67 +98,60 @@ pub(super) fn transfer_protocol(
         next,
         event(
             TransportEventKind::ProtocolOwnershipTransferred,
-            step.operation_id,
+            step,
             &descriptor.protocol_id,
             EventScope::protocol(descriptor.generation),
         ),
     )
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ListenerTarget<'a> {
+    pub(super) alpn: &'a str,
+    pub(super) service_id: &'a str,
+    pub(super) generation: u64,
+}
+
 pub(super) fn begin_drain(
     step: Step<'_>,
-    alpn: &str,
-    service_id: &str,
-    generation: u64,
+    target: ListenerTarget<'_>,
 ) -> Result<TransportTransition, Vec<TransportIssue>> {
-    let registered = active_registration(step.state, alpn, service_id, generation)?;
+    let registered = active_registration(step.state, target)?;
     let protocol_id = registered.descriptor.protocol_id.clone();
     let mut next = step.state.clone();
-    let next_registration = next.protocols.get_mut(alpn).ok_or_else(|| vec![TransportIssue::UnknownProtocol])?;
+    let next_registration = next.protocols.get_mut(target.alpn).ok_or_else(|| vec![TransportIssue::UnknownProtocol])?;
     next_registration.phase = ProtocolRegistrationPhase::Draining;
-    for session in next
-        .sessions
-        .values_mut()
-        .filter(|session| session.alpn == alpn && session.id.generation == generation && !session.phase.is_terminal())
-    {
+    for session in next.sessions.values_mut().filter(|session| {
+        session.alpn == target.alpn && session.id.generation == target.generation && !session.phase.is_terminal()
+    }) {
         session.phase = SessionPhase::Draining;
     }
     applied(
         next,
-        event(
-            TransportEventKind::ListenerDraining,
-            step.operation_id,
-            &protocol_id,
-            EventScope::protocol(generation),
-        ),
+        event(TransportEventKind::ListenerDraining, step, &protocol_id, EventScope::protocol(target.generation)),
     )
 }
 
 pub(super) fn cleanup_listener(
     step: Step<'_>,
-    alpn: &str,
-    service_id: &str,
-    generation: u64,
+    target: ListenerTarget<'_>,
     cleanup_evidence_ref: &str,
 ) -> Result<TransportTransition, Vec<TransportIssue>> {
     let mut issues = Vec::new();
     if !crate::fabric::valid_blake3_ref(cleanup_evidence_ref) {
         issues.push(TransportIssue::CleanupEvidenceRequired);
     }
-    let Some(registered) = step.state.protocols.get(alpn) else {
+    let Some(registered) = step.state.protocols.get(target.alpn) else {
         issues.push(TransportIssue::UnknownProtocol);
         return Err(issues);
     };
-    validate_registration_scope(registered, service_id, generation, &mut issues);
+    validate_registration_scope(registered, target.service_id, target.generation, &mut issues);
     if registered.phase != ProtocolRegistrationPhase::Draining {
         issues.push(TransportIssue::ProtocolNotDraining);
     }
-    if step
-        .state
-        .sessions
-        .values()
-        .any(|session| session.alpn == alpn && session.id.generation == generation && !session.phase.is_terminal())
-    {
+    if step.state.sessions.values().any(|session| {
+        session.alpn == target.alpn && session.id.generation == target.generation && !session.phase.is_terminal()
+    }) {
         issues.push(TransportIssue::ActiveSessionsRemain);
     }
     if !issues.is_empty() {
@@ -166,15 +159,10 @@ pub(super) fn cleanup_listener(
     }
     let protocol_id = registered.descriptor.protocol_id.clone();
     let mut next = step.state.clone();
-    next.protocols.remove(alpn);
+    next.protocols.remove(target.alpn);
     applied(
         next,
-        event(
-            TransportEventKind::ListenerCleaned,
-            step.operation_id,
-            &protocol_id,
-            EventScope::protocol(generation),
-        ),
+        event(TransportEventKind::ListenerCleaned, step, &protocol_id, EventScope::protocol(target.generation)),
     )
 }
 
@@ -197,13 +185,11 @@ pub(super) fn validate_registration_scope(
 
 fn active_registration<'a>(
     state: &'a TransportState,
-    alpn: &str,
-    service_id: &str,
-    generation: u64,
+    target: ListenerTarget<'_>,
 ) -> Result<&'a RegisteredProtocol, Vec<TransportIssue>> {
-    let registered = state.protocols.get(alpn).ok_or_else(|| vec![TransportIssue::UnknownProtocol])?;
+    let registered = state.protocols.get(target.alpn).ok_or_else(|| vec![TransportIssue::UnknownProtocol])?;
     let mut issues = Vec::new();
-    validate_registration_scope(registered, service_id, generation, &mut issues);
+    validate_registration_scope(registered, target.service_id, target.generation, &mut issues);
     if registered.phase != ProtocolRegistrationPhase::Active {
         issues.push(TransportIssue::ProtocolDraining);
     }

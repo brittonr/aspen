@@ -88,3 +88,38 @@ fn bounded_measurements_do_not_become_correctness_or_extraction_claims() {
             .contains(&MerkleError::BenchmarkOverclaim)
     );
 }
+
+// r[verify molten.prolly.cache]
+#[test]
+fn cache_retention_never_changes_a_validation_outcome() {
+    let profile = work::small_profile();
+    let prior = work::small_build(&profile);
+    let next = plan_edits_reference(&profile, &prior.snapshot, &[IndexEdit::Update(work::small_entry(
+        work::SmallEntrySpec {
+            index: work::SMALL_ENTRY_COUNT,
+            fill: b'z',
+            value_bytes: work::SMALL_VALUE_BYTES,
+        },
+    ))])
+    .expect("edit")
+    .next;
+    let baseline = [
+        validate_snapshot(&profile, &prior.snapshot).expect("prior"),
+        validate_snapshot(&profile, &next.snapshot).expect("next"),
+    ];
+    for (probation, protected) in [(0, 0), (1, 0), (1, 1), (2, 1), (4, 4), (512, 512)] {
+        let mut cache = DecodedNodeMemo::new(MemoCapacity {
+            max_probation_entries: probation,
+            max_protected_entries: protected,
+        });
+        for (snapshot, expected) in [&prior.snapshot, &next.snapshot].into_iter().zip(&baseline) {
+            let read = validate_snapshot_cached(&profile, snapshot, &mut cache).expect("cached validation");
+            assert_eq!(read.root_ref, expected.root_ref);
+            assert_eq!(read.entries, expected.entries);
+            assert_eq!(read.closure, expected.closure);
+            assert_eq!(read.graph_facts, expected.graph_facts);
+            assert_eq!(read.leaf_spans, expected.leaf_spans);
+            assert_eq!(read.visited_nodes, expected.visited_nodes);
+        }
+    }
+}

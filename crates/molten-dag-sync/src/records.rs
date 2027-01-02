@@ -186,7 +186,13 @@ fn object_value(object: &GraphObjectRef) -> preserves::IOValue {
 }
 
 fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalGraphEntry> {
-    molten_preserves_shell::keyed_canonical_record(DAG_RECORD_IDENTITY_CONTEXT, kind, value)
+    molten_preserves_shell::keyed_canonical_record(
+        molten_preserves_shell::KeyedRecordScope {
+            context: DAG_RECORD_IDENTITY_CONTEXT,
+            kind,
+        },
+        value,
+    )
 }
 
 fn non_claims() -> preserves::IOValue {

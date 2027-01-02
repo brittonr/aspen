@@ -29,7 +29,10 @@ pub fn publish_playback_capsule(
                 "world replay exchange substituted the exported member identity",
             ));
         }
-        validate_ref(&observation.observation_ref, "world replay export observation")?;
+        molten_preserves_shell::require_content_ref_field(
+            &observation.observation_ref,
+            molten_preserves_shell::FieldLabel("world replay export observation"),
+        )?;
         observations.push(observation);
     }
     Ok(super::model::PlaybackExportOutcome {

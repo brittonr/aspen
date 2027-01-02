@@ -12,7 +12,13 @@ const FIFO_THRESHOLD_TEST: u8 = 100;
 const DUPLICATE_COUNT: u32 = 2;
 
 fn policy(threshold: u8) -> Policy {
-    Policy::new(CAPACITY, HIGH_WATERMARK, LOW_WATERMARK, threshold).expect("valid policy")
+    Policy::new(Policy {
+        max_entries: CAPACITY,
+        high_watermark: HIGH_WATERMARK,
+        low_watermark: LOW_WATERMARK,
+        promotion_threshold: threshold,
+    })
+    .expect("valid policy")
 }
 
 fn projection<'a>(
@@ -59,13 +65,31 @@ fn capability_context_changes_the_key_and_ambient_state_is_absent() {
 // r[verify aspen.dataspace_access_cache.verification.matrix]
 #[test]
 fn capacity_watermarks_and_thresholds_fail_closed() {
-    assert_eq!(Policy::new(0, 0, 0, STRICT_LRU_THRESHOLD), Err(Issue::MissingCapacity));
     assert_eq!(
-        Policy::new(CAPACITY, LOW_WATERMARK, HIGH_WATERMARK, STRICT_LRU_THRESHOLD),
+        Policy::new(Policy {
+            max_entries: 0,
+            high_watermark: 0,
+            low_watermark: 0,
+            promotion_threshold: STRICT_LRU_THRESHOLD
+        }),
+        Err(Issue::MissingCapacity)
+    );
+    assert_eq!(
+        Policy::new(Policy {
+            max_entries: CAPACITY,
+            high_watermark: LOW_WATERMARK,
+            low_watermark: HIGH_WATERMARK,
+            promotion_threshold: STRICT_LRU_THRESHOLD
+        }),
         Err(Issue::InvalidWatermarks)
     );
     assert_eq!(
-        Policy::new(CAPACITY, HIGH_WATERMARK, LOW_WATERMARK, FIFO_THRESHOLD_TEST + 1),
+        Policy::new(Policy {
+            max_entries: CAPACITY,
+            high_watermark: HIGH_WATERMARK,
+            low_watermark: LOW_WATERMARK,
+            promotion_threshold: FIFO_THRESHOLD_TEST + 1
+        }),
         Err(Issue::InvalidPromotionThreshold)
     );
 }
@@ -105,7 +129,13 @@ fn single_slot_policy_evicts_one_and_remains_bounded() {
     const SINGLE_CAPACITY: u32 = 1;
     const SINGLE_HIGH: u32 = 1;
     const SINGLE_LOW: u32 = 0;
-    let single = Policy::new(SINGLE_CAPACITY, SINGLE_HIGH, SINGLE_LOW, STRICT_LRU_THRESHOLD).expect("single policy");
+    let single = Policy::new(Policy {
+        max_entries: SINGLE_CAPACITY,
+        high_watermark: SINGLE_HIGH,
+        low_watermark: SINGLE_LOW,
+        promotion_threshold: STRICT_LRU_THRESHOLD,
+    })
+    .expect("single policy");
     let order = vec!["only".to_string()];
     let plan = plan_insertion(&InsertionInput {
         policy: single,

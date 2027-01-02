@@ -23,7 +23,13 @@ fn the_consensus_path_is_excluded_before_any_process_starts() {
     let mut consensus = declaration(FaultProfile::KillRestart, &[FIRST_REQUEST]);
     consensus.path = ScenarioPath::Consensus;
     assert_eq!(validate_scenario(&consensus), vec![ScenarioIssue::ConsensusPathExcluded]);
-    let result = judge(&consensus, agreeing_history(FIRST_REQUEST, FIRST_ENVELOPE));
+    let result = judge(
+        &consensus,
+        agreeing_history(DeliveryPair {
+            request: FIRST_REQUEST,
+            envelope: FIRST_ENVELOPE,
+        }),
+    );
     assert_eq!(result.outcome, ScenarioOutcome::DeclarationRejected(vec![ScenarioIssue::ConsensusPathExcluded]));
     assert!(!result.is_pass(), "a rejected declaration never passes, whatever was observed");
 }

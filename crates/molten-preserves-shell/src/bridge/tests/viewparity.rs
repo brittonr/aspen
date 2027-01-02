@@ -26,13 +26,17 @@ fn check_record_readers(built: &Built, label: &'static str, arity: u64) {
     let kernel = molten_preserves_core::view::simple_record_fields(&built.kernel, label, arity).map(<[_]>::to_vec);
     agree(rail, kernel);
     let value = super::Value::from(built.rail.clone());
+    let spec = super::RecordField {
+        record: label,
+        field: FIELD,
+    };
     agree(
-        super::record_string_field(&value, label, FIELD),
-        molten_preserves_core::view::record_string_field(&built.kernel, label, FIELD),
+        super::record_string_field(&value, spec),
+        molten_preserves_core::view::record_string_field(&built.kernel, spec),
     );
     agree(
-        super::record_content_ref_string(&value, label, FIELD),
-        molten_preserves_core::view::record_content_ref_string(&built.kernel, label, FIELD),
+        super::record_content_ref_string(&value, spec),
+        molten_preserves_core::view::record_content_ref_string(&built.kernel, spec),
     );
 }
 
@@ -55,9 +59,13 @@ fn check_field_readers(built: &Built, maximum: u64) {
     let kernel_sequence = molten_preserves_core::view::required_sequence_field(&built.kernel, FIELD);
     agree(rail_sequence, kernel_sequence.map(<[_]>::to_vec));
     for label in ["refs", "pins"] {
+        let spec = super::RecordField {
+            record: label,
+            field: FIELD,
+        };
         agree(
-            super::record_content_ref_strings(&value, label, FIELD, maximum),
-            molten_preserves_core::view::record_content_ref_strings(&built.kernel, label, FIELD, maximum),
+            super::record_content_ref_strings(&value, spec, maximum),
+            molten_preserves_core::view::record_content_ref_strings(&built.kernel, spec, maximum),
         );
     }
 }
@@ -101,7 +109,14 @@ fn readers_agree_on_accepting_inputs() {
         rail: super::record("refs", vec![super::refs_sequence(&refs)]),
         kernel: molten_preserves_core::build::record("refs", vec![molten_preserves_core::build::refs_sequence(&refs)]),
     };
-    let read = molten_preserves_core::view::record_content_ref_strings(&wrapped.kernel, "refs", FIELD, 1);
+    let read = molten_preserves_core::view::record_content_ref_strings(
+        &wrapped.kernel,
+        super::RecordField {
+            record: "refs",
+            field: FIELD,
+        },
+        1,
+    );
     assert_eq!(read, Ok(refs));
     check_record_readers(&wrapped, "refs", 1);
     check_field_readers(&wrapped, 1);

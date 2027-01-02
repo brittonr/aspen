@@ -5,7 +5,18 @@ mod hostfs;
 #[path = "tests/agent.rs"]
 mod worker;
 
-fn sample_offer(host_id: &str, revision: u64, observed_at: u64) -> molten_core::compute_capacity::Offer {
+struct SampleOfferSpec<'a> {
+    host_id: &'a str,
+    revision: u64,
+    observed_at: u64,
+}
+
+fn sample_offer(spec: SampleOfferSpec<'_>) -> molten_core::compute_capacity::Offer {
+    let SampleOfferSpec {
+        host_id,
+        revision,
+        observed_at,
+    } = spec;
     molten_core::compute_capacity::Offer {
         schema: String::from(molten_core::compute_capacity::OFFER_SCHEMA),
         host_id: String::from(host_id),

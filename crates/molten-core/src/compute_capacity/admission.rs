@@ -127,32 +127,43 @@ fn compatibility_issue(actual: &Compatibility, required: &RequiredCompatibility)
     None
 }
 
-pub(super) fn charged(state: &CapacityState, host_id: &str, pool_id: &str) -> Option<u64> {
-    charged_since(state, host_id, pool_id, None)
+#[derive(Clone, Copy)]
+pub(super) struct PoolKey<'a> {
+    pub(super) host_id: &'a str,
+    pub(super) pool_id: &'a str,
 }
 
-fn charged_since(state: &CapacityState, host_id: &str, pool_id: &str, basis: Option<u64>) -> Option<u64> {
+struct PoolCharges {
+    charged: u64,
+    unobserved_charged: u64,
+}
+
+pub(super) fn charged(state: &CapacityState, key: PoolKey<'_>) -> Option<u64> {
+    charged_since(state, key, None)
+}
+
+fn charged_since(state: &CapacityState, key: PoolKey<'_>, basis: Option<u64>) -> Option<u64> {
     state
         .allocations
         .values()
-        .filter(|a| a.host_id == host_id && a.status != ReservationStatus::Released)
+        .filter(|a| a.host_id == key.host_id && a.status != ReservationStatus::Released)
         .filter(|a| basis.is_none_or(|cursor| a.charge_cursor > cursor))
         .try_fold(0_u64, |sum, a| {
             a.claims
                 .iter()
-                .filter(|claim| claim.pool_id == pool_id)
+                .filter(|claim| claim.pool_id == key.pool_id)
                 .try_fold(sum, |sum, claim| sum.checked_add(claim.quantity))
         })
 }
 
-fn available(pool: &Pool, charged: u64, unobserved_charged: u64) -> Result<u64, CapacityIssue> {
+fn available(pool: &Pool, charges: PoolCharges) -> Result<u64, CapacityIssue> {
     let observed = match (pool.observed_free, pool.observed_used) {
         (Some(free), _) => free,
         (None, Some(used)) => pool.total.checked_sub(used).ok_or(CapacityIssue::InvalidInput)?,
         (None, None) => return Err(CapacityIssue::InsufficientEvidence),
     };
-    let policy_left = pool.allocatable.saturating_sub(charged);
-    let observed_left = observed.saturating_sub(unobserved_charged);
+    let policy_left = pool.allocatable.saturating_sub(charges.charged);
+    let observed_left = observed.saturating_sub(charges.unobserved_charged);
     Ok(policy_left.min(observed_left))
 }
 
@@ -269,15 +280,18 @@ fn check_claims(
             return Err(CapacityIssue::Unsupported);
         }
         let pool = offer.pools.iter().find(|pool| pool.id == claim.pool_id).ok_or(CapacityIssue::Unsupported)?;
-        let used = charged(state, &input.host_id, &claim.pool_id).ok_or(CapacityIssue::InsufficientEvidence)?;
-        let basis = if pool.is_observation_debited {
-            offer.observation_charge_cursor
-        } else {
-            None
+        let key = PoolKey {
+            host_id: &input.host_id,
+            pool_id: &claim.pool_id,
         };
-        let unobserved =
-            charged_since(state, &input.host_id, &claim.pool_id, basis).ok_or(CapacityIssue::InsufficientEvidence)?;
-        if available(pool, used, unobserved)? < claim.quantity {
+        let used = charged(state, key).ok_or(CapacityIssue::InsufficientEvidence)?;
+        let basis = pool.is_observation_debited.then_some(offer.observation_charge_cursor).flatten();
+        let unobserved = charged_since(state, key, basis).ok_or(CapacityIssue::InsufficientEvidence)?;
+        if available(pool, PoolCharges {
+            charged: used,
+            unobserved_charged: unobserved,
+        })? < claim.quantity
+        {
             return Err(CapacityIssue::InsufficientCapacity);
         }
     }

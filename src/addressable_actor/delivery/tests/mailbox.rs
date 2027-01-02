@@ -5,7 +5,14 @@ use crate::coordination_delivery::DeliveryStatusPort;
 fn observed_status_does_not_claim_publication_durability() {
     let mut status_port = ObservedStatus::default();
     let policy = policy();
-    let state = DispatchLedger::empty("actor-queue", identify_dispatch_policy(&policy), 1, 1);
+    let state = DispatchLedger::empty(
+        "actor-queue",
+        identify_dispatch_policy(&policy),
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: 1,
+            consistency_epoch: 1,
+        },
+    );
     let status = project_dispatch_phase(&state, &PhaseProjectionInput {
         policy: &policy,
         requested_max_items: 1,
@@ -21,7 +28,14 @@ fn observed_status_does_not_claim_publication_durability() {
 
 #[test]
 fn pending_count_excludes_quarantined_and_completed() {
-    let mut state = DispatchLedger::empty("actor-queue", reference("policy"), 1, 1);
+    let mut state = DispatchLedger::empty(
+        "actor-queue",
+        reference("policy"),
+        molten_core::coordination_delivery::DispatchLedgerEpoch {
+            service_generation: 1,
+            consistency_epoch: 1,
+        },
+    );
     assert_eq!(pending_items(&state).expect("empty mailbox"), 0);
     let item = DispatchItem {
         item_ref: reference("request"),

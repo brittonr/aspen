@@ -10,8 +10,8 @@ pub fn validate_content_profile(profile: &ContentAdapterProfile) -> Vec<ContentI
     if profile.schema != CONTENT_ADAPTER_PROFILE_SCHEMA {
         issues.push(ContentIssue::SchemaMismatch("content-adapter-profile"));
     }
-    validate_token("content-profile-id", &profile.profile_id, &mut issues);
-    validate_ref("content-profile-ref", &profile.profile_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("content-profile-id"), &profile.profile_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("content-profile-ref"), &profile.profile_ref, &mut issues);
     validate_positive_bounds(&profile.bounds, &mut issues);
     validate_sorted_unique_capabilities(&profile.capabilities, &mut issues);
     validate_sorted_unique_tokens("supported-transforms", &profile.supported_transforms, &mut issues);
@@ -31,9 +31,9 @@ pub fn validate_content_profile(profile: &ContentAdapterProfile) -> Vec<ContentI
 // r[impl molten.content_store_adapter.identity_boundary]
 pub fn validate_manifest_descriptor(manifest: &ContentManifestDescriptor) -> Vec<ContentIssue> {
     let mut issues = Vec::new();
-    validate_ref("content-manifest-ref", &manifest.manifest_ref, &mut issues);
-    validate_token("content-chunker", &manifest.chunker, &mut issues);
-    validate_ref("content-metadata-ref", &manifest.metadata_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("content-manifest-ref"), &manifest.manifest_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("content-chunker"), &manifest.chunker, &mut issues);
+    validate_ref(crate::shared::FieldTag("content-metadata-ref"), &manifest.metadata_ref, &mut issues);
     if manifest.total_length_bytes == 0 {
         issues.push(ContentIssue::ZeroBound("content-total-length"));
     }
@@ -48,8 +48,8 @@ pub fn validate_manifest_descriptor(manifest: &ContentManifestDescriptor) -> Vec
     let mut total = 0_u64;
     issues.reserve(manifest.chunks.len());
     for (expected_position, chunk) in manifest.chunks.iter().enumerate() {
-        validate_ref("content-chunk-ref", &chunk.chunk_ref, &mut issues);
-        validate_token("content-chunk-transform", &chunk.transform, &mut issues);
+        validate_ref(crate::shared::FieldTag("content-chunk-ref"), &chunk.chunk_ref, &mut issues);
+        validate_token(crate::shared::FieldTag("content-chunk-transform"), &chunk.transform, &mut issues);
         if chunk.length_bytes == 0 {
             issues.push(ContentIssue::ZeroBound("content-chunk-length"));
         }
@@ -81,7 +81,7 @@ pub fn validate_partial_state(
         ("partial-manifest-ref", state.manifest_ref.as_str()),
         ("partial-profile-ref", state.profile_ref.as_str()),
     ] {
-        validate_ref(field, reference, &mut issues);
+        validate_ref(crate::shared::FieldTag(field), reference, &mut issues);
     }
     if state.profile_ref != profile.profile_ref {
         issues.push(ContentIssue::ProfileMismatch);
@@ -122,10 +122,10 @@ pub fn validate_content_event(profile: &ContentAdapterProfile, event: &ContentEv
     if event.schema != CONTENT_EVENT_SCHEMA {
         issues.push(ContentIssue::SchemaMismatch("content-event"));
     }
-    validate_ref("content-event-operation-ref", &event.operation_ref, &mut issues);
-    validate_ref("content-event-manifest-ref", &event.manifest_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("content-event-operation-ref"), &event.operation_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("content-event-manifest-ref"), &event.manifest_ref, &mut issues);
     if let Some(chunk_ref) = event.chunk_ref.as_deref() {
-        validate_ref("content-event-chunk-ref", chunk_ref, &mut issues);
+        validate_ref(crate::shared::FieldTag("content-event-chunk-ref"), chunk_ref, &mut issues);
     }
     if event.observed_bytes > profile.bounds.max_total_bytes {
         issues.push(ContentIssue::TotalBytesExceeded);
@@ -180,7 +180,7 @@ pub fn validate_adapter_status(profile: &ContentAdapterProfile, status: &Content
         issues.push(ContentIssue::DuplicateValue("content-status-terminal-count"));
     }
     if let Some(hint_ref) = status.backend_hint_ref.as_deref() {
-        validate_ref("content-backend-hint-ref", hint_ref, &mut issues);
+        validate_ref(crate::shared::FieldTag("content-backend-hint-ref"), hint_ref, &mut issues);
     }
     for required in REQUIRED_CONTENT_NON_CLAIMS {
         if !status.non_claims.contains(&required) {
@@ -253,7 +253,7 @@ fn validate_sorted_unique_tokens(
         issues.push_item(ContentIssue::DuplicateValue(field));
     }
     for value in values {
-        validate_token(field, value, issues);
+        validate_token(crate::shared::FieldTag(field), value, issues);
     }
 }
 
@@ -266,29 +266,33 @@ pub(crate) fn validate_ref_list(
         issues.push_item(ContentIssue::DuplicateValue(field));
     }
     for value in values {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
 }
 
 pub(crate) fn validate_ref(
-    field: &'static str,
+    field: crate::shared::FieldTag,
     value: &str,
     issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
 ) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push_item(ContentIssue::MalformedRef(field));
+        issues.push_item(ContentIssue::MalformedRef(field.0));
     }
 }
 
-fn validate_token(field: &'static str, value: &str, issues: &mut impl crate::accumulate::VecSink<ContentIssue>) {
+fn validate_token(
+    field: crate::shared::FieldTag,
+    value: &str,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     if value.is_empty() {
-        issues.push_item(ContentIssue::EmptyField(field));
+        issues.push_item(ContentIssue::EmptyField(field.0));
         return;
     }
     if !value
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/'))
     {
-        issues.push_item(ContentIssue::MalformedToken(field));
+        issues.push_item(ContentIssue::MalformedToken(field.0));
     }
 }

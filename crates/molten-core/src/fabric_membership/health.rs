@@ -150,9 +150,9 @@ fn validate_detector_profiles<'a>(
         issues.push_item(MembershipIssue::CollectionLimitExceeded("detector-profiles"));
     }
     for profile in profiles {
-        validate_token("detector-profile-id", &profile.profile_id, issues);
-        validate_ref("detector-profile-ref", &profile.profile_ref, issues);
-        validate_ref("detector-time-basis-ref", &profile.time_basis_ref, issues);
+        validate_token(crate::shared::FieldTag("detector-profile-id"), &profile.profile_id, issues);
+        validate_ref(crate::shared::FieldTag("detector-profile-ref"), &profile.profile_ref, issues);
+        validate_ref(crate::shared::FieldTag("detector-time-basis-ref"), &profile.time_basis_ref, issues);
         if profile.max_observation_age_ticks == 0 {
             issues.push_item(MembershipIssue::ZeroFreshnessWindow);
         }
@@ -174,7 +174,7 @@ fn validate_observation(
     if observation.schema != FAILURE_OBSERVATION_SCHEMA {
         issues.push_item(MembershipIssue::SchemaMismatch("failure-observation"));
     }
-    validate_token("observation-subject", &observation.subject_node_id, issues);
+    validate_token(crate::shared::FieldTag("observation-subject"), &observation.subject_node_id, issues);
     if !member_ids.contains(observation.subject_node_id.as_str()) {
         issues.push_item(MembershipIssue::UnknownObservationSubject(observation.subject_node_id.clone()));
     }
@@ -202,7 +202,7 @@ fn validate_observation(
         issues.push_item(MembershipIssue::CollectionLimitExceeded("failure-supporting-events"));
     }
     for event_ref in &observation.supporting_event_refs {
-        validate_ref("failure-supporting-event-ref", event_ref, issues);
+        validate_ref(crate::shared::FieldTag("failure-supporting-event-ref"), event_ref, issues);
     }
 }
 

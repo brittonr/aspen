@@ -37,8 +37,10 @@ where
     let mut session = molten_core::federation::advance_session(
         session,
         &molten_core::federation::SessionEvent::BeginFetch,
-        service.manifest.generation(),
-        input.now,
+        molten_core::federation::SessionClock {
+            generation: service.manifest.generation(),
+            now: input.now,
+        },
         service.manifest.bounds(),
     )
     .map_err(|issue| invalid(&format!("federation fetch transition denied: {issue:?}")))?;

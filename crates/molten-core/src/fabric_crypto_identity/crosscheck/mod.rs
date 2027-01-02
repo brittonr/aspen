@@ -130,22 +130,26 @@ fn map_statement_and_policy(
     Vec<String>,
 > {
     let request = input.request;
-    let key_identity = artifact_ref(
-        artifact_auth_core::ED25519_PUBLIC_KEY_PROFILE_V1,
-        &request.observed.signer_public_ref,
-        "observed.signer_public_ref",
-    )?;
-    let subject = artifact_ref(
-        &request.expected_domain.payload_schema,
-        &request.expected_domain.payload_ref,
-        "expected_domain.payload_ref",
-    )?;
-    let verifier_context = artifact_ref(
-        MOLTEN_VERIFIER_CONTEXT_PROFILE,
-        &request.expected_domain.verifier_context_ref,
-        "expected_domain.verifier_context_ref",
-    )?;
-    let currentness_ref = artifact_ref(MOLTEN_CURRENTNESS_PROFILE, input.currentness_ref, "currentness_ref")?;
+    let key_identity = artifact_ref(ArtifactRefInput {
+        profile: artifact_auth_core::ED25519_PUBLIC_KEY_PROFILE_V1,
+        value: &request.observed.signer_public_ref,
+        field: "observed.signer_public_ref",
+    })?;
+    let subject = artifact_ref(ArtifactRefInput {
+        profile: &request.expected_domain.payload_schema,
+        value: &request.expected_domain.payload_ref,
+        field: "expected_domain.payload_ref",
+    })?;
+    let verifier_context = artifact_ref(ArtifactRefInput {
+        profile: MOLTEN_VERIFIER_CONTEXT_PROFILE,
+        value: &request.expected_domain.verifier_context_ref,
+        field: "expected_domain.verifier_context_ref",
+    })?;
+    let currentness_ref = artifact_ref(ArtifactRefInput {
+        profile: MOLTEN_CURRENTNESS_PROFILE,
+        value: input.currentness_ref,
+        field: "currentness_ref",
+    })?;
     if input.profile.algorithm != CryptoAlgorithm::Ed25519Iroh {
         return Err(vec!["unsupported-production-algorithm".to_string()]);
     }
@@ -181,14 +185,21 @@ fn map_statement_and_policy(
     Ok((policy, scope, statement))
 }
 
+struct ArtifactRefInput<'a> {
+    profile: &'a str,
+    value: &'a str,
+    field: &'a str,
+}
+
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-fn artifact_ref(profile: &str, value: &str, field: &str) -> Result<artifact_auth_core::ArtifactRef, Vec<String>> {
-    let digest_hex = value.strip_prefix(BLAKE3_REF_PREFIX).filter(|_| crate::fabric::valid_blake3_ref(value));
+fn artifact_ref(input: ArtifactRefInput<'_>) -> Result<artifact_auth_core::ArtifactRef, Vec<String>> {
+    let digest_hex =
+        input.value.strip_prefix(BLAKE3_REF_PREFIX).filter(|_| crate::fabric::valid_blake3_ref(input.value));
     let Some(digest_hex) = digest_hex else {
-        return Err(vec![format!("{field}:expected-blake3-ref")]);
+        return Err(vec![format!("{}:expected-blake3-ref", input.field)]);
     };
     Ok(artifact_auth_core::ArtifactRef {
-        profile: profile.to_string(),
+        profile: input.profile.to_string(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.to_string(),
         digest_hex: digest_hex.to_string(),
     })
@@ -218,8 +229,12 @@ pub fn standalone_observation(
         VerificationVerdict::Unverified => false,
         VerificationVerdict::Verified => true,
     };
-    let key_identity = artifact_ref(artifact_auth_core::ED25519_PUBLIC_KEY_PROFILE_V1, key_ref, "key_ref")
-        .map_err(|issues| issues.join(","))?;
+    let key_identity = artifact_ref(ArtifactRefInput {
+        profile: artifact_auth_core::ED25519_PUBLIC_KEY_PROFILE_V1,
+        value: key_ref,
+        field: "key_ref",
+    })
+    .map_err(|issues| issues.join(","))?;
     Ok(artifact_auth_core::CryptographicObservation {
         algorithm: artifact_auth_core::ALGORITHM_ED25519.to_string(),
         key_identity,

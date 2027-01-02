@@ -74,6 +74,19 @@ mod spec {
         pub overload: TimerOverloadPolicy,
         pub resource_charge: TimerResourceCharge,
     }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct TimerScheduleContext {
+        pub active_generation: u64,
+        pub active_timer_slots: u64,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct DueTimerQuery {
+        pub active_generation: u64,
+        pub now_ticks: u64,
+        pub maximum: u64,
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimerPhase {
@@ -139,8 +152,7 @@ pub enum TimerError {
 // r[impl molten.fabric_time.timers]
 pub fn schedule_timer(
     profile: &super::AdmittedTimeProfile,
-    active_generation: u64,
-    active_timer_slots: u64,
+    context: TimerScheduleContext,
     request: &TimerScheduleRequest,
 ) -> Result<TimerState, TimerError> {
     if !super::valid_time_id(&request.key.service_id) {
@@ -149,7 +161,10 @@ pub fn schedule_timer(
     if request.key.generation == 0 {
         return Err(TimerError::ZeroGeneration);
     }
-    ensure_generation(active_generation, request.key.generation)?;
+    ensure_generation(crate::shared::GenerationCheck {
+        expected: context.active_generation,
+        actual: request.key.generation,
+    })?;
     if request.profile_ref != profile.profile_ref {
         return Err(TimerError::ProfileMismatch);
     }
@@ -159,7 +174,10 @@ pub fn schedule_timer(
     if request.resource_charge.timer_slots == 0 || request.resource_charge.delivery_queue_units == 0 {
         return Err(TimerError::InvalidResourceCharge);
     }
-    let charged = active_timer_slots.checked_add(request.resource_charge.timer_slots).ok_or(TimerError::Overflow)?;
+    let charged = context
+        .active_timer_slots
+        .checked_add(request.resource_charge.timer_slots)
+        .ok_or(TimerError::Overflow)?;
     if charged > profile.max_timers {
         return Err(TimerError::TimerLimitExceeded {
             active: charged,
@@ -190,7 +208,10 @@ pub fn schedule_timer(
 }
 
 pub fn cancel_timer(state: &TimerState, active_generation: u64) -> Result<TimerTransition, TimerError> {
-    ensure_generation(active_generation, state.key.generation)?;
+    ensure_generation(crate::shared::GenerationCheck {
+        expected: active_generation,
+        actual: state.key.generation,
+    })?;
     if state.phase != TimerPhase::Scheduled {
         return Err(TimerError::TerminalTimer(state.phase));
     }
@@ -218,18 +239,13 @@ pub fn cleanup_generation(states: &[TimerState], generation: u64) -> Vec<TimerSt
         .collect()
 }
 
-pub fn order_due_timers(
-    states: &[TimerState],
-    active_generation: u64,
-    now_ticks: u64,
-    maximum: u64,
-) -> Result<Vec<TimerKey>, TimerError> {
+pub fn order_due_timers(states: &[TimerState], query: DueTimerQuery) -> Result<Vec<TimerKey>, TimerError> {
     let mut due: Vec<&TimerState> = states
         .iter()
         .filter(|state| {
             state.phase == TimerPhase::Scheduled
-                && state.key.generation == active_generation
-                && state.next_deadline_ticks <= now_ticks
+                && state.key.generation == query.active_generation
+                && state.next_deadline_ticks <= query.now_ticks
         })
         .collect();
     due.sort_by(|left, right| {
@@ -239,14 +255,17 @@ pub fn order_due_timers(
             &right.key,
         ))
     });
-    let maximum = usize::try_from(maximum).map_err(|_| TimerError::Overflow)?;
+    let maximum = usize::try_from(query.maximum).map_err(|_| TimerError::Overflow)?;
     due.truncate(maximum);
     Ok(due.into_iter().map(|state| state.key.clone()).collect())
 }
 
-fn ensure_generation(expected: u64, actual: u64) -> Result<(), TimerError> {
-    if expected != actual {
-        return Err(TimerError::StaleGeneration { expected, actual });
+fn ensure_generation(check: crate::shared::GenerationCheck) -> Result<(), TimerError> {
+    if check.expected != check.actual {
+        return Err(TimerError::StaleGeneration {
+            expected: check.expected,
+            actual: check.actual,
+        });
     }
     Ok(())
 }

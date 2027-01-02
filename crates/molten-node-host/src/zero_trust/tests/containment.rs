@@ -11,15 +11,13 @@ struct TestQuarantinePort {
 impl HostUnitQuarantinePort for TestQuarantinePort {
     fn quarantine_unit(
         &mut self,
-        unit_name: &str,
-        cgroup_path: &str,
-        authority_ref: &str,
+        request: QuarantineUnitRequest<'_>,
     ) -> Result<UnitQuarantineReceipt, ContainmentError> {
-        self.quarantined.push(unit_name.to_owned());
+        self.quarantined.push(request.unit_name.to_owned());
         Ok(UnitQuarantineReceipt {
-            unit_name: unit_name.to_owned(),
-            cgroup_path: cgroup_path.to_owned(),
-            authority_ref: authority_ref.to_owned(),
+            unit_name: request.unit_name.to_owned(),
+            cgroup_path: request.cgroup_path.to_owned(),
+            authority_ref: request.authority_ref.to_owned(),
             is_frozen_and_isolated: true,
             mutated_bpf_loader_state: self.mutate_bpf,
             quarantine_receipt_ref: super::REF_E.to_owned(),

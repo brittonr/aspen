@@ -15,47 +15,47 @@ pub fn required_sequence_field<'a>(
     })
 }
 
-pub fn record_string_field(value: &Value<IoValue>, record_name: &str, field: &str) -> Result<String> {
+pub fn record_string_field(value: &Value<IoValue>, spec: RecordField<'_>) -> Result<String> {
     let value = value_to_iovalue(value);
-    let record = simple_record_fields(&value, record_name, 1)?;
-    required_string_field(&record[0], field)
+    let record = simple_record_fields(&value, spec.record, 1)?;
+    required_string_field(&record[0], spec.field)
 }
 
-pub fn record_content_ref(value: &Value<IoValue>, record_name: &str, field: &str) -> Result<ContentRef> {
+pub fn record_content_ref(value: &Value<IoValue>, spec: RecordField<'_>) -> Result<ContentRef> {
     let value = value_to_iovalue(value);
-    let record = simple_record_fields(&value, record_name, 1)?;
-    required_content_ref(&record[0], field)
+    let record = simple_record_fields(&value, spec.record, 1)?;
+    required_content_ref(&record[0], spec.field)
 }
 
-pub fn record_content_ref_string(value: &Value<IoValue>, record_name: &str, field: &str) -> Result<String> {
-    Ok(record_content_ref(value, record_name, field)?.into_string())
+pub fn record_content_ref_string(value: &Value<IoValue>, spec: RecordField<'_>) -> Result<String> {
+    Ok(record_content_ref(value, spec)?.into_string())
 }
 
 pub fn record_content_ref_sequence(
     value: &Value<IoValue>,
-    record_name: &str,
-    field: &str,
+    spec: RecordField<'_>,
     maximum: u64,
 ) -> Result<Vec<ContentRef>> {
-    let maximum = crate::bounded::usize_from_u64(maximum, field)?;
+    let maximum = crate::bounded::usize_from_u64(maximum, spec.field)?;
     let value = value_to_iovalue(value);
-    let record = simple_record_fields(&value, record_name, 1)?;
-    let values = required_sequence_field(&record[0], field)?;
-    crate::bounded::ensure_count_at_most(values.len(), maximum, field)?;
+    let record = simple_record_fields(&value, spec.record, 1)?;
+    let values = required_sequence_field(&record[0], spec.field)?;
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountLimit {
+            count: values.len(),
+            maximum,
+        },
+        spec.field,
+    )?;
     let mut refs = Vec::with_capacity(values.len());
     for item in values.iter() {
-        refs.push(required_content_ref(item, field)?);
+        refs.push(required_content_ref(item, spec.field)?);
     }
     Ok(refs)
 }
 
-pub fn record_content_ref_strings(
-    value: &Value<IoValue>,
-    record_name: &str,
-    field: &str,
-    maximum: u64,
-) -> Result<Vec<String>> {
-    Ok(record_content_ref_sequence(value, record_name, field, maximum)?
+pub fn record_content_ref_strings(value: &Value<IoValue>, spec: RecordField<'_>, maximum: u64) -> Result<Vec<String>> {
+    Ok(record_content_ref_sequence(value, spec, maximum)?
         .into_iter()
         .map(ContentRef::into_string)
         .collect())

@@ -60,6 +60,10 @@ pub(super) fn plan_operation(
             effect_ref,
             resolution_ref,
             checkpoint_ref,
-        } => delivery::resolve_unknown_effect(state, effect_ref, resolution_ref, checkpoint_ref),
+        } => delivery::resolve_unknown_effect(state, delivery::UnknownEffectResolution {
+            effect_ref,
+            resolution_ref,
+            checkpoint_ref,
+        }),
     }
 }

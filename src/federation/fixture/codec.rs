@@ -131,7 +131,7 @@ pub(super) fn validate_resource(resource: &Resource) -> Result<()> {
 }
 
 pub(super) fn validate_peer(peer: &str) -> Result<()> {
-    crate::codec::validate_non_blank(peer, "federation peer")
+    crate::codec::validate_non_blank(peer, crate::codec::FieldLabel("federation peer"))
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
@@ -139,7 +139,7 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::codec::require_content_ref_field(reference, field)
+    crate::codec::require_content_ref_field(reference, crate::codec::FieldLabel(field))
 }
 
 pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
@@ -147,11 +147,11 @@ pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
-    crate::codec::parse_check_pairs(value, "checks", None, "federation")
+    crate::codec::parse_check_pairs(value, "checks", None, crate::codec::FieldLabel("federation"))
 }
 
 pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
-    crate::codec::require_passing_check(checks, name, "federation evidence")
+    crate::codec::require_passing_check(checks, name, crate::codec::FieldLabel("federation evidence"))
 }
 
 pub(super) fn record_value(value: &Value<IoValue>, label: &str) -> Result<IoValue> {
@@ -167,7 +167,7 @@ pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    crate::codec::require_expected_schema(value, expected, field)
+    crate::codec::require_expected_schema(value, expected, crate::codec::FieldLabel(field))
 }
 
 pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {

@@ -39,8 +39,8 @@ pub fn parse_workflow_value(
     let output_roots = record_node_id_sequence(&fields[4], "outputs")?;
     ensure_roots_name_nodes(&output_roots, &node_ids)?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "canonical-dag", "job dag")?;
-    require_check(&checks, "no-name-identity", "job dag")?;
+    require_check(&checks, "canonical-dag", molten_preserves_core::view::FieldLabel("job dag"))?;
+    require_check(&checks, "no-name-identity", molten_preserves_core::view::FieldLabel("job dag"))?;
     crate::ordering::validate_topology(&nodes, &edges, oracle)?;
     if is_selected {
         admit_sequence(sequences, &SequenceFields {
@@ -153,7 +153,7 @@ pub fn parse_stage_node_value(value: &PackedValue, order: &impl AmbientTokenOrde
     let config = record_inner(&fields[6], "config")?;
     reject_mobile_closure_config(&config, order)?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "stage-artifact-not-closure", "job node")?;
+    require_check(&checks, "stage-artifact-not-closure", molten_preserves_core::view::FieldLabel("job node"))?;
     Ok(StageNode {
         id,
         kind,

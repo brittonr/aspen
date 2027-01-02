@@ -119,12 +119,26 @@ fn optional_datagram_has_an_explicit_terminal_outcome_and_releases_inflight_byte
 #[test]
 fn malformed_oversized_unknown_and_unsupported_inputs_fail_before_delivery() {
     let profile = profile(TransportAdapterKind::DeterministicSimulation, false);
-    let mismatch =
-        validate_outer_frame(&profile, PAYLOAD_REF, ACTUAL_REF, FRAME_BYTES).expect_err("payload mismatch must deny");
+    let mismatch = validate_outer_frame(
+        &profile,
+        OuterFrameRefs {
+            declared_ref: PAYLOAD_REF,
+            actual_ref: ACTUAL_REF,
+        },
+        FRAME_BYTES,
+    )
+    .expect_err("payload mismatch must deny");
     assert!(mismatch.contains(&TransportIssue::PayloadRefMismatch));
 
-    let oversized = validate_outer_frame(&profile, PAYLOAD_REF, PAYLOAD_REF, OVERSIZED_FRAME_BYTES)
-        .expect_err("oversized frame must deny");
+    let oversized = validate_outer_frame(
+        &profile,
+        OuterFrameRefs {
+            declared_ref: PAYLOAD_REF,
+            actual_ref: PAYLOAD_REF,
+        },
+        OVERSIZED_FRAME_BYTES,
+    )
+    .expect_err("oversized frame must deny");
     assert!(oversized.iter().any(|issue| matches!(issue, TransportIssue::FrameLimitExceeded { .. })));
 
     let descriptor = descriptor(GENERATION_ONE, false);

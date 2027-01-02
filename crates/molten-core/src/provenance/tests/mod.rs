@@ -22,22 +22,24 @@ const ARCHIVE_NON_CLAIM: &str = "dependency satisfaction does not prove upstream
 const DISTRIBUTION_NON_CLAIM: &str =
     "this profile is not legal advice and does not prove compliance in every jurisdiction";
 
-fn dependency(
-    manifest_dependency: &str,
-    package_name: &str,
-    package_version: &str,
-    source: &str,
-    revision: &str,
-    nix_input: &str,
-) -> DependencyExpectation {
+struct DependencySpec<'a> {
+    manifest_dependency: &'a str,
+    package_name: &'a str,
+    package_version: &'a str,
+    source: &'a str,
+    revision: &'a str,
+    nix_input: &'a str,
+}
+
+fn dependency(spec: DependencySpec<'_>) -> DependencyExpectation {
     DependencyExpectation {
-        manifest_dependency: manifest_dependency.to_owned(),
-        package_name: package_name.to_owned(),
-        package_version: package_version.to_owned(),
+        manifest_dependency: spec.manifest_dependency.to_owned(),
+        package_name: spec.package_name.to_owned(),
+        package_version: spec.package_version.to_owned(),
         source_kind: SourceKind::Git,
-        source_coordinate: source.to_owned(),
-        immutable_revision: revision.to_owned(),
-        nix_input: nix_input.to_owned(),
+        source_coordinate: spec.source.to_owned(),
+        immutable_revision: spec.revision.to_owned(),
+        nix_input: spec.nix_input.to_owned(),
         transport_policy: TransportPolicy::Https,
         disposition: ReleaseDisposition::Runtime,
     }
@@ -57,12 +59,17 @@ fn observation(expectation: &DependencyExpectation) -> DependencyObservation {
     }
 }
 
-fn receipt(id: &str, revision: &str) -> ArchiveReceiptExpectation {
+struct ReceiptSpec<'a> {
+    id: &'a str,
+    revision: &'a str,
+}
+
+fn receipt(spec: ReceiptSpec<'_>) -> ArchiveReceiptExpectation {
     ArchiveReceiptExpectation {
-        id: id.to_owned(),
+        id: spec.id.to_owned(),
         source_coordinate: VALENCE_SOURCE.to_owned(),
-        source_revision: revision.to_owned(),
-        nix_input: format!("{id}-src"),
+        source_revision: spec.revision.to_owned(),
+        nix_input: format!("{}-src", spec.id),
         archive_path: "cairn/archive/reviewed-change".to_owned(),
         status: REQUIRED_ARCHIVE_STATUS.to_owned(),
         evidence_files: vec![EvidenceFileExpectation {
@@ -90,17 +97,30 @@ fn receipt_observation(receipt: &ArchiveReceiptExpectation) -> ArchiveReceiptObs
 }
 
 pub(super) fn valid_input() -> ReleaseDependencyInput {
-    let basalt = dependency("basalt", "basalt", "0.1.0", BASALT_SOURCE, BASALT_REVISION, "basalt-src");
-    let valence = dependency(
-        "valence",
-        REQUIRED_CANONICAL_VALENCE_PACKAGE,
-        "0.1.0",
-        VALENCE_SOURCE,
-        VALENCE_REVISION,
-        "valence-src",
-    );
-    let valence_receipt = receipt("valence-integrity", VALENCE_REVISION);
-    let mut octet_receipt = receipt("octet-cutover", OCTET_REVISION);
+    let basalt = dependency(DependencySpec {
+        manifest_dependency: "basalt",
+        package_name: "basalt",
+        package_version: "0.1.0",
+        source: BASALT_SOURCE,
+        revision: BASALT_REVISION,
+        nix_input: "basalt-src",
+    });
+    let valence = dependency(DependencySpec {
+        manifest_dependency: "valence",
+        package_name: REQUIRED_CANONICAL_VALENCE_PACKAGE,
+        package_version: "0.1.0",
+        source: VALENCE_SOURCE,
+        revision: VALENCE_REVISION,
+        nix_input: "valence-src",
+    });
+    let valence_receipt = receipt(ReceiptSpec {
+        id: "valence-integrity",
+        revision: VALENCE_REVISION,
+    });
+    let mut octet_receipt = receipt(ReceiptSpec {
+        id: "octet-cutover",
+        revision: OCTET_REVISION,
+    });
     octet_receipt.source_coordinate = "https://github.com/OnixResearch/octet.git".to_owned();
     ReleaseDependencyInput {
         dependencies: vec![basalt.clone(), valence.clone()],

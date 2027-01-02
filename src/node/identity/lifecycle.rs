@@ -182,7 +182,11 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
     let fields = value
         .collect_simple_record("node-identity-v1", Some(7))
         .ok_or_else(|| Failure::invalid_harness("expected <node-identity-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::NODE_IDENTITY_SCHEMA, "node identity schema")?;
+    crate::codec::require_expected_schema(
+        &fields[0],
+        crate::codec::NODE_IDENTITY_SCHEMA,
+        crate::codec::FieldLabel("node identity schema"),
+    )?;
     let node = value_to_iovalue(&fields[1]);
     let node_fields = node
         .collect_simple_record("node", Some(2))
@@ -197,9 +201,11 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
         .ok_or_else(|| Failure::invalid_harness("node identity missing key-source field"))?;
     let policy_refs = parse_ref_sequence(&fields[4], "policy")?;
     let receipt_refs = parse_ref_sequence(&fields[5], "receipts")?;
-    let checks = parse_checks(&fields[6])?;
-    require_check(&checks, "no-ambient-authority")?;
-    require_check(&checks, "secret-material-redacted")?;
+    let checks =
+        crate::codec::parse_check_pairs(&fields[6], "checks", None, crate::codec::FieldLabel("node identity"))?;
+    let ev = crate::codec::FieldLabel("node identity evidence");
+    crate::codec::require_passing_check(&checks, "no-ambient-authority", ev)?;
+    crate::codec::require_passing_check(&checks, "secret-material-redacted", ev)?;
     Ok(Identity {
         identity_ref: crate::codec::canonical_hash(value)?,
         node_id: record_string(&node_fields[0], "id")?,

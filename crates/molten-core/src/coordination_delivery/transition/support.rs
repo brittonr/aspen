@@ -110,7 +110,10 @@ pub(super) fn select_ready_item(
 }
 
 pub(super) fn visibility_deadline(input: &DispatchStepInput<'_>) -> Result<u64, DispatchError> {
-    add_logical_duration(input, input.request.logical_tick, input.policy.visibility_lease_ticks)
+    add_logical_duration(input, LogicalOffset {
+        start: input.request.logical_tick,
+        ticks: input.policy.visibility_lease_ticks,
+    })
 }
 
 pub(super) fn retry_deadline(input: &DispatchStepInput<'_>, token: &DispatchToken) -> Result<u64, DispatchError> {
@@ -138,15 +141,20 @@ pub(super) fn retry_deadline(input: &DispatchStepInput<'_>, token: &DispatchToke
     Ok(plan.deadline.target.ticks())
 }
 
-fn add_logical_duration(input: &DispatchStepInput<'_>, start: u64, ticks: u64) -> Result<u64, DispatchError> {
+struct LogicalOffset {
+    start: u64,
+    ticks: u64,
+}
+
+fn add_logical_duration(input: &DispatchStepInput<'_>, offset: LogicalOffset) -> Result<u64, DispatchError> {
     let start = crate::fabric_time::TimeValue::Logical(crate::fabric_time::LogicalEventTime {
         profile_ref: input.request.time_profile_ref.clone(),
-        position: start,
+        position: offset.start,
     });
     let duration = crate::fabric_time::CheckedDuration {
         profile_ref: input.request.time_profile_ref.clone(),
         domain: crate::fabric_time::TimeDomain::Logical,
-        ticks,
+        ticks: offset.ticks,
     };
     crate::fabric_time::checked_add_duration(input.time_profile, &start, &duration)
         .map(|value| value.ticks())
@@ -196,22 +204,27 @@ pub(super) fn collection_at_capacity(count: usize, max_items: u32) -> bool {
     u32::try_from(count).map_or(true, |count| count >= max_items)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct StepContextRefs<'a> {
+    pub(super) request_ref: &'a str,
+    pub(super) state_ref: &'a str,
+}
+
 // r[impl molten.audit_f08.original_binding]
 // r[impl molten.audit_f08.unavailable_result]
 pub(super) fn duplicate_step(
     state: &DispatchLedger,
-    request_ref: &str,
-    state_ref: &str,
+    refs: StepContextRefs<'_>,
     existing: &AppliedDispatchOperation,
 ) -> DispatchTransition {
     DispatchTransition {
         schema: DELIVERY_TRANSITION_SCHEMA.to_string(),
         decision: DispatchDecisionKind::DuplicateReplay,
         kind: DispatchTransitionKind::DuplicateReplay,
-        request_ref: request_ref.to_string(),
+        request_ref: refs.request_ref.to_string(),
         operation_ref: existing.operation_ref.clone(),
-        before_state_ref: state_ref.to_string(),
-        after_state_ref: state_ref.to_string(),
+        before_state_ref: refs.state_ref.to_string(),
+        after_state_ref: refs.state_ref.to_string(),
         next_state: state.clone(),
         token: existing
             .item_ref
@@ -229,18 +242,22 @@ pub(super) fn duplicate_step(
 
 pub(super) fn denied_step(
     state: &DispatchLedger,
-    request_ref: &str,
-    state_ref: &str,
+    refs: StepContextRefs<'_>,
     issue: DispatchError,
 ) -> DispatchTransition {
     DispatchTransition {
         schema: DELIVERY_TRANSITION_SCHEMA.to_string(),
         decision: DispatchDecisionKind::Denied,
         kind: DispatchTransitionKind::DeniedPreserve,
-        request_ref: request_ref.to_string(),
-        operation_ref: identify_applied_operation(request_ref, "denied", None, None),
-        before_state_ref: state_ref.to_string(),
-        after_state_ref: state_ref.to_string(),
+        request_ref: refs.request_ref.to_string(),
+        operation_ref: identify_applied_operation(AppliedOperationInput {
+            request_ref: refs.request_ref,
+            operation_kind: "denied",
+            item_ref: None,
+            token_ref: None,
+        }),
+        before_state_ref: refs.state_ref.to_string(),
+        after_state_ref: refs.state_ref.to_string(),
         next_state: state.clone(),
         token: None,
         timer_intents: Vec::new(),

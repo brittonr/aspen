@@ -3,23 +3,25 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+/// The load already admitted when a command is preflighted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ContentBacklog {
+    pub active_operations: u64,
+    pub queued_bytes: u64,
+}
+
 // r[impl molten.content_store_adapter.port_contract]
 // r[impl molten.content_store_adapter.streaming_bounds]
 pub fn preflight_content_operation(
     profile: &ContentAdapterProfile,
     manifest: &ContentManifestDescriptor,
     command: &ContentCommand,
-    active_operations: u64,
-    queued_bytes: u64,
+    backlog: ContentBacklog,
 ) -> ContentPreflight {
     let mut issues = validate_content_profile(profile);
     issues.extend(validate_manifest_descriptor(manifest));
     validate_command_shape(command, &mut issues);
     validate_binding(profile, manifest, command, &mut issues);
-    let backlog = Backlog {
-        active_operations,
-        queued_bytes,
-    };
     validate_resources(profile, manifest, command, backlog, &mut issues);
     let required_chunk_refs = required_chunks(manifest, command, &mut issues);
     let terminal = if command.cancelled || command.operation == ContentOperation::Cancel {
@@ -46,7 +48,7 @@ fn validate_command_shape(command: &ContentCommand, issues: &mut impl crate::acc
         ("content-adapter-ref", command.adapter_ref.as_str()),
         ("content-command-manifest-ref", command.manifest_ref.as_str()),
     ] {
-        validate_ref(field, reference, issues);
+        validate_ref(crate::shared::FieldTag(field), reference, issues);
     }
     validate_ref_list("content-command-policy-ref", &command.policy_refs, issues);
     if command.expected_bytes == 0 {
@@ -81,7 +83,16 @@ pub fn required_chunks_for_range(
     let mut required = Vec::with_capacity(manifest.chunks.len());
     for chunk in &manifest.chunks {
         let chunk_end = offset_bytes.checked_add(chunk.length_bytes).ok_or(ContentIssue::ArithmeticOverflow)?;
-        if ranges_overlap(range.offset_bytes, end, offset_bytes, chunk_end) {
+        if ranges_overlap(
+            ByteSpan {
+                start: range.offset_bytes,
+                end,
+            },
+            ByteSpan {
+                start: offset_bytes,
+                end: chunk_end,
+            },
+        ) {
             required.push(chunk.chunk_ref.clone());
         }
         offset_bytes = chunk_end;
@@ -113,18 +124,11 @@ fn validate_binding(
     }
 }
 
-/// The load already admitted when a command is preflighted.
-#[derive(Debug, Clone, Copy)]
-struct Backlog {
-    active_operations: u64,
-    queued_bytes: u64,
-}
-
 fn validate_resources(
     profile: &ContentAdapterProfile,
     manifest: &ContentManifestDescriptor,
     command: &ContentCommand,
-    backlog: Backlog,
+    backlog: ContentBacklog,
     issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
 ) {
     if manifest.total_length_bytes > profile.bounds.max_total_bytes
@@ -185,6 +189,12 @@ fn required_chunks(
     }
 }
 
-const fn ranges_overlap(left_start: u64, left_end: u64, right_start: u64, right_end: u64) -> bool {
-    left_start < right_end && right_start < left_end
+#[derive(Clone, Copy)]
+struct ByteSpan {
+    start: u64,
+    end: u64,
+}
+
+const fn ranges_overlap(left: ByteSpan, right: ByteSpan) -> bool {
+    left.start < right.end && right.start < left.end
 }

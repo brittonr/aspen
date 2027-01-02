@@ -87,7 +87,10 @@ where
             }
             CheckpointRestoreStep::RecreateHostHandles => {
                 let observation_ref = ports.handles.recreate_handles(descriptor_ref)?;
-                validate_ref(&observation_ref, "host-handle recreation observation")?;
+                molten_preserves_shell::require_content_ref_field(
+                    &observation_ref,
+                    molten_preserves_shell::FieldLabel("host-handle recreation observation"),
+                )?;
                 observed(*step, observation_ref)
             }
             CheckpointRestoreStep::RecheckCurrentAdmission => {
@@ -100,7 +103,10 @@ where
             }
             CheckpointRestoreStep::ActivateRuntime => {
                 let observation_ref = ports.runtime.activate(descriptor_ref)?;
-                validate_ref(&observation_ref, "snapshot activation observation")?;
+                molten_preserves_shell::require_content_ref_field(
+                    &observation_ref,
+                    molten_preserves_shell::FieldLabel("snapshot activation observation"),
+                )?;
                 observed(*step, observation_ref)
             }
             CheckpointRestoreStep::RestoreOpaqueMachine => {
@@ -189,7 +195,10 @@ where
     validate_opaque_restore(&restored)?;
     observations.extend(restored);
     let handle_ref = ports.handles.recreate_handles(&canonical_descriptor.artifact_ref)?;
-    validate_ref(&handle_ref, "opaque host-handle recreation observation")?;
+    molten_preserves_shell::require_content_ref_field(
+        &handle_ref,
+        molten_preserves_shell::FieldLabel("opaque host-handle recreation observation"),
+    )?;
     observations.push(observed(CheckpointRestoreStep::RecreateHostHandles, handle_ref));
     let final_admission =
         ports.admission.observe_current(descriptor, &canonical_descriptor.artifact_ref, destination)?;
@@ -202,7 +211,10 @@ where
     )?;
     observations.push(observed(CheckpointRestoreStep::RecheckCurrentAdmission, final_admission.admission_ref.clone()));
     let activation_ref = ports.runtime.activate(&canonical_descriptor.artifact_ref)?;
-    validate_ref(&activation_ref, "opaque snapshot activation observation")?;
+    molten_preserves_shell::require_content_ref_field(
+        &activation_ref,
+        molten_preserves_shell::FieldLabel("opaque snapshot activation observation"),
+    )?;
     observations.push(observed(CheckpointRestoreStep::ActivateRuntime, activation_ref));
     let receipt_input = restored_receipt(
         &canonical_descriptor.artifact_ref,
@@ -265,6 +277,9 @@ fn restore_state_component<R: LogicalSnapshotRestorePort>(
             "logical snapshot adapter returned an observation for the wrong step",
         ));
     }
-    validate_ref(&observation.observation_ref, "logical restore observation")?;
+    molten_preserves_shell::require_content_ref_field(
+        &observation.observation_ref,
+        molten_preserves_shell::FieldLabel("logical restore observation"),
+    )?;
     Ok(observation)
 }

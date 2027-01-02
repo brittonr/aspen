@@ -6,11 +6,16 @@ use crate::no_std_prelude::*;
 mod waking;
 mod yielding;
 
-fn limited_scheduler_profile(max_runnables: u64, queue_depth: u64) -> AdmittedTimeProfile {
+struct SchedulerLimits {
+    max_runnables: u64,
+    queue_depth: u64,
+}
+
+fn limited_scheduler_profile(limits: SchedulerLimits) -> AdmittedTimeProfile {
     let mut limited = descriptor(TimeProfileKind::DeterministicSimulation);
-    limited.max_runnables = max_runnables;
-    limited.max_scheduler_concurrency = limited.max_scheduler_concurrency.min(max_runnables);
-    limited.max_scheduler_queue_depth = queue_depth;
+    limited.max_runnables = limits.max_runnables;
+    limited.max_scheduler_concurrency = limited.max_scheduler_concurrency.min(limits.max_runnables);
+    limited.max_scheduler_queue_depth = limits.queue_depth;
     admit_time_profile(&limited).expect("admitted limited scheduler profile")
 }
 
@@ -45,10 +50,21 @@ fn active_runnable_count(state: &SchedulerState) -> usize {
 // r[verify molten.audit_f11.atomicity]
 #[test]
 fn terminal_sequence_exhaustion_rejects_commands_and_bulk_cleanup_atomically() {
-    let profile = limited_scheduler_profile(2, 2);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 2,
+        queue_depth: 2,
+    });
     let policy = profile.scheduler_policy;
-    let running = runnable("running-at-terminal-bound", ACTIVE_GENERATION, 1);
-    let ready = runnable("ready-at-terminal-bound", ACTIVE_GENERATION, 2);
+    let running = runnable(RunnableSpec {
+        id: "running-at-terminal-bound",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
+    let ready = runnable(RunnableSpec {
+        id: "ready-at-terminal-bound",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: running.clone(),
@@ -90,9 +106,16 @@ fn terminal_sequence_exhaustion_rejects_commands_and_bulk_cleanup_atomically() {
 // r[verify molten.audit_f11.freshness]
 #[test]
 fn occurrence_high_water_denies_renamed_duplicate_issuance_without_eviction() {
-    let profile = limited_scheduler_profile(2, 2);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 2,
+        queue_depth: 2,
+    });
     let policy = profile.scheduler_policy;
-    let first = runnable("original-logical-name", ACTIVE_GENERATION, 1);
+    let first = runnable(RunnableSpec {
+        id: "original-logical-name",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: first.clone(),
@@ -101,7 +124,11 @@ fn occurrence_high_water_denies_renamed_duplicate_issuance_without_eviction() {
     .next;
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Cancel { key: first }).next;
     let before = state.clone();
-    let duplicate = runnable("different-logical-name", ACTIVE_GENERATION, 1);
+    let duplicate = runnable(RunnableSpec {
+        id: "different-logical-name",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     assert_eq!(
         apply_scheduler_command(&profile, policy, &state, ACTIVE_GENERATION, &SchedulerCommand::Wake {
             key: duplicate,
@@ -110,11 +137,11 @@ fn occurrence_high_water_denies_renamed_duplicate_issuance_without_eviction() {
         Err(SchedulerError::StaleOccurrence { highest: 1, actual: 1 })
     );
     assert_eq!(state, before);
-    let fresh = runnable(
-        "original-logical-name",
-        ACTIVE_GENERATION,
-        state.next_occurrence_sequence().expect("fresh issuance"),
-    );
+    let fresh = runnable(RunnableSpec {
+        id: "original-logical-name",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: state.next_occurrence_sequence().expect("fresh issuance"),
+    });
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: fresh.clone(),
         priority: 0,
@@ -130,9 +157,16 @@ fn occurrence_high_water_denies_renamed_duplicate_issuance_without_eviction() {
 fn eviction_preserves_a_blocked_occurrences_slot_and_exact_identity_resume() {
     const LAST_OCCURRENCE: u64 = 12;
     const TERMINAL_RETENTION: u64 = 2;
-    let profile = limited_scheduler_profile(2, 2);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 2,
+        queue_depth: 2,
+    });
     let policy = profile.scheduler_policy;
-    let anchor = runnable("long-lived-blocked", ACTIVE_GENERATION, 1);
+    let anchor = runnable(RunnableSpec {
+        id: "long-lived-blocked",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: anchor.clone(),
@@ -142,7 +176,11 @@ fn eviction_preserves_a_blocked_occurrences_slot_and_exact_identity_resume() {
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Block { key: anchor.clone() }).next;
     let original_slot = state.runnables[0].clone();
     for sequence in 2..=LAST_OCCURRENCE {
-        let fresh = runnable("repeated-other-work", ACTIVE_GENERATION, sequence);
+        let fresh = runnable(RunnableSpec {
+            id: "repeated-other-work",
+            generation: ACTIVE_GENERATION,
+            occurrence_sequence: sequence,
+        });
         state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
             key: fresh.clone(),
             priority: 0,

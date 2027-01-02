@@ -12,11 +12,11 @@ pub fn encode_durable_schedule_envelope(
         molten_node_host::error::Failure::invalid_harness(format!("invalid durable schedule: {error}"))
     })?;
     let payload = durable_schedule_to_iovalue(schedule);
-    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-        FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
-        &payload,
-    )
+    let scope = molten_preserves_shell::kamacite_v2::EnvelopeScope {
+        schema_id: FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA,
+        domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+    };
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(scope, &payload)
 }
 
 /// Strictly decodes and validates a [`crate::durable_schedule::DurableScheduleV1`] from a
@@ -27,11 +27,11 @@ pub fn decode_durable_schedule_envelope(
     crate::durable_schedule::DurableScheduleV1,
     molten_preserves_shell::kamacite_v2::IoVeinEnvelope,
 )> {
-    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
-        bytes,
-        FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
-    )?;
+    let scope = molten_preserves_shell::kamacite_v2::EnvelopeScope {
+        schema_id: FABRIC_TIME_SCHEDULE_ENVELOPE_SCHEMA,
+        domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+    };
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(bytes, scope)?;
     let schedule = durable_schedule_from_iovalue(&envelope.payload)?;
     schedule.validate().map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!(
@@ -58,11 +58,11 @@ pub fn encode_completed_slot_receipt_envelope(
         field("completed-at-tick", molten_preserves_shell::u64_value(receipt.completed_at_tick)),
         field("receipt-ref", optional_string(receipt.receipt_ref.as_deref())),
     ]);
-    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-        FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
-        &payload,
-    )
+    let scope = molten_preserves_shell::kamacite_v2::EnvelopeScope {
+        schema_id: FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA,
+        domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+    };
+    molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(scope, &payload)
 }
 
 /// Strictly decodes a [`crate::durable_schedule::CompletedSlotReceipt`] from a canonical
@@ -74,11 +74,11 @@ pub fn decode_completed_slot_receipt_envelope(
     molten_preserves_shell::kamacite_v2::IoVeinEnvelope,
 )> {
     const RECEIPT_FIELD_COUNT: usize = 7;
-    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
-        bytes,
-        FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
-    )?;
+    let scope = molten_preserves_shell::kamacite_v2::EnvelopeScope {
+        schema_id: FABRIC_TIME_SLOT_RECEIPT_ENVELOPE_SCHEMA,
+        domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+    };
+    let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(bytes, scope)?;
     let fields = envelope
         .payload
         .collect_simple_record("durable-schedule-slot-receipt-v1", Some(RECEIPT_FIELD_COUNT))

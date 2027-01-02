@@ -22,7 +22,12 @@ impl Evidence {
     pub(crate) fn validate(&self) -> crate::failures::Result<()> {
         let decoded = crate::codec::strict_canonical_decode(&self.receipt_bytes)?;
         let fields = crate::codec::simple_record_fields(&decoded.value, ACTOR_COMMIT_RECEIPT_RECORD, 21)?;
-        let text = |index: usize, label: &str| crate::codec::record_string_field(&fields[index], label, label);
+        let text = |index: usize, label: &str| {
+            crate::codec::record_string_field(&fields[index], crate::codec::RecordField {
+                record: label,
+                field: label,
+            })
+        };
         let request_ref = text(2, "request-ref")?;
         let EntityOperation::CompleteDelivery {
             delivery_item_ref,

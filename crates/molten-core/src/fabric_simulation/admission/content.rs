@@ -30,8 +30,8 @@ pub(super) fn validate_workload(manifest: &SimulatedWorldManifest, issues: &mut 
                 maximum: u64::MAX,
             }),
         }
-        validate_ref("workload-request-ref", &step.request_ref, issues);
-        validate_identifier("workload-node-id", &step.node_id, issues);
+        validate_ref(crate::shared::FieldTag("workload-request-ref"), &step.request_ref, issues);
+        validate_identifier(crate::shared::FieldTag("workload-node-id"), &step.node_id, issues);
         let matching = manifest.nodes.iter().find(|node| node.node_id == step.node_id);
         let Some(node) = matching else {
             issues.push_item(WorldIssue::WorkloadNodeUnknown(step.node_id.clone()));
@@ -53,9 +53,9 @@ pub(super) fn validate_workload(manifest: &SimulatedWorldManifest, issues: &mut 
 pub(super) fn validate_faults(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
     let mut fault_ids = alloc::collections::BTreeSet::new();
     for fault in &manifest.faults {
-        validate_identifier("fault-id", &fault.fault_id, issues);
-        validate_identifier("fault-target", &fault.target, issues);
-        validate_identifier("fault-observation", &fault.expected_observation, issues);
+        validate_identifier(crate::shared::FieldTag("fault-id"), &fault.fault_id, issues);
+        validate_identifier(crate::shared::FieldTag("fault-target"), &fault.target, issues);
+        validate_identifier(crate::shared::FieldTag("fault-observation"), &fault.expected_observation, issues);
         if !fault_ids.insert(fault.fault_id.clone()) {
             issues.push_item(WorldIssue::DuplicateFault(fault.fault_id.clone()));
         }
@@ -93,7 +93,7 @@ pub(super) fn validate_invariants(manifest: &SimulatedWorldManifest, issues: &mu
             issues.push_item(WorldIssue::DuplicateInvariant);
         }
         if let SimulationInvariant::ExtensionSemantic { invariant_id, .. } = invariant {
-            validate_identifier("extension-invariant-id", invariant_id, issues);
+            validate_identifier(crate::shared::FieldTag("extension-invariant-id"), invariant_id, issues);
         }
     }
     validate_universal_invariants(manifest, issues);

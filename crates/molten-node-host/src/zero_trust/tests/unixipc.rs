@@ -8,8 +8,8 @@ struct VerifiedLiveProcfsPidfdPort;
 
 #[cfg(unix)]
 impl PeerPidfdVerifierPort for VerifiedLiveProcfsPidfdPort {
-    fn resolve_provenance(&self, uid: u32, gid: u32, pid: u32) -> Result<PeerCgroupProvenance, LocalUnixError> {
-        let (cgroup_class_ref, systemd_unit_ref) = inspect_linux_procfs_peer_provenance(uid, gid, pid)?;
+    fn resolve_provenance(&self, creds: PeerCredentials) -> Result<PeerCgroupProvenance, LocalUnixError> {
+        let (cgroup_class_ref, systemd_unit_ref) = inspect_linux_procfs_peer_provenance(creds)?;
         Ok(PeerCgroupProvenance {
             cgroup_class_ref,
             systemd_unit_ref,
@@ -44,8 +44,12 @@ fn self_peer_policy() -> (u32, String, molten_core::fabric_transport::LocalPeerA
         drop(b);
         (cred.uid, cred.gid)
     };
-    let (cgroup, unit) = inspect_linux_procfs_peer_provenance(self_uid, self_gid, pid)
-        .expect("live procfs provenance on current process");
+    let (cgroup, unit) = inspect_linux_procfs_peer_provenance(PeerCredentials {
+        uid: self_uid,
+        gid: self_gid,
+        pid,
+    })
+    .expect("live procfs provenance on current process");
     let policy = molten_core::fabric_transport::LocalPeerAdmissionPolicy {
         profile_id: molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_PROFILE.to_owned(),
         allowed_uids: vec![self_uid],

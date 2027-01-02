@@ -94,12 +94,19 @@ fn segment_bound(max_entries: u32) -> usize {
     }
 }
 
+/// Probation and protected segment capacities for a [`DecodedNodeMemo`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemoCapacity {
+    pub max_probation_entries: u32,
+    pub max_protected_entries: u32,
+}
+
 impl DecodedNodeMemo {
     /// A cache with the given segment capacities, each clamped to the bound.
-    pub fn new(max_probation_entries: u32, max_protected_entries: u32) -> Self {
+    pub fn new(capacity: MemoCapacity) -> Self {
         Self {
-            max_probation_entries: segment_bound(max_probation_entries),
-            max_protected_entries: segment_bound(max_protected_entries),
+            max_probation_entries: segment_bound(capacity.max_probation_entries),
+            max_protected_entries: segment_bound(capacity.max_protected_entries),
             retained: 0,
             entries: alloc::collections::BTreeMap::new(),
             probation: alloc::collections::BTreeMap::new(),
@@ -111,12 +118,18 @@ impl DecodedNodeMemo {
 
     /// A cache that retains nothing.
     pub fn disabled() -> Self {
-        Self::new(0, 0)
+        Self::new(MemoCapacity {
+            max_probation_entries: 0,
+            max_protected_entries: 0,
+        })
     }
 
     /// A cache that retains every node one operation decodes.
     pub fn operation_scoped(node_count: u32) -> Self {
-        Self::new(node_count, 0)
+        Self::new(MemoCapacity {
+            max_probation_entries: node_count,
+            max_protected_entries: 0,
+        })
     }
 
     /// The number of retained entries.

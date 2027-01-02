@@ -44,17 +44,17 @@ pub fn derive(profile: &super::super::AdmittedTimeProfile, generation: u64) -> R
     validate_positive("runnable-slots", profile.max_runnables)?;
     validate_positive("queue-slots", profile.max_scheduler_queue_depth)?;
     validate_positive("concurrency-slots", profile.max_scheduler_concurrency)?;
-    validate_maximum("runnable-slots", profile.max_runnables, super::super::admission::MAX_PROFILE_RUNNABLES)?;
-    validate_maximum(
-        "queue-slots",
-        profile.max_scheduler_queue_depth,
-        super::super::admission::MAX_PROFILE_QUEUE_DEPTH,
-    )?;
-    validate_maximum(
-        "concurrency-slots",
-        profile.max_scheduler_concurrency,
-        super::super::admission::MAX_PROFILE_CONCURRENCY,
-    )?;
+    for (field, actual, maximum) in [
+        ("runnable-slots", profile.max_runnables, super::super::admission::MAX_PROFILE_RUNNABLES),
+        ("queue-slots", profile.max_scheduler_queue_depth, super::super::admission::MAX_PROFILE_QUEUE_DEPTH),
+        (
+            "concurrency-slots",
+            profile.max_scheduler_concurrency,
+            super::super::admission::MAX_PROFILE_CONCURRENCY,
+        ),
+    ] {
+        validate_maximum(field, crate::shared::U64Bound { actual, maximum })?;
+    }
     if profile.max_scheduler_queue_depth > profile.max_runnables {
         return Err(PlanIssue::QueueExceedsRunnables);
     }
@@ -70,8 +70,11 @@ pub fn derive(profile: &super::super::AdmittedTimeProfile, generation: u64) -> R
         .checked_add(terminal_retention_slots)
         .ok_or(PlanIssue::AllocationArithmeticOverflow)?;
     validate_count("physical-runnable-slots", physical_runnable_slots)?;
-    let total_slots =
-        checked_total(physical_runnable_slots, profile.max_scheduler_queue_depth, profile.max_scheduler_concurrency)?;
+    let total_slots = checked_total(SlotTotals {
+        runnable_slots: physical_runnable_slots,
+        queue_slots: profile.max_scheduler_queue_depth,
+        concurrency_slots: profile.max_scheduler_concurrency,
+    })?;
     let plan_ref = identity::plan(&identity::PlanInput {
         profile_ref: &profile.profile_ref,
         generation,
@@ -103,16 +106,23 @@ fn validate_positive(field: &'static str, value: u64) -> Result<(), PlanIssue> {
     }
 }
 
-fn validate_maximum(field: &'static str, actual: u64, maximum: u64) -> Result<(), PlanIssue> {
-    if actual > maximum {
-        Err(PlanIssue::HardLimitExceeded { field, actual, maximum })
+fn validate_maximum(field: &'static str, bound: crate::shared::U64Bound) -> Result<(), PlanIssue> {
+    if bound.actual > bound.maximum {
+        Err(PlanIssue::HardLimitExceeded {
+            field,
+            actual: bound.actual,
+            maximum: bound.maximum,
+        })
     } else {
         Ok(())
     }
 }
 
 fn validate_count(field: &'static str, value: u64) -> Result<(), PlanIssue> {
-    validate_count_against(field, value, platform_maximum())
+    validate_count_against(field, crate::shared::U64Bound {
+        actual: value,
+        maximum: platform_maximum(),
+    })
 }
 
 #[cfg(target_pointer_width = "64")]
@@ -130,18 +140,25 @@ const fn platform_maximum() -> u64 {
     u64::from(u16::MAX)
 }
 
-fn validate_count_against(field: &'static str, value: u64, maximum: u64) -> Result<(), PlanIssue> {
-    if value > maximum {
+fn validate_count_against(field: &'static str, bound: crate::shared::U64Bound) -> Result<(), PlanIssue> {
+    if bound.actual > bound.maximum {
         Err(PlanIssue::CountUnrepresentable(field))
     } else {
         Ok(())
     }
 }
 
-fn checked_total(runnable_slots: u64, queue_slots: u64, concurrency_slots: u64) -> Result<u64, PlanIssue> {
-    runnable_slots
-        .checked_add(queue_slots)
-        .and_then(|sum| sum.checked_add(concurrency_slots))
+struct SlotTotals {
+    runnable_slots: u64,
+    queue_slots: u64,
+    concurrency_slots: u64,
+}
+
+fn checked_total(slots: SlotTotals) -> Result<u64, PlanIssue> {
+    slots
+        .runnable_slots
+        .checked_add(slots.queue_slots)
+        .and_then(|sum| sum.checked_add(slots.concurrency_slots))
         .ok_or(PlanIssue::AllocationArithmeticOverflow)
 }
 

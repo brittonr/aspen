@@ -161,7 +161,7 @@ fn parse_redaction_gate(
             "redaction gate scan root ref does not match embedded report",
         ));
     }
-    let checks = parse_redaction_gate_checks(&gate[6])?;
+    let checks = crate::codec::parse_pass_checks(&gate[6], "checks", crate::codec::FieldLabel("redaction gate"))?;
     require_redaction_check(&checks, "redaction-policy")?;
     require_redaction_check(&checks, "canonical-report-scan")?;
     require_redaction_check(&checks, "no-secret-markers")?;
@@ -172,14 +172,8 @@ fn parse_redaction_gate(
     Ok(())
 }
 
-pub(in super::super) fn parse_redaction_gate_checks(
-    value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<Vec<String>> {
-    crate::codec::parse_pass_checks(value, "checks", "redaction gate")
-}
-
 pub(in super::super) fn require_redaction_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    crate::codec::require_check_name(checks, expected, "redaction gate")
+    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel("redaction gate"))
 }
 
 pub(in super::super) fn is_sensitive_record_label(label: &str) -> bool {

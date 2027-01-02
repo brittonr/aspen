@@ -10,7 +10,7 @@ pub(super) fn apply_scheduler(
     let mut next = state.clone();
     let decision = match operation {
         DistributedSchedulerOperation::Submit { job_id } => {
-            validate_identifier("job-id", job_id)?;
+            validate_identifier(crate::shared::FieldTag("job-id"), job_id)?;
             if next.jobs.contains_key(job_id) {
                 return Err(ReferenceServiceIssue::DuplicateJob(job_id.clone()));
             }
@@ -23,8 +23,8 @@ pub(super) fn apply_scheduler(
             ReferenceTransitionDecision::Applied
         }
         DistributedSchedulerOperation::Lease { job_id, owner } => {
-            validate_identifier("job-id", job_id)?;
-            validate_identifier("lease-owner", owner)?;
+            validate_identifier(crate::shared::FieldTag("job-id"), job_id)?;
+            validate_identifier(crate::shared::FieldTag("lease-owner"), owner)?;
             let job = next.jobs.get_mut(job_id).ok_or_else(|| ReferenceServiceIssue::UnknownJob(job_id.clone()))?;
             require_phase(job_id, job.phase, ReferenceJobPhase::Pending)?;
             job.lease_epoch = job
@@ -41,17 +41,22 @@ pub(super) fn apply_scheduler(
             completion_ref,
             assignment_token,
         } => {
-            validate_identifier("job-id", job_id)?;
-            validate_identifier("completion-owner", owner)?;
-            validate_reference("completion-ref", completion_ref)?;
-            validate_reference("assignment-token", assignment_token)?;
+            validate_identifier(crate::shared::FieldTag("job-id"), job_id)?;
+            validate_identifier(crate::shared::FieldTag("completion-owner"), owner)?;
+            validate_reference(crate::shared::FieldTag("completion-ref"), completion_ref)?;
+            validate_reference(crate::shared::FieldTag("assignment-token"), assignment_token)?;
             let job = next.jobs.get_mut(job_id).ok_or_else(|| ReferenceServiceIssue::UnknownJob(job_id.clone()))?;
-            complete_job(job, job_id, owner, completion_ref, assignment_token)?;
+            complete_job(job, JobCompletionInput {
+                job_id,
+                owner,
+                completion_ref,
+                assignment_token,
+            })?;
             ReferenceTransitionDecision::Applied
         }
         DistributedSchedulerOperation::Failover { job_id, next_owner } => {
-            validate_identifier("job-id", job_id)?;
-            validate_identifier("failover-owner", next_owner)?;
+            validate_identifier(crate::shared::FieldTag("job-id"), job_id)?;
+            validate_identifier(crate::shared::FieldTag("failover-owner"), next_owner)?;
             let job = next.jobs.get_mut(job_id).ok_or_else(|| ReferenceServiceIssue::UnknownJob(job_id.clone()))?;
             require_phase(job_id, job.phase, ReferenceJobPhase::Leased)?;
             job.lease_epoch = job
@@ -69,38 +74,44 @@ pub(super) fn apply_scheduler(
     ]))
 }
 
-fn complete_job(
-    job: &mut ReferenceJobState,
-    job_id: &str,
-    owner: &str,
-    completion_ref: &str,
-    assignment_token: &str,
-) -> Result<(), ReferenceServiceIssue> {
+struct JobCompletionInput<'a> {
+    job_id: &'a str,
+    owner: &'a str,
+    completion_ref: &'a str,
+    assignment_token: &'a str,
+}
+
+fn complete_job(job: &mut ReferenceJobState, input: JobCompletionInput<'_>) -> Result<(), ReferenceServiceIssue> {
     if job.authoritative_completion_ref.is_some() {
-        return Err(ReferenceServiceIssue::DuplicateAuthoritativeCompletion(job_id.to_string()));
+        return Err(ReferenceServiceIssue::DuplicateAuthoritativeCompletion(input.job_id.to_string()));
     }
-    require_phase(job_id, job.phase, ReferenceJobPhase::Leased)?;
+    require_phase(input.job_id, job.phase, ReferenceJobPhase::Leased)?;
     let expected = job
         .lease_owner
         .as_deref()
-        .ok_or_else(|| ReferenceServiceIssue::MissingLeaseOwner(job_id.to_string()))?;
-    if expected != owner {
+        .ok_or_else(|| ReferenceServiceIssue::MissingLeaseOwner(input.job_id.to_string()))?;
+    if expected != input.owner {
         return Err(ReferenceServiceIssue::LeaseOwnerMismatch {
-            job_id: job_id.to_string(),
+            job_id: input.job_id.to_string(),
             expected: expected.to_string(),
-            actual: owner.to_string(),
+            actual: input.owner.to_string(),
         });
     }
     // A matching owner is not enough: an earlier assignment of the same
     // job to this owner must not authorize a later completion.
-    if scheduler_assignment_token(job_id, owner, job.lease_epoch) != assignment_token {
+    let expected_token = scheduler_assignment_token(AssignmentTokenInput {
+        job_id: input.job_id,
+        owner: input.owner,
+        lease_epoch: job.lease_epoch,
+    });
+    if expected_token != input.assignment_token {
         return Err(ReferenceServiceIssue::StaleAssignmentToken {
-            job_id: job_id.to_string(),
+            job_id: input.job_id.to_string(),
             expected_epoch: job.lease_epoch,
         });
     }
     job.phase = ReferenceJobPhase::Completed;
-    job.authoritative_completion_ref = Some(completion_ref.to_string());
+    job.authoritative_completion_ref = Some(input.completion_ref.to_string());
     Ok(())
 }
 
@@ -122,8 +133,16 @@ fn require_phase(
 
 const SCHEDULER_ASSIGNMENT_DOMAIN: &[u8] = b"molten.fabric-simulation.scheduler-assignment.v1";
 
+/// Inputs bound into a scheduler assignment token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AssignmentTokenInput<'a> {
+    pub job_id: &'a str,
+    pub owner: &'a str,
+    pub lease_epoch: u64,
+}
+
 // r[impl molten.fabric_simulation.assignment_token]
-pub fn scheduler_assignment_token(job_id: &str, owner: &str, lease_epoch: u64) -> String {
+pub fn scheduler_assignment_token(input: AssignmentTokenInput<'_>) -> String {
     let capacity_bytes = SCHEDULER_ASSIGNMENT_DOMAIN
         .len()
         .saturating_add(super::MAX_WORLD_IDENTIFIER_BYTES.saturating_mul(2))
@@ -132,11 +151,11 @@ pub fn scheduler_assignment_token(job_id: &str, owner: &str, lease_epoch: u64) -
     let mut material = Vec::with_capacity(capacity_bytes);
     material.extend_from_slice(SCHEDULER_ASSIGNMENT_DOMAIN);
     material.push(0);
-    material.extend_from_slice(job_id.as_bytes());
+    material.extend_from_slice(input.job_id.as_bytes());
     material.push(0);
-    material.extend_from_slice(owner.as_bytes());
+    material.extend_from_slice(input.owner.as_bytes());
     material.push(0);
-    material.extend_from_slice(&lease_epoch.to_le_bytes());
+    material.extend_from_slice(&input.lease_epoch.to_le_bytes());
     format!("blake3:{}", blake3::hash(&material).to_hex())
 }
 
@@ -223,7 +242,12 @@ pub fn check_scheduler_completion_history(
                 let slot = jobs
                     .get_mut(job_id.as_str())
                     .ok_or(SchedulerCompletionCheckIssue::MalformedHistory { position })?;
-                record_completion(slot, position, job_id, owner, assignment_token)?;
+                record_completion(slot, RecordedCompletionInput {
+                    position,
+                    job_id,
+                    owner,
+                    assignment_token,
+                })?;
                 completions = completions.saturating_add(1);
             }
         }
@@ -231,29 +255,36 @@ pub fn check_scheduler_completion_history(
     Ok(SchedulerCompletionCheck { completions })
 }
 
+struct RecordedCompletionInput<'a> {
+    position: usize,
+    job_id: &'a str,
+    owner: &'a str,
+    assignment_token: &'a str,
+}
+
 fn record_completion(
     slot: &mut Option<RecordedAssignment>,
-    position: usize,
-    job_id: &str,
-    owner: &str,
-    assignment_token: &str,
+    input: RecordedCompletionInput<'_>,
 ) -> Result<(), SchedulerCompletionCheckIssue> {
     let assignment = slot.as_mut().ok_or_else(|| SchedulerCompletionCheckIssue::CompletionWithoutAssignment {
-        position,
-        job_id: job_id.to_string(),
+        position: input.position,
+        job_id: input.job_id.to_string(),
     })?;
     if assignment.completed {
         return Err(SchedulerCompletionCheckIssue::DuplicateCompletion {
-            position,
-            job_id: job_id.to_string(),
+            position: input.position,
+            job_id: input.job_id.to_string(),
         });
     }
-    let is_current_assignment = assignment.owner == owner
-        && scheduler_assignment_token(job_id, owner, assignment.lease_epoch) == assignment_token;
-    if !is_current_assignment {
+    let expected = scheduler_assignment_token(AssignmentTokenInput {
+        job_id: input.job_id,
+        owner: input.owner,
+        lease_epoch: assignment.lease_epoch,
+    });
+    if assignment.owner != input.owner || expected != input.assignment_token {
         return Err(SchedulerCompletionCheckIssue::StaleAssignment {
-            position,
-            job_id: job_id.to_string(),
+            position: input.position,
+            job_id: input.job_id.to_string(),
             assignment_epoch: assignment.lease_epoch,
         });
     }

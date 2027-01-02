@@ -97,29 +97,43 @@ fn optional_content_refs_have_one_encoding() {
 fn record_fields_read_one_wrapped_value() {
     let valid = reference(b"record");
     let named = wrap("name", text("alpha"));
-    assert_eq!(super::record_string_field(&named, "name", "node name"), Ok(String::from("alpha")));
     assert_eq!(
-        message(super::record_string_field(&named, "label", "node name")),
+        super::record_string_field(&named, super::RecordField {
+            record: "name",
+            field: "node name",
+        }),
+        Ok(String::from("alpha"))
+    );
+    assert_eq!(
+        message(super::record_string_field(&named, super::RecordField {
+            record: "label",
+            field: "node name",
+        })),
         "expected <label ...> with arity 1"
     );
     let wrapped = wrap("object", text(&valid));
-    let parsed = super::record_content_ref(&wrapped, "object", "object").map(crate::identity::ContentRef::into_string);
+    let object_field = super::RecordField {
+        record: "object",
+        field: "object",
+    };
+    let parsed = super::record_content_ref(&wrapped, object_field).map(crate::identity::ContentRef::into_string);
     assert_eq!(parsed, Ok(valid.clone()));
-    assert_eq!(super::record_content_ref_string(&wrapped, "object", "object"), Ok(valid));
+    assert_eq!(super::record_content_ref_string(&wrapped, object_field), Ok(valid));
 }
 
 #[test]
 fn record_ref_sequences_are_bounded_and_canonical() {
     let refs = [reference(b"a"), reference(b"b")];
     let value = wrap("pins", crate::build::refs_sequence(&refs));
-    assert_eq!(super::record_content_ref_strings(&value, "pins", "pins", 2), Ok(refs.to_vec()));
-    assert_eq!(super::record_content_ref_sequence(&value, "pins", "pins", 2).map(|refs| refs.len()), Ok(2));
-    assert_eq!(
-        message(super::record_content_ref_sequence(&value, "pins", "pins", 1)),
-        "pins count 2 exceeds maximum 1"
-    );
+    let pins_field = super::RecordField {
+        record: "pins",
+        field: "pins",
+    };
+    assert_eq!(super::record_content_ref_strings(&value, pins_field, 2), Ok(refs.to_vec()));
+    assert_eq!(super::record_content_ref_sequence(&value, pins_field, 2).map(|refs| refs.len()), Ok(2));
+    assert_eq!(message(super::record_content_ref_sequence(&value, pins_field, 1)), "pins count 2 exceeds maximum 1");
     let mixed = wrap("pins", crate::build::sequence(alloc::vec![text(&refs[0]), crate::build::u64_value(3)]));
-    assert_eq!(message(super::record_content_ref_strings(&mixed, "pins", "pins", 4)), "expected string for pins");
+    assert_eq!(message(super::record_content_ref_strings(&mixed, pins_field, 4)), "expected string for pins");
 }
 
 // r[verify molten.preserves_rail_toolkit.check_sets]
@@ -145,10 +159,10 @@ fn check_sets_admit_unique_known_statuses() {
 
 #[test]
 fn stable_ids_admit_only_the_stable_alphabet() {
-    assert_eq!(super::validate_stable_id("node:alpha-1_v.2", "node"), Ok(()));
-    assert_eq!(message(super::validate_stable_id("", "node")), "node cannot be empty");
+    assert_eq!(super::validate_stable_id("node:alpha-1_v.2", super::FieldLabel("node")), Ok(()));
+    assert_eq!(message(super::validate_stable_id("", super::FieldLabel("node"))), "node cannot be empty");
     assert_eq!(
-        message(super::validate_stable_id("bad/id", "node")),
+        message(super::validate_stable_id("bad/id", super::FieldLabel("node"))),
         "node must contain only ASCII letters, digits, '_', '.', ':', or '-', got bad/id"
     );
 }
@@ -199,16 +213,19 @@ fn shared_ref_formats_and_check_helpers_preserve_exact_denial_texts() {
     assert_eq!(super::RefFormat::CanonicalBlake3.required_ref(&text(&good), "job ref"), Ok(good));
 
     assert_eq!(
-        message(super::RefFormat::CanonicalWithValue.validate_ref("", "plan ref")),
+        message(super::RefFormat::CanonicalWithValue.validate_ref("", super::FieldLabel("plan ref"))),
         "plan ref cannot be empty"
     );
-    assert_eq!(message(super::RefFormat::CanonicalBlake3.validate_ref("", "job ref")), "job ref cannot be empty");
+    assert_eq!(
+        message(super::RefFormat::CanonicalBlake3.validate_ref("", super::FieldLabel("job ref"))),
+        "job ref cannot be empty"
+    );
     assert!(
-        message(super::RefFormat::CanonicalWithValue.validate_ref("blake3:short", "plan ref"))
+        message(super::RefFormat::CanonicalWithValue.validate_ref("blake3:short", super::FieldLabel("plan ref")))
             .starts_with("plan ref must be a canonical content ref, got blake3:short: invalid harness artifact: ")
     );
     assert!(
-        message(super::RefFormat::CanonicalBlake3.validate_ref("blake3:short", "job ref"))
+        message(super::RefFormat::CanonicalBlake3.validate_ref("blake3:short", super::FieldLabel("job ref")))
             .starts_with("job ref must be a canonical blake3 content ref: invalid harness artifact: ")
     );
 
@@ -217,8 +234,8 @@ fn shared_ref_formats_and_check_helpers_preserve_exact_denial_texts() {
     assert_eq!(message(super::single_record_field(&text("ok"), "item")), "expected <item ...> with arity 1");
 
     let names = alloc::vec!["a".to_string()];
-    assert_eq!(crate::codec::require_check(&names, "a", "plan"), Ok(()));
-    assert_eq!(message(crate::codec::require_check(&names, "b", "plan")), "plan missing b check");
+    assert_eq!(crate::codec::require_check(&names, "a", super::FieldLabel("plan")), Ok(()));
+    assert_eq!(message(crate::codec::require_check(&names, "b", super::FieldLabel("plan"))), "plan missing b check");
     assert!(super::has_passing_check(&[("a".into(), "pass".into())], "a"));
     assert!(!super::has_passing_check(&[("a".into(), "fail".into())], "a"));
 }

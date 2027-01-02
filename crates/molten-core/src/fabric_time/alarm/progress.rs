@@ -4,16 +4,27 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimerPollInput {
+    pub active_generation: u64,
+    pub now_ticks: u64,
+    pub delivery_slots: u64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct TimerDueTiming {
+    periods_due: u64,
+    lateness: u64,
+}
+
 pub fn poll_timer(
     state: &super::TimerState,
-    active_generation: u64,
-    now_ticks: u64,
-    delivery_slots: u64,
+    input: TimerPollInput,
 ) -> Result<super::TimerTransition, super::TimerError> {
     if state.phase != super::TimerPhase::Scheduled {
         return Err(super::TimerError::TerminalTimer(state.phase));
     }
-    if state.key.generation != active_generation {
+    if state.key.generation != input.active_generation {
         let mut next = state.clone();
         next.phase = super::TimerPhase::Cancelled;
         return Ok(super::TimerTransition {
@@ -24,14 +35,15 @@ pub fn poll_timer(
             lateness_ticks: 0,
         });
     }
-    if now_ticks < state.next_deadline_ticks {
+    if input.now_ticks < state.next_deadline_ticks {
         return Ok(unchanged_transition(state, super::TimerAction::NotDue));
     }
 
-    let lateness = now_ticks.saturating_sub(state.next_deadline_ticks);
+    let lateness = input.now_ticks.saturating_sub(state.next_deadline_ticks);
     let periods_due = periods_due(state.kind, lateness)?;
+    let timing = TimerDueTiming { periods_due, lateness };
     if is_too_late(state.lateness, lateness) {
-        return advance_without_delivery(state, periods_due, lateness, super::TimerAction::DroppedLate);
+        return advance_without_delivery(state, timing, super::TimerAction::DroppedLate);
     }
 
     let plan = delivery_plan(state.coalescing, periods_due);
@@ -39,10 +51,10 @@ pub fn poll_timer(
         .deliveries
         .checked_mul(state.resource_charge.delivery_queue_units)
         .ok_or(super::TimerError::Overflow)?;
-    if delivery_slots < required_slots {
-        return overload_transition(state, periods_due, lateness);
+    if input.delivery_slots < required_slots {
+        return overload_transition(state, timing);
     }
-    advance_with_delivery(state, periods_due, lateness, plan)
+    advance_with_delivery(state, timing, plan)
 }
 
 fn periods_due(kind: super::TimerKind, lateness: u64) -> Result<u64, super::TimerError> {
@@ -105,8 +117,7 @@ fn is_too_late(policy: super::TimerLatenessPolicy, lateness: u64) -> bool {
 
 fn advance_with_delivery(
     state: &super::TimerState,
-    periods_due: u64,
-    lateness: u64,
+    timing: TimerDueTiming,
     plan: DeliveryPlan,
 ) -> Result<super::TimerTransition, super::TimerError> {
     let DeliveryPlan {
@@ -114,7 +125,7 @@ fn advance_with_delivery(
         skipped,
         action,
     } = plan;
-    let mut next = advance_deadline(state, periods_due)?;
+    let mut next = advance_deadline(state, timing.periods_due)?;
     next.fire_count = next.fire_count.checked_add(deliveries).ok_or(super::TimerError::Overflow)?;
     next.skipped_count = next.skipped_count.checked_add(skipped).ok_or(super::TimerError::Overflow)?;
     Ok(super::TimerTransition {
@@ -122,31 +133,29 @@ fn advance_with_delivery(
         action,
         delivery_count: deliveries,
         skipped_count: skipped,
-        lateness_ticks: lateness,
+        lateness_ticks: timing.lateness,
     })
 }
 
 fn advance_without_delivery(
     state: &super::TimerState,
-    periods_due: u64,
-    lateness: u64,
+    timing: TimerDueTiming,
     action: super::TimerAction,
 ) -> Result<super::TimerTransition, super::TimerError> {
-    let mut next = advance_deadline(state, periods_due)?;
-    next.skipped_count = next.skipped_count.checked_add(periods_due).ok_or(super::TimerError::Overflow)?;
+    let mut next = advance_deadline(state, timing.periods_due)?;
+    next.skipped_count = next.skipped_count.checked_add(timing.periods_due).ok_or(super::TimerError::Overflow)?;
     Ok(super::TimerTransition {
         next,
         action,
         delivery_count: 0,
-        skipped_count: periods_due,
-        lateness_ticks: lateness,
+        skipped_count: timing.periods_due,
+        lateness_ticks: timing.lateness,
     })
 }
 
 fn overload_transition(
     state: &super::TimerState,
-    periods_due: u64,
-    lateness: u64,
+    timing: TimerDueTiming,
 ) -> Result<super::TimerTransition, super::TimerError> {
     match state.overload {
         super::TimerOverloadPolicy::RejectAndRetain => Ok(super::TimerTransition {
@@ -154,17 +163,17 @@ fn overload_transition(
             action: super::TimerAction::RetainedOverload,
             delivery_count: 0,
             skipped_count: 0,
-            lateness_ticks: lateness,
+            lateness_ticks: timing.lateness,
         }),
         super::TimerOverloadPolicy::Backpressure => Ok(super::TimerTransition {
             next: state.clone(),
             action: super::TimerAction::Backpressure,
             delivery_count: 0,
             skipped_count: 0,
-            lateness_ticks: lateness,
+            lateness_ticks: timing.lateness,
         }),
         super::TimerOverloadPolicy::DropDue => {
-            advance_without_delivery(state, periods_due, lateness, super::TimerAction::DroppedOverload)
+            advance_without_delivery(state, timing, super::TimerAction::DroppedOverload)
         }
     }
 }

@@ -14,7 +14,7 @@ pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()>
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    molten_preserves_shell::require_content_ref_field(reference, field)
+    molten_preserves_shell::require_content_ref_field(reference, molten_preserves_shell::FieldLabel(field))
 }
 
 pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
@@ -56,7 +56,10 @@ pub(super) fn parse_optional_string_value(value: &Value<IoValue>) -> Result<Opti
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    molten_preserves_shell::record_string_field(value, label, label)
+    molten_preserves_shell::record_string_field(value, molten_preserves_shell::RecordField {
+        record: label,
+        field: label,
+    })
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -93,11 +96,11 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
 }
 
 pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_check_name(checks, expected, context)
+    molten_preserves_shell::require_check_name(checks, expected, molten_preserves_shell::FieldLabel(context))
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_schema_field(value, expected, context)
+    molten_preserves_shell::require_schema_field(value, expected, molten_preserves_shell::FieldLabel(context))
 }
 
 pub(super) fn simple_record<'a>(
@@ -130,7 +133,7 @@ pub(super) fn validate_handler_profile(profile: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         profile,
         &[STORAGE_HANDLER_PROFILE_REDB],
-        "typed storage handler profile",
+        molten_preserves_shell::FieldLabel("typed storage handler profile"),
     )
 }
 

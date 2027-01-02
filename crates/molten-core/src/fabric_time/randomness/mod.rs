@@ -169,7 +169,10 @@ pub fn open_entropy_stream(
     if request.generation == 0 {
         return Err(EntropyError::ZeroGeneration);
     }
-    ensure_generation(active_generation, request.generation)?;
+    ensure_generation(crate::shared::GenerationCheck {
+        expected: active_generation,
+        actual: request.generation,
+    })?;
     let (replay_class, deterministic_state, deterministic_input_ref) = match request.mode {
         EntropyMode::DeterministicSimulation => {
             let seed_ref =
@@ -243,9 +246,12 @@ pub fn verify_entropy_evidence_capability(
     Ok(())
 }
 
-fn ensure_generation(expected: u64, actual: u64) -> Result<(), EntropyError> {
-    if expected != actual {
-        return Err(EntropyError::StaleGeneration { expected, actual });
+fn ensure_generation(check: crate::shared::GenerationCheck) -> Result<(), EntropyError> {
+    if check.expected != check.actual {
+        return Err(EntropyError::StaleGeneration {
+            expected: check.expected,
+            actual: check.actual,
+        });
     }
     Ok(())
 }

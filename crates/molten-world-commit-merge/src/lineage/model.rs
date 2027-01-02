@@ -114,9 +114,18 @@ impl FreshAdmissionWitness {
                 "FreshAdmission witness denied: provider response is never trusted without independent recheck",
             ));
         }
-        molten_preserves_shell::require_content_ref_field(&self.witness_policy_ref, "witness_policy_ref")?;
-        molten_preserves_shell::require_content_ref_field(&self.authority_ref, "authority_ref")?;
-        molten_preserves_shell::require_content_ref_field(&self.authentication_ref, "authentication_ref")?;
+        molten_preserves_shell::require_content_ref_field(
+            &self.witness_policy_ref,
+            molten_preserves_shell::FieldLabel("witness_policy_ref"),
+        )?;
+        molten_preserves_shell::require_content_ref_field(
+            &self.authority_ref,
+            molten_preserves_shell::FieldLabel("authority_ref"),
+        )?;
+        molten_preserves_shell::require_content_ref_field(
+            &self.authentication_ref,
+            molten_preserves_shell::FieldLabel("authentication_ref"),
+        )?;
         if self.witnessed_at_tick == 0 {
             return Err(molten_node_host::error::Failure::invalid_harness(
                 "FreshAdmission witness requires witnessed_at_tick > 0",

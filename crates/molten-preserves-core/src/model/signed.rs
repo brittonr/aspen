@@ -137,9 +137,14 @@ impl From<u128> for PackedInteger {
     }
 }
 
-const fn is_redundant_pair(first: u8, second: u8) -> bool {
-    let is_positive_padding = first == 0x00 && second & 0x80 == 0;
-    let is_negative_padding = first == 0xff && second & 0x80 != 0;
+struct BytePair {
+    leading: u8,
+    next: u8,
+}
+
+const fn is_redundant_pair(pair: BytePair) -> bool {
+    let is_positive_padding = pair.leading == 0x00 && pair.next & 0x80 == 0;
+    let is_negative_padding = pair.leading == 0xff && pair.next & 0x80 != 0;
     is_positive_padding || is_negative_padding
 }
 
@@ -147,14 +152,25 @@ fn is_minimal(bytes: &[u8]) -> bool {
     match bytes {
         [] => true,
         [only] => *only != 0,
-        [first, second, ..] => !is_redundant_pair(*first, *second),
+        [leading, next, ..] => !is_redundant_pair(BytePair {
+            leading: *leading,
+            next: *next,
+        }),
     }
 }
 
 /// Leading bytes of a fixed-width big-endian integer that only repeat the sign; a zero value
 /// drops every byte.
 pub(crate) fn redundant_prefix_len(bytes: &[u8]) -> usize {
-    let redundant = bytes.windows(2).take_while(|pair| is_redundant_pair(pair[0], pair[1])).count();
+    let redundant = bytes
+        .windows(2)
+        .take_while(|pair| {
+            is_redundant_pair(BytePair {
+                leading: pair[0],
+                next: pair[1],
+            })
+        })
+        .count();
     if bytes[redundant..] == [0] {
         bytes.len()
     } else {

@@ -15,8 +15,10 @@ pub fn plan_join(
         usize::try_from(request.bounds.max_roots).map_err(|_| vec![super::JoinIssue::InvalidBounds("max_roots")])?;
     let maximum_conflicts = usize::try_from(request.bounds.max_conflicts)
         .map_err(|_| vec![super::JoinIssue::InvalidBounds("max_conflicts")])?;
-    let (mut outputs, mut conflicts, mut reduction_issues) =
-        reduce_roots(&request, handler, maximum_roots, maximum_conflicts);
+    let (mut outputs, mut conflicts, mut reduction_issues) = reduce_roots(&request, handler, JoinLimits {
+        maximum_roots,
+        maximum_conflicts,
+    });
     if !reduction_issues.is_empty() {
         reduction_issues.sort();
         reduction_issues.dedup();
@@ -49,16 +51,20 @@ pub fn plan_join(
     })
 }
 
+struct JoinLimits {
+    maximum_roots: usize,
+    maximum_conflicts: usize,
+}
+
 fn reduce_roots(
     request: &super::JoinRequest,
     handler: Option<&dyn WorldMergeHandler>,
-    maximum_roots: usize,
-    maximum_conflicts: usize,
+    limits: JoinLimits,
 ) -> (Vec<super::JoinMergedRoot>, Vec<super::JoinConflict>, Vec<super::JoinIssue>) {
     let mut roots = request.roots.iter().collect::<Vec<_>>();
     roots.sort_by_key(|root| root.kind);
-    let mut outputs = Vec::with_capacity(maximum_roots.min(roots.len()));
-    let mut conflicts = Vec::with_capacity(maximum_conflicts.min(roots.len()));
+    let mut outputs = Vec::with_capacity(limits.maximum_roots.min(roots.len()));
+    let mut conflicts = Vec::with_capacity(limits.maximum_conflicts.min(roots.len()));
     let mut issues = Vec::with_capacity(roots.len());
     for root in &roots {
         let mut reduction = JoinReduction {
@@ -67,11 +73,11 @@ fn reduce_roots(
             issues: &mut issues,
         };
         reduce_root(request, root, handler, &mut reduction);
-        if outputs.len() > maximum_roots {
+        if outputs.len() > limits.maximum_roots {
             issues.push(super::JoinIssue::RootLimitExceeded);
             break;
         }
-        if conflicts.len() > maximum_conflicts {
+        if conflicts.len() > limits.maximum_conflicts {
             issues.push(super::JoinIssue::ConflictLimitExceeded);
             break;
         }

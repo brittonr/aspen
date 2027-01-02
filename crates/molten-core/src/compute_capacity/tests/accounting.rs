@@ -32,8 +32,24 @@ fn tenstorrent_offer() -> Offer {
     tt
 }
 
-fn tenstorrent_request(view: &str, operation: &str, claims: &[&str]) -> ReservationInput {
-    let mut request = input("tt-host", operation, "chip-mmio", 1);
+struct TenstorrentSpec<'a> {
+    view: &'a str,
+    operation: &'a str,
+    claims: &'a [&'a str],
+}
+
+fn tenstorrent_request(spec: TenstorrentSpec<'_>) -> ReservationInput {
+    let TenstorrentSpec {
+        view,
+        operation,
+        claims,
+    } = spec;
+    let mut request = input(TestRequest {
+        host: "tt-host",
+        operation,
+        memory: "chip-mmio",
+        amount: 1,
+    });
     request.compatibility.backend = Some("tt-metal".into());
     request.compatibility.runtime = Some("tt-runtime".into());
     request.compatibility.topology = Some("galaxy-rev-c".into());
@@ -62,10 +78,26 @@ fn tenstorrent_request(view: &str, operation: &str, claims: &[&str]) -> Reservat
 fn compute_capacity_synthetic_tenstorrent_overlap_and_unsupported_grouping() {
     let state = observe(&CapacityState::default(), tenstorrent_offer()).unwrap();
     let request = tenstorrent_request;
-    let chip = request("chip", "chip-op", &["chip-mmio"]);
-    let tray = request("tray", "tray-op", &["chip-mmio", "chip-remote-a"]);
-    let mesh1 = request("mesh-1", "mesh1-op", &["chip-mmio", "chip-remote-a"]);
-    let mesh2 = request("mesh-2", "mesh2-op", &["chip-remote-a", "chip-remote-b"]);
+    let chip = request(TenstorrentSpec {
+        view: "chip",
+        operation: "chip-op",
+        claims: &["chip-mmio"],
+    });
+    let tray = request(TenstorrentSpec {
+        view: "tray",
+        operation: "tray-op",
+        claims: &["chip-mmio", "chip-remote-a"],
+    });
+    let mesh1 = request(TenstorrentSpec {
+        view: "mesh-1",
+        operation: "mesh1-op",
+        claims: &["chip-mmio", "chip-remote-a"],
+    });
+    let mesh2 = request(TenstorrentSpec {
+        view: "mesh-2",
+        operation: "mesh2-op",
+        claims: &["chip-remote-a", "chip-remote-b"],
+    });
     let after_chip = reserved(&state, &chip);
     assert_eq!(eligibility(&after_chip, &tray), Eligibility::Rejected(CapacityIssue::InsufficientCapacity));
     assert_eq!(eligibility(&after_chip, &mesh1), Eligibility::Rejected(CapacityIssue::InsufficientCapacity));
@@ -84,7 +116,14 @@ fn compute_capacity_synthetic_tenstorrent_overlap_and_unsupported_grouping() {
     unenforced.offers.get_mut("tt-host").unwrap().views[2].is_grouping_enforced = false;
     assert_eq!(eligibility(&unenforced, &mesh1), Eligibility::Rejected(CapacityIssue::Unsupported));
     assert_eq!(
-        eligibility(&state, &request("mesh-1", "partial", &["chip-mmio"])),
+        eligibility(
+            &state,
+            &request(TenstorrentSpec {
+                view: "mesh-1",
+                operation: "partial",
+                claims: &["chip-mmio"]
+            })
+        ),
         Eligibility::Rejected(CapacityIssue::Unsupported)
     );
 }
@@ -98,15 +137,31 @@ fn compute_capacity_observed_free_debits_only_new_allocations() {
     host.views[0].backing_pools = vec!["shared-memory".into()];
     host.pools[0].observed_free = Some(70); // 30 bytes consumed outside the allocator.
     host.pools[0].is_observation_debited = true;
-    let mut first = input("host-b", "first", "shared-memory", 50);
+    let mut first = input(TestRequest {
+        host: "host-b",
+        operation: "first",
+        memory: "shared-memory",
+        amount: 50,
+    });
     first.claims.pop();
     state = reserved(&state, &first);
-    let mut second = input("host-b", "second", "shared-memory", 21);
+    let mut second = input(TestRequest {
+        host: "host-b",
+        operation: "second",
+        memory: "shared-memory",
+        amount: 21,
+    });
     second.claims.pop();
     assert_eq!(eligibility(&state, &second), Eligibility::Rejected(CapacityIssue::InsufficientCapacity));
     second.claims[0].quantity = 20;
     state = reserved(&state, &second);
-    assert_eq!(charged(&state, "host-b", "shared-memory"), Some(70));
+    assert_eq!(
+        charged(&state, admission::PoolKey {
+            host_id: "host-b",
+            pool_id: "shared-memory"
+        }),
+        Some(70)
+    );
 }
 
 // r[verify molten.compute_capacity.offers]
@@ -141,15 +196,32 @@ fn compute_capacity_exhaustive_small_pool_pairs_never_oversubscribe() {
             snapshot.pools[0].observed_free = Some(10);
             snapshot.views[0].backing_pools = vec!["shared-memory".into()];
             let initial = observe(&CapacityState::default(), snapshot).unwrap();
-            let mut first = input("host-b", "first", "shared-memory", first_amount);
+            let mut first = input(TestRequest {
+                host: "host-b",
+                operation: "first",
+                memory: "shared-memory",
+                amount: first_amount,
+            });
             first.claims.pop();
             let state = reserved(&initial, &first);
-            let mut second = input("host-b", "second", "shared-memory", second_amount);
+            let mut second = input(TestRequest {
+                host: "host-b",
+                operation: "second",
+                memory: "shared-memory",
+                amount: second_amount,
+            });
             second.claims.pop();
             let outcome = reserve(&state, &second);
             let can_fit = first_amount.checked_add(second_amount).is_some_and(|sum| sum <= 10);
             assert_eq!(matches!(outcome.decision, ReservationOutcome::Reserved { .. }), can_fit);
-            assert!(charged(&outcome.state, "host-b", "shared-memory").unwrap() <= 10);
+            assert!(
+                charged(&outcome.state, admission::PoolKey {
+                    host_id: "host-b",
+                    pool_id: "shared-memory"
+                })
+                .unwrap()
+                    <= 10
+            );
         }
     }
 }
@@ -162,7 +234,12 @@ fn compute_capacity_delayed_debited_observation_uses_captured_charge_cursor() {
     snapshot.pools.retain(|pool| pool.id == "shared-memory");
     snapshot.views[0].backing_pools = vec!["shared-memory".into()];
     let initial = observe(&CapacityState::default(), snapshot).unwrap();
-    let mut first = input("host-b", "first", "shared-memory", 40);
+    let mut first = input(TestRequest {
+        host: "host-b",
+        operation: "first",
+        memory: "shared-memory",
+        amount: 40,
+    });
     first.claims.pop();
     let state = reserved(&initial, &first); // Charge at tick 20, cursor 1.
     let mut late = state.offers["host-b"].clone();
@@ -171,7 +248,12 @@ fn compute_capacity_delayed_debited_observation_uses_captured_charge_cursor() {
     late.pools[0].is_observation_debited = true;
     late.observation_charge_cursor = Some(0);
     let delayed = observe(&state, late.clone()).unwrap();
-    let mut second = input("host-b", "second", "shared-memory", 61);
+    let mut second = input(TestRequest {
+        host: "host-b",
+        operation: "second",
+        memory: "shared-memory",
+        amount: 61,
+    });
     second.claims.pop();
     second.offer_revision = 2;
     assert_eq!(eligibility(&delayed, &second), Eligibility::Rejected(CapacityIssue::InsufficientCapacity));

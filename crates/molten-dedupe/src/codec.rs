@@ -205,7 +205,7 @@ pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
-    molten_preserves_shell::require_expected_schema(value, expected, label)
+    molten_preserves_shell::require_expected_schema(value, expected, molten_preserves_shell::FieldLabel(label))
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, label: &str) -> Result<String> {

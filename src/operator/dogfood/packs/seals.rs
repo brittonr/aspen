@@ -174,7 +174,7 @@ pub(in super::super) fn validate_replay_status(value: &str) -> Result<()> {
 }
 
 pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    crate::codec::validate_non_blank(value, field)
+    crate::codec::validate_non_blank(value, crate::codec::FieldLabel(field))
 }
 
 pub(in super::super) fn validate_ref(value: &str, field: &str) -> Result<()> {

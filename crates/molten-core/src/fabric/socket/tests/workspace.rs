@@ -130,7 +130,13 @@ fn version_mismatch_duplicate_active_and_over_authorizing_bindings_deny_without_
     );
 
     // Unbinding generation 3 fences generation <= 3 against stale re-bind.
-    router.unbind_port(MESH_LEASE_PORT_ID, "onix-mesh-ext", 3).expect("unbind gen 3");
+    router
+        .unbind_port(PortUnbindRequest {
+            port_id: MESH_LEASE_PORT_ID,
+            extension_id: "onix-mesh-ext",
+            service_generation: 3,
+        })
+        .expect("unbind gen 3");
     assert_eq!(
         router.bind_port(&registry, &valid_req, "onix-mesh-ext", 3),
         Err(ContinuityPortIssue::StaleGeneration {

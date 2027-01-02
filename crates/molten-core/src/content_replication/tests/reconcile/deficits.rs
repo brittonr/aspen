@@ -45,7 +45,11 @@ fn audit_insufficient_peers_remain_under_replicated() {
 fn satisfied_inventory_without_actions_has_no_deficit() {
     let mut observed = input();
     let content_ref = observed.manifest.contents[0].content_ref.clone();
-    observed.inventory.replicas.push(replica(&content_ref, "peer-b", "zone-b"));
+    observed.inventory.replicas.push(replica(ReplicaSpec {
+        content_ref: &content_ref,
+        peer_id: "peer-b",
+        domain: "zone-b",
+    }));
     let planned = plan(&observed).expect("satisfied plan");
     assert_eq!(planned.decision, Decision::Ready);
     assert!(planned.actions.is_empty());
@@ -84,8 +88,16 @@ fn success_for_another_object_cannot_fill_a_residual_deficit() {
     observed.manifest.contents.push(rule('e'));
     let second = observed.manifest.contents[1].content_ref.clone();
     observed.inventory.replicas.extend([
-        replica(&second, "peer-a", "zone-a"),
-        replica(&second, "peer-b", "zone-b"),
+        replica(ReplicaSpec {
+            content_ref: &second,
+            peer_id: "peer-a",
+            domain: "zone-a",
+        }),
+        replica(ReplicaSpec {
+            content_ref: &second,
+            peer_id: "peer-b",
+            domain: "zone-b",
+        }),
     ]);
     let planned = plan(&observed).expect("two-content plan");
     let first = observed.manifest.contents[0].content_ref.clone();
@@ -146,9 +158,18 @@ fn bounded_replica_counts_never_clear_unmet_demand() {
                 observed.manifest.policy.minimum_verified_replicas = 1;
                 observed.manifest.policy.minimum_fault_domains = 1;
                 let content_ref = observed.manifest.contents[0].content_ref.clone();
-                observed.inventory.replicas =
-                    peers[..current].iter().map(|(id, domain)| replica(&content_ref, id, domain)).collect();
-                observed.peers = peers[..available].iter().map(|(id, domain)| peer(id, domain)).collect();
+                observed.inventory.replicas = peers[..current]
+                    .iter()
+                    .map(|(id, domain)| {
+                        replica(ReplicaSpec {
+                            content_ref: &content_ref,
+                            peer_id: id,
+                            domain: domain,
+                        })
+                    })
+                    .collect();
+                observed.peers =
+                    peers[..available].iter().map(|(id, domain)| peer(PeerSpec { id: id, domain: domain })).collect();
                 let planned = plan(&observed).expect("bounded plan");
                 for successful in 0..=planned.actions.len() {
                     let results = planned.actions[..successful].iter().map(verified_result).collect::<Vec<_>>();
@@ -168,7 +189,11 @@ fn action_free_plan_identity_binds_missing_counts() {
     observed.manifest.policy.desired_replicas = 3;
     let before = plan(&observed).expect("two missing replicas");
     let content_ref = observed.manifest.contents[0].content_ref.clone();
-    observed.inventory.replicas.push(replica(&content_ref, "peer-b", "zone-b"));
+    observed.inventory.replicas.push(replica(ReplicaSpec {
+        content_ref: &content_ref,
+        peer_id: "peer-b",
+        domain: "zone-b",
+    }));
     let after = plan(&observed).expect("one missing replica");
     assert!(before.actions.is_empty());
     assert!(after.actions.is_empty());

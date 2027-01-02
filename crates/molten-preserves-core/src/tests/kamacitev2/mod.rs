@@ -18,17 +18,15 @@ fn sample_payload() -> crate::model::PackedValue {
 #[test]
 fn vein_envelope_round_trips_byte_identically_with_stable_blake3_identity() {
     let payload = sample_payload();
-    let sealed = VeinEnvelope::seal("aspen.rising-tide.receipt.v1", "aspen.world-receipt.v2", payload.clone())
-        .expect("seal canonical envelope");
+    let scope = EnvelopeScope {
+        schema_id: "aspen.rising-tide.receipt.v1",
+        domain_tag: "aspen.world-receipt.v2",
+    };
+    let sealed = VeinEnvelope::seal(scope, payload.clone()).expect("seal canonical envelope");
     let wire = sealed.to_canonical_bytes();
 
-    let decoded = VeinEnvelope::decode_canonical_for_schema(
-        &wire,
-        "aspen.rising-tide.receipt.v1",
-        "aspen.world-receipt.v2",
-        &VeinEnvelope::default_limits(),
-    )
-    .expect("decode canonical envelope");
+    let decoded = VeinEnvelope::decode_canonical_for_schema(&wire, scope, &VeinEnvelope::default_limits())
+        .expect("decode canonical envelope");
 
     assert_eq!(decoded.format(), KAMACITE_PRESERVES_FORMAT_V2);
     assert_eq!(decoded.payload(), &payload);
@@ -36,8 +34,14 @@ fn vein_envelope_round_trips_byte_identically_with_stable_blake3_identity() {
     assert_eq!(decoded.envelope_digest(), sealed.envelope_digest());
     assert_eq!(decoded.canonical_bytes(), wire.as_slice());
 
-    let resealed =
-        VeinEnvelope::seal(decoded.schema_id(), decoded.domain_tag(), decoded.payload().clone()).expect("reseal");
+    let resealed = VeinEnvelope::seal(
+        EnvelopeScope {
+            schema_id: decoded.schema_id(),
+            domain_tag: decoded.domain_tag(),
+        },
+        decoded.payload().clone(),
+    )
+    .expect("reseal");
     assert_eq!(resealed.canonical_bytes(), wire.as_slice());
     assert_eq!(resealed.envelope_digest(), sealed.envelope_digest());
     assert_eq!(resealed.payload_digest(), sealed.payload_digest());
@@ -47,9 +51,30 @@ fn vein_envelope_round_trips_byte_identically_with_stable_blake3_identity() {
 #[test]
 fn domain_separation_produces_distinct_digests_for_same_payload() {
     let payload = sample_payload();
-    let env_a = VeinEnvelope::seal("aspen.schema.v1", "domain.alpha", payload.clone()).expect("seal a");
-    let env_b = VeinEnvelope::seal("aspen.schema.v1", "domain.beta", payload.clone()).expect("seal b");
-    let env_c = VeinEnvelope::seal("aspen.schema.v2", "domain.alpha", payload.clone()).expect("seal c");
+    let env_a = VeinEnvelope::seal(
+        EnvelopeScope {
+            schema_id: "aspen.schema.v1",
+            domain_tag: "domain.alpha",
+        },
+        payload.clone(),
+    )
+    .expect("seal a");
+    let env_b = VeinEnvelope::seal(
+        EnvelopeScope {
+            schema_id: "aspen.schema.v1",
+            domain_tag: "domain.beta",
+        },
+        payload.clone(),
+    )
+    .expect("seal b");
+    let env_c = VeinEnvelope::seal(
+        EnvelopeScope {
+            schema_id: "aspen.schema.v2",
+            domain_tag: "domain.alpha",
+        },
+        payload.clone(),
+    )
+    .expect("seal c");
 
     assert_ne!(env_a.payload_digest(), env_b.payload_digest());
     assert_ne!(env_a.payload_digest(), env_c.payload_digest());
@@ -184,7 +209,14 @@ fn assert_invalid_payload_and_digest_envelopes_rejected(sealed: &VeinEnvelope, l
 
 #[test]
 fn vein_envelope_rejects_trailing_bytes_non_canonical_ordering_uppercase_and_tampered_payload() {
-    let sealed = VeinEnvelope::seal("aspen.test.v1", "aspen.test.domain", sample_payload()).expect("seal");
+    let sealed = VeinEnvelope::seal(
+        EnvelopeScope {
+            schema_id: "aspen.test.v1",
+            domain_tag: "aspen.test.domain",
+        },
+        sample_payload(),
+    )
+    .expect("seal");
     let limits = VeinEnvelope::default_limits();
 
     // 1. Trailing garbage byte denies fail-closed.
@@ -209,8 +241,10 @@ fn vein_envelope_rejects_trailing_bytes_non_canonical_ordering_uppercase_and_tam
     assert!(matches!(
         VeinEnvelope::decode_canonical_for_schema(
             sealed.canonical_bytes(),
-            "aspen.wrong.v1",
-            "aspen.test.domain",
+            EnvelopeScope {
+                schema_id: "aspen.wrong.v1",
+                domain_tag: "aspen.test.domain",
+            },
             &limits
         ),
         Err(VeinEnvelopeError::SchemaMismatch { .. })
@@ -218,8 +252,10 @@ fn vein_envelope_rejects_trailing_bytes_non_canonical_ordering_uppercase_and_tam
     assert!(matches!(
         VeinEnvelope::decode_canonical_for_schema(
             sealed.canonical_bytes(),
-            "aspen.test.v1",
-            "aspen.wrong.domain",
+            EnvelopeScope {
+                schema_id: "aspen.test.v1",
+                domain_tag: "aspen.wrong.domain",
+            },
             &limits
         ),
         Err(VeinEnvelopeError::DomainMismatch { .. })

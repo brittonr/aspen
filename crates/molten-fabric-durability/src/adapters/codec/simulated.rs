@@ -99,8 +99,12 @@ impl SimulatedDurableStateAdapter {
         authority_ref: Option<&str>,
     ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition =
-            truncate_log(&self.profile.profile, &self.state, generation, retain_from_sequence, authority_ref)
-                .map_err(|issues| adapter_validation_error("simulated truncate", &issues))?;
+            truncate_log(&self.profile.profile, &self.state, molten_core::fabric_durability::LogTruncationInput {
+                generation,
+                retain_from_sequence,
+                authority_ref,
+            })
+            .map_err(|issues| adapter_validation_error("simulated truncate", &issues))?;
         let canonical = durable_transition(&self.profile, &transition)?;
         self.state = transition.next;
         Ok(canonical)

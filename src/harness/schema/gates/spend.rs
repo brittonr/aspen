@@ -66,16 +66,21 @@ pub fn parse_budget_gate(
             "Basalt resource preflight source ref does not match Nickel resource policy evidence",
         ));
     }
-    let checks = parse_budget_gate_checks(&gate[6])?;
-    require_budget_gate_check(&checks, "budget-schema")?;
-    require_budget_gate_check(&checks, "canonical-budget-snapshot")?;
-    require_budget_gate_check(&checks, "explicit-budget-fixture")?;
-    require_budget_gate_check(&checks, "no-default-resource-policy")?;
-    require_budget_gate_check(&checks, "resource-policy-preflight")?;
-    require_budget_gate_check(&checks, "nickel-resource-policy")?;
-    require_budget_gate_check(&checks, "nickel-resource-export")?;
-    require_budget_gate_check(&checks, "basalt-resource-receipt")?;
-    require_budget_gate_check(&checks, "budget-usage-binding")?;
+    let ctx = crate::codec::FieldLabel("budget gate");
+    let checks = crate::codec::parse_pass_checks(&gate[6], "checks", ctx)?;
+    for expected in [
+        "budget-schema",
+        "canonical-budget-snapshot",
+        "explicit-budget-fixture",
+        "no-default-resource-policy",
+        "resource-policy-preflight",
+        "nickel-resource-policy",
+        "nickel-resource-export",
+        "basalt-resource-receipt",
+        "budget-usage-binding",
+    ] {
+        crate::codec::require_check_name(&checks, expected, ctx)?;
+    }
     Ok(super::super::model::observed::BudgetGateEvidence {
         value: value.clone(),
         budget_ref,
@@ -145,12 +150,4 @@ fn budget_gate_checks_value() -> preserves::IOValue {
         "basalt-resource-receipt",
         "budget-usage-binding",
     ])
-}
-
-fn parse_budget_gate_checks(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
-    crate::codec::parse_pass_checks(value, "checks", "budget gate")
-}
-
-fn require_budget_gate_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    crate::codec::require_check_name(checks, expected, "budget gate")
 }

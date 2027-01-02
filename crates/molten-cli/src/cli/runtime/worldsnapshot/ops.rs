@@ -96,10 +96,14 @@ fn overlay(
     molten::codec::hash_length_prefixed_le_str(
         &mut hasher,
         descriptor.commit_ref.as_str(),
-        "world snapshot CLI value",
+        molten::codec::FieldLabel("world snapshot CLI value"),
     )?;
     hasher.update(&index.to_le_bytes());
-    molten::codec::hash_length_prefixed_le_str(&mut hasher, surface, "world snapshot CLI value")?;
+    molten::codec::hash_length_prefixed_le_str(
+        &mut hasher,
+        surface,
+        molten::codec::FieldLabel("world snapshot CLI value"),
+    )?;
     Ok(molten_core::world_snapshot::OverlayIdentity(format!("blake3:{}", hasher.finalize().to_hex())))
 }
 

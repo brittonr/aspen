@@ -47,12 +47,17 @@ fn engine_identity() -> ExtensionEngineIdentity {
     }
 }
 
-fn node(node_id: &str, service_id: &str) -> SimulatedNode {
+struct NodeSpec<'a> {
+    node_id: &'a str,
+    service_id: &'a str,
+}
+
+fn node(spec: NodeSpec<'_>) -> SimulatedNode {
     let identity = engine_identity();
     SimulatedNode {
-        node_id: node_id.to_string(),
-        extension_id: format!("molten.reference.{node_id}"),
-        service_id: service_id.to_string(),
+        node_id: spec.node_id.to_string(),
+        extension_id: format!("molten.reference.{}", spec.node_id),
+        service_id: spec.service_id.to_string(),
         generation: TEST_GENERATION,
         initial_state_ref: content_ref('2'),
         membership_view_ref: content_ref('3'),
@@ -138,9 +143,18 @@ fn valid_invariants() -> Vec<SimulationInvariant> {
 
 fn valid_world() -> SimulatedWorldManifest {
     let nodes = vec![
-        node("node-a", "molten.reference.transactional-key-value"),
-        node("node-b", "molten.reference.replicated-log"),
-        node("node-c", "molten.reference.distributed-scheduler"),
+        node(NodeSpec {
+            node_id: "node-a",
+            service_id: "molten.reference.transactional-key-value",
+        }),
+        node(NodeSpec {
+            node_id: "node-b",
+            service_id: "molten.reference.replicated-log",
+        }),
+        node(NodeSpec {
+            node_id: "node-c",
+            service_id: "molten.reference.distributed-scheduler",
+        }),
     ];
     SimulatedWorldManifest {
         schema: FABRIC_SIMULATION_WORLD_SCHEMA.to_string(),

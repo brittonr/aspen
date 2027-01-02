@@ -116,8 +116,12 @@ pub fn legacy_node_control_request_value(input: &ControlRequestValueInput<'_>) -
 
 pub fn parse_control_request(value: &IoValue) -> Result<ControlRequest> {
     if let Some(fields) = value.collect_simple_record("node-control-request-v1", Some(10)) {
-        require_schema(&fields[0], NODE_CONTROL_REQUEST_SCHEMA, "node control request")?;
-        let operation = record_string(&fields[1], "operation")?;
+        crate::codec::require_schema_field(
+            &fields[0],
+            NODE_CONTROL_REQUEST_SCHEMA,
+            crate::codec::FieldLabel("node control request"),
+        )?;
+        let operation = crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("operation"))?;
         validate_control_operation(&operation)?;
         return Ok(ControlRequest {
             request_ref: canonical_hash(value)?,
@@ -134,8 +138,12 @@ pub fn parse_control_request(value: &IoValue) -> Result<ControlRequest> {
     let fields = value
         .collect_simple_record("node-control-request-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <node-control-request-v1 ...>"))?;
-    require_schema(&fields[0], NODE_CONTROL_REQUEST_SCHEMA, "node control request")?;
-    let operation = record_string(&fields[1], "operation")?;
+    crate::codec::require_schema_field(
+        &fields[0],
+        NODE_CONTROL_REQUEST_SCHEMA,
+        crate::codec::FieldLabel("node control request"),
+    )?;
+    let operation = crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("operation"))?;
     validate_control_operation(&operation)?;
     Ok(ControlRequest {
         request_ref: canonical_hash(value)?,
@@ -183,12 +191,16 @@ pub fn parse_control_receipt(value: &IoValue) -> Result<ControlReceipt> {
     let fields = value
         .collect_simple_record("node-control-receipt-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <node-control-receipt-v1 ...>"))?;
-    require_schema(&fields[0], NODE_CONTROL_RECEIPT_SCHEMA, "node control receipt")?;
+    crate::codec::require_schema_field(
+        &fields[0],
+        NODE_CONTROL_RECEIPT_SCHEMA,
+        crate::codec::FieldLabel("node control receipt"),
+    )?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "canonical-receipt", "node control receipt")?;
     Ok(ControlReceipt {
         receipt_ref: canonical_hash(value)?,
-        decision: record_string(&fields[1], "decision")?,
+        decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
         request_ref: record_ref(&fields[2], "request")?,
         startup_receipt_ref: record_ref(&fields[3], "startup")?,
         authority_receipt_refs: record_ref_sequence(&fields[4], "authority")?,
@@ -253,12 +265,16 @@ pub fn parse_node_shutdown_receipt(value: &IoValue) -> Result<NodeShutdownReceip
     let fields = value
         .collect_simple_record("node-shutdown-receipt-v1", Some(8))
         .ok_or_else(|| Failure::invalid_harness("expected <node-shutdown-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::NODE_SHUTDOWN_RECEIPT_SCHEMA, "node shutdown receipt")?;
+    crate::codec::require_schema_field(
+        &fields[0],
+        crate::codec::NODE_SHUTDOWN_RECEIPT_SCHEMA,
+        crate::codec::FieldLabel("node shutdown receipt"),
+    )?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "canonical-receipt", "node shutdown receipt")?;
     Ok(NodeShutdownReceipt {
         receipt_ref: canonical_hash(value)?,
-        decision: record_string(&fields[1], "decision")?,
+        decision: crate::codec::record_string_field(&fields[1], crate::codec::RecordField::same("decision"))?,
         startup_receipt_ref: record_ref(&fields[2], "startup")?,
         adapters: parse_adapter_receipt_refs(&fields[3])?,
         drained_job_refs: record_ref_sequence(&fields[4], "drained-jobs")?,

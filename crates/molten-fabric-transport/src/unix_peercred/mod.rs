@@ -209,9 +209,11 @@ async fn verify_peer_observation(
     let cred_before = read_peer_cred(stream)?;
     let pid_before = cred_before.pid().and_then(|raw| u32::try_from(raw).ok());
     let observation = match molten_node_host::zero_trust::unix_peercred::build_local_peer_observation(
-        cred_before.uid(),
-        cred_before.gid(),
-        pid_before,
+        molten_node_host::zero_trust::unix_peercred::RawPeerCredentials {
+            uid: cred_before.uid(),
+            gid: cred_before.gid(),
+            pid: pid_before,
+        },
         socket_generation,
         provenance_port,
     ) {

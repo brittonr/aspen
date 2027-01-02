@@ -132,7 +132,12 @@ fn debugger_session_steps_forward_backward_jumps_and_computes_deterministic_diff
         })
     );
 
-    let full_diff = session.diff_between(0, 3).expect("diff 0..3");
+    let full_diff = session
+        .diff_between(CursorRange {
+            from_cursor: 0,
+            to_cursor: 3,
+        })
+        .expect("diff 0..3");
     assert_eq!(full_diff.added, entries(&[("account/alice", b"75"), ("account/bob", b"25")]));
 }
 

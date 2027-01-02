@@ -30,7 +30,7 @@ pub fn required_string_field(value: &PackedValue, field: &str) -> Result<String,
 }
 
 pub fn required_content_ref(value: &PackedValue, field: &str) -> Result<ContentRef, ViewError> {
-    parse_ref(required_str(value, field)?, field)
+    parse_ref(required_str(value, field)?, super::FieldLabel(field))
 }
 
 pub fn required_content_ref_string(value: &PackedValue, field: &str) -> Result<String, ViewError> {
@@ -78,9 +78,25 @@ pub fn required_sequence_field<'a>(value: &'a PackedValue, field: &str) -> Resul
     }
 }
 
+/// Expected wrapper record label paired with the diagnostic field name of its inner value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecordField<'a> {
+    pub record: &'a str,
+    pub field: &'a str,
+}
+
+impl<'a> RecordField<'a> {
+    pub const fn same(label: &'a str) -> Self {
+        Self {
+            record: label,
+            field: label,
+        }
+    }
+}
+
 /// The string in `<record_name "...">`.
-pub fn record_string_field(value: &PackedValue, record_name: &str, field: &str) -> Result<String, ViewError> {
-    required_string_field(single_record_field(value, record_name)?, field)
+pub fn record_string_field(value: &PackedValue, spec: RecordField<'_>) -> Result<String, ViewError> {
+    required_string_field(single_record_field(value, spec.record)?, spec.field)
 }
 
 mod pointers {
@@ -91,40 +107,36 @@ mod pointers {
     /// The content reference in `<record_name "blake3:...">`.
     pub fn record_content_ref(
         value: &super::PackedValue,
-        record_name: &str,
-        field: &str,
+        spec: super::RecordField<'_>,
     ) -> Result<super::ContentRef, super::ViewError> {
-        super::required_content_ref(super::single_record_field(value, record_name)?, field)
+        super::required_content_ref(super::single_record_field(value, spec.record)?, spec.field)
     }
 
     pub fn record_content_ref_string(
         value: &super::PackedValue,
-        record_name: &str,
-        field: &str,
+        spec: super::RecordField<'_>,
     ) -> Result<super::String, super::ViewError> {
-        Ok(record_content_ref(value, record_name, field)?.into_string())
+        Ok(record_content_ref(value, spec)?.into_string())
     }
 
     /// The references in `<record_name ["blake3:..." ...]>`, at most `maximum` of them.
     pub fn record_content_ref_sequence(
         value: &super::PackedValue,
-        record_name: &str,
-        field: &str,
+        spec: super::RecordField<'_>,
         maximum: u64,
     ) -> Result<super::Vec<super::ContentRef>, super::ViewError> {
-        let maximum = maximum.to_usize(field)?;
-        let values = super::required_sequence_field(super::single_record_field(value, record_name)?, field)?;
-        crate::bounded::ensure_count_at_most(values.len(), maximum, field)?;
-        values.iter().map(|item| super::required_content_ref(item, field)).collect()
+        let maximum = maximum.to_usize(spec.field)?;
+        let values = super::required_sequence_field(super::single_record_field(value, spec.record)?, spec.field)?;
+        crate::bounded::ensure_count_at_most(values.len(), maximum, spec.field)?;
+        values.iter().map(|item| super::required_content_ref(item, spec.field)).collect()
     }
 
     pub fn record_content_ref_strings(
         value: &super::PackedValue,
-        record_name: &str,
-        field: &str,
+        spec: super::RecordField<'_>,
         maximum: u64,
     ) -> Result<super::Vec<super::String>, super::ViewError> {
-        let refs = record_content_ref_sequence(value, record_name, field, maximum)?;
+        let refs = record_content_ref_sequence(value, spec, maximum)?;
         Ok(refs.into_iter().map(super::ContentRef::into_string).collect())
     }
 
@@ -145,7 +157,11 @@ mod pointers {
 
     impl RefFormat {
         /// Checks that `value_ref` is a canonical `blake3:` content reference under this format.
-        pub fn validate_ref(self, value_ref: &str, field: &str) -> Result<(), super::ViewError> {
+        pub fn validate_ref(
+            self,
+            value_ref: &str,
+            field: super::super::FieldLabel<'_>,
+        ) -> Result<(), super::ViewError> {
             if !matches!(self, Self::Canonical) {
                 crate::codec::require_non_empty(value_ref, field)?;
             }
@@ -154,23 +170,30 @@ mod pointers {
 
         /// Checks every reference in `refs` under this format, returning the first denial.
         pub fn validate_refs(self, refs: &[super::String], field: &str) -> Result<(), super::ViewError> {
-            refs.iter().try_for_each(|value_ref| self.validate_ref(value_ref, field))
+            let label = super::super::FieldLabel(field);
+            refs.iter().try_for_each(|value_ref| self.validate_ref(value_ref, label))
         }
 
         /// Checks an optional reference when present under this format.
         pub fn validate_optional_ref(self, value_ref: Option<&str>, field: &str) -> Result<(), super::ViewError> {
-            value_ref.map_or(Ok(()), |value_ref| self.validate_ref(value_ref, field))
+            let label = super::super::FieldLabel(field);
+            value_ref.map_or(Ok(()), |value_ref| self.validate_ref(value_ref, label))
         }
 
         /// Reads a string from `value` and validates it as a canonical reference under this format.
         pub fn required_ref(self, value: &super::PackedValue, field: &str) -> Result<super::String, super::ViewError> {
             let reference = super::required_string_field(value, field)?;
-            self.validate_ref(&reference, field)?;
+            self.validate_ref(&reference, super::super::FieldLabel(field))?;
             Ok(reference)
         }
 
-        fn denial(self, field: &str, value: &str, error: crate::identity::RefError) -> super::ViewError {
-            let field = field.to_owned();
+        fn denial(
+            self,
+            field: super::super::FieldLabel<'_>,
+            value: &str,
+            error: crate::identity::RefError,
+        ) -> super::ViewError {
+            let field = field.0.to_owned();
             let value = value.to_owned();
             match self {
                 Self::Canonical => super::ViewError::ContentRef { field, value, error },
@@ -199,9 +222,9 @@ fn required_str<'a>(value: &'a PackedValue, field: &str) -> Result<&'a str, View
     })
 }
 
-fn parse_ref(text: &str, field: &str) -> Result<ContentRef, ViewError> {
+fn parse_ref(text: &str, field: super::FieldLabel<'_>) -> Result<ContentRef, ViewError> {
     ContentRef::parse(text).map_err(|error| ViewError::ContentRef {
-        field: field.to_owned(),
+        field: field.0.to_owned(),
         value: text.to_owned(),
         error,
     })

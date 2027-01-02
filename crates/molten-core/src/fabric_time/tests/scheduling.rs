@@ -16,7 +16,11 @@ fn terminal_scheduler_records_stay_within_derived_retention_bound() {
     let policy = profile.scheduler_policy;
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     for sequence in 1..=FRESH_OCCURRENCES {
-        let key = runnable("reusable-logical-name", ACTIVE_GENERATION, sequence);
+        let key = runnable(RunnableSpec {
+            id: "reusable-logical-name",
+            generation: ACTIVE_GENERATION,
+            occurrence_sequence: sequence,
+        });
         state = apply_scheduler_command(&profile, policy, &state, ACTIVE_GENERATION, &SchedulerCommand::Wake {
             key: key.clone(),
             priority: 0,
@@ -47,7 +51,11 @@ fn terminal_scheduler_records_stay_within_derived_retention_bound() {
 fn scheduler_orders_records_and_replays_choices() {
     let profile = profile();
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
-    let low = runnable("low", ACTIVE_GENERATION, 1);
+    let low = runnable(RunnableSpec {
+        id: "low",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let wrong_policy = SchedulerPolicy {
         ordering: SchedulerOrdering::Fifo,
         replay: SchedulerReplayPolicy::Deterministic,
@@ -60,7 +68,11 @@ fn scheduler_orders_records_and_replays_choices() {
         },),
         Err(SchedulerError::PolicyMismatch { .. })
     ));
-    let high = runnable("high", ACTIVE_GENERATION, 2);
+    let high = runnable(RunnableSpec {
+        id: "high",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     for (key, priority) in [(low.clone(), 0), (high.clone(), 1)] {
         state = apply_scheduler_command(
             &profile,
@@ -103,7 +115,11 @@ fn scheduler_orders_records_and_replays_choices() {
 fn scheduler_rejects_duplicate_stale_and_illegal_transitions() {
     let profile = profile();
     let state = new_scheduler_state(&profile, ACTIVE_GENERATION);
-    let key = runnable("work", ACTIVE_GENERATION, 1);
+    let key = runnable(RunnableSpec {
+        id: "work",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let woken = apply_scheduler_command(
         &profile,
         scheduler_policy(SchedulerReplayPolicy::Deterministic),
@@ -144,7 +160,11 @@ fn scheduler_rejects_duplicate_stale_and_illegal_transitions() {
         &woken.next,
         ACTIVE_GENERATION,
         &SchedulerCommand::Wake {
-            key: runnable("stale", STALE_GENERATION, 1),
+            key: runnable(RunnableSpec {
+                id: "stale",
+                generation: STALE_GENERATION,
+                occurrence_sequence: 1,
+            }),
             priority: 0,
         },
     )
@@ -156,8 +176,16 @@ fn scheduler_rejects_duplicate_stale_and_illegal_transitions() {
 fn fairness_bound_prevents_indefinite_starvation_and_replay_mismatch_fails() {
     let profile = profile();
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let low = runnable("low-fairness", ACTIVE_GENERATION, 1);
-    let high = runnable("high-fairness", ACTIVE_GENERATION, 2);
+    let low = runnable(RunnableSpec {
+        id: "low-fairness",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
+    let high = runnable(RunnableSpec {
+        id: "high-fairness",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     for (key, priority) in [(low.clone(), 0), (high.clone(), 1)] {
         state = apply_scheduler_command(&profile, policy, &state, ACTIVE_GENERATION, &SchedulerCommand::Wake {

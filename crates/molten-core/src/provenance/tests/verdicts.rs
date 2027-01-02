@@ -96,14 +96,14 @@ fn floating_and_drifting_sources_fail_closed() {
 #[test]
 fn noncanonical_and_duplicate_valence_sources_fail_closed() {
     let mut input = valid_input();
-    let hosted = dependency(
-        "legacy-octet",
-        REQUIRED_CANONICAL_VALENCE_PACKAGE,
-        "0.1.0",
-        "https://github.com/OnixResearch/octet.git",
-        OCTET_REVISION,
-        "octet-cutover-src",
-    );
+    let hosted = dependency(DependencySpec {
+        manifest_dependency: "legacy-octet",
+        package_name: REQUIRED_CANONICAL_VALENCE_PACKAGE,
+        package_version: "0.1.0",
+        source: "https://github.com/OnixResearch/octet.git",
+        revision: OCTET_REVISION,
+        nix_input: "octet-cutover-src",
+    });
     input.observations.push(observation(&hosted));
     input.resolved_package_identities.push(ResolvedPackageIdentity {
         package_name: hosted.package_name.clone(),

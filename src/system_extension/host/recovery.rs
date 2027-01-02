@@ -34,8 +34,11 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         }
         let source_schema = self.admitted.manifest().state_schema.clone();
         let target_schema = next.manifest().state_schema.clone();
-        super::plan_state_migration(next.manifest(), &source_schema, &target_schema)
-            .map_err(|issues| super::types::validation_error("state migration", &issues))?;
+        super::plan_state_migration(next.manifest(), molten_core::system_extension::MigrationSchemaPair {
+            source_schema: &source_schema,
+            target_schema: &target_schema,
+        })
+        .map_err(|issues| super::types::validation_error("state migration", &issues))?;
         Ok((source_schema, target_schema))
     }
 
@@ -159,7 +162,11 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             outcome,
             failure_class,
         } = input;
-        self.usage = super::release_callback_resources(self.usage, accounted_bytes, 0)
+        self.usage =
+            super::release_callback_resources(self.usage, molten_core::system_extension::CallbackResourceRelease {
+                accounted_bytes,
+                effect_count: 0,
+            })
             .map_err(|issues| super::types::validation_error("failed callback resource release", &issues))?;
         let receipt = super::canonical::receipts::callback_receipt(super::canonical::catalog::CallbackReceiptInput {
             manifest_ref: self.admitted.manifest_ref(),

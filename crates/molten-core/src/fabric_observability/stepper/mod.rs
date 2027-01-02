@@ -11,6 +11,13 @@ mod comparison;
 
 pub use comparison::*;
 
+/// Start and end cursor positions for computing a key-level state diff.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CursorRange {
+    pub from_cursor: u64,
+    pub to_cursor: u64,
+}
+
 /// Navigation error returned by [`TimeTravelSession`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TimeTravelIssue {
@@ -145,32 +152,32 @@ impl TimeTravelSession {
     }
 
     /// Compute the deterministic key-level state diff between two cursor positions.
-    pub fn diff_between(&self, from_cursor: u64, to_cursor: u64) -> Result<StateDiff, TimeTravelIssue> {
+    pub fn diff_between(&self, range: CursorRange) -> Result<StateDiff, TimeTravelIssue> {
         let maximum = self.turn_count;
-        let from_root = self.state_root_at(from_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
-            requested: from_cursor,
+        let from_root = self.state_root_at(range.from_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
+            requested: range.from_cursor,
             maximum,
         })?;
-        let to_root = self.state_root_at(to_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
-            requested: to_cursor,
+        let to_root = self.state_root_at(range.to_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
+            requested: range.to_cursor,
             maximum,
         })?;
-        let from_entries = self.state_entries_at(from_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
-            requested: from_cursor,
+        let from_entries = self.state_entries_at(range.from_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
+            requested: range.from_cursor,
             maximum,
         })?;
-        let to_entries = self.state_entries_at(to_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
-            requested: to_cursor,
+        let to_entries = self.state_entries_at(range.to_cursor).ok_or(TimeTravelIssue::CursorOutOfBounds {
+            requested: range.to_cursor,
             maximum,
         })?;
         Ok(compute_state_diff(
             StateSnapshotView {
-                cursor: from_cursor,
+                cursor: range.from_cursor,
                 state_root: from_root,
                 entries: from_entries,
             },
             StateSnapshotView {
-                cursor: to_cursor,
+                cursor: range.to_cursor,
                 state_root: to_root,
                 entries: to_entries,
             },
@@ -180,7 +187,10 @@ impl TimeTravelSession {
     /// Compute the state diff produced by the turn at the current cursor.
     pub fn diff_current_turn(&self) -> Result<StateDiff, TimeTravelIssue> {
         let previous = self.cursor.checked_sub(1).ok_or(TimeTravelIssue::AtStartOfTrace)?;
-        self.diff_between(previous, self.cursor)
+        self.diff_between(CursorRange {
+            from_cursor: previous,
+            to_cursor: self.cursor,
+        })
     }
 
     /// Pinpoint the exact first turn and key where `candidate_turns` diverges from this capsule.

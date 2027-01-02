@@ -36,7 +36,7 @@ pub fn parse_admission_request_value(value: &PackedValue) -> Result<AdmissionReq
     let fields = top_record(value, "job-admission-request-v1", ADMISSION_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_ADMISSION_REQUEST_SCHEMA, "job admission request")?;
     let checks = parse_checks(&fields[9])?;
-    require_check(&checks, "no-execution", "job admission request")?;
+    require_check(&checks, "no-execution", molten_preserves_core::view::FieldLabel("job admission request"))?;
     Ok(AdmissionRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,

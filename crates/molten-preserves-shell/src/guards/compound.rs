@@ -45,7 +45,7 @@ pub(crate) fn validate_file_refs_boundary_record(
         let file = value_to_iovalue(file);
         let fields = file
             .collect_simple_record("file", Some(FIELD_ARITY_TWO))
-            .ok_or_else(|| boundary_field_error(spec, field_spec.label, "<file string ref>", schema_ref))?;
+            .ok_or_else(|| boundary_field_error(spec, FieldLabel(field_spec.label), "<file string ref>", schema_ref))?;
         ensure_string(&fields[0], "file name", spec, schema_ref)?;
         ensure_content_ref(&fields[1], "file ref", spec, schema_ref)?;
     }
@@ -61,7 +61,7 @@ pub(crate) fn validate_conformance_boundary_record(
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(field_spec.label, Some(FIELD_ARITY_THREE))
-        .ok_or_else(|| boundary_field_error(spec, field_spec.label, "conformance record", schema_ref))?;
+        .ok_or_else(|| boundary_field_error(spec, FieldLabel(field_spec.label), "conformance record", schema_ref))?;
     validate_ref_record(&fields[0], "positive", spec, schema_ref)?;
     validate_ref_record(&fields[1], "negative", spec, schema_ref)?;
     validate_ref_record(&fields[2], "property", spec, schema_ref)
@@ -94,9 +94,10 @@ pub(crate) fn validate_hostcall_descriptor_boundary_record(
     schema_ref: &ContentRef,
 ) -> Result<String> {
     let value = value_to_iovalue(value);
-    let fields = value
-        .collect_simple_record("hostcall-descriptor", Some(HOSTCALL_DESCRIPTOR_ARITY))
-        .ok_or_else(|| boundary_field_error(spec, "hostcall-descriptor", "hostcall descriptor", schema_ref))?;
+    let fields =
+        value.collect_simple_record("hostcall-descriptor", Some(HOSTCALL_DESCRIPTOR_ARITY)).ok_or_else(|| {
+            boundary_field_error(spec, FieldLabel("hostcall-descriptor"), "hostcall descriptor", schema_ref)
+        })?;
     let operation_record =
         boundary_record(&fields[HOSTCALL_DESCRIPTOR_OPERATION_INDEX], "operation", FIELD_ARITY_ONE, spec, schema_ref)?;
     let operation = ensure_string(&operation_record[0], "operation", spec, schema_ref)?;
@@ -169,7 +170,7 @@ pub(crate) fn ensure_string<'a>(
     spec: &BoundarySchemaSpec,
     schema_ref: &ContentRef,
 ) -> Result<std::borrow::Cow<'a, str>> {
-    value.as_string().ok_or_else(|| boundary_field_error(spec, label, "string", schema_ref))
+    value.as_string().ok_or_else(|| boundary_field_error(spec, FieldLabel(label), "string", schema_ref))
 }
 
 pub(crate) fn ensure_content_ref(
@@ -189,7 +190,7 @@ pub(crate) fn ensure_content_ref_string(
 ) -> Result<String> {
     let reference = value
         .as_string()
-        .ok_or_else(|| boundary_field_error(spec, label, "canonical content ref string", schema_ref))?;
+        .ok_or_else(|| boundary_field_error(spec, FieldLabel(label), "canonical content ref string", schema_ref))?;
     ContentRef::parse(reference.as_ref()).map(|_| reference.to_string()).map_err(|error| {
         Failure::invalid_harness(format!(
             "{} schema validation deny: field {label} expected canonical content ref string using schema {}: {error}",
@@ -210,17 +211,19 @@ pub(crate) fn ensure_sequence<'a>(
             std::borrow::Cow::Borrowed(values) => std::borrow::Cow::Borrowed(values.as_slice()),
             std::borrow::Cow::Owned(values) => std::borrow::Cow::Owned(values),
         })
-        .ok_or_else(|| boundary_field_error(spec, label, "sequence", schema_ref))
+        .ok_or_else(|| boundary_field_error(spec, FieldLabel(label), "sequence", schema_ref))
 }
 
 pub(crate) fn boundary_field_error(
     spec: &BoundarySchemaSpec,
-    label: &str,
+    label: FieldLabel<'_>,
     expected: &str,
     schema_ref: &ContentRef,
 ) -> Failure {
     Failure::invalid_harness(format!(
-        "{} schema validation deny: field {label} expected {expected} using schema {}",
-        spec.family, schema_ref
+        "{} schema validation deny: field {} expected {expected} using schema {}",
+        spec.family,
+        label.as_str(),
+        schema_ref
     ))
 }

@@ -26,7 +26,11 @@ fn conflicting_operation_and_repair_exhaustion_fail_closed() {
 
     let mut exhausted = input();
     let content_ref = exhausted.manifest.contents[0].content_ref.clone();
-    let mut target = replica(&content_ref, "peer-b", "zone-b");
+    let mut target = replica(ReplicaSpec {
+        content_ref: &content_ref,
+        peer_id: "peer-b",
+        domain: "zone-b",
+    });
     target.identity_verified = false;
     exhausted.inventory.replicas.push(target);
     for attempt in 1..=MAX_REPAIR_ATTEMPTS {
@@ -56,7 +60,11 @@ fn retention_and_cleanup_authority_fence_excess_replicas() {
     excess.manifest.policy.minimum_verified_replicas = 1;
     excess.manifest.policy.minimum_fault_domains = 1;
     let content_ref = excess.manifest.contents[0].content_ref.clone();
-    excess.inventory.replicas.push(replica(&content_ref, "peer-b", "zone-b"));
+    excess.inventory.replicas.push(replica(ReplicaSpec {
+        content_ref: &content_ref,
+        peer_id: "peer-b",
+        domain: "zone-b",
+    }));
     let pinned = plan(&excess).expect("pinned cleanup plan");
     assert!(pinned.issues.contains(&Issue::ActiveRetentionPin));
     assert!(!pinned.actions.iter().any(|action| action.kind == ActionKind::Cleanup));
@@ -88,7 +96,11 @@ fn protected_form_and_resource_pressure_never_weaken_policy() {
     let mut pressure = input();
     pressure.manifest.contents.push(rule('e'));
     let second_ref = pressure.manifest.contents[1].content_ref.clone();
-    pressure.inventory.replicas.push(replica(&second_ref, "peer-a", "zone-a"));
+    pressure.inventory.replicas.push(replica(ReplicaSpec {
+        content_ref: &second_ref,
+        peer_id: "peer-a",
+        domain: "zone-a",
+    }));
     pressure.manifest.resources.max_transfer_bytes = CONTENT_BYTES;
     let bounded = plan(&pressure).expect("bounded plan");
     assert!(bounded.issues.contains(&Issue::ByteBudgetExhausted));

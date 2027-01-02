@@ -7,21 +7,34 @@ use crate::no_std_prelude::*;
 fn distributed_partition_retry_restart_and_terminal_fences() {
     let scenario = Scenario::new();
     let planned = planned_session(&scenario);
-    let fetching = advance_session(&planned, &SessionEvent::BeginFetch, 1, 20, &scenario.bounds).unwrap();
+    let fetching =
+        advance_session(&planned, &SessionEvent::BeginFetch, SessionClock { generation: 1, now: 20 }, &scenario.bounds)
+            .unwrap();
     let restored = fetching.clone();
     assert_eq!(restored.attempts, 1);
     assert_eq!(
-        advance_session(&restored, &SessionEvent::BeginFetch, 2, 21, &scenario.bounds),
+        advance_session(
+            &restored,
+            &SessionEvent::BeginFetch,
+            SessionClock { generation: 2, now: 21 },
+            &scenario.bounds
+        ),
         Err(SessionIssue::Fence)
     );
-    let retried = advance_session(&restored, &SessionEvent::BeginFetch, 1, 21, &scenario.bounds).unwrap();
+    let retried = advance_session(
+        &restored,
+        &SessionEvent::BeginFetch,
+        SessionClock { generation: 1, now: 21 },
+        &scenario.bounds,
+    )
+    .unwrap();
     assert_eq!(retried.attempts, 2);
     assert_eq!(
-        advance_session(&retried, &SessionEvent::BeginFetch, 1, 22, &scenario.bounds),
+        advance_session(&retried, &SessionEvent::BeginFetch, SessionClock { generation: 1, now: 22 }, &scenario.bounds),
         Err(SessionIssue::Retry)
     );
     assert_eq!(
-        advance_session(&retried, &SessionEvent::BeginFetch, 1, 51, &scenario.bounds),
+        advance_session(&retried, &SessionEvent::BeginFetch, SessionClock { generation: 1, now: 51 }, &scenario.bounds),
         Err(SessionIssue::Deadline)
     );
     let denied = advance_session(
@@ -29,14 +42,13 @@ fn distributed_partition_retry_restart_and_terminal_fences() {
         &SessionEvent::Denied {
             evidence_ref: reference('e'),
         },
-        1,
-        51,
+        SessionClock { generation: 1, now: 51 },
         &scenario.bounds,
     )
     .unwrap();
     assert_eq!(denied.phase, SessionPhase::Denied);
     assert_eq!(
-        advance_session(&denied, &SessionEvent::BeginFetch, 1, 51, &scenario.bounds),
+        advance_session(&denied, &SessionEvent::BeginFetch, SessionClock { generation: 1, now: 51 }, &scenario.bounds),
         Err(SessionIssue::Deadline)
     );
     assert!(denied.committed.is_empty());
@@ -50,17 +62,26 @@ fn distributed_corrupt_or_unsolicited_content_cannot_commit() {
         head_ref: reference('3'),
         evidence_ref: reference('e'),
     };
-    assert_eq!(advance_session(&session, &unverified, 1, 20, &scenario.bounds), Err(SessionIssue::Unadmitted));
+    assert_eq!(
+        advance_session(&session, &unverified, SessionClock { generation: 1, now: 20 }, &scenario.bounds),
+        Err(SessionIssue::Unadmitted)
+    );
     let pushed = SessionEvent::Verified {
         head_ref: reference('9'),
         evidence_ref: reference('e'),
     };
-    assert_eq!(advance_session(&session, &pushed, 1, 20, &scenario.bounds), Err(SessionIssue::Unplanned));
+    assert_eq!(
+        advance_session(&session, &pushed, SessionClock { generation: 1, now: 20 }, &scenario.bounds),
+        Err(SessionIssue::Unplanned)
+    );
     let corrupt = SessionEvent::Verified {
         head_ref: reference('3'),
         evidence_ref: "corrupt".to_string(),
     };
-    assert_eq!(advance_session(&session, &corrupt, 1, 20, &scenario.bounds), Err(SessionIssue::Evidence));
+    assert_eq!(
+        advance_session(&session, &corrupt, SessionClock { generation: 1, now: 20 }, &scenario.bounds),
+        Err(SessionIssue::Evidence)
+    );
     assert!(session.verified.is_empty());
     assert!(session.committed.is_empty());
 }
@@ -75,8 +96,7 @@ fn distributed_denial_survives_full_evidence_budget() {
         &SessionEvent::Denied {
             evidence_ref: reference('e'),
         },
-        1,
-        51,
+        SessionClock { generation: 1, now: 51 },
         &scenario.bounds,
     )
     .unwrap();
@@ -88,8 +108,7 @@ fn distributed_denial_survives_full_evidence_budget() {
             &SessionEvent::Denied {
                 evidence_ref: reference('f')
             },
-            1,
-            51,
+            SessionClock { generation: 1, now: 51 },
             &scenario.bounds
         ),
         Err(SessionIssue::Terminal)

@@ -89,9 +89,10 @@ pub fn parse_capability_gate(
             "Basalt authority preflight proofset ref does not match UCAN proofset evidence",
         ));
     }
-    let checks = parse_capability_gate_checks(&gate[6])?;
+    let ctx = crate::codec::FieldLabel("capability gate");
+    let checks = crate::codec::parse_pass_checks(&gate[6], "checks", ctx)?;
     for check in REQUIRED_CAPABILITY_GATE_CHECKS {
-        require_capability_gate_check(&checks, check)?;
+        crate::codec::require_check_name(&checks, check, ctx)?;
     }
     let derived_grant_refs = if proofset.derived_grant_refs.is_empty() {
         authority_preflight.grant_refs.clone()
@@ -125,8 +126,9 @@ pub fn validate_capability_gate_evidence(
         )
     })?;
     let expected_ref = crate::codec::canonical_hash(&capabilities_value(&suite.capabilities)?)?;
-    require_capability_gate_check(&capability_gate.checks, "explicit-capability-fixture")?;
-    require_capability_gate_check(&capability_gate.checks, "no-implicit-authority")?;
+    let ctx = crate::codec::FieldLabel("capability gate");
+    crate::codec::require_check_name(&capability_gate.checks, "explicit-capability-fixture", ctx)?;
+    crate::codec::require_check_name(&capability_gate.checks, "no-implicit-authority", ctx)?;
     if capability_gate.capability_ref != expected_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "capability gate ref mismatch: gate has {}, embedded capabilities hash to {expected_ref}",
@@ -218,12 +220,4 @@ fn capability_gate_checks_value() -> preserves::IOValue {
         "derived-grant-ref-binding",
         "fixture-authority-evidence-only",
     ])
-}
-
-fn parse_capability_gate_checks(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
-    crate::codec::parse_pass_checks(value, "checks", "capability gate")
-}
-
-fn require_capability_gate_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    crate::codec::require_check_name(checks, expected, "capability gate")
 }

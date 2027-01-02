@@ -146,15 +146,28 @@ fn validate_checks(value: &PackedValue, decision: &str) -> Result<()> {
 }
 
 fn labelled_string(value: &PackedValue, label: &str) -> Result<String> {
-    Ok(record_string_field(value, label, label)?)
+    Ok(record_string_field(value, RecordField {
+        record: label,
+        field: label,
+    })?)
 }
 
 fn labelled_ref(value: &PackedValue, label: &str) -> Result<String> {
-    Ok(record_content_ref_string(value, label, label)?)
+    Ok(record_content_ref_string(value, RecordField {
+        record: label,
+        field: label,
+    })?)
 }
 
 fn labelled_refs(value: &PackedValue, label: &str) -> Result<Vec<String>> {
-    Ok(record_content_ref_strings(value, label, label, MAX_UCAN_RECEIPT_REFS)?)
+    Ok(record_content_ref_strings(
+        value,
+        RecordField {
+            record: label,
+            field: label,
+        },
+        MAX_UCAN_RECEIPT_REFS,
+    )?)
 }
 
 fn labelled_strings(value: &PackedValue, label: &str) -> Result<Vec<String>> {

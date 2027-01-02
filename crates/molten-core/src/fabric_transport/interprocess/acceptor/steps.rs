@@ -155,7 +155,7 @@ pub(super) fn transition_complete_cleanup(
 ) -> Result<CrossProcessListenerTransition, Vec<CrossProcessTransportIssue>> {
     require_listener_phase(state, command, &[CrossProcessListenerPhase::Cleaning])?;
     let mut issues = Vec::new();
-    validate_ref("listener-cleanup-evidence-ref", cleanup_evidence_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("listener-cleanup-evidence-ref"), cleanup_evidence_ref, &mut issues);
     if !issues.is_empty() {
         return Err(issues);
     }
@@ -176,7 +176,7 @@ pub(super) fn transition_replace(
 ) -> Result<CrossProcessListenerTransition, Vec<CrossProcessTransportIssue>> {
     require_listener_phase(state, command, &[CrossProcessListenerPhase::Closed])?;
     let mut issues = Vec::new();
-    validate_ref("replacement-cleanup-evidence-ref", cleanup_evidence_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("replacement-cleanup-evidence-ref"), cleanup_evidence_ref, &mut issues);
     if state.cleanup_evidence_ref.as_deref() != Some(cleanup_evidence_ref) {
         issues.push(CrossProcessTransportIssue::CleanupEvidenceRequired);
     }

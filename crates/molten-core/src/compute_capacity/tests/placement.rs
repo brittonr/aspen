@@ -7,7 +7,12 @@ use crate::no_std_prelude::*;
 #[test]
 fn compute_capacity_two_hosts_offer_eligibility_and_reasons() {
     let state = two_hosts();
-    let request = input("host-a", "a", "device-memory", 90);
+    let request = input(TestRequest {
+        host: "host-a",
+        operation: "a",
+        memory: "device-memory",
+        amount: 90,
+    });
     assert_eq!(eligibility(&state, &request), Eligibility::Eligible);
     let mut mismatch = request.clone();
     mismatch.compatibility.runtime = Some("unified".into());
@@ -24,7 +29,18 @@ fn compute_capacity_two_hosts_offer_eligibility_and_reasons() {
     let mut too_large = request;
     too_large.claims[0].quantity = 101;
     assert_eq!(eligibility(&state, &too_large), Eligibility::Rejected(CapacityIssue::InsufficientCapacity));
-    assert_eq!(eligibility(&state, &input("host-b", "b", "shared-memory", 90)), Eligibility::Eligible);
+    assert_eq!(
+        eligibility(
+            &state,
+            &input(TestRequest {
+                host: "host-b",
+                operation: "b",
+                memory: "shared-memory",
+                amount: 90
+            })
+        ),
+        Eligibility::Eligible
+    );
 }
 
 // r[verify molten.compute_capacity.backing_pools]
@@ -49,7 +65,12 @@ fn compute_capacity_atomic_shared_pool_alias_partition_and_idempotency() {
             is_grouping_enforced: true,
         })
         .collect();
-    let mut first = input("host-b", "first", "shared-memory", 60);
+    let mut first = input(TestRequest {
+        host: "host-b",
+        operation: "first",
+        memory: "shared-memory",
+        amount: 60,
+    });
     first.claims.pop();
     first.view_id = "cpu".into();
     first.granularity = Granularity::Alias;
@@ -57,7 +78,12 @@ fn compute_capacity_atomic_shared_pool_alias_partition_and_idempotency() {
     let duplicate = reserve(&state, &first);
     assert!(matches!(duplicate.decision, ReservationOutcome::Existing { .. }));
     assert_eq!(duplicate.state, state);
-    let mut second = input("host-b", "second", "shared-memory", 60);
+    let mut second = input(TestRequest {
+        host: "host-b",
+        operation: "second",
+        memory: "shared-memory",
+        amount: 60,
+    });
     second.claims.pop();
     second.view_id = "accelerator".into();
     second.granularity = Granularity::Alias;
@@ -87,7 +113,12 @@ fn compute_capacity_observed_free_basis_and_missing_observations() {
     let offer = state.offers.get_mut("host-b").unwrap();
     offer.pools.retain(|p| p.id == "shared-memory");
     offer.views[0].backing_pools = vec!["shared-memory".into()];
-    let mut first = input("host-b", "first", "shared-memory", 40);
+    let mut first = input(TestRequest {
+        host: "host-b",
+        operation: "first",
+        memory: "shared-memory",
+        amount: 40,
+    });
     first.claims.pop();
     state = reserved(&state, &first);
     let mut next_offer = state.offers["host-b"].clone();
@@ -97,13 +128,23 @@ fn compute_capacity_observed_free_basis_and_missing_observations() {
     next_offer.pools[0].is_observation_debited = true;
     next_offer.observation_charge_cursor = Some(state.charge_cursor);
     state = observe(&state, next_offer).unwrap();
-    let mut second = input("host-b", "second", "shared-memory", 60);
+    let mut second = input(TestRequest {
+        host: "host-b",
+        operation: "second",
+        memory: "shared-memory",
+        amount: 60,
+    });
     second.claims.pop();
     second.offer_revision = 2;
     second.now = 22;
     assert_eq!(eligibility(&state, &second), Eligibility::Eligible);
     state = reserved(&state, &second);
-    let mut third = input("host-b", "third", "shared-memory", 1);
+    let mut third = input(TestRequest {
+        host: "host-b",
+        operation: "third",
+        memory: "shared-memory",
+        amount: 1,
+    });
     third.claims.pop();
     third.offer_revision = 2;
     third.now = 22;
@@ -134,19 +175,35 @@ fn compute_capacity_cross_host_serving_is_charged_once() {
     });
     let state = observe(&CapacityState::default(), host_a).unwrap();
     let mut state = observe(&state, offer("host-b", true)).unwrap();
-    let mut serving = input("host-b", "serving", "shared-memory", 80);
+    let mut serving = input(TestRequest {
+        host: "host-b",
+        operation: "serving",
+        memory: "shared-memory",
+        amount: 80,
+    });
     serving.kind = AllocationKind::ServingDeployment;
     state = reserved(&state, &serving);
     // Independent agent executions on host A reference deployment B.
     for operation in ["worker1", "worker2"] {
-        let mut worker = input("host-a", operation, "host-memory", 40);
+        let mut worker = input(TestRequest {
+            host: "host-a",
+            operation: operation,
+            memory: "host-memory",
+            amount: 40,
+        });
         worker.serving_allocation_id = Some("serving".into());
         worker.view_id = "cpu-execution".into();
         worker.granularity = Granularity::Alias;
         worker.claims.pop();
         state = reserved(&state, &worker);
     }
-    assert_eq!(charged(&state, "host-b", "shared-memory"), Some(80));
+    assert_eq!(
+        charged(&state, admission::PoolKey {
+            host_id: "host-b",
+            pool_id: "shared-memory"
+        }),
+        Some(80)
+    );
     assert_eq!(state.allocations.len(), 3);
     assert_eq!(
         release(&state, &ReleaseInput {
@@ -162,7 +219,12 @@ fn compute_capacity_cross_host_serving_is_charged_once() {
 #[test]
 fn compute_capacity_rechecks_authority_before_effects() {
     let state = two_hosts();
-    let request = input("host-a", "op", "device-memory", 10);
+    let request = input(TestRequest {
+        host: "host-a",
+        operation: "op",
+        memory: "device-memory",
+        amount: 10,
+    });
     let mut cases = Vec::new();
     let mut stale_host = request.clone();
     stale_host.host_incarnation = "previous".into();

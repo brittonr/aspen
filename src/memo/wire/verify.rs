@@ -143,7 +143,7 @@ pub(in super::super) fn validate_tier(tier: &str) -> Result<()> {
             TIER_POLICY_CURRENT,
             TIER_PRODUCTION_TRACE_ONLY,
         ],
-        "eval cache tier",
+        molten_preserves_shell::FieldLabel("eval cache tier"),
     )
 }
 
@@ -151,7 +151,7 @@ pub(in super::super) fn validate_status(status: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         status,
         &[STATUS_PASS, STATUS_DENY, STATUS_ERROR, STATUS_TRACE_ONLY],
-        "eval cache status",
+        molten_preserves_shell::FieldLabel("eval cache status"),
     )
 }
 
@@ -281,7 +281,7 @@ pub(in super::super) fn parse_optional_ref_value(value: &PreservesValue<IoValue>
 }
 
 pub(in super::super) fn record_string(value: &PreservesValue<IoValue>, label: &str) -> Result<String> {
-    molten_preserves_shell::record_string_field(value, label, label)
+    molten_preserves_shell::record_string_field(value, molten_preserves_shell::RecordField::same(label))
 }
 
 pub(in super::super) fn record_ref(value: &PreservesValue<IoValue>, label: &str) -> Result<String> {

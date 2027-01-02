@@ -12,8 +12,8 @@ pub(super) fn validate_spec_shape(descriptor: &RunnerSpecDescriptor, issues: &mu
             expected: EXECUTION_PROFILE_SCHEMA,
         });
     }
-    validate_token("profile-id", &descriptor.profile_id, issues);
-    validate_ref("profile-ref", &descriptor.profile_ref, issues);
+    validate_token(crate::shared::FieldTag("profile-id"), &descriptor.profile_id, issues);
+    validate_ref(crate::shared::FieldTag("profile-ref"), &descriptor.profile_ref, issues);
     validate_refs("conformance-ref", &descriptor.conformance_refs, issues);
     if descriptor.conformance_refs.is_empty() {
         issues.push(RunnerIntakeIssue::EmptyField("conformance-refs"));

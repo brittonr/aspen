@@ -121,8 +121,8 @@ impl EntityLocator {
     #[must_use]
     pub fn uri_ref(&self) -> String {
         let mut framed = crate::shared::FramedHasher::new(ACTOR_URI_IDENTITY_DOMAIN);
-        framed.text("namespace", &self.namespace);
-        framed.text("key", &self.key);
+        framed.field("namespace").text(&self.namespace);
+        framed.field("key").text(&self.key);
         framed.finish()
     }
 

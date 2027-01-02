@@ -185,12 +185,12 @@ impl<'a> PlacementSearch<'a> {
                 }
             }
             let degraded_only = degraded.difference(&healthy).count();
-            reaches_replica_count(
-                healthy.len(),
+            reaches_replica_count(ReplicaCountCheck {
+                healthy: healthy.len(),
                 degraded_only,
-                self.degraded_budget,
-                self.request.requirements.replica_count,
-            )
+                budget: self.degraded_budget,
+                replicas: self.request.requirements.replica_count,
+            })
         })
     }
 
@@ -238,15 +238,22 @@ impl<'a> PlacementSearch<'a> {
     }
 }
 
+struct ReplicaCountCheck {
+    healthy: usize,
+    degraded_only: usize,
+    budget: u32,
+    replicas: u32,
+}
+
 /// Whether `healthy` distinct values plus at most `budget` of the `degraded_only` values reach
 /// `replicas`. Counts are compared exactly; a count beyond `u32` always reaches it.
-fn reaches_replica_count(healthy: usize, degraded_only: usize, budget: u32, replicas: u32) -> bool {
-    let degraded_used = match u32::try_from(degraded_only) {
-        Ok(count) => count.min(budget),
-        Err(_) => budget,
+fn reaches_replica_count(check: ReplicaCountCheck) -> bool {
+    let degraded_used = match u32::try_from(check.degraded_only) {
+        Ok(count) => count.min(check.budget),
+        Err(_) => check.budget,
     };
-    match u32::try_from(healthy) {
-        Ok(count) => count.saturating_add(degraded_used) >= replicas,
+    match u32::try_from(check.healthy) {
+        Ok(count) => count.saturating_add(degraded_used) >= check.replicas,
         Err(_) => true,
     }
 }

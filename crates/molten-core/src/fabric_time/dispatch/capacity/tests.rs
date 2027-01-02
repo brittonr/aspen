@@ -89,10 +89,20 @@ fn zero_generation_relations_conversion_and_overflow_fail_closed() {
     ));
 
     assert_eq!(
-        validate_count_against("runnable-slots", RUNNABLE_LIMIT, RUNNABLE_LIMIT - 1),
+        validate_count_against("runnable-slots", crate::shared::U64Bound {
+            actual: RUNNABLE_LIMIT,
+            maximum: RUNNABLE_LIMIT - 1,
+        }),
         Err(PlanIssue::CountUnrepresentable("runnable-slots"))
     );
-    assert_eq!(checked_total(u64::MAX, 1, 1), Err(PlanIssue::AllocationArithmeticOverflow));
+    assert_eq!(
+        checked_total(SlotTotals {
+            runnable_slots: u64::MAX,
+            queue_slots: 1,
+            concurrency_slots: 1,
+        }),
+        Err(PlanIssue::AllocationArithmeticOverflow)
+    );
 }
 
 // r[verify molten.fabric_time.scheduler_capacity.steady_state]

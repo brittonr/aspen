@@ -253,7 +253,7 @@ pub fn parse_node_config(value: &IoValue) -> Result<NodeConfig> {
     let fields = value
         .collect_simple_record("node-config-v1", Some(9))
         .ok_or_else(|| Failure::invalid_harness("expected <node-config-v1 ...>"))?;
-    require_schema(&fields[0], NODE_CONFIG_SCHEMA, "node config")?;
+    crate::codec::require_schema_field(&fields[0], NODE_CONFIG_SCHEMA, crate::codec::FieldLabel("node config"))?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "explicit-state-root", "node config")?;
     require_check(&checks, "no-ambient-authority", "node config")?;

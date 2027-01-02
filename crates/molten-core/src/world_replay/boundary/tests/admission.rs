@@ -74,7 +74,16 @@ fn a_missing_result_an_extra_value_and_a_duplicate_event_block_playback() {
 
     let mut extra = valid_request();
     let inventory = extra.boundary.inventory.clone();
-    let stray = record(&inventory, slot(second_step(&extra), 2, DELIVERY, "delivery-3"), None);
+    let stray = record(
+        &inventory,
+        slot(SlotSpec {
+            step_position: second_step(&extra),
+            logical_position: 2,
+            source_id: DELIVERY,
+            operation: "delivery-3",
+        }),
+        None,
+    );
     with_ledger(&mut extra, |ledger| ledger.observations.push(stray));
     assert_eq!(blockers(&extra), vec![PlaybackEdgeBlocker::ExtraObservation {
         step_position: second_step(&extra),

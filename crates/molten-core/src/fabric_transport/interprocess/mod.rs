@@ -154,11 +154,11 @@ impl CrossProcessTransportIssue {
     }
 }
 
-fn validate_token(field: &'static str, value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
+fn validate_token(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
     if value.is_empty() {
-        issues.push_item(CrossProcessTransportIssue::EmptyField(field));
+        issues.push_item(CrossProcessTransportIssue::EmptyField(field.0));
     } else if value.len() > MAX_TRANSPORT_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
-        issues.push_item(CrossProcessTransportIssue::MalformedField(field));
+        issues.push_item(CrossProcessTransportIssue::MalformedField(field.0));
     }
 }
 
@@ -172,9 +172,9 @@ fn validate_alpn(value: &str, issues: &mut impl VecSink<CrossProcessTransportIss
     }
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
+fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push_item(CrossProcessTransportIssue::MalformedContentRef(field));
+        issues.push_item(CrossProcessTransportIssue::MalformedContentRef(field.0));
     }
 }
 
@@ -182,8 +182,13 @@ fn checked_increment(value: u64) -> Result<u64, CrossProcessTransportIssue> {
     value.checked_add(1).ok_or(CrossProcessTransportIssue::CounterOverflow)
 }
 
-fn checked_add(left: u64, right: u64) -> Result<u64, CrossProcessTransportIssue> {
-    left.checked_add(right).ok_or(CrossProcessTransportIssue::CounterOverflow)
+struct ByteAdd {
+    current: u64,
+    added: u64,
+}
+
+fn checked_add(add: ByteAdd) -> Result<u64, CrossProcessTransportIssue> {
+    add.current.checked_add(add.added).ok_or(CrossProcessTransportIssue::CounterOverflow)
 }
 
 #[cfg(test)]

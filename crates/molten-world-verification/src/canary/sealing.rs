@@ -155,8 +155,10 @@ fn encode_canonical_record(
         }
     })?;
     molten_preserves_shell::bounded_keyed_canonical_record(
-        SHADOW_UPGRADE_PRESERVES_CONTEXT,
-        super::SHADOW_UPGRADE_GATE_RECORD,
+        molten_preserves_shell::KeyedRecordScope {
+            context: SHADOW_UPGRADE_PRESERVES_CONTEXT,
+            kind: super::SHADOW_UPGRADE_GATE_RECORD,
+        },
         value,
         Some(limit_bytes),
     )

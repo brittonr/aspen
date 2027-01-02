@@ -5,7 +5,20 @@
 
 use super::*;
 
-fn committed_placement(uri: &str, owner: &str, placement_epoch: u64, incarnation_id: u64) -> CommittedEntityPlacement {
+struct PlacementSpec<'a> {
+    uri: &'a str,
+    owner: &'a str,
+    placement_epoch: u64,
+    incarnation_id: u64,
+}
+
+fn committed_placement(spec: PlacementSpec<'_>) -> CommittedEntityPlacement {
+    let PlacementSpec {
+        uri,
+        owner,
+        placement_epoch,
+        incarnation_id,
+    } = spec;
     CommittedEntityPlacement {
         schema: ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
         actor_uri: EntityLocator::parse(uri).expect("valid actor uri"),
@@ -49,8 +62,18 @@ fn generic_entity_uri_parses_arbitrary_namespaces_and_rejects_malformed_inputs()
 #[test]
 fn placement_resolution_accepts_highest_committed_fence_and_denies_advisory_or_conflicting() {
     let uri = EntityLocator::parse("actor://orders/cart-42").expect("uri");
-    let p1 = committed_placement("actor://orders/cart-42", "node-b", 1, 1);
-    let p2 = committed_placement("actor://orders/cart-42", "node-c", 2, 2);
+    let p1 = committed_placement(PlacementSpec {
+        uri: "actor://orders/cart-42",
+        owner: "node-b",
+        placement_epoch: 1,
+        incarnation_id: 1,
+    });
+    let p2 = committed_placement(PlacementSpec {
+        uri: "actor://orders/cart-42",
+        owner: "node-c",
+        placement_epoch: 2,
+        incarnation_id: 2,
+    });
 
     let placements = [p1.clone(), p2.clone()];
     let resolved = resolve_entity_placement(&uri, &placements).expect("resolved");
@@ -93,7 +116,12 @@ fn placement_resolution_accepts_highest_committed_fence_and_denies_advisory_or_c
     );
 
     // Planted negative: conflicting committed owners at the same fence deny fail-closed.
-    let conflicting = committed_placement("actor://orders/cart-42", "node-a", 2, 2);
+    let conflicting = committed_placement(PlacementSpec {
+        uri: "actor://orders/cart-42",
+        owner: "node-a",
+        placement_epoch: 2,
+        incarnation_id: 2,
+    });
     assert_eq!(
         resolve_entity_placement(&uri, &[p2, conflicting]),
         Err(EntityFabricnetIssue::ConflictingCommittedPlacement)
@@ -102,7 +130,12 @@ fn placement_resolution_accepts_highest_committed_fence_and_denies_advisory_or_c
 
 #[test]
 fn incarnation_fence_and_dedup_key_reject_stale_writes_and_payload_conflicts() {
-    let p2 = committed_placement("actor://orders/cart-42", "node-c", 2, 3);
+    let p2 = committed_placement(PlacementSpec {
+        uri: "actor://orders/cart-42",
+        owner: "node-c",
+        placement_epoch: 2,
+        incarnation_id: 3,
+    });
 
     assert!(
         validate_incarnation_fence(&p2, "node-c", EntityIncarnationFence {

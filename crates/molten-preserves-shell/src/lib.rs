@@ -18,6 +18,8 @@ type ViewError = molten_preserves_core::view::ViewError;
 /// The schema-id constants live in the `no_std` kernel; every `preserves_rail::*_SCHEMA` path
 /// resolves through this re-export.
 pub use molten_preserves_core::schema::*;
+pub use molten_preserves_core::view::FieldLabel;
+pub use molten_preserves_core::view::RecordField;
 
 mod bounded;
 mod bridge;

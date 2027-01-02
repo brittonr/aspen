@@ -11,10 +11,9 @@ const MAX_PROC_FILE_BYTES: u64 = 8_192;
 /// UID/GID do not match kernel `SO_PEERCRED`, or the process starttime changes between reads.
 // r[impl molten.fabric_transport.local_unix_peercred_transport]
 pub fn inspect_linux_procfs_peer_provenance(
-    expected_uid: u32,
-    expected_gid: u32,
-    pid: u32,
+    creds: super::PeerCredentials,
 ) -> Result<(String, String), super::LocalUnixError> {
+    let pid = creds.pid;
     if pid == 0 {
         return Err(super::LocalUnixError::Policy(
             molten_core::fabric_transport::LocalPeerCredIssue::InvalidObservationPid,
@@ -35,7 +34,7 @@ pub fn inspect_linux_procfs_peer_provenance(
         crate::scheduler::probe::read_bounded_text(&status_path, MAX_PROC_FILE_BYTES).ok_or_else(|| {
             super::LocalUnixError::ProcfsProvenanceUnavailable(format!("missing {}", status_path.display()))
         })?;
-    verify_proc_status_uid_gid(&status_text, expected_uid, expected_gid, pid)?;
+    verify_proc_status_uid_gid(&status_text, creds)?;
 
     let cgroup_text =
         crate::scheduler::probe::read_bounded_text(&cgroup_path, MAX_PROC_FILE_BYTES).ok_or_else(|| {
@@ -143,12 +142,12 @@ fn parse_proc_stat_starttime(stat_text: &str) -> Option<u64> {
     starttime_token.parse::<u64>().ok()
 }
 
-fn verify_proc_status_uid_gid(
-    status_text: &str,
-    expected_uid: u32,
-    expected_gid: u32,
-    pid: u32,
-) -> Result<(), super::LocalUnixError> {
+fn verify_proc_status_uid_gid(status_text: &str, creds: super::PeerCredentials) -> Result<(), super::LocalUnixError> {
+    let super::PeerCredentials {
+        uid: expected_uid,
+        gid: expected_gid,
+        pid,
+    } = creds;
     let mut has_found_uid = false;
     let mut has_found_gid = false;
     for line in status_text.lines() {

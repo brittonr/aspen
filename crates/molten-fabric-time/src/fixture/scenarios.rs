@@ -17,8 +17,10 @@ fn run_periodic_and_delayed_timers(
 ) -> molten_node_host::error::Result<[TimerState; 2]> {
     let periodic = schedule_timer(
         &profile.profile,
-        FIXTURE_GENERATION,
-        0,
+        TimerScheduleContext {
+            active_generation: FIXTURE_GENERATION,
+            active_timer_slots: 0,
+        },
         &timer_request(
             &profile.profile,
             PERIODIC_TIMER_SEQUENCE,
@@ -30,15 +32,21 @@ fn run_periodic_and_delayed_timers(
     )
     .map_err(|error| core_error("schedule periodic fixture timer", error))?;
     clock.await_ticks(TIMER_OBSERVATION)?;
-    let periodic_transition = poll_timer(&periodic, FIXTURE_GENERATION, clock.now_ticks()?, 1)
-        .map_err(|error| core_error("poll periodic fixture timer", error))?;
+    let periodic_transition = poll_timer(&periodic, TimerPollInput {
+        active_generation: FIXTURE_GENERATION,
+        now_ticks: clock.now_ticks()?,
+        delivery_slots: 1,
+    })
+    .map_err(|error| core_error("poll periodic fixture timer", error))?;
     events.push_item(timer_event(&profile.profile_ref, &periodic_transition)?);
     counters.timer_events = checked_increment(counters.timer_events, "timer event count")?;
 
     let delayed = schedule_timer(
         &profile.profile,
-        FIXTURE_GENERATION,
-        ACTIVE_TIMER_SLOTS_AFTER_PERIODIC,
+        TimerScheduleContext {
+            active_generation: FIXTURE_GENERATION,
+            active_timer_slots: ACTIVE_TIMER_SLOTS_AFTER_PERIODIC,
+        },
         &timer_request(
             &profile.profile,
             DELAYED_TIMER_SEQUENCE,
@@ -107,8 +115,10 @@ pub(super) fn run_timer_drop_and_cancel_faults(
 ) -> molten_node_host::error::Result<()> {
     let dropped = schedule_timer(
         &profile.profile,
-        FIXTURE_GENERATION,
-        ACTIVE_TIMER_SLOTS_AFTER_DELAYED,
+        TimerScheduleContext {
+            active_generation: FIXTURE_GENERATION,
+            active_timer_slots: ACTIVE_TIMER_SLOTS_AFTER_DELAYED,
+        },
         &timer_request(&profile.profile, DROPPED_TIMER_SEQUENCE, TimerKind::OneShot, TimerOverloadPolicy::DropDue),
     )
     .map_err(|error| core_error("schedule dropped fixture timer", error))?;
@@ -131,8 +141,10 @@ pub(super) fn run_timer_drop_and_cancel_faults(
 
     let cancellable = schedule_timer(
         &profile.profile,
-        FIXTURE_GENERATION,
-        ACTIVE_TIMER_SLOTS_BEFORE_CANCELLATION,
+        TimerScheduleContext {
+            active_generation: FIXTURE_GENERATION,
+            active_timer_slots: ACTIVE_TIMER_SLOTS_BEFORE_CANCELLATION,
+        },
         &timer_request(
             &profile.profile,
             CANCELLED_TIMER_SEQUENCE,

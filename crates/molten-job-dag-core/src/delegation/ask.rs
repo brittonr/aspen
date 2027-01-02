@@ -56,12 +56,20 @@ pub fn parse_worker_request_value(
     let fields = top_record(value, "job-worker-request-v1", WORKER_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_WORKER_REQUEST_SCHEMA, "job worker request")?;
     let checks = parse_checks(&fields[12])?;
-    require_check(&checks, "target-admission-required", "job worker request")?;
-    require_check(&checks, "loopback-execution-required", "job worker request")?;
-    require_check(&checks, "remote-dataspace-carrier", "job worker request")?;
-    require_check(&checks, "transport-is-not-authority", "job worker request")?;
-    require_check(&checks, "target-state-only", "job worker request")?;
-    require_check(&checks, "no-mobile-closures", "job worker request")?;
+    require_check(&checks, "target-admission-required", molten_preserves_core::view::FieldLabel("job worker request"))?;
+    require_check(
+        &checks,
+        "loopback-execution-required",
+        molten_preserves_core::view::FieldLabel("job worker request"),
+    )?;
+    require_check(&checks, "remote-dataspace-carrier", molten_preserves_core::view::FieldLabel("job worker request"))?;
+    require_check(
+        &checks,
+        "transport-is-not-authority",
+        molten_preserves_core::view::FieldLabel("job worker request"),
+    )?;
+    require_check(&checks, "target-state-only", molten_preserves_core::view::FieldLabel("job worker request"))?;
+    require_check(&checks, "no-mobile-closures", molten_preserves_core::view::FieldLabel("job worker request"))?;
     Ok(WorkerRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,

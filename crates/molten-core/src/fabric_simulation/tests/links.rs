@@ -3,22 +3,34 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-fn transmission(id: &str, destination: &str, eligible_at_tick: u64) -> SimulatedTransmission {
+struct TransmissionSpec<'a> {
+    id: &'a str,
+    destination: &'a str,
+    eligible_at_tick: u64,
+}
+
+fn transmission(spec: TransmissionSpec<'_>) -> SimulatedTransmission {
     SimulatedTransmission {
-        transmission_id: id.to_string(),
-        destination: destination.to_string(),
+        transmission_id: spec.id.to_string(),
+        destination: spec.destination.to_string(),
         port_id: "molten.fabric.simulation.transport".to_string(),
         request_ref: content_ref('t'),
         generation: TEST_GENERATION,
         submitted_at_tick: FIRST_VIRTUAL_TICK,
-        eligible_at_tick,
+        eligible_at_tick: spec.eligible_at_tick,
     }
 }
 
 #[test]
 fn transport_delay_postpones_delivery_eligibility() {
     let mut transport = SimulatedTransportState::default();
-    transport.submit(transmission("tx-a", "node-a", FIRST_VIRTUAL_TICK)).expect("submit");
+    transport
+        .submit(transmission(TransmissionSpec {
+            id: "tx-a",
+            destination: "node-a",
+            eligible_at_tick: FIRST_VIRTUAL_TICK,
+        }))
+        .expect("submit");
 
     transport.delay_transmission("tx-a", SECOND_READY_TICK).expect("delay");
 
@@ -38,7 +50,13 @@ fn transport_delay_postpones_delivery_eligibility() {
 #[test]
 fn transport_drop_removes_delivery_and_records_the_drop() {
     let mut transport = SimulatedTransportState::default();
-    transport.submit(transmission("tx-a", "node-a", FIRST_VIRTUAL_TICK)).expect("submit");
+    transport
+        .submit(transmission(TransmissionSpec {
+            id: "tx-a",
+            destination: "node-a",
+            eligible_at_tick: FIRST_VIRTUAL_TICK,
+        }))
+        .expect("submit");
 
     let dropped = transport.drop_transmission("tx-a").expect("drop");
 
@@ -55,7 +73,13 @@ fn transport_drop_removes_delivery_and_records_the_drop() {
 #[test]
 fn transport_partition_blocks_until_heal_and_delivers_after() {
     let mut transport = SimulatedTransportState::default();
-    transport.submit(transmission("tx-a", "node-a", FIRST_VIRTUAL_TICK)).expect("submit");
+    transport
+        .submit(transmission(TransmissionSpec {
+            id: "tx-a",
+            destination: "node-a",
+            eligible_at_tick: FIRST_VIRTUAL_TICK,
+        }))
+        .expect("submit");
     transport
         .open_partition(SimulatedPartition {
             fault_id: "partition-node-a".to_string(),
@@ -84,10 +108,20 @@ fn transport_denies_unbounded_pending_and_partition_overflow() {
     let mut transport = SimulatedTransportState::default();
     for index in 0..MAX_PENDING_TRANSMISSIONS {
         let id = format!("tx-{index}");
-        transport.submit(transmission(&id, "node-a", FIRST_VIRTUAL_TICK)).expect("bounded submit");
+        transport
+            .submit(transmission(TransmissionSpec {
+                id: &id,
+                destination: "node-a",
+                eligible_at_tick: FIRST_VIRTUAL_TICK,
+            }))
+            .expect("bounded submit");
     }
     let overflow = transport
-        .submit(transmission("tx-overflow", "node-a", FIRST_VIRTUAL_TICK))
+        .submit(transmission(TransmissionSpec {
+            id: "tx-overflow",
+            destination: "node-a",
+            eligible_at_tick: FIRST_VIRTUAL_TICK,
+        }))
         .expect_err("pending bound must deny");
     assert!(
         matches!(overflow, TransportIssue::PendingOverflow { actual, maximum } if actual == MAX_PENDING_TRANSMISSIONS + 1

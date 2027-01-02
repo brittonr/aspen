@@ -21,7 +21,10 @@ pub(super) fn validate_dependency_refs(dependency_refs: &[String]) -> molten_nod
         return Err(molten_node_host::error::Failure::invalid_harness("world replay dependency refs exceed the bound"));
     }
     for reference in dependency_refs {
-        validate_ref(reference, "world replay dependency")?;
+        molten_preserves_shell::require_content_ref_field(
+            reference,
+            molten_preserves_shell::FieldLabel("world replay dependency"),
+        )?;
     }
     Ok(())
 }
@@ -37,10 +40,6 @@ pub(super) fn publish_exact(
         ));
     }
     Ok(())
-}
-
-pub(super) fn validate_ref(reference: &str, field_name: &str) -> molten_node_host::error::Result<()> {
-    molten_preserves_shell::require_content_ref_field(reference, field_name)
 }
 
 pub(super) fn core_issues(issues: Vec<PlaybackIssue>) -> molten_node_host::error::Failure {

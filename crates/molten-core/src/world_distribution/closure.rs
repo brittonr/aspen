@@ -13,7 +13,10 @@ pub fn project_replica_dag(input: &ReplicaDagProjectionInput) -> Result<ReplicaD
     let commit_schema = commit_schema_ref().map_err(|issue| vec![issue])?;
     let mut commit_parts = project_commit_nodes(&commits, &commit_schema)?;
     let root_parts = project_root_nodes(&roots)?;
-    let total_bytes = add_bytes(commit_parts.total_bytes, root_parts.total_bytes)?;
+    let total_bytes = add_bytes(ByteAdd {
+        current: commit_parts.total_bytes,
+        additional: root_parts.total_bytes,
+    })?;
     commit_parts.nodes.extend(root_parts.nodes);
     commit_parts.objects.extend(root_parts.objects);
     commit_parts.nodes.sort_by(|left, right| left.node_ref.cmp(&right.node_ref));
@@ -100,7 +103,10 @@ fn project_commit_nodes(
     let mut total_bytes = 0_u64;
     for commit in commits.values() {
         let (node, object, encoded_bytes) = project_commit_node(commit, commit_schema)?;
-        total_bytes = add_bytes(total_bytes, encoded_bytes)?;
+        total_bytes = add_bytes(ByteAdd {
+            current: total_bytes,
+            additional: encoded_bytes,
+        })?;
         nodes.push(node);
         objects.push(object);
     }
@@ -154,7 +160,10 @@ fn project_root_nodes(
     let mut objects = Vec::with_capacity(roots.len());
     let mut total_bytes = 0_u64;
     for root in roots.values() {
-        total_bytes = add_bytes(total_bytes, root.encoded_bytes)?;
+        total_bytes = add_bytes(ByteAdd {
+            current: total_bytes,
+            additional: root.encoded_bytes,
+        })?;
         nodes.push(crate::dag_sync::GraphNode {
             node_ref: node_ref(root.root.as_str())?,
             schema_ref: root.schema_ref.clone(),

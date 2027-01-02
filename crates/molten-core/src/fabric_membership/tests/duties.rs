@@ -46,15 +46,21 @@ fn recruitment_requires_ack_and_rejects_delayed_or_stale_fenced_work() {
         authority_ref: active.authority_ref.clone(),
         required_enforcement: FencingEnforcement::QuorumOrdered,
     };
-    let weak = validate_fenced_operation(&active, &profile, &operation, active.assignment_epoch, active.fencing_token)
-        .expect_err("weak fencing overclaim denied");
+    let weak = validate_fenced_operation(&active, &profile, &operation, EnforcedFence {
+        assignment_epoch: active.assignment_epoch,
+        fencing_token: active.fencing_token,
+    })
+    .expect_err("weak fencing overclaim denied");
     assert!(weak.contains(&AssignmentIssue::FencingStrengthInsufficient {
         available: FencingEnforcement::ProcessLocal,
         required: FencingEnforcement::QuorumOrdered,
     }));
 
-    let stale = validate_fenced_operation(&active, &profile, &operation, SUCCESSOR_EPOCH, SUCCESSOR_TOKEN)
-        .expect_err("stale assignment denied");
+    let stale = validate_fenced_operation(&active, &profile, &operation, EnforcedFence {
+        assignment_epoch: SUCCESSOR_EPOCH,
+        fencing_token: SUCCESSOR_TOKEN,
+    })
+    .expect_err("stale assignment denied");
     assert!(stale.iter().any(|issue| matches!(issue, AssignmentIssue::StaleAssignmentEpoch { .. })));
     assert!(stale.iter().any(|issue| matches!(issue, AssignmentIssue::StaleFencingToken { .. })));
 
@@ -167,4 +173,57 @@ fn provider_parity_detects_drift_without_cross_profile_state_leakage() {
     )
     .expect_err("view drift detected");
     assert!(issues.contains(&MembershipIssue::ProviderParityMismatch("membership-view")));
+}
+
+// r[verify molten.fabric_membership.healthy_first_placement_and_time_basis_reduction]
+#[test]
+fn failure_reduction_never_compares_ticks_across_time_bases() {
+    let admitted = admitted();
+    let profiles = vec![
+        triage::detector(triage::DetectorSpec {
+            profile_label: "detector-basis-a",
+            basis_label: "basis-a",
+        }),
+        triage::detector(triage::DetectorSpec {
+            profile_label: "detector-basis-b",
+            basis_label: "basis-b",
+        }),
+    ];
+    // Raw ticks would say node-a recovered (95 > 80), but the ticks belong to unrelated bases.
+    let observations = vec![
+        triage::timed_observation(triage::TimedObsSpec {
+            node_id: "node-a",
+            class: FailureObservationClass::Unavailable,
+            detector_label: "detector-basis-a",
+            observed_at_ticks: OBSERVED_AT - 10,
+        }),
+        triage::timed_observation(triage::TimedObsSpec {
+            node_id: "node-a",
+            class: FailureObservationClass::Reachable,
+            detector_label: "detector-basis-b",
+            observed_at_ticks: OBSERVED_AT + 5,
+        }),
+    ];
+    for input in [
+        observations.clone(),
+        observations.iter().rev().cloned().collect::<Vec<_>>(),
+    ] {
+        let reduced = reduce_failure_observations(&admitted, &profiles, &input, NOW).expect("reduction");
+        assert_eq!(reduced["node-a"].class, FailureObservationClass::Unavailable);
+        assert_eq!(reduced["node-a"].detector_profile_ref, test_ref("detector-basis-a"));
+    }
+
+    // Within one shared basis the later Reachable observation does supersede the earlier one.
+    let shared = vec![
+        triage::detector(triage::DetectorSpec {
+            profile_label: "detector-basis-a",
+            basis_label: "basis-a",
+        }),
+        triage::detector(triage::DetectorSpec {
+            profile_label: "detector-basis-b",
+            basis_label: "basis-a",
+        }),
+    ];
+    let reduced = reduce_failure_observations(&admitted, &shared, &observations, NOW).expect("shared basis");
+    assert_eq!(reduced["node-a"].class, FailureObservationClass::Reachable);
 }

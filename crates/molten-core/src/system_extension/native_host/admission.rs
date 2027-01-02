@@ -84,13 +84,13 @@ pub fn admit_guest_daemon_profile(
             expected: NATIVE_HOST_PROFILE_SCHEMA,
         });
     }
-    validate_token("profile-id", &profile.profile_id, &mut issues);
+    validate_token(crate::shared::FieldTag("profile-id"), &profile.profile_id, &mut issues);
     for (field, value) in [
         ("profile-ref", profile.profile_ref.as_str()),
         ("execution-profile-ref", profile.execution_profile_ref.as_str()),
         ("transport-profile-ref", profile.transport_profile_ref.as_str()),
     ] {
-        validate_ref(field, value, &mut issues);
+        validate_ref(crate::shared::FieldTag(field), value, &mut issues);
     }
     if profile.alpn != NATIVE_ALPN {
         issues.push(GuestDaemonIssue::ProfileMismatch("alpn"));
@@ -156,7 +156,7 @@ pub fn admit_guest_executable(
         });
     }
     for (field, value) in executable_refs(evidence) {
-        validate_ref(field, value, &mut issues);
+        validate_ref(crate::shared::FieldTag(field), value, &mut issues);
     }
     if evidence.execution_profile_ref != profile.profile.execution_profile_ref {
         issues.push(GuestDaemonIssue::ProfileMismatch("execution-profile-ref"));
@@ -171,7 +171,7 @@ pub fn admit_guest_executable(
         issues.push(GuestDaemonIssue::DuplicateValue("port-binding-refs"));
     }
     for reference in &evidence.port_binding_refs {
-        validate_ref("port-binding-ref", reference, &mut issues);
+        validate_ref(crate::shared::FieldTag("port-binding-ref"), reference, &mut issues);
     }
     if issues.is_empty() {
         Ok(AdmittedGuestExecutable {
@@ -198,7 +198,7 @@ pub fn admit_guest_ingress(
         });
     }
     for (field, value) in ingress_refs(ingress) {
-        validate_ref(field, value, &mut issues);
+        validate_ref(crate::shared::FieldTag(field), value, &mut issues);
     }
     for (field, is_matching) in [
         ("service-id", ingress.service_id == instance.service_id),
@@ -274,14 +274,14 @@ pub fn admit_guest_effect_output(
     materialized_output: Option<&GuestCallbackValue>,
 ) -> Result<(), Vec<GuestDaemonIssue>> {
     let mut issues = Vec::with_capacity(MAX_EFFECT_OUTPUT_ISSUES);
-    validate_ref("effect-output-ref", output_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("effect-output-ref"), output_ref, &mut issues);
     let Some(output) = materialized_output else {
         if profile.profile.requires_materialized_values {
             issues.push(GuestDaemonIssue::MaterializedValuesRequired);
         }
         return if issues.is_empty() { Ok(()) } else { Err(issues) };
     };
-    validate_ref("effect-output-value-ref", &output.value_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("effect-output-value-ref"), &output.value_ref, &mut issues);
     let observed_ref = format!("blake3:{}", blake3::hash(&output.bytes).to_hex());
     if output.value_ref != output_ref || observed_ref != output.value_ref {
         issues.push(GuestDaemonIssue::ValueIdentityMismatch("effect-output"));

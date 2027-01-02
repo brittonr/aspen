@@ -65,7 +65,17 @@ fn hegel_built_refs_and_checks_read_back_unchanged(tc: hegel::TestCase) {
         .map(|_| super::content_ref_from_bytes(&tc.draw(hegel::generators::binary().max_size(16))))
         .collect();
     let wrapped = super::record("refs", alloc::vec![super::refs_sequence(&refs)]);
-    assert_eq!(crate::view::record_content_ref_strings(&wrapped, "refs", "refs", 4), Ok(refs.clone()));
+    assert_eq!(
+        crate::view::record_content_ref_strings(
+            &wrapped,
+            crate::view::RecordField {
+                record: "refs",
+                field: "refs",
+            },
+            4,
+        ),
+        Ok(refs.clone())
+    );
 
     let names: alloc::vec::Vec<alloc::string::String> =
         (0..count).map(|index| alloc::format!("check-{index}")).collect();

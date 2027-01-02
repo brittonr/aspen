@@ -264,12 +264,12 @@ fn optional_executor_hash(
 pub(in super::super) fn parse_executor_preflight_checks(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Vec<String>> {
-    crate::codec::parse_pass_checks(value, "checks", "executor preflight")
+    crate::codec::parse_pass_checks(value, "checks", crate::codec::FieldLabel("executor preflight"))
 }
 
 pub(in super::super) fn require_executor_preflight_check(
     checks: &[String],
     expected: &str,
 ) -> crate::failures::Result<()> {
-    crate::codec::require_check_name(checks, expected, "executor preflight")
+    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel("executor preflight"))
 }

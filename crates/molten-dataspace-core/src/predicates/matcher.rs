@@ -134,7 +134,10 @@ impl RuntimePattern {
 
 fn exact_from_ast(pattern_value: &PackedValue, declared: &PackedValue) -> Result<RuntimePattern> {
     let runtime_value = RuntimeValue::new(pattern_value.clone());
-    let declared_ref = record_content_ref_string(declared, "value-ref", "pattern value ref")?;
+    let declared_ref = record_content_ref_string(declared, molten_preserves_core::view::RecordField {
+        record: "value-ref",
+        field: "pattern value ref",
+    })?;
     if declared_ref != runtime_value.value_ref() {
         return Err(pattern_error(format!(
             "runtime pattern exact value-ref mismatch: expected {declared_ref}, got {}",

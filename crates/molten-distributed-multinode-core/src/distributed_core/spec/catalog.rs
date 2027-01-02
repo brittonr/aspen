@@ -237,7 +237,7 @@ pub(crate) fn validate_cost_class(value: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         value,
         &[COST_FAST, COST_MEDIUM, COST_HEAVY],
-        "distributed profile cost class",
+        molten_preserves_shell::FieldLabel("distributed profile cost class"),
     )
 }
 
@@ -245,7 +245,7 @@ pub(crate) fn validate_release_status(value: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         value,
         &[RELEASE_REQUIRED, RELEASE_REQUIRED_WHEN_SUPPORTED, RELEASE_PILOT_SCOPE],
-        "distributed profile release status",
+        molten_preserves_shell::FieldLabel("distributed profile release status"),
     )
 }
 

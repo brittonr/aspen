@@ -32,7 +32,7 @@ pub fn parse_sync_request_value(value: &PackedValue) -> Result<SyncRequest> {
     let fields = top_record(value, "job-sync-request-v1", SYNC_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_SYNC_REQUEST_SCHEMA, "job sync request")?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "no-execution", "job sync request")?;
+    require_check(&checks, "no-execution", molten_preserves_core::view::FieldLabel("job sync request"))?;
     Ok(SyncRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,

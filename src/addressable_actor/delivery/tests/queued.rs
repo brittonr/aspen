@@ -38,7 +38,14 @@ impl Queue {
             storage,
             bridge,
         };
-        queue.persist(DispatchLedger::empty("actor-queue", &queue.bridge.manifest.policy_ref, 1, 1));
+        queue.persist(DispatchLedger::empty(
+            "actor-queue",
+            &queue.bridge.manifest.policy_ref,
+            molten_core::coordination_delivery::DispatchLedgerEpoch {
+                service_generation: 1,
+                consistency_epoch: 1,
+            },
+        ));
         queue
     }
 

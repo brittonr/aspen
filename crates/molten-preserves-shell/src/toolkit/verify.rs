@@ -23,32 +23,39 @@ pub fn parse_check_pairs(
     value: &Value<IoValue>,
     label: &str,
     maximum: Option<u64>,
-    context: &str,
+    context: FieldLabel<'_>,
 ) -> Result<Vec<(String, String)>> {
+    let context_name = context.as_str();
     let value = value_to_iovalue(value);
     let checks = simple_record_fields(&value, label, 1)?;
-    let items = required_sequence_field(&checks[0], &format!("{context} checks"))?;
+    let items = required_sequence_field(&checks[0], &format!("{context_name} checks"))?;
     if let Some(maximum) = maximum {
-        let max_items = crate::bounded::usize_from_u64(maximum, &format!("{context} checks"))?;
-        crate::bounded::ensure_count_at_most(items.len(), max_items, &format!("{context} checks"))?;
+        let max_items = crate::bounded::usize_from_u64(maximum, &format!("{context_name} checks"))?;
+        crate::bounded::ensure_count_at_most(
+            crate::bounded::CountLimit {
+                count: items.len(),
+                maximum: max_items,
+            },
+            &format!("{context_name} checks"),
+        )?;
     }
     let mut parsed = Vec::with_capacity(items.len());
     for item in items.iter() {
         let item = value_to_iovalue(item);
         let check = simple_record_fields(&item, molten_preserves_core::build::CHECK_LABEL, 2)?;
-        let name = required_string_field(&check[0], &format!("{context} check name"))?;
-        let status = required_string_field(&check[1], &format!("{context} check status"))?;
+        let name = required_string_field(&check[0], &format!("{context_name} check name"))?;
+        let status = required_string_field(&check[1], &format!("{context_name} check status"))?;
         parsed.push((name, status));
     }
     Ok(parsed)
 }
 
-pub fn parse_pass_checks(value: &Value<IoValue>, label: &str, context: &str) -> Result<Vec<String>> {
+pub fn parse_pass_checks(value: &Value<IoValue>, label: &str, context: FieldLabel<'_>) -> Result<Vec<String>> {
     let pairs = parse_check_pairs(value, label, None, context)?;
     let mut names = Vec::with_capacity(pairs.len());
     for (name, status) in pairs {
         if status != "pass" {
-            return Err(Failure::invalid_harness(format!("{context} check {name} status is {status}")));
+            return Err(Failure::invalid_harness(format!("{} check {name} status is {status}", context.as_str())));
         }
         names.push(name);
     }
@@ -61,7 +68,7 @@ pub fn parse_status_checks(
     maximum: Option<u64>,
     context: &str,
 ) -> Result<Vec<String>> {
-    let pairs = parse_check_pairs(value, molten_preserves_core::build::CHECKS_LABEL, maximum, context)?;
+    let pairs = parse_check_pairs(value, molten_preserves_core::build::CHECKS_LABEL, maximum, FieldLabel(context))?;
     let mut names = Vec::with_capacity(pairs.len());
     for (name, status) in pairs {
         if !allowed_statuses.contains(&status.as_str()) {
@@ -72,28 +79,29 @@ pub fn parse_status_checks(
     Ok(names)
 }
 
-pub fn require_check_name(checks: &[String], expected: &str, context: &str) -> Result<()> {
+pub fn require_check_name(checks: &[String], expected: &str, context: FieldLabel<'_>) -> Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{context} missing {expected} check")))
+        Err(Failure::invalid_harness(format!("{} missing {expected} check", context.as_str())))
     }
 }
 
-pub fn require_passing_check(checks: &[(String, String)], expected: &str, context: &str) -> Result<()> {
+pub fn require_passing_check(checks: &[(String, String)], expected: &str, context: FieldLabel<'_>) -> Result<()> {
     if checks.iter().any(|(name, status)| name == expected && status == "pass") {
         Ok(())
     } else {
-        Err(Failure::invalid_harness(format!("{context} missing passing {expected} check")))
+        Err(Failure::invalid_harness(format!("{} missing passing {expected} check", context.as_str())))
     }
 }
 
-pub fn require_content_ref_field(reference: &str, field: &str) -> Result<()> {
+pub fn require_content_ref_field(reference: &str, field: FieldLabel<'_>) -> Result<()> {
     validate_content_ref_styled(reference, field, ContentRefErrorStyle::ExpectedForField)
 }
 
 pub fn validate_content_ref_fields(refs: &[String], field: &str) -> Result<()> {
-    refs.iter().try_for_each(|reference| require_content_ref_field(reference, field))
+    let label = FieldLabel(field);
+    refs.iter().try_for_each(|reference| require_content_ref_field(reference, label))
 }
 
 pub fn parse_checks_record(value: &Value<IoValue>, maximum: u64, context: &str) -> Result<Vec<ParsedCheck>> {
@@ -101,7 +109,13 @@ pub fn parse_checks_record(value: &Value<IoValue>, maximum: u64, context: &str) 
     let value = value_to_iovalue(value);
     let record = simple_record_fields(&value, molten_preserves_core::build::CHECKS_LABEL, 1)?;
     let values = required_sequence_field(&record[0], "checks")?;
-    crate::bounded::ensure_count_at_most(values.len(), maximum, "checks")?;
+    crate::bounded::ensure_count_at_most(
+        crate::bounded::CountLimit {
+            count: values.len(),
+            maximum,
+        },
+        "checks",
+    )?;
     let mut checks = Vec::with_capacity(values.len());
     let mut seen = std::collections::BTreeSet::new();
     for item in values.iter() {

@@ -55,7 +55,7 @@ pub(in super::super) fn validate_redaction_transform_manifest(
             "encrypted-private repro bundle transform manifest missing encrypted refs",
         ));
     }
-    let checks = super::super::filters::disclosure::parse_redaction_gate_checks(&manifest[8])?;
+    let checks = crate::codec::parse_pass_checks(&manifest[8], "checks", crate::codec::FieldLabel("redaction gate"))?;
     super::super::filters::disclosure::require_redaction_check(&checks, "source-report-bound")?;
     super::super::filters::disclosure::require_redaction_check(&checks, "output-report-bound")?;
     super::super::filters::disclosure::require_redaction_check(&checks, "deterministic-traversal-order")?;
@@ -171,7 +171,8 @@ pub(in super::super) fn parse_repro_export_profile(
     if is_requires_reveal != profile.requires_reveal() {
         return Err(crate::failures::Failure::invalid_harness("repro export reveal flag is not canonical"));
     }
-    let checks = super::super::filters::disclosure::parse_redaction_gate_checks(&profile_value[5])?;
+    let checks =
+        crate::codec::parse_pass_checks(&profile_value[5], "checks", crate::codec::FieldLabel("redaction gate"))?;
     super::super::filters::disclosure::require_redaction_check(&checks, "explicit-export-profile")?;
     super::super::filters::disclosure::require_redaction_check(&checks, "loss-classification-bound")?;
     super::super::filters::disclosure::require_redaction_check(&checks, "gate-preserving-bound")?;

@@ -215,11 +215,11 @@ pub(in super::super) fn validate_harness_replay_verify_value(
 }
 
 pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
-    crate::codec::parse_pass_checks(value, "checks", "gate")
+    crate::codec::parse_pass_checks(value, "checks", crate::codec::FieldLabel("gate"))
 }
 
 pub(in super::super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, "gate receipt")
+    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel("gate receipt"))
 }
 
 pub(in super::super) fn require_all_checks(checks: &[String]) -> Result<()> {

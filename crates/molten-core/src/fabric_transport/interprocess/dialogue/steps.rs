@@ -43,16 +43,25 @@ pub(super) fn transition_established(
     applied_session(state, CrossProcessSessionPhase::Active, SessionShellAction::DeliverEstablished)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct FrameCallbackMeta {
+    pub(super) payload_bytes: u64,
+    pub(super) callback_generation: u64,
+}
+
 pub(super) fn transition_queue_frame(
     state: &CrossProcessSessionState,
     command: CrossProcessSessionCommandKind,
-    payload_bytes: u64,
-    callback_generation: u64,
+    meta: FrameCallbackMeta,
 ) -> Result<CrossProcessSessionTransition, Vec<CrossProcessTransportIssue>> {
     require_session_phase(state, command, &[CrossProcessSessionPhase::Active])?;
-    validate_session_callback(state, callback_generation)?;
-    validate_frame_size(state, payload_bytes)?;
-    let next_queued = checked_add(state.queued_bytes, payload_bytes).map_err(|issue| vec![issue])?;
+    validate_session_callback(state, meta.callback_generation)?;
+    validate_frame_size(state, meta.payload_bytes)?;
+    let next_queued = checked_add(ByteAdd {
+        current: state.queued_bytes,
+        added: meta.payload_bytes,
+    })
+    .map_err(|issue| vec![issue])?;
     if next_queued > state.resources.max_queued_bytes {
         return Err(vec![CrossProcessTransportIssue::SessionQueueLimitExceeded]);
     }
@@ -68,15 +77,18 @@ pub(super) fn transition_queue_frame(
 pub(super) fn transition_frame_submitted(
     state: &CrossProcessSessionState,
     command: CrossProcessSessionCommandKind,
-    payload_bytes: u64,
-    callback_generation: u64,
+    meta: FrameCallbackMeta,
 ) -> Result<CrossProcessSessionTransition, Vec<CrossProcessTransportIssue>> {
     require_session_phase(state, command, &[CrossProcessSessionPhase::Queued])?;
-    validate_session_callback(state, callback_generation)?;
-    if payload_bytes == 0 || payload_bytes != state.queued_bytes {
+    validate_session_callback(state, meta.callback_generation)?;
+    if meta.payload_bytes == 0 || meta.payload_bytes != state.queued_bytes {
         return Err(vec![CrossProcessTransportIssue::SessionAccountingMismatch]);
     }
-    let next_inflight = checked_add(state.inflight_bytes, payload_bytes).map_err(|issue| vec![issue])?;
+    let next_inflight = checked_add(ByteAdd {
+        current: state.inflight_bytes,
+        added: meta.payload_bytes,
+    })
+    .map_err(|issue| vec![issue])?;
     if next_inflight > state.resources.max_inflight_bytes {
         return Err(vec![CrossProcessTransportIssue::SessionInflightLimitExceeded]);
     }
@@ -96,12 +108,11 @@ pub(super) fn transition_frame_submitted(
 pub(super) fn transition_acknowledged(
     state: &CrossProcessSessionState,
     command: CrossProcessSessionCommandKind,
-    payload_bytes: u64,
-    callback_generation: u64,
+    meta: FrameCallbackMeta,
 ) -> Result<CrossProcessSessionTransition, Vec<CrossProcessTransportIssue>> {
     require_session_phase(state, command, &[CrossProcessSessionPhase::AwaitingAcknowledgement])?;
-    validate_session_callback(state, callback_generation)?;
-    if payload_bytes == 0 || payload_bytes != state.inflight_bytes {
+    validate_session_callback(state, meta.callback_generation)?;
+    if meta.payload_bytes == 0 || meta.payload_bytes != state.inflight_bytes {
         return Err(vec![CrossProcessTransportIssue::SessionAccountingMismatch]);
     }
     let mut next = state.clone();
@@ -119,16 +130,15 @@ pub(super) fn transition_acknowledged(
 pub(super) fn transition_receive_frame(
     state: &CrossProcessSessionState,
     command: CrossProcessSessionCommandKind,
-    payload_bytes: u64,
-    callback_generation: u64,
+    meta: FrameCallbackMeta,
 ) -> Result<CrossProcessSessionTransition, Vec<CrossProcessTransportIssue>> {
     require_session_phase(state, command, &[
         CrossProcessSessionPhase::Active,
         CrossProcessSessionPhase::Queued,
         CrossProcessSessionPhase::AwaitingAcknowledgement,
     ])?;
-    validate_session_callback(state, callback_generation)?;
-    validate_frame_size(state, payload_bytes)?;
+    validate_session_callback(state, meta.callback_generation)?;
+    validate_frame_size(state, meta.payload_bytes)?;
     let mut next = state.clone();
     next.frames_received = checked_increment(state.frames_received).map_err(|issue| vec![issue])?;
     // Receiving the opposite direction does not acknowledge an outstanding send.
@@ -235,7 +245,7 @@ pub(super) fn transition_complete_cleanup(
 ) -> Result<CrossProcessSessionTransition, Vec<CrossProcessTransportIssue>> {
     require_session_phase(state, command, &[CrossProcessSessionPhase::Cleaning])?;
     let mut issues = Vec::new();
-    validate_ref("session-cleanup-evidence-ref", cleanup_evidence_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("session-cleanup-evidence-ref"), cleanup_evidence_ref, &mut issues);
     if !issues.is_empty() {
         return Err(issues);
     }

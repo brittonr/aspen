@@ -137,8 +137,11 @@ pub fn truncate_snapshot_covered(
     if !issues.is_empty() {
         return Err(issues);
     }
-    let mut transition =
-        truncate_log(profile, state, input.generation, input.retain_from_sequence, input.authority_ref)?;
+    let mut transition = truncate_log(profile, state, LogTruncationInput {
+        generation: input.generation,
+        retain_from_sequence: input.retain_from_sequence,
+        authority_ref: input.authority_ref,
+    })?;
     "truncate-snapshot-covered".clone_into(&mut transition.operation);
     Ok(transition)
 }
@@ -183,13 +186,23 @@ fn covering_snapshot_sequence(
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SnapshotRestoreInput<'a> {
+    pub snapshot_ref: &'a str,
+    pub target_generation: u64,
+    pub expected_content_ref: &'a str,
+}
+
 // r[impl molten.fabric_durability.snapshot_recovery]
 pub fn plan_snapshot_restore(
     state: &DurableState,
-    snapshot_ref: &str,
-    target_generation: u64,
-    expected_content_ref: &str,
+    input: SnapshotRestoreInput<'_>,
 ) -> Result<CheckpointRestorePlan, Vec<DurabilityIssue>> {
+    let SnapshotRestoreInput {
+        snapshot_ref,
+        target_generation,
+        expected_content_ref,
+    } = input;
     let Some(snapshot) = state.snapshots.get(snapshot_ref) else {
         return Err(vec![DurabilityIssue::SnapshotNotFound]);
     };

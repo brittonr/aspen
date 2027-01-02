@@ -22,7 +22,7 @@ pub(super) fn validate_world_identity(manifest: &SimulatedWorldManifest, issues:
         ("fault-plan-ref", manifest.fault_plan_ref.as_str()),
         ("invariant-set-ref", manifest.invariant_set_ref.as_str()),
     ] {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
     if !manifest.ambient_inputs.is_empty() {
         for ambient in &manifest.ambient_inputs {
@@ -51,12 +51,16 @@ pub(super) fn validate_bounds(manifest: &SimulatedWorldManifest, issues: &mut im
             maximum: MAX_SHRINK_ATTEMPTS,
         });
     }
-    check_count("nodes", manifest.nodes.len(), MAX_WORLD_NODES, issues);
-    check_count("port-profiles", manifest.port_profiles.len(), MAX_WORLD_PORT_PROFILES, issues);
-    check_count("workload", manifest.workload.len(), MAX_WORLD_WORKLOAD_STEPS, issues);
-    check_count("faults", manifest.faults.len(), MAX_WORLD_FAULTS, issues);
-    check_count("invariants", manifest.invariants.len(), MAX_WORLD_INVARIANTS, issues);
-    check_count("non-claims", manifest.non_claims.len(), MAX_WORLD_NON_CLAIMS, issues);
+    for (field, actual, maximum) in [
+        ("nodes", manifest.nodes.len(), MAX_WORLD_NODES),
+        ("port-profiles", manifest.port_profiles.len(), MAX_WORLD_PORT_PROFILES),
+        ("workload", manifest.workload.len(), MAX_WORLD_WORKLOAD_STEPS),
+        ("faults", manifest.faults.len(), MAX_WORLD_FAULTS),
+        ("invariants", manifest.invariants.len(), MAX_WORLD_INVARIANTS),
+        ("non-claims", manifest.non_claims.len(), MAX_WORLD_NON_CLAIMS),
+    ] {
+        check_count(field, crate::shared::UsizeBound { actual, maximum }, issues);
+    }
     match u64::try_from(manifest.workload.len()) {
         Ok(actual) if actual > manifest.bounds.max_events => issues.push_item(WorldIssue::StructuralBoundExceeded {
             field: "workload-events",
@@ -96,7 +100,7 @@ pub(super) fn validate_nodes(manifest: &SimulatedWorldManifest, issues: &mut imp
             ("extension-id", node.extension_id.as_str()),
             ("service-id", node.service_id.as_str()),
         ] {
-            validate_identifier(field, value, issues);
+            validate_identifier(crate::shared::FieldTag(field), value, issues);
         }
         for (field, value) in [
             ("initial-state-ref", node.initial_state_ref.as_str()),
@@ -104,7 +108,7 @@ pub(super) fn validate_nodes(manifest: &SimulatedWorldManifest, issues: &mut imp
             ("placement-ref", node.placement_ref.as_str()),
             ("consistency-profile-ref", node.consistency_profile_ref.as_str()),
         ] {
-            validate_ref(field, value, issues);
+            validate_ref(crate::shared::FieldTag(field), value, issues);
         }
         validate_engine_identity(&node.same_core.simulation, issues);
         validate_engine_identity(&node.same_core.live, issues);
@@ -139,9 +143,9 @@ pub(super) fn validate_ports(manifest: &SimulatedWorldManifest, issues: &mut imp
             ("command-schema-ref", profile.command_schema_ref.as_str()),
             ("event-schema-ref", profile.event_schema_ref.as_str()),
         ] {
-            validate_identifier(field, value, issues);
+            validate_identifier(crate::shared::FieldTag(field), value, issues);
         }
-        validate_ref("port-descriptor-ref", &profile.descriptor_ref, issues);
+        validate_ref(crate::shared::FieldTag("port-descriptor-ref"), &profile.descriptor_ref, issues);
         if !classes.insert(profile.class) {
             issues.push_item(WorldIssue::DuplicatePortClass(profile.class));
         }
@@ -197,20 +201,24 @@ fn validate_engine_identity(identity: &ExtensionEngineIdentity, issues: &mut imp
         ("schema-set-ref", identity.schema_set_ref.as_str()),
         ("port-contract-set-ref", identity.port_contract_set_ref.as_str()),
     ] {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
 }
 
-fn check_count(field: &'static str, actual: usize, maximum: usize, issues: &mut impl VecSink<WorldIssue>) {
-    if actual > maximum {
-        issues.push_item(WorldIssue::TooManyItems { field, actual, maximum });
+fn check_count(field: &'static str, bound: crate::shared::UsizeBound, issues: &mut impl VecSink<WorldIssue>) {
+    if bound.actual > bound.maximum {
+        issues.push_item(WorldIssue::TooManyItems {
+            field,
+            actual: bound.actual,
+            maximum: bound.maximum,
+        });
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<WorldIssue>) {
+pub(super) fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<WorldIssue>) {
     if !valid_ref(value) {
         issues.push_item(WorldIssue::MalformedRef {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }
@@ -221,7 +229,7 @@ pub(crate) fn valid_ref(value: &str) -> bool {
     crate::shared::is_canonical_blake3_ref(value)
 }
 
-pub(super) fn validate_identifier(field: &'static str, value: &str, issues: &mut impl VecSink<WorldIssue>) {
+pub(super) fn validate_identifier(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<WorldIssue>) {
     let is_valid = !value.is_empty()
         && value.len() <= MAX_WORLD_IDENTIFIER_BYTES
         && value
@@ -229,7 +237,7 @@ pub(super) fn validate_identifier(field: &'static str, value: &str, issues: &mut
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | ':' | '-' | '_' | '/'));
     if !is_valid {
         issues.push_item(WorldIssue::MalformedIdentifier {
-            field,
+            field: field.0,
             value: value.to_string(),
         });
     }

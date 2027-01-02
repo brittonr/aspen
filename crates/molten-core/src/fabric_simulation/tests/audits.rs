@@ -32,10 +32,14 @@ fn independent_checker_detects_an_accepted_stale_completion() {
     let accepted = accept_completion_ignoring_token(&returned, content_ref('f'));
     assert_eq!(accepted.decision, ReferenceTransitionDecision::Applied);
     assert!(accepted.semantic_invariants.contains(&"completion-requires-current-lease"));
-    let history = scheduler_operations_to_owner_returns_with_completion(
-        content_ref('f'),
-        scheduler_assignment_token("job-a", "worker-a", 1),
-    );
+    let history = scheduler_operations_to_owner_returns_with_completion(CompletionInput {
+        completion_ref: content_ref('f'),
+        assignment_token: scheduler_assignment_token(AssignmentTokenInput {
+            job_id: "job-a",
+            owner: "worker-a",
+            lease_epoch: 1,
+        }),
+    });
     let issue = check_scheduler_completion_history(&history).expect_err("independent checker must deny");
     assert_eq!(issue, SchedulerCompletionCheckIssue::StaleAssignment {
         position: 4,
@@ -47,10 +51,14 @@ fn independent_checker_detects_an_accepted_stale_completion() {
 #[test]
 fn independent_checker_passes_current_assignments_without_reported_invariants() {
     // r[verify molten.fabric_simulation.stale_completion_check]
-    let history = scheduler_operations_to_owner_returns_with_completion(
-        content_ref('c'),
-        scheduler_assignment_token("job-a", "worker-a", 3),
-    );
+    let history = scheduler_operations_to_owner_returns_with_completion(CompletionInput {
+        completion_ref: content_ref('c'),
+        assignment_token: scheduler_assignment_token(AssignmentTokenInput {
+            job_id: "job-a",
+            owner: "worker-a",
+            lease_epoch: 3,
+        }),
+    });
     let checked = check_scheduler_completion_history(&history).expect("current assignment passes");
     assert_eq!(checked.completions, 1);
     let direct = vec![
@@ -65,22 +73,28 @@ fn independent_checker_passes_current_assignments_without_reported_invariants() 
             job_id: "job-a".to_string(),
             owner: "worker-a".to_string(),
             completion_ref: content_ref('e'),
-            assignment_token: scheduler_assignment_token("job-a", "worker-a", 1),
+            assignment_token: scheduler_assignment_token(AssignmentTokenInput {
+                job_id: "job-a",
+                owner: "worker-a",
+                lease_epoch: 1,
+            }),
         },
     ];
     assert_eq!(check_scheduler_completion_history(&direct).expect("direct history").completions, 1);
 }
 
-fn scheduler_operations_to_owner_returns_with_completion(
+struct CompletionInput {
     completion_ref: String,
     assignment_token: String,
-) -> Vec<DistributedSchedulerOperation> {
+}
+
+fn scheduler_operations_to_owner_returns_with_completion(input: CompletionInput) -> Vec<DistributedSchedulerOperation> {
     let mut history = scheduler_operations_to_owner_returns();
     history.push(DistributedSchedulerOperation::Complete {
         job_id: "job-a".to_string(),
         owner: "worker-a".to_string(),
-        completion_ref,
-        assignment_token,
+        completion_ref: input.completion_ref,
+        assignment_token: input.assignment_token,
     });
     history
 }

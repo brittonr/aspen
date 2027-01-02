@@ -68,11 +68,17 @@ pub(in super::super) fn parse_optional_string_value(value: &RailValue) -> Result
 }
 
 pub(in super::super) fn record_string(value: &RailValue, label: &str) -> Result<String> {
-    molten_preserves_shell::record_string_field(value, label, label)
+    molten_preserves_shell::record_string_field(value, molten_preserves_shell::RecordField {
+        record: label,
+        field: label,
+    })
 }
 
 pub(in super::super) fn record_ref(value: &RailValue, label: &str) -> Result<String> {
-    molten_preserves_shell::record_content_ref_string(value, label, label)
+    molten_preserves_shell::record_content_ref_string(value, molten_preserves_shell::RecordField {
+        record: label,
+        field: label,
+    })
 }
 
 pub(in super::super) fn record_optional_ref(value: &RailValue, label: &str) -> Result<Option<String>> {
@@ -90,8 +96,10 @@ pub(in super::super) fn record_optional_string(value: &RailValue, label: &str) -
 pub(in super::super) fn record_ref_sequence(value: &RailValue, label: &str) -> Result<Vec<String>> {
     molten_preserves_shell::record_content_ref_strings(
         value,
-        label,
-        label,
+        molten_preserves_shell::RecordField {
+            record: label,
+            field: label,
+        },
         molten_preserves_core::bounded::Count::to_u64(MAX_ARTIFACT_REF_LIST, "artifact ref list bound")?,
     )
 }
@@ -146,11 +154,11 @@ pub(in super::super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
 }
 
 pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_check_name(checks, expected, context)
+    molten_preserves_shell::require_check_name(checks, expected, molten_preserves_shell::FieldLabel(context))
 }
 
 pub(in super::super) fn require_schema(value: &RailValue, expected: &str, context: &str) -> Result<()> {
-    molten_preserves_shell::require_schema_field(value, expected, context)
+    molten_preserves_shell::require_schema_field(value, expected, molten_preserves_shell::FieldLabel(context))
 }
 
 pub(in super::super) fn simple_record<'a>(
@@ -213,7 +221,7 @@ pub(in super::super) fn validate_name_view_target_kind(kind: &str) -> Result<()>
     molten_preserves_shell::require_allowed_value(
         kind,
         &["artifact-ref", "artifact-set-ref"],
-        "artifact name view target kind",
+        molten_preserves_shell::FieldLabel("artifact name view target kind"),
     )
 }
 

@@ -142,7 +142,7 @@ pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> 
 
 pub(in super::super) fn required_hash(value: &Value<IoValue>, field: &str) -> Result<String> {
     let hash = required_string(value, field)?;
-    crate::codec::require_content_ref_field(&hash, field)?;
+    crate::codec::require_content_ref_field(&hash, crate::codec::FieldLabel(field))?;
     Ok(hash)
 }
 

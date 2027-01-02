@@ -183,14 +183,33 @@ fn scheduler_denies_stale_generation_and_explicit_bounds() {
 
 #[test]
 fn seeded_selection_exploration_is_deterministic_and_seed_divergent() {
-    let first_seed = seeded_selection_index(EXPLORATION_SEED_A, 0, 4);
-    let repeated = seeded_selection_index(EXPLORATION_SEED_A, 0, 4);
-    let other_seed = seeded_selection_index(EXPLORATION_SEED_B, 0, 4);
+    let first_seed = seeded_selection_index(SeededSelectionInput {
+        seed: EXPLORATION_SEED_A,
+        position: 0,
+        eligible_count: 4,
+    });
+    let repeated = seeded_selection_index(SeededSelectionInput {
+        seed: EXPLORATION_SEED_A,
+        position: 0,
+        eligible_count: 4,
+    });
+    let other_seed = seeded_selection_index(SeededSelectionInput {
+        seed: EXPLORATION_SEED_B,
+        position: 0,
+        eligible_count: 4,
+    });
 
     assert_eq!(first_seed, repeated);
     assert!(first_seed < 4);
     assert_ne!(first_seed, other_seed);
-    assert_eq!(seeded_selection_index(EXPLORATION_SEED_A, 0, 1), 0);
+    assert_eq!(
+        seeded_selection_index(SeededSelectionInput {
+            seed: EXPLORATION_SEED_A,
+            position: 0,
+            eligible_count: 1,
+        }),
+        0
+    );
 }
 
 #[test]

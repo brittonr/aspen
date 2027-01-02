@@ -145,7 +145,12 @@ fn hegel_time_travel_session_step_backstep_diff_and_first_divergence_are_determi
         assert_eq!(turn.turn_index, step);
         assert_eq!(session.cursor(), step.saturating_add(1));
 
-        let self_diff = session.diff_between(session.cursor(), session.cursor()).expect("self diff");
+        let self_diff = session
+            .diff_between(molten_core::fabric_observability::CursorRange {
+                from_cursor: session.cursor(),
+                to_cursor: session.cursor(),
+            })
+            .expect("self diff");
         assert!(self_diff.added.is_empty());
         assert!(self_diff.removed.is_empty());
         assert!(self_diff.changed.is_empty());

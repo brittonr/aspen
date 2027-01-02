@@ -21,7 +21,7 @@ pub(crate) const REFS: molten_preserves_core::view::RefFormat =
 
 /// A non-empty canonical `blake3:` reference; the denial nests the shell's reference failure text.
 pub fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
-    Ok(REFS.validate_ref(value_ref, field)?)
+    Ok(REFS.validate_ref(value_ref, FieldLabel(field))?)
 }
 
 pub(crate) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()> {

@@ -89,8 +89,10 @@ fn sample_corpus() -> [SampleFixture; 3] {
 
 fn assert_fixture_parity(fixture: &SampleFixture) {
     let rust_env = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-        fixture.schema_id,
-        fixture.domain_tag,
+        molten_preserves_core::kamacite_v2::EnvelopeScope {
+            schema_id: fixture.schema_id,
+            domain_tag: fixture.domain_tag,
+        },
         (fixture.rust_payload)(),
     )
     .expect("rust core seal");

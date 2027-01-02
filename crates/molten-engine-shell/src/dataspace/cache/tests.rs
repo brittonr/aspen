@@ -10,8 +10,13 @@ const SECOND_VALUE: u32 = 22;
 const THIRD_VALUE: u32 = 33;
 
 fn policy(threshold: u8) -> molten_core::fabric_durability::cache::Policy {
-    molten_core::fabric_durability::cache::Policy::new(CAPACITY, HIGH_WATERMARK, LOW_WATERMARK, threshold)
-        .expect("valid store policy")
+    molten_core::fabric_durability::cache::Policy::new(molten_core::fabric_durability::cache::Policy {
+        max_entries: CAPACITY,
+        high_watermark: HIGH_WATERMARK,
+        low_watermark: LOW_WATERMARK,
+        promotion_threshold: threshold,
+    })
+    .expect("valid store policy")
 }
 
 fn arguments(subject: &str) -> Vec<String> {
@@ -142,9 +147,13 @@ fn evicted_value_drops_after_the_guard_is_released() {
     const SINGLE_CAPACITY: u32 = 1;
     const SINGLE_HIGH: u32 = 1;
     const SINGLE_LOW: u32 = 0;
-    let single =
-        molten_core::fabric_durability::cache::Policy::new(SINGLE_CAPACITY, SINGLE_HIGH, SINGLE_LOW, FIFO_THRESHOLD)
-            .expect("single policy");
+    let single = molten_core::fabric_durability::cache::Policy::new(molten_core::fabric_durability::cache::Policy {
+        max_entries: SINGLE_CAPACITY,
+        high_watermark: SINGLE_HIGH,
+        low_watermark: SINGLE_LOW,
+        promotion_threshold: FIFO_THRESHOLD,
+    })
+    .expect("single policy");
     let store = std::sync::Arc::new(Store::new(single));
     let observed_unlocked_store = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let loads = std::sync::atomic::AtomicU32::new(0);

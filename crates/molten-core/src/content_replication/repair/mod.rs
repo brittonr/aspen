@@ -148,12 +148,19 @@ pub fn plan_closure(input: &ClosureInput) -> Result<ClosurePlan, super::Issue> {
     Ok(plan)
 }
 
+/// Expected vs assembled content-ref pair for object verification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AssembledObjectCheck<'a> {
+    pub expected_ref: &'a str,
+    pub assembled_ref: &'a str,
+}
+
 /// Verify one assembled object against its established identity.
 ///
 /// Verification stays on the receiving side. A mismatch rejects that object
 /// only and never poisons the objects that verified.
-pub fn verify_assembled_object(expected_ref: &str, assembled_ref: &str) -> Result<(), super::Issue> {
-    if expected_ref != assembled_ref {
+pub fn verify_assembled_object(check: AssembledObjectCheck<'_>) -> Result<(), super::Issue> {
+    if check.expected_ref != check.assembled_ref {
         return Err(super::Issue::InvalidReference);
     }
     Ok(())

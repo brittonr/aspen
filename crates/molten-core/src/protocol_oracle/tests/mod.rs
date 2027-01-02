@@ -82,7 +82,20 @@ fn profile() -> ProtocolOracleProfile {
 }
 
 /// A projection of a log state `<entries next_offset>` for one participant.
-fn projection(participant: &str, source_sequence: u64, run_sequence: u64, entries: &[&str]) -> ProtocolProjection {
+struct ProjectionSpec<'a> {
+    participant: &'a str,
+    source_sequence: u64,
+    run_sequence: u64,
+    entries: &'a [&'a str],
+}
+
+fn projection(spec: ProjectionSpec<'_>) -> ProtocolProjection {
+    let ProjectionSpec {
+        participant,
+        source_sequence,
+        run_sequence,
+        entries,
+    } = spec;
     let next_index = u64::try_from(entries.len()).expect("entry count");
     let state = CanonicalValue::record("replicated-log", vec![
         CanonicalValue::unsigned(next_index),

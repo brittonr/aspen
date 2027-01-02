@@ -139,7 +139,7 @@ fn validate_readback_identifier(value: &str, label: &str) -> crate::failures::Re
             super::catalog::MAX_READBACK_IDENTIFIER_BYTES
         )));
     }
-    crate::codec::validate_stable_id(value, label)
+    crate::codec::validate_stable_id(value, crate::codec::FieldLabel(label))
 }
 
 fn validate_readback_enum(value: &str, label: &str, allowed: &[&str]) -> crate::failures::Result<()> {

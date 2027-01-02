@@ -9,14 +9,20 @@ fn duplicate_replay_is_stable_and_conflicting_operation_id_denies() {
     let policy = policy();
     let manifest = manifest(&policy);
     let initial = state(&manifest);
-    let enqueue = enqueue_request(&manifest, '1', 'a');
+    let enqueue = enqueue_request(&manifest, EnqueueIds {
+        operation_id: '1',
+        item_ref: 'a',
+    });
     let first = transition(&manifest, &policy, &initial, &enqueue);
     let duplicate = transition(&manifest, &policy, &first.next_state, &enqueue);
     assert_eq!(duplicate.decision, DispatchDecisionKind::DuplicateReplay);
     assert_eq!(duplicate.after_state_ref, first.after_state_ref);
     assert_eq!(duplicate.prior_operation_ref.as_deref(), Some(first.operation_ref.as_str()));
 
-    let conflicting = enqueue_request(&manifest, '1', 'b');
+    let conflicting = enqueue_request(&manifest, EnqueueIds {
+        operation_id: '1',
+        item_ref: 'b',
+    });
     let denied = transition(&manifest, &policy, &first.next_state, &conflicting);
     assert_eq!(denied.issue, Some(DispatchError::ConflictingDuplicateOperation));
     assert_eq!(denied.after_state_ref, first.after_state_ref);
@@ -75,7 +81,10 @@ fn duplicate_claim_returns_exact_original_but_enqueue_returns_no_token() {
     assert!(duplicate.timer_intents.is_empty());
     assert!(!duplicate.worker_dispatch_authorized);
 
-    let enqueue = enqueue_request(&manifest, '1', 'a');
+    let enqueue = enqueue_request(&manifest, EnqueueIds {
+        operation_id: '1',
+        item_ref: 'a',
+    });
     let duplicate = transition(&manifest, &policy, &claimed_state, &enqueue);
     assert_eq!(duplicate.decision, DispatchDecisionKind::DuplicateReplay);
     assert_eq!(duplicate.token, None);

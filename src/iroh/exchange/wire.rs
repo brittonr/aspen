@@ -73,7 +73,7 @@ pub(super) fn parse_check_names(value: &Value<IoValue>) -> Result<Vec<String>> {
 }
 
 pub(super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, "chain bundle")
+    crate::codec::require_check_name(checks, expected, crate::codec::FieldLabel("chain bundle"))
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -85,10 +85,6 @@ pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
     crate::codec::required_string_field(value, field)
-}
-
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    crate::codec::require_expected_schema(value, expected, field)
 }
 
 pub(super) fn push_bounded<T>(

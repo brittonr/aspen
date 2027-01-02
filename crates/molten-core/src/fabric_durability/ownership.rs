@@ -148,17 +148,21 @@ fn decision_identity(
     rejection: Option<CasLeaseRejection>,
 ) -> String {
     let mut hasher = blake3::Hasher::new_derive_key(CAS_LEASE_DECISION_CONTEXT);
-    crate::shared::hash_framed_text(&mut hasher, "current-owner", &input.current.owner);
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("current-owner"), &input.current.owner);
     hash_number(&mut hasher, "current-epoch", input.current.epoch);
-    crate::shared::hash_framed_text(&mut hasher, "expected-owner", &input.expected.owner);
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("expected-owner"), &input.expected.owner);
     hash_number(&mut hasher, "expected-epoch", input.expected.epoch);
-    crate::shared::hash_framed_text(&mut hasher, "proposed-owner", &input.proposed.owner);
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("proposed-owner"), &input.proposed.owner);
     hash_number(&mut hasher, "proposed-epoch", input.proposed.epoch);
-    crate::shared::hash_framed_text(&mut hasher, "membership", membership_identity(input.membership));
-    crate::shared::hash_framed_text(&mut hasher, "disposition", disposition.identity());
     crate::shared::hash_framed_text(
         &mut hasher,
-        "rejection",
+        crate::shared::Label("membership"),
+        membership_identity(input.membership),
+    );
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("disposition"), disposition.identity());
+    crate::shared::hash_framed_text(
+        &mut hasher,
+        crate::shared::Label("rejection"),
         rejection.map(CasLeaseRejection::identity).unwrap_or("none"),
     );
     format!("blake3:{}", hasher.finalize().to_hex())
@@ -172,7 +176,7 @@ fn membership_identity(posture: MembershipPosture) -> &'static str {
 }
 
 fn hash_number(hasher: &mut blake3::Hasher, label: &str, value: u64) {
-    crate::shared::hash_framed_text(hasher, label, &value.to_string());
+    crate::shared::hash_framed_text(hasher, crate::shared::Label(label), &value.to_string());
 }
 
 #[cfg(test)]

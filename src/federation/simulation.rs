@@ -122,8 +122,13 @@ fn transition(
     now: u64,
 ) -> Result<String, String> {
     let session = state.session.as_ref().ok_or_else(|| "unknown-session".to_string())?;
-    let next = molten_core::federation::advance_session(session, event, generation, now, state.bounds)
-        .map_err(|issue| format!("{issue:?}"))?;
+    let next = molten_core::federation::advance_session(
+        session,
+        event,
+        molten_core::federation::SessionClock { generation, now },
+        state.bounds,
+    )
+    .map_err(|issue| format!("{issue:?}"))?;
     if matches!(event, molten_core::federation::SessionEvent::BeginFetch) && next.attempts > 1 {
         state.resource_history =
             molten_core::federation::reserve_resources(&state.resource_history, &next.plan, state.bounds, now)

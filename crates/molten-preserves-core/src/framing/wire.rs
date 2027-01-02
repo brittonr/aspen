@@ -112,19 +112,17 @@ impl VeinEnvelope {
     /// Seals `payload` inside a canonical `kamacite-preserves-packed-canonical-v2` `vein_envelope`
     /// with a domain-separated BLAKE3 payload digest and canonical envelope digest.
     pub fn seal(
-        schema_id: &str,
-        domain_tag: &str,
+        scope: super::EnvelopeScope<'_>,
         payload: crate::model::PackedValue,
     ) -> Result<Self, VeinEnvelopeError> {
-        validate_non_empty_tag(schema_id, "schema_id")?;
-        validate_non_empty_tag(domain_tag, "domain_tag")?;
+        validate_scope(scope)?;
 
         let payload_bytes = crate::writer::encode_canonical(&payload);
-        let payload_digest = compute_payload_digest(schema_id, domain_tag, &payload_bytes)?;
+        let payload_digest = compute_payload_digest(scope, &payload_bytes)?;
         let envelope_value = crate::model::PackedValue::symbol_record(VEIN_ENVELOPE_RECORD_LABEL, alloc::vec![
             crate::model::PackedValue::string(KAMACITE_PRESERVES_FORMAT_V2),
-            crate::model::PackedValue::string(schema_id),
-            crate::model::PackedValue::string(domain_tag),
+            crate::model::PackedValue::string(scope.schema_id),
+            crate::model::PackedValue::string(scope.domain_tag),
             payload.clone(),
             crate::model::PackedValue::string(payload_digest.as_hex()),
         ]);
@@ -132,8 +130,8 @@ impl VeinEnvelope {
         let envelope_digest = super::checksum::CanonicalBlake3Hex::of_bytes(&canonical_bytes);
 
         Ok(Self {
-            schema_id: alloc::string::String::from(schema_id),
-            domain_tag: alloc::string::String::from(domain_tag),
+            schema_id: alloc::string::String::from(scope.schema_id),
+            domain_tag: alloc::string::String::from(scope.domain_tag),
             payload,
             payload_digest,
             envelope_digest,
@@ -159,10 +157,9 @@ impl VeinEnvelope {
         }
 
         let schema_id = fields[1].as_str().ok_or(VeinEnvelopeError::MalformedField("schema_id"))?;
-        validate_non_empty_tag(schema_id, "schema_id")?;
-
         let domain_tag = fields[2].as_str().ok_or(VeinEnvelopeError::MalformedField("domain_tag"))?;
-        validate_non_empty_tag(domain_tag, "domain_tag")?;
+        let scope = super::EnvelopeScope { schema_id, domain_tag };
+        validate_scope(scope)?;
 
         let payload = fields[3].clone();
         let claimed_digest_raw = fields[4].as_str().ok_or(VeinEnvelopeError::MalformedField("payload_digest"))?;
@@ -170,7 +167,7 @@ impl VeinEnvelope {
             .map_err(VeinEnvelopeError::InvalidPayloadDigest)?;
 
         let payload_bytes = crate::writer::encode_canonical(&payload);
-        let expected_digest = compute_payload_digest(schema_id, domain_tag, &payload_bytes)?;
+        let expected_digest = compute_payload_digest(scope, &payload_bytes)?;
         if !claimed_digest.ct_eq(&expected_digest) {
             return Err(VeinEnvelopeError::PayloadDigestMismatch {
                 expected: alloc::string::String::from(expected_digest.as_hex()),
@@ -193,20 +190,19 @@ impl VeinEnvelope {
     /// and `domain_tag` matches.
     pub fn decode_canonical_for_schema(
         bytes: &[u8],
-        expected_schema: &str,
-        expected_domain: &str,
+        expected: super::EnvelopeScope<'_>,
         limits: &crate::reader::DecodeLimits,
     ) -> Result<Self, VeinEnvelopeError> {
         let envelope = Self::decode_canonical(bytes, limits)?;
-        if envelope.schema_id != expected_schema {
+        if envelope.schema_id != expected.schema_id {
             return Err(VeinEnvelopeError::SchemaMismatch {
-                expected: alloc::string::String::from(expected_schema),
+                expected: alloc::string::String::from(expected.schema_id),
                 actual: envelope.schema_id,
             });
         }
-        if envelope.domain_tag != expected_domain {
+        if envelope.domain_tag != expected.domain_tag {
             return Err(VeinEnvelopeError::DomainMismatch {
-                expected: alloc::string::String::from(expected_domain),
+                expected: alloc::string::String::from(expected.domain_tag),
                 actual: envelope.domain_tag,
             });
         }
@@ -258,9 +254,11 @@ impl VeinEnvelope {
     }
 }
 
-fn validate_non_empty_tag(value: &str, field: &'static str) -> Result<(), VeinEnvelopeError> {
-    if value.trim().is_empty() || value.bytes().any(|byte| byte == 0 || byte < 0x20 || byte == 0x7f) {
-        return Err(VeinEnvelopeError::EmptyField(field));
+fn validate_scope(scope: super::EnvelopeScope<'_>) -> Result<(), VeinEnvelopeError> {
+    for (field, value) in [("schema_id", scope.schema_id), ("domain_tag", scope.domain_tag)] {
+        if value.trim().is_empty() || value.bytes().any(|byte| byte == 0 || byte < 0x20 || byte == 0x7f) {
+            return Err(VeinEnvelopeError::EmptyField(field));
+        }
     }
     Ok(())
 }
@@ -268,14 +266,13 @@ fn validate_non_empty_tag(value: &str, field: &'static str) -> Result<(), VeinEn
 /// Computes the domain-separated payload digest over `(KAMACITE_PRESERVES_FORMAT_V2, schema_id,
 /// domain_tag, payload_canonical_bytes)` using length-prefixed framing.
 fn compute_payload_digest(
-    schema_id: &str,
-    domain_tag: &str,
+    scope: super::EnvelopeScope<'_>,
     payload_canonical_bytes: &[u8],
 ) -> Result<super::checksum::CanonicalBlake3Hex, VeinEnvelopeError> {
     let mut hasher = blake3::Hasher::new_derive_key(VEIN_ENVELOPE_DIGEST_DOMAIN);
     hash_len_prefixed(&mut hasher, KAMACITE_PRESERVES_FORMAT_V2.as_bytes())?;
-    hash_len_prefixed(&mut hasher, schema_id.as_bytes())?;
-    hash_len_prefixed(&mut hasher, domain_tag.as_bytes())?;
+    hash_len_prefixed(&mut hasher, scope.schema_id.as_bytes())?;
+    hash_len_prefixed(&mut hasher, scope.domain_tag.as_bytes())?;
     hash_len_prefixed(&mut hasher, payload_canonical_bytes)?;
     Ok(super::checksum::CanonicalBlake3Hex::from_hash(hasher.finalize()))
 }

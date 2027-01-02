@@ -120,8 +120,15 @@ impl ExtensionClockContext {
                 self.max_timers
             )));
         }
-        super::schedule_timer(profile, self.generation, active_timer_count, request)
-            .map_err(|error| core_error("system-extension timer admission", error))
+        super::schedule_timer(
+            profile,
+            molten_core::fabric_time::TimerScheduleContext {
+                active_generation: self.generation,
+                active_timer_slots: active_timer_count,
+            },
+            request,
+        )
+        .map_err(|error| core_error("system-extension timer admission", error))
     }
 
     pub fn apply_scheduler_command(

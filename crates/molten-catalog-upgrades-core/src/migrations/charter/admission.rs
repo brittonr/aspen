@@ -41,9 +41,9 @@ struct PlanBody<'a> {
 }
 
 pub(crate) fn validate_plan_input<G>(input: &UpgradePlanInput<G>) -> Result<()> {
-    codec::require_non_empty(&input.session_id, "upgrade session id")?;
-    codec::require_non_empty(&input.reason, "upgrade reason")?;
-    codec::require_non_empty(&input.summary, "upgrade summary")?;
+    codec::require_non_empty(&input.session_id, codec::FieldLabel("upgrade session id"))?;
+    codec::require_non_empty(&input.reason, codec::FieldLabel("upgrade reason"))?;
+    codec::require_non_empty(&input.summary, codec::FieldLabel("upgrade summary"))?;
     validate_body(&PlanBody {
         reason: &input.reason,
         summary: &input.summary,
@@ -60,7 +60,7 @@ pub(crate) fn validate_plan_input<G>(input: &UpgradePlanInput<G>) -> Result<()> 
 }
 
 pub(crate) fn validate_parsed_plan<V>(plan: &UpgradePlan<V>) -> Result<()> {
-    codec::require_non_empty(&plan.session_id, "upgrade session id")?;
+    codec::require_non_empty(&plan.session_id, codec::FieldLabel("upgrade session id"))?;
     validate_body(&PlanBody {
         reason: &plan.reason,
         summary: &plan.summary,

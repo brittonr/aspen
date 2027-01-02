@@ -17,7 +17,10 @@ pub(super) fn fields_of<'a>(value: &'a PackedValue, label: &str, arity: u64) -> 
 
 /// The string in `<record_name "...">`.
 pub(super) fn read_string(value: &PackedValue, record_name: &str, label: &str) -> Result<String> {
-    Ok(molten_preserves_core::view::record_string_field(value, record_name, label)?)
+    Ok(molten_preserves_core::view::record_string_field(value, molten_preserves_core::view::RecordField {
+        record: record_name,
+        field: label,
+    })?)
 }
 
 /// The content reference in `<record_name "blake3:...">`.

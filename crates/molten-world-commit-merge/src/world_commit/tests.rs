@@ -90,26 +90,44 @@ fn checked_schema_artifacts_match_the_rust_boundary_specs() {
             WORLD_COMMIT_FIELD_COUNT,
         )
         .expect("schema artifact fields");
-        assert_eq!(molten_preserves_shell::record_string_field(&fields[0], "family", "family").unwrap(), spec.family);
         assert_eq!(
-            molten_preserves_shell::record_string_field(&fields[1], "version", "version").unwrap(),
+            molten_preserves_shell::record_string_field(&fields[0], molten_preserves_shell::RecordField {
+                record: "family",
+                field: "family",
+            })
+            .unwrap(),
+            spec.family
+        );
+        assert_eq!(
+            molten_preserves_shell::record_string_field(&fields[1], molten_preserves_shell::RecordField {
+                record: "version",
+                field: "version",
+            })
+            .unwrap(),
             spec.version
         );
         assert_eq!(
-            molten_preserves_shell::record_string_field(
-                &fields[2],
-                "preserves-schema-version",
-                "Preserves schema version",
-            )
+            molten_preserves_shell::record_string_field(&fields[2], molten_preserves_shell::RecordField {
+                record: "preserves-schema-version",
+                field: "Preserves schema version",
+            })
             .unwrap(),
             preserves_schema::PRESERVES_SCHEMA_SPEC_VERSION
         );
         assert_eq!(
-            molten_preserves_shell::record_string_field(&fields[3], "record-label", "record label").unwrap(),
+            molten_preserves_shell::record_string_field(&fields[3], molten_preserves_shell::RecordField {
+                record: "record-label",
+                field: "record label",
+            })
+            .unwrap(),
             spec.record_label
         );
         assert_eq!(
-            molten_preserves_shell::record_string_field(&fields[4], "schema-id", "schema id").unwrap(),
+            molten_preserves_shell::record_string_field(&fields[4], molten_preserves_shell::RecordField {
+                record: "schema-id",
+                field: "schema id",
+            })
+            .unwrap(),
             spec.schema_id
         );
     }

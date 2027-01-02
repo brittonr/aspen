@@ -106,8 +106,10 @@ impl PinnedTrustRoot {
         }
         let envelope = molten_preserves_core::kamacite_v2::VeinEnvelope::decode_canonical_for_schema(
             attestation_envelope_bytes,
-            super::wire::STORE_ATTESTATION_ENVELOPE_SCHEMA,
-            super::wire::STORE_ATTESTATION_ENVELOPE_DOMAIN,
+            molten_preserves_core::kamacite_v2::EnvelopeScope {
+                schema_id: super::wire::STORE_ATTESTATION_ENVELOPE_SCHEMA,
+                domain_tag: super::wire::STORE_ATTESTATION_ENVELOPE_DOMAIN,
+            },
             &molten_preserves_core::kamacite_v2::VeinEnvelope::default_limits(),
         )?;
         let claims = super::wire::StoreAnchorAttestationClaims::from_packed(envelope.payload())?;

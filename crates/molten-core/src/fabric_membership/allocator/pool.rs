@@ -25,9 +25,9 @@ pub(super) fn validate_placement_request(
         ("service-id", requirements.service_id.as_str()),
         ("role-kind", requirements.role_kind.as_str()),
     ] {
-        validate_token(field, value, &mut issues);
+        validate_token(crate::shared::FieldTag(field), value, &mut issues);
     }
-    validate_ref("placement-policy-ref", &requirements.policy_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("placement-policy-ref"), &requirements.policy_ref, &mut issues);
     if requirements.replica_count == 0 || requirements.replica_count > MAX_PLACEMENT_REPLICAS {
         issues.push(MembershipIssue::ReplicaLimitExceeded);
     }
@@ -37,9 +37,9 @@ pub(super) fn validate_placement_request(
         issues.push(MembershipIssue::DuplicateValue("required-label-key"));
     }
     for constraint in &requirements.required_labels {
-        validate_token("required-label-key", &constraint.key, &mut issues);
+        validate_token(crate::shared::FieldTag("required-label-key"), &constraint.key, &mut issues);
         if let Some(value) = &constraint.value {
-            validate_token("required-label-value", value, &mut issues);
+            validate_token(crate::shared::FieldTag("required-label-value"), value, &mut issues);
         }
     }
     if !requirements
@@ -50,8 +50,8 @@ pub(super) fn validate_placement_request(
         issues.push(MembershipIssue::DuplicateValue("preferred-label-key-value"));
     }
     for preference in &requirements.preferred_labels {
-        validate_token("preferred-label-key", &preference.key, &mut issues);
-        validate_token("preferred-label-value", &preference.value, &mut issues);
+        validate_token(crate::shared::FieldTag("preferred-label-key"), &preference.key, &mut issues);
+        validate_token(crate::shared::FieldTag("preferred-label-value"), &preference.value, &mut issues);
     }
     validate_current_assignments(admitted, &request.current_assignments, &mut issues);
     if request.tie_break_order.len() != admitted.view.members.len()
@@ -66,7 +66,7 @@ pub(super) fn validate_placement_request(
         issues.push(MembershipIssue::CollectionLimitExceeded("conflicting-view-refs"));
     }
     for view_ref in &request.conflicting_view_refs {
-        validate_ref("conflicting-view-ref", view_ref, &mut issues);
+        validate_ref(crate::shared::FieldTag("conflicting-view-ref"), view_ref, &mut issues);
     }
     issues
 }
@@ -81,9 +81,9 @@ fn validate_current_assignments(
     }
     let mut assignment_refs = alloc::collections::BTreeSet::new();
     for assignment in assignments {
-        validate_ref("current-assignment-ref", &assignment.assignment_ref, issues);
-        validate_token("current-assignment-service-id", &assignment.service_id, issues);
-        validate_token("current-assignment-role-kind", &assignment.role_kind, issues);
+        validate_ref(crate::shared::FieldTag("current-assignment-ref"), &assignment.assignment_ref, issues);
+        validate_token(crate::shared::FieldTag("current-assignment-service-id"), &assignment.service_id, issues);
+        validate_token(crate::shared::FieldTag("current-assignment-role-kind"), &assignment.role_kind, issues);
         if !assignment_refs.insert(assignment.assignment_ref.as_str()) {
             issues.push_item(MembershipIssue::DuplicateValue("current-assignment-ref"));
         }
@@ -111,7 +111,7 @@ pub(super) fn initial_residual_capacity(
     }
     let mut refs = alloc::collections::BTreeSet::new();
     for reservation in reservations.iter().filter(|reservation| !reservation.released) {
-        validate_ref("reservation-ref", &reservation.reservation_ref, issues);
+        validate_ref(crate::shared::FieldTag("reservation-ref"), &reservation.reservation_ref, issues);
         if !refs.insert(reservation.reservation_ref.as_str()) {
             issues.push_item(MembershipIssue::DuplicateValue("reservation-ref"));
         }

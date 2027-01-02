@@ -16,8 +16,10 @@ pub fn encode_profile_envelope(
     profile: &Profile,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-        FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
         &profile.value,
     )
 }
@@ -28,8 +30,10 @@ pub fn decode_profile_envelope(
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
-        FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_PROFILE_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
     )?;
     if envelope.payload.collect_simple_record(FABRIC_TIME_PROFILE_RECORD, None).is_none() {
         return Err(molten_node_host::error::Failure::invalid_harness(
@@ -44,8 +48,10 @@ pub fn encode_clock_value_envelope(
     value: &Value,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-        FABRIC_TIME_VALUE_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_VALUE_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
         &value.value,
     )
 }
@@ -58,8 +64,10 @@ fn decode_named_envelope(
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
-        schema,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: schema,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
     )?;
     if envelope.payload.collect_simple_record(record_label, None).is_none() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!(
@@ -82,8 +90,10 @@ pub fn encode_duration_envelope(
     duration: &Duration,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-        FABRIC_TIME_DURATION_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_DURATION_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
         &duration.value,
     )
 }
@@ -100,8 +110,10 @@ pub fn encode_event_envelope(
     event: &Event,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-        FABRIC_TIME_EVENT_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_EVENT_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
         &event.value,
     )
 }
@@ -112,8 +124,10 @@ pub fn decode_event_envelope(
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
-        FABRIC_TIME_EVENT_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_EVENT_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
     )?;
     let is_known_event_record = envelope.payload.collect_simple_record(FABRIC_TIME_EVENT_RECORD, None).is_some()
         || envelope.payload.collect_simple_record(FABRIC_SCHEDULER_EVENT_RECORD, None).is_some();
@@ -131,8 +145,10 @@ pub fn encode_run_envelope(
     run: &Run,
 ) -> molten_node_host::error::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope> {
     molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
-        FABRIC_TIME_RUN_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_RUN_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
         &run.value,
     )
 }
@@ -143,8 +159,10 @@ pub fn decode_run_envelope(
 ) -> molten_node_host::error::Result<(RunReadback, molten_preserves_shell::kamacite_v2::IoVeinEnvelope)> {
     let envelope = molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
         bytes,
-        FABRIC_TIME_RUN_ENVELOPE_SCHEMA,
-        FABRIC_TIME_ENVELOPE_DOMAIN,
+        molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: FABRIC_TIME_RUN_ENVELOPE_SCHEMA,
+            domain_tag: FABRIC_TIME_ENVELOPE_DOMAIN,
+        },
     )?;
     let readback = parse_run_readback(&envelope.payload)?;
     Ok((readback, envelope))

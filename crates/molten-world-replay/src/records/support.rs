@@ -58,7 +58,7 @@ pub(super) fn core_issue(issue: PlaybackIssue) -> molten_node_host::error::Failu
 }
 
 pub(super) fn validate_ref(reference: &str, field_name: &str) -> molten_node_host::error::Result<()> {
-    molten_preserves_shell::require_content_ref_field(reference, field_name)
+    molten_preserves_shell::require_content_ref_field(reference, molten_preserves_shell::FieldLabel(field_name))
 }
 
 pub(super) fn canonical(

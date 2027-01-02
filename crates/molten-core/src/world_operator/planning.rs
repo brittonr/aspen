@@ -112,9 +112,9 @@ fn validate_request_shape(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflo
     if request.schema != WORLD_WORKFLOW_REQUEST_SCHEMA {
         issues.push(OpsWorkflowIssue::InvalidSchema);
     }
-    digest::validate_ref(&request.request_ref, "request", issues);
-    digest::validate_ref(&request.authority_observation_ref, "authority-observation", issues);
-    digest::validate_ref(&request.limits.limits_ref, "limits", issues);
+    digest::validate_ref(&request.request_ref, crate::shared::FieldTag("request"), issues);
+    digest::validate_ref(&request.authority_observation_ref, crate::shared::FieldTag("authority-observation"), issues);
+    digest::validate_ref(&request.limits.limits_ref, crate::shared::FieldTag("limits"), issues);
 }
 
 fn validate_limits(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
@@ -144,8 +144,8 @@ fn validate_limits(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>
 fn validate_profiles(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
     let mut profile_refs = alloc::collections::BTreeSet::new();
     for profile in &request.profiles {
-        digest::validate_ref(&profile.profile_ref, "profile", issues);
-        digest::validate_ref(&profile.status_ref, "profile-status", issues);
+        digest::validate_ref(&profile.profile_ref, crate::shared::FieldTag("profile"), issues);
+        digest::validate_ref(&profile.status_ref, crate::shared::FieldTag("profile-status"), issues);
         if !profile_refs.insert(profile.profile_ref.clone()) {
             issues.push(OpsWorkflowIssue::DuplicateProfile(profile.profile_ref.clone()));
         }
@@ -155,8 +155,8 @@ fn validate_profiles(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssu
 fn validate_observations(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
     let mut observation_keys = alloc::collections::BTreeSet::new();
     for observation in &request.observations {
-        digest::validate_ref(&observation.observation_ref, "observation", issues);
-        digest::validate_ref(&observation.subject_ref, "observation-subject", issues);
+        digest::validate_ref(&observation.observation_ref, crate::shared::FieldTag("observation"), issues);
+        digest::validate_ref(&observation.subject_ref, crate::shared::FieldTag("observation-subject"), issues);
         let key = (observation.kind, observation.subject_ref.clone());
         if !observation_keys.insert(key) {
             issues.push(OpsWorkflowIssue::DuplicateObservation(observation.observation_ref.clone()));
@@ -202,15 +202,15 @@ fn validate_operation(
     operation_ids: &alloc::collections::BTreeSet<String>,
     issues: &mut Vec<OpsWorkflowIssue>,
 ) {
-    digest::validate_ref(&operation.operation_id, "operation", issues);
-    digest::validate_ref(&operation.subject_ref, "operation-subject", issues);
-    digest::validate_ref(&operation.profile_ref, "operation-profile", issues);
+    digest::validate_ref(&operation.operation_id, crate::shared::FieldTag("operation"), issues);
+    digest::validate_ref(&operation.subject_ref, crate::shared::FieldTag("operation-subject"), issues);
+    digest::validate_ref(&operation.profile_ref, crate::shared::FieldTag("operation-profile"), issues);
     if operation.dependencies.len() > request.limits.max_dependencies_per_operation {
         issues.push(OpsWorkflowIssue::OperationLimitExceeded);
     }
     let mut dependencies = alloc::collections::BTreeSet::new();
     for dependency in &operation.dependencies {
-        digest::validate_ref(dependency, "operation-dependency", issues);
+        digest::validate_ref(dependency, crate::shared::FieldTag("operation-dependency"), issues);
         if !dependencies.insert(dependency.clone()) {
             issues.push(OpsWorkflowIssue::DuplicateDependency(dependency.clone()));
         }

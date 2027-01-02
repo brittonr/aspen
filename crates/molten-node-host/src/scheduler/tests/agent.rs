@@ -6,7 +6,13 @@ fn compute_agent_publishes_on_2s_cadence_and_reaps_expired_reservations() {
 
     // First tick at t=1000ms publishes immediately.
     let out1 = agent
-        .tick_publish(1_000, &sink, |now_s| Ok(super::sample_offer("britton-desktop", 1, now_s)))
+        .tick_publish(1_000, &sink, |now_s| {
+            Ok(super::sample_offer(super::SampleOfferSpec {
+                host_id: "britton-desktop",
+                revision: 1,
+                observed_at: now_s,
+            }))
+        })
         .expect("tick 1");
     assert_eq!(out1, super::super::ComputeOfferPublishOutcome::Published {
         revision: 1,
@@ -16,7 +22,13 @@ fn compute_agent_publishes_on_2s_cadence_and_reaps_expired_reservations() {
 
     // Tick at t=2500ms (< 3000ms) is skipped.
     let out2 = agent
-        .tick_publish(2_500, &sink, |now_s| Ok(super::sample_offer("britton-desktop", 2, now_s)))
+        .tick_publish(2_500, &sink, |now_s| {
+            Ok(super::sample_offer(super::SampleOfferSpec {
+                host_id: "britton-desktop",
+                revision: 2,
+                observed_at: now_s,
+            }))
+        })
         .expect("tick 2");
     assert_eq!(out2, super::super::ComputeOfferPublishOutcome::Skipped { next_due_ms: 3_000 });
 
@@ -57,7 +69,13 @@ fn compute_agent_publishes_on_2s_cadence_and_reaps_expired_reservations() {
 
     // Tick at t=3000ms reaps expired reservation and publishes revision 2.
     let out3 = agent
-        .tick_publish(3_000, &sink, |now_s| Ok(super::sample_offer("britton-desktop", 2, now_s)))
+        .tick_publish(3_000, &sink, |now_s| {
+            Ok(super::sample_offer(super::SampleOfferSpec {
+                host_id: "britton-desktop",
+                revision: 2,
+                observed_at: now_s,
+            }))
+        })
         .expect("tick 3");
     assert_eq!(out3, super::super::ComputeOfferPublishOutcome::Published {
         revision: 2,
@@ -75,7 +93,13 @@ fn compute_agent_publishes_on_2s_cadence_and_reaps_expired_reservations() {
 fn compute_agent_rejects_mismatched_offer_machine_id() {
     let mut agent = super::super::ComputeAgent::new(super::super::ComputeAgentConfig::new("aspen1")).expect("agent");
     let sink = crate::observability::BufferedTelemetrySink::new(8);
-    let err = agent.tick_publish(1_000, &sink, |now_s| Ok(super::sample_offer("aspen2", 1, now_s)));
+    let err = agent.tick_publish(1_000, &sink, |now_s| {
+        Ok(super::sample_offer(super::SampleOfferSpec {
+            host_id: "aspen2",
+            revision: 1,
+            observed_at: now_s,
+        }))
+    });
     assert!(err.is_err());
     assert_eq!(agent.metrics().offers_published_total, 0);
 }

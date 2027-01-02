@@ -61,9 +61,9 @@ pub fn validate_source_profile(profile: &MembershipSourceProfile) -> Vec<Members
     if profile.schema != MEMBERSHIP_SOURCE_PROFILE_SCHEMA {
         issues.push(MembershipIssue::SchemaMismatch("membership-source-profile"));
     }
-    validate_token("profile-id", &profile.profile_id, &mut issues);
-    validate_ref("profile-ref", &profile.profile_ref, &mut issues);
-    validate_token("authority-scope", &profile.authority_scope, &mut issues);
+    validate_token(crate::shared::FieldTag("profile-id"), &profile.profile_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("profile-ref"), &profile.profile_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("authority-scope"), &profile.authority_scope, &mut issues);
     if profile.max_view_age_ticks == 0 {
         issues.push(MembershipIssue::ZeroFreshnessWindow);
     }
@@ -85,7 +85,7 @@ fn validate_view_shape(
     if view.schema != MEMBERSHIP_VIEW_SCHEMA {
         issues.push_item(MembershipIssue::SchemaMismatch("membership-view"));
     }
-    validate_token("view-id", &view.view_id, issues);
+    validate_token(crate::shared::FieldTag("view-id"), &view.view_id, issues);
     if view.epoch == 0 {
         issues.push_item(MembershipIssue::ZeroEpoch);
     }
@@ -97,7 +97,7 @@ fn validate_view_shape(
         ("authority-ref", view.authority_ref.as_str()),
         ("eligibility-policy-ref", view.eligibility_policy_ref.as_str()),
     ] {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
     if view.observed_at_ticks > now_ticks {
         issues.push_item(MembershipIssue::ObservationFromFuture);
@@ -125,9 +125,9 @@ fn validate_descriptor(
     if descriptor.schema != NODE_DESCRIPTOR_SCHEMA {
         issues.push_item(MembershipIssue::SchemaMismatch("node-descriptor"));
     }
-    validate_token("node-id", &descriptor.node_id, issues);
-    validate_ref("descriptor-ref", &descriptor.descriptor_ref, issues);
-    validate_ref("compatibility-ref", &descriptor.compatibility_ref, issues);
+    validate_token(crate::shared::FieldTag("node-id"), &descriptor.node_id, issues);
+    validate_ref(crate::shared::FieldTag("descriptor-ref"), &descriptor.descriptor_ref, issues);
+    validate_ref(crate::shared::FieldTag("compatibility-ref"), &descriptor.compatibility_ref, issues);
     if descriptor.compatibility_ref != required_compatibility_ref {
         issues.push_item(MembershipIssue::CompatibilityMismatch(descriptor.node_id.clone()));
     }
@@ -138,9 +138,9 @@ fn validate_descriptor(
         issues.push_item(MembershipIssue::LabelsNotStrictlyOrdered(descriptor.node_id.clone()));
     }
     for label in &descriptor.labels {
-        validate_token("label-key", &label.key, issues);
-        validate_token("label-value", &label.value, issues);
-        validate_ref("label-evidence-ref", &label.evidence_ref, issues);
+        validate_token(crate::shared::FieldTag("label-key"), &label.key, issues);
+        validate_token(crate::shared::FieldTag("label-value"), &label.value, issues);
+        validate_ref(crate::shared::FieldTag("label-evidence-ref"), &label.evidence_ref, issues);
     }
     if descriptor.runtime_features.len() > MAX_MEMBERSHIP_ITEMS {
         issues.push_item(MembershipIssue::CollectionLimitExceeded("runtime-features"));
@@ -149,14 +149,14 @@ fn validate_descriptor(
         issues.push_item(MembershipIssue::FeaturesNotStrictlyOrdered(descriptor.node_id.clone()));
     }
     for feature in &descriptor.runtime_features {
-        validate_token("runtime-feature", feature, issues);
+        validate_token(crate::shared::FieldTag("runtime-feature"), feature, issues);
     }
 }
 
 fn validate_member(member: &MembershipMember, issues: &mut impl VecSink<MembershipIssue>) {
-    validate_token("member-node-id", &member.node_id, issues);
-    validate_ref("member-descriptor-ref", &member.descriptor_ref, issues);
-    validate_ref("member-eligibility-ref", &member.eligibility_ref, issues);
+    validate_token(crate::shared::FieldTag("member-node-id"), &member.node_id, issues);
+    validate_ref(crate::shared::FieldTag("member-descriptor-ref"), &member.descriptor_ref, issues);
+    validate_ref(crate::shared::FieldTag("member-eligibility-ref"), &member.eligibility_ref, issues);
 }
 
 fn validate_membership_non_claims(claims: &[MembershipNonClaim], issues: &mut impl VecSink<MembershipIssue>) {

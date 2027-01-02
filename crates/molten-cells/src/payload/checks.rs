@@ -47,7 +47,7 @@ pub(crate) fn validate_operation(operation: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         operation,
         &["put", "get", "verify", "migrate"],
-        "typed storage operation",
+        molten_preserves_shell::FieldLabel("typed storage operation"),
     )
 }
 
@@ -55,7 +55,7 @@ pub(crate) fn validate_transformer_kind(kind: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         kind,
         &["identity", "schema-rename"],
-        "typed storage migration transformer kind",
+        molten_preserves_shell::FieldLabel("typed storage migration transformer kind"),
     )
 }
 
@@ -63,7 +63,7 @@ pub(crate) fn validate_migration_mode(mode: &str) -> Result<()> {
     molten_preserves_shell::validate_vocabulary(
         mode,
         &["explicit", "lazy-on-read", "batch"],
-        "typed storage migration mode",
+        molten_preserves_shell::FieldLabel("typed storage migration mode"),
     )
 }
 

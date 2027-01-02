@@ -7,9 +7,16 @@ use crate::no_std_prelude::*;
 // r[verify molten.audit_f09.queue]
 #[test]
 fn wake_resumes_a_blocked_occurrence_at_the_active_limit() {
-    let profile = limited_scheduler_profile(1, 1);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 1,
+        queue_depth: 1,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let key = runnable("resumed", ACTIVE_GENERATION, 1);
+    let key = runnable(RunnableSpec {
+        id: "resumed",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: key.clone(),
@@ -45,10 +52,21 @@ fn wake_resumes_a_blocked_occurrence_at_the_active_limit() {
 // r[verify molten.audit_f09.ordering]
 #[test]
 fn wake_resume_enters_fifo_order_behind_older_ready_work() {
-    let profile = limited_scheduler_profile(2, 2);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 2,
+        queue_depth: 2,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let resuming = runnable("resuming", ACTIVE_GENERATION, 1);
-    let older = runnable("older", ACTIVE_GENERATION, 2);
+    let resuming = runnable(RunnableSpec {
+        id: "resuming",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
+    let older = runnable(RunnableSpec {
+        id: "older",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: resuming.clone(),
@@ -89,10 +107,21 @@ fn wake_resume_enters_fifo_order_behind_older_ready_work() {
 // r[verify molten.audit_f09.queue]
 #[test]
 fn wake_resume_denies_when_the_ready_queue_is_full() {
-    let profile = limited_scheduler_profile(4, 1);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 4,
+        queue_depth: 1,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let blocked_key = runnable("blocked", ACTIVE_GENERATION, 1);
-    let ready_key = runnable("ready", ACTIVE_GENERATION, 2);
+    let blocked_key = runnable(RunnableSpec {
+        id: "blocked",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
+    let ready_key = runnable(RunnableSpec {
+        id: "ready",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: blocked_key.clone(),
@@ -125,9 +154,16 @@ fn wake_resume_denies_when_the_ready_queue_is_full() {
 // r[verify molten.audit_f09.resume]
 #[test]
 fn wake_denies_non_blocked_duplicates_without_mutation() {
-    let profile = limited_scheduler_profile(4, 4);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 4,
+        queue_depth: 4,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let ready_key = runnable("ready-duplicate", ACTIVE_GENERATION, 1);
+    let ready_key = runnable(RunnableSpec {
+        id: "ready-duplicate",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: ready_key.clone(),
@@ -166,7 +202,11 @@ fn wake_denies_non_blocked_duplicates_without_mutation() {
     ));
     assert_eq!(scheduler_phase(&state, &ready_key), RunnablePhase::Completed);
 
-    let cancelled_key = runnable("cancelled-duplicate", ACTIVE_GENERATION, 2);
+    let cancelled_key = runnable(RunnableSpec {
+        id: "cancelled-duplicate",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: cancelled_key.clone(),
         priority: 0,
@@ -189,9 +229,16 @@ fn wake_denies_non_blocked_duplicates_without_mutation() {
 // r[verify molten.audit_f09.ordering]
 #[test]
 fn wake_resume_overflow_preserves_state() {
-    let profile = limited_scheduler_profile(2, 2);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 2,
+        queue_depth: 2,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let key = runnable("exhausted", ACTIVE_GENERATION, 1);
+    let key = runnable(RunnableSpec {
+        id: "exhausted",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: key.clone(),

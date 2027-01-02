@@ -150,7 +150,10 @@ fn observe_stream_revocation_with_queued_frames_emits_zero_subsequent_releases_a
         expires_at_ms: 50_000,
     };
     assert!(matches!(
-        hub.subscribe(watch_kind.clone(), Some(&wrong_scope), 1_000, 4),
+        hub.subscribe(watch_kind.clone(), Some(&wrong_scope), ObserveSubscribeOptions {
+            now_ms: 1_000,
+            max_frames: 4,
+        }),
         Err(ObserveStreamError::UnauthorizedScope { .. })
     ));
 
@@ -160,16 +163,33 @@ fn observe_stream_revocation_with_queued_frames_emits_zero_subsequent_releases_a
         generation: 1,
         expires_at_ms: 50_000,
     };
-    let sub_id = hub.subscribe(watch_kind.clone(), Some(&good_grant), 1_000, 3).expect("subscribe");
+    let sub_id = hub
+        .subscribe(watch_kind.clone(), Some(&good_grant), ObserveSubscribeOptions {
+            now_ms: 1_000,
+            max_frames: 3,
+        })
+        .expect("subscribe");
     let _ = hub.publish(&watch_kind, "evt-1", 1_100);
     let _ = hub.publish(&watch_kind, "evt-2", 1_200);
     assert_eq!(hub.queued_len(sub_id), 2);
 
     // Revoke grant WHILE two observations are ALREADY buffered in the send queue!
     let _ = fence.revoke_grant("g-watch-1");
-    assert!(matches!(hub.release_next_frame(sub_id, 1_300), Err(ObserveStreamError::GrantRevoked { .. })));
+    assert!(matches!(
+        hub.release_next_frame(FrameReleaseInput {
+            subscriber_id: sub_id,
+            now_ms: 1_300,
+        }),
+        Err(ObserveStreamError::GrantRevoked { .. })
+    ));
     assert_eq!(hub.queued_len(sub_id), 0);
-    assert_eq!(hub.release_next_frame(sub_id, 1_400), Err(ObserveStreamError::StreamTerminated));
+    assert_eq!(
+        hub.release_next_frame(FrameReleaseInput {
+            subscriber_id: sub_id,
+            now_ms: 1_400,
+        }),
+        Err(ObserveStreamError::StreamTerminated)
+    );
 
     let new_gen = fence.current_generation();
     let slow_grant = ObserveGrant {
@@ -178,13 +198,21 @@ fn observe_stream_revocation_with_queued_frames_emits_zero_subsequent_releases_a
         generation: new_gen,
         expires_at_ms: 50_000,
     };
-    let slow_sub = hub.subscribe(ObserveStreamKind::ClusterTop, Some(&slow_grant), 1_500, 2).expect("subscribe slow");
+    let slow_sub = hub
+        .subscribe(ObserveStreamKind::ClusterTop, Some(&slow_grant), ObserveSubscribeOptions {
+            now_ms: 1_500,
+            max_frames: 2,
+        })
+        .expect("subscribe slow");
     let _ = hub.publish(&ObserveStreamKind::ClusterTop, "top-1", 1_600);
     let _ = hub.publish(&ObserveStreamKind::ClusterTop, "top-2", 1_700);
     let evicted = hub.publish(&ObserveStreamKind::ClusterTop, "top-3", 1_800);
     assert_eq!(evicted.evicted_subscriber_ids, vec![slow_sub]);
     assert!(matches!(
-        hub.release_next_frame(slow_sub, 1_900),
+        hub.release_next_frame(FrameReleaseInput {
+            subscriber_id: slow_sub,
+            now_ms: 1_900,
+        }),
         Err(ObserveStreamError::SlowWatcherEvicted { .. })
     ));
 }

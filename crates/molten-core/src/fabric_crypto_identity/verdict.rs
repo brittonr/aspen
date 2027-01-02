@@ -6,11 +6,11 @@ use crate::no_std_prelude::*;
 // r[impl molten.crypto_identity.canonical_signature_binding]
 pub fn evaluate_verification(profile: &CryptoAdapterProfile, request: &VerificationRequest) -> VerificationDecision {
     let mut issues = validate_signature_domain(profile, &request.expected_domain);
-    validate_token("verify-operation-id", &request.operation_id, &mut issues);
-    validate_ref("verify-profile-ref", &request.profile_ref, &mut issues);
-    validate_ref("observed-domain-ref", &request.observed.domain_ref, &mut issues);
-    validate_ref("observed-signature-ref", &request.observed.signature_ref, &mut issues);
-    validate_ref("verify-policy-ref", &request.policy_ref, &mut issues);
+    validate_token(crate::shared::FieldTag("verify-operation-id"), &request.operation_id, &mut issues);
+    validate_ref(crate::shared::FieldTag("verify-profile-ref"), &request.profile_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("observed-domain-ref"), &request.observed.domain_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("observed-signature-ref"), &request.observed.signature_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("verify-policy-ref"), &request.policy_ref, &mut issues);
     if request.profile_ref != profile.profile_ref || request.observed.profile_ref != profile.profile_ref {
         issues.push(CryptoIdentityIssue::ProfileMismatch);
     }
@@ -67,18 +67,18 @@ pub fn redact_adapter_status(
     input: &AdapterDiagnosticInput,
 ) -> Result<RedactedAdapterStatus, Vec<CryptoIdentityIssue>> {
     let mut issues = Vec::new();
-    validate_ref("status-profile-ref", &input.profile_ref, &mut issues);
+    validate_ref(crate::shared::FieldTag("status-profile-ref"), &input.profile_ref, &mut issues);
     if let Some(public_key_ref) = input.public_key_ref.as_deref() {
-        validate_ref("status-public-key-ref", public_key_ref, &mut issues);
+        validate_ref(crate::shared::FieldTag("status-public-key-ref"), public_key_ref, &mut issues);
     }
     if let Some(handle_ref) = input.handle_ref.as_deref() {
-        validate_ref("status-handle-ref", handle_ref, &mut issues);
+        validate_ref(crate::shared::FieldTag("status-handle-ref"), handle_ref, &mut issues);
     }
     if input.receipt_refs.len() > MAX_CRYPTO_COLLECTION_ITEMS {
         issues.push(CryptoIdentityIssue::CollectionLimitExceeded("status-receipt-refs"));
     }
     for receipt_ref in &input.receipt_refs {
-        validate_ref("status-receipt-ref", receipt_ref, &mut issues);
+        validate_ref(crate::shared::FieldTag("status-receipt-ref"), receipt_ref, &mut issues);
     }
     if input.private_material_present {
         issues.push(CryptoIdentityIssue::DiagnosticSecretLeak);

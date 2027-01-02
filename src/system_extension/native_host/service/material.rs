@@ -136,8 +136,11 @@ where
                 "native replacement admission does not match current identity or exact template".to_string(),
             ));
         }
-        plan_state_migration(next, &current.state_schema, &next.state_schema)
-            .map_err(|issues| Failure::Host(format!("native replacement migration denied: {issues:?}")))?;
+        plan_state_migration(next, molten_core::system_extension::MigrationSchemaPair {
+            source_schema: &current.state_schema,
+            target_schema: &next.state_schema,
+        })
+        .map_err(|issues| Failure::Host(format!("native replacement migration denied: {issues:?}")))?;
         Ok(())
     }
 }

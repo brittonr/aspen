@@ -69,7 +69,7 @@ pub fn parse_admission_receipt_value(value: &PackedValue) -> Result<AdmissionRec
     let fields = top_record(value, "job-admission-receipt-v1", ADMISSION_RECEIPT_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_ADMISSION_RECEIPT_SCHEMA, "job admission receipt")?;
     let checks = parse_checks(&fields[14])?;
-    require_check(&checks, "canonical-receipt", "job admission receipt")?;
+    require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("job admission receipt"))?;
     Ok(AdmissionReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,

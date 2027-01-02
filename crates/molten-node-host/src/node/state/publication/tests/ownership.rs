@@ -52,7 +52,10 @@ fn a_crash_left_lock_of_a_writer_that_does_not_own_the_directory_is_reusable() {
     assert_ne!(directory_owner, effective, "fixture: the writer must not own the directory");
     let dir = cap_std::fs::Dir::open_ambient_dir(&shared, cap_std::ambient_authority()).expect("shared dir");
     let leaf = format!("molten-node-host-lock-reuse-{}-{sequence}", std::process::id());
-    let lock_name = artifact_name(&leaf, PUBLICATION_LOCK_KIND);
+    let lock_name = artifact_name(exclusion::LeafArtifact {
+        leaf_name: &leaf,
+        kind: PUBLICATION_LOCK_KIND,
+    });
     // A lock this writer created and then crashed without unlinking: owner-only, owned by the writer.
     let mut options = cap_std::fs::OpenOptions::new();
     options.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
@@ -86,7 +89,10 @@ fn a_permissive_pre_existing_lock_is_refused_before_blocking() {
     use cap_std::fs::PermissionsExt;
 
     let dir = tempdir();
-    let lock_name = artifact_name("a", PUBLICATION_LOCK_KIND);
+    let lock_name = artifact_name(exclusion::LeafArtifact {
+        leaf_name: "a",
+        kind: PUBLICATION_LOCK_KIND,
+    });
     dir.write(&lock_name, b"planted").expect("permissive lock file");
     dir.set_permissions(&lock_name, cap_std::fs::Permissions::from_mode(0o666))
         .expect("permissive mode");

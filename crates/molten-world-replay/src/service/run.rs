@@ -162,7 +162,10 @@ fn execute_playback_steps(
         observations.finish_step(step.position)?;
         validate_execution(step, &observed_execution)?;
         let observed_capture = capture.capture_successor(step, &observed_execution)?;
-        validate_ref(&observed_capture.observation_ref, "world replay successor capture")?;
+        molten_preserves_shell::require_content_ref_field(
+            &observed_capture.observation_ref,
+            molten_preserves_shell::FieldLabel("world replay successor capture"),
+        )?;
         let comparison = compare_captured_step(request, step, &observed_capture)?;
         execution.executions.push(observed_execution);
         execution.captures.push(observed_capture);

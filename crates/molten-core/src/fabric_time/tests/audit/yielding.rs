@@ -7,10 +7,21 @@ use crate::no_std_prelude::*;
 // r[verify molten.audit_f10.shared_admission]
 #[test]
 fn yield_denies_at_the_ready_bound_and_preserves_state() {
-    let profile = limited_scheduler_profile(4, 1);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 4,
+        queue_depth: 1,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let running_key = runnable("yielding", ACTIVE_GENERATION, 1);
-    let ready_key = runnable("queued", ACTIVE_GENERATION, 2);
+    let running_key = runnable(RunnableSpec {
+        id: "yielding",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
+    let ready_key = runnable(RunnableSpec {
+        id: "queued",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: running_key.clone(),
@@ -39,9 +50,16 @@ fn yield_denies_at_the_ready_bound_and_preserves_state() {
 // r[verify molten.audit_f10.atomicity]
 #[test]
 fn yield_admits_with_ready_capacity_and_takes_a_fresh_position() {
-    let profile = limited_scheduler_profile(4, 2);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 4,
+        queue_depth: 2,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let key = runnable("yielding", ACTIVE_GENERATION, 1);
+    let key = runnable(RunnableSpec {
+        id: "yielding",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: key.clone(),
@@ -69,10 +87,21 @@ fn yield_admits_with_ready_capacity_and_takes_a_fresh_position() {
 // r[verify molten.audit_f10.shared_admission]
 #[test]
 fn new_wake_denies_at_the_active_bound_while_ready_capacity_exists() {
-    let profile = limited_scheduler_profile(1, 1);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 1,
+        queue_depth: 1,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let running_key = runnable("running", ACTIVE_GENERATION, 1);
-    let new_key = runnable("new", ACTIVE_GENERATION, 2);
+    let running_key = runnable(RunnableSpec {
+        id: "running",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
+    let new_key = runnable(RunnableSpec {
+        id: "new",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: running_key.clone(),
@@ -105,8 +134,16 @@ fn backpressure_profile_maps_denied_yield_to_backpressure() {
     };
     let profile = admit_time_profile(&limited).expect("admitted backpressure profile");
     let policy = profile.scheduler_policy;
-    let running_key = runnable("yielding", ACTIVE_GENERATION, 1);
-    let queued_key = runnable("queued", ACTIVE_GENERATION, 2);
+    let running_key = runnable(RunnableSpec {
+        id: "yielding",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
+    let queued_key = runnable(RunnableSpec {
+        id: "queued",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 2,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: running_key.clone(),
@@ -134,9 +171,16 @@ fn backpressure_profile_maps_denied_yield_to_backpressure() {
 // r[verify molten.audit_f10.atomicity]
 #[test]
 fn stale_generation_wake_and_yield_discard_without_effects() {
-    let profile = limited_scheduler_profile(2, 2);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 2,
+        queue_depth: 2,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let stale = runnable("stale", STALE_GENERATION, 1);
+    let stale = runnable(RunnableSpec {
+        id: "stale",
+        generation: STALE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     let before = state.clone();
 
@@ -155,9 +199,16 @@ fn stale_generation_wake_and_yield_discard_without_effects() {
 // r[verify molten.audit_f10.atomicity]
 #[test]
 fn yield_denies_invalid_phase_and_exhausted_sequence_without_mutation() {
-    let profile = limited_scheduler_profile(4, 4);
+    let profile = limited_scheduler_profile(SchedulerLimits {
+        max_runnables: 4,
+        queue_depth: 4,
+    });
     let policy = scheduler_policy(SchedulerReplayPolicy::Deterministic);
-    let key = runnable("invalid-yield", ACTIVE_GENERATION, 1);
+    let key = runnable(RunnableSpec {
+        id: "invalid-yield",
+        generation: ACTIVE_GENERATION,
+        occurrence_sequence: 1,
+    });
     let mut state = new_scheduler_state(&profile, ACTIVE_GENERATION);
     state = scheduler_command(&profile, policy, &state, &SchedulerCommand::Wake {
         key: key.clone(),

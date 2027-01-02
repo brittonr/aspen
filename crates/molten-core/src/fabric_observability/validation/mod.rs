@@ -14,9 +14,16 @@ use super::*;
 // r[impl molten.fabric_observability.bounds_redaction]
 pub fn validate_observation_profile(profile: &ObservationProfile) -> Vec<ObservabilityIssue> {
     let mut issues = Vec::new();
-    fields::validate_schema("observation-profile-schema", &profile.schema, OBSERVATION_PROFILE_SCHEMA, &mut issues);
-    fields::validate_token("observation-profile-id", &profile.profile_id, &mut issues);
-    fields::validate_ref("observation-profile-ref", &profile.profile_ref, &mut issues);
+    fields::validate_schema(
+        fields::SchemaCheck {
+            field: "observation-profile-schema",
+            actual: &profile.schema,
+            expected: OBSERVATION_PROFILE_SCHEMA,
+        },
+        &mut issues,
+    );
+    fields::validate_token(crate::shared::FieldTag("observation-profile-id"), &profile.profile_id, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("observation-profile-ref"), &profile.profile_ref, &mut issues);
     fields::validate_bounds(&profile.bounds, &mut issues);
     fields::validate_redaction_rules(profile, &mut issues);
     fields::validate_non_claims(&profile.non_claims, &mut issues);
@@ -28,16 +35,27 @@ pub fn validate_metric_descriptor(
     descriptor: &MetricDescriptor,
 ) -> Vec<ObservabilityIssue> {
     let mut issues = validate_observation_profile(profile);
-    fields::validate_schema("metric-descriptor-schema", &descriptor.schema, METRIC_DESCRIPTOR_SCHEMA, &mut issues);
-    fields::validate_token("metric-descriptor-id", &descriptor.descriptor_id, &mut issues);
-    fields::validate_ref("metric-descriptor-ref", &descriptor.descriptor_ref, &mut issues);
-    fields::validate_ref("metric-descriptor-profile-ref", &descriptor.profile_ref, &mut issues);
+    fields::validate_schema(
+        fields::SchemaCheck {
+            field: "metric-descriptor-schema",
+            actual: &descriptor.schema,
+            expected: METRIC_DESCRIPTOR_SCHEMA,
+        },
+        &mut issues,
+    );
+    fields::validate_token(crate::shared::FieldTag("metric-descriptor-id"), &descriptor.descriptor_id, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("metric-descriptor-ref"), &descriptor.descriptor_ref, &mut issues);
+    fields::validate_ref(
+        crate::shared::FieldTag("metric-descriptor-profile-ref"),
+        &descriptor.profile_ref,
+        &mut issues,
+    );
     if descriptor.profile_ref != profile.profile_ref {
         issues.push(ObservabilityIssue::ProfileMismatch);
     }
-    fields::validate_token("metric-name", &descriptor.name, &mut issues);
-    fields::validate_token("metric-unit", &descriptor.unit, &mut issues);
-    fields::validate_text("metric-description", &descriptor.description, &mut issues);
+    fields::validate_token(crate::shared::FieldTag("metric-name"), &descriptor.name, &mut issues);
+    fields::validate_token(crate::shared::FieldTag("metric-unit"), &descriptor.unit, &mut issues);
+    fields::validate_text(crate::shared::FieldTag("metric-description"), &descriptor.description, &mut issues);
     if descriptor.allowed_label_names.len() > profile.bounds.max_labels_per_sample {
         issues.push(ObservabilityIssue::CollectionLimitExceeded("metric-allowed-label-names"));
     }
@@ -50,9 +68,9 @@ pub fn validate_metric_descriptor(
 
 pub fn validate_context(profile: &ObservationProfile, context: &ObservationContext) -> Vec<ObservabilityIssue> {
     let mut issues = Vec::new();
-    fields::validate_token("observation-source-id", &context.source_id, &mut issues);
-    fields::validate_ref("observation-source-ref", &context.source_ref, &mut issues);
-    fields::validate_ref("observation-context-profile-ref", &context.profile_ref, &mut issues);
+    fields::validate_token(crate::shared::FieldTag("observation-source-id"), &context.source_id, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("observation-source-ref"), &context.source_ref, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("observation-context-profile-ref"), &context.profile_ref, &mut issues);
     if context.profile_ref != profile.profile_ref {
         issues.push(ObservabilityIssue::ProfileMismatch);
     }
@@ -62,7 +80,7 @@ pub fn validate_context(profile: &ObservationProfile, context: &ObservationConte
     if context.valid_until_tick < context.observed_tick {
         issues.push(ObservabilityIssue::ObservationStale(context.source_id.clone()));
     }
-    fields::validate_ref("observation-resource-ref", &context.resource_ref, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("observation-resource-ref"), &context.resource_ref, &mut issues);
     fields::validate_refs("observation-evidence-refs", &context.evidence_refs, &mut issues);
     fields::validate_non_claims(&context.non_claims, &mut issues);
     issues
@@ -95,9 +113,16 @@ pub fn validate_metric_sample(
     as_of_tick: u64,
 ) -> Result<MetricSample, Vec<ObservabilityIssue>> {
     let mut issues = validate_context(profile, &sample.context);
-    fields::validate_schema("metric-sample-schema", &sample.schema, METRIC_SAMPLE_SCHEMA, &mut issues);
-    fields::validate_ref("metric-sample-ref", &sample.sample_ref, &mut issues);
-    fields::validate_ref("metric-sample-descriptor-ref", &sample.descriptor_ref, &mut issues);
+    fields::validate_schema(
+        fields::SchemaCheck {
+            field: "metric-sample-schema",
+            actual: &sample.schema,
+            expected: METRIC_SAMPLE_SCHEMA,
+        },
+        &mut issues,
+    );
+    fields::validate_ref(crate::shared::FieldTag("metric-sample-ref"), &sample.sample_ref, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("metric-sample-descriptor-ref"), &sample.descriptor_ref, &mut issues);
     if sample.descriptor_ref != descriptor.descriptor_ref {
         issues.push(ObservabilityIssue::DescriptorIncompatible);
     }
@@ -126,9 +151,16 @@ pub fn validate_event(
     as_of_tick: u64,
 ) -> Result<ObservationEvent, Vec<ObservabilityIssue>> {
     let mut issues = validate_context(profile, &event.context);
-    fields::validate_schema("observation-event-schema", &event.schema, OBSERVATION_EVENT_SCHEMA, &mut issues);
-    fields::validate_ref("observation-event-ref", &event.event_ref, &mut issues);
-    fields::validate_token("observation-event-kind", &event.event_kind, &mut issues);
+    fields::validate_schema(
+        fields::SchemaCheck {
+            field: "observation-event-schema",
+            actual: &event.schema,
+            expected: OBSERVATION_EVENT_SCHEMA,
+        },
+        &mut issues,
+    );
+    fields::validate_ref(crate::shared::FieldTag("observation-event-ref"), &event.event_ref, &mut issues);
+    fields::validate_token(crate::shared::FieldTag("observation-event-kind"), &event.event_kind, &mut issues);
     if event.detail.len() > profile.bounds.max_event_detail_bytes {
         issues.push(ObservabilityIssue::CollectionLimitExceeded("event-detail-bytes"));
     }
@@ -161,14 +193,16 @@ pub fn validate_adapter_profile(
 ) -> Vec<ObservabilityIssue> {
     let mut issues = validate_observation_profile(observation_profile);
     fields::validate_schema(
-        "observation-adapter-profile-schema",
-        &adapter.schema,
-        OBSERVATION_ADAPTER_PROFILE_SCHEMA,
+        fields::SchemaCheck {
+            field: "observation-adapter-profile-schema",
+            actual: &adapter.schema,
+            expected: OBSERVATION_ADAPTER_PROFILE_SCHEMA,
+        },
         &mut issues,
     );
-    fields::validate_token("observation-adapter-id", &adapter.adapter_id, &mut issues);
-    fields::validate_ref("observation-adapter-ref", &adapter.adapter_ref, &mut issues);
-    fields::validate_ref("observation-adapter-profile-ref", &adapter.profile_ref, &mut issues);
+    fields::validate_token(crate::shared::FieldTag("observation-adapter-id"), &adapter.adapter_id, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("observation-adapter-ref"), &adapter.adapter_ref, &mut issues);
+    fields::validate_ref(crate::shared::FieldTag("observation-adapter-profile-ref"), &adapter.profile_ref, &mut issues);
     if adapter.profile_ref != observation_profile.profile_ref {
         issues.push(ObservabilityIssue::ProfileMismatch);
     }

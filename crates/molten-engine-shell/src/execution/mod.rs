@@ -123,8 +123,11 @@ impl SteelOrchestrationRecord {
     ) -> std::result::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope, super::RuntimeBoundaryError> {
         let payload = molten_preserves_shell::parse_text(preserves_text)
             .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-parse", error.to_string()))?;
-        molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(schema_id, domain_tag, &payload)
-            .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-seal", error.to_string()))
+        molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(
+            molten_preserves_shell::kamacite_v2::EnvelopeScope { schema_id, domain_tag },
+            &payload,
+        )
+        .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-seal", error.to_string()))
     }
 
     /// Strictly decodes and verifies a canonical `kamacite-preserves-packed-canonical-v2`
@@ -137,8 +140,10 @@ impl SteelOrchestrationRecord {
     ) -> std::result::Result<molten_preserves_shell::kamacite_v2::IoVeinEnvelope, super::RuntimeBoundaryError> {
         molten_preserves_shell::kamacite_v2::decode_iovalue_vein_envelope_for_schema(
             bytes,
-            expected_schema,
-            expected_domain,
+            molten_preserves_shell::kamacite_v2::EnvelopeScope {
+                schema_id: expected_schema,
+                domain_tag: expected_domain,
+            },
         )
         .map_err(|error| super::RuntimeBoundaryError::invalid_input("kamacite-v2-decode", error.to_string()))
     }
@@ -154,7 +159,11 @@ impl SteelOrchestrationRecord {
             molten_preserves_shell::string(&self.operation),
             molten_preserves_shell::string(&self.envelope_ref),
         ]);
-        molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(Self::V2_SCHEMA, Self::V2_DOMAIN, &payload)
+        let scope = molten_preserves_shell::kamacite_v2::EnvelopeScope {
+            schema_id: Self::V2_SCHEMA,
+            domain_tag: Self::V2_DOMAIN,
+        };
+        molten_preserves_shell::kamacite_v2::seal_iovalue_vein_envelope(scope, &payload)
             .map_err(|error| super::RuntimeBoundaryError::invalid_input("steel-orchestration-v2", error.to_string()))
     }
 }
@@ -240,8 +249,10 @@ mod tests {
             molten_preserves_core::model::PackedValue::string(&envelope.canonical_hash()),
         ]);
         let core_env = molten_preserves_core::kamacite_v2::VeinEnvelope::seal(
-            super::SteelOrchestrationRecord::V2_SCHEMA,
-            super::SteelOrchestrationRecord::V2_DOMAIN,
+            molten_preserves_core::kamacite_v2::EnvelopeScope {
+                schema_id: super::SteelOrchestrationRecord::V2_SCHEMA,
+                domain_tag: super::SteelOrchestrationRecord::V2_DOMAIN,
+            },
             core_payload,
         )
         .expect("core seal");

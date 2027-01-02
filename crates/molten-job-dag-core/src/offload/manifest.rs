@@ -56,7 +56,11 @@ pub fn parse_remote_execution_closure_descriptor(value: &PackedValue) -> Result<
         "remote execution closure descriptor schema",
     )?;
     let checks = parse_checks(&fields[10])?;
-    require_check(&checks, "exact-root-ref", "remote execution closure descriptor")?;
+    require_check(
+        &checks,
+        "exact-root-ref",
+        molten_preserves_core::view::FieldLabel("remote execution closure descriptor"),
+    )?;
     let root_artifact_ref = record_ref(&fields[1], "root")?;
     let dependency_refs = record_ref_sequence(&fields[2], "dependencies")?;
     Ok(RemoteExecutionClosureDescriptor {

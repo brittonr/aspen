@@ -39,7 +39,7 @@ fn is_well_formed(id: &str) -> bool {
     };
     let has_shape = *first == "molten" && !middle.is_empty() && is_version(version);
     let has_segments = middle.iter().all(|segment| is_segment(segment));
-    has_shape && has_segments && crate::view::validate_stable_id(id, "schema id").is_ok()
+    has_shape && has_segments && crate::view::validate_stable_id(id, crate::view::FieldLabel("schema id")).is_ok()
 }
 
 // r[verify molten.runtime_spine.no_std_preserves_packed_kernel]

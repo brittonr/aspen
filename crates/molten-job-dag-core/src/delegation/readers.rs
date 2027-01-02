@@ -18,7 +18,7 @@ pub fn parse_worker_result_value(value: &PackedValue) -> Result<WorkerResult> {
     let decision = record_string(&fields[1], "decision")?;
     validate_worker_decision(&decision)?;
     let checks = parse_checks(&fields[11])?;
-    require_check(&checks, "canonical-result", "job worker result")?;
+    require_check(&checks, "canonical-result", molten_preserves_core::view::FieldLabel("job worker result"))?;
     Ok(WorkerResult {
         result_ref: canonical_hash(value),
         decision,
@@ -45,7 +45,11 @@ pub fn parse_worker_receipt_value(value: &PackedValue) -> Result<WorkerReceipt> 
     }
     let decision = record_string(&fields[2], "decision")?;
     validate_worker_decision(&decision)?;
-    require_check(&parse_checks(&fields[12])?, "canonical-receipt", "job worker receipt")?;
+    require_check(
+        &parse_checks(&fields[12])?,
+        "canonical-receipt",
+        molten_preserves_core::view::FieldLabel("job worker receipt"),
+    )?;
     Ok(WorkerReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -75,7 +79,11 @@ pub fn parse_worker_schedule_receipt_value(value: &PackedValue) -> Result<Worker
     }
     let decision = record_string(&fields[2], "decision")?;
     validate_decision(&decision)?;
-    require_check(&parse_checks(&fields[19])?, "canonical-receipt", "job worker schedule receipt")?;
+    require_check(
+        &parse_checks(&fields[19])?,
+        "canonical-receipt",
+        molten_preserves_core::view::FieldLabel("job worker schedule receipt"),
+    )?;
     Ok(WorkerScheduleReceipt {
         receipt_ref: canonical_hash(value),
         operation,

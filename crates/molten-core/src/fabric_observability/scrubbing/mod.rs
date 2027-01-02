@@ -49,6 +49,13 @@ pub enum RedactionIssue {
     },
 }
 
+/// Named text field submitted for sensitivity classification or scrubbing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SensitiveField<'a> {
+    pub name: &'a str,
+    pub value: &'a str,
+}
+
 /// Result of scrubbing one text field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RedactedField {
@@ -148,12 +155,12 @@ impl RedactionPolicy {
         Ok(())
     }
 
-    /// Classify whether a `(field_name, value)` pair carries sensitive material.
-    pub fn classify_field(&self, field_name: &str, value: &str) -> Option<SensitiveCategory> {
-        if self.is_sensitive_field_name(field_name) {
+    /// Classify whether a named text field carries sensitive material.
+    pub fn classify_field(&self, field: SensitiveField<'_>) -> Option<SensitiveCategory> {
+        if self.is_sensitive_field_name(field.name) {
             return Some(SensitiveCategory::CredentialField);
         }
-        self.classify_value(value)
+        self.classify_value(field.value)
     }
 
     /// Classify whether a raw text value looks sensitive regardless of field name.
@@ -181,15 +188,15 @@ impl RedactionPolicy {
     }
 
     /// Scrub one text field if either its field name or value matches the redaction policy.
-    pub fn redact_field(&self, field_name: &str, value: &str) -> RedactedField {
-        match self.classify_field(field_name, value) {
+    pub fn redact_field(&self, field: SensitiveField<'_>) -> RedactedField {
+        match self.classify_field(field) {
             Some(category) => RedactedField {
                 value: self.marker.clone(),
                 is_redacted: true,
                 category: Some(category),
             },
             None => RedactedField {
-                value: value.to_string(),
+                value: field.value.to_string(),
                 is_redacted: false,
                 category: None,
             },
@@ -226,7 +233,7 @@ impl RedactionPolicy {
         let mut out = Vec::with_capacity(attributes.len());
         let mut redacted_count = 0_u32;
         for (name, value) in attributes {
-            let scrubbed = self.redact_field(name, value);
+            let scrubbed = self.redact_field(SensitiveField { name, value });
             if scrubbed.is_redacted {
                 redacted_count = redacted_count.saturating_add(1);
             }

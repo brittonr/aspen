@@ -211,7 +211,13 @@ fn classification(value: artifact_binding_core::RetirementClassification) -> &'s
 }
 
 fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalReplicaEntry> {
-    crate::codec::keyed_canonical_record(WORLD_DISTRIBUTION_RECORD_CONTEXT, kind, value)
+    crate::codec::keyed_canonical_record(
+        crate::codec::KeyedRecordScope {
+            context: WORLD_DISTRIBUTION_RECORD_CONTEXT,
+            kind,
+        },
+        value,
+    )
 }
 
 fn non_claims() -> preserves::IOValue {

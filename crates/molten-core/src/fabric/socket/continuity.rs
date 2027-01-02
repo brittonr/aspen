@@ -153,6 +153,14 @@ impl ContinuityHostPolicy {
     }
 }
 
+/// Port, owning extension, and expected generation fence for unbinding a Continuity port.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PortUnbindRequest<'a> {
+    pub port_id: &'a str,
+    pub extension_id: &'a str,
+    pub service_generation: u64,
+}
+
 impl ContinuityPortRouter {
     pub fn new() -> Self {
         Self::default()
@@ -216,12 +224,12 @@ impl ContinuityPortRouter {
 
     /// Unbinds an active Continuity port and advances its generation fence so superseded
     /// generations can never re-bind or deliver delayed frames.
-    pub fn unbind_port(
-        &mut self,
-        port_id: &str,
-        extension_id: &str,
-        service_generation: u64,
-    ) -> Result<(), ContinuityPortIssue> {
+    pub fn unbind_port(&mut self, request: PortUnbindRequest<'_>) -> Result<(), ContinuityPortIssue> {
+        let PortUnbindRequest {
+            port_id,
+            extension_id,
+            service_generation,
+        } = request;
         let Some(spec) = continuity_port_wire_spec(port_id) else {
             return Err(ContinuityPortIssue::UnknownContinuityPort(port_id.to_string()));
         };

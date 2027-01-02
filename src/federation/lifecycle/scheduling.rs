@@ -99,8 +99,10 @@ fn expire(service: &mut super::Service, now: u64, durable: &crate::node_state::S
             &molten_core::federation::SessionEvent::Denied {
                 evidence_ref: reference,
             },
-            service.manifest.generation(),
-            now,
+            molten_core::federation::SessionClock {
+                generation: service.manifest.generation(),
+                now,
+            },
             service.manifest.bounds(),
         )
         .map_err(|_| invalid("terminal deadline transition rejected"))?;

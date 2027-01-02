@@ -25,7 +25,10 @@ pub(super) fn validate_materialization(
     member: &PlaybackPodMember,
     observation: &PlaybackMaterializationObservation,
 ) -> molten_node_host::error::Result<()> {
-    super::support::validate_ref(&observation.observation_ref, "world replay materialization")?;
+    molten_preserves_shell::require_content_ref_field(
+        &observation.observation_ref,
+        molten_preserves_shell::FieldLabel("world replay materialization"),
+    )?;
     if observation.object_ref != member.object_ref || !observation.available || !observation.identity_verified {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay member materialization is unavailable or unverified",
@@ -38,7 +41,10 @@ pub(super) fn validate_restore(
     profile: &PlaybackProfile,
     observation: &PlaybackRestoreObservation,
 ) -> molten_node_host::error::Result<()> {
-    super::support::validate_ref(&observation.observation_ref, "world replay restore")?;
+    molten_preserves_shell::require_content_ref_field(
+        &observation.observation_ref,
+        molten_preserves_shell::FieldLabel("world replay restore"),
+    )?;
     if observation.profile_ref != profile.profile_ref.as_str() {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay restore profile drifted"));
     }
@@ -59,7 +65,10 @@ pub(super) fn validate_admission_binding(
     capsule: &PlaybackPod,
     observation: &PlaybackAdmissionObservation,
 ) -> molten_node_host::error::Result<()> {
-    super::support::validate_ref(&observation.observation_ref, "world replay current admission")?;
+    molten_preserves_shell::require_content_ref_field(
+        &observation.observation_ref,
+        molten_preserves_shell::FieldLabel("world replay current admission"),
+    )?;
     if observation.trace_ref != trace.trace_ref
         || observation.capsule_ref != capsule.capsule_ref
         || observation.profile_ref != trace.profile.profile_ref.as_str()
@@ -75,7 +84,10 @@ pub(super) fn validate_execution(
     step: &PlaybackTransitionStep,
     observation: &PlaybackExecutionObservation,
 ) -> molten_node_host::error::Result<()> {
-    super::support::validate_ref(&observation.observation_ref, "world replay transition execution")?;
+    molten_preserves_shell::require_content_ref_field(
+        &observation.observation_ref,
+        molten_preserves_shell::FieldLabel("world replay transition execution"),
+    )?;
     if observation.position != step.position || observation.input_ref != step.input.input_ref {
         return Err(molten_node_host::error::Failure::invalid_harness(
             "world replay transition execution is bound to the wrong step",

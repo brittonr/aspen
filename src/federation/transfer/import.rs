@@ -99,14 +99,17 @@ fn verified_artifact(
 // r[impl molten.federated_pull_runtime.receiver_pull]
 pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::failures::Result<Outcome> {
     let artifact = verified_artifact(input, ports.quarantine)?;
+    let clock = molten_core::federation::SessionClock {
+        generation: input.generation,
+        now: input.now,
+    };
     let verified = molten_core::federation::advance_session(
         input.session,
         &molten_core::federation::SessionEvent::Verified {
             head_ref: input.head_ref.to_string(),
             evidence_ref: input.dag.canonical_receipt.record_ref.clone(),
         },
-        input.generation,
-        input.now,
+        clock,
         input.bounds,
     )
     .map_err(session_error)?;
@@ -124,8 +127,7 @@ pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::failures::
             head_ref: input.head_ref.to_string(),
             prerequisites,
         },
-        input.generation,
-        input.now,
+        clock,
         input.bounds,
     )
     .map_err(session_error)?;
@@ -137,8 +139,7 @@ pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::failures::
             head_ref: input.head_ref.to_string(),
             evidence_ref: receipt_ref.clone(),
         },
-        input.generation,
-        input.now,
+        clock,
         input.bounds,
     )
     .map_err(session_error)?;

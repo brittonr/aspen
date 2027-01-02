@@ -131,7 +131,7 @@ pub(in super::super) fn parse_redaction_transform_receipt(
         "encrypted-refs",
         "redaction encrypted refs",
     )?;
-    let checks = super::super::filters::disclosure::parse_redaction_gate_checks(&receipt[11])?;
+    let checks = crate::codec::parse_pass_checks(&receipt[11], "checks", crate::codec::FieldLabel("redaction gate"))?;
     for check in redaction_transform_check_names(profile) {
         super::super::filters::disclosure::require_redaction_check(&checks, check)?;
     }

@@ -49,7 +49,11 @@ fn exercise_positive() {
     let fields =
         molten_preserves_shell::simple_record_fields(&decoded, "world-merge-generated-root", 5).expect("root payload");
     assert_eq!(
-        molten_preserves_shell::record_string_field(&fields[2], "schema-ref", "schema").expect("target schema"),
+        molten_preserves_shell::record_string_field(&fields[2], molten_preserves_shell::RecordField {
+            record: "schema-ref",
+            field: "schema",
+        })
+        .expect("target schema"),
         schema_ref("v2").as_str()
     );
     let expected = molten_preserves_shell::record("handler-bytes", vec![molten_preserves_shell::record("some", vec![
@@ -96,7 +100,11 @@ fn assert_conversion_evidence(plan: &JoinPlan, request: &JoinRequest) {
         (10, "result-ref", evidence.result_ref()),
     ] {
         assert_eq!(
-            molten_preserves_shell::record_string_field(&record[index], name, name).expect("evidence field"),
+            molten_preserves_shell::record_string_field(&record[index], molten_preserves_shell::RecordField {
+                record: name,
+                field: name,
+            })
+            .expect("evidence field"),
             expected
         );
     }

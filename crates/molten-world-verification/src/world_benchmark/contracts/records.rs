@@ -147,7 +147,13 @@ fn bounds_value(bounds: &PerfBounds) -> preserves::IOValue {
 }
 
 fn canonical(kind: &str, value: preserves::IOValue) -> molten_node_host::error::Result<CanonicalSuiteRecord> {
-    molten_preserves_shell::keyed_canonical_record(WORLD_BENCHMARK_RECORD_CONTEXT, kind, value)
+    molten_preserves_shell::keyed_canonical_record(
+        molten_preserves_shell::KeyedRecordScope {
+            context: WORLD_BENCHMARK_RECORD_CONTEXT,
+            kind,
+        },
+        value,
+    )
 }
 
 fn require_non_claims(non_claims: &[String]) -> molten_node_host::error::Result<()> {

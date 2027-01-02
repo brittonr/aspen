@@ -53,11 +53,11 @@ pub struct UpgradeReceiptValueInput<'a> {
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn upgrade_receipt_value(input: &UpgradeReceiptValueInput<'_>) -> Result<PackedValue> {
-    codec::require_non_empty(input.operation, "upgrade receipt operation")?;
+    codec::require_non_empty(input.operation, codec::FieldLabel("upgrade receipt operation"))?;
     if input.decision != "pass" && input.decision != "deny" {
         return Err(KernelError::invalid_harness(format!("unsupported upgrade receipt decision {}", input.decision)));
     }
-    codec::require_non_empty(input.session_id, "upgrade receipt session id")?;
+    codec::require_non_empty(input.session_id, codec::FieldLabel("upgrade receipt session id"))?;
     codec::validate_ref(input.plan_ref, "upgrade receipt plan ref")?;
     codec::REFS.validate_refs(input.refs, "upgrade receipt ref")?;
     Ok(record("upgrade-receipt-v1", vec![

@@ -56,8 +56,10 @@ impl super::PlanningState<'_> {
             if self.actions.len() >= self.input.manifest.resources.max_queue_depth {
                 return Err(Issue::QueueExhausted);
             }
-            self.actions
-                .push(build_cleanup(&self.input.manifest, content, replica, authority_ref, clearance_ref)?);
+            self.actions.push(build_cleanup(&self.input.manifest, content, replica, CleanupAuthorization {
+                authority_ref,
+                clearance_ref,
+            })?);
             *domain_count = domain_count.saturating_sub(1);
             remaining_domains = residual_domains;
             remaining_replicas = residual_count;
@@ -146,12 +148,16 @@ pub(super) fn build_transfer(input: TransferBuild<'_>) -> Result<Action, Issue> 
     })
 }
 
+struct CleanupAuthorization<'a> {
+    authority_ref: &'a str,
+    clearance_ref: &'a str,
+}
+
 fn build_cleanup(
     manifest: &Manifest,
     content: &ReplicaRule,
     replica: &Replica,
-    authority_ref: &str,
-    clearance_ref: &str,
+    authorization: CleanupAuthorization<'_>,
 ) -> Result<Action, Issue> {
     let operation_id = identify_operation(OperationFrame {
         manifest,
@@ -173,8 +179,8 @@ fn build_cleanup(
         encoded_bytes: content.encoded_bytes,
         pin_required: false,
         preserve_protected_form: content.protected,
-        cleanup_authority_ref: Some(authority_ref.to_string()),
-        prior_result_ref: Some(clearance_ref.to_string()),
+        cleanup_authority_ref: Some(authorization.authority_ref.to_string()),
+        prior_result_ref: Some(authorization.clearance_ref.to_string()),
         diagnostic: None,
     })
 }

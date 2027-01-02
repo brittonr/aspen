@@ -208,7 +208,10 @@ fn failed_state(
     failure: super::FailureClass,
     max_restart_attempts: u64,
 ) -> super::LifecycleState {
-    match super::plan_supervision(failure, state.restart_attempts, max_restart_attempts) {
+    match super::plan_supervision(failure, super::RestartBudget {
+        restart_attempts: state.restart_attempts,
+        max_restart_attempts,
+    }) {
         super::SupervisionDecision::Restart => super::LifecycleState {
             phase: super::LifecyclePhase::Failed,
             health: super::HealthState::Failed,
@@ -233,8 +236,10 @@ fn recovering_state(state: &super::LifecycleState) -> Planned {
 }
 
 fn restarting_state(state: &super::LifecycleState, max_restart_attempts: u64) -> Planned {
-    if super::plan_supervision(super::FailureClass::Retryable, state.restart_attempts, max_restart_attempts)
-        == super::SupervisionDecision::Quarantine
+    if super::plan_supervision(super::FailureClass::Retryable, super::RestartBudget {
+        restart_attempts: state.restart_attempts,
+        max_restart_attempts,
+    }) == super::SupervisionDecision::Quarantine
     {
         return Err(vec![super::LifecycleIssue::RestartBudgetExhausted]);
     }

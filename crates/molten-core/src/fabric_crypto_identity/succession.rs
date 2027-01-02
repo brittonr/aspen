@@ -92,7 +92,7 @@ pub fn plan_key_rotation(
 }
 
 fn validate_rotation_fields(request: &KeyRotationRequest, issues: &mut impl VecSink<CryptoIdentityIssue>) {
-    validate_token("rotation-operation-id", &request.operation_id, issues);
+    validate_token(crate::shared::FieldTag("rotation-operation-id"), &request.operation_id, issues);
     for (field, value) in [
         ("rotation-profile-ref", request.profile_ref.as_str()),
         ("rotation-backend-ref", request.backend_ref.as_str()),
@@ -101,7 +101,7 @@ fn validate_rotation_fields(request: &KeyRotationRequest, issues: &mut impl VecS
         ("rotation-policy-ref", request.policy_ref.as_str()),
         ("activation-boundary-ref", request.activation_boundary_ref.as_str()),
     ] {
-        validate_ref(field, value, issues);
+        validate_ref(crate::shared::FieldTag(field), value, issues);
     }
 }
 
@@ -160,7 +160,7 @@ fn validate_rotation_currentness(
         issues.push_item(CryptoIdentityIssue::RevocationEvidenceRequired);
     }
     if let Some(revocation_ref) = request.revocation_evidence_ref.as_deref() {
-        validate_ref("revocation-evidence-ref", revocation_ref, issues);
+        validate_ref(crate::shared::FieldTag("revocation-evidence-ref"), revocation_ref, issues);
     }
 }
 

@@ -4,13 +4,22 @@ pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> 
     let fields = value
         .collect_simple_record("node-identity-bootstrap-v1", Some(5))
         .ok_or_else(|| Failure::invalid_harness("expected <node-identity-bootstrap-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::NODE_IDENTITY_BOOTSTRAP_SCHEMA, "node identity bootstrap schema")?;
+    crate::codec::require_expected_schema(
+        &fields[0],
+        crate::codec::NODE_IDENTITY_BOOTSTRAP_SCHEMA,
+        crate::codec::FieldLabel("node identity bootstrap schema"),
+    )?;
     let node = value_to_iovalue(&fields[1]);
     let node_fields = node
         .collect_simple_record("node", Some(3))
         .ok_or_else(|| Failure::invalid_harness("node bootstrap missing node field"))?;
-    let checks = parse_checks(&fields[4])?;
-    require_check(&checks, "join-admission-still-required")?;
+    let checks =
+        crate::codec::parse_check_pairs(&fields[4], "checks", None, crate::codec::FieldLabel("node identity"))?;
+    crate::codec::require_passing_check(
+        &checks,
+        "join-admission-still-required",
+        crate::codec::FieldLabel("node identity evidence"),
+    )?;
     Ok(BootstrapHandshake {
         handshake_ref: crate::codec::canonical_hash(value)?,
         identity_ref: record_string(&node_fields[0], "identity")?,
@@ -21,8 +30,14 @@ pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> 
 }
 
 pub fn startup_evidence_value(identity_ref: &str, receipt_ref: &str) -> Result<IoValue> {
-    require_ref(identity_ref, "node identity startup identity ref")?;
-    require_ref(receipt_ref, "node identity startup receipt ref")?;
+    crate::codec::require_content_ref_field(
+        identity_ref,
+        crate::codec::FieldLabel("node identity startup identity ref"),
+    )?;
+    crate::codec::require_content_ref_field(
+        receipt_ref,
+        crate::codec::FieldLabel("node identity startup receipt ref"),
+    )?;
     Ok(record("node-identity-startup-v1", vec![
         string(crate::codec::NODE_IDENTITY_STARTUP_SCHEMA),
         record("identity", vec![string(identity_ref)]),
@@ -276,7 +291,7 @@ pub(super) fn selected_backend_ref(config: &Config, source_class: &str) -> Resul
     if source_class == KEY_SOURCE_MANAGED_BACKEND
         && let Some(backend_ref) = config.secret_backend_ref.as_deref()
     {
-        require_ref(backend_ref, "managed secret backend ref")?;
+        crate::codec::require_content_ref_field(backend_ref, crate::codec::FieldLabel("managed secret backend ref"))?;
         return Ok(backend_ref.to_string());
     }
     backend_ref(source_class)

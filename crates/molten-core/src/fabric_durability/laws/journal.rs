@@ -5,14 +5,21 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-// r[impl molten.fabric_durability.durable_log]
-pub fn append_log(
+fn validate_append_log(
     profile: &DurableStateProfile,
     state: &DurableState,
     request: &AppendRequest,
-) -> Result<DurableTransition, Vec<DurabilityIssue>> {
+) -> Result<(), Vec<DurabilityIssue>> {
     let mut issues = state_issues(profile, state);
-    validate_request_scope(state, &request.adapter_id, &request.namespace_id, request.generation, &mut issues);
+    validate_request_scope(
+        state,
+        RequestScope {
+            adapter_id: &request.adapter_id,
+            namespace_id: &request.namespace_id,
+            generation: request.generation,
+        },
+        &mut issues,
+    );
     validate_level(profile, &state.descriptor.atomicity_domain, request.durability, &mut issues);
     validate_payload(profile, state, &request.value, &request.value_ref, &mut issues);
     let expected_sequence = state.next_log_sequence().unwrap_or_else(|issue| {
@@ -36,6 +43,16 @@ pub fn append_log(
     if !issues.is_empty() {
         return Err(issues);
     }
+    Ok(())
+}
+
+// r[impl molten.fabric_durability.durable_log]
+pub fn append_log(
+    profile: &DurableStateProfile,
+    state: &DurableState,
+    request: &AppendRequest,
+) -> Result<DurableTransition, Vec<DurabilityIssue>> {
+    validate_append_log(profile, state, request)?;
 
     let value_bytes = u64::try_from(request.value.len()).map_err(|_| vec![DurabilityIssue::CollectionLimitExceeded])?;
     let mut next = state.clone();
@@ -46,13 +63,19 @@ pub fn append_log(
         durability: request.durability,
     };
     next.buffered_log.push(record);
-    next.buffered_bytes = checked_add_bytes(next.buffered_bytes, value_bytes)?;
+    next.buffered_bytes = checked_add_bytes(ByteSum {
+        current: next.buffered_bytes,
+        delta: value_bytes,
+    })?;
     let outcome = if request.durability.is_durable() {
         for buffered in &mut next.buffered_log {
             buffered.durability = request.durability;
         }
         next.durable_log.append(&mut next.buffered_log);
-        next.durable_bytes = checked_add_bytes(next.durable_bytes, next.buffered_bytes)?;
+        next.durable_bytes = checked_add_bytes(ByteSum {
+            current: next.durable_bytes,
+            delta: next.buffered_bytes,
+        })?;
         next.buffered_bytes = 0;
         MutationOutcome::Durable
     } else {
@@ -95,7 +118,10 @@ pub fn flush_log(
         record.durability = durability;
     }
     next.durable_log.append(&mut next.buffered_log);
-    next.durable_bytes = checked_add_bytes(next.durable_bytes, affected_bytes)?;
+    next.durable_bytes = checked_add_bytes(ByteSum {
+        current: next.durable_bytes,
+        delta: affected_bytes,
+    })?;
     next.buffered_bytes = 0;
     Ok(DurableTransition {
         next,
@@ -108,14 +134,24 @@ pub fn flush_log(
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogTruncationInput<'a> {
+    pub generation: u64,
+    pub retain_from_sequence: u64,
+    pub authority_ref: Option<&'a str>,
+}
+
 // r[impl molten.fabric_durability.durable_log]
 pub fn truncate_log(
     profile: &DurableStateProfile,
     state: &DurableState,
-    generation: u64,
-    retain_from_sequence: u64,
-    authority_ref: Option<&str>,
+    input: LogTruncationInput<'_>,
 ) -> Result<DurableTransition, Vec<DurabilityIssue>> {
+    let LogTruncationInput {
+        generation,
+        retain_from_sequence,
+        authority_ref,
+    } = input;
     let mut issues = state_issues(profile, state);
     validate_generation(state, generation, &mut issues);
     if state.descriptor.retention_authority_ref.as_deref() != authority_ref {
@@ -132,7 +168,10 @@ pub fn truncate_log(
         |total, record| {
             let bytes =
                 u64::try_from(record.value.len()).map_err(|_| vec![DurabilityIssue::CollectionLimitExceeded])?;
-            checked_add_bytes(total, bytes)
+            checked_add_bytes(ByteSum {
+                current: total,
+                delta: bytes,
+            })
         },
     )?;
     next.durable_log.retain(|record| record.sequence >= retain_from_sequence);
@@ -160,8 +199,18 @@ pub fn read_log(state: &DurableState, sequence: u64) -> Option<&LogRecord> {
     state.durable_log.iter().chain(state.buffered_log.iter()).find(|record| record.sequence == sequence)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogScanRequest {
+    pub start_sequence: u64,
+    pub max_records: u64,
+}
+
 // r[impl molten.fabric_durability.durable_log]
-pub fn scan_log(state: &DurableState, start_sequence: u64, max_records: u64) -> Result<LogScanPage, DurabilityIssue> {
+pub fn scan_log(state: &DurableState, request: LogScanRequest) -> Result<LogScanPage, DurabilityIssue> {
+    let LogScanRequest {
+        start_sequence,
+        max_records,
+    } = request;
     if max_records == 0 {
         return Err(DurabilityIssue::ZeroLimit("log-scan-limit"));
     }

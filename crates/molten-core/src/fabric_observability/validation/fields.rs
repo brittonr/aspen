@@ -41,7 +41,7 @@ pub(super) fn validate_bounds(bounds: &ObservationBounds, issues: &mut impl VecS
 pub(super) fn validate_redaction_rules(profile: &ObservationProfile, issues: &mut impl VecSink<ObservabilityIssue>) {
     let mut keys = alloc::collections::BTreeSet::new();
     for rule in &profile.redaction_rules {
-        validate_token("redaction-label-name", &rule.label_name, issues);
+        validate_token(crate::shared::FieldTag("redaction-label-name"), &rule.label_name, issues);
         if !rule.class.requires_redaction() {
             issues.push_item(ObservabilityIssue::RedactionRuleMissing(rule.label_name.clone()));
         }
@@ -144,7 +144,7 @@ pub(super) fn validate_sorted_unique_tokens(
         issues.push_item(ObservabilityIssue::DuplicateValue(field));
     }
     for value in values {
-        validate_token(field, value, issues);
+        validate_token(crate::shared::FieldTag(field), value, issues);
     }
 }
 
@@ -156,40 +156,49 @@ pub(super) fn validate_refs(field: &'static str, refs: &[String], issues: &mut i
         issues.push_item(ObservabilityIssue::DuplicateValue(field));
     }
     for reference in refs {
-        validate_ref(field, reference, issues);
+        validate_ref(crate::shared::FieldTag(field), reference, issues);
     }
 }
 
-pub(super) fn validate_schema(
-    field: &'static str,
-    actual: &str,
-    expected: &str,
+pub(super) struct SchemaCheck<'a> {
+    pub(super) field: &'static str,
+    pub(super) actual: &'a str,
+    pub(super) expected: &'a str,
+}
+
+pub(super) fn validate_schema(check: SchemaCheck<'_>, issues: &mut impl VecSink<ObservabilityIssue>) {
+    if check.actual != check.expected {
+        issues.push_item(ObservabilityIssue::SchemaMismatch(check.field));
+    }
+}
+
+pub(super) fn validate_token(
+    field: crate::shared::FieldTag,
+    value: &str,
     issues: &mut impl VecSink<ObservabilityIssue>,
 ) {
-    if actual != expected {
-        issues.push_item(ObservabilityIssue::SchemaMismatch(field));
-    }
-}
-
-pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut impl VecSink<ObservabilityIssue>) {
     if value.is_empty() {
-        issues.push_item(ObservabilityIssue::EmptyField(field));
+        issues.push_item(ObservabilityIssue::EmptyField(field.0));
     } else if value.len() > MAX_OBSERVATION_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
-        issues.push_item(ObservabilityIssue::MalformedToken(field));
+        issues.push_item(ObservabilityIssue::MalformedToken(field.0));
     }
 }
 
-pub(super) fn validate_text(field: &'static str, value: &str, issues: &mut impl VecSink<ObservabilityIssue>) {
+pub(super) fn validate_text(
+    field: crate::shared::FieldTag,
+    value: &str,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
     if value.is_empty() {
-        issues.push_item(ObservabilityIssue::EmptyField(field));
+        issues.push_item(ObservabilityIssue::EmptyField(field.0));
     } else if value.len() > MAX_OBSERVATION_TEXT_BYTES || value.chars().any(char::is_control) {
-        issues.push_item(ObservabilityIssue::MalformedToken(field));
+        issues.push_item(ObservabilityIssue::MalformedToken(field.0));
     }
 }
 
-pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<ObservabilityIssue>) {
+pub(super) fn validate_ref(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<ObservabilityIssue>) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push_item(ObservabilityIssue::MalformedRef(field));
+        issues.push_item(ObservabilityIssue::MalformedRef(field.0));
     }
 }
 

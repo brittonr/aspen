@@ -43,7 +43,10 @@ fn strict_canonical_decode_rejects_annotated_trailing_truncated_and_tampered_byt
     let mut tampered = original.clone();
     let first = tampered.first_mut().expect("non-empty canonical bytes");
     *first ^= TAMPER_MASK;
-    assert!(super::strict_canonical_decode_with_ref(&tampered, &original_ref, "tampered-fixture").is_err());
+    assert!(
+        super::strict_canonical_decode_with_ref(&tampered, &original_ref, super::FieldLabel("tampered-fixture"))
+            .is_err()
+    );
 }
 
 pub(super) fn boundary_schema_specs() -> Vec<&'static super::BoundarySchemaSpec> {

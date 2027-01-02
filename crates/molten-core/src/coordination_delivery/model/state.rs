@@ -113,19 +113,20 @@ pub struct DispatchLedger {
     pub operations: alloc::collections::BTreeMap<String, AppliedDispatchOperation>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DispatchLedgerEpoch {
+    pub service_generation: u64,
+    pub consistency_epoch: u64,
+}
+
 impl DispatchLedger {
-    pub fn empty(
-        queue_id: impl Into<String>,
-        policy_ref: impl Into<String>,
-        service_generation: u64,
-        consistency_epoch: u64,
-    ) -> Self {
+    pub fn empty(queue_id: impl Into<String>, policy_ref: impl Into<String>, epoch: DispatchLedgerEpoch) -> Self {
         Self {
             schema: DELIVERY_STATE_SCHEMA.to_string(),
             queue_id: queue_id.into(),
             policy_ref: policy_ref.into(),
-            service_generation,
-            consistency_epoch,
+            service_generation: epoch.service_generation,
+            consistency_epoch: epoch.consistency_epoch,
             revision: INITIAL_DELIVERY_REVISION,
             next_sequence: INITIAL_DELIVERY_SEQUENCE,
             next_fencing_token: INITIAL_DELIVERY_FENCING_TOKEN,

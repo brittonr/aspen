@@ -9,5 +9,12 @@
 mod checksum;
 mod wire;
 
+/// Expected or declared `(schema_id, domain_tag)` scope for a canonical `vein_envelope`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EnvelopeScope<'a> {
+    pub schema_id: &'a str,
+    pub domain_tag: &'a str,
+}
+
 pub use self::checksum::*;
 pub use self::wire::*;

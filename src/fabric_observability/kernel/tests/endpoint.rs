@@ -74,7 +74,11 @@ fn substituted_bytes_spend_read_capability() {
     changed.records[0].value += 1;
     let replacement = serde_json::to_vec(&changed).unwrap();
     let decoded = decode_ebpf_window(&replacement, adapter.max_bytes as u64).unwrap();
-    admit_ebpf_window(&adapter, &decoded, window.generation, 10).expect("otherwise valid same-cohort window");
+    admit_ebpf_window(&adapter, &decoded, molten_core::fabric_observability::EbpfWindowClock {
+        epoch: window.generation,
+        now: 10,
+    })
+    .expect("otherwise valid same-cohort window");
     root.write(&leaf, &replacement).unwrap();
     assert!(matches!(
         reader.poll(10, PollControl::Active),

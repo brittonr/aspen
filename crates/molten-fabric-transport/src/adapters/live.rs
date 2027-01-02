@@ -59,8 +59,15 @@ impl IrohAdapter {
             molten_node_host::error::Failure::invalid_harness("live Iroh payload size does not fit u64")
         })?;
         let payload_ref = blake3_ref(payload);
-        validate_outer_frame(&self.profile.profile, &payload_ref, &payload_ref, payload_bytes)
-            .map_err(|issues| adapter_validation_error("live Iroh outer frame", &issues))?;
+        validate_outer_frame(
+            &self.profile.profile,
+            molten_core::fabric_transport::OuterFrameRefs {
+                declared_ref: &payload_ref,
+                actual_ref: &payload_ref,
+            },
+            payload_bytes,
+        )
+        .map_err(|issues| adapter_validation_error("live Iroh outer frame", &issues))?;
         let send = TransportCommand::SendFrame {
             operation_id: operation_id.to_string(),
             session_id: session_id.clone(),

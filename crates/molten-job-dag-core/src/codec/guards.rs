@@ -55,13 +55,16 @@ pub(crate) const fn status(ok: bool) -> &'static str {
 }
 
 pub(crate) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    Ok(molten_preserves_core::codec::require_non_empty(value, field)?)
+    Ok(molten_preserves_core::codec::require_non_empty(
+        value,
+        molten_preserves_core::view::FieldLabel(field),
+    )?)
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 /// Refuse an empty or non-canonical `blake3:` content ref, naming `field`.
 pub fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
-    Ok(REFS.validate_ref(value_ref, field)?)
+    Ok(REFS.validate_ref(value_ref, molten_preserves_core::view::FieldLabel(field))?)
 }
 
 pub(crate) fn validate_refs(refs: &[String], field: &str) -> Result<()> {

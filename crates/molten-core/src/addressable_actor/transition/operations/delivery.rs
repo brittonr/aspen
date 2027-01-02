@@ -56,22 +56,30 @@ pub(super) fn record_unknown_effect(
     Ok(super::common::change(EntityTransitionKind::UnknownEffect, next, Vec::new()))
 }
 
+pub(super) struct UnknownEffectResolution<'a> {
+    pub(super) effect_ref: &'a str,
+    pub(super) resolution_ref: &'a str,
+    pub(super) checkpoint_ref: &'a str,
+}
+
 pub(super) fn resolve_unknown_effect(
     state: &EntityLedger,
-    effect_ref: &str,
-    resolution_ref: &str,
-    checkpoint_ref: &str,
+    resolution: UnknownEffectResolution<'_>,
 ) -> Result<super::super::PlannedChange, EntityError> {
-    if state.phase != EntityPhase::Degraded || state.unknown_effect_ref.as_deref() != Some(effect_ref) {
+    if state.phase != EntityPhase::Degraded || state.unknown_effect_ref.as_deref() != Some(resolution.effect_ref) {
         return Err(EntityError::UnknownEffectMismatch);
     }
     let mut next = state.clone();
     next.phase = EntityPhase::Recovering;
     next.unknown_effect_ref = None;
-    next.checkpoint_ref = Some(checkpoint_ref.to_string());
+    next.checkpoint_ref = Some(resolution.checkpoint_ref.to_string());
     let effects = vec![
-        super::common::draft(EntityEffectIntentKind::NotifyOperator, None, Some(resolution_ref.to_string())),
-        super::common::draft(EntityEffectIntentKind::RestoreCheckpoint, None, Some(checkpoint_ref.to_string())),
+        super::common::draft(EntityEffectIntentKind::NotifyOperator, None, Some(resolution.resolution_ref.to_string())),
+        super::common::draft(
+            EntityEffectIntentKind::RestoreCheckpoint,
+            None,
+            Some(resolution.checkpoint_ref.to_string()),
+        ),
     ];
     Ok(super::common::change(EntityTransitionKind::UnknownEffectResolved, next, effects))
 }

@@ -193,13 +193,23 @@ fn ordered_bytes(state: &DurableState) -> Result<u64, Vec<DurabilityIssue>> {
         let key_bytes = u64::try_from(key.len()).map_err(|_| vec![DurabilityIssue::CollectionLimitExceeded])?;
         let value_bytes =
             u64::try_from(value.value.len()).map_err(|_| vec![DurabilityIssue::CollectionLimitExceeded])?;
-        checked_add_bytes(checked_add_bytes(total, key_bytes)?, value_bytes)
+        let with_key = checked_add_bytes(ByteSum {
+            current: total,
+            delta: key_bytes,
+        })?;
+        checked_add_bytes(ByteSum {
+            current: with_key,
+            delta: value_bytes,
+        })
     })
 }
 
 fn log_bytes(log: &[LogRecord]) -> Result<u64, Vec<DurabilityIssue>> {
     log.iter().try_fold(0u64, |total, record| {
         let bytes = u64::try_from(record.value.len()).map_err(|_| vec![DurabilityIssue::CollectionLimitExceeded])?;
-        checked_add_bytes(total, bytes)
+        checked_add_bytes(ByteSum {
+            current: total,
+            delta: bytes,
+        })
     })
 }

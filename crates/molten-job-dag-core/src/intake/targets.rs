@@ -42,7 +42,7 @@ pub fn parse_output_request_value(value: &PackedValue, expected_dag_ref: &str) -
     let materialization = record_string(&fields[3], "materialization")?;
     validate_request_materialization(&materialization)?;
     let checks = parse_checks(&fields[7])?;
-    require_check(&checks, "request-ref-bound", "job output request")?;
+    require_check(&checks, "request-ref-bound", molten_preserves_core::view::FieldLabel("job output request"))?;
     Ok(OutputRequest {
         request_ref: canonical_hash(value),
         dag_ref,
